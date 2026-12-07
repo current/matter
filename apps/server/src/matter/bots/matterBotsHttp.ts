@@ -5,6 +5,7 @@ import {
   MatterBotUpdateRequest,
   MatterBotMessageRequest,
   MatterBotMemoryWriteRequest,
+  MatterBotForgetRequest,
   MatterBotRoomCreateRequest,
   MatterBotRoomSendRequest,
   MatterBotRoomUpdateRequest,
@@ -22,6 +23,7 @@ import {
   readQuery,
 } from "../../bots/matterHttp.ts";
 import { RemoteDelegation } from "../../peer/RemoteDelegation.ts";
+import { ServerEnvironmentIdentity } from "../../environment/ServerEnvironment.ts";
 import * as Scheduled from "../../scheduledTasks/ScheduledTaskService.ts";
 import * as Service from "./MatterBotService.ts";
 import * as Store from "./MatterBotStore.ts";
@@ -36,6 +38,7 @@ const base = "/api/mattr/native-bots";
 const roomsBase = "/api/mattr/native-bot-rooms";
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
+    const environmentId = yield* (yield* ServerEnvironmentIdentity).getEnvironmentId;
     const bots = yield* Service.MatterBotService;
     const rooms = yield* bots.rooms;
     const store = yield* Store.MatterBotStore;
@@ -90,6 +93,9 @@ export const layer = Layer.unwrap(
           return json({ bots: yield* archived ? bots.retired() : bots.list() });
         }),
       ),
+      route("GET", "/health", () =>
+        bots.fleetHealth().pipe(Effect.map((health) => json({ health }))),
+      ),
       route("POST", "", () =>
         Effect.gen(function* () {
           const input = yield* body(MatterBotCreateRequest);
@@ -131,6 +137,23 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           const refusal = yield* bots.voiceWaiting(id, remoteDelegation.requestsWaiting);
           return json({ waiting: refusal ? errorBody(refusal) : null });
+        }),
+      ),
+      route("GET", "/:id/recall", (id) =>
+        Effect.gen(function* () {
+          const query = (yield* readQuery).get("q");
+          if (!query?.trim() || query.length > 2000) return INVALID_REQUEST;
+          return json({
+            hits: yield* bots.searchMemory(yield* bots.get(id), query, environmentId),
+          });
+        }),
+      ),
+      route("POST", "/:id/recall/forget", (id) =>
+        Effect.gen(function* () {
+          const input = yield* body(MatterBotForgetRequest);
+          if (!input) return INVALID_REQUEST;
+          yield* bots.forgetMemory(yield* bots.get(id), input);
+          return json({ ok: true });
         }),
       ),
       route("GET", "/:id/memory", (id) =>

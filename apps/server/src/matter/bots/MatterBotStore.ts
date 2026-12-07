@@ -258,6 +258,17 @@ export const make = Effect.gen(function* () {
       }),
     ),
   );
+  const memoryVersions = Effect.fn("MatterBotStore.memoryVersions")(function* (id: string) {
+    const paths = yield* listMemory(id);
+    return yield* disk(async () => {
+      const versions = [];
+      for (const path of paths) {
+        const { stat } = await memoryPath(id, path);
+        if (stat) versions.push({ path, version: [stat.ino, stat.ctimeMs, stat.size].join("-") });
+      }
+      return versions;
+    });
+  });
   const writeMemory = Effect.fn("MatterBotStore.writeMemory")(
     (id: string, input: MatterBotMemoryWriteRequest) =>
       lock.withPermit(
@@ -281,7 +292,18 @@ export const make = Effect.gen(function* () {
         }),
       ),
   );
-  return { list, get, create, update, remove, listMemory, readMemory, writeMemory, appendJournal };
+  return {
+    list,
+    get,
+    create,
+    update,
+    remove,
+    listMemory,
+    memoryVersions,
+    readMemory,
+    writeMemory,
+    appendJournal,
+  };
 });
 export class MatterBotStore extends Context.Service<MatterBotStore, Effect.Success<typeof make>>()(
   "t3/matter/bots/MatterBotStore",

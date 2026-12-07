@@ -131,6 +131,14 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
           .pipe(Effect.mapError(failure));
       }),
   ),
+  matter_bot_memory_search: Access.readsAsCaller(({ query }) =>
+    Effect.gen(function* () {
+      const { bot, service, environmentId } = yield* own;
+      return {
+        hits: yield* service.searchMemory(bot, query, environmentId).pipe(Effect.mapError(failure)),
+      };
+    }),
+  ),
   matter_bot_memory_read: Access.readsAsCaller(({ path }) =>
     Effect.gen(function* () {
       const { bot } = yield* own;

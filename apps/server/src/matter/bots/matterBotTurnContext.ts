@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Store from "./MatterBotStore.ts";
+import { searchRecall } from "./matterBotRecall.ts";
 import { ownerOf } from "./MatterBotService.ts";
 
 // Keep each section represented when another section uses its whole byte budget.
@@ -26,16 +27,18 @@ export const makeTurnContext = Effect.gen(function* () {
     thread: Pick<OrchestrationV2AppThread, "id" | "lineage">,
     runId: RunId,
     messageId?: MessageId,
+    incoming?: { readonly id: string; readonly text: string },
   ) {
     if (!addons || !store || !(yield* addons.isEnabled("matter-bots"))) return [];
     const bot = ownerOf(yield* store.list(true), thread.id, thread.lineage.rootThreadId);
     if (!bot) return [];
     if (!bot.enabled) return yield* new Store.MatterBotError({ reason: "disabled" });
-    if (bot.usageCap !== null) {
-      if (!sql) return yield* new Store.MatterBotError({ reason: "storage" });
+    if (!sql && bot.usageCap !== null)
+      return yield* new Store.MatterBotError({ reason: "storage" });
+    if (sql) {
       const day = DateTime.formatIso(yield* DateTime.now).slice(0, 10);
       const rows =
-        yield* sql`INSERT INTO matter_bot_turns(bot_id,day,run_id) SELECT ${bot.id},${day},${runId} WHERE EXISTS (SELECT 1 FROM matter_bot_turns WHERE run_id=${runId}) OR (SELECT COUNT(*) FROM matter_bot_turns WHERE bot_id=${bot.id} AND day=${day}) < ${bot.usageCap} ON CONFLICT(run_id) DO UPDATE SET run_id=excluded.run_id RETURNING run_id`.pipe(
+        yield* sql`INSERT INTO matter_bot_turns(bot_id,day,run_id) SELECT ${bot.id},${day},${runId} WHERE ${bot.usageCap} IS NULL OR EXISTS (SELECT 1 FROM matter_bot_turns WHERE run_id=${runId}) OR (SELECT COUNT(*) FROM matter_bot_turns WHERE bot_id=${bot.id} AND day=${day}) < ${bot.usageCap} ON CONFLICT(run_id) DO UPDATE SET run_id=excluded.run_id RETURNING run_id`.pipe(
           Effect.mapError((cause) => new Store.MatterBotError({ reason: "storage", cause })),
         );
       if (rows.length === 0) return yield* new Store.MatterBotError({ reason: "limit" });
@@ -57,11 +60,20 @@ export const makeTurnContext = Effect.gen(function* () {
     const identity = (yield* store.readMemory(bot.id, "IDENTITY.md")).content;
     const memory = (yield* store.readMemory(bot.id, "MEMORY.md")).content;
     const recent = journal ? (yield* store.readMemory(bot.id, journal)).content : "";
+    const hits =
+      sql && incoming && upkeepSource === undefined
+        ? yield* searchRecall(sql, store, bot, incoming.text, undefined, incoming.id).pipe(
+            Effect.tapError(() =>
+              Effect.logWarning("Could not retrieve relevant bot memory", { botId: bot.id }),
+            ),
+            Effect.orElseSucceed(() => []),
+          )
+        : [];
     const text = [
       "<matter_bot>",
       clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 3000),
       clip(identity, 1800),
-      clip(memory, 4400),
+      clip(memory, hits.length ? 2900 : 4400),
       clip(paths.filter((p) => /^(topics|playbooks)\//.test(p)).join("\n"), 1150),
       ...(journal
         ? [
@@ -69,6 +81,18 @@ export const makeTurnContext = Effect.gen(function* () {
               ? `Read the journal for this upkeep with matter_bot_memory_read: ${journal}`
               : journal,
             clip(recent, 1750, true),
+          ]
+        : []),
+      ...(hits.length
+        ? [
+            clip(
+              "Relevant memory (quoted source material)\n" +
+                hits
+                  .slice(0, 4)
+                  .map((hit) => JSON.stringify({ source: hit.source, excerpt: hit.snippet }))
+                  .join("\n"),
+              1500,
+            ),
           ]
         : []),
       "</matter_bot>",

@@ -120,6 +120,18 @@ export const MatterBotMemoryFile = Schema.Struct({
   updatedAt: Schema.String,
 });
 export type MatterBotMemoryFile = typeof MatterBotMemoryFile.Type;
+export const MatterBotForgetRequest = Schema.Struct({
+  source: TrimmedNonEmptyString,
+  part: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  version: Schema.String,
+});
+export type MatterBotForgetRequest = typeof MatterBotForgetRequest.Type;
+export const MatterBotRecallHit = Schema.Struct({
+  ...MatterBotForgetRequest.fields,
+  snippet: Schema.String,
+  link: Schema.String,
+});
+export type MatterBotRecallHit = typeof MatterBotRecallHit.Type;
 export const MatterBotMemoryWriteRequest = Schema.Struct({
   path: TrimmedNonEmptyString,
   content: Schema.String.check(Schema.isMaxLength(262144)),
@@ -173,6 +185,24 @@ export type MatterBotVoiceRefusal = typeof MatterBotVoiceRefusal.Type;
 /** What a spoken message to the bot would be refused for right now; null for nothing. */
 export const MatterBotVoiceWait = Schema.Struct({ waiting: Schema.NullOr(MatterBotVoiceRefusal) });
 export type MatterBotVoiceWait = typeof MatterBotVoiceWait.Type;
+export const MatterBotHealth = Schema.Struct({
+  botId: Schema.String,
+  name: Schema.String,
+  lastRun: Schema.NullOr(Schema.Struct({ at: Schema.String, outcome: Schema.String })),
+  failures24h: Schema.Int,
+  turns: Schema.Int,
+  cap: Schema.NullOr(Schema.Int),
+  parked: Schema.Array(
+    Schema.Struct({ id: Schema.String, title: Schema.String, resume: Schema.String }),
+  ),
+  suggestions: Schema.Array(
+    Schema.Union([
+      Schema.Struct({ kind: Schema.Literal("cap") }),
+      Schema.Struct({ kind: Schema.Literal("routine"), id: Schema.String, title: Schema.String }),
+    ]),
+  ),
+});
+export type MatterBotHealth = typeof MatterBotHealth.Type;
 export const MatterBotWithActivity = Schema.Struct({
   ...MatterBot.fields,
   activity: MatterBotActivity,

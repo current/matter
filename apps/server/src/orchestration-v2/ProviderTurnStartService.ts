@@ -1232,7 +1232,7 @@ export const layer: Layer.Layer<
         return;
       }
       const contextResult = yield* Effect.result(
-        matterBotTurnContext(projection.thread, run.id, run.userMessageId),
+        matterBotTurnContext(projection.thread, run.id, run.userMessageId, providerMessage),
       );
       if (contextResult._tag === "Failure") {
         yield* settleStartFailure({
