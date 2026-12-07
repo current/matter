@@ -1,32 +1,13 @@
-import type { MatterBot, MatterBotRoomMessage } from "@t3tools/contracts";
+import {
+  matterBotRoomRecipients,
+  type MatterBot,
+  type MatterBotRoomMessage,
+} from "@t3tools/contracts";
 
 type Member = Pick<MatterBot, "id" | "handle" | "name">;
 
-const MENTION = /(^|[^\w@./-])@([a-z0-9]+(?:-[a-z0-9]+)*)/gi;
-const EVERYONE = new Set(["all", "everyone", "room"]);
-
-/** Member ids a text @mentions, in member order; `all` when it names the whole room. */
-function mentionsIn(text: string, members: readonly Member[]) {
-  const handles = new Set<string>();
-  let all = false;
-  for (const match of text.matchAll(MENTION)) {
-    const handle = match[2]!.toLowerCase();
-    if (EVERYONE.has(handle)) all = true;
-    else handles.add(handle);
-  }
-  return { all, ids: members.filter((m) => handles.has(m.handle)).map((m) => m.id) };
-}
-
-/**
- * The user's message reaches the members it mentions, or everyone when it mentions none, so
- * the bots decide who answers. A bot's message wakes only the members it mentions: a reply
- * that mentions nobody ends that branch of the conversation.
- */
-export function recipientsFor(speaker: string, text: string, members: readonly Member[]) {
-  const { all, ids } = mentionsIn(text, members);
-  if (speaker === "user") return all || ids.length === 0 ? members.map((m) => m.id) : ids;
-  return (all ? members.map((m) => m.id) : ids).filter((id) => id !== speaker);
-}
+/** Who a room message wakes; shared with the web composer's "To:" preview. */
+export const recipientsFor = matterBotRoomRecipients;
 
 /** A bot that has nothing to add answers `(pass)`, which the room does not post. */
 export function isPass(text: string) {

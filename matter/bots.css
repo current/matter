@@ -523,38 +523,16 @@ a.mbr-who:hover {
   padding: 0 24px 18px;
 }
 
-.mbr-composer,
-.mbr-paused {
+/* Paused, waiting and mention notices sit above the card as the chat composer's banner rows,
+   with Stop all in the same place in every state. */
+.mbr-composer {
   position: relative;
   max-width: var(--chat-content-max-width, 46rem);
   margin: 0 auto;
 }
 
-/* A paused room says what Continue and a new message each do, next to where the user types. */
-.mbr-paused {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  padding: 6px 6px 6px 12px;
-  border-radius: var(--mc-radius-card, 13px);
-  background: color-mix(in srgb, var(--mk-warning) 12%, transparent);
-}
-
-.mbr-paused-text {
-  min-width: 0;
-  flex: 1;
-  color: color-mix(in srgb, var(--mk-warning) 80%, var(--foreground));
-  font-size: 12.5px;
-  line-height: 1.4;
-}
-
-/* Amber words need the kit's darker ink on a light page. */
-:where(html:not(.dark)) .mbr-paused-text {
-  color: var(--mk-warning-ink);
-}
-
 .mbr-card {
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: 8px;
@@ -581,8 +559,33 @@ a.mbr-who:hover {
   resize: none;
 }
 
+/* The darker muted ink: the app's placeholder token is under 4.5:1 on the light card. */
 .mbr-card textarea::placeholder {
-  color: var(--color-placeholder, var(--mc-placeholder));
+  color: var(--color-muted-foreground, var(--muted-foreground));
+  opacity: 1;
+}
+
+/* Who a send reaches, as the room will route it. */
+.mbr-recipients {
+  max-width: 40%;
+  overflow: hidden;
+  align-self: center;
+  color: var(--color-muted-foreground, var(--muted-foreground));
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mbr-recipients[data-warning] {
+  color: var(--mk-warning-ink);
+}
+
+.dark .mbr-recipients[data-warning] {
+  color: var(--mk-warning);
+}
+
+.mbr-recipients[hidden] {
+  display: none;
 }
 
 .mbr-send {

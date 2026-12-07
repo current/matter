@@ -1,14 +1,25 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` and `mk-*` classes come from the fork stylesheets matter/bots.css and matter/kit.css, which load outside Tailwind. */
-import type {
-  MatterBotRoom,
-  MatterBotRoomDelivery,
-  MatterBotRoomDetail,
-  MatterBotRoomMessage,
-  MatterBotWithActivity,
+import {
+  matterBotRoomMentions,
+  matterBotRoomRecipients,
+  MessageId,
+  ThreadId,
+  type MatterBotRoom,
+  type MatterBotRoomDelivery,
+  type MatterBotRoomDetail,
+  type MatterBotRoomMessage,
+  type MatterBotWithActivity,
 } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { ArrowUpIcon, EllipsisIcon, PlayIcon, SquareIcon } from "lucide-react";
+import {
+  ArrowUpIcon,
+  AtSignIcon,
+  EllipsisIcon,
+  PauseIcon,
+  PlayIcon,
+  SquareIcon,
+} from "lucide-react";
 import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
@@ -21,8 +32,11 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../../ui/menu";
 import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { WorkspaceBreadcrumbText } from "../../WorkspaceBreadcrumb";
+import { usePrimaryEnvironmentId } from "../../../state/environments";
+import { ComposerBannerStack, type ComposerBannerStackItem } from "../../chat/ComposerBannerStack";
+import { requestMatterMessageReveal } from "../../chat/matterMessageReply.matter";
+import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { MatterBotRoomSettingsDialog } from "./MatterBotRoomSettings";
 import { bumpMatterBotRooms, matterBotRoomsApi, usePolled } from "./matterBotRoomsApi";
@@ -143,32 +157,33 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
   );
   const actions = detail ? (
     <div className="flex items-center gap-1.5">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <span
-              className="px-1 text-muted-foreground text-xs tabular-nums"
-              data-matter-room-budget=""
-            />
-          }
+      <Popover>
+        <PopoverTrigger
+          openOnHover
+          render={<Button size="xs" variant="ghost-muted" data-matter-room-budget="" />}
         >
-          {`${detail.room.used}/${detail.room.maxMessages}`}
-        </TooltipTrigger>
-        <TooltipPopup side="bottom">
-          {gt`Bot messages since your last message. The room pauses at ${{ max: detail.room.maxMessages }}.`}
-        </TooltipPopup>
-      </Tooltip>
-      {detail.room.inFlight > 0 && detail.room.state !== "paused" ? (
-        <Button
-          size="xs"
-          variant="outline"
-          onClick={() => void act("stop")}
-          data-matter-room-stop=""
-        >
-          <SquareIcon />
-          <T>Stop all</T>
-        </Button>
-      ) : null}
+          <T>Bot turns used</T>
+          <span className="text-foreground tabular-nums">{`${detail.room.used}/${detail.room.maxMessages}`}</span>
+        </PopoverTrigger>
+        <PopoverPopup side="bottom" align="end" className="max-w-76">
+          <div className="grid gap-2">
+            <p>
+              {gt`Each bot asked to answer uses a turn, even before it replies. Your next message or Continue starts the count again.`}
+            </p>
+            <p className="text-muted-foreground">
+              {gt`The room pauses at Replies per send (${{ replies: detail.room.maxMessages }}) or Rounds per send (${{ rounds: detail.room.maxRounds }}).`}
+            </p>
+            <Button
+              size="xs"
+              variant="outline"
+              className="justify-self-start"
+              onClick={() => setSettingsOpen(true)}
+            >
+              <T>Change limits…</T>
+            </Button>
+          </div>
+        </PopoverPopup>
+      </Popover>
       <Menu>
         <MenuTrigger
           render={<Button size="icon-xs" variant="ghost" aria-label={gt`Room options`} />}
@@ -212,6 +227,9 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
             config={config}
             room={detail.room}
             held={uniqueBots(detail.deliveries.filter((d) => d.state === "held"))}
+            answering={uniqueBots(
+              detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched"),
+            )}
             allBots={bots.data ?? []}
             onAct={(action) => void act(action)}
             members={members}
@@ -259,6 +277,16 @@ function RoomTranscript({
     (d) => d.state === "interrupted" || d.state === "failed",
   );
   const botFor = (id: string) => allBots.find((b) => b.id === id);
+  const environmentId = usePrimaryEnvironmentId();
+  // The bot's chat scrolls to the room's message that started the turn (its id is the delivery's command id).
+  const revealTurn = (delivery: MatterBotRoomDelivery) => {
+    if (!environmentId || !delivery.threadId) return;
+    requestMatterMessageReveal({
+      environmentId,
+      threadId: ThreadId.make(delivery.threadId),
+      messageId: MessageId.make(`matter-room:${delivery.id}`),
+    });
+  };
   const last = messages.at(-1)?.id ?? "";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the newest message in view while the reader is at the bottom
   useLayoutEffect(() => {
@@ -298,11 +326,12 @@ function RoomTranscript({
           const grouped =
             previous?.speaker === message.speaker &&
             Date.parse(message.createdAt) - Date.parse(previous.createdAt) < 5 * 60_000;
-          const missed = uniqueBots(unanswered.filter((d) => d.messageId === message.id));
+          const missed = unanswered.filter((d) => d.messageId === message.id);
           return (
             <Fragment key={message.id}>
               {message.speaker === "user" ? (
                 <li className="mbr-msg" data-user="" data-grouped={grouped || undefined}>
+                  <span className="sr-only">{gt`You`}</span>
                   <div className="mbr-bubble">
                     <ChatMarkdown text={message.text} cwd={undefined} />
                   </div>
@@ -320,13 +349,19 @@ function RoomTranscript({
                   allBots={allBots}
                 />
               )}
-              {missed.map((botId) => {
-                const bot = botFor(botId);
+              {missed.map((delivery) => {
+                const bot = botFor(delivery.botId);
                 return bot ? (
-                  <li key={`missed:${botId}`} className="mbr-note" data-missed="">
+                  <li key={`missed:${delivery.id}`} className="mbr-note" data-missed="">
                     {gt`${{ name: bot.name }} didn't answer.`}{" "}
-                    <Link to="/bots/matter/$botId" params={{ botId: bot.id }}>
-                      <T>Open chat</T>
+                    <Link
+                      to="/bots/matter/$botId"
+                      params={{ botId: bot.id }}
+                      onClick={() => revealTurn(delivery)}
+                    >
+                      {delivery.threadId
+                        ? gt`View ${{ name: bot.name }}'s turn`
+                        : gt`Open ${{ name: bot.name }}'s chat`}
                     </Link>
                   </li>
                 ) : null;
@@ -385,6 +420,7 @@ function BotMessage({
         ) : null}
       </span>
       <div className="mbr-body">
+        {grouped ? <span className="sr-only">{bot?.name ?? gt`Former member`}</span> : null}
         {grouped ? null : (
           <div className="mbr-meta">
             {bot ? (
@@ -428,10 +464,18 @@ function handlesOf(ids: readonly string[], bots: readonly Bot[]) {
 
 const MENTION_AT_CARET = /(?:^|\s)@([a-z0-9-]*)$/i;
 
+function namesOf(ids: readonly string[], bots: readonly Bot[]) {
+  return ids
+    .map((id) => bots.find((b) => b.id === id)?.name)
+    .filter((name): name is string => name !== undefined)
+    .join(", ");
+}
+
 function RoomComposer({
   config,
   room,
   held,
+  answering,
   allBots,
   onAct,
   members,
@@ -440,6 +484,7 @@ function RoomComposer({
   config: MatterApiConfig;
   room: MatterBotRoom;
   held: readonly string[];
+  answering: readonly string[];
   allBots: Bot[];
   onAct: (action: "continue" | "stop") => void;
   members: Bot[];
@@ -451,6 +496,8 @@ function RoomComposer({
   const [sending, setSending] = useState(false);
   const [caret, setCaret] = useState(0);
   const [highlight, setHighlight] = useState(0);
+  /** The text a send was held back for because it mentions no member; sending it again goes. */
+  const [warnedFor, setWarnedFor] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const query = MENTION_AT_CARET.exec(text.slice(0, caret))?.[1]?.toLowerCase();
   const options =
@@ -460,6 +507,10 @@ function RoomComposer({
           ...members.map((m) => ({ id: m.id, handle: m.handle, label: m.name, bot: m })),
           { id: "all", handle: "all", label: gt`Everyone`, bot: null },
         ].filter((o) => o.handle.startsWith(query) || o.label.toLowerCase().startsWith(query));
+  const body = text.trim();
+  const recipients = matterBotRoomRecipients("user", body, members);
+  const { unknown } = matterBotRoomMentions(body, members);
+  const warned = unknown.length > 0 && warnedFor === body;
   const complete = (handle: string) => {
     const before = text.slice(0, caret).replace(/@([a-z0-9-]*)$/i, `@${handle} `);
     const next = before + text.slice(caret);
@@ -470,9 +521,12 @@ function RoomComposer({
       input.current?.focus();
     });
   };
-  const send = async () => {
-    const body = text.trim();
+  const send = async (confirmed = false) => {
     if (sending || body === "") return;
+    if (unknown.length > 0 && !confirmed && warnedFor !== body) {
+      setWarnedFor(body);
+      return;
+    }
     setSending(true);
     const sent = await matterBotRoomsApi.send(config, room.id, body, randomUUID()).then(
       (message) => message,
@@ -488,6 +542,7 @@ function RoomComposer({
     setSending(false);
     if (sent) {
       setText("");
+      setWarnedFor(null);
       onSent(sent);
     }
     input.current?.focus();
@@ -516,78 +571,113 @@ function RoomComposer({
       void send();
     }
   };
-  const canSend = !sending && text.trim() !== "";
+  const canSend = !sending && body !== "";
   const active = options.length > 0 ? Math.min(highlight, options.length - 1) : -1;
   const paused = room.state === "paused";
-  return (
-    <div className="mbr-composer-wrap">
-      {paused ? (
-        <div className="mbr-paused" role="status" data-matter-room-paused="">
-          <span className="mbr-paused-text">
-            {held.length > 0
-              ? gt`Paused at the room's limit. Continue lets ${{ names: handlesOf(held, allBots) }} answer; a new message replaces their turn.`
-              : gt`Paused at the room's limit.`}
-          </span>
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={() => onAct("stop")}
-            data-matter-room-stop=""
-          >
-            <SquareIcon />
-            <T>Stop all</T>
-          </Button>
+  const stopAll = (
+    <Button size="xs" variant="ghost" onClick={() => onAct("stop")} data-matter-room-stop="">
+      <SquareIcon />
+      <T>Stop all</T>
+    </Button>
+  );
+  const notices: ComposerBannerStackItem[] = [];
+  if (warned) {
+    notices.push({
+      id: "mention",
+      variant: "warning",
+      icon: <AtSignIcon />,
+      title: gt`No member is called ${{ handles: unknown.map((h) => `@${h}`).join(", ") }}`,
+      description: gt`Press Enter again to send it to everyone, or fix the handle.`,
+      actions: (
+        <Button size="xs" variant="ghost" onClick={() => void send(true)}>
+          <T>Send to everyone</T>
+        </Button>
+      ),
+    });
+  }
+  if (paused) {
+    // A message cap leaves the count at its limit; below it, only the round cap holds replies.
+    const byReplies = room.used >= room.maxMessages;
+    notices.push({
+      id: "room",
+      variant: "warning",
+      icon: <PauseIcon />,
+      title: byReplies
+        ? gt`Paused at Replies per send (${{ max: room.maxMessages }})`
+        : gt`Paused at Rounds per send (${{ max: room.maxRounds }})`,
+      description:
+        held.length > 0
+          ? gt`Continue lets ${{ names: handlesOf(held, allBots) }} answer.`
+          : undefined,
+      actions: (
+        <>
           <Button size="xs" onClick={() => onAct("continue")} data-matter-room-continue="">
             <PlayIcon />
             <T>Continue</T>
           </Button>
-        </div>
-      ) : null}
+          {stopAll}
+        </>
+      ),
+    });
+  } else if (answering.length > 0) {
+    notices.push({
+      id: "room",
+      variant: "info",
+      icon: <Spinner className="size-3" />,
+      title: gt`Waiting for ${{ names: namesOf(answering, allBots) }}`,
+      actions: stopAll,
+    });
+  }
+  return (
+    <div className="mbr-composer-wrap">
       <form
         className="mbr-composer"
+        data-matter-composer=""
         onSubmit={(event) => {
           event.preventDefault();
           void send();
         }}
       >
-        {options.length > 0 ? (
-          <ul id={listId} className="mbr-mentions mk-pop" role="listbox" aria-label={gt`Mention`}>
-            {options.map((option, index) => (
-              <li
-                key={option.id}
-                id={`${listId}-${option.id}`}
-                role="option"
-                aria-selected={index === active}
-                className="mk-row"
-                data-selected={index === active || undefined}
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  complete(option.handle);
-                }}
-              >
-                {option.bot ? (
-                  <MatterBotAvatar
-                    avatar={option.bot.avatar}
-                    identity={option.bot.id}
-                    size={16}
-                    still
-                  />
-                ) : (
-                  <MatterBotRoomFaces bots={members} size={14} still />
-                )}
-                <span>{option.label}</span>
-                <span className="text-muted-foreground">{`@${option.handle}`}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <ComposerBannerStack items={notices} />
         <div className="mbr-card">
+          {options.length > 0 ? (
+            <ul id={listId} className="mbr-mentions mk-pop" role="listbox" aria-label={gt`Mention`}>
+              {options.map((option, index) => (
+                <li
+                  key={option.id}
+                  id={`${listId}-${option.id}`}
+                  role="option"
+                  aria-selected={index === active}
+                  className="mk-row"
+                  data-selected={index === active || undefined}
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    complete(option.handle);
+                  }}
+                >
+                  {option.bot ? (
+                    <MatterBotAvatar
+                      avatar={option.bot.avatar}
+                      identity={option.bot.id}
+                      size={16}
+                      still
+                    />
+                  ) : (
+                    <MatterBotRoomFaces bots={members} size={14} still />
+                  )}
+                  <span>{option.label}</span>
+                  <span className="text-muted-foreground">{`@${option.handle}`}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <textarea
             ref={input}
             value={text}
             rows={1}
             autoFocus
             aria-label={gt`Message the room`}
+            aria-describedby={`${listId}-to`}
             aria-autocomplete="list"
             aria-haspopup="listbox"
             aria-controls={active >= 0 ? listId : undefined}
@@ -607,6 +697,16 @@ function RoomComposer({
             onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
             onKeyDown={onKeyDown}
           />
+          <span
+            id={`${listId}-to`}
+            className="mbr-recipients"
+            data-warning={unknown.length > 0 || undefined}
+            hidden={body === ""}
+          >
+            {recipients.length >= members.length
+              ? gt`To: everyone`
+              : gt`To: ${{ names: namesOf(recipients, members) }}`}
+          </span>
           <button
             type="submit"
             className="mbr-send"

@@ -343,8 +343,7 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       WHERE room_id=${id} AND seq>${after} ORDER BY seq`.pipe(Effect.mapError(storage));
     const deliveries = yield* sql<DeliveryRow>`SELECT * FROM matter_bot_room_deliveries
       WHERE room_id=${id} AND (state IN ${sql.in(UNSETTLED)} OR (state IN ('interrupted','failed')
-        AND message_id IN (SELECT id FROM matter_bot_room_messages WHERE room_id=${id} AND seq >=
-          (SELECT COALESCE(MAX(seq),0) FROM matter_bot_room_messages WHERE room_id=${id} AND speaker='user'))))
+        AND message_id IN (SELECT id FROM matter_bot_room_messages WHERE room_id=${id} AND seq>${after})))
       ORDER BY created_at, id`.pipe(Effect.mapError(storage));
     return {
       room,
@@ -590,7 +589,10 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     );
     return { room, messages: rows.map(toMessage) };
   });
-  /** A member posts on its own: it answers its waiting delivery here, if it has one. */
+  /**
+   * A member posts on its own: it answers its waiting delivery here, if it has one, or else
+   * the latest turn it didn't finish, so a missed reply that comes later is shown as answered.
+   */
   const post = Effect.fn("MatterBotRooms.post")(function* (
     id: string,
     botId: string,
@@ -603,7 +605,8 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
           if (!parseIds(room.member_ids).includes(botId))
             return yield* new MatterBotError({ reason: "forbidden" });
           const [delivery] = yield* sql<DeliveryRow>`SELECT * FROM matter_bot_room_deliveries
-            WHERE room_id=${id} AND bot_id=${botId} AND state='dispatched' ORDER BY created_at DESC LIMIT 1`;
+            WHERE room_id=${id} AND bot_id=${botId} AND state IN ('dispatched','interrupted')
+            ORDER BY state='dispatched' DESC, created_at DESC LIMIT 1`;
           return yield* speak({
             room,
             botId,
