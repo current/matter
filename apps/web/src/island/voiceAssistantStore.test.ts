@@ -1145,6 +1145,11 @@ describe("voice barge-in guard", () => {
     expect(echoRemainder("the read me file stop", speaking)).toBe("");
     expect(echoRemainder("the read me file, run them again", speaking)).toBe("run them again");
     expect(echoRemainder("wait", "please wait here")).toBe("wait");
+    // Punctuation with no space splits words as well as a space does.
+    expect(withoutEcho("the read me file—wait", speaking)).toBe("wait");
+    expect(echoRemainder("the read me file—wait", speaking)).toBe("");
+    expect(confirmsSpokenInterruption("the read me file—wait", speaking)).toBe(true);
+    expect(withoutEcho("Run them again? The read me file.", speaking)).toBe("Run them again?");
   });
 
   it("rejects short transients but accepts sustained speech in captured audio", () => {

@@ -596,9 +596,14 @@ export function beginBotTalkHostRead(
     if (read < follow.applied && !(refused && wait !== null)) return;
     if (wait?.error === "request_unknown") return;
     follow.applied = Math.max(follow.applied, read);
-    if (wait === null) hostSaysWaiting.delete(key);
-    else hostSaysWaiting.add(key);
+    // The host's all clear lets go of the refused request too, held as a card here or not.
+    const said = hostSaysWaiting.has(key);
+    if (wait === null) {
+      hostSaysWaiting.delete(key);
+      refusedFor.delete(key);
+    } else hostSaysWaiting.add(key);
     setHostWait(ref, wait, refused);
+    if (said !== hostSaysWaiting.has(key)) for (const listener of hostWaitListeners) listener();
   };
 }
 

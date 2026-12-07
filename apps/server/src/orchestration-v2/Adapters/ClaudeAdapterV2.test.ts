@@ -426,6 +426,42 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
     assert.isUndefined(options.extraArgs?.["dangerously-skip-permissions"]);
   });
 
+  it("keeps an unattended turn supervised whatever the launch arguments say", () => {
+    const queryPolicy = ClaudeAdapterV2.claudeRuntimeQueryPolicyForRuntimePolicy(
+      ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        cwd: "/workspace",
+        unattended: true,
+      }),
+    );
+    assert.equal(queryPolicy.ignoreLaunchPermissions, true);
+    for (const launchArgs of ["--permission-mode acceptEdits", "--dangerously-skip-permissions"]) {
+      const options = ClaudeAdapterV2.makeClaudeQueryOptions({
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        nativeThreadId: "native-unattended",
+        resume: false,
+        cwd: "/workspace",
+        permissionMode: queryPolicy.permissionMode,
+        ignoreLaunchPermissions: true,
+        settings: { ...AUTO_COMPACT_CLAUDE_SETTINGS, launchArgs },
+      });
+      assert.equal(options.permissionMode, "default");
+    }
+    // Its own process: a supervised chat's live one, opened with the launch mode, isn't reused.
+    const supervised = ClaudeAdapterV2.claudeRuntimeQueryPolicyForRuntimePolicy(
+      ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        cwd: "/workspace",
+      }),
+    );
+    assert.notEqual(
+      ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(queryPolicy, {}),
+      ClaudeAdapterV2.claudeEffectiveQueryPolicyKey(supervised, {}),
+    );
+  });
+
   it("passes the thread's other folders and every --add-dir and --plugin-dir launch directory to Claude", () => {
     const options = ClaudeAdapterV2.makeClaudeQueryOptions({
       modelSelection: CLAUDE_TEST_MODEL_SELECTION,

@@ -1127,18 +1127,29 @@ const spokenWords = (text: string) =>
  */
 export function withoutEcho(text: string, speaking: string): string {
   const said = ` ${spokenWords(speaking).join(" ")} `;
-  const tokens = text
-    .trim()
-    .split(/\s+/)
-    .filter((token) => spokenWords(token).length > 0);
+  const trimmed = text.trim();
+  // Words by their place in the text, so punctuation between two ("file—wait") splits them too.
+  const words = [...trimmed.matchAll(/[\p{L}\p{N}']+/gu)];
   const heard = (from: number, to: number) =>
-    said.includes(` ${tokens.slice(from, to).flatMap(spokenWords).join(" ")} `);
+    said.includes(
+      ` ${words
+        .slice(from, to)
+        .flatMap((word) => spokenWords(word[0]))
+        .join(" ")} `,
+    );
   let start = 0;
-  for (let end = 2; end <= tokens.length && heard(0, end); end++) start = end;
-  let stop = tokens.length;
-  for (let from = tokens.length - 2; from >= start && heard(from, tokens.length); from--)
-    stop = from;
-  return start === 0 && stop === tokens.length ? text.trim() : tokens.slice(start, stop).join(" ");
+  for (let end = 2; end <= words.length && heard(0, end); end++) start = end;
+  let stop = words.length;
+  for (let from = words.length - 2; from >= start && heard(from, words.length); from--) stop = from;
+  if (start === 0 && stop === words.length) return trimmed;
+  if (start >= stop) return "";
+  const last = words[stop - 1]!;
+  const after = last.index + last[0].length;
+  const end =
+    stop === words.length
+      ? trimmed.length
+      : after + (/^[^\p{L}\p{N}\s']*/u.exec(trimmed.slice(after))?.[0].length ?? 0);
+  return trimmed.slice(words[start]!.index, end);
 }
 
 /**

@@ -3428,6 +3428,38 @@ it.effect("a cancelled task whose stop on the box is still owed counts until the
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+it.effect("a follow-up queued behind a task still open on the box is a task of its own", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const a = yield* makeLaptop(database, offers);
+      yield* a.remote.start();
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedParent(a);
+      const delegated = yield* delegateToBox(a);
+      const queued = yield* a.call("t3_thread_send", {
+        environmentId: box.environmentId,
+        threadId: delegated.remoteChild.threadId,
+        message: "Then the flaky suite.",
+        mode: "queue",
+      });
+      const sent = queued.structuredContent as { taskId?: NodeId; runId: RunId };
+      expect(sent.taskId).toBeDefined();
+      expect(sent.taskId).not.toBe(delegated.taskId);
+      const { subagents } = yield* a.threads.getThreadRecords(parentThreadId, ["subagents"]);
+      expect(subagents.find((task) => task.id === sent.taskId)?.remoteChild).toMatchObject({
+        threadId: delegated.remoteChild.threadId,
+        runId: sent.runId,
+      });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
 it.effect("a follow-up sent while its task runs, which finishes meanwhile, is a new task", () =>
   Effect.scoped(
     Effect.gen(function* () {
