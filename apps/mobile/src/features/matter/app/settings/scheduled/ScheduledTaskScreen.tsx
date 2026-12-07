@@ -665,6 +665,161 @@ function TaskForm(props: {
           : gt`Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.`;
   const intervalInvalid = !(parseIntervalMinutes(draft.schedule.intervalMinutes) >= 1);
 
+  // How and when the task starts. A bot routine leads with it, right under its prompt, as the
+  // Mac's routine editor does; a scheduled task keeps it last.
+  const starts = (
+    <>
+      {isBotRoutine ? (
+        <MatterRoutineTriggerSections
+          task={tasks.data ? (live ?? draft.task) : draft.task}
+          draft={props.trigger}
+          onChange={props.setTrigger}
+          onKind={setTriggerKind}
+          intervalMinutes={draft.schedule.intervalMinutes}
+          onIntervalChange={(intervalMinutes) =>
+            setSchedule((current) => ({ ...current, intervalMinutes }))
+          }
+          error={triggerKind === "schedule" ? null : errors.trigger}
+          disabled={saving}
+        />
+      ) : null}
+
+      {triggerKind === "schedule" ? (
+        <MSection
+          header={gt({ context: "noun, section heading" })`Schedule`}
+          footer={
+            <Footer error={errors.schedule}>
+              {draft.schedule.mode === "fixed_time"
+                ? gt`Times use the machine's time zone, which may differ from your phone's.`
+                : draft.schedule.mode === "interval"
+                  ? intervalInvalid
+                    ? null
+                    : draft.task?.schedule.type === "interval" &&
+                        draft.task.schedule.everyMs < 60_000
+                      ? gt`This task previously ran more than once per minute. Saving requires an interval of at least 1 minute.`
+                      : null
+                  : draft.schedule.mode === "webhook"
+                    ? gt`Runs each time the machine receives a request at the task's URL.`
+                    : null}
+            </Footer>
+          }
+        >
+          <MSegmentedRow
+            choices={[
+              { value: "fixed_time" as const, label: gt`At a Time` },
+              // Older servers reject one-time schedules on save.
+              ...(offersOnce || draft.schedule.mode === "once"
+                ? [
+                    {
+                      value: "once" as const,
+                      label: gt({ context: "one-time schedule option" })`Once`,
+                    },
+                  ]
+                : []),
+              { value: "interval" as const, label: gt`Interval` },
+              ...(webhookDenial === undefined || draft.schedule.mode === "webhook"
+                ? [{ value: "webhook" as const, label: gt`Webhook` }]
+                : []),
+            ]}
+            selected={draft.schedule.mode}
+            disabled={saving}
+            onSelect={(mode) =>
+              setDraft((current) => ({
+                ...current,
+                prompt:
+                  mode === "webhook" && !current.prompt.trim()
+                    ? DEFAULT_WEBHOOK_PROMPT
+                    : current.prompt,
+                schedule: {
+                  ...current.schedule,
+                  mode,
+                  runAt:
+                    mode === "once" && !current.schedule.runAt
+                      ? new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000).toISOString()
+                      : current.schedule.runAt,
+                },
+              }))
+            }
+          />
+          {draft.schedule.mode === "fixed_time" ? (
+            <DateRow
+              title={gt({ context: "time of day" })`Time`}
+              value={timeOfDayDate(draft.schedule.timeOfDay)}
+              components={["hourAndMinute"]}
+              trailing={timeZone}
+              disabled={saving}
+              onChange={(date) =>
+                setSchedule((current) => ({ ...current, timeOfDay: timeOfDayFromDate(date) }))
+              }
+            />
+          ) : null}
+          {draft.schedule.mode === "fixed_time" ? (
+            <RepeatRow
+              weekdays={draft.schedule.weekdays}
+              disabled={saving}
+              onChange={(weekdays) => setSchedule((current) => ({ ...current, weekdays }))}
+            />
+          ) : null}
+          {draft.schedule.mode === "once" ? (
+            <DateRow
+              title={gt`Runs At`}
+              value={runAtDate(draft.schedule.runAt)}
+              components={["date", "hourAndMinute"]}
+              disabled={saving}
+              onChange={(date) =>
+                setSchedule((current) => ({ ...current, runAt: date.toISOString() }))
+              }
+            />
+          ) : null}
+          {draft.schedule.mode === "interval" ? (
+            <FieldRow
+              title={gt`Minutes Between Runs`}
+              value={draft.schedule.intervalMinutes}
+              keyboardType="decimal-pad"
+              disabled={saving}
+              invalid={intervalInvalid}
+              onChangeText={(intervalMinutes) =>
+                setSchedule((current) => ({ ...current, intervalMinutes }))
+              }
+            />
+          ) : null}
+          {draft.schedule.mode === "interval" && intervalInvalid ? (
+            <MNoteRow symbol="exclamationmark.triangle.fill" tone="red">
+              {gt`Intervals must be at least 1 minute. Update this interval before saving.`}
+            </MNoteRow>
+          ) : null}
+          {draft.schedule.mode === "webhook" && webhookDenial !== undefined && draft.enabled ? (
+            <MNoteRow symbol="lock.fill" tone="orange">
+              {gt`${{ reason: webhookDenial }} Switch the task to a timer, or turn it off, to save it.`}
+            </MNoteRow>
+          ) : null}
+        </MSection>
+      ) : null}
+
+      {triggerKind === "schedule" && draft.schedule.mode === "webhook" ? (
+        <WebhookSections
+          environmentId={environmentId}
+          // Use the live row for rotated URLs; hide the URL once a loaded list no longer contains the task.
+          task={tasks.data ? (liveTask(draft.task?.id) ?? null) : draft.task}
+          schedule={draft.schedule}
+          disabled={saving}
+          rotateDisabled={!canOperate || saving || environmentUnavailable}
+          errors={errors}
+          onChange={setSchedule}
+        />
+      ) : null}
+      {isBotRoutine && triggerKind === "schedule" && draft.schedule.mode === "webhook" ? (
+        <MatterWebhookOptionsSection
+          draft={props.trigger}
+          onChange={props.setTrigger}
+          hasStoredBearer={storedBearer}
+          error={errors.trigger}
+          disabled={saving}
+        />
+      ) : null}
+    </>
+  );
+
   return (
     <MGroupedScreen keyboard>
       <View
@@ -709,6 +864,8 @@ function TaskForm(props: {
             onValueChange={(enabled) => setDraft((current) => ({ ...current, enabled }))}
           />
         </MSection>
+
+        {isBotRoutine ? starts : null}
 
         <MSection
           footer={
@@ -835,154 +992,7 @@ function TaskForm(props: {
           ) : null}
         </MSection>
 
-        {isBotRoutine ? (
-          <MatterRoutineTriggerSections
-            task={tasks.data ? (live ?? draft.task) : draft.task}
-            draft={props.trigger}
-            onChange={props.setTrigger}
-            onKind={setTriggerKind}
-            intervalMinutes={draft.schedule.intervalMinutes}
-            onIntervalChange={(intervalMinutes) =>
-              setSchedule((current) => ({ ...current, intervalMinutes }))
-            }
-            error={triggerKind === "schedule" ? null : errors.trigger}
-            disabled={saving}
-          />
-        ) : null}
-
-        {triggerKind === "schedule" ? (
-          <MSection
-            header={gt({ context: "noun, section heading" })`Schedule`}
-            footer={
-              <Footer error={errors.schedule}>
-                {draft.schedule.mode === "fixed_time"
-                  ? gt`Times use the machine's time zone, which may differ from your phone's.`
-                  : draft.schedule.mode === "interval"
-                    ? intervalInvalid
-                      ? null
-                      : draft.task?.schedule.type === "interval" &&
-                          draft.task.schedule.everyMs < 60_000
-                        ? gt`This task previously ran more than once per minute. Saving requires an interval of at least 1 minute.`
-                        : null
-                    : draft.schedule.mode === "webhook"
-                      ? gt`Runs each time the machine receives a request at the task's URL.`
-                      : null}
-              </Footer>
-            }
-          >
-            <MSegmentedRow
-              choices={[
-                { value: "fixed_time" as const, label: gt`At a Time` },
-                // Older servers reject one-time schedules on save.
-                ...(offersOnce || draft.schedule.mode === "once"
-                  ? [
-                      {
-                        value: "once" as const,
-                        label: gt({ context: "one-time schedule option" })`Once`,
-                      },
-                    ]
-                  : []),
-                { value: "interval" as const, label: gt`Interval` },
-                ...(webhookDenial === undefined || draft.schedule.mode === "webhook"
-                  ? [{ value: "webhook" as const, label: gt`Webhook` }]
-                  : []),
-              ]}
-              selected={draft.schedule.mode}
-              disabled={saving}
-              onSelect={(mode) =>
-                setDraft((current) => ({
-                  ...current,
-                  prompt:
-                    mode === "webhook" && !current.prompt.trim()
-                      ? DEFAULT_WEBHOOK_PROMPT
-                      : current.prompt,
-                  schedule: {
-                    ...current.schedule,
-                    mode,
-                    runAt:
-                      mode === "once" && !current.schedule.runAt
-                        ? new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000).toISOString()
-                        : current.schedule.runAt,
-                  },
-                }))
-              }
-            />
-            {draft.schedule.mode === "fixed_time" ? (
-              <DateRow
-                title={gt({ context: "time of day" })`Time`}
-                value={timeOfDayDate(draft.schedule.timeOfDay)}
-                components={["hourAndMinute"]}
-                trailing={timeZone}
-                disabled={saving}
-                onChange={(date) =>
-                  setSchedule((current) => ({ ...current, timeOfDay: timeOfDayFromDate(date) }))
-                }
-              />
-            ) : null}
-            {draft.schedule.mode === "fixed_time" ? (
-              <RepeatRow
-                weekdays={draft.schedule.weekdays}
-                disabled={saving}
-                onChange={(weekdays) => setSchedule((current) => ({ ...current, weekdays }))}
-              />
-            ) : null}
-            {draft.schedule.mode === "once" ? (
-              <DateRow
-                title={gt`Runs At`}
-                value={runAtDate(draft.schedule.runAt)}
-                components={["date", "hourAndMinute"]}
-                disabled={saving}
-                onChange={(date) =>
-                  setSchedule((current) => ({ ...current, runAt: date.toISOString() }))
-                }
-              />
-            ) : null}
-            {draft.schedule.mode === "interval" ? (
-              <FieldRow
-                title={gt`Minutes Between Runs`}
-                value={draft.schedule.intervalMinutes}
-                keyboardType="decimal-pad"
-                disabled={saving}
-                invalid={intervalInvalid}
-                onChangeText={(intervalMinutes) =>
-                  setSchedule((current) => ({ ...current, intervalMinutes }))
-                }
-              />
-            ) : null}
-            {draft.schedule.mode === "interval" && intervalInvalid ? (
-              <MNoteRow symbol="exclamationmark.triangle.fill" tone="red">
-                {gt`Intervals must be at least 1 minute. Update this interval before saving.`}
-              </MNoteRow>
-            ) : null}
-            {draft.schedule.mode === "webhook" && webhookDenial !== undefined && draft.enabled ? (
-              <MNoteRow symbol="lock.fill" tone="orange">
-                {gt`${{ reason: webhookDenial }} Switch the task to a timer, or turn it off, to save it.`}
-              </MNoteRow>
-            ) : null}
-          </MSection>
-        ) : null}
-
-        {triggerKind === "schedule" && draft.schedule.mode === "webhook" ? (
-          <WebhookSections
-            environmentId={environmentId}
-            // Use the live row for rotated URLs; hide the URL once a loaded list no longer contains the task.
-            task={tasks.data ? (liveTask(draft.task?.id) ?? null) : draft.task}
-            schedule={draft.schedule}
-            disabled={saving}
-            rotateDisabled={!canOperate || saving || environmentUnavailable}
-            errors={errors}
-            onChange={setSchedule}
-          />
-        ) : null}
-        {isBotRoutine && triggerKind === "schedule" && draft.schedule.mode === "webhook" ? (
-          <MatterWebhookOptionsSection
-            draft={props.trigger}
-            onChange={props.setTrigger}
-            hasStoredBearer={storedBearer}
-            error={errors.trigger}
-            disabled={saving}
-          />
-        ) : null}
+        {isBotRoutine ? null : starts}
       </View>
     </MGroupedScreen>
   );

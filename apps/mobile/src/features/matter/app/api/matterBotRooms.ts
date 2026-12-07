@@ -145,12 +145,21 @@ export const matterBotRoomsActions = {
     replaceRoom(environmentId, room);
     return room;
   },
-  /** `clientNonce` makes a resend of the same message safe; keep it until the send succeeds. */
-  send: (environmentId: EnvironmentId, id: string, text: string, clientNonce: string) =>
+  /**
+   * `clientNonce` makes a resend of the same message safe; keep it until the send succeeds.
+   * `recipientIds` is who the composer showed; the machine refuses (409) a send that differs.
+   */
+  send: (
+    environmentId: EnvironmentId,
+    id: string,
+    text: string,
+    recipientIds: ReadonlyArray<string>,
+    clientNonce: string,
+  ) =>
     matterBotsRequest<{ message: MatterBotRoomMessage }>(environmentId, {
       method: "POST",
       path: roomPath(id, "/messages"),
-      body: { text, clientNonce },
+      body: { text, clientNonce, recipientIds },
     }).then((reply) => reply.message),
   continue: (environmentId: EnvironmentId, id: string) =>
     matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {

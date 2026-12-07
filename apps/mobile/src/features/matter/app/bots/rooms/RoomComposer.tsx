@@ -21,7 +21,14 @@ import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../../ui/tokens";
 import { RoomFaces } from "./RoomFaces";
-import { completeMention, mentionOptions, mentionQuery } from "./roomText";
+import {
+  completeMention,
+  mentionOptions,
+  mentionQuery,
+  nearestMember,
+  replaceMention,
+  roomDraftRouting,
+} from "./roomText";
 
 const RADIUS = 22;
 const SEND = 32;
@@ -30,14 +37,21 @@ const LINE = 32;
 const MAX_INPUT = 140;
 
 /**
- * The room's field, on the composer's glass card: a message to everyone, or @handle for one bot,
- * with the members offered above it as the handle is typed. Return sends nothing; Send does.
+ * The room's field. Its first line names who the draft reaches, by the server's own rule. An
+ * @handle that matches nobody would reach everyone, so Send waits until it is fixed, removed, or
+ * sent on purpose from the note above the card. Return sends nothing; Send does.
  */
 export function RoomComposer(props: {
+  /** The room's members still on the machine, paused ones included. */
   readonly members: ReadonlyArray<MatterBotWithActivity>;
+  /** Members the machine no longer lists. */
+  readonly retired: number;
+  /** False until the bots are read: who a send reaches isn't known before that. */
+  readonly ready: boolean;
   readonly stopped: boolean;
   readonly sending: boolean;
-  readonly onSend: (text: string) => Promise<boolean>;
+  /** Sends the text to the bots the card named; the machine refuses it if they changed. */
+  readonly onSend: (text: string, recipientIds: ReadonlyArray<string>) => Promise<boolean>;
   readonly onLayout: (event: LayoutChangeEvent) => void;
 }) {
   const gt = useGT();
@@ -51,8 +65,45 @@ export function RoomComposer(props: {
   const [selection, setSelection] = useState<{ start: number; end: number } | undefined>();
   // The field's height follows its text, so it shrinks back to one line once a message is sent.
   const [contentHeight, setContentHeight] = useState(LINE);
-  const options = mentionOptions(mentionQuery(text, caret), props.members, gt`Everyone`);
-  const ready = !props.sending && text.trim().length > 0;
+  const body = text.trim();
+  const routing = roomDraftRouting(body, props.members, props.retired);
+  const { active, paused, unknown, nobody } = routing;
+  const options = nobody ? [] : mentionOptions(mentionQuery(text, caret), active, gt`Everyone`);
+  const names = routing.recipients.map((bot) => bot.name).join(", ");
+  const skipped = [
+    paused.length > 0 ? gt`Paused: ${{ names: paused.map((bot) => bot.name).join(", ") }}` : null,
+    props.retired > 0 ? gt`Retired: ${{ count: props.retired }}` : null,
+  ]
+    .filter((note) => note !== null)
+    .join(" · ");
+  const to = nobody
+    ? props.retired === 0
+      ? gt`No one to send to: every bot is paused`
+      : paused.length === 0
+        ? gt`No one to send to: every bot was retired`
+        : gt`No one to send to: every bot is paused or retired`
+    : routing.everyone
+      ? gt`To: Everyone`
+      : routing.recipients.length >= active.length && skipped
+        ? `${gt`To: ${{ names }}`} · ${skipped}`
+        : gt`To: ${{ names }}`;
+  // While the handle at the caret still matches a member, the list above is the way forward.
+  const held = unknown.length > 0 && !nobody && options.length === 0;
+  const heldTitle = gt`${{ handles: unknown.map((handle) => `@${handle}`).join(", ") }} won’t get this`;
+  // A paused member's handle is spelled right; the room just skips it.
+  const heldDetail = unknown.every((handle) =>
+    paused.some((bot) => bot.handle.toLowerCase() === handle),
+  )
+    ? gt`Paused bots don’t hear the room. Remove the handle, or turn the bot back on.`
+    : gt`Fix the handle, or remove it.`;
+  const fixes = held
+    ? unknown.flatMap((handle) => {
+        const bot = nearestMember(handle, active);
+        return bot ? [{ from: handle, bot }] : [];
+      })
+    : [];
+  const sendable = !props.sending && props.ready && body.length > 0 && !nobody;
+  const ready = sendable && unknown.length === 0;
   const ground = dark ? "#1C1C1E" : "#FFFFFF";
 
   const complete = (handle: string) => {
@@ -62,16 +113,20 @@ export function RoomComposer(props: {
     setCaret(next.caret);
     setSelection({ start: next.caret, end: next.caret });
   };
-  const send = () => {
-    if (!ready) return;
+  const fix = (from: string, to: string) => {
+    selectionHaptic();
+    setText(replaceMention(text, from, to));
+  };
+  /** `anyway` sends a draft whose @handle matches nobody, to the bots the card names. */
+  const send = (anyway = false) => {
+    if (anyway ? !sendable : !ready) return;
     tapHaptic();
     // Cleared at once, so a follow-up typed while this one sends is never wiped; a failed send
     // comes back unless something new was typed.
-    const message = text.trim();
     setText("");
     setCaret(0);
-    void props.onSend(message).then((sent) => {
-      if (!sent) setText((current) => (current.length === 0 ? message : current));
+    void props.onSend(body, routing.recipientIds).then((sent) => {
+      if (!sent) setText((current) => (current.length === 0 ? body : current));
     });
   };
 
@@ -125,64 +180,152 @@ export function RoomComposer(props: {
           </GlassLayer>
         </Animated.View>
       ) : null}
-      {/* The card alone sets the log's end; the mention list floats over the log. */}
+      {held ? (
+        <Animated.View
+          entering={FadeIn.duration(160).reduceMotion(ReduceMotion.Never)}
+          exiting={FadeOut.duration(120).reduceMotion(ReduceMotion.Never)}
+        >
+          <GlassLayer radius={RADIUS} clip style={styles.mentions}>
+            <View accessible accessibilityRole="alert" style={styles.heldNote}>
+              <View style={styles.lead}>
+                <MSymbol
+                  name="exclamationmark.triangle.fill"
+                  size={17}
+                  tintColor={MatterColors.orange}
+                />
+              </View>
+              <View style={styles.heldText}>
+                <MText variant="subheadline" weight="600">
+                  {heldTitle}
+                </MText>
+                <MText variant="footnote" color="secondaryLabel">
+                  {heldDetail}
+                </MText>
+              </View>
+            </View>
+            {fixes.map(({ from, bot }) => (
+              <Pressable
+                key={from}
+                accessibilityRole="button"
+                accessibilityLabel={gt`Replace @${{ from }} with @${{ handle: bot.handle }}`}
+                onPress={() => fix(from, bot.handle)}
+                style={({ pressed }) => [
+                  styles.option,
+                  styles.optionRule,
+                  pressed ? styles.optionPressed : null,
+                ]}
+              >
+                <MatterBotAvatar
+                  avatar={bot.avatar}
+                  identity={bot.id}
+                  size={26}
+                  activity="idle"
+                  motion="static"
+                  ground={ground}
+                />
+                <MText weight="500" numberOfLines={1} style={styles.optionName}>
+                  {gt`Use @${{ handle: bot.handle }}`}
+                </MText>
+                <MText color="secondaryLabel" numberOfLines={1}>
+                  {bot.name}
+                </MText>
+              </Pressable>
+            ))}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !sendable }}
+              disabled={!sendable}
+              onPress={() => send(true)}
+              style={({ pressed }) => [
+                styles.option,
+                styles.optionRule,
+                pressed ? styles.optionPressed : null,
+              ]}
+            >
+              <View style={styles.lead}>
+                <MSymbol name="arrow.up.circle.fill" size={22} tintColor={tint} />
+              </View>
+              <MText weight="500" numberOfLines={1} style={[styles.optionName, { color: tint }]}>
+                {routing.everyone ? gt`Send to Everyone Anyway` : gt`Send to ${{ names }} Only`}
+              </MText>
+            </Pressable>
+          </GlassLayer>
+        </Animated.View>
+      ) : null}
+      {/* The card alone sets the log's end; the lists above it float over the log. */}
       <View onLayout={props.onLayout}>
         <GlassLayer radius={RADIUS} style={styles.card}>
-          <TextInput
-            ref={input}
-            value={text}
-            multiline
-            placeholder={
-              props.stopped
-                ? gt`Message to start the room again`
-                : gt`Message everyone, or @mention`
-            }
-            placeholderTextColor={MatterColors.placeholder}
-            accessibilityLabel={gt`Message the room`}
-            cursorColor={tint}
-            selectionColor={tint}
-            selection={selection}
-            onChangeText={(next) => {
-              setText(next);
-              setSelection(undefined);
-            }}
-            onContentSizeChange={(event) =>
-              setContentHeight(Math.round(event.nativeEvent.contentSize.height))
-            }
-            onSelectionChange={(event) => {
-              setCaret(event.nativeEvent.selection.end);
-              setSelection(undefined);
-            }}
-            allowFontScaling
+          <MText
+            variant="caption1"
+            numberOfLines={1}
             style={[
-              styles.input,
-              {
-                color: MatterColors.label,
-                height:
-                  text.length === 0 ? LINE : Math.min(MAX_INPUT, Math.max(LINE, contentHeight)),
-              },
+              styles.to,
+              { color: nobody ? MatterColors.orange : MatterColors.secondaryLabel },
             ]}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={gt`Send`}
-            accessibilityState={{ disabled: !ready, busy: props.sending }}
-            disabled={!ready}
-            hitSlop={6}
-            onPress={send}
-            style={[styles.send, { backgroundColor: ready ? tintFill : MatterColors.fill }]}
           >
-            {props.sending ? (
-              <ActivityIndicator size="small" color={MatterColors.white} />
-            ) : (
-              <MSymbol
-                name="arrow.up"
-                size={15}
-                weight="bold"
-                tintColor={ready ? MatterColors.white : MatterColors.tertiaryLabel}
-              />
-            )}
-          </Pressable>
+            {to}
+          </MText>
+          <View style={styles.field}>
+            <TextInput
+              ref={input}
+              value={text}
+              multiline
+              placeholder={
+                nobody
+                  ? gt`Message the room`
+                  : props.stopped
+                    ? gt`Message to start the room again`
+                    : gt`Message, or @mention a bot`
+              }
+              placeholderTextColor={MatterColors.placeholder}
+              accessibilityLabel={gt`Message the room`}
+              cursorColor={tint}
+              selectionColor={tint}
+              selection={selection}
+              onChangeText={(next) => {
+                setText(next);
+                setSelection(undefined);
+              }}
+              onContentSizeChange={(event) =>
+                setContentHeight(Math.round(event.nativeEvent.contentSize.height))
+              }
+              onSelectionChange={(event) => {
+                setCaret(event.nativeEvent.selection.end);
+                setSelection(undefined);
+              }}
+              allowFontScaling
+              style={[
+                styles.input,
+                {
+                  color: MatterColors.label,
+                  height:
+                    text.length === 0 ? LINE : Math.min(MAX_INPUT, Math.max(LINE, contentHeight)),
+                },
+              ]}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Send`}
+              // Why Send is off, or who it reaches: VoiceOver reads neither line otherwise.
+              accessibilityHint={held ? heldTitle : to}
+              accessibilityState={{ disabled: !ready, busy: props.sending }}
+              disabled={!ready}
+              hitSlop={6}
+              onPress={() => send()}
+              style={[styles.send, { backgroundColor: ready ? tintFill : MatterColors.fill }]}
+            >
+              {props.sending ? (
+                <ActivityIndicator size="small" color={MatterColors.white} />
+              ) : (
+                <MSymbol
+                  name="arrow.up"
+                  size={15}
+                  weight="bold"
+                  tintColor={ready ? MatterColors.white : MatterColors.tertiaryLabel}
+                />
+              )}
+            </Pressable>
+          </View>
         </GlassLayer>
       </View>
     </View>
@@ -208,15 +351,20 @@ const styles = StyleSheet.create({
   },
   optionPressed: { backgroundColor: MatterColors.fill },
   optionName: { flexShrink: 1 },
-  card: {
+  heldNote: {
     flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 8,
-    paddingLeft: 16,
-    paddingRight: 6,
-    paddingVertical: 6,
-    minHeight: RADIUS * 2,
+    alignItems: "flex-start",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
+  heldText: { flex: 1, gap: 1 },
+  // The note's glyphs stand in the faces' column, so its three rows share one text edge.
+  lead: { width: 26, minHeight: 20, alignItems: "center", justifyContent: "center" },
+  card: { paddingLeft: 16, paddingRight: 6, paddingVertical: 6, minHeight: RADIUS * 2 },
+  // The line that addresses the message, as a mail header sits over its body.
+  to: { paddingTop: 4, paddingRight: 10 },
+  field: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   input: {
     flex: 1,
     fontSize: 17,
