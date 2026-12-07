@@ -75,12 +75,12 @@ describe("botChatActivity", () => {
 describe("botTalkWaiting", () => {
   const at = (requestId: string, createdAt: string) => ({ requestId, createdAt });
   it("names the newest request of either kind, its subagents' included", () => {
-    expect(botTalkWaiting({ approvals: [], questions: [], summary: null })).toBeNull();
+    expect(botTalkWaiting({ approvals: [], questions: [], summary: [] })).toBeNull();
     expect(
       botTalkWaiting({
         approvals: [at("own", "2026-12-07T10:00:00Z"), at("child", "2026-12-07T10:05:00Z")],
         questions: [at("ask", "2026-12-07T10:01:00Z")],
-        summary: "approval",
+        summary: ["approval"],
       }),
     ).toEqual({ kind: "approval", id: "child" });
     // A question asked after an older approval is the one to answer now.
@@ -88,16 +88,24 @@ describe("botTalkWaiting", () => {
       botTalkWaiting({
         approvals: [at("own", "2026-12-07T10:00:00Z")],
         questions: [at("ask", "2026-12-07T10:09:00Z")],
-        summary: "approval",
+        summary: ["approval"],
       }),
     ).toEqual({ kind: "question", id: "ask" });
     expect(
       botTalkWaiting({
         approvals: [],
         questions: [at("ask", "2026-12-07T10:09:00Z")],
-        summary: null,
+        summary: [],
       }),
     ).toEqual({ kind: "question", id: "ask" });
+    // Of the questions, the one the composer shows first: the oldest.
+    expect(
+      botTalkWaiting({
+        approvals: [],
+        questions: [at("later", "2026-12-07T10:09:00Z"), at("first", "2026-12-07T10:02:00Z")],
+        summary: ["question"],
+      }),
+    ).toEqual({ kind: "question", id: "first" });
   });
 
   it("counts a request the summaries know of before it loads", () => {
@@ -105,10 +113,18 @@ describe("botTalkWaiting", () => {
       botTalkWaiting({
         approvals: [],
         questions: [at("ask", "2026-12-07T10:09:00Z")],
-        summary: "approval",
+        summary: ["approval"],
       }),
     ).toEqual({ kind: "approval", id: null });
-    expect(botTalkWaiting({ approvals: [], questions: [], summary: "question" })).toEqual({
+    // A question not loaded yet is newer than a loaded approval.
+    expect(
+      botTalkWaiting({
+        approvals: [at("own", "2026-12-07T10:00:00Z")],
+        questions: [],
+        summary: ["approval", "question"],
+      }),
+    ).toEqual({ kind: "question", id: null });
+    expect(botTalkWaiting({ approvals: [], questions: [], summary: ["question"] })).toEqual({
       kind: "question",
       id: null,
     });

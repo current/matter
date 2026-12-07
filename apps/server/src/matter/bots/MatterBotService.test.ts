@@ -15,6 +15,8 @@ import * as Layer from "effect/Layer";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Config from "../../config.ts";
 import { idleThreadProjection, liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
+import { EventSinkRequestPending } from "../../orchestration-v2/EventSink.ts";
+import { OrchestratorDispatchError } from "../../orchestration-v2/Orchestrator.ts";
 import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Folders from "../../project/ManagedProjectFolders.ts";
@@ -247,8 +249,8 @@ it.effect(
       const sent: Threads.ThreadManagementSendInput[] = [];
       const projectId = ProjectId.make("vm");
       let family: OrchestrationV2ThreadShell[] = [];
-      // A request the bot raises after the host looked, as the bot's chat takes the message.
-      let raisedAsSent: (() => void) | null = null;
+      // A request the bot raised after the host looked: the bot's chat refuses as it commits.
+      let raisedAsSent = false;
       const deps = Layer.mergeAll(
         Addons.layer,
         Layer.mock(Folders.ManagedProjectFolders)({
@@ -276,8 +278,13 @@ it.effect(
             ),
           sendToThread: (input) => {
             if (raisedAsSent && input.refuseWhileRequestPending) {
-              raisedAsSent();
-              return Effect.fail(new Error("request_pending") as never);
+              return Effect.fail(
+                new OrchestratorDispatchError({
+                  commandId: input.commandId,
+                  commandType: "message.dispatch",
+                  cause: new EventSinkRequestPending({ kind: "approval" }),
+                }),
+              );
             }
             sent.push(input);
             return Effect.succeed({
@@ -349,14 +356,12 @@ it.effect(
         // An approval raised between the host's look and the send: the chat refuses the words as
         // it takes them, and the host says why.
         family = [thread(mainId, {})];
-        raisedAsSent = () => {
-          family = [thread(mainId, { pendingRuntimeRequest: request("command") })];
-        };
+        raisedAsSent = true;
         const raced = yield* Effect.flip(speak("go ahead"));
         expect([raced.reason, raced.waitingOn]).toEqual(["request_waiting", "approval"]);
         expect(sent).toHaveLength(1);
         expect(sent[0]?.refuseWhileRequestPending).toBe(true);
-        raisedAsSent = null;
+        raisedAsSent = false;
 
         // A client that says nothing of how the words came (typed, or an older build) still sends.
         expect((yield* bots.message(bot.id, "typed while it waits", "user")).delivery).toBe(

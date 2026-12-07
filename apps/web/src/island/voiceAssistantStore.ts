@@ -33,7 +33,6 @@ import {
 import type { VoiceBridgeEvent } from "../../../../matter/voice-assistant/runtimeProtocol";
 import { playMatterAudioCue } from "../speech/matterAudioCues";
 import {
-  isNewRelayRequest,
   subscribeVoiceThreadRelays,
   voiceThreadRelay,
   type VoiceRelayOutcome,
@@ -495,6 +494,8 @@ let talkScopeKey: string | null = null;
 let talkWaitKnown: VoiceRelayRequest | null = null;
 /** A new request came in, or words were said to one, and its line is still to be said. */
 let talkLineOwed = false;
+/** Requests whose line Talk owed or said, by id: one back on top after a newer one is no news. */
+let talkAnnounced = new Set<string>();
 /** The request whose line is being said; the line stops if that request stops waiting. */
 let talkLineFor: VoiceRelayRequest | null = null;
 /** When each card Talk saw was up (epoch ms; `to` null while it still is), newest last. */
@@ -520,6 +521,7 @@ function syncTalkWatch(): void {
     talkWaitKnown = null;
     talkLineOwed = false;
     talkWaitSpans = [];
+    talkAnnounced = new Set();
   }
   // The chat's relay registering again (its page re-rendered, its voice changed) keeps what Talk
   // knew of its requests.
@@ -549,15 +551,33 @@ function syncTalkWaiting(): void {
         { from: Date.now(), to: null },
       ];
     }
-    if (isNewRelayRequest(talkWaitKnown, now)) talkLineOwed = true;
+    if (talkRequestIsNews(now)) talkLineOwed = true;
+    if (now.id !== null) talkAnnounced.add(now.id);
     talkWaitKnown = now;
   }
   // A line about a request answered or replaced meanwhile stops, even before its sound arrives.
-  if (talkLineFor && (now === null || isNewRelayRequest(talkLineFor, now))) {
+  if (talkLineFor && !sameTalkRequest(talkLineFor, now)) {
     talkLineFor = null;
     ttsPlayer?.stop();
   }
   if (talkLineOwed) void drainBriefingQueue();
+}
+
+/**
+ * Whether `now` owes a line: a request Talk hasn't announced. An id that only just loaded is the
+ * request Talk knew without one; one known only to the summaries after a known one is another.
+ */
+function talkRequestIsNews(now: VoiceRelayRequest): boolean {
+  const known = talkWaitKnown;
+  if (now.id !== null) {
+    return !talkAnnounced.has(now.id) && !(known?.kind === now.kind && known.id === null);
+  }
+  return known === null || known.kind !== now.kind || known.id !== null;
+}
+
+/** Whether `now` may still be the request `line` is about. */
+function sameTalkRequest(line: VoiceRelayRequest, now: VoiceRelayRequest | null): boolean {
+  return now !== null && now.kind === line.kind && (line.id === null || now.id === line.id);
 }
 
 /** The id of the request Talk's line is about, once the app has loaded it. */
@@ -1886,12 +1906,13 @@ export function toggleVoiceAssistantMute(): void {
       // Mute closed the Flux stream: until a new one is open nothing is heard, so the session says
       // Connecting rather than look live and lose the first words.
       emit({ muted: false, paused: false, connecting: true });
+      // Muted again meanwhile, the stream still opens; it stops Connecting all the same.
       void reopening.then(() => {
-        if (vadCapture !== capture || state.muted) return;
-        if (capture.isActive()) captureLive();
+        if (vadCapture === capture && capture.isActive()) captureLive();
       });
     } else {
       emit({ muted: false, paused: false });
+      if (state.connecting && capture?.isActive()) captureLive();
     }
     if (!state.handsFreeActive) void startHandsFree();
     return;
@@ -2661,6 +2682,7 @@ async function submitRelayedUtterance(
   const controller = new AbortController();
   activeAbortController = controller;
   const isCurrent = () => turnId === activeTurnCounter && !controller.signal.aborted;
+  const scope = talkScopeKey;
   let sent: Awaited<ReturnType<VoiceThreadRelay["send"]>>;
   // Where the bot stood before the wait took over, such as an approval it asked for at once.
   let early: VoiceRelayProgress | null = null;
@@ -2685,10 +2707,10 @@ async function submitRelayedUtterance(
   if ("refused" in sent) {
     // The bot's host holds a request this client has yet to hear of (or a subagent's): the words
     // stay here unsent, and Talk says where to answer. Its line is said, so the card loading
-    // later is not news.
-    if (!isCurrent()) return null;
+    // later is not news. Words said since don't lose these: they stay while Talk does.
+    if (talkScopeKey !== scope) return null;
     keepUnsentWords(utterance);
-    emit({ relayStatus: null, phase: idlePhaseForMode() });
+    if (isCurrent()) emit({ relayStatus: null, phase: idlePhaseForMode() });
     talkWaitKnown ??= { kind: sent.refused, id: null };
     talkLineOwed = true;
     void drainBriefingQueue();
@@ -2846,6 +2868,7 @@ export function resetVoiceAssistantStoreForTests(): void {
   talkLineOwed = false;
   talkLineFor = null;
   talkWaitSpans = [];
+  talkAnnounced = new Set();
   hostBridge = null;
   if (ttsPlayer) {
     ttsPlayer.stop();

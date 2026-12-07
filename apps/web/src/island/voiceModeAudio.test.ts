@@ -234,15 +234,17 @@ describe("createDeepgramFluxCapture", () => {
     now += 1500;
     socket.turn("EndOfTurn", "approve");
     expect(finals).toHaveLength(1);
-    expect(finals[0]![1]).toBeLessThanOrEqual(1_000_256);
-    expect(finals[0]![1]).toBeGreaterThanOrEqual(1_000_000);
+    const [, startedAt, earliest] = finals[0]!;
+    expect(startedAt).toBeLessThanOrEqual(1_000_256);
+    expect(startedAt).toBeGreaterThanOrEqual(1_000_000);
+    // Still only roughly: the voice may have begun quietly, before the level showed it.
+    expect(earliest).toBe(startedAt - 1500);
     // A turn with no local sign of it (a quiet voice) dates from StartOfTurn.
     now += 5000;
     socket.turn("StartOfTurn", "");
     const flux = now;
     now += 800;
     socket.turn("EndOfTurn", "status");
-    // Only roughly: the quiet voice may have begun before Flux heard it.
     expect(finals[1]).toEqual(["status", flux, flux - 1500]);
     // A turn with no words in it ends all the same, so what waited for it can go on.
     socket.turn("StartOfTurn", "");

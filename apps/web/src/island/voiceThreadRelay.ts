@@ -28,19 +28,6 @@ export interface VoiceRelayRequest {
 }
 
 /**
- * Whether what waits now is news next to what waited before: the first request after none, one of
- * another kind, or another request by id. An id that only just loaded is the same request.
- */
-export function isNewRelayRequest(
-  before: VoiceRelayRequest | null,
-  now: VoiceRelayRequest | null,
-): boolean {
-  if (now === null) return false;
-  if (before === null || before.kind !== now.kind) return true;
-  return before.id !== null && now.id !== null && before.id !== now.id;
-}
-
-/**
  * A chat whose Voice Mode talks to the chat's own agent instead of the voice assistant: a Matter
  * Bot's Talk. Each heard turn is sent into the chat as an ordinary message, and the agent's
  * reply is what gets spoken, in the relay's voice.
@@ -67,8 +54,8 @@ export interface VoiceThreadRelay {
     | { readonly refused: "approval" | "question" }
   >;
   /**
-   * The newest request the agent's chat waits on you for right now, its subagents' included; an
-   * approval before a question. Null for nothing.
+   * The newest request the agent's chat waits on you for right now, its subagents' included.
+   * Null for nothing.
    */
   readonly waiting: () => VoiceRelayRequest | null;
   /** Calls back whenever `waiting` may answer differently, until the returned cleanup runs. */

@@ -246,27 +246,33 @@ type WaitingRequest = { readonly requestId: string; readonly createdAt: string }
 export interface BotTalkRequests {
   /** The chat's own requests, and those of its subagents and side chats that it shows. */
   readonly approvals: ReadonlyArray<WaitingRequest>;
+  /** The questions the composer can show now: the chat's own, else its subagents'. */
   readonly questions: ReadonlyArray<WaitingRequest>;
   /**
-   * What the thread summaries say waits, in the chat or under it. They hear of a request before
-   * it loads, so they can be ahead of the lists above.
+   * The kinds the thread summaries say wait, in the chat or under it. They hear of a request
+   * before it loads, so they can be ahead of the lists above.
    */
-  readonly summary: "approval" | "question" | null;
+  readonly summary: ReadonlyArray<"approval" | "question">;
 }
 
 /**
  * The newest request the bot's chat waits on you for, of either kind; null for none. One only the
- * summaries know of yet is the newest, and its id is null.
+ * summaries know of yet is the newest, and its id is null. Of the questions, only the one the
+ * composer shows (the oldest) counts, so Show finds the one Talk names.
  */
 export function botTalkWaiting(requests: BotTalkRequests): VoiceRelayRequest | null {
-  const { summary } = requests;
-  if (summary && (summary === "approval" ? requests.approvals : requests.questions).length === 0)
-    return { kind: summary, id: null };
+  for (const kind of requests.summary) {
+    if ((kind === "approval" ? requests.approvals : requests.questions).length === 0)
+      return { kind, id: null };
+  }
+  const shownQuestion = requests.questions.toSorted((a, b) =>
+    a.createdAt.localeCompare(b.createdAt),
+  )[0];
   let newest: VoiceRelayRequest | null = null;
   let newestAt = "";
   for (const [kind, list] of [
     ["approval", requests.approvals],
-    ["question", requests.questions],
+    ["question", shownQuestion ? [shownQuestion] : []],
   ] as const) {
     for (const entry of list) {
       if (newest === null || entry.createdAt > newestAt) {
@@ -300,20 +306,22 @@ export function readBotTalkWaiting(ref: ScopedThreadRef): VoiceRelayRequest | nu
       ...(own?.approvals ?? []),
       ...appAtomRegistry.get(childApprovalsAtom).map((entry) => entry.approval),
     ],
-    questions: [
-      ...(own?.userInputs ?? []),
-      ...appAtomRegistry.get(childQuestionsAtom).map((entry) => entry.userInput),
-    ],
-    summary:
-      shell?.hasPendingApprovals ||
+    // The composer answers the chat's own questions before its subagents'.
+    questions: own?.userInputs.length
+      ? own.userInputs
+      : appAtomRegistry.get(childQuestionsAtom).map((entry) => entry.userInput),
+    summary: [
+      ...(shell?.hasPendingApprovals ||
       shell?.pendingSubagentRequest === "approval" ||
       children.some((child) => child.hasPendingApprovals)
-        ? "approval"
-        : shell?.hasPendingUserInput ||
-            shell?.pendingSubagentRequest === "user_input" ||
-            children.some((child) => child.hasPendingUserInput)
-          ? "question"
-          : null,
+        ? (["approval"] as const)
+        : []),
+      ...(shell?.hasPendingUserInput ||
+      shell?.pendingSubagentRequest === "user_input" ||
+      children.some((child) => child.hasPendingUserInput)
+        ? (["question"] as const)
+        : []),
+    ],
   });
 }
 

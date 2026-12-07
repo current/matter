@@ -2872,19 +2872,28 @@ it.effect("keeps a snooze when a live question is cancelled or an approval is an
   }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect("refuses a message marked so while the thread waits on a request, as it takes it", () =>
+const spokenSend = (threadId: ThreadId, name: string) => ({
+  type: "message.dispatch" as const,
+  commandId: CommandId.make(`send-${name}`),
+  threadId,
+  messageId: MessageId.make(`message:${name}`),
+  text: "go ahead",
+  attachments: [],
+  dispatchMode: { type: "start_immediately" as const },
+  refuseWhileRequestPending: true as const,
+  createdBy: "user" as const,
+  creationSource: "web" as const,
+});
+
+const createSpokenThread = (threadId: ThreadId, name: string) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
-    const projections = yield* ProjectionStore.ProjectionStoreV2;
-    const now = yield* DateTime.now;
-    const threadId = ThreadId.make("thread:spoken-past-approval");
-    const sessionId = ProviderSessionId.make("session:spoken-past-approval");
     yield* orchestrator.dispatch({
       type: "thread.create",
-      commandId: CommandId.make("create-spoken-past-approval"),
+      commandId: CommandId.make(`create-${name}`),
       threadId,
-      projectId: ProjectId.make("project:spoken-past-approval"),
-      title: "Bot",
+      projectId: ProjectId.make(`project:${name}`),
+      title: name,
       modelSelection,
       runtimeMode: "approval-required",
       interactionMode: "default",
@@ -2893,42 +2902,80 @@ it.effect("refuses a message marked so while the thread waits on a request, as i
       createdBy: "user",
       creationSource: "web",
     });
+  });
+
+const raiseRequest = (threadId: ThreadId, name: string, kind: "command" | "user_input") =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const now = yield* DateTime.now;
     yield* projections.apply({
-      id: EventId.make("request-spoken-past-approval"),
+      id: EventId.make(`request-${name}`),
       type: "runtime-request.updated",
       threadId,
       occurredAt: now,
       payload: {
-        id: RuntimeRequestId.make("request:spoken-past-approval"),
-        nodeId: NodeId.make("node:spoken-past-approval"),
+        id: RuntimeRequestId.make(`request:${name}`),
+        nodeId: NodeId.make(`node:${name}`),
         providerTurnId: null,
         nativeRequestRef: null,
-        kind: "command",
+        kind,
         status: "pending",
-        responseCapability: { type: "live", providerSessionId: sessionId },
+        responseCapability: {
+          type: "live",
+          providerSessionId: ProviderSessionId.make(`session:${name}`),
+        },
         createdAt: now,
         resolvedAt: null,
       },
     });
-    const messageId = MessageId.make("message:spoken-past-approval");
-    const exit = yield* Effect.exit(
-      orchestrator.dispatch({
-        type: "message.dispatch",
-        commandId: CommandId.make("send-spoken-past-approval"),
-        threadId,
-        messageId,
-        text: "go ahead",
-        attachments: [],
-        dispatchMode: { type: "start_immediately" },
-        refuseWhileRequestPending: true,
-        createdBy: "user",
-        creationSource: "web",
-      }),
-    );
-    assert.isTrue(Exit.isFailure(exit));
-    if (Exit.isFailure(exit)) assert.include(String(exit.cause), "request_pending");
+  });
+
+it.effect("refuses a message marked so while the thread waits on a request, as it takes it", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = ThreadId.make("thread:spoken-past-approval");
+    yield* createSpokenThread(threadId, "spoken-past-approval");
+    yield* raiseRequest(threadId, "spoken-past-approval", "command");
+    const send = spokenSend(threadId, "spoken-past-approval");
+    const error = yield* Effect.flip(orchestrator.dispatch(send));
+    assert.strictEqual(Orchestrator.dispatchRefusedForRequest(error), "approval");
     const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
-    assert.isFalse(messages.some((message) => message.id === messageId));
+    assert.isFalse(messages.some((message) => message.id === send.messageId));
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("refuses a message marked so, as it commits, while a chat the thread owns asks", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const sql = yield* SqlClient.SqlClient;
+    const threadId = ThreadId.make("thread:spoken-past-child");
+    const childId = ThreadId.make("thread:spoken-past-child-sub");
+    const forkId = ThreadId.make("thread:spoken-past-child-fork");
+    yield* createSpokenThread(threadId, "spoken-past-child");
+    yield* createSpokenThread(childId, "spoken-past-child-sub");
+    yield* createSpokenThread(forkId, "spoken-past-child-fork");
+    // A subagent of the thread, and a fork of it: the fork is the user's own chat.
+    yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = json_set(payload_json,
+      '$.lineage.parentThreadId', ${threadId}, '$.lineage.relationshipToParent', 'subagent')
+      WHERE thread_id = ${childId}`;
+    yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = json_set(payload_json,
+      '$.lineage.parentThreadId', ${threadId}) WHERE thread_id = ${forkId}`;
+    yield* raiseRequest(forkId, "spoken-past-child-fork", "command");
+    yield* orchestrator.dispatch(spokenSend(threadId, "spoken-past-child-fork"));
+
+    yield* raiseRequest(childId, "spoken-past-child-sub", "user_input");
+    const send = spokenSend(threadId, "spoken-past-child-sub");
+    const error = yield* Effect.flip(orchestrator.dispatch(send));
+    assert.strictEqual(Orchestrator.dispatchRefusedForRequest(error), "question");
+    const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
+    assert.isFalse(messages.some((message) => message.id === send.messageId));
+    // Nothing of it was kept, so the same command can go once the question is answered.
+    assert.lengthOf(
+      yield* sql`SELECT 1 FROM orchestration_v2_command_receipts WHERE command_id = ${send.commandId}`,
+      0,
+    );
   }).pipe(Effect.provide(layerTest)),
 );
 
