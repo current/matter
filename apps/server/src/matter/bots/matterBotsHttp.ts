@@ -133,10 +133,18 @@ export const layer = Layer.unwrap(
         }),
       ),
       // What a spoken message would be refused for now, so Talk shows a wait only this host sees.
+      // `after`: a version this route returned. The answer then waits (up to 25 s) for a change.
       route("GET", "/:id/voice-wait", (id) =>
         Effect.gen(function* () {
-          const refusal = yield* bots.voiceWaiting(id, remoteDelegation.requestsWaiting);
-          return json({ waiting: refusal ? errorBody(refusal) : null });
+          const after = (yield* readQuery).get("after");
+          const refusal =
+            after === null
+              ? yield* bots.voiceWaiting(id, remoteDelegation.requestsWaiting)
+              : yield* bots.voiceWaitingAfter(id, remoteDelegation, after);
+          return json({
+            waiting: refusal ? errorBody(refusal) : null,
+            version: Service.voiceWaitVersion(refusal),
+          });
         }),
       ),
       route("GET", "/:id/recall", (id) =>

@@ -6,6 +6,7 @@ import {
   OrchestratorMcpCapabilitiesResult,
   OrchestratorMcpFailure,
   type OrchestratorMcpDelegateTaskInput,
+  type OrchestratorMcpRequestWaiting,
   type OrchestratorMcpTaskCancelResult,
   type OrchestratorMcpThreadRun,
   type OrchestratorMcpThreadSendInput,
@@ -13,6 +14,7 @@ import {
   type OrchestratorMcpThreadTimelineItem,
   type OrchestrationV2RemoteTaskChild,
   type OrchestrationV2Subagent,
+  type PeerLinkThreadInput,
   type ProjectId,
   type ProviderInstanceId,
   ProviderDriverKind,
@@ -20,6 +22,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -27,6 +30,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
 import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -52,6 +56,7 @@ import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolv
 import { forkParked } from "../serverActivation.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
+import * as PeerThreadRelay from "./PeerThreadRelay.ts";
 
 /** How long one follow of a remote task waits on its thread there before checking again. */
 const FOLLOW_WAIT_MS = 10 * 60 * 1_000;
@@ -77,6 +82,16 @@ export const FollowRetrySchedule = Context.Reference<Schedule.Schedule<unknown>>
  * task counts as unreachable: a bot's Talk then keeps the spoken words back rather than guess.
  */
 const REQUEST_READ_TIMEOUT = Duration.seconds(3);
+/**
+ * A task's machine reports what it waits on as that changes and every 5 seconds besides; a report
+ * heard this recently stands for a read of it. Older, the machine is read as one that predates
+ * reports is.
+ */
+const REPORT_FRESH_MS = 12_000;
+/** A report stream that broke is opened again, backing off to this. */
+const REPORT_MAX_BACKOFF = Duration.seconds(30);
+/** A machine too old to report is asked again this often, in case it was updated. */
+const REPORT_UNSUPPORTED_RECHECK = Duration.minutes(10);
 
 type ThreadScope = McpInvocationContext.McpThreadInvocationScope;
 
@@ -175,7 +190,19 @@ export class RemoteDelegation extends Context.Service<
      */
     readonly requestsWaiting: (
       parentThreadIds: ReadonlySet<ThreadId>,
+      options?: {
+        /**
+         * Reads every machine now, as a check after words commit must: a live report alone may
+         * be a moment behind. A live report that something waits still counts.
+         */
+        readonly fresh?: boolean;
+      },
     ) => Effect.Effect<LinkedRequests>;
+    /**
+     * Emits each time a task's machine reports a change in what waits there, so a reader of
+     * `requestsWaiting` learns of it without asking again.
+     */
+    readonly reportChanges: Stream.Stream<void>;
     /**
      * Follows every open remote task until it ends, including after a
      * restart, and a finished one again when a Stop here owes it a stop there.
@@ -214,6 +241,14 @@ const make = Effect.gen(function* () {
   );
   // Followers live as long as this service, so shutting down stops them.
   const followers = yield* Scope.Scope;
+  // Optional, so a test without links builds this service; its tasks are read, never reported.
+  const relay = yield* Effect.serviceOption(PeerThreadRelay.PeerThreadRelay);
+  /** By task, what its machine last reported waiting there, and when that was heard. */
+  const reports = new Map<
+    NodeId,
+    { readonly requestWaiting: OrchestratorMcpRequestWaiting; readonly heardAt: number }
+  >();
+  const reportChanged = yield* PubSub.sliding<void>(1);
 
   // One follower runs per open task and holds what it read across a wait of
   // up to FOLLOW_WAIT_MS, so it reads its own task, never the parent's whole
@@ -1071,6 +1106,79 @@ const make = Effect.gen(function* () {
 
   const following = new Map<NodeId, { again: boolean }>();
 
+  const sameWait = (
+    a: OrchestratorMcpRequestWaiting | undefined,
+    b: OrchestratorMcpRequestWaiting,
+  ) =>
+    a === b ||
+    (a != null &&
+      b !== null &&
+      a.kind === b.kind &&
+      a.requestId === b.requestId &&
+      a.threadId === b.threadId &&
+      a.environmentId === b.environmentId);
+
+  /**
+   * Hears what the task's thread there waits on, as its machine reports it, for as long as the
+   * task is followed. A machine too old to report is read instead (`requestsWaiting`).
+   */
+  const watchReports = (taskId: NodeId, there: PeerLinkThreadInput) =>
+    Option.match(relay, {
+      onNone: () => Effect.void,
+      onSome: (relay) => {
+        const forget = Effect.suspend(() =>
+          reports.delete(taskId) ? PubSub.publish(reportChanged, undefined) : Effect.void,
+        );
+        const hear = relay.subscribeRequests(there).pipe(
+          Stream.runForEach(({ requestWaiting }) =>
+            Effect.gen(function* () {
+              const heardAt = yield* Clock.currentTimeMillis;
+              const last = reports.get(taskId)?.requestWaiting;
+              reports.set(taskId, { requestWaiting, heardAt });
+              if (!sameWait(last, requestWaiting)) yield* PubSub.publish(reportChanged, undefined);
+            }),
+          ),
+          Effect.ensuring(forget),
+        );
+        return hear.pipe(
+          Effect.retry(
+            Schedule.exponential(Duration.seconds(1)).pipe(
+              Schedule.modifyDelay(({ duration }) =>
+                Effect.succeed(Duration.min(duration, REPORT_MAX_BACKOFF)),
+              ),
+            ),
+          ),
+          // Ended without failing: that machine does not report.
+          Effect.repeat(Schedule.spaced(REPORT_UNSUPPORTED_RECHECK)),
+          Effect.asVoid,
+        );
+      },
+    });
+
+  /** The task's thread there, for as long as `effect` follows it. */
+  const withReports = <A, E>(
+    parentThreadId: ThreadId,
+    taskId: NodeId,
+    effect: Effect.Effect<A, E>,
+  ) =>
+    Option.isNone(relay)
+      ? effect
+      : Effect.scoped(
+          Effect.gen(function* () {
+            const remote = yield* readTask(parentThreadId, taskId).pipe(
+              Effect.map(({ task }) => task?.remoteChild),
+              Effect.orElseSucceed(() => undefined),
+            );
+            if (remote !== undefined) {
+              yield* watchReports(taskId, {
+                environmentId: remote.environmentId,
+                threadId: remote.threadId,
+              }).pipe(Effect.forkScoped);
+            }
+            return yield* effect;
+          }),
+        );
+
   /**
    * `follow`, at most once per task. Asked again while it runs, say by a
    * Stop here on a task that already has its result, it looks once more
@@ -1085,7 +1193,7 @@ const make = Effect.gen(function* () {
       }
       const state = { again: false };
       following.set(taskId, state);
-      return follow(parentThreadId, taskId).pipe(
+      const followed = follow(parentThreadId, taskId).pipe(
         // Checked and released in one step, so a request between them is never lost.
         Effect.repeat({
           while: () => {
@@ -1097,6 +1205,8 @@ const make = Effect.gen(function* () {
             return false;
           },
         }),
+      );
+      return withReports(parentThreadId, taskId, followed).pipe(
         Effect.ensuring(
           Effect.sync(() => {
             if (following.get(taskId) === state) following.delete(taskId);
@@ -1194,7 +1304,7 @@ const make = Effect.gen(function* () {
 
   const requestsWaiting: RemoteDelegation["Service"]["requestsWaiting"] = Effect.fn(
     "RemoteDelegation.requestsWaiting",
-  )(function* (parentThreadIds) {
+  )(function* (parentThreadIds, options) {
     const open = yield* projections.getOpenRemoteDelegatedTasks.pipe(
       Effect.map((tasks) => tasks.filter((task) => parentThreadIds.has(task.parentThreadId))),
       Effect.orElseSucceed(() => undefined),
@@ -1203,6 +1313,7 @@ const make = Effect.gen(function* () {
     if (open === undefined) {
       return { clearedTaskIds: [], waiting: null, verified: false, unreachable: null };
     }
+    const now = yield* Clock.currentTimeMillis;
     const read = yield* Effect.forEach(
       open,
       ({ parentThreadId, taskId }) =>
@@ -1219,6 +1330,32 @@ const make = Effect.gen(function* () {
             threadId: remote.threadId,
             label: remote.label,
           };
+          const heard = reports.get(taskId);
+          const live = heard !== undefined && now - heard.heardAt <= REPORT_FRESH_MS ? heard : null;
+          const classify = (asks: OrchestratorMcpRequestWaiting) => {
+            if (asks === null) return { taskId };
+            // It could not read a task of its own on a further machine.
+            if (asks.kind === "unknown") return { taskId, unreachable: there };
+            return {
+              taskId,
+              waiting: {
+                ...there,
+                kind: asks.kind,
+                requestId: asks.requestId,
+                askingThreadId: asks.threadId,
+                ...(asks.environmentId === undefined || asks.environmentId === remote.environmentId
+                  ? {}
+                  : {
+                      asker: {
+                        environmentId: asks.environmentId,
+                        label: asks.label ?? there.label,
+                      },
+                    }),
+              },
+            };
+          };
+          // Its machine reports what waits there as it changes: what it last said stands.
+          if (live !== null && options?.fresh !== true) return classify(live.requestWaiting);
           const detail = yield* forwarding
             .readThread(
               followScope(
@@ -1251,26 +1388,14 @@ const make = Effect.gen(function* () {
                   },
                 };
           }
-          if (asks === null) return { taskId };
-          // It could not read a task of its own on a further machine.
-          if (asks.kind === "unknown") return { taskId, unreachable: there };
-          return {
-            taskId,
-            waiting: {
-              ...there,
-              kind: asks.kind,
-              requestId: asks.requestId,
-              askingThreadId: asks.threadId,
-              ...(asks.environmentId === undefined || asks.environmentId === remote.environmentId
-                ? {}
-                : {
-                    asker: {
-                      environmentId: asks.environmentId,
-                      label: asks.label ?? there.label,
-                    },
-                  }),
-            },
-          };
+          // A report that something waits, heard as this read went out, still counts.
+          const reported = reports.get(taskId);
+          return asks === null &&
+            reported !== undefined &&
+            reported.requestWaiting !== null &&
+            reported.requestWaiting.kind !== "unknown"
+            ? classify(reported.requestWaiting)
+            : classify(asks);
         }).pipe(
           // A task that cannot even be read here is not known to be clear.
           Effect.catchCause(() => Effect.succeed({ taskId, unreachable: undefined })),
@@ -1319,7 +1444,15 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  return RemoteDelegation.of({ delegate, followUp, cancel, runStatus, requestsWaiting, start });
+  return RemoteDelegation.of({
+    delegate,
+    followUp,
+    cancel,
+    runStatus,
+    requestsWaiting,
+    reportChanges: Stream.fromPubSub(reportChanged),
+    start,
+  });
 });
 
 /**

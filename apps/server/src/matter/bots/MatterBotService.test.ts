@@ -15,7 +15,11 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Config from "../../config.ts";
 import { idleThreadProjection, liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
@@ -402,6 +406,8 @@ it.effect(
         unreachable: null,
       };
       const linkedAskedFor: Array<ReadonlySet<ThreadId>> = [];
+      // Whether each of those reads asked for every machine to be read now.
+      const linkedFresh: Array<boolean> = [];
       // What happens once spoken words are in the chat, held, before the host reads again.
       let afterHeldCommit: (() => void) | null = null;
       // What happens once the host has read the linked machines after that commit.
@@ -443,6 +449,7 @@ it.effect(
               }),
             ),
           readPendingRequests: () => Effect.succeed([]),
+          streamDomainEvents: Stream.never,
           sendToThread: (input) => {
             if (raisedAsSent && input.refuseWhileRequestPending) {
               return Effect.fail(
@@ -520,9 +527,10 @@ it.effect(
         });
         const speak = (text: string) =>
           bots.message(bot.id, text, "user", undefined, {
-            linkedRequests: (owned) =>
+            linkedRequests: (owned, options) =>
               Effect.sync(() => {
                 linkedAskedFor.push(owned);
+                linkedFresh.push(options?.fresh === true);
                 const read = linked;
                 afterLinkedRead?.();
                 return read;
@@ -668,15 +676,47 @@ it.effect(
           verified: true,
           unreachable: null,
         };
+        // Talk asks the host to answer once what waits changes: a linked machine's report of a
+        // request is heard as it comes, with no poll between.
+        const reported = yield* Queue.unbounded<void>();
+        const linkedNow = {
+          requestsWaiting: () => Effect.sync(() => linked),
+          reportChanges: Stream.fromQueue(reported),
+        };
+        const before = Bots.voiceWaitVersion(yield* waits());
+        const held = yield* bots
+          .voiceWaitingAfter(bot.id, linkedNow, before)
+          .pipe(Effect.forkChild);
+        yield* TestClock.adjust("1 second");
+        linked = asking;
+        yield* Queue.offer(reported, undefined);
+        // In steps, so the nudge reaches the hold before its settle's clock moves.
+        for (let step = 0; step < 10; step += 1) yield* TestClock.adjust("10 millis");
+        const changed = yield* Fiber.join(held);
+        expect(changed?.request?.id).toBe("request:late");
+        // One that already differs answers at once; one that never changes, after 25 s.
+        expect((yield* bots.voiceWaitingAfter(bot.id, linkedNow, before))?.request?.id).toBe(
+          "request:late",
+        );
+        const quiet = yield* bots
+          .voiceWaitingAfter(bot.id, linkedNow, Bots.voiceWaitVersion(changed))
+          .pipe(Effect.forkChild);
+        yield* TestClock.adjust("25 seconds");
+        expect((yield* Fiber.join(quiet))?.request?.id).toBe("request:late");
+        linked = clear;
+
         // With a task open there the words commit held, starting no turn, and that machine is
         // read twice more after the commit: clear both times, so the held message is sent on.
+        // Both looks after the commit read every machine now, never a report.
         linkedAskedFor.length = 0;
+        linkedFresh.length = 0;
         expect((yield* speak("ship it")).delivery).toBe("started");
         expect(sent[2]?.refuseWhileRequestPending).toEqual({
           clearedRemoteTaskIds: ["task-there"],
           hold: true,
         });
         expect(linkedAskedFor).toHaveLength(3);
+        expect(linkedFresh).toEqual([false, true, true]);
         expect(settled).toEqual([{ runId: `run:${sent[2]!.messageId}`, send: true }]);
 
         // The race, in each order. The task asks after it was read and before the words commit:

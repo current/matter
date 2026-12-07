@@ -35,14 +35,14 @@ const encodeStreamItem = Schema.encodeEffect(
 const encodeHistoryPage = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2ThreadHistoryPage));
 const encodeItem = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2GetTurnItemResult));
 
-const refusal = (status: number, error: string) =>
+export const refusal = (status: number, error: string) =>
   HttpServerResponse.jsonUnsafe({ error }, { status, headers: NO_STORE });
 
 /**
  * Admits a peer link's session, as `/mcp` does: no browser origin, the link's own bearer, and the
  * Linked environments beta on here. Every access level may read, as each reads through `/mcp`.
  */
-const admitLink = Effect.gen(function* () {
+export const admitLink = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest;
   if (request.headers.origin !== undefined) return refusal(403, "origin_not_allowed");
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
@@ -80,7 +80,7 @@ const admitLink = Effect.gen(function* () {
   };
 });
 
-const withLinkExpiry = (
+export const withLinkExpiry = (
   response: HttpServerResponse.HttpServerResponse,
   linkExpiresAt: DateTime.Utc | undefined,
 ) =>

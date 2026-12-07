@@ -2,6 +2,7 @@ import {
   OrchestrationV2GetTurnItemResult,
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadStreamItem,
+  PEER_LINK_REQUESTS_STREAM_ROUTE,
   PEER_LINK_THREAD_HISTORY_ROUTE,
   PEER_LINK_THREAD_ITEM_ROUTE,
   PEER_LINK_THREAD_STREAM_ROUTE,
@@ -9,6 +10,7 @@ import {
   type PeerLinkThreadHistoryInput,
   type PeerLinkThreadInput,
   type PeerLinkThreadItemInput,
+  PeerLinkRequestReport,
   PeerLinkThreadReadError,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -34,6 +36,8 @@ import * as PeerLinks from "./PeerLinks.ts";
  * connection without closing it.
  */
 const SILENT_STREAM_TIMEOUT = Duration.seconds(75);
+/** A linked environment re-sends its request report every 5 seconds, changed or not. */
+const SILENT_REPORT_TIMEOUT = Duration.seconds(15);
 
 /**
  * Relays a linked environment's thread to a client of this environment, over the link this
@@ -51,6 +55,14 @@ export class PeerThreadRelay extends Context.Service<
     readonly historyPage: (
       input: PeerLinkThreadHistoryInput,
     ) => Effect.Effect<OrchestrationV2ThreadHistoryPage, PeerLinkThreadReadError>;
+    /**
+     * What a task delegated to the linked environment waits on the user for, reported by that
+     * environment as it changes and every few seconds besides, until the link or this listener
+     * ends it. Empty from an environment too old to report.
+     */
+    readonly subscribeRequests: (
+      input: PeerLinkThreadInput,
+    ) => Stream.Stream<PeerLinkRequestReport, PeerLinkThreadReadError>;
     /** One item in full, for a row the reader opens. */
     readonly item: (
       input: PeerLinkThreadItemInput,
@@ -60,6 +72,9 @@ export class PeerThreadRelay extends Context.Service<
 
 const decodeStreamItem = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.toCodecJson(OrchestrationV2ThreadStreamItem)),
+);
+const decodeRequestReport = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.toCodecJson(PeerLinkRequestReport)),
 );
 const decodeHistoryPage = Schema.decodeUnknownEffect(
   Schema.toCodecJson(OrchestrationV2ThreadHistoryPage),
@@ -131,6 +146,7 @@ const make = Effect.gen(function* () {
     input: PeerLinkThreadInput,
     route: string,
     params: Record<string, string>,
+    capability: "linkThreadStream" | "linkRequestReports" = "linkThreadStream",
   ): Effect.fn.Return<
     {
       readonly label: string;
@@ -170,7 +186,7 @@ const make = Effect.gen(function* () {
     const resolved = yield* links
       .resolve(input.environmentId)
       .pipe(Effect.mapError((error) => fromLinkError(error, label)));
-    if (resolved.capabilities.linkThreadStream !== true) {
+    if (resolved.capabilities[capability] !== true) {
       return yield* fromStatus(404, undefined, label);
     }
     const timeout = PeerLinks.probeTimeout(resolved.url);
@@ -256,8 +272,38 @@ const make = Effect.gen(function* () {
       ),
     ).pipe(Stream.withSpan("PeerThreadRelay.subscribe"));
 
+  const subscribeRequests: PeerThreadRelay["Service"]["subscribeRequests"] = (input) =>
+    Stream.unwrap(
+      open(input, PEER_LINK_REQUESTS_STREAM_ROUTE, {}, "linkRequestReports").pipe(
+        Effect.map(({ label, response }) =>
+          response.stream.pipe(
+            Stream.timeoutOrElse({
+              duration: SILENT_REPORT_TIMEOUT,
+              orElse: () => Stream.fail(unreachable(label)),
+            }),
+            Stream.decodeText,
+            Stream.pipeThroughChannel(Sse.decode()),
+            Stream.filterMap((event) => {
+              const report = decodeRequestReport(event.data);
+              return Option.isSome(report) ? Result.succeed(report.value) : Result.failVoid;
+            }),
+            Stream.mapError((error) =>
+              error._tag === "PeerLinkThreadReadError" ? error : unreachable(label, error),
+            ),
+            Stream.concat(Stream.fail(unreachable(label))),
+          ),
+        ),
+        // An environment that predates reports: its tasks are read as before.
+        Effect.catchIf(
+          (error) => error.reason === "incompatible",
+          () => Effect.succeed(Stream.empty),
+        ),
+      ),
+    ).pipe(Stream.withSpan("PeerThreadRelay.subscribeRequests"));
+
   return PeerThreadRelay.of({
     subscribe,
+    subscribeRequests,
     historyPage: Effect.fn("PeerThreadRelay.historyPage")((input) =>
       readJson(
         open(input, PEER_LINK_THREAD_HISTORY_ROUTE, { cursor: input.cursor }),

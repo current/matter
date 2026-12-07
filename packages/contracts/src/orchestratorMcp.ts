@@ -462,6 +462,32 @@ export const OrchestratorMcpThreadReadInput = Schema.Struct({
 });
 export type OrchestratorMcpThreadReadInput = typeof OrchestratorMcpThreadReadInput.Type;
 
+/**
+ * What a task delegated from a linked environment, a chat it owns, or a task of its own on a
+ * further environment waits on the user for (null: nothing). `unknown` when one cannot be read,
+ * named by the task's thread.
+ */
+export const OrchestratorMcpRequestWaiting = Schema.NullOr(
+  Schema.Struct({
+    kind: Schema.Literals(["approval", "question", "unknown"]),
+    requestId: Schema.NullOr(RuntimeRequestId),
+    threadId: ThreadId,
+    /** Set when the chat that asks is on a further environment: that one, and its name. */
+    environmentId: Schema.optional(EnvironmentId),
+    label: Schema.optional(Schema.String),
+  }),
+);
+export type OrchestratorMcpRequestWaiting = typeof OrchestratorMcpRequestWaiting.Type;
+
+/**
+ * One report on `PEER_LINK_REQUESTS_STREAM_ROUTE`: what a delegated task waits on now. Sent as
+ * the stream opens and again each time that changes.
+ */
+export const PeerLinkRequestReport = Schema.Struct({
+  requestWaiting: OrchestratorMcpRequestWaiting,
+});
+export type PeerLinkRequestReport = typeof PeerLinkRequestReport.Type;
+
 export const OrchestratorMcpThreadDetail = Schema.Struct({
   threadId: ThreadId,
   projectId: ProjectId,
@@ -497,18 +523,7 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
    * own on a further environment waits on the user for (null: nothing). `unknown` when one
    * cannot be read, named by this thread. Absent before this field.
    */
-  requestWaiting: Schema.optional(
-    Schema.NullOr(
-      Schema.Struct({
-        kind: Schema.Literals(["approval", "question", "unknown"]),
-        requestId: Schema.NullOr(RuntimeRequestId),
-        threadId: ThreadId,
-        /** Set when the chat that asks is on a further environment: that one, and its name. */
-        environmentId: Schema.optional(EnvironmentId),
-        label: Schema.optional(Schema.String),
-      }),
-    ),
-  ),
+  requestWaiting: Schema.optional(OrchestratorMcpRequestWaiting),
   archived: Schema.Boolean,
   settled: Schema.Boolean,
   settledAt: Schema.NullOr(IsoDateTime),

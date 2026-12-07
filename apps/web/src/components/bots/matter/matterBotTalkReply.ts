@@ -501,6 +501,8 @@ const hostWaitKey = (ref: ScopedThreadRef) => `${ref.environmentId}:${ref.thread
 /** How often Talk asks the bot's host what waits on linked machines; sooner while one does. */
 export const BOT_TALK_HOST_WAIT_POLL_MS = 5000;
 export const BOT_TALK_HOST_WAITING_POLL_MS = 2000;
+/** Between a host's held answers: it holds each until what waits changes. */
+export const BOT_TALK_HOST_HELD_GAP_MS = 250;
 /** How long the wait on the bot's answer gives its host to say what waits, before it times out. */
 export const BOT_TALK_HOST_ASK_MS = 4000;
 
@@ -636,31 +638,61 @@ onThreadRequestsResolved(noteBotTalkRequestsResolved);
 
 /**
  * Asks the bot's host what waits on linked machines (`read`) until the returned cleanup runs.
- * A read that fails leaves what was known; `read` resolving `undefined` (a host too old) ends it.
+ * A host that names its answer (`version`) is asked again with it at once, and answers only when
+ * that changes, as a linked machine reports it; an older host is asked every few seconds. A read
+ * that fails leaves what was known; `read` resolving `undefined` (a host too old) ends it.
  */
 export function followBotTalkHostWait(
   ref: ScopedThreadRef,
-  read: () => Promise<{ readonly waiting: MatterBotVoiceRefusal | null } | undefined>,
+  read: (
+    after?: string,
+    signal?: AbortSignal,
+  ) => Promise<
+    { readonly waiting: MatterBotVoiceRefusal | null; readonly version?: string } | undefined
+  >,
 ): () => void {
   const key = hostWaitKey(ref);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let tooOld = false;
+  // The host's name for its last answer: the next read waits for a change from it.
+  let version: string | undefined;
+  const stopped = new AbortController();
   const ask = async (named = false) => {
     if (tooOld) return;
     const apply = beginBotTalkHostRead(ref);
     const answer = await read().catch(() => null);
     if (hostFollows.get(key) !== follow) return;
     if (answer === undefined) tooOld = true;
-    else if (answer !== null) apply(answer.waiting, named);
+    else if (answer !== null) {
+      apply(answer.waiting, named);
+      version = answer.version;
+    }
+  };
+  // Held by the host until what waits changes: its answer is as of its arrival, so it is marked
+  // read then, and a read begun before it arrived does not undo it.
+  const askHeld = async (after: string) => {
+    const answer = await read(after, stopped.signal).catch(() => null);
+    if (hostFollows.get(key) !== follow) return false;
+    if (answer === undefined) tooOld = true;
+    if (answer === undefined || answer === null) return false;
+    beginBotTalkHostRead(ref)(answer.waiting);
+    version = answer.version;
+    return true;
   };
   const follow: HostFollow = { ref, applied: 0, resolved: new Set(), ask };
   hostFollows.set(key, follow);
   const poll = async () => {
-    await ask();
+    // Asked plainly, the host may name its answer; held, it answered (a failure waits a poll).
+    const next =
+      version === undefined ? (await ask(), version !== undefined) : await askHeld(version);
     if (hostFollows.get(key) !== follow || tooOld) return;
     timer = setTimeout(
       poll,
-      hostWaits.has(key) ? BOT_TALK_HOST_WAITING_POLL_MS : BOT_TALK_HOST_WAIT_POLL_MS,
+      next
+        ? BOT_TALK_HOST_HELD_GAP_MS
+        : hostWaits.has(key)
+          ? BOT_TALK_HOST_WAITING_POLL_MS
+          : BOT_TALK_HOST_WAIT_POLL_MS,
     );
   };
   void poll();
@@ -677,6 +709,7 @@ export function followBotTalkHostWait(
   return () => {
     if (hostFollows.get(key) === follow) hostFollows.delete(key);
     if (timer !== null) clearTimeout(timer);
+    stopped.abort();
     offs.forEach((off) => off());
     refusedFor.delete(key);
     hostSaysWaiting.delete(key);

@@ -46,9 +46,19 @@ export const matterBotsApi = {
       method: "POST",
       body: { text, clientNonce: randomUUID(), ...(source ? { source } : {}) },
     }),
-  /** What the bot's host would refuse spoken words for now: it alone sees linked machines. */
-  voiceWait: (config: MatterApiConfig, id: string) =>
-    matterApiRequest<MatterBotVoiceWait>(config, path(id, "/voice-wait")),
+  /**
+   * What the bot's host would refuse spoken words for now: it alone sees linked machines. With
+   * `after` (an answer's `version`) the host answers once that changes, or after 25 s.
+   */
+  voiceWait: (config: MatterApiConfig, id: string, after?: string, signal?: AbortSignal) =>
+    matterApiRequest<MatterBotVoiceWait>(
+      config,
+      path(
+        id,
+        after === undefined ? "/voice-wait" : `/voice-wait?after=${encodeURIComponent(after)}`,
+      ),
+      signal ? { signal } : {},
+    ),
   health: (config: MatterApiConfig) =>
     matterApiRequest<{ health: MatterBotHealth[] }>(config, BASE + "/health").then((r) => r.health),
   recall: (config: MatterApiConfig, id: string, query: string) =>
