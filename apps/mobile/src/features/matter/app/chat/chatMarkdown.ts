@@ -1,5 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 
 import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";
@@ -105,8 +106,15 @@ export function useChatLinkHandlers(input: {
       });
       return;
     }
+    const filePage = navigation.getState()?.routeNames.includes("ThreadFile") === true;
     const media = resolveMarkdownMediaPreview(href, { ...mediaInput, imageEmbed });
-    if (media && media.kind !== "video") {
+    // The machine previews media and documents; a workspace text file (notes.md, a source file
+    // linked without a line) has no preview there, so the file page reads it.
+    const name = media && media.kind === "file" ? (media.source.name ?? "") : "";
+    const unpreviewable =
+      media?.kind === "file" &&
+      hostPreviewMimeTypeFromExtension(name.slice(name.lastIndexOf("."))) === null;
+    if (media && media.kind !== "video" && !(unpreviewable && filePage)) {
       selectionHaptic();
       onPreview(media.source);
       return;
@@ -116,7 +124,7 @@ export function useChatLinkHandlers(input: {
       const path = resolveFileLinkPath(workspaceRoot, presentation.path);
       if (path === null) return;
       selectionHaptic();
-      if (navigation.getState()?.routeNames.includes("ThreadFile")) {
+      if (filePage) {
         navigation.navigate(
           ...([
             "ThreadFile",

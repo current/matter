@@ -1,4 +1,9 @@
-import type { MatterBotRoomDelivery, MatterBotRoomMessage } from "@t3tools/contracts";
+import {
+  matterBotRoomMentions,
+  matterBotRoomRecipients,
+  type MatterBotRoomDelivery,
+  type MatterBotRoomMessage,
+} from "@t3tools/contracts";
 
 const MENTION_AT_CARET = /(?:^|\s)@([a-z0-9-]*)$/i;
 
@@ -30,6 +35,82 @@ export function mentionOptions<Bot extends { readonly handle: string; readonly n
     { handle: "all", label: everyone, bot: null },
   ].filter(
     (option) => option.handle.startsWith(query) || option.label.toLowerCase().startsWith(query),
+  );
+}
+
+type RoomMember = {
+  readonly id: string;
+  readonly handle: string;
+  readonly name: string;
+  readonly enabled: boolean;
+};
+
+/**
+ * Who a draft reaches, by the server's own rule: paused bots are skipped, a known @handle
+ * narrows it, and an @handle that matches nobody leaves it going to everyone, which is why
+ * the composer holds such a draft back.
+ */
+export function roomDraftRouting<Bot extends RoomMember>(
+  text: string,
+  /** The room's members still on the machine, paused ones included. */
+  members: ReadonlyArray<Bot>,
+  /** Members the machine no longer lists. */
+  retired: number,
+) {
+  const active = members.filter((bot) => bot.enabled);
+  const paused = members.filter((bot) => !bot.enabled);
+  const ids = matterBotRoomRecipients("user", text, active);
+  return {
+    active,
+    paused,
+    recipientIds: ids,
+    recipients: active.filter((bot) => ids.includes(bot.id)),
+    /** Handles the draft mentions that match no active member, lowercased. */
+    unknown: matterBotRoomMentions(text, active).unknown,
+    /** True only while every member can receive; otherwise the names say who does. */
+    everyone: ids.length >= active.length && paused.length === 0 && retired === 0,
+    /** No member can receive a send. */
+    nobody: active.length === 0 && (paused.length > 0 || retired > 0),
+  };
+}
+
+function editDistance(left: string, right: string): number {
+  let row = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= left.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= right.length; j++) {
+      next[j] = Math.min(
+        row[j]! + 1,
+        next[j - 1]! + 1,
+        row[j - 1]! + (left[i - 1] === right[j - 1] ? 0 : 1),
+      );
+    }
+    row = next;
+  }
+  return row[right.length]!;
+}
+
+/** The member a mistyped handle most likely meant: one it starts, or one within two edits. */
+export function nearestMember<Bot extends { readonly handle: string }>(
+  handle: string,
+  members: ReadonlyArray<Bot>,
+): Bot | null {
+  let best: { bot: Bot; distance: number } | null = null;
+  for (const bot of members) {
+    const known = bot.handle.toLowerCase();
+    const distance = known.startsWith(handle) ? 0 : editDistance(handle, known);
+    if (distance <= 2 && distance < known.length / 2 && (!best || distance < best.distance))
+      best = { bot, distance };
+  }
+  return best?.bot ?? null;
+}
+
+/** The draft with every mention of one handle rewritten to another. */
+export function replaceMention(text: string, from: string, to: string): string {
+  return text.replace(
+    /(^|[^\w@./-])@([a-z0-9]+(?:-[a-z0-9]+)*)/gi,
+    (match, before: string, handle: string) =>
+      handle.toLowerCase() === from ? `${before}@${to}` : match,
   );
 }
 

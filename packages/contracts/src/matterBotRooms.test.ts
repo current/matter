@@ -51,4 +51,21 @@ describe("parseMatterBotRoomDelivery", () => {
     });
     expect(parseMatterBotRoomDelivery("hello <matter_room>")).toBeNull();
   });
+
+  it("keeps every line of a newest message that runs over several", () => {
+    const text = [
+      '<matter_room id="r1" title="Bug triage">',
+      "Members: @scout (Scout, you), and the user.",
+      "[#1] @critic: Looks like the cache",
+      "[#2] the user: Two things:",
+      "1. check the cache",
+      "",
+      "2. then the logs",
+      "</matter_room>",
+      "You are @scout in this group chat.",
+    ].join("\n");
+    expect(parseMatterBotRoomDelivery(text)?.latest).toBe(
+      "the user: Two things:\n1. check the cache\n\n2. then the logs",
+    );
+  });
 });

@@ -161,11 +161,18 @@ export function parseMatterBotRoomDelivery(text: string) {
   const end = text.indexOf("\n</matter_room>", open[0].length);
   const body = end === -1 ? text.slice(open[0].length) : text.slice(open[0].length, end);
   const lines = body.split(/\r?\n/);
-  const last = lines.findLast((line) => /^\[#\d+\] /.test(line));
+  const start = lines.findLastIndex((line) => /^\[#\d+\] /.test(line));
   return {
     roomId: open[1]!,
     title: open[2]!,
-    /** The newest room message in the delivery, without its sequence number. */
-    latest: last ? last.replace(/^\[#\d+\] /, "") : null,
+    /** The newest room message in the delivery, every line of it, without its sequence number. */
+    latest:
+      start === -1
+        ? null
+        : lines
+            .slice(start)
+            .join("\n")
+            .replace(/^\[#\d+\] /, "")
+            .trimEnd(),
   };
 }

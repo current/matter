@@ -46,16 +46,23 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBarInset } from "../../../../../components/ui/useBarInset";
 
 import * as Dialog from "../../../../../components/ui/Dialog";
+import {
+  FilePreviewModal,
+  type FilePreviewSource,
+} from "../../../../../components/ui/FilePreviewModal";
+import { resolveMarkdownLinkPresentation } from "../../../../../lib/markdownLinks";
 import { tryOpenWebLink } from "../../../../../lib/openExternalUrl";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { NativeScrollViewMarker } from "../../../../../native/NativeScrollViewMarker";
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
+import { useProject, useQuietThreadShell } from "../../../../../state/entities";
 import { startOpeningEnvironmentThread } from "../../../../../state/threads";
+import { resolveFileLinkPath } from "../../../../files/filePath";
 import { matterBotRoomsActions, newRoomNonce, usePolled } from "../../api/matterBotRooms";
-import { useMatterBots } from "../../api/matterBots";
+import { isMatterBotsRequestError, matterBotsActions, useMatterBots } from "../../api/matterBots";
 import { BUBBLE_COLOR, useChatGround } from "../../chat/chatColors";
 import { ChatHeaderEdge } from "../../chat/ChatHeaderEdge";
-import { useChatMarkdownStyle } from "../../chat/chatMarkdown";
+import { useChatLinkHandlers, useChatMarkdownStyle } from "../../chat/chatMarkdown";
 import {
   useMatterNavigation,
   useMatterRoute,
@@ -65,6 +72,8 @@ import { useOpenLinkedChat } from "../../navigation/useOpenChat";
 import { errorHaptic, successHaptic, tapHaptic } from "../../ui/haptics";
 import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
+import { GlassLayer } from "../../ui/GlassMaterial";
+import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../../ui/tokens";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
@@ -98,6 +107,11 @@ export function BotRoomScreen() {
     (value) => (value !== null && value.room.inFlight > 0 ? FAST_MS : SLOW_MS),
   );
   const room = detail.value?.room ?? null;
+  // The shell reads the bots once; a room names who a send reaches, so it reads them as it opens.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the bots over HTTP when the room opens
+  useEffect(() => {
+    void matterBotsActions.refresh();
+  }, []);
   const machineBots = useMemo(
     () =>
       roster.bots
@@ -109,6 +123,11 @@ export function BotRoomScreen() {
     const bot = machineBots.find((entry) => entry.id === id);
     return bot ? [bot] : [];
   });
+  // Who a send reaches is known once this machine's bots are read; a retired bot leaves that list.
+  const machine = roster.machines.find((entry) => entry.environmentId === environmentId);
+  const rosterReady =
+    roster.loaded && machine !== undefined && !roster.failed.includes(machine.label);
+  const retired = rosterReady ? (room?.memberIds.length ?? 0) - members.length : 0;
 
   const act = useStableCallback(async (action: "continue" | "stop") => {
     tapHaptic();
@@ -147,19 +166,41 @@ export function BotRoomScreen() {
     }),
   );
 
+  const [restoring, setRestoring] = useState(false);
+  const restore = useStableCallback(() => {
+    setRestoring(true);
+    matterBotRoomsActions
+      .restore(environmentId, params.roomId)
+      .then(
+        () => {
+          successHaptic();
+          detail.reload();
+        },
+        (error: unknown) => {
+          errorHaptic();
+          Dialog.alert(gt`Couldn’t Restore the Room`, describeBotError(error, gt));
+        },
+      )
+      .finally(() => setRestoring(false));
+  });
+
   const state = room?.state ?? null;
-  const busy = room !== null && (room.inFlight > 0 || room.held > 0);
+  // An archived room is read-only until Restore: no Stop, settings or Archive in its bar.
+  const archived = room !== null && room.archivedAt !== null;
+  const busy = room !== null && !archived && (room.inFlight > 0 || room.held > 0);
   const title = room?.title ?? "";
   const subtitle =
     room === null
       ? ""
-      : state === "paused"
-        ? gt`Paused`
-        : room.inFlight > 0
-          ? gt({ context: "bots in a room are answering" })`Answering…`
-          : members.map((bot) => `@${bot.handle}`).join(" ");
-  const working = room !== null && room.inFlight > 0;
-  const loaded = room !== null;
+      : archived
+        ? gt`Archived`
+        : state === "paused"
+          ? gt`Paused`
+          : room.inFlight > 0
+            ? gt({ context: "bots in a room are answering" })`Answering…`
+            : members.map((bot) => `@${bot.handle}`).join(" ");
+  const working = room !== null && !archived && room.inFlight > 0;
+  const loaded = room !== null && !archived;
   // The faces by value: the roster hands new objects on every refresh.
   const facesKey = JSON.stringify(members.map((bot) => ({ id: bot.id, avatar: bot.avatar })));
   const headerTitle = useMemo(() => {
@@ -234,7 +275,11 @@ export function BotRoomScreen() {
       environmentId={environmentId}
       detail={detail.value}
       members={members}
+      retired={retired}
+      rosterReady={rosterReady}
       machineBots={machineBots}
+      restoring={restoring}
+      onRestore={restore}
       onContinue={() => void act("continue")}
       onChanged={detail.reload}
     />
@@ -300,7 +345,11 @@ function RoomPage(props: {
   readonly environmentId: EnvironmentId;
   readonly detail: MatterBotRoomDetail;
   readonly members: ReadonlyArray<Bot>;
+  readonly retired: number;
+  readonly rosterReady: boolean;
   readonly machineBots: ReadonlyArray<Bot>;
+  readonly restoring: boolean;
+  readonly onRestore: () => void;
   readonly onContinue: () => void;
   readonly onChanged: () => void;
 }) {
@@ -316,33 +365,46 @@ function RoomPage(props: {
   const [composerHeight, setComposerHeight] = useState(64);
   const [sent, setSent] = useState<ReadonlyArray<MatterBotRoomMessage>>([]);
   const [sending, setSending] = useState(false);
+  const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   // One nonce per text until it goes through, so a retry of the same message can't post twice.
   const nonce = useRef<{ text: string; value: string } | null>(null);
+  const archived = room.archivedAt !== null;
 
   const messages = [
     ...detail.messages,
     ...sent.filter((message) => !detail.messages.some((known) => known.id === message.id)),
   ];
 
-  const send = useStableCallback((text: string) => {
+  const send = useStableCallback((text: string, recipientIds: ReadonlyArray<string>) => {
     if (nonce.current?.text !== text) nonce.current = { text, value: newRoomNonce() };
     setSending(true);
-    return matterBotRoomsActions.send(environmentId, room.id, text, nonce.current.value).then(
-      (message) => {
-        nonce.current = null;
-        pinned.current = true;
-        setSending(false);
-        setSent((current) => [...current, message]);
-        props.onChanged();
-        return true;
-      },
-      (error: unknown) => {
-        setSending(false);
-        errorHaptic();
-        Dialog.alert(gt`Couldn’t Send`, describeBotError(error, gt));
-        return false;
-      },
-    );
+    return matterBotRoomsActions
+      .send(environmentId, room.id, text, recipientIds, nonce.current.value)
+      .then(
+        (message) => {
+          nonce.current = null;
+          pinned.current = true;
+          setSending(false);
+          setSent((current) => [...current, message]);
+          props.onChanged();
+          return true;
+        },
+        (error: unknown) => {
+          setSending(false);
+          errorHaptic();
+          // A bot was paused or retired, or the room archived, since it was last read: nothing
+          // was sent, and the page reads again so the field names who a send reaches now.
+          if (isMatterBotsRequestError(error) && error.status === 409) {
+            void matterBotsActions.refresh();
+            props.onChanged();
+            Dialog.alert(
+              gt`Not Sent: This Room’s Bots Changed`,
+              gt`Check who your message reaches now, then send it again.`,
+            );
+          } else Dialog.alert(gt`Couldn’t Send`, describeBotError(error, gt));
+          return false;
+        },
+      );
   });
 
   // A new message or typing row: keep it in view while the reader is at the end.
@@ -395,6 +457,7 @@ function RoomPage(props: {
             machineBots={props.machineBots}
             environmentId={environmentId}
             onContinue={props.onContinue}
+            onPreview={setPreview}
           />
         </View>
       </KeyboardChatScrollView>
@@ -410,17 +473,62 @@ function RoomPage(props: {
           pointerEvents="box-none"
           style={[column, { paddingHorizontal: margin - 4, paddingBottom: dockBottom }]}
         >
-          <RoomComposer
-            members={props.members}
-            stopped={room.state === "stopped"}
-            sending={sending}
-            onSend={send}
-            onLayout={(event: LayoutChangeEvent) =>
-              setComposerHeight(Math.round(event.nativeEvent.layout.height))
-            }
-          />
+          {archived ? (
+            <ArchivedBar
+              restoring={props.restoring}
+              onRestore={props.onRestore}
+              onLayout={(event: LayoutChangeEvent) =>
+                setComposerHeight(Math.round(event.nativeEvent.layout.height))
+              }
+            />
+          ) : (
+            <RoomComposer
+              members={props.members}
+              retired={props.retired}
+              ready={props.rosterReady}
+              stopped={room.state === "stopped"}
+              sending={sending}
+              onSend={send}
+              onLayout={(event: LayoutChangeEvent) =>
+                setComposerHeight(Math.round(event.nativeEvent.layout.height))
+              }
+            />
+          )}
         </View>
       </KeyboardStickyView>
+      <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
+    </View>
+  );
+}
+
+/** Where the field would be in an archived room: it takes no messages until it is restored. */
+function ArchivedBar(props: {
+  readonly restoring: boolean;
+  readonly onRestore: () => void;
+  readonly onLayout: (event: LayoutChangeEvent) => void;
+}) {
+  const gt = useGT();
+  return (
+    <View onLayout={props.onLayout}>
+      <GlassLayer radius={22} style={styles.archived}>
+        <MSymbol name="archivebox" size={17} tintColor={MatterColors.secondaryLabel} />
+        <View style={styles.archivedText}>
+          <MText variant="subheadline" weight="600">
+            {gt`This room is archived`}
+          </MText>
+          <MText variant="footnote" color="secondaryLabel">
+            {gt`Restore it to send messages.`}
+          </MText>
+        </View>
+        <MButton
+          title={gt`Restore`}
+          variant="tinted"
+          size="small"
+          loading={props.restoring}
+          accessibilityHint={gt`Puts the room back under Rooms`}
+          onPress={props.onRestore}
+        />
+      </GlassLayer>
     </View>
   );
 }
@@ -448,6 +556,7 @@ function RoomLog(props: {
   readonly machineBots: ReadonlyArray<Bot>;
   readonly environmentId: EnvironmentId;
   readonly onContinue: () => void;
+  readonly onPreview: (source: FilePreviewSource) => void;
 }) {
   const gt = useGT();
   const dark = useColorScheme() === "dark";
@@ -487,7 +596,9 @@ function RoomLog(props: {
           {room.title}
         </MText>
         <MText variant="subheadline" color="secondaryLabel" style={styles.center}>
-          {gt`Everyone hears a message without a mention. Use @handle to ask one bot; bots hand work to each other the same way.`}
+          {room.archivedAt !== null
+            ? gt`Nothing was said here before the room was archived.`
+            : gt`Everyone hears a message without a mention. Use @handle to ask one bot; bots hand work to each other the same way.`}
         </MText>
       </View>
     );
@@ -515,7 +626,9 @@ function RoomLog(props: {
                 bot={botFor(message.speaker)}
                 grouped={grouped}
                 handedTo={message.recipients.length > 0 ? handles(message.recipients) : null}
+                environmentId={props.environmentId}
                 onOpenChat={openChatOf}
+                onPreview={props.onPreview}
               />
             )}
             {missed.map((botId) => {
@@ -531,7 +644,7 @@ function RoomLog(props: {
         const bot = botFor(botId);
         return bot ? <TypingRow key={`typing:${botId}`} bot={bot} /> : null;
       })}
-      {room.state === "paused" ? (
+      {room.archivedAt === null && room.state === "paused" ? (
         <View style={styles.noteBlock}>
           <MText variant="footnote" color="secondaryLabel" style={styles.center}>
             {held.length > 0
@@ -547,7 +660,7 @@ function RoomLog(props: {
           />
         </View>
       ) : null}
-      {room.state === "stopped" ? (
+      {room.archivedAt === null && room.state === "stopped" ? (
         <View style={styles.noteBlock}>
           <MText variant="footnote" color="secondaryLabel" style={styles.center}>
             {gt`Stopped. Your next message starts the room again.`}
@@ -588,11 +701,12 @@ function BotMessage(props: {
   readonly bot: Bot | undefined;
   readonly grouped: boolean;
   readonly handedTo: string | null;
+  readonly environmentId: EnvironmentId;
   readonly onOpenChat: (bot: Bot) => void;
+  readonly onPreview: (source: FilePreviewSource) => void;
 }) {
   const gt = useGT();
   const time = useRoomTime();
-  const markdown = useChatMarkdownStyle();
   const ground = useChatGround().hex;
   const { bot } = props;
   const name = bot?.name ?? gt`Former member`;
@@ -630,11 +744,18 @@ function BotMessage(props: {
             </MText>
           </View>
         )}
-        <SelectableMarkdownText
-          markdown={props.message.text}
-          textStyle={markdown}
-          onLinkPress={(href) => void tryOpenWebLink(href)}
-        />
+        {bot && bot.mainThreadId !== null ? (
+          <BotMarkdown
+            markdown={props.message.text}
+            bot={bot}
+            threadId={bot.mainThreadId}
+            environmentId={props.environmentId}
+            onOpenChat={props.onOpenChat}
+            onPreview={props.onPreview}
+          />
+        ) : (
+          <PlainBotMarkdown markdown={props.message.text} />
+        )}
         {props.handedTo ? (
           <MText variant="caption1" color="secondaryLabel" style={styles.handed}>
             {gt`Handed to ${{ names: props.handedTo }}`}
@@ -642,6 +763,56 @@ function BotMessage(props: {
         ) : null}
       </View>
     </Animated.View>
+  );
+}
+
+/**
+ * A bot's words with its links live, as its own chat opens them: a file opens from the bot's
+ * main chat and workspace, another chat as a chat, the web in Safari. A file path that can't be
+ * placed in that workspace opens the bot's chat instead, where the reply has its context.
+ */
+function BotMarkdown(props: {
+  readonly markdown: string;
+  readonly bot: Bot;
+  readonly threadId: ThreadId;
+  readonly environmentId: EnvironmentId;
+  readonly onOpenChat: (bot: Bot) => void;
+  readonly onPreview: (source: FilePreviewSource) => void;
+}) {
+  const style = useChatMarkdownStyle();
+  const thread = { environmentId: props.environmentId, threadId: props.threadId };
+  const shell = useQuietThreadShell(thread);
+  const project = useProject(
+    shell === null ? null : { environmentId: props.environmentId, projectId: shell.projectId },
+  );
+  const workspaceRoot = shell?.worktreePath ?? project?.workspaceRoot ?? null;
+  const links = useChatLinkHandlers({ thread, workspaceRoot, onPreview: props.onPreview });
+  return (
+    <SelectableMarkdownText
+      markdown={props.markdown}
+      textStyle={style}
+      {...links}
+      onLinkPress={(href) => {
+        const link = resolveMarkdownLinkPresentation(href);
+        if (link.kind === "file" && resolveFileLinkPath(workspaceRoot, link.path) === null) {
+          props.onOpenChat(props.bot);
+          return;
+        }
+        links.onLinkPress?.(href);
+      }}
+    />
+  );
+}
+
+/** A former member's words, or a bot with no chat yet: only web links have somewhere to go. */
+function PlainBotMarkdown(props: { readonly markdown: string }) {
+  const style = useChatMarkdownStyle();
+  return (
+    <SelectableMarkdownText
+      markdown={props.markdown}
+      textStyle={style}
+      onLinkPress={(href) => void tryOpenWebLink(href)}
+    />
   );
 }
 
@@ -761,6 +932,15 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   pressedNote: { backgroundColor: MatterColors.fill },
+  archived: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingLeft: 16,
+    paddingRight: 10,
+    paddingVertical: 10,
+  },
+  archivedText: { flex: 1, gap: 1 },
   noteBlock: { alignItems: "center", gap: 10, paddingVertical: 14, paddingHorizontal: 16 },
   typingRow: { paddingTop: 14, alignItems: "center" },
   typingBubble: {
