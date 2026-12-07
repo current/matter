@@ -25509,5 +25509,31 @@
   "739d6b3944a65455": "Could not forget entry",
   "272bc7278b9c8126": "Search files and chats",
   "974246bb0ad2a890": "No matching entries",
-  "f3ed61bf6a7422c0": "Chat message"
+  "f3ed61bf6a7422c0": "Chat message",
+  "91d8d34e69b7a8b4": "Failed",
+  "daa2efc84a6e5742": [
+    "Raise the daily cap for ",
+    ["name"],
+    " from ",
+    ["cap"],
+    " to ",
+    ["next"],
+    " turns?"
+  ],
+  "231159d298a37267": "Could not update cap",
+  "a3df64dd94b41f48": "Showing last known values",
+  "0436a7e2275a2a5b": "No bots on this host",
+  "c3c6e99d979a1d9b": "Review paused routine",
+  "9eb915b12cd0a5cd": [["name"], " · ", ["routine"]],
+  "2cb31008a851111b": [
+    ["name"],
+    " reached its daily cap. Raise it from ",
+    ["cap"],
+    " to ",
+    ["next"],
+    " turns."
+  ],
+  "c455d69d00c1b67f": ["Found ", ["count"], " entries"],
+  "7396d44bd1e6a2d7": "Clear search",
+  "e4433af732291e0d": ["Forget “", ["passage"], "”"]
 }

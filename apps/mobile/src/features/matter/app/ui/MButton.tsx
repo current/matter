@@ -33,6 +33,7 @@ export function MButton(props: {
   readonly disabled?: boolean;
   readonly destructive?: boolean;
   readonly accessibilityHint?: string;
+  readonly accessibilityLabel?: string;
 }) {
   const tint = useMatterTint();
   const tintOnFill = useMatterTintOnFill();
@@ -70,7 +71,7 @@ export function MButton(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={props.title}
+      accessibilityLabel={props.accessibilityLabel ?? props.title}
       accessibilityHint={props.accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: props.loading === true }}
       disabled={inactive}

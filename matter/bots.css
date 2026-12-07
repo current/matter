@@ -935,3 +935,41 @@ a.mbr-who:hover {
 .mbr-pick .mk-row[data-disabled] {
   opacity: 0.5;
 }
+
+@media (max-width: 600px) {
+  .mbp-memory {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .mbp-memory > .mbp-files {
+    width: 100%;
+    max-height: 45%;
+    flex-shrink: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--mk-line);
+  }
+}
+
+[data-workspace-page-header]:has(> [data-matter-bot-header]) {
+  container-type: inline-size;
+  container-name: bot-toolbar;
+}
+[data-matter-bot-tab-picker] {
+  display: none;
+}
+@container bot-toolbar (max-width: 650px) {
+  [data-matter-bot-tabs],
+  [data-matter-bot-meta],
+  [data-matter-bot-state] {
+    display: none;
+  }
+  [data-matter-bot-tab-picker] {
+    display: block;
+  }
+}
+
+@container bot-toolbar (max-width: 350px) {
+  [data-matter-bot-header] > [data-matter-bot-avatar] {
+    display: none;
+  }
+}

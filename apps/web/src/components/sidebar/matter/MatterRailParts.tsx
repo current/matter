@@ -4,6 +4,7 @@ import type { BotIdentity, ProviderDriverKind } from "@t3tools/contracts";
 import { Link, linkOptions, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import {
+  ActivityIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -327,6 +328,16 @@ export function MatterCrew({
             nowMs={nowMs}
           />
         ))}
+        {matterBotsOn ? (
+          <li>
+            <Link to="/bots/matter/health" className="mfs-row">
+              <span className="mfs-av">
+                <ActivityIcon aria-hidden className="size-3.5" />
+              </span>
+              <span className="mfs-t">{gt`Fleet health`}</span>
+            </Link>
+          </li>
+        ) : null}
         {matterBotsOn ? <MatterCrewRooms bots={crew.bots} nowMs={nowMs} /> : null}
         {matterBotsOn ? (
           <li>

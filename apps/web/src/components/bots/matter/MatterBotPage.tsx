@@ -21,6 +21,7 @@ import { BackgroundThreadContext } from "../../chat/backgroundThread";
 import { MatterInsetPage } from "../../MatterInsetPage";
 import { MatterContentUnavailableGlyph } from "../../matter/nativeMac/MatterContentUnavailableGlyph";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty";
+import { Select, SelectTrigger, SelectValue, SelectPopup, SelectItem } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
 import { WorkspaceBreadcrumbText } from "../../WorkspaceBreadcrumb";
 import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
@@ -135,7 +136,9 @@ export function MatterBotPage({
       {bot ? (
         <MatterBotAvatar avatar={bot.avatar} identity={bot.id} activity={activity} size={22} />
       ) : null}
-      <WorkspaceBreadcrumbText className="shrink-0 font-medium">{name}</WorkspaceBreadcrumbText>
+      <WorkspaceBreadcrumbText className="max-w-44 font-medium" title={name}>
+        {name}
+      </WorkspaceBreadcrumbText>
       {bot ? (
         <>
           <span className="truncate text-muted-foreground text-xs" data-matter-bot-meta="">
@@ -154,19 +157,41 @@ export function MatterBotPage({
     </div>
   );
   const tabs = (
-    <div className="mk-seg" role="radiogroup" aria-label={gt`Bot view`}>
-      {visibleTabs.map((entry) => (
-        <button
-          key={entry.id}
-          type="button"
-          role="radio"
-          aria-checked={shownTab === entry.id}
-          onClick={() => setTab(entry.id)}
+    <>
+      <div data-matter-bot-tabs="" className="mk-seg" role="radiogroup" aria-label={gt`Bot view`}>
+        {visibleTabs.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            role="radio"
+            aria-checked={shownTab === entry.id}
+            onClick={() => setTab(entry.id)}
+          >
+            {m(entry.label)}
+          </button>
+        ))}
+      </div>
+      <div data-matter-bot-tab-picker="">
+        <Select
+          value={shownTab}
+          onValueChange={(value) => {
+            if (value) setTab(value);
+          }}
+          items={visibleTabs.map((t) => ({ value: t.id, label: m(t.label) }))}
         >
-          {m(entry.label)}
-        </button>
-      ))}
-    </div>
+          <SelectTrigger size="sm" aria-label={gt`Bot view`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectPopup>
+            {visibleTabs.map((t) => (
+              <SelectItem key={t.id} value={t.id}>
+                {m(t.label)}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+      </div>
+    </>
   );
 
   const actions = bot ? (
@@ -187,7 +212,7 @@ export function MatterBotPage({
   return (
     <MatterInsetPage label={name} breadcrumb={breadcrumb} actions={actions}>
       {shownTab === "health" && hostId ? (
-        <MatterBotFleetHealth environmentId={hostId} />
+        <MatterBotFleetHealth />
       ) : !config || !hostId ? (
         <BotPageMessage title={gt`Connecting…`} />
       ) : query.error && !bot ? (

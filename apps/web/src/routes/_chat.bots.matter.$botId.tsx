@@ -44,7 +44,7 @@ function MatterBotRoute() {
   );
 }
 
-function MatterBotsDisabled() {
+export function MatterBotsDisabled() {
   const gt = useGT();
   return (
     <SidebarInset className="h-dvh min-h-0">
