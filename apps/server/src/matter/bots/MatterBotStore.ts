@@ -214,6 +214,14 @@ export const make = Effect.gen(function* () {
         }),
       ),
   );
+  const remove = Effect.fn("MatterBotStore.remove")((id: string) =>
+    lock.withPermit(
+      disk(async () => {
+        await save((await load()).filter((b) => b.id !== id));
+        await NodeFSP.rm(NodePath.join(root, id), { recursive: true, force: true });
+      }),
+    ),
+  );
   const readMemory = Effect.fn("MatterBotStore.readMemory")((id: string, relative: string) =>
     lock.withPermit(disk(() => read(id, relative))),
   );
@@ -259,7 +267,7 @@ export const make = Effect.gen(function* () {
         }),
       ),
   );
-  return { list, get, create, update, listMemory, readMemory, writeMemory, appendJournal };
+  return { list, get, create, update, remove, listMemory, readMemory, writeMemory, appendJournal };
 });
 export class MatterBotStore extends Context.Service<MatterBotStore, Effect.Success<typeof make>>()(
   "t3/matter/bots/MatterBotStore",

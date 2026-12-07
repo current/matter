@@ -112,3 +112,47 @@ it.effect(
       }).pipe(Effect.provide(services));
     }),
 );
+
+it.effect("removes a bot whose chat failed to launch, so no bot is left without one", () =>
+  Effect.gen(function* () {
+    const projectId = ProjectId.make("vm");
+    const deps = Layer.mergeAll(
+      Addons.layer,
+      Layer.mock(Folders.ManagedProjectFolders)({
+        namedProjectsRoot: "/projects",
+        ensureScratchProject: Effect.succeed({ projectId }),
+      }),
+      Layer.mock(Launch.ThreadLaunchService)({
+        launch: (input) =>
+          Effect.fail(
+            new Launch.ThreadLaunchError({
+              operation: "create-thread",
+              commandId: input.commandId,
+              projectId: input.projectId,
+              cause: new Error("offline"),
+            }),
+          ),
+      }),
+      Layer.mock(Threads.ThreadManagementService)({}),
+    );
+    const services = Bots.layer.pipe(
+      Layer.provideMerge(deps),
+      Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-rollback-" })),
+      Layer.provide(NodeServices.layer),
+      Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
+    );
+    yield* Effect.gen(function* () {
+      yield* (yield* Addons.AddonConfigService).setEnabled({ id: "matter-bots", enabled: true });
+      const bots = yield* Bots.MatterBotService;
+      const input: MatterBotCreateRequest = {
+        name: "Scout",
+        rolePrompt: "Review releases",
+        avatar: { kind: "mascot", shape: 2, color: "cyan" },
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        model: "test",
+      };
+      expect((yield* Effect.flip(bots.create(input))).reason).toBe("thread");
+      expect(yield* bots.list()).toEqual([]);
+    }).pipe(Effect.provide(services));
+  }),
+);
