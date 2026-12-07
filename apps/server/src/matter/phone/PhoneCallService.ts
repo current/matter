@@ -130,6 +130,7 @@ interface LiveCall {
   callSid: string | null;
   providerStatus: string | null;
   agent: PhoneVoiceEngine | null;
+  agentStarting: boolean;
   sendMedia: ((frame: string) => void) | null;
   closeMedia: (() => void) | null;
   streamSid: string | null;
@@ -715,6 +716,7 @@ const make = Effect.gen(function* () {
             entry.agent?.pushAudio(audio);
           }
         } else if (message.event === "stop") {
+          entry.streamSid = null;
           entry.agent?.close();
           entry.agent = null;
         }
@@ -722,21 +724,30 @@ const make = Effect.gen(function* () {
       onClose: () => {
         entry.sendMedia = null;
         entry.closeMedia = null;
+        entry.streamSid = null;
         entry.agent?.close();
         entry.agent = null;
       },
     };
   };
 
+  /**
+   * Opens the call's voice engine. It starts on answer (the TwiML fetch), so its session is set
+   * up by the time the provider has opened the media stream, about a second later.
+   */
   const startAgent = async (entry: LiveCall) => {
-    if (entry.agent) return;
+    const over = () => entry.finalized || entry.tookOver;
+    if (entry.agent || entry.agentStarting || over()) return;
+    entry.agentStarting = true;
     const apiKey = await new Promise<string | null>((resolve) =>
       runFork(engineKey(entry.call.engine)).addObserver((exit) =>
         resolve(exit._tag === "Success" ? exit.value : null),
       ),
     );
-    if (!apiKey || entry.finalized) {
-      if (!apiKey) update(entry, { error: "The voice engine's key is missing." });
+    entry.agentStarting = false;
+    if (over()) return;
+    if (!apiKey) {
+      update(entry, { error: "The voice engine's key is missing." });
       void entry.client.hangupCall(entry.callSid ?? "").catch(() => undefined);
       return;
     }
@@ -850,6 +861,7 @@ const make = Effect.gen(function* () {
         if (!(yield* signatureOk(entry, path, params))) return forbidden;
         if (params.CallSid && params.CallSid !== entry.callSid) return forbidden;
         log("answered, connecting media", { callId: entry.call.id });
+        void startAgent(entry);
         const mediaUrl = `${entry.publicBaseUrl.replace(/^http/, "ws")}/media/${entry.token}`;
         return HttpServerResponse.text(streamTwiml(mediaUrl), { contentType: "text/xml" });
       }),
@@ -1067,6 +1079,7 @@ const make = Effect.gen(function* () {
       callSid: null,
       providerStatus: null,
       agent: null,
+      agentStarting: false,
       sendMedia: null,
       closeMedia: null,
       streamSid: null,
@@ -1132,7 +1145,8 @@ const make = Effect.gen(function* () {
 
   const instruct = Effect.fn("PhoneCallService.instruct")(function* (id: string, text: string) {
     const entry = yield* requireLive(id);
-    if (!entry.agent || !entry.agent.instruct(text))
+    // The engine is up before the media stream: a reply to an instruction then would go unheard.
+    if (!entry.agent || !entry.streamSid || !entry.agent.instruct(text))
       return yield* fail("not_live", "The assistant isn't on the line yet.");
     addLine(entry, "system", `You: ${text}`);
     if (entry.call.pendingQuestion) update(entry, { pendingQuestion: null });

@@ -2,7 +2,13 @@ import { checkPhoneNumber } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
 import { fallbackOutcome, nextCallStatus } from "./callState.ts";
-import { dtmfFrequencies, dtmfMulaw, mulawToLinear, PHONE_SAMPLE_RATE } from "./dtmf.ts";
+import {
+  dtmfFrequencies,
+  dtmfMulaw,
+  linearToMulaw,
+  mulawToLinear,
+  PHONE_SAMPLE_RATE,
+} from "./dtmf.ts";
 import {
   dialTwiml,
   formBody,
@@ -401,5 +407,161 @@ describe("voice agent", () => {
     expect(before).toBeGreaterThan(0);
     expect(played).toHaveLength(before);
     expect(lines).toEqual(["Goodbye!"]);
+  });
+
+  /** A Gemini agent on a fake socket, with what it sent after the setup message. */
+  const geminiOnFakeSocket = () => {
+    const sent: Array<Record<string, any>> = [];
+    const socket: SocketLike = {
+      binaryType: "",
+      readyState: 1,
+      send: (data) => void sent.push(JSON.parse(String(data)) as Record<string, any>),
+      close: () => undefined,
+      onopen: null,
+      onmessage: null,
+      onerror: null,
+      onclose: null,
+    };
+    const agent = new GeminiLiveAgent({
+      apiKey: "k",
+      brief: { callerName: "Chris", recipientName: "Bistro", to: "+1", objective: "x" },
+      socketFactory: () => socket,
+      hooks: {
+        sendAudio: () => undefined,
+        clearAudio: () => undefined,
+        onLine: () => undefined,
+        onHold: () => undefined,
+        onAskUser: () => undefined,
+        onEndCall: () => undefined,
+        onError: () => undefined,
+      },
+    });
+    agent.start();
+    socket.onopen?.({});
+    const receive = (message: unknown) => socket.onmessage?.({ data: JSON.stringify(message) });
+    const ready = () => receive({ setupComplete: {} });
+    const audio = () =>
+      sent
+        .filter((message) => message.realtimeInput?.audio)
+        .map((message) => Buffer.from(String(message.realtimeInput.audio.data), "base64"));
+    const pauses = () => sent.filter((message) => message.realtimeInput?.audioStreamEnd).length;
+    const push = (frame: Uint8Array, count = 1) => {
+      for (let i = 0; i < count; i++) agent.pushAudio(frame);
+    };
+    return { agent, socket, sent, receive, ready, audio, pauses, push };
+  };
+
+  /** Line audio at about this mean level, 20 ms unless told otherwise. */
+  const lineFrame = (level: number, ms = 20) =>
+    Uint8Array.from({ length: ms * 8 }, (_, i) => linearToMulaw(i % 2 ? level : -level));
+  const VOICE = lineFrame(2000);
+  const IDLE = lineFrame(8);
+
+  it("starts a Gemini session with silence, then the line audio heard during setup, in order", () => {
+    const { agent, sent, ready, audio, push } = geminiOnFakeSocket();
+    expect(Object.keys(sent[0]!)).toEqual(["setup"]);
+    push(VOICE);
+    push(IDLE);
+    expect(audio()).toHaveLength(0);
+    ready();
+    const [leadIn, first, second] = audio();
+    // 500 ms of 16 kHz PCM16 silence: speech that opens a session is otherwise never detected.
+    expect(leadIn).toHaveLength(16_000);
+    expect(leadIn!.every((byte) => byte === 0)).toBe(true);
+    expect(first!.readInt16LE(0)).toBeLessThan(-1500);
+    expect(Math.abs(second!.readInt16LE(0))).toBeLessThan(20);
+    expect(audio()).toHaveLength(3);
+    agent.close();
+  });
+
+  it("resumes a Gemini session without the leading silence", () => {
+    const { agent, socket, receive, ready, audio, push } = geminiOnFakeSocket();
+    ready();
+    receive({ sessionResumptionUpdate: { resumable: true, newHandle: "h" } });
+    socket.onclose?.({});
+    socket.onopen?.({});
+    push(VOICE);
+    ready();
+    expect(audio().map((chunk) => chunk.length)).toEqual([16_000, 640]);
+    agent.close();
+  });
+
+  it("tells Gemini the audio paused once the line has been quiet for 700 ms after a voice", () => {
+    const { agent, ready, pauses, push } = geminiOnFakeSocket();
+    ready();
+    // An idle line before anyone speaks is nobody's turn ending.
+    push(IDLE, 100);
+    expect(pauses()).toBe(0);
+    push(VOICE, 15);
+    push(IDLE, 34);
+    expect(pauses()).toBe(0);
+    push(IDLE);
+    expect(pauses()).toBe(1);
+    push(IDLE, 100);
+    expect(pauses()).toBe(1);
+    // A shorter pause inside a sentence keeps the turn.
+    push(VOICE, 5);
+    push(IDLE, 30);
+    push(VOICE, 5);
+    push(IDLE, 34);
+    expect(pauses()).toBe(1);
+    push(IDLE);
+    expect(pauses()).toBe(2);
+    agent.close();
+  });
+
+  it("measures quiet in line time whatever the frame size, and restarts it on any sound", () => {
+    const { agent, ready, pauses, push } = geminiOnFakeSocket();
+    ready();
+    push(VOICE);
+    push(lineFrame(8, 250), 2);
+    push(lineFrame(8, 190));
+    expect(pauses()).toBe(0);
+    push(lineFrame(8, 10));
+    expect(pauses()).toBe(1);
+    // Sound too faint to be a voice still isn't quiet: 680 ms, a murmur, 680 ms more.
+    push(VOICE);
+    push(IDLE, 34);
+    push(lineFrame(200));
+    push(IDLE, 34);
+    expect(pauses()).toBe(1);
+    push(IDLE);
+    expect(pauses()).toBe(2);
+    agent.close();
+  });
+
+  it("counts audio buffered during setup, so its pause goes out as soon as it is sent", () => {
+    const { agent, ready, pauses, push } = geminiOnFakeSocket();
+    push(VOICE);
+    push(IDLE, 35);
+    expect(pauses()).toBe(0);
+    ready();
+    expect(pauses()).toBe(1);
+    agent.close();
+  });
+
+  it("leaves a line too noisy to read as quiet to Gemini's own turn detection", () => {
+    const { agent, ready, pauses, push } = geminiOnFakeSocket();
+    ready();
+    push(VOICE);
+    push(lineFrame(200), 200);
+    expect(pauses()).toBe(0);
+    agent.close();
+  });
+
+  it("forces no turn once the call is ending", () => {
+    const { agent, receive, ready, pauses, push } = geminiOnFakeSocket();
+    ready();
+    receive({
+      toolCall: {
+        functionCalls: [
+          { id: "1", name: "end_call", args: { summary: "Done", outcome: "success" } },
+        ],
+      },
+    });
+    push(VOICE);
+    push(IDLE, 100);
+    expect(pauses()).toBe(0);
+    agent.close();
   });
 });

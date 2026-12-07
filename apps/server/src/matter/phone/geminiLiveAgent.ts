@@ -4,6 +4,7 @@ import {
   bytesOf,
   defaultSocket,
   instructionText,
+  LINE_VOICE_LEVEL,
   parseArgs,
   PHONE_AGENT_FUNCTIONS,
   PhoneAgentBase,
@@ -21,6 +22,20 @@ const GEMINI_LIVE_URL =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 const GEMINI_LIVE_MODELS = ["gemini-4-live", "gemini-3.8-live"] as const;
 const GEMINI_LIVE_VOICE = "Aoede";
+/**
+ * Gemini can hold a turn open on an idle phone line (a first "Hello" ended 4.8 s late), so after
+ * this much quiet line following a voice the agent says the audio paused. 700 ms replies in 1.3 to
+ * 1.5 s and stays near Gemini's own 850 ms, so menu pauses split little sooner than before.
+ * A line too noisy to read as quiet (frames at or above QUIET_LEVEL) is left to Gemini alone.
+ */
+const END_OF_SPEECH_QUIET_MS = 700;
+const QUIET_LEVEL = 100;
+/**
+ * Gemini never detects speech that is the first audio of a session (a callee already talking as
+ * the stream opens got no reply at all), so a new session starts with this much silence. A
+ * resumed one doesn't: the silence would land inside whatever the other side is saying.
+ */
+const LEAD_IN_MS = 500;
 
 /** Gemini's schema types are the OpenAPI enum names. */
 const toGeminiSchema = (schema: unknown): unknown => {
@@ -99,6 +114,8 @@ export class GeminiLiveAgent extends PhoneAgentBase {
   private reconnecting = false;
   /** The turn that called end_call is over: anything the model says after it is never played. */
   private silentAfterEnd = false;
+  /** Quiet line audio since the other side's last sound; null before a voice and once reported. */
+  private quietMs: number | null = null;
   private readonly downsampler = new Pcm24kToMulaw8k();
   private readonly heard = new FragmentBuffer(
     (text) => this.options.hooks.onLine("other", text),
@@ -149,19 +166,30 @@ export class GeminiLiveAgent extends PhoneAgentBase {
 
   pushAudio(mulaw: Uint8Array) {
     if (this.closed) return;
-    this.hearAudio(mulaw);
+    const level = this.hearAudio(mulaw);
     if (!this.ready) {
       if (this.pending.length < 250) this.pending.push(mulaw);
       return;
     }
     if (this.socket?.readyState !== SOCKET_OPEN) return;
-    this.socket.send(
+    this.sendPcm(mulaw8kToPcm16k(mulaw));
+    if (level >= QUIET_LEVEL) {
+      if (level > LINE_VOICE_LEVEL || this.quietMs !== null) this.quietMs = 0;
+    } else if (
+      this.quietMs !== null &&
+      !this.endRequest &&
+      (this.quietMs += mulaw.length / 8) >= END_OF_SPEECH_QUIET_MS
+    ) {
+      this.quietMs = null;
+      this.socket.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+    }
+  }
+
+  private sendPcm(pcm16k: Uint8Array) {
+    this.socket?.send(
       JSON.stringify({
         realtimeInput: {
-          audio: {
-            data: Buffer.from(mulaw8kToPcm16k(mulaw)).toString("base64"),
-            mimeType: "audio/pcm;rate=16000",
-          },
+          audio: { data: Buffer.from(pcm16k).toString("base64"), mimeType: "audio/pcm;rate=16000" },
         },
       }),
     );
@@ -200,6 +228,7 @@ export class GeminiLiveAgent extends PhoneAgentBase {
     if (message.setupComplete) {
       this.ready = true;
       this.reconnecting = false;
+      if (!this.resumeHandle) this.sendPcm(new Uint8Array(LEAD_IN_MS * 32));
       const queued = this.pending;
       this.pending = [];
       for (const chunk of queued) this.pushAudio(chunk);
