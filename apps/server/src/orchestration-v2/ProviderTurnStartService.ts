@@ -1230,7 +1230,9 @@ export const layer: Layer.Layer<
         });
         return;
       }
-      const contextResult = yield* Effect.result(matterBotTurnContext(projection.thread, run.id));
+      const contextResult = yield* Effect.result(
+        matterBotTurnContext(projection.thread, run.id, run.userMessageId),
+      );
       if (contextResult._tag === "Failure") {
         yield* settleStartFailure({
           signal: "matter-bot-unavailable",

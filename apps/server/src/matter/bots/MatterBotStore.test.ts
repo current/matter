@@ -1,4 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off -- This fixture places a real symlink outside the memory boundary.
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -119,12 +121,26 @@ it.effect(
       yield* store.appendJournal(bot.id, "2026-12-06", "run:1", "Latest result");
       const entries = yield* context(thread, runId);
       expect(entries[0]?.text).toContain("topics/hosting.md");
+      expect(entries[0]?.text).toContain("journal/2026-12-06.md");
       expect(entries[0]?.text).toContain("Latest result");
       expect(Buffer.byteLength(entries[0]!.text)).toBeLessThanOrEqual(12288);
       expect(entries[0]?.text).not.toContain("�");
       expect(
         yield* context({ ...thread, lineage: { ...thread.lineage, rootThreadId: id } }, runId),
       ).toEqual([]);
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`CREATE TABLE orchestration_v2_projection_runs(run_id TEXT PRIMARY KEY, requested_at TEXT, completed_at TEXT)`;
+      yield* sql`INSERT INTO orchestration_v2_projection_runs VALUES ('source', '2026-12-06T23:59:00.000Z', '2026-12-06T23:59:59.000Z')`;
+      yield* store.appendJournal(bot.id, "2026-12-07", "run:2", "After midnight");
+      const queued = yield* context(
+        thread,
+        runId,
+        MessageId.make(`matter-bot:${bot.id}:upkeep:source`),
+      );
+      expect(queued[0]?.text).toContain(
+        "Read the journal for this upkeep with matter_bot_memory_read: journal/2026-12-06.md",
+      );
+      expect(queued[0]?.text).not.toContain("After midnight");
       const seen: string[][] = [];
       const injected: string[] = [];
       const record = (input: Pick<ProviderAdapter.ProviderAdapterV2TurnInput, "appContext">) =>
@@ -157,5 +173,5 @@ it.effect(
       );
       expect(nativeBotNotes(input.appContext)).toEqual([]);
       expect(seen).toEqual(Array.from({ length: 3 }, () => [entries[0]!.key, "other"]));
-    }).pipe(Effect.provide(deps)),
+    }).pipe(Effect.provide(Layer.merge(deps, NodeSqliteClient.layer({ filename: ":memory:" })))),
 );
