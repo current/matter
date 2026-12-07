@@ -277,6 +277,9 @@ describe("thread execution presentation", () => {
       ],
     } as unknown as typeof v2Projection;
     expect(deriveResumableRunId(projection, null)).toBe(resumes ? stopped.id : null);
+    // Memory upkeep is never resumed as an ordinary run: its schedule runs it again.
+    const upkeep = { ...projection, runs: [{ ...stopped, unattended: true as const }] };
+    expect(deriveResumableRunId(upkeep, null)).toBeNull();
   });
 
   // regression: #15029 working timers no longer reset on every background wake

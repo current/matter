@@ -57,6 +57,7 @@ import { forkParked } from "../serverActivation.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerThreadRelay from "./PeerThreadRelay.ts";
+import { RemoteLaunches } from "./remoteLaunches.ts";
 
 /** How long one follow of a remote task waits on its thread there before checking again. */
 const FOLLOW_WAIT_MS = 10 * 60 * 1_000;
@@ -345,12 +346,8 @@ const make = Effect.gen(function* () {
     return chosen.providerInstanceId;
   });
 
-  /**
-   * By parent thread, the tasks being launched in linked environments right now. A thread there
-   * can ask the user before its launch has answered and the task is on record here, so until
-   * then nothing here names it: what the parent's tasks wait on is not known to be nothing.
-   */
-  const launching = new Map<ThreadId, number>();
+  // Until a launch is on record here, what the parent's tasks wait on is not known to be nothing.
+  const launching = yield* RemoteLaunches;
   const launchingFor = (parentThreadId: ThreadId, by: 1 | -1) =>
     Effect.sync(() => {
       const count = (launching.get(parentThreadId) ?? 0) + by;
@@ -1354,9 +1351,12 @@ const make = Effect.gen(function* () {
               },
             };
           };
+          // Clear, it is looked at again once every read is in (below), with `classify` to name
+          // one a report then says asks.
+          const settle = (asks: OrchestratorMcpRequestWaiting) =>
+            asks === null ? { taskId, classify } : classify(asks);
           // Its machine reports what waits there as it changes: what it last said stands.
-          if (live !== null && options?.fresh !== true) return classify(live.requestWaiting);
-          const readFrom = yield* Clock.currentTimeMillis;
+          if (live !== null && options?.fresh !== true) return settle(live.requestWaiting);
           const detail = yield* forwarding
             .readThread(
               followScope(
@@ -1389,23 +1389,28 @@ const make = Effect.gen(function* () {
                   },
                 };
           }
-          // A report that something waits, heard as this read went out, still counts; one heard
-          // before the read is older than its answer.
-          const reported = reports.get(taskId);
-          return asks === null &&
-            reported !== undefined &&
-            reported.heardAt >= readFrom &&
-            reported.requestWaiting !== null &&
-            reported.requestWaiting.kind !== "unknown"
-            ? classify(reported.requestWaiting)
-            : classify(asks);
+          return settle(asks);
         }).pipe(
           // A task that cannot even be read here is not known to be clear.
           Effect.catchCause(() => Effect.succeed({ taskId, unreachable: undefined })),
         ),
       { concurrency: "unbounded" },
     );
-    const tasks = read.filter((task) => task !== null);
+    // A report that something waits, heard since these reads went out, still counts: a machine
+    // that answered clear early may have asked since, while another was still being read.
+    const tasks = read.flatMap((task) => {
+      if (task === null) return [];
+      if (!("classify" in task)) return [task];
+      const reported = reports.get(task.taskId);
+      return [
+        reported !== undefined &&
+        reported.heardAt >= now &&
+        reported.requestWaiting !== null &&
+        reported.requestWaiting.kind !== "unknown"
+          ? task.classify(reported.requestWaiting)
+          : { taskId: task.taskId },
+      ];
+    });
     const unread = tasks.find((task) => "unreachable" in task);
     // A task still being launched is on no list read above, and its thread there may already
     // ask. Looked at after the reads, so one whose launch began during them counts too.

@@ -7807,10 +7807,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         projection.thread.archivedAt !== null ||
         projection.thread.deletedAt !== null ||
         projection.runtimeRequests.some((request) => request.status === "pending") ||
+        // Memory upkeep is never resumed as an ordinary run; its schedule runs it again.
+        source.unattended === true ||
         (automaticFallback !== undefined &&
-          // Memory upkeep is never resumed as an ordinary run; its schedule runs it again.
-          (source.unattended === true ||
-            projection.thread.settledOverride === "settled" ||
+          (projection.thread.settledOverride === "settled" ||
             !modelSelectionsEqual(source.modelSelection, automaticFallback.threadSelection) ||
             !modelSelectionsEqual(
               projection.thread.modelSelection,
@@ -12971,6 +12971,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ? null
         : parsedGoalCommand;
     const target = projection.runs.find((run) => run.id === command.targetRunId);
+    // Memory upkeep's process may use only the memory tools: the words wait for their own turn.
+    if (target?.unattended === true) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Memory upkeep can't take other messages; this one runs next.",
+      });
+    }
     const targetMessage = projection.messages.find(
       (message) => message.id === target?.userMessageId,
     );

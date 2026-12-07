@@ -101,6 +101,9 @@ export function confineClaudeUpkeepQuery<O extends Options>(
     allowedTools: [...claudeUpkeepToolNames(t3Server)],
     extraArgs: keptArgs,
     settings: upkeepFlagSettings(options.settings),
+    // An admin's `disableAllHooks: false` outranks the flag settings; this lock still keeps
+    // every hook but managed ones from running.
+    managedSettings: { ...options.managedSettings, allowManagedHooksOnly: true },
     hooks: {
       ...options.hooks,
       PreToolUse: [{ hooks: [upkeepPreToolUse(t3Server)] }, ...(options.hooks?.PreToolUse ?? [])],

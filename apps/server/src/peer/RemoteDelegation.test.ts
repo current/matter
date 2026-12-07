@@ -599,7 +599,18 @@ const boxToolkitLayer = (thread: BoxThread) => {
     readShellSnapshot: (input) =>
       there(Effect.die("unused"), (real) => real.readShellSnapshot(input)),
     readPendingRequests: (threadIds) =>
-      there(Effect.die("unused"), (real) => real.readPendingRequests(threadIds)),
+      there(Effect.die("unused"), (real) =>
+        Ref.get(thread.holdRead).pipe(
+          Effect.flatMap((hold) =>
+            hold
+              ? Deferred.succeed(thread.readStarted, undefined).pipe(
+                  Effect.andThen(Deferred.await(thread.releaseRead)),
+                )
+              : Effect.void,
+          ),
+          Effect.andThen(real.readPendingRequests(threadIds)),
+        ),
+      ),
     waitForThread: (input) =>
       Ref.get(thread.runStaysOpen).pipe(
         Effect.flatMap((open) =>
@@ -3308,7 +3319,10 @@ it.effect(
           ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
         >([]);
         const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
-        const a = yield* makeLaptop(database, offers);
+        const reports = yield* Queue.unbounded<PeerLinkRequestReport>();
+        const a = yield* makeLaptop(database, offers, undefined, Effect.void, {
+          subscribeRequests: () => Stream.fromQueue(reports),
+        });
         yield* linkTo(a.links, b, "full-access");
         yield* seedParent(a);
         const delegated = yield* delegateToBox(a);
@@ -3413,6 +3427,37 @@ it.effect(
           waiting: null,
           verified: false,
           unreachable: there,
+        });
+
+        // Read fresh, the box answers clear, but it reported a request while the round was out:
+        // that report is newer than the answer, so the words wait.
+        yield* Ref.set(thread.beyond, {
+          clearedTaskIds: [],
+          waiting: null,
+          verified: true,
+          unreachable: null,
+        });
+        yield* Ref.set(thread.holdRead, true);
+        const round = yield* a.remote
+          .requestsWaiting(parents, { fresh: true })
+          .pipe(Effect.forkScoped);
+        yield* Deferred.await(thread.readStarted);
+        const changes = yield* a.remote.reportChanges;
+        const changed = yield* changes.pipe(Stream.take(1), Stream.runDrain, Effect.forkScoped);
+        yield* Queue.offer(reports, {
+          requestWaiting: {
+            kind: "approval",
+            requestId: RuntimeRequestId.make("request:raised"),
+            threadId: there.threadId,
+          },
+        });
+        yield* Fiber.join(changed);
+        yield* Deferred.succeed(thread.releaseRead, undefined);
+        expect((yield* Fiber.join(round)).waiting).toEqual({
+          ...there,
+          kind: "approval",
+          requestId: "request:raised",
+          askingThreadId: there.threadId,
         });
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),

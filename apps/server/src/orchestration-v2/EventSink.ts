@@ -41,6 +41,7 @@ import * as EventStore from "./EventStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
+import { RemoteLaunches } from "../peer/remoteLaunches.ts";
 
 export class EventSinkWriteError extends Schema.TaggedError<EventSinkWriteError>()(
   "EventSinkWriteError",
@@ -897,7 +898,12 @@ const layerBase: Layer.Layer<
                 AND thread_id IN ${sql.in(owned)}
             `;
             const cleared = new Set<string>(guard.clearedRemoteTaskIds);
-            if (linked.some((task) => !cleared.has(task.subagent_id))) {
+            // A task still being launched is on no row yet, and its thread there may ask.
+            const launching = yield* RemoteLaunches;
+            if (
+              linked.some((task) => !cleared.has(task.subagent_id)) ||
+              owned.some((id) => launching.has(id))
+            ) {
               return yield* new EventSinkRequestPending({ kind: "unverified" });
             }
           }

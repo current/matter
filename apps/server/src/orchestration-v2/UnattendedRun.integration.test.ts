@@ -368,6 +368,87 @@ it.live("words sent to a chat during its upkeep wait for a turn of their own", (
   ),
 );
 
+it.live("a queued message is never steered into upkeep", () =>
+  withOrchestrator("full-access", ({ turns, threadId }) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      yield* send(threadId, "upkeep", { unattended: true, createdBy: "system" });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("queued"),
+        threadId,
+        messageId: MessageId.make("message:queued"),
+        text: "check whether the worktree is clean",
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const { runs } = yield* orchestrator.getThreadProjection(threadId);
+      const upkeep = runs.find((run) => run.unattended === true)!;
+      const queued = runs.find((run) => run.userMessageId === "message:queued")!;
+      // The queue's Steer, by hand or for held spoken words, is refused: it runs next instead.
+      const steered = yield* orchestrator
+        .dispatch({
+          type: "queued-message.promote-to-steer",
+          commandId: CommandId.make("promote"),
+          threadId,
+          queuedRunId: queued.id,
+          targetRunId: upkeep.id,
+        })
+        .pipe(Effect.flip);
+      assert.include(String(steered.cause), "Memory upkeep");
+      const after = (yield* orchestrator.getThreadProjection(threadId)).runs;
+      assert.equal(after.find((run) => run.id === queued.id)?.status, "queued");
+      assert.lengthOf(turns, 1);
+    }),
+  ),
+);
+
+it.live("an interrupted upkeep run cannot be resumed by hand", () =>
+  withOrchestrator("full-access", ({ turns, threadId }) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      yield* send(threadId, "upkeep", { unattended: true, createdBy: "system" });
+      const upkeep = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
+        (run) => run.unattended === true,
+      )!;
+      const { turn, events } = turns[0]!;
+      const interrupted = yield* watch(
+        (event) => event.type === "run.updated" && event.payload.status === "interrupted",
+      );
+      yield* Queue.offer(events, {
+        type: "turn.terminal",
+        driver,
+        providerThreadId: turn.providerThread.id,
+        providerTurnId: ProviderTurnId.make(`provider-turn:${turn.attemptId}`),
+        runOrdinal: turn.runOrdinal,
+        status: "interrupted",
+        failure: null,
+        threadDisposition: "reusable",
+      });
+      yield* Fiber.join(interrupted);
+      // The composer's Resume would continue it under the chat's own access.
+      const resumed = yield* orchestrator
+        .dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("resume"),
+          threadId,
+          messageId: MessageId.make("message:resume"),
+          text: "",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          manualContinuationOfRunId: upkeep.id,
+          createdBy: "user",
+          creationSource: "web",
+        })
+        .pipe(Effect.flip);
+      assert.include(String(resumed.cause), "can no longer be resumed");
+      assert.lengthOf(turns, 1);
+    }),
+  ),
+);
+
 it.live("a client cannot start an unattended turn", () =>
   withOrchestrator("full-access", ({ turns, responses, threadId }) =>
     Effect.gen(function* () {

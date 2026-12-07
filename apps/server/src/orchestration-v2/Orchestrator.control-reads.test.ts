@@ -55,6 +55,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { RemoteLaunches } from "../peer/remoteLaunches.ts";
 
 declare module "node:sqlite" {
   interface StatementSync {
@@ -3172,6 +3173,18 @@ it.effect("refuses a message marked so while a task in a linked environment is u
     yield* orchestrator.dispatch(read);
     const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
     assert.isTrue(messages.some((message) => message.id === read.messageId));
+
+    // A task being launched there is on no row yet, and its thread there may already ask.
+    const launching = yield* RemoteLaunches;
+    launching.set(threadId, 1);
+    const launch = {
+      ...spokenSend(threadId, "spoken-past-linked-launching"),
+      refuseWhileRequestPending: { clearedRemoteTaskIds: [NodeId.make("task:linked-open")] },
+    };
+    const during = yield* Effect.flip(orchestrator.dispatch(launch)).pipe(
+      Effect.ensuring(Effect.sync(() => launching.delete(threadId))),
+    );
+    assert.strictEqual(Orchestrator.dispatchRefusedForRequest(during)?.kind, "unverified");
   }).pipe(Effect.provide(layerTest)),
 );
 

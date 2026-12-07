@@ -521,6 +521,43 @@ describe("followBotTalkHostWait", () => {
     expect(held[3]!.signal?.aborted).toBe(true);
   });
 
+  it("asks again before a held all clear erases a refusal that came after it", async () => {
+    const held: Array<{
+      after: string | undefined;
+      answer: (value: { waiting: typeof there | null; version: string }) => void;
+    }> = [];
+    const read = vi.fn(
+      (after?: string) =>
+        new Promise<{ waiting: typeof there | null; version: string }>((resolve) =>
+          held.push({ after, answer: resolve }),
+        ),
+    );
+    cleanups.push(followBotTalkHostWait(ref, read));
+    await vi.advanceTimersByTimeAsync(0);
+    held[0]!.answer({ waiting: null, version: "v1" });
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_HELD_GAP_MS);
+    expect(held[1]!.after).toBe("v1");
+    // Words are refused for a request there; the host's all clear from before is still on its way.
+    beginBotTalkHostRead(ref)(there, true);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
+    held[1]!.answer({ waiting: null, version: "v2" });
+    await vi.advanceTimersByTimeAsync(0);
+    // It is not taken for the host's word: a read begun now is.
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
+    expect(held[2]!.after).toBeUndefined();
+    held[2]!.answer({ waiting: there, version: "v3" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_HELD_GAP_MS);
+    expect(held[3]!.after).toBe("v3");
+    // A clear the host gives once asked now does let go.
+    held[3]!.answer({ waiting: null, version: "v4" });
+    await vi.advanceTimersByTimeAsync(0);
+    held[4]!.answer({ waiting: null, version: "v4" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+  });
+
   it("holds a request its own host refused words for until the app shows it or the host says it is gone", async () => {
     const here = {
       error: "request_waiting",
