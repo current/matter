@@ -18,6 +18,7 @@ import * as Layer from "effect/Layer";
 
 import * as Config from "../../config.ts";
 import * as Addons from "../../bots/AddonConfigService.ts";
+import * as Database from "./MatterBotDatabase.ts";
 import * as Store from "./MatterBotStore.ts";
 import { botCompactCommand, nativeBotNotes } from "./matterBotProviderContext.ts";
 import { makeTurnContext, withBotContext } from "./matterBotTurnContext.ts";
@@ -132,11 +133,11 @@ it.effect(
       yield* sql`CREATE TABLE orchestration_v2_projection_runs(run_id TEXT PRIMARY KEY, requested_at TEXT, completed_at TEXT)`;
       yield* sql`INSERT INTO orchestration_v2_projection_runs VALUES ('source', '2026-12-06T23:59:00.000Z', '2026-12-06T23:59:59.000Z')`;
       yield* store.appendJournal(bot.id, "2026-12-07", "run:2", "After midnight");
-      const queued = yield* context(
-        thread,
-        runId,
-        MessageId.make(`matter-bot:${bot.id}:upkeep:source`),
-      );
+      const upkeepId = MessageId.make(`matter-bot:${bot.id}:upkeep:source`);
+      const queued = yield* context(thread, runId, upkeepId, {
+        id: upkeepId,
+        text: "After midnight",
+      });
       expect(queued[0]?.text).toContain(
         "Read the journal for this upkeep with matter_bot_memory_read: journal/2026-12-06.md",
       );
@@ -173,5 +174,11 @@ it.effect(
       );
       expect(nativeBotNotes(input.appContext)).toEqual([]);
       expect(seen).toEqual(Array.from({ length: 3 }, () => [entries[0]!.key, "other"]));
-    }).pipe(Effect.provide(Layer.merge(deps, NodeSqliteClient.layer({ filename: ":memory:" })))),
+    }).pipe(
+      Effect.provide(
+        Layer.merge(deps, Database.layer).pipe(
+          Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
+        ),
+      ),
+    ),
 );
