@@ -5,10 +5,13 @@ import type { VoiceTtsApiConfig } from "./voiceModeAudio";
 /** Where the agent stands while Talk waits on its answer. */
 export type VoiceRelayProgress = "working" | "approval" | "question";
 
-/** How a wait for the agent's answer ended: its words (null for none), or Talk stopped waiting. */
+/**
+ * How a wait for the agent's answer ended: its words (null for none), or Talk stopped waiting on
+ * a run still going, where `settled` resolves once that run ends (never, if the wait is aborted).
+ */
 export type VoiceRelayOutcome =
   | { readonly kind: "reply"; readonly text: string | null }
-  | { readonly kind: "timeout" };
+  | { readonly kind: "timeout"; readonly settled: Promise<void> };
 
 /**
  * A chat whose Voice Mode talks to the chat's own agent instead of the voice assistant: a Matter

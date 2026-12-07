@@ -158,6 +158,7 @@ const VoiceBriefingRequestSchema = Schema.Struct({
   questionPrompts: Schema.optional(Schema.Array(Schema.String)),
   count: Schema.optional(Schema.Number),
   extraTitles: Schema.optional(Schema.Array(Schema.String)),
+  talk: Schema.optional(Schema.Boolean),
 });
 
 const VoiceSpeakRequestSchema = Schema.Struct({

@@ -182,6 +182,7 @@ describe("voiceAssistantStore", () => {
     const fakeTts: VoiceTtsPlayer = {
       speak: async (req) => {
         spokenRequests.push(req);
+        return "ended";
       },
       stop: vi.fn(),
       isSpeaking: () => false,
@@ -272,6 +273,7 @@ describe("voiceAssistantStore", () => {
       createTtsPlayer: () => ({
         speak: async (req) => {
           spokenRequests.push(req);
+          return "ended";
         },
         stop: vi.fn(),
         isSpeaking: () => false,
@@ -316,6 +318,7 @@ describe("voiceAssistantStore", () => {
       createTtsPlayer: () => ({
         speak: async (req) => {
           spokenRequests.push(req);
+          return "ended";
         },
         stop: vi.fn(),
         isSpeaking: () => false,
@@ -365,6 +368,7 @@ describe("voiceAssistantStore", () => {
           if (spokenOrder.length === 5) {
             allSpokenGate.resolve();
           }
+          return "ended";
         },
         stop: vi.fn(),
         isSpeaking: () => false,
@@ -436,7 +440,7 @@ describe("voiceAssistantStore", () => {
       transcribePcm: async () => "",
       getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
       createTtsPlayer: () => ({
-        speak: () => new Promise<void>(() => {}),
+        speak: () => new Promise<never>(() => {}),
         stop: stopSpy,
         isSpeaking: () => true,
       }),
@@ -607,6 +611,7 @@ describe("ElevenLabs TTS preferences", () => {
       createTtsPlayer: () => ({
         speak: async (req) => {
           spokenRequests.push(req);
+          return "ended";
         },
         stop: vi.fn(),
         isSpeaking: () => false,
@@ -786,7 +791,7 @@ describe("Deepgram Flux streaming STT", () => {
       getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
       fetchImpl: fetchMock as unknown as typeof fetch,
       createTtsPlayer: () => ({
-        speak: () => new Promise<void>(() => {}),
+        speak: () => new Promise<never>(() => {}),
         stop: stopTtsSpy,
         isSpeaking: () => true,
       }),
@@ -853,7 +858,7 @@ describe("Deepgram Flux streaming STT", () => {
       getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
       fetchImpl: fetchMock as unknown as typeof fetch,
       createTtsPlayer: () => ({
-        speak: async () => undefined,
+        speak: async () => "ended",
         stop: vi.fn(),
         isSpeaking: () => false,
       }),
@@ -974,7 +979,7 @@ function fakeChunkPlayers() {
 }
 
 function silentTts() {
-  const speak = vi.fn(async (_req: VoiceSpeakRequest) => undefined);
+  const speak = vi.fn(async (_req: VoiceSpeakRequest) => "ended" as const);
   return { speak, player: { speak, stop: vi.fn(), isSpeaking: () => false } };
 }
 
@@ -1388,7 +1393,7 @@ describe("in-thread voice mode scoping", () => {
       } satisfies VoiceAssistantTurnResponse);
     });
     const fakePlayer: VoiceTtsPlayer = {
-      speak: vi.fn(async () => {}),
+      speak: vi.fn(async () => "ended" as const),
       stop: vi.fn(),
       isSpeaking: () => false,
     };

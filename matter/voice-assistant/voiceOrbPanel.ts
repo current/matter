@@ -23,6 +23,7 @@ const EXCEPTION_ACTIONS: ReadonlySet<string> = new Set([
   "review-approval",
   "resume",
   "open-voice-settings",
+  "show-request",
 ] as const);
 
 export type VoiceOrbPanelAction =
@@ -35,7 +36,8 @@ export type VoiceOrbPanelAction =
       | "cancel-launch"
       | "review-approval"
       | "resume"
-      | "open-voice-settings"}`;
+      | "open-voice-settings"
+      | "show-request"}`;
 
 export function isVoiceOrbPanelAction(raw: unknown): raw is VoiceOrbPanelAction {
   if (typeof raw !== "string") return false;
@@ -48,7 +50,8 @@ export function voiceOrbPanelActionRevealsMain(action: VoiceOrbPanelAction): boo
   return (
     action === "open" ||
     action === "action:review-approval" ||
-    action === "action:open-voice-settings"
+    action === "action:open-voice-settings" ||
+    action === "action:show-request"
   );
 }
 

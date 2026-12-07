@@ -9,6 +9,7 @@ import {
   type MatterBotCreateRequest,
   type MatterBotUpdateRequest,
   type OrchestrationV2ThreadShell,
+  type MatterBotMessageResult,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -193,7 +194,13 @@ const make = Effect.gen(function* () {
         ...(typeof from === "object" ? { senderThreadId: from.threadId } : {}),
       })
       .pipe(Effect.mapError(threadError));
-    return { threadId, delivery: sent.delivery };
+    // Typed as the contract's result, where the id is optional, so other callers' fakes still fit.
+    const result: MatterBotMessageResult = {
+      threadId,
+      delivery: sent.delivery,
+      messageId: sent.message.id,
+    };
+    return result;
   });
   const rooms = yield* Rooms.makeRooms({ all: store.list(true), ensureMainThread });
   return {

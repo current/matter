@@ -69,6 +69,8 @@ export const SCENARIOS = [
     name: "Command output",
     file: "./dev-replay/command_output_transcript.ndjson",
   },
+  // A reply that is nothing but a code block, which voice surfaces must not read aloud.
+  { id: "code-only", name: "Code only", file: "./dev-replay/code_only_transcript.ndjson" },
   // Chat motion checks: to-dos, work steps, a reply 150 ms after a question, a long table.
   { id: "motion", name: "Motion", file: "./dev-replay/motion_transcript.ndjson" },
   // scripts/metrics/web/client-metrics.ts: a heavy timeline that seeds fast, and a turn that streams for minutes.

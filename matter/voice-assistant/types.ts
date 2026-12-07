@@ -304,12 +304,22 @@ export interface VoiceBriefingRequest {
   readonly questionPrompts?: ReadonlyArray<string> | undefined;
   readonly count?: number | undefined;
   readonly extraTitles?: ReadonlyArray<string> | undefined;
+  /**
+   * Read out in a bot's Talk: an approval is answered aloud once the briefing ends, and a
+   * question on its card in the chat, never by voice.
+   */
+  readonly talk?: boolean | undefined;
 }
 
 export interface VoiceBriefingResponse {
   readonly spokenText: string;
   readonly shortLabel: string;
   readonly expectFollowUp: boolean;
+  /**
+   * The spoken text left part of the request out (cut for length, or an address that isn't read
+   * aloud), so hearing it to the end is not hearing the request: it is answered on its card.
+   */
+  readonly partial?: boolean;
 }
 
 export interface VoiceSpeakRequest {

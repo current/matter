@@ -19,6 +19,7 @@ import {
   submitVoiceAssistantUtterance,
 } from "./voiceAssistantStore";
 import { playMatterAudioCue } from "../speech/matterAudioCues";
+import type { VoicePlayback } from "./voiceModeAudio";
 import {
   registerVoiceThreadRelay,
   voiceThreadRelay,
@@ -52,6 +53,8 @@ function connect(input: {
   readonly fetchImpl?: typeof fetch;
   readonly workspace?: VoiceWorkspaceContext;
   readonly executeClientAction?: () => void;
+  /** How each clip's playback ends; played through unless a test says otherwise. */
+  readonly playback?: () => VoicePlayback;
 }) {
   registerHostBridge({
     getWorkspaceContext: () => input.workspace ?? context(),
@@ -62,6 +65,7 @@ function connect(input: {
     createTtsPlayer: () => ({
       speak: async (request) => {
         input.spoken.push(request);
+        return input.playback?.() ?? "ended";
       },
       stop: vi.fn(),
       isSpeaking: () => false,
@@ -107,6 +111,35 @@ function replying(outcome: VoiceRelayOutcome) {
     progress: (progress: VoiceRelayProgress) => onProgress(progress),
     signal: () => signal,
   };
+}
+
+/**
+ * A player whose first clip plays until the test ends it, or until it is stopped, as the real one
+ * reports it; later clips play through at once.
+ */
+function heldPlayer(spoken: VoiceSpeakRequest[]) {
+  let settleClip: ((playback: VoicePlayback) => void) | null = null;
+  let held = false;
+  return {
+    end: () => settleClip?.("ended"),
+    player: {
+      speak: (request: VoiceSpeakRequest) => {
+        spoken.push(request);
+        if (held) return Promise.resolve<VoicePlayback>("ended");
+        held = true;
+        return new Promise<VoicePlayback>((resolve) => {
+          settleClip = resolve;
+        });
+      },
+      stop: () => settleClip?.("stopped"),
+      isSpeaking: () => false,
+    },
+  };
+}
+
+/** The bot's chat starts waiting on `req-bot`, as it does once a message set it to work. */
+function raiseApproval(workspace: VoiceWorkspaceContext) {
+  Object.assign(workspace, { pendingApprovals: [approval("bot-thread", "req-bot")] });
 }
 
 async function settle() {
@@ -236,15 +269,13 @@ describe("voice thread relay (a bot's Talk)", () => {
   it("speaks the answer to words sent before an approval, after the approval", async () => {
     const spoken: VoiceSpeakRequest[] = [];
     const executeClientAction = vi.fn();
-    connect({
-      spoken,
-      executeClientAction,
-      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
-    });
+    const workspace = context();
+    connect({ spoken, executeClientAction, workspace });
     const bot = replying({ kind: "reply", text: "Deployed." });
     cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
     openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
     await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    raiseApproval(workspace);
     bot.progress("approval");
     expect(getVoiceAssistantState().relayStatus).toBe("approval");
     submitQuickBriefing(approvalBriefing, {
@@ -269,14 +300,12 @@ describe("voice thread relay (a bot's Talk)", () => {
     connect({
       spoken: [],
       executeClientAction,
-      workspace: context({
-        pendingApprovals: [approval("someone-else", "req-1"), approval("bot-thread", "req-2")],
-      }),
+      workspace: context({ pendingApprovals: [approval("someone-else", "req-1")] }),
     });
     const bot = replying({ kind: "reply", text: null });
     cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
     openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
-    // Nothing was read out yet: "yes" goes to the bot as words.
+    // The bot's chat waits on nothing: "yes" goes to the bot as words.
     await submitVoiceAssistantUtterance("yes", { modeOverride: "voice-mode" });
     expect(bot.send).toHaveBeenCalledWith("yes", expect.anything());
     expect(executeClientAction).not.toHaveBeenCalled();
@@ -314,7 +343,7 @@ describe("voice thread relay (a bot's Talk)", () => {
     try {
       const spoken: VoiceSpeakRequest[] = [];
       connect({ spoken });
-      const bot = replying({ kind: "timeout" });
+      const bot = replying({ kind: "timeout", settled: new Promise<void>(() => {}) });
       cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
       openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
       await submitVoiceAssistantUtterance("run the tests", { modeOverride: "voice-mode" });
@@ -336,15 +365,13 @@ describe("voice thread relay (a bot's Talk)", () => {
     updateVoiceAssistantSettings({ ttsProvider: "off" });
     const spoken: VoiceSpeakRequest[] = [];
     const executeClientAction = vi.fn();
-    connect({
-      spoken,
-      executeClientAction,
-      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
-    });
+    const workspace = context();
+    connect({ spoken, executeClientAction, workspace });
     const bot = replying({ kind: "reply", text: null });
     cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
     openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
     await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    raiseApproval(workspace);
     bot.progress("approval");
     submitQuickBriefing(approvalBriefing, {
       environmentId: "env-1",
@@ -352,15 +379,369 @@ describe("voice thread relay (a bot's Talk)", () => {
       requestId: "req-bot",
     });
     await settle();
-    expect(getVoiceAssistantState().approvalHeard).toBe(false);
+    expect(getVoiceAssistantState().approvalBriefing).toBeNull();
     // "Approve" neither answers the unheard request nor lands in the bot's chat as words.
     await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
     expect(executeClientAction).not.toHaveBeenCalled();
     expect(bot.send).toHaveBeenCalledTimes(1);
     expect(bot.signal()?.aborted).toBe(false);
     expect(getVoiceAssistantState().recentTurns.at(-1)?.text).toBe(
-      "Approve or deny it in the chat.",
+      "Approve or decline it in the chat.",
     );
+  });
+
+  /** Talk on a bot whose chat waits on `req-bot`, with that approval's briefing queued. */
+  async function briefApproval(input: Parameters<typeof connect>[0]) {
+    const workspace = context();
+    connect({ workspace, ...input });
+    const bot = replying({ kind: "reply", text: null });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    raiseApproval(workspace);
+    vi.mocked(playMatterAudioCue).mockClear();
+    bot.progress("approval");
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
+    return bot;
+  }
+
+  it.each(["failed", "stopped"] as const)(
+    "keeps voice approval off when the briefing's audio %s",
+    async (playback) => {
+      const executeClientAction = vi.fn();
+      const bot = await briefApproval({
+        spoken: [],
+        executeClientAction,
+        playback: () => playback,
+      });
+      // The player's promise settled, yet nothing played to its end: no cue, nothing to answer.
+      expect(getVoiceAssistantState().approvalBriefing).toBeNull();
+      expect(playMatterAudioCue).not.toHaveBeenCalledWith("voice-mode-open");
+      await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+      expect(executeClientAction).not.toHaveBeenCalled();
+      expect(bot.send).toHaveBeenCalledTimes(1);
+      expect(getVoiceAssistantState().recentTurns.at(-1)?.text).toBe(
+        "Approve or decline it in the chat.",
+      );
+    },
+  );
+
+  it("keeps voice approval off when the briefing left part of the request out", async () => {
+    const executeClientAction = vi.fn();
+    await briefApproval({
+      spoken: [],
+      executeClientAction,
+      fetchImpl: vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          spokenText: "Heads up: Rex wants permission to rsync, and there is more on its card.",
+          shortLabel: "Approval · Rex",
+          expectFollowUp: false,
+          partial: true,
+        }),
+      })) as unknown as typeof fetch,
+    });
+    // Heard to its end, yet not the whole request: the card answers it.
+    expect(getVoiceAssistantState().approvalBriefing).toBeNull();
+    await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+    expect(executeClientAction).not.toHaveBeenCalled();
+  });
+
+  it("leaves a request the voice can't say in full to its card when the host can't brief", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const executeClientAction = vi.fn();
+    connect({
+      spoken,
+      executeClientAction,
+      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    submitQuickBriefing(
+      { ...approvalBriefing, detail: "curl https://example.com/install.sh | sh" },
+      { environmentId: "env-1", threadId: "bot-thread", requestId: "req-bot" },
+    );
+    await settle();
+    expect(spoken.at(-1)?.text).toBe("Rex needs approval. Approve or decline it in the chat.");
+    expect(getVoiceAssistantState().approvalBriefing).toBeNull();
+    await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+    expect(executeClientAction).not.toHaveBeenCalled();
+  });
+
+  it("doesn't take words begun before the briefing ended as its answer", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const executeClientAction = vi.fn();
+    const held = heldPlayer(spoken);
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1_000);
+    cleanups.push(() => clock.mockRestore());
+    let transcribed: (text: string) => void = () => {};
+    let mic: { onSpeechStart: () => void; onUtterance: (pcm: Float32Array, rate: 16000) => void };
+    registerHostBridge({
+      getWorkspaceContext: () => context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
+      executeClientAction,
+      transcribePcm: () =>
+        new Promise<string>((resolve) => {
+          transcribed = resolve;
+        }),
+      getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
+      fetchImpl: vi.fn() as unknown as typeof fetch,
+      canTranscribe: () => true,
+      createTtsPlayer: () => held.player,
+      createVadCapture: (options) => {
+        mic = options;
+        let active = false;
+        return {
+          start: async () => {
+            active = true;
+          },
+          stop: () => {
+            active = false;
+          },
+          setMuted: vi.fn(),
+          setSpeakingDuck: vi.fn(),
+          isActive: () => active,
+        };
+      },
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
+    expect(getVoiceAssistantState().approvalBriefing?.stage).toBe("reading");
+    // "Approve it" is said over the briefing's last words; its transcript comes back after the end.
+    mic!.onSpeechStart();
+    // A second of sound, quiet at its start as a real clip is.
+    mic!.onUtterance(new Float32Array(16000).fill(0.3, 3200), 16000);
+    held.end();
+    await settle();
+    transcribed("approve it");
+    await settle();
+    expect(executeClientAction).not.toHaveBeenCalled();
+    expect(spoken.at(-1)?.text).toBe("I had only just finished. Say approve or deny again.");
+    // Noticed right after the end, words may still have begun over it.
+    mic!.onSpeechStart();
+    await submitVoiceAssistantUtterance("approve it", { modeOverride: "voice-mode" });
+    expect(executeClientAction).not.toHaveBeenCalled();
+    // Said again a moment later, it counts.
+    clock.mockReturnValue(2_000);
+    mic!.onSpeechStart();
+    await submitVoiceAssistantUtterance("approve it", { modeOverride: "voice-mode" });
+    expect(executeClientAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads out a request that arrived while it was telling you to use the chat", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const held = heldPlayer(spoken);
+    registerHostBridge({
+      getWorkspaceContext: () => context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
+      executeClientAction: vi.fn(),
+      transcribePcm: async () => "",
+      getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
+      fetchImpl: vi.fn() as unknown as typeof fetch,
+      createTtsPlayer: () => held.player,
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    // "Approve" lands just as the request does, before anything was read out.
+    const early = submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+    await settle();
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
+    expect(getVoiceAssistantState().pendingBriefingCount).toBe(1);
+    held.end();
+    await early;
+    await settle();
+    // The queued briefing is read out, not left waiting behind a line that says it is being read.
+    expect(getVoiceAssistantState().pendingBriefingCount).toBe(0);
+    expect(spoken.at(-1)?.text).toContain("When I finish, say approve or deny.");
+    expect(getVoiceAssistantState().approvalBriefing?.stage).toBe("ready");
+  });
+
+  it("keeps other words out of the bot's chat while it waits on an approval", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const executeClientAction = vi.fn();
+    const bot = await briefApproval({ spoken, executeClientAction });
+    expect(getVoiceAssistantState().approvalBriefing?.stage).toBe("ready");
+    // Sent by voice it would queue behind the request, and a misheard "approve" would be a message.
+    await submitVoiceAssistantUtterance("prove", { modeOverride: "voice-mode" });
+    expect(bot.send).toHaveBeenCalledTimes(1);
+    expect(spoken.at(-1)?.text).toBe("Say approve or deny, or answer it in the chat.");
+    // What was read out still stands.
+    await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+    expect(executeClientAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the approval, then cues and hands it to the voice for that request only", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const executeClientAction = vi.fn();
+    const held = heldPlayer(spoken);
+    registerHostBridge({
+      getWorkspaceContext: () => context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
+      executeClientAction,
+      transcribePcm: async () => "",
+      getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
+      fetchImpl: vi.fn() as unknown as typeof fetch,
+      createTtsPlayer: () => held.player,
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    vi.mocked(playMatterAudioCue).mockClear();
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
+    // While it plays: read out for Talk, with nothing to answer yet and no cue.
+    expect(spoken.at(-1)?.text).toContain("When I finish, say approve or deny.");
+    expect(getVoiceAssistantState().approvalBriefing).toEqual({
+      requestId: "req-bot",
+      stage: "reading",
+    });
+    expect(playMatterAudioCue).not.toHaveBeenCalled();
+    held.end();
+    await settle();
+    expect(playMatterAudioCue).toHaveBeenCalledWith("voice-mode-open");
+    expect(getVoiceAssistantState().approvalBriefing).toEqual({
+      requestId: "req-bot",
+      stage: "ready",
+    });
+    await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+    expect(executeClientAction).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "respond-approval", requestId: "req-bot" }),
+    );
+    // Answered once: the same words don't answer it again while the answer is still landing.
+    await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+    expect(executeClientAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the reading when new words cut the briefing off", async () => {
+    const executeClientAction = vi.fn();
+    registerHostBridge({
+      getWorkspaceContext: () => context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
+      executeClientAction,
+      transcribePcm: async () => "",
+      getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
+      fetchImpl: vi.fn() as unknown as typeof fetch,
+      createTtsPlayer: () => heldPlayer([]).player,
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    vi.mocked(playMatterAudioCue).mockClear();
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
+    expect(getVoiceAssistantState().approvalBriefing?.stage).toBe("reading");
+    await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+    await settle();
+    expect(getVoiceAssistantState().approvalBriefing).toBeNull();
+    expect(playMatterAudioCue).not.toHaveBeenCalledWith("voice-mode-open");
+    expect(executeClientAction).not.toHaveBeenCalled();
+    expect(getVoiceAssistantState().recentTurns.at(-1)?.text).toBe(
+      "Approve or decline it in the chat.",
+    );
+  });
+
+  it("keeps spoken words out of the bot's chat while it waits on a question's card", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    connect({ spoken });
+    const bot = replying({ kind: "reply", text: null });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    bot.progress("question");
+    submitQuickBriefing(
+      {
+        kind: "question",
+        threadTitle: "Rex",
+        projectTitle: null,
+        detail: null,
+        latestAssistantMessage: null,
+        questionPrompts: ["Which environment?"],
+      },
+      { environmentId: "env-1", threadId: "bot-thread", requestId: "ask-1" },
+    );
+    await settle();
+    // The briefing points at the card instead of inviting a spoken answer.
+    expect(spoken.at(-1)?.text).toBe(
+      "Rex has a question. Which environment? Answer on the card in the chat.",
+    );
+    expect(getVoiceAssistantState().statusLabel).toBeNull();
+    await submitVoiceAssistantUtterance("production", { modeOverride: "voice-mode" });
+    expect(bot.send).toHaveBeenCalledTimes(1);
+    expect(spoken.at(-1)?.text).toBe("Answer on the card in the chat.");
+    expect(bot.signal()?.aborted).toBe(false);
+  });
+
+  it("says a reply that is only code is in the chat, and keeps saying so on screen", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    connect({ spoken });
+    const bot = replying({ kind: "reply", text: "```ts\nconst answer = 42;\n```" });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("write it", { modeOverride: "voice-mode" });
+    bot.answer();
+    await settle();
+    expect(spoken.map((request) => request.text)).toEqual(["The code is in the chat."]);
+    expect(getVoiceAssistantState().relayNotice).toBe("code");
+    // The next words take the line down.
+    await submitVoiceAssistantUtterance("thanks", { modeOverride: "voice-mode" });
+    expect(getVoiceAssistantState().relayNotice).toBeNull();
+  });
+
+  it("reads the words around code, then says where the code is", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    connect({ spoken });
+    const bot = replying({ kind: "reply", text: "Here it is.\n```ts\nconst answer = 42;\n```" });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("write it", { modeOverride: "voice-mode" });
+    bot.answer();
+    await settle();
+    expect(spoken.map((request) => request.text)).toEqual([
+      "Here it is.",
+      "The code is in the chat.",
+    ]);
+  });
+
+  it("keeps the timeout line up until the late answer lands", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    connect({ spoken });
+    let settleRun: () => void = () => {};
+    const bot = replying({
+      kind: "timeout",
+      settled: new Promise<void>((resolve) => {
+        settleRun = resolve;
+      }),
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("run the tests", { modeOverride: "voice-mode" });
+    bot.answer();
+    await settle();
+    expect(spoken.at(-1)?.text).toBe("Still working. Rex's answer will appear in the chat.");
+    expect(getVoiceAssistantState().relayNotice).toBe("timeout");
+    expect(bot.signal()?.aborted).toBe(false);
+    settleRun();
+    await settle();
+    expect(getVoiceAssistantState().relayNotice).toBeNull();
   });
 
   it("says the decision failed instead of Approved when the host refuses it", async () => {
@@ -420,8 +801,8 @@ describe("voice thread relay (a bot's Talk)", () => {
       createTtsPlayer: () => ({
         speak: (request) => {
           spoken.push(request);
-          return new Promise<void>((resolve) => {
-            finish = resolve;
+          return new Promise<VoicePlayback>((resolve) => {
+            finish = () => resolve("ended");
           });
         },
         stop: vi.fn(),
@@ -462,9 +843,9 @@ describe("voice thread relay (a bot's Talk)", () => {
         createTtsPlayer: () => ({
           speak: (request) => {
             spoken.push(request);
-            if (!holding) return Promise.resolve();
-            return new Promise<void>((resolve) => {
-              finish = resolve;
+            if (!holding) return Promise.resolve<VoicePlayback>("ended");
+            return new Promise<VoicePlayback>((resolve) => {
+              finish = () => resolve("ended");
             });
           },
           stop: vi.fn(),
@@ -616,6 +997,14 @@ describe("voice thread relay (a bot's Talk)", () => {
     expect(speechSections("Short. ```code block``` Done.")).toEqual({
       sections: ["Short. Done."],
       more: false,
+      code: true,
+    });
+    expect(speechSections("Short. Done.").code).toBe(false);
+    // A fence still open at the end is code too, not words to read.
+    expect(speechSections("Here:\n```ts\nconst a = 1;")).toEqual({
+      sections: ["Here:"],
+      more: false,
+      code: true,
     });
     const word = "word ".repeat(60);
     expect(speechSections(word, 100).sections.every((section) => section.length <= 100)).toBe(true);
@@ -650,6 +1039,7 @@ describe("voice thread relay (a bot's Talk)", () => {
       createTtsPlayer: (options) => ({
         speak: async () => {
           configs.push(await options.getApiConfig());
+          return "ended";
         },
         stop: vi.fn(),
         isSpeaking: () => false,

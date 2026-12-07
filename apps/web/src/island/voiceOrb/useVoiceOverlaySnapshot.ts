@@ -14,6 +14,7 @@ import {
   canOpenVoiceMicSettings,
   cancelVoiceLaunch,
   openVoiceMicSettings,
+  relayNoticeText,
   retryVoiceSession,
   toggleVoiceAssistantHandsFree,
   useVoiceAssistantState,
@@ -22,7 +23,11 @@ import {
 import { useIslandSettings } from "../islandSettingsStore";
 import { voiceModeThreadKey } from "../voiceModeHost";
 import { voiceThreadRelay } from "../voiceThreadRelay";
-import { useVoiceSessionLabel, useVoiceSessionView } from "../voiceSessionView";
+import {
+  useVoiceScopedRequests,
+  useVoiceSessionLabel,
+  useVoiceSessionView,
+} from "../voiceSessionView";
 
 /**
  * Where an open session stands apart from what the runtime reports: paused by the user, or not
@@ -64,6 +69,52 @@ export function useVoiceRelayLabel(view: VoiceSessionView, label: string): strin
 }
 
 /**
+ * Where an approval stands in a bot's Talk: being read out, read out in full (so "approve" or
+ * "deny" answers it), or left to its card in the chat. Tied to the request itself: one answered
+ * on its card stops counting at once, before the next request is read.
+ */
+export function talkApprovalStage(
+  state: Pick<VoiceAssistantStoreState, "approvalBriefing" | "pendingBriefingCount">,
+  pendingRequestIds: ReadonlyArray<string>,
+): "reading" | "ready" | "chat" | null {
+  const briefing = state.approvalBriefing;
+  if (briefing && pendingRequestIds.includes(briefing.requestId)) return briefing.stage;
+  // Nothing left to answer: a request just answered never points to the chat on its way out.
+  if (pendingRequestIds.length === 0) return null;
+  // One still waiting its turn to be read out is about to be, so it doesn't point there either.
+  return state.pendingBriefingCount > 0 ? "reading" : "chat";
+}
+
+/** The card in the chat on screen that waits on you: its approval row, else its questions. */
+function showPendingRequestCard(retries = 3): void {
+  // Only a request still waiting counts: an answered one further up the chat is history.
+  const card =
+    [...document.querySelectorAll<HTMLElement>("[data-pending-approval]")].at(-1) ??
+    document.querySelector<HTMLElement>("[data-matter-questions]");
+  if (!card) {
+    // Scrolled far up, the chat no longer renders the row. It waits at the chat's end.
+    document.querySelector<HTMLElement>("[data-scroll-to-end]")?.click();
+    if (retries > 0) setTimeout(() => showPendingRequestCard(retries - 1), 250);
+    return;
+  }
+  card.scrollIntoView({
+    block: "center",
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+  });
+  // Focus lands on the card, not on one of its buttons, so a stray Enter decides nothing.
+  if (!card.hasAttribute("tabindex")) card.tabIndex = -1;
+  card.focus({ preventScroll: true });
+  // A card already in view doesn't move, so it lights up for a moment to show where it is.
+  card.animate(
+    [
+      { boxShadow: "0 0 0 2px var(--ring)", borderRadius: "0.75rem" },
+      { boxShadow: "0 0 0 2px transparent", borderRadius: "0.75rem" },
+    ],
+    { duration: 1400, easing: "ease-out" },
+  );
+}
+
+/**
  * What a state needs from you, if anything: a stopped session, a blocked mic, a launch you can
  * still cancel, paused listening, or an approval in another chat. In the chat that asks, its
  * timeline card answers.
@@ -74,6 +125,7 @@ export function useVoiceException(
 ): VoiceException | null {
   const gt = useGT();
   const state = useVoiceAssistantState();
+  const requests = useVoiceScopedRequests(state);
   const presence = voicePresence(state, view);
   if (state.voiceInputMissing) {
     return {
@@ -87,26 +139,56 @@ export function useVoiceException(
   }
   // In a bot's Talk, the bot waiting on you says so beside the orb, with what to do.
   const relay = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null);
-  if (relay && state.relayStatus === "approval" && view.state !== "error") {
+  const talk = relay && view.state !== "error" ? relay : null;
+  const showCard = {
+    id: "show-request",
+    label: gt({ context: "verb, scrolls the chat to the card that waits on the user" })`Show`,
+  } as const;
+  const approvalStage = talk
+    ? talkApprovalStage(state, requests?.approvals.map((approval) => approval.requestId) ?? [])
+    : null;
+  // One instruction at a time: nothing to say while the request is read, then how to answer it.
+  if (talk && approvalStage === "reading") {
     return {
       tone: "warning",
-      // Only a request read out in full can be answered aloud; otherwise its card answers it.
-      text: state.approvalHeard
-        ? gt({ context: "a bot waits on an approval; the value is its name" })`${{
-            name: relay.name,
-          }} needs your approval. Say approve or deny.`
-        : gt({ context: "a bot waits on an approval; the value is its name" })`${{
-            name: relay.name,
-          }} needs your approval. Approve or deny it in the chat.`,
+      text: gt({
+        context: "Voice Mode status, an approval request is being read aloud",
+      })`Reading approval…`,
       action: null,
     };
   }
-  if (relay && state.relayStatus === "question" && view.state !== "error") {
+  if (talk && approvalStage === "ready") {
+    return {
+      tone: "warning",
+      text: gt({ context: "a bot waits on an approval; the value is its name" })`${{
+        name: talk.name,
+      }} needs your approval. Say approve or deny.`,
+      action: null,
+    };
+  }
+  if (talk && approvalStage === "chat") {
+    // Not read out in full, so it can't be answered aloud: its card answers it.
+    return {
+      tone: "warning",
+      text: gt({ context: "a bot waits on an approval; the value is its name" })`${{
+        name: talk.name,
+      }} needs your approval. Approve or decline it in the chat.`,
+      action: showCard,
+    };
+  }
+  if (talk && (state.relayStatus === "question" || (requests?.userInputs.length ?? 0) > 0)) {
     return {
       tone: "warning",
       text: gt({ context: "a bot asked the user a question; the value is its name" })`${{
-        name: relay.name,
-      }} asked you something. Answer in the chat.`,
+        name: talk.name,
+      }} asked you something. Answer on its card.`,
+      action: showCard,
+    };
+  }
+  if (talk && state.relayNotice) {
+    return {
+      tone: "neutral",
+      text: relayNoticeText(state.relayNotice, talk.name),
       action: null,
     };
   }
@@ -195,6 +277,9 @@ export function useRunVoiceExceptionAction(view: VoiceSessionView) {
         return;
       case "open-voice-settings":
         void navigate({ to: "/settings/voice" });
+        return;
+      case "show-request":
+        showPendingRequestCard();
         return;
       case "review-approval": {
         const approval = view.approval;

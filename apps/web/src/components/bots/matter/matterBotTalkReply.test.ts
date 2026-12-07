@@ -59,7 +59,7 @@ describe("matterBotTalkVoice", () => {
 });
 
 describe("botTalkReply with run ids", () => {
-  const baseline = { position: 1, runId: "run-1", busy: true };
+  const baseline = { position: 1, runId: "run-1", busy: true, messageId: null };
   const own = (position: number, text: string, runId = "run-2") =>
     answer(position, text, { runId });
   const sent = item(2, { type: "user_message", text: "status?", runId: "run-2" });
@@ -92,13 +92,45 @@ describe("botTalkReply with run ids", () => {
   });
 });
 
+describe("botTalkReply with the sent message's id", () => {
+  const baseline = { position: 1, runId: "run-1", busy: false, messageId: "msg-talk" };
+  // Someone else's message landed between the snapshot and the send, and started its own run.
+  const other = item(2, { type: "user_message", messageId: "msg-other", runId: "run-2" });
+  const otherAnswer = answer(3, "Answer to the other message.", { runId: "run-2" });
+  const talk = item(4, { type: "user_message", messageId: "msg-talk", runId: "run-3" });
+
+  it("waits for its own message instead of following the one that landed first", () => {
+    expect(botTalkReply([other, otherAnswer], shell({ runId: "run-2" }), baseline)).toBeUndefined();
+    expect(
+      botTalkReply([other, otherAnswer, talk], shell({ runId: "run-3", active: true }), baseline),
+    ).toBeUndefined();
+  });
+
+  it("speaks the answer to its own message, not the other one's", () => {
+    const items = [other, otherAnswer, talk, answer(5, "Answer to Talk.", { runId: "run-3" })];
+    expect(botTalkReply(items, shell({ runId: "run-3" }), baseline)).toBe("Answer to Talk.");
+  });
+
+  it("finds its message even when the chat had already moved past the snapshot", () => {
+    // The message's position is at the snapshot's: only its id tells it apart.
+    const early = item(1, { type: "user_message", messageId: "msg-talk", runId: "run-3" });
+    const items = [early, answer(2, "Answer to Talk.", { runId: "run-3" })];
+    expect(botTalkReply(items, shell({ runId: "run-3" }), baseline)).toBe("Answer to Talk.");
+  });
+});
+
 describe("botTalkReply", () => {
   const before = [said(0, "earlier"), answer(1, "earlier answer")];
   const baseline = botTalkBaseline(before, shell({ runId: "run-1" }));
 
   it("records where the chat stood before the words were sent", () => {
-    expect(baseline).toEqual({ position: 1, runId: "run-1", busy: false });
-    expect(botTalkBaseline([], null)).toEqual({ position: -1, runId: null, busy: false });
+    expect(baseline).toEqual({ position: 1, runId: "run-1", busy: false, messageId: null });
+    expect(botTalkBaseline([], null)).toEqual({
+      position: -1,
+      runId: null,
+      busy: false,
+      messageId: null,
+    });
   });
 
   it("waits while the bot's run is going or has not started", () => {
