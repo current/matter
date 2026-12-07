@@ -31,7 +31,7 @@ const call = (patch: Partial<PhoneCall> = {}): PhoneCall => ({
 /** A server whose `/events` and `/calls` answer as the test says; counts what was asked. */
 function server(routes: {
   events: (init: RequestInit) => Response | Promise<Response>;
-  calls: () => Response;
+  calls: (init: RequestInit) => Response;
 }) {
   const asked = { events: 0, calls: 0 };
   vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
@@ -40,7 +40,7 @@ function server(routes: {
       return routes.events(init);
     }
     asked.calls += 1;
-    return routes.calls();
+    return routes.calls(init);
   });
   return asked;
 }
@@ -142,6 +142,30 @@ describe("phone call sync", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(getPhoneCallsState().load).toBe("ready");
     expect(asked.calls).toBe(1);
+  });
+
+  it("gives up on a list whose body stalls, and asks again", async () => {
+    const asked = server({
+      events: () => new Response(null, { status: 502 }),
+      // Headers, then nothing: as fetch does, the body fails when the request is given up on.
+      calls: (init) =>
+        asked.calls > 1
+          ? Response.json({ calls: [call()] })
+          : new Response(
+              new ReadableStream({
+                start: (body) =>
+                  init.signal?.addEventListener("abort", () => body.error(new Error("gave up"))),
+              }),
+            ),
+    });
+    void syncPhoneCalls(config, controller.signal);
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(getPhoneCallsState().load).toBe("loading");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(getPhoneCallsState().load).toBe("error");
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(getPhoneCallsState().load).toBe("ready");
+    expect(asked.calls).toBe(2);
   });
 
   it("opens the stream again when it goes silent", async () => {

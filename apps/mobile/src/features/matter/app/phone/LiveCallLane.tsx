@@ -187,7 +187,8 @@ function CallRow(props: { readonly entry: MachineCall }) {
                 : status}
             </MText>
             {detail ? (
-              asking ? (
+              // A question or a problem is the user's to act on: label ink, not the quiet one.
+              asking || (call.error !== null && call.status !== "taken-over") ? (
                 <MText variant="footnote">{`  ${detail}`}</MText>
               ) : (
                 <CallQuietText variant="footnote">{`  ${detail}`}</CallQuietText>

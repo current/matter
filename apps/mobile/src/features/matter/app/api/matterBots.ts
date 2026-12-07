@@ -118,7 +118,16 @@ async function send<T>(
             body: (await response.json().catch(() => null)) as unknown,
           }),
           catch: (cause) => new MatterBotsUnreachable({ message: String(cause) }),
-        }),
+        }).pipe(
+          // A body that stalls after its headers is given up on like a machine that never answered.
+          Effect.timeoutOrElse({
+            duration: input.timeoutMs ?? TIMEOUT_MS,
+            orElse: () => {
+              void response.body?.cancel().catch(() => undefined);
+              return Effect.fail(new MatterBotsUnreachable({ message: "body_stalled" }));
+            },
+          }),
+        ),
       ),
     ),
   );

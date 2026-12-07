@@ -126,7 +126,6 @@ export async function matterApiRequest<A>(
     readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
     readonly body?: unknown;
     readonly signal?: AbortSignal;
-    readonly answerWithinMs?: number;
   } = {},
 ): Promise<A> {
   const response = await matterApiFetch(config, path, {
@@ -135,7 +134,6 @@ export async function matterApiRequest<A>(
       ? {}
       : { headers: { "content-type": "application/json" }, body: JSON.stringify(init.body) }),
     ...(init.signal ? { signal: init.signal } : {}),
-    ...(init.answerWithinMs === undefined ? {} : { answerWithinMs: init.answerWithinMs }),
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as {
