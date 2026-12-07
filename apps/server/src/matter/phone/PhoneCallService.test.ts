@@ -6,7 +6,9 @@ import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it, vi } from "@effect/vitest";
 import { MATTER_PHONE_ADDON_ID, type PhoneCall } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
@@ -21,6 +23,8 @@ import * as VoiceTtsService from "../../voiceAssistant/VoiceTtsService.ts";
 import * as Phone from "./PhoneCallService.ts";
 
 const USER_PHONE = "+16085550100";
+/** A moment ago, when the file loads: recent enough for a restart to ask about. */
+const RECENT = DateTime.formatIso(DateTime.nowUnsafe());
 const SID = "CA-parent";
 
 const freePort = () =>
@@ -48,6 +52,8 @@ const fakeSignalWire = (port: number) => {
     failHangup: false,
     /** Runs while Take over's redirect is still unanswered. */
     duringRedirect: null as (() => Promise<unknown>) | null,
+    /** Holds the provider's reply to placing the call until it settles. */
+    createGate: null as Promise<unknown> | null,
   };
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -55,6 +61,7 @@ const fakeSignalWire = (port: number) => {
     const form = new URLSearchParams(String(init?.body ?? ""));
     if (url.endsWith("/Calls.json")) {
       state.webhookToken = (form.get("Url") ?? "").split("/").at(-1) ?? "";
+      await state.createGate;
       return Response.json({ sid: SID, status: "queued" }, { status: 201 });
     }
     if (url.includes("ParentCallSid="))
@@ -122,6 +129,36 @@ const service = (port: number) =>
     ),
   );
 
+/** The add-on on and configured against the fake provider on `port`. */
+const configure = Effect.fn("configure")(function* (port: number) {
+  const addons = yield* AddonConfigService.AddonConfigService;
+  const { stateDir } = yield* ServerConfig.ServerConfig;
+  yield* addons.setEnabled({ id: MATTER_PHONE_ADDON_ID, enabled: true });
+  yield* addons.updateConfig(MATTER_PHONE_ADDON_ID, {
+    space: "fake.signalwire.test",
+    accountId: "project",
+    fromNumber: "+16085550111",
+    publicBaseUrl: `http://127.0.0.1:${port}`,
+    callerIds: [{ number: USER_PHONE }],
+    takeoverNumber: USER_PHONE,
+    consentAcceptedAt: "2026-12-07T00:00:00.000Z",
+  });
+  yield* Effect.promise(() =>
+    NodeFSP.writeFile(
+      NodePath.join(stateDir, "matter-phone-secrets.json"),
+      JSON.stringify({ token: "not-a-real-token", geminiApiKey: "not-a-real-key" }),
+    ),
+  );
+});
+
+const CALL = {
+  threadId: null,
+  botId: "bot-1",
+  to: "+16085550142",
+  recipientName: "Lakeside Dental",
+  objective: "Move the cleaning to next week",
+};
+
 /** An answered call on a configured add-on, with the fake provider behind it. */
 const withAnsweredCall = <A, E>(
   run: (context: {
@@ -136,32 +173,10 @@ const withAnsweredCall = <A, E>(
     const provider = fakeSignalWire(port);
     const layer = service(port).pipe(Layer.provideMerge(home()));
     return yield* Effect.gen(function* () {
-      const addons = yield* AddonConfigService.AddonConfigService;
       const { stateDir } = yield* ServerConfig.ServerConfig;
-      yield* addons.setEnabled({ id: MATTER_PHONE_ADDON_ID, enabled: true });
-      yield* addons.updateConfig(MATTER_PHONE_ADDON_ID, {
-        space: "fake.signalwire.test",
-        accountId: "project",
-        fromNumber: "+16085550111",
-        publicBaseUrl: `http://127.0.0.1:${port}`,
-        callerIds: [{ number: USER_PHONE }],
-        takeoverNumber: USER_PHONE,
-        consentAcceptedAt: "2026-12-07T00:00:00.000Z",
-      });
-      yield* Effect.promise(() =>
-        NodeFSP.writeFile(
-          NodePath.join(stateDir, "matter-phone-secrets.json"),
-          JSON.stringify({ token: "not-a-real-token", geminiApiKey: "not-a-real-key" }),
-        ),
-      );
+      yield* configure(port);
       const phone = yield* Phone.PhoneCallService;
-      const placed = yield* phone.place({
-        threadId: null,
-        botId: "bot-1",
-        to: "+16085550142",
-        recipientName: "Lakeside Dental",
-        objective: "Move the cleaning to next week",
-      });
+      const placed = yield* phone.place(CALL);
       yield* provider.webhook("status", { CallSid: SID, CallStatus: "in-progress" });
       const call = yield* phone.get(placed.id);
       expect(call.status).toBe("in-progress");
@@ -332,6 +347,30 @@ it.live("a leg that fails before Take over's redirect returns is not lost", () =
   ),
 );
 
+it.live("a call that ends before Take over's redirect returns is still filed by the transfer", () =>
+  withAnsweredCall(({ phone, call, provider, until }) =>
+    Effect.gen(function* () {
+      // The business hangs up while the redirect is out, and the user's phone had picked up.
+      provider.state.duringRedirect = async () => {
+        await provider.post("status", { CallSid: SID, CallStatus: "completed" });
+        await provider.post("transfer", {
+          CallSid: "CA-leg",
+          ParentCallSid: SID,
+          CallStatus: "in-progress",
+        });
+      };
+      yield* phone.takeOver(call.id);
+      const ended = yield* until((current) => current.outcome !== null);
+      expect(ended).toMatchObject({
+        status: "completed",
+        outcome: "taken-over",
+        summary: "The call was connected to your phone.",
+        transfer: { to: USER_PHONE, state: "answered" },
+      });
+    }),
+  ),
+);
+
 it.live("a call is transferred once: a second Take over is refused", () =>
   withAnsweredCall(({ phone, call, provider }) =>
     Effect.gen(function* () {
@@ -382,6 +421,46 @@ it.live("a call the user hangs up is filed as theirs, not as partly done", () =>
       expect(ended.transcript.at(-1)?.text).toBe("You hung up.");
     }),
   ),
+);
+
+it.live("an agent hanging up through its tool isn't filed as the user's", () =>
+  withAnsweredCall(({ phone, call, until }) =>
+    Effect.gen(function* () {
+      yield* phone.hangup(call.id, "agent");
+      const ended = yield* until((current) => current.summary !== null);
+      expect(ended.outcome).toBe("partial");
+      expect(ended.endedBy).toBeUndefined();
+      expect(ended.transcript.at(-1)?.text).toBe("The agent hung up.");
+    }),
+  ),
+);
+
+it.live("a call hung up before the provider returned it is ended once it does", () =>
+  Effect.gen(function* () {
+    const port = yield* Effect.promise(freePort);
+    const provider = fakeSignalWire(port);
+    const created = Promise.withResolvers<void>();
+    provider.state.createGate = created.promise;
+    yield* Effect.gen(function* () {
+      yield* configure(port);
+      const phone = yield* Phone.PhoneCallService;
+      const first = yield* phone.events.pipe(Stream.runHead, Effect.forkScoped);
+      yield* Effect.yieldNow;
+      const placing = yield* Effect.forkScoped(phone.place(CALL));
+      const dialing = yield* Fiber.join(first);
+      if (dialing._tag === "None") return expect.unreachable();
+      const hungUp = yield* phone.hangup(dialing.value.call.id);
+      expect(hungUp.status).toBe("canceled");
+      created.resolve();
+      yield* Fiber.join(placing);
+      // The provider was asked to end the call it had just started.
+      expect(provider.state.hangups).toBe(1);
+      expect(yield* phone.get(dialing.value.call.id)).toMatchObject({
+        status: "canceled",
+        outcome: "canceled",
+      });
+    }).pipe(Effect.scoped, Effect.provide(service(port).pipe(Layer.provideMerge(home()))));
+  }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),
 );
 
 it.live("a Hang up the provider refuses doesn't credit the user when the call ends later", () =>
@@ -463,8 +542,9 @@ it.live("a transfer that was ringing when Matter stopped is settled from the pro
       callerId: "+16085550111",
       engine: "gemini",
       status: "taken-over",
-      createdAt: "2026-12-07T15:00:00.000Z",
-      answeredAt: "2026-12-07T15:00:10.000Z",
+      // Recent: a restart asks the provider only about the last day's transfers.
+      createdAt: RECENT,
+      answeredAt: RECENT,
       endedAt: null,
       transcript: [],
       pendingQuestion: null,
@@ -488,7 +568,21 @@ it.live("a transfer that was ringing when Matter stopped is settled from the pro
       );
       await NodeFSP.writeFile(
         NodePath.join(stateDir, "matter-phone-calls.json"),
-        JSON.stringify({ calls: [{ ...interrupted, callSid: SID }] }),
+        JSON.stringify({
+          calls: [
+            { ...interrupted, callSid: SID },
+            // Ended while the phone rang, and Matter stopped before the leg was heard from.
+            {
+              ...interrupted,
+              id: "ended-ringing",
+              status: "completed",
+              endedAt: "2026-12-07T15:02:00.000Z",
+              outcome: "taken-over",
+              summary: "The call was transferred to your phone.",
+              callSid: SID,
+            },
+          ],
+        }),
       );
     });
     yield* Effect.gen(function* () {
@@ -502,6 +596,10 @@ it.live("a transfer that was ringing when Matter stopped is settled from the pro
         error: null,
         summary: "The call was connected to your phone.",
         transfer: { to: USER_PHONE, state: "answered" },
+      });
+      expect(yield* phone.get("ended-ringing")).toMatchObject({
+        summary: "The call was connected to your phone.",
+        transfer: { state: "answered" },
       });
     }).pipe(Effect.scoped, Effect.provide(service(port)));
   }).pipe(Effect.provide(home()), Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),

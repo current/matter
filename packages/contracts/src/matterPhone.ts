@@ -89,6 +89,25 @@ export type PhoneCall = typeof PhoneCall.Type;
 export const isPhoneCallHungUpByUser = (call: Pick<PhoneCall, "outcome" | "endedBy">) =>
   call.endedBy === "user" && call.outcome === "partial";
 
+/**
+ * Whether `next` is an older picture of the call than `current`: an action's reply that left the
+ * server before an update the event stream already delivered. Transcripts only grow, and a call
+ * once ended stays ended, so either running behind gives it away.
+ */
+export function isPhoneCallBehind(
+  next: Pick<PhoneCall, "endedAt" | "summary" | "transcript">,
+  current: Pick<PhoneCall, "endedAt" | "summary" | "transcript">,
+): boolean {
+  if (current.endedAt !== null && next.endedAt === null) return true;
+  if (current.summary !== null && next.summary === null && next.endedAt !== null) return true;
+  const nextLast = next.transcript.at(-1)?.at ?? "";
+  const currentLast = current.transcript.at(-1)?.at ?? "";
+  return (
+    nextLast < currentLast ||
+    (nextLast === currentLast && next.transcript.length < current.transcript.length)
+  );
+}
+
 export const isPhoneCallLive = (call: Pick<PhoneCall, "status">) =>
   call.status === "dialing" ||
   call.status === "ringing" ||

@@ -1,4 +1,5 @@
 import {
+  isPhoneCallBehind,
   isPhoneCallLive,
   type PhoneCall,
   type PhoneCallEvent,
@@ -55,7 +56,9 @@ const callAction = (config: MatterApiConfig, id: string, action: string, body?: 
     `${BASE}/calls/${encodeURIComponent(id)}/${action}`,
     { method: "POST", body: body ?? {} },
   ).then(({ call }) => {
-    upsert(call);
+    // The event stream may already have shown something newer than this reply.
+    const shown = calls.get(call.id);
+    if (!shown || !isPhoneCallBehind(call, shown)) upsert(call);
     return call;
   });
 

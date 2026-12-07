@@ -1,4 +1,4 @@
-import type { PhoneCall, ThreadId } from "@t3tools/contracts";
+import { isPhoneCallBehind, type PhoneCall, type ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -235,5 +235,25 @@ describe("event stream", () => {
     expect(seen).toEqual(['{"a":1}', '{"b":2}']);
     push("\n\n");
     expect(seen).toEqual(['{"a":1}', '{"b":2}', "tail"]);
+  });
+});
+
+describe("an action's reply against the event stream", () => {
+  it("keeps the newer picture when a reply arrives after the stream moved on", () => {
+    const now = "2026-12-06T15:03:00.000Z";
+    const ringing = applyCallAction(call(), { type: "takeover" }, now);
+    const pickedUp: PhoneCall = {
+      ...ringing,
+      transfer: { to: ringing.callerId, state: "answered" },
+      transcript: [
+        ...ringing.transcript,
+        { at: now, speaker: "system", text: "Your phone picked up." },
+      ],
+    };
+    expect(isPhoneCallBehind(ringing, pickedUp)).toBe(true);
+    expect(isPhoneCallBehind(pickedUp, ringing)).toBe(false);
+    const ended = applyCallAction(call(), { type: "hangup" }, now);
+    expect(isPhoneCallBehind(call(), ended)).toBe(true);
+    expect(isPhoneCallBehind({ ...ended, summary: null }, ended)).toBe(true);
   });
 });

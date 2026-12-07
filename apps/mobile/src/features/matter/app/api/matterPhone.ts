@@ -1,6 +1,7 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import {
+  isPhoneCallBehind,
   MATTER_PHONE_ADDON_ID,
   type AddonListResponse,
   type EnvironmentId,
@@ -119,6 +120,8 @@ interface PhoneState {
   readonly asking: boolean;
   /** Those that have answered with their calls at least once. */
   readonly loaded: ReadonlySet<string>;
+  /** Those whose last ask for their calls failed; the store keeps asking. */
+  readonly unreachable: ReadonlySet<string>;
 }
 
 let state: PhoneState = {
@@ -127,6 +130,7 @@ let state: PhoneState = {
   answered: new Set(),
   asking: true,
   loaded: new Set(),
+  unreachable: new Set(),
 };
 const listeners = new Set<() => void>();
 function setState(next: PhoneState) {
@@ -154,7 +158,9 @@ function replaceMachine(environmentId: EnvironmentId, list: ReadonlyArray<PhoneC
     ),
   );
   for (const call of list) calls.set(callKey(environmentId, call.id), { environmentId, call });
-  setState({ ...state, calls, loaded: new Set([...state.loaded, environmentId]) });
+  const unreachable = new Set(state.unreachable);
+  unreachable.delete(environmentId);
+  setState({ ...state, calls, loaded: new Set([...state.loaded, environmentId]), unreachable });
 }
 
 const hasLiveCall = (environmentId: EnvironmentId) =>
@@ -215,6 +221,8 @@ async function watchMachine(environmentId: EnvironmentId, signal: AbortSignal) {
       await readEvents(environmentId, signal);
     } catch {
       failures += 1;
+      if (!signal.aborted && !state.unreachable.has(environmentId))
+        setState({ ...state, unreachable: new Set([...state.unreachable, environmentId]) });
     }
     if (signal.aborted) return;
     await sleep(
@@ -238,7 +246,9 @@ async function act(environmentId: EnvironmentId, id: string, action: CallAction)
     path: callPath(id, action.type),
     body: action.type === "instruct" ? { text: action.text } : {},
   });
-  upsert(environmentId, call);
+  // The event stream may already have shown something newer than this reply.
+  const shown = state.calls.get(callKey(environmentId, id));
+  if (!shown || !isPhoneCallBehind(call, shown.call)) upsert(environmentId, call);
 }
 
 export const matterPhoneActions = {

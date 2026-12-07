@@ -66,7 +66,8 @@ export function BotCallsSheet() {
       </MGroupedScreen>
     );
   }
-  if (!on && !phone.asking) {
+  const loaded = phone.loaded.has(params.environmentId);
+  if ((!on && !phone.asking) || (on && !loaded && phone.unreachable.has(params.environmentId))) {
     return (
       <MGroupedScreen>
         <MEmptyState
@@ -77,7 +78,7 @@ export function BotCallsSheet() {
       </MGroupedScreen>
     );
   }
-  if (!on || !phone.loaded.has(params.environmentId)) {
+  if (!on || !loaded) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={MatterColors.secondaryLabel} />
