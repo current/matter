@@ -12,13 +12,14 @@
 
 [data-matter-phone-call] {
   --mpc-ink: var(--mc-text);
-  --mpc-muted: var(--mc-tray);
+  /* App tokens, not the composer's softer greys: these words carry live state and need AA. */
+  --mpc-muted: var(--muted-foreground);
   --mpc-hover: var(--mc-hover);
   --mpc-live: var(--color-diff-addition-foreground, #3fb950);
-  --mpc-stop: var(--mw-stop, #e5484d);
+  --mpc-stop: var(--destructive-foreground);
   --mpc-radius: max(6px, calc(var(--mc-radius-card) - 4px));
   --mlr-muted: var(--mpc-muted);
-  --mlr-needs: var(--mc-amber);
+  --mlr-needs: var(--warning-foreground);
   position: relative;
   z-index: 10;
   display: flex;
@@ -55,7 +56,7 @@
 }
 
 [data-matter-phone-call] [data-tone="needs"] {
-  color: var(--mc-amber);
+  color: var(--warning-foreground);
   font-weight: 500;
 }
 
@@ -80,8 +81,13 @@
   cursor: pointer;
 }
 
-[data-matter-phone-toggle]:hover {
+[data-matter-phone-toggle]:not([aria-disabled="true"]):hover {
   background-color: var(--mpc-hover);
+}
+
+/* A waiting question holds the row open, so the header isn't a control then. */
+[data-matter-phone-toggle][aria-disabled="true"] {
+  cursor: default;
 }
 
 /* The step takes what the name leaves, so the name is the last thing cut. */
@@ -89,7 +95,8 @@
   flex: 1 1 0;
 }
 
-[data-matter-phone-toggle] [data-matter-live-timer] {
+[data-matter-phone-toggle] [data-matter-live-timer],
+[data-matter-phone-toggle]:not(:has([data-matter-live-timer])) [data-matter-live-chevron] {
   margin-inline-start: auto;
 }
 
@@ -116,7 +123,7 @@
 }
 
 [data-matter-phone-call]:has([data-matter-phone-question]) [data-matter-phone-glyph] {
-  color: var(--mc-amber);
+  color: var(--warning-foreground);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -203,6 +210,10 @@
   scrollbar-width: thin;
 }
 
+[data-matter-phone-transcript][data-scrolled="true"] {
+  mask-image: linear-gradient(to bottom, transparent, #000 14px);
+}
+
 [data-matter-phone-transcript] li {
   display: flex;
   gap: 8px;
@@ -271,7 +282,7 @@
 }
 
 [data-matter-phone-instruct] input::placeholder {
-  color: var(--mc-placeholder);
+  color: var(--mpc-muted);
 }
 
 [data-matter-phone-send],
@@ -329,4 +340,82 @@
 /* The status bar's live-call item: a green handset, as on the shelf. */
 .msb-i > svg[data-matter-statusbar-call] {
   color: var(--color-diff-addition-foreground, #3fb950);
+}
+
+/* Several live calls: the bar says how many and opens this list, one row per call, asking calls
+   first. It lives in a popover outside the bar, so it reads the popover's own tokens. */
+.msb-calls {
+  min-width: 260px;
+  padding: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.msb-call {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  color: var(--popover-foreground, var(--foreground));
+  text-align: start;
+  cursor: pointer;
+}
+
+.msb-call:hover {
+  background: var(--accent);
+}
+
+.msb-call:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.msb-call:disabled {
+  cursor: default;
+}
+
+.msb-call > svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: var(--color-diff-addition-foreground, #3fb950);
+}
+
+.msb-call-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msb-call-status {
+  flex: none;
+  color: var(--muted-foreground);
+}
+
+.msb-call-status[data-tone="warn"],
+.msb-t.msb-call-asks {
+  color: var(--warning-foreground);
+  font-weight: 500;
+}
+
+/* Light status bars hover and open on a grey that drops the warning amber under AA; darken it. */
+:root:not(.dark) :is(.msb-t.msb-call-asks, .msb-call-status[data-tone="warn"]) {
+  color: color-mix(in oklab, var(--warning-foreground) 80%, black);
+}
+
+/* A call's timer at full muted strength (the bar's own .msb-q is softer than AA). */
+.msb-q.msb-call-time {
+  color: var(--msb-muted, var(--muted-foreground));
+}
+
+.msb-call .msb-q.msb-call-time {
+  margin-inline-start: auto;
+  color: var(--muted-foreground);
 }

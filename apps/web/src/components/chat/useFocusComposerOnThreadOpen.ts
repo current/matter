@@ -21,6 +21,8 @@ export function useFocusComposerOnThreadOpen(
         frame = window.requestAnimationFrame(() => {
           // Double-clicking a sidebar row opens its thread and its rename field in one gesture.
           if (document.activeElement?.matches("[data-sidebar-row] input")) return;
+          // A phone call opened from the status bar keeps the focus it was given.
+          if (document.activeElement?.matches("[data-matter-phone-toggle]")) return;
           focusComposer();
         });
       },

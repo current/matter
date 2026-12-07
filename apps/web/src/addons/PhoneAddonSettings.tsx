@@ -1,6 +1,6 @@
 import type { PhoneSettingsPatch, PhoneSettingsResponse } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
-import { useEffect, useState } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState } from "react";
 
 import { SecretInput } from "../components/settings/SecretInput";
 import { Button } from "../components/ui/button";
@@ -31,23 +31,70 @@ const DEEPGRAM = "Deepgram";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** Where a failed save or action shows its message: next to the control it came from. */
+type ErrorSlot =
+  | "consent"
+  | "provider"
+  | "space"
+  | "accountId"
+  | "token"
+  | "fromNumber"
+  | "engine"
+  | "geminiApiKey"
+  | "callerName"
+  | "maxMinutes"
+  | "publicBaseUrl"
+  | "funnel"
+  | "callerIds"
+  | "verify";
+
+function FieldError({ error, id }: { error: string | undefined; id?: string }) {
+  return error ? (
+    <span id={id} className="text-xs text-destructive-foreground" role="alert">
+      {error}
+    </span>
+  ) : null;
+}
+
 function Field({
   label,
   hint,
+  error,
+  messageId,
   className,
   children,
 }: {
   label: React.ReactNode;
   hint?: React.ReactNode;
+  /** Replaces the hint while the last change to this field failed. */
+  error?: string | undefined;
+  /** The hint's or error's id, for a control that takes it itself (a Select's trigger). */
+  messageId?: string;
   className?: string;
   children: React.ReactNode;
 }) {
+  const ownId = useId();
+  const id = messageId ?? ownId;
+  const message = error ? (
+    <FieldError error={error} id={id} />
+  ) : hint ? (
+    <span id={id} className="text-xs text-muted-foreground">
+      {hint}
+    </span>
+  ) : null;
+  // The hint or error describes the control instead of joining its label.
+  const control =
+    message && isValidElement<{ "aria-describedby"?: string }>(children) && children.type !== Select
+      ? cloneElement(children, { "aria-describedby": id })
+      : children;
   return (
-    <label className={cn("flex min-w-0 flex-col gap-1", className)}>
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {children}
-      {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
-    </label>
+    <div className={cn("flex min-w-0 flex-col gap-1", className)}>
+      <label className="flex min-w-0 flex-col gap-1">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        {control}
+      </label>
+      {message}
+    </div>
   );
 }
 
@@ -60,8 +107,26 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
   const gt = useGT();
   const config = useMatterApiConfig();
   const [state, setState] = useState<PhoneSettingsResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  // The server's latest answer, for a queued save that edits a list another save may have changed.
+  const latest = useRef<PhoneSettingsResponse | null>(null);
+  const applyState = (next: PhoneSettingsResponse) => {
+    latest.current = next;
+    setState(next);
+  };
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<ErrorSlot, string>>>({});
+  const setError = (slot: ErrorSlot, message: string | null) =>
+    setErrors((current) => {
+      const next = { ...current };
+      if (message === null) delete next[slot];
+      else next[slot] = message;
+      return next;
+    });
+  const invalid = (slot: ErrorSlot) => (errors[slot] ? true : undefined);
+  // Saves run one at a time; fields stay enabled so Tab never skips the next one mid-save.
+  const saves = useRef<Promise<void>>(Promise.resolve());
+  const providerMessageId = useId();
+  const engineMessageId = useId();
   const [funnelBusy, setFunnelBusy] = useState(false);
   const [verify, setVerify] = useState<{
     number: string;
@@ -76,17 +141,20 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
     if (config === null) return;
     const controller = new AbortController();
     void getPhoneSettings(config, controller.signal)
-      .then(setState)
+      .then((next) => {
+        latest.current = next;
+        setState(next);
+      })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) setError(errorText(cause));
+        if (!controller.signal.aborted) setLoadError(errorText(cause));
       });
     return () => controller.abort();
   }, [config]);
 
   if (state === null) {
-    return error ? (
+    return loadError ? (
       <p className="pb-3 text-xs text-destructive-foreground" role="alert">
-        {error}
+        {loadError}
       </p>
     ) : (
       <p className="pb-3 text-xs text-muted-foreground" role="status">
@@ -96,29 +164,37 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
   }
 
   const { settings, funnel } = state;
-  const disabled = !canWrite || saving;
+  const disabled = !canWrite;
 
-  const save = async (patch: PhoneSettingsPatch) => {
-    if (config === null) return;
-    setSaving(true);
-    setError(null);
-    try {
-      setState(await updatePhoneSettings(config, patch));
-    } catch (cause) {
-      setError(errorText(cause));
-    }
-    setSaving(false);
+  const save = (
+    slot: ErrorSlot,
+    patch:
+      | PhoneSettingsPatch
+      | ((current: PhoneSettingsResponse["settings"]) => PhoneSettingsPatch),
+  ) => {
+    if (config === null) return Promise.resolve();
+    saves.current = saves.current.then(async () => {
+      setError(slot, null);
+      try {
+        const body =
+          typeof patch === "function" ? patch((latest.current ?? state).settings) : patch;
+        applyState(await updatePhoneSettings(config, body));
+      } catch (cause) {
+        setError(slot, errorText(cause));
+      }
+    });
+    return saves.current;
   };
 
   const toggleFunnel = async (on: boolean) => {
     if (config === null) return;
     setFunnelBusy(true);
-    setError(null);
+    setError("funnel", null);
     try {
       const next = await setPhoneFunnel(config, on);
       setState((current) => (current ? { ...current, funnel: next } : current));
     } catch (cause) {
-      setError(errorText(cause));
+      setError("funnel", errorText(cause));
     }
     setFunnelBusy(false);
   };
@@ -126,7 +202,7 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
   const startVerify = async () => {
     if (config === null || !verify.number.trim()) return;
     setVerify((v) => ({ ...v, busy: true }));
-    setError(null);
+    setError("verify", null);
     try {
       const started = await startCallerIdVerification(config, verify.number.trim());
       setVerify((v) => ({
@@ -137,16 +213,16 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
       }));
     } catch (cause) {
       setVerify((v) => ({ ...v, busy: false }));
-      setError(errorText(cause));
+      setError("verify", errorText(cause));
     }
   };
 
   const confirmVerify = async () => {
     if (config === null || verify.verificationId === null) return;
     setVerify((v) => ({ ...v, busy: true }));
-    setError(null);
+    setError("verify", null);
     try {
-      setState(
+      applyState(
         await confirmCallerIdVerification(config, {
           number: verify.number.trim(),
           verificationId: verify.verificationId,
@@ -156,7 +232,7 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
       setVerify({ number: "", verificationId: null, code: "", shownCode: null, busy: false });
     } catch (cause) {
       setVerify((v) => ({ ...v, busy: false }));
-      setError(errorText(cause));
+      setError("verify", errorText(cause));
     }
   };
 
@@ -225,11 +301,12 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
             <Button
               size="sm"
               disabled={disabled}
-              onClick={() => void save({ acceptConsent: true })}
+              onClick={() => void save("consent", { acceptConsent: true })}
             >
               <T>I understand</T>
             </Button>
           </span>
+          <FieldError error={errors.consent} />
         </section>
       ) : null}
 
@@ -238,15 +315,20 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
           <T>Phone provider</T>
         </span>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={<T>Provider</T>}>
+          <Field label={<T>Provider</T>} error={errors.provider} messageId={providerMessageId}>
             <Select
               value={settings.provider}
               disabled={disabled}
               onValueChange={(value) => {
-                if (value === "signalwire" || value === "twilio") void save({ provider: value });
+                if (value === "signalwire" || value === "twilio")
+                  void save("provider", { provider: value });
               }}
             >
-              <SelectTrigger size="sm" aria-label={gt`Provider`}>
+              <SelectTrigger
+                size="sm"
+                aria-label={gt`Provider`}
+                aria-describedby={errors.provider ? providerMessageId : undefined}
+              >
                 <SelectValue>{PROVIDER_NAMES[settings.provider]}</SelectValue>
               </SelectTrigger>
               <SelectPopup>
@@ -256,43 +338,54 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
             </Select>
           </Field>
           {settings.provider === "signalwire" ? (
-            <Field label={<T>Space</T>}>
+            <Field label={<T>Space</T>} error={errors.space}>
               <DraftInput
                 size="sm"
                 value={settings.space}
+                aria-invalid={invalid("space")}
                 placeholder="example.signalwire.com"
                 disabled={disabled}
-                onCommit={(space) => void save({ space: space.trim() })}
+                onCommit={(space) => void save("space", { space: space.trim() })}
               />
             </Field>
           ) : null}
-          <Field label={settings.provider === "twilio" ? <T>Account SID</T> : <T>Project ID</T>}>
+          <Field
+            label={settings.provider === "twilio" ? <T>Account SID</T> : <T>Project ID</T>}
+            error={errors.accountId}
+          >
             <DraftInput
               size="sm"
               value={settings.accountId}
+              aria-invalid={invalid("accountId")}
               disabled={disabled}
-              onCommit={(accountId) => void save({ accountId: accountId.trim() })}
+              onCommit={(accountId) => void save("accountId", { accountId: accountId.trim() })}
             />
           </Field>
-          <Field label={settings.provider === "twilio" ? <T>Auth token</T> : <T>API token</T>}>
+          <Field
+            label={settings.provider === "twilio" ? <T>Auth token</T> : <T>API token</T>}
+            error={errors.token}
+          >
             <SecretInput
               size="sm"
               value=""
               configured={state.tokenConfigured}
+              aria-invalid={invalid("token")}
               disabled={disabled}
-              onCommit={(token) => void save({ token: token.trim() })}
+              onCommit={(token) => void save("token", { token: token.trim() })}
             />
           </Field>
           <Field
             label={<T>Calls come from</T>}
             hint={<T>The number you bought from the provider.</T>}
+            error={errors.fromNumber}
           >
             <DraftInput
               size="sm"
               value={settings.fromNumber}
+              aria-invalid={invalid("fromNumber")}
               placeholder="+1 555 010 0100"
               disabled={disabled}
-              onCommit={(fromNumber) => void save({ fromNumber: fromNumber.trim() })}
+              onCommit={(fromNumber) => void save("fromNumber", { fromNumber: fromNumber.trim() })}
             />
           </Field>
         </div>
@@ -312,15 +405,22 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
                 <T>Uses the Deepgram key from Settings → Voice.</T>
               )
             }
+            error={errors.engine}
+            messageId={engineMessageId}
           >
             <Select
               value={settings.engine}
               disabled={disabled}
               onValueChange={(value) => {
-                if (value === "gemini" || value === "deepgram") void save({ engine: value });
+                if (value === "gemini" || value === "deepgram")
+                  void save("engine", { engine: value });
               }}
             >
-              <SelectTrigger size="sm" aria-label={gt`Voice engine`}>
+              <SelectTrigger
+                size="sm"
+                aria-label={gt`Voice engine`}
+                aria-describedby={engineMessageId}
+              >
                 <SelectValue>
                   {settings.engine === "gemini" ? gt`Gemini Live (free)` : DEEPGRAM}
                 </SelectValue>
@@ -332,13 +432,16 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
             </Select>
           </Field>
           {settings.engine === "gemini" ? (
-            <Field label={<T>Google AI key</T>}>
+            <Field label={<T>Google AI key</T>} error={errors.geminiApiKey}>
               <SecretInput
                 size="sm"
                 value=""
                 configured={state.geminiConfigured}
+                aria-invalid={invalid("geminiApiKey")}
                 disabled={disabled}
-                onCommit={(geminiApiKey) => void save({ geminiApiKey: geminiApiKey.trim() })}
+                onCommit={(geminiApiKey) =>
+                  void save("geminiApiKey", { geminiApiKey: geminiApiKey.trim() })
+                }
               />
             </Field>
           ) : (
@@ -349,26 +452,45 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
           <Field
             label={<T>Calls on behalf of</T>}
             hint={<T>The assistant says it calls for this name.</T>}
+            error={errors.callerName}
           >
             <DraftInput
               size="sm"
               value={settings.callerName}
+              aria-invalid={invalid("callerName")}
               placeholder={gt`Your name`}
               disabled={disabled}
-              onCommit={(callerName) => void save({ callerName: callerName.trim() })}
+              onCommit={(callerName) => void save("callerName", { callerName: callerName.trim() })}
             />
           </Field>
-          <Field label={<T>Hang up after (minutes)</T>} hint={<T>1 to 60</T>}>
+          <Field
+            label={<T>Hang up after (minutes)</T>}
+            hint={<T>1 to 60</T>}
+            error={errors.maxMinutes}
+          >
             <DraftInput
               size="sm"
               inputMode="numeric"
               className="w-24"
               value={String(settings.maxMinutes)}
+              // No invalid state: a rejected value is put back, and the message says what was kept.
               disabled={disabled}
+              // Typing again retires the last rejected value's error.
+              normalizeDraft={(_previous, next) => {
+                if (errors.maxMinutes) setError("maxMinutes", null);
+                return next;
+              }}
               onCommit={(raw) => {
                 const minutes = Number(raw);
                 if (Number.isInteger(minutes) && minutes >= 1 && minutes <= 60)
-                  void save({ maxMinutes: minutes });
+                  void save("maxMinutes", { maxMinutes: minutes });
+                else
+                  setError(
+                    "maxMinutes",
+                    raw.trim()
+                      ? gt`${{ entered: raw.trim() }} isn't 1 to 60. Kept ${{ minutes: settings.maxMinutes }}.`
+                      : gt`Enter 1 to 60. Kept ${{ minutes: settings.maxMinutes }}.`,
+                  );
               }}
             />
           </Field>
@@ -382,13 +504,17 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
         <Field
           label={<T>Public URL</T>}
           hint={<T>Leave empty to use Tailscale Funnel; it opens only while a call is live.</T>}
+          error={errors.publicBaseUrl}
         >
           <DraftInput
             size="sm"
             value={settings.publicBaseUrl}
+            aria-invalid={invalid("publicBaseUrl")}
             placeholder={funnel.url ?? "https://…"}
             disabled={disabled}
-            onCommit={(publicBaseUrl) => void save({ publicBaseUrl: publicBaseUrl.trim() })}
+            onCommit={(publicBaseUrl) =>
+              void save("publicBaseUrl", { publicBaseUrl: publicBaseUrl.trim() })
+            }
           />
         </Field>
         {settings.publicBaseUrl === "" ? (
@@ -421,6 +547,7 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
             />
           </div>
         ) : null}
+        <FieldError error={errors.funnel} />
       </section>
 
       <section
@@ -459,7 +586,7 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
                       size="xs"
                       variant="ghost"
                       disabled={disabled}
-                      onClick={() => void save({ takeoverNumber: entry.number })}
+                      onClick={() => void save("callerIds", { takeoverNumber: entry.number })}
                     >
                       <T>Ring this on take over</T>
                     </Button>
@@ -469,10 +596,10 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
                     variant="ghost-destructive"
                     disabled={disabled}
                     onClick={() =>
-                      void save({
-                        callerIds: settings.callerIds.filter((c) => c.number !== entry.number),
-                        ...(takeover ? { takeoverNumber: "" } : {}),
-                      })
+                      void save("callerIds", (current) => ({
+                        callerIds: current.callerIds.filter((c) => c.number !== entry.number),
+                        ...(current.takeoverNumber === entry.number ? { takeoverNumber: "" } : {}),
+                      }))
                     }
                   >
                     <T>Remove</T>
@@ -482,12 +609,14 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
             })}
           </ul>
         )}
+        <FieldError error={errors.callerIds} />
         <div className="flex flex-wrap items-end gap-2">
           <Field label={<T>Verify a number</T>} className="w-48">
             <Input
               size="sm"
               inputMode="tel"
               value={verify.number}
+              aria-invalid={invalid("verify")}
               placeholder="+1 555 010 0100"
               disabled={!canWrite || verify.busy || verify.verificationId !== null}
               onChange={(event) => setVerify((v) => ({ ...v, number: event.target.value }))}
@@ -525,22 +654,25 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
                 size="sm"
                 variant="ghost"
                 disabled={verify.busy}
-                onClick={() =>
+                onClick={() => {
+                  setError("verify", null);
                   setVerify({
                     number: "",
                     verificationId: null,
                     code: "",
                     shownCode: null,
                     busy: false,
-                  })
-                }
+                  });
+                }}
               >
                 <T>Cancel</T>
               </Button>
             </>
           )}
         </div>
-        {verify.shownCode !== null ? (
+        {errors.verify ? (
+          <FieldError error={errors.verify} />
+        ) : verify.shownCode !== null ? (
           <p className="text-xs text-muted-foreground" role="status">
             <T>
               The provider is calling that number. Key in <Var>{verify.shownCode}</Var> when asked,
@@ -557,12 +689,6 @@ export function PhoneAddonSettings({ canWrite }: { canWrite: boolean }) {
           </p>
         ) : null}
       </section>
-
-      {error ? (
-        <p className="text-xs text-destructive-foreground" role="alert">
-          {error}
-        </p>
-      ) : null}
     </div>
   );
 }

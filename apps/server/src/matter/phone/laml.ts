@@ -111,18 +111,6 @@ export function makeLamlClient(credentials: LamlCredentials, fetchImpl: Fetch = 
       ),
     getCall: async (sid: string) =>
       toCall(await request("GET", `/Calls/${encodeURIComponent(sid)}.json`)),
-    /** The call's first recording's media URL (needs these credentials to fetch). */
-    recordingUrl: async (callSid: string): Promise<string | null> => {
-      const body = await request("GET", `/Calls/${encodeURIComponent(callSid)}/Recordings.json`);
-      const list = Array.isArray(body.recordings) ? body.recordings : [];
-      const first = list[0] as Record<string, unknown> | undefined;
-      const sid = typeof first?.sid === "string" ? first.sid : null;
-      return sid === null ? null : `${base}/Recordings/${encodeURIComponent(sid)}.mp3`;
-    },
-    fetchMedia: (url: string) => {
-      if (!url.startsWith(`${base}/`)) throw new LamlError("Not a recording of this account.", 400);
-      return fetchImpl(url, { headers: { authorization } });
-    },
   };
 }
 

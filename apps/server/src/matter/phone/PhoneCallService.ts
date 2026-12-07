@@ -27,6 +27,7 @@ import {
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
@@ -39,9 +40,14 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Socket from "effect/socket/Socket";
 
+import { resolveSpeechPostProcessingModelSelection } from "@t3tools/shared/serverSettings";
+
 import * as AddonConfigService from "../../bots/AddonConfigService.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
+import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
+import * as ServerSettings from "../../serverSettings.ts";
+import * as TextGeneration from "../../textGeneration/TextGeneration.ts";
 import * as VoiceTtsService from "../../voiceAssistant/VoiceTtsService.ts";
 import {
   fallbackOutcome,
@@ -60,6 +66,12 @@ import {
   type LamlCredentials,
 } from "./laml.ts";
 import { CallRecorder } from "./phoneRecording.ts";
+import {
+  callSummaryPrompt,
+  geminiCallSummary,
+  parseCallSummary,
+  type CallSummary,
+} from "./phoneSummary.ts";
 import { funnelArgs, readFunnelStatus, type RunTailscale } from "./phoneFunnel.ts";
 import { GeminiLiveAgent } from "./geminiLiveAgent.ts";
 import {
@@ -105,7 +117,6 @@ export interface PlaceCallInput {
 }
 
 interface StoredCall extends PhoneCall {
-  readonly recordingUrl?: string | null;
   readonly callSid?: string | null;
 }
 
@@ -194,7 +205,7 @@ function settingsFromConfig(config: Record<string, unknown>): PhoneSettings {
   };
 }
 
-const publicCall = ({ recordingUrl: _r, callSid: _s, ...call }: StoredCall): PhoneCall => call;
+const publicCall = ({ callSid: _s, ...call }: StoredCall): PhoneCall => call;
 
 const clock = (iso: string, from: string | null) => {
   if (!from) return "";
@@ -280,6 +291,10 @@ const make = Effect.gen(function* () {
   const addons = yield* AddonConfigService.AddonConfigService;
   const tts = yield* VoiceTtsService.VoiceTtsService;
   const threads = yield* ThreadManagementService.ThreadManagementService;
+  const textGeneration = yield* TextGeneration.TextGeneration;
+  const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
+  const fileSystem = yield* FileSystem.FileSystem;
   const pubsub = yield* PubSub.unbounded<PhoneCallEvent>();
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
   const log = (message: string, data: Record<string, unknown> = {}) =>
@@ -567,6 +582,38 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  const providerSummary = Effect.fn("PhoneCallService.providerSummary")(
+    function* (prompt: string) {
+      const settings = yield* serverSettings.getSettings;
+      const providers = yield* providerRegistry.getProviders;
+      // Providers run in a working directory; a summary must not read a checkout.
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "matter-phone-summary-" });
+      const generated = yield* textGeneration.generateTranscriptionPostProcessing({
+        cwd,
+        prompt: `${prompt}\n\nPut the JSON object, serialized as a string, in the "transcription" field of the output schema.`,
+        modelSelection: resolveSpeechPostProcessingModelSelection(settings, providers),
+      });
+      return parseCallSummary(generated.transcription);
+    },
+    Effect.scoped,
+    Effect.timeoutOrElse({ duration: "60 seconds", orElse: () => Effect.succeed(null) }),
+    Effect.catchCause(() => Effect.succeed(null)),
+  );
+
+  /** Gemini Flash on the call's free key first, then the text-generation provider. */
+  const writeSummary = async (call: PhoneCall): Promise<CallSummary | null> => {
+    const prompt = callSummaryPrompt(call);
+    const key = await readGeminiKey();
+    const fromGemini = key ? await geminiCallSummary(key, prompt).catch(() => null) : null;
+    if (fromGemini) return fromGemini;
+    log("summary: Gemini unavailable, trying the text-generation provider", { callId: call.id });
+    return new Promise((resolve) =>
+      runFork(providerSummary(prompt)).addObserver((exit) =>
+        resolve(exit._tag === "Success" ? exit.value : null),
+      ),
+    );
+  };
+
   const finalize = (entry: LiveCall) => {
     if (entry.finalized) return;
     entry.finalized = true;
@@ -585,24 +632,33 @@ const make = Effect.gen(function* () {
         answered: entry.call.answeredAt !== null,
         tookOver: entry.tookOver,
       });
+    // The other side hung up before end_call: the transcript gets a written summary below.
+    const needsSummary =
+      !entry.ended &&
+      !entry.tookOver &&
+      entry.call.summary === null &&
+      entry.call.answeredAt !== null &&
+      entry.call.transcript.some((line) => line.speaker !== "system");
+    const cannedSummary = entry.tookOver
+      ? "You took over the call."
+      : status === "failed" && entry.call.answeredAt === null
+        ? "The call couldn't be connected."
+        : entry.call.answeredAt === null
+          ? "No one answered."
+          : "The call ended before the assistant finished.";
     update(entry, {
       status,
       outcome: entry.tookOver && !entry.ended ? "taken-over" : outcome,
       endedAt: entry.call.endedAt ?? new Date().toISOString(),
       pendingQuestion: null,
-      summary:
-        entry.ended?.summary ??
-        entry.call.summary ??
-        (entry.tookOver
-          ? "You took over the call."
-          : status === "failed" && entry.call.answeredAt === null
-            ? "The call couldn't be connected."
-            : entry.call.answeredAt === null
-              ? "No one answered."
-              : "The call ended before the assistant finished."),
+      summary: needsSummary ? null : (entry.ended?.summary ?? entry.call.summary ?? cannedSummary),
     });
     persist();
     const finish = async () => {
+      if (needsSummary) {
+        const written = await writeSummary(publicCall(entry.call));
+        update(entry, written ?? { summary: cannedSummary });
+      }
       if (entry.recorder.seconds >= 1) {
         const saved = await NodeFSP.mkdir(recordingsDir, { recursive: true, mode: 0o700 })
           .then(() =>
@@ -994,7 +1050,6 @@ const make = Effect.gen(function* () {
         outcome: null,
         hasRecording: false,
         error: null,
-        recordingUrl: null,
         callSid: null,
       },
       token: NodeCrypto.randomBytes(24).toString("hex"),
