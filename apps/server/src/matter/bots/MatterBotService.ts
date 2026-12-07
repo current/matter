@@ -357,6 +357,8 @@ const make = Effect.gen(function* () {
       | "email"
       | "slack"
       | "imessage"
+      | "telegram"
+      | "discord"
       | { threadId: ThreadId; label: string },
     nonce?: string,
     /**
@@ -406,9 +408,14 @@ const make = Effect.gen(function* () {
         messageId: MessageId.make(commandId),
         text: typeof from === "object" ? `From ${from.label}\n\n${text}` : text,
         attachments: [],
-        // Upkeep, incoming mail and Slack wait for a running turn instead of steering it.
+        // Upkeep, incoming mail and channel messages wait for a running turn instead of steering it.
         mode:
-          from === "upkeep" || from === "email" || from === "slack" || from === "imessage"
+          from === "upkeep" ||
+          from === "email" ||
+          from === "slack" ||
+          from === "imessage" ||
+          from === "telegram" ||
+          from === "discord"
             ? "queue"
             : "auto",
         // Nobody is there for upkeep: it runs supervised whatever the chat's mode, and what it
@@ -417,7 +424,12 @@ const make = Effect.gen(function* () {
         createdBy:
           from === "user"
             ? "user"
-            : from === "upkeep" || from === "email" || from === "slack" || from === "imessage"
+            : from === "upkeep" ||
+                from === "email" ||
+                from === "slack" ||
+                from === "imessage" ||
+                from === "telegram" ||
+                from === "discord"
               ? "system"
               : "agent",
         creationSource: from === "user" ? "server" : "mcp",

@@ -6,6 +6,8 @@ import * as MatterBotEmail from "../matter/bots/email/MatterBotEmailService.ts";
 import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
 import * as MatterBotIMessage from "../matter/bots/imessage/MatterBotIMessageService.ts";
 import * as MatterBotSlack from "../matter/bots/slack/MatterBotSlackService.ts";
+import * as MatterBotTelegram from "../matter/bots/telegram/MatterBotTelegramService.ts";
+import * as MatterBotDiscord from "../matter/bots/discord/MatterBotDiscordService.ts";
 import * as MatterBotAddons from "../bots/AddonConfigService.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
@@ -409,6 +411,16 @@ const layerNativeBotSlack = MatterBotSlack.layer.pipe(
     ),
   ),
 );
+const channelDeps = Layer.mergeAll(
+  layerNativeBots,
+  MatterBotStore.layer,
+  MatterBotAddons.layer,
+  layerThreadManagementProvided,
+  layerEventSink,
+);
+// One instance per channel, so each bot token has one supervised connection.
+const layerNativeBotTelegram = MatterBotTelegram.layer.pipe(Layer.provide(channelDeps));
+const layerNativeBotDiscord = MatterBotDiscord.layer.pipe(Layer.provide(channelDeps));
 const layerThreadWorkspaceServiceProvided = ThreadWorkspaceService.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
@@ -503,6 +515,8 @@ export const layerProduction = Layer.mergeAll(
   MatterBotIMessage.layer.pipe(
     Layer.provide(Layer.mergeAll(layerNativeBots, MatterBotAddons.layer, PeerLinks.layer)),
   ),
+  layerNativeBotTelegram,
+  layerNativeBotDiscord,
   layerEventSink,
   WorktreeBranchSync.layer.pipe(
     Layer.provide(Layer.merge(layerThreadManagementProvided, ProjectionStore.layer)),

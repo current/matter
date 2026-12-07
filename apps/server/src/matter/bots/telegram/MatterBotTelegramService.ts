@@ -1,0 +1,176 @@
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Schedule from "effect/Schedule";
+import {
+  chunkMarkdown,
+  MatterBotChannelError,
+  makeChannelCore,
+  makeChannelReplyFollower,
+  type ChannelConnectionHandlers,
+  type ChannelConnectionPlan,
+  type ChannelPostTarget,
+} from "../channels/channelCore.ts";
+import * as Api from "./TelegramApi.ts";
+import {
+  nextTelegramOffset,
+  telegramInbound,
+  type TelegramUpdate,
+} from "./matterBotTelegramRouting.ts";
+
+export { MatterBotChannelError as MatterBotTelegramError };
+
+const TEXT_LIMIT = 4096;
+const numeric = (id: string) => (/^-?\d{1,15}$/.test(id) ? Number(id) : id);
+
+const transport = (api: Api.TelegramApi["Service"]) => {
+  const reportedWebhookErrors = new Map<string, string>();
+  return {
+    validateToken: (token: string) => api.getMe(token),
+    sendText: Effect.fn("MatterBotTelegram.sendText")(function* (
+      token: string,
+      target: ChannelPostTarget,
+      text: string,
+    ) {
+      let first: { id: string; conversationId: string } | null = null;
+      for (const [index, part] of chunkMarkdown(text, TEXT_LIMIT).entries()) {
+        const sent = yield* api.sendMessage(token, {
+          chat_id: numeric(target.conversationId),
+          text: part,
+          disable_web_page_preview: true,
+          ...(index === 0 && target.replyToMessageId
+            ? { reply_parameters: { message_id: Number(target.replyToMessageId) } }
+            : {}),
+          ...(target.messageThreadId ? { message_thread_id: Number(target.messageThreadId) } : {}),
+        });
+        first ??= { id: sent.messageId, conversationId: target.conversationId };
+      }
+      if (!first)
+        return yield* api
+          .sendMessage(token, {
+            chat_id: numeric(target.conversationId),
+            text: "(empty)",
+          })
+          .pipe(
+            Effect.map((sent) => ({ id: sent.messageId, conversationId: target.conversationId })),
+          );
+      return first;
+    }),
+    start: Effect.fn("MatterBotTelegram.start")(function* (
+      plan: ChannelConnectionPlan,
+      handlers: ChannelConnectionHandlers,
+    ) {
+      const me = yield* api.getMe(plan.token);
+      if (plan.webhookUrl) {
+        const parsedBase = new URL(plan.webhookUrl);
+        const base = `${parsedBase.origin}${parsedBase.pathname}`.replace(/\/+$/, "");
+        yield* api.setWebhook(
+          plan.token,
+          `${base}/api/mattr/bot-telegram/webhook/${encodeURIComponent(plan.botId)}`,
+          plan.hookSecret,
+        );
+        yield* handlers.connected(plan.botId, me);
+        // Keep a light check alive in webhook mode; ingress itself arrives on the HTTP route.
+        while (true) {
+          yield* Effect.sleep("30 seconds");
+          const info = yield* api.getWebhookInfo(plan.token);
+          const pending = info.pending_update_count ?? 0;
+          if (pending === 0) {
+            reportedWebhookErrors.delete(plan.botId);
+            continue;
+          }
+          if (!info.last_error_message) continue;
+          const fingerprint = `${info.last_error_date ?? 0}:${info.last_error_message}`;
+          if (reportedWebhookErrors.get(plan.botId) === fingerprint) continue;
+          reportedWebhookErrors.set(plan.botId, fingerprint);
+          return yield* new MatterBotChannelError({
+            reason: "upstream",
+            detail: `Telegram webhook delivery failed: ${info.last_error_message.slice(0, 180)}`,
+          });
+        }
+      }
+      // Polling and webhooks are mutually exclusive, so a polling connection always clears one.
+      yield* api.deleteWebhook(plan.token).pipe(Effect.ignore);
+      yield* handlers.connected(plan.botId, me);
+      let offset = 0;
+      while (true) {
+        const updates = (yield* api.getUpdates(
+          plan.token,
+          offset,
+          20,
+        )) as readonly TelegramUpdate[];
+        for (const update of updates) {
+          const normalized = telegramInbound(update);
+          if (normalized && typeof update.update_id === "number")
+            yield* handlers
+              .inbound(plan.botId, {
+                ...normalized,
+                eventId: `update:${update.update_id}`,
+              })
+              .pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("Could not record a Telegram message", { cause }).pipe(
+                    Effect.as(false),
+                  ),
+                ),
+              );
+        }
+        offset = nextTelegramOffset(updates, offset);
+      }
+    }),
+    disconnect: (token: string) => api.deleteWebhook(token),
+  };
+};
+
+export const make = Effect.gen(function* () {
+  const api = yield* Api.TelegramApi;
+  const core = yield* makeChannelCore(
+    {
+      channel: "telegram",
+      addonId: "matter-telegram",
+      tokenFile: "matter-telegram-secrets.json",
+      label: "Telegram",
+      source: "telegram",
+      grant: "telegram",
+      postTool: "matter_bot_telegram_post",
+      tablePrefix: "matter_bot_telegram",
+      maxText: TEXT_LIMIT,
+    },
+    transport(api),
+  );
+  /** Telegram webhook ingress; the secret token header is checked before anything is recorded. */
+  const receiveWebhook = Effect.fn("MatterBotTelegram.receiveWebhook")(function* (
+    botId: string,
+    secret: string | null,
+    update: TelegramUpdate,
+  ) {
+    if (!secret || !(yield* core.validHookSecret(botId, secret))) return false;
+    // Polling is the default; a webhook message is accepted only after a public URL is configured.
+    if (!(yield* core.status(botId)).webhookUrl) return false;
+    const normalized = telegramInbound(update);
+    if (!normalized || typeof update.update_id !== "number") return false;
+    return yield* core.receive(botId, {
+      ...normalized,
+      eventId: `update:${update.update_id}`,
+    });
+  });
+  return { ...core, receiveWebhook };
+});
+export type MatterBotTelegram = Effect.Success<typeof make>;
+export class MatterBotTelegramService extends Context.Service<
+  MatterBotTelegramService,
+  MatterBotTelegram
+>()("t3/matter/bots/telegram/MatterBotTelegramService") {}
+
+/** The service, its per-bot connection supervisor and its durable reply follower. */
+export const layer = Layer.effect(
+  MatterBotTelegramService,
+  Effect.gen(function* () {
+    const service = yield* make;
+    yield* service.watch.pipe(Effect.retry(Schedule.spaced("30 seconds")), Effect.forkScoped);
+    yield* (yield* makeChannelReplyFollower("matter_bot_telegram", service)).pipe(
+      Effect.forkScoped,
+    );
+    return service;
+  }),
+).pipe(Layer.provide(Api.layer));

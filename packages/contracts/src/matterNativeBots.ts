@@ -49,6 +49,10 @@ export const MatterBotGrants = Schema.Struct({
   phoneCalls: Schema.optionalKey(Schema.Boolean),
   /** Post in Slack on its own; every post waits for the user's approval. Absent: off. */
   slack: Schema.optionalKey(Schema.Boolean),
+  /** Post in Telegram on its own; every post waits for the user's approval. Absent: off. */
+  telegram: Schema.optionalKey(Schema.Boolean),
+  /** Post in Discord on its own; every post waits for the user's approval. Absent: off. */
+  discord: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterBotGrants = typeof MatterBotGrants.Type;
 export const MatterBotActivity = Schema.Literals([
