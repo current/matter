@@ -371,6 +371,11 @@ html[data-matter-native] [data-mla-settings] [data-slot="button"][data-variant="
   background-color: var(--mla-primary-fill);
 }
 
+/* Alert actions sit over a dimmed page. Keep white type readable through the bevel and hover. */
+html[data-matter-native] [data-matter-alert] [data-mns-cancel] ~ [data-variant="destructive"] {
+  --mla-primary-fill: color-mix(in srgb, var(--mla-danger-fill) 83%, black);
+}
+
 /* ---------- Snap Shot tiles ---------- */
 
 /* The app name and window title sit on a scrim over the capture. It was 55% black under the name

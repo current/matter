@@ -41,7 +41,11 @@ export function MButton(props: {
   const scale = useMatterGlyphScale();
   const variant = props.variant ?? "filled";
   const large = (props.size ?? "large") === "large";
-  const color = props.destructive ? MatterColors.red : variant === "tinted" ? tintOnFill : tint;
+  const color = props.destructive
+    ? MatterColors.errorInk
+    : variant === "tinted"
+      ? tintOnFill
+      : tint;
   const filledColor = props.destructive ? MatterColors.red : fill;
   const ink = variant === "filled" ? MatterColors.white : color;
   const inactive = props.disabled === true || props.loading === true;
