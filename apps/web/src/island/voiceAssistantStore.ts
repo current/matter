@@ -500,11 +500,8 @@ let talkWaitKnown: VoiceRelayRequest | null = null;
 let talkLineOwed = false;
 /** Words were kept back because the bot's host could not check a linked machine: say so once. */
 let talkUnreachableOwed = false;
-/**
- * A request on a linked machine, which only the bot's host knows of (it refused words for it):
- * this app can't see it clear, so it stands until the host takes words again or an answer lands.
- */
-let talkLinkedWait: VoiceRelayRequest | null = null;
+/** Counts Talk's sessions: what a send of an earlier one comes back with is not this one's news. */
+let talkSession = 0;
 /** The request ids this app shows waiting, and those it saw stop waiting. */
 let talkShownIds = new Set<string>();
 let talkResolvedIds = new Set<string>();
@@ -529,7 +526,7 @@ function resetTalkRequests(): void {
   talkWaitKnown = null;
   talkLineOwed = false;
   talkUnreachableOwed = false;
-  talkLinkedWait = null;
+  talkSession += 1;
   talkShownIds = new Set();
   talkResolvedIds = new Set();
   talkWaitSpans = [];
@@ -563,14 +560,12 @@ function syncTalkWaiting(): void {
     const ids = new Set(talkWatch.relay.waitingIds());
     for (const id of talkShownIds) if (!ids.has(id)) talkResolvedIds.add(id);
     talkShownIds = ids;
-    if (talkLinkedWait?.id != null && talkResolvedIds.has(talkLinkedWait.id)) talkLinkedWait = null;
   }
-  // What this app shows comes first: its card is here to answer.
-  const now = shown ?? talkLinkedWait;
+  const now = shown;
   const cleared = state.relayWaiting !== null && now === null;
   if (state.relayWaiting !== (now?.kind ?? null)) emit({ relayWaiting: now?.kind ?? null });
   if (!talkWatch) return;
-  // A card was up only while this app showed one.
+  // A card was up while the relay showed one: in this app, or on a linked machine by its host.
   const span = talkWaitSpans.at(-1);
   if (shown === null) {
     if (span?.to === null) span.to = Date.now();
@@ -2759,7 +2754,7 @@ async function submitRelayedUtterance(
   const controller = new AbortController();
   activeAbortController = controller;
   const isCurrent = () => turnId === activeTurnCounter && !controller.signal.aborted;
-  const scope = talkScopeKey;
+  const session = talkSession;
   let sent: Awaited<ReturnType<VoiceThreadRelay["send"]>>;
   // Where the bot stood before the wait took over, such as an approval it asked for at once.
   let early: VoiceRelayProgress | null = null;
@@ -2784,8 +2779,9 @@ async function submitRelayedUtterance(
   if ("refused" in sent) {
     // The bot's host holds a request this client has yet to hear of (or a subagent's): the words
     // stay here unsent, and Talk says where to answer. Its line is said, so the card loading
-    // later is not news. Words said since don't lose these: they stay while Talk does.
-    if (talkScopeKey !== scope) return null;
+    // later is not news. Words said since don't lose these: they stay while Talk does. A Talk
+    // ended meanwhile, even one opened again on the same bot, hears nothing of it.
+    if (talkSession !== session) return null;
     keepUnsentWords(utterance);
     if (isCurrent()) emit({ relayStatus: null, phase: idlePhaseForMode() });
     const refused = sent.refused;
@@ -2796,15 +2792,11 @@ async function submitRelayedUtterance(
       // The host answered before it heard what this app saw since: that request was decided on
       // its card. Its line would send you to a card that is gone.
     } else {
+      // A request the relay came to show while the words were out owes its line already.
+      const shown = talkWatch?.relay.waiting() ?? null;
+      if (shown?.kind !== refused.kind || shown.id !== refused.id) talkLineOwed = true;
       if (refused.id !== null) talkAnnounced.add(refused.id);
-      talkLineOwed = true;
-      if (
-        refused.asker !== null &&
-        refused.asker.environmentId !== state.scopedThread?.environmentId
-      ) {
-        talkLinkedWait = refused;
-        syncTalkWaiting();
-      } else talkWaitKnown ??= refused;
+      talkWaitKnown ??= refused;
     }
     void drainBriefingQueue();
     return null;
@@ -2815,11 +2807,6 @@ async function submitRelayedUtterance(
     return null;
   }
   appendTurn({ role: "user", text: utterance, relayed: true });
-  // The host took the words, so nothing waits on a linked machine any more.
-  if (talkLinkedWait !== null) {
-    talkLinkedWait = null;
-    syncTalkWaiting();
-  }
   // Sent: the turn is over, and the wait runs on beside whatever is said next.
   relayWatch = controller;
   relayUpdateFor = { watch: controller, relay };
@@ -2849,8 +2836,6 @@ async function finishRelayWatch(
   relayUpdateTimer = null;
   relayUpdateFor = null;
   relayWatch = null;
-  // Its run came to an end, so it waits on nothing: not on a linked machine either.
-  if (result.kind !== "timeout") talkLinkedWait = null;
   emit({ relayStatus: null });
   // The answer outranks a briefing still playing; new words or End stop it in turn.
   if (activeBriefingRunning) activeAbortController?.abort();

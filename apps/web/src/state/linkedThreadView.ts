@@ -19,9 +19,11 @@ import {
 import { connectPairing, reachesEnvironment } from "../connection/onboarding";
 import { openLinkedThreadRead } from "../lib/sideChatPane";
 import type { LinkedThreadSurface } from "../linkedThreadSurface";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { useEnvironment } from "./environments";
 import { peerLinkEnvironment, useLinkedEnvironments } from "./peerLinks";
+import { environmentPresentations } from "./presentation";
 import { useEnvironmentQuery } from "./query";
 import { useAtomCommand } from "./use-atom-command";
 
@@ -84,6 +86,48 @@ export function useLinkedThreadOpener(
       });
     },
   };
+}
+
+/**
+ * `useLinkedThreadOpener` for a click handled outside a render: opens a thread that
+ * `viaEnvironmentId` says runs on a machine linked to it, in place when this client is connected
+ * there, else read-only through that link on the main screen.
+ */
+export function openThreadOnLinkedEnvironment(input: {
+  readonly viaEnvironmentId: EnvironmentId;
+  readonly thread: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly label: string;
+  };
+  readonly navigate: ReturnType<typeof useNavigate>;
+}): void {
+  const { thread, viaEnvironmentId, navigate } = input;
+  const own = appAtomRegistry.get(environmentPresentations.presentationAtom(thread.environmentId));
+  const open = resolveLinkedThreadOpen({
+    environmentId: thread.environmentId,
+    viaEnvironmentId,
+    own: own === null ? undefined : { connected: own.connection.phase === "connected" },
+    linked: true,
+  });
+  if (open === "linked") {
+    openLinkedThreadRead({
+      panelRef: null,
+      target: {
+        viaEnvironmentId,
+        ...thread,
+        label: own?.entry.target.label ?? thread.label,
+        title: null,
+      },
+      intent: "primary",
+      navigate,
+    });
+    return;
+  }
+  void navigate({
+    to: "/$environmentId/$threadId",
+    params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.threadId)),
+  });
 }
 
 type TabKey = readonly [

@@ -336,15 +336,84 @@ function readBotTalkRequests(ref: ScopedThreadRef): BotTalkRequests {
   };
 }
 
-/** What the bot's chat waits on you for right now, its subagents' requests included. */
+// A request on a linked machine is in no thread state this app holds: only the bot's host can
+// read it. Talk asks the host while it runs, and what it last said stands in until it says else.
+const hostWaits = new Map<string, VoiceRelayRequest>();
+const hostWaitListeners = new Set<() => void>();
+const hostWaitKey = (ref: ScopedThreadRef) => `${ref.environmentId}:${ref.threadId}`;
+/** How often Talk asks the bot's host what waits on linked machines; sooner while one does. */
+export const BOT_TALK_HOST_WAIT_POLL_MS = 5000;
+export const BOT_TALK_HOST_WAITING_POLL_MS = 2000;
+
+/**
+ * Notes the host's answer to what spoken words would be refused for. Only a request on a linked
+ * machine is kept: the app shows its own host's itself. A host that cannot tell changes nothing.
+ */
+export function setBotTalkHostWait(ref: ScopedThreadRef, wait: MatterBotVoiceRefusal | null): void {
+  if (wait?.error === "request_unknown") return;
+  const key = hostWaitKey(ref);
+  const linked = wait?.request?.environmentId != null ? botTalkRefusal(wait, ref) : null;
+  const next = linked !== null && linked.kind !== "unreachable" ? linked : null;
+  const last = hostWaits.get(key) ?? null;
+  if (
+    last?.kind === next?.kind &&
+    last?.id === next?.id &&
+    last?.asker?.threadId === next?.asker?.threadId
+  )
+    return;
+  if (next === null) hostWaits.delete(key);
+  else hostWaits.set(key, next);
+  for (const listener of hostWaitListeners) listener();
+}
+
+/**
+ * Asks the bot's host what waits on linked machines (`read`) until the returned cleanup runs.
+ * A read that fails leaves what was known; `read` resolving `undefined` (a host too old) ends it.
+ */
+export function followBotTalkHostWait(
+  ref: ScopedThreadRef,
+  read: () => Promise<{ readonly waiting: MatterBotVoiceRefusal | null } | undefined>,
+): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let stopped = false;
+  const poll = async () => {
+    const answer = await read().catch(() => null);
+    if (stopped || answer === undefined) return;
+    if (answer !== null) setBotTalkHostWait(ref, answer.waiting);
+    timer = setTimeout(
+      poll,
+      hostWaits.has(hostWaitKey(ref)) ? BOT_TALK_HOST_WAITING_POLL_MS : BOT_TALK_HOST_WAIT_POLL_MS,
+    );
+  };
+  void poll();
+  return () => {
+    stopped = true;
+    if (timer !== null) clearTimeout(timer);
+    setBotTalkHostWait(ref, null);
+  };
+}
+
+/**
+ * What the bot's chat waits on you for right now, its subagents' requests included: what this
+ * app shows, else what the bot's host says waits on a linked machine.
+ */
 export function readBotTalkWaiting(ref: ScopedThreadRef): VoiceRelayRequest | null {
-  return botTalkWaiting(readBotTalkRequests(ref));
+  return botTalkWaiting(readBotTalkRequests(ref)) ?? hostWaits.get(hostWaitKey(ref)) ?? null;
 }
 
 /** The ids of every request the bot's chat waits on you for right now, as far as they loaded. */
 export function readBotTalkWaitingIds(ref: ScopedThreadRef): ReadonlyArray<string> {
-  const { approvals, questions } = readBotTalkRequests(ref);
-  return [...approvals, ...questions].map((entry) => entry.requestId);
+  const [ownAtom, childApprovalsAtom, childQuestionsAtom] = waitingAtoms(ref);
+  const own = appAtomRegistry.get(ownAtom);
+  const linked = hostWaits.get(hostWaitKey(ref))?.id;
+  // Every question counts, also a subagent's the composer holds back behind the chat's own.
+  const shown = [
+    ...(own?.approvals ?? []),
+    ...(own?.userInputs ?? []),
+    ...appAtomRegistry.get(childApprovalsAtom).map(({ approval }) => approval),
+    ...appAtomRegistry.get(childQuestionsAtom).map(({ userInput }) => userInput),
+  ].map((entry): string => entry.requestId);
+  return linked ? [...shown, linked] : shown;
 }
 
 /**
@@ -366,6 +435,7 @@ export function botTalkRefusal(
       : {
           environmentId: request.environmentId ?? ref.environmentId,
           threadId: request.threadId,
+          ...(request.label === undefined ? {} : { label: request.label }),
         },
   };
 }
@@ -374,7 +444,11 @@ export function botTalkRefusal(
 export function watchBotTalkWaiting(ref: ScopedThreadRef, onChange: () => void): () => void {
   const atoms: ReadonlyArray<Atom.Atom<unknown>> = waitingAtoms(ref);
   const offs = atoms.map((atom) => appAtomRegistry.subscribe(atom, onChange));
-  return () => offs.forEach((off) => off());
+  hostWaitListeners.add(onChange);
+  return () => {
+    offs.forEach((off) => off());
+    hostWaitListeners.delete(onChange);
+  };
 }
 
 /** The chat a wait follows: the app's thread state, or a stand-in under test. */

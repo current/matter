@@ -164,6 +164,81 @@ const make = Effect.gen(function* () {
       archivedAt: DateTime.formatIso(yield* DateTime.now),
     });
   });
+  /**
+   * What keeps spoken words from the bot's chat right now, by the one rule (`requestWaitingIn`):
+   * a request in it or in a chat it owns, here or on a linked machine. Else the linked tasks
+   * that were read as clear.
+   */
+  const voiceWait = Effect.fn("MatterBotService.voiceWait")(function* (
+    id: string,
+    threadId: ThreadId,
+    linkedRequests: RemoteDelegation["Service"]["requestsWaiting"],
+  ) {
+    const family = yield* Effect.flatten(threads.readShellSnapshot({ familyOf: threadId })).pipe(
+      Effect.mapError(threadError),
+    );
+    const waiting = requestWaitingIn(threadId, family.threads);
+    if (waiting) {
+      return {
+        refusal: new MatterBotError({
+          reason: "request_waiting",
+          waitingOn: waiting.kind,
+          request: { id: waiting.requestId, environmentId: null, threadId: waiting.threadId },
+        }),
+      };
+    }
+    // A task delegated to another machine asks there. That machine is read now; one that does
+    // not answer, or cannot say, is not assumed clear: the words are refused, since sending them
+    // past a card nobody here can see is the one thing Talk must never do, and typing still works.
+    const linked = yield* linkedRequests(ownedThreadIds(threadId, family.threads));
+    if (linked.waiting) {
+      return {
+        refusal: new MatterBotError({
+          reason: "request_waiting",
+          waitingOn: linked.waiting.kind,
+          request: {
+            id: linked.waiting.requestId,
+            environmentId: linked.waiting.environmentId,
+            threadId: linked.waiting.askingThreadId,
+            label: linked.waiting.label,
+          },
+        }),
+      };
+    }
+    if (!linked.verified) {
+      const there = linked.unreachable;
+      yield* Effect.logWarning("matter-bot.voice-refused.linked-unverified", {
+        botId: id,
+        environmentId: there?.environmentId,
+        threadId: there?.threadId,
+      });
+      return {
+        refusal: new MatterBotError({
+          reason: "request_unknown",
+          ...(there
+            ? {
+                request: {
+                  id: null,
+                  environmentId: there.environmentId,
+                  threadId: there.threadId,
+                  label: there.label,
+                },
+              }
+            : {}),
+        }),
+      };
+    }
+    return { refusal: null, clearedRemoteTaskIds: linked.clearedTaskIds };
+  });
+  /** `voiceWait` for a bot as it stands: what Talk shows of a wait only this host can see. */
+  const voiceWaiting = Effect.fn("MatterBotService.voiceWaiting")(function* (
+    id: string,
+    linkedRequests: RemoteDelegation["Service"]["requestsWaiting"],
+  ) {
+    const bot = yield* get(id);
+    if (!bot.mainThreadId) return null;
+    return (yield* voiceWait(id, bot.mainThreadId, linkedRequests)).refusal;
+  });
   const message = Effect.fn("MatterBotService.message")(function* (
     id: string,
     text: string,
@@ -183,53 +258,9 @@ const make = Effect.gen(function* () {
     // Voice never decides a request, and words sent past one would queue behind it or steer the
     // run that asked. The client checks too, but only this host sees a request the moment it is
     // raised, and those of the bot's subagents, here and in linked environments.
-    const clearedRemoteTaskIds = yield* Effect.gen(function* () {
-      if (voice === undefined) return undefined;
-      const family = yield* Effect.flatten(threads.readShellSnapshot({ familyOf: threadId })).pipe(
-        Effect.mapError(threadError),
-      );
-      const waiting = requestWaitingIn(threadId, family.threads);
-      if (waiting) {
-        return yield* new MatterBotError({
-          reason: "request_waiting",
-          waitingOn: waiting.kind,
-          request: { id: waiting.requestId, environmentId: null, threadId: waiting.threadId },
-        });
-      }
-      // A task delegated to another machine asks there. That machine is read now; one that does
-      // not answer is not assumed clear: the words are refused, since sending them past a card
-      // nobody here can see is the one thing Talk must never do, and typing still works.
-      const linked = yield* voice.linkedRequests(ownedThreadIds(threadId, family.threads));
-      if (linked.waiting) {
-        return yield* new MatterBotError({
-          reason: "request_waiting",
-          waitingOn: linked.waiting.kind,
-          request: {
-            id: linked.waiting.requestId,
-            environmentId: linked.waiting.environmentId,
-            threadId: linked.waiting.askingThreadId,
-            label: linked.waiting.label,
-          },
-        });
-      }
-      if (linked.unreachable) {
-        yield* Effect.logWarning("matter-bot.voice-refused.linked-unreachable", {
-          botId: id,
-          environmentId: linked.unreachable.environmentId,
-          threadId: linked.unreachable.threadId,
-        });
-        return yield* new MatterBotError({
-          reason: "request_unknown",
-          request: {
-            id: null,
-            environmentId: linked.unreachable.environmentId,
-            threadId: linked.unreachable.threadId,
-            label: linked.unreachable.label,
-          },
-        });
-      }
-      return linked.clearedTaskIds;
-    });
+    const wait = voice ? yield* voiceWait(id, threadId, voice.linkedRequests) : undefined;
+    if (wait?.refusal) return yield* wait.refusal;
+    const clearedRemoteTaskIds = wait?.clearedRemoteTaskIds;
     const commandId = botCommandId(id, nonce ?? (yield* randomUuidV4));
     const sent = yield* threads
       .sendToThread({
@@ -299,6 +330,7 @@ const make = Effect.gen(function* () {
     botForThread,
     ensureMainThread,
     message,
+    voiceWaiting,
     enabled,
     requireEnabled,
   };

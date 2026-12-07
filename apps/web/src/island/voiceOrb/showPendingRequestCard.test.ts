@@ -5,6 +5,7 @@ import {
   SHOW_REQUEST_CARD_SETTLE_MS,
   SHOW_REQUEST_CARD_WAIT_MS,
   showRequestCard,
+  showTarget,
 } from "./showPendingRequestCard";
 
 type CardState = "unmounted" | "far" | "on-screen";
@@ -185,5 +186,42 @@ describe("showRequestCard", () => {
     page.move("on-screen");
     vi.advanceTimersByTime(SHOW_REQUEST_CARD_SETTLE_MS);
     expect(page.state.revealed).toBe(1);
+  });
+});
+
+describe("showTarget", () => {
+  const child = { environmentId: "env-1", threadId: "child-thread" };
+  it("stays on the request Show was clicked for when another takes its place", () => {
+    let now: ReturnType<Parameters<typeof showTarget>[0]> = {
+      kind: "approval",
+      id: "req-1",
+      asker: child,
+    };
+    const target = showTarget(() => now)!;
+    expect(target.id()).toBe("req-1");
+    expect(target.asker()).toEqual(child);
+    // A newer approval is on top while Show scrolls: its card is not the one asked for.
+    now = { kind: "approval", id: "req-2", asker: null };
+    expect(target.id()).toBe("req-1");
+    expect(target.asker()).toBeNull();
+    // Answered meanwhile: there is nowhere left to lead.
+    now = null;
+    expect(target.asker()).toBeNull();
+  });
+
+  it("takes an id that loads after the click, once, and nothing when nothing waited", () => {
+    let now: ReturnType<Parameters<typeof showTarget>[0]> = {
+      kind: "question",
+      id: null,
+      asker: null,
+    };
+    const target = showTarget(() => now)!;
+    expect(target.id()).toBeNull();
+    now = { kind: "question", id: "ask-1", asker: child };
+    expect(target.id()).toBe("ask-1");
+    expect(target.asker()).toEqual(child);
+    now = { kind: "question", id: "ask-2", asker: null };
+    expect(target.id()).toBe("ask-1");
+    expect(showTarget(() => null)).toBeNull();
   });
 });

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { VoiceRelayOutcome } from "../../../island/voiceThreadRelay";
 import {
+  BOT_TALK_HOST_WAITING_POLL_MS,
+  BOT_TALK_HOST_WAIT_POLL_MS,
   BOT_TALK_LATE_ANSWER_MS,
   BOT_TALK_STOPPED_WAIT_MS,
   botChatActivity,
@@ -12,8 +14,12 @@ import {
   botTalkReply,
   botTalkWaiting,
   type BotTalkRuns,
+  followBotTalkHostWait,
   followBotTalkReply,
   matterBotTalkVoice,
+  readBotTalkWaiting,
+  readBotTalkWaitingIds,
+  setBotTalkHostWait,
 } from "./matterBotTalkReply";
 
 type Shell = Parameters<typeof botTalkReply>[1];
@@ -151,6 +157,64 @@ describe("botTalkWaiting", () => {
   });
 });
 
+describe("followBotTalkHostWait", () => {
+  const ref = { environmentId: "env-1", threadId: "host-wait-thread" } as never;
+  const there = {
+    error: "request_waiting",
+    detail: "approval",
+    request: { id: "req-there", environmentId: "env-2", threadId: "thread-there", label: "Studio" },
+  } as const;
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("holds what the host says waits on a linked machine until the host says it cleared", async () => {
+    let answer: Parameters<typeof followBotTalkHostWait>[1] = async () => ({ waiting: null });
+    const read = vi.fn(() => answer());
+    const stop = followBotTalkHostWait(ref, read);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    // A request there shows in no thread this app holds: the host's word is the card.
+    answer = async () => ({ waiting: there });
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS);
+    expect(readBotTalkWaiting(ref)).toEqual({
+      kind: "approval",
+      id: "req-there",
+      asker: { environmentId: "env-2", threadId: "thread-there", label: "Studio" },
+    });
+    expect(readBotTalkWaitingIds(ref)).toEqual(["req-there"]);
+    // A host that cannot tell, or cannot be asked, changes nothing; it is asked sooner meanwhile.
+    answer = async () => ({ waiting: { error: "request_unknown" } });
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAITING_POLL_MS);
+    answer = async () => Promise.reject(new Error("offline"));
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAITING_POLL_MS);
+    expect(read).toHaveBeenCalledTimes(4);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
+    // A request on the bot's own host is one this app shows itself: none is kept for it.
+    answer = async () => ({
+      waiting: {
+        error: "request_waiting",
+        detail: "approval",
+        request: { id: "req-here", environmentId: null, threadId: "child-thread" },
+      },
+    });
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAITING_POLL_MS);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    // Talk ending ends the asking, and what was held.
+    setBotTalkHostWait(ref, there);
+    stop();
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS * 3);
+    expect(read).toHaveBeenCalledTimes(5);
+  });
+
+  it("stops asking a host too old to say", async () => {
+    const read = vi.fn(async () => undefined);
+    followBotTalkHostWait(ref, read);
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS * 3);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("botTalkRefusal", () => {
   const ref = { environmentId: "env-1", threadId: "bot-thread" } as never;
   it("names the request the host refused words for, and the chat that asks", () => {
@@ -192,7 +256,7 @@ describe("botTalkRefusal", () => {
     ).toEqual({
       kind: "approval",
       id: null,
-      asker: { environmentId: "env-2", threadId: "thread-there" },
+      asker: { environmentId: "env-2", threadId: "thread-there", label: "Studio" },
     });
   });
 

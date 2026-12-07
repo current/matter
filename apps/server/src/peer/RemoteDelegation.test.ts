@@ -151,6 +151,8 @@ interface BoxThread {
   readonly holdRead: Ref.Ref<boolean>;
   /** A request waits on the user in the thread there. */
   readonly asking: Ref.Ref<boolean>;
+  /** What the box reads of its own tasks on machines linked to it. */
+  readonly beyond: Ref.Ref<RemoteDelegation.LinkedRequests>;
   readonly readStarted: Deferred.Deferred<void>;
   readonly releaseRead: Deferred.Deferred<void>;
   readonly holdFirstStop: Ref.Ref<boolean>;
@@ -198,6 +200,12 @@ const makeBoxThread = Effect.gen(function* () {
     laterFinished: yield* Deferred.make<void>(),
     holdRead: yield* Ref.make(false),
     asking: yield* Ref.make(false),
+    beyond: yield* Ref.make<RemoteDelegation.LinkedRequests>({
+      clearedTaskIds: [],
+      waiting: null,
+      verified: true,
+      unreachable: null,
+    }),
     readStarted: yield* Deferred.make<void>(),
     releaseRead: yield* Deferred.make<void>(),
     holdFirstStop: yield* Ref.make(false),
@@ -657,7 +665,11 @@ const boxToolkitLayer = (thread: BoxThread) => {
     Layer.provide(NodeCrypto.layer),
     Layer.provide(layerBoxThreads),
     Layer.provide(layerBoxLaunches),
-    Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
+    Layer.provide(
+      Layer.mock(RemoteDelegation.RemoteDelegation)({
+        requestsWaiting: () => Ref.get(thread.beyond),
+      }),
+    ),
     Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
     Layer.provide(
       Layer.merge(
@@ -3132,24 +3144,28 @@ it.effect("says whether a task on the box waits on the user, and never takes sil
         label: "Box",
       };
 
-      // Nothing waits there: the task is named clear, so the send may pass it as it commits.
+      // This box predates `requestWaiting`: its count is of the task thread alone, so none
+      // there says nothing of the chats that thread owns. Unknown, which is not clear.
       expect(yield* a.remote.requestsWaiting(parents)).toEqual({
-        clearedTaskIds: [delegated.taskId],
+        clearedTaskIds: [],
         waiting: null,
-        unreachable: null,
+        verified: false,
+        unreachable: there,
       });
       // Another chat's tasks are not this one's.
       expect(yield* a.remote.requestsWaiting(new Set([ThreadId.make("thread:other")]))).toEqual({
         clearedTaskIds: [],
         waiting: null,
+        verified: true,
         unreachable: null,
       });
 
-      // A request waits there. This box predates `requestWaiting`, so its count stands in.
+      // A request waits there: the count is enough to say so.
       yield* Ref.set(thread.asking, true);
       expect(yield* a.remote.requestsWaiting(parents)).toEqual({
         clearedTaskIds: [],
         waiting: { ...there, kind: "approval", requestId: null, askingThreadId: there.threadId },
+        verified: true,
         unreachable: null,
       });
 
@@ -3161,9 +3177,100 @@ it.effect("says whether a task on the box waits on the user, and never takes sil
       expect(yield* Fiber.join(unread)).toEqual({
         clearedTaskIds: [],
         waiting: null,
+        verified: false,
         unreachable: there,
       });
       yield* Deferred.succeed(thread.releaseRead, undefined);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect(
+  "a current box answers for its task, and for that task's own tasks on machines beyond",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const thread = yield* makeBoxThread;
+        const box_ = yield* makeBoxState;
+        const b = yield* serveBox(thread);
+        const offers = yield* SubscriptionRef.make<
+          ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+        >([]);
+        const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+        const a = yield* makeLaptop(database, offers);
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedParent(a);
+        const delegated = yield* delegateToBox(a);
+        const parents = new Set([parentThreadId]);
+        const there = {
+          environmentId: box.environmentId,
+          threadId: delegated.remoteChild.threadId,
+          label: "Box",
+        };
+
+        // The box's real orchestration holds the task thread, so it answers by `requestWaiting`.
+        const launchedWith = (yield* Ref.get(thread.launchedWith))!;
+        yield* box_.orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("command:box:create-task-thread"),
+          threadId: there.threadId,
+          projectId: boxProject,
+          title: "Run the full suite on the box.",
+          modelSelection: launchedWith.modelSelection!,
+          runtimeMode: launchedWith.runtimeMode!,
+          interactionMode: launchedWith.interactionMode!,
+          branch: null,
+          worktreePath: null,
+          linkOrigin: (yield* Ref.get(thread.linkOrigin)) as never,
+          delegatedFrom: (yield* Ref.get(thread.delegatedFrom))!,
+          createdBy: "agent",
+          creationSource: "mcp",
+        });
+        yield* Ref.set(thread.real, box_.threads);
+
+        // Nothing waits there or beyond: the task is named clear, so a send may pass it.
+        expect(yield* a.remote.requestsWaiting(parents)).toEqual({
+          clearedTaskIds: [delegated.taskId],
+          waiting: null,
+          verified: true,
+          unreachable: null,
+        });
+
+        // A task of the box's task asks on a third machine: the box's task thread is where to go.
+        yield* Ref.set(thread.beyond, {
+          clearedTaskIds: [],
+          waiting: {
+            // Any machine but this one: the laptop hears only of the box's own task thread.
+            environmentId: box.environmentId,
+            threadId: ThreadId.make("thread:third"),
+            label: "Third",
+            kind: "question",
+            requestId: "request:third",
+            askingThreadId: ThreadId.make("thread:third"),
+          },
+          verified: true,
+          unreachable: null,
+        });
+        expect(yield* a.remote.requestsWaiting(parents)).toEqual({
+          clearedTaskIds: [],
+          waiting: { ...there, kind: "question", requestId: null, askingThreadId: there.threadId },
+          verified: true,
+          unreachable: null,
+        });
+
+        // The box cannot read the third machine: no hop is taken for clear.
+        yield* Ref.set(thread.beyond, {
+          clearedTaskIds: [],
+          waiting: null,
+          verified: false,
+          unreachable: null,
+        });
+        expect(yield* a.remote.requestsWaiting(parents)).toEqual({
+          clearedTaskIds: [],
+          waiting: null,
+          verified: false,
+          unreachable: there,
+        });
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
