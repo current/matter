@@ -118,7 +118,7 @@ function botTalkAnswer(
   runs: BotTalkRuns | null,
 ): TalkAnswer | undefined {
   if (shell === null) return undefined;
-  // Answered on the chat's card or by voice, the run goes on: keep waiting for its answer.
+  // Once answered on the chat's card, the run goes on: keep waiting for its answer.
   if (shell.hasPendingApprovals || shell.hasPendingUserInput) return undefined;
   const run = shell.latestRun;
   const activeRunId = shell.runtime?.activeRunId ?? null;
