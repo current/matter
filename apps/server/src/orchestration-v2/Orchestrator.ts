@@ -8211,6 +8211,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         );
         if (
           isLiveRun(target) &&
+          // Memory upkeep is never stopped for other words: the goal waits for its own turn.
+          target.unattended !== true &&
           goalCommandStopsActiveRun(goalCommand, goal?.status ?? null) &&
           (targetMessage === undefined || !isNativeMaintenanceCommand(targetMessage)) &&
           !(yield* stopReachedRun(command, command.threadId, target.id))

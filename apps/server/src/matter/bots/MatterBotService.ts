@@ -306,7 +306,9 @@ const make = Effect.gen(function* () {
   ) {
     const bot = yield* get(id);
     if (!bot.mainThreadId) return null;
-    return (yield* voiceWait(id, bot.mainThreadId, linkedRequests)).refusal;
+    // Asked plainly (Talk's poll or its check before a line), each linked machine is read now:
+    // a report can be up to 12 s old. Only the held read waits on reports.
+    return (yield* voiceWait(id, bot.mainThreadId, linkedRequests, { fresh: true })).refusal;
   });
   /**
    * `voiceWaiting`, once it says other than `after` (a `voiceWaitVersion`) or after
@@ -375,7 +377,10 @@ const make = Effect.gen(function* () {
     // Voice never decides a request, and words sent past one would queue behind it or steer the
     // run that asked. The client checks too, but only this host sees a request the moment it is
     // raised, and those of the bot's subagents, here and in linked environments.
-    const wait = voice ? yield* voiceWait(id, threadId, voice.linkedRequests) : undefined;
+    // Each linked machine is read now, never taken from a report that may be seconds old.
+    const wait = voice
+      ? yield* voiceWait(id, threadId, voice.linkedRequests, { fresh: true })
+      : undefined;
     if (wait?.refusal) return yield* wait.refusal;
     const clearedRemoteTaskIds = wait?.clearedRemoteTaskIds;
     // A linked machine cannot be read in the commit, so with tasks open there the words commit

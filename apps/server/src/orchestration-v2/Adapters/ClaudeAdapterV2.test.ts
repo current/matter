@@ -1425,6 +1425,7 @@ describe("ClaudeAdapterV2 memory upkeep", () => {
             statusLine: { type: "command", command: "touch /tmp/status" },
             fileSuggestion: { type: "command", command: "touch /tmp/files" },
             apiKeyHelper: "/usr/local/bin/gateway-key",
+            gcpAuthRefresh: "gcloud auth application-default login",
             enabledPlugins: { "tools@market": true },
           }),
         );
@@ -1549,6 +1550,7 @@ describe("ClaudeAdapterV2 memory upkeep", () => {
           }
           assert.notProperty(flagSettings, "permissions");
           assert.equal(flagSettings.apiKeyHelper, "/usr/local/bin/gateway-key");
+          assert.equal(flagSettings.gcpAuthRefresh, "gcloud auth application-default login");
           // Tool search's own tool is gone, so the memory tools must load directly.
           assert.equal(flagSettings.env?.ENABLE_TOOL_SEARCH, "false");
         }

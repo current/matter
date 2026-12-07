@@ -151,8 +151,7 @@ export function QueuedRunsControl({
       runId: run.id,
       messageId: run.userMessageId,
       freshContext: run.freshContext === true,
-      // Memory upkeep runs only as its own turn, never steered into another.
-      stopBlocksPromotion: queued[serverIndex]!.stopBlocksPromotion || run.unattended === true,
+      stopBlocksPromotion: queued[serverIndex]!.stopBlocksPromotion,
       serverIndex,
       text,
       // A guest's message keeps the guest's words; the owner can cancel it, not rewrite it.

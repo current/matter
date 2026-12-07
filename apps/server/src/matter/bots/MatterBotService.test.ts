@@ -652,8 +652,17 @@ it.effect(
         });
         expect([...linkedAskedFor.at(-1)!]).toEqual([mainId, "helper"]);
         // Talk asks the same of the host between sends, to show a wait this app cannot see.
-        const waits = () => bots.voiceWaiting(bot.id, () => Effect.succeed(linked));
+        const waitsFresh: Array<boolean> = [];
+        const waits = () =>
+          bots.voiceWaiting(bot.id, (_owned, options) =>
+            Effect.sync(() => {
+              waitsFresh.push(options?.fresh === true);
+              return linked;
+            }),
+          );
         expect((yield* waits())?.request?.id).toBe("request:there");
+        // Asked plainly, the host reads each linked machine now, never a report.
+        expect(waitsFresh).toEqual([true]);
 
         // That machine does not answer: whether it asks is unknown, so the words are kept back.
         linked = { clearedTaskIds: [], waiting: null, verified: false, unreachable: there };
@@ -727,7 +736,8 @@ it.effect(
           hold: true,
         });
         expect(linkedAskedFor).toHaveLength(3);
-        expect(linkedFresh).toEqual([false, true, true]);
+        // The read before the send is one too: a report may be seconds old.
+        expect(linkedFresh).toEqual([true, true, true]);
         expect(settled).toEqual([{ runId: `run:${sent[2]!.messageId}`, send: true }]);
 
         // The race, in each order. The task asks after it was read and before the words commit:

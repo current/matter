@@ -46,6 +46,7 @@ const UPKEEP_SETTINGS = new Set([
   "apiKeyHelper",
   "awsAuthRefresh",
   "awsCredentialExport",
+  "gcpAuthRefresh",
   "forceLoginMethod",
   "forceLoginOrgUUID",
   "alwaysThinkingEnabled",

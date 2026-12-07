@@ -31,7 +31,10 @@ export interface QueuedThreadRun {
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly messageId: Message["id"];
   readonly context?: Message["context"];
-  /** After Stop the server still moves a queued command first, but rejects a steer. */
+  /**
+   * After Stop the server still moves a queued command first, but rejects a steer; it never
+   * steers memory upkeep into another turn.
+   */
   readonly stopBlocksPromotion: boolean;
   /** Carries the attribution a sent message shows: automation, agent sender, or guest. */
   readonly message?: Message;
@@ -217,7 +220,10 @@ export function deriveThreadQueueWorkflowState(
       text: message?.context?.guest?.text ?? message?.text ?? resolve(msg("Queued message")),
       attachments: message?.attachments ?? [],
       messageId: run.userMessageId,
-      stopBlocksPromotion: stopRequested && !(message !== undefined && isSlashCommand(message)),
+      stopBlocksPromotion:
+        // Memory upkeep runs only as its own turn: the server refuses to steer it into another.
+        run.unattended === true ||
+        (stopRequested && !(message !== undefined && isSlashCommand(message))),
       ...(message?.context ? { context: message.context } : {}),
       ...(message ? { message } : {}),
     };
