@@ -25476,5 +25476,13 @@
   "510c855a830062e4": "Full Disk Access and Automation are available.",
   "a3f1cc14d6e2d568": "Matter needs Full Disk Access to read new messages and Automation to send them.",
   "20f7f2068419c2aa": "Check access",
-  "d9610359e93336f7": "Open System Settings"
+  "d9610359e93336f7": "Open System Settings",
+  "5a3ab8c89d8611e4": "Disconnect iMessage?",
+  "27ae7dd43f674415": "This bot will stop receiving and sending iMessages. To reconnect, choose a Mac and enter the allowed handles again.",
+  "f0af6f08467eda6a": "Two permissions need attention on the bridge Mac.",
+  "0ae80174d556c134": "One permission needs attention on the bridge Mac.",
+  "1be977d054ff5272": "Check access",
+  "b522a0d616a92158": "Open Full Disk Access",
+  "65a8dc17055e95dd": "Open Automation",
+  "a7dd70fe90d0a011": "Disconnect…"
 }
