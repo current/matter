@@ -397,6 +397,8 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     nonce: string,
     /** Who the composer said this reaches; a send that would reach anyone else is refused. */
     expected?: readonly string[],
+    /** The held deliveries the composer said this replaces; any other held reply refuses the send. */
+    replaces?: readonly string[],
   ) {
     const message = yield* lock.withPermit(
       tx(
@@ -418,6 +420,14 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
                 recipients.some((botId) => !expected.includes(botId))))
           )
             return yield* new MatterBotError({ reason: "conflict" });
+          // A cap reached since the composer was drawn: its held replies are never dropped unseen.
+          if (replaces) {
+            const held = yield* sql<{
+              id: string;
+            }>`SELECT id FROM matter_bot_room_deliveries WHERE room_id=${id} AND state='held'`;
+            if (held.some((d) => !replaces.includes(d.id)))
+              return yield* new MatterBotError({ reason: "replies_waiting" });
+          }
           yield* sql`UPDATE matter_bot_room_deliveries SET state='cancelled' WHERE room_id=${id} AND state='held'`;
           yield* sql`UPDATE matter_bot_rooms SET used=0, round_base=0, state='running' WHERE id=${id}`;
           const row = yield* insertMessage({

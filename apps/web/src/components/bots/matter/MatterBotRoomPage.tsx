@@ -70,6 +70,10 @@ import {
   extractReplyExcerpt,
   requestMatterMessageReveal,
 } from "../../chat/matterMessageReply.matter";
+import {
+  createPageScrollController,
+  getTimelinePageScrollKey,
+} from "../../chat/pageScrollController";
 import { ScrollToEndButton } from "../../chat/TimelineOverlays";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { MatterBotAvatar } from "./MatterBotAvatar";
@@ -93,9 +97,16 @@ import {
   type RoomAvailability,
   type RoomMentionDismissal,
 } from "./matterBotRoomView";
-import { isMatterBotConflict, matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
+import {
+  isMatterBotConflict,
+  isMatterBotRepliesWaiting,
+  matterBotErrorMessage,
+  matterBotsApi,
+} from "./matterBotsApi";
 
 type Bot = MatterBotWithActivity;
+/** Pages the transcript from the composer with Page Up and Page Down, as chat does. */
+type RoomPager = ReturnType<typeof createPageScrollController>;
 
 /** Stacked faces of a room's members, first member on top. */
 function MatterBotRoomFaces({
@@ -187,7 +198,9 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
   const answering = uniqueBots(
     (detail?.deliveries ?? []).filter((d) => d.state === "pending" || d.state === "dispatched"),
   );
-  const held = uniqueBots((detail?.deliveries ?? []).filter((d) => d.state === "held"));
+  const heldDeliveries = (detail?.deliveries ?? []).filter((d) => d.state === "held");
+  const held = uniqueBots(heldDeliveries);
+  const pagerRef = useRef<RoomPager | null>(null);
   const working = answering.length > 0 || (detail?.room.inFlight ?? 0) > 0;
   const owed = working || held.length > 0 || (detail?.room.held ?? 0) > 0;
   const state = useRoomState(detail?.room);
@@ -308,7 +321,7 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
                 {gt`Each bot asked to answer uses a turn, even before it replies. Your next message or Continue starts the count again.`}
               </p>
               <p className="text-muted-foreground">
-                {gt`The room pauses at Replies per send (${{ replies: detail.room.maxMessages }}) or Rounds per send (${{ rounds: detail.room.maxRounds }}).`}
+                {gt`When a bot is asked to answer past Replies per send (${{ replies: detail.room.maxMessages }}) or Rounds per send (${{ rounds: detail.room.maxRounds }}), its reply waits and the room pauses.`}
               </p>
               <Button
                 size="xs"
@@ -364,6 +377,7 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
             members={members}
             allBots={bots.data ?? []}
             retired={retiredBots.data ?? []}
+            pagerRef={pagerRef}
           />
           {archived ? (
             <div className="mbr-composer-wrap">
@@ -383,7 +397,9 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
               environmentId={environmentId}
               room={detail.room}
               held={held}
+              heldIds={heldDeliveries.map((d) => d.id)}
               answering={answering}
+              pagerRef={pagerRef}
               ready={bots.data !== null}
               onStale={reload}
               allBots={bots.data ?? []}
@@ -534,6 +550,7 @@ function RoomTranscript({
   members,
   allBots,
   retired,
+  pagerRef,
 }: {
   detail: MatterBotRoomDetail;
   pending: MatterBotRoomMessage[];
@@ -543,6 +560,7 @@ function RoomTranscript({
   allBots: Bot[];
   /** Retired bots, for the names of past speakers and recipients. */
   retired: readonly MatterBot[];
+  pagerRef: { current: RoomPager | null };
 }) {
   const gt = useGT();
   const scroller = useRef<HTMLDivElement>(null);
@@ -611,6 +629,18 @@ function RoomTranscript({
       if (logResized(measured, el) && stick.current) el.scrollTop = el.scrollHeight;
     });
   }, []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the composer chat's Page Up/Down pager for this log
+  useEffect(() => {
+    const controller = createPageScrollController({
+      getContainer: () => scroller.current,
+      getScrollPaddingBottomPx: () => 0,
+    });
+    pagerRef.current = controller;
+    return () => {
+      controller.dispose();
+      if (pagerRef.current === controller) pagerRef.current = null;
+    };
+  }, [pagerRef]);
   const scrollToEnd = () => {
     const el = scroller.current;
     if (!el) return;
@@ -625,7 +655,7 @@ function RoomTranscript({
   };
   const arrived = leftAt === null ? 0 : messages.length - leftAt;
   return (
-    <div className="mbr-transcript">
+    <div className="mbr-transcript" data-away={leftAt === null ? undefined : ""}>
       <div
         ref={scroller}
         className="mbr-scroll"
@@ -750,8 +780,11 @@ function RoomTranscript({
                   />
                 </span>
                 <div className="mbr-body">
-                  <span className="mbr-who">{bot.name}</span>
-                  <span className="mbr-dots" aria-label={gt`${{ name: bot.name }} is answering`}>
+                  <span className="mbr-who" aria-hidden>
+                    {bot.name}
+                  </span>
+                  <span className="sr-only">{gt`${{ name: bot.name }} is answering`}</span>
+                  <span className="mbr-dots" aria-hidden>
                     <i />
                     <i />
                     <i />
@@ -760,9 +793,6 @@ function RoomTranscript({
               </li>
             ) : null;
           })}
-          {detail.room.state === "stopped" && !detail.room.archivedAt ? (
-            <li className="mbr-note">{gt`Stopped. Your next message starts the room again.`}</li>
-          ) : null}
         </ol>
       </div>
       {/* Chat's own button: a quote jump or reading back leaves newer replies below the fold. */}
@@ -894,7 +924,9 @@ function RoomComposer({
   environmentId,
   room,
   held,
+  heldIds,
   answering,
+  pagerRef,
   allBots,
   onAct,
   members,
@@ -910,7 +942,10 @@ function RoomComposer({
   environmentId: EnvironmentId;
   room: MatterBotRoom;
   held: readonly string[];
+  /** The held deliveries behind `held`: a send while paused says it replaces these. */
+  heldIds: readonly string[];
   answering: readonly string[];
+  pagerRef: { current: RoomPager | null };
   allBots: Bot[];
   onAct: (action: "continue" | "stop") => void;
   /** The members a send can reach. */
@@ -1007,22 +1042,34 @@ function RoomComposer({
     // The same message tried again carries the same nonce, so a send whose answer was lost on
     // the way back is not saved twice.
     const nonce = roomSends.nonce(sendKey, body, recipients, randomUUID);
-    const sent = await matterBotRoomsApi.send(config, room.id, body, recipients, nonce).then(
-      (message) => message,
-      (error: unknown) => {
-        // A bot was paused or retired since this window last read them: nothing was sent.
-        const stale = isMatterBotConflict(error);
-        if (stale) onStale();
-        toastManager.add({
-          type: "error",
-          title: stale ? gt`Not sent: this room's bots changed` : gt`Could not send the message`,
-          description: stale
-            ? gt`Check who your message reaches now, then send it again.`
-            : matterBotErrorMessage(error),
-        });
-        return null;
-      },
-    );
+    // Only replies the composer warned about may be replaced; the server keeps any others.
+    const replacing = paused ? heldIds : [];
+    const sent = await matterBotRoomsApi
+      .send(config, room.id, body, recipients, replacing, nonce)
+      .then(
+        (message) => message,
+        (error: unknown) => {
+          // Nothing was sent: a cap held replies, or a bot was paused or retired, since this
+          // window last read the room. Reading it again shows the warning before the next try.
+          const waiting = isMatterBotRepliesWaiting(error);
+          const stale = waiting || isMatterBotConflict(error);
+          if (stale) onStale();
+          toastManager.add({
+            type: "error",
+            title: waiting
+              ? gt`Not sent: replies are waiting`
+              : stale
+                ? gt`Not sent: this room's bots changed`
+                : gt`Could not send the message`,
+            description: waiting
+              ? gt`The room paused with replies waiting. Your message replaces them: send it again, or Continue first.`
+              : stale
+                ? gt`Check who your message reaches now, then send it again.`
+                : matterBotErrorMessage(error),
+          });
+          return null;
+        },
+      );
     roomSends.set(sendKey, false);
     if (sent) {
       roomSends.sent(sendKey);
@@ -1033,6 +1080,30 @@ function RoomComposer({
     }
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "PageUp" || event.key === "PageDown") {
+      // As in chat: a field with nothing left to scroll that way pages the transcript instead.
+      const field = event.currentTarget;
+      const key = getTimelinePageScrollKey({
+        altKey: event.altKey,
+        clientHeight: field.clientHeight,
+        ctrlKey: event.ctrlKey,
+        defaultPrevented: event.defaultPrevented,
+        isComposing: event.nativeEvent.isComposing,
+        key: event.key,
+        keyCode: event.keyCode,
+        metaKey: event.metaKey,
+        scrollHeight: field.scrollHeight,
+        scrollTop: field.scrollTop,
+        shiftKey: event.shiftKey,
+      });
+      if (!key) return pagerRef.current?.releaseActiveKey();
+      event.preventDefault();
+      pagerRef.current?.handleKeyDown(key);
+      return;
+    }
+    if (["Control", "Meta", "Alt", "Shift"].includes(event.key)) {
+      pagerRef.current?.releaseActiveKey();
+    }
     // A key that confirms an input method's word is not Enter or Tab for the room.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     // Shift or Alt with Enter is a new line, with the suggestions open too.
@@ -1072,7 +1143,10 @@ function RoomComposer({
   const stopAll = (
     <Button size="xs" variant="ghost" onClick={() => onAct("stop")} data-matter-room-stop="">
       <SquareIcon />
-      <T>Stop all</T>
+      {/* A narrow notice keeps chat's square stop, so the room's state beside it stays whole. */}
+      <span className="@max-[400px]:sr-only">
+        <T>Stop all</T>
+      </span>
     </Button>
   );
   const notices: ComposerBannerStackItem[] = [];
@@ -1122,13 +1196,17 @@ function RoomComposer({
       id: "room",
       variant: "warning",
       icon: <PauseIcon />,
-      title: byReplies
-        ? gt`Paused at Replies per send (${{ max: room.maxMessages }})`
-        : gt`Paused at Rounds per send (${{ max: room.maxRounds }})`,
-      description:
-        held.length > 0
-          ? gt`Waiting: ${{ names: namesOf(held, allBots) }}. Continue starts a new count.`
-          : undefined,
+      // One word, so it stays whole beside Continue and Stop all in a narrow window.
+      title: gt`Paused`,
+      description: [
+        byReplies
+          ? gt`Reached Replies per send (${{ max: room.maxMessages }}).`
+          : gt`Reached Rounds per send (${{ max: room.maxRounds }}).`,
+        held.length > 0 ? gt`Waiting: ${{ names: namesOf(held, allBots) }}.` : null,
+        gt`Continue starts a new count.`,
+      ]
+        .filter((line) => line !== null)
+        .join(" "),
       actions: (
         <>
           <Button size="xs" onClick={() => onAct("continue")} data-matter-room-continue="">
@@ -1138,6 +1216,15 @@ function RoomComposer({
           {stopAll}
         </>
       ),
+    });
+  } else if (room.state === "stopped") {
+    // Said beside the field, where a draft hides the placeholder and the header has no pill.
+    notices.push({
+      id: "room",
+      variant: "info",
+      icon: <SquareIcon />,
+      title: gt`Stopped`,
+      description: gt`Your next message starts the room again.`,
     });
   } else if (answering.length > 0) {
     notices.push({
@@ -1205,13 +1292,11 @@ function RoomComposer({
             placeholder={
               nobody
                 ? gt`Message the room`
-                : room.state === "stopped"
-                  ? gt`Send a message to start the room again`
-                  : paused
-                    ? gt`A new message replaces the waiting replies`
-                    : skipped
-                      ? gt`Message the room`
-                      : gt`Message everyone, or @mention a bot`
+                : paused
+                  ? gt`A new message replaces the waiting replies`
+                  : skipped
+                    ? gt`Message the room`
+                    : gt`Message everyone, or @mention a bot`
             }
             onChange={(event) => {
               setText(event.target.value);
@@ -1233,8 +1318,12 @@ function RoomComposer({
               event.currentTarget.setSelectionRange(end, end);
             }}
             // Suggestions belong to the field: they close when focus leaves it.
-            onBlur={() => setDismissed({ text, caret })}
+            onBlur={() => {
+              setDismissed({ text, caret });
+              pagerRef.current?.releaseActiveKey();
+            }}
             onKeyDown={onKeyDown}
+            onKeyUp={(event) => pagerRef.current?.handleKeyUp(event.key)}
           />
           <span
             id={`${listId}-to`}

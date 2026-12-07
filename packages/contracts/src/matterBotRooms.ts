@@ -111,6 +111,11 @@ export const MatterBotRoomSendRequest = Schema.Struct({
   clientNonce: Schema.String.check(Schema.isUUID()),
   /** The bots the composer showed as recipients; the send is refused (409) if routing differs. */
   recipientIds: Schema.optionalKey(Schema.Array(Schema.String)),
+  /**
+   * The held deliveries the composer warned this send replaces (none when it showed no warning);
+   * a send that would cancel any other is refused (409 `replies_waiting`) and cancels nothing.
+   */
+  heldIds: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type MatterBotRoomSendRequest = typeof MatterBotRoomSendRequest.Type;
 

@@ -38,17 +38,21 @@ export const matterBotRoomsApi = {
     matterApiRequest<{ room: MatterBotRoom }>(config, path(id, "/restore"), {
       method: "POST",
     }).then((r) => r.room),
-  /** `recipientIds` is who the composer showed; the server refuses (409) a send that differs. */
+  /**
+   * `recipientIds` is who the composer showed and `heldIds` the waiting replies it said the send
+   * replaces; the server refuses (409) a send that differs in either.
+   */
   send: (
     config: MatterApiConfig,
     id: string,
     text: string,
     recipientIds: readonly string[],
+    heldIds: readonly string[],
     clientNonce = randomUUID(),
   ) =>
     matterApiRequest<{ message: MatterBotRoomMessage }>(config, path(id, "/messages"), {
       method: "POST",
-      body: { text, clientNonce, recipientIds },
+      body: { text, clientNonce, recipientIds, heldIds },
     }).then((r) => r.message),
   continue: (config: MatterApiConfig, id: string) =>
     matterApiRequest<{ room: MatterBotRoom }>(config, path(id, "/continue"), {

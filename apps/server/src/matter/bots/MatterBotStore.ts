@@ -20,6 +20,8 @@ export class MatterBotError extends Schema.TaggedError<MatterBotError>()("Matter
     "disabled",
     "not_found",
     "conflict",
+    /** A room send would replace held replies the sender wasn't shown. */
+    "replies_waiting",
     "invalid_path",
     "invalid_request",
     "forbidden",

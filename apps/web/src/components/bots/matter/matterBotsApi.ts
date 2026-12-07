@@ -66,6 +66,11 @@ export function isMatterBotConflict(error: unknown): boolean {
   return isMatterApiError(error) && error.status === 409;
 }
 
+/** A room send refused because replies were held since the composer last showed the room. */
+export function isMatterBotRepliesWaiting(error: unknown): boolean {
+  return isMatterApiError(error) && error.code === "replies_waiting";
+}
+
 export function matterBotErrorMessage(error: unknown): string {
   return isMatterApiError(error) ? (error.detail ?? error.message) : String(error);
 }
