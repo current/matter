@@ -369,8 +369,8 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
         }
       : null;
   // Beside the status block a narrow page keeps its title by folding git and the pull request into
-  // More, as a compact toolbar does.
-  const compact = useCompactPageBar();
+  // More, as a compact toolbar does, and so does a vertical bar too short for them.
+  const compact = useCompactPageBar(1 + (git === null ? 0 : 1) + (pullRequest === null ? 0 : 1));
   const moreItems: ReadonlyArray<AppBarMenuItem> = compact
     ? [
         ...(git === null
@@ -534,7 +534,7 @@ export function useOpeningChatBar(
       ? null
       : { environmentId: ref.environmentId, projectId: shell.projectId },
   );
-  const compact = useCompactPageBar();
+  const compact = useCompactPageBar(2);
   const tabletop = useTabletopDeck() > 0;
   const ground = useChatGround().hex;
   const botTitle = useBotChatTitle(chat, project?.title ?? "");
