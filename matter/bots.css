@@ -544,6 +544,14 @@ a.mbr-who:hover {
     var(--mc-card-shadow);
 }
 
+/* Keyboard focus in the field lifts the card's line to the focus ring's colour. */
+.mbr-card:has(textarea:focus-visible) {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ring) 70%, var(--mc-card-line)),
+    0 0 0 3px color-mix(in srgb, var(--ring) 18%, transparent),
+    var(--mc-card-shadow);
+}
+
 .mbr-card textarea {
   min-height: 28px;
   max-height: 220px;
