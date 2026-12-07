@@ -4,6 +4,7 @@ import { Atom } from "effect/reactivity";
 import { msg } from "gt-react-native";
 import { useCallback, useMemo } from "react";
 
+import { useBotSignInCount } from "../app/api/matterBots";
 import { m } from "../../../i18n/messages";
 import { appAtomRegistry } from "../../../state/atom-registry";
 import { steadyNavigationThreadShellsAtom } from "../../../state/threads";
@@ -59,7 +60,7 @@ const matterNeedsYouCountAtom = Atom.make((get) => get(matterNeedsYouChatsAtom).
 
 /** How many chats wait on the user, for the menu button's, the Chats item's and the sidebar's badge. */
 export function useMatterNeedsYouCount(): number {
-  return useAtomValue(matterNeedsYouCountAtom);
+  return useAtomValue(matterNeedsYouCountAtom) + useBotSignInCount();
 }
 
 /** The chats that wait on the user, in the order Needs You opens them. */

@@ -23,7 +23,7 @@ const AVATAR = 40;
 const GUTTER = 12;
 const DOT = 9;
 
-export type BotRowAction = "open" | "memory" | "routines" | "calls" | "settings";
+export type BotRowAction = "open" | "computer" | "memory" | "routines" | "calls" | "settings";
 
 /** Line two's words for a state that needs saying; null shows the bot's role. */
 export function useBotStateWords(
@@ -76,13 +76,17 @@ export function BotRow(props: {
   const stacked = useAccessibilityTextSize();
   const onTextLayout = useMatterRowTextEdge();
   const { bot } = props.entry;
-  const state = useBotStateWords(props.activity, props.reason);
+  const words = useBotStateWords(props.activity, props.reason);
+  const state = bot.signInSite ? gt`Sign in needed on ${{ site: bot.signInSite }}` : words;
   const role = roleLine(bot.rolePrompt);
   const lineTwo = state ?? role;
   const label = [bot.name, state, props.machine].filter(Boolean).join(", ");
   // UIKit draws these symbols only when tinted, and only with a plain colour.
   const imageColor = dark ? "#FFFFFF" : "#000000";
   const menu = [
+    ...(bot.enabled && bot.grants.browser
+      ? [{ id: "computer", title: gt`Computer`, image: "display", imageColor }]
+      : []),
     { id: "memory", title: gt`Memory`, image: "brain", imageColor },
     { id: "routines", title: gt`Routines`, image: "calendar.badge.clock", imageColor },
     // Only bots allowed to place calls; the sheet says when the add-on is off.

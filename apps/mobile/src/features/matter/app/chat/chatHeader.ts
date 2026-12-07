@@ -214,6 +214,16 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
                 icon: "calendar.badge.clock",
                 onPress: () => root.navigate("BotRoutines", botParams),
               },
+              ...(bot?.bot.enabled && bot.bot.grants.browser
+                ? [
+                    {
+                      id: "bot-computer",
+                      title: gt`Computer`,
+                      icon: "display",
+                      onPress: () => root.navigate("BotComputer", botParams),
+                    },
+                  ]
+                : []),
               // Only bots allowed to use email; the sheet says when the add-on is off.
               ...(bot?.bot.grants.email === true
                 ? [

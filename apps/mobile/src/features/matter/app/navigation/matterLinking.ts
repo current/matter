@@ -77,6 +77,7 @@ const config: NonNullable<LinkingOptions<MatterRootParamList>["config"]> = {
     Search: "search",
     PullRequests: "pull-requests",
     Usage: "usage",
+    BotComputer: "bots/:environmentId/:botId/computer",
     PairMachine: { path: "connections/new", alias: ["settings/environment-new"] },
   },
 };

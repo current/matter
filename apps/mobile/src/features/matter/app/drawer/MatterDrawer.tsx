@@ -46,6 +46,8 @@ import { chatsFilterName, ChatsUndoNotice, useChatsFilterMenu } from "../chats/C
 import { OfflineNotice } from "../chats/ChatsScreen";
 import { inChatsScope } from "../chats/chatsTimeline";
 import { useChatsFilter, useChatsTimeline } from "../chats/useChatsTimeline";
+import { waitingBotComputers } from "../api/matterBots";
+import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { chatKey } from "../navigation/chatPlacement";
 import { useOpenChat, useOpenSearch } from "../navigation/useOpenChat";
 import {
@@ -243,12 +245,18 @@ export function MatterDrawer() {
     ) : null;
 
   // The chats waiting on the user, in the attention queue's order: each tap opens the next.
+  const root = useMatterRootNavigation();
   const needsYou = useMatterNeedsYouCount();
   const openWaiting = (ref: ScopedThreadRef) => {
     startOpeningEnvironmentThread(ref.environmentId, ref.threadId);
     openChat({ environmentId: ref.environmentId, threadId: ref.threadId });
   };
   const openNextNeedsYou = () => {
+    const [waiting] = waitingBotComputers();
+    if (waiting) {
+      root.navigate("BotComputer", { environmentId: waiting.environmentId, botId: waiting.bot.id });
+      return;
+    }
     const open = chrome.chat;
     const { next } = readMatterNextAttention(
       open === null

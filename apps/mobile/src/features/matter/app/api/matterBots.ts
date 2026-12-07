@@ -18,6 +18,7 @@ import type {
   ScheduledTask,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import { AppState } from "react-native";
 import { FetchHttpClient } from "effect/http";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -345,9 +346,29 @@ export function useLoadMatterBots(
       failed: [],
       failedIds: [],
     });
-    if (list.length > 0) void refresh();
+    if (list.length === 0) return;
+    void refresh();
+    const timer = setInterval(() => {
+      if (
+        AppState.currentState === "active" &&
+        state.bots.some(({ bot }) => bot.enabled && bot.grants.browser)
+      )
+        void refresh();
+    }, 15_000);
+    return () => clearInterval(timer);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the machines by value: their list is a new array every render
   }, [key]);
+}
+
+export function useBotSignInCount(): number {
+  return useSyncExternalStore(
+    subscribe,
+    () => state.bots.filter(({ bot }) => bot.signInSite).length,
+  );
+}
+
+export function waitingBotComputers() {
+  return state.bots.filter(({ bot }) => bot.signInSite);
 }
 
 export function useMatterBots(): BotsState {
@@ -415,6 +436,7 @@ export function liveBotActivity(
 ): MatterBotActivity {
   const { bot } = entry;
   if (!bot.enabled) return "offline";
+  if (bot.signInSite) return "needs-you";
   const main = bot.mainThreadId;
   if (main === null) return bot.activity;
   const family = shells.filter(
@@ -441,3 +463,5 @@ export function liveBotActivity(
 
 /** The same authorized request path, for the rooms routes beside the bots' (`matterBotRooms.ts`). */
 export const matterBotsRequest = send;
+export const botComputerOrigin = (environmentId: EnvironmentId) =>
+  preparedFor(environmentId).httpBaseUrl;

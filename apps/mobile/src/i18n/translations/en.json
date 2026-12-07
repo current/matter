@@ -15118,5 +15118,15 @@
   ],
   "c455d69d00c1b67f": ["Found ", ["count"], " entries"],
   "e4433af732291e0d": ["Forget “", ["passage"], "”"],
-  "91d8d34e69b7a8b4": "Failed"
+  "91d8d34e69b7a8b4": "Failed",
+  "bc6d7c6f8a892c2c": "Computer",
+  "31f70f4dd249d6b2": "Return",
+  "cc54412fd1a7d942": "Give back",
+  "765b62f825da48b8": ["Sign in needed on ", ["site"]],
+  "915ca9d64f34d3f9": "You’re in control",
+  "a2634beeb459f568": "Another device is in control",
+  "0ea63d710494c5a0": [["name"], " is in control"],
+  "f0506365c266cdaa": "Route via",
+  "ffac4fe85d39ad16": "Bot host",
+  "6f9f4fd7ce2dba4e": "Computer disconnected"
 }

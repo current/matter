@@ -265,8 +265,10 @@ function CrewBotRow({
   const active = pathname === href;
   const unread = bot.unreadCount > 0;
   const age = compactAge(botActivityAt(bot), nowMs);
+  const site = typeof bot.metadata["signInSite"] === "string" ? bot.metadata["signInSite"] : null;
+  const need = site ? gt`Sign in needed on ${{ site }}` : gt`Needs you`;
   const status = needsYou ? (
-    <span className="mfs-need">{gt`Needs you`}</span>
+    <span className="mfs-need">{need}</span>
   ) : bot.status === "working" ? (
     <span className="mfs-st" data-tone="running" data-bot-working="">
       <span aria-hidden className="mfs-dot bg-success" />
@@ -283,13 +285,17 @@ function CrewBotRow({
     <li>
       <Link
         {...(bot.providerId === "matter"
-          ? linkOptions({ to: "/bots/matter/$botId", params: { botId: bot.remoteBotId } })
+          ? linkOptions({
+              to: "/bots/matter/$botId",
+              params: { botId: bot.remoteBotId },
+              ...(site ? { search: { tab: "computer" as const } } : {}),
+            })
           : linkOptions({
               to: "/bots/$providerId/$botId",
               params: { providerId: bot.providerId, botId: bot.remoteBotId },
             }))}
         aria-current={active ? "page" : undefined}
-        aria-label={`${bot.name}, ${needsYou ? gt`Needs you` : m(BOT_ACTIVITY_LABELS[bot.status])}`}
+        aria-label={`${bot.name}, ${needsYou ? need : m(BOT_ACTIVITY_LABELS[bot.status])}`}
         data-unread={unread || needsYou ? "" : undefined}
         className="mfs-row"
       >

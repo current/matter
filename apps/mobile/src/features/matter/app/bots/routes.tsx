@@ -18,6 +18,7 @@ import {
   ScheduledTaskSheet,
   type ScheduledTaskSheetParamList,
 } from "../settings/scheduled/routes";
+import { BotComputerSheet } from "./BotComputerSheet";
 import { BotEmailSheet } from "./BotEmailSheet";
 import { BotMemorySheet } from "./BotMemorySheet";
 import { BotRoutinesSheet } from "./BotRoutinesSheet";
@@ -42,6 +43,7 @@ export type BotSheetsParamList = {
   BotRoutine: NavigatorScreenParams<ScheduledTaskSheetParamList>;
   BotSettings: BotParams;
   BotEmail: BotParams;
+  BotComputer: BotParams;
   NewBotRoom: { readonly environmentId?: string } | undefined;
   BotRoom: RoomParams;
   BotRoomSettings: RoomParams;
@@ -109,6 +111,12 @@ export function botSheets<ParamList extends ParamListBase & BotSheetsParamList>(
     ({ ...sheetOptions(title), sheetAllowedDetents: [1] }) as NativeStackNavigationOptions;
   return [
     <Stack.Screen key="NewBot" name="NewBot" component={NewBotSheet} options={full(gt`New Bot`)} />,
+    <Stack.Screen
+      key="BotComputer"
+      name="BotComputer"
+      component={BotComputerSheet}
+      options={{ ...full(gt`Computer`), headerShown: false }}
+    />,
     <Stack.Screen
       key="BotMemory"
       name="BotMemory"

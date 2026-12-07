@@ -15,7 +15,7 @@ interface MatterBotSearch {
   readonly tab?: Exclude<MatterBotTab, "chat"> | undefined;
 }
 
-const TABS = new Set(["memory", "email", "routines", "calls", "settings", "health"]);
+const TABS = new Set(["computer", "memory", "email", "routines", "calls", "settings", "health"]);
 
 function matterBotSearch(search: Record<string, unknown>): MatterBotSearch {
   const { environmentId, tab, file } = search;

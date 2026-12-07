@@ -25535,5 +25535,19 @@
   ],
   "c455d69d00c1b67f": ["Found ", ["count"], " entries"],
   "7396d44bd1e6a2d7": "Clear search",
-  "e4433af732291e0d": ["Forget “", ["passage"], "”"]
+  "e4433af732291e0d": ["Forget “", ["passage"], "”"],
+  "fabf341453338782": "Keyboard",
+  "31f70f4dd249d6b2": "Return",
+  "765b62f825da48b8": ["Sign in needed on ", ["site"]],
+  "915ca9d64f34d3f9": "You’re in control",
+  "a2634beeb459f568": "Another device is in control",
+  "0ea63d710494c5a0": [["name"], " is in control"],
+  "43411429dcf45859": "Take control",
+  "cc54412fd1a7d942": "Give back",
+  "4cf4c0b0a4709ee0": "Route traffic through",
+  "74f17ae01b3c5212": "Unavailable machine",
+  "ffac4fe85d39ad16": "Bot host",
+  "6f9f4fd7ce2dba4e": "Computer disconnected",
+  "4df657378c7749b3": [["name"], "’s computer"],
+  "f3b08868a3014980": "Computer"
 }
