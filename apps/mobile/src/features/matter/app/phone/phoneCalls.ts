@@ -120,11 +120,11 @@ const isCallSettled = (call: PhoneCall) =>
   !isCallOnLine(call) && (call.outcome !== null || call.error !== null);
 
 /**
- * A call something cut off before it could be filed (the machine restarted mid-call): it has
- * the error and nothing else, and no outcome or summary is coming.
+ * A call something cut off before it could be filed (the machine restarted mid-call): an end,
+ * the error, and no outcome or summary to come. With no end time yet it is still being filed.
  */
-export const isCallCutOff = (call: Pick<PhoneCall, "outcome" | "error">) =>
-  call.outcome === null && call.error !== null;
+export const isCallCutOff = (call: Pick<PhoneCall, "outcome" | "error" | "endedAt">) =>
+  call.outcome === null && call.error !== null && call.endedAt !== null;
 
 /**
  * Settled with all it will say: a filed call's summary is in (while it is still being written
@@ -134,15 +134,14 @@ const isEndSpeakable = (call: PhoneCall) =>
   isCallSettled(call) && (call.summary !== null || isCallCutOff(call));
 
 /**
- * What VoiceOver hears as a call moves on, wherever its focus is: the other side answering, how
- * a transfer to the user's phone went, and the call's end. Nothing for a call first seen (a list
- * read on launch), nor for steps the sidebar already speaks (a question) or that come and go
- * (holds). A call a restart cut off is spoken too, though it never gets an outcome or summary.
+ * What VoiceOver hears as a call moves on: an answer, a transfer's result, a problem on a call
+ * still up ("trouble"), and its end, a cut-off call's included. Nothing for a call first seen
+ * (a list read on launch), nor for what the sidebar speaks (a question) or comes and goes (holds).
  */
 export function callAnnouncement(
   before: PhoneCall | undefined,
   after: PhoneCall,
-): "standing" | "ended" | null {
+): "standing" | "ended" | "trouble" | null {
   if (before === undefined) return null;
   if (isCallSettled(after)) {
     // A summary still being written can change the outcome: the end is spoken once it's in.
@@ -158,6 +157,7 @@ export function callAnnouncement(
       : null;
   }
   if (!isCallOnLine(after)) return null;
+  if (after.error !== null && after.error !== before.error) return "trouble";
   const was = callStanding(before);
   const is = callStanding(after);
   if (was === is) return null;

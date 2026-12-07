@@ -192,7 +192,10 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener("abort", done, { once: true });
   });
 
-/** Reads the machine's event stream until it ends or `signal` aborts. */
+// The stream carries a ping every 20 s: this long with nothing at all and it is dead.
+const SILENCE_MS = 60_000;
+
+/** Reads the machine's event stream until it ends, goes silent, or `signal` aborts. */
 async function readEvents(environmentId: EnvironmentId, response: Response, signal: AbortSignal) {
   const reader = response.body?.getReader();
   if (!reader) return;
@@ -205,7 +208,9 @@ async function readEvents(environmentId: EnvironmentId, response: Response, sign
   });
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      // A dead connection held open would end live updates for good: closed, it is opened again.
+      const silent = setTimeout(cancel, SILENCE_MS);
+      const { done, value } = await reader.read().finally(() => clearTimeout(silent));
       if (done) return;
       push(decoder.decode(value, { stream: true }));
     }

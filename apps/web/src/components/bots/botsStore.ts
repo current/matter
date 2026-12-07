@@ -11,11 +11,7 @@ import type {
 import { useSyncExternalStore } from "react";
 
 import { getAddonStoreState, reconnectAddon } from "../../addons/addonStore";
-import {
-  matterApiRequest,
-  matterFetchCredentials,
-  type MatterApiConfig,
-} from "../../addons/matterApi";
+import { matterApiFetch, matterApiRequest, type MatterApiConfig } from "../../addons/matterApi";
 
 export interface BotsState {
   readonly providers: ReadonlyArray<BotProviderDescriptor>;
@@ -148,9 +144,8 @@ async function loadSnapshot(config: MatterApiConfig, signal: AbortSignal) {
 
 /** Reads server-sent events from a fetch body, since EventSource can't send auth headers. */
 async function readEventStream(config: MatterApiConfig, signal: AbortSignal) {
-  const response = await fetch(`${config.baseUrl}/api/mattr/bots/events`, {
-    headers: { ...config.headers, accept: "text/event-stream" },
-    credentials: matterFetchCredentials(config.headers),
+  const response = await matterApiFetch(config, "/api/mattr/bots/events", {
+    headers: { accept: "text/event-stream" },
     signal,
   });
   if (!response.ok || !response.body) throw new Error(`events_${response.status}`);

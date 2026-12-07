@@ -34,13 +34,12 @@ export function matterApiConfigFor(prepared: PreparedConnection): MatterApiConfi
   const baseUrl =
     rawBase && rawBase.length > 0 ? rawBase.replace(/\/+$/, "") : window.location.origin;
   const authorization = prepared.httpAuthorization;
-  const bearer =
-    authorization?._tag === "Bearer"
-      ? authorization.token
-      : authorization?._tag === "Dpop"
-        ? authorization.accessToken
-        : null;
-  const config = internConfig(baseUrl, bearer);
+  // A proof-bound token gets no header here: the server refuses it as a Bearer, and a caller
+  // that skipped `matterApiFetch` must not send it as one.
+  const config = internConfig(
+    baseUrl,
+    authorization?._tag === "Bearer" ? authorization.token : null,
+  );
   if (authorization?._tag === "Dpop") proofBound.set(config, prepared);
   else proofBound.delete(config);
   return config;
@@ -83,6 +82,8 @@ export interface MatterApiFetchInit {
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string;
   readonly signal?: AbortSignal;
+  /** How long the server may take to answer (its headers); the body is read outside this. */
+  readonly answerWithinMs?: number;
 }
 
 /**
@@ -101,13 +102,21 @@ export async function matterApiFetch(
     const { fetchWithProof } = await import("./matterProofFetch");
     return fetchWithProof(prepared, path, init);
   }
-  return fetch(`${config.baseUrl}${path}`, {
-    method: init.method ?? "GET",
-    headers: { ...config.headers, ...init.headers },
-    credentials: matterFetchCredentials(config.headers),
-    ...(init.body === undefined ? {} : { body: init.body }),
-    ...(init.signal ? { signal: init.signal } : {}),
-  });
+  // A server that never answers is given up on; one that has answered is read at its own pace.
+  const deadline = init.answerWithinMs === undefined ? null : new AbortController();
+  const timer = deadline && setTimeout(() => deadline.abort(), init.answerWithinMs);
+  const signals = [init.signal, deadline?.signal].filter((signal) => signal !== undefined);
+  try {
+    return await fetch(`${config.baseUrl}${path}`, {
+      method: init.method ?? "GET",
+      headers: { ...config.headers, ...init.headers },
+      credentials: matterFetchCredentials(config.headers),
+      ...(init.body === undefined ? {} : { body: init.body }),
+      ...(signals.length > 0 ? { signal: AbortSignal.any(signals) } : {}),
+    });
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
 }
 
 export async function matterApiRequest<A>(
@@ -117,6 +126,7 @@ export async function matterApiRequest<A>(
     readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
     readonly body?: unknown;
     readonly signal?: AbortSignal;
+    readonly answerWithinMs?: number;
   } = {},
 ): Promise<A> {
   const response = await matterApiFetch(config, path, {
@@ -125,6 +135,7 @@ export async function matterApiRequest<A>(
       ? {}
       : { headers: { "content-type": "application/json" }, body: JSON.stringify(init.body) }),
     ...(init.signal ? { signal: init.signal } : {}),
+    ...(init.answerWithinMs === undefined ? {} : { answerWithinMs: init.answerWithinMs }),
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as {

@@ -30,11 +30,12 @@ const proofFetch = (prepared: PreparedConnection, path: string, init: MatterApiF
     prepared,
     method: init.method ?? "GET",
     path,
-    timeoutMs: ANSWER_TIMEOUT_MS,
+    timeoutMs: init.answerWithinMs ?? ANSWER_TIMEOUT_MS,
     isUnauthorizedResponse: (response) => response.status === 401,
     send: ({ url, headers }) =>
       Effect.tryPromise({
-        try: () =>
+        // `gaveUp` aborts with the deadline above, so a request given up on isn't left open.
+        try: (gaveUp) =>
           fetch(url, {
             method: init.method ?? "GET",
             // Credentials never follow a redirect to another host.
@@ -45,7 +46,7 @@ const proofFetch = (prepared: PreparedConnection, path: string, init: MatterApiF
               ...(headers.dpop ? { dpop: headers.dpop } : {}),
             },
             ...(init.body === undefined ? {} : { body: init.body }),
-            ...(init.signal ? { signal: init.signal } : {}),
+            signal: init.signal ? AbortSignal.any([init.signal, gaveUp]) : gaveUp,
           }),
         catch: (cause) => new MatterProofFetchError({ message: String(cause) }),
       }),
