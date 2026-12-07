@@ -14,6 +14,7 @@ import { ClaudeCloudAddonSettings } from "./ClaudeCloudAddonSettings";
 import { DevinBotAddonSettings } from "./DevinBotAddonSettings";
 import { BotEmailAddonSettings } from "./BotEmailAddonSettings";
 import { GrokBotAddonSettings } from "./GrokBotAddonSettings";
+import { PhoneAddonSettings } from "./PhoneAddonSettings";
 import { useAddonRegistry } from "./useAddonRegistry";
 
 const GROUP_TITLES = { bots: msg("Bots"), cloud: msg("Cloud"), tools: msg("Tools") };
@@ -121,6 +122,8 @@ function AddonRow({
     <ClaudeCloudAddonSettings canWrite={canWrite} />
   ) : manifest.id === "matter-email" ? (
     <BotEmailAddonSettings canWrite={canWrite} />
+  ) : manifest.id === "matter-phone" ? (
+    <PhoneAddonSettings canWrite={canWrite} />
   ) : null;
   const statusDetail =
     state.enabled && manifest.id !== "grok-bot" && manifest.id !== "devin-bot"

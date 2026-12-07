@@ -1,0 +1,167 @@
+/* oxlint-disable shadcn/no-unknown-classes -- `mk-pill` comes from the fork kit stylesheet (matter/kit.css), which loads outside Tailwind. */
+import type { PhoneCall, PhoneCallOutcome } from "@t3tools/contracts";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
+import { useEffect, useState } from "react";
+
+import type { MatterApiConfig } from "../../../addons/matterApi";
+import { fetchPhoneRecording, usePhoneCallSync, usePhoneCalls } from "../../../addons/phoneApi";
+import { WorkspacePageContainer } from "../../WorkspacePageContainer";
+import { SettingsSection } from "../../settings/settingsLayout";
+import { Button } from "../../ui/button";
+
+const OUTCOME_LABELS: Record<PhoneCallOutcome, string | Msg> = {
+  success: msg({ context: "phone call outcome" })`Done`,
+  partial: msg({ context: "phone call outcome" })`Partly done`,
+  failed: msg({ context: "phone call outcome" })`Failed`,
+  "no-answer": msg({ context: "phone call outcome" })`No answer`,
+  busy: msg({ context: "phone call outcome" })`Busy`,
+  voicemail: msg({ context: "phone call outcome" })`Voicemail`,
+  canceled: msg({ context: "phone call outcome" })`Canceled`,
+  "taken-over": msg({ context: "phone call outcome" })`You took over`,
+};
+
+const OUTCOME_TONES: Partial<Record<PhoneCallOutcome, string>> = {
+  success: "success",
+  partial: "warning",
+  failed: "danger",
+};
+
+const duration = (call: PhoneCall) => {
+  if (call.answeredAt === null || call.endedAt === null) return null;
+  const seconds = Math.max(
+    0,
+    Math.round((Date.parse(call.endedAt) - Date.parse(call.answeredAt)) / 1000),
+  );
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+/** The bot's phone calls, newest first: outcome, summary, transcript and recording. */
+export function MatterBotCalls({ config, botId }: { config: MatterApiConfig; botId: string }) {
+  const gt = useGT();
+  usePhoneCallSync(config, true);
+  const calls = [...usePhoneCalls().values()]
+    .filter((call) => call.botId === botId)
+    .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return (
+    <div data-mla-settings="" className="flex min-h-0 flex-1 flex-col">
+      <div className="topbar-scroll-fade flex-1 overflow-y-auto" data-settings-page-scroll="">
+        <WorkspacePageContainer width="readable" className="gap-8">
+          <SettingsSection title={gt`Calls`}>
+            {calls.length === 0 ? (
+              <p className="px-4 py-3 text-muted-foreground text-sm">
+                <T>
+                  No calls yet. Calls this bot places appear here with their transcript and
+                  recording.
+                </T>
+              </p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-border" data-matter-bot-calls="">
+                {calls.map((call) => (
+                  <CallRow key={call.id} config={config} call={call} />
+                ))}
+              </ul>
+            )}
+          </SettingsSection>
+        </WorkspacePageContainer>
+      </div>
+    </div>
+  );
+}
+
+function CallRow({ config, call }: { config: MatterApiConfig; call: PhoneCall }) {
+  const gt = useGT();
+  const m = useMessages();
+  const [open, setOpen] = useState(false);
+  const length = duration(call);
+  const when = new Date(call.createdAt).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return (
+    <li className="flex flex-col gap-2 px-4 py-3" data-matter-bot-call={call.id}>
+      <button
+        type="button"
+        className="flex min-w-0 items-baseline gap-2 text-start"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span className="truncate font-medium text-sm">{call.recipientName}</span>
+        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+          {[call.to, when, length].filter(Boolean).join(" · ")}
+        </span>
+        <span
+          className="mk-pill ms-auto shrink-0"
+          data-dot=""
+          data-tone={call.outcome ? OUTCOME_TONES[call.outcome] : "accent"}
+        >
+          {call.outcome
+            ? m(OUTCOME_LABELS[call.outcome])
+            : gt({ context: "phone call outcome" })`Live`}
+        </span>
+      </button>
+      {call.summary ? <p className="text-sm">{call.summary}</p> : null}
+      {open ? (
+        <div className="flex flex-col gap-3">
+          {call.hasRecording ? <Recording config={config} callId={call.id} /> : null}
+          <ol className="flex flex-col gap-1 text-xs" aria-label={gt`Transcript`}>
+            {call.transcript.map((line, index) => (
+              // oxlint-disable-next-line react/no-array-index-key -- the transcript is append-only and its lines carry no id
+              <li key={`${line.at}-${index}`} className="flex gap-2">
+                <span className="w-24 shrink-0 truncate text-muted-foreground">
+                  {line.speaker === "assistant"
+                    ? gt`Assistant`
+                    : line.speaker === "other"
+                      ? call.recipientName
+                      : ""}
+                </span>
+                <span className={line.speaker === "system" ? "text-muted-foreground" : undefined}>
+                  {line.text}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/** Loads the recording when the row opens; the route needs Matter's auth, so it plays from a blob. */
+function Recording({ config, callId }: { config: MatterApiConfig; callId: string }) {
+  const gt = useGT();
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the authenticated recording and owns its object URL
+  useEffect(() => {
+    let current: string | null = null;
+    let live = true;
+    void fetchPhoneRecording(config, callId)
+      .then((objectUrl) => {
+        current = objectUrl;
+        if (live) setUrl(objectUrl);
+        else URL.revokeObjectURL(objectUrl);
+      })
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+      if (current) URL.revokeObjectURL(current);
+    };
+  }, [config, callId]);
+  if (failed)
+    return (
+      <p className="text-muted-foreground text-xs">
+        <T>The recording couldn't be loaded.</T>
+      </p>
+    );
+  if (url === null) return null;
+  return (
+    <div className="flex items-center gap-2">
+      <audio controls src={url} className="h-8 min-w-0 flex-1" aria-label={gt`Call recording`} />
+      <Button size="xs" variant="ghost" render={<a href={url} download={`call-${callId}.wav`} />}>
+        <T>Download</T>
+      </Button>
+    </div>
+  );
+}

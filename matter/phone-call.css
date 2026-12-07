@@ -1,0 +1,310 @@
+/* Phone Calls: a live call as a row on the composer's shelf, beside the Whisper Pill and in its
+   type and spacing. Reads the composer's tokens (composer.css), so themes and Settings →
+   Appearance → Composer follow. Folded it is one 28px line; open it holds the live transcript,
+   the assistant's question, a line to instruct it, Take over and Hang up. */
+
+[data-matter-composer]:not([data-context-row]):has([data-matter-phone-call]) {
+  background-color: var(--mc-shelf);
+  border: 1px solid var(--mc-shelf-line);
+  border-radius: var(--mc-radius-shelf);
+  padding: var(--mc-shelf-pad);
+}
+
+[data-matter-phone-call] {
+  --mpc-ink: var(--mc-text);
+  --mpc-muted: var(--mc-tray);
+  --mpc-hover: var(--mc-hover);
+  --mpc-live: var(--color-diff-addition-foreground, #3fb950);
+  --mpc-stop: #e5484d;
+  --mpc-radius: max(6px, calc(var(--mc-radius-card) - 4px));
+  --mlr-muted: var(--mpc-muted);
+  --mlr-needs: var(--mc-amber);
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  margin-block-end: var(--mc-shelf-pad);
+  color: var(--mpc-ink);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-matter-phone-call],
+  [data-matter-phone-body] {
+    transition:
+      opacity 220ms ease-out,
+      translate 260ms cubic-bezier(0.22, 1, 0.36, 1);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 6px;
+    }
+  }
+}
+
+[data-matter-phone-call] :where(button, input) {
+  color: inherit;
+  font: inherit;
+}
+
+[data-matter-phone-call] :is(button, input):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+[data-matter-phone-call] [data-tone="needs"] {
+  color: var(--mc-amber);
+  font-weight: 500;
+}
+
+[data-matter-phone-head] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 28px;
+}
+
+[data-matter-phone-toggle] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  padding-inline: 10px 8px;
+  border-radius: var(--mpc-radius);
+  text-align: start;
+  cursor: pointer;
+}
+
+[data-matter-phone-toggle]:hover:not(:disabled) {
+  background-color: var(--mpc-hover);
+}
+
+[data-matter-phone-toggle]:disabled {
+  cursor: default;
+}
+
+[data-matter-phone-toggle] [data-matter-live-line-step] {
+  flex: 1 10 auto;
+}
+
+[data-matter-phone-toggle] [data-matter-live-timer] {
+  margin-inline-start: auto;
+}
+
+/* A green handset with a soft pulse while the line is open; amber while it waits on you. */
+[data-matter-phone-glyph] {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--mpc-live);
+}
+
+[data-matter-phone-glyph] svg {
+  width: 13px;
+  height: 13px;
+}
+
+[data-matter-phone-call]:is([data-status="dialing"], [data-status="ringing"])
+  [data-matter-phone-glyph] {
+  color: var(--mpc-muted);
+}
+
+[data-matter-phone-call]:has([data-matter-phone-question]) [data-matter-phone-glyph] {
+  color: var(--mc-amber);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-matter-phone-glyph]::before {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background-color: currentColor;
+    opacity: 0;
+    content: "";
+    animation: matter-phone-pulse 2s ease-out infinite;
+  }
+}
+
+@keyframes matter-phone-pulse {
+  0% {
+    opacity: 0.22;
+    scale: 0.6;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.5;
+  }
+}
+
+[data-matter-phone-status] {
+  flex: none;
+  color: var(--mpc-muted);
+  white-space: nowrap;
+}
+
+[data-matter-phone-call] [data-matter-live-timer] {
+  flex: none;
+  color: var(--mpc-muted);
+  font-size: 11.5px;
+}
+
+/* Hang up: red words on the row, like the Whisper Pill's Stop all. */
+[data-matter-phone-hangup] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding-inline: 8px;
+  border-radius: 7px;
+  color: var(--mpc-stop);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+[data-matter-phone-hangup] svg {
+  width: 12px;
+  height: 12px;
+  rotate: 135deg;
+}
+
+[data-matter-phone-hangup]:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--mpc-stop) 10%, transparent);
+}
+
+:is([data-matter-phone-hangup], [data-matter-phone-takeover], [data-matter-phone-send]):disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+[data-matter-phone-body] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 4px 2px 10px;
+}
+
+/* The transcript: who spoke in the muted column, their words beside it. */
+[data-matter-phone-transcript] {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 176px;
+  margin: 0;
+  padding: 0 6px 0 0;
+  overflow-y: auto;
+  list-style: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+[data-matter-phone-transcript] li {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+[data-matter-phone-transcript] li[data-run-start]:not(:first-child) {
+  margin-block-start: 4px;
+}
+
+[data-matter-phone-who] {
+  flex: none;
+  width: 92px;
+  overflow: hidden;
+  color: var(--mpc-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-matter-phone-transcript] li[data-speaker="system"] {
+  padding-inline-start: 100px;
+  color: var(--mpc-muted);
+  font-size: 11.5px;
+}
+
+[data-matter-phone-question] {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--mpc-radius);
+  background-color: color-mix(in srgb, var(--mc-amber) 14%, transparent);
+}
+
+[data-matter-phone-actions] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-block-end: 2px;
+}
+
+[data-matter-phone-instruct] {
+  display: flex;
+  flex: 1 1 220px;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 28px;
+  padding-inline: 10px 3px;
+  border: 1px solid var(--mc-card-line);
+  border-radius: var(--mpc-radius);
+  background-color: var(--mc-card);
+  box-shadow: var(--mc-card-shadow);
+}
+
+[data-matter-phone-instruct] input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  outline: none;
+}
+
+[data-matter-phone-instruct]:focus-within {
+  border-color: color-mix(in srgb, var(--ring) 60%, transparent);
+}
+
+[data-matter-phone-instruct] input::placeholder {
+  color: var(--mc-placeholder);
+}
+
+[data-matter-phone-send],
+[data-matter-phone-takeover] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 22px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+[data-matter-phone-send]:hover:not(:disabled),
+[data-matter-phone-takeover]:hover:not(:disabled) {
+  background-color: var(--mpc-hover);
+}
+
+[data-matter-phone-takeover] {
+  height: 24px;
+}
+
+[data-matter-phone-note] {
+  flex: 1;
+  color: var(--mpc-muted);
+}
+
+/* The status bar's live-call item: a green handset, as on the shelf. */
+.msb-i > svg[data-matter-statusbar-call] {
+  color: var(--color-diff-addition-foreground, #3fb950);
+}

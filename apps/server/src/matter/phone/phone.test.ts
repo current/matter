@@ -1,0 +1,261 @@
+import { checkPhoneNumber } from "@t3tools/contracts";
+import { describe, expect, it } from "@effect/vitest";
+
+import { fallbackOutcome, nextCallStatus } from "./callState.ts";
+import { dtmfFrequencies, dtmfMulaw, mulawToLinear, PHONE_SAMPLE_RATE } from "./dtmf.ts";
+import {
+  dialTwiml,
+  formBody,
+  isValidLamlSignature,
+  lamlSignature,
+  makeLamlClient,
+  streamTwiml,
+} from "./laml.ts";
+import { mulaw8kToPcm16k, Pcm24kToMulaw8k } from "./phoneAudio.ts";
+import { CallRecorder } from "./phoneRecording.ts";
+
+/** Goertzel power of `freq` over PCM samples. */
+const goertzel = (samples: ArrayLike<number>, freq: number, rate = PHONE_SAMPLE_RATE) => {
+  const coeff = 2 * Math.cos((2 * Math.PI * freq) / rate);
+  let s1 = 0;
+  let s2 = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i]! + coeff * s1 - s2;
+    s2 = s1;
+    s1 = s;
+  }
+  return s1 * s1 + s2 * s2 - coeff * s1 * s2;
+};
+
+const ROWS = [697, 770, 852, 941];
+const COLS = [1209, 1336, 1477, 1633];
+const KEYS = ["123A", "456B", "789C", "*0#D"];
+
+/** Decodes 20 ms windows of mu-law into the key sequence they carry. */
+const decodeDtmf = (mulaw: Uint8Array) => {
+  const window = PHONE_SAMPLE_RATE / 50;
+  const keys: string[] = [];
+  let last: string | null = null;
+  for (let start = 0; start + window <= mulaw.length; start += window) {
+    const pcm = Array.from(mulaw.subarray(start, start + window), mulawToLinear);
+    const energy = pcm.reduce((sum, s) => sum + s * s, 0);
+    const row = ROWS.map((f) => goertzel(pcm, f));
+    const col = COLS.map((f) => goertzel(pcm, f));
+    const r = row.indexOf(Math.max(...row));
+    const c = col.indexOf(Math.max(...col));
+    const key = energy > 1e6 && row[r]! > 1e9 && col[c]! > 1e9 ? KEYS[r]![c]! : null;
+    if (key !== null && key !== last) keys.push(key);
+    last = key;
+  }
+  return keys.join("");
+};
+
+describe("DTMF", () => {
+  it("generates tones a Goertzel decoder reads back, pauses included", () => {
+    expect(dtmfFrequencies("5")).toEqual([770, 1336]);
+    expect(dtmfFrequencies("x")).toBeNull();
+    expect(decodeDtmf(dtmfMulaw("1"))).toBe("1");
+    expect(decodeDtmf(dtmfMulaw("2580*#"))).toBe("2580*#");
+    const paused = dtmfMulaw("1w1");
+    expect(decodeDtmf(paused)).toBe("11");
+    expect(paused.length).toBeGreaterThan(dtmfMulaw("11").length + PHONE_SAMPLE_RATE * 0.4);
+  });
+});
+
+describe("phone audio", () => {
+  it("upsamples 8 kHz mu-law to 16 kHz PCM16 with interpolated midpoints", () => {
+    const mulaw = Uint8Array.from([0xff, 0x80, 0x00]);
+    const pcm = new Int16Array(mulaw8kToPcm16k(mulaw).buffer);
+    expect(pcm.length).toBe(6);
+    const a = mulawToLinear(0xff);
+    const b = mulawToLinear(0x80);
+    expect(pcm[0]).toBe(a);
+    expect(pcm[1]).toBe((a + b) >> 1);
+    expect(pcm[2]).toBe(b);
+  });
+
+  it("downsamples 24 kHz PCM16 to 8 kHz mu-law across odd chunk splits", () => {
+    const samples = new Int16Array(2400);
+    for (let i = 0; i < samples.length; i++)
+      samples[i] = Math.round(8000 * Math.sin((2 * Math.PI * 440 * i) / 24000));
+    const bytes = new Uint8Array(samples.buffer);
+    const whole = new Pcm24kToMulaw8k().convert(bytes);
+    const split = new Pcm24kToMulaw8k();
+    const parts = [split.convert(bytes.subarray(0, 1001)), split.convert(bytes.subarray(1001))];
+    expect(whole.length).toBe(800);
+    expect(Uint8Array.from([...parts[0]!, ...parts[1]!])).toEqual(whole);
+    // The tone survives: 440 Hz dominates a 1 kHz probe after the round trip.
+    const pcm = Array.from(whole, mulawToLinear);
+    expect(goertzel(pcm, 440)).toBeGreaterThan(goertzel(pcm, 1000) * 100);
+  });
+});
+
+describe("LaML client", () => {
+  const credentials = {
+    provider: "signalwire" as const,
+    space: "example.signalwire.com",
+    accountId: "acct",
+    token: "secret-token",
+  };
+  const fakeFetch = () => {
+    const calls: Array<{ url: string; method: string; body: string; auth: string }> = [];
+    const fetchImpl = async (url: string, init?: RequestInit) => {
+      const headers = init?.headers as Record<string, string>;
+      calls.push({
+        url,
+        method: init?.method ?? "GET",
+        body: String(init?.body ?? ""),
+        auth: headers.authorization ?? "",
+      });
+      return new Response(JSON.stringify({ sid: "CA1", status: "queued" }), { status: 201 });
+    };
+    return { calls, fetchImpl };
+  };
+
+  it("creates, redirects and hangs up calls on the account's LaML endpoint", async () => {
+    const { calls, fetchImpl } = fakeFetch();
+    const client = makeLamlClient(credentials, fetchImpl);
+    const created = await client.createCall({
+      to: "+16083675801",
+      from: "+16084001543",
+      url: "https://host/twiml/t",
+      statusCallback: "https://host/status/t",
+      timeLimitSeconds: 1200,
+      record: true,
+    });
+    expect(created).toEqual({ sid: "CA1", status: "queued" });
+    const base = "https://example.signalwire.com/api/laml/2010-04-01/Accounts/acct";
+    expect(calls[0]!.url).toBe(`${base}/Calls.json`);
+    expect(calls[0]!.auth).toBe(`Basic ${Buffer.from("acct:secret-token").toString("base64")}`);
+    const form = new URLSearchParams(calls[0]!.body);
+    expect(form.get("To")).toBe("+16083675801");
+    expect(form.get("TimeLimit")).toBe("1200");
+    expect(form.get("Record")).toBe("true");
+    expect(form.getAll("StatusCallbackEvent")).toEqual([
+      "initiated",
+      "ringing",
+      "answered",
+      "completed",
+    ]);
+
+    await client.redirectCall("CA1", dialTwiml("+16084001543", "+16083675801"));
+    expect(calls[1]!.url).toBe(`${base}/Calls/CA1.json`);
+    expect(new URLSearchParams(calls[1]!.body).get("Twiml")).toContain("<Dial");
+
+    await client.hangupCall("CA1");
+    expect(new URLSearchParams(calls[2]!.body).get("Status")).toBe("completed");
+    expect(() => client.fetchMedia("https://elsewhere/rec.mp3")).toThrow();
+  });
+
+  it("surfaces provider errors without the credentials", async () => {
+    const client = makeLamlClient(
+      credentials,
+      async () =>
+        new Response(JSON.stringify({ message: "To is not a valid number" }), { status: 400 }),
+    );
+    await expect(client.hangupCall("CA1")).rejects.toMatchObject({
+      status: 400,
+      message: "To is not a valid number",
+    });
+  });
+
+  it("validates request signatures and rejects tampered params", () => {
+    const url = "https://host:8443/twiml/abc";
+    const params = { CallSid: "CA1", From: "+16083675801" };
+    const signature = lamlSignature("secret-token", url, params);
+    expect(isValidLamlSignature("secret-token", url, params, signature)).toBe(true);
+    expect(isValidLamlSignature("secret-token", url, { ...params, From: "+1" }, signature)).toBe(
+      false,
+    );
+    expect(isValidLamlSignature("other", url, params, signature)).toBe(false);
+    expect(isValidLamlSignature("secret-token", url, params, undefined)).toBe(false);
+  });
+
+  it("escapes LaML and repeats array form fields", () => {
+    expect(streamTwiml("wss://h/media/a?x=1&y=2")).toContain("&amp;y=2");
+    expect(formBody({ A: "1", B: ["x", "y"] })).toBe("A=1&B=x&B=y");
+  });
+});
+
+describe("call state", () => {
+  it("walks a normal call and keeps terminal states", () => {
+    let status = nextCallStatus("dialing", { type: "provider", status: "ringing" });
+    expect(status).toBe("ringing");
+    status = nextCallStatus(status, { type: "stream-start" });
+    expect(status).toBe("in-progress");
+    status = nextCallStatus(status, { type: "hold", on: true });
+    expect(status).toBe("on-hold");
+    status = nextCallStatus(status, { type: "hold", on: false });
+    expect(status).toBe("in-progress");
+    status = nextCallStatus(status, { type: "provider", status: "completed" });
+    expect(status).toBe("completed");
+    expect(nextCallStatus(status, { type: "stream-start" })).toBe("completed");
+    expect(nextCallStatus("in-progress", { type: "take-over" })).toBe("taken-over");
+    expect(nextCallStatus("ringing", { type: "provider", status: "no-answer" })).toBe("failed");
+    expect(nextCallStatus("dialing", { type: "error" })).toBe("failed");
+  });
+
+  it("names the outcome a call ends with when the agent didn't", () => {
+    const base = {
+      status: "completed" as const,
+      providerStatus: null,
+      answered: true,
+      tookOver: false,
+    };
+    expect(fallbackOutcome(base)).toBe("partial");
+    expect(fallbackOutcome({ ...base, answered: false })).toBe("no-answer");
+    expect(fallbackOutcome({ ...base, providerStatus: "busy" })).toBe("busy");
+    expect(fallbackOutcome({ ...base, tookOver: true })).toBe("taken-over");
+    expect(fallbackOutcome({ ...base, status: "failed" })).toBe("failed");
+  });
+});
+
+describe("blocked numbers", () => {
+  it.each([
+    ["911", "emergency"],
+    ["988", "emergency"],
+    ["+1 (900) 555-1212", "premium"],
+    ["976-555-1212", "premium"],
+    ["+44 20 7946 0958", "international"],
+    ["011 44 20 7946 0958", "international"],
+    ["611", "shortCode"],
+    ["24273", "shortCode"],
+    ["(411) 555-1212", "shortCode"],
+    ["555-1212", "invalid"],
+  ])("refuses %s as %s", (raw, reason) => {
+    expect(checkPhoneNumber(raw)).toEqual({ ok: false, reason });
+  });
+
+  it("normalizes a US number to E.164", () => {
+    expect(checkPhoneNumber("(608) 367-5801")).toEqual({ ok: true, e164: "+16083675801" });
+    expect(checkPhoneNumber("+1 608 367 5801")).toEqual({ ok: true, e164: "+16083675801" });
+  });
+});
+
+describe("call recording", () => {
+  it("mixes both sides on the line's clock and drops audio cut by barge-in", () => {
+    const recorder = new CallRecorder(10);
+    const tone = dtmfMulaw("5");
+    recorder.hear(new Uint8Array(800).fill(0xff));
+    recorder.say(tone);
+    recorder.say(tone);
+    expect(recorder.seconds).toBeCloseTo((800 + tone.length * 2) / PHONE_SAMPLE_RATE);
+    recorder.hear(new Uint8Array(400).fill(0xff));
+    recorder.clear();
+    expect(recorder.seconds).toBeCloseTo(1200 / PHONE_SAMPLE_RATE);
+    const wav = recorder.wav();
+    const view = new DataView(wav.buffer);
+    expect(new TextDecoder().decode(wav.subarray(0, 4))).toBe("RIFF");
+    expect(view.getUint32(24, true)).toBe(PHONE_SAMPLE_RATE);
+    expect(view.getUint32(40, true)).toBe(1200 * 2);
+    // Played audio starts where it was sent: silence before, tone after.
+    expect(view.getInt16(44 + 799 * 2, true)).toBe(0);
+    expect(Math.abs(view.getInt16(44 + 810 * 2, true))).toBeGreaterThan(100);
+  });
+
+  it("stops at the call's time limit", () => {
+    const recorder = new CallRecorder(1);
+    recorder.hear(new Uint8Array(PHONE_SAMPLE_RATE * 2));
+    expect(recorder.seconds).toBe(1);
+  });
+});

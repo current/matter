@@ -29,6 +29,7 @@ import { MatterBotAvatar } from "./MatterBotAvatar";
 import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
 import { MatterBotEmail } from "./MatterBotEmail";
 import { MatterBotFirstMessage } from "./MatterBotFirstMessage";
+import { MatterBotCalls } from "./MatterBotCalls";
 import { MatterBotMemory } from "./MatterBotMemory";
 import { useMatterBotModelLabel } from "./MatterBotModelField";
 import { MatterBotRoutines } from "./MatterBotRoutines";
@@ -41,13 +42,14 @@ import {
   useMatterBotsRevision,
 } from "./matterBotsApi";
 
-export type MatterBotTab = "chat" | "memory" | "email" | "routines" | "settings";
+export type MatterBotTab = "chat" | "memory" | "email" | "routines" | "calls" | "settings";
 
 const TABS: ReadonlyArray<{ id: MatterBotTab; label: string | Msg }> = [
   { id: "chat", label: msg({ context: "bot page tab" })`Chat` },
   { id: "memory", label: msg({ context: "bot page tab" })`Memory` },
   { id: "email", label: msg({ context: "bot page tab" })`Email` },
   { id: "routines", label: msg({ context: "bot page tab" })`Routines` },
+  { id: "calls", label: msg({ context: "bot page tab" })`Calls` },
   { id: "settings", label: msg({ context: "bot page tab" })`Settings` },
 ];
 
@@ -94,8 +96,12 @@ export function MatterBotPage({
   const host = useEnvironment(hostId);
   const modelLabel = useMatterBotModelLabel(hostId, bot);
   const emailOn = useIsAddonEnabled("matter-email");
-  const visibleTabs = TABS.filter((entry) => entry.id !== "email" || emailOn);
-  const shownTab = tab === "email" && !emailOn ? "chat" : tab;
+  // Calls run on the primary environment's server, so only its bots have them.
+  const showCalls = useIsAddonEnabled("matter-phone") && hostId === primaryId;
+  const visibleTabs = TABS.filter(
+    (entry) => (entry.id !== "email" || emailOn) && (entry.id !== "calls" || showCalls),
+  );
+  const shownTab = (tab === "email" && !emailOn) || (tab === "calls" && !showCalls) ? "chat" : tab;
   const setTab = (next: MatterBotTab) =>
     void navigate({
       to: "/bots/matter/$botId",
@@ -183,6 +189,8 @@ export function MatterBotPage({
         <MatterBotEmail config={config} bot={bot} />
       ) : shownTab === "routines" ? (
         <MatterBotRoutines environmentId={hostId} bot={bot} mainThreadId={mainThreadId} />
+      ) : shownTab === "calls" ? (
+        <MatterBotCalls config={config} botId={bot.id} />
       ) : shownTab === "settings" ? (
         <MatterBotSettings config={config} environmentId={hostId} bot={bot} />
       ) : mainThreadId ? (

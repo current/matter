@@ -19,7 +19,9 @@ export const check = Effect.gen(function* () {
         ? "browser"
         : target.startsWith("matter_bot_email_")
           ? "email"
-          : null;
+          : target.startsWith("phone_call_")
+            ? "phoneCalls"
+            : null;
     if (!grant || method !== "tools/call") return true;
     const thread = Option.getOrUndefined(
       yield* Effect.serviceOption(Invocation.McpInvocationContext),

@@ -104,6 +104,9 @@ import * as MatterBotEmailHandlers from "./toolkits/matterBotEmail/handlers.ts";
 import { MatterBotEmailToolkit } from "./toolkits/matterBotEmail/tools.ts";
 import { GrokBotToolkit } from "./toolkits/grokBot/tools.ts";
 import * as GrokBotHandlers from "./toolkits/grokBot/handlers.ts";
+import { MatterPhoneToolkit } from "./toolkits/matterPhone/tools.ts";
+import * as MatterPhoneHandlers from "./toolkits/matterPhone/handlers.ts";
+import * as PhoneCallService from "../matter/phone/PhoneCallService.ts";
 import * as AddonConfigService from "../bots/AddonConfigService.ts";
 import * as BotsPlatformService from "../bots/BotsPlatformService.ts";
 import * as MatterTasksHandlers from "./toolkits/matterTasks/handlers.ts";
@@ -2066,6 +2069,11 @@ export const layer = layerMcpTransport(
         ).layer,
       ),
       Layer.provide(AddonConfigService.layer),
+    ),
+    // Phone Calls add-on: listed only while it is on, and to bots only with the phoneCalls grant.
+    toolkitRegistration(MatterPhoneToolkit, MatterPhoneHandlers.layer).pipe(
+      Layer.provide(McpServer.visibility(MatterPhoneHandlers.toolVisible).layer),
+      Layer.provide(PhoneCallService.layerLive),
     ),
   ).pipe(Layer.provide(ToolFailures.layer)),
 );
