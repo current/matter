@@ -15,7 +15,7 @@
   --mpc-muted: var(--mc-tray);
   --mpc-hover: var(--mc-hover);
   --mpc-live: var(--color-diff-addition-foreground, #3fb950);
-  --mpc-stop: #e5484d;
+  --mpc-stop: var(--mw-stop, #e5484d);
   --mpc-radius: max(6px, calc(var(--mc-radius-card) - 4px));
   --mlr-muted: var(--mpc-muted);
   --mlr-needs: var(--mc-amber);
@@ -80,16 +80,13 @@
   cursor: pointer;
 }
 
-[data-matter-phone-toggle]:hover:not(:disabled) {
+[data-matter-phone-toggle]:hover {
   background-color: var(--mpc-hover);
 }
 
-[data-matter-phone-toggle]:disabled {
-  cursor: default;
-}
-
+/* The step takes what the name leaves, so the name is the last thing cut. */
 [data-matter-phone-toggle] [data-matter-live-line-step] {
-  flex: 1 10 auto;
+  flex: 1 1 0;
 }
 
 [data-matter-phone-toggle] [data-matter-live-timer] {
@@ -157,17 +154,16 @@
   font-size: 11.5px;
 }
 
-/* Hang up: red words on the row, like the Whisper Pill's Stop all. */
+/* Hang up: red words in the open row's footer, sized like the Whisper Pill's Stop all. */
 [data-matter-phone-hangup] {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding-inline: 8px;
-  border-radius: 7px;
+  gap: 6px;
+  height: 22px;
+  padding-inline: 6px;
+  border-radius: 6px;
   color: var(--mpc-stop);
-  font-weight: 500;
   cursor: pointer;
 }
 
@@ -295,8 +291,34 @@
   background-color: var(--mpc-hover);
 }
 
-[data-matter-phone-takeover] {
-  height: 24px;
+[data-matter-phone-question] {
+  color: var(--mpc-ink);
+}
+
+/* Narrow shelves: the speaker sits above their words, and touch keyboards don't zoom the field. */
+@media (max-width: 640px) {
+  [data-matter-phone-transcript] li {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  [data-matter-phone-who]:empty {
+    display: none;
+  }
+
+  [data-matter-phone-who] {
+    width: auto;
+  }
+
+  [data-matter-phone-transcript] li[data-speaker="system"] {
+    padding-inline-start: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  [data-matter-phone-instruct] input {
+    font-size: 16px;
+  }
 }
 
 [data-matter-phone-note] {

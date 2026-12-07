@@ -8,14 +8,14 @@ import {
   deriveLatestContextWindowSnapshot,
   latestProviderTurnTokenUsage,
 } from "@t3tools/client-runtime/state/context-window";
-import { isPhoneCallLive, type ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { GitBranchIcon, PhoneIcon } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
-import { usePhoneCallSync, usePhoneCalls } from "../../../addons/phoneApi";
+import { isPhoneCallOnLine, usePhoneCallSync, usePhoneCalls } from "../../../addons/phoneApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { useShownThreadRouteTarget } from "../../../hooks/useShownThreadRouteTarget";
 import { buildThreadRouteParams } from "../../../threadRoutes";
@@ -311,16 +311,19 @@ function PhoneCallItem() {
   const enabled = useIsAddonEnabled("matter-phone");
   const environmentId = usePrimaryEnvironmentId();
   usePhoneCallSync(useMatterApiConfig(), enabled);
-  const live = [...usePhoneCalls().values()].filter(isPhoneCallLive);
+  const live = [...usePhoneCalls().values()].filter(isPhoneCallOnLine);
   const call = live.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   if (!enabled || !call || !environmentId) return null;
   const threadId = call.threadId;
+  const asking = call.pendingQuestion !== null;
   return (
     <Item
       label={
-        live.length > 1
-          ? gt`${{ count: live.length }} calls live. Open the call to ${{ name: call.recipientName }}`
-          : gt`On a call with ${{ name: call.recipientName }}. Open its thread`
+        asking
+          ? gt`The call to ${{ name: call.recipientName }} asks you something. Open its thread`
+          : live.length > 1
+            ? gt`${{ count: live.length }} calls live. Open the call to ${{ name: call.recipientName }}`
+            : gt`On a call with ${{ name: call.recipientName }}. Open its thread`
       }
       onClick={() => {
         if (threadId)
@@ -331,17 +334,17 @@ function PhoneCallItem() {
       }}
     >
       <PhoneIcon aria-hidden data-matter-statusbar-call="" />
-      <span className="msb-t">{call.recipientName}</span>
-      <span className="msb-q">
-        <AgentElapsed
-          agent={{
-            status: "running",
-            startedAt: call.answeredAt ?? call.createdAt,
-            completedAt: null,
-          }}
-          compact
-        />
+      <span className="msb-t" data-tone={asking ? "warn" : undefined}>
+        {asking ? gt`Call asks you` : call.recipientName}
       </span>
+      {call.answeredAt === null ? null : (
+        <span className="msb-q">
+          <AgentElapsed
+            agent={{ status: "running", startedAt: call.answeredAt, completedAt: null }}
+            compact
+          />
+        </span>
+      )}
     </Item>
   );
 }

@@ -1,4 +1,4 @@
-import { isPhoneCallLive, type PhoneCall, type ThreadId } from "@t3tools/contracts";
+import type { PhoneCall, ThreadId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon, PhoneIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -7,6 +7,7 @@ import { useMatterApiConfig } from "../../addons/matterApi";
 import {
   hangUpPhoneCall,
   instructPhoneCall,
+  isPhoneCallOnLine,
   takeOverPhoneCall,
   usePhoneCallSync,
   usePhoneCalls,
@@ -24,8 +25,7 @@ function useLivePhoneCall(threadId: ThreadId | null): PhoneCall | null {
   let live: PhoneCall | null = null;
   for (const call of calls.values()) {
     if (call.threadId !== threadId) continue;
-    if (!isPhoneCallLive(call) && !(call.status === "taken-over" && call.endedAt === null))
-      continue;
+    if (!isPhoneCallOnLine(call)) continue;
     if (live === null || call.createdAt > live.createdAt) live = call;
   }
   return live;
@@ -53,16 +53,12 @@ function useStatusText(call: PhoneCall): string {
   }
 }
 
+/** Counts from the answer; nothing while it still rings. */
 function CallTimer({ call }: { readonly call: PhoneCall }) {
+  if (call.answeredAt === null) return null;
   return (
     <span data-matter-live-timer>
-      <AgentElapsed
-        agent={{
-          status: "running",
-          startedAt: call.answeredAt ?? call.createdAt,
-          completedAt: null,
-        }}
-      />
+      <AgentElapsed agent={{ status: "running", startedAt: call.answeredAt, completedAt: null }} />
     </span>
   );
 }
@@ -138,8 +134,10 @@ function MatterPhoneCallRow({ call }: { readonly call: PhoneCall }) {
           type="button"
           data-matter-phone-toggle
           aria-expanded={expanded}
-          disabled={asking}
-          onClick={() => setOpen((value) => !value)}
+          // A waiting question keeps the row open until it is answered.
+          onClick={() => {
+            if (!asking) setOpen((value) => !value);
+          }}
         >
           <span data-matter-phone-glyph aria-hidden>
             <PhoneIcon />
@@ -160,13 +158,11 @@ function MatterPhoneCallRow({ call }: { readonly call: PhoneCall }) {
             <ChevronUpIcon aria-hidden data-matter-live-chevron />
           )}
         </button>
-        {expanded ? null : hangUp}
       </div>
       {expanded ? (
         <div data-matter-phone-body>
           <ol
             data-matter-phone-transcript
-            aria-live="polite"
             aria-label={gt`Live transcript`}
             onScroll={(event) => {
               const list = event.currentTarget;
@@ -215,9 +211,6 @@ function MatterPhoneCallRow({ call }: { readonly call: PhoneCall }) {
           </ol>
           {asking ? (
             <p data-matter-phone-question role="status">
-              <span data-tone="needs">
-                <T>The assistant asks:</T>
-              </span>{" "}
               {call.pendingQuestion}
             </p>
           ) : null}
@@ -242,7 +235,7 @@ function MatterPhoneCallRow({ call }: { readonly call: PhoneCall }) {
               </form>
             ) : (
               <span data-matter-phone-note>
-                <T>Your phone is ringing. The assistant has left the call.</T>
+                <T>You're on the call. The assistant has left.</T>
               </span>
             )}
             {onLine ? (
