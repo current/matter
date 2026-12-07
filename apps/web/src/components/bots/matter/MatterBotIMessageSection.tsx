@@ -32,6 +32,7 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
   const [draftHandles, setDraftHandles] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
   const [permissions, setPermissions] = useState<Permissions | null>(null);
   const { environments } = useEnvironments();
   const macs = environments.filter((e) => e.serverConfig?.environment.platform.os === "darwin");
@@ -48,6 +49,7 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
     } catch (e) {
       setError(matterBotErrorMessage(e));
     }
+    setChecking(false);
     setBusy(false);
   };
   const begin = () => {
@@ -59,6 +61,7 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
   };
   const check = async () => {
     if (!selected || !mac) return;
+    setChecking(true);
     setPermissions(await post<Permissions>(mac, macPath + "/permissions"));
     setSaved(await matterApiRequest<IMessageSettings>(config, path));
   };
@@ -82,7 +85,10 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
   const disconnect = async () => {
     const message = `${gt`Disconnect iMessage?`}\n${gt`This bot will stop receiving and sending iMessages. To reconnect, choose a Mac and enter the allowed handles again.`}`;
     const confirmed =
-      (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
+      (await requestConfirmDialog(message, {
+        variant: "destructive",
+        confirmLabel: gt`Disconnect`,
+      })) ?? window.confirm(message);
     if (!confirmed) return;
     await perform(async () => {
       setSaved(await post<IMessageSettings>(config, path, { channel: null }));
@@ -90,13 +96,17 @@ export function MatterBotIMessageSection({ config, id }: { config: MatterApiConf
       setPermissions(null);
     });
   };
-  const permissionSummary = !permissions
-    ? gt`Matter needs Full Disk Access to read new messages and Automation to send them.`
-    : permissions.disk && permissions.automation
-      ? gt`Two permissions need attention on the bridge Mac.`
-      : permissions.disk || permissions.automation
-        ? gt`One permission needs attention on the bridge Mac.`
-        : gt`Full Disk Access and Automation are available.`;
+  const permissionSummary = checking
+    ? gt`Checking Mac permissions…`
+    : !permissions
+      ? gt`Matter needs Full Disk Access to read new messages and Automation to send them.`
+      : permissions.disk && permissions.automation
+        ? gt`Two permissions need attention on the bridge Mac.`
+        : permissions.disk
+          ? gt`Full Disk Access needs attention on the bridge Mac.`
+          : permissions.automation
+            ? gt`Automation needs attention on the bridge Mac.`
+            : gt`Full Disk Access and Automation are available.`;
   const problem = error ?? (load.error ? matterBotErrorMessage(load.error) : current?.error);
   return (
     <SettingsSection title={gt`iMessage`}>
