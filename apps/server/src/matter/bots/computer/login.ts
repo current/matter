@@ -30,6 +30,17 @@ export async function signInSite(page: Page) {
         .catch(() => 0)
     )
       return url.hostname;
+    const passwordForm = frame.locator("form").filter({
+      has: frame.locator('input[type="password"]:not([autocomplete~="new-password"]):visible'),
+    });
+    if (
+      await passwordForm
+        .getByRole("button", { name: /^(sign in|log in|login)$/i })
+        .filter({ visible: true })
+        .count()
+        .catch(() => 0)
+    )
+      return url.hostname;
     if (signingIn) {
       const choice = frame.getByRole("button", { name: /^(sign in|continue|log in) with /i });
       const challenge = frame.getByRole("heading", {

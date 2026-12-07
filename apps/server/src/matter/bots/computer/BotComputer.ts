@@ -29,7 +29,10 @@ const make = Effect.gen(function* () {
   const peers = yield* PeerLinks;
   const http = yield* HttpClient.HttpClient;
   const config = yield* ServerConfig;
-  const active = new Map<string, { desktop: BotDesktop; lastUse: number; egress: string | null }>();
+  const active = new Map<
+    string,
+    { desktop: BotDesktop; lastUse: number; lastBotAction?: number; egress: string | null }
+  >();
   const launchLock = yield* Semaphore.make(1);
   const locks = new Map<string, Semaphore.Semaphore>();
   const viewers = new Map<
@@ -223,15 +226,10 @@ const make = Effect.gen(function* () {
         const running = active.get(bot.id);
         if (running) running.lastUse = yield* Clock.currentTimeMillis;
         const result = yield* action;
-        const browser = active.get(bot.id)?.desktop.context;
-        if (browser) {
-          for (const page of browser.pages()) {
-            const site = yield* Effect.promise(() => signInSite(page));
-            if (site) {
-              yield* signIn(bot.id, site);
-              break;
-            }
-          }
+        const live = active.get(bot.id);
+        if (live) {
+          live.lastBotAction = yield* Clock.currentTimeMillis;
+          yield* checkSignIn(bot.id, live.desktop);
         }
         return result;
       }),
@@ -241,6 +239,15 @@ const make = Effect.gen(function* () {
       Effect.mapError(storage),
       Effect.asVoid,
     );
+  const checkSignIn = Effect.fnUntraced(function* (id: string, desktop: BotDesktop) {
+    for (const page of desktop.context.pages()) {
+      const site = yield* Effect.promise(() => signInSite(page));
+      if (site) {
+        yield* signIn(id, site);
+        return;
+      }
+    }
+  });
   yield* Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     for (const id of active.keys())
@@ -261,6 +268,11 @@ const make = Effect.gen(function* () {
             (!viewers.has(id) && now - live.lastUse > 5 * 60_000)
           )
             yield* retire(id);
+          else if (live.lastBotAction && now - live.lastBotAction < 60_000) {
+            // Client-rendered sign-in forms can appear after both navigation and the browser action finish.
+            const hold = yield* state(id);
+            if (!hold.controller && !hold.site) yield* checkSignIn(id, live.desktop);
+          }
         }),
       );
   }).pipe(Effect.repeat(Schedule.spaced("5 seconds")), Effect.forkScoped);
