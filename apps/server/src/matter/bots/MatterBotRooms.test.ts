@@ -35,7 +35,7 @@ const roster = [bot(A, "ana"), bot(B, "ben"), bot(C, "cy")];
 const projectId = ProjectId.make("project");
 
 /** A fake orchestration: each send queues a run; tests finish runs with the bot's answer. */
-function harness() {
+function harness(bots: readonly MatterBot[] = roster) {
   const sends: Threads.ThreadManagementSendInput[] = [];
   const interrupts: string[] = [];
   const answers = new Map<string, string>();
@@ -86,7 +86,7 @@ function harness() {
     } as OrchestrationV2Run;
   };
   const make = Rooms.makeRooms({
-    all: Effect.succeed(roster),
+    all: Effect.sync(() => bots),
     ensureMainThread: (id) => Effect.succeed(ThreadId.make(`matter-bot-${id}`)),
   }).pipe(Effect.provide(layer));
   /** The run the latest send to `botId` started. */
@@ -107,6 +107,8 @@ function harness() {
 let nonces = 0;
 const nonce = () => `00000000-0000-4000-8000-${String(++nonces).padStart(12, "0")}`;
 const db = Layer.provideMerge(Database.layer, Sqlite.layerMemory);
+const refused = <A>(write: Effect.Effect<A, MatterBotError>) =>
+  Effect.match(write, { onFailure: (error) => error.reason, onSuccess: () => "accepted" });
 
 it("routes mentions, lets everyone answer an unaddressed message and drops passes", () => {
   const members = roster.slice(0, 3);
@@ -311,5 +313,93 @@ it.effect("keeps a missed reply on its message after later messages, until the b
     expect(posted.parentId).toBe(asked.id);
     detail = yield* rooms.detail(room.id);
     expect(detail.deliveries.filter((d) => d.state === "interrupted")).toEqual([]);
+  }).pipe(Effect.provide(db)),
+);
+
+it.effect("a send is refused when it would reach other bots than the composer showed", () =>
+  Effect.gen(function* () {
+    const bots = [...roster];
+    const h = harness(bots);
+    const rooms = yield* h.make;
+    const room = yield* rooms.create({ memberIds: [A, B, C] });
+    // Ben was paused in another window: the composer here still names all three.
+    bots[1] = { ...bots[1]!, enabled: false };
+    expect(yield* refused(rooms.send(room.id, "status?", nonce(), [A, B, C]))).toBe("conflict");
+    // "@ben" no longer matches a member, which would turn a private ask into a broadcast.
+    expect(yield* refused(rooms.send(room.id, "@ben only you", nonce(), [B]))).toBe("conflict");
+    expect((yield* rooms.detail(room.id)).messages).toEqual([]);
+    const sent = yield* rooms.send(room.id, "status?", nonce(), [C, A]);
+    expect(sent.recipients).toEqual([A, C]);
+    // With every member paused or retired nobody would hear it, so nothing is saved.
+    bots[0] = { ...bots[0]!, enabled: false };
+    bots[2] = { ...bots[2]!, archivedAt: "2026-01-01T00:00:00.000Z" };
+    expect(yield* refused(rooms.send(room.id, "anyone?", nonce()))).toBe("conflict");
+    expect((yield* rooms.detail(room.id)).messages).toHaveLength(1);
+  }).pipe(Effect.provide(db)),
+);
+
+it.effect("an archived room is listed apart, opens read-only and comes back with Restore", () =>
+  Effect.gen(function* () {
+    const h = harness();
+    const rooms = yield* h.make;
+    const room = yield* rooms.create({ memberIds: [A, B] });
+    const other = yield* rooms.create({ memberIds: [B, C] });
+    const asked = yield* rooms.send(room.id, "@ana first", nonce());
+    yield* rooms.dispatchPending();
+    yield* rooms.onRunFinished(h.finished(h.runFor(A), "", { status: "failed" }));
+    yield* rooms.send(room.id, "both of you", nonce());
+    yield* rooms.dispatchPending();
+    // Replies are still owed, so archiving waits for the user's word, even on a stale window.
+    expect(yield* refused(rooms.archive(room.id))).toBe("conflict");
+    expect((yield* rooms.detail(room.id)).room).toMatchObject({ archivedAt: null, inFlight: 2 });
+    yield* rooms.archive(room.id, true);
+    // Archiving stops the work in flight, and only that.
+    expect(h.interrupts).toHaveLength(2);
+    expect((yield* rooms.list()).map((r) => r.id)).toEqual([other.id]);
+    const archived = yield* rooms.listArchived();
+    expect(archived.map((r) => r.id)).toEqual([room.id]);
+    expect(archived[0]!.archivedAt).not.toBeNull();
+    // Its page still reads the transcript; every write and the bots' own tools refuse it.
+    const detail = yield* rooms.detail(room.id);
+    expect(detail.room).toMatchObject({ state: "stopped", inFlight: 0 });
+    expect(detail.messages.map((m) => m.text)).toEqual(["@ana first", "both of you"]);
+    // The answer Ana missed before the archive stays on its message.
+    expect(detail.deliveries.map((d) => [d.messageId, d.state])).toEqual([
+      [asked.id, "interrupted"],
+    ]);
+    expect(
+      yield* Effect.all([
+        refused(rooms.send(room.id, "anyone?", nonce())),
+        refused(rooms.continue(room.id)),
+        refused(rooms.stop(room.id)),
+        refused(rooms.update(room.id, { title: "Renamed" })),
+        refused(rooms.post(room.id, A, "late")),
+        refused(rooms.read(room.id, 0, 10)),
+      ]),
+    ).toEqual(Array.from({ length: 6 }, () => "not_found"));
+    expect((yield* rooms.roomsFor(A)).map((r) => r.id)).toEqual([]);
+
+    const restored = yield* rooms.unarchive(room.id);
+    expect(restored).toMatchObject({
+      id: room.id,
+      archivedAt: null,
+      state: "running",
+      inFlight: 0,
+    });
+    expect(yield* rooms.listArchived()).toEqual([]);
+    expect((yield* rooms.list()).map((r) => r.id).toSorted()).toEqual(
+      [room.id, other.id].toSorted(),
+    );
+    // An answer that lands after the archive is still dropped.
+    yield* rooms.onRunFinished(h.finished(h.runFor(B), "late answer"));
+    expect((yield* rooms.detail(room.id)).messages).toHaveLength(2);
+    // Restoring a room that is open changes nothing: a stopped room stays stopped.
+    yield* rooms.stop(room.id);
+    expect(yield* rooms.unarchive(room.id)).toMatchObject({ archivedAt: null, state: "stopped" });
+    const sent = yield* rooms.send(room.id, "@ana back to it", nonce());
+    expect(sent.recipients).toEqual([A]);
+    expect((yield* rooms.detail(room.id)).room.state).toBe("running");
+    const missing = yield* rooms.unarchive(C).pipe(Effect.flip);
+    expect(missing.reason).toBe("not_found");
   }).pipe(Effect.provide(db)),
 );

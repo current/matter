@@ -13,6 +13,7 @@ import {
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {
+  ArchiveIcon,
   ArrowUpIcon,
   AtSignIcon,
   EllipsisIcon,
@@ -20,13 +21,29 @@ import {
   PlayIcon,
   SquareIcon,
 } from "lucide-react";
-import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
 import { randomUUID } from "../../../lib/utils";
 import ChatMarkdown from "../../ChatMarkdown";
 import { MatterInsetPage } from "../../MatterInsetPage";
 import { MatterContentUnavailableGlyph } from "../../matter/nativeMac/MatterContentUnavailableGlyph";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "../../ui/alert-dialog";
 import { Button } from "../../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../../ui/menu";
@@ -39,8 +56,13 @@ import { requestMatterMessageReveal } from "../../chat/matterMessageReply.matter
 import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { MatterBotRoomSettingsDialog } from "./MatterBotRoomSettings";
-import { bumpMatterBotRooms, matterBotRoomsApi, usePolled } from "./matterBotRoomsApi";
-import { matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
+import {
+  bumpMatterBotRooms,
+  matterBotRoomsApi,
+  useMatterBotRoomsRevision,
+  usePolled,
+} from "./matterBotRoomsApi";
+import { isMatterBotConflict, matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
 
 type Bot = MatterBotWithActivity;
 
@@ -74,9 +96,11 @@ function MatterBotRoomFaces({
 function useRoomState(room: MatterBotRoom | undefined) {
   const gt = useGT();
   if (!room) return null;
+  if (room.archivedAt) return { label: gt`Archived`, tone: undefined };
   if (room.state === "stopped") return { label: gt`Stopped`, tone: "danger" };
-  if (room.state === "paused") return { label: gt`Paused`, tone: "warning" };
+  // A cap can hold some replies while another bot is still answering: that room is working.
   if (room.inFlight > 0) return { label: gt`Working`, tone: "success" };
+  if (room.state === "paused") return { label: gt`Paused`, tone: "warning" };
   return { label: gt`Idle`, tone: undefined };
 }
 
@@ -87,25 +111,41 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
   const config = useMatterApiConfig();
   const [optimistic, setOptimistic] = useState<MatterBotRoomMessage[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  // A room write anywhere (Restore in the Archived rooms sheet, say) reads this room again.
+  const revision = useMatterBotRoomsRevision();
   const room = usePolled(
     config ? roomId : null,
     () => matterBotRoomsApi.detail(config!, roomId),
     (detail) => (detail && detail.room.inFlight > 0 ? 1500 : 6000),
-    refresh,
+    refresh + revision,
   );
   const bots = usePolled(
     config ? "bots" : null,
     () => matterBotsApi.list(config!),
     () => (room.data && room.data.room.inFlight > 0 ? 3000 : 15000),
+    refresh,
   );
   const detail = room.data;
-  const members = (detail?.room.memberIds ?? []).flatMap((id) => {
+  const memberIds = detail?.room.memberIds ?? [];
+  const members = memberIds.flatMap((id) => {
     const bot = bots.data?.find((b) => b.id === id);
     return bot ? [bot] : [];
   });
   // The members the server routes to: a paused or retired bot is skipped, so the composer skips it too.
   const active = members.filter((bot) => bot.enabled && !bot.archivedAt);
+  const paused = members.filter((bot) => !bot.enabled && !bot.archivedAt);
+  // A retired bot leaves the bot list, so it is a member with no bot to show.
+  const retired = bots.data ? memberIds.length - active.length - paused.length : 0;
+  const archived = Boolean(detail?.room.archivedAt);
+  // Replies an archive would drop: bots answering now, and bots a cap holds until Continue.
+  const answering = uniqueBots(
+    (detail?.deliveries ?? []).filter((d) => d.state === "pending" || d.state === "dispatched"),
+  );
+  const held = uniqueBots((detail?.deliveries ?? []).filter((d) => d.state === "held"));
+  const working = answering.length > 0 || (detail?.room.inFlight ?? 0) > 0;
+  const owed = working || held.length > 0 || (detail?.room.held ?? 0) > 0;
   const state = useRoomState(detail?.room);
   const reload = () => {
     bumpMatterBotRooms();
@@ -124,13 +164,48 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
       });
     }
   };
-  const archive = async () => {
+  const title = detail?.room.title ?? gt`Room`;
+  const restore = async () => {
+    if (!config) return false;
+    try {
+      await matterBotRoomsApi.restore(config, roomId);
+      reload();
+      return true;
+    } catch (error) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not restore the room`,
+        description: matterBotErrorMessage(error),
+      });
+      return false;
+    }
+  };
+  /** Unforced, the server refuses a room with replies owed, even ones this window hasn't read yet. */
+  const archive = async (force = false) => {
     if (!config) return;
     try {
-      await matterBotRoomsApi.archive(config, roomId);
+      await matterBotRoomsApi.archive(config, roomId, force);
       bumpMatterBotRooms();
       void navigate({ to: "/" });
+      const id = toastManager.add({
+        type: "success",
+        title: gt`Archived ${{ title }}`,
+        description: gt`Restore it any time from Archived rooms in Crew.`,
+        actionProps: {
+          children: gt`Undo`,
+          // Undo restores in place: the user may be somewhere else by now.
+          onClick: () => {
+            toastManager.close(id);
+            void restore();
+          },
+        },
+      });
     } catch (error) {
+      if (!force && isMatterBotConflict(error)) {
+        reload();
+        setConfirmArchive(true);
+        return;
+      }
       toastManager.add({
         type: "error",
         title: gt`Could not archive the room`,
@@ -138,7 +213,6 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
       });
     }
   };
-  const title = detail?.room.title ?? gt`Room`;
   const breadcrumb = (
     <div className="flex min-w-0 items-center gap-2" data-matter-bot-room-header="">
       {members.length ? <MatterBotRoomFaces bots={members} size={20} still /> : null}
@@ -157,51 +231,55 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
       ) : null}
     </div>
   );
-  const actions = detail ? (
-    <div className="flex items-center gap-1.5">
-      <Popover>
-        <PopoverTrigger
-          openOnHover
-          render={<Button size="xs" variant="ghost-muted" data-matter-room-budget="" />}
-        >
-          <T>Bot turns used</T>
-          <span className="text-foreground tabular-nums">{`${detail.room.used}/${detail.room.maxMessages}`}</span>
-        </PopoverTrigger>
-        <PopoverPopup side="bottom" align="end" className="max-w-76">
-          <div className="grid gap-2">
-            <p>
-              {gt`Each bot asked to answer uses a turn, even before it replies. Your next message or Continue starts the count again.`}
-            </p>
-            <p className="text-muted-foreground">
-              {gt`The room pauses at Replies per send (${{ replies: detail.room.maxMessages }}) or Rounds per send (${{ rounds: detail.room.maxRounds }}).`}
-            </p>
-            <Button
-              size="xs"
-              variant="outline"
-              className="justify-self-start"
-              onClick={() => setSettingsOpen(true)}
+  const actions =
+    !detail || archived ? null : (
+      <div className="flex items-center gap-1.5">
+        <Popover>
+          <PopoverTrigger
+            openOnHover
+            render={<Button size="xs" variant="ghost-muted" data-matter-room-budget="" />}
+          >
+            <T>Bot turns used</T>
+            <span className="text-foreground tabular-nums">{`${detail.room.used}/${detail.room.maxMessages}`}</span>
+          </PopoverTrigger>
+          <PopoverPopup side="bottom" align="end" className="max-w-76">
+            <div className="grid gap-2">
+              <p>
+                {gt`Each bot asked to answer uses a turn, even before it replies. Your next message or Continue starts the count again.`}
+              </p>
+              <p className="text-muted-foreground">
+                {gt`The room pauses at Replies per send (${{ replies: detail.room.maxMessages }}) or Rounds per send (${{ rounds: detail.room.maxRounds }}).`}
+              </p>
+              <Button
+                size="xs"
+                variant="outline"
+                className="justify-self-start"
+                onClick={() => setSettingsOpen(true)}
+              >
+                <T>Change limits…</T>
+              </Button>
+            </div>
+          </PopoverPopup>
+        </Popover>
+        <Menu>
+          <MenuTrigger
+            render={<Button size="icon-xs" variant="ghost" aria-label={gt`Room options`} />}
+          >
+            <EllipsisIcon />
+          </MenuTrigger>
+          <MenuPopup align="end">
+            <MenuItem onClick={() => setSettingsOpen(true)}>{gt`Room settings…`}</MenuItem>
+            <MenuSeparator />
+            <MenuItem
+              variant="destructive"
+              onClick={() => (owed ? setConfirmArchive(true) : void archive())}
             >
-              <T>Change limits…</T>
-            </Button>
-          </div>
-        </PopoverPopup>
-      </Popover>
-      <Menu>
-        <MenuTrigger
-          render={<Button size="icon-xs" variant="ghost" aria-label={gt`Room options`} />}
-        >
-          <EllipsisIcon />
-        </MenuTrigger>
-        <MenuPopup align="end">
-          <MenuItem onClick={() => setSettingsOpen(true)}>{gt`Room settings…`}</MenuItem>
-          <MenuSeparator />
-          <MenuItem variant="destructive" onClick={() => void archive()}>
-            {gt`Archive room`}
-          </MenuItem>
-        </MenuPopup>
-      </Menu>
-    </div>
-  ) : null;
+              {owed ? gt`Archive room…` : gt`Archive room`}
+            </MenuItem>
+          </MenuPopup>
+        </Menu>
+      </div>
+    );
 
   return (
     <MatterInsetPage label={title} breadcrumb={breadcrumb} actions={actions}>
@@ -225,26 +303,85 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
             members={members}
             allBots={bots.data ?? []}
           />
-          <RoomComposer
-            config={config}
-            room={detail.room}
-            held={uniqueBots(detail.deliveries.filter((d) => d.state === "held"))}
-            answering={uniqueBots(
-              detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched"),
-            )}
-            allBots={bots.data ?? []}
-            onAct={(action) => void act(action)}
-            members={active}
-            onSent={(message) => {
-              setOptimistic((list) => [...list, message]);
-              reload();
-            }}
-          />
-          {settingsOpen ? (
+          {archived ? (
+            <div className="mbr-composer-wrap">
+              <div className="mbr-archived" role="status" data-matter-room-archived="">
+                <ArchiveIcon aria-hidden />
+                <p>
+                  <T>This room is archived. Restore it to send messages.</T>
+                </p>
+                <Button size="xs" onClick={() => void restore()}>
+                  <T>Restore room</T>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <RoomComposer
+              config={config}
+              room={detail.room}
+              held={held}
+              answering={answering}
+              ready={bots.data !== null}
+              onStale={reload}
+              allBots={bots.data ?? []}
+              onAct={(action) => void act(action)}
+              members={active}
+              paused={paused}
+              retired={retired}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onSent={(message) => {
+                setOptimistic((list) => [...list, message]);
+                reload();
+              }}
+            />
+          )}
+          <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>
+            <AlertDialogPopup className="max-w-md" data-matter-room-archive-confirm="">
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  {working
+                    ? gt`Archive this room while bots are working?`
+                    : gt`Archive this room with replies waiting?`}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {[
+                    answering.length > 0
+                      ? gt`Replies are still on the way from ${{ names: namesOf(answering, bots.data ?? []) }}.`
+                      : null,
+                    held.length > 0
+                      ? gt`Replies from ${{ names: namesOf(held, bots.data ?? []) }} are waiting for Continue.`
+                      : null,
+                    answering.length + held.length === 0 ? gt`Replies are still owed here.` : null,
+                    working
+                      ? gt`Archiving stops that work and drops those replies.`
+                      : gt`Archiving drops those replies.`,
+                    gt`The transcript stays, and you can restore the room from Archived rooms.`,
+                  ]
+                    .filter((line) => line !== null)
+                    .join(" ")}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogClose render={<Button variant="outline" />}>
+                  <T>Keep room</T>
+                </AlertDialogClose>
+                <Button
+                  variant="destructive"
+                  onClick={() => {
+                    setConfirmArchive(false);
+                    void archive(true);
+                  }}
+                >
+                  {working ? gt`Stop and archive` : gt`Archive room`}
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogPopup>
+          </AlertDialog>
+          {settingsOpen && bots.data ? (
             <MatterBotRoomSettingsDialog
               config={config}
               room={detail.room}
-              bots={bots.data ?? []}
+              bots={bots.data}
               onClose={() => setSettingsOpen(false)}
               onSaved={reload}
             />
@@ -328,47 +465,53 @@ function RoomTranscript({
           const grouped =
             previous?.speaker === message.speaker &&
             Date.parse(message.createdAt) - Date.parse(previous.createdAt) < 5 * 60_000;
-          const missed = unanswered.filter((d) => d.messageId === message.id);
-          return (
-            <Fragment key={message.id}>
-              {message.speaker === "user" ? (
-                <li className="mbr-msg" data-user="" data-grouped={grouped || undefined}>
-                  <span className="sr-only">{gt`You`}</span>
-                  <div className="mbr-bubble">
-                    <ChatMarkdown text={message.text} cwd={undefined} />
-                  </div>
-                  {message.recipients.length > 0 && message.recipients.length < members.length ? (
-                    <span className="mbr-to">
-                      {gt`to ${{ names: handlesOf(message.recipients, allBots) }}`}
-                    </span>
-                  ) : null}
-                </li>
-              ) : (
-                <BotMessage
-                  message={message}
-                  bot={botFor(message.speaker)}
-                  grouped={grouped}
-                  allBots={allBots}
-                />
-              )}
-              {missed.map((delivery) => {
-                const bot = botFor(delivery.botId);
-                return bot ? (
-                  <li key={`missed:${delivery.id}`} className="mbr-note" data-missed="">
-                    {gt`${{ name: bot.name }} didn't answer.`}{" "}
-                    <Link
-                      to="/bots/matter/$botId"
-                      params={{ botId: bot.id }}
-                      onClick={() => revealTurn(delivery)}
-                    >
-                      {delivery.threadId
-                        ? gt`View ${{ name: bot.name }}'s turn`
-                        : gt`Open ${{ name: bot.name }}'s chat`}
-                    </Link>
-                  </li>
-                ) : null;
-              })}
-            </Fragment>
+          // A missed answer sits under the message it was owed to, on its recipient line's inset.
+          const missed = unanswered
+            .filter((d) => d.messageId === message.id)
+            .map((delivery) => {
+              const bot = botFor(delivery.botId);
+              return bot ? (
+                <span key={delivery.id} className="mbr-to" data-missed="">
+                  {gt`${{ name: bot.name }} didn't answer.`}{" "}
+                  <Link
+                    to="/bots/matter/$botId"
+                    params={{ botId: bot.id }}
+                    onClick={() => revealTurn(delivery)}
+                  >
+                    {delivery.threadId
+                      ? gt`View ${{ name: bot.name }}'s turn`
+                      : gt`Open ${{ name: bot.name }}'s chat`}
+                  </Link>
+                </span>
+              ) : null;
+            });
+          return message.speaker === "user" ? (
+            <li
+              key={message.id}
+              className="mbr-msg"
+              data-user=""
+              data-grouped={grouped || undefined}
+            >
+              <span className="sr-only">{gt`You`}</span>
+              <div className="mbr-bubble">
+                <ChatMarkdown text={message.text} cwd={undefined} />
+              </div>
+              {message.recipients.length > 0 && message.recipients.length < members.length ? (
+                <span className="mbr-to">
+                  {gt`to ${{ names: handlesOf(message.recipients, allBots) }}`}
+                </span>
+              ) : null}
+              {missed}
+            </li>
+          ) : (
+            <BotMessage
+              key={message.id}
+              message={message}
+              bot={botFor(message.speaker)}
+              grouped={grouped}
+              allBots={allBots}
+              missed={missed}
+            />
           );
         })}
         {answering.map((botId) => {
@@ -394,7 +537,7 @@ function RoomTranscript({
             </li>
           ) : null;
         })}
-        {detail.room.state === "stopped" ? (
+        {detail.room.state === "stopped" && !detail.room.archivedAt ? (
           <li className="mbr-note">{gt`Stopped. Your next message starts the room again.`}</li>
         ) : null}
       </ol>
@@ -407,11 +550,13 @@ function BotMessage({
   bot,
   grouped,
   allBots,
+  missed,
 }: {
   message: MatterBotRoomMessage;
   bot: Bot | undefined;
   grouped: boolean;
   allBots: Bot[];
+  missed: ReactNode;
 }) {
   const gt = useGT();
   return (
@@ -448,6 +593,7 @@ function BotMessage({
             {gt`handed to ${{ names: handlesOf(message.recipients, allBots) }}`}
           </span>
         ) : null}
+        {missed}
       </div>
     </li>
   );
@@ -481,6 +627,11 @@ function RoomComposer({
   allBots,
   onAct,
   members,
+  paused: pausedBots,
+  retired,
+  ready,
+  onStale,
+  onOpenSettings,
   onSent,
 }: {
   config: MatterApiConfig;
@@ -489,7 +640,16 @@ function RoomComposer({
   answering: readonly string[];
   allBots: Bot[];
   onAct: (action: "continue" | "stop") => void;
+  /** The members a send can reach. */
   members: Bot[];
+  /** Members the room skips: paused bots, and how many were retired. */
+  paused: Bot[];
+  retired: number;
+  /** False until the bots are read: who a send reaches isn't known before that. */
+  ready: boolean;
+  /** The server refused a send because the bots changed; read them again. */
+  onStale: () => void;
+  onOpenSettings: () => void;
   onSent: (message: MatterBotRoomMessage) => void;
 }) {
   const gt = useGT();
@@ -512,8 +672,21 @@ function RoomComposer({
   const body = text.trim();
   const recipients = matterBotRoomRecipients("user", body, members);
   const { unknown } = matterBotRoomMentions(body, members);
-  const warned = unknown.length > 0 && warnedFor === body;
-  const toEveryone = recipients.length >= members.length;
+  const pausedNames = pausedBots.map((bot) => bot.name).join(", ");
+  const skipped = pausedBots.length > 0 || retired > 0;
+  /** No member can receive a send; false while the bots are still loading. */
+  const nobody = members.length === 0 && skipped;
+  const warned = unknown.length > 0 && warnedFor === body && !nobody;
+  const toAll = recipients.length >= members.length;
+  // "Everyone" is only true while every member can receive; otherwise the names say who does.
+  const toEveryone = toAll && !skipped;
+  const toNames = namesOf(recipients, members);
+  const skippedNote = [
+    pausedBots.length > 0 ? gt`Paused: ${{ names: pausedNames }}` : null,
+    retired > 0 ? gt`Retired: ${{ count: retired }}` : null,
+  ]
+    .filter((note) => note !== null)
+    .join(" · ");
   const complete = (handle: string) => {
     const before = text.slice(0, caret).replace(/@([a-z0-9-]*)$/i, `@${handle} `);
     const next = before + text.slice(caret);
@@ -525,26 +698,32 @@ function RoomComposer({
     });
   };
   const send = async (confirmed = false) => {
-    if (sending || body === "") return;
+    if (sending || body === "" || nobody || !ready) return;
     if (unknown.length > 0 && !confirmed && warnedFor !== body) {
       setWarnedFor(body);
       return;
     }
     setSending(true);
-    const sent = await matterBotRoomsApi.send(config, room.id, body, randomUUID()).then(
+    const sent = await matterBotRoomsApi.send(config, room.id, body, recipients, randomUUID()).then(
       (message) => message,
       (error: unknown) => {
+        // A bot was paused or retired since this window last read them: nothing was sent.
+        const stale = isMatterBotConflict(error);
+        if (stale) onStale();
         toastManager.add({
           type: "error",
-          title: gt`Could not send the message`,
-          description: matterBotErrorMessage(error),
+          title: stale ? gt`Not sent: this room's bots changed` : gt`Could not send the message`,
+          description: stale
+            ? gt`Check who your message reaches now, then send it again.`
+            : matterBotErrorMessage(error),
         });
         return null;
       },
     );
     setSending(false);
     if (sent) {
-      setText("");
+      // Only the text that was sent is cleared; anything typed since stays.
+      setText((current) => (current.trim() === body ? "" : current));
       setWarnedFor(null);
       onSent(sent);
     }
@@ -571,10 +750,11 @@ function RoomComposer({
     }
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      void send();
+      // A held key repeats: it must not confirm the mention warning its first press raised.
+      if (!event.repeat) void send();
     }
   };
-  const canSend = !sending && body !== "";
+  const canSend = !sending && body !== "" && !nobody && ready;
   const active = options.length > 0 ? Math.min(highlight, options.length - 1) : -1;
   const paused = room.state === "paused";
   const stopAll = (
@@ -584,6 +764,24 @@ function RoomComposer({
     </Button>
   );
   const notices: ComposerBannerStackItem[] = [];
+  if (nobody) {
+    notices.push({
+      id: "nobody",
+      variant: "warning",
+      icon: <PauseIcon />,
+      // The cause sits beside Send; this says how to get the room going again, in one line.
+      title: pausedBots.length > 0 ? gt`Turn a bot back on` : gt`Add a bot to use this room`,
+      description:
+        pausedBots.length > 0
+          ? gt`Set one to Active in its bot settings, or add another bot.`
+          : gt`Its bots were retired.`,
+      actions: (
+        <Button size="xs" variant="ghost" onClick={onOpenSettings}>
+          <T>Room settings…</T>
+        </Button>
+      ),
+    });
+  }
   if (warned) {
     notices.push({
       id: "mention",
@@ -592,10 +790,15 @@ function RoomComposer({
       title: gt`${{ handles: unknown.map((h) => `@${h}`).join(", ") }} won't get this`,
       description: toEveryone
         ? gt`Press Enter again to send it to everyone, or fix the handle.`
-        : gt`Press Enter again to send it to ${{ names: namesOf(recipients, members) }} only, or fix the handle.`,
+        : gt`Press Enter again to send it to ${{ names: toNames }} only, or fix the handle.`,
       actions: (
-        <Button size="xs" variant="ghost" onClick={() => void send(true)}>
-          {toEveryone ? <T>Send to everyone</T> : <T>Send anyway</T>}
+        <Button
+          size="xs"
+          variant="ghost"
+          onClick={() => void send(true)}
+          data-matter-room-confirm=""
+        >
+          {toEveryone ? gt`Send to everyone` : gt`Send to ${{ names: toNames }} only`}
         </Button>
       ),
     });
@@ -691,11 +894,13 @@ function RoomComposer({
             aria-controls={active >= 0 ? listId : undefined}
             aria-activedescendant={active >= 0 ? `${listId}-${options[active]!.id}` : undefined}
             placeholder={
-              room.state === "stopped"
-                ? gt`Send a message to start the room again`
-                : paused
-                  ? gt`A new message replaces the waiting replies`
-                  : gt`Message everyone, or @mention a bot`
+              nobody
+                ? gt`Message the room`
+                : room.state === "stopped"
+                  ? gt`Send a message to start the room again`
+                  : paused
+                    ? gt`A new message replaces the waiting replies`
+                    : gt`Message everyone, or @mention a bot`
             }
             onChange={(event) => {
               setText(event.target.value);
@@ -708,10 +913,22 @@ function RoomComposer({
           <span
             id={`${listId}-to`}
             className="mbr-recipients"
-            data-warning={unknown.length > 0 || undefined}
-            hidden={body === ""}
+            data-warning={unknown.length > 0 || nobody || undefined}
+            data-nobody={nobody || undefined}
+            aria-live="polite"
+            hidden={body === "" && !nobody}
           >
-            {toEveryone ? gt`To: everyone` : gt`To: ${{ names: namesOf(recipients, members) }}`}
+            {nobody
+              ? retired === 0
+                ? gt`No one to send to: every bot is paused`
+                : pausedBots.length === 0
+                  ? gt`No one to send to: every bot was retired`
+                  : gt`No one to send to: every bot is paused or retired`
+              : toEveryone
+                ? gt`To: everyone`
+                : toAll
+                  ? `${gt`To: ${{ names: toNames }}`} · ${skippedNote}`
+                  : gt`To: ${{ names: toNames }}`}
           </span>
           <button
             type="submit"

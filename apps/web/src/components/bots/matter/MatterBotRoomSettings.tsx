@@ -169,11 +169,14 @@ function MemberPicker({
   loading,
   value,
   onChange,
+  note,
 }: {
   bots: readonly MatterBotWithActivity[];
   loading: boolean;
   value: readonly string[];
   onChange: (next: string[]) => void;
+  /** A line under the list, such as why a member is no longer in it. */
+  note?: string | undefined;
 }) {
   const gt = useGT();
   const full = value.length >= MATTER_BOT_ROOM_MAX_MEMBERS;
@@ -212,6 +215,11 @@ function MemberPicker({
           })}
         </ul>
       )}
+      {note ? (
+        <p className="text-muted-foreground text-xs" data-matter-room-members-note="">
+          {note}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -287,7 +295,12 @@ export function MatterBotRoomSettingsDialog({
 }) {
   const gt = useGT();
   const [title, setTitle] = useState(room.title);
-  const [members, setMembers] = useState<string[]>([...room.memberIds]);
+  // A retired bot has no row to untick and the server refuses it, so it leaves on save.
+  const choices = bots.filter((b) => !b.archivedAt && (b.enabled || room.memberIds.includes(b.id)));
+  const [members, setMembers] = useState<string[]>(
+    room.memberIds.filter((id) => choices.some((b) => b.id === id)),
+  );
+  const retired = room.memberIds.some((id) => !choices.some((b) => b.id === id));
   const [limits, setLimits] = useState({
     maxMessages: room.maxMessages,
     maxRounds: room.maxRounds,
@@ -347,10 +360,11 @@ export function MatterBotRoomSettingsDialog({
                 />
               </div>
               <MemberPicker
-                bots={bots.filter((b) => b.enabled || room.memberIds.includes(b.id))}
+                bots={choices}
                 loading={false}
                 value={members}
                 onChange={setMembers}
+                note={retired ? gt`Retired bots leave this room when you save.` : undefined}
               />
               <LimitFields value={limits} onChange={setLimits} />
             </div>

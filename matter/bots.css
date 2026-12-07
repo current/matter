@@ -301,17 +301,28 @@ html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
   box-shadow: 0 0 0 1.5px var(--mfs-bg, var(--background));
 }
 
-.mfs-row[data-matter-new-room-row] {
+.mfs-row:is([data-matter-new-room-row], [data-matter-archived-rooms-row]) {
   color: var(--mfs-muted);
 }
 
-.mfs-row[data-matter-new-room-row]:hover {
+.mfs-row:is([data-matter-new-room-row], [data-matter-archived-rooms-row]):hover {
   color: var(--mfs-fg);
 }
 
-.mfs-row[data-matter-new-room-row]:focus-visible {
+.mfs-row:is([data-matter-new-room-row], [data-matter-archived-rooms-row]):focus-visible {
   outline: 1.5px solid var(--ring);
   outline-offset: -1.5px;
+}
+
+/* A working room says so in words. The sidebar's green is under 4.5:1 on a light row, most of all
+   a selected one, so the word takes a darker green there; dark keeps the sidebar's own. */
+.mfs-row[data-matter-room-row] .mfs-st[data-tone="running"] {
+  color: #065f46;
+  font-weight: 500;
+}
+
+.dark .mfs-row[data-matter-room-row] .mfs-st[data-tone="running"] {
+  color: var(--mfs-success);
 }
 
 /* Transcript: bots on the left with their faces, the user's messages as bubbles on the right,
@@ -485,14 +496,21 @@ a.mbr-who:hover {
   text-align: center;
 }
 
-.mbr-note[data-missed] {
-  margin-top: 6px;
+/* A missed answer reads as a line of the message it was owed to, on the recipient line's inset. */
+.mbr-to[data-missed] {
+  color: var(--color-muted-foreground, var(--muted-foreground));
 }
 
-.mbr-note a {
+.mbr-to[data-missed] a {
   color: var(--foreground);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.mbr-to[data-missed] a:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .mbr-empty {
@@ -531,25 +549,122 @@ a.mbr-who:hover {
   margin: 0 auto;
 }
 
+/* The card's hairline is a border and its focus ring an outline, so neither depends on the
+   shadow token: a theme may set that to `none`, which would void a whole shadow list. */
 .mbr-card {
   position: relative;
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  padding: 8px 8px 8px 14px;
+  padding: 7px 7px 7px 13px;
+  border: 1px solid var(--mc-card-line);
   border-radius: var(--mc-radius-card, 13px);
   background: var(--mc-card);
-  box-shadow:
-    inset 0 0 0 1px var(--mc-card-line),
-    var(--mc-card-shadow);
+  box-shadow: var(--mc-card-shadow);
 }
 
-/* Keyboard focus in the field lifts the card's line to the focus ring's colour. */
+/* Focus in the field rings the card, in the focus ring's colour, in every theme. */
 .mbr-card:has(textarea:focus-visible) {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--ring) 70%, var(--mc-card-line)),
-    0 0 0 3px color-mix(in srgb, var(--ring) 18%, transparent),
-    var(--mc-card-shadow);
+  border-color: var(--ring);
+  outline: 2px solid color-mix(in srgb, var(--ring) 45%, transparent);
+  outline-offset: 0;
+}
+
+/* An archived room: the composer's place says so and offers the way back. */
+.mbr-archived {
+  display: flex;
+  max-width: var(--chat-content-max-width, 46rem);
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto;
+  padding: 7px 8px 7px 13px;
+  border: 1px solid var(--mc-card-line);
+  border-radius: var(--mc-radius-card, 13px);
+  background: var(--mc-card);
+  color: var(--color-muted-foreground, var(--muted-foreground));
+  font-size: 13px;
+}
+
+.mbr-archived svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.mbr-archived p {
+  min-width: 0;
+  flex: 1;
+}
+
+/* The kit's destructive fill carries white text at 3.8:1; the archive confirm darkens it past 4.5:1. */
+[data-matter-room-archive-confirm] [data-variant="destructive"] {
+  border-color: color-mix(in srgb, var(--destructive) 84%, black);
+  background: color-mix(in srgb, var(--destructive) 84%, black);
+}
+
+[data-matter-room-archive-confirm] [data-variant="destructive"]:hover {
+  background: color-mix(in srgb, var(--destructive) 76%, black);
+}
+
+/* Archived rooms sheet: a room's name opens it read-only; Restore sits on the row's edge. */
+.mbr-archive-list {
+  display: flex;
+  max-height: 320px;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.mbr-archive-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline-end: 8px;
+  border-radius: 8px;
+}
+
+.mbr-archive-list li:hover {
+  background: var(--mk-fill);
+}
+
+.mbr-archive-open {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  text-align: start;
+}
+
+.mbr-archive-open:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.mbr-archive-open:hover .mbr-archive-title {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.mbr-archive-title {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mbr-archive-meta {
+  overflow: hidden;
+  color: var(--color-muted-foreground, var(--muted-foreground));
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mbr-card textarea {
@@ -574,14 +689,16 @@ a.mbr-who:hover {
 }
 
 /* Who a send reaches, as the room will route it. */
+/* Who a send reaches is never cut off: a long list wraps instead of ending in an ellipsis. */
 .mbr-recipients {
-  max-width: 40%;
-  overflow: hidden;
+  max-width: 45%;
   align-self: center;
   color: var(--color-muted-foreground, var(--muted-foreground));
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-align: end;
+  text-wrap: balance;
 }
 
 .mbr-recipients[data-warning] {
@@ -590,6 +707,11 @@ a.mbr-who:hover {
 
 .dark .mbr-recipients[data-warning] {
   color: var(--mk-warning);
+}
+
+/* With no one to send to, the reason gets the room it needs beside Send. */
+.mbr-recipients[data-nobody] {
+  max-width: 70%;
 }
 
 .mbr-recipients[hidden] {

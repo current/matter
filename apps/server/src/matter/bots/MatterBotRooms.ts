@@ -136,19 +136,22 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
   const tx = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     sql.withTransaction(effect).pipe(Effect.mapError((e) => (isBotError(e) ? e : storage(e))));
 
-  const viewRows = (id?: string) =>
+  /** Open rooms, or the archived ones; with an id, that room either way. */
+  const viewRows = (id?: string, archived = false) =>
     sql<RoomViewRow>`SELECT r.*,
       (SELECT COUNT(*) FROM matter_bot_room_deliveries d WHERE d.room_id=r.id AND d.state IN ('pending','dispatched')) AS in_flight,
       (SELECT COUNT(*) FROM matter_bot_room_deliveries d WHERE d.room_id=r.id AND d.state='held') AS held,
       (SELECT MAX(seq) FROM matter_bot_room_messages m WHERE m.room_id=r.id) AS last_seq,
       (SELECT created_at FROM matter_bot_room_messages m WHERE m.room_id=r.id ORDER BY seq DESC LIMIT 1) AS last_at,
       (SELECT text FROM matter_bot_room_messages m WHERE m.room_id=r.id ORDER BY seq DESC LIMIT 1) AS last_text
-      FROM matter_bot_rooms r WHERE r.archived_at IS NULL AND (${id ?? null} IS NULL OR r.id=${id ?? null})`;
-  const view = (id: string) =>
+      FROM matter_bot_rooms r WHERE CASE WHEN ${id ?? null} IS NULL
+        THEN (r.archived_at IS NOT NULL)=${archived ? 1 : 0} ELSE r.id=${id ?? null} END`;
+  /** An archived room is found only where it may be read: its page, which offers Restore. */
+  const view = (id: string, archived = false) =>
     viewRows(id).pipe(
       Effect.mapError(storage),
       Effect.flatMap(([row]) =>
-        row
+        row && (archived || row.archived_at === null)
           ? Effect.succeed(toRoom(row))
           : Effect.fail(new MatterBotError({ reason: "not_found" })),
       ),
@@ -337,8 +340,13 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
         (b.lastMessageAt ?? b.createdAt).localeCompare(a.lastMessageAt ?? a.createdAt),
       );
   });
+  const listArchived = Effect.fn("MatterBotRooms.listArchived")(function* () {
+    const rows = yield* viewRows(undefined, true).pipe(Effect.mapError(storage));
+    return rows.map(toRoom).sort((a, b) => (b.archivedAt ?? "").localeCompare(a.archivedAt ?? ""));
+  });
+  /** An archived room still opens, read-only: every write goes through `roomRow`, which refuses it. */
   const detail = Effect.fn("MatterBotRooms.detail")(function* (id: string, after = 0) {
-    const room = yield* view(id);
+    const room = yield* view(id, true);
     const messages = yield* sql<MessageRow>`SELECT * FROM matter_bot_room_messages
       WHERE room_id=${id} AND seq>${after} ORDER BY seq`.pipe(Effect.mapError(storage));
     const deliveries = yield* sql<DeliveryRow>`SELECT * FROM matter_bot_room_deliveries
@@ -387,6 +395,8 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     id: string,
     text: string,
     nonce: string,
+    /** Who the composer said this reaches; a send that would reach anyone else is refused. */
+    expected?: readonly string[],
   ) {
     const message = yield* lock.withPermit(
       tx(
@@ -399,9 +409,17 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
             return existing;
           }
           const room = yield* roomRow(id);
+          const recipients = recipientsFor("user", text, yield* membersOf(room));
+          // A bot paused or retired since the composer was drawn must not change who hears this unseen.
+          if (
+            recipients.length === 0 ||
+            (expected &&
+              (expected.length !== recipients.length ||
+                recipients.some((botId) => !expected.includes(botId))))
+          )
+            return yield* new MatterBotError({ reason: "conflict" });
           yield* sql`UPDATE matter_bot_room_deliveries SET state='cancelled' WHERE room_id=${id} AND state='held'`;
           yield* sql`UPDATE matter_bot_rooms SET used=0, round_base=0, state='running' WHERE id=${id}`;
-          const recipients = recipientsFor("user", text, yield* membersOf(room));
           const row = yield* insertMessage({
             roomId: id,
             speaker: "user",
@@ -554,15 +572,31 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     return yield* view(id);
   });
 
-  /** Stop all: nothing recorded is sent, running turns are interrupted, and late answers are dropped. */
-  const stop = Effect.fn("MatterBotRooms.stop")(function* (id: string, archive = false) {
+  /**
+   * Stop all: nothing recorded is sent, running turns are interrupted, and late answers are dropped.
+   * Archiving stops the same work but keeps missed answers on their messages, so Restore brings
+   * the room back as it read. Unless forced it refuses a room with replies still owed, so the
+   * user is asked first even when a send landed after their window last read the room.
+   */
+  const stop = Effect.fn("MatterBotRooms.stop")(function* (
+    id: string,
+    archive = false,
+    force = true,
+  ) {
     const cancelled = yield* lock.withPermit(
       tx(
         Effect.gen(function* () {
           yield* roomRow(id);
+          if (archive && !force) {
+            const [owed] = yield* sql<{ n: number }>`SELECT COUNT(*) AS n
+              FROM matter_bot_room_deliveries
+              WHERE room_id=${id} AND state IN ('pending','held','dispatched')`;
+            if ((owed?.n ?? 0) > 0) return yield* new MatterBotError({ reason: "conflict" });
+          }
           const rows =
             yield* sql<DeliveryRow>`UPDATE matter_bot_room_deliveries SET state='cancelled'
-            WHERE room_id=${id} AND state IN ('pending','held','dispatched','interrupted') RETURNING *`;
+            WHERE room_id=${id} AND (state IN ('pending','held','dispatched')
+              OR (state='interrupted' AND ${archive ? 0 : 1}=1)) RETURNING *`;
           yield* sql`UPDATE matter_bot_rooms SET state='stopped' WHERE id=${id}`;
           if (archive)
             yield* sql`UPDATE matter_bot_rooms SET archived_at=${yield* now} WHERE id=${id}`;
@@ -572,6 +606,15 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     );
     yield* Effect.forEach(cancelled, interrupt, { discard: true });
     return archive ? null : yield* view(id);
+  });
+
+  /** Restores an archived room as an idle one: archiving already ended the work it had in flight. */
+  const unarchive = Effect.fn("MatterBotRooms.unarchive")(function* (id: string) {
+    yield* lock.withPermit(
+      sql`UPDATE matter_bot_rooms SET archived_at=NULL, state='running'
+        WHERE id=${id} AND archived_at IS NOT NULL`.pipe(Effect.mapError(storage)),
+    );
+    return yield* view(id);
   });
 
   const roomsFor = Effect.fn("MatterBotRooms.roomsFor")(function* (botId: string) {
@@ -624,13 +667,15 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
 
   return {
     list,
+    listArchived,
     detail,
     create,
     update,
     send,
     continue: cont,
     stop: (id: string) => stop(id),
-    archive: (id: string) => stop(id, true).pipe(Effect.asVoid),
+    archive: (id: string, force = false) => stop(id, true, force).pipe(Effect.asVoid),
+    unarchive,
     roomsFor,
     read,
     post,

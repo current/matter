@@ -16,6 +16,8 @@ const path = (id: string, suffix = "") => `${BASE}/${encodeURIComponent(id)}${su
 export const matterBotRoomsApi = {
   list: (config: MatterApiConfig) =>
     matterApiRequest<{ rooms: MatterBotRoom[] }>(config, BASE).then((r) => r.rooms),
+  archived: (config: MatterApiConfig) =>
+    matterApiRequest<{ rooms: MatterBotRoom[] }>(config, `${BASE}?archived=1`).then((r) => r.rooms),
   detail: (config: MatterApiConfig, id: string, after = 0) =>
     matterApiRequest<MatterBotRoomDetail>(config, path(id, after > 0 ? `?after=${after}` : "")),
   create: (config: MatterApiConfig, input: MatterBotRoomCreateRequest) =>
@@ -27,12 +29,26 @@ export const matterBotRoomsApi = {
       method: "PATCH",
       body: patch,
     }).then((r) => r.room),
-  archive: (config: MatterApiConfig, id: string) =>
-    matterApiRequest<{ ok: true }>(config, path(id), { method: "DELETE" }),
-  send: (config: MatterApiConfig, id: string, text: string, clientNonce = randomUUID()) =>
+  /** Without `force` the server refuses (409) a room that still has replies owed. */
+  archive: (config: MatterApiConfig, id: string, force = false) =>
+    matterApiRequest<{ ok: true }>(config, path(id, force ? "?force=1" : ""), {
+      method: "DELETE",
+    }),
+  restore: (config: MatterApiConfig, id: string) =>
+    matterApiRequest<{ room: MatterBotRoom }>(config, path(id, "/restore"), {
+      method: "POST",
+    }).then((r) => r.room),
+  /** `recipientIds` is who the composer showed; the server refuses (409) a send that differs. */
+  send: (
+    config: MatterApiConfig,
+    id: string,
+    text: string,
+    recipientIds: readonly string[],
+    clientNonce = randomUUID(),
+  ) =>
     matterApiRequest<{ message: MatterBotRoomMessage }>(config, path(id, "/messages"), {
       method: "POST",
-      body: { text, clientNonce },
+      body: { text, clientNonce, recipientIds },
     }).then((r) => r.message),
   continue: (config: MatterApiConfig, id: string) =>
     matterApiRequest<{ room: MatterBotRoom }>(config, path(id, "/continue"), {

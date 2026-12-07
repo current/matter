@@ -2,9 +2,14 @@
 import type { BotIdentity, MatterBotRoom } from "@t3tools/contracts";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { UsersIcon } from "lucide-react";
+import { ArchiveIcon, UsersIcon } from "lucide-react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
+import {
+  MatterArchivedRoomsSheet,
+  openMatterArchivedRooms,
+  useMatterArchivedRooms,
+} from "../../bots/matter/MatterBotArchivedRooms";
 import { MatterBotAvatar } from "../../bots/matter/MatterBotAvatar";
 import { matterBotIdentityFace } from "../../bots/matter/MatterBotIdentityAvatar";
 import { openMatterNewRoom } from "../../bots/matter/MatterBotRoomSettings";
@@ -22,10 +27,12 @@ export function MatterCrewRooms({ bots, nowMs }: { bots: readonly BotIdentity[];
   const revision = useMatterBotRoomsRevision();
   const pathname = useLocation({ select: (location) => location.pathname });
   const rooms = usePolled(
-    config ? `crew-rooms:${revision}` : null,
+    config ? "crew-rooms" : null,
     () => matterBotRoomsApi.list(config!),
     (list) => (list?.some((room) => room.inFlight > 0) ? 3000 : 12000),
+    revision,
   );
+  const archived = useMatterArchivedRooms().data ?? [];
   const native = bots.filter((bot) => bot.providerId === "matter");
   return (
     <>
@@ -53,6 +60,23 @@ export function MatterCrewRooms({ bots, nowMs }: { bots: readonly BotIdentity[];
           </button>
         </li>
       ) : null}
+      {archived.length > 0 ? (
+        <li>
+          <button
+            type="button"
+            className="mfs-row"
+            data-matter-archived-rooms-row=""
+            onClick={openMatterArchivedRooms}
+          >
+            <span className="mfs-av">
+              <ArchiveIcon aria-hidden className="size-3.5" />
+            </span>
+            <span className="mfs-t">{gt`Archived rooms`}</span>
+            <span className="mfs-a">{archived.length}</span>
+          </button>
+        </li>
+      ) : null}
+      <MatterArchivedRoomsSheet rooms={archived} />
     </>
   );
 }
@@ -74,13 +98,18 @@ function CrewRoomRow({
     .slice(0, 2);
   const age = compactAge(room.lastMessageAt, nowMs);
   const status =
-    room.state === "paused" ? (
+    room.inFlight > 0 ? (
+      // The state is a word, as on a working chat; the colour and the age only back it up.
+      // It comes before Paused: a cap can hold some replies while another bot still answers.
+      <>
+        <span className="mfs-st" data-tone="running">
+          <span aria-hidden className="mfs-dot bg-success" />
+          {gt({ context: "bots in a room are answering now" })`Working`}
+        </span>
+        {age ? <span className="mfs-a">{age}</span> : null}
+      </>
+    ) : room.state === "paused" ? (
       <span className="mfs-need">{gt`Paused`}</span>
-    ) : room.inFlight > 0 ? (
-      <span className="mfs-st" data-tone="running">
-        <span aria-hidden className="mfs-dot bg-success" />
-        {age || gt`Working`}
-      </span>
     ) : (
       <span className="mfs-a">{age}</span>
     );
