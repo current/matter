@@ -22,6 +22,7 @@ import { Textarea } from "../../ui/textarea";
 import { toastManager } from "../../ui/toast";
 import { MatterBotAvatarPicker } from "./MatterBotAvatarPicker";
 import { MatterBotModelField } from "./MatterBotModelField";
+import { MatterBotVoiceField } from "./MatterBotVoiceField";
 import { bumpMatterBots, matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
 
 const GRANTS: ReadonlyArray<{
@@ -159,6 +160,18 @@ export function MatterBotSettings({
             >
               <RoleField value={bot.rolePrompt} onCommit={(rolePrompt) => patch({ rolePrompt })} />
             </SettingsRow>
+            <SettingsRow
+              title={gt`Voice`}
+              description={gt`What it sounds like when you talk to it.`}
+              control={
+                <MatterBotVoiceField
+                  config={config}
+                  value={bot.voice ?? null}
+                  disabled={saving}
+                  onChange={(voice) => void patch({ voice })}
+                />
+              }
+            />
           </SettingsSection>
 
           <SettingsSection title={gt`Runs on`}>

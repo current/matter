@@ -33,6 +33,7 @@ import { MatterBotMemory } from "./MatterBotMemory";
 import { useMatterBotModelLabel } from "./MatterBotModelField";
 import { MatterBotRoutines } from "./MatterBotRoutines";
 import { MatterBotSettings } from "./MatterBotSettings";
+import { MatterBotTalkButton, useMatterBotTalk } from "./MatterBotTalk";
 import {
   matterBotErrorMessage,
   matterBotsApi,
@@ -107,6 +108,7 @@ export function MatterBotPage({
     });
 
   const name = bot?.name ?? gt`Bot`;
+  const talk = useMatterBotTalk(config, bot ?? null, hostId, mainThreadId);
   const breadcrumb = (
     <div className="flex min-w-0 items-center gap-2" data-matter-bot-header="">
       {bot ? (
@@ -146,8 +148,23 @@ export function MatterBotPage({
     </div>
   );
 
+  const actions = bot ? (
+    <>
+      {talk ? (
+        <MatterBotTalkButton
+          talk={talk}
+          onStart={() => {
+            // Talk shows over the chat's composer.
+            if (shownTab !== "chat") setTab("chat");
+          }}
+        />
+      ) : null}
+      {tabs}
+    </>
+  ) : null;
+
   return (
-    <MatterInsetPage label={name} breadcrumb={breadcrumb} actions={bot ? tabs : null}>
+    <MatterInsetPage label={name} breadcrumb={breadcrumb} actions={actions}>
       {!config || !hostId ? (
         <BotPageMessage title={gt`Connecting…`} />
       ) : query.error && !bot ? (

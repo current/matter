@@ -1,0 +1,82 @@
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
+import { describe, expect, it } from "vite-plus/test";
+
+import { botTalkBaseline, botTalkReply } from "./matterBotTalkReply";
+
+type Shell = Parameters<typeof botTalkReply>[1];
+
+function item(position: number, fields: Record<string, unknown>): OrchestrationV2ProjectedTurnItem {
+  return { position, item: fields } as unknown as OrchestrationV2ProjectedTurnItem;
+}
+const said = (position: number, text: string) => item(position, { type: "user_message", text });
+const answer = (position: number, text: string, extra: Record<string, unknown> = {}) =>
+  item(position, { type: "assistant_message", text, streaming: false, ...extra });
+
+function shell(input: {
+  runId?: string | null;
+  status?: string;
+  active?: boolean;
+  approvals?: boolean;
+}): Shell {
+  return {
+    latestRun:
+      input.runId === null
+        ? null
+        : { runId: input.runId ?? "run-2", status: input.status ?? "completed" },
+    runtime: { activeRunId: input.active ? (input.runId ?? "run-2") : null },
+    hasPendingApprovals: input.approvals ?? false,
+    hasPendingUserInput: false,
+  } as unknown as Shell;
+}
+
+describe("botTalkReply", () => {
+  const before = [said(0, "earlier"), answer(1, "earlier answer")];
+  const baseline = botTalkBaseline(before, shell({ runId: "run-1" }));
+
+  it("records where the chat stood before the words were sent", () => {
+    expect(baseline).toEqual({ position: 1, runId: "run-1", busy: false });
+    expect(botTalkBaseline([], null)).toEqual({ position: -1, runId: null, busy: false });
+  });
+
+  it("waits while the bot's run is going or has not started", () => {
+    const items = [...before, said(2, "how is it going")];
+    // The run from before is still the latest one: the message has not started a run yet.
+    expect(botTalkReply(items, shell({ runId: "run-1" }), baseline)).toBeUndefined();
+    expect(
+      botTalkReply([...items, answer(3, "Looking")], shell({ active: true }), baseline),
+    ).toBeUndefined();
+  });
+
+  it("speaks the final answer once the run ends, not its commentary", () => {
+    const items = [
+      ...before,
+      said(2, "how is it going"),
+      answer(3, "Let me look.", { phase: "commentary" }),
+      answer(4, "All green.", { phase: "final_answer" }),
+      answer(5, "Background note", { delivery: "async" }),
+    ];
+    expect(botTalkReply(items, shell({}), baseline)).toBe("All green.");
+  });
+
+  it("waits for a reply still streaming", () => {
+    const items = [...before, said(2, "hi"), answer(3, "Hel", { streaming: true })];
+    expect(botTalkReply(items, shell({}), baseline)).toBeUndefined();
+  });
+
+  it("says nothing for a run with no text, or one that needs the user", () => {
+    expect(botTalkReply([...before, said(2, "hi")], shell({}), baseline)).toBeNull();
+    expect(botTalkReply(before, shell({ approvals: true }), baseline)).toBeNull();
+  });
+
+  it("follows a message that steered a running turn", () => {
+    const busy = botTalkBaseline(before, shell({ runId: "run-1", active: true }));
+    const items = [...before, said(2, "also check lint"), answer(3, "Lint is clean too.")];
+    expect(botTalkReply(items, shell({ runId: "run-1", active: true }), busy)).toBeUndefined();
+    expect(botTalkReply(items, shell({ runId: "run-1" }), busy)).toBe("Lint is clean too.");
+  });
+
+  it("waits for a message queued behind a run that just ended", () => {
+    const busy = botTalkBaseline(before, shell({ runId: "run-1", active: true }));
+    expect(botTalkReply(before, shell({ runId: "run-1" }), busy)).toBeUndefined();
+  });
+});
