@@ -157,14 +157,14 @@ it.live(
           text: "hello through the webhook",
         },
       };
-      expect(yield* service.receiveWebhook(BOT, "wrong", webhookUpdate)).toBe(false);
-      expect(yield* service.receiveWebhook(BOT, hookSecret, webhookUpdate)).toBe(false);
+      expect(yield* service.receiveWebhook(BOT, "wrong", webhookUpdate)).toBe("ignored");
+      expect(yield* service.receiveWebhook(BOT, hookSecret, webhookUpdate)).toBe("unavailable");
       yield* service.saveSettings(BOT, {
         allowlist: ["ada", "123"],
         webhookUrl: "https://bots.example.test",
       });
-      expect(yield* service.receiveWebhook(BOT, hookSecret, webhookUpdate)).toBe(true);
-      expect(yield* service.receiveWebhook(BOT, hookSecret, webhookUpdate)).toBe(false);
+      expect(yield* service.receiveWebhook(BOT, hookSecret, webhookUpdate)).toBe("received");
+      expect(yield* service.receiveWebhook(BOT, hookSecret, webhookUpdate)).toBe("ignored");
       const webhookDelivery = yield* Queue.take(h.sends);
       expect(webhookDelivery.text).toContain("hello through the webhook");
 

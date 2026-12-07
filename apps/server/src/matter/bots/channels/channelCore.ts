@@ -723,6 +723,8 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
             },
           }));
           yield* Effect.logWarning(`${config.label} connection ended`, { reason: detail });
+          if (isChannelError(result.failure) && result.failure.reason === "conflict")
+            return yield* Effect.never;
           failures = (yield* Clock.currentTimeMillis) - started > 60_000 ? 0 : failures + 1;
           yield* Effect.sleep(`${Math.min(60, 2 ** Math.min(failures, 6))} seconds`);
         }
