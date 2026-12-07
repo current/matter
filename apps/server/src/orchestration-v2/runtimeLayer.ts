@@ -4,6 +4,7 @@ import * as MatterBotService from "../matter/bots/MatterBotService.ts";
 import * as MatterRoutineEvents from "../matter/bots/MatterRoutineEvents.ts";
 import * as MatterBotEmail from "../matter/bots/email/MatterBotEmailService.ts";
 import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
+import * as MatterBotIMessage from "../matter/bots/imessage/MatterBotIMessageService.ts";
 import * as MatterBotSlack from "../matter/bots/slack/MatterBotSlackService.ts";
 import * as MatterBotAddons from "../bots/AddonConfigService.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
@@ -498,6 +499,9 @@ export const layerProduction = Layer.mergeAll(
   layerNativeBots,
   layerNativeBotEmail,
   layerNativeBotSlack,
+  MatterBotIMessage.layer.pipe(
+    Layer.provide(Layer.mergeAll(layerNativeBots, MatterBotAddons.layer, PeerLinks.layer)),
+  ),
   layerEventSink,
   WorktreeBranchSync.layer.pipe(
     Layer.provide(Layer.merge(layerThreadManagementProvided, ProjectionStore.layer)),

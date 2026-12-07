@@ -283,7 +283,13 @@ const make = Effect.gen(function* () {
   const message = Effect.fn("MatterBotService.message")(function* (
     id: string,
     text: string,
-    from: "user" | "upkeep" | "email" | "slack" | { threadId: ThreadId; label: string },
+    from:
+      | "user"
+      | "upkeep"
+      | "email"
+      | "slack"
+      | "imessage"
+      | { threadId: ThreadId; label: string },
     nonce?: string,
     /**
      * Set for words spoken in Talk, which are refused while the bot waits on a request.
@@ -330,14 +336,17 @@ const make = Effect.gen(function* () {
         text: typeof from === "object" ? `From ${from.label}\n\n${text}` : text,
         attachments: [],
         // Upkeep, incoming mail and Slack wait for a running turn instead of steering it.
-        mode: from === "upkeep" || from === "email" || from === "slack" ? "queue" : "auto",
+        mode:
+          from === "upkeep" || from === "email" || from === "slack" || from === "imessage"
+            ? "queue"
+            : "auto",
         // Nobody is there for upkeep: it runs supervised whatever the chat's mode, and what it
         // asks approval for is declined as it is raised (its memory tools need none).
         ...(from === "upkeep" ? { unattended: true as const } : {}),
         createdBy:
           from === "user"
             ? "user"
-            : from === "upkeep" || from === "email" || from === "slack"
+            : from === "upkeep" || from === "email" || from === "slack" || from === "imessage"
               ? "system"
               : "agent",
         creationSource: from === "user" ? "server" : "mcp",

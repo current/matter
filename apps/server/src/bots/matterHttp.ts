@@ -22,7 +22,10 @@ const NO_STORE_HEADERS = {
   "x-content-type-options": "nosniff",
 } as const;
 
-export const authenticate = Effect.fnUntraced(function* (scope: AuthEnvironmentScope) {
+export const authenticate = Effect.fnUntraced(function* (
+  scope: AuthEnvironmentScope,
+  ...additional: AuthEnvironmentScope[]
+) {
   const request = yield* HttpServerRequest.HttpServerRequest;
   const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
   const session = yield* serverAuth.authenticateHttpRequest(request).pipe(
@@ -36,8 +39,8 @@ export const authenticate = Effect.fnUntraced(function* (scope: AuthEnvironmentS
       failEnvironmentInternal("internal_error", error),
     ),
   );
-  if (!session.scopes.includes(scope)) {
-    return yield* failEnvironmentScopeRequired(scope);
+  for (const required of [scope, ...additional]) {
+    if (!session.scopes.includes(required)) return yield* failEnvironmentScopeRequired(required);
   }
 });
 

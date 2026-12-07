@@ -25460,5 +25460,21 @@
   "7f3c96fb0cbe0533": ["Resets ", ["time"]],
   "1cd9330ffe165b62": ["Usage limits · ", ["plan"]],
   "db082be89bd153db": [["account"], " · ", ["plan"]],
-  "5334795807ac90a7": [["label"], ": ", ["percent"], "% used"]
+  "5334795807ac90a7": [["label"], ": ", ["percent"], "% used"],
+  "7e7bfba8e3f95704": "iMessage",
+  "9c4a4ce6ae9917df": "Bridge Mac",
+  "e80ef166ec3888ae": "Messages on Mac",
+  "2a95c1182e50908e": "Send and receive iMessages with people you choose.",
+  "0c26059ad826d2b5": "Edit…",
+  "89b1d01031febba8": "Connect…",
+  "d997ca16a3bb89b4": "Use the Mac signed in to Messages.",
+  "9f1e96f87e5e0b55": "Connect a Mac to Matter to use Messages.",
+  "8b673caa979158e8": "Choose Mac",
+  "e07d4886c2113e1e": "Allowed handles",
+  "a27b71989105d2c2": "Enter one phone number with country code or email address per line. For group chats, include everyone.",
+  "6c5444f4f9b5551c": "Mac permissions",
+  "510c855a830062e4": "Full Disk Access and Automation are available.",
+  "a3f1cc14d6e2d568": "Matter needs Full Disk Access to read new messages and Automation to send them.",
+  "20f7f2068419c2aa": "Check access",
+  "d9610359e93336f7": "Open System Settings"
 }

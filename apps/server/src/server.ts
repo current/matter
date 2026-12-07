@@ -73,6 +73,7 @@ import * as PhoneCallService from "./matter/phone/PhoneCallService.ts";
 import * as MatterBotConnectionsHttp from "./matter/bots/connections/matterBotConnectionsHttp.ts";
 import * as MatterBotConnections from "./matter/bots/connections/MatterBotConnections.ts";
 import * as AddonConfig from "./bots/AddonConfigService.ts";
+import * as MatterBotIMessageHttp from "./matter/bots/imessage/imessageHttp.ts";
 import * as MatterBotSlackHttp from "./matter/bots/slack/matterBotSlackHttp.ts";
 import * as MatterBotStore from "./matter/bots/MatterBotStore.ts";
 import { layerMatterTasks } from "./matter/tasks/matterTasksHttp.ts";
@@ -978,6 +979,7 @@ const layerMakeRoutes = Layer.mergeAll(
       ),
     ),
     MatterBotSlackHttp.layer,
+    MatterBotIMessageHttp.layer,
     layerMatterTasks,
     layerMatterThreadRecap.pipe(Layer.provide(ProjectionStoreV2.layer)),
     MatterDelegationInstructions.layer,
