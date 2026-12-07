@@ -10,6 +10,7 @@ import {
   withMessageSenderNote,
   type CheckpointId,
   type MessageId,
+  type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ContextHandoff,
   type OrchestrationV2ExecutionNode,
@@ -201,6 +202,15 @@ export const findBaselineSourceOrdinal = Effect.fn("findBaselineSourceOrdinal")(
 });
 
 const CUT_TURN_SETTLED = "cut-turn-settled";
+
+/** The modes a run starts in: the thread's, except that an `unattended` run is supervised. */
+const runModesFor = (
+  thread: Pick<OrchestrationV2AppThread, "runtimeMode" | "interactionMode">,
+  run: Pick<OrchestrationV2Run, "unattended">,
+) => ({
+  runtimeMode: run.unattended === true ? ("approval-required" as const) : thread.runtimeMode,
+  interactionMode: thread.interactionMode,
+});
 
 /**
  * The latest cancelled or interrupted turn when no adapter said whether it kept the request. Later
@@ -1071,9 +1081,11 @@ export const layer: Layer.Layer<
       });
       const { isCurrentAttemptInStatus } = runControls;
 
+      // An unattended run is supervised whatever the thread's mode; the next run has its own.
+      const runModes = runModesFor(projection.thread, run);
       const resolvedPolicy = yield* runtimePolicy
         .resolve({
-          thread: projection.thread,
+          thread: { ...projection.thread, ...runModes },
           modelSelection: run.modelSelection,
         })
         .pipe(Effect.result);
@@ -2375,10 +2387,7 @@ export const layer: Layer.Layer<
           : { nativeThreadId: runningProviderThread.nativeThreadRef.nativeId }),
         status: "running",
         startedAt: now,
-        startedModes: {
-          runtimeMode: projection.thread.runtimeMode,
-          interactionMode: projection.thread.interactionMode,
-        },
+        startedModes: runModesFor(projection.thread, run),
       };
       const runningRootNode: OrchestrationV2ExecutionNode = {
         ...rootNode,
@@ -2849,6 +2858,25 @@ export const layer: Layer.Layer<
         },
         modelSelection: run.modelSelection,
         runtimePolicy: resolvedRuntimePolicy,
+        ...(run.unattended === true
+          ? {
+              // Its own message alone: one the user steered in makes the run theirs too.
+              declinesApprovals: () =>
+                projectionStore
+                  .getThreadRecords(run.threadId, ["turnItems"], {
+                    turnItemRunId: run.id,
+                    turnItemTypes: ["user_message"],
+                  })
+                  .pipe(
+                    Effect.map(
+                      ({ turnItems }) =>
+                        turnItems.length === 1 &&
+                        turnItems[0]?.type === "user_message" &&
+                        turnItems[0].messageId === run.userMessageId,
+                    ),
+                  ),
+            }
+          : {}),
       });
     });
 

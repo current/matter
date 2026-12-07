@@ -104,7 +104,11 @@ export function withCreationProvenance(
       } = command;
       return { ...rest, ...provenance };
     }
-    case "message.dispatch":
+    case "message.dispatch": {
+      // Only the host starts a turn with nobody there to answer it.
+      const { unattended: _unattended, ...rest } = command;
+      return { ...rest, ...provenance };
+    }
     case "thread.fork":
     case "thread.merge_back":
     case "delegated_task.request":
@@ -183,6 +187,8 @@ export interface ThreadManagementSendInput {
      */
     readonly hold?: true;
   };
+  /** The host's own turn with nobody to answer: runs supervised, its approvals declined. */
+  readonly unattended?: true;
   readonly createdBy: OrchestrationV2Actor;
   readonly creationSource: OrchestrationV2CreationSource;
 }
@@ -1012,6 +1018,7 @@ const make = Effect.gen(function* () {
       ...(input.refuseWhileRequestPending
         ? { refuseWhileRequestPending: input.refuseWhileRequestPending }
         : {}),
+      ...(input.unattended ? { unattended: true as const } : {}),
       createdBy: input.createdBy,
       creationSource: input.creationSource,
     });

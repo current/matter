@@ -709,24 +709,26 @@ export function botTalkWaitingNamed(
 export function readBotTalkWaiting(ref: ScopedThreadRef): VoiceRelayRequest | null {
   const key = hostWaitKey(ref);
   const held = hostWaits.get(key) ?? null;
-  const refused = botTalkRefusedRequest(refusedFor.get(key) ?? null, readShownIds(ref), held);
+  const refused = refusedStillWaiting(ref);
   return (
     refused ?? botTalkWaitingNamed(botTalkWaiting(botTalkRequests(readBotTalkChat(ref))), held)
   );
 }
 
 /**
- * The request a refusal named, while it still waits: the app shows it, or the host's word of
- * it is held. Null once it was answered, so what else waits is named instead.
+ * The request a refusal named, while it still waits: the app shows it, or the host still says
+ * something waits (a later check that names another does not say this one was answered). Null
+ * once it was seen answered (`resolved`), or nothing waits, so what else waits is named instead.
  */
 export function botTalkRefusedRequest(
   refused: VoiceRelayRequest | null,
   shown: ReadonlyArray<string>,
   held: VoiceRelayRequest | null,
+  resolved: boolean,
 ): VoiceRelayRequest | null {
   const id = refused?.id;
-  if (!refused || !id) return null;
-  return shown.includes(id) || held?.id === id ? refused : null;
+  if (!refused || !id || resolved) return null;
+  return shown.includes(id) || held !== null ? refused : null;
 }
 
 /** Whether this app saw the request answered, in the Talk that follows the bot's host now. */
@@ -736,9 +738,23 @@ export function botTalkSawResolved(ref: ScopedThreadRef, requestId: string | nul
 
 /** The ids of every request the bot's chat waits on you for right now, as far as they loaded. */
 export function readBotTalkWaitingIds(ref: ScopedThreadRef): ReadonlyArray<string> {
-  const held = hostWaits.get(hostWaitKey(ref))?.id;
-  const shown = readShownIds(ref);
-  return held && !shown.includes(held) ? [...shown, held] : shown;
+  const ids = [...readShownIds(ref)];
+  for (const id of [hostWaits.get(hostWaitKey(ref))?.id, refusedStillWaiting(ref)?.id]) {
+    if (id && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+/** `botTalkRefusedRequest` for Talk's chat as it stands. */
+function refusedStillWaiting(ref: ScopedThreadRef): VoiceRelayRequest | null {
+  const key = hostWaitKey(ref);
+  const named = refusedFor.get(key) ?? null;
+  return botTalkRefusedRequest(
+    named,
+    readShownIds(ref),
+    hostWaits.get(key) ?? null,
+    botTalkSawResolved(ref, named?.id ?? null),
+  );
 }
 
 /**

@@ -1120,22 +1120,35 @@ const spokenWords = (text: string) =>
     .split(/[^\p{L}\p{N}']+/u)
     .filter((word) => word.length > 0);
 
-/** Two words or more that run, in order, inside `speaking`: its own sound back through the mic. */
-export function echoesSpeech(text: string, speaking: string): boolean {
-  const words = spokenWords(text);
-  return (
-    words.length >= 2 && ` ${spokenWords(speaking).join(" ")} `.includes(` ${words.join(" ")} `)
-  );
+/**
+ * `text` without the echo of `speaking` (its own sound back through the mic) at its start and
+ * end: a run of two words or more that runs, in order, inside it. Words said over the reply come
+ * after its echo, or before it. Unchanged when it holds no such run.
+ */
+export function withoutEcho(text: string, speaking: string): string {
+  const said = ` ${spokenWords(speaking).join(" ")} `;
+  const tokens = text
+    .trim()
+    .split(/\s+/)
+    .filter((token) => spokenWords(token).length > 0);
+  const heard = (from: number, to: number) =>
+    said.includes(` ${tokens.slice(from, to).flatMap(spokenWords).join(" ")} `);
+  let start = 0;
+  for (let end = 2; end <= tokens.length && heard(0, end); end++) start = end;
+  let stop = tokens.length;
+  for (let from = tokens.length - 2; from >= start && heard(from, tokens.length); from--)
+    stop = from;
+  return start === 0 && stop === tokens.length ? text.trim() : tokens.slice(start, stop).join(" ");
 }
 
 /**
- * Barge-in needs real speech: two words, or one command word like "stop" or "wait". The echo of
- * `speaking` (what is being said aloud right now) interrupts nothing.
+ * Barge-in needs real speech: two words, or one command word like "stop" or "wait", besides the
+ * echo of `speaking` (what is being said aloud right now), which interrupts nothing.
  */
 export function confirmsSpokenInterruption(text: string, speaking = ""): boolean {
-  const words = spokenWords(text);
+  const words = spokenWords(withoutEcho(text, speaking));
   if (words.length < 2) return words.some((word) => COMMAND_WORDS.has(word));
-  return !echoesSpeech(text, speaking);
+  return true;
 }
 
 /** The text being said aloud, for telling its echo from someone speaking over it. */
@@ -2175,19 +2188,24 @@ async function startHandsFree(): Promise<void> {
     onFinalTranscript: (transcript, startedAt, earliestStart) => {
       userSpeaking = false;
       if (!state.handsFreeActive || state.muted) return;
-      const trimmed = transcript.trim();
+      let trimmed = transcript.trim();
       if (replyGuardActive()) {
         if (!confirmsSpokenInterruption(trimmed, echoSource())) {
           releaseReplyHold();
           return;
         }
         bargeInVoiceAssistant();
-      } else if (startedAt < spokenAloudEndedAt && echoesSpeech(trimmed, echoSource())) {
-        // Begun while the reply was spoken, and all of it the reply's words: its echo, whose
-        // text came only after the reply ended.
-        emit({ phase: "listening", statusLabel: null, liveTranscript: "" });
-        void drainBriefingQueue();
-        return;
+        // Only the words said over the reply are sent, not its echo before or after them.
+        trimmed = withoutEcho(trimmed, echoSource());
+      } else if (startedAt < spokenAloudEndedAt && withoutEcho(trimmed, echoSource()) !== trimmed) {
+        // Begun while the reply was spoken, its text come only after the reply ended, and
+        // holding the reply's words: their echo is dropped, the rest sent if still real speech.
+        if (!confirmsSpokenInterruption(trimmed, echoSource())) {
+          emit({ phase: "listening", statusLabel: null, liveTranscript: "" });
+          void drainBriefingQueue();
+          return;
+        }
+        trimmed = withoutEcho(trimmed, echoSource());
       }
       if (!trimmed) {
         emit({ phase: "listening", statusLabel: null });

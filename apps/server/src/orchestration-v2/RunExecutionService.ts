@@ -690,7 +690,16 @@ export interface RunExecutionServiceV2StartRootRunInput {
   readonly message: ProviderAdapter.ProviderAdapterV2TurnMessage;
   readonly modelSelection: ModelSelection;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
+  /**
+   * Set for an `unattended` run: whether it still carries its own message alone. While it does,
+   * an approval its turn raises is declined at once and stored already answered, so no card shows.
+   */
+  readonly declinesApprovals?: () => Effect.Effect<boolean, ProjectionStoreV2Error>;
 }
+
+/** What the agent is told when an approval of an unattended run is declined for it. */
+export const UNATTENDED_APPROVAL_DECLINED =
+  "Nobody is here to approve this step: this turn runs unattended, so it was declined. Carry on without it.";
 
 type RunBaselineInput = Pick<
   RunExecutionServiceV2StartRootRunInput,
@@ -1905,6 +1914,48 @@ export const layer: Layer.Layer<
           idleFlushWake = undefined;
           return wake === undefined ? Effect.void : Fiber.interrupt(wake.fiber);
         });
+        // An unattended run's own approval is answered before it is stored, so it never shows
+        // pending. Where the decline cannot be delivered it is stored as raised, a card as usual.
+        const declineUnattendedApproval = Effect.fnUntraced(function* (
+          event: ProviderAdapter.ProviderAdapterV2Event,
+        ) {
+          if (input.declinesApprovals === undefined || event.type !== "runtime_request.updated")
+            return event;
+          const request = event.runtimeRequest;
+          if (
+            request.status !== "pending" ||
+            request.kind === "user_input" ||
+            request.kind === "auth_refresh" ||
+            request.responseCapability.type !== "live" ||
+            (event.threadId !== undefined && event.threadId !== input.run.threadId) ||
+            !(yield* input.declinesApprovals().pipe(Effect.orElseSucceed(() => false)))
+          )
+            return event;
+          const feedback = request.responseCapability.supportsFeedback
+            ? { feedback: UNATTENDED_APPROVAL_DECLINED }
+            : {};
+          const declined = yield* input.session
+            .respondToRuntimeRequest({ requestId: request.id, decision: "decline", ...feedback })
+            .pipe(Effect.result);
+          if (declined._tag === "Failure") {
+            yield* Effect.logWarning("orchestration V2 could not decline an unattended approval", {
+              runId: input.run.id,
+              requestId: request.id,
+              cause: declined.failure,
+            });
+            return event;
+          }
+          return {
+            ...event,
+            runtimeRequest: {
+              ...request,
+              status: "resolved" as const,
+              resolvedAt: yield* DateTime.now,
+              decision: "decline" as const,
+              ...feedback,
+            },
+          };
+        });
         // Per-tick ingestion avoids adding a span for every idle wake.
         const flushIdleAssistantText = Effect.fnUntraced(function* (wokeAt: number) {
           // A tick means its timer slept until `wokeAt`, but the wall clock can still read up
@@ -1942,10 +1993,12 @@ export const layer: Layer.Layer<
             yield* Ref.set(latestRootProviderTurn, event.providerTurn);
           }
           let storedEventCount = 0;
-          const deliveredEvent = assistantStreaming.filter(
+          const filtered = assistantStreaming.filter(
             event,
             DateTime.toEpochMillis(yield* DateTime.now),
           );
+          const deliveredEvent =
+            filtered === null ? null : yield* declineUnattendedApproval(filtered);
           const startedRootTurn =
             event.type === "provider_turn.updated" &&
             event.providerTurn.runAttemptId === input.attempt.id &&

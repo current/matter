@@ -138,6 +138,7 @@ function asks(
   nodeId: string,
   kind: "command" | "mcp-elicitation" | "user_input" = "command",
   threadId = "matter-bot-scout",
+  declined = false,
 ): OrchestrationV2StoredEvent {
   return {
     sequence,
@@ -153,10 +154,11 @@ function asks(
         providerTurnId: null,
         nativeRequestRef: null,
         kind,
-        status: "pending",
+        ...(declined
+          ? { status: "resolved", decision: "decline", resolvedAt: stamp }
+          : { status: "pending", resolvedAt: null }),
         responseCapability: { type: "live", providerSessionId: "session", supportsFeedback: true },
         createdAt: stamp,
-        resolvedAt: null,
       },
     }),
   };
@@ -235,6 +237,10 @@ it.effect(
         asks(29, "request:forged", "node:forged"),
         asks(25, "request:asked", "node:asked"),
         asks(26, "request:elsewhere", "node:elsewhere", "command", "thread:other"),
+        // Declined by upkeep's own run before it was ever stored pending: journaled only. The
+        // steered run's request declined on its card was the user's answer, not upkeep's.
+        asks(30, "request:upkeep-unseen", "node:upkeep", "command", "matter-bot-scout", true),
+        asks(31, "request:steered-declined", "node:steered", "command", "matter-bot-scout", true),
       ];
       const dispatched: unknown[] = [];
       const journal: string[] = [];
@@ -290,8 +296,9 @@ it.effect(
           feedback: expect.stringContaining("Memory upkeep runs unattended"),
         })),
       );
-      expect(journal).toHaveLength(2);
+      expect(journal).toHaveLength(3);
       expect(journal[0]).toContain("skipped a step that needed approval");
       expect(journal[0]).toContain("upkeep-declined:request:upkeep");
+      expect(journal[2]).toContain("upkeep-declined:request:upkeep-unseen");
     }).pipe(Effect.provide(Layer.provideMerge(Database.layer, Sqlite.layerMemory))),
 );

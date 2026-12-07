@@ -107,10 +107,9 @@ export const make = Effect.gen(function* () {
     );
   });
   /**
-   * Memory upkeep is the host's own turn, with nobody there to approve anything. Its memory
-   * tools need no approval; whatever else it asks approval for is declined here at once and
-   * journaled, so no card comes up. Only ever a decline, so upkeep can do no more for it. A run
-   * the user steered works for the user too: its requests stay theirs to answer.
+   * Upkeep runs `unattended`: its run declines what it asks approval for before it is stored,
+   * journaled here; one still stored pending is declined here. Only ever a decline. A run the
+   * user steered works for them too: its requests stay theirs.
    */
   const declineUpkeepRequest = Effect.fn("MatterBotEventRouter.declineUpkeepRequest")(function* (
     stored: OrchestrationV2StoredEvent,
@@ -118,8 +117,9 @@ export const make = Effect.gen(function* () {
     const { event } = stored;
     if (event.type !== "runtime-request.updated") return;
     const request = event.payload;
+    const pending = request.status === "pending";
     if (
-      request.status !== "pending" ||
+      !(pending || (request.status === "resolved" && request.decision === "decline")) ||
       request.kind === "user_input" ||
       request.kind === "auth_refresh"
     )
@@ -169,18 +169,20 @@ export const make = Effect.gen(function* () {
       own.attachments !== 0
     )
       return;
-    const feedback =
-      request.responseCapability.type === "live" && request.responseCapability.supportsFeedback
-        ? { feedback: UPKEEP_DECLINED }
-        : {};
-    yield* threads.dispatch({
-      type: "runtime-request.respond",
-      commandId: CommandId.make(`matter-bot:upkeep-decline:${request.id}`),
-      threadId,
-      requestId: request.id,
-      decision: "decline",
-      ...feedback,
-    });
+    if (pending) {
+      const feedback =
+        request.responseCapability.type === "live" && request.responseCapability.supportsFeedback
+          ? { feedback: UPKEEP_DECLINED }
+          : {};
+      yield* threads.dispatch({
+        type: "runtime-request.respond",
+        commandId: CommandId.make(`matter-bot:upkeep-decline:${request.id}`),
+        threadId,
+        requestId: request.id,
+        decision: "decline",
+        ...feedback,
+      });
+    }
     yield* memory.appendJournal(
       bot.id,
       DateTime.formatIso(request.createdAt).slice(0, 10),

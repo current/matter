@@ -144,6 +144,24 @@ export function openThreadOnLinkedEnvironment(input: {
   });
 }
 
+/** Calls `onConnected` once this client is connected to `environmentId`; returns a stop. */
+export function whenConnectedTo(environmentId: EnvironmentId, onConnected: () => void): () => void {
+  const atom = environmentPresentations.presentationAtom(environmentId);
+  let done = false;
+  const check = () => {
+    if (done || appAtomRegistry.get(atom)?.connection.phase !== "connected") return;
+    done = true;
+    stop();
+    onConnected();
+  };
+  const stop = appAtomRegistry.subscribe(atom, check);
+  check();
+  return () => {
+    done = true;
+    stop();
+  };
+}
+
 interface LinkedThreadRef {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
