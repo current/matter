@@ -1,3 +1,4 @@
+import { openWaitingComputer } from "../app/bots/openWaitingComputer";
 import { useNavigation } from "@react-navigation/native";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
@@ -45,6 +46,7 @@ export function useMatterThreadHeader(
             title: gt`Next that needs you (${{ count: waiting }})`,
             icon: "bell.badge",
             onPress: () => {
+              if (openWaitingComputer()) return;
               const { next } = readMatterNextAttention(target);
               if (next !== null) selectDetail(matterThreadDetail(next));
             },

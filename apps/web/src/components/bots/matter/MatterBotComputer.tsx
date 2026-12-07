@@ -86,53 +86,27 @@ export function MatterBotComputer({ config, bot }: { config: MatterApiConfig; bo
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div aria-live="polite" className="min-w-0 text-sm">
-          {state?.site
-            ? gt`Sign in needed on ${{ site: state.site }}`
-            : state?.controller === "you"
-              ? gt`You’re in control`
-              : state?.controller === "another-device"
-                ? gt`Another device is in control`
-                : state
-                  ? gt`${{ name: bot.name }} is in control`
-                  : gt`Connecting…`}
+          {state?.controller === "you"
+            ? gt`You’re in control`
+            : state?.controller === "another-device"
+              ? gt`Watching · Another device is in control`
+              : state
+                ? gt`${{ name: bot.name }} is in control`
+                : gt`Connecting…`}
+          {state?.site && (
+            <p className="text-muted-foreground">{gt`Sign in needed on ${{ site: state.site }}`}</p>
+          )}
         </div>
-        {state && (
+        {state && state.controller !== "another-device" && (
           <Button
             size="sm"
-            disabled={pending || state.controller === "another-device"}
+            disabled={pending}
             onClick={() => void change({ take: state?.controller === "bot" })}
           >
             {state.controller === "bot" ? gt`Take control` : gt`Give back`}
           </Button>
         )}
       </div>
-      {state && (state.peers.length > 0 || state.egress) && (
-        <div className="flex items-center gap-3 text-sm">
-          <span>{gt`Route traffic through`}</span>
-          <Select
-            value={state.egress ?? ""}
-            disabled={pending || state.controller === "another-device"}
-            onValueChange={(value) => void change({ egress: value || null })}
-          >
-            <SelectTrigger size="sm" aria-label={gt`Route traffic through`}>
-              <SelectValue>
-                {state.egress
-                  ? (state.peers.find((p) => p.environmentId === state.egress)?.label ??
-                    gt`Unavailable machine`)
-                  : gt`Bot host`}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectPopup>
-              <SelectItem value="">{gt`Bot host`}</SelectItem>
-              {state.peers.map((p) => (
-                <SelectItem key={p.environmentId} value={p.environmentId}>
-                  {p.label}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
-        </div>
-      )}
       {error && (
         <p role="alert" className="text-destructive text-sm">
           {error}
@@ -157,6 +131,39 @@ export function MatterBotComputer({ config, bot }: { config: MatterApiConfig; bo
         <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Connecting…`}>
           <Spinner />
         </div>
+      )}
+      {state && (state.peers.length > 0 || state.egress) && (
+        <details className="text-muted-foreground text-xs">
+          <summary className="w-fit cursor-pointer">
+            {gt`Route traffic through`} ·{" "}
+            {state.peers.find((p) => p.environmentId === state.egress)?.label ??
+              (state.egress ? gt`Unavailable machine` : gt`Bot host`)}
+          </summary>
+          <div className="pt-2">
+            <Select
+              value={state.egress ?? ""}
+              disabled={pending || state.controller === "another-device"}
+              onValueChange={(value) => void change({ egress: value || null })}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Route traffic through`}>
+                <SelectValue>
+                  {state.egress
+                    ? (state.peers.find((p) => p.environmentId === state.egress)?.label ??
+                      gt`Unavailable machine`)
+                    : gt`Bot host`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                <SelectItem value="">{gt`Bot host`}</SelectItem>
+                {state.peers.map((p) => (
+                  <SelectItem key={p.environmentId} value={p.environmentId}>
+                    {p.label}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </div>
+        </details>
       )}
     </div>
   );

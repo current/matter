@@ -1,3 +1,4 @@
+import { openWaitingComputer } from "../bots/openWaitingComputer";
 import type {
   NativeStackHeaderItem,
   NativeStackHeaderItemMenu,
@@ -262,6 +263,7 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
             title: gt`Next That Needs You (${{ count: waiting }})`,
             icon: "bell.badge",
             onPress: () => {
+              if (openWaitingComputer()) return;
               const { next } = readMatterNextAttention(target);
               if (next === null) return;
               // Not the shell's opener: it changes with the drawer's every move, and with it the

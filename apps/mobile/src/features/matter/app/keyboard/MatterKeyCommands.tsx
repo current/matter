@@ -1,3 +1,4 @@
+import { openWaitingComputer } from "../bots/openWaitingComputer";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { StackActions, useNavigationState } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
@@ -148,6 +149,7 @@ export function MatterKeyCommands(props: PropsWithChildren) {
         chrome.toggleSidebar();
         return;
       case "nextAttention": {
+        if (openWaitingComputer()) return;
         const { next, empty } = readMatterNextAttention(scopedRef(chrome.chat));
         if (next === null) {
           showFeedback(empty ? gt`Nothing needs you` : gt`Nothing else needs you`);

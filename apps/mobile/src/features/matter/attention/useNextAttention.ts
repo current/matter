@@ -1,3 +1,4 @@
+import { openWaitingComputer } from "../app/bots/openWaitingComputer";
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
@@ -79,7 +80,10 @@ export function matterThreadDetail(ref: ScopedThreadRef): WorkspaceDetail {
 export function useMatterAttentionWaiting(activeRef: ScopedThreadRef | null): number {
   const keys = useAtomValue(activeRef === null ? noAttentionKeysAtom : matterAttentionKeysAtom);
   const activeKey = matterActiveThreadKey(activeRef);
-  return useMemo(() => keys.filter((key) => key !== activeKey).length, [keys, activeKey]);
+  const computers = useBotSignInCount();
+  return (
+    computers + useMemo(() => keys.filter((key) => key !== activeKey).length, [keys, activeKey])
+  );
 }
 
 /** The queue read at the moment of the jump, so the jump never acts on a stale count. */
@@ -102,6 +106,7 @@ export function MatterNextAttentionCommand(props: {
   const selectDetail = useSelectWorkspaceDetail();
   const { activeRef, showFeedback } = props;
   const handle = useCallback(() => {
+    if (openWaitingComputer()) return;
     const { next, empty } = readMatterNextAttention(activeRef);
     if (next === null) {
       showFeedback({

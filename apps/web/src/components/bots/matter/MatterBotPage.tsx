@@ -111,7 +111,10 @@ export function MatterBotPage({
   const mainShell = useQuietThreadShell(
     hostId && mainThreadId ? { environmentId: hostId, threadId: mainThreadId } : null,
   );
-  const activity = botChatActivity(mainShell, live?.activity ?? bot?.activity ?? "idle");
+  const activity =
+    bot?.signInSite || live?.activity === "needs-you"
+      ? "needs-you"
+      : botChatActivity(mainShell, live?.activity ?? bot?.activity ?? "idle");
   const host = useEnvironment(hostId);
   const modelLabel = useMatterBotModelLabel(hostId, bot);
   const emailOn = useIsAddonEnabled("matter-email");
