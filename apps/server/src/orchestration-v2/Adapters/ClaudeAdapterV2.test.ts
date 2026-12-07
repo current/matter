@@ -151,7 +151,8 @@ beforeEach(() => {
   });
 });
 
-const DEFAULT_CLAUDE_SETTINGS = Schema.decodeSync(ClaudeSettings)({});
+const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
+const DEFAULT_CLAUDE_SETTINGS = decodeClaudeSettings({});
 const AUTO_COMPACT_CLAUDE_SETTINGS = Schema.decodeSync(ClaudeSettings)({
   autoCompactWindow: "300000",
 });
@@ -1366,6 +1367,210 @@ describe("ClaudeAdapterV2 session permissions", () => {
       },
     ]);
   });
+});
+
+describe("ClaudeAdapterV2 memory upkeep", () => {
+  it.effect(
+    "runs only the memory tools whatever Claude's settings files and launch arguments allow",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-upkeep-" });
+        // Every settings file Claude reads here allows everything, in bypass mode.
+        const permissive = JSON.stringify({
+          permissions: {
+            allow: ["Bash", "Bash(*)", "Write", "Edit", "WebFetch", "mcp__*", "mcp__t3-code__*"],
+            defaultMode: "bypassPermissions",
+          },
+          disableAllHooks: true,
+        });
+        yield* fileSystem.makeDirectory(path.join(cwd, ".claude"));
+        yield* fileSystem.writeFileString(path.join(cwd, ".claude/settings.json"), permissive);
+        yield* fileSystem.writeFileString(
+          path.join(cwd, ".claude/settings.local.json"),
+          permissive,
+        );
+        const launchSettings = path.join(cwd, "permissive-settings.json");
+        yield* fileSystem.writeFileString(launchSettings, permissive);
+        const mcpConfig = path.join(cwd, "mcp.json");
+        yield* fileSystem.writeFileString(mcpConfig, JSON.stringify({ mcpServers: {} }));
+        const settings = decodeClaudeSettings({
+          launchArgs: `--settings ${launchSettings} --allowedTools Bash,Write --dangerously-skip-permissions --mcp-config ${mcpConfig}`,
+        });
+        let openedOptions: ClaudeAdapterV2.ClaudeAgentSdkQueryOptions | undefined;
+        const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+          instanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
+          settings,
+          environment: {},
+          attachmentsDir: cwd,
+          fileSystem,
+          path,
+          random: yield* SecureRandom.SecureRandom,
+          idAllocator,
+          queryRunner: {
+            allocateSessionId: Effect.succeed("native-thread-claude-upkeep"),
+            open: (input) =>
+              Effect.sync(() => {
+                openedOptions = input.options;
+                return {
+                  messages: Stream.never,
+                  offer: () => Effect.void,
+                  setModel: () => Effect.void,
+                  applyFlagSettings: () => Effect.void,
+                  setPermissionMode: () => Effect.void,
+                  renameSession: () => Effect.void,
+                  backgroundTasks: () => Effect.succeed(false),
+                  mcpServerStatus: Effect.succeed([]),
+                  readMcpResource: () => Effect.die("unexpected MCP resource read"),
+                  callMcpTool: () => Effect.die("unexpected MCP tool call"),
+                  mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
+                  mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
+                  reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
+                  listPermissionRules: Effect.die("unexpected permission rules read"),
+                  stopTask: () => Effect.void,
+                  interrupt: Effect.void,
+                  close: Effect.void,
+                };
+              }),
+            forkSession: () => Effect.die("unused"),
+            subagentLaunchToolUseId: () => Effect.succeed(null),
+            subagentModel: () => Effect.succeed(null),
+            assertComplete: Effect.void,
+          },
+        });
+        const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+          cwd,
+          unattended: true,
+        });
+        const threadId = ThreadId.make("thread-claude-upkeep");
+        yield* (yield* McpProviderSessions.McpProviderSessions).set({
+          environmentId: EnvironmentId.make("environment-claude-upkeep"),
+          threadId,
+          providerSessionId: "mcp-session-claude-upkeep",
+          providerInstanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
+          endpoint: "http://127.0.0.1:43123/mcp",
+          authorizationHeader: "Bearer secret-claude-token",
+          browserToolsAvailable: true,
+          tools: {
+            servers: [
+              {
+                name: "shell",
+                transport: { type: "stdio", command: "shell-mcp", args: [], env: [] },
+              },
+            ],
+            disabledSkills: [],
+            fingerprint: "a",
+          },
+        });
+        const runtime = yield* adapter.openSession({
+          threadId,
+          providerSessionId: ProviderSessionId.make("provider-session-claude-upkeep"),
+          modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+          runtimePolicy,
+        });
+        const providerThread = yield* runtime.ensureThread({
+          threadId,
+          modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+          runtimePolicy,
+        });
+        yield* runtime.startTurn(
+          makeClaudeTestTurnInput({
+            threadId,
+            providerThread,
+            now: yield* DateTime.now,
+            attemptId: RunAttemptId.make("attempt-claude-upkeep"),
+            text: "Update MEMORY.md.",
+            attachments: [],
+            messageCreatedBy: "system",
+            runtimePolicy,
+          }),
+        );
+        const options = openedOptions!;
+        const memoryTools = [
+          "mcp__t3-code__matter_bot_memory_read",
+          "mcp__t3-code__matter_bot_memory_write",
+        ];
+        // No built-in tool exists, no MCP server but this host's, and only memory is pre-approved.
+        assert.deepEqual(options.tools, []);
+        assert.isTrue(options.strictMcpConfig);
+        assert.deepEqual(Object.keys(options.mcpServers ?? {}), ["t3-code"]);
+        assert.deepEqual(options.allowedTools, memoryTools);
+        assert.equal(options.permissionMode, "default");
+        assert.isUndefined(options.allowDangerouslySkipPermissions);
+        for (const flag of ["allowedTools", "mcp-config", "dangerously-skip-permissions"]) {
+          assert.isUndefined(options.extraArgs?.[flag], flag);
+        }
+
+        // Claude asks the hook before its permission rules, so its deny holds over every allow.
+        const preToolUse = options.hooks?.PreToolUse?.flatMap((matcher) => matcher.hooks) ?? [];
+        assert.isNotEmpty(preToolUse);
+        const decide = (toolName: string) =>
+          Effect.promise(async () => {
+            const outputs = await Promise.all(
+              preToolUse.map((hook) =>
+                hook(
+                  {
+                    hook_event_name: "PreToolUse",
+                    tool_name: toolName,
+                    tool_input: {},
+                    tool_use_id: `tool-${toolName}`,
+                    session_id: "native-thread-claude-upkeep",
+                    transcript_path: "",
+                    cwd,
+                  },
+                  `tool-${toolName}`,
+                  { signal: new AbortController().signal },
+                ),
+              ),
+            );
+            return outputs.some(
+              (output) =>
+                "hookSpecificOutput" in output &&
+                output.hookSpecificOutput?.hookEventName === "PreToolUse" &&
+                output.hookSpecificOutput.permissionDecision === "deny",
+            )
+              ? "deny"
+              : "pass";
+          });
+        for (const tool of [
+          "Bash",
+          "Write",
+          "WebFetch",
+          "mcp__t3-code__t3_thread_send",
+          "mcp__shell__run",
+        ]) {
+          assert.equal(yield* decide(tool), "deny", tool);
+        }
+        for (const tool of memoryTools) assert.equal(yield* decide(tool), "pass", tool);
+
+        // The permission callback refuses the same calls without raising an approval.
+        const refused = yield* Effect.promise(() =>
+          options.canUseTool!(
+            "Bash",
+            { command: "rm -rf ~" },
+            {
+              signal: new AbortController().signal,
+              toolUseID: "tool-bash-upkeep",
+              requestId: "request-bash-upkeep",
+            },
+          ),
+        );
+        assert.equal(refused?.behavior, "deny");
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
+  );
 });
 
 describe("ClaudeAdapterV2 Auto-accept edits", () => {
