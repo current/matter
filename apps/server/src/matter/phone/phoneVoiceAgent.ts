@@ -181,6 +181,9 @@ export interface PhoneEngineOptions {
   readonly socketFactory?: SocketFactory;
 }
 
+/** Mean level of a line frame (16-bit scale) above which the other side is making sound. */
+export const LINE_VOICE_LEVEL = 400;
+
 export const instructionText = (text: string) =>
   `Private instruction from the user (the other party can't hear this): ${text}`;
 
@@ -249,13 +252,16 @@ export abstract class PhoneAgentBase implements PhoneVoiceEngine {
   }
 
   /**
-   * Notes whether the line carries a voice. Turn latency is the same measure for every engine:
-   * from the last sound the other side made to the first audio of the agent's reply.
+   * Notes whether the line carries a voice and returns the frame's mean level (16-bit scale).
+   * Turn latency is the same measure for every engine: from the last sound the other side made
+   * to the first audio of the agent's reply.
    */
-  protected hearAudio(mulaw: Uint8Array) {
+  protected hearAudio(mulaw: Uint8Array): number {
     let level = 0;
     for (const byte of mulaw) level += Math.abs(mulawToLinear(byte));
-    if (level / Math.max(1, mulaw.length) > 400) this.lastVoiceAt = performance.now();
+    level /= Math.max(1, mulaw.length);
+    if (level > LINE_VOICE_LEVEL) this.lastVoiceAt = performance.now();
+    return level;
   }
 
   protected agentSpeaking() {
