@@ -196,23 +196,21 @@ function VoiceChatOrb(props: {
     presence === "starting" ||
     view.muted ||
     (view.mode === "ptt" && view.state === "listening");
-  // A briefing read out while the bot waits on you is speech too: the orb cuts it off, not the session.
-  const speaking =
-    view.state === "speaking" || state.speaking || state.approvalBriefing?.stage === "reading";
-  const orbAction = speaking
-    ? {
-        label: gt({ context: "verb, stops the spoken reply" })`Interrupt`,
-        run: bargeInVoiceAssistant,
-      }
-    : state.muted
-      ? { label: gt({ context: "verb, microphone" })`Unmute`, run: toggleVoiceAssistantMute }
-      : state.handsFreeActive
-        ? { label: gt`Pause listening`, run: toggleVoiceAssistantHandsFree }
-        : { label: gt`Resume listening`, run: toggleVoiceAssistantHandsFree };
+  const orbAction =
+    view.state === "speaking" || state.speaking
+      ? {
+          label: gt({ context: "verb, stops the spoken reply" })`Interrupt`,
+          run: bargeInVoiceAssistant,
+        }
+      : state.muted
+        ? { label: gt({ context: "verb, microphone" })`Unmute`, run: toggleVoiceAssistantMute }
+        : state.handsFreeActive
+          ? { label: gt`Pause listening`, run: toggleVoiceAssistantHandsFree }
+          : { label: gt`Resume listening`, run: toggleVoiceAssistantHandsFree };
   const leaving = props.leaving;
   const [root, setRoot] = useState<HTMLElement | null>(null);
   // Scrolled away from the chat's end, the orb steps out of the turns' way: it docks, small, into
-  // its line, on a strip the chat ends above. Its room stays, so nothing you read moves.
+  // its line, which lays no band over the chat. Its room stays, so nothing you read moves.
   const docked = useChatRunsUnderOrb(props.inFlow && !leaving ? root : null);
   const orb = (size: number) => (
     <button
@@ -258,11 +256,7 @@ function VoiceChatOrb(props: {
         {/* A fixed room under the orb for the label or the line a state adds, so neither moves it. */}
         <div
           data-voice-orb-line
-          className={cn(
-            "relative flex h-11 w-full shrink-0 items-center justify-center gap-2",
-            docked &&
-              "bg-background before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-linear-to-t before:from-background before:to-transparent",
-          )}
+          className="relative flex h-11 w-full shrink-0 items-center justify-center gap-2"
         >
           {docked ? orb(DOCKED_ORB_SIZE) : null}
           {exception && !leaving ? (
@@ -282,6 +276,8 @@ function VoiceChatOrb(props: {
             aria-live="polite"
             className={cn(
               "text-center text-xs text-muted-foreground",
+              // Docked over the chat, the words sit on a capsule like the Scroll to end one.
+              docked && "rounded-full border border-border bg-popover px-3 py-1 shadow-sm",
               (!showLabel || exception) && "sr-only",
             )}
           >

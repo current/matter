@@ -1,7 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { useEffect, useState } from "react";
 
 import { voiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
 import {
@@ -17,6 +16,7 @@ import {
   openVoiceMicSettings,
   relayNoticeText,
   retryVoiceSession,
+  talkWaitLine,
   toggleVoiceAssistantHandsFree,
   useVoiceAssistantState,
   type VoiceAssistantStoreState,
@@ -81,48 +81,6 @@ export function useVoiceRelayLabel(view: VoiceSessionView, label: string): strin
 }
 
 /**
- * Where an approval stands in a bot's Talk: being read out, read out in full (so "approve" or
- * "deny" answers it), or left to its card in the chat. Tied to the request itself: one answered
- * on its card stops counting at once, before the next request is read.
- */
-export function talkApprovalStage(
-  state: Pick<VoiceAssistantStoreState, "approvalBriefing" | "pendingBriefingCount">,
-  pendingRequestIds: ReadonlyArray<string>,
-): "reading" | "ready" | "chat" | null {
-  const briefing = state.approvalBriefing;
-  if (briefing && pendingRequestIds.includes(briefing.requestId)) return briefing.stage;
-  // Nothing left to answer: a request just answered never points to the chat on its way out.
-  if (pendingRequestIds.length === 0) return null;
-  // One still waiting its turn to be read out is about to be, so it doesn't point there either.
-  return state.pendingBriefingCount > 0 ? "reading" : "chat";
-}
-
-/** A new request's briefing is queued a moment after the request shows up in the chat. */
-const BRIEFING_DUE_MS = 1500;
-
-/**
- * True for a moment after `requestId` first shows up while the orb is on screen: its briefing is
- * about to be queued, so the line doesn't send you to the chat and then start reading after all.
- * A request that already waited when the orb appeared gets no briefing, so it is never due.
- */
-function useBriefingDue(requestId: string | null): boolean {
-  const [seen, setSeen] = useState(requestId);
-  // The request whose briefing is due; a newer request starts the moment over.
-  const [due, setDue] = useState<string | null>(null);
-  if (requestId !== seen) {
-    setSeen(requestId);
-    setDue(requestId);
-  }
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer ends the moment a briefing may still be queued in
-  useEffect(() => {
-    if (due === null) return;
-    const timer = setTimeout(() => setDue(null), BRIEFING_DUE_MS);
-    return () => clearTimeout(timer);
-  }, [due]);
-  return due !== null;
-}
-
-/**
  * What a state needs from you, if anything: a stopped session, a blocked mic, a launch you can
  * still cancel, paused listening, or an approval in another chat. In the chat that asks, its
  * timeline card answers.
@@ -135,11 +93,6 @@ export function useVoiceException(
   const state = useVoiceAssistantState();
   const requests = useVoiceScopedRequests(state);
   const presence = voicePresence(state, view);
-  const announce = useIslandSettings().voiceAssistant;
-  const approvalIds = requests?.approvals.map((approval) => approval.requestId) ?? [];
-  const briefingDue = useBriefingDue(
-    announce.proactiveBriefings && announce.announceApprovals ? (approvalIds[0] ?? null) : null,
-  );
   if (state.voiceInputMissing) {
     return {
       tone: "warning",
@@ -157,48 +110,12 @@ export function useVoiceException(
     id: "show-request",
     label: gt({ context: "verb, scrolls the chat to the card that waits on the user" })`Show`,
   } as const;
-  const stage = talk ? talkApprovalStage(state, approvalIds) : null;
-  // With listening paused, "approve" is not heard: the card answers, and Show leads to it.
-  const unheard = state.muted || state.paused;
-  const approvalStage =
-    stage === "chat" && briefingDue ? "reading" : stage === "ready" && unheard ? "chat" : stage;
-  // One instruction at a time: nothing to say while the request is read, then how to answer it.
-  if (talk && approvalStage === "reading") {
-    return {
-      tone: "warning",
-      text: gt({
-        context: "Voice Mode status, an approval request is being read aloud",
-      })`Reading approval…`,
-      action: null,
-    };
-  }
-  if (talk && approvalStage === "ready") {
-    return {
-      tone: "warning",
-      text: gt({ context: "a bot waits on an approval; the value is its name" })`${{
-        name: talk.name,
-      }} needs your approval. Say approve or deny.`,
-      action: null,
-    };
-  }
-  if (talk && approvalStage === "chat") {
-    // Not read out in full, so it can't be answered aloud: its card answers it.
-    return {
-      tone: "warning",
-      text: gt({ context: "a bot waits on an approval; the value is its name" })`${{
-        name: talk.name,
-      }} needs your approval. Approve or decline it in the chat.`,
-      action: showCard,
-    };
+  // A request is decided on its card, never by voice: the line says so, and Show leads there.
+  if (talk && (state.relayStatus === "approval" || (requests?.approvals.length ?? 0) > 0)) {
+    return { tone: "warning", text: talkWaitLine("approval", talk.name), action: showCard };
   }
   if (talk && (state.relayStatus === "question" || (requests?.userInputs.length ?? 0) > 0)) {
-    return {
-      tone: "warning",
-      text: gt({ context: "a bot asked the user a question; the value is its name" })`${{
-        name: talk.name,
-      }} asked you something. Answer on its card.`,
-      action: showCard,
-    };
+    return { tone: "warning", text: talkWaitLine("question", talk.name), action: showCard };
   }
   if (talk && state.relayNotice) {
     return {
