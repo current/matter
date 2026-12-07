@@ -1756,7 +1756,7 @@ function codexStdioMcpServerNames(mcpServers: unknown): ReadonlyArray<string> {
     .map(([name]) => name);
 }
 
-function codexThreadRuntimeParams(input: {
+export function codexThreadRuntimeParams(input: {
   readonly threadId: ThreadId | null;
   readonly mcpSession: McpProviderSession.McpProviderSessionConfig | undefined;
   readonly stdioMcpServers?: ReadonlyArray<string>;
@@ -1830,6 +1830,26 @@ function codexThreadRuntimeParams(input: {
   };
 }
 
+/**
+ * Per-tool rules (a Matter Bot's connections): off tools are disabled, allowed ones approved, and
+ * every other tool, named or not, prompts through an MCP elicitation, which becomes the card.
+ */
+function codexToolModeConfig(
+  toolModes: ResolvedMcpServer["toolModes"],
+): Record<string, Schema.Json> {
+  if (toolModes === undefined) return {};
+  const entries = Object.entries(toolModes);
+  return {
+    default_tools_approval_mode: "prompt",
+    disabled_tools: entries.flatMap(([tool, mode]) => (mode === "off" ? [tool] : [])),
+    tools: Object.fromEntries(
+      entries.flatMap(([tool, mode]) =>
+        mode === "off" ? [] : [[tool, { approval_mode: mode === "allow" ? "approve" : "prompt" }]],
+      ),
+    ),
+  };
+}
+
 /** The user's MCP servers as `mcp_servers.<name>` keys, which leave other servers alone. */
 function codexUserMcpServers(
   servers: ReadonlyArray<ResolvedMcpServer>,
@@ -1842,8 +1862,10 @@ function codexUserMcpServers(
             command: server.transport.command,
             args: [...server.transport.args],
             env: mcpServerVariableRecord(server.transport.env),
+            ...codexToolModeConfig(server.toolModes),
           }
         : {
+            ...codexToolModeConfig(server.toolModes),
             url: server.transport.url,
             http_headers: mcpServerVariableRecord(server.transport.headers),
             ...(server.transport.oauth === undefined

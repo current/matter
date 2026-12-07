@@ -21,6 +21,7 @@ import { Switch } from "../../ui/switch";
 import { Textarea } from "../../ui/textarea";
 import { toastManager } from "../../ui/toast";
 import { MatterBotAvatarPicker } from "./MatterBotAvatarPicker";
+import { MatterBotConnections } from "./MatterBotConnections";
 import { MatterBotModelField } from "./MatterBotModelField";
 import { MatterBotVoiceField } from "./MatterBotVoiceField";
 import { bumpMatterBots, matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
@@ -244,6 +245,8 @@ export function MatterBotSettings({
               />
             ))}
           </SettingsSection>
+
+          <MatterBotConnections config={config} bot={bot} />
 
           <SettingsSection title={gt`Limits`}>
             <SettingsRow

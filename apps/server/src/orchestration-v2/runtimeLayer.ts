@@ -3,6 +3,7 @@ import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
 import * as MatterBotService from "../matter/bots/MatterBotService.ts";
 import * as MatterRoutineEvents from "../matter/bots/MatterRoutineEvents.ts";
 import * as MatterBotEmail from "../matter/bots/email/MatterBotEmailService.ts";
+import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
 import * as MatterBotAddons from "../bots/AddonConfigService.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
@@ -167,6 +168,7 @@ const layerProviderSessionManagerProvided = ProviderSessionManager.layer.pipe(
       layerProviderEventIngestorProvided,
       ProjectionStore.layer,
       ProviderInstallationGate.layer,
+      MatterBotConnections.layer,
     ),
   ),
 );

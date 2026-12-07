@@ -70,6 +70,9 @@ import * as MatterBotsHttp from "./matter/bots/matterBotsHttp.ts";
 import * as MatterBotEmailHttp from "./matter/bots/email/matterBotEmailHttp.ts";
 import * as MatterPhoneHttp from "./matter/phone/phoneHttp.ts";
 import * as PhoneCallService from "./matter/phone/PhoneCallService.ts";
+import * as MatterBotConnectionsHttp from "./matter/bots/connections/matterBotConnectionsHttp.ts";
+import * as MatterBotConnections from "./matter/bots/connections/MatterBotConnections.ts";
+import * as AddonConfig from "./bots/AddonConfigService.ts";
 import * as MatterBotStore from "./matter/bots/MatterBotStore.ts";
 import { layerMatterTasks } from "./matter/tasks/matterTasksHttp.ts";
 import { layerMatterThreadRecap } from "./matter/threadRecap/matterThreadRecapHttp.ts";
@@ -963,6 +966,16 @@ const layerMakeRoutes = Layer.mergeAll(
     MatterBotsHttp.layer,
     MatterBotEmailHttp.layer,
     MatterPhoneHttp.layer.pipe(Layer.provide(PhoneCallService.layerLive)),
+    MatterBotConnectionsHttp.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          MatterBotStore.layer,
+          MatterBotConnections.layer,
+          AddonConfig.layer,
+          ProjectionStoreV2.layer,
+        ),
+      ),
+    ),
     layerMatterTasks,
     layerMatterThreadRecap.pipe(Layer.provide(ProjectionStoreV2.layer)),
     MatterDelegationInstructions.layer,
