@@ -13,6 +13,7 @@ import { ADDON_STATUS_LABELS, addonPresentation } from "./addonRegistry";
 import { ClaudeCloudAddonSettings } from "./ClaudeCloudAddonSettings";
 import { DevinBotAddonSettings } from "./DevinBotAddonSettings";
 import { BotEmailAddonSettings } from "./BotEmailAddonSettings";
+import { BotSlackAddonSettings } from "./BotSlackAddonSettings";
 import { GrokBotAddonSettings } from "./GrokBotAddonSettings";
 import { PhoneAddonSettings } from "./PhoneAddonSettings";
 import { useAddonRegistry } from "./useAddonRegistry";
@@ -124,6 +125,8 @@ function AddonRow({
     <BotEmailAddonSettings canWrite={canWrite} />
   ) : manifest.id === "matter-phone" ? (
     <PhoneAddonSettings canWrite={canWrite} />
+  ) : manifest.id === "matter-slack" ? (
+    <BotSlackAddonSettings canWrite={canWrite} />
   ) : null;
   const statusDetail =
     state.enabled && manifest.id !== "grok-bot" && manifest.id !== "devin-bot"

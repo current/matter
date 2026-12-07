@@ -102,6 +102,8 @@ import * as MatterBotsHandlers from "./toolkits/matterBots/handlers.ts";
 import { MatterBotsToolkit } from "./toolkits/matterBots/tools.ts";
 import * as MatterBotEmailHandlers from "./toolkits/matterBotEmail/handlers.ts";
 import { MatterBotEmailToolkit } from "./toolkits/matterBotEmail/tools.ts";
+import * as MatterBotSlackHandlers from "./toolkits/matterBotSlack/handlers.ts";
+import { MatterBotSlackToolkit } from "./toolkits/matterBotSlack/tools.ts";
 import { GrokBotToolkit } from "./toolkits/grokBot/tools.ts";
 import * as GrokBotHandlers from "./toolkits/grokBot/handlers.ts";
 import { MatterPhoneToolkit } from "./toolkits/matterPhone/tools.ts";
@@ -2074,6 +2076,17 @@ export const layer = layerMcpTransport(
     toolkitRegistration(MatterPhoneToolkit, MatterPhoneHandlers.layer).pipe(
       Layer.provide(McpServer.visibility(MatterPhoneHandlers.toolVisible).layer),
       Layer.provide(PhoneCallService.layerLive),
+    ),
+    // Bot Slack tools: listed only while matter-bots and matter-slack are both on.
+    toolkitRegistration(MatterBotSlackToolkit, MatterBotSlackHandlers.layer).pipe(
+      Layer.provide(
+        McpServer.visibility(
+          Effect.gen(function* () {
+            return MatterBotSlackHandlers.toolVisible(yield* AddonConfigService.AddonConfigService);
+          }),
+        ).layer,
+      ),
+      Layer.provide(AddonConfigService.layer),
     ),
   ).pipe(Layer.provide(ToolFailures.layer)),
 );

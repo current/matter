@@ -3,6 +3,7 @@ import {
   BotIcon,
   CloudIcon,
   MailIcon,
+  MessageSquareIcon,
   MicIcon,
   PaletteIcon,
   PhoneIcon,
@@ -37,6 +38,14 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
       "Give Matter Bots their own AgentMail inbox: mail arrives in the bot's chat, and nothing is sent without your approval.",
     ),
     Icon: MailIcon,
+    statusLabels: { connected: msg("On") },
+  },
+  "matter-slack": {
+    title: msg("Bot Slack"),
+    description: msg(
+      "Talk to Matter Bots from Slack: mention the Slack app in a channel or DM it, and the bot answers in the thread or the DM.",
+    ),
+    Icon: MessageSquareIcon,
     statusLabels: { connected: msg("On") },
   },
   "devin-bot": {

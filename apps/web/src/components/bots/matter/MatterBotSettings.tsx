@@ -24,6 +24,7 @@ import { MatterBotAvatarPicker } from "./MatterBotAvatarPicker";
 import { MatterBotConnections } from "./MatterBotConnections";
 import { MatterBotModelField } from "./MatterBotModelField";
 import { MatterBotVoiceField } from "./MatterBotVoiceField";
+import { MatterBotSlackSection } from "./MatterBotSlackSection";
 import { bumpMatterBots, matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
 
 const GRANTS: ReadonlyArray<{
@@ -64,6 +65,11 @@ const GRANTS: ReadonlyArray<{
     description: msg`Call businesses for you. You approve each call before it dials.`,
     addon: "matter-phone",
   },
+  {
+    key: "slack",
+    title: msg({ context: "bot permission" })`Post in Slack`,
+    description: msg`Post in Slack on its own. You approve every message first. Replies to Slack messages need no approval.`,
+  },
 ];
 
 /** Persona, model, permissions and limits. Every change saves as it is made, like Settings. */
@@ -82,6 +88,7 @@ export function MatterBotSettings({
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const emailOn = useIsAddonEnabled("matter-email");
+  const slackOn = useIsAddonEnabled("matter-slack");
   const host = useEnvironment(environmentId);
   const project = useProjects().find(
     (entry) => entry.environmentId === environmentId && entry.id === bot.projectId,
@@ -226,7 +233,9 @@ export function MatterBotSettings({
           <SettingsSection title={gt`Permissions`}>
             {GRANTS.filter(
               (grant) =>
-                (grant.key !== "email" || emailOn) && (grant.addon !== "matter-phone" || phoneOn),
+                (grant.key !== "email" || emailOn) &&
+                (grant.addon !== "matter-phone" || phoneOn) &&
+                (grant.key !== "slack" || slackOn),
             ).map((grant) => (
               <SettingsRow
                 key={grant.key}
@@ -247,6 +256,7 @@ export function MatterBotSettings({
           </SettingsSection>
 
           <MatterBotConnections config={config} bot={bot} />
+          {slackOn ? <MatterBotSlackSection config={config} bot={bot} /> : null}
 
           <SettingsSection title={gt`Limits`}>
             <SettingsRow
