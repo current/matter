@@ -10,6 +10,7 @@ import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 export type KnownAddonId =
   | "matter-bots"
   | "matter-email"
+  | "matter-slack"
   | "grok-bot"
   | "devin-bot"
   | "voice-assistant"
@@ -208,6 +209,25 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
       skipLabel: "Skip",
     },
     settingsRoute: "/settings/addons#addon-matter-email",
+    contributions: ["settings", "routes", "agent-tools", "background-service", "network"],
+    experimental: false,
+  },
+  {
+    id: "matter-slack",
+    displayName: "Bot Slack",
+    description:
+      "Talk to Matter Bots from Slack: mention the Slack app in a channel or DM it, and the bot answers in the thread or the DM.",
+    icon: "message-square",
+    category: "bots",
+    platformRequirements: { surfaces: ["desktop", "web", "mobile"] },
+    dependencies: ["matter-bots"],
+    defaultEnabled: false,
+    onboarding: {
+      prompt: "Talk to your Matter Bots from Slack?",
+      enableLabel: "Enable Bot Slack",
+      skipLabel: "Skip",
+    },
+    settingsRoute: "/settings/addons#addon-matter-slack",
     contributions: ["settings", "routes", "agent-tools", "background-service", "network"],
     experimental: false,
   },

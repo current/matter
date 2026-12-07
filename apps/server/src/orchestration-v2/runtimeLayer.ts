@@ -4,6 +4,7 @@ import * as MatterBotService from "../matter/bots/MatterBotService.ts";
 import * as MatterRoutineEvents from "../matter/bots/MatterRoutineEvents.ts";
 import * as MatterBotEmail from "../matter/bots/email/MatterBotEmailService.ts";
 import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
+import * as MatterBotSlack from "../matter/bots/slack/MatterBotSlackService.ts";
 import * as MatterBotAddons from "../bots/AddonConfigService.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
@@ -394,6 +395,18 @@ const layerNativeBotEmail = MatterBotEmail.layer.pipe(
     ),
   ),
 );
+// One instance, so one Socket Mode link runs; HTTP routes and agent tools share it.
+const layerNativeBotSlack = MatterBotSlack.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      layerNativeBots,
+      MatterBotStore.layer,
+      MatterBotAddons.layer,
+      layerThreadManagementProvided,
+      layerEventSink,
+    ),
+  ),
+);
 const layerThreadWorkspaceServiceProvided = ThreadWorkspaceService.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
@@ -484,6 +497,7 @@ export const layer = Layer.mergeAll(
 export const layerProduction = Layer.mergeAll(
   layerNativeBots,
   layerNativeBotEmail,
+  layerNativeBotSlack,
   layerEventSink,
   WorktreeBranchSync.layer.pipe(
     Layer.provide(Layer.merge(layerThreadManagementProvided, ProjectionStore.layer)),

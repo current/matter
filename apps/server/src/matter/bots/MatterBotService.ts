@@ -158,7 +158,7 @@ const make = Effect.gen(function* () {
   const message = Effect.fn("MatterBotService.message")(function* (
     id: string,
     text: string,
-    from: "user" | "upkeep" | "email" | { threadId: ThreadId; label: string },
+    from: "user" | "upkeep" | "email" | "slack" | { threadId: ThreadId; label: string },
     nonce?: string,
   ) {
     const bot = yield* get(id);
@@ -166,7 +166,7 @@ const make = Effect.gen(function* () {
     const threadId = yield* ensureMainThread(id);
     const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
     if (!shell) return yield* new MatterBotError({ reason: "not_found" });
-    const commandId = CommandId.make(`matter-bot:${id}:${nonce ?? (yield* randomUuidV4)}`);
+    const commandId = botCommandId(id, nonce ?? (yield* randomUuidV4));
     const sent = yield* threads
       .sendToThread({
         threadId,
@@ -176,10 +176,14 @@ const make = Effect.gen(function* () {
         messageId: MessageId.make(commandId),
         text: typeof from === "object" ? `From ${from.label}\n\n${text}` : text,
         attachments: [],
-        // Upkeep and incoming mail wait for a running turn instead of steering it.
-        mode: from === "upkeep" || from === "email" ? "queue" : "auto",
+        // Upkeep, incoming mail and Slack wait for a running turn instead of steering it.
+        mode: from === "upkeep" || from === "email" || from === "slack" ? "queue" : "auto",
         createdBy:
-          from === "user" ? "user" : from === "upkeep" || from === "email" ? "system" : "agent",
+          from === "user"
+            ? "user"
+            : from === "upkeep" || from === "email" || from === "slack"
+              ? "system"
+              : "agent",
         creationSource: from === "user" ? "server" : "mcp",
         ...(typeof from === "object" ? { senderThreadId: from.threadId } : {}),
       })
@@ -203,6 +207,9 @@ const make = Effect.gen(function* () {
     requireEnabled,
   };
 });
+/** The command and message id of a message to a bot; its run's userMessageId names it. */
+export const botCommandId = (id: string, nonce: string) =>
+  CommandId.make(`matter-bot:${id}:${nonce}`);
 export class MatterBotService extends Context.Service<
   MatterBotService,
   Effect.Success<typeof make>

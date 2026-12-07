@@ -21,7 +21,9 @@ export const check = Effect.gen(function* () {
           ? "email"
           : target.startsWith("phone_call_")
             ? "phoneCalls"
-            : null;
+            : target.startsWith("matter_bot_slack_")
+              ? "slack"
+              : null;
     if (!grant || method !== "tools/call") return true;
     const thread = Option.getOrUndefined(
       yield* Effect.serviceOption(Invocation.McpInvocationContext),
