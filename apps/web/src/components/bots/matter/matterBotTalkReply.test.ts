@@ -58,6 +58,40 @@ describe("matterBotTalkVoice", () => {
   });
 });
 
+describe("botTalkReply with run ids", () => {
+  const baseline = { position: 1, runId: "run-1", busy: true };
+  const own = (position: number, text: string, runId = "run-2") =>
+    answer(position, text, { runId });
+  const sent = item(2, { type: "user_message", text: "status?", runId: "run-2" });
+
+  it("waits while its own run is queued behind another", () => {
+    const busy = shell({ runId: "run-1", active: true });
+    expect(botTalkReply([sent, answer(3, "older run", { runId: "run-1" })], busy, baseline)).toBe(
+      undefined,
+    );
+  });
+
+  it("speaks its own run's answer even when a routine has started since", () => {
+    const routine = shell({ runId: "run-3", active: true });
+    const items = [
+      sent,
+      own(3, "All green."),
+      item(4, { type: "user_message", text: "routine", runId: "run-3" }),
+      answer(5, "Routine report", { runId: "run-3" }),
+    ];
+    expect(botTalkReply(items, routine, baseline)).toBe("All green.");
+  });
+
+  it("waits while its own run is the active one", () => {
+    expect(
+      botTalkReply([sent, own(3, "Looking")], shell({ runId: "run-2", active: true }), baseline),
+    ).toBeUndefined();
+    expect(botTalkReply([sent, own(3, "Done.")], shell({ runId: "run-2" }), baseline)).toBe(
+      "Done.",
+    );
+  });
+});
+
 describe("botTalkReply", () => {
   const before = [said(0, "earlier"), answer(1, "earlier answer")];
   const baseline = botTalkBaseline(before, shell({ runId: "run-1" }));
