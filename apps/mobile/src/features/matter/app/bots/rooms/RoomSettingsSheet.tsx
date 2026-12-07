@@ -1,0 +1,199 @@
+import { usePreventRemove } from "@react-navigation/native";
+import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import type { EnvironmentId, MatterBotRoom } from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+
+import * as Dialog from "../../../../../components/ui/Dialog";
+import { useStableCallback } from "../../../../../lib/useStableCallback";
+import { matterBotRoomsActions } from "../../api/matterBotRooms";
+import { useMatterBots } from "../../api/matterBots";
+import {
+  useMatterNavigation,
+  useMatterRoute,
+  type MatterRootParamList,
+} from "../../navigation/matterRoutes";
+import { errorHaptic, successHaptic } from "../../ui/haptics";
+import { MEmptyState } from "../../ui/MEmptyState";
+import { MRow, MSection } from "../../ui/MList";
+import { MGroupedScreen } from "../../ui/MScreen";
+import { MatterColors, useMatterTintFill } from "../../ui/tokens";
+import { describeBotError } from "../botErrors";
+import { useBotRequest } from "../useBotRequest";
+import { RoomFields, roomDraftReady, type RoomDraft } from "./RoomFields";
+
+/** Rename a room, change who's in it and its limits, or archive it. */
+export function RoomSettingsSheet() {
+  const gt = useGT();
+  const { params } = useMatterRoute<MatterRootParamList, "BotRoomSettings">();
+  const environmentId = params.environmentId as EnvironmentId;
+  const room = useBotRequest(
+    () => matterBotRoomsActions.detail(environmentId, params.roomId).then((detail) => detail.room),
+    true,
+    `${params.environmentId}:${params.roomId}`,
+  );
+  if (room.value === null) {
+    return (
+      <MGroupedScreen>
+        {room.error !== null ? (
+          <MEmptyState
+            symbol="exclamationmark.triangle"
+            title={gt`Couldn’t Load the Room`}
+            description={describeBotError(room.error, gt)}
+          />
+        ) : (
+          <View style={styles.loading}>
+            <ActivityIndicator color={MatterColors.secondaryLabel} />
+          </View>
+        )}
+      </MGroupedScreen>
+    );
+  }
+  return <RoomSettingsForm environmentId={environmentId} room={room.value} />;
+}
+
+function RoomSettingsForm(props: {
+  readonly environmentId: EnvironmentId;
+  readonly room: MatterBotRoom;
+}) {
+  const gt = useGT();
+  const navigation = useMatterNavigation();
+  const { environmentId, room } = props;
+  const roster = useMatterBots();
+  // Members that were since paused stay listed, so they can be taken out.
+  const bots = roster.bots
+    .filter(
+      (entry) =>
+        entry.environmentId === environmentId &&
+        (entry.bot.enabled || room.memberIds.includes(entry.bot.id)),
+    )
+    .map((entry) => entry.bot);
+  const initial: RoomDraft = {
+    title: room.title,
+    memberIds: room.memberIds,
+    maxMessages: room.maxMessages,
+    maxRounds: room.maxRounds,
+  };
+  const [draft, setDraft] = useState<RoomDraft>(initial);
+  const [saving, setSaving] = useState(false);
+  const done = useRef(false);
+  const dirty =
+    draft.title !== initial.title ||
+    draft.maxMessages !== initial.maxMessages ||
+    draft.maxRounds !== initial.maxRounds ||
+    [...draft.memberIds].sort().join() !== [...initial.memberIds].sort().join();
+  const canSave = dirty && !saving && roomDraftReady(draft, true);
+
+  const save = useStableCallback(() => {
+    if (!canSave) return;
+    setSaving(true);
+    matterBotRoomsActions
+      .update(environmentId, room.id, {
+        title: draft.title.trim(),
+        memberIds: [...draft.memberIds],
+        maxMessages: draft.maxMessages,
+        maxRounds: draft.maxRounds,
+      })
+      .then(
+        () => {
+          done.current = true;
+          successHaptic();
+          navigation.goBack();
+        },
+        (error: unknown) => {
+          setSaving(false);
+          errorHaptic();
+          Dialog.alert(gt`Couldn’t Save the Room`, describeBotError(error, gt));
+        },
+      );
+  });
+
+  const archive = () =>
+    Dialog.confirm({
+      title: gt`Archive This Room?`,
+      message: gt`Its bots stop talking here. Their own chats keep everything they did.`,
+      cancelText: gt`Cancel`,
+      confirmText: gt`Archive Room`,
+      destructive: true,
+      onConfirm: () => {
+        setSaving(true);
+        matterBotRoomsActions.archive(environmentId, room.id).then(
+          () => {
+            done.current = true;
+            successHaptic();
+            // Off the sheet and the room it belonged to.
+            const state = navigation.getState();
+            const below = state?.routes[state.index - 1];
+            navigation.goBack();
+            if (below?.name === "BotRoom") navigation.goBack();
+          },
+          (error: unknown) => {
+            setSaving(false);
+            errorHaptic();
+            Dialog.alert(gt`Couldn’t Archive the Room`, describeBotError(error, gt));
+          },
+        );
+      },
+    });
+
+  const tintFill = useMatterTintFill();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel and Save are native bar items
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      unstable_headerLeftItems: (): NativeStackHeaderItem[] => [
+        { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
+      ],
+      unstable_headerRightItems: (): NativeStackHeaderItem[] => [
+        {
+          type: "button",
+          label: gt`Save`,
+          variant: canSave ? "done" : "plain",
+          tintColor: canSave ? tintFill : undefined,
+          disabled: !canSave,
+          onPress: () => save(),
+        },
+      ],
+    });
+  }, [navigation, gt, canSave, save, tintFill]);
+
+  usePreventRemove(dirty, ({ data }) => {
+    if (done.current) {
+      navigation.dispatch(data.action);
+      return;
+    }
+    if (saving) return;
+    Dialog.confirm({
+      title: gt`Discard Changes?`,
+      message: gt`Your unsaved changes will be lost.`,
+      cancelText: gt`Keep Editing`,
+      confirmText: gt`Discard Changes`,
+      destructive: true,
+      onConfirm: () => navigation.dispatch(data.action),
+    });
+  });
+
+  return (
+    <MGroupedScreen keyboard>
+      <RoomFields
+        draft={draft}
+        bots={bots}
+        disabled={saving}
+        onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
+      />
+      <MSection>
+        <MRow
+          title={gt`Archive Room`}
+          destructive
+          disabled={saving}
+          onPress={archive}
+          accessory="none"
+        />
+      </MSection>
+    </MGroupedScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  loading: { paddingVertical: 96, alignItems: "center" },
+});

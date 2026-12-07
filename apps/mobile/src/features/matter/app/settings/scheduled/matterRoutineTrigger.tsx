@@ -1,8 +1,24 @@
 import type { MatterRoutineEventType, ScheduledTask } from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react-native";
+import { Pressable, PlatformColor, StyleSheet, View } from "react-native";
 
 import type { MessageResolver } from "../../../../../i18n/messages";
-import { MRow, MSection } from "../../ui/MList";
+import { useNowMinuteMs } from "../../../../../lib/clock";
+import { relativeTime } from "../../../../../lib/time";
+import { selectionHaptic } from "../../ui/haptics";
+import { MSection, MSwitchRow, useMatterRowTextEdge } from "../../ui/MList";
+import { MSymbol } from "../../ui/MSymbol";
+import { MText } from "../../ui/MText";
+import { MatterSpace, useMatterTint } from "../../ui/tokens";
+import { MSegmentedRow, MTextFieldRow } from "../kit/MSettingsRows";
+import { FieldRow, Footer } from "./ScheduledTaskFields";
+import {
+  MATTER_EVENT_TYPES,
+  MATTER_WATCH_MIN_MINUTES,
+  type MatterTriggerDraft,
+  type MatterTriggerKind,
+  type MatterWatchExtractKind,
+} from "./matterRoutineTriggerDraft";
 
 const EVENT_LABELS: Record<MatterRoutineEventType, string> = {
   "thread.completed": msg("A thread finishes"),
@@ -11,6 +27,15 @@ const EVENT_LABELS: Record<MatterRoutineEventType, string> = {
   "bot.message": msg("A bot gets a message from another bot"),
   "pull_request.changed": msg("A pull request changes state"),
   "email.received": msg("An email arrives"),
+};
+
+const EVENT_HINTS: Record<MatterRoutineEventType, string> = {
+  "thread.completed": msg("Any chat's turn completes."),
+  "thread.failed": msg("A chat's turn errors out."),
+  "thread.needs_input": msg("A chat waits on an approval or a question."),
+  "bot.message": msg("Crew members talking to each other."),
+  "pull_request.changed": msg("Checks, review, draft or merge state of a tracked pull request."),
+  "email.received": msg("Mail reaches this bot's own inbox."),
 };
 
 function hostOf(url: string) {
@@ -44,58 +69,356 @@ export function describeMatterTrigger(
   return null;
 }
 
-/** What starts a watch, event or guarded-webhook routine. Read-only: the desktop app edits it. */
-export function MatterRoutineTriggerSection(props: { readonly task: ScheduledTask | null }) {
+type Change = (update: (current: MatterTriggerDraft) => MatterTriggerDraft) => void;
+
+/**
+ * How a bot routine starts, as the Mac's routine editor picks it: on its schedule (the Schedule
+ * section below), when a page changes, or on a Matter event. Watch and event routines set their
+ * own schedule, so the screen hides the Schedule section for them.
+ */
+export function MatterRoutineTriggerSections(props: {
+  readonly task: ScheduledTask | null;
+  readonly draft: MatterTriggerDraft;
+  readonly onChange: Change;
+  readonly onKind: (kind: MatterTriggerKind) => void;
+  readonly intervalMinutes: string;
+  readonly onIntervalChange: (minutes: string) => void;
+  readonly error: string | null;
+  readonly disabled: boolean;
+}) {
+  const gt = useGT();
+  const { draft, onChange, disabled } = props;
+  return (
+    <>
+      <MSection
+        header={gt`Starts`}
+        footer={
+          draft.kind === "schedule" ? (
+            <Footer error={props.error}>{gt`Runs on the schedule below.`}</Footer>
+          ) : undefined
+        }
+      >
+        <MSegmentedRow
+          choices={[
+            { value: "schedule" as const, label: gt({ context: "routine trigger" })`Schedule` },
+            { value: "watch" as const, label: gt({ context: "routine trigger" })`Page Change` },
+            { value: "event" as const, label: gt({ context: "routine trigger" })`Event` },
+          ]}
+          selected={draft.kind}
+          disabled={disabled}
+          onSelect={props.onKind}
+        />
+      </MSection>
+      {draft.kind === "watch" ? (
+        <WatchSections {...props} />
+      ) : draft.kind === "event" ? (
+        <EventSection draft={draft} onChange={onChange} disabled={disabled} error={props.error} />
+      ) : null}
+    </>
+  );
+}
+
+function WatchSections(props: {
+  readonly task: ScheduledTask | null;
+  readonly draft: MatterTriggerDraft;
+  readonly onChange: Change;
+  readonly intervalMinutes: string;
+  readonly onIntervalChange: (minutes: string) => void;
+  readonly error: string | null;
+  readonly disabled: boolean;
+}) {
   const gt = useGT();
   const m = useMessages();
-  const trigger = props.task?.matterTrigger;
-  if (!trigger) return null;
-  const footer = gt`Change how this routine starts in Matter on the desktop.`;
-  if (trigger.type === "watch") {
-    const watch = props.task?.matterWatch;
-    const compare =
-      trigger.extract.kind === "selector"
-        ? trigger.extract.selector
-        : trigger.extract.kind === "json"
-          ? trigger.extract.path
-          : gt`Page text`;
-    return (
-      <MSection header={gt`Starts When a Page Changes`} footer={footer}>
-        <MRow title={gt`Address`} subtitle={trigger.url} subtitleLines={2} />
-        <MRow title={gt`Compares`} value={compare} />
-        {watch?.error ? <MRow title={gt`Last Check`} subtitle={watch.error} /> : null}
-        {watch?.preview ? (
-          <MRow title={gt`Last Seen`} subtitle={watch.preview} subtitleLines={3} />
-        ) : null}
-      </MSection>
-    );
-  }
-  if (trigger.type === "event") {
-    return (
-      <MSection header={gt`Starts On an Event`} footer={footer}>
-        {trigger.events.map((event) => (
-          <MRow key={event} title={m(EVENT_LABELS[event])} />
-        ))}
-        {trigger.events.some((event) => event !== "email.received") ? (
-          <MRow
-            title={gt`Projects`}
-            value={trigger.projectId === null ? gt`Any` : gt`This bot's project`}
+  const { draft, onChange, disabled } = props;
+  const watch = props.task?.matterTrigger?.type === "watch" ? props.task.matterWatch : undefined;
+  const intervalInvalid = !(Number(props.intervalMinutes) >= MATTER_WATCH_MIN_MINUTES);
+  const now = useNowMinuteMs(watch?.checkedAt != null);
+  const status = watch?.checkedAt
+    ? watch.changedAt
+      ? gt`Checked ${{ checked: relativeTime(watch.checkedAt, now, m) }} ago · changed ${{ changed: relativeTime(watch.changedAt, now, m) }} ago.`
+      : gt`Checked ${{ checked: relativeTime(watch.checkedAt, now, m) }} ago. No change yet.`
+    : gt`The first check records what the page shows now. Later checks run the routine only when that changes, with both versions in the prompt.`;
+  return (
+    <>
+      <MSection header={gt`Page`} footer={<Footer error={props.error}>{status}</Footer>}>
+        <FieldRow
+          stacked
+          title={gt`Page or API Address`}
+          value={draft.url}
+          placeholder="https://example.com/status"
+          keyboardType="url"
+          disabled={disabled}
+          onChangeText={(url) => onChange((current) => ({ ...current, url }))}
+        />
+        <MSegmentedRow
+          title={gt`Compare`}
+          choices={[
+            { value: "page" as const, label: gt`Page Text` },
+            { value: "selector" as const, label: gt`Selector` },
+            { value: "json" as const, label: gt`JSON Value` },
+          ]}
+          selected={draft.extractKind}
+          disabled={disabled}
+          onSelect={(extractKind: MatterWatchExtractKind) =>
+            onChange((current) => ({ ...current, extractKind }))
+          }
+        />
+        {draft.extractKind === "selector" ? (
+          <FieldRow
+            stacked
+            title={gt`CSS Selector`}
+            value={draft.selector}
+            placeholder="#price .amount"
+            disabled={disabled}
+            onChangeText={(selector) => onChange((current) => ({ ...current, selector }))}
+          />
+        ) : draft.extractKind === "json" ? (
+          <FieldRow
+            stacked
+            title={gt`JSON Path`}
+            value={draft.jsonPath}
+            placeholder="data.items[].status"
+            disabled={disabled}
+            onChangeText={(jsonPath) => onChange((current) => ({ ...current, jsonPath }))}
           />
         ) : null}
-        {trigger.fromContains ? (
-          <MRow title={gt`From Contains`} value={trigger.fromContains} />
-        ) : null}
-        {trigger.subjectContains ? (
-          <MRow title={gt`Subject Contains`} value={trigger.subjectContains} />
-        ) : null}
+        <FieldRow
+          title={gt`Check Every (Minutes, 15 or More)`}
+          value={props.intervalMinutes}
+          keyboardType="number-pad"
+          disabled={disabled}
+          invalid={intervalInvalid}
+          onChangeText={props.onIntervalChange}
+        />
       </MSection>
-    );
-  }
+      {watch?.error || watch?.preview ? (
+        <MSection header={gt`Last Check`}>
+          {watch.error ? (
+            <View style={styles.note}>
+              <MSymbol
+                name="exclamationmark.triangle.fill"
+                size={15}
+                type="hierarchical"
+                color="orange"
+              />
+              <MText variant="subheadline" color="secondaryLabel" style={styles.grow}>
+                {watch.error}
+              </MText>
+            </View>
+          ) : null}
+          {watch.preview ? (
+            <View style={styles.note}>
+              <MText
+                variant="footnote"
+                color="secondaryLabel"
+                numberOfLines={4}
+                style={[styles.grow, styles.mono]}
+              >
+                {watch.preview}
+              </MText>
+            </View>
+          ) : null}
+        </MSection>
+      ) : null}
+      <MSection>
+        <View style={styles.note}>
+          <MText variant="footnote" color="secondaryLabel" style={styles.grow}>
+            {gt`Matter fetches the address without a browser, asks only for changes and waits longer after errors. Put ${{ old: "{{watch.old}}" }}, ${{ next: "{{watch.new}}" }} or ${{ url: "{{watch.url}}" }} in the prompt to place the values yourself.`}
+          </MText>
+        </View>
+      </MSection>
+    </>
+  );
+}
+
+function EventSection(props: {
+  readonly draft: MatterTriggerDraft;
+  readonly onChange: Change;
+  readonly error: string | null;
+  readonly disabled: boolean;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const { draft, onChange, disabled } = props;
   return (
-    <MSection header={gt`Webhook Checks`} footer={footer}>
-      <MRow title={gt`Bearer Token`} value={trigger.bearer ? gt`Required` : gt`Off`} />
-      <MRow title={gt`Refuse Replays`} value={trigger.replayProtection ? gt`On` : gt`Off`} />
-      <MRow title={gt`Pass the Payload`} value={trigger.passPayload ? gt`On` : gt`Off`} />
+    <>
+      <MSection
+        header={gt`Events`}
+        footer={
+          <Footer error={props.error}>
+            {gt`The event's details follow the prompt. A routine never fires on its own chat, and a run an event started never starts another.`}
+          </Footer>
+        }
+      >
+        {MATTER_EVENT_TYPES.map((type) => (
+          <EventRow
+            key={type}
+            title={m(EVENT_LABELS[type])}
+            subtitle={m(EVENT_HINTS[type])}
+            checked={draft.events.includes(type)}
+            disabled={disabled}
+            onToggle={() =>
+              onChange((current) => ({
+                ...current,
+                events: current.events.includes(type)
+                  ? current.events.filter((event) => event !== type)
+                  : [...current.events, type],
+              }))
+            }
+          />
+        ))}
+      </MSection>
+      {draft.events.includes("email.received") ? (
+        <MSection
+          header={gt`Email Filters`}
+          footer={gt`Both ignore case. Leave empty to match any mail.`}
+        >
+          <MTextFieldRow
+            title={gt`From Contains`}
+            value={draft.emailFrom}
+            placeholder={gt`Any sender`}
+            disabled={disabled}
+            autoCapitalize="none"
+            onChangeText={(emailFrom) => onChange((current) => ({ ...current, emailFrom }))}
+          />
+          <MTextFieldRow
+            title={gt`Subject Contains`}
+            value={draft.emailSubject}
+            placeholder={gt`Any subject`}
+            disabled={disabled}
+            onChangeText={(emailSubject) => onChange((current) => ({ ...current, emailSubject }))}
+          />
+        </MSection>
+      ) : null}
+      {draft.events.some((type) => type !== "email.received") ? (
+        <MSection footer={gt`Ignore chats in other projects.`}>
+          <MSwitchRow
+            title={gt`Only This Project`}
+            value={draft.projectOnly}
+            disabled={disabled}
+            onValueChange={(projectOnly) => onChange((current) => ({ ...current, projectOnly }))}
+          />
+        </MSection>
+      ) : null}
+    </>
+  );
+}
+
+/** One of several picks: a checkmark that toggles, as Reminders' multi-select list rows do. */
+function EventRow(props: {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly checked: boolean;
+  readonly disabled: boolean;
+  readonly onToggle: () => void;
+}) {
+  const tint = useMatterTint();
+  const onTextLayout = useMatterRowTextEdge();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={props.title}
+      accessibilityHint={props.subtitle}
+      accessibilityState={{ checked: props.checked, disabled: props.disabled }}
+      disabled={props.disabled}
+      onPress={() => {
+        selectionHaptic();
+        props.onToggle();
+      }}
+      style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
+    >
+      <View style={styles.grow} onLayout={onTextLayout}>
+        <MText color={props.disabled ? "tertiaryLabel" : "label"}>{props.title}</MText>
+        <MText variant="footnote" color="secondaryLabel">
+          {props.subtitle}
+        </MText>
+      </View>
+      <View style={styles.check}>
+        {props.checked ? (
+          <MSymbol name="checkmark" size={17} weight="semibold" tintColor={tint} />
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** The guarded webhook's extra checks, under a webhook schedule's own sections. */
+export function MatterWebhookOptionsSection(props: {
+  readonly draft: MatterTriggerDraft;
+  readonly onChange: Change;
+  readonly hasStoredBearer: boolean;
+  readonly error: string | null;
+  readonly disabled: boolean;
+}) {
+  const gt = useGT();
+  const { draft, onChange, disabled } = props;
+  return (
+    <MSection
+      header={gt`Webhook Checks`}
+      footer={
+        <Footer error={props.error}>
+          {draft.bearer
+            ? props.hasStoredBearer && draft.bearerSecret.length === 0
+              ? gt`A token is saved. Requests need the header Authorization: Bearer <token> as well as the URL. Type a new token to replace it.`
+              : gt`Requests need the header Authorization: Bearer <token> as well as the URL.`
+            : null}
+        </Footer>
+      }
+    >
+      <MSwitchRow
+        title={gt`Require a Bearer Token`}
+        value={draft.bearer}
+        disabled={disabled}
+        onValueChange={(bearer) => onChange((current) => ({ ...current, bearer }))}
+      />
+      {draft.bearer ? (
+        <MTextFieldRow
+          title={gt`Token`}
+          secure
+          value={draft.bearerSecret}
+          placeholder={props.hasStoredBearer ? gt`Saved` : gt`Shared token`}
+          disabled={disabled}
+          onChangeText={(bearerSecret) => onChange((current) => ({ ...current, bearerSecret }))}
+        />
+      ) : null}
+      <MSwitchRow
+        title={gt`Refuse Replays`}
+        subtitle={gt`A request already accepted in the last day counts as a duplicate.`}
+        value={draft.replayProtection}
+        disabled={disabled}
+        onValueChange={(replayProtection) =>
+          onChange((current) => ({ ...current, replayProtection }))
+        }
+      />
+      <MSwitchRow
+        title={gt`Pass the Payload`}
+        subtitle={gt`Adds the request body to a prompt with no placeholders.`}
+        value={draft.passPayload}
+        disabled={disabled}
+        onValueChange={(passPayload) => onChange((current) => ({ ...current, passPayload }))}
+      />
     </MSection>
   );
 }
+
+const styles = StyleSheet.create({
+  row: {
+    minHeight: MatterSpace.rowMinHeight + 8,
+    paddingHorizontal: 16,
+    paddingVertical: MatterSpace.rowVertical,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  pressed: { backgroundColor: PlatformColor("systemGray4") },
+  note: {
+    paddingHorizontal: 16,
+    paddingVertical: MatterSpace.rowVertical,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  grow: { flex: 1, minWidth: 0, gap: 1 },
+  check: { width: 20, alignItems: "center" },
+  mono: { fontFamily: "Menlo" },
+});

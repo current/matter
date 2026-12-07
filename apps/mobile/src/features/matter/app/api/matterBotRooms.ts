@@ -1,0 +1,221 @@
+import type {
+  EnvironmentId,
+  MatterBotRoom,
+  MatterBotRoomCreateRequest,
+  MatterBotRoomDetail,
+  MatterBotRoomMessage,
+  MatterBotRoomUpdateRequest,
+} from "@t3tools/contracts";
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { AppState } from "react-native";
+
+import { uuidv4 } from "../../../../lib/uuid";
+import { matterBotsRequest } from "./matterBots";
+
+const BASE = "/api/mattr/native-bot-rooms";
+const roomPath = (id: string, suffix = "") => `${BASE}/${encodeURIComponent(id)}${suffix}`;
+
+/** A room and the machine whose bots are in it. */
+export interface MachineRoom {
+  readonly environmentId: EnvironmentId;
+  readonly room: MatterBotRoom;
+}
+
+interface RoomsState {
+  readonly rooms: ReadonlyArray<MachineRoom>;
+  /** Every machine asked has answered once. */
+  readonly loaded: boolean;
+}
+
+let state: RoomsState = { rooms: [], loaded: false };
+let machines: ReadonlyArray<EnvironmentId> = [];
+const listeners = new Set<() => void>();
+function setState(next: RoomsState) {
+  state = next;
+  for (const listener of listeners) listener();
+}
+
+/** Reads every bot-hosting machine's rooms again; a machine that fails keeps its last list. */
+async function refresh(): Promise<void> {
+  const asked = machines;
+  const results = await Promise.allSettled(
+    asked.map((environmentId) =>
+      matterBotsRequest<{ rooms: ReadonlyArray<MatterBotRoom> }>(environmentId, {
+        method: "GET",
+        path: BASE,
+      }),
+    ),
+  );
+  if (asked !== machines) return;
+  setState({
+    loaded: true,
+    rooms: asked.flatMap((environmentId, index) => {
+      const result = results[index]!;
+      if (result.status === "rejected")
+        return state.rooms.filter((entry) => entry.environmentId === environmentId);
+      return result.value.rooms
+        .filter((room) => room.archivedAt === null)
+        .map((room) => ({ environmentId, room }));
+    }),
+  });
+}
+
+function replaceRoom(environmentId: EnvironmentId, room: MatterBotRoom) {
+  const others = state.rooms.filter(
+    (entry) => !(entry.environmentId === environmentId && entry.room.id === room.id),
+  );
+  setState({
+    ...state,
+    rooms: room.archivedAt === null ? [...others, { environmentId, room }] : others,
+  });
+}
+
+export const matterBotRoomsActions = {
+  refresh,
+  /** The room and its log; the list's row follows what the room page reads. */
+  detail: async (environmentId: EnvironmentId, id: string) => {
+    const detail = await matterBotsRequest<MatterBotRoomDetail>(environmentId, {
+      method: "GET",
+      path: roomPath(id),
+    });
+    const known = state.rooms.find(
+      (entry) => entry.environmentId === environmentId && entry.room.id === id,
+    );
+    if (known && JSON.stringify(known.room) !== JSON.stringify(detail.room)) {
+      replaceRoom(environmentId, detail.room);
+    }
+    return detail;
+  },
+  create: async (environmentId: EnvironmentId, input: MatterBotRoomCreateRequest) => {
+    const { room } = await matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {
+      method: "POST",
+      path: BASE,
+      body: input,
+    });
+    replaceRoom(environmentId, room);
+    return room;
+  },
+  update: async (environmentId: EnvironmentId, id: string, patch: MatterBotRoomUpdateRequest) => {
+    const { room } = await matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {
+      method: "PATCH",
+      path: roomPath(id),
+      body: patch,
+    });
+    replaceRoom(environmentId, room);
+    return room;
+  },
+  archive: async (environmentId: EnvironmentId, id: string) => {
+    await matterBotsRequest<{ ok: true }>(environmentId, { method: "DELETE", path: roomPath(id) });
+    setState({
+      ...state,
+      rooms: state.rooms.filter(
+        (entry) => !(entry.environmentId === environmentId && entry.room.id === id),
+      ),
+    });
+  },
+  /** `clientNonce` makes a resend of the same message safe; keep it until the send succeeds. */
+  send: (environmentId: EnvironmentId, id: string, text: string, clientNonce: string) =>
+    matterBotsRequest<{ message: MatterBotRoomMessage }>(environmentId, {
+      method: "POST",
+      path: roomPath(id, "/messages"),
+      body: { text, clientNonce },
+    }).then((reply) => reply.message),
+  continue: (environmentId: EnvironmentId, id: string) =>
+    matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {
+      method: "POST",
+      path: roomPath(id, "/continue"),
+    }).then((reply) => (replaceRoom(environmentId, reply.room), reply.room)),
+  stop: (environmentId: EnvironmentId, id: string) =>
+    matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {
+      method: "POST",
+      path: roomPath(id, "/stop"),
+    }).then((reply) => (replaceRoom(environmentId, reply.room), reply.room)),
+};
+
+export const newRoomNonce = uuidv4;
+
+/** Keeps the rooms store on the machines that host bots, read again when that set changes. */
+export function useLoadMatterBotRooms(environmentIds: ReadonlyArray<EnvironmentId>) {
+  const key = environmentIds.join(",");
+  const current = useEffectEvent(() => environmentIds);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads each bot-hosting machine's rooms over HTTP when that set changes
+  useEffect(() => {
+    machines = [...current()];
+    setState({
+      loaded: machines.length === 0 ? false : state.loaded,
+      rooms: state.rooms.filter((entry) => machines.includes(entry.environmentId)),
+    });
+    if (machines.length > 0) void refresh();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the machines by value: their list is a new array every render
+  }, [key]);
+}
+
+export function useMatterBotRooms(): RoomsState {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => state,
+  );
+}
+
+/**
+ * Reads `load` again and again while the app is in front: after each answer, `intervalMs(value)`
+ * later. A failed read keeps the last value and waits twice as long. `reload` reads at once.
+ */
+export function usePolled<A>(
+  key: string | null,
+  load: () => Promise<A>,
+  intervalMs: (value: A | null) => number,
+) {
+  const [result, setResult] = useState<{
+    readonly key: string | null;
+    readonly value: A | null;
+    readonly error: unknown;
+  }>({ key: null, value: null, error: null });
+  const [generation, setGeneration] = useState(0);
+  const read = useEffectEvent(load);
+  const delay = useEffectEvent(intervalMs);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the room's machine while it is open, since rooms have no event stream
+  useEffect(() => {
+    if (key === null) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let last: A | null = null;
+    const tick = () => {
+      if (AppState.currentState !== "active") return;
+      read().then(
+        (value) => {
+          if (!live) return;
+          last = value;
+          setResult({ key, value, error: null });
+          timer = setTimeout(tick, delay(value));
+        },
+        (error: unknown) => {
+          if (!live) return;
+          setResult((current) => ({ ...current, key, error }));
+          timer = setTimeout(tick, delay(last) * 2);
+        },
+      );
+    };
+    tick();
+    const wake = AppState.addEventListener("change", (next) => {
+      if (next !== "active") return;
+      clearTimeout(timer);
+      tick();
+    });
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      wake.remove();
+    };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new generation is a reload
+  }, [key, generation]);
+  const current = result.key === key ? result : { value: null, error: null };
+  return {
+    value: current.value,
+    error: current.error,
+    reload: () => setGeneration((value) => value + 1),
+  };
+}

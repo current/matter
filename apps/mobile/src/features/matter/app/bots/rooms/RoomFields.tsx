@@ -1,0 +1,205 @@
+import { Host, Stepper } from "@expo/ui/swift-ui";
+import { labelsHidden } from "@expo/ui/swift-ui/modifiers";
+import {
+  MATTER_BOT_ROOM_MAX_MEMBERS,
+  MATTER_BOT_ROOM_MIN_MEMBERS,
+  type MatterBotWithActivity,
+} from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
+import { PlatformColor, Pressable, StyleSheet, useColorScheme, View } from "react-native";
+
+import { selectionHaptic } from "../../ui/haptics";
+import { MSection, useMatterRowTextEdge } from "../../ui/MList";
+import { MSymbol } from "../../ui/MSymbol";
+import { MText } from "../../ui/MText";
+import { MatterSpace, useMatterTint } from "../../ui/tokens";
+import { FieldRow } from "../../settings/scheduled/ScheduledTaskFields";
+import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
+
+export interface RoomDraft {
+  readonly title: string;
+  readonly memberIds: ReadonlyArray<string>;
+  readonly maxMessages: number;
+  readonly maxRounds: number;
+}
+
+export function roomDraftReady(draft: RoomDraft, requireTitle: boolean): boolean {
+  return (
+    (!requireTitle || draft.title.trim().length > 0) &&
+    draft.memberIds.length >= MATTER_BOT_ROOM_MIN_MEMBERS &&
+    draft.memberIds.length <= MATTER_BOT_ROOM_MAX_MEMBERS
+  );
+}
+
+/** Name, members and limits of a room, as the New Room and Room Settings sheets edit them. */
+export function RoomFields(props: {
+  readonly draft: RoomDraft;
+  readonly bots: ReadonlyArray<MatterBotWithActivity>;
+  readonly onChange: (next: Partial<RoomDraft>) => void;
+  readonly disabled: boolean;
+}) {
+  const gt = useGT();
+  const { draft, onChange, disabled } = props;
+  const full = draft.memberIds.length >= MATTER_BOT_ROOM_MAX_MEMBERS;
+  const chosen = props.bots.filter((bot) => draft.memberIds.includes(bot.id));
+  return (
+    <>
+      <MSection
+        header={gt`Members`}
+        footer={gt`Two to six bots. Everyone hears a message without a mention; @handle asks one bot, and bots hand work to each other the same way.`}
+      >
+        {props.bots.map((bot) => {
+          const checked = draft.memberIds.includes(bot.id);
+          return (
+            <MemberRow
+              key={bot.id}
+              bot={bot}
+              checked={checked}
+              disabled={disabled || (!checked && full)}
+              onToggle={() =>
+                onChange({
+                  memberIds: checked
+                    ? draft.memberIds.filter((id) => id !== bot.id)
+                    : [...draft.memberIds, bot.id],
+                })
+              }
+            />
+          );
+        })}
+      </MSection>
+      <MSection>
+        <FieldRow
+          title={gt({ context: "a room's name" })`Name`}
+          value={draft.title}
+          placeholder={chosen.length > 0 ? chosen.map((bot) => bot.name).join(", ") : gt`Crew`}
+          autoCapitalize="sentences"
+          disabled={disabled}
+          onChangeText={(title) => onChange({ title })}
+        />
+      </MSection>
+      <MSection
+        header={gt`Limits`}
+        footer={gt`After one of your messages, the room pauses at either limit until you tap Continue.`}
+      >
+        <StepperRow
+          title={gt`Bot Replies`}
+          value={draft.maxMessages}
+          min={1}
+          max={50}
+          disabled={disabled}
+          onChange={(maxMessages) => onChange({ maxMessages })}
+        />
+        <StepperRow
+          title={gt`Hand-Offs`}
+          value={draft.maxRounds}
+          min={1}
+          max={10}
+          disabled={disabled}
+          onChange={(maxRounds) => onChange({ maxRounds })}
+        />
+      </MSection>
+    </>
+  );
+}
+
+function MemberRow(props: {
+  readonly bot: MatterBotWithActivity;
+  readonly checked: boolean;
+  readonly disabled: boolean;
+  readonly onToggle: () => void;
+}) {
+  const tint = useMatterTint();
+  const dark = useColorScheme() === "dark";
+  const onTextLayout = useMatterRowTextEdge();
+  const { bot } = props;
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={`${bot.name}, @${bot.handle}`}
+      accessibilityState={{ checked: props.checked, disabled: props.disabled }}
+      disabled={props.disabled}
+      onPress={() => {
+        selectionHaptic();
+        props.onToggle();
+      }}
+      style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
+    >
+      <View style={props.disabled ? styles.dimmed : null}>
+        <MatterBotAvatar
+          avatar={bot.avatar}
+          identity={bot.id}
+          size={32}
+          activity="idle"
+          motion="static"
+          ground={dark ? "#1C1C1E" : "#FFFFFF"}
+        />
+      </View>
+      <View style={styles.text} onLayout={onTextLayout}>
+        <MText color={props.disabled ? "tertiaryLabel" : "label"} numberOfLines={1}>
+          {bot.name}
+        </MText>
+        <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
+          {`@${bot.handle}`}
+        </MText>
+      </View>
+      <View style={styles.check}>
+        {props.checked ? (
+          <MSymbol name="checkmark" size={17} weight="semibold" tintColor={tint} />
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** A number with SwiftUI's stepper beside it, as Settings' stepper rows draw it. */
+function StepperRow(props: {
+  readonly title: string;
+  readonly value: number;
+  readonly min: number;
+  readonly max: number;
+  readonly disabled: boolean;
+  readonly onChange: (value: number) => void;
+}) {
+  const tint = useMatterTint();
+  return (
+    <View style={styles.row}>
+      <View style={styles.text}>
+        <MText>{props.title}</MText>
+      </View>
+      <MText color="secondaryLabel" style={styles.value}>
+        {String(props.value)}
+      </MText>
+      <Host matchContents seedColor={tint}>
+        <Stepper
+          label={props.title}
+          value={props.value}
+          min={props.min}
+          max={props.max}
+          step={1}
+          modifiers={[labelsHidden()]}
+          onValueChange={(value) => {
+            if (props.disabled) return;
+            selectionHaptic();
+            props.onChange(Math.round(value));
+          }}
+        />
+      </Host>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    minHeight: MatterSpace.rowMinHeight + 8,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  pressed: { backgroundColor: PlatformColor("systemGray4") },
+  dimmed: { opacity: 0.4 },
+  text: { flex: 1, minWidth: 0 },
+  check: { width: 20, alignItems: "center" },
+  value: { fontVariant: ["tabular-nums"], minWidth: 22, textAlign: "right" },
+});
