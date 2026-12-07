@@ -6,6 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
+import { MATTER_ADDON_MANIFESTS } from "@t3tools/contracts";
 
 import * as ServerConfig from "../config.ts";
 import * as AddonConfigService from "./AddonConfigService.ts";
@@ -33,14 +34,11 @@ describe("AddonConfigService", () => {
       const all = yield* service.listEnablement;
       assert.deepStrictEqual(
         all.map(({ id, enabled, enablementSource }) => ({ id, enabled, enablementSource })),
-        [
-          { id: "matter-bots", enabled: false, enablementSource: "default" },
-          { id: "grok-bot", enabled: false, enablementSource: "default" },
-          { id: "devin-bot", enabled: false, enablementSource: "default" },
-          { id: "voice-assistant", enabled: false, enablementSource: "default" },
-          { id: "claude-cloud", enabled: false, enablementSource: "default" },
-          { id: "matter-design", enabled: false, enablementSource: "default" },
-        ],
+        MATTER_ADDON_MANIFESTS.map(({ id }) => ({
+          id,
+          enabled: false,
+          enablementSource: "default",
+        })),
       );
       assert.isFalse(yield* fileSystem.exists(yield* configFilePath));
     }).pipe(Effect.provide(layer)),
