@@ -75,7 +75,7 @@ export function WebhookSections(props: {
           placeholder={gt`Run every request`}
           keyboardType="number-pad"
           disabled={props.disabled}
-          invalid={props.errors.maxAge !== null}
+          error={props.errors.maxAge}
           onChangeText={(maxDeliveryAgeMinutes) =>
             onChange((current) => ({ ...current, maxDeliveryAgeMinutes }))
           }

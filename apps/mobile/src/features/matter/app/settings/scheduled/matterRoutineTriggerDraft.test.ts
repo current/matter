@@ -1,10 +1,12 @@
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId, ScheduledTask } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import { scheduleDraftForTask } from "../../../../settings/scheduledTaskDraft";
 import {
   matterTriggerDraft,
   matterTriggerError,
   matterTriggerFromDraft,
+  routineScheduleToSave,
   sameMatterTriggerDraft,
   watchIntervalMinutes,
 } from "./matterRoutineTriggerDraft";
@@ -79,5 +81,63 @@ describe("matterRoutineTriggerDraft", () => {
     expect(sameMatterTriggerDraft(a, b)).toBe(true);
     expect(watchIntervalMinutes("45")).toBe("45");
     expect(Number(watchIntervalMinutes("1"))).toBeGreaterThanOrEqual(15);
+  });
+
+  const signature = { header: "x-hub-signature-256", encoding: "hex" as const, prefix: "sha256=" };
+  const filter = { path: "body.action", op: "equals" as const, value: "opened" };
+  type Live = Pick<ScheduledTask, "schedule" | "matterTrigger">;
+  const signedWebhook: Live = {
+    schedule: { type: "webhook", signature, maxDeliveryAgeMinutes: 5, filters: [filter] },
+    matterTrigger: {
+      type: "webhook",
+      bearer: false,
+      hasBearerSecret: false,
+      replayProtection: true,
+      passPayload: true,
+    },
+  };
+  // What choosing Event leaves of the draft: the hidden webhook settings, cleared.
+  const cleared = {
+    ...scheduleDraftForTask(signedWebhook),
+    signature: null,
+    maxDeliveryAgeMinutes: "",
+    filters: [],
+  };
+
+  it("turns a signed webhook into an event with no signature and no filters", () => {
+    expect(routineScheduleToSave("event", cleared, signedWebhook)).toEqual({
+      type: "webhook",
+      signature: null,
+      maxDeliveryAgeMinutes: null,
+      dedupe: {},
+      filters: [],
+    });
+    // A filter added on another device while the editor was open: the draft never saw it, so
+    // only an explicit empty list keeps the server from carrying it over.
+    const opened = { ...signedWebhook, schedule: { type: "webhook" as const, signature } };
+    const draft = { ...scheduleDraftForTask(opened), signature: null };
+    expect(routineScheduleToSave("event", draft, signedWebhook)).toMatchObject({
+      signature: null,
+      filters: [],
+    });
+  });
+
+  it("keeps the task's signature and stored filters when the kind does not change", () => {
+    // A webhook saved as a webhook sends the signature the task has now, not the draft's.
+    const stale = { ...scheduleDraftForTask(signedWebhook), signature: null };
+    const kept = routineScheduleToSave("schedule", stale, signedWebhook);
+    expect(kept).toMatchObject({ type: "webhook", signature });
+    expect(kept).not.toHaveProperty("filters");
+    // An event saved again leaves its stored filters to the server.
+    const event: Live = {
+      schedule: { type: "webhook", signature: null, filters: [filter] },
+      matterTrigger: { type: "event", events: ["bot.message"], projectId: null },
+    };
+    const again = routineScheduleToSave("event", scheduleDraftForTask(event), event);
+    expect(again).toMatchObject({ type: "webhook", signature: null });
+    expect(again).not.toHaveProperty("filters");
+    expect(routineScheduleToSave("watch", { ...cleared, mode: "interval" }, signedWebhook)).toEqual(
+      { type: "interval", everyMs: 15 * 60_000 },
+    );
   });
 });

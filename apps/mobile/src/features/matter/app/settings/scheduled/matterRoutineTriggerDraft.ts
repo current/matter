@@ -5,8 +5,11 @@ import {
   type MatterRoutineTriggerInput,
   type ProjectId,
   type ScheduledTask,
+  type ScheduledTaskUpsertSchedule,
 } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
+
+import { scheduleFromDraft, type ScheduleDraft } from "../../../../settings/scheduledTaskDraft";
 
 /** How a bot routine starts: its schedule, a watched page or a Matter event (as on the Mac). */
 export type MatterTriggerKind = "schedule" | "watch" | "event";
@@ -79,6 +82,18 @@ export function watchIntervalMinutes(current: string): string {
     : String(MATTER_WATCH_DEFAULT_INTERVAL_MS / 60_000);
 }
 
+/** The watch field that keeps the trigger from saving, first one first, or null. */
+export function matterWatchErrorField(
+  draft: MatterTriggerDraft,
+  intervalMinutes: string,
+): "url" | "selector" | "jsonPath" | "interval" | null {
+  if (!/^https?:\/\/[^\s/]+/i.test(draft.url.trim())) return "url";
+  if (draft.extractKind === "selector" && !draft.selector.trim()) return "selector";
+  if (draft.extractKind === "json" && !draft.jsonPath.trim()) return "jsonPath";
+  if (!(Number(intervalMinutes) >= MATTER_WATCH_MIN_MINUTES)) return "interval";
+  return null;
+}
+
 /** Why the trigger can't save yet, as a message to resolve, or null. */
 export function matterTriggerError(
   draft: MatterTriggerDraft,
@@ -87,14 +102,11 @@ export function matterTriggerError(
   hasStoredBearer: boolean,
 ) {
   if (draft.kind === "watch") {
-    if (!/^https?:\/\/[^\s/]+/i.test(draft.url.trim()))
-      return msg("Enter the http or https address to watch.");
-    if (draft.extractKind === "selector" && !draft.selector.trim())
-      return msg("Enter a CSS selector, such as .price.");
-    if (draft.extractKind === "json" && !draft.jsonPath.trim())
-      return msg("Enter a JSON path, such as data.items[].price.");
-    if (!(Number(intervalMinutes) >= MATTER_WATCH_MIN_MINUTES))
-      return msg("A watch checks at most every 15 minutes.");
+    const field = matterWatchErrorField(draft, intervalMinutes);
+    if (field === "url") return msg("Enter the http or https address to watch.");
+    if (field === "selector") return msg("Enter a CSS selector, such as .price.");
+    if (field === "jsonPath") return msg("Enter a JSON path, such as data.items[].price.");
+    if (field === "interval") return msg("A watch checks at most every 15 minutes.");
   }
   if (draft.kind === "event" && draft.events.length === 0) return msg("Pick at least one event.");
   if (
@@ -148,4 +160,25 @@ export function matterTriggerFromDraft(
     passPayload: draft.passPayload,
     ...(draft.bearer && secret ? { bearerSecret: secret } : {}),
   };
+}
+
+/**
+ * The schedule a save sends. A webhook keeps the signature the task has now. A routine that
+ * becomes an event is sent with no signature and no filters, both spelled out: the server
+ * refuses an event with a signature and keeps the stored filters when none are sent.
+ */
+export function routineScheduleToSave(
+  kind: MatterTriggerKind,
+  schedule: ScheduleDraft,
+  live: Pick<ScheduledTask, "schedule" | "matterTrigger"> | undefined,
+): ScheduledTaskUpsertSchedule | null {
+  const becomesEvent = kind === "event" && live?.matterTrigger?.type !== "event";
+  const parsed = scheduleFromDraft(
+    schedule.mode === "webhook" && live?.schedule.type === "webhook" && !becomesEvent
+      ? { ...schedule, signature: live.schedule.signature }
+      : schedule,
+  );
+  return becomesEvent && parsed?.type === "webhook"
+    ? { ...parsed, signature: null, filters: [] }
+    : parsed;
 }

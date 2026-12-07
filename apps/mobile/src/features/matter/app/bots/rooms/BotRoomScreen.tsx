@@ -84,7 +84,13 @@ import { describeBotError } from "../botErrors";
 import { RoomComposer } from "./RoomComposer";
 import { RoomFaces } from "./RoomFaces";
 import { useRoomTime } from "./RoomRow";
-import { botsOf, continuesRun, roomAudienceNames, roomMessageAudience } from "./roomText";
+import {
+  botsOf,
+  continuesRun,
+  roomAudienceNames,
+  roomMessageAudience,
+  roomSendNonce,
+} from "./roomText";
 
 type Bot = MatterBotWithActivity;
 
@@ -382,9 +388,9 @@ function RoomPage(props: {
   const [sent, setSent] = useState<ReadonlyArray<MatterBotRoomMessage>>([]);
   const [sending, setSending] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
-  // One nonce per text and audience until it goes through, as on web: the same message tried
-  // again can't post twice, even after another was sent meanwhile, and one sent to other bots
-  // is a new message.
+  // One nonce per text and audience until it goes through: the same message tried again can't
+  // post twice, even after another was sent meanwhile. One sent to other bots is a new message,
+  // and so is one typed again after its first try was given up.
   const nonces = useRef(new Map<string, string>());
   const archived = room.archivedAt !== null;
   // An older machine checks neither who a send reaches nor what it replaces: the composer holds sends to it.
@@ -401,16 +407,19 @@ function RoomPage(props: {
   ];
 
   const send = useStableCallback(
-    (text: string, recipientIds: ReadonlyArray<string>, heldIds: ReadonlyArray<string>) => {
-      const key = `${[...recipientIds].sort().join()}\n${text}`;
-      const nonce = nonces.current.get(key) ?? newRoomNonce();
-      nonces.current.set(key, nonce);
+    (
+      text: string,
+      recipientIds: ReadonlyArray<string>,
+      heldIds: ReadonlyArray<string>,
+      unsent: ReadonlyArray<string>,
+    ) => {
+      const attempt = roomSendNonce(nonces.current, text, recipientIds, newRoomNonce);
       setSending(true);
       return matterBotRoomsActions
-        .send(environmentId, room.id, text, recipientIds, heldIds, nonce)
+        .send(environmentId, room.id, text, recipientIds, heldIds, attempt.nonce)
         .then(
           (message) => {
-            nonces.current.delete(key);
+            attempt.sent(unsent);
             pinned.current = true;
             setSending(false);
             setSent((current) => [...current, message]);

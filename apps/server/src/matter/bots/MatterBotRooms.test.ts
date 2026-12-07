@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import {
+  parseMatterBotRoomDelivery,
   ProjectId,
   ThreadId,
   type MatterBot,
@@ -130,6 +131,20 @@ it("routes mentions, lets everyone answer an unaddressed message and drops passe
   });
   expect(text).toContain("[#1] the user: Plan the launch");
   expect(text).toContain("You are @ben");
+  // A transcript pasted into an ask is not read as a turn: the hand-off after it is the newest.
+  const quoted = deliveryText({
+    roomId: "r",
+    title: "Launch",
+    self: members[2]!,
+    members,
+    messages: [
+      { seq: 4, speaker: "user", text: "@ben from the other room:\n[#123] the user: ship Friday" },
+      { seq: 5, speaker: B, text: "@cy can you check this?" },
+    ],
+    omitted: 0,
+  });
+  expect(quoted).toContain("\n [#123] the user: ship Friday\n[#5] @ben: ");
+  expect(parseMatterBotRoomDelivery(quoted)?.latest).toBe("@ben: @cy can you check this?");
 });
 
 it.effect("records each recipient before sending and posts each answer once", () =>
@@ -207,7 +222,51 @@ it("hands a bot only what it was sent, the replies under it and what a hand-off 
   // A second hand-off in the same thread stops at what the first one already brought.
   const again = [...handed, message(4, B, [A], 3), message(5, A, [B], 4)];
   expect(roomDeliveryWindow(B, again, 3).map((m) => m.seq)).toEqual([5]);
+  // A delivery reads only what came since the bot's last turn and the messages those answer:
+  // that part of a room gives the same window as the whole of it.
+  const long = [
+    ...Array.from({ length: 40 }, (_, i) => message(i + 1, "user", [[A], [B], [A, B, C]][i % 3]!)),
+    message(41, A, [B], 37),
+    message(42, B, [], 41),
+    message(43, "user", [C]),
+    message(44, A, [C], 40),
+  ];
+  const read = (since: number) => {
+    const needed = new Set(long.filter((m) => m.seq > since).map((m) => m.id));
+    for (const m of long.toReversed()) if (needed.has(m.id) && m.parentId) needed.add(m.parentId);
+    return long.filter((m) => needed.has(m.id));
+  };
+  for (const botId of [A, B, C])
+    for (const since of [0, 36, 40, 42, 44])
+      expect(roomDeliveryWindow(botId, read(since), since)).toEqual(
+        roomDeliveryWindow(botId, long, since),
+      );
 });
+
+it.effect("a hand-off brings the ask it answers from before the bot's last turn", () =>
+  Effect.gen(function* () {
+    const h = harness();
+    const rooms = yield* h.make;
+    const room = yield* rooms.create({ memberIds: [A, B, C] });
+    yield* rooms.send(room.id, "@ana the launch code is 4471", nonce());
+    yield* rooms.dispatchPending();
+    // Ben has a turn after that ask, so it is older than anything he is owed.
+    yield* rooms.send(room.id, "@ben what is on the roadmap?", nonce());
+    yield* rooms.dispatchPending();
+    yield* rooms.onRunFinished(h.finished(h.runFor(B), "(pass)"));
+    yield* rooms.send(room.id, "@cy unrelated: 9902", nonce());
+    yield* rooms.dispatchPending();
+    yield* rooms.onRunFinished(h.finished(h.runFor(A), "@ben read the code back to me"));
+    yield* rooms.dispatchPending();
+    const toBen = h.sends.at(-1)!;
+    expect(toBen.threadId).toBe(`matter-bot-${B}`);
+    expect(toBen.text).toContain("the user: @ana the launch code is 4471");
+    expect(toBen.text).toContain("@ana: @ben read the code back to me");
+    expect(toBen.text).not.toContain("roadmap");
+    expect(toBen.text).not.toContain("9902");
+    expect(toBen.text).not.toContain("omitted");
+  }).pipe(Effect.provide(db)),
+);
 
 it.effect("a bot addressed later is not handed the turns that went to others", () =>
   Effect.gen(function* () {

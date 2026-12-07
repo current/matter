@@ -18,6 +18,7 @@ import {
   type MatterTriggerDraft,
   type MatterTriggerKind,
   type MatterWatchExtractKind,
+  matterWatchErrorField,
 } from "./matterRoutineTriggerDraft";
 
 const EVENT_LABELS: Record<MatterRoutineEventType, string> = {
@@ -143,11 +144,16 @@ function WatchSections(props: {
   const how = gt`Matter fetches the address without a browser, asks only for changes and waits longer after errors. Put ${{ old: "{{watch.old}}" }}, ${{ next: "{{watch.new}}" }} or ${{ url: "{{watch.url}}" }} in the prompt to place the values yourself.`;
   // The explanation closes the editor: under Last Check when there is one, else under Page.
   const lastCheck = Boolean(watch?.error || watch?.preview);
+  // The field the error is about, for the form to scroll to and VoiceOver to land on.
+  const errorField =
+    props.error === null ? null : matterWatchErrorField(draft, props.intervalMinutes);
+  const errorAt = (field: typeof errorField) => (errorField === field ? props.error : null);
   return (
     <>
       <MSection
         header={gt`Page`}
-        footer={<Footer error={props.error}>{lastCheck ? status : `${status}\n\n${how}`}</Footer>}
+        // Each field prints its own error: the footer is rows away at the largest text sizes.
+        footer={<Footer>{lastCheck ? status : `${status}\n\n${how}`}</Footer>}
       >
         <FieldRow
           stacked
@@ -157,6 +163,8 @@ function WatchSections(props: {
           placeholder="https://example.com/status"
           keyboardType="url"
           disabled={disabled}
+          error={errorAt("url")}
+          showsError
           onChangeText={(url) => onChange((current) => ({ ...current, url }))}
         />
         <MSegmentedRow
@@ -179,6 +187,8 @@ function WatchSections(props: {
             value={draft.selector}
             placeholder="#price .amount"
             disabled={disabled}
+            error={errorAt("selector")}
+            showsError
             onChangeText={(selector) => onChange((current) => ({ ...current, selector }))}
           />
         ) : draft.extractKind === "json" ? (
@@ -188,6 +198,8 @@ function WatchSections(props: {
             value={draft.jsonPath}
             placeholder="data.items[].status"
             disabled={disabled}
+            error={errorAt("jsonPath")}
+            showsError
             onChangeText={(jsonPath) => onChange((current) => ({ ...current, jsonPath }))}
           />
         ) : null}
@@ -198,6 +210,8 @@ function WatchSections(props: {
           keyboardType="number-pad"
           disabled={disabled}
           invalid={intervalInvalid}
+          error={errorAt("interval")}
+          showsError
           onChangeText={props.onIntervalChange}
         />
       </MSection>
@@ -359,7 +373,7 @@ export function MatterWebhookOptionsSection(props: {
     <MSection
       header={gt`Webhook Checks`}
       footer={
-        <Footer error={props.error}>
+        <Footer>
           {draft.bearer
             ? props.hasStoredBearer && draft.bearerSecret.length === 0
               ? gt`A token is saved. Requests need the header Authorization: Bearer <token> as well as the URL. Type a new token to replace it.`
@@ -375,12 +389,16 @@ export function MatterWebhookOptionsSection(props: {
         onValueChange={(bearer) => onChange((current) => ({ ...current, bearer }))}
       />
       {draft.bearer ? (
-        <MTextFieldRow
+        <FieldRow
           title={gt`Token`}
           secure
           value={draft.bearerSecret}
           placeholder={props.hasStoredBearer ? gt`Saved` : gt`Shared token`}
           disabled={disabled}
+          // The one thing these checks can refuse a save over is a missing token. Its reason
+          // sits under the field: the footer is two tall rows away at the largest text sizes.
+          error={props.error}
+          showsError
           onChangeText={(bearerSecret) => onChange((current) => ({ ...current, bearerSecret }))}
         />
       ) : null}
