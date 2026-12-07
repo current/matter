@@ -164,11 +164,14 @@ const SILENCE_MS = 60_000;
 
 /** The server's whole list; a call the store already shows newer stays as shown. */
 async function readCalls(config: MatterApiConfig, signal: AbortSignal) {
+  // The whole answer, body included: a list that stalls part-way is given up on and asked again.
+  const deadline = new AbortController();
+  const timer = setTimeout(() => deadline.abort(), ANSWER_MS);
   const { calls: listed } = await matterApiRequest<{ readonly calls: ReadonlyArray<PhoneCall> }>(
     config,
     `${BASE}/calls`,
-    { signal, answerWithinMs: ANSWER_MS },
-  );
+    { signal: AbortSignal.any([signal, deadline.signal]) },
+  ).finally(() => clearTimeout(timer));
   calls = new Map(listed.map((call) => [call.id, newest(call)]));
   callsLoad = "ready";
   notify();

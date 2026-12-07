@@ -192,6 +192,8 @@ interface LiveCall {
   hungUp: "user" | "agent" | null;
   /** Matter hung up at the time limit. */
   timedOut: boolean;
+  /** The time limit's hang-up has had its answer: a held end no longer waits on the leg. */
+  limitHungUp: boolean;
   /** When the call ended, taken before anything its filing waits on. */
   endedAt: string | null;
   /** The call went on after its first segment and nothing said when it ended: the provider is asked. */
@@ -316,6 +318,8 @@ export interface PhoneTimings {
    * under a newer one, by how many asks came before.
    */
   readonly segmentCheckMs: (asked: number) => number;
+  /** How long until a thread that couldn't take a call's result (archived) is tried again. */
+  readonly threadRetryMs: number;
   /** The call's voice engine; tests put a scripted one here. */
   readonly makeEngine: (
     engine: PhoneCall["engine"],
@@ -329,6 +333,7 @@ const DEFAULT_TIMINGS: PhoneTimings = {
   // A phone rings for under a minute; a provider that can't be reached may be back much later.
   reconcileDelayMs: (asked) => [0, 5_000, 20_000, 60_000][asked] ?? 5 * 60_000,
   segmentCheckMs: (asked) => [LEG_GRACE_MS, 30_000][asked] ?? 60_000,
+  threadRetryMs: 30 * 60_000,
   makeEngine: (engine, options) =>
     engine === "gemini" ? new GeminiLiveAgent(options) : new DeepgramVoiceAgent(options),
 };
@@ -337,7 +342,7 @@ const DEFAULT_TIMINGS: PhoneTimings = {
 const HUNG_UP_LINE = "You hung up.";
 const AGENT_HUNG_UP_LINE = "The agent hung up.";
 const GOODBYE_STUCK_LINE =
-  "The assistant finished, but its hang-up didn't reach the phone provider. Hang up from Matter, or the call ends at its time limit.";
+  "Hang up from Matter: the assistant finished, but its own hang-up didn't go through. Otherwise the call ends at its time limit.";
 // "Answered" is the provider's word for the leg being picked up: by the user, or by their voicemail.
 const TRANSFER_LINES: Record<Exclude<PhoneTransferState, "ringing">, string> = {
   answered: "Your phone picked up.",
@@ -497,11 +502,15 @@ export function callResultMessage(call: PhoneCall, hungUpByAgent = false): strin
  * posted, so the chat and the agent reading it don't keep the older result.
  */
 function callCorrectionMessage(call: PhoneCall): string {
+  const filed = call.outcome ?? call.status;
   const outcome = isPhoneCallHungUpByUser(call)
     ? "hung up by the user"
-    : (call.outcome ?? call.status);
+    : filed === "taken-over"
+      ? "taken over by the user"
+      : filed;
+  const duration = call.answeredAt && call.endedAt ? clock(call.endedAt, call.answeredAt) : null;
   return [
-    `Update on the phone call to ${call.recipientName} (${call.to}): it is now filed as ${outcome}. This replaces the result reported earlier.`,
+    `Update on the phone call to ${call.recipientName} (${call.to}): it is now filed as ${outcome}${duration ? `, ${duration}` : ""}. This replaces the result reported earlier.`,
     `Call ID: ${call.id}`,
     "",
     `Summary: ${call.summary ?? "No summary."}`,
@@ -680,18 +689,21 @@ const make = Effect.fn("PhoneCallService.make")(function* (
   const awaitingLeg = new Map<string, LiveCall>();
 
   let saveSoon: ReturnType<typeof setTimeout> | null = null;
-  const persist = () =>
-    runFork(
-      writeLock.withPermit(
-        Effect.promise(async () => {
-          await NodeFSP.mkdir(stateDir, { recursive: true });
-          const tmp = `${callsPath}.${process.pid}.tmp`;
-          await NodeFSP.writeFile(tmp, JSON.stringify({ calls: stored.slice(-MAX_STORED_CALLS) }), {
-            mode: 0o600,
-          });
-          await NodeFSP.rename(tmp, callsPath);
-        }).pipe(Effect.ignoreCause),
-      ),
+  const write = writeLock.withPermit(
+    Effect.promise(async () => {
+      await NodeFSP.mkdir(stateDir, { recursive: true });
+      const tmp = `${callsPath}.${process.pid}.tmp`;
+      await NodeFSP.writeFile(tmp, JSON.stringify({ calls: stored.slice(-MAX_STORED_CALLS) }), {
+        mode: 0o600,
+      });
+      await NodeFSP.rename(tmp, callsPath);
+    }),
+  );
+  const persist = () => runFork(write.pipe(Effect.ignoreCause));
+  /** Whether the calls as they are now reached the disk. */
+  const saved = () =>
+    new Promise<boolean>((resolve) =>
+      runFork(write).addObserver((exit) => resolve(exit._tag === "Success")),
     );
 
   type Secrets = { token?: string; geminiApiKey?: string };
@@ -1103,8 +1115,12 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         const legEnd = dialed?.leg?.endTime ?? null;
         const end =
           legEnd !== null && (own.endTime === null || legEnd > own.endTime) ? legEnd : own.endTime;
+        // Handed over, with only the first segment's end to go by: that may be the redirect's,
+        // so the leg's end is waited for, and failing that the later of it and the last activity.
+        const firstOnly =
+          call.transfer?.state === "answered" && !call.redirectSid && legEnd === null;
         // Never before the call was answered or placed: a provider clock can't shorten it to less than nothing.
-        const usable = end !== null && end >= (call.answeredAt ?? call.createdAt);
+        const usable = !firstOnly && end !== null && end >= (call.answeredAt ?? call.createdAt);
         needs.endTimeAsks = (needs.endTimeAsks ?? 0) + 1;
         if (usable) {
           needs.endTime = false;
@@ -1115,10 +1131,11 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         // until now, become its end time for good.
         else if (needs.endTimeAsks >= END_TIME_ASKS) {
           needs.endTime = false;
+          const stood = call.endedAt ?? lastActivity(call);
           patch = {
             ...patch,
             endTimePending: false,
-            endedAt: call.endedAt ?? lastActivity(call),
+            endedAt: firstOnly && end !== null && end > stood ? end : stood,
           };
         }
       }
@@ -1227,8 +1244,9 @@ const make = Effect.fn("PhoneCallService.make")(function* (
 
   /** Calls still being filed (summary, recording, a leg's last word): their result isn't ready. */
   const filing = new Set<string>();
-  /** Calls whose thread couldn't take a message this launch (archived, deleted): tried again next launch. */
+  /** Calls whose thread couldn't take a message (archived, deleted): tried again in a while. */
   const unreachable = new Set<string>();
+  let unreachableRetry: ReturnType<typeof setTimeout> | null = null;
   /** A finished call whose thread hasn't been told how it ended, or was told something older. */
   const owesResult = (call: StoredCall) =>
     call.threadId !== null &&
@@ -1250,7 +1268,13 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     const index = stored.findIndex((c) => c.id === id);
     if (index !== -1) stored[index] = { ...stored[index]!, ...patch };
   };
-  const saved = () => new Promise<void>((resolve) => persist().addObserver(() => resolve()));
+  /** Nothing was sent after all: the next send says how the call stands then. */
+  const dropIntent = (id: string) => {
+    const index = stored.findIndex((c) => c.id === id);
+    if (index === -1) return;
+    const { resultIntent: _, ...rest } = stored[index]!;
+    stored[index] = rest;
+  };
 
   let delivering = false;
   /**
@@ -1271,9 +1295,15 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         const first = call.resultPosted === false;
         // On disk before the first send: should Matter stop between the post and its marker,
         // the next launch knows which result the thread may already hold.
-        if (first && call.resultIntent === undefined) {
+        const fresh = first && call.resultIntent === undefined;
+        if (fresh) {
           markResult(call.id, { resultIntent: key });
-          await saved();
+          // Unsaved, a crash after the post would file the result as never sent: no post yet.
+          if (!(await saved())) {
+            dropIntent(call.id);
+            failed = true;
+            continue;
+          }
         }
         const sent = first
           ? await postToThread(
@@ -1287,9 +1317,19 @@ const make = Effect.fn("PhoneCallService.make")(function* (
               callCorrectionMessage(publicCall(call)),
             );
         if (sent === "failed") failed = true;
-        // Still owed: an archived thread can come back, and the next launch tries again.
-        else if (sent === "gone") unreachable.add(call.id);
-        else {
+        else if (sent === "gone") {
+          // Still owed: an archived thread can come back.
+          unreachable.add(call.id);
+          if (fresh) {
+            dropIntent(call.id);
+            persist();
+          }
+          unreachableRetry ??= setTimeout(() => {
+            unreachableRetry = null;
+            unreachable.clear();
+            deliverLater();
+          }, timings.threadRetryMs).unref();
+        } else {
           // A result sent again is the message its first send left, if that one arrived: marked
           // as what that one said, so the next pass tells the thread what changed since.
           markResult(call.id, { resultPosted: first ? (call.resultIntent ?? key) : key });
@@ -1683,8 +1723,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     await entry.takingOver;
     for (let asked = 0, misses = 0; !entry.finalized; asked += 1) {
       const redirected = entry.takeOverTo !== null || entry.lostRedirectTo !== null;
-      if (!redirected || entry.dialOver || entry.timedOut) break;
-      const { leg } = await lookUpLeg(entry.client, entry);
+      if (!redirected || entry.dialOver || entry.limitHungUp) break;
+      const { leg, answered } = await lookUpLeg(entry.client, entry);
       if (entry.finalized) return;
       if (leg !== null && !isLiveAtProvider(leg.status)) {
         // Found over on a later ask: it ended when the provider says, not when it was asked.
@@ -1692,7 +1732,10 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         break;
       }
       if (leg === null) {
-        misses += 1;
+        // No answer about a leg that was up says nothing: the dial's end, the time limit or a
+        // later answer files the call, not the provider's silence.
+        const up = endedAt === null || entry.call.transfer?.state === "answered";
+        if (answered || !up) misses += 1;
         if (misses >= SEGMENT_MISSES) break;
       } else {
         if (endedAt !== null) log("first segment ended, call goes on", { callId: entry.call.id });
@@ -2100,6 +2143,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       lostRedirectTo: null,
       hungUp: null,
       timedOut: false,
+      limitHungUp: false,
       endedAt: null,
       endTimeUnsure: false,
       dialOver: false,
@@ -2152,7 +2196,10 @@ const make = Effect.fn("PhoneCallService.make")(function* (
           // A first segment's held end is filed once the hang-up has had its answer.
           void hangUpAtProvider(entry, sid)
             .catch(() => undefined)
-            .finally(() => entry.heldWake?.());
+            .finally(() => {
+              entry.limitHungUp = true;
+              entry.heldWake?.();
+            });
         },
         (settings.maxMinutes * 60 + 15) * 1000,
       );
@@ -2265,12 +2312,12 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     // Saved before the provider is asked: a restart while the redirect is out still asks
     // whether it rang the phone. (An earlier unanswered one stays the call's until this settles.)
     update(entry, { lostRedirectTo: target });
-    persist();
     // The call can end before the provider answers the redirect; its end waits on this, so the
     // call is filed as handed over (or not) by what the provider said, not by which came first.
     const sid = entry.callSid;
     // Asked on the next tick, so `takingOver` is set before anything the request sets off.
     const redirecting = Promise.resolve()
+      .then(saved)
       .then(() =>
         entry.client.redirectCall(
           sid,
@@ -2363,6 +2410,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     Effect.sync(() => {
       closed = true;
       if (saveSoon) clearTimeout(saveSoon);
+      if (unreachableRetry) clearTimeout(unreachableRetry);
       for (const entry of live.values()) {
         entry.agent?.close();
         if (entry.callSid) void entry.client.hangupCall(entry.callSid).catch(() => undefined);

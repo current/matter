@@ -55,8 +55,8 @@ function PhoneResultLink(props: {
   const config = useMatterApiConfig(props.environmentId);
   usePhoneCallSync(onPrimary ? config : null, enabled);
   const listed = usePhoneCalls().get(props.callId);
-  const fetched = useLinkedMachineCall(onPrimary ? null : config, props.callId);
-  const call = onPrimary ? (enabled ? listed : undefined) : (fetched ?? undefined);
+  const linked = useLinkedMachineCall(onPrimary ? null : config, props.callId);
+  const call = onPrimary ? (enabled ? listed : undefined) : (linked.call ?? undefined);
   const [open, setOpen] = useState(false);
   if (config === null || call === undefined) return null;
   return (
@@ -65,7 +65,10 @@ function PhoneResultLink(props: {
         size="xs"
         variant="ghost"
         aria-label={gt`View call with ${{ name: call.recipientName }}`}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true);
+          linked.reread();
+        }}
       >
         <PhoneIcon aria-hidden />
         <T context="link under a finished phone call's message in a thread">View call</T>
@@ -77,7 +80,10 @@ function PhoneResultLink(props: {
   );
 }
 
-/** The call as a linked machine has it, asked once; null until (or unless) it answers. */
+/**
+ * The call as a linked machine has it; null until (or unless) it answers. `reread` asks again
+ * (when its record opens), so a record corrected since is the one shown.
+ */
 function useLinkedMachineCall(config: MatterApiConfig | null, callId: string) {
   const [call, setCall] = useState<PhoneCall | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the record from the machine that placed the call, which the primary machine's call stream doesn't carry
@@ -89,7 +95,14 @@ function useLinkedMachineCall(config: MatterApiConfig | null, callId: string) {
     });
     return () => controller.abort();
   }, [config, callId]);
-  return config === null ? null : call;
+  const reread = () => {
+    if (config === null) return;
+    // A failed re-read keeps the record already shown.
+    void fetchPhoneCall(config, callId, new AbortController().signal).then(
+      (found) => found !== null && setCall(found),
+    );
+  };
+  return { call: config === null ? null : call, reread };
 }
 
 function PhoneCallRecordDialog(props: {
