@@ -301,6 +301,9 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
           </PopoverTrigger>
           <PopoverPopup side="bottom" align="end" className="max-w-76">
             <div className="grid gap-2">
+              <PopoverTitle>
+                <T>Bot turn limits</T>
+              </PopoverTitle>
               <p>
                 {gt`Each bot asked to answer uses a turn, even before it replies. Your next message or Continue starts the count again.`}
               </p>
@@ -357,6 +360,7 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
           <RoomTranscript
             detail={detail}
             pending={optimistic.filter((o) => !detail.messages.some((m) => m.id === o.id))}
+            sent={optimistic.at(-1)?.id ?? null}
             members={members}
             allBots={bots.data ?? []}
             retired={retiredBots.data ?? []}
@@ -526,12 +530,15 @@ const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-di
 function RoomTranscript({
   detail,
   pending,
+  sent,
   members,
   allBots,
   retired,
 }: {
   detail: MatterBotRoomDetail;
   pending: MatterBotRoomMessage[];
+  /** The last message sent from this window, or null before the first. */
+  sent: string | null;
   members: Bot[];
   allBots: Bot[];
   /** Retired bots, for the names of past speakers and recipients. */
@@ -582,21 +589,19 @@ function RoomTranscript({
     });
   };
   const last = messages.at(-1)?.id ?? "";
-  const lastByUser = messages.at(-1)?.speaker === "user";
-  const pinnedFor = useRef(last);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the newest message in view while the reader is at the bottom
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new message or typing row is what grows the log
   }, [last, answering.length]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the reader's own new message comes into view wherever they were reading, as in a chat
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a message sent from this window comes into view wherever the reader was, as in a chat; one sent from another window waits behind Scroll to end
   useLayoutEffect(() => {
-    const sent = pinnedFor.current !== last && lastByUser;
-    pinnedFor.current = last;
     const el = scroller.current;
-    if (el && sent) el.scrollTop = el.scrollHeight;
-  }, [pinnedFor, last, lastByUser]);
+    if (!el || sent === null) return;
+    stick.current = true;
+    el.scrollTop = el.scrollHeight;
+  }, [sent]);
   const measured = useRef({ log: 0, viewport: 0 });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a resize observer: a narrower window or a taller composer moves the end of the log, and a reader who was there stays there
   useEffect(() => {
@@ -629,6 +634,7 @@ function RoomTranscript({
           // A reflow can scroll the log by itself; that is not the reader leaving the end.
           if (logResized(measured, el) && stick.current) {
             el.scrollTop = el.scrollHeight;
+            setLeftAt(null);
             return;
           }
           const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
@@ -1027,6 +1033,10 @@ function RoomComposer({
     }
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // A key that confirms an input method's word is not Enter or Tab for the room.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    // Shift or Alt with Enter is a new line, with the suggestions open too.
+    const plainEnter = event.key === "Enter" && !event.shiftKey && !event.altKey;
     if (options.length > 0) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
@@ -1034,7 +1044,7 @@ function RoomComposer({
         setHighlight((h) => (h + step + options.length) % options.length);
         return;
       }
-      if (event.key === "Enter" || (event.key === "Tab" && !event.shiftKey)) {
+      if (plainEnter || (event.key === "Tab" && !event.shiftKey)) {
         event.preventDefault();
         complete(options[Math.min(highlight, options.length - 1)]!.handle);
         return;
@@ -1045,7 +1055,7 @@ function RoomComposer({
         return;
       }
     }
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (plainEnter) {
       // Chat's Send shortcut setting holds here too: where it asks for ⌘/Ctrl, a bare Enter is a new line.
       if (needsModifier && !event.metaKey && !event.ctrlKey) return;
       event.preventDefault();
@@ -1056,6 +1066,9 @@ function RoomComposer({
   const canSend = !sending && body !== "" && !nobody && ready;
   const active = options.length > 0 ? Math.min(highlight, options.length - 1) : -1;
   const paused = room.state === "paused";
+  // While a reply is drafted, the placeholder that warned about it is gone; the line that says
+  // who gets the message says it instead, at every width.
+  const replaces = paused && body !== "" && !nobody;
   const stopAll = (
     <Button size="xs" variant="ghost" onClick={() => onAct("stop")} data-matter-room-stop="">
       <SquareIcon />
@@ -1112,13 +1125,10 @@ function RoomComposer({
       title: byReplies
         ? gt`Paused at Replies per send (${{ max: room.maxMessages }})`
         : gt`Paused at Rounds per send (${{ max: room.maxRounds }})`,
-      // While a reply is drafted, the placeholder that warned about it is gone; the notice says it instead.
       description:
-        body !== ""
-          ? gt`Sending replaces the waiting replies.`
-          : held.length > 0
-            ? gt`Waiting: ${{ names: namesOf(held, allBots) }}. Continue starts a new count.`
-            : undefined,
+        held.length > 0
+          ? gt`Waiting: ${{ names: namesOf(held, allBots) }}. Continue starts a new count.`
+          : undefined,
       actions: (
         <>
           <Button size="xs" onClick={() => onAct("continue")} data-matter-room-continue="">
@@ -1229,7 +1239,7 @@ function RoomComposer({
           <span
             id={`${listId}-to`}
             className="mbr-recipients"
-            data-warning={unknown.length > 0 || nobody || undefined}
+            data-warning={unknown.length > 0 || nobody || replaces || undefined}
             data-nobody={nobody || undefined}
             aria-live="polite"
             data-idle={(body === "" && !nobody) || undefined}
@@ -1245,6 +1255,7 @@ function RoomComposer({
                 : toAll
                   ? `${gt`To: ${{ names: toNames }}`} · ${skippedNote}`
                   : gt`To: ${{ names: toNames }}`}
+            {replaces ? ` · ${gt`replaces the waiting replies`}` : null}
           </span>
           <button
             type="submit"
