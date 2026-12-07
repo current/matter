@@ -11,13 +11,17 @@ it("keeps the named profile on first use and preserves its partition when the bo
     const previous = NodePath.join(root, "profiles", "bot-scout");
     await NodeFSP.mkdir(previous, { recursive: true });
     await NodeFSP.writeFile(NodePath.join(previous, "Preferences"), "{}");
+    expect(await botProfileDirectory(root, "b")).toBe(NodePath.join(root, "bot-profiles", "b"));
+    await NodeFSP.mkdir(NodePath.join(root, "legacy-bot-owners"));
+    await NodeFSP.writeFile(NodePath.join(root, "legacy-bot-owners", "a"), "scout");
+    expect(await botProfileDirectory(root, "b")).toBe(NodePath.join(root, "bot-profiles", "b"));
     await NodeFSP.symlink("active-host-123", NodePath.join(previous, "SingletonLock"));
-    await expect(botProfileDirectory(root, "a", "scout")).rejects.toThrow("Close the existing");
+    await expect(botProfileDirectory(root, "a")).rejects.toThrow("present and closed");
     await NodeFSP.unlink(NodePath.join(previous, "SingletonLock"));
-    const directory = await botProfileDirectory(root, "a", "scout");
+    const directory = await botProfileDirectory(root, "a");
     expect(await NodeFSP.readFile(NodePath.join(directory, "Preferences"), "utf8")).toBe("{}");
-    expect(await botProfileDirectory(root, "a", "editor")).toBe(directory);
-    expect(await botProfileDirectory(root, "b", "scout")).not.toBe(directory);
+    expect(await botProfileDirectory(root, "a")).toBe(directory);
+    expect(await botProfileDirectory(root, "b")).not.toBe(directory);
   } finally {
     await NodeFSP.rm(root, { recursive: true, force: true });
   }

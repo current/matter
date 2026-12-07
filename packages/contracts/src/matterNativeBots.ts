@@ -218,6 +218,7 @@ export const MatterBotMessageResult = Schema.Struct({
 export type MatterBotMessageResult = typeof MatterBotMessageResult.Type;
 
 export const MatterBotComputerState = Schema.Struct({
+  botName: Schema.optional(Schema.String),
   egress: Schema.NullOr(Schema.String),
   peers: Schema.Array(Schema.Struct({ environmentId: Schema.String, label: Schema.String })),
   controller: Schema.Literals(["bot", "you", "another-device"]),
@@ -232,6 +233,7 @@ export function matterBotComputerViewerUrl(
   input: boolean,
   keyboard: string,
   enter: string,
+  touch?: { readonly fit: string; readonly actual: string; readonly pan: string },
 ) {
   const viewer = new URL("/api/mattr/bot-computer-view/viewer", origin);
   viewer.hash = new URLSearchParams({
@@ -240,6 +242,7 @@ export function matterBotComputerViewerUrl(
     input: input ? "1" : "0",
     keyboard,
     enter,
+    ...touch,
   }).toString();
   return viewer.href;
 }

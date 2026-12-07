@@ -18,6 +18,7 @@ const shared = {
   failure: Schema.Union([PreviewAutomationError, OrchestratorMcpFailure]),
   failureMode: "return" as const,
   dependencies: [
+    MatterBotService,
     McpInvocationContext.McpInvocationContext,
     ThreadManagementService.ThreadManagementService,
     PreviewManager.PreviewManager,
@@ -42,7 +43,6 @@ const PreviewListTool = Tool.make("t3_preview_list", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 const PreviewCloseTool = Tool.make("t3_preview_close", {
   ...shared,
-  dependencies: [...shared.dependencies, MatterBotService],
   description:
     "Close one preview tab this thread owns. Use it on a tab you opened for your own check when you finish.",
   parameters: Schema.Struct({ tabId: PreviewTabId }),

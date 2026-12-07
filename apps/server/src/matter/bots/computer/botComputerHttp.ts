@@ -18,7 +18,7 @@ import { BotComputer } from "./BotComputer.ts";
 
 const base = "/api/mattr/native-bots/:id/computer";
 const assetBase = "/api/mattr/bot-computer-view";
-const view = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><style>html,body,#screen{margin:0;width:100%;height:100%;overflow:hidden;background:#141414}body{display:flex;flex-direction:column;color-scheme:light dark}#screen{min-height:0;flex:1}#typing:not([hidden]){display:flex;background:Canvas;padding-bottom:env(safe-area-inset-bottom)}#keys,#enter{font:16px system-ui;padding:10px 12px;border:0;border-radius:0}#keys{flex:1;min-width:0}#enter{color:LinkText;background:Canvas;min-width:54px}</style></head><body><div id="screen"></div><form id="typing" hidden><input id="keys" type="password" autocomplete="off" spellcheck="false" enterkeyhint="go"><button id="enter" type="submit"></button></form><script type="module">
+const view = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><style>html,body,#screen{margin:0;width:100%;height:100%;overflow:hidden;background:#141414}body{display:flex;flex-direction:column;color-scheme:light dark}#screen{min-height:0;flex:1;position:relative}#pan-surface{position:absolute;inset:0;touch-action:none;cursor:grab}#zoom:not([hidden]){display:flex;align-items:center;justify-content:center;gap:5px;background:Canvas;padding:4px}#zoom button{border:0;border-radius:7px;min-height:40px;padding:0 14px;font:500 15px system-ui;color:CanvasText;background:Canvas}#zoom button[aria-pressed=true]{background:ButtonFace;color:LinkText}#zoom button:disabled{opacity:.35}#typing:not([hidden]){display:flex;background:Canvas;padding-bottom:env(safe-area-inset-bottom)}#keys,#enter{font:16px system-ui;padding:10px 12px;border:0;border-radius:0}#keys{flex:1;min-width:0}#enter{color:LinkText;background:Canvas;min-width:54px}</style></head><body><div id="zoom" hidden><button id="fit"></button><button id="actual"></button><button id="pan"></button></div><div id="screen"></div><form id="typing" hidden><input id="keys" type="password" autocomplete="off" spellcheck="false" enterkeyhint="go"><button id="enter" type="submit"></button></form><script type="module">
 import RFB from "./core/rfb.js";
 const params = new URLSearchParams(location.hash.slice(1));
 history.replaceState(null,"",location.pathname);
@@ -28,6 +28,46 @@ url.searchParams.set("wsTicket",params.get("ticket"));
 const screen=new RFB(document.getElementById("screen"),url.href);
 screen.scaleViewport=true;
 screen.viewOnly=params.get("input")!=="1";
+if (params.has("actual")) {
+  const fit=document.getElementById("fit"), actual=document.getElementById("actual"), pan=document.getElementById("pan");
+  for (const button of [fit,actual,pan]) button.textContent=params.get(button.id);
+  document.getElementById("zoom").hidden=false;
+  const surface=document.getElementById("screen");
+  const scroll=surface.querySelector("canvas").parentElement;
+  const cover=document.createElement("div");
+  cover.id="pan-surface";
+  surface.append(cover);
+  let enlarged=false, moving=false, origin;
+  function center() {
+    if(enlarged) scroll.scrollTo((scroll.scrollWidth-scroll.clientWidth)/2,(scroll.scrollHeight-scroll.clientHeight)/2-scroll.clientHeight*0.18);
+  }
+  const canvas=scroll.querySelector("canvas");
+  new ResizeObserver(center).observe(canvas);
+  cover.onpointerdown=event=>{
+    cover.setPointerCapture(event.pointerId);
+    origin=[event.clientX,event.clientY,scroll.scrollLeft,scroll.scrollTop];
+  };
+  cover.onpointermove=event=>{
+    if(origin) scroll.scrollTo(origin[2]+origin[0]-event.clientX,origin[3]+origin[1]-event.clientY);
+  };
+  cover.onpointerup=cover.onpointercancel=()=>{origin=undefined};
+  function viewport(full, panMode) {
+    const changed=full!==enlarged;
+    enlarged=full;
+    moving=full && panMode;
+    screen.scaleViewport=!full;
+    cover.hidden=!moving;
+    fit.setAttribute("aria-pressed",String(!full));
+    actual.setAttribute("aria-pressed",String(full));
+    pan.setAttribute("aria-pressed",String(moving));
+    pan.disabled=!full;
+    if(changed) requestAnimationFrame(center);
+  }
+  fit.onclick=()=>viewport(false,false);
+  actual.onclick=()=>viewport(true,screen.viewOnly);
+  pan.onclick=()=>viewport(true,!moving);
+  viewport(!screen.viewOnly,false);
+}
 const keys=document.getElementById("keys");
 if(!screen.viewOnly && matchMedia("(pointer: coarse)").matches){
   const typing=document.getElementById("typing");
@@ -89,7 +129,7 @@ export const layer = Layer.unwrap(
               method === "GET" ? AuthOrchestrationReadScope : AuthOrchestrationOperateScope,
             );
             const id = (yield* HttpRouter.params).id ?? "";
-            yield* computer.allowed(id);
+            const bot = yield* computer.allowed(id);
             if (method === "POST") {
               const input = yield* readJson(Schema.decodeUnknownEffect(controlBody));
               if (!input) return INVALID_REQUEST;
@@ -98,6 +138,7 @@ export const layer = Layer.unwrap(
             }
             const { controller, site, egress } = yield* computer.state(id);
             return json({
+              botName: bot.name,
               controller:
                 controller === null
                   ? "bot"
