@@ -21,6 +21,7 @@ import {
 } from "../voiceAssistantStore";
 import { useIslandSettings } from "../islandSettingsStore";
 import { voiceModeThreadKey } from "../voiceModeHost";
+import { voiceThreadRelay } from "../voiceThreadRelay";
 import { useVoiceSessionLabel, useVoiceSessionView } from "../voiceSessionView";
 
 /**
@@ -31,6 +32,8 @@ export function voicePresence(
   state: VoiceAssistantStoreState,
   view: VoiceSessionView,
 ): "live" | "paused" | "starting" {
+  if (state.voiceInputMissing) return "paused";
+  if (state.connecting) return "starting";
   if (state.handsFreeActive || state.muted || view.state !== "listening") return "live";
   return state.paused ? "paused" : "starting";
 }
@@ -47,6 +50,20 @@ export function useVoicePresenceLabel(
 }
 
 /**
+ * In a bot's Talk, what the bot is doing while you wait on its answer ("Rex is working"), else
+ * the session's own label.
+ */
+export function useVoiceRelayLabel(view: VoiceSessionView, label: string): string {
+  const gt = useGT();
+  const state = useVoiceAssistantState();
+  const relay = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null);
+  if (!relay || state.relayStatus !== "working" || view.state !== "thinking") return label;
+  return gt({ context: "Voice Mode status; the value is a bot's name" })`${{
+    name: relay.name,
+  }} is working`;
+}
+
+/**
  * What a state needs from you, if anything: a stopped session, a blocked mic, a launch you can
  * still cancel, paused listening, or an approval in another chat. In the chat that asks, its
  * timeline card answers.
@@ -56,7 +73,38 @@ export function useVoiceException(
   hostThreadKey: string | null,
 ): VoiceException | null {
   const gt = useGT();
-  const presence = voicePresence(useVoiceAssistantState(), view);
+  const state = useVoiceAssistantState();
+  const presence = voicePresence(state, view);
+  if (state.voiceInputMissing) {
+    return {
+      tone: "warning",
+      text: gt`Set up voice input to talk. You can still type.`,
+      action: {
+        id: "open-voice-settings",
+        label: gt({ context: "verb, opens Voice settings" })`Settings`,
+      },
+    };
+  }
+  // In a bot's Talk, the bot waiting on you says so beside the orb, with what to do.
+  const relay = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null);
+  if (relay && state.relayStatus === "approval" && view.state !== "error") {
+    return {
+      tone: "warning",
+      text: gt({ context: "a bot waits on an approval; the value is its name" })`${{
+        name: relay.name,
+      }} needs your approval. Say approve or deny.`,
+      action: null,
+    };
+  }
+  if (relay && state.relayStatus === "question" && view.state !== "error") {
+    return {
+      tone: "warning",
+      text: gt({ context: "a bot asked the user a question; the value is its name" })`${{
+        name: relay.name,
+      }} asked you something. Answer in the chat.`,
+      action: null,
+    };
+  }
   if (presence === "paused" && view.state === "listening") {
     return {
       tone: "neutral",
@@ -140,6 +188,9 @@ export function useRunVoiceExceptionAction(view: VoiceSessionView) {
       case "resume":
         toggleVoiceAssistantHandsFree();
         return;
+      case "open-voice-settings":
+        void navigate({ to: "/settings/voice" });
+        return;
       case "review-approval": {
         const approval = view.approval;
         if (!approval) return;
@@ -166,7 +217,7 @@ export function useVoiceOverlaySnapshot(): {
   const stateLabel = useVoiceSessionLabel(view);
   const exception = useVoiceException(view, null);
   const presence = voicePresence(state, view);
-  const label = useVoicePresenceLabel(presence, stateLabel);
+  const label = useVoiceRelayLabel(view, useVoicePresenceLabel(presence, stateLabel));
   const userNewest = view.state === "user-speaking" || view.state === "interrupted";
   const text = userNewest ? view.userCaption : view.assistantCaption || view.userCaption;
   const role = userNewest || !view.assistantCaption ? "user" : "assistant";

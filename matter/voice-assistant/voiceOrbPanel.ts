@@ -22,13 +22,20 @@ const EXCEPTION_ACTIONS: ReadonlySet<string> = new Set([
   "cancel-launch",
   "review-approval",
   "resume",
+  "open-voice-settings",
 ] as const);
 
 export type VoiceOrbPanelAction =
   | "toggle-mute"
   | "end"
   | "open"
-  | `action:${"retry" | "open-mic-settings" | "cancel-launch" | "review-approval" | "resume"}`;
+  | `action:${
+      | "retry"
+      | "open-mic-settings"
+      | "cancel-launch"
+      | "review-approval"
+      | "resume"
+      | "open-voice-settings"}`;
 
 export function isVoiceOrbPanelAction(raw: unknown): raw is VoiceOrbPanelAction {
   if (typeof raw !== "string") return false;
@@ -38,7 +45,11 @@ export function isVoiceOrbPanelAction(raw: unknown): raw is VoiceOrbPanelAction 
 
 /** Actions that land in Matter's window, so it comes forward to show them. */
 export function voiceOrbPanelActionRevealsMain(action: VoiceOrbPanelAction): boolean {
-  return action === "open" || action === "action:review-approval";
+  return (
+    action === "open" ||
+    action === "action:review-approval" ||
+    action === "action:open-voice-settings"
+  );
 }
 
 /**

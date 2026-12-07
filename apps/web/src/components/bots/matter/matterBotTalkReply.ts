@@ -1,6 +1,12 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { OrchestrationV2ProjectedTurnItem, ScopedThreadRef } from "@t3tools/contracts";
+import type {
+  MatterBotActivity,
+  MatterVoiceList,
+  OrchestrationV2ProjectedTurnItem,
+  ScopedThreadRef,
+} from "@t3tools/contracts";
 
+import type { VoiceRelayOutcome, VoiceRelayProgress } from "../../../island/voiceThreadRelay";
 import { appAtomRegistry } from "../../../rpc/atomRegistry";
 import { environmentThreadDetails, environmentThreadShells } from "../../../state/threads";
 
@@ -22,7 +28,8 @@ type TalkShell = Pick<
 >;
 
 const ENDED = new Set(["completed", "interrupted", "failed", "cancelled", "rolled_back"]);
-const WAIT_MS = 10 * 60_000;
+/** How long Talk waits on a working bot; time it spends waiting on you doesn't count. */
+const BOT_TALK_WAIT_MS = 5 * 60_000;
 
 export function botTalkBaseline(
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
@@ -35,9 +42,41 @@ export function botTalkBaseline(
   };
 }
 
+/** A bot's own voice speaks only where its host has ElevenLabs; otherwise Voice Mode's does. */
+export function matterBotTalkVoice(
+  voice: string | null,
+  list: MatterVoiceList | null,
+): { readonly voice: string | null; readonly unavailable: boolean } {
+  if (voice === null || list === null) return { voice, unavailable: false };
+  return list.available ? { voice, unavailable: false } : { voice: null, unavailable: true };
+}
+
 /**
- * The bot's answer to the message sent after `baseline`: `undefined` while it is still coming, the
- * text once its run has ended, or null when there is nothing to say (no text, or it needs you).
+ * The bot's state as its chat shows it right now: a run in its main chat is live before the bots
+ * list hears of it, so the page's badge follows the chat while it works or waits on you.
+ */
+export function botChatActivity(
+  shell: TalkShell | null,
+  reported: MatterBotActivity,
+): MatterBotActivity {
+  if (shell === null || reported === "offline") return reported;
+  if (shell.hasPendingApprovals || shell.hasPendingUserInput) return "needs-you";
+  if ((shell.runtime?.activeRunId ?? null) !== null) return "working";
+  // The chat went quiet: a working or waiting badge from before is stale.
+  return reported === "working" || reported === "needs-you" ? "idle" : reported;
+}
+
+/** Where the bot stands while Talk waits: working, or waiting on an approval or a question. */
+export function botTalkProgress(shell: TalkShell | null): VoiceRelayProgress {
+  if (shell?.hasPendingApprovals) return "approval";
+  if (shell?.hasPendingUserInput) return "question";
+  return "working";
+}
+
+/**
+ * The bot's answer to the message sent after `baseline`: `undefined` while it is still coming
+ * (an approval or a question it waits on included), the text once its run has ended, or null when
+ * it ended with nothing to say.
  */
 export function botTalkReply(
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
@@ -45,8 +84,8 @@ export function botTalkReply(
   baseline: BotTalkBaseline,
 ): string | null | undefined {
   if (shell === null) return undefined;
-  // An approval or a question waits on screen, and the voice briefing says so.
-  if (shell.hasPendingApprovals || shell.hasPendingUserInput) return null;
+  // Answered on the chat's card or by voice, the run goes on: keep waiting for its answer.
+  if (shell.hasPendingApprovals || shell.hasPendingUserInput) return undefined;
   const run = shell.latestRun;
   const ended =
     (shell.runtime?.activeRunId ?? null) === null &&
@@ -76,35 +115,49 @@ export function readBotTalkBaseline(ref: ScopedThreadRef): BotTalkBaseline {
   );
 }
 
-/** Resolves with the bot's answer once its run ends; null after ten minutes or when aborted. */
+/**
+ * Follows the bot's run until it answers: the reply once the run ends, a timeout after
+ * `waitMs` of it working, or null when aborted. `onProgress` hears each change of where it stands.
+ */
 export function waitForBotTalkReply(
   ref: ScopedThreadRef,
   baseline: BotTalkBaseline,
   signal: AbortSignal,
-): Promise<string | null> {
+  onProgress: (progress: VoiceRelayProgress) => void = () => {},
+  waitMs = BOT_TALK_WAIT_MS,
+): Promise<VoiceRelayOutcome | null> {
   const itemsAtom = environmentThreadDetails.visibleTurnItemsAtom(ref);
   const shellAtom = environmentThreadShells.threadShellAtom(ref);
   return new Promise((resolve) => {
     const unsubscribes: Array<() => void> = [];
     let done = false;
-    const finish = (reply: string | null) => {
+    let progress: VoiceRelayProgress | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const finish = (outcome: VoiceRelayOutcome | null) => {
       if (done) return;
       done = true;
-      clearTimeout(timer);
+      if (timer !== null) clearTimeout(timer);
       signal.removeEventListener("abort", onAbort);
       for (const unsubscribe of unsubscribes) unsubscribe();
-      resolve(reply);
+      resolve(outcome);
     };
     const check = () => {
-      const reply = botTalkReply(
-        appAtomRegistry.get(itemsAtom),
-        appAtomRegistry.get(shellAtom),
-        baseline,
-      );
-      if (reply !== undefined) finish(reply);
+      if (done) return;
+      const shell = appAtomRegistry.get(shellAtom);
+      const reply = botTalkReply(appAtomRegistry.get(itemsAtom), shell, baseline);
+      if (reply !== undefined) {
+        finish({ kind: "reply", text: reply });
+        return;
+      }
+      const next = botTalkProgress(shell);
+      if (next === progress) return;
+      progress = next;
+      // The clock runs only while the bot works; an approval waits on you as long as it takes.
+      if (timer !== null) clearTimeout(timer);
+      timer = next === "working" ? setTimeout(() => finish({ kind: "timeout" }), waitMs) : null;
+      onProgress(next);
     };
     const onAbort = () => finish(null);
-    const timer = setTimeout(() => finish(null), WAIT_MS);
     const keep = (unsubscribe: () => void) => {
       if (done) unsubscribe();
       else unsubscribes.push(unsubscribe);

@@ -1,15 +1,43 @@
 import { useSyncExternalStore } from "react";
 
+import type { VoiceTtsApiConfig } from "./voiceModeAudio";
+
+/** Where the agent stands while Talk waits on its answer. */
+export type VoiceRelayProgress = "working" | "approval" | "question";
+
+/** How a wait for the agent's answer ended: its words (null for none), or Talk stopped waiting. */
+export type VoiceRelayOutcome =
+  | { readonly kind: "reply"; readonly text: string | null }
+  | { readonly kind: "timeout" };
+
 /**
  * A chat whose Voice Mode talks to the chat's own agent instead of the voice assistant: a Matter
  * Bot's Talk. Each heard turn is sent into the chat as an ordinary message, and the agent's
  * reply is what gets spoken, in the relay's voice.
  */
 export interface VoiceThreadRelay {
-  /** Sends the user's words into the chat; resolves with the reply to speak, or null for none. */
-  readonly send: (text: string, signal: AbortSignal) => Promise<string | null>;
+  /** The agent's name, for what Talk says while it waits ("Rex is working"). */
+  readonly name: string;
+  /** Why Talk can't start here (a paused bot), or null. A Talk already running can always end. */
+  readonly blocked: string | null;
+  /**
+   * Sends the user's words into the chat. Resolves once they are sent, with the agent's answer
+   * still to come: `outcome` follows the agent's run (across approvals and questions) and resolves
+   * null when aborted.
+   */
+  readonly send: (
+    text: string,
+    options: {
+      readonly signal: AbortSignal;
+      readonly onProgress: (progress: VoiceRelayProgress) => void;
+    },
+  ) => Promise<{ readonly outcome: Promise<VoiceRelayOutcome | null> }>;
   /** ElevenLabs voice id for the replies; null speaks in Voice Mode's own voice. */
   readonly voice: string | null;
+  /** Said when Talk starts: the agent's own voice can't be used, and which one speaks instead. */
+  readonly voiceNote: string | null;
+  /** The server that speaks the replies: the agent's host, where its voice was chosen. */
+  readonly apiConfig: VoiceTtsApiConfig | null;
 }
 
 // The same key as `voiceModeThreadKey`, kept here so the voice store can import this module.
