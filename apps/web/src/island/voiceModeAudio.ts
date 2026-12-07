@@ -581,29 +581,6 @@ async function resolveFluxWebSocketUrl(
 }
 
 /**
- * Which Flux turn events count across Mute. Flux can end a turn begun before Mute after you have
- * unmuted again; that turn never counts, only one that starts afterwards.
- */
-export function createFluxTurnGate(): {
-  readonly setMuted: (muted: boolean) => void;
-  readonly accepts: (event: string) => boolean;
-} {
-  let muted = false;
-  let stale = false;
-  return {
-    setMuted: (next) => {
-      muted = next;
-      if (next) stale = true;
-    },
-    accepts: (event) => {
-      if (muted || (stale && event !== "StartOfTurn")) return false;
-      stale = false;
-      return true;
-    },
-  };
-}
-
-/**
  * Real-time Deepgram Flux streaming STT capture over `/api/mattr/voice-assistant/flux`.
  * Streams 80ms 16 kHz mono Int16 PCM chunks while maintaining local smoothed RMS metering,
  * instant StartOfTurn barge-in, live streaming transcripts, and seamless VAD fallback.
@@ -613,7 +590,8 @@ export function createDeepgramFluxCapture(
 ): HandsFreeVadCapture {
   let active = false;
   let muted = false;
-  const turnGate = createFluxTurnGate();
+  // Mute closes the stream and Unmute opens a new one, so a turn heard before Mute can't end after.
+  let reopenOnUnmute = false;
   let speakingDuck = false;
   let intentionalStop = false;
   let fellBack = false;
@@ -751,7 +729,7 @@ export function createDeepgramFluxCapture(
       triggerFallback(message.description ?? "deepgram_flux_error");
       return;
     }
-    if (message.type !== "TurnInfo" || !turnGate.accepts(message.event)) return;
+    if (message.type !== "TurnInfo" || muted) return;
 
     const trimmed = message.transcript.trim();
     switch (message.event) {
@@ -784,7 +762,7 @@ export function createDeepgramFluxCapture(
     }
   };
 
-  return {
+  const capture: HandsFreeVadCapture = {
     start: async () => {
       if (active) return;
       const WebSocketCtor =
@@ -938,12 +916,21 @@ export function createDeepgramFluxCapture(
     },
     stop: () => {
       intentionalStop = true;
+      reopenOnUnmute = false;
       startToken += 1;
       cleanupResources(true);
     },
     setMuted: (nextMuted: boolean) => {
       muted = nextMuted;
-      turnGate.setMuted(nextMuted);
+      if (muted && active) {
+        reopenOnUnmute = true;
+        startToken += 1;
+        cleanupResources(true);
+      } else if (!muted && reopenOnUnmute && !intentionalStop) {
+        reopenOnUnmute = false;
+        // A failed reopen falls back or reports through the capture's own callbacks.
+        void capture.start().catch(() => undefined);
+      }
       if (muted) {
         pendingLength = 0;
         latestTranscript = "";
@@ -957,6 +944,7 @@ export function createDeepgramFluxCapture(
     },
     isActive: () => active,
   };
+  return capture;
 }
 
 function clampSpeed(speed: number | undefined): number {

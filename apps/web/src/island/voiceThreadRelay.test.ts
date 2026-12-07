@@ -79,6 +79,8 @@ function relay(overrides: Partial<VoiceThreadRelay> = {}): VoiceThreadRelay {
     voice: null,
     voiceNote: null,
     apiConfig: null,
+    waitingOn: () => null,
+    openChat: () => {},
     send: async () => ({ outcome: Promise.resolve(null) }),
     ...overrides,
   };
@@ -427,6 +429,79 @@ describe("voice thread relay (a bot's Talk)", () => {
     expect(bot.send).not.toHaveBeenCalled();
   });
 
+  it("keeps words from the bot while its chat shows a request Talk never heard of", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    connect({ spoken });
+    const bot = replying({ kind: "reply", text: null });
+    // The card was already up when Talk started: nothing Talk sent raised it.
+    cleanups.push(
+      registerVoiceThreadRelay(
+        "env-1",
+        "bot-thread",
+        relay({ ...bot, waitingOn: () => "question" }),
+      ),
+    );
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    await submitVoiceAssistantUtterance("production", { modeOverride: "voice-mode" });
+    expect(bot.send).not.toHaveBeenCalled();
+    expect(spoken.map((request) => request.text)).toContain(
+      "Rex asked you something. Answer on its card.",
+    );
+  });
+
+  it("says a card already waiting when Talk opens", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    handMic({ spoken });
+    cleanups.push(
+      registerVoiceThreadRelay("env-1", "bot-thread", relay({ waitingOn: () => "approval" })),
+    );
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    expect(spoken.map((request) => request.text)).toEqual(["Rex needs your OK on the card."]);
+  });
+
+  it("says nothing of a request answered on its card before its line's turn came", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    connect({ spoken });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await settle();
+    // The approval came in and was answered on its card: neither the chat nor Talk's run has it.
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
+    expect(spoken.map((request) => request.text)).not.toContain("Rex needs your OK on the card.");
+  });
+
+  it("drops words begun while a card waited, when it is answered before they end", async () => {
+    const hand = handMic({ spoken: [] });
+    const bot = replying({ kind: "reply", text: null });
+    let waiting: "question" | null = "question";
+    cleanups.push(
+      registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...bot, waitingOn: () => waiting })),
+    );
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    // "Production" is said to the question, and its option is clicked before the text is back.
+    hand.mic.onSpeechStart();
+    hand.mic.onUtterance(clip(), 16000);
+    waiting = null;
+    hand.transcribed[0]!("production");
+    await settle();
+    expect(bot.send).not.toHaveBeenCalled();
+    // Words begun after it was answered go to the bot.
+    hand.mic.onSpeechStart();
+    hand.mic.onUtterance(clip(), 16000);
+    hand.transcribed[1]!("ship it");
+    await settle();
+    expect(bot.send).toHaveBeenCalledTimes(1);
+    expect(bot.send.mock.calls[0]![0]).toBe("ship it");
+  });
+
   it("still reads out a request that arrived while muted words were being transcribed", async () => {
     const spoken: VoiceSpeakRequest[] = [];
     const hand = handMic({
@@ -686,7 +761,9 @@ describe("voice thread relay (a bot's Talk)", () => {
         }),
       });
       const bot = replying({ kind: "reply", text: null });
-      cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
+      // The question waits on its card while its line is said.
+      const waitingOn = () => (holding ? ("question" as const) : null);
+      cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...bot, waitingOn })));
       openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
       await submitVoiceAssistantUtterance("run the tests", { modeOverride: "voice-mode" });
       await vi.advanceTimersByTimeAsync(RELAY_UPDATE_MS - 1000);

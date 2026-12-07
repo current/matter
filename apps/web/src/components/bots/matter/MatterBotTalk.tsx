@@ -26,7 +26,12 @@ import {
 import { MatterVoiceModeIcon } from "../../chat/MatterComposerParts.matter";
 import { Button } from "../../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
-import { matterBotTalkVoice, readBotTalkBaseline, waitForBotTalkReply } from "./matterBotTalkReply";
+import {
+  matterBotTalkVoice,
+  readBotTalkBaseline,
+  readBotTalkWaitingOn,
+  waitForBotTalkReply,
+} from "./matterBotTalkReply";
 import { matterBotsApi, useMatterBotsQuery } from "./matterBotsApi";
 
 export interface MatterBotTalk {
@@ -47,6 +52,8 @@ export function useMatterBotTalk(
   bot: MatterBotWithActivity | null,
   environmentId: EnvironmentId | null,
   threadId: ThreadId | null,
+  /** Brings the bot's chat on screen, for Show. */
+  openChat: () => void,
 ): MatterBotTalk | null {
   const active = useVoiceAssistantSelector(
     (state) =>
@@ -74,6 +81,7 @@ export function useMatterBotTalk(
       };
     },
   );
+  const showChat = useEffectEvent(openChat);
   const botId = bot?.id ?? null;
   const name = bot?.name ?? "";
   const blocked =
@@ -119,6 +127,8 @@ export function useMatterBotTalk(
       voice: spoken.voice,
       voiceNote,
       apiConfig,
+      waitingOn: () => readBotTalkWaitingOn({ environmentId, threadId }),
+      openChat: () => showChat(),
       send: (text, options) => send(text, options),
     });
   }, [botId, environmentId, threadId, name, blocked, spoken.voice, voiceNote, apiConfig]);

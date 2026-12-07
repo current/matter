@@ -118,7 +118,7 @@ export function MatterBotPage({
     });
 
   const name = bot?.name ?? gt`Bot`;
-  const talk = useMatterBotTalk(config, bot ?? null, hostId, mainThreadId);
+  const talk = useMatterBotTalk(config, bot ?? null, hostId, mainThreadId, () => setTab("chat"));
   const breadcrumb = (
     <div className="flex min-w-0 items-center gap-2" data-matter-bot-header="">
       {bot ? (
