@@ -13,7 +13,7 @@ import {
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part as gtPart } from "gt-react";
 import {
   ArchiveIcon,
   ArrowUpIcon,
@@ -23,8 +23,10 @@ import {
   PlayIcon,
   ReplyIcon,
   SquareIcon,
+  UsersIcon,
 } from "lucide-react";
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -40,6 +42,7 @@ import {
   useComposerDraftStore,
   useComposerThreadDraft,
 } from "../../../composerDraftStore";
+import { observeResize } from "../../../lib/observeResize";
 import { randomUUID } from "../../../lib/utils";
 import ChatMarkdown from "../../ChatMarkdown";
 import { MatterInsetPage } from "../../MatterInsetPage";
@@ -65,6 +68,7 @@ import {
   extractReplyExcerpt,
   requestMatterMessageReveal,
 } from "../../chat/matterMessageReply.matter";
+import { ScrollToEndButton } from "../../chat/TimelineOverlays";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { MatterBotRoomSettingsDialog } from "./MatterBotRoomSettings";
@@ -82,7 +86,9 @@ import {
   roomMentionQuery,
   roomMessageAudience,
   roomReplySource,
+  roomRoster,
   roomSends,
+  type RoomAvailability,
   type RoomMentionDismissal,
 } from "./matterBotRoomView";
 import { isMatterBotConflict, matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
@@ -259,11 +265,18 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
       <WorkspaceBreadcrumbText className="font-medium">{title}</WorkspaceBreadcrumbText>
       {detail ? (
         <>
-          <span className="min-w-0 shrink-[9999] truncate text-muted-foreground text-xs max-sm:hidden">
-            {members.map((m) => `@${m.handle}`).join(" ")}
-          </span>
+          {bots.data ? (
+            // The open popover adds focus guards beside its trigger; the span keeps them out of the header's gaps.
+            <span className="flex shrink-0">
+              <RoomMembers
+                roster={roomRoster<MatterBot>(memberIds, bots.data, retiredBots.data ?? [])}
+              />
+            </span>
+          ) : null}
+          {/* At phone width the title and Members take the header; every state the pill names is
+              also said at the composer (waiting, paused, stopped, archived). */}
           {state ? (
-            <span className="mk-pill shrink-0" data-dot="" data-tone={state.tone}>
+            <span className="mk-pill shrink-0 max-sm:hidden!" data-dot="" data-tone={state.tone}>
               {state.label}
             </span>
           ) : null}
@@ -436,6 +449,76 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
   );
 }
 
+const AVAILABILITY_TONE: Record<RoomAvailability, string | undefined> = {
+  active: "success",
+  paused: "warning",
+  retired: undefined,
+};
+
+/** Who is in the room and whether a message reaches them, behind one button at every width. */
+function RoomMembers({ roster }: { roster: ReturnType<typeof roomRoster<MatterBot>> }) {
+  const gt = useGT();
+  const words: Record<RoomAvailability, string> = {
+    active: gt`Active`,
+    paused: gt`Paused`,
+    retired: gt`Retired`,
+  };
+  const count = roster.length;
+  return (
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        render={
+          <Button
+            size="xs"
+            variant="ghost-muted"
+            className="shrink-0"
+            aria-label={gt`${{ count }} members`}
+            data-matter-room-members=""
+          />
+        }
+      >
+        <UsersIcon />
+        <span>
+          <span className="text-foreground tabular-nums">{count}</span>
+          <span className="max-lg:hidden">
+            {" "}
+            <T>members</T>
+          </span>
+        </span>
+      </PopoverTrigger>
+      <PopoverPopup side="bottom" align="start" width="md">
+        <p className="mbr-roster-title">
+          <T>Members</T>
+        </p>
+        <ul className="mbr-roster" data-matter-room-roster="">
+          {roster.map(({ id, bot, availability }) => (
+            <li key={id}>
+              <span className="mbr-roster-face">
+                {bot ? (
+                  <MatterBotAvatar avatar={bot.avatar} identity={bot.id} size={24} still />
+                ) : null}
+              </span>
+              <span className="mbr-roster-who">
+                <span className="mbr-roster-name">{bot?.name ?? gt`Former member`}</span>
+                {bot ? <span className="mbr-roster-handle">{`@${bot.handle}`}</span> : null}
+              </span>
+              <span className="mk-pill" data-dot="" data-tone={AVAILABILITY_TONE[availability]}>
+                {words[availability]}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {roster.some((member) => member.availability !== "active") ? (
+          <p className="mbr-roster-note">
+            <T>Paused and retired bots don't get messages.</T>
+          </p>
+        ) : null}
+      </PopoverPopup>
+    </Popover>
+  );
+}
+
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
 function RoomTranscript({
@@ -457,6 +540,8 @@ function RoomTranscript({
   const stick = useRef(true);
   /** The message a reply's quote just scrolled to; it flashes once. */
   const [flash, setFlash] = useState<string | null>(null);
+  /** How many messages there were when the reader left the end; null while they are at it. */
+  const [leftAt, setLeftAt] = useState<number | null>(null);
   const messages = [...detail.messages, ...pending];
   const answering = uniqueBots(
     detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched"),
@@ -495,143 +580,201 @@ function RoomTranscript({
     });
   };
   const last = messages.at(-1)?.id ?? "";
+  const lastByUser = messages.at(-1)?.speaker === "user";
+  const pinnedFor = useRef(last);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the newest message in view while the reader is at the bottom
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new message or typing row is what grows the log
   }, [last, answering.length]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the reader's own new message comes into view wherever they were reading, as in a chat
+  useLayoutEffect(() => {
+    const sent = pinnedFor.current !== last && lastByUser;
+    pinnedFor.current = last;
+    const el = scroller.current;
+    if (el && sent) el.scrollTop = el.scrollHeight;
+  }, [pinnedFor, last, lastByUser]);
+  const measured = useRef({ log: 0, viewport: 0 });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a resize observer: a narrower window or a taller composer moves the end of the log, and a reader who was there stays there
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    return observeResize(el.firstElementChild ? [el, el.firstElementChild] : el, () => {
+      if (logResized(measured, el) && stick.current) el.scrollTop = el.scrollHeight;
+    });
+  }, []);
+  const scrollToEnd = () => {
+    const el = scroller.current;
+    if (!el) return;
+    // A pointer never focuses the button; from the keyboard, focus goes on to the newest message
+    // instead of being lost when the button leaves.
+    if (document.activeElement?.matches("[data-scroll-to-end]")) {
+      document.getElementById(`mbr-${last}`)?.focus({ preventScroll: true });
+    }
+    stick.current = true;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ top: el.scrollHeight, behavior: still ? "instant" : "smooth" });
+  };
+  const arrived = leftAt === null ? 0 : messages.length - leftAt;
   return (
-    <div
-      ref={scroller}
-      className="mbr-scroll"
-      onScroll={(event) => {
-        const el = event.currentTarget;
-        stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-      }}
-    >
-      <ol
-        className="mbr-log"
-        aria-label={gt`Room transcript`}
-        aria-live="polite"
-        data-empty={messages.length === 0 || undefined}
-        onAnimationEnd={(event) => {
-          if (event.animationName.startsWith("mbr-flash")) setFlash(null);
+    <div className="mbr-transcript">
+      <div
+        ref={scroller}
+        className="mbr-scroll"
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          // A reflow can scroll the log by itself; that is not the reader leaving the end.
+          if (logResized(measured, el) && stick.current) {
+            el.scrollTop = el.scrollHeight;
+            return;
+          }
+          const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+          stick.current = atEnd;
+          setLeftAt((was) => (atEnd ? null : (was ?? messages.length)));
         }}
       >
-        {messages.length === 0 ? (
-          <li className="mbr-empty">
-            {members.length ? <MatterBotRoomFaces bots={members} size={44} /> : null}
-            <p className="mbr-empty-title">{detail.room.title}</p>
-            <p className="mbr-empty-text">
-              <T>
-                Everyone hears a message without a mention. Use @handle to ask one bot; bots hand
-                work to each other the same way.
-              </T>
-            </p>
-          </li>
-        ) : null}
-        {messages.map((message, index) => {
-          const previous = messages[index - 1];
-          const grouped =
-            previous?.speaker === message.speaker &&
-            Date.parse(message.createdAt) - Date.parse(previous.createdAt) < 5 * 60_000;
-          // A missed answer sits under the message it was owed to, on its recipient line's inset.
-          const missed = unanswered
-            .filter((d) => d.messageId === message.id)
-            .map((delivery) => {
-              const bot = botFor(delivery.botId);
-              return bot ? (
-                <span key={delivery.id} className="mbr-to" data-missed="">
-                  {gt`${{ name: bot.name }} didn't answer.`}{" "}
-                  <Link
-                    to="/bots/matter/$botId"
-                    params={{ botId: bot.id }}
-                    onClick={() => revealTurn(delivery)}
-                  >
-                    {delivery.threadId
-                      ? gt`View ${{ name: bot.name }}'s turn`
-                      : gt`Open ${{ name: bot.name }}'s chat`}
-                  </Link>
-                </span>
-              ) : null;
-            });
-          const source = roomReplySource(messages, index);
-          const sentTo =
-            message.speaker === "user"
-              ? roomMessageAudience(message.recipients, detail.room.memberIds)
-              : null;
-          return message.speaker === "user" ? (
-            <li
-              key={message.id}
-              className="mbr-msg"
-              data-user=""
-              data-grouped={grouped || undefined}
-              id={`mbr-${message.id}`}
-              tabIndex={-1}
-              data-flash={flash === message.id || undefined}
-            >
-              <span className="sr-only">{gt`You`}</span>
-              <div className="mbr-bubble">
-                <ChatMarkdown text={message.text} cwd={undefined} />
-              </div>
-              {sentTo ? (
-                <span className="mbr-to">{gt`to ${{ names: audience(sentTo) }}`}</span>
-              ) : null}
-              {missed}
+        <ol
+          className="mbr-log"
+          aria-label={gt`Room transcript`}
+          aria-live="polite"
+          data-empty={messages.length === 0 || undefined}
+          onAnimationEnd={(event) => {
+            if (event.animationName.startsWith("mbr-flash")) setFlash(null);
+          }}
+        >
+          {messages.length === 0 ? (
+            <li className="mbr-empty">
+              {members.length ? <MatterBotRoomFaces bots={members} size={44} /> : null}
+              <p className="mbr-empty-title">{detail.room.title}</p>
+              <p className="mbr-empty-text">
+                <T>
+                  All active bots get a message without an @mention. Use @handle to ask one bot;
+                  bots hand work to each other the same way.
+                </T>
+              </p>
             </li>
-          ) : (
-            <BotMessage
-              key={message.id}
-              message={message}
-              bot={botFor(message.speaker)}
-              former={formerFor(message.speaker)}
-              grouped={grouped}
-              flash={flash === message.id}
-              handedTo={message.recipients.length > 0 ? audience(message.recipients) : null}
-              source={
-                source
-                  ? {
-                      author:
-                        source.speaker === "user"
-                          ? gt`You`
-                          : (nameOf(source.speaker) ?? gt`Former member`),
-                      excerpt: extractReplyExcerpt(source.text),
-                      onReveal: (byKeyboard: boolean) => reveal(source.id, byKeyboard),
-                    }
-                  : null
-              }
-              missed={missed}
-            />
-          );
-        })}
-        {answering.map((botId) => {
-          const bot = botFor(botId);
-          return bot ? (
-            <li key={`typing:${botId}`} className="mbr-msg" data-typing="">
-              <span className="mbr-av">
-                <MatterBotAvatar
-                  avatar={bot.avatar}
-                  identity={bot.id}
-                  activity="working"
-                  size={26}
-                />
-              </span>
-              <div className="mbr-body">
-                <span className="mbr-who">{bot.name}</span>
-                <span className="mbr-dots" aria-label={gt`${{ name: bot.name }} is answering`}>
-                  <i />
-                  <i />
-                  <i />
+          ) : null}
+          {messages.map((message, index) => {
+            const previous = messages[index - 1];
+            const grouped =
+              previous?.speaker === message.speaker &&
+              Date.parse(message.createdAt) - Date.parse(previous.createdAt) < 5 * 60_000;
+            // A missed answer sits under the message it was owed to, on its recipient line's inset.
+            const missed = unanswered
+              .filter((d) => d.messageId === message.id)
+              .map((delivery) => {
+                const bot = botFor(delivery.botId);
+                return bot ? (
+                  <span key={delivery.id} className="mbr-to" data-missed="">
+                    {gt`${{ name: bot.name }} didn't answer.`}{" "}
+                    <Link
+                      to="/bots/matter/$botId"
+                      params={{ botId: bot.id }}
+                      onClick={() => revealTurn(delivery)}
+                    >
+                      {delivery.threadId
+                        ? gt`View ${{ name: bot.name }}'s turn`
+                        : gt`Open ${{ name: bot.name }}'s chat`}
+                    </Link>
+                  </span>
+                ) : null;
+              });
+            const source = roomReplySource(messages, index);
+            const sentTo =
+              message.speaker === "user"
+                ? roomMessageAudience(message.recipients, detail.room.memberIds)
+                : null;
+            return message.speaker === "user" ? (
+              <li
+                key={message.id}
+                className="mbr-msg"
+                data-user=""
+                data-grouped={grouped || undefined}
+                id={`mbr-${message.id}`}
+                tabIndex={-1}
+                data-flash={flash === message.id || undefined}
+              >
+                <span className="sr-only">{gt`You`}</span>
+                <div className="mbr-bubble">
+                  <ChatMarkdown text={message.text} cwd={undefined} />
+                </div>
+                {sentTo ? (
+                  <span className="mbr-to">{gt`to ${{ names: audience(sentTo) }}`}</span>
+                ) : null}
+                {missed}
+              </li>
+            ) : (
+              <BotMessage
+                key={message.id}
+                message={message}
+                bot={botFor(message.speaker)}
+                former={formerFor(message.speaker)}
+                grouped={grouped}
+                flash={flash === message.id}
+                handedTo={message.recipients.length > 0 ? audience(message.recipients) : null}
+                source={
+                  source
+                    ? {
+                        author:
+                          source.speaker === "user"
+                            ? gt`You`
+                            : (nameOf(source.speaker) ?? gt`Former member`),
+                        excerpt: extractReplyExcerpt(source.text),
+                        onReveal: (byKeyboard: boolean) => reveal(source.id, byKeyboard),
+                      }
+                    : null
+                }
+                missed={missed}
+              />
+            );
+          })}
+          {answering.map((botId) => {
+            const bot = botFor(botId);
+            return bot ? (
+              <li key={`typing:${botId}`} className="mbr-msg" data-typing="">
+                <span className="mbr-av">
+                  <MatterBotAvatar
+                    avatar={bot.avatar}
+                    identity={bot.id}
+                    activity="working"
+                    size={26}
+                  />
                 </span>
-              </div>
-            </li>
-          ) : null;
-        })}
-        {detail.room.state === "stopped" && !detail.room.archivedAt ? (
-          <li className="mbr-note">{gt`Stopped. Your next message starts the room again.`}</li>
-        ) : null}
-      </ol>
+                <div className="mbr-body">
+                  <span className="mbr-who">{bot.name}</span>
+                  <span className="mbr-dots" aria-label={gt`${{ name: bot.name }} is answering`}>
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </div>
+              </li>
+            ) : null;
+          })}
+          {detail.room.state === "stopped" && !detail.room.archivedAt ? (
+            <li className="mbr-note">{gt`Stopped. Your next message starts the room again.`}</li>
+          ) : null}
+        </ol>
+      </div>
+      {/* Chat's own button: a quote jump or reading back leaves newer replies below the fold. */}
+      {leftAt === null ? null : (
+        <ScrollToEndButton
+          bottom={4}
+          summary={
+            arrived > 0
+              ? gt`${plural(
+                  { count: arrived },
+                  {
+                    one: gtPart`${{ count: arrived }} new message`,
+                    other: gtPart`${{ count: arrived }} new messages`,
+                  },
+                )}`
+              : null
+          }
+          onScrollToEnd={scrollToEnd}
+        />
+      )}
     </div>
   );
 }
@@ -720,6 +863,13 @@ function BotMessage({
   );
 }
 
+/** Whether the log's or its viewport's height changed since the last look, which it records. */
+function logResized(measured: { current: { log: number; viewport: number } }, el: HTMLElement) {
+  const was = measured.current;
+  measured.current = { log: el.scrollHeight, viewport: el.clientHeight };
+  return was.log !== el.scrollHeight || was.viewport !== el.clientHeight;
+}
+
 function uniqueBots(deliveries: readonly MatterBotRoomDelivery[]) {
   return [...new Set(deliveries.map((d) => d.botId))];
 }
@@ -789,18 +939,24 @@ function RoomComposer({
   const input = useRef<HTMLTextAreaElement>(null);
   const caretPlaced = useRef(false);
   const query = roomMentionQuery(text, caret, dismissed);
+  const skipped = pausedBots.length > 0 || retired > 0;
   const options =
     query === undefined
       ? []
       : [
           ...members.map((m) => ({ id: m.id, handle: m.handle, label: m.name, bot: m })),
-          { id: "all", handle: "all", label: gt`Everyone`, bot: null },
+          // "Everyone" is only true while every member can receive.
+          {
+            id: "all",
+            handle: "all",
+            label: skipped ? gt`All active bots` : gt`Everyone`,
+            bot: null,
+          },
         ].filter((o) => o.handle.startsWith(query) || o.label.toLowerCase().startsWith(query));
   const body = text.trim();
   const recipients = matterBotRoomRecipients("user", body, members);
   const { unknown } = matterBotRoomMentions(body, members);
   const pausedNames = pausedBots.map((bot) => bot.name).join(", ");
-  const skipped = pausedBots.length > 0 || retired > 0;
   /** No member can receive a send; false while the bots are still loading. */
   const nobody = members.length === 0 && skipped;
   const warned = unknown.length > 0 && warnedFor === body && !nobody;
@@ -1031,7 +1187,9 @@ function RoomComposer({
                   ? gt`Send a message to start the room again`
                   : paused
                     ? gt`A new message replaces the waiting replies`
-                    : gt`Message everyone, or @mention a bot`
+                    : skipped
+                      ? gt`Message the room`
+                      : gt`Message everyone, or @mention a bot`
             }
             onChange={(event) => {
               setText(event.target.value);

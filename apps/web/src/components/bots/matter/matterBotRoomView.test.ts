@@ -10,6 +10,7 @@ import {
   roomMentionQuery,
   roomMessageAudience,
   roomReplySource,
+  roomRoster,
   roomSends,
 } from "./matterBotRoomView";
 
@@ -215,5 +216,33 @@ describe("roomAudienceNames", () => {
       names: ["Builder", "Scout"],
       former: 2,
     });
+  });
+});
+
+describe("roomRoster", () => {
+  const bot = (id: string, enabled = true, archivedAt: string | null = null) => ({
+    id,
+    enabled,
+    archivedAt,
+  });
+
+  it("lists members in the room's order with who a message can reach", () => {
+    const roster = roomRoster(
+      ["c", "a", "b"],
+      [bot("a"), bot("b", false)],
+      [bot("c", true, "2026-12-01T00:00:00.000Z")],
+    );
+    expect(roster.map((m) => [m.id, m.availability])).toEqual([
+      ["c", "retired"],
+      ["a", "active"],
+      ["b", "paused"],
+    ]);
+    expect(roster[0]!.bot?.id).toBe("c");
+  });
+
+  it("calls a member with no bot behind it retired", () => {
+    expect(roomRoster(["gone"], [bot("a")], [])).toEqual([
+      { id: "gone", bot: null, availability: "retired" },
+    ]);
   });
 });

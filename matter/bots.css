@@ -325,6 +325,73 @@ html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
   color: var(--mfs-success);
 }
 
+/* The header's Members button opens the roster: a face, name and handle per member, and whether
+   a message reaches it. */
+.mbr-roster-title {
+  color: var(--mk-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.mbr-roster {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mbr-roster li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mbr-roster-face {
+  display: flex;
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.mbr-roster-who {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.3;
+}
+
+/* A handle is what the reader types after @, so a long one wraps instead of being cut. */
+.mbr-roster-name,
+.mbr-roster-handle {
+  overflow-wrap: anywhere;
+}
+
+.mbr-roster-name {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.mbr-roster-handle,
+.mbr-roster-note {
+  color: var(--mk-muted);
+  font-size: 11.5px;
+}
+
+.mbr-roster-note {
+  margin-top: 12px;
+  line-height: 1.4;
+}
+
+/* The transcript and chat's Scroll to end button, which floats over its foot. */
+.mbr-transcript {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
 /* Transcript: bots on the left with their faces, the user's messages as bubbles on the right,
    in the chat's reading column. */
 .mbr-scroll {
