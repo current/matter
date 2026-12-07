@@ -23,104 +23,94 @@ export { MatterBotChannelError as MatterBotTelegramError };
 const TEXT_LIMIT = 4096;
 const numeric = (id: string) => (/^-?\d{1,15}$/.test(id) ? Number(id) : id);
 
-const transport = (api: Api.TelegramApi["Service"]) => {
-  const reportedWebhookErrors = new Map<string, string>();
-  return {
-    validateToken: (token: string) => api.getMe(token),
-    sendText: Effect.fn("MatterBotTelegram.sendText")(function* (
-      token: string,
-      target: ChannelPostTarget,
-      text: string,
-    ) {
-      let first: { id: string; conversationId: string } | null = null;
-      for (const [index, part] of chunkMarkdown(text, TEXT_LIMIT).entries()) {
-        const sent = yield* api.sendMessage(token, {
+const transport = (api: Api.TelegramApi["Service"]) => ({
+  validateToken: (token: string) => api.getMe(token),
+  sendText: Effect.fn("MatterBotTelegram.sendText")(function* (
+    token: string,
+    target: ChannelPostTarget,
+    text: string,
+  ) {
+    let first: { id: string; conversationId: string } | null = null;
+    for (const [index, part] of chunkMarkdown(text, TEXT_LIMIT).entries()) {
+      const sent = yield* api.sendMessage(token, {
+        chat_id: numeric(target.conversationId),
+        text: part,
+        disable_web_page_preview: true,
+        ...(index === 0 && target.replyToMessageId
+          ? { reply_parameters: { message_id: Number(target.replyToMessageId) } }
+          : {}),
+        ...(target.messageThreadId ? { message_thread_id: Number(target.messageThreadId) } : {}),
+      });
+      first ??= { id: sent.messageId, conversationId: target.conversationId };
+    }
+    if (!first)
+      return yield* api
+        .sendMessage(token, {
           chat_id: numeric(target.conversationId),
-          text: part,
-          disable_web_page_preview: true,
-          ...(index === 0 && target.replyToMessageId
-            ? { reply_parameters: { message_id: Number(target.replyToMessageId) } }
-            : {}),
-          ...(target.messageThreadId ? { message_thread_id: Number(target.messageThreadId) } : {}),
-        });
-        first ??= { id: sent.messageId, conversationId: target.conversationId };
-      }
-      if (!first)
-        return yield* api
-          .sendMessage(token, {
-            chat_id: numeric(target.conversationId),
-            text: "(empty)",
-          })
-          .pipe(
-            Effect.map((sent) => ({ id: sent.messageId, conversationId: target.conversationId })),
-          );
-      return first;
-    }),
-    start: Effect.fn("MatterBotTelegram.start")(function* (
-      plan: ChannelConnectionPlan,
-      handlers: ChannelConnectionHandlers,
-    ) {
-      const me = yield* api.getMe(plan.token);
-      if (plan.webhookUrl) {
-        const parsedBase = new URL(plan.webhookUrl);
-        const base = `${parsedBase.origin}${parsedBase.pathname}`.replace(/\/+$/, "");
-        yield* api.setWebhook(
-          plan.token,
-          `${base}/api/mattr/bot-telegram/webhook/${encodeURIComponent(plan.botId)}`,
-          plan.hookSecret,
+          text: "(empty)",
+        })
+        .pipe(
+          Effect.map((sent) => ({ id: sent.messageId, conversationId: target.conversationId })),
         );
-        yield* handlers.connected(plan.botId, me);
-        // Keep a light check alive in webhook mode; ingress itself arrives on the HTTP route.
-        while (true) {
-          yield* Effect.sleep("30 seconds");
-          const info = yield* api.getWebhookInfo(plan.token);
-          const pending = info.pending_update_count ?? 0;
-          if (pending === 0) {
-            reportedWebhookErrors.delete(plan.botId);
-            continue;
-          }
-          if (!info.last_error_message) continue;
-          const fingerprint = `${info.last_error_date ?? 0}:${info.last_error_message}`;
-          if (reportedWebhookErrors.get(plan.botId) === fingerprint) continue;
-          reportedWebhookErrors.set(plan.botId, fingerprint);
-          return yield* new MatterBotChannelError({
-            reason: "upstream",
-            detail: `Telegram webhook delivery failed: ${info.last_error_message.slice(0, 180)}`,
-          });
-        }
-      }
-      // Polling and webhooks are mutually exclusive, so a polling connection always clears one.
-      yield* api.deleteWebhook(plan.token).pipe(Effect.ignore);
-      yield* handlers.connected(plan.botId, me);
-      let offset = 0;
+    return first;
+  }),
+  start: Effect.fn("MatterBotTelegram.start")(function* (
+    plan: ChannelConnectionPlan,
+    handlers: ChannelConnectionHandlers,
+  ) {
+    const me = yield* api.getMe(plan.token);
+    if (plan.webhookUrl) {
+      const parsedBase = new URL(plan.webhookUrl);
+      const base = `${parsedBase.origin}${parsedBase.pathname}`.replace(/\/+$/, "");
+      yield* api.setWebhook(
+        plan.token,
+        `${base}/api/mattr/bot-telegram/webhook/${encodeURIComponent(plan.botId)}`,
+        plan.hookSecret,
+      );
+      const webhookDetail = (info: Api.TelegramWebhookInfo) => {
+        const pending = info.pending_update_count ?? 0;
+        return pending > 0 && info.last_error_message
+          ? `Telegram could not deliver ${pending} webhook ${pending === 1 ? "update" : "updates"}: ${info.last_error_message.slice(0, 160)}`
+          : null;
+      };
+      let detail = webhookDetail(yield* api.getWebhookInfo(plan.token));
+      yield* handlers.connected(plan.botId, me, detail);
+      // Keep a light check alive in webhook mode; ingress itself arrives on the HTTP route.
       while (true) {
-        const updates = (yield* api.getUpdates(
-          plan.token,
-          offset,
-          20,
-        )) as readonly TelegramUpdate[];
-        for (const update of updates) {
-          const normalized = telegramInbound(update);
-          if (normalized && typeof update.update_id === "number")
-            yield* handlers
-              .inbound(plan.botId, {
-                ...normalized,
-                eventId: `update:${update.update_id}`,
-              })
-              .pipe(
-                Effect.catchCause((cause) =>
-                  Effect.logWarning("Could not record a Telegram message", { cause }).pipe(
-                    Effect.as(false),
-                  ),
-                ),
-              );
-        }
-        offset = nextTelegramOffset(updates, offset);
+        yield* Effect.sleep("30 seconds");
+        const nextDetail = webhookDetail(yield* api.getWebhookInfo(plan.token));
+        if (nextDetail === detail) continue;
+        detail = nextDetail;
+        yield* handlers.connected(plan.botId, me, detail);
       }
-    }),
-    disconnect: (token: string) => api.deleteWebhook(token),
-  };
-};
+    }
+    // Polling and webhooks are mutually exclusive, so a polling connection always clears one.
+    yield* api.deleteWebhook(plan.token).pipe(Effect.ignore);
+    yield* handlers.connected(plan.botId, me);
+    let offset = 0;
+    while (true) {
+      const updates = (yield* api.getUpdates(plan.token, offset, 20)) as readonly TelegramUpdate[];
+      for (const update of updates) {
+        const normalized = telegramInbound(update);
+        if (normalized && typeof update.update_id === "number")
+          yield* handlers
+            .inbound(plan.botId, {
+              ...normalized,
+              eventId: `update:${update.update_id}`,
+            })
+            .pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning("Could not record a Telegram message", { cause }).pipe(
+                  Effect.as(false),
+                ),
+              ),
+            );
+      }
+      offset = nextTelegramOffset(updates, offset);
+    }
+  }),
+  disconnect: (token: string) => api.deleteWebhook(token),
+});
 
 export const make = Effect.gen(function* () {
   const api = yield* Api.TelegramApi;

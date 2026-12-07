@@ -69,7 +69,7 @@ export function MatterBotChannelSection({
     try {
       const result = await work();
       if (isStatus(result)) status.setData(result);
-      setToken("");
+      if (kind === "connect") setToken("");
       refresh();
     } catch (error) {
       saveError(error, gt`Could not save ${{ channel: channelName }}`);
@@ -97,7 +97,7 @@ export function MatterBotChannelSection({
         description={
           channel === "telegram"
             ? gt`Connect the Telegram bot token from BotFather. It is stored only on this host and is never shown again.`
-            : gt`Connect the Discord bot token from the developer portal. First turn on Bot → Privileged Gateway Intents → Message Content Intent, install the bot in a test server, and give it View Channel and Send Messages there. The token is stored only on this host and is never shown again.`
+            : gt`Connect the Discord bot token from the developer portal. First turn on Bot → Privileged Gateway Intents → Message Content Intent, install the bot in a test server, and give it View Channel, Send Messages and Read Message History there. The token is stored only on this host and is never shown again.`
         }
         control={
           <div className="flex flex-wrap items-center justify-end gap-2">

@@ -83,7 +83,11 @@ export interface ChannelConnectionHandlers {
     botId: string,
     inbound: ChannelInbound,
   ) => Effect.Effect<boolean, MatterBotChannelError>;
-  readonly connected: (botId: string, account: ChannelAccount) => Effect.Effect<void>;
+  readonly connected: (
+    botId: string,
+    account: ChannelAccount,
+    detail?: string | null,
+  ) => Effect.Effect<void>;
 }
 /** Transport-specific work; implementations never expose tokens in errors or logs. */
 export interface ChannelTransport {
@@ -647,11 +651,11 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
     });
 
     // oxlint-disable-next-line t3code/prefer-effect-fn -- Connection-scoped callback.
-    const connected = (botId: string, account: ChannelAccount) =>
+    const connected = (botId: string, account: ChannelAccount, detail: string | null = null) =>
       Effect.gen(function* () {
         yield* Ref.update(links, (current) => ({
           ...current,
-          [botId]: { state: "connected" as const, account, detail: null },
+          [botId]: { state: "connected" as const, account, detail },
         }));
         yield* sql`INSERT INTO ${settingsTable}(bot_id,allowlist,account_id,account_username,account_name,updated_at) VALUES (${botId},'[]',${account.id},${account.username},${account.name},${new Date().toISOString()}) ON CONFLICT(bot_id) DO UPDATE SET account_id=excluded.account_id, account_username=excluded.account_username, account_name=excluded.account_name, updated_at=excluded.updated_at`.pipe(
           Effect.ignore,
