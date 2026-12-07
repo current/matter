@@ -165,6 +165,8 @@ interface BoxThread {
   readonly afterLaunch: Ref.Ref<Effect.Effect<void>>;
   /** Once set, the box's thread calls go to this real orchestration. */
   readonly real: Ref.Ref<ThreadManagement.ThreadManagementService["Service"] | null>;
+  /** Waits on the task's run stay with the fakes, where it goes on: the real thread has no run. */
+  readonly runStaysOpen: Ref.Ref<boolean>;
 }
 
 const makeBoxThread = Effect.gen(function* () {
@@ -215,6 +217,7 @@ const makeBoxThread = Effect.gen(function* () {
     sent: yield* Ref.make<ReadonlyArray<string>>([]),
     afterLaunch: yield* Ref.make<Effect.Effect<void>>(Effect.void),
     real: yield* Ref.make<ThreadManagement.ThreadManagementService["Service"] | null>(null),
+    runStaysOpen: yield* Ref.make(false),
   } satisfies BoxThread;
 });
 
@@ -593,7 +596,13 @@ const boxToolkitLayer = (thread: BoxThread) => {
     readPendingRequests: (threadIds) =>
       there(Effect.die("unused"), (real) => real.readPendingRequests(threadIds)),
     waitForThread: (input) =>
-      there(mocked.waitForThread(input), (real) => real.waitForThread(input)),
+      Ref.get(thread.runStaysOpen).pipe(
+        Effect.flatMap((open) =>
+          open
+            ? mocked.waitForThread(input)
+            : there(mocked.waitForThread(input), (real) => real.waitForThread(input)),
+        ),
+      ),
     getTimelinePage: (threadId, options) =>
       there(mocked.getTimelinePage(threadId, options), (real) =>
         real.getTimelinePage(threadId, options),
@@ -3229,6 +3238,8 @@ it.effect(
           createdBy: "agent",
           creationSource: "mcp",
         });
+        // The task stays open: a wait on its run-less real thread would read as the task's end.
+        yield* Ref.set(thread.runStaysOpen, true);
         yield* Ref.set(thread.real, box_.threads);
 
         // Nothing waits there or beyond: the task is named clear, so a send may pass it.

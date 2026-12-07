@@ -350,7 +350,12 @@ function VoiceChatOrb(props: {
           data-voice-orb-line
           className={cn(
             "relative flex h-11 w-full shrink-0 justify-center gap-2",
-            docked ? "items-end" : "items-center",
+            // Docked, the tab stands on a strip of the page's own colour, faded in from above: the
+            // timeline ends over the tab, so no line of a turn runs beside or under it, and
+            // nothing hidden there takes a click.
+            docked
+              ? "pointer-events-auto items-end bg-background before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-linear-to-b before:from-transparent before:to-background"
+              : "items-center",
           )}
         >
           {docked ? (
