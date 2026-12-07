@@ -1,7 +1,7 @@
 /**
- * A chat taking Home's place reports when its first page has drawn: its rows mounted, or the
- * spinner or empty state standing in for them. The drawer slides back once it has, so the slide
- * runs while UIKit has nothing else to do and shows a finished page.
+ * A chat taking Home's place reports when its first page is committed: its rows, or the spinner or
+ * empty state standing in for them. The drawer slides back once UIKit has mounted that commit, so
+ * the slide runs while UIKit has nothing else to do and shows a finished page.
  */
 const drawn = new Map<string, number>();
 const waiting = new Map<string, Set<() => void>>();
