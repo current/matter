@@ -2348,7 +2348,7 @@ it.effect("closing a tab with an unsaved-changes guard still closes it", () =>
   ).pipe(Effect.provide(layer)),
 );
 
-it.effect("a bot computer keeps its native popups and owns the lifetime of its tabs", () => {
+function botComputerPreview() {
   const context = makeContext();
   const page = Object.assign(context.page, { bringToFront: vi.fn(async () => {}) });
   const native = Object.assign(context, { pages: () => [page] });
@@ -2382,6 +2382,14 @@ it.effect("a bot computer keeps its native popups and owns the lifetime of its t
         watch: "watch",
       }),
   });
+  return {
+    page,
+    layer: ServerBrowser.layer.pipe(Layer.provideMerge(Layer.merge(dependencies, computers))),
+  };
+}
+
+it.effect("a bot computer keeps its native popups and owns the lifetime of its tabs", () => {
+  const { page, layer } = botComputerPreview();
   return Effect.scoped(
     Effect.gen(function* () {
       const manager = yield* Manager.PreviewManager;
@@ -2397,11 +2405,106 @@ it.effect("a bot computer keeps its native popups and owns the lifetime of its t
       const { sessions } = yield* manager.list({ threadId: scope.thread.threadId });
       expect(sessions.map((session) => session.tabId)).toEqual([tabId]);
     }),
-  ).pipe(
-    Effect.provide(
-      ServerBrowser.layer.pipe(Layer.provideMerge(Layer.merge(dependencies, computers))),
-    ),
-  );
+  ).pipe(Effect.provide(layer));
+});
+
+it.effect("a bot snapshot excludes diagnostics from requests started between its actions", () => {
+  const { page, layer } = botComputerPreview();
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const { broker, tabId } = yield* ready;
+      const makeRequest = (url: string) => ({
+        url: () => url,
+        method: () => "GET",
+        frame: () => page,
+        isNavigationRequest: () => false,
+        redirectedFrom: () => null,
+        failure: () => ({ errorText: "net::ERR_FAILED" }),
+      });
+      const human = makeRequest("https://example.org/settings");
+      const agent = makeRequest("https://example.org/news?page=2");
+      const respond = (request: { url(): string }) =>
+        page.emit("response", {
+          url: request.url,
+          request: () => request,
+          status: () => 200,
+        });
+      page.emit("request", human);
+      initialNavigation = async () => {
+        page.emit("request", agent);
+        respond(human);
+        page.emit("requestfailed", human);
+        const redirect = { ...human, redirectedFrom: () => human };
+        page.emit("request", redirect);
+        respond(redirect);
+        expect(page.emit("console", {})).toBe(false);
+      };
+      yield* broker.invoke({
+        scope,
+        tabId,
+        operation: "navigate",
+        input: { url: "https://example.org/news" },
+      });
+      respond(agent);
+      const snapshot = yield* broker.invoke<PreviewAutomationSnapshot>({
+        scope,
+        tabId,
+        operation: "snapshot",
+        input: {},
+      });
+      expect(snapshot.networkEntries?.map((entry) => entry.url)).toEqual(["https://example.org"]);
+      expect(snapshot.consoleEntries).toEqual([]);
+    }),
+  ).pipe(Effect.provide(layer));
+});
+
+it.effect.each([false, true])("a bot keeps its directly opened download (reuse %s)", (reuse) => {
+  const { page, layer } = botComputerPreview();
+  return Effect.scoped(
+    Effect.gen(function* () {
+      yield* ServerBrowser.ServerBrowser;
+      const broker = yield* Broker.PreviewAutomationBroker;
+      const manager = yield* Manager.PreviewManager;
+      yield* Effect.yieldNow;
+      const target = reuse ? (yield* ready).tabId : undefined;
+      const written = Promise.withResolvers<void>();
+      const url = "https://example.org/report.csv";
+      initialNavigation = async () => {
+        setImmediate(() =>
+          page.emit("download", {
+            failure: async () => null,
+            delete: async () => written.resolve(),
+            saveAs: (path: string) => NodeFSP.writeFile(path, "a,b"),
+            suggestedFilename: () => "report.csv",
+            url: () => url,
+          }),
+        );
+        throw new Error("page.goto: Download is starting");
+      };
+      const error = yield* broker
+        .invoke<PreviewAutomationStatus>({
+          scope,
+          ...(target ? { tabId: target } : {}),
+          operation: "open",
+          input: { url, reuseExistingTab: reuse, show: false },
+        })
+        .pipe(Effect.flip);
+      expect(error.message).toMatch(/Download is starting|downloaded instead/);
+      yield* Effect.promise(() => written.promise);
+      const { sessions } = yield* manager.list({ threadId: scope.thread.threadId });
+      expect(sessions).toHaveLength(1);
+      const status = yield* broker.invoke<PreviewAutomationStatus>({
+        scope,
+        tabId: sessions[0]!.tabId,
+        operation: "status",
+        input: {},
+      });
+      expect(status.downloads).toEqual([expect.objectContaining({ fileName: "report.csv" })]);
+      expect(yield* (yield* FileSystem.FileSystem).readFileString(status.downloads![0]!.path)).toBe(
+        "a,b",
+      );
+    }),
+  ).pipe(Effect.provide(layer));
 });
 
 it.effect("a tab whose renderer crashes stays open instead of vanishing", () =>
