@@ -326,6 +326,9 @@ const make = Effect.gen(function* () {
         attachments: [],
         // Upkeep, incoming mail and Slack wait for a running turn instead of steering it.
         mode: from === "upkeep" || from === "email" || from === "slack" ? "queue" : "auto",
+        // Nobody is there for upkeep: it runs supervised whatever the chat's mode, and what it
+        // asks approval for is declined as it is raised (its memory tools need none).
+        ...(from === "upkeep" ? { unattended: true as const } : {}),
         createdBy:
           from === "user"
             ? "user"

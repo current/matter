@@ -161,7 +161,7 @@ interface BoxThread {
   readonly releaseStop: Deferred.Deferred<void>;
   /** Messages sent to the thread there after its launch, each starting a later run. */
   readonly sent: Ref.Ref<ReadonlyArray<string>>;
-  /** Runs as the launch there is answered, before the laptop hears back. */
+  /** Runs as a launch or a message there is answered, before the laptop hears back. */
   readonly afterLaunch: Ref.Ref<Effect.Effect<void>>;
   /** Once set, the box's thread calls go to this real orchestration. */
   readonly real: Ref.Ref<ThreadManagement.ThreadManagementService["Service"] | null>;
@@ -572,6 +572,7 @@ const boxToolkitLayer = (thread: BoxThread) => {
     stopDelegatedTasks: (input) => recordStop(input.commandId, "delegated-tasks"),
     sendToThread: (input) =>
       Ref.update(thread.sent, (seen) => [...seen, input.text]).pipe(
+        Effect.andThen(Effect.flatten(Ref.get(thread.afterLaunch))),
         Effect.as(
           (input.mode === "queue"
             ? { run: { id: boxQueuedRunId, status: "queued" }, delivery: "queued" }
@@ -3422,6 +3423,58 @@ it.effect("a cancelled task whose stop on the box is still owed counts until the
         waiting: null,
         verified: true,
         unreachable: null,
+      });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a follow-up to a finished task on the box is not taken for clear while it is sent", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const a = yield* makeLaptop(database, offers);
+      yield* a.remote.start();
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedParent(a);
+      const delegated = yield* delegateToBox(a);
+      yield* Ref.set(thread.reply, "All green.");
+      yield* Ref.set(thread.status, "completed");
+      yield* Deferred.succeed(thread.finished, undefined);
+      yield* taskResult(a, delegated.taskId);
+      const parents = new Set([parentThreadId]);
+      const clear = { clearedTaskIds: [], waiting: null, verified: true, unreachable: null };
+      expect(yield* a.remote.requestsWaiting(parents)).toEqual(clear);
+
+      // Its new run there may ask before the laptop hears the send answered.
+      const sentThere = yield* Deferred.make<void>();
+      const answerSend = yield* Deferred.make<void>();
+      yield* Ref.set(
+        thread.afterLaunch,
+        Deferred.succeed(sentThere, undefined).pipe(Effect.andThen(Deferred.await(answerSend))),
+      );
+      const sending = yield* a
+        .call("t3_thread_send", {
+          environmentId: box.environmentId,
+          threadId: delegated.remoteChild.threadId,
+          message: "Now run the slow suite too.",
+        })
+        .pipe(Effect.forkScoped);
+      yield* Deferred.await(sentThere);
+      expect(yield* a.remote.requestsWaiting(parents)).toEqual({ ...clear, verified: false });
+
+      // Once its task is on record, the box is read for it like any open task.
+      yield* Deferred.succeed(answerSend, undefined);
+      const sent = yield* Fiber.join(sending);
+      expect((sent.structuredContent as { taskId?: NodeId }).taskId).toBeDefined();
+      yield* Ref.set(thread.asking, true);
+      expect((yield* a.remote.requestsWaiting(parents)).waiting).toMatchObject({
+        threadId: delegated.remoteChild.threadId,
+        kind: "approval",
       });
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),

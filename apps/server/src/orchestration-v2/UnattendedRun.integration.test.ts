@@ -1,0 +1,380 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, it } from "@effect/vitest";
+import {
+  CommandId,
+  MessageId,
+  ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ProviderThreadId,
+  ProviderTurnId,
+  RuntimeRequestId,
+  ThreadId,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2RuntimeRequest,
+} from "@t3tools/contracts";
+import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
+
+import { ClaudeProviderCapabilitiesV2 } from "./Adapters/ClaudeAdapterV2.ts";
+import * as EffectWorker from "./EffectWorker.ts";
+import * as EventSink from "./EventSink.ts";
+import * as Orchestrator from "./Orchestrator.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
+import { UNATTENDED_APPROVAL_DECLINED } from "./RunExecutionService.ts";
+import * as ThreadManagementService from "./ThreadManagementService.ts";
+import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+
+const driver = ProviderDriverKind.make("claudeAgent");
+const instanceId = ProviderInstanceId.make("claudeAgent");
+const modelSelection = { instanceId, model: "claude-test" };
+
+interface StartedTurn {
+  readonly turn: ProviderAdapter.ProviderAdapterV2TurnInput;
+  readonly events: Queue.Queue<ProviderAdapter.ProviderAdapterV2Event>;
+}
+
+const withOrchestrator = <A, E, R>(
+  runtimeMode: "full-access" | "auto-accept-edits",
+  body: (harness: {
+    readonly turns: Array<StartedTurn>;
+    readonly responses: Array<ProviderAdapter.ProviderAdapterV2RuntimeRequestResponseInput>;
+    readonly threadId: ThreadId;
+  }) => Effect.Effect<A, E, R>,
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-unattended-" });
+    const turns: Array<StartedTurn> = [];
+    const responses: Array<ProviderAdapter.ProviderAdapterV2RuntimeRequestResponseInput> = [];
+    const adapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+      instanceId,
+      driver,
+      getCapabilities: () => Effect.succeed(ClaudeProviderCapabilitiesV2),
+      planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
+      openSession: (input) =>
+        Effect.gen(function* () {
+          const now = yield* DateTime.now;
+          const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+          return {
+            instanceId,
+            driver,
+            providerSessionId: input.providerSessionId,
+            providerSession: {
+              id: input.providerSessionId,
+              driver,
+              providerInstanceId: instanceId,
+              status: "ready",
+              cwd,
+              model: modelSelection.model,
+              capabilities: ClaudeProviderCapabilitiesV2,
+              createdAt: now,
+              updatedAt: now,
+              lastError: null,
+            },
+            events: Stream.fromQueue(events),
+            ensureThread: ({ threadId }) =>
+              Effect.succeed({
+                id: ProviderThreadId.make(`provider-thread:${threadId}`),
+                driver,
+                providerInstanceId: instanceId,
+                providerSessionId: input.providerSessionId,
+                appThreadId: threadId,
+                ownerNodeId: null,
+                nativeThreadRef: { driver, nativeId: `native:${threadId}`, strength: "strong" },
+                nativeConversationHeadRef: null,
+                status: "idle",
+                firstRunOrdinal: null,
+                lastRunOrdinal: null,
+                handoffIds: [],
+                forkedFrom: null,
+                createdAt: now,
+                updatedAt: now,
+              }),
+            resumeThread: ({ providerThread }) => Effect.succeed(providerThread),
+            startTurn: (turn) =>
+              Effect.gen(function* () {
+                turns.push({ turn, events });
+                yield* Queue.offer(events, {
+                  type: "provider_turn.updated",
+                  driver,
+                  providerTurn: {
+                    id: ProviderTurnId.make(`provider-turn:${turn.attemptId}`),
+                    providerThreadId: turn.providerThread.id,
+                    nodeId: turn.rootNodeId,
+                    runAttemptId: turn.attemptId,
+                    nativeTurnRef: null,
+                    ordinal: turn.providerTurnOrdinal,
+                    status: "running",
+                    startedAt: now,
+                    completedAt: null,
+                  },
+                });
+              }),
+            steerTurn: () => Effect.die("unused"),
+            interruptTurn: () => Effect.void,
+            respondToRuntimeRequest: (response) => Effect.sync(() => void responses.push(response)),
+            readThreadSnapshot: () => Effect.die("unused"),
+            rollbackThread: () => Effect.die("unused"),
+            forkThread: () => Effect.die("unused"),
+          };
+        }),
+    };
+    const databaseLayer = SqlitePersistence.layerFromPath(path.join(cwd, "state.sqlite")).pipe(
+      Layer.provide(NodeServices.layer),
+    );
+    yield* Effect.provide(Effect.void, databaseLayer);
+    const layer = ProviderReplayHarness.layerWithRegistry(
+      { name: "unattended-run" },
+      ProviderAdapterRegistry.layerSingle(adapter),
+      { databaseLayer, runEffectWorker: false },
+    );
+    return yield* Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("thread:unattended");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create"),
+        threadId,
+        projectId: ProjectId.make("project:unattended"),
+        title: "Bot",
+        modelSelection,
+        runtimeMode,
+        interactionMode: "default",
+        branch: null,
+        worktreePath: cwd,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      return yield* body({ turns, responses, threadId });
+    }).pipe(Effect.provide(layer));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+
+const watch = (predicate: (event: OrchestrationV2DomainEvent) => boolean) =>
+  Effect.gen(function* () {
+    const eventSink = yield* EventSink.EventSinkV2;
+    const afterSequence = yield* eventSink.latestSequence();
+    return yield* eventSink.stream({ afterSequence }).pipe(
+      Stream.map((stored) => stored.event),
+      Stream.filter(predicate),
+      Stream.take(1),
+      Stream.runCollect,
+      Effect.forkScoped,
+    );
+  });
+
+const turnRunning = () =>
+  watch((event) => event.type === "provider-turn.updated" && event.payload.status === "running");
+
+const send = (
+  threadId: ThreadId,
+  id: string,
+  options: { readonly unattended?: true; readonly createdBy: "system" | "user" },
+) =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const running = yield* turnRunning();
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make(id),
+      threadId,
+      messageId: MessageId.make(`message:${id}`),
+      text: id,
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      ...(options.unattended ? { unattended: true as const } : {}),
+      createdBy: options.createdBy,
+      creationSource: "server",
+    });
+    yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+    yield* Fiber.join(running);
+  });
+
+const endTurn = ({ turn, events }: StartedTurn) =>
+  Effect.gen(function* () {
+    const now = yield* DateTime.now;
+    const ended = yield* watch(
+      (event) => event.type === "run.updated" && event.payload.status === "completed",
+    );
+    const providerTurnId = ProviderTurnId.make(`provider-turn:${turn.attemptId}`);
+    yield* Queue.offer(events, {
+      type: "provider_turn.updated",
+      driver,
+      providerTurn: {
+        id: providerTurnId,
+        providerThreadId: turn.providerThread.id,
+        nodeId: turn.rootNodeId,
+        runAttemptId: turn.attemptId,
+        nativeTurnRef: null,
+        ordinal: turn.providerTurnOrdinal,
+        status: "completed",
+        startedAt: now,
+        completedAt: now,
+      },
+    });
+    yield* Queue.offer(events, {
+      type: "turn.terminal",
+      driver,
+      providerThreadId: turn.providerThread.id,
+      providerTurnId,
+      runOrdinal: turn.runOrdinal,
+      status: "completed",
+      failure: null,
+      threadDisposition: "reusable",
+    });
+    yield* Fiber.join(ended);
+    yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
+  });
+
+/** Raises an approval for a shell command in the turn, and returns every stored state of it. */
+const raiseApproval = ({ turn, events }: StartedTurn, id: string) =>
+  Effect.gen(function* () {
+    const now = yield* DateTime.now;
+    const requestId = RuntimeRequestId.make(id);
+    const eventSink = yield* EventSink.EventSinkV2;
+    const afterSequence = yield* eventSink.latestSequence();
+    yield* Queue.offer(events, {
+      type: "runtime_request.updated",
+      driver,
+      runtimeRequest: {
+        id: requestId,
+        nodeId: turn.rootNodeId,
+        providerTurnId: ProviderTurnId.make(`provider-turn:${turn.attemptId}`),
+        nativeRequestRef: null,
+        kind: "command",
+        status: "pending",
+        responseCapability: {
+          type: "live",
+          providerSessionId: turn.providerThread.providerSessionId!,
+          supportsFeedback: true,
+        },
+        createdAt: now,
+        resolvedAt: null,
+      },
+    });
+    const stored = yield* eventSink.stream({ afterSequence }).pipe(
+      Stream.map((stored) => stored.event),
+      Stream.filter(
+        (
+          event,
+        ): event is Extract<OrchestrationV2DomainEvent, { type: "runtime-request.updated" }> =>
+          event.type === "runtime-request.updated" && event.payload.id === requestId,
+      ),
+      Stream.take(1),
+      Stream.runCollect,
+    );
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const now2 = (yield* orchestrator.getThreadProjection(turn.threadId)).runtimeRequests.find(
+      (request) => request.id === requestId,
+    );
+    return {
+      first: [...stored][0]!.payload as OrchestrationV2RuntimeRequest,
+      latest: now2,
+    };
+  });
+
+it.live.each(["full-access", "auto-accept-edits"] as const)(
+  "an unattended turn of a %s chat runs supervised and declines its approvals unseen",
+  (runtimeMode) =>
+    withOrchestrator(runtimeMode, ({ turns, responses, threadId }) =>
+      Effect.gen(function* () {
+        yield* send(threadId, "upkeep", { unattended: true, createdBy: "system" });
+        const upkeep = turns[0]!;
+        assert.equal(upkeep.turn.runtimePolicy.runtimeMode, "approval-required");
+
+        const { first, latest } = yield* raiseApproval(upkeep, "request:shell");
+        // Stored answered the first time it is stored: never pending, so no card shows.
+        assert.equal(first.status, "resolved");
+        assert.equal(first.decision, "decline");
+        assert.equal(latest?.status, "resolved");
+        assert.deepStrictEqual(responses, [
+          {
+            requestId: RuntimeRequestId.make("request:shell"),
+            decision: "decline",
+            feedback: UNATTENDED_APPROVAL_DECLINED,
+          },
+        ]);
+        yield* endTurn(upkeep);
+
+        // The next turn is the chat's own again, with its own mode and its approvals shown.
+        yield* send(threadId, "user", { createdBy: "user" });
+        const next = turns[1]!;
+        assert.equal(next.turn.runtimePolicy.runtimeMode, runtimeMode);
+        const shown = yield* raiseApproval(next, "request:user");
+        assert.equal(shown.first.status, "pending");
+        assert.equal(responses.length, 1);
+      }),
+    ),
+);
+
+it.live("a client cannot start an unattended turn", () =>
+  withOrchestrator("full-access", ({ turns, responses, threadId }) =>
+    Effect.gen(function* () {
+      // Sent as a user's message, the flag is ignored even past the client path's stripping.
+      yield* send(threadId, "forged", { unattended: true, createdBy: "user" });
+      assert.equal(turns[0]!.turn.runtimePolicy.runtimeMode, "full-access");
+      const { first } = yield* raiseApproval(turns[0]!, "request:forged");
+      assert.equal(first.status, "pending");
+      assert.equal(responses.length, 0);
+      const stamped = ThreadManagementService.withCreationProvenance(
+        {
+          type: "message.dispatch",
+          commandId: CommandId.make("client"),
+          threadId,
+          messageId: MessageId.make("message:client"),
+          text: "hi",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          unattended: true,
+          createdBy: "system",
+          creationSource: "web",
+        },
+        { createdBy: "user", creationSource: "web" },
+      );
+      assert.isFalse("unattended" in stamped);
+    }),
+  ),
+);
+
+it.live("an unattended message edited while queued becomes an attended turn", () =>
+  withOrchestrator("full-access", ({ threadId }) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      yield* send(threadId, "busy", { createdBy: "user" });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("queued-upkeep"),
+        threadId,
+        messageId: MessageId.make("message:queued-upkeep"),
+        text: "upkeep",
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        unattended: true,
+        createdBy: "system",
+        creationSource: "server",
+      });
+      const queued = () =>
+        orchestrator
+          .getThreadProjection(threadId)
+          .pipe(Effect.map(({ runs }) => runs.find((run) => run.status === "queued")!));
+      assert.isTrue((yield* queued()).unattended);
+      yield* orchestrator.dispatch({
+        type: "queued-run.edit",
+        commandId: CommandId.make("edit"),
+        threadId,
+        runId: (yield* queued()).id,
+        text: "Now do my work instead",
+      });
+      assert.isUndefined((yield* queued()).unattended);
+    }),
+  ),
+);

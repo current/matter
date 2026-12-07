@@ -4500,9 +4500,11 @@ export default function ChatView(props: ChatViewProps) {
                         </div>
                       ) : null}
                     </div>
+                    {/* Opaque, and up behind the composer's rounded corners: the timeline runs under
+                        the composer and must not peek out below it. */}
                     <div
                       aria-hidden
-                      className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+                      className="-mt-4 h-[calc(env(safe-area-inset-bottom)+2rem)] bg-background sm:h-[calc(env(safe-area-inset-bottom)+2.25rem)]"
                     />
                   </div>
                 </div>

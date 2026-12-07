@@ -19,7 +19,7 @@ import {
   buildVoiceSpeakOptions,
   clearVoiceAssistantHistory as clearHistory,
   confirmsSpokenInterruption,
-  echoesSpeech,
+  withoutEcho,
   getVoiceAssistantState,
   hasSustainedSpeech,
   openThreadVoiceMode,
@@ -1122,17 +1122,23 @@ describe("voice barge-in guard", () => {
     expect(confirmsSpokenInterruption("Read me file and the tests", speaking)).toBe(false);
     // Said over it: words it is not saying, or its words in another order, or with more.
     expect(confirmsSpokenInterruption("how's it going", speaking)).toBe(true);
-    expect(confirmsSpokenInterruption("the tests updated", speaking)).toBe(true);
-    expect(confirmsSpokenInterruption("the read me file please", speaking)).toBe(true);
+    expect(confirmsSpokenInterruption("tests the updated", speaking)).toBe(true);
+    // Its echo with words said over it: the echo before or after them is taken out, and the
+    // rest counts as the user's only when it is two words or more (or a command word).
+    expect(confirmsSpokenInterruption("the read me file please", speaking)).toBe(false);
+    expect(confirmsSpokenInterruption("the read me file stop", speaking)).toBe(true);
+    expect(confirmsSpokenInterruption("the read me file, run them again", speaking)).toBe(true);
     // Whole words only: "read" is not inside "thread".
     expect(confirmsSpokenInterruption("a read", "open a thread")).toBe(true);
     // One word stays as it was: a command word interrupts, anything else is ignored.
     expect(confirmsSpokenInterruption("wait", "please wait here")).toBe(true);
     expect(confirmsSpokenInterruption("status", speaking)).toBe(false);
-    // The same test drops an echo whose text arrives after the reply ended; one word never is.
-    expect(echoesSpeech("The read me file.", speaking)).toBe(true);
-    expect(echoesSpeech("file", speaking)).toBe(false);
-    expect(echoesSpeech("how's it going", speaking)).toBe(false);
+    // What is sent: the user's words alone, as said; one word of the reply is never echo.
+    expect(withoutEcho("The read me file.", speaking)).toBe("");
+    expect(withoutEcho("the read me file, run them again", speaking)).toBe("run them again");
+    expect(withoutEcho("Could you check the tests pass.", speaking)).toBe("Could you check");
+    expect(withoutEcho("file", speaking)).toBe("file");
+    expect(withoutEcho("How's it going?", speaking)).toBe("How's it going?");
   });
 
   it("rejects short transients but accepts sustained speech in captured audio", () => {
@@ -1266,6 +1272,23 @@ describe("voice barge-in guard", () => {
     harness.flux().onFinalTranscript("a long answer", Number.MAX_SAFE_INTEGER);
     await vi.waitFor(() =>
       expect(harness.utterances).toEqual(["how is the build", "a long answer"]),
+    );
+  });
+
+  it("words said over the reply are sent without its echo, and one word past it is echo", async () => {
+    const harness = startStreamedReply({ flux: true });
+    await vi.waitFor(() => expect(harness.flux()).not.toBeNull());
+    const reply = await harness.speakFirstTurn(() =>
+      harness.flux().onFinalTranscript("how is the build", 0),
+    );
+    // The reply's tail and one more word: all of it taken for echo, nothing cut or sent.
+    harness.flux().onFinalTranscript("a long answer okay", 0);
+    expect(reply.stop).not.toHaveBeenCalled();
+    // Its tail and then the user's own question: only the question is sent.
+    harness.flux().onFinalTranscript("is a long answer what about the tests", 0);
+    expect(reply.stop).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() =>
+      expect(harness.utterances).toEqual(["how is the build", "what about the tests"]),
     );
   });
 

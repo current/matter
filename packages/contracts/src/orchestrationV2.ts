@@ -910,6 +910,12 @@ export const OrchestrationV2Run = Schema.Struct({
    * hold neither spreads to messages queued after it nor lifts when the user sends one.
    */
   voiceHold: Schema.optional(Schema.Literal(true)),
+  /**
+   * The host's own turn, with nobody there to answer (a bot's memory upkeep): it runs supervised
+   * whatever the thread's mode, and what its own turn asks approval for is declined as it is
+   * raised, never shown. Set only from a server-sent message; editing the queued message drops it.
+   */
+  unattended: Schema.optional(Schema.Literal(true)),
   /** The sender asked for a separate turn; it is not an ordering barrier for a later auto send. */
   explicitQueue: Schema.optional(Schema.Literal(true)),
   steerWhenReadyRunId: Schema.optional(RunId),
@@ -3771,6 +3777,8 @@ export const OrchestrationV2Command = Schema.Union([
     freshContext: Schema.optional(Schema.Boolean),
     /** Asks the run for a result as data matching this JSON Schema. Never steers. */
     outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
+    /** Starts the run `unattended`. Honored only from the host itself: dropped from a client's. */
+    unattended: Schema.optional(Schema.Literal(true)),
     commandId: CommandId,
     threadId: ThreadId,
     messageId: MessageId,

@@ -7,6 +7,8 @@ import {
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Router from "../../../matter/bots/MatterBotEventRouter.ts";
 import * as Rooms from "../../../matter/bots/MatterBotRooms.ts";
@@ -24,6 +26,7 @@ const states: Record<MatterBotActivity, BotActivityState> = {
 export const make = Effect.fn("MatterBotAdapter.make")(function* () {
   const bots = yield* Service.MatterBotService;
   const env = yield* Env.ServerEnvironmentIdentity;
+  const events = yield* EventSink.EventSinkV2;
   const follow = yield* Router.make;
   const followRooms = yield* Rooms.makeRoomFollower(yield* bots.rooms);
   return {
@@ -70,6 +73,25 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
         Effect.mapError(() => new BotProviderError({ providerId: "matter", reason: "failed" })),
       );
       let previous: readonly BotIdentity[] | undefined;
+      const refresh = Effect.gen(function* () {
+        const roster = yield* listBots;
+        if (!Equal.equals(previous, roster)) {
+          yield* ctx.emit({ type: "bots-changed", providerId: "matter", bots: roster });
+          previous = roster;
+        }
+        return roster;
+      });
+      // A request raised or answered changes Needs you at once, as in the chat, not at the next
+      // poll (up to 30 s while nothing works).
+      yield* events.latestSequence().pipe(
+        Effect.flatMap((latest) =>
+          events
+            .stream({ afterSequence: latest, eventType: "runtime-request.updated" })
+            .pipe(Stream.runForEach(() => refresh.pipe(Effect.ignore))),
+        ),
+        Effect.ignore,
+        Effect.forkScoped,
+      );
       return {
         capabilities: {
           ...NO_BOT_PROVIDER_CAPABILITIES,
@@ -109,15 +131,9 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
           ),
         getMessages: () =>
           Effect.fail(new BotProviderError({ providerId: "matter", reason: "unsupported" })),
-        poll: Effect.gen(function* () {
-          const roster = yield* listBots;
-
-          if (!Equal.equals(previous, roster)) {
-            yield* ctx.emit({ type: "bots-changed", providerId: "matter", bots: roster });
-            previous = roster;
-          }
-          return { active: roster.some((b) => b.status === "working") };
-        }),
+        poll: refresh.pipe(
+          Effect.map((roster) => ({ active: roster.some((b) => b.status === "working") })),
+        ),
       };
     }),
   } satisfies BotProviderAdapter;

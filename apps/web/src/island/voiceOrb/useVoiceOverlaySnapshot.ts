@@ -1,5 +1,6 @@
 import { useAtomSet } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
@@ -26,7 +27,9 @@ import { toastManager } from "../../components/ui/toast";
 import {
   addEnvironmentPrefillAtom,
   openThreadOnLinkedEnvironment,
+  whenConnectedTo,
 } from "../../state/linkedThreadView";
+import { buildThreadRouteParams } from "../../threadRoutes";
 import { useIslandSettings } from "../islandSettingsStore";
 import { showPendingRequestCard } from "./showPendingRequestCard";
 import { voiceModeThreadKey } from "../voiceModeHost";
@@ -230,13 +233,18 @@ export function useRunVoiceExceptionAction(view: VoiceSessionView) {
             },
             navigate,
             // Nothing here reads across two links: the task between opens, and a notice says
-            // where the card is. Pairing with that machine is the only way to open it there.
+            // where the card is. Pairing with that machine opens it there, in place: the notice
+            // stays up and turns into Open there once this device is connected to it.
             onOpenedBetween: (route) => {
               const machine =
                 route.thread.label ||
                 gt({ context: "stands in for a computer whose name is unknown" })`another machine`;
-              toastManager.add({
+              let stopWaiting = () => {};
+              const id = toastManager.add({
                 type: "info",
+                // Up until dismissed: pairing takes longer than a notice usually stays.
+                timeout: 0,
+                data: { onClose: () => stopWaiting() },
                 title: gt({
                   context: "the value is the name of a computer",
                 })`The request is on ${{ machine }}`,
@@ -253,8 +261,8 @@ export function useRunVoiceExceptionAction(view: VoiceSessionView) {
                     }}.`,
                 actionProps: {
                   children: gt({
-                    context: "verb, pairs this device with the computer a request waits on",
-                  })`Connect`,
+                    context: "verb and the name of a computer: pairs this device with it",
+                  })`Pair ${{ machine }}`,
                   onClick: () => {
                     setAddEnvironment({
                       environmentId: route.thread.environmentId,
@@ -265,6 +273,31 @@ export function useRunVoiceExceptionAction(view: VoiceSessionView) {
                   },
                 },
               });
+              stopWaiting = whenConnectedTo(route.thread.environmentId, () =>
+                toastManager.update(id, {
+                  type: "success",
+                  title: gt({
+                    context: "the value is the name of a computer",
+                  })`This device is paired with ${{ machine }}`,
+                  description: gt({
+                    context: "a request waiting for an answer on another computer",
+                  })`Open the request there to answer it.`,
+                  actionProps: {
+                    children: gt({
+                      context: "verb, opens a chat on the computer just paired with",
+                    })`Open there`,
+                    onClick: () => {
+                      toastManager.close(id);
+                      void navigate({
+                        to: "/$environmentId/$threadId",
+                        params: buildThreadRouteParams(
+                          scopeThreadRef(route.thread.environmentId, route.thread.threadId),
+                        ),
+                      });
+                    },
+                  },
+                }),
+              );
             },
           }),
         );

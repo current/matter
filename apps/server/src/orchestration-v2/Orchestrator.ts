@@ -7393,8 +7393,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             }),
         ),
       );
+    // Restarted with the user's message, the run is theirs: attended (see `unattended`).
+    const { unattended: _unattended, ...restartedFrom } = targetRun;
     const restartedRun: OrchestrationV2Run = {
-      ...targetRun,
+      ...restartedFrom,
       providerInstanceId: input.modelSelection.instanceId,
       modelSelection: input.modelSelection,
       providerThreadId: restartProviderThread.id,
@@ -7673,6 +7675,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
   });
 
+  /** A run the host started for itself, with nobody there to answer (see `unattended`). */
+  const unattendedRun = (
+    command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
+  ) =>
+    command.unattended === true && command.createdBy === "system"
+      ? { unattended: true as const }
+      : {};
   const dispatchMessage = Effect.fn("Orchestrator.dispatchMessage")(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
@@ -8762,6 +8771,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         activeAttemptId: attemptId,
         status: "queued",
         ...(command.explicitQueue === true ? { explicitQueue: true as const } : {}),
+        ...unattendedRun(command),
         ...(steerWhenReadyRunId === undefined ? {} : { steerWhenReadyRunId }),
         // A restart cancels its run; nobody knows whether the provider read the steer, so a person decides.
         ...(voiceHold ? { voiceHold: true as const } : {}),
@@ -9211,6 +9221,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         rootNodeId,
         activeAttemptId: attemptId,
         status: dispatchMode.type === "defer_start" ? "preparing" : "starting",
+        ...unattendedRun(command),
         queuePosition: null,
         requestedAt: now,
         startedAt: null,
@@ -10032,6 +10043,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       rootNodeId,
       activeAttemptId: attemptId,
       status: "starting",
+      ...unattendedRun(command),
       queuePosition: null,
       requestedAt: now,
       startedAt: null,
@@ -13440,6 +13452,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.modelSelection === undefined
         ? queuedRun
         : { ...queuedRun, modelSelection, providerInstanceId: modelSelection.instanceId };
+    // Edited, the message is the user's own work, attended like any other.
+    if (updatedRun.unattended === true) {
+      const { unattended: _, ...attended } = updatedRun;
+      updatedRun = attended;
+    }
     if (
       updatedRun.steerWhenReadyRunId !== undefined &&
       (isSlashCommand({

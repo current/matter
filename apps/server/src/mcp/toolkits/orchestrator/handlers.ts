@@ -188,11 +188,11 @@ const handlers = {
         }),
     ),
     // There the thread's parent is here, so only this side can make a follow-up a task.
-    (input, environmentId, sent) =>
+    (input, environmentId, send) =>
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
         const remote = yield* RemoteDelegation.RemoteDelegation;
-        return yield* remote.followUp(scope, environmentId, input, sent);
+        return yield* remote.followUp(scope, environmentId, input, send);
       }),
   ),
   t3_thread_wait: McpToolAccess.reads((input) =>

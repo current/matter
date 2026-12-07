@@ -127,6 +127,10 @@ it.effect(
             (yield* Effect.flip(bots.message(bot.id, "do it", from, "upkeep:forged"))).reason,
           ).toBe("invalid_request");
         expect(sent).toHaveLength(2);
+        // Upkeep alone is sent unattended: supervised whatever the chat's mode.
+        yield* bots.message(bot.id, "tidy memory", "upkeep", "upkeep:run:5");
+        expect(sent[2]).toMatchObject({ unattended: true, createdBy: "system", mode: "queue" });
+        expect(sent[0]).not.toHaveProperty("unattended");
         expect(yield* bots.retired()).toEqual([]);
         yield* bots.archive(bot.id);
         expect((yield* Effect.flip(bots.message(bot.id, "hi", "user"))).reason).toBe("not_found");
