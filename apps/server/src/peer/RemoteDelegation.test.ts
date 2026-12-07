@@ -3459,6 +3459,19 @@ it.effect(
           requestId: "request:raised",
           askingThreadId: there.threadId,
         });
+        // So does one that it can no longer say (it lost a machine beyond): not clear. Heard at
+        // the instant the round starts, which counts as since.
+        const lost = yield* changes.pipe(Stream.take(1), Stream.runDrain, Effect.forkScoped);
+        yield* Queue.offer(reports, {
+          requestWaiting: { kind: "unknown", requestId: null, threadId: there.threadId },
+        });
+        yield* Fiber.join(lost);
+        expect(yield* a.remote.requestsWaiting(parents, { fresh: true })).toEqual({
+          clearedTaskIds: [],
+          waiting: null,
+          verified: false,
+          unreachable: there,
+        });
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

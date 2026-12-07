@@ -101,8 +101,10 @@ export function confineClaudeUpkeepQuery<O extends Options>(
     allowedTools: [...claudeUpkeepToolNames(t3Server)],
     extraArgs: keptArgs,
     settings: upkeepFlagSettings(options.settings),
-    // An admin's `disableAllHooks: false` outranks the flag settings; this lock still keeps
-    // every hook but managed ones from running.
+    // An admin's `disableAllHooks: false` outranks the flag settings, and their policy drops this
+    // lock unless they merge it: the project's and local settings, which a repository carries,
+    // are not read at all, so their hooks never load.
+    settingSources: ["user"],
     managedSettings: { ...options.managedSettings, allowManagedHooksOnly: true },
     hooks: {
       ...options.hooks,

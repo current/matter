@@ -1396,17 +1396,14 @@ const make = Effect.gen(function* () {
         ),
       { concurrency: "unbounded" },
     );
-    // A report that something waits, heard since these reads went out, still counts: a machine
-    // that answered clear early may have asked since, while another was still being read.
+    // A report that something waits, or that it cannot say, heard since these reads went out
+    // still counts: a machine that answered clear early may have changed while another was read.
     const tasks = read.flatMap((task) => {
       if (task === null) return [];
       if (!("classify" in task)) return [task];
       const reported = reports.get(task.taskId);
       return [
-        reported !== undefined &&
-        reported.heardAt >= now &&
-        reported.requestWaiting !== null &&
-        reported.requestWaiting.kind !== "unknown"
+        reported !== undefined && reported.heardAt >= now && reported.requestWaiting !== null
           ? task.classify(reported.requestWaiting)
           : { taskId: task.taskId },
       ];

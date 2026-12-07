@@ -521,6 +521,37 @@ describe("followBotTalkHostWait", () => {
     expect(held[3]!.signal?.aborted).toBe(true);
   });
 
+  it("drops a confirming read that a refusal arriving meanwhile may postdate", async () => {
+    const held: Array<{
+      after: string | undefined;
+      answer: (value: { waiting: typeof there | null; version: string }) => void;
+    }> = [];
+    const read = vi.fn(
+      (after?: string) =>
+        new Promise<{ waiting: typeof there | null; version: string }>((resolve) =>
+          held.push({ after, answer: resolve }),
+        ),
+    );
+    cleanups.push(followBotTalkHostWait(ref, read));
+    await vi.advanceTimersByTimeAsync(0);
+    held[0]!.answer({ waiting: there, version: "v1" });
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_HELD_GAP_MS);
+    // Words go out; the old card clears, and the held clear is confirmed by a plain read.
+    const send = beginBotTalkHostRead(ref);
+    held[1]!.answer({ waiting: null, version: "v2" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(held[2]!.after).toBeUndefined();
+    // The send is refused for a new card before the confirming read comes back clear.
+    const next = { ...there, request: { ...there.request, id: "req-next" } };
+    send(next, true);
+    held[2]!.answer({ waiting: null, version: "v2" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-next");
+    // The next read asks plainly, so the host's word on the new card is heard at once.
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAITING_POLL_MS);
+    expect(held[3]!.after).toBeUndefined();
+  });
+
   it("asks again before a held all clear erases a refusal that came after it", async () => {
     const held: Array<{
       after: string | undefined;
