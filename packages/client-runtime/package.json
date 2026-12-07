@@ -227,6 +227,10 @@
       "types": "./src/voice-input/index.ts",
       "default": "./src/voice-input/index.ts"
     },
+    "./matter/bot-avatar": {
+      "types": "./src/matter/bot-avatar/index.ts",
+      "default": "./src/matter/bot-avatar/index.ts"
+    },
     "./matter/timeline-feed": {
       "types": "./src/matter/timelineFeed.ts",
       "default": "./src/matter/timelineFeed.ts"

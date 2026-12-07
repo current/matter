@@ -5,13 +5,14 @@ import { withoutAssistantCitationHash } from "../../lib/assistantCitationNavigat
 import { isMatterDesignPage } from "../matterDesign/matterDesignRoutes";
 import { resolveThreadRouteTarget, type ThreadRouteTarget } from "../../threadRoutes";
 
-/** Settings, Usage, Tasks and Matter Design open as modals over the last main-app view. */
+/** Settings, Usage, Tasks, Matter Design and Matter Bots open as modals over the last main-app view. */
 export function isAppModalPage(pathname: string) {
   return (
     pathname === "/settings" ||
     pathname.startsWith("/settings/") ||
     pathname === "/usage" ||
     pathname === "/tasks" ||
+    pathname.startsWith("/bots/matter/") ||
     isMatterDesignPage(pathname)
   );
 }

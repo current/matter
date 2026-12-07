@@ -96,3 +96,19 @@ function GrokBotAvatarSlot(props: BotAvatarProps) {
 }
 
 registerBotAvatarRenderer("grok-bot", GrokBotAvatarSlot);
+
+const LazyMatterBotAvatar = lazy(() =>
+  import("./matter/MatterBotIdentityAvatar").then((module) => ({
+    default: module.MatterBotIdentityAvatar,
+  })),
+);
+
+function MatterBotAvatarSlot(props: BotAvatarProps) {
+  return (
+    <Suspense fallback={<GrokBotAvatarPlaceholder {...props} />}>
+      <LazyMatterBotAvatar {...props} />
+    </Suspense>
+  );
+}
+
+registerBotAvatarRenderer("matter", MatterBotAvatarSlot);

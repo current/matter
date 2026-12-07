@@ -98,7 +98,6 @@ const make = Effect.gen(function* () {
       .launch({
         commandId: CommandId.make(`matter-bot-launch:${id}`),
         threadId,
-        reuseExistingThread: true,
         projectId,
         title: bot.name,
         titleRenamed: true,

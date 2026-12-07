@@ -1,0 +1,126 @@
+/* Matter Bots: the bot page's Memory tab (a source list beside a plain-text editor) and the Crew
+   row that makes a new bot. The page's other tabs reuse Settings' grouped lists. */
+
+/* ---------- Memory: source list ---------- */
+
+.mbp-files {
+  gap: 14px;
+  padding: 0 8px 24px;
+  border-right: 1px solid var(--mk-line);
+}
+
+/* The list's header shares the editor header's 44px row and hairline, so they read as one bar. */
+.mbp-files-head {
+  height: 44px;
+  flex: none;
+  margin: 0 -8px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--mk-line);
+  color: var(--mk-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* A shape's selection is the colour swatches' ring, drawn inside the tile. */
+.mbp-shape[data-selected] {
+  box-shadow: inset 0 0 0 1.5px var(--foreground);
+}
+
+.mbp-files-group h3 {
+  padding: 0 8px 3px;
+  color: var(--mk-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mbp-file {
+  display: flex;
+  width: 100%;
+  height: 26px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  border-radius: var(--mk-radius-item);
+  color: var(--foreground);
+  font-size: 13px;
+  text-align: left;
+}
+
+.mbp-file:hover {
+  background: var(--mk-fill);
+}
+
+.mbp-file[aria-current] {
+  background: var(--mk-fill-hover);
+  font-weight: 500;
+}
+
+.mbp-file:focus-visible {
+  outline: 1.5px solid var(--ring);
+  outline-offset: -1.5px;
+}
+
+.mbp-file > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--mk-muted);
+}
+
+.mbp-dirty {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--mk-muted);
+}
+
+/* ---------- Memory: editor ---------- */
+
+.mbp-editor-head {
+  height: 44px;
+  flex: none;
+  padding: 0 12px 0 20px;
+  border-bottom: 1px solid var(--mk-line);
+}
+
+.mbp-conflict {
+  margin: 12px 20px 0;
+  width: auto;
+}
+
+.mbp-text {
+  width: 100%;
+  padding: 16px 20px 48px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  line-height: 1.6;
+  outline: none;
+  tab-size: 2;
+}
+
+/* ---------- Crew: New bot ---------- */
+
+.mfs-row[data-matter-new-bot-row] {
+  color: var(--mfs-muted);
+}
+
+.mfs-row[data-matter-new-bot-row]:hover {
+  color: var(--mfs-fg);
+}
+
+.mfs-row[data-matter-new-bot-row]:focus-visible {
+  outline: 1.5px solid var(--ring);
+  outline-offset: -1.5px;
+}
+
+/* ---------- Settings tab ---------- */
+
+/* The flush model pop-up bleeds by its padding, so its words end on the row's value edge. */
+html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
+  margin-inline-end: -9px;
+}

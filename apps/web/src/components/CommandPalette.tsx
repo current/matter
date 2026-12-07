@@ -302,6 +302,7 @@ import { suggestAppAccessForRemote } from "./sourceControlAppAccessToast";
 import { ComposerHandleContext, useComposerHandleContext } from "../composerHandleContext";
 import type { ChatComposerHandle } from "./chat/ChatComposer";
 import { matterDesignPaletteItem, useMatterDesignEnabled } from "./matterDesign/matterDesignEntry";
+import { useMatterBotsPaletteItems } from "./bots/matter/matterBotsPalette";
 import { designComparePaletteItem } from "./matterDesign/compare/designComparePalette";
 import { useDesignCompareStore } from "./matterDesign/compare/designCompareStore";
 import { useCanvasHandoffPaletteItem } from "./matterDesign/handoff/canvasHandoffPalette";
@@ -468,6 +469,7 @@ function OpenCommandPaletteDialog(props: {
   const router = useRouter();
   const navigate = useNavigate();
   const matterDesignEnabled = useMatterDesignEnabled();
+  const matterBotItems = useMatterBotsPaletteItems();
   const designCompare = useDesignCompareStore((state) => state.candidate);
   const canvasHandoffItem = useCanvasHandoffPaletteItem();
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -1947,6 +1949,7 @@ function OpenCommandPaletteDialog(props: {
   });
 
   if (matterDesignEnabled) actionItems.push(matterDesignPaletteItem(gt, navigate));
+  actionItems.push(...matterBotItems);
   if (matterDesignEnabled && designCompare)
     actionItems.push(designComparePaletteItem(gt, designCompare));
   if (matterDesignEnabled && canvasHandoffItem) actionItems.push(canvasHandoffItem);

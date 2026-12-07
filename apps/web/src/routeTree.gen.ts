@@ -59,6 +59,7 @@ import { Route as ChatDraftDraftIdRouteImport } from './routes/_chat.draft.$draf
 import { Route as ChatDesignWorkIdRouteImport } from './routes/_chat.design.$workId'
 import { Route as ChatCloudSessionIdRouteImport } from './routes/_chat.cloud.$sessionId'
 import { Route as ChatEnvironmentIdThreadIdRouteImport } from './routes/_chat.$environmentId.$threadId'
+import { Route as ChatBotsMatterBotIdRouteImport } from './routes/_chat.bots.matter.$botId'
 import { Route as ChatBotsProviderIdBotIdRouteImport } from './routes/_chat.bots.$providerId.$botId'
 import { Route as ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRouteImport } from './routes/_chat.linked.$viaEnvironmentId.$linkedEnvironmentId.$linkedThreadId'
 
@@ -317,6 +318,11 @@ const ChatEnvironmentIdThreadIdRoute =
     path: '/$environmentId/$threadId',
     getParentRoute: () => ChatRoute,
   } as any)
+const ChatBotsMatterBotIdRoute = ChatBotsMatterBotIdRouteImport.update({
+  id: '/bots/matter/$botId',
+  path: '/bots/matter/$botId',
+  getParentRoute: () => ChatRoute,
+} as any)
 const ChatBotsProviderIdBotIdRoute = ChatBotsProviderIdBotIdRouteImport.update({
   id: '/bots/$providerId/$botId',
   path: '/bots/$providerId/$botId',
@@ -382,6 +388,7 @@ export interface FileRoutesByFullPath {
   '/threads/$environmentId/$threadId': typeof ThreadsEnvironmentIdThreadIdRoute
   '/design/': typeof ChatDesignIndexRoute
   '/bots/$providerId/$botId': typeof ChatBotsProviderIdBotIdRoute
+  '/bots/matter/$botId': typeof ChatBotsMatterBotIdRoute
   '/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId': typeof ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute
 }
 export interface FileRoutesByTo {
@@ -435,6 +442,7 @@ export interface FileRoutesByTo {
   '/threads/$environmentId/$threadId': typeof ThreadsEnvironmentIdThreadIdRoute
   '/design': typeof ChatDesignIndexRoute
   '/bots/$providerId/$botId': typeof ChatBotsProviderIdBotIdRoute
+  '/bots/matter/$botId': typeof ChatBotsMatterBotIdRoute
   '/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId': typeof ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute
 }
 export interface FileRoutesById {
@@ -490,6 +498,7 @@ export interface FileRoutesById {
   '/threads/$environmentId/$threadId': typeof ThreadsEnvironmentIdThreadIdRoute
   '/_chat/design/': typeof ChatDesignIndexRoute
   '/_chat/bots/$providerId/$botId': typeof ChatBotsProviderIdBotIdRoute
+  '/_chat/bots/matter/$botId': typeof ChatBotsMatterBotIdRoute
   '/_chat/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId': typeof ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute
 }
 export interface FileRouteTypes {
@@ -545,6 +554,7 @@ export interface FileRouteTypes {
     | '/threads/$environmentId/$threadId'
     | '/design/'
     | '/bots/$providerId/$botId'
+    | '/bots/matter/$botId'
     | '/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -598,6 +608,7 @@ export interface FileRouteTypes {
     | '/threads/$environmentId/$threadId'
     | '/design'
     | '/bots/$providerId/$botId'
+    | '/bots/matter/$botId'
     | '/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId'
   id:
     | '__root__'
@@ -652,6 +663,7 @@ export interface FileRouteTypes {
     | '/threads/$environmentId/$threadId'
     | '/_chat/design/'
     | '/_chat/bots/$providerId/$botId'
+    | '/_chat/bots/matter/$botId'
     | '/_chat/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId'
   fileRoutesById: FileRoutesById
 }
@@ -1019,6 +1031,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatEnvironmentIdThreadIdRouteImport
       parentRoute: typeof ChatRoute
     }
+    '/_chat/bots/matter/$botId': {
+      id: '/_chat/bots/matter/$botId'
+      path: '/bots/matter/$botId'
+      fullPath: '/bots/matter/$botId'
+      preLoaderRoute: typeof ChatBotsMatterBotIdRouteImport
+      parentRoute: typeof ChatRoute
+    }
     '/_chat/bots/$providerId/$botId': {
       id: '/_chat/bots/$providerId/$botId'
       path: '/bots/$providerId/$botId'
@@ -1117,6 +1136,7 @@ interface ChatRouteChildren {
   ChatDraftDraftIdRoute: typeof ChatDraftDraftIdRoute
   ChatDesignIndexRoute: typeof ChatDesignIndexRoute
   ChatBotsProviderIdBotIdRoute: typeof ChatBotsProviderIdBotIdRoute
+  ChatBotsMatterBotIdRoute: typeof ChatBotsMatterBotIdRoute
   ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute: typeof ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute
 }
 
@@ -1135,6 +1155,7 @@ const ChatRouteChildren: ChatRouteChildren = {
   ChatDraftDraftIdRoute: ChatDraftDraftIdRoute,
   ChatDesignIndexRoute: ChatDesignIndexRoute,
   ChatBotsProviderIdBotIdRoute: ChatBotsProviderIdBotIdRoute,
+  ChatBotsMatterBotIdRoute: ChatBotsMatterBotIdRoute,
   ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute:
     ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute,
 }

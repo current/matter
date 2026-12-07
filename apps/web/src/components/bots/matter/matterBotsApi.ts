@@ -1,0 +1,107 @@
+import type {
+  MatterBotCreateRequest,
+  MatterBotMemoryFile,
+  MatterBotMessageResult,
+  MatterBotUpdateRequest,
+  MatterBotWithActivity,
+  MatterBot,
+} from "@t3tools/contracts";
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import * as Schema from "effect/Schema";
+
+import { MatterApiError, matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
+import { randomUUID } from "../../../lib/utils";
+
+const BASE = "/api/mattr/native-bots";
+const path = (id: string, suffix = "") => `${BASE}/${encodeURIComponent(id)}${suffix}`;
+
+export const matterBotsApi = {
+  list: (config: MatterApiConfig) =>
+    matterApiRequest<{ bots: MatterBotWithActivity[] }>(config, BASE).then((r) => r.bots),
+  get: (config: MatterApiConfig, id: string) =>
+    matterApiRequest<{ bot: MatterBotWithActivity }>(config, path(id)).then((r) => r.bot),
+  create: (config: MatterApiConfig, input: MatterBotCreateRequest) =>
+    matterApiRequest<{ bot: MatterBot }>(config, BASE, { method: "POST", body: input }).then(
+      (r) => r.bot,
+    ),
+  update: (config: MatterApiConfig, id: string, patch: MatterBotUpdateRequest) =>
+    matterApiRequest<{ bot: MatterBot }>(config, path(id), { method: "PATCH", body: patch }).then(
+      (r) => r.bot,
+    ),
+  archive: (config: MatterApiConfig, id: string) =>
+    matterApiRequest<{ ok: true }>(config, path(id), { method: "DELETE" }),
+  message: (config: MatterApiConfig, id: string, text: string) =>
+    matterApiRequest<MatterBotMessageResult>(config, path(id, "/message"), {
+      method: "POST",
+      body: { text, clientNonce: randomUUID() },
+    }),
+  memoryFiles: (config: MatterApiConfig, id: string) =>
+    matterApiRequest<{ files: MatterBotMemoryFile[] }>(config, path(id, "/memory")).then(
+      (r) => r.files,
+    ),
+  readMemory: (config: MatterApiConfig, id: string, file: string) =>
+    matterApiRequest<{ file: MatterBotMemoryFile; content: string }>(
+      config,
+      path(id, `/memory?path=${encodeURIComponent(file)}`),
+    ),
+  writeMemory: (
+    config: MatterApiConfig,
+    id: string,
+    input: { path: string; content: string; expectedSha256: string | null },
+  ) =>
+    matterApiRequest<{ file: MatterBotMemoryFile }>(config, path(id, "/memory"), {
+      method: "PUT",
+      body: input,
+    }).then((r) => r.file),
+};
+
+const isMatterApiError = Schema.is(MatterApiError);
+
+export function isMatterBotConflict(error: unknown): boolean {
+  return isMatterApiError(error) && error.status === 409;
+}
+
+export function matterBotErrorMessage(error: unknown): string {
+  return isMatterApiError(error) ? (error.detail ?? error.message) : String(error);
+}
+
+/** Bumped after every write, so open views refetch what they show. */
+let revision = 0;
+const listeners = new Set<() => void>();
+export function bumpMatterBots() {
+  revision += 1;
+  for (const listener of listeners) listener();
+}
+export function useMatterBotsRevision(): number {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => revision,
+    () => revision,
+  );
+}
+
+/** A request keyed by its inputs: refetches when the key changes, keeps the last value meanwhile. */
+export function useMatterBotsQuery<A>(key: string | null, load: () => Promise<A>) {
+  const [state, setState] = useState<{ key: string | null; data: A | null; error: unknown }>({
+    key: null,
+    data: null,
+    error: null,
+  });
+  const loadLatest = useEffectEvent(load);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches from the bot's host server whenever what the view shows changes
+  useEffect(() => {
+    if (key === null) return;
+    let stale = false;
+    loadLatest().then(
+      (data) => !stale && setState({ key, data, error: null }),
+      (error: unknown) => !stale && setState((current) => ({ ...current, key, error })),
+    );
+    return () => {
+      stale = true;
+    };
+  }, [key]);
+  return { data: state.data, error: state.error, loading: key !== null && state.key !== key };
+}
