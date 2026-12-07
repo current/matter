@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createFluxTurnGate, createVoiceTtsPlayer } from "./voiceModeAudio";
+import { createDeepgramFluxCapture, createVoiceTtsPlayer } from "./voiceModeAudio";
 
 /** A browser whose speech synthesis the test ends by hand. */
 function stubBrowserSpeech() {
@@ -72,26 +72,90 @@ describe("createVoiceTtsPlayer playback result", () => {
   });
 });
 
-describe("createFluxTurnGate", () => {
-  it("drops the turn that was being heard when you muted, however soon you unmute", () => {
-    const gate = createFluxTurnGate();
-    expect(gate.accepts("StartOfTurn")).toBe(true);
-    expect(gate.accepts("Update")).toBe(true);
-    // "Approve" is said, Mute is clicked to take it back, then Unmute before Flux ends the turn.
-    gate.setMuted(true);
-    expect(gate.accepts("EndOfTurn")).toBe(false);
-    gate.setMuted(false);
-    expect(gate.accepts("Update")).toBe(false);
-    expect(gate.accepts("EndOfTurn")).toBe(false);
-    // What you say next is a new turn and counts.
-    expect(gate.accepts("StartOfTurn")).toBe(true);
-    expect(gate.accepts("EndOfTurn")).toBe(true);
+/** A Flux socket the test drives by hand. */
+class FakeFluxSocket {
+  static all: FakeFluxSocket[] = [];
+  binaryType = "blob";
+  readyState = 0;
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { readonly data: unknown }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  onclose: ((event: { readonly code: number; readonly reason: string }) => void) | null = null;
+  constructor(readonly url: string) {
+    FakeFluxSocket.all.push(this);
+    queueMicrotask(() => {
+      this.readyState = 1;
+      this.onopen?.();
+    });
+  }
+  send(): void {}
+  close(): void {
+    this.readyState = 3;
+  }
+  turn(event: string, transcript: string) {
+    this.onmessage?.({ data: JSON.stringify({ type: "TurnInfo", event, transcript }) });
+  }
+}
+
+/** A microphone and audio graph that open and do nothing else. */
+function stubMicrophone() {
+  const node = { connect: () => undefined, disconnect: () => undefined };
+  vi.stubGlobal("navigator", {
+    mediaDevices: {
+      getUserMedia: async () => ({
+        getTracks: () => [{ stop: () => undefined, addEventListener: () => undefined }],
+      }),
+    },
+  });
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      sampleRate = 16000;
+      destination = {};
+      createMediaStreamSource = () => node;
+      createScriptProcessor = () => ({ ...node, onaudioprocess: null });
+      createGain = () => ({ ...node, gain: { value: 1 } });
+      resume = async () => undefined;
+      close = async () => undefined;
+    },
+  );
+}
+
+describe("createDeepgramFluxCapture", () => {
+  afterEach(() => {
+    FakeFluxSocket.all = [];
+    vi.unstubAllGlobals();
   });
 
-  it("hears nothing while muted", () => {
-    const gate = createFluxTurnGate();
-    gate.setMuted(true);
-    expect(gate.accepts("StartOfTurn")).toBe(false);
-    expect(gate.accepts("EndOfTurn")).toBe(false);
+  it("closes its stream on Mute, so a turn heard before it can't end after Unmute", async () => {
+    stubMicrophone();
+    const finals: string[] = [];
+    const capture = createDeepgramFluxCapture({
+      getApiConfig: () => ({ baseUrl: "http://localhost:3773" }),
+      webSocketImpl: FakeFluxSocket as unknown as typeof WebSocket,
+      onLevel: () => undefined,
+      onSpeechStart: () => undefined,
+      onLiveTranscript: () => undefined,
+      onFinalTranscript: (text) => finals.push(text),
+      onFallbackToVad: () => undefined,
+      onError: () => undefined,
+    });
+    await capture.start();
+    const [before] = FakeFluxSocket.all;
+    // "Approve" is said, then Mute is clicked before Flux has even started the turn.
+    capture.setMuted(true);
+    expect(before!.readyState).toBe(3);
+    expect(before!.onmessage).toBeNull();
+    expect(capture.isActive()).toBe(false);
+
+    capture.setMuted(false);
+    await vi.waitFor(() => expect(capture.isActive()).toBe(true));
+    const after = FakeFluxSocket.all[1]!;
+    expect(FakeFluxSocket.all).toHaveLength(2);
+    // What you say after Unmute is heard on the new stream.
+    after.turn("StartOfTurn", "");
+    after.turn("EndOfTurn", "status");
+    expect(finals).toEqual(["status"]);
+    capture.stop();
   });
 });

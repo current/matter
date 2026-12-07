@@ -107,6 +107,20 @@ describe("botTalkReply with run ids", () => {
     expect(reply(items, routine, baseline)).toBe("All green.");
   });
 
+  it("never speaks a failed run's progress note once a routine has started since", () => {
+    const routine = shell({ runId: "run-3", active: true });
+    const items = [
+      sent,
+      own(3, "I'll check that."),
+      item(4, { type: "user_message", text: "routine", runId: "run-3" }),
+    ];
+    const runs: BotTalkRuns = [
+      { id: "run-2", status: "failed" },
+      { id: "run-3", status: "running" },
+    ] as BotTalkRuns;
+    expect(reply(items, routine, baseline, runs)).toBeNull();
+  });
+
   it("waits while its own run is the active one", () => {
     expect(
       reply([sent, own(3, "Looking")], shell({ runId: "run-2", active: true }), baseline),

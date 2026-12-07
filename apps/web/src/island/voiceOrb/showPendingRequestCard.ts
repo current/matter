@@ -1,3 +1,6 @@
+import { getVoiceAssistantState } from "../voiceAssistantStore";
+import { voiceThreadRelay } from "../voiceThreadRelay";
+
 /** The chat as Show sees it: what it renders now, and how to move it. */
 export interface RequestCardChat<Card> {
   /** The card that waits on you, when the chat renders it right now. */
@@ -85,20 +88,24 @@ export function showRequestCard<Card>(
   return stop;
 }
 
-/** The chat in `root`: a chat left open under this page stays mounted, and its cards are not it. */
-const chatIn = (root: ParentNode): RequestCardChat<HTMLElement> => ({
+/**
+ * The chat `chat()` finds (none while it isn't there yet): a chat left open under this page stays
+ * mounted, and its cards are not it.
+ */
+const chatIn = (chat: () => ParentNode | null): RequestCardChat<HTMLElement> => ({
   // Only a request still waiting counts: an answered one further up the chat is history.
   findCard: () =>
-    [...root.querySelectorAll<HTMLElement>("[data-pending-approval]")].at(-1) ??
-    root.querySelector<HTMLElement>("[data-matter-questions]"),
+    [...(chat()?.querySelectorAll<HTMLElement>("[data-pending-approval]") ?? [])].at(-1) ??
+    chat()?.querySelector<HTMLElement>("[data-matter-questions]") ??
+    null,
   onScreen: (card) => {
     const rect = card.getBoundingClientRect();
     const view = card.closest(".messages-timeline-scroll")?.getBoundingClientRect();
     return rect.bottom > (view?.top ?? 0) && rect.top < (view?.bottom ?? window.innerHeight);
   },
-  scrollToEnd: () => root.querySelector<HTMLElement>("[data-scroll-to-end]")?.click(),
+  scrollToEnd: () => chat()?.querySelector<HTMLElement>("[data-scroll-to-end]")?.click(),
   jumpToEnd: () => {
-    const scroller = root.querySelector<HTMLElement>(".messages-timeline-scroll");
+    const scroller = chat()?.querySelector<HTMLElement>(".messages-timeline-scroll");
     if (!scroller || scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 1) {
       return false;
     }
@@ -143,5 +150,19 @@ let cancelPending: (() => void) | null = null;
 export function showPendingRequestCard(orb: Element | null): void {
   // A second Show replaces the wait of the first.
   cancelPending?.();
-  cancelPending = showRequestCard(chatIn(orb?.closest("[data-chat-canvas]") ?? document));
+  const inChat = orb?.closest("[data-chat-canvas]") ?? null;
+  if (!inChat) {
+    // Away from Talk's chat (another tab of the bot's page), Show opens it and finds the card there
+    // once the orb stands in it, never in another chat left mounted underneath.
+    const { sessionOpen, scopedThread } = getVoiceAssistantState();
+    voiceThreadRelay(sessionOpen ? scopedThread : null)?.openChat();
+  }
+  cancelPending = showRequestCard(
+    chatIn(
+      () =>
+        inChat ??
+        document.querySelector("[data-voice-chat-orb]")?.closest("[data-chat-canvas]") ??
+        null,
+    ),
+  );
 }

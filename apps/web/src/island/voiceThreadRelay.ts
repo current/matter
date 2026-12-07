@@ -40,6 +40,10 @@ export interface VoiceThreadRelay {
       readonly onProgress: (progress: VoiceRelayProgress) => void;
     },
   ) => Promise<{ readonly outcome: Promise<VoiceRelayOutcome | null> }>;
+  /** What the agent's chat waits on you for right now, from its live requests; null for nothing. */
+  readonly waitingOn: () => "approval" | "question" | null;
+  /** Brings the agent's chat on screen (the page may show another tab), for Show. */
+  readonly openChat: () => void;
   /** ElevenLabs voice id for the replies; null speaks in Voice Mode's own voice. */
   readonly voice: string | null;
   /** Said when Talk starts: the agent's own voice can't be used, and which one speaks instead. */

@@ -458,6 +458,25 @@ let activeTurnCounter = 0;
 let activeTurnRunning = false;
 let activeBriefingRunning = false;
 let userSpeaking = false;
+/** What Talk's bot waited on you for when the words being heard began. */
+let waitingAtSpeechStart: "approval" | "question" | null = null;
+
+/** What Talk's bot waits on you for now: its chat's live requests, or what its run last said. */
+function talkWaitingOn(relay: VoiceThreadRelay): "approval" | "question" | null {
+  const live = relay.waitingOn();
+  if (live) return live;
+  return state.relayStatus === "approval" || state.relayStatus === "question"
+    ? state.relayStatus
+    : null;
+}
+
+/** Words begin: a request waiting now claims them, even if its card is answered before they end. */
+function noteSpeechStart(): void {
+  if (userSpeaking) return;
+  userSpeaking = true;
+  const relay = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null);
+  waitingAtSpeechStart = relay ? talkWaitingOn(relay) : null;
+}
 let turnSequence = 0;
 let briefingSequence = 0;
 let briefingQueue: QueuedBriefing[] = [];
@@ -1220,7 +1239,11 @@ async function drainBriefingQueue(): Promise<void> {
 
   let nextItem = briefingQueue.shift();
   // Talk may have opened on a bot since this was queued: only the bot's own chat is read out.
-  while (nextItem && !briefingFitsSession(nextItem.request, nextItem.target)) {
+  while (
+    nextItem &&
+    (!briefingFitsSession(nextItem.request, nextItem.target) ||
+      talkRequestAnswered(nextItem.request, nextItem.target))
+  ) {
     nextItem = briefingQueue.shift();
   }
   if (!nextItem) {
@@ -1756,6 +1779,10 @@ function captureLive(): void {
   if (openCueDeferred) {
     openCueDeferred = false;
     playMatterAudioCue("voice-mode-open");
+    // Talk opened on a card already waiting: it says so, as it would for one that came in after.
+    const relay = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null);
+    const waiting = relay ? talkWaitingOn(relay) : null;
+    if (relay && waiting) void speakForRelay(relay, talkWaitLine(waiting, relay.name));
   }
 }
 
@@ -1771,7 +1798,7 @@ async function startVadCapture(): Promise<void> {
       emit({ inputLevel: level });
     },
     onSpeechStart: () => {
-      userSpeaking = true;
+      noteSpeechStart();
       // Energy alone only pauses the reply; the utterance decides whether it was a turn.
       if (replyGuardActive()) holdReply(VAD_HOLD_SAFETY_MS);
       if (state.phase === "idle" || state.phase === "listening") {
@@ -1889,7 +1916,7 @@ async function startHandsFree(): Promise<void> {
       emit({ inputLevel: level });
     },
     onSpeechStart: () => {
-      userSpeaking = true;
+      noteSpeechStart();
       // StartOfTurn pauses the reply; only real words (see onLiveTranscript) cancel it.
       if (replyGuardActive()) holdReply(FALSE_INTERRUPTION_MS);
       if (state.phase === "idle" || state.phase === "listening") {
@@ -2224,26 +2251,37 @@ export async function submitVoiceAssistantUtterance(
     }
   }
 
-  const inTalkChat = (request: { readonly environmentId: string; readonly threadId: string }) =>
-    request.environmentId === state.scopedThread?.environmentId &&
-    request.threadId === state.scopedThread.threadId;
-  if (relay && (state.relayStatus === "approval" || context.pendingApprovals.some(inTalkChat))) {
-    // The bot waits on its request. No words go into its chat meanwhile: sent by voice they would
-    // queue behind the request instead of declining it as a typed message does.
-    activeTurnRunning = false;
-    await speakForRelay(relay, talkWaitLine("approval", relay.name));
-    // A request that arrived while these words were spoken still gets read out.
-    void drainBriefingQueue();
-    return null;
+  if (relay) {
+    const inTalkChat = (request: { readonly environmentId: string; readonly threadId: string }) =>
+      request.environmentId === state.scopedThread?.environmentId &&
+      request.threadId === state.scopedThread.threadId;
+    const waiting =
+      talkWaitingOn(relay) ??
+      (context.pendingApprovals.some(inTalkChat)
+        ? "approval"
+        : context.pendingQuestions.some(inTalkChat)
+          ? "question"
+          : null);
+    const waitedAtStart = waitingAtSpeechStart;
+    waitingAtSpeechStart = null;
+    if (waiting) {
+      // The bot waits on its card. No words go into its chat meanwhile: sent by voice they would
+      // queue behind the request, or reach it as a new message, instead of answering it.
+      activeTurnRunning = false;
+      await speakForRelay(relay, talkWaitLine(waiting, relay.name));
+      // A request that arrived while these words were spoken still gets read out.
+      void drainBriefingQueue();
+      return null;
+    }
+    if (waitedAtStart) {
+      // Said to a card answered before the words were done: they were for it, not the bot.
+      activeTurnRunning = false;
+      emit({ phase: idlePhaseForMode(), liveTranscript: "", statusLabel: null });
+      void drainBriefingQueue();
+      return null;
+    }
+    return submitRelayedUtterance(relay, utterance, turnId);
   }
-  if (relay && (state.relayStatus === "question" || context.pendingQuestions.some(inTalkChat))) {
-    // The bot waits on its card's answer: spoken words would reach it as a new message instead.
-    activeTurnRunning = false;
-    await speakForRelay(relay, talkWaitLine("question", relay.name));
-    void drainBriefingQueue();
-    return null;
-  }
-  if (relay) return submitRelayedUtterance(relay, utterance, turnId);
 
   const history = buildHistoryForRequest();
   appendTurn({ role: "user", text: utterance });
@@ -2606,6 +2644,16 @@ function briefingFitsSession(
   if (!talk || !voiceThreadRelay(talk)) return true;
   if (req.kind === "completed") return false;
   return target?.environmentId === talk.environmentId && target.threadId === talk.threadId;
+}
+
+/** In a bot's Talk, a request answered on its card while its line waited its turn. */
+function talkRequestAnswered(req: VoiceBriefingRequest, target: VoiceBriefingTarget | null) {
+  const relay = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null);
+  if (!relay || (req.kind !== "approval" && req.kind !== "question")) return false;
+  if (talkWaitingOn(relay) === req.kind) return false;
+  const context = hostBridge?.getWorkspaceContext();
+  const open = req.kind === "approval" ? context?.pendingApprovals : context?.pendingQuestions;
+  return !open?.some((item) => item.requestId === target?.requestId);
 }
 
 /**

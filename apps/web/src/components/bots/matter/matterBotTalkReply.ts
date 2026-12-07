@@ -122,8 +122,10 @@ function botTalkAnswer(
   if (shell.hasPendingApprovals || shell.hasPendingUserInput) return undefined;
   const run = shell.latestRun;
   const activeRunId = shell.runtime?.activeRunId ?? null;
-  const complete = (runId: string) =>
-    runs?.some((entry) => entry.id === runId && ENDED.has(entry.status)) ?? false;
+  // How a run ended, from its own record: the chat holds the whole run once it has one.
+  const endedAs = (runId: string) =>
+    runs?.find((entry) => entry.id === runId && ENDED.has(entry.status))?.status;
+  const complete = (runId: string) => endedAs(runId) !== undefined;
   // Another message can land between the snapshot and the send, so the send's own id decides.
   const sent = items.find(
     (entry) =>
@@ -144,7 +146,9 @@ function botTalkAnswer(
     // Not the latest run any more, it ended once it wrote something; before that it is queued.
     const finished = run?.runId === ownRun ? ENDED.has(run.status) : own.length > 0;
     if (!finished) return undefined;
-    return spokenAnswer(own, run?.runId === ownRun && run.status !== "completed", complete(ownRun));
+    // A run another one followed still says how it ended through its record.
+    const status = run?.runId === ownRun ? run.status : endedAs(ownRun);
+    return spokenAnswer(own, status !== undefined && status !== "completed", complete(ownRun));
   }
   const ended =
     activeRunId === null &&
@@ -224,6 +228,13 @@ export function readBotTalkBaseline(ref: ScopedThreadRef): BotTalkBaseline {
     appAtomRegistry.get(environmentThreadDetails.visibleTurnItemsAtom(ref)),
     appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref)),
   );
+}
+
+/** What the bot's chat waits on you for right now, from its live requests. */
+export function readBotTalkWaitingOn(ref: ScopedThreadRef): "approval" | "question" | null {
+  const requests = appAtomRegistry.get(environmentThreadDetails.pendingRequestsAtom(ref));
+  if ((requests?.approvals.length ?? 0) > 0) return "approval";
+  return (requests?.userInputs.length ?? 0) > 0 ? "question" : null;
 }
 
 /** The chat a wait follows: the app's thread state, or a stand-in under test. */
