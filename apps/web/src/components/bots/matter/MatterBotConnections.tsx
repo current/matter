@@ -1,13 +1,15 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbc-*` and `mk-*` classes come from the fork stylesheets matter/bot-connections.css and matter/kit.css, which load outside Tailwind. */
-import type {
-  MatterBotConnection,
-  MatterBotConnectionSaved,
-  MatterBotConnectionServer,
-  MatterBotConnectionTool,
-  MatterBotToolMode,
-  MatterBotWithActivity,
+import {
+  MATTER_BOT_PER_TOOL_DRIVERS,
+  PROVIDER_DISPLAY_NAMES,
+  type MatterBotConnection,
+  type MatterBotConnectionSaved,
+  type MatterBotConnectionServer,
+  type MatterBotConnectionTool,
+  type MatterBotToolMode,
+  type MatterBotWithActivity,
 } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, useLocale } from "gt-react";
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -25,6 +27,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type RefObject } fr
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
+import { observeResize } from "../../../lib/observeResize";
 import { cn } from "../../../lib/utils";
 import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { SettingsSection } from "../../settings/settingsLayout";
@@ -41,6 +44,7 @@ import {
   mergeStored,
   mergeToolRule,
   modeCounts,
+  saveEffect,
   saveKey,
   shownMode,
   toolLabel,
@@ -59,6 +63,17 @@ const OLDER_RULES_POLL_MS = 5000;
 function useModeNames(): Record<MatterBotToolMode, string> {
   const gt = useGT();
   return { allow: gt`Allow`, ask: gt`Ask`, off: gt`Off` };
+}
+
+/** The providers that keep a rule per tool, by name: "Claude and Codex", "Claude or Codex". */
+function usePerToolProviders() {
+  const locale = useLocale();
+  const names = MATTER_BOT_PER_TOOL_DRIVERS.map(
+    (driver) => PROVIDER_DISPLAY_NAMES[driver] ?? driver,
+  );
+  const list = (type: "conjunction" | "disjunction") =>
+    new Intl.ListFormat(locale, { type }).format(names);
+  return { all: list("conjunction"), any: list("disjunction") };
 }
 
 /**
@@ -195,6 +210,11 @@ export function MatterBotConnections({
   const setMode = (server: string, tool: string, mode: MatterBotToolMode) => {
     if (pending.get(server) === "remove") return;
     const key = saveKey(server, tool);
+    // The rule this change starts from, to tell afterwards what it did to the bot's access.
+    const from =
+      connections
+        .find((entry) => entry.server === server)
+        ?.tools.find((entry) => entry.name === tool)?.mode ?? mode;
     note(key, { phase: "saving", mode });
     // One request per tool at a time: a choice made meanwhile is sent after it, and the same
     // choice again (a held key, a double click) sends nothing.
@@ -217,9 +237,20 @@ export function MatterBotConnections({
         );
         heard(answer);
         settled(() => {
-          const save: ToolSave = { phase: "saved", later: answer.sessionOnOlderRules === true };
+          const save: ToolSave = {
+            phase: "saved",
+            effect: saveEffect(
+              answer.connection,
+              tool,
+              from,
+              servers.find((entry) => entry.name === server),
+              perTool,
+              answer.sessionOnOlderRules === true,
+            ),
+          };
           note(key, save);
-          if (save.later) return;
+          // Stays for as long as the working session keeps the older rule.
+          if (save.effect === "later") return;
           window.setTimeout(
             () =>
               setSaves((current) => {
@@ -523,7 +554,14 @@ function ConnectionRow({
       case "blocked":
         return { state: gt`Left out`, detail: gt`An Off rule blocks the whole server` };
       case "unlisted":
-        return { state: null, detail: gt`Access granted · Tools unavailable` };
+        return {
+          state: null,
+          // A model that can't sign in from a chat has no way to use the server yet.
+          detail:
+            connection.listErrorKind === "sign_in" && !perTool
+              ? gt`Needs sign-in · Tools not listed`
+              : gt`Access granted · Tools not listed`,
+        };
       case "whole":
         return { state: null, detail: gt`Whole server available` };
       case "rules":
@@ -765,6 +803,7 @@ function ToolsPanel({
   onMode: (tool: string, mode: MatterBotToolMode) => void;
 }) {
   const gt = useGT();
+  const providers = usePerToolProviders();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ToolFilter>(initialFilter);
   // A tool changed under the current filter stays listed while the focus is in its row, so
@@ -795,11 +834,14 @@ function ToolsPanel({
     : perTool || tools.length === 0
       ? null
       : {
-          title: gt`Saved for Claude and Codex`,
+          title: gt`Saved for ${{ providers: providers.all }}`,
           text: blocked
-            ? gt`These rules apply when ${{ name }} runs on Claude or Codex.`
-            : gt`${{ name }}'s model takes a whole server or none of it, so Allow and Ask don't narrow what it can use here. These rules apply when ${{ name }} runs on Claude or Codex. Until then only Off matters: it leaves the whole server out.`,
+            ? gt`These rules apply when ${{ name }} runs on ${{ providers: providers.any }}.`
+            : gt`${{ name }}'s model takes a whole server or none of it, so Allow and Ask don't narrow what it can use here. These rules apply when ${{ name }} runs on ${{ providers: providers.any }}. Until then only Off matters: it leaves the whole server out.`,
         };
+  // What a save says when it changed nothing for this model: who the rule is kept for.
+  const keptNote =
+    available && !perTool ? gt`Saved for ${{ providers: providers.all }}` : gt`Saved`;
   return (
     <div id={id} className="mbc-panel mt-3" data-mbc-saved-only={heading === null ? undefined : ""}>
       {heading ? (
@@ -885,6 +927,7 @@ function ToolsPanel({
                       confirmed.find((entry) => entry.name === tool.name)?.mode ?? tool.mode
                     }
                     save={save}
+                    keptNote={keptNote}
                     sessionOnOlderRules={sessionOnOlderRules}
                     onMode={(mode) => {
                       setKept((current) => new Set(current).add(tool.name));
@@ -913,6 +956,7 @@ function ToolRow({
   tool,
   confirmed,
   save,
+  keptNote,
   sessionOnOlderRules,
   onMode,
   onLeave,
@@ -922,6 +966,8 @@ function ToolRow({
   /** The last rule the server confirmed. */
   confirmed: MatterBotToolMode;
   save: ToolSave | undefined;
+  /** What a stored rule says when it left the bot's access as it was. */
+  keptNote: string;
   sessionOnOlderRules: boolean;
   onMode: (mode: MatterBotToolMode) => void;
   /** The focus left this row. */
@@ -930,10 +976,22 @@ function ToolRow({
   const gt = useGT();
   const modes = useModeNames();
   const statusId = useId();
+  const textId = useId();
   const row = useRef<HTMLLIElement>(null);
   const label = toolLabel(tool);
   const failed = save?.phase === "failed" ? save : null;
-  const later = save?.phase === "saved" && save.later && sessionOnOlderRules;
+  const effect = save?.phase === "saved" ? save.effect : null;
+  const [details, setDetails] = useState(false);
+  // The text runs past the two lines a row shows, so there is more to read.
+  const [clipped, setClipped] = useState(false);
+  const watchText = (text: HTMLElement | null) => {
+    if (!text) return;
+    // Its full height, open or closed, against two of its lines.
+    const measure = () =>
+      setClipped(text.scrollHeight > 2 * parseFloat(getComputedStyle(text).lineHeight) + 1);
+    measure();
+    return observeResize(text, measure);
+  };
   return (
     <li
       ref={row}
@@ -951,11 +1009,32 @@ function ToolRow({
             {tool.title ? <code className="mbc-tool-id">{tool.name}</code> : null}
           </p>
           {tool.description || tool.readOnly ? (
-            <p className="text-muted-foreground line-clamp-2 text-xs">
+            <p
+              ref={watchText}
+              id={textId}
+              className={cn("text-muted-foreground text-xs", !details && "line-clamp-2")}
+            >
               {tool.readOnly ? <span className="mbc-readonly">{gt`Read-only`}</span> : null}
               {tool.readOnly && tool.description ? " · " : null}
               {tool.description}
             </p>
+          ) : null}
+          {clipped ? (
+            <button
+              type="button"
+              className="mbc-more"
+              aria-expanded={details}
+              aria-controls={textId}
+              aria-label={
+                details
+                  ? gt`Hide details for ${{ tool: label }}`
+                  : gt`Show details for ${{ tool: label }}`
+              }
+              onClick={() => setDetails(!details)}
+            >
+              {details ? gt`Hide details` : gt`Show details`}
+              <ChevronRightIcon aria-hidden />
+            </button>
           ) : null}
         </div>
         <ToggleGroup
@@ -1005,21 +1084,22 @@ function ToolRow({
               {gt`Retry ${{ wanted: modes[failed.mode] }}`}
             </Button>
           </>
-        ) : later ? (
-          <>
-            <ClockIcon aria-hidden />
-            <span>
-              <T>Saved · Applies to new sessions</T>
-            </span>
-          </>
-        ) : save?.phase === "saved" && !save.later ? (
+        ) : effect === "later" ? (
+          // Gone once the working session has ended: the rule applies from then on.
+          sessionOnOlderRules ? (
+            <>
+              <ClockIcon aria-hidden />
+              <span>
+                <T>Saved · Applies to new sessions</T>
+              </span>
+            </>
+          ) : null
+        ) : effect === null ? null : (
           <>
             <CheckIcon aria-hidden />
-            <span>
-              <T>Saved</T>
-            </span>
+            <span>{effect === "kept" ? keptNote : gt`Saved`}</span>
           </>
-        ) : null}
+        )}
       </div>
     </li>
   );

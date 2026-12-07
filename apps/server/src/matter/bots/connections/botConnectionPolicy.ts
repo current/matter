@@ -1,13 +1,13 @@
-import type {
-  MatterBotConnection,
-  MatterBotConnectionTool,
-  MatterBotToolMode,
-  ResolvedMcpServer,
-  ThreadId,
+import {
+  MATTER_BOT_PER_TOOL_DRIVERS,
+  type MatterBotConnection,
+  type MatterBotConnectionTool,
+  type MatterBotToolMode,
+  type ResolvedMcpServer,
+  type ThreadId,
 } from "@t3tools/contracts";
 
-/** Drivers whose sessions take per-tool rules (Claude permission rules, Codex per-tool config). */
-const PER_TOOL_DRIVERS: ReadonlySet<string> = new Set(["claudeAgent", "codex"]);
+const PER_TOOL_DRIVERS: ReadonlySet<string> = new Set(MATTER_BOT_PER_TOOL_DRIVERS);
 
 export const supportsPerToolModes = (driver: string | undefined) =>
   driver !== undefined && PER_TOOL_DRIVERS.has(driver);
