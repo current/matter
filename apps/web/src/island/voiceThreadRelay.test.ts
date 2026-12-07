@@ -744,6 +744,50 @@ describe("voice thread relay (a bot's Talk)", () => {
     expect(getVoiceAssistantState().relayNotice).toBeNull();
   });
 
+  it("says no answer reached the chat instead of reading a progress note", async () => {
+    vi.useFakeTimers();
+    try {
+      const spoken: VoiceSpeakRequest[] = [];
+      connect({ spoken });
+      const bot = replying({ kind: "missing", stopped: false });
+      cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
+      openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+      await submitVoiceAssistantUtterance("run the tests", { modeOverride: "voice-mode" });
+      // The run ended and its answer is still on its way: the orb says so, and keeps thinking.
+      bot.progress("answer");
+      expect(getVoiceAssistantState()).toMatchObject({ relayStatus: "answer", phase: "thinking" });
+      // Nothing is said of a bot at work while it isn't working.
+      await vi.advanceTimersByTimeAsync(RELAY_UPDATE_MS * 2);
+      expect(spoken).toEqual([]);
+      bot.answer();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(spoken.map((request) => request.text)).toEqual([
+        "No answer from Rex to read out. Check the chat.",
+      ]);
+      expect(getVoiceAssistantState()).toMatchObject({ relayStatus: null, relayNotice: "missing" });
+      // Said once, the line makes room for Listening again.
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(getVoiceAssistantState().relayNotice).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says a run that stopped did so before answering", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    connect({ spoken });
+    const bot = replying({ kind: "missing", stopped: true });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    bot.answer();
+    await settle();
+    expect(spoken.map((request) => request.text)).toEqual([
+      "Rex stopped before answering. Check the chat.",
+    ]);
+    expect(getVoiceAssistantState().relayNotice).toBe("stopped");
+  });
+
   it("says the decision failed instead of Approved when the host refuses it", async () => {
     const spoken: VoiceSpeakRequest[] = [];
     connect({

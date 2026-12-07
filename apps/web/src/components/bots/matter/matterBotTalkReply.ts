@@ -36,11 +36,13 @@ const ENDED = new Set(["completed", "interrupted", "failed", "cancelled", "rolle
 /** How long Talk waits on a working bot; time it spends waiting on you doesn't count. */
 const BOT_TALK_WAIT_MS = 5 * 60_000;
 /**
- * A run can be reported ended a moment before its last message arrives (they travel separately).
- * An ended run with only progress notes, or nothing, gets this long for its answer to land; text
- * its model doesn't mark as final gets the short wait, since it usually is the answer.
+ * A run can be reported ended before its last message arrives (they travel separately). A finished
+ * run with no answer in the chat yet gets this long for one to land, and Talk speaks it the moment
+ * it does; a run that stopped (failed, interrupted) gets the short wait, since none is coming.
  */
-const BOT_TALK_ANSWER_GRACE_MS = 4000;
+export const BOT_TALK_LATE_ANSWER_MS = 20_000;
+export const BOT_TALK_STOPPED_WAIT_MS = 4000;
+/** Last words a model doesn't mark as final settle this long, in case more of the run lands. */
 const BOT_TALK_UNMARKED_GRACE_MS = 500;
 
 export function botTalkBaseline(
@@ -79,17 +81,17 @@ export function botChatActivity(
   return reported === "working" || reported === "needs-you" ? "idle" : reported;
 }
 
-/** Where the bot stands while Talk waits: working, or waiting on an approval or a question. */
-export function botTalkProgress(shell: TalkShell | null): VoiceRelayProgress {
+/** Where the bot stands while its run goes: working, or waiting on an approval or a question. */
+export function botTalkProgress(shell: TalkShell | null): Exclude<VoiceRelayProgress, "answer"> {
   if (shell?.hasPendingApprovals) return "approval";
   if (shell?.hasPendingUserInput) return "question";
   return "working";
 }
 
 /**
- * The bot's answer to the message sent after `baseline`: `undefined` while it is still coming
- * (an approval or a question it waits on included), the text once its run has ended, or null when
- * it ended with nothing to say.
+ * The bot's answer to the message sent after `baseline`: `undefined` while its run is still going
+ * (an approval or a question it waits on included), the answer's text once the run has ended, or
+ * null when it ended with no answer in the chat. A progress note is never the answer.
  */
 export function botTalkReply(
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
@@ -97,10 +99,11 @@ export function botTalkReply(
   baseline: BotTalkBaseline,
 ): string | null | undefined {
   const answer = botTalkAnswer(items, shell, baseline);
-  return answer === undefined ? undefined : answer.text;
+  if (answer === undefined) return undefined;
+  return answer.kind === "none" ? null : answer.text;
 }
 
-/** `botTalkReply`, with whether the text is the run's final answer or only its last words. */
+/** `botTalkReply`, with how sure the text is the run's answer, and how a run with none ended. */
 function botTalkAnswer(
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   shell: TalkShell | null,
@@ -131,7 +134,7 @@ function botTalkAnswer(
     // Not the latest run any more, it ended once it wrote something; before that it is queued.
     const finished = run?.runId === ownRun ? ENDED.has(run.status) : own.length > 0;
     if (!finished) return undefined;
-    return spokenAnswer(own);
+    return spokenAnswer(own, run?.runId === ownRun && run.status !== "completed");
   }
   const ended =
     activeRunId === null &&
@@ -139,31 +142,60 @@ function botTalkAnswer(
     ENDED.has(run.status) &&
     (run.runId !== baseline.runId || baseline.busy);
   if (!ended) return undefined;
-  return spokenAnswer(items.filter((entry) => entry.position > sent.position));
+  return spokenAnswer(
+    items.filter((entry) => entry.position > sent.position),
+    run.status !== "completed",
+  );
 }
 
-interface TalkAnswer {
-  readonly text: string | null;
-  /** Marked as the run's final answer; `unmarked` when its model marks no phases at all. */
-  readonly final: boolean | "unmarked";
-}
+type TalkAnswer =
+  /** Marked by its model as the run's final answer. */
+  | { readonly kind: "final"; readonly text: string }
+  /** The last words of a finished run whose model marks none as final, with no work after them. */
+  | { readonly kind: "unmarked"; readonly text: string }
+  /** No answer in the chat (yet); `stopped` when the run failed or was interrupted. */
+  | { readonly kind: "none"; readonly stopped: boolean };
 
-/** The answer worth reading out among a run's items: its final answer, else its last words. */
+/** What can follow a run's answer in the chat without making that text a progress note. */
+const AFTER_ANSWER = new Set([
+  "assistant_message",
+  "user_message",
+  "checkpoint",
+  "notification",
+  "system_notice",
+  "compaction",
+]);
+
+/**
+ * The answer among an ended run's items. Text marked as commentary, text the run went on working
+ * after, and the last words of a run that stopped are progress notes: never the answer.
+ */
 function spokenAnswer(
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  stopped: boolean,
 ): TalkAnswer | undefined {
-  const answers = items.flatMap((entry) =>
-    entry.item.type === "assistant_message" ? [entry.item] : [],
-  );
-  if (answers.some((answer) => answer.streaming)) return undefined;
-  const spoken = answers.filter((answer) => answer.text.trim() && answer.delivery !== "async");
-  const final = spoken.findLast((candidate) => candidate.phase === "final_answer");
-  const answer = final ?? spoken.at(-1);
-  return {
-    text: answer?.text.trim() ?? null,
-    // A model that doesn't mark phases ends on its answer; progress notes and silence may not be all.
-    final: final !== undefined || (answer !== undefined && answer.phase == null && "unmarked"),
-  };
+  const spoken = (entry: OrchestrationV2ProjectedTurnItem) =>
+    entry.item.type === "assistant_message" &&
+    entry.item.text.trim() !== "" &&
+    entry.item.delivery !== "async"
+      ? entry.item
+      : null;
+  if (items.some((entry) => entry.item.type === "assistant_message" && entry.item.streaming)) {
+    return undefined;
+  }
+  const final = items.findLast((entry) => spoken(entry)?.phase === "final_answer");
+  if (final) return { kind: "final", text: spoken(final)!.text.trim() };
+  const lastIndex = items.findLastIndex((entry) => spoken(entry) !== null);
+  const last = lastIndex === -1 ? null : spoken(items[lastIndex]!);
+  if (
+    last !== null &&
+    last.phase == null &&
+    !stopped &&
+    items.slice(lastIndex + 1).every((entry) => AFTER_ANSWER.has(entry.item.type))
+  ) {
+    return { kind: "unmarked", text: last.text.trim() };
+  }
+  return { kind: "none", stopped };
 }
 
 export function readBotTalkBaseline(ref: ScopedThreadRef): BotTalkBaseline {
@@ -173,36 +205,95 @@ export function readBotTalkBaseline(ref: ScopedThreadRef): BotTalkBaseline {
   );
 }
 
-/**
- * Follows the bot's run until it answers: the reply once the run ends, a timeout after
- * `waitMs` of it working, or null when aborted. `onProgress` hears each change of where it stands.
- * After a timeout it keeps watching, silently, to say when that run has ended.
- */
+/** The chat a wait follows: the app's thread state, or a stand-in under test. */
+export interface BotTalkChat {
+  readonly read: () => {
+    readonly items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
+    readonly shell: TalkShell | null;
+  };
+  readonly subscribe: (onChange: () => void) => () => void;
+}
+
+export interface BotTalkWaits {
+  /** How long the bot may work before Talk stops waiting. */
+  readonly working: number;
+  /** How long a finished run's answer may take to land. */
+  readonly late: number;
+  /** The same, for a run that stopped. */
+  readonly stopped: number;
+}
+
+const BOT_TALK_WAITS: BotTalkWaits = {
+  working: BOT_TALK_WAIT_MS,
+  late: BOT_TALK_LATE_ANSWER_MS,
+  stopped: BOT_TALK_STOPPED_WAIT_MS,
+};
+
+/** `followBotTalkReply` on a bot's chat as the app holds it. */
 export function waitForBotTalkReply(
   ref: ScopedThreadRef,
   baseline: BotTalkBaseline,
   signal: AbortSignal,
-  onProgress: (progress: VoiceRelayProgress) => void = () => {},
-  waitMs = BOT_TALK_WAIT_MS,
-  graceMs = BOT_TALK_ANSWER_GRACE_MS,
+  onProgress?: (progress: VoiceRelayProgress) => void,
 ): Promise<VoiceRelayOutcome | null> {
   const itemsAtom = environmentThreadDetails.visibleTurnItemsAtom(ref);
   const shellAtom = environmentThreadShells.threadShellAtom(ref);
+  return followBotTalkReply(
+    {
+      read: () => ({
+        items: appAtomRegistry.get(itemsAtom),
+        shell: appAtomRegistry.get(shellAtom),
+      }),
+      subscribe: (onChange) => {
+        const offItems = appAtomRegistry.subscribe(itemsAtom, onChange);
+        const offShell = appAtomRegistry.subscribe(shellAtom, onChange);
+        return () => {
+          offItems();
+          offShell();
+        };
+      },
+    },
+    baseline,
+    signal,
+    onProgress,
+  );
+}
+
+/**
+ * Follows the bot's run to its answer, spoken the moment it is in the chat, however long after the
+ * run is reported ended. Else: `missing` once the wait for one is over, a timeout after
+ * `waits.working` of work (it then keeps watching, silently, to say when that run ended), or null
+ * when aborted. `onProgress` hears each change of where the bot stands.
+ */
+export function followBotTalkReply(
+  chat: BotTalkChat,
+  baseline: BotTalkBaseline,
+  signal: AbortSignal,
+  onProgress: (progress: VoiceRelayProgress) => void = () => {},
+  waits: BotTalkWaits = BOT_TALK_WAITS,
+): Promise<VoiceRelayOutcome | null> {
   return new Promise((resolve) => {
-    const unsubscribes: Array<() => void> = [];
+    let unsubscribe: (() => void) | null = null;
     let done = false;
     let progress: VoiceRelayProgress | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    let grace: ReturnType<typeof setTimeout> | null = null;
+    // Runs while an ended run has no answer in the chat: the bound on waiting for one to land.
+    let late: ReturnType<typeof setTimeout> | null = null;
+    let unmarked: ReturnType<typeof setTimeout> | null = null;
     // Set once the wait timed out: resolves the outcome's `settled` when the run ends after all.
     let settle: (() => void) | null = null;
+    const stop = (pending: ReturnType<typeof setTimeout> | null) => {
+      if (pending !== null) clearTimeout(pending);
+      return null;
+    };
     const finish = (outcome: VoiceRelayOutcome | null) => {
       if (done) return;
       done = true;
-      if (timer !== null) clearTimeout(timer);
-      if (grace !== null) clearTimeout(grace);
+      timer = stop(timer);
+      late = stop(late);
+      unmarked = stop(unmarked);
       signal.removeEventListener("abort", onAbort);
-      for (const unsubscribe of unsubscribes) unsubscribe();
+      unsubscribe?.();
       if (settle === null) resolve(outcome);
       else if (outcome !== null) settle();
     };
@@ -215,48 +306,55 @@ export function waitForBotTalkReply(
         }),
       });
     };
+    const answerNow = () => {
+      const { items, shell } = chat.read();
+      return { shell, answer: botTalkAnswer(items, shell, baseline) };
+    };
     const check = () => {
       if (done) return;
-      const shell = appAtomRegistry.get(shellAtom);
-      const answer = botTalkAnswer(appAtomRegistry.get(itemsAtom), shell, baseline);
-      if (answer !== undefined) {
-        if (answer.final === true) {
-          finish({ kind: "reply", text: answer.text });
-          return;
-        }
-        // Ended with no final answer in the chat yet: one may still be on its way.
-        grace ??= setTimeout(
-          () => {
-            const late = botTalkAnswer(
-              appAtomRegistry.get(itemsAtom),
-              appAtomRegistry.get(shellAtom),
-              baseline,
-            );
-            finish({ kind: "reply", text: (late ?? answer).text });
-          },
-          answer.final === "unmarked" ? Math.min(graceMs, BOT_TALK_UNMARKED_GRACE_MS) : graceMs,
-        );
+      const { shell, answer } = answerNow();
+      if (answer === undefined) {
+        // The run goes on (or goes again): nothing that waited on its end still stands.
+        late = stop(late);
+        unmarked = stop(unmarked);
+        if (settle !== null) return;
+        const next = botTalkProgress(shell);
+        if (next === progress) return;
+        progress = next;
+        // The clock runs only while the bot works; an approval waits on you as long as it takes.
+        timer = stop(timer);
+        if (next === "working") timer = setTimeout(timeOut, waits.working);
+        onProgress(next);
         return;
       }
-      if (grace !== null) clearTimeout(grace);
-      grace = null;
-      if (settle !== null) return;
-      const next = botTalkProgress(shell);
-      if (next === progress) return;
-      progress = next;
-      // The clock runs only while the bot works; an approval waits on you as long as it takes.
-      if (timer !== null) clearTimeout(timer);
-      timer = next === "working" ? setTimeout(timeOut, waitMs) : null;
-      onProgress(next);
+      if (answer.kind === "final") {
+        finish({ kind: "reply", text: answer.text });
+        return;
+      }
+      if (answer.kind === "unmarked") {
+        // Probably the answer. A moment for more of the run to land decides, on what is there then.
+        unmarked ??= setTimeout(() => {
+          unmarked = null;
+          const settled = answerNow().answer;
+          if (settled?.kind === "unmarked") finish({ kind: "reply", text: settled.text });
+          else check();
+        }, BOT_TALK_UNMARKED_GRACE_MS);
+        return;
+      }
+      // Ended, and its answer isn't in the chat: it may still be on its way.
+      unmarked = stop(unmarked);
+      timer = stop(timer);
+      late ??= setTimeout(
+        () => finish({ kind: "missing", stopped: answer.stopped }),
+        answer.stopped ? waits.stopped : waits.late,
+      );
+      if (settle !== null || progress === "answer") return;
+      progress = "answer";
+      onProgress("answer");
     };
     const onAbort = () => finish(null);
-    const keep = (unsubscribe: () => void) => {
-      if (done) unsubscribe();
-      else unsubscribes.push(unsubscribe);
-    };
     signal.addEventListener("abort", onAbort);
-    keep(appAtomRegistry.subscribe(itemsAtom, check));
-    keep(appAtomRegistry.subscribe(shellAtom, check));
+    unsubscribe = chat.subscribe(check);
     if (signal.aborted) onAbort();
     else check();
   });

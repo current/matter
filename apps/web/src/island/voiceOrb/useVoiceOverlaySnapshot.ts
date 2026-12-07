@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
+import { useEffect, useState } from "react";
 
 import { voiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";
 import {
@@ -21,6 +22,7 @@ import {
   type VoiceAssistantStoreState,
 } from "../voiceAssistantStore";
 import { useIslandSettings } from "../islandSettingsStore";
+import { showPendingRequestCard } from "./showPendingRequestCard";
 import { voiceModeThreadKey } from "../voiceModeHost";
 import { voiceThreadRelay } from "../voiceThreadRelay";
 import {
@@ -62,10 +64,20 @@ export function useVoiceRelayLabel(view: VoiceSessionView, label: string): strin
   const gt = useGT();
   const state = useVoiceAssistantState();
   const relay = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null);
-  if (!relay || state.relayStatus !== "working" || view.state !== "thinking") return label;
-  return gt({ context: "Voice Mode status; the value is a bot's name" })`${{
-    name: relay.name,
-  }} is working`;
+  if (!relay || view.state !== "thinking") return label;
+  if (state.relayStatus === "working") {
+    return gt({ context: "Voice Mode status; the value is a bot's name" })`${{
+      name: relay.name,
+    }} is working`;
+  }
+  // Its run has ended and the answer has yet to reach the chat: not working, not listening yet.
+  if (state.relayStatus === "answer") {
+    return gt({
+      context:
+        "Voice Mode status; a bot finished and its answer is on its way; the value is its name",
+    })`Waiting for ${{ name: relay.name }}'s answer…`;
+  }
+  return label;
 }
 
 /**
@@ -85,33 +97,29 @@ export function talkApprovalStage(
   return state.pendingBriefingCount > 0 ? "reading" : "chat";
 }
 
-/** The card in the chat on screen that waits on you: its approval row, else its questions. */
-function showPendingRequestCard(retries = 3): void {
-  // Only a request still waiting counts: an answered one further up the chat is history.
-  const card =
-    [...document.querySelectorAll<HTMLElement>("[data-pending-approval]")].at(-1) ??
-    document.querySelector<HTMLElement>("[data-matter-questions]");
-  if (!card) {
-    // Scrolled far up, the chat no longer renders the row. It waits at the chat's end.
-    document.querySelector<HTMLElement>("[data-scroll-to-end]")?.click();
-    if (retries > 0) setTimeout(() => showPendingRequestCard(retries - 1), 250);
-    return;
+/** A new request's briefing is queued a moment after the request shows up in the chat. */
+const BRIEFING_DUE_MS = 1500;
+
+/**
+ * True for a moment after `requestId` first shows up while the orb is on screen: its briefing is
+ * about to be queued, so the line doesn't send you to the chat and then start reading after all.
+ * A request that already waited when the orb appeared gets no briefing, so it is never due.
+ */
+function useBriefingDue(requestId: string | null): boolean {
+  const [seen, setSeen] = useState(requestId);
+  // The request whose briefing is due; a newer request starts the moment over.
+  const [due, setDue] = useState<string | null>(null);
+  if (requestId !== seen) {
+    setSeen(requestId);
+    setDue(requestId);
   }
-  card.scrollIntoView({
-    block: "center",
-    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-  });
-  // Focus lands on the card, not on one of its buttons, so a stray Enter decides nothing.
-  if (!card.hasAttribute("tabindex")) card.tabIndex = -1;
-  card.focus({ preventScroll: true });
-  // A card already in view doesn't move, so it lights up for a moment to show where it is.
-  card.animate(
-    [
-      { boxShadow: "0 0 0 2px var(--ring)", borderRadius: "0.75rem" },
-      { boxShadow: "0 0 0 2px transparent", borderRadius: "0.75rem" },
-    ],
-    { duration: 1400, easing: "ease-out" },
-  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer ends the moment a briefing may still be queued in
+  useEffect(() => {
+    if (due === null) return;
+    const timer = setTimeout(() => setDue(null), BRIEFING_DUE_MS);
+    return () => clearTimeout(timer);
+  }, [due]);
+  return due !== null;
 }
 
 /**
@@ -127,6 +135,11 @@ export function useVoiceException(
   const state = useVoiceAssistantState();
   const requests = useVoiceScopedRequests(state);
   const presence = voicePresence(state, view);
+  const announce = useIslandSettings().voiceAssistant;
+  const approvalIds = requests?.approvals.map((approval) => approval.requestId) ?? [];
+  const briefingDue = useBriefingDue(
+    announce.proactiveBriefings && announce.announceApprovals ? (approvalIds[0] ?? null) : null,
+  );
   if (state.voiceInputMissing) {
     return {
       tone: "warning",
@@ -144,9 +157,8 @@ export function useVoiceException(
     id: "show-request",
     label: gt({ context: "verb, scrolls the chat to the card that waits on the user" })`Show`,
   } as const;
-  const approvalStage = talk
-    ? talkApprovalStage(state, requests?.approvals.map((approval) => approval.requestId) ?? [])
-    : null;
+  const stage = talk ? talkApprovalStage(state, approvalIds) : null;
+  const approvalStage = stage === "chat" && briefingDue ? "reading" : stage;
   // One instruction at a time: nothing to say while the request is read, then how to answer it.
   if (talk && approvalStage === "reading") {
     return {

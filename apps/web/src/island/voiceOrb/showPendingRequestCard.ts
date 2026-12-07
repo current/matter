@@ -1,0 +1,124 @@
+/** The chat as Show sees it: what it renders now, and how to move it. */
+export interface RequestCardChat<Card> {
+  /** The card that waits on you, when the chat renders it right now. */
+  readonly findCard: () => Card | null;
+  /** Whether any of the card is in the part of the chat you can see. */
+  readonly onScreen: (card: Card) => boolean;
+  /** Sends the chat to its end, where a waiting card sits; false when it has no further to go. */
+  readonly scrollToEnd: () => boolean;
+  /** Centres the card and marks it. */
+  readonly reveal: (card: Card) => void;
+  /** Calls back whenever the chat scrolls or renders something, until the returned cleanup runs. */
+  readonly watch: (onChange: () => void) => () => void;
+}
+
+/** How long Show waits for the chat to bring the card on screen. */
+export const SHOW_REQUEST_CARD_WAIT_MS = 4000;
+/** The chat counts as arrived once the card is on screen and nothing has moved for this long. */
+export const SHOW_REQUEST_CARD_SETTLE_MS = 150;
+
+/**
+ * Shows the card that waits on you. Far from it, the chat may not render the card at all, and
+ * where it would be is a guess until the rows between are measured, so Show sends the chat to its
+ * end the chat's own way and reveals the card once it is on screen and the chat has come to rest.
+ * Returns a cancel for a wait still running.
+ */
+export function showRequestCard<Card>(
+  chat: RequestCardChat<Card>,
+  waitMs = SHOW_REQUEST_CARD_WAIT_MS,
+): () => void {
+  const shown = () => {
+    const card = chat.findCard();
+    return card !== null && chat.onScreen(card) ? card : null;
+  };
+  const revealNow = () => {
+    const card = chat.findCard();
+    if (card !== null) chat.reveal(card);
+  };
+  if (shown() !== null) {
+    revealNow();
+    return () => {};
+  }
+  let unwatch: (() => void) | null = null;
+  let settle: ReturnType<typeof setTimeout> | null = null;
+  const stop = () => {
+    clearTimeout(deadline);
+    if (settle !== null) clearTimeout(settle);
+    settle = null;
+    unwatch?.();
+    unwatch = null;
+  };
+  // Out of time: whatever card there is gets revealed from where the chat stands.
+  const deadline = setTimeout(() => {
+    stop();
+    revealNow();
+  }, waitMs);
+  unwatch = chat.watch(() => {
+    if (settle !== null) clearTimeout(settle);
+    settle = null;
+    if (shown() === null) return;
+    settle = setTimeout(() => {
+      stop();
+      revealNow();
+    }, SHOW_REQUEST_CARD_SETTLE_MS);
+  });
+  if (!chat.scrollToEnd()) {
+    // Already at its end: nothing will move, so the card is revealed as it stands.
+    stop();
+    revealNow();
+  }
+  return stop;
+}
+
+const pageChat: RequestCardChat<HTMLElement> = {
+  // Only a request still waiting counts: an answered one further up the chat is history.
+  findCard: () =>
+    [...document.querySelectorAll<HTMLElement>("[data-pending-approval]")].at(-1) ??
+    document.querySelector<HTMLElement>("[data-matter-questions]"),
+  onScreen: (card) => {
+    const rect = card.getBoundingClientRect();
+    const view = card.closest(".messages-timeline-scroll")?.getBoundingClientRect();
+    return rect.bottom > (view?.top ?? 0) && rect.top < (view?.bottom ?? window.innerHeight);
+  },
+  scrollToEnd: () => {
+    const button = document.querySelector<HTMLElement>("[data-scroll-to-end]");
+    button?.click();
+    return button !== null;
+  },
+  reveal: (card) => {
+    card.scrollIntoView({
+      block: "center",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+    // Focus lands on the card, not on one of its buttons, so a stray Enter decides nothing.
+    if (!card.hasAttribute("tabindex")) card.tabIndex = -1;
+    card.focus({ preventScroll: true });
+    // A card already in view doesn't move, so it lights up for a moment to show where it is.
+    card.animate(
+      [
+        { boxShadow: "0 0 0 2px var(--ring)", borderRadius: "0.75rem" },
+        { boxShadow: "0 0 0 2px transparent", borderRadius: "0.75rem" },
+      ],
+      { duration: 1400, easing: "ease-out" },
+    );
+  },
+  watch: (onChange) => {
+    const observer = new MutationObserver(onChange);
+    observer.observe(document.body, { childList: true, subtree: true });
+    // Scroll events don't bubble; capturing hears the timeline's.
+    document.addEventListener("scroll", onChange, { capture: true, passive: true });
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("scroll", onChange, { capture: true });
+    };
+  },
+};
+
+let cancelPending: (() => void) | null = null;
+
+/** The card in the chat on screen that waits on you: its approval row, else its questions. */
+export function showPendingRequestCard(): void {
+  // A second Show replaces the wait of the first.
+  cancelPending?.();
+  cancelPending = showRequestCard(pageChat);
+}
