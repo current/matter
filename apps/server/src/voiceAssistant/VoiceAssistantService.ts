@@ -1131,45 +1131,14 @@ function firstTwoSentences(text: string, maxChars: number): string {
   return sanitizeSpeechText(joined || clean, maxChars);
 }
 
-/**
- * True when the words to be spoken are not `raw` as written: its tail, an address, a code block,
- * a single mark or a second space dropped. In a command `*`, `_`, `~` and a backtick are scope,
- * and two spaces in a quoted file name are another file than one.
- */
-function speechLeftOut(raw: string, spoken: string): boolean {
-  return raw.trim() !== "" && raw.trim() !== spoken;
-}
-
 function buildDeterministicBriefing(req: VoiceBriefingRequest): VoiceBriefingResponse {
   const threadName = sanitizeSpeechText(req.threadTitle, 80) || "A thread";
   const count = req.count ?? 1;
 
   if (req.kind === "approval") {
-    const said = sanitizeSpeechText(req.detail ?? "", 120);
-    if (req.talk && !said) {
-      // Nothing to read out: "approve" would approve what was never heard, so the card answers.
-      return {
-        spokenText: `Heads up: ${threadName} needs your approval. The details are on its card. Approve or decline it in the chat.`,
-        shortLabel: `Approval · ${threadName}`,
-        expectFollowUp: false,
-        partial: true,
-      };
-    }
-    const detail = said || "run a command";
-    // A line break counts too: read aloud, two commands would sound like one.
-    if (req.talk && speechLeftOut(req.detail ?? "", detail)) {
-      // What was cut can change what is being approved, so this one is answered on its card.
-      return {
-        spokenText: `Heads up: ${threadName} wants permission to ${detail}, and there is more on its card. Approve or decline it in the chat.`,
-        shortLabel: `Approval · ${threadName}`,
-        expectFollowUp: false,
-        partial: true,
-      };
-    }
-    // In a bot's Talk the words are heard as an answer only once this has played to its end.
-    const spokenText = req.talk
-      ? `Heads up: ${threadName} wants permission to ${detail}. When I finish, say approve or deny.`
-      : count > 1
+    const detail = sanitizeSpeechText(req.detail ?? "", 120) || "run a command";
+    const spokenText =
+      count > 1
         ? `Heads up: ${threadName} and ${count - 1} other ${count - 1 === 1 ? "thread" : "threads"} need approval. First up, ${threadName} wants permission to ${detail}. Say approve, always allow, or deny.`
         : `Heads up: ${threadName} wants permission to ${detail}. Say approve, always allow, or deny.`;
     return {
@@ -1183,15 +1152,6 @@ function buildDeterministicBriefing(req: VoiceBriefingRequest): VoiceBriefingRes
     const firstQuestion =
       sanitizeSpeechText(req.questionPrompts?.[0] ?? req.detail ?? "", 180) ||
       "needs your input before continuing.";
-    if (req.talk) {
-      // A bot's question is answered on its card: a spoken answer would reach it as a new message.
-      const asked = /[.!?]$/.test(firstQuestion) ? firstQuestion : `${firstQuestion}.`;
-      return {
-        spokenText: `${threadName} has a question: ${asked} Answer on the card in the chat.`,
-        shortLabel: `Question · ${threadName}`,
-        expectFollowUp: false,
-      };
-    }
     const needsFollowUpPrompt = !firstQuestion.endsWith("?");
     const spokenText = needsFollowUpPrompt
       ? `${threadName} has a question: ${firstQuestion} What should I tell it?`

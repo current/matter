@@ -83,14 +83,6 @@ export interface VoiceAssistantStoreState extends IslandVoiceAssistantState {
   /** Where a bot's Talk stands while it waits on the bot's answer; null when it isn't waiting. */
   readonly relayStatus: VoiceRelayProgress | null;
   /**
-   * A bot's Talk and the approval it reads out: `reading` while the briefing plays, `ready` once it
-   * played to its end, so "approve" or "deny" answers that request and no other.
-   */
-  readonly approvalBriefing: {
-    readonly requestId: string;
-    readonly stage: "reading" | "ready";
-  } | null;
-  /**
    * What a bot's Talk leaves on the orb's line after it spoke it: the reply was code, the run
    * ended with no answer to read out (`missing`, or `stopped` when it failed or was interrupted),
    * or the bot is still working past the wait. Stays a moment, or (`timeout`) until that run ends.
@@ -197,13 +189,6 @@ const ACCEPT_SESSION_PHRASES = new Set([
   "approve for this session",
 ]);
 
-/**
- * In a bot's Talk only the words it asks for decide a request: "yeah" or "no" said to someone in
- * the room must not, and nothing said there grants more than this one request.
- */
-const TALK_APPROVE_PHRASES = new Set(["approve", "approve it", "approve that", "approve once"]);
-const TALK_DENY_PHRASES = new Set(["deny", "deny it", "deny that", "decline", "decline it"]);
-
 const DECLINE_PHRASES = new Set([
   "deny",
   "deny it",
@@ -239,7 +224,6 @@ function normalizeCommandPhrase(raw: string): string {
 export function tryFastPathIntent(
   utterance: string,
   context: Pick<VoiceWorkspaceContext, "pendingApprovals">,
-  options: { readonly talk?: boolean } = {},
 ): FastPathIntent | null {
   const normalized = normalizeCommandPhrase(utterance);
   if (!normalized) return null;
@@ -265,15 +249,7 @@ export function tryFastPathIntent(
     let decision: "accept" | "acceptAlways" | "acceptForSession" | "decline" | null = null;
     let spokenReply = "";
 
-    if (options.talk) {
-      if (TALK_APPROVE_PHRASES.has(normalized)) {
-        decision = "accept";
-        spokenReply = "Approved.";
-      } else if (TALK_DENY_PHRASES.has(normalized)) {
-        decision = "decline";
-        spokenReply = "Denied.";
-      }
-    } else if (ACCEPT_SESSION_PHRASES.has(normalized)) {
+    if (ACCEPT_SESSION_PHRASES.has(normalized)) {
       decision = "acceptForSession";
       spokenReply = "Approved for this session.";
     } else if (ACCEPT_ALWAYS_PHRASES.has(normalized)) {
@@ -351,7 +327,6 @@ function createInitialState(): VoiceAssistantStoreState {
     connecting: false,
     voiceInputMissing: false,
     relayStatus: null,
-    approvalBriefing: null,
     relayNotice: null,
   };
 }
@@ -404,32 +379,10 @@ function fallbackBriefingResponse(req: VoiceBriefingRequest): VoiceBriefingRespo
   switch (req.kind) {
     case "approval": {
       const detailSuffix = req.detail ? ` to run ${req.detail}` : "";
-      // The voice cuts long text and leaves addresses and code marks out, so what it would say is
-      // not the whole request: that one is answered on its card.
-      // One with no details to read is no better: "approve" would approve the unheard.
-      if (
-        req.talk &&
-        (!req.detail?.trim() ||
-          req.detail.length > 120 ||
-          /https?:\/\/|[`*_~#>[\]]|\s{2,}|[^\S ]/.test(req.detail))
-      ) {
-        return {
-          spokenText: m(
-            msg`${{ threadTitle: req.threadTitle }} needs approval. Approve or decline it in the chat.`,
-          ),
-          shortLabel: m(msg`Approval: ${{ threadTitle: req.threadTitle }}`),
-          expectFollowUp: false,
-          partial: true,
-        };
-      }
       return {
-        spokenText: req.talk
-          ? m(
-              msg`${{ threadTitle: req.threadTitle }} needs approval${{ detailSuffix }}. When I finish, say approve or deny.`,
-            )
-          : m(
-              msg`${{ threadTitle: req.threadTitle }}${{ scope }} needs approval${{ detailSuffix }}. Say approve or deny.`,
-            ),
+        spokenText: m(
+          msg`${{ threadTitle: req.threadTitle }}${{ scope }} needs approval${{ detailSuffix }}. Say approve or deny.`,
+        ),
         shortLabel: m(msg`Approval: ${{ threadTitle: req.threadTitle }}`),
         expectFollowUp: true,
       };
@@ -437,15 +390,6 @@ function fallbackBriefingResponse(req: VoiceBriefingRequest): VoiceBriefingRespo
     case "question": {
       const prompt = req.questionPrompts?.[0];
       const promptSuffix = prompt ? ` ${prompt}` : "";
-      if (req.talk) {
-        return {
-          spokenText: m(
-            msg`${{ threadTitle: req.threadTitle }} has a question.${{ promptSuffix }} Answer on the card in the chat.`,
-          ),
-          shortLabel: m(msg`Question: ${{ threadTitle: req.threadTitle }}`),
-          expectFollowUp: false,
-        };
-      }
       return {
         spokenText: m(
           msg`${{ threadTitle: req.threadTitle }}${{ scope }} has a question.${{ promptSuffix }}`,
@@ -524,62 +468,12 @@ let turnStreamUnsupported = false;
 // approvals, briefings and new words can be heard meanwhile.
 let relayWatch: AbortController | null = null;
 let relayUpdateTimer: ReturnType<typeof setTimeout> | null = null;
-// The approval request a briefing last read out to its end: in a bot's Talk, "approve" answers
-// only that one.
-let announcedApproval: VoiceBriefingTarget | null = null;
 // The run a timed-out wait still follows, to take its notice down when the answer lands.
 let relayNoticeWatch: AbortController | null = null;
 // A bot's Talk cues "ready" once the microphone is live, not when the session opens.
 let openCueDeferred = false;
 // Bumps when hands-free stops, so a transcript still on its way from before End is dropped.
 let handsFreeSession = 0;
-/**
- * The request that could be answered aloud when the words now being heard began (null for none);
- * undefined when no live speech is being heard. Words begun before a briefing ended never answer
- * its request, however late their transcript arrives.
- */
-let speechStartReady: string | null | undefined;
-interface SpeechStartReady {
-  readonly ready: string | null | undefined;
-}
-/**
- * Takes `speechStartReady` for the words that just ended. Their text can come back after you have
- * started speaking again, and that later speech must not lend them its moment.
- */
-function takeSpeechStartReady(): SpeechStartReady {
-  const ready = speechStartReady;
-  speechStartReady = undefined;
-  return { ready };
-}
-/** When the request that can be answered aloud became so. */
-let announcedReadyAt = 0;
-/**
- * Speech is noticed a moment after it starts (a detector waits for sustained sound), so words
- * noticed this soon after the briefing ended may have begun over its last syllable.
- */
-const APPROVAL_READY_LEAD_MS = 600;
-
-/** The request that words noticed right now may answer aloud, if any. */
-function readyForSpeechNow(): string | null {
-  return announcedApproval && performance.now() - announcedReadyAt >= APPROVAL_READY_LEAD_MS
-    ? announcedApproval.requestId
-    : null;
-}
-
-/** Marks the approval a bot's Talk is reading out, or (`ready`) has read out to its end. */
-function setAnnouncedApproval(
-  target: VoiceBriefingTarget | null,
-  stage: "reading" | "ready" = "ready",
-): void {
-  // Only a request heard to the end can be answered aloud; one still being read can't.
-  announcedApproval = stage === "ready" ? target : null;
-  if (announcedApproval) announcedReadyAt = performance.now();
-  const requestId = target?.requestId ?? null;
-  const shown = state.approvalBriefing;
-  if (requestId === null ? shown === null : shown?.requestId === requestId && shown.stage === stage)
-    return;
-  emit({ approvalBriefing: requestId === null ? null : { requestId, stage } });
-}
 
 const RELAY_NOTICE_MS = 6000;
 let relayNoticeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -598,17 +492,6 @@ function setRelayNotice(
       ? null
       : setTimeout(() => setRelayNotice(null), RELAY_NOTICE_MS);
   if (state.relayNotice !== notice) emit({ relayNotice: notice });
-}
-
-/** Spoken approve or deny words, whichever request they would answer. */
-function isApprovalPhrase(utterance: string): boolean {
-  const normalized = normalizeCommandPhrase(utterance);
-  return (
-    ACCEPT_ONCE_PHRASES.has(normalized) ||
-    ACCEPT_ALWAYS_PHRASES.has(normalized) ||
-    ACCEPT_SESSION_PHRASES.has(normalized) ||
-    DECLINE_PHRASES.has(normalized)
-  );
 }
 
 function emit(patch: Partial<VoiceAssistantStoreState>): void {
@@ -829,24 +712,20 @@ export function buildRelaySpeakOptions(
   });
 }
 
-/** Speaks `text`; true when it was played through rather than skipped or cut off. */
-async function speakText(text: string, voice: string | null = null): Promise<boolean> {
+async function speakText(text: string, voice: string | null = null): Promise<void> {
   const trimmed = text.trim();
-  if (!trimmed) return false;
+  if (!trimmed) return;
   const voiceSettings = getIslandSettings().voiceAssistant;
-  if (voiceSettings.ttsProvider === "off") return false;
+  if (voiceSettings.ttsProvider === "off") return;
 
   const player = ensureTtsPlayer();
   emit({ phase: "speaking", speaking: true });
   vadCapture?.setSpeakingDuck(true);
-  const turn = activeTurnCounter;
   try {
-    const playback = await player.speak({
+    await player.speak({
       text: trimmed,
       ...buildRelaySpeakOptions(voiceSettings, voice),
     });
-    // Audio that failed or was cut off was not heard, however its promise settled.
-    return playback === "ended" && turn === activeTurnCounter && !userSpeaking;
   } finally {
     vadCapture?.setSpeakingDuck(false);
     if (state.speaking || state.outputLevel !== 0) {
@@ -1318,26 +1197,6 @@ async function awaitReply(reply: VoiceChunkPlayer): Promise<void> {
   }
 }
 
-/**
- * True when `read` is what this request asks for, as its card shows it, and the request still
- * waits. False once it was answered on its card during the briefing, and for a briefing made
- * before the request's details had arrived: that one named no command, so it can't be approved.
- */
-function approvalReadOut(target: VoiceBriefingTarget, read: string | null | undefined): boolean {
-  // Compared as written: a line break read as a space would join two commands into one phrase.
-  const said = read?.trim() ?? "";
-  return (
-    said !== "" &&
-    (hostBridge?.getWorkspaceContext().pendingApprovals ?? []).some(
-      (approval) =>
-        approval.environmentId === target.environmentId &&
-        approval.threadId === target.threadId &&
-        approval.requestId === target.requestId &&
-        approval.detail?.trim() === said,
-    )
-  );
-}
-
 function canRunBriefingNow(): boolean {
   return (
     briefingQueue.length > 0 &&
@@ -1372,44 +1231,43 @@ async function drainBriefingQueue(): Promise<void> {
   activeBriefingRunning = true;
   const controller = new AbortController();
   activeAbortController = controller;
-  // In a bot's Talk the briefing is worded for it, and an approval is handed over by voice.
-  const talk = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null) !== null;
-  const request: VoiceBriefingRequest = talk
-    ? { ...nextItem.request, talk: true }
-    : nextItem.request;
-  const approval =
-    request.kind === "approval" && nextItem.target?.requestId ? nextItem.target : null;
+  const request = nextItem.request;
+  const relay = voiceThreadRelay(state.sessionOpen ? state.scopedThread : null);
 
   emit({
     pendingBriefingCount: briefingQueue.length,
     activeBriefingLabel: `${request.kind}: ${request.threadTitle}`,
   });
-  // Marked before the briefing is fetched, so the orb never tells you to use the card first.
-  if (approval && talk) setAnnouncedApproval(approval, "reading");
 
   try {
     let briefingResponse: VoiceBriefingResponse;
-    try {
-      const apiConfig = await getApiConfig();
-      const base = apiConfig.baseUrl.replace(/\/+$/, "");
-      const response = await getFetchImpl()(`${base}/api/mattr/voice-assistant/briefing`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...apiConfig.headers,
-        },
-        credentials: apiConfig.credentials ?? "include",
-        body: JSON.stringify(request),
-        signal: controller.signal,
-      });
-      if (response.ok) {
-        briefingResponse = (await response.json()) as VoiceBriefingResponse;
-      } else {
+    if (relay && (request.kind === "approval" || request.kind === "question")) {
+      // In a bot's Talk a request is decided on its card, never by voice: Talk only says it waits.
+      const line = talkWaitLine(request.kind, relay.name);
+      briefingResponse = { spokenText: line, shortLabel: line, expectFollowUp: false };
+    } else {
+      try {
+        const apiConfig = await getApiConfig();
+        const base = apiConfig.baseUrl.replace(/\/+$/, "");
+        const response = await getFetchImpl()(`${base}/api/mattr/voice-assistant/briefing`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...apiConfig.headers,
+          },
+          credentials: apiConfig.credentials ?? "include",
+          body: JSON.stringify(request),
+          signal: controller.signal,
+        });
+        if (response.ok) {
+          briefingResponse = (await response.json()) as VoiceBriefingResponse;
+        } else {
+          briefingResponse = fallbackBriefingResponse(request);
+        }
+      } catch {
+        if (controller.signal.aborted) return;
         briefingResponse = fallbackBriefingResponse(request);
       }
-    } catch {
-      if (controller.signal.aborted) return;
-      briefingResponse = fallbackBriefingResponse(request);
     }
 
     if (controller.signal.aborted || userSpeaking || activeTurnRunning) return;
@@ -1424,23 +1282,9 @@ async function drainBriefingQueue(): Promise<void> {
       error: null,
     });
 
-    const heard = await speakText(briefingResponse.spokenText);
+    await speakText(briefingResponse.spokenText, relay?.voice ?? null);
 
     if (controller.signal.aborted) return;
-    // Only a request read out to the end can be answered by voice; one cut off, shown silently or
-    // never played is answered in the chat.
-    // Nor can one whose briefing left part of the request out (`partial`).
-    if (
-      heard &&
-      approval &&
-      !briefingResponse.partial &&
-      // Read out while muted, it can't be answered aloud either: "approve" would not be heard.
-      (!talk || (!state.muted && approvalReadOut(approval, request.detail)))
-    ) {
-      // The cue marks the handover: from here "approve" or "deny" is heard as the answer.
-      if (talk) playMatterAudioCue("voice-mode-open");
-      setAnnouncedApproval(approval);
-    }
 
     emit({
       activeBriefingLabel: null,
@@ -1451,11 +1295,6 @@ async function drainBriefingQueue(): Promise<void> {
           : null,
     });
   } finally {
-    // A reading that never reached its end leaves the request to its card.
-    const shown = state.approvalBriefing;
-    if (approval && shown?.stage === "reading" && shown.requestId === approval.requestId) {
-      setAnnouncedApproval(null);
-    }
     if (activeAbortController === controller) activeAbortController = null;
     activeBriefingRunning = false;
     if (canRunBriefingNow()) {
@@ -1906,9 +1745,6 @@ export function toggleVoiceAssistantMute(): void {
   if (native) sendNativeStop();
   vadCapture?.setMuted(true);
   userSpeaking = false;
-  // So does the spoken answer to a request: whatever a recogniser still reports of words said
-  // before or while muted, that request is answered on its card from here on.
-  if (announcedApproval) setAnnouncedApproval(null);
   emit({ muted: true, paused: false, inputLevel: 0, liveTranscript: "" });
   // A request that came in while you spoke still gets read out.
   void drainBriefingQueue();
@@ -1936,7 +1772,6 @@ async function startVadCapture(): Promise<void> {
     },
     onSpeechStart: () => {
       userSpeaking = true;
-      speechStartReady = readyForSpeechNow();
       // Energy alone only pauses the reply; the utterance decides whether it was a turn.
       if (replyGuardActive()) holdReply(VAD_HOLD_SAFETY_MS);
       if (state.phase === "idle" || state.phase === "listening") {
@@ -2055,7 +1890,6 @@ async function startHandsFree(): Promise<void> {
     },
     onSpeechStart: () => {
       userSpeaking = true;
-      speechStartReady = readyForSpeechNow();
       // StartOfTurn pauses the reply; only real words (see onLiveTranscript) cancel it.
       if (replyGuardActive()) holdReply(FALSE_INTERRUPTION_MS);
       if (state.phase === "idle" || state.phase === "listening") {
@@ -2149,7 +1983,6 @@ async function startHandsFree(): Promise<void> {
 }
 
 function stopHandsFree(options?: { readonly silent?: boolean }): void {
-  speechStartReady = undefined;
   const playCloseCue = !options?.silent && state.handsFreeActive && !state.sessionOpen;
   if (sessionNative() && state.handsFreeActive) sendNativeStop();
   userSpeaking = false;
@@ -2168,7 +2001,6 @@ function stopHandsFree(options?: { readonly silent?: boolean }): void {
   activeTurnRunning = false;
   activeBriefingRunning = false;
   endRelayWatch();
-  setAnnouncedApproval(null);
   setRelayNotice(null);
   openCueDeferred = false;
 
@@ -2218,12 +2050,11 @@ async function handleCapturedUtterance(pcm16k: Float32Array, sampleRate: 16000):
   emit({ phase: "transcribing", statusLabel: m(msg("Transcribing...")), error: null });
   const session = handsFreeSession;
   const mutes = muteCount;
-  const heard = takeSpeechStartReady();
   try {
     const transcript = (await hostBridge.transcribePcm(pcm16k, sampleRate)).trim();
     // Words heard before End never reach the next session, even one in another bot's chat.
     if (!state.handsFreeActive || session !== handsFreeSession) return;
-    // Nor do words cut off by Mute: said before it, they must not answer an approval after it.
+    // Nor do words cut off by Mute: said before it, they must not reach the bot after it.
     if (mutes !== muteCount || state.muted) {
       emit({ phase: idlePhaseForMode(), statusLabel: null });
       // A request that came in meanwhile still gets read out.
@@ -2235,7 +2066,7 @@ async function handleCapturedUtterance(pcm16k: Float32Array, sampleRate: 16000):
       void drainBriefingQueue();
       return;
     }
-    await submitVoiceAssistantUtterance(transcript, { modeOverride: "voice-mode", heard });
+    await submitVoiceAssistantUtterance(transcript, { modeOverride: "voice-mode" });
   } catch (error) {
     if (!state.handsFreeActive || session !== handsFreeSession) return;
     emit({
@@ -2251,7 +2082,6 @@ async function handleCapturedUtterance(pcm16k: Float32Array, sampleRate: 16000):
 
 /** Local-VAD fallback: a clip heard over the reply is a turn only if it holds real speech. */
 async function handleUtteranceDuringReply(pcm16k: Float32Array, sampleRate: 16000): Promise<void> {
-  const heard = takeSpeechStartReady();
   if (!hostBridge || !hasSustainedSpeech(pcm16k, sampleRate)) {
     releaseReplyHold();
     return;
@@ -2268,7 +2098,7 @@ async function handleUtteranceDuringReply(pcm16k: Float32Array, sampleRate: 1600
     return;
   }
   bargeInVoiceAssistant();
-  await submitVoiceAssistantUtterance(transcript, { modeOverride: "voice-mode", heard });
+  await submitVoiceAssistantUtterance(transcript, { modeOverride: "voice-mode" });
 }
 
 export async function submitVoiceAssistantUtterance(
@@ -2276,8 +2106,6 @@ export async function submitVoiceAssistantUtterance(
   options?: {
     readonly modeOverride?: VoiceAssistantInteractionMode;
     readonly speakOverride?: boolean;
-    /** Taken when these words ended, where their text came back later (`takeSpeechStartReady`). */
-    readonly heard?: SpeechStartReady;
   },
 ): Promise<VoiceAssistantTurnResponse | null> {
   const utterance = text.trim();
@@ -2299,26 +2127,11 @@ export async function submitVoiceAssistantUtterance(
   const effectiveMode: VoiceAssistantInteractionMode =
     options?.modeOverride ?? (state.handsFreeActive ? "voice-mode" : state.mode);
   const relay = voiceThreadRelay(state.scopedThread);
-  const readyAtSpeechStart = (options?.heard ?? takeSpeechStartReady()).ready;
-  // These words began before the request's briefing had ended, so they can't be its answer.
-  const spokenEarly =
-    relay !== null &&
-    announcedApproval !== null &&
-    readyAtSpeechStart !== undefined &&
-    readyAtSpeechStart !== announcedApproval.requestId;
-  // Talking to a bot, "approve" answers only the request it just heard read out, in its own chat.
-  const fastPathContext = relay
-    ? {
-        pendingApprovals: spokenEarly
-          ? []
-          : announcedApprovals(context.pendingApprovals, state.scopedThread),
-      }
-    : context;
-
+  // Talking to a bot, no spoken words decide a request: its card in the chat does.
   const fastPath =
     effectiveMode === "dictation" && !state.handsFreeActive
       ? null
-      : tryFastPathIntent(utterance, fastPathContext, { talk: relay !== null });
+      : tryFastPathIntent(utterance, relay ? { pendingApprovals: [] } : context);
 
   if (fastPath) {
     if (fastPath.kind === "pause-hands-free") {
@@ -2349,20 +2162,16 @@ export async function submitVoiceAssistantUtterance(
       };
     }
 
-    // In a bot's Talk the card in its chat shows the answer; no voice bubbles join its messages.
-    appendTurn({ role: "user", text: utterance, ...(relay ? { relayed: true as const } : {}) });
+    appendTurn({ role: "user", text: utterance });
     emit({
       phase: "acting",
-      liveTranscript: relay ? "" : utterance,
+      liveTranscript: utterance,
       statusLabel: m(msg("Applying approval...")),
       error: null,
     });
 
     try {
       await hostBridge?.executeClientAction(fastPath.action);
-      // Answered once. The orb's line goes when the request itself does, so it never flips to
-      // "in the chat" for the moment the answer takes to land.
-      announcedApproval = null;
       if (turnId !== activeTurnCounter) return null;
 
       const toolResult: VoiceAssistantToolResult = {
@@ -2385,7 +2194,6 @@ export async function submitVoiceAssistantUtterance(
         role: "assistant",
         text: fastPath.displayReply,
         toolResults: [toolResult],
-        ...(relay ? { relayed: true as const } : {}),
       });
       emit({
         lastReply: fastPath.displayReply,
@@ -2396,7 +2204,7 @@ export async function submitVoiceAssistantUtterance(
       if (
         shouldSpeakReply(fastPath.spokenReply, "approval", effectiveMode, options?.speakOverride)
       ) {
-        await speakText(fastPath.spokenReply, relay?.voice ?? null);
+        await speakText(fastPath.spokenReply);
       }
       if (turnId !== activeTurnCounter) return syntheticResponse;
 
@@ -2421,18 +2229,9 @@ export async function submitVoiceAssistantUtterance(
     request.threadId === state.scopedThread.threadId;
   if (relay && (state.relayStatus === "approval" || context.pendingApprovals.some(inTalkChat))) {
     // The bot waits on its request. No words go into its chat meanwhile: sent by voice they would
-    // queue behind the request instead of declining it as a typed message does, and a misheard
-    // "approve" must not turn into a message either.
+    // queue behind the request instead of declining it as a typed message does.
     activeTurnRunning = false;
-    const answerable = !spokenEarly && fastPathContext.pendingApprovals.length > 0;
-    await speakForRelay(
-      relay,
-      spokenEarly && isApprovalPhrase(utterance)
-        ? m(msg("I had only just finished. Say approve or deny again."))
-        : answerable
-          ? m(msg("Say approve or deny, or answer it in the chat."))
-          : m(msg("Approve or decline it in the chat.")),
-    );
+    await speakForRelay(relay, talkWaitLine("approval", relay.name));
     // A request that arrived while these words were spoken still gets read out.
     void drainBriefingQueue();
     return null;
@@ -2440,7 +2239,7 @@ export async function submitVoiceAssistantUtterance(
   if (relay && (state.relayStatus === "question" || context.pendingQuestions.some(inTalkChat))) {
     // The bot waits on its card's answer: spoken words would reach it as a new message instead.
     activeTurnRunning = false;
-    await speakForRelay(relay, m(msg("Answer on the card in the chat.")));
+    await speakForRelay(relay, talkWaitLine("question", relay.name));
     void drainBriefingQueue();
     return null;
   }
@@ -2639,6 +2438,13 @@ export function relayNoticeText(
   }
 }
 
+/** What Talk says while its bot waits on you: a request is decided on its card, never by voice. */
+export function talkWaitLine(kind: "approval" | "question", name: string): string {
+  return kind === "approval"
+    ? m(msg`${{ name }} needs your OK on the card.`)
+    : m(msg`${{ name }} asked you something. Answer on its card.`);
+}
+
 /** Speaks for the bot between its answers (a short update, a timeout), in its voice. */
 async function speakForRelay(relay: VoiceThreadRelay, text: string): Promise<void> {
   appendTurn({ role: "briefing", text });
@@ -2656,8 +2462,6 @@ async function submitRelayedUtterance(
   // New words to the bot replace the wait on its answer to the last ones.
   endRelayWatch();
   setRelayNotice(null);
-  // A message redirects the bot past the request it waited on, so nothing read out still stands.
-  setAnnouncedApproval(null);
   appendTurn({ role: "user", text: utterance, relayed: true });
   const enteredThinking = state.phase !== "thinking";
   // The words are a message in the chat now, so the growing bubble goes.
@@ -2793,29 +2597,6 @@ async function finishRelayWatch(
   }
 }
 
-/**
- * The pending approvals a spoken "approve" may answer in a bot's Talk: only the one a briefing
- * read out, and only in the bot's own chat.
- */
-function announcedApprovals<
-  T extends { environmentId: string; threadId: string; requestId: string },
->(
-  approvals: ReadonlyArray<T>,
-  scope: { readonly environmentId: string; readonly threadId: string } | null,
-): ReadonlyArray<T> {
-  const announced = announcedApproval;
-  if (!announced || !scope) return [];
-  if (announced.environmentId !== scope.environmentId || announced.threadId !== scope.threadId) {
-    return [];
-  }
-  return approvals.filter(
-    (approval) =>
-      approval.environmentId === announced.environmentId &&
-      approval.threadId === announced.threadId &&
-      approval.requestId === announced.requestId,
-  );
-}
-
 /** Whether a briefing belongs in the session now open: a bot's Talk hears only its own chat. */
 function briefingFitsSession(
   req: VoiceBriefingRequest,
@@ -2860,7 +2641,6 @@ export function resetVoiceAssistantStoreForTests(): void {
   nativeStopSentAt = Number.NEGATIVE_INFINITY;
   briefingQueue = [];
   briefingSequence = 0;
-  setAnnouncedApproval(null);
   turnSequence = 0;
   activeTurnCounter = 0;
   activeTurnRunning = false;
