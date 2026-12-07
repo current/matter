@@ -10,23 +10,27 @@ export const rulesKey = (connection: MatterBotConnection | null | undefined) =>
 interface Stamp {
   readonly botId: string;
   readonly version: number;
+  /** The session's driver takes a rule per tool; otherwise only whole servers reach it. */
+  readonly perTool: boolean;
 }
 
 /**
- * Which version of its bot's rules each session opened with. A session's tools are fixed when
- * it opens, so one stamped before the bot's last change still has the older rules: whoever
- * opens it for a new turn closes it first, and an idle one is closed by the sweep.
- * In memory: a server restart ends every session.
+ * Which version of its bot's rules each session opened with: one stamped before the bot's last
+ * change still has the older rules, until whoever opens it next or the sweep closes it. A
+ * whole-server session is older only than a change to which servers it gets. In memory.
  */
 export function makeBotSessionStamps() {
   const versions = new Map<string, number>();
+  // The version of each bot's last change to which servers a whole-server driver gets.
+  const serverVersions = new Map<string, number>();
   const read = new Map<ThreadId, Stamp>();
   const sessions = new Map<ProviderSessionId, Stamp>();
-  const isOlder = (stamp: Stamp) => stamp.version < (versions.get(stamp.botId) ?? 0);
+  const isOlder = (stamp: Stamp) =>
+    stamp.version < ((stamp.perTool ? versions : serverVersions).get(stamp.botId) ?? 0);
   return {
     /** Called before a thread's rules are read, so a change made meanwhile counts as newer. */
-    reading: (botId: string, threadId: ThreadId) => {
-      read.set(threadId, { botId, version: versions.get(botId) ?? 0 });
+    reading: (botId: string, threadId: ThreadId, perTool = true) => {
+      read.set(threadId, { botId, version: versions.get(botId) ?? 0, perTool });
     },
     /**
      * The session runs the rules last read for the thread. `fresh` is a new provider process;
@@ -42,8 +46,11 @@ export function makeBotSessionStamps() {
         sessions.set(id, stamp);
       }
     },
-    changed: (botId: string) => {
-      versions.set(botId, (versions.get(botId) ?? 0) + 1);
+    /** `servers`: the change alters which servers a whole-server driver gets. */
+    changed: (botId: string, servers = true) => {
+      const version = (versions.get(botId) ?? 0) + 1;
+      versions.set(botId, version);
+      if (servers) serverVersions.set(botId, version);
     },
     isOlder: (id: ProviderSessionId) => {
       const stamp = sessions.get(id);
@@ -86,9 +93,9 @@ export function makeOlderRulesSessions(stamps: BotSessionStamps, control: BotSes
   });
   return {
     /** The bot's rules changed. True when a session is still working on the older rules. */
-    changed: (botId: string) =>
+    changed: (botId: string, servers = true) =>
       Effect.suspend(() => {
-        stamps.changed(botId);
+        stamps.changed(botId, servers);
         return settle(botId);
       }),
     /** Whether a session from before the bot's last change is still open. Changes nothing. */

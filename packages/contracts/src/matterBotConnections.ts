@@ -75,6 +75,11 @@ export const MatterBotConnectionsState = Schema.Struct({
    */
   perTool: Schema.Boolean,
   /**
+   * The bot's provider asks before every tool of a granted server that has no listed tools.
+   * When false or absent such tools follow the bot's approval mode.
+   */
+  unlistedToolsAsk: Schema.optionalKey(Schema.Boolean),
+  /**
    * A session of the bot opened before the last change is still working, so it keeps the
    * rules it started with until it ends.
    */

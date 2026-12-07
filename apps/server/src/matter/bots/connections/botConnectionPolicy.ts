@@ -12,6 +12,17 @@ const PER_TOOL_DRIVERS: ReadonlySet<string> = new Set(MATTER_BOT_PER_TOOL_DRIVER
 export const supportsPerToolModes = (driver: string | undefined) =>
   driver !== undefined && PER_TOOL_DRIVERS.has(driver);
 
+/**
+ * A tool the connection never listed has no rule. Codex prompts for every tool without one
+ * (`default_tools_approval_mode`); Claude and whole-server drivers give it the session's
+ * permission mode.
+ */
+export const unlistedToolsAsk = (driver: string | undefined) => driver === "codex";
+
+/** A whole-server driver gets none of a connection with any tool Off. */
+export const leftOutWhole = (connection: MatterBotConnection) =>
+  connection.tools.some((tool) => tool.mode === "off");
+
 const BOT_MAIN_THREAD = /^matter-bot-([0-9a-f-]{36})$/;
 
 /** The bot that owns a thread family: its main thread is `matter-bot-<id>`. */
@@ -54,7 +65,7 @@ export function restrictBotServers(
   return servers.flatMap((server) => {
     const connection = granted.get(server.name);
     if (connection === undefined) return [];
-    if (!perTool && connection.tools.some((tool) => tool.mode === "off")) return [];
+    if (!perTool && leftOutWhole(connection)) return [];
     return [
       {
         ...server,

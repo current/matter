@@ -26,6 +26,7 @@ import {
   restrictBotServers,
   supportsPerToolModes,
   toolModeFor,
+  unlistedToolsAsk,
 } from "./botConnectionPolicy.ts";
 import { makeBotSessionStamps, makeOlderRulesSessions, rulesKey } from "./botSessionRules.ts";
 import * as Connections from "./MatterBotConnections.ts";
@@ -115,6 +116,13 @@ describe("tool modes", () => {
     assert.deepStrictEqual(restrictBotServers([stdio("notes")], [notes], false), []);
     const noneOff = { ...notes, tools: notes.tools.filter((tool) => tool.mode !== "off") };
     assert.strictEqual(restrictBotServers([stdio("notes")], [noneOff], false).length, 1);
+  });
+
+  it("only Codex asks before a tool the connection never listed", () => {
+    assert.isTrue(unlistedToolsAsk("codex"));
+    assert.isFalse(unlistedToolsAsk("claudeAgent"));
+    assert.isFalse(unlistedToolsAsk("acpRegistry"));
+    assert.isFalse(unlistedToolsAsk(undefined));
   });
 });
 
@@ -358,6 +366,30 @@ describe("sessions on older rules", () => {
     stamps.opened(helper, second, true);
     assert.isFalse(stamps.isOlder(second));
   });
+
+  it.effect("a whole-server session is older only than a change to its servers", () =>
+    Effect.gen(function* () {
+      const state = new Map([
+        [first, "working" as const],
+        [second, "working" as const],
+      ]);
+      const { stamps, older } = fake(state);
+      stamps.reading(BOT, BOT_THREAD, false);
+      stamps.opened(BOT_THREAD, first, true);
+      // An Allow or Ask rule never reaches it.
+      assert.isFalse(yield* older.changed(BOT, false));
+      assert.isFalse(stamps.isOlder(first));
+      // A helper on a per-tool driver does get that rule.
+      stamps.reading(BOT, helper, true);
+      stamps.opened(helper, second, true);
+      assert.isTrue(yield* older.changed(BOT, false));
+      assert.isFalse(stamps.isOlder(first));
+      assert.isTrue(stamps.isOlder(second));
+      // An Off rule that leaves a server out reaches both.
+      assert.isTrue(yield* older.changed(BOT, true));
+      assert.isTrue(stamps.isOlder(first));
+    }),
+  );
 
   it.effect("a kept session that ended on its own no longer counts", () =>
     Effect.gen(function* () {

@@ -27,7 +27,12 @@ import * as ProviderSessionManager from "../../../orchestration-v2/ProviderSessi
 import * as ServerSettings from "../../../serverSettings.ts";
 import { mainThreadIdFor } from "../MatterBotService.ts";
 import * as Store from "../MatterBotStore.ts";
-import { mergeListedTools, supportsPerToolModes } from "./botConnectionPolicy.ts";
+import {
+  leftOutWhole,
+  mergeListedTools,
+  supportsPerToolModes,
+  unlistedToolsAsk,
+} from "./botConnectionPolicy.ts";
 import { makeOlderRulesSessions, rulesKey } from "./botSessionRules.ts";
 import * as Connections from "./MatterBotConnections.ts";
 import { isMcpProbeError, McpProbeError, probeMcpTools } from "./probeMcpTools.ts";
@@ -84,9 +89,9 @@ export const layer = Layer.unwrap(
      * The bot's rules changed: closes its idle sessions, so its next message opens one with the
      * new rules. Succeeds with whether a session is still working on the older ones.
      */
-    const rulesChanged = (bot: MatterBot) =>
+    const rulesChanged = (bot: MatterBot, servers = true) =>
       older
-        .changed(bot.id)
+        .changed(bot.id, servers)
         .pipe(
           Effect.catchCause((cause) =>
             Effect.logWarning("Matter Bot connections: could not reopen sessions", cause).pipe(
@@ -116,18 +121,28 @@ export const layer = Layer.unwrap(
           }))
           .toSorted((left, right) => left.name.localeCompare(right.name)),
         perTool: supportsPerToolModes(driver ?? bot.providerInstanceId),
+        unlistedToolsAsk: unlistedToolsAsk(driver ?? bot.providerInstanceId),
         sessionOnOlderRules: yield* older.pending(bot.id),
       } satisfies MatterBotConnectionsState;
     });
-    /** A write's answer. A change to the rules closes the bot's idle sessions first. */
+    /** Whether a whole-server driver gets the connection: null when there is none. */
+    const wholeAccess = (connection: MatterBotConnection | null | undefined) =>
+      connection === null || connection === undefined ? null : !leftOutWhole(connection);
+    /**
+     * A write's answer. A change to the rules closes the bot's idle sessions first; `before`
+     * is the connection it replaced.
+     */
     const saved = Effect.fn("MatterBotConnectionsHttp.saved")(function* (
       bot: MatterBot,
       connection: MatterBotConnection,
-      changed: boolean,
+      before: MatterBotConnection | undefined,
     ) {
       return {
         connection,
-        sessionOnOlderRules: changed ? yield* rulesChanged(bot) : yield* older.pending(bot.id),
+        sessionOnOlderRules:
+          rulesKey(before) === rulesKey(connection)
+            ? yield* older.pending(bot.id)
+            : yield* rulesChanged(bot, wholeAccess(before) !== wholeAccess(connection)),
       } satisfies MatterBotConnectionSaved;
     });
     /** Lists the server's tools now; a failure keeps the grant and the tools it had. */
@@ -151,11 +166,11 @@ export const layer = Layer.unwrap(
         Effect.catch((error) => Effect.succeed({ tools: null, error })),
       );
       const updatedAt = DateTime.formatIso(yield* DateTime.now);
-      let before: string | null = null;
+      let before: MatterBotConnection | undefined;
       // Merged with what is stored now, so a rule changed while the listing ran is kept.
       const connection = yield* connections
         .update(bot.id, server, (current) => {
-          before = rulesKey(current);
+          before = current;
           return {
             server,
             tools:
@@ -169,7 +184,7 @@ export const layer = Layer.unwrap(
         })
         .pipe(Effect.mapError(storage));
       if (connection === null) return yield* new Store.MatterBotError({ reason: "not_found" });
-      return yield* saved(bot, connection, before !== rulesKey(connection));
+      return yield* saved(bot, connection, before);
     });
     const find = (bot: MatterBot, server: string) =>
       connections.list(bot.id).pipe(
@@ -221,11 +236,11 @@ export const layer = Layer.unwrap(
           const input = yield* readJson(decodeUpdate);
           if (input === null) return INVALID_REQUEST;
           const updatedAt = DateTime.formatIso(yield* DateTime.now);
-          let before: string | null = null;
+          let before: MatterBotConnection | undefined;
           let unlisted = false;
           const connection = yield* connections
             .update(bot.id, server, (current) => {
-              before = rulesKey(current);
+              before = current;
               // A refresh dropped the tool meanwhile: nothing would be stored, so nothing is confirmed.
               unlisted =
                 current !== undefined &&
@@ -246,7 +261,7 @@ export const layer = Layer.unwrap(
             .pipe(Effect.mapError(storage));
           if (connection === null)
             return unlisted ? json({ error: "conflict" }, 409) : json({ error: "not_found" }, 404);
-          return json(yield* saved(bot, connection, before !== rulesKey(connection)));
+          return json(yield* saved(bot, connection, before));
         }),
       ),
       route("DELETE", `${base}/:server`, (bot, server) =>

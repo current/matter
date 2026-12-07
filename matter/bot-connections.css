@@ -31,8 +31,9 @@
   border-radius: 8px;
   outline: none;
 }
+/* An outline, so the ring survives forced colors. */
 .mbc-head:focus-visible {
-  box-shadow: 0 0 0 2px var(--ring);
+  outline: 2px solid var(--ring);
 }
 
 .mbc-counts,
@@ -83,10 +84,9 @@
   max-width: 62ch;
   text-wrap: pretty;
 }
-/* The command or address to check: one line, however long. */
+/* The command or address to check, whole: a long one wraps. */
 .mbc-where {
   display: block;
-  overflow: hidden;
   max-width: 62ch;
   margin-top: 3px;
   padding: 0;
@@ -94,11 +94,7 @@
   color: var(--muted-foreground);
   font-family: var(--font-mono);
   font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  /* Right-to-left only to put the ellipsis at the start; the text inside stays as written. */
-  direction: rtl;
-  text-align: left;
+  overflow-wrap: anywhere;
 }
 
 /* The section's live region is always there to be announced from; empty, the first row under
@@ -170,37 +166,6 @@ html[data-matter-native]
   font-family: var(--font-mono);
   font-size: 11px;
 }
-/* Opens a description that runs past its two lines. Only such a row has one. */
-.mbc-more {
-  display: inline-flex;
-  min-height: 24px;
-  align-items: center;
-  gap: 2px;
-  /* A 24px target around a 16px line: the row keeps its own padding under it, and the text
-     stays on the rail with room for the focus ring. */
-  margin: 0 -4px -4px;
-  padding-inline: 4px;
-  border-radius: 4px;
-  outline: none;
-  color: color-mix(in srgb, var(--foreground) 72%, transparent);
-  font-size: 12px;
-  font-weight: 500;
-}
-.mbc-more:hover {
-  color: var(--foreground);
-}
-.mbc-more:focus-visible {
-  box-shadow: 0 0 0 2px var(--ring);
-}
-.mbc-more > svg {
-  width: 12px;
-  height: 12px;
-  transition: transform 150ms;
-}
-.mbc-more[aria-expanded="true"] > svg {
-  transform: rotate(90deg);
-}
-
 /* The chosen rule reads at a glance: the raised segment gets an edge on both themes. */
 [data-matter-bot-connections] [data-slot="toggle"][data-pressed] {
   box-shadow:

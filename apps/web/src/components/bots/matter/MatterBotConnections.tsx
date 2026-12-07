@@ -31,7 +31,7 @@ import { observeResize } from "../../../lib/observeResize";
 import { cn } from "../../../lib/utils";
 import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { SettingsSection } from "../../settings/settingsLayout";
-import { Button } from "../../ui/button";
+import { Button, InlineButton } from "../../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-group";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../ui/menu";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
@@ -117,6 +117,7 @@ export function MatterBotConnections({
     (server) => !connections.some((connection) => connection.server === server.name),
   );
   const perTool = state?.perTool ?? true;
+  const unlistedAsk = state?.unlistedToolsAsk ?? false;
   // A session opened before the last change is still working, so it has the older rules.
   const sessionOnOlderRules =
     olderAnswer !== null && olderAnswer.base === state
@@ -207,14 +208,22 @@ export function MatterBotConnections({
       else next.set(key, save);
       return next;
     });
-  const setMode = (server: string, tool: string, mode: MatterBotToolMode) => {
+  const setMode = (
+    server: string,
+    tool: string,
+    mode: MatterBotToolMode,
+    /** The rule the server holds, when a queued change follows one it just confirmed. */
+    confirmed?: MatterBotToolMode,
+  ) => {
     if (pending.get(server) === "remove") return;
     const key = saveKey(server, tool);
     // The rule this change starts from, to tell afterwards what it did to the bot's access.
     const from =
+      confirmed ??
       connections
         .find((entry) => entry.server === server)
-        ?.tools.find((entry) => entry.name === tool)?.mode ?? mode;
+        ?.tools.find((entry) => entry.name === tool)?.mode ??
+      mode;
     note(key, { phase: "saving", mode });
     // One request per tool at a time: a choice made meanwhile is sent after it, and the same
     // choice again (a held key, a double click) sends nothing.
@@ -223,10 +232,10 @@ export function MatterBotConnections({
       return;
     }
     sending.current.set(key, null);
-    const settled = (finish: () => void) => {
+    const settled = (stored: MatterBotToolMode, finish: () => void) => {
       const next = sending.current.get(key) ?? null;
       sending.current.delete(key);
-      if (next !== null && next !== mode) setMode(server, tool, next);
+      if (next !== null && next !== mode) setMode(server, tool, next, stored);
       else finish();
     };
     matterBotConnectionsApi.setModes(config, bot.id, server, { [tool]: mode }).then(
@@ -236,7 +245,7 @@ export function MatterBotConnections({
           current === undefined ? null : mergeToolRule(current, answer.connection, tool),
         );
         heard(answer);
-        settled(() => {
+        settled(mode, () => {
           const save: ToolSave = {
             phase: "saved",
             effect: saveEffect(
@@ -265,7 +274,9 @@ export function MatterBotConnections({
       },
       (error: unknown) =>
         // The control goes back to the last rule the server confirmed.
-        settled(() => note(key, { phase: "failed", mode, message: matterBotErrorMessage(error) })),
+        settled(from, () =>
+          note(key, { phase: "failed", mode, message: matterBotErrorMessage(error) }),
+        ),
     );
   };
   const toggle = (server: string) =>
@@ -390,6 +401,7 @@ export function MatterBotConnections({
           connection={connection}
           server={servers.find((server) => server.name === connection.server)}
           perTool={perTool}
+          unlistedAsk={unlistedAsk}
           open={open.has(connection.server)}
           offRules={offRules.get(connection.server) ?? 0}
           pending={pending.get(connection.server)}
@@ -502,6 +514,7 @@ function ConnectionRow({
   connection,
   server,
   perTool,
+  unlistedAsk,
   open,
   offRules,
   pending,
@@ -517,6 +530,8 @@ function ConnectionRow({
   connection: MatterBotConnection;
   server: MatterBotConnectionServer | undefined;
   perTool: boolean;
+  /** The bot's provider asks before a tool that has no rule; otherwise its approval mode decides. */
+  unlistedAsk: boolean;
   open: boolean;
   /** How often "Show Off rules" was chosen; each time reopens the tool list on that filter. */
   offRules: number;
@@ -552,7 +567,13 @@ function ConnectionRow({
       case "disabled":
         return { state: gt`Not available`, detail: gt`Turned off in your MCP servers` };
       case "blocked":
-        return { state: gt`Left out`, detail: gt`An Off rule blocks the whole server` };
+        return {
+          state: gt`Left out`,
+          // The session working now opened before the change and still has the server.
+          detail: sessionOnOlderRules
+            ? gt`An Off rule blocks the whole server in new sessions`
+            : gt`An Off rule blocks the whole server`,
+        };
       case "unlisted":
         return {
           state: null,
@@ -582,7 +603,7 @@ function ConnectionRow({
     const unlisted =
       connection.tools.length > 0
         ? ""
-        : ` ${perTool ? gt`Until its tools are listed, every tool asks first.` : gt`Until its tools are listed, they follow ${{ name }}'s approval mode.`}`;
+        : ` ${unlistedAsk ? gt`Until its tools are listed, every tool asks first.` : gt`Until its tools are listed, they follow ${{ name }}'s approval mode.`}`;
     const step = (text: string, showWhere = true, until = unlisted): Fix => ({
       text: `${text}${until}${stale}`,
       ...(showWhere && where !== undefined ? { where } : {}),
@@ -639,7 +660,9 @@ function ConnectionRow({
       access.kind === "blocked"
         ? [
             {
-              text: gt`${{ name }}'s model takes a whole server or none of it, so one Off rule leaves ${{ title }} out. Off now: ${{ tools: listTools(access.by) }}.`,
+              text: sessionOnOlderRules
+                ? gt`${{ name }}'s model takes a whole server or none of it, so one Off rule leaves ${{ title }} out of new sessions. The session working now keeps the access it started with. Set to Off: ${{ tools: listTools(access.by) }}.`
+                : gt`${{ name }}'s model takes a whole server or none of it, so one Off rule leaves ${{ title }} out. Set to Off: ${{ tools: listTools(access.by) }}.`,
               // A short list that is already open shows its Off rules.
               offRules: !(open && short),
             },
@@ -721,12 +744,7 @@ function ConnectionRow({
           <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
           <div className="min-w-0 flex-1">
             <p>{fix.text}</p>
-            {fix.where ? (
-              <code className="mbc-where">
-                {/* Cut at the start when long: a command's last words name the server. */}
-                <bdo dir="ltr">{fix.where}</bdo>
-              </code>
-            ) : null}
+            {fix.where ? <code className="mbc-where">{fix.where}</code> : null}
             {fix.retry || fix.offRules ? (
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {fix.retry ? (
@@ -1020,21 +1038,23 @@ function ToolRow({
             </p>
           ) : null}
           {clipped ? (
-            <button
-              type="button"
-              className="mbc-more"
-              aria-expanded={details}
-              aria-controls={textId}
-              aria-label={
-                details
-                  ? gt`Hide details for ${{ tool: label }}`
-                  : gt`Show details for ${{ tool: label }}`
-              }
-              onClick={() => setDetails(!details)}
-            >
-              {details ? gt`Hide details` : gt`Show details`}
-              <ChevronRightIcon aria-hidden />
-            </button>
+            // A 24px target around its 16px line; the row keeps its own padding under it.
+            <div className="-mb-1 text-xs">
+              <InlineButton
+                tone="muted"
+                className="min-h-6"
+                aria-expanded={details}
+                aria-controls={textId}
+                aria-label={
+                  details
+                    ? gt`Hide details for ${{ tool: label }}`
+                    : gt`Show details for ${{ tool: label }}`
+                }
+                onClick={() => setDetails(!details)}
+              >
+                {details ? gt`Hide details` : gt`Show details`}
+              </InlineButton>
+            </div>
           ) : null}
         </div>
         <ToggleGroup
