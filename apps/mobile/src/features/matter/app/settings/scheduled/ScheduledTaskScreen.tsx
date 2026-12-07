@@ -46,6 +46,7 @@ import {
 import type { ComposerEditorSelection } from "../../../../../components/ComposerEditor";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../../components/EnvironmentMachineSymbol";
 import * as Dialog from "../../../../../components/ui/Dialog";
+import { useBarInset } from "../../../../../components/ui/useBarInset";
 import { buildModelOptions } from "../../../../../lib/modelOptions";
 import { withImplicitFastModeSelection } from "../../../../../lib/providerOptions";
 import { useEnvironmentServerConfig } from "../../../../../state/entities";
@@ -67,7 +68,6 @@ import {
   DEFAULT_SCHEDULE,
   editDraft,
   parseIntervalMinutes,
-  scheduleFromDraft,
   unbindDraftFromThread,
   type ScheduleDraft,
   type ScheduledTaskDraft,
@@ -91,6 +91,7 @@ import {
   FieldRow,
   Footer,
   FormErrorReveal,
+  type FormErrorPlace,
   PromptRow,
   RepeatRow,
 } from "./ScheduledTaskFields";
@@ -100,6 +101,7 @@ import {
   matterTriggerDraft,
   matterTriggerError,
   matterTriggerFromDraft,
+  routineScheduleToSave,
   sameMatterTriggerDraft,
   watchIntervalMinutes,
   type MatterTriggerDraft,
@@ -448,34 +450,53 @@ function TaskForm(props: {
   const [failedSaves, setFailedSaves] = useState(0);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const form = useRef<ComponentRef<typeof View>>(null);
-  const [errorLines] = useState(() => new Set<ComponentRef<typeof View>>());
+  const [errorPlaces] = useState(() => new Set<FormErrorPlace>());
   const errorReveal = useMemo(
     () => ({
       attempt: failedSaves,
-      found: (line: ComponentRef<typeof View>) => void errorLines.add(line),
+      found: (place: FormErrorPlace) => void errorPlaces.add(place),
     }),
-    [failedSaves, errorLines],
+    [failedSaves, errorPlaces],
   );
   const viewportHeight = useWindowDimensions().height;
+  const barInset = useBarInset();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to the first error after a failed save
   useEffect(() => {
-    const lines = [...errorLines];
-    errorLines.clear();
+    const places = [...errorPlaces];
+    errorPlaces.clear();
     const content = form.current;
-    if (failedSaves === 0 || content === null || lines.length === 0) return;
-    let first: { line: ComponentRef<typeof View>; y: number } | null = null;
-    let left = lines.length;
-    for (const line of lines)
-      line.measureLayout(content, (_x, y) => {
-        if (first === null || y < first.y) first = { line, y };
-        left -= 1;
-        if (left > 0 || first === null) return;
-        // Just above the keyboard's line, so the rows the error is about show above it.
-        scroll.current?.scrollTo({
-          y: Math.max(0, first.y - viewportHeight * 0.45),
-          animated: true,
-        });
-        const node = findNodeHandle(first.line);
+    if (failedSaves === 0 || content === null || places.length === 0) return;
+    const spots: Array<{ place: FormErrorPlace; top: number; bottom: number }> = [];
+    for (const place of places)
+      place.view.measureLayout(content, (_x, y, _width, height) => {
+        spots.push({ place, top: y, bottom: y + height });
+        if (spots.length < places.length) return;
+        spots.sort((a, b) => a.top - b.top);
+        const line = spots.find((spot) => spot.place.control === undefined);
+        const field = spots.find((spot) => spot.place.control !== undefined);
+        // What to fix first: a field, unless an error about no one field stands above it.
+        const first = field && (!line || field.top < line.top) ? field : line;
+        if (!first) return;
+        // Its error: printed in the field's own row, or the first line below it.
+        const last = first === field && !field.place.ownsError && line ? line : first;
+        const offset = Math.min(
+          // The error just above the keyboard's line, so the rows it is about show above it,
+          last.bottom - viewportHeight * 0.45,
+          // and never so far down that the field itself is under the bar.
+          first.top - barInset - 16,
+        );
+        // The first row rests below the bar at an offset above the list's start, where scrollTo
+        // can't go: showing the list's first point takes it there.
+        if (offset < 0)
+          scroll.current?.scrollResponderZoomTo({
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+            animated: true,
+          });
+        else scroll.current?.scrollTo({ y: offset, animated: true });
+        const node = findNodeHandle(first.place.control ?? first.place.view);
         if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
       });
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per failed save
@@ -544,9 +565,10 @@ function TaskForm(props: {
         filters: DEFAULT_SCHEDULE.filters,
       }));
   };
+  const scheduleToSave = (current: ScheduledTaskDraft) =>
+    routineScheduleToSave(triggerKind, current.schedule, liveTask(current.task?.id));
   const validate = (current: ScheduledTaskDraft): FormErrors => {
-    const schedule = scheduleWithLiveSignature(current.schedule, liveTask(current.task?.id));
-    const parsed = scheduleFromDraft(schedule);
+    const parsed = scheduleToSave(current);
     const webhook = current.schedule.mode === "webhook";
     const maxAgeInvalid =
       webhook && parseMaxDeliveryAge(current.schedule.maxDeliveryAgeMinutes) === undefined;
@@ -560,12 +582,9 @@ function TaskForm(props: {
           storedBearer,
         )
       : null;
-    const missingTask = [
-      !current.title.trim() ? gt`Add a name.` : null,
-      !current.prompt.trim() ? gt`Add a prompt.` : null,
-    ].filter((entry) => entry !== null);
     return {
-      task: missingTask.length > 0 ? missingTask.join(" ") : null,
+      // Save is off without a prompt, so the name is all this can miss.
+      task: !current.title.trim() ? gt`Add a name.` : null,
       context: !current.projectId
         ? gt`Choose a project.`
         : !projects.some((project) => project.id === current.projectId)
@@ -612,12 +631,11 @@ function TaskForm(props: {
     )
       return;
     const found = validate(current);
-    const schedule = scheduleFromDraft(
-      scheduleWithLiveSignature(current.schedule, liveTask(current.task?.id)),
-    );
+    const schedule = scheduleToSave(current);
     if (
       Object.values(found).some((error) => error !== null) ||
       schedule === null ||
+      !current.prompt.trim() ||
       current.projectId === null ||
       current.modelSelection === null
     ) {
@@ -853,6 +871,7 @@ function TaskForm(props: {
               keyboardType="decimal-pad"
               disabled={saving}
               invalid={intervalInvalid}
+              error={errors.schedule}
               onChangeText={(intervalMinutes) =>
                 setSchedule((current) => ({ ...current, intervalMinutes }))
               }
@@ -926,13 +945,16 @@ function TaskForm(props: {
             </MSection>
           ) : null}
 
-          <MSection footer={<Footer error={errors.task} />}>
+          <MSection>
             <FieldRow
               title={gt`Name`}
               value={draft.title}
               placeholder={gt`Check for issues`}
               autoCapitalize="sentences"
               disabled={saving}
+              // Under the name itself: the section's footer is below the prompt, however long.
+              error={errors.task}
+              showsError
               onChangeText={(value) => setDraft((current) => ({ ...current, title: value }))}
             />
             {props.promptRow}
@@ -1020,7 +1042,7 @@ function TaskForm(props: {
                 value={draft.checkoutPath}
                 placeholder="/Users/me/project-feature"
                 disabled={saving}
-                invalid={errors.workspace !== null}
+                error={errors.workspace}
                 onChangeText={(checkoutPath) =>
                   props.setEnvironmentDraft((current) => ({
                     ...current,
@@ -1072,16 +1094,6 @@ function TaskForm(props: {
       </FormErrorReveal>
     </MGroupedScreen>
   );
-}
-
-// Preserve signatures edited on other clients by sending the task's current value.
-function scheduleWithLiveSignature(
-  schedule: ScheduleDraft,
-  live: ScheduledTask | undefined,
-): ScheduleDraft {
-  return schedule.mode === "webhook" && live?.schedule.type === "webhook"
-    ? { ...schedule, signature: live.schedule.signature }
-    : schedule;
 }
 
 function runAtDate(value: string): Date {

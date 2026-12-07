@@ -2,13 +2,18 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   completeMention,
+  giveBackDraft,
   mentionOptions,
   mentionQuery,
   nearestMember,
+  putBackDraft,
   replaceMention,
   roomAudienceNames,
   roomDraftRouting,
   roomMessageAudience,
+  roomSendGate,
+  roomSendNonce,
+  roomStackHeights,
 } from "./roomText";
 
 const members = [
@@ -140,5 +145,162 @@ describe("a past message's recipients", () => {
       names: ["@ana", "@ben"],
       former: 2,
     });
+  });
+});
+
+describe("sending from the room's field", () => {
+  const bot = (id: string, handle: string) => ({ id, handle, name: handle, enabled: true });
+  const room = [bot("s", "scout"), bot("b", "builder"), bot("c", "critic")];
+  const draft = { ready: true, hostChecks: true, sending: false, empty: false, nobody: false };
+
+  it("says how many active bots a narrowed draft leaves out", () => {
+    expect(roomDraftRouting("@scout look at this", room, 0).unaddressed).toBe(2);
+    expect(roomDraftRouting("@scout @scout and @builder", room, 0).unaddressed).toBe(1);
+    expect(roomDraftRouting("look at this", room, 0).unaddressed).toBe(0);
+    expect(roomDraftRouting("@all look at this", room, 0).unaddressed).toBe(0);
+    // A paused member is not sent it, and can read it all the same.
+    const [scout, ...rest] = room;
+    const paused = [{ ...scout!, enabled: false }, ...rest];
+    const routing = roomDraftRouting(`@${rest[0]!.handle} look at this`, paused, 0);
+    expect([routing.unaddressed, routing.readers]).toEqual([1, 2]);
+  });
+
+  it("holds every send to a machine that can't check it, to one bot or to the room", () => {
+    for (const text of ["@critic is the rollback written yet?", "is the rollback written yet?"]) {
+      const { unknown } = roomDraftRouting(text, room, 0);
+      const old = { ...draft, hostChecks: false, unknown: unknown.length, flagged: unknown.length };
+      expect(roomSendGate(old)).toEqual({
+        outdated: true,
+        sendable: false,
+        ready: false,
+        held: false,
+      });
+      expect(roomSendGate({ ...old, hostChecks: true })).toMatchObject({
+        outdated: false,
+        ready: true,
+      });
+    }
+    // The update note stands in for the typo note: sending anyway is not on offer either.
+    expect(roomSendGate({ ...draft, hostChecks: false, unknown: 1, flagged: 1 })).toMatchObject({
+      held: false,
+      sendable: false,
+    });
+    // Before the bots are read, and with nobody to hear it, the To line says why instead.
+    expect(
+      roomSendGate({ ...draft, hostChecks: false, ready: false, unknown: 0, flagged: 0 }),
+    ).toMatchObject({ outdated: false, ready: false });
+    expect(
+      roomSendGate({ ...draft, hostChecks: false, nobody: true, unknown: 0, flagged: 0 }),
+    ).toMatchObject({ outdated: false, ready: false });
+  });
+
+  it("holds a typo until it is fixed, but lets it be sent on purpose", () => {
+    expect(roomSendGate({ ...draft, unknown: 1, flagged: 1 })).toEqual({
+      outdated: false,
+      sendable: true,
+      ready: false,
+      held: true,
+    });
+    // A handle still being typed is not flagged yet, and Send waits for it all the same.
+    expect(roomSendGate({ ...draft, unknown: 1, flagged: 0 })).toMatchObject({
+      ready: false,
+      held: false,
+    });
+    expect(roomSendGate({ ...draft, sending: true, unknown: 0, flagged: 0 }).ready).toBe(false);
+  });
+
+  it("keeps a refused message and the draft typed meanwhile apart, each with its own bots", () => {
+    const first = "@scout is Friday still fine?";
+    const second = "@builder who owns the changelog?";
+    // The machine answers 409 to the first while the second is in the field.
+    const refused = giveBackDraft(second, [], first);
+    expect(refused).toEqual({ text: second, unsent: [first] });
+    expect(roomDraftRouting(refused.text, room, 0).recipientIds).toEqual(["b"]);
+    // Put Back trades them: neither text is merged into the other, and the audience follows.
+    const traded = putBackDraft(refused.text, refused.unsent);
+    expect(traded).toEqual({ text: first, unsent: [second] });
+    expect(roomDraftRouting(traded!.text, room, 0).recipientIds).toEqual(["s"]);
+    expect(putBackDraft(traded!.text, traded!.unsent)).toEqual(refused);
+    // With an empty field the refused message simply comes back, and nothing waits.
+    expect(giveBackDraft("", [], first)).toEqual({ text: first, unsent: [] });
+    expect(putBackDraft("  ", [first, second])).toEqual({ text: first, unsent: [second] });
+    expect(putBackDraft(second, [])).toBeNull();
+  });
+
+  it("reuses a message's nonce until it goes through, across another send", () => {
+    const nonces = new Map<string, string>();
+    let made = 0;
+    const make = () => `nonce-${++made}`;
+    // The answer to the first try is lost, so its nonce stays.
+    const lost = roomSendNonce(nonces, "ship it", ["s", "b"], make);
+    // Another message is sent, and goes through, meanwhile.
+    const other = roomSendNonce(nonces, "who owns the changelog?", ["b"], make);
+    // It waits under Not sent with a line break typed after it.
+    other.sent(["ship it\n"]);
+    const retry = roomSendNonce(nonces, "ship it", ["b", "s"], make);
+    expect(retry.nonce).toBe(lost.nonce);
+    expect(other.nonce).not.toBe(lost.nonce);
+    // The same words to other bots are another message.
+    expect(roomSendNonce(nonces, "ship it", ["s"], make).nonce).not.toBe(lost.nonce);
+    // Once it went through, saying it again is a new message too.
+    retry.sent([]);
+    expect(roomSendNonce(nonces, "ship it", ["s", "b"], make).nonce).not.toBe(lost.nonce);
+  });
+
+  it("gives the same words a new nonce once the first try was given up", () => {
+    const nonces = new Map<string, string>();
+    let made = 0;
+    const make = () => `nonce-${++made}`;
+    // The answer is lost, the draft comes back, and it is rewritten into another message.
+    const lost = roomSendNonce(nonces, "@scout go ahead", ["s"], make);
+    roomSendNonce(nonces, "@scout wait for the review", ["s"], make).sent([]);
+    // Typed again later, the same words are a new instruction, not the one the Mac may hold.
+    expect(roomSendNonce(nonces, "@scout go ahead", ["s"], make).nonce).not.toBe(lost.nonce);
+  });
+
+  it("keeps Put Back, a mention, the first fix and the override over the keyboard", () => {
+    const panels = { unsent: 0, outdated: 0, mentions: 4, mentionRow: 44, held: true } as const;
+    const typos = { ...panels, note: 60, fixes: 3, fixRow: 44, anyway: 44 };
+    // Room to spare: every fix shows, and the mentions take what is left.
+    expect(roomStackHeights({ ...typos, room: 600 })).toEqual({
+      scrolls: false,
+      mentionHeight: 44 * 4.5 + 4,
+      fixHeight: 60 + 44 * 3,
+    });
+    expect(roomStackHeights({ ...typos, room: 328 })).toEqual({
+      scrolls: false,
+      mentionHeight: 44 + 32,
+      fixHeight: 60 + 44 * 3,
+    });
+    // A refused message above them: the fixes give way to one, the mentions to one row, and
+    // all of it still fits.
+    const worst = roomStackHeights({ ...typos, unsent: 104, room: 328 });
+    expect(worst).toEqual({ scrolls: false, mentionHeight: 44, fixHeight: 60 + 44 + 8 });
+    expect(104 + worst.mentionHeight + worst.fixHeight + 44 + 8 * 3).toBe(328);
+    // Accessibility sizes: the least no longer fits, so the stack scrolls and nothing is cut
+    // below a whole row.
+    expect(
+      roomStackHeights({
+        ...typos,
+        unsent: 146,
+        mentionRow: 64,
+        note: 130,
+        fixRow: 57,
+        anyway: 96,
+        room: 218,
+      }),
+    ).toEqual({ scrolls: true, mentionHeight: 64, fixHeight: 130 + 57 });
+    // Nothing to fix: the mentions have the room to themselves.
+    expect(
+      roomStackHeights({
+        ...panels,
+        held: false,
+        note: 60,
+        fixes: 0,
+        fixRow: 44,
+        anyway: 0,
+        room: 120,
+      }),
+    ).toEqual({ scrolls: false, mentionHeight: 112, fixHeight: 60 });
   });
 });

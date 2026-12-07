@@ -39,26 +39,56 @@ export function FieldRow(props: {
   readonly disabled?: boolean;
   readonly stacked?: boolean;
   readonly invalid?: boolean;
+  /**
+   * Why a save was refused over this field. The form then scrolls here and VoiceOver lands on
+   * the field, which reads the reason as its hint.
+   */
+  readonly error?: string | null;
+  /** Prints the error under the field too, for one whose section footer can be a screen away. */
+  readonly showsError?: boolean;
   /** Wraps a long value (an address) onto more lines; Return still ends editing. */
   readonly multiline?: boolean;
+  readonly secure?: boolean;
 }) {
   const tint = useMatterTint();
-  return (
-    <View style={[styles.row, props.stacked ? styles.stacked : null]}>
-      <MText
-        variant={props.stacked ? "footnote" : "body"}
-        color={props.stacked ? "secondaryLabel" : "label"}
-        style={props.stacked ? null : styles.label}
-      >
-        {props.title}
-      </MText>
+  const reveal = use(FormErrorReveal);
+  const row = useRef<ComponentRef<typeof View>>(null);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const attempt = reveal?.attempt ?? 0;
+  const error = props.error || null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports its native views after a failed save so the form can scroll to them
+  useEffect(() => {
+    if (attempt > 0 && error !== null && row.current && input.current)
+      reveal?.found({
+        view: row.current,
+        control: input.current,
+        ownsError: props.showsError === true,
+      });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per failed save, not as the error text changes
+  }, [attempt]);
+  const invalid = props.invalid || error !== null;
+  const label = (
+    <MText
+      variant={props.stacked ? "footnote" : "body"}
+      color={props.stacked ? "secondaryLabel" : "label"}
+      style={props.stacked ? null : styles.label}
+    >
+      {props.title}
+    </MText>
+  );
+  const field = (
+    <>
+      {label}
       <TextInput
+        ref={input}
         accessibilityLabel={props.title}
+        accessibilityHint={error ?? undefined}
         value={props.value}
         onChangeText={props.onChangeText}
         placeholder={props.placeholder}
         placeholderTextColor={MatterColors.placeholder}
         editable={!props.disabled}
+        secureTextEntry={props.secure}
         keyboardType={props.keyboardType}
         autoCapitalize={props.autoCapitalize ?? "none"}
         autoCorrect={false}
@@ -73,7 +103,7 @@ export function FieldRow(props: {
           styles.input,
           props.stacked ? null : styles.inlineInput,
           {
-            color: props.invalid
+            color: invalid
               ? MatterColors.red
               : props.disabled
                 ? MatterColors.tertiaryLabel
@@ -81,6 +111,17 @@ export function FieldRow(props: {
           },
         ]}
       />
+    </>
+  );
+  return (
+    <View ref={row} collapsable={false} style={[styles.row, styles.stacked]}>
+      {/* The label and the field keep their line, so an error can sit under both. */}
+      {props.stacked ? field : <View style={styles.line}>{field}</View>}
+      {props.showsError && error !== null ? (
+        <MText variant="footnote" color="errorInk" accessibilityRole="alert">
+          {error}
+        </MText>
+      ) : null}
     </View>
   );
 }
@@ -280,13 +321,23 @@ export function RepeatRow(props: {
   );
 }
 
+/** Where a refused save shows on the form: an error line, or the field it is about. */
+export interface FormErrorPlace {
+  /** The line or row to bring into view. */
+  readonly view: ComponentRef<typeof View>;
+  /** A field's own control, where VoiceOver lands. An error line has none. */
+  readonly control?: ComponentRef<typeof TextInput>;
+  /** The field prints its error itself, so no footer line belongs to it. */
+  readonly ownsError?: boolean;
+}
+
 /**
- * A form's failed saves: `attempt` counts them, and every footer showing an error then hands
- * its line to `found`, so the form can bring the first one into view.
+ * A form's failed saves: `attempt` counts them, and every field and footer showing an error
+ * then hands itself to `found`, so the form can bring the first one into view.
  */
 export const FormErrorReveal = createContext<{
   readonly attempt: number;
-  readonly found: (line: ComponentRef<typeof View>) => void;
+  readonly found: (place: FormErrorPlace) => void;
 } | null>(null);
 
 /** A section footer that can carry an error line under its explanation. */
@@ -297,14 +348,14 @@ export function Footer(props: { readonly children?: ReactNode; readonly error?: 
   const failed = Boolean(props.error);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports its native view after a failed save so the form can scroll to it
   useEffect(() => {
-    if (attempt > 0 && failed && line.current) reveal?.found(line.current);
+    if (attempt > 0 && failed && line.current) reveal?.found({ view: line.current });
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per failed save, not as the error text changes
   }, [attempt]);
   if (!props.children && !props.error) return null;
   return (
     <View style={styles.footer}>
       {props.error ? (
-        // One element, so VoiceOver focus sent here after a failed save lands on the error.
+        // One element, so VoiceOver focus sent here (an error about no one field) lands on it.
         <View ref={line} collapsable={false} accessible accessibilityRole="alert">
           <MText variant="footnote" color="errorInk">
             {props.error}
@@ -330,7 +381,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
   },
-  stacked: { flexDirection: "column", alignItems: "stretch", gap: 4 },
+  stacked: { flexDirection: "column", alignItems: "stretch", justifyContent: "center", gap: 4 },
+  line: { flexDirection: "row", alignItems: "center", gap: 12 },
   label: { flexShrink: 0, maxWidth: "50%" },
   grow: { flex: 1, minWidth: 0 },
   input: { fontSize: 17, letterSpacing: -0.43, padding: 0, minHeight: 22 },

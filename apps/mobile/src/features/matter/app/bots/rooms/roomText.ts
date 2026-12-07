@@ -73,6 +73,124 @@ export function roomDraftRouting<Bot extends RoomMember>(
     everyone: ids.length >= active.length && paused.length === 0 && retired === 0,
     /** No member can receive a send. */
     nobody: active.length === 0 && (paused.length > 0 || retired > 0),
+    /**
+     * Active members the draft is not sent to. They are not woken, but any bot in a room can
+     * read all of it (`matter_room_read`), so the To line says so.
+     */
+    unaddressed: active.length - new Set(ids).size,
+    /** Those and the paused members, who can read it once they are resumed. */
+    readers: members.length - new Set(ids).size,
+  };
+}
+
+/**
+ * What the composer may do with a draft. A machine that can't check a send (`hostChecks` false)
+ * routes it by its own reading and drops waiting replies unasked, so nothing is sent to it,
+ * to one bot or to the room, and the typo note gives way to the note that asks for its update.
+ */
+export function roomSendGate(input: {
+  /** The room's bots are read: who a send reaches is known. */
+  readonly ready: boolean;
+  readonly hostChecks: boolean;
+  readonly sending: boolean;
+  readonly empty: boolean;
+  readonly nobody: boolean;
+  /** Handles in the draft that match no active member. */
+  readonly unknown: number;
+  /** Those of them that are not still being typed. */
+  readonly flagged: number;
+}) {
+  const outdated = input.ready && !input.hostChecks && !input.nobody;
+  const sendable = !input.sending && input.ready && !input.empty && !input.nobody && !outdated;
+  return {
+    outdated,
+    /** The draft can go, if only on purpose from the typo note. */
+    sendable,
+    /** Send itself is on. */
+    ready: sendable && input.unknown === 0,
+    /** The typo note shows. */
+    held: input.flagged > 0 && !outdated,
+  };
+}
+
+/** A send that failed comes back to the field; beside a follow-up typed meanwhile it waits. */
+export function giveBackDraft(text: string, unsent: ReadonlyArray<string>, failed: string) {
+  return text.length === 0 ? { text: failed, unsent } : { text, unsent: [...unsent, failed] };
+}
+
+/**
+ * The oldest unsent message trades places with what is typed now, so each keeps its own words,
+ * and with them its own bots. Null when nothing waits.
+ */
+export function putBackDraft(text: string, unsent: ReadonlyArray<string>) {
+  const [first, ...rest] = unsent;
+  if (first === undefined) return null;
+  return { text: first, unsent: text.trim().length === 0 ? rest : [...rest, text] };
+}
+
+/**
+ * Splits the room over the keyboard among the composer's panels. Each keeps its least: the notes
+ * whole, one mention, and the typo note with its first fix and the row that sends anyway. The
+ * rest goes to the fixes (up to three and a half), then the mentions (four and a half). With
+ * less room than the least, the stack scrolls. A panel that isn't showing has no height.
+ */
+export function roomStackHeights(input: {
+  readonly room: number;
+  readonly unsent: number;
+  readonly outdated: number;
+  readonly mentions: number;
+  readonly mentionRow: number;
+  readonly held: boolean;
+  readonly note: number;
+  readonly fixes: number;
+  readonly fixRow: number;
+  readonly anyway: number;
+}) {
+  const mentionFloor = input.mentions > 0 ? input.mentionRow : 0;
+  const fixFloor = input.note + (input.fixes > 0 ? input.fixRow : 0);
+  const floors = [
+    input.unsent,
+    mentionFloor,
+    input.outdated,
+    input.held ? fixFloor + input.anyway : 0,
+  ].filter((height) => height > 0);
+  // Each panel has 8 pt under it.
+  const floor = floors.reduce((sum, height) => sum + height, 0) + 8 * floors.length;
+  const spare = Math.max(0, input.room - floor);
+  const fixSpare = input.held
+    ? Math.min(spare, input.fixRow * Math.min(Math.max(input.fixes - 1, 0), 2.5))
+    : 0;
+  return {
+    scrolls: floor > input.room,
+    mentionHeight: Math.min(input.mentionRow * 4.5 + 4, mentionFloor + spare - fixSpare),
+    fixHeight: fixFloor + fixSpare,
+  };
+}
+
+/**
+ * The nonce a send carries: one per text and audience until `sent` says it went through. The
+ * same message tried again can't post twice, even after another was sent meanwhile, and the
+ * same words to other bots are a new message. So are the same words typed again later.
+ */
+export function roomSendNonce(
+  nonces: Map<string, string>,
+  text: string,
+  recipientIds: ReadonlyArray<string>,
+  make: () => string,
+) {
+  const key = `${[...recipientIds].sort().join()}\n${text}`;
+  const nonce = nonces.get(key) ?? make();
+  nonces.set(key, nonce);
+  return {
+    nonce,
+    /** `unsent` are the messages still waiting to be sent again; any other was given up. */
+    sent: (unsent: ReadonlyArray<string>) => {
+      const waiting = new Set(unsent.map((draft) => draft.trim()));
+      for (const other of nonces.keys())
+        // A waiting draft keeps the spaces typed around it; it is sent, and keyed, without them.
+        if (other === key || !waiting.has(other.slice(other.indexOf("\n") + 1)))
+          nonces.delete(other);
+    },
   };
 }
 

@@ -13,7 +13,7 @@ import { MSection, useMatterRowTextEdge } from "../../ui/MList";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterSpace, useMatterTint } from "../../ui/tokens";
-import { FieldRow } from "../../settings/scheduled/ScheduledTaskFields";
+import { FieldRow, Footer } from "../../settings/scheduled/ScheduledTaskFields";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 
 export interface RoomDraft {
@@ -46,7 +46,10 @@ export function RoomFields(props: {
     <>
       <MSection
         header={gt`Choose 2 to 6 Bots`}
-        footer={gt`All active bots get a message without an @mention; @handle asks one bot, and bots hand work to each other the same way.`}
+        // Who can read a message decides what gets typed: the footer reads at 4.5:1.
+        footer={
+          <Footer>{gt`All active bots get a message without an @mention; @handle asks one bot, and bots hand work to each other the same way. Every bot in the room can read the whole conversation, whoever a message is sent to.`}</Footer>
+        }
       >
         {props.bots.map((bot) => {
           const checked = draft.memberIds.includes(bot.id);

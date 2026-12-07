@@ -259,11 +259,21 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     const [seen] = yield* sql<{
       seq: number;
     }>`SELECT seq FROM matter_bot_room_seen WHERE room_id=${room.id} AND bot_id=${bot.id}`;
+    const since = seen?.seq ?? 0;
     // Only what this bot was sent, and the threads under it: never a turn addressed to others.
+    // What came since its last turn and the messages those answer decide that, so the read
+    // stays that small however long the room has run.
     const routed = yield* sql<
       Pick<MessageRow, "id" | "seq" | "speaker" | "parent_id" | "recipients">
-    >`SELECT id,seq,speaker,parent_id,recipients FROM matter_bot_room_messages
-      WHERE room_id=${room.id} AND seq<=${message.seq} ORDER BY seq`;
+    >`WITH RECURSIVE needed(id) AS (
+        SELECT id FROM matter_bot_room_messages
+          WHERE room_id=${room.id} AND seq>${since} AND seq<=${message.seq}
+        UNION
+        SELECT m.parent_id FROM matter_bot_room_messages m JOIN needed ON m.id=needed.id
+          WHERE m.parent_id IS NOT NULL
+      )
+      SELECT id,seq,speaker,parent_id,recipients FROM matter_bot_room_messages
+      WHERE id IN (SELECT id FROM needed) ORDER BY seq`;
     const missed = roomDeliveryWindow(
       bot.id,
       routed.map((row) => ({
@@ -273,7 +283,7 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
         parentId: row.parent_id,
         recipients: parseIds(row.recipients),
       })),
-      seen?.seq ?? 0,
+      since,
     ).map((row) => row.id);
     // A delivery sent after a later one still carries its own message.
     const ids = missed.includes(message.id) ? missed : [...missed, message.id];

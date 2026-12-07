@@ -164,14 +164,29 @@ export function matterBotRoomRecipients(
   return (all ? members.map((m) => m.id) : ids).filter((id) => id !== speaker);
 }
 
+/** How `deliveryText` opens each message: `[#seq] the user: `, `[#seq] @handle: `. */
+const ROOM_DELIVERY_ENTRY = /^\[#\d+\] (?:the user|a former member|@[a-z0-9-]+): /i;
+
+/**
+ * A message's text as a delivery carries it. A line inside it that opens like `[#12] ` (a pasted
+ * transcript, an issue list) is set in by a space, so only the room's own entries start a line
+ * that way and a bot never reads a quote as a turn.
+ */
+export const matterBotRoomDeliveryBody = (text: string) =>
+  text.replace(/\n(?= *\[#\d+\] )/g, "\n ");
+
 /** A room delivery as a bot's main thread receives it; the server writes it with `deliveryText`. */
 export function parseMatterBotRoomDelivery(text: string) {
   const open = /^<matter_room id="([^"]*)" title="([^"]*)">\r?\n/.exec(text);
   if (!open) return null;
-  const end = text.indexOf("\n</matter_room>", open[0].length);
+  // The room's own closing line is the last one: a message can quote another delivery's.
+  const end = text.lastIndexOf("\n</matter_room>");
   const body = end === -1 ? text.slice(open[0].length) : text.slice(open[0].length, end);
   const lines = body.split(/\r?\n/);
-  const start = lines.findLastIndex((line) => /^\[#\d+\] /.test(line));
+  // A message starts with its number and its speaker. `matterBotRoomDeliveryBody` sets in any
+  // line of a message that looks the same; a delivery written before it did still keeps a
+  // pasted `[#123] Title`, which names no speaker, inside its message.
+  const start = lines.findLastIndex((line) => ROOM_DELIVERY_ENTRY.test(line));
   return {
     roomId: open[1]!,
     title: open[2]!,
@@ -183,6 +198,7 @@ export function parseMatterBotRoomDelivery(text: string) {
             .slice(start)
             .join("\n")
             .replace(/^\[#\d+\] /, "")
+            .replace(/\n (?= *\[#\d+\] )/g, "\n")
             .trimEnd(),
   };
 }

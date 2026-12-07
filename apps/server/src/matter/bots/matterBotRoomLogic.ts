@@ -1,4 +1,5 @@
 import {
+  matterBotRoomDeliveryBody,
   matterBotRoomRecipients,
   type MatterBot,
   type MatterBotRoomMessage,
@@ -91,7 +92,7 @@ export function deliveryText(input: {
   let budget = 16000;
   const lines: string[] = [];
   for (const message of [...input.messages].reverse()) {
-    const line = `[#${message.seq}] ${speakerLabel(message.speaker, input.members)}: ${clip(message.text, 4000)}`;
+    const line = `[#${message.seq}] ${speakerLabel(message.speaker, input.members)}: ${clip(matterBotRoomDeliveryBody(message.text), 4000)}`;
     if (lines.length > 0 && budget - line.length < 0) break;
     budget -= line.length;
     lines.unshift(line);

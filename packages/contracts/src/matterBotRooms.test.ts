@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  matterBotRoomDeliveryBody,
   matterBotRoomMentions,
   matterBotRoomRecipients,
   parseMatterBotRoomDelivery,
@@ -66,6 +67,42 @@ describe("parseMatterBotRoomDelivery", () => {
     ].join("\n");
     expect(parseMatterBotRoomDelivery(text)?.latest).toBe(
       "the user: Two things:\n1. check the cache\n\n2. then the logs",
+    );
+  });
+
+  it("keeps a pasted issue reference inside the message it belongs to", () => {
+    const text = [
+      '<matter_room id="r1" title="Bug triage">',
+      "Members: @scout (Scout, you), and the user.",
+      "[#7] @critic: Looks like the cache",
+      "[#8] the user: Please look at these:",
+      "[#123] Scheduled routine fails to start",
+      "</matter_room>",
+      "You are @scout in this group chat.",
+    ].join("\n");
+    expect(parseMatterBotRoomDelivery(text)?.latest).toBe(
+      "the user: Please look at these:\n[#123] Scheduled routine fails to start",
+    );
+  });
+
+  it("reads a pasted transcript as part of its message, and the hand-off after it as the newest", () => {
+    const pasted = "From the other room:\n[#123] the user: ship on Friday\n [#124] @scout: ok";
+    const text = [
+      '<matter_room id="r1" title="Launch">',
+      "Members: @critic (Critic, you), and the user.",
+      `[#4] the user: ${matterBotRoomDeliveryBody(pasted)}`,
+      "[#5] @builder: @critic can you check this?",
+      "</matter_room>",
+      "You are @critic in this group chat.",
+    ].join("\n");
+    expect(parseMatterBotRoomDelivery(text)?.latest).toBe("@builder: @critic can you check this?");
+    // The quote is the newest message's own text when nothing follows it, spaces as typed.
+    const alone = text.replace("[#5] @builder: @critic can you check this?\n", "");
+    expect(parseMatterBotRoomDelivery(alone)?.latest).toBe(`the user: ${pasted}`);
+    // A quote that runs through another delivery's closing line does not end this one.
+    const closed = text.replace("\n  [#124] @scout: ok", "\n</matter_room>\nYou are @scout.");
+    expect(parseMatterBotRoomDelivery(closed)?.latest).toBe(
+      "@builder: @critic can you check this?",
     );
   });
 });
