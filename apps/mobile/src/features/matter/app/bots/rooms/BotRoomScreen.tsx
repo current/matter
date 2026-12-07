@@ -128,6 +128,13 @@ export function BotRoomScreen() {
   const rosterReady =
     roster.loaded && machine !== undefined && !roster.failed.includes(machine.label);
   const retired = rosterReady ? (room?.memberIds.length ?? 0) - members.length : 0;
+  // A bots read that failed as the room opened is tried again, so Send can't stay off for good.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retries the bots read over HTTP until it lands
+  useEffect(() => {
+    if (rosterReady) return;
+    const timer = setInterval(() => void matterBotsActions.refresh(), SLOW_MS);
+    return () => clearInterval(timer);
+  }, [rosterReady]);
 
   const act = useStableCallback(async (action: "continue" | "stop") => {
     tapHaptic();
@@ -367,7 +374,7 @@ function RoomPage(props: {
   const [sending, setSending] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   // One nonce per text until it goes through, so a retry of the same message can't post twice.
-  const nonce = useRef<{ text: string; value: string } | null>(null);
+  const nonce = useRef<{ text: string; value: string; retried: boolean } | null>(null);
   const archived = room.archivedAt !== null;
 
   const messages = [
@@ -376,7 +383,10 @@ function RoomPage(props: {
   ];
 
   const send = useStableCallback((text: string, recipientIds: ReadonlyArray<string>) => {
-    if (nonce.current?.text !== text) nonce.current = { text, value: newRoomNonce() };
+    if (nonce.current?.text !== text)
+      nonce.current = { text, value: newRoomNonce(), retried: false };
+    // A retry may get back the receipt of its first try, whose recipients were right then.
+    const retried = nonce.current.retried;
     setSending(true);
     return matterBotRoomsActions
       .send(environmentId, room.id, text, recipientIds, nonce.current.value)
@@ -388,7 +398,7 @@ function RoomPage(props: {
           setSent((current) => [...current, message]);
           props.onChanged();
           // A machine that predates recipient checks routes by its own reading of the text.
-          if ([...message.recipients].sort().join() !== [...recipientIds].sort().join())
+          if (!retried && [...message.recipients].sort().join() !== [...recipientIds].sort().join())
             Dialog.alert(
               gt`Sent, but to Different Bots`,
               gt`This machine runs an older Matter that doesn’t check who a room message is for. The message shows who it reached. Update Matter on that machine.`,
@@ -396,6 +406,7 @@ function RoomPage(props: {
           return true;
         },
         (error: unknown) => {
+          if (nonce.current) nonce.current.retried = true;
           setSending(false);
           errorHaptic();
           // A bot was paused or retired, or the room archived, since it was last read: nothing
@@ -487,7 +498,9 @@ function RoomPage(props: {
                 setComposerHeight(Math.round(event.nativeEvent.layout.height))
               }
             />
-          ) : (
+          ) : null}
+          {/* Stays mounted while archived, so a draft is still there after Restore. */}
+          <View pointerEvents="box-none" style={archived ? styles.gone : null}>
             <RoomComposer
               members={props.members}
               retired={props.retired}
@@ -495,11 +508,11 @@ function RoomPage(props: {
               stopped={room.state === "stopped"}
               sending={sending}
               onSend={send}
-              onLayout={(event: LayoutChangeEvent) =>
-                setComposerHeight(Math.round(event.nativeEvent.layout.height))
-              }
+              onLayout={(event: LayoutChangeEvent) => {
+                if (!archived) setComposerHeight(Math.round(event.nativeEvent.layout.height));
+              }}
             />
-          )}
+          </View>
         </View>
       </KeyboardStickyView>
       <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
@@ -896,6 +909,7 @@ function Dot(props: { readonly index: number }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  gone: { display: "none" },
   page: { flex: 1 },
   loading: { flex: 1, alignItems: "center", justifyContent: "center" },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },

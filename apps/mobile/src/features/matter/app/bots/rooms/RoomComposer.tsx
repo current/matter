@@ -80,29 +80,50 @@ export function RoomComposer(props: {
   ]
     .filter((note) => note !== null)
     .join(" · ");
-  const to = nobody
-    ? props.retired === 0
-      ? gt`No one to send to: every bot is paused`
-      : paused.length === 0
-        ? gt`No one to send to: every bot was retired`
-        : gt`No one to send to: every bot is paused or retired`
-    : routing.everyone
-      ? gt`To: Everyone`
-      : routing.recipients.length >= active.length && skipped
-        ? `${gt`To: ${{ names }}`} · ${skipped}`
-        : gt`To: ${{ names }}`;
+  const to = !props.ready
+    ? gt`Reading this room’s bots…`
+    : nobody
+      ? props.retired === 0
+        ? gt`No one to send to: every bot is paused`
+        : paused.length === 0
+          ? gt`No one to send to: every bot was retired`
+          : gt`No one to send to: every bot is paused or retired`
+      : routing.everyone
+        ? gt`To: Everyone`
+        : routing.recipients.length >= active.length && skipped
+          ? `${gt`To: ${{ names }}`} · ${skipped}`
+          : gt`To: ${{ names }}`;
   // The handle at the caret is still being typed while the list above offers its endings; any
   // other unknown handle is flagged at once, list or no list.
   const typing = options.length > 0 ? mentionQuery(text, caret) : null;
-  const flagged = nobody ? [] : unknown.filter((handle) => handle !== typing);
+  const flagged = nobody
+    ? []
+    : typing === null
+      ? unknown
+      : // The draft without the handle at the caret: the same typo earlier in it still counts.
+        roomDraftRouting(
+          text.slice(0, caret - typing.length - 1) + text.slice(caret),
+          props.members,
+          props.retired,
+        ).unknown;
   const held = flagged.length > 0;
-  const heldTitle = gt`${{ handles: (held ? flagged : unknown).map((handle) => `@${handle}`).join(", ") }} won’t get this`;
+  const named = held ? flagged : unknown;
+  const handles = named.map((handle) => `@${handle}`).join(", ");
   // A paused member's handle is spelled right; the room just skips it.
-  const heldDetail = flagged.every((handle) =>
+  const pausedHandles = named.filter((handle) =>
     paused.some((bot) => bot.handle.toLowerCase() === handle),
-  )
-    ? gt`Paused bots don’t hear the room. Remove the handle, or turn the bot back on.`
-    : gt`Fix the handle, or remove it.`;
+  ).length;
+  // Says what this send does, not what a bot may read later in the room.
+  const heldTitle =
+    pausedHandles === named.length
+      ? gt`Paused: ${{ handles }}`
+      : pausedHandles === 0
+        ? gt`Can’t find ${{ handles }} in this room`
+        : gt`Not sending to ${{ handles }}`;
+  const heldDetail =
+    pausedHandles === named.length
+      ? gt`Paused bots don’t hear the room. Remove the handle, or turn the bot back on.`
+      : gt`Fix the handle, or remove it.`;
   const fixes = flagged.flatMap((handle) => {
     const bot = nearestMember(handle, active);
     return bot ? [{ from: handle, bot }] : [];
@@ -208,34 +229,37 @@ export function RoomComposer(props: {
                 </MText>
               </View>
             </View>
-            {fixes.map(({ from, bot }) => (
-              <Pressable
-                key={from}
-                accessibilityRole="button"
-                accessibilityLabel={gt`Replace @${{ from }} with @${{ handle: bot.handle }}`}
-                onPress={() => fix(from, bot.handle)}
-                style={({ pressed }) => [
-                  styles.option,
-                  styles.optionRule,
-                  pressed ? styles.optionPressed : null,
-                ]}
-              >
-                <MatterBotAvatar
-                  avatar={bot.avatar}
-                  identity={bot.id}
-                  size={26}
-                  activity="idle"
-                  motion="static"
-                  ground={ground}
-                />
-                <MText weight="500" numberOfLines={1} style={styles.optionName}>
-                  {gt`Use @${{ handle: bot.handle }}`}
-                </MText>
-                <MText color="secondaryLabel" numberOfLines={1}>
-                  {bot.name}
-                </MText>
-              </Pressable>
-            ))}
+            {/* Three fixes and a half show; a draft with more typos scrolls them. */}
+            <ScrollView keyboardShouldPersistTaps="always" style={styles.fixList}>
+              {fixes.map(({ from, bot }) => (
+                <Pressable
+                  key={from}
+                  accessibilityRole="button"
+                  accessibilityLabel={gt`Replace @${{ from }} with @${{ handle: bot.handle }}`}
+                  onPress={() => fix(from, bot.handle)}
+                  style={({ pressed }) => [
+                    styles.option,
+                    styles.optionRule,
+                    pressed ? styles.optionPressed : null,
+                  ]}
+                >
+                  <MatterBotAvatar
+                    avatar={bot.avatar}
+                    identity={bot.id}
+                    size={26}
+                    activity="idle"
+                    motion="static"
+                    ground={ground}
+                  />
+                  <MText weight="500" numberOfLines={1} style={styles.optionName}>
+                    {gt`Use @${{ handle: bot.handle }}`}
+                  </MText>
+                  <MText color="secondaryLabel" numberOfLines={1}>
+                    {bot.name}
+                  </MText>
+                </Pressable>
+              ))}
+            </ScrollView>
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: !sendable }}
@@ -265,7 +289,8 @@ export function RoomComposer(props: {
             variant="caption1"
             style={[
               styles.to,
-              { color: nobody ? MatterColors.orange : MatterColors.secondaryLabel },
+              // Label, not secondary: this is the line read before sending.
+              { color: nobody ? MatterColors.orange : MatterColors.label },
             ]}
           >
             {to}
@@ -344,6 +369,7 @@ const styles = StyleSheet.create({
   mentions: { overflow: "hidden" },
   // Four rows and a half, so a longer list shows it scrolls and the log stays in view.
   mentionList: { maxHeight: 44 * 4.5 + 4 },
+  fixList: { flexGrow: 0, maxHeight: 44 * 3.5 },
   option: {
     flexDirection: "row",
     alignItems: "center",
