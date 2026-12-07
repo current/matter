@@ -10,7 +10,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { m } from "../../../../../i18n/messages";
 import { approvalLayout, approvalOptions, approvalOutcome } from "./approvalOptions";
-import { chatAiStatusChangesAtOnce, chatAiStatusPhase } from "./chatAiStatus";
+import { chatAiStatusChangesAtOnce, chatAiStatusPhase, chatUserWaitMs } from "./chatAiStatus";
 import { subagentBatch } from "./subagentBatch";
 
 const at = DateTime.makeUnsafe("2026-12-02T10:00:00.000Z");
@@ -130,6 +130,51 @@ describe("chatAiStatusPhase", () => {
     expect(chatAiStatusPhase(entries([user("u")]), { awaitingUser: false, nowMs })).toBe(
       "thinking",
     );
+  });
+});
+
+describe("chatUserWaitMs", () => {
+  const ms = (offset: number) => DateTime.makeUnsafe(DateTime.toEpochMillis(at) + offset);
+  const ask = (
+    id: string,
+    from: number,
+    to: number | null,
+    status: OrchestrationV2TurnItem["status"] = to === null ? "waiting" : "completed",
+  ) =>
+    ({
+      ...base(id, status),
+      type: "user_input_request",
+      requestId: id,
+      questions: [],
+      startedAt: ms(from),
+      completedAt: to === null ? null : ms(to),
+      updatedAt: ms(to ?? from),
+    }) as unknown as OrchestrationV2TurnItem;
+  const start = DateTime.toEpochMillis(at);
+
+  it("leaves out the time a question waited on the reader", () => {
+    const turn = entries([user("u"), ask("q", 10_000, 70_000), command("c", "running")]);
+    expect(chatUserWaitMs(turn, start, start + 90_000)).toBe(60_000);
+  });
+
+  it("counts an open question up to now, so the time holds while it waits", () => {
+    const turn = entries([user("u"), ask("q", 10_000, null)]);
+    expect(chatUserWaitMs(turn, start, start + 40_000)).toBe(30_000);
+    expect(chatUserWaitMs(turn, start, start + 50_000)).toBe(40_000);
+  });
+
+  it("counts overlapping requests once and ignores waits before the turn", () => {
+    const approval = {
+      ...ask("a", 20_000, 80_000),
+      type: "approval_request",
+    } as unknown as OrchestrationV2TurnItem;
+    const turn = entries([ask("old", -30_000, -10_000), ask("q", 10_000, 50_000), approval]);
+    expect(chatUserWaitMs(turn, start, start + 100_000)).toBe(70_000);
+  });
+
+  it("ends an answered request without a completion at its last update", () => {
+    const answered = { ...ask("q", 10_000, null, "completed"), updatedAt: ms(25_000) };
+    expect(chatUserWaitMs(entries([answered]), start, start + 60_000)).toBe(15_000);
   });
 });
 

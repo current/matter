@@ -25,17 +25,17 @@ import { useVisibleSecondClock } from "../../../../threads/use-visible-second-cl
 import { MATTER_AI_STATUS_LABELS } from "../../../chat/matterAiStatus";
 import { MText } from "../../ui/MText";
 import { MatterColors } from "../../ui/tokens";
-import { ChatShell } from "../ChatMotionHeight";
+import { ChatShell, useHoldWhileRevealing } from "../ChatMotionHeight";
 import { MATTER_REDUCED_FADE_MS, useMatterMotion } from "../chatMotion";
-import { chatAiStatusChangesAtOnce, chatAiStatusPhase } from "./chatAiStatus";
+import { chatAiStatusChangesAtOnce, chatAiStatusPhase, chatUserWaitMs } from "./chatAiStatus";
 import { PHASE_GLYPHS, WORK_GLYPH_WEIGHT } from "./workGlyph";
 import { useWorkLane } from "./workLane";
 
-// A short push: the old phase lifts away, then the new one rises in under it, so the two words
-// never draw over each other.
+// A short push: the old phase lifts away as the new one rises in under it. The new word starts
+// once the old has faded most of the way, so the line is never blank between them.
 const PUSH = 5;
 const SWAP_OUT_MS = 130;
-const SWAP_IN_DELAY_MS = SWAP_OUT_MS;
+const SWAP_IN_DELAY_MS = 50;
 const SWAP_IN: EntryExitAnimationFunction = () => {
   "worklet";
   const timing = {
@@ -108,7 +108,8 @@ export function AiStatusRow(props: { readonly thread: ScopedThreadRef }) {
       ? shell?.hasPendingApprovals === true || shell?.hasPendingUserInput === true
       : requests.approvals.length > 0 || requests.userInputs.length > 0;
   const working = threadRuntimeIsActive(shell?.runtime ?? null);
-  const live = shell !== null && (working || awaitingUser);
+  // The turn's end waits for its reply to finish growing in, so the row folds after it lands.
+  const live = useHoldWhileRevealing(shell !== null && (working || awaitingUser));
   // From the send, not the run's start: a run that first prepares its workspace would count up,
   // then start again from 0 once it began.
   const startedAt = shell?.latestRun?.requestedAt ?? shell?.latestRun?.startedAt ?? null;
@@ -166,10 +167,11 @@ function LiveStatus(props: {
   if (!props.settling && last !== held) setLast(held);
   const phase = props.settling ? last : held;
   const label = m(MATTER_AI_STATUS_LABELS[phase]);
+  const startMs = props.startedAt === null ? null : Date.parse(props.startedAt);
   const seconds =
-    props.startedAt === null
+    startMs === null
       ? null
-      : Math.max(0, Math.floor((nowMs - Date.parse(props.startedAt)) / 1000));
+      : Math.max(0, Math.floor((nowMs - startMs - chatUserWaitMs(entries, startMs, nowMs)) / 1000));
   const elapsed =
     seconds === null || phase === "input"
       ? null

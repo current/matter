@@ -24,6 +24,7 @@ import Animated, {
   ReduceMotion,
   runOnJS,
   runOnUI,
+  defineAnimation,
   useAnimatedReaction,
   useAnimatedRef,
   useAnimatedStyle,
@@ -31,6 +32,8 @@ import Animated, {
   withDelay,
   withSpring,
   withTiming,
+  type AnimationObject,
+  type EntryExitAnimationFunction,
   type SharedValue,
 } from "react-native-reanimated";
 
@@ -132,6 +135,8 @@ export interface ChatEndState {
    * offset on top of the anchor's move, so the end would land below the screen.
    */
   readonly relayoutTail: SharedValue<number>;
+  /** How many shells are springing open toward more content: a reply still revealing. */
+  readonly revealing: SharedValue<number>;
 }
 
 export function makeChatEndState(): ChatEndState {
@@ -149,10 +154,50 @@ export function makeChatEndState(): ChatEndState {
     leavingUntil: makeMutable(0),
     relayout: makeMutable(0),
     relayoutTail: makeMutable(0),
+    revealing: makeMutable(0),
   };
 }
 
 export const ChatEndContext = createContext<ChatEndState | null>(null);
+
+/** The chat's `revealing` count, for what shows outside the transcript (the composer's Stop). */
+export const ChatRevealContext = createContext<SharedValue<number> | null>(null);
+
+/** How long a turn's end waits for its last chunk's growth to start. */
+const REVEAL_WAIT_MS = 120;
+/** The longest a turn's end waits for its reply to finish revealing. */
+const REVEAL_HOLD_MS = 1500;
+
+/**
+ * `active`, held on after it ends until the chat's reply has finished revealing: a turn whose end
+ * lands with its last chunk shows as running until that chunk has grown in, so its status line
+ * and Stop don't leave while the reply is still moving.
+ */
+export function useHoldWhileRevealing(active: boolean): boolean {
+  const revealing = use(ChatRevealContext);
+  const [held, setHeld] = useState(active);
+  if (active && !held) setHeld(true);
+  if (revealing === null && !active && held) setHeld(false);
+  const watching = useSharedValue(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits on the UI thread's reveal count, with a cap so a lost count can't hold the turn
+  useEffect(() => {
+    if (active || !held) return;
+    const wait = setTimeout(() => watching.set(true), REVEAL_WAIT_MS);
+    const cap = setTimeout(() => setHeld(false), REVEAL_HOLD_MS);
+    return () => {
+      clearTimeout(wait);
+      clearTimeout(cap);
+      watching.set(false);
+    };
+  }, [active, held, watching]);
+  useAnimatedReaction(
+    () => watching.get() && revealing !== null && revealing.get() <= 0,
+    (settled, before) => {
+      if (settled && before !== true) runOnJS(setHeld)(false);
+    },
+  );
+  return active || held;
+}
 
 /** More than any rewrap shrinks the rows by. */
 const RELAYOUT_TAIL = 4000;
@@ -429,6 +474,19 @@ export function ChatShellTail(props: { readonly motion: ChatShellMotion }) {
   return <Animated.View collapsable={false} style={style} />;
 }
 
+/** What a swap inside a shell needs to start its fades with the shell's spring. */
+interface ChatShellSwap {
+  /**
+   * Measures the content again on the UI thread and springs to it, then opens `gate` to `index`
+   * in the frame the spring starts (or the next frame, when nothing moves).
+   */
+  readonly remeasure: (gate: SharedValue<number>, index: number) => void;
+  /** Counts the springs the shell has started, bumped in the frame each one starts. */
+  readonly springs: SharedValue<number>;
+}
+
+const ChatShellSwapContext = createContext<ChatShellSwap | null>(null);
+
 /**
  * A transcript row's height, sprung on the UI thread to its content's. Its content lays out free
  * of it, top-aligned, so a growing reply is revealed downward and a leaving row is clipped as it
@@ -461,6 +519,7 @@ export function ChatShell(props: {
   // The spring waiting for next frame: which settle queued it and the room it claimed.
   const generation = useSharedValue(0);
   const queuedClaim = useSharedValue(0);
+  const springs = useSharedValue(0);
   const firstLayout = useRef(true);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- lists this shell's hold with the transcript, which draws it after the end marker
   useEffect(() => register?.(motion), [register, motion]);
@@ -556,6 +615,7 @@ export function ChatShell(props: {
     end.roomGoal.set(end.roomGoal.get() + queuedClaim.get());
     inFrame(() => {
       if (generation.get() !== turn) return;
+      springs.set(springs.get() + 1);
       if (handsOff) fadeTo(1, Math.max(0, end.leavingUntil.get() - Date.now()));
       queuedClaim.set(0);
       // Read as the spring starts: a spring it takes over from has moved on a frame since.
@@ -563,7 +623,10 @@ export function ChatShell(props: {
       const share = to < from ? claimed : roomShare(end, motion, start, to, leavesRoom);
       if (share === 0) holdForShrink(motion, end, start, to);
       else if (to > start) end.roomGoal.set(end.roomGoal.get() + share * (start - to));
+      const grows = isOpen && to > start;
+      if (grows) end.revealing.set(end.revealing.get() + 1);
       const done = (finished?: boolean) => {
+        if (grows) end.revealing.set(Math.max(0, end.revealing.get() - 1));
         if (!finished) return;
         releaseHold(motion, end);
         if (!isOpen && onClosed) runOnJS(onClosed)();
@@ -575,6 +638,22 @@ export function ChatShell(props: {
           SHELL_STEP,
         ),
       );
+    });
+  };
+
+  const remeasure: ChatShellSwap["remeasure"] = (gate, index) => {
+    "worklet";
+    const box = measure(contentRef);
+    if (box !== null) {
+      const measured = pixelCeil(box.height);
+      if (measured !== content.get()) {
+        content.set(measured);
+        settle(measured, target.get() === 1);
+      }
+    }
+    // Queued after the spring's own start, so both land in one frame.
+    inFrame(() => {
+      if (gate.get() < index) gate.set(index);
     });
   };
 
@@ -644,7 +723,7 @@ export function ChatShell(props: {
   return (
     <Animated.View collapsable={false} style={[styles.clip, clip]}>
       <Animated.View ref={contentRef} style={free} onLayout={handleLayout}>
-        {props.children}
+        <ChatShellSwapContext value={{ remeasure, springs }}>{props.children}</ChatShellSwapContext>
       </Animated.View>
       <Animated.View
         pointerEvents="none"
@@ -698,25 +777,132 @@ export function ChatFoldBody(props: { readonly open: boolean; readonly children:
   );
 }
 
-const SWAP_IN = FadeIn.delay(60).duration(220).reduceMotion(ReduceMotion.Never);
+const SWAP_IN_DELAY_MS = 60;
+const SWAP_IN_MS = 220;
+const SWAP_OUT_MS = 140;
+/** A gate nobody opens (a swap outside any shell) lets the fade go after this many frames. */
+const SWAP_GATE_FRAMES = 60;
 const SWAP_IN_REDUCED = FadeIn.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
-const SWAP_OUT = FadeOut.duration(140).reduceMotion(ReduceMotion.Never);
 const SWAP_OUT_REDUCED = FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
+
+/** Opens a swap's fades: its own gate, or the first spring its shell starts after the swap. */
+interface SwapGate {
+  readonly gate: SharedValue<number>;
+  readonly springs: SharedValue<number> | null;
+  /** The swap the shell's springs answer to, and the spring count when it committed. */
+  readonly armed: SharedValue<number>;
+  readonly base: SharedValue<number>;
+}
+
+function swapOpen(swap: SwapGate, index: number): boolean {
+  "worklet";
+  if (swap.gate.get() >= index) return true;
+  return swap.springs !== null && swap.armed.get() >= index && swap.springs.get() > swap.base.get();
+}
+
+interface GatedFade extends AnimationObject {
+  startAt: number;
+  frames: number;
+}
+
+/**
+ * An opacity fade from `from` to `to` that holds until `gate` reaches `index`, then plays after
+ * `delay` on wall-clock time. A layout animation starts as its view mounts, while the shell's
+ * spring starts only once the layout reaches the UI thread; after a stall between the two, a fade
+ * started at mount would already be over, leaving the old height empty.
+ */
+function gatedFade(
+  gate: SwapGate,
+  index: number,
+  from: number,
+  to: number,
+  delay: number,
+  duration: number,
+): number {
+  "worklet";
+  return defineAnimation<GatedFade>(from, () => {
+    "worklet";
+    const fade: GatedFade = {
+      current: from,
+      startAt: -1,
+      frames: 0,
+      onStart: (state) => {
+        state.current = from;
+        state.startAt = -1;
+        state.frames = 0;
+      },
+      onFrame: (state, now) => {
+        if (state.startAt < 0) {
+          state.frames += 1;
+          if (!swapOpen(gate, index) && state.frames < SWAP_GATE_FRAMES) return false;
+          state.startAt = now + delay;
+        }
+        const t = Math.min(1, Math.max(0, (now - state.startAt) / duration));
+        state.current = from + (to - from) * (1 - (1 - t) * (1 - t));
+        return t >= 1;
+      },
+    } as GatedFade;
+    return fade;
+  }) as unknown as number;
+}
 
 /**
  * Cross-fades `children` when `swapKey` changes (a request answered). The leaving content keeps
- * its place while it fades; the row's shell springs to the new content's height around both.
+ * its place while it fades; the row's shell springs to the new content's height around both, and
+ * the fades start in the frame that spring does, so a stall never leaves the old height empty.
  */
 export function ChatSwap(props: { readonly swapKey: string; readonly children: ReactNode }) {
   const { reduced } = useMatterMotion();
-  const [first] = useState(props.swapKey);
-  const swapped = props.swapKey !== first;
+  const shell = use(ChatShellSwapContext);
+  const gate = useSharedValue(0);
+  const armed = useSharedValue(0);
+  const base = useSharedValue(0);
+  const springs = shell?.springs ?? null;
+  const swapGate: SwapGate = { gate, springs, armed, base };
+  const [swap, setSwap] = useState({ key: props.swapKey, index: 0 });
+  if (swap.key !== props.swapKey) setSwap({ key: props.swapKey, index: swap.index + 1 });
+  const { index } = swap;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the shell's spring from the swap's committed layout, which opens the fades' gate
+  useLayoutEffect(() => {
+    if (index === 0) return;
+    // Armed at commit, ahead of the layout event that may start the shell's spring first.
+    runOnUI(() => {
+      "worklet";
+      if (springs !== null) base.set(springs.get());
+      armed.set(index);
+    })();
+    afterCommitMount(() =>
+      runOnUI(() => {
+        "worklet";
+        if (shell !== null) shell.remeasure(gate, index);
+        else if (gate.get() < index) gate.set(index);
+      })(),
+    );
+  }, [index, shell, springs, gate, armed, base]);
+  // Leaving with its row (the chat closing), the content fades at once: no swap opens its gate.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the native fade's gate as the swap unmounts
+  useLayoutEffect(() => () => gate.set(Number.MAX_SAFE_INTEGER), [gate]);
+  const entering: EntryExitAnimationFunction = () => {
+    "worklet";
+    return {
+      initialValues: { opacity: 0 },
+      animations: { opacity: gatedFade(swapGate, index, 0, 1, SWAP_IN_DELAY_MS, SWAP_IN_MS) },
+    };
+  };
+  // The leaving content waits for the swap after its own: the gate it fades on opens then.
+  const exiting: EntryExitAnimationFunction = () => {
+    "worklet";
+    return {
+      initialValues: { opacity: 1 },
+      animations: { opacity: gatedFade(swapGate, index + 1, 1, 0, 0, SWAP_OUT_MS) },
+    };
+  };
   return (
     <View>
       <Animated.View
         key={props.swapKey}
-        {...(swapped ? { entering: reduced ? SWAP_IN_REDUCED : SWAP_IN } : {})}
-        exiting={reduced ? SWAP_OUT_REDUCED : SWAP_OUT}
+        {...(index > 0 ? { entering: reduced ? SWAP_IN_REDUCED : entering } : {})}
+        exiting={reduced ? SWAP_OUT_REDUCED : exiting}
       >
         {props.children}
       </Animated.View>

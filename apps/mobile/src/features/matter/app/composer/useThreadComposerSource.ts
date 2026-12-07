@@ -58,6 +58,7 @@ import { resumeThread } from "../../../threads/resume-thread";
 import { runtimeModeChoicesForSupportedModes } from "../../../threads/thread-settings-options";
 import { useStartSideChat } from "../../../threads/useStartSideChat";
 import { deriveMatterMobileInteractionMode } from "../../composer/matterComposerLogic";
+import { useHoldWhileRevealing } from "../chat/ChatMotionHeight";
 import type { ComposerSource } from "./composerSource";
 
 /** What only an existing thread's composer has: its run, queue, notices and approvals. */
@@ -167,6 +168,9 @@ export function useThreadComposerSource(input: {
     label: "set thread interaction mode",
     reportFailure: false,
   });
+
+  // A run ending as its last chunk lands keeps Stop until the reply has grown in.
+  const canStop = useHoldWhileRevealing(composer.interruptibleRunId !== null);
 
   if (shell === null) return null;
   const modelSelection = composer.modelSelection ?? shell.modelSelection;
@@ -354,7 +358,7 @@ export function useThreadComposerSource(input: {
             removeAttachment: composer.onRemoveQueuedEditAttachment,
           },
     busy: composer.activeThreadBusy,
-    canStop: composer.interruptibleRunId !== null,
+    canStop,
     stop,
     resume: composer.canResume ? resume : null,
     canSteer: composer.canSteerActiveTurn,
