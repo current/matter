@@ -90,7 +90,10 @@ function editDistance(left: string, right: string): number {
   return row[right.length]!;
 }
 
-/** The member a mistyped handle most likely meant: one it starts, or one within two edits. */
+/**
+ * The member a mistyped handle most likely meant: one it starts, or one within two edits. Never
+ * a member whose handle the room reads as everyone (`@room`), which would widen the send.
+ */
 export function nearestMember<Bot extends { readonly handle: string }>(
   handle: string,
   members: ReadonlyArray<Bot>,
@@ -98,6 +101,7 @@ export function nearestMember<Bot extends { readonly handle: string }>(
   let best: { bot: Bot; distance: number } | null = null;
   for (const bot of members) {
     const known = bot.handle.toLowerCase();
+    if (matterBotRoomMentions(`@${known}`, []).all) continue;
     const distance = known.startsWith(handle) ? 0 : editDistance(handle, known);
     if (distance <= 2 && distance < known.length / 2 && (!best || distance < best.distance))
       best = { bot, distance };

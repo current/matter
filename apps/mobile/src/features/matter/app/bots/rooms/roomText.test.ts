@@ -96,6 +96,10 @@ describe("room mentions", () => {
     expect(nearestMember("x", [{ handle: "ab" }])).toBeNull();
   });
 
+  it("never suggests a handle the room reads as everyone", () => {
+    expect(nearestMember("rom", [{ handle: "room" }, { handle: "ravi" }])).toBeNull();
+  });
+
   it("rewrites every mention of a handle and nothing else", () => {
     expect(
       replaceMention("@Crtiic look, then @crtiic again; mail x@crtiic.com", "crtiic", "critic"),

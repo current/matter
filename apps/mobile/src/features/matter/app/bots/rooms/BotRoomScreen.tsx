@@ -387,6 +387,12 @@ function RoomPage(props: {
           setSending(false);
           setSent((current) => [...current, message]);
           props.onChanged();
+          // A machine that predates recipient checks routes by its own reading of the text.
+          if ([...message.recipients].sort().join() !== [...recipientIds].sort().join())
+            Dialog.alert(
+              gt`Sent, but to Different Bots`,
+              gt`This machine runs an older Matter that doesn’t check who a room message is for. The message shows who it reached. Update Matter on that machine.`,
+            );
           return true;
         },
         (error: unknown) => {

@@ -667,6 +667,14 @@ function TaskForm(props: {
 
   // How and when the task starts. A bot routine leads with it, right under its prompt, as the
   // Mac's routine editor does; a scheduled task keeps it last.
+  const enabledRow = (
+    <MSwitchRow
+      title={gt({ context: "switch label, whether the task runs" })`Enabled`}
+      value={draft.enabled}
+      disabled={saving}
+      onValueChange={(enabled) => setDraft((current) => ({ ...current, enabled }))}
+    />
+  );
   const starts = (
     <>
       {isBotRoutine ? (
@@ -857,15 +865,11 @@ function TaskForm(props: {
             onChangeText={(value) => setDraft((current) => ({ ...current, title: value }))}
           />
           {props.promptRow}
-          <MSwitchRow
-            title={gt({ context: "switch label, whether the task runs" })`Enabled`}
-            value={draft.enabled}
-            disabled={saving}
-            onValueChange={(enabled) => setDraft((current) => ({ ...current, enabled }))}
-          />
+          {isBotRoutine ? null : enabledRow}
         </MSection>
 
         {isBotRoutine ? starts : null}
+        {isBotRoutine ? <MSection>{enabledRow}</MSection> : null}
 
         <MSection
           footer={

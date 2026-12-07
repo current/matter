@@ -87,21 +87,22 @@ export function RoomComposer(props: {
       : routing.recipients.length >= active.length && skipped
         ? `${gt`To: ${{ names }}`} · ${skipped}`
         : gt`To: ${{ names }}`;
-  // While the handle at the caret still matches a member, the list above is the way forward.
-  const held = unknown.length > 0 && !nobody && options.length === 0;
-  const heldTitle = gt`${{ handles: unknown.map((handle) => `@${handle}`).join(", ") }} won’t get this`;
+  // The handle at the caret is still being typed while the list above offers its endings; any
+  // other unknown handle is flagged at once, list or no list.
+  const typing = options.length > 0 ? mentionQuery(text, caret) : null;
+  const flagged = nobody ? [] : unknown.filter((handle) => handle !== typing);
+  const held = flagged.length > 0;
+  const heldTitle = gt`${{ handles: (held ? flagged : unknown).map((handle) => `@${handle}`).join(", ") }} won’t get this`;
   // A paused member's handle is spelled right; the room just skips it.
-  const heldDetail = unknown.every((handle) =>
+  const heldDetail = flagged.every((handle) =>
     paused.some((bot) => bot.handle.toLowerCase() === handle),
   )
     ? gt`Paused bots don’t hear the room. Remove the handle, or turn the bot back on.`
     : gt`Fix the handle, or remove it.`;
-  const fixes = held
-    ? unknown.flatMap((handle) => {
-        const bot = nearestMember(handle, active);
-        return bot ? [{ from: handle, bot }] : [];
-      })
-    : [];
+  const fixes = flagged.flatMap((handle) => {
+    const bot = nearestMember(handle, active);
+    return bot ? [{ from: handle, bot }] : [];
+  });
   const sendable = !props.sending && props.ready && body.length > 0 && !nobody;
   const ready = sendable && unknown.length === 0;
   const ground = dark ? "#1C1C1E" : "#FFFFFF";
@@ -245,8 +246,9 @@ export function RoomComposer(props: {
               <View style={styles.lead}>
                 <MSymbol name="arrow.up.circle.fill" size={22} tintColor={tint} />
               </View>
-              <MText weight="500" numberOfLines={1} style={[styles.optionName, { color: tint }]}>
-                {routing.everyone ? gt`Send to Everyone Anyway` : gt`Send to ${{ names }} Only`}
+              {/* Every name shows, however many lines it takes: this row is the send. */}
+              <MText weight="500" style={[styles.optionName, { color: tint }]}>
+                {routing.everyone ? gt`Send to Everyone Anyway` : gt`Send to ${{ names }} Anyway`}
               </MText>
             </Pressable>
           </GlassLayer>
@@ -257,7 +259,6 @@ export function RoomComposer(props: {
         <GlassLayer radius={RADIUS} style={styles.card}>
           <MText
             variant="caption1"
-            numberOfLines={1}
             style={[
               styles.to,
               { color: nobody ? MatterColors.orange : MatterColors.secondaryLabel },
@@ -307,7 +308,7 @@ export function RoomComposer(props: {
               accessibilityRole="button"
               accessibilityLabel={gt`Send`}
               // Why Send is off, or who it reaches: VoiceOver reads neither line otherwise.
-              accessibilityHint={held ? heldTitle : to}
+              accessibilityHint={unknown.length > 0 && !nobody ? heldTitle : to}
               accessibilityState={{ disabled: !ready, busy: props.sending }}
               disabled={!ready}
               hitSlop={6}
