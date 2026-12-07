@@ -210,6 +210,31 @@ it.effect("caps messages per human send and a new send supersedes held work", ()
   }).pipe(Effect.provide(db)),
 );
 
+it.effect("a send keeps held replies its composer never warned about", () =>
+  Effect.gen(function* () {
+    const h = harness();
+    const rooms = yield* h.make;
+    const room = yield* rooms.create({ memberIds: [A, B, C], maxMessages: 2, maxRounds: 5 });
+    yield* rooms.send(room.id, "everyone weigh in", nonce());
+    yield* rooms.dispatchPending();
+    const detail = yield* rooms.detail(room.id);
+    const held = detail.deliveries.filter((d) => d.state === "held").map((d) => d.id);
+    expect(held).toHaveLength(1);
+    // The cap was reached after this window last read the room: it showed no warning.
+    expect(yield* refused(rooms.send(room.id, "@cy just you", nonce(), [C], []))).toBe(
+      "replies_waiting",
+    );
+    let after = yield* rooms.detail(room.id);
+    expect(after.messages).toHaveLength(1);
+    expect(after.room).toMatchObject({ state: "paused", held: 1 });
+    // Once the composer named the waiting replies, the send replaces them.
+    yield* rooms.send(room.id, "@cy just you", nonce(), [C], held);
+    after = yield* rooms.detail(room.id);
+    expect(after.room).toMatchObject({ state: "running", held: 0 });
+    expect(after.messages).toHaveLength(2);
+  }).pipe(Effect.provide(db)),
+);
+
 it.effect("Stop all cancels, interrupts and fences answers that arrive afterwards", () =>
   Effect.gen(function* () {
     const h = harness();

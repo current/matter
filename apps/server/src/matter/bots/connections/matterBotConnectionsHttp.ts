@@ -41,6 +41,7 @@ const STATUS = {
   disabled: 404,
   not_found: 404,
   conflict: 409,
+  replies_waiting: 409,
   invalid_path: 400,
   invalid_request: 400,
   limit: 429,

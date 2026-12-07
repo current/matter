@@ -386,6 +386,11 @@ html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
   flex-direction: column;
 }
 
+/* Away from the end, the button gets a band of its own, so no line of the log hides under it. */
+.mbr-transcript[data-away] {
+  padding-bottom: 40px;
+}
+
 /* Transcript: bots on the left with their faces, the user's messages as bubbles on the right,
    in the chat's reading column. */
 .mbr-scroll {
@@ -610,17 +615,6 @@ a.mbr-who:hover {
   .mbr-dots i {
     animation: none;
   }
-}
-
-.mbr-note {
-  align-self: center;
-  margin-top: 18px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: var(--mk-fill);
-  color: var(--mk-muted);
-  font-size: 12px;
-  text-align: center;
 }
 
 /* A missed answer reads as a line of the message it was owed to, on the recipient line's inset. */

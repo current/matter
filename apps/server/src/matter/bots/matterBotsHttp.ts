@@ -60,6 +60,7 @@ export const layer = Layer.unwrap(
                       disabled: 404,
                       not_found: 404,
                       conflict: 409,
+                      replies_waiting: 409,
                       invalid_path: 400,
                       invalid_request: 400,
                       limit: 429,
@@ -162,7 +163,13 @@ export const layer = Layer.unwrap(
           const input = yield* body(MatterBotRoomSendRequest);
           return input
             ? json({
-                message: yield* rooms.send(id, input.text, input.clientNonce, input.recipientIds),
+                message: yield* rooms.send(
+                  id,
+                  input.text,
+                  input.clientNonce,
+                  input.recipientIds,
+                  input.heldIds,
+                ),
               })
             : INVALID_REQUEST;
         }),
