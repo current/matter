@@ -290,6 +290,7 @@ it.live.each(["full-access", "auto-accept-edits"] as const)(
         yield* send(threadId, "upkeep", { unattended: true, createdBy: "system" });
         const upkeep = turns[0]!;
         assert.equal(upkeep.turn.runtimePolicy.runtimeMode, "approval-required");
+        assert.equal(upkeep.turn.runtimePolicy.unattended, true);
 
         const { first, latest } = yield* raiseApproval(upkeep, "request:shell");
         // Stored answered the first time it is stored: never pending, so no card shows.
@@ -309,6 +310,7 @@ it.live.each(["full-access", "auto-accept-edits"] as const)(
         yield* send(threadId, "user", { createdBy: "user" });
         const next = turns[1]!;
         assert.equal(next.turn.runtimePolicy.runtimeMode, runtimeMode);
+        assert.isUndefined(next.turn.runtimePolicy.unattended);
         const shown = yield* raiseApproval(next, "request:user");
         assert.equal(shown.first.status, "pending");
         assert.equal(responses.length, 1);

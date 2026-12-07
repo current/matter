@@ -553,10 +553,14 @@ describe("followBotTalkHostWait", () => {
     });
     await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS);
     expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
-    // The host says nothing waits: the refused one is gone too.
+    // The host says nothing waits: the refused one is gone too, and Talk hears so at once.
+    const changed = vi.fn();
+    const off = watchBotTalkWaiting(ref, changed);
     answer = async () => ({ waiting: null });
     await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS);
     expect(readBotTalkWaiting(ref)).toBeNull();
+    expect(changed).toHaveBeenCalled();
+    off();
   });
 
   it("lets go of a linked request the moment this app sees it answered", async () => {

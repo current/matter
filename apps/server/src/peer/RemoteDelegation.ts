@@ -568,12 +568,14 @@ const make = Effect.gen(function* () {
     const isThere = (task: OrchestrationV2Subagent) =>
       task.remoteChild?.environmentId === environmentId &&
       task.remoteChild.threadId === sent.threadId;
-    const finished = parent?.subagents.find((task) => isThere(task) && task.result !== null);
+    // Each run there is its own task: a follow-up queued behind an open one too, or it would
+    // go unread once that one closes.
+    const known = parent?.subagents.find(isThere);
     // Bound as a follow-up here is: a background caller's foreground run may have ended.
     const parentRun = parent === undefined ? null : followUpOwnerRun(parent.runs);
     if (
-      finished?.remoteChild === undefined ||
-      finished.model === null ||
+      known?.remoteChild === undefined ||
+      known.model === null ||
       parentRun === null ||
       parentRun.rootNodeId === null
     )
@@ -590,13 +592,13 @@ const make = Effect.gen(function* () {
         parentRunId: parentRun.id,
         parentNodeId: parentRun.rootNodeId,
         task: request.message,
-        ...(finished.title === null ? {} : { title: finished.title }),
-        driver: finished.driver,
-        modelSelection: { instanceId: finished.providerInstanceId, model: finished.model },
+        ...(known.title === null ? {} : { title: known.title }),
+        driver: known.driver,
+        modelSelection: { instanceId: known.providerInstanceId, model: known.model },
         remoteChild: {
           environmentId,
           threadId: sent.threadId,
-          label: finished.remoteChild.label,
+          label: known.remoteChild.label,
           runId: sent.runId,
         },
         completionWake: "always",
