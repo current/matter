@@ -45,8 +45,8 @@ export function RoomFields(props: {
   return (
     <>
       <MSection
-        header={gt`Members`}
-        footer={gt`Two to six bots. Everyone hears a message without a mention; @handle asks one bot, and bots hand work to each other the same way.`}
+        header={gt`Choose 2 to 6 Bots`}
+        footer={gt`Everyone hears a message without a mention; @handle asks one bot, and bots hand work to each other the same way.`}
       >
         {props.bots.map((bot) => {
           const checked = draft.memberIds.includes(bot.id);
@@ -143,9 +143,12 @@ function MemberRow(props: {
         </MText>
       </View>
       <View style={styles.check}>
+        {/* An empty circle says the row can be picked, as Mail's and Photos' selection does. */}
         {props.checked ? (
-          <MSymbol name="checkmark" size={17} weight="semibold" tintColor={tint} />
-        ) : null}
+          <MSymbol name="checkmark.circle.fill" size={22} tintColor={tint} />
+        ) : (
+          <MSymbol name="circle" size={22} color="tertiaryLabel" />
+        )}
       </View>
     </Pressable>
   );

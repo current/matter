@@ -1,7 +1,9 @@
-import type { ParamListBase } from "@react-navigation/native";
+import type { NavigatorScreenParams, ParamListBase } from "@react-navigation/native";
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
 import { DynamicColorIOS } from "react-native";
+
+import { SettingsEnvironmentFilterProvider } from "../../../settings/settings-environment-filter";
 
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { pageSlideLayout } from "../navigation/PageSlideLayout";
@@ -11,12 +13,18 @@ import {
   sheetOptions,
   useLargeTitle,
 } from "../navigation/matterScreenOptions";
+import {
+  SCHEDULED_TASK_SHEET_OPTIONS,
+  ScheduledTaskSheet,
+  type ScheduledTaskSheetParamList,
+} from "../settings/scheduled/routes";
 import { BotEmailSheet } from "./BotEmailSheet";
 import { BotMemorySheet } from "./BotMemorySheet";
 import { BotRoutinesSheet } from "./BotRoutinesSheet";
 import { BotSettingsSheet } from "./BotSettingsSheet";
 import { BotsScreen } from "./BotsScreen";
 import { NewBotSheet } from "./NewBotSheet";
+import { ArchivedRoomsSheet } from "./rooms/ArchivedRoomsSheet";
 import { BotRoomScreen } from "./rooms/BotRoomScreen";
 import { NewRoomSheet } from "./rooms/NewRoomSheet";
 import { RoomSettingsSheet } from "./rooms/RoomSettingsSheet";
@@ -30,11 +38,14 @@ export type BotSheetsParamList = {
   NewBot: undefined;
   BotMemory: BotParams;
   BotRoutines: BotParams;
+  /** One routine in the task editor, as its own sheet over the Routines sheet. */
+  BotRoutine: NavigatorScreenParams<ScheduledTaskSheetParamList>;
   BotSettings: BotParams;
   BotEmail: BotParams;
   NewBotRoom: { readonly environmentId?: string } | undefined;
   BotRoom: RoomParams;
   BotRoomSettings: RoomParams;
+  ArchivedBotRooms: undefined;
 };
 
 export type RoomParams = { readonly environmentId: string; readonly roomId: string };
@@ -79,6 +90,15 @@ export function botsPage<ParamList extends ParamListBase & { Bots: undefined }>(
   );
 }
 
+/** The task editor outside Settings: its machine scope lives in this provider, here unfiltered. */
+function BotRoutineSheet() {
+  return (
+    <SettingsEnvironmentFilterProvider open>
+      <ScheduledTaskSheet />
+    </SettingsEnvironmentFilterProvider>
+  );
+}
+
 /** New Bot, Memory, Routines and Settings as form sheets of the root stack, and the rooms. */
 export function botSheets<ParamList extends ParamListBase & BotSheetsParamList>(
   Stack: StackWithBots<ParamList>,
@@ -100,6 +120,12 @@ export function botSheets<ParamList extends ParamListBase & BotSheetsParamList>(
       name="BotRoutines"
       component={BotRoutinesSheet}
       options={sheetOptions(gt`Routines`)}
+    />,
+    <Stack.Screen
+      key="BotRoutine"
+      name="BotRoutine"
+      component={BotRoutineSheet}
+      options={SCHEDULED_TASK_SHEET_OPTIONS}
     />,
     <Stack.Screen
       key="BotSettings"
@@ -130,6 +156,12 @@ export function botSheets<ParamList extends ParamListBase & BotSheetsParamList>(
       name="BotRoomSettings"
       component={RoomSettingsSheet}
       options={full(gt`Room Settings`)}
+    />,
+    <Stack.Screen
+      key="ArchivedBotRooms"
+      name="ArchivedBotRooms"
+      component={ArchivedRoomsSheet}
+      options={sheetOptions(gt`Archived Rooms`)}
     />,
   ];
 }

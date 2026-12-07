@@ -32,7 +32,8 @@ export type ScheduledPagesParamList = {
 
 const TaskSheetStack = createV5StackNavigator<ScheduledTaskSheetParamList>();
 
-const SHEET_OPTIONS = {
+/** The editor's sheet; a bot's Routines sheet presents it too (`bots/routes.tsx`). */
+export const SCHEDULED_TASK_SHEET_OPTIONS = {
   presentation: "formSheet",
   headerShown: false,
   sheetAllowedDetents: [1],
@@ -41,7 +42,7 @@ const SHEET_OPTIONS = {
   contentStyle: { backgroundColor: MatterColors.groupedBackground },
 } as NativeStackNavigationOptions;
 
-function ScheduledTaskSheet() {
+export function ScheduledTaskSheet() {
   const gt = useGT();
   return (
     <TaskSheetStack.Navigator>
@@ -86,7 +87,7 @@ export function scheduledPages(Stack: MatterSettingsStack, gt: ReturnType<typeof
       key="ScheduledTaskSheet"
       name="ScheduledTaskSheet"
       component={ScheduledTaskSheet}
-      options={SHEET_OPTIONS}
+      options={SCHEDULED_TASK_SHEET_OPTIONS}
     />,
   ];
 }

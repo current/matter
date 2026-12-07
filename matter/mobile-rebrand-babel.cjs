@@ -11,6 +11,8 @@ const I18N_CALLS = new Set(["msg", "gt"]);
 const MESSAGE_TAGS = new Set(["msg", "gt", "part"]);
 const BRANCH_HELPERS = new Set(["plural", "select", "ordinal"]);
 const PROJECT_CONTEXT = /project/i;
+// A bot room's Archive stops its work and keeps it restorable, as on the web: not a thread's Hide.
+const BOT_ROOM_SOURCE = /\/features\/matter\/app\/bots\/(BotsScreen\.tsx$|routes\.tsx$|rooms\/)/;
 
 const isProjectContext = (options) =>
   options?.type === "ObjectExpression" &&
@@ -100,19 +102,23 @@ const rebrand = (text) =>
     .replace(/\bT3%20Code\b/g, "Matter")
     .replace(/\bT3(\s+)(threads?\b|home\b|desktop\b)/g, "Matter$1$2");
 
-const rewrite = (path, text) => {
+const rewrite = (path, text, file) => {
   const terminology = terminologyFor(path);
   const branded = rebrand(text);
-  return terminology ? rebrandTerminologyText(branded, terminology) : branded;
+  if (!terminology) return branded;
+  return rebrandTerminologyText(
+    branded,
+    file.keepArchive ? { ...terminology, skipArchiveToHide: true } : terminology,
+  );
 };
 
-const update = (path) => {
+function update(path) {
   const node = path.node;
-  const next = rewrite(path, node.value);
+  const next = rewrite(path, node.value, this);
   if (next === node.value) return;
   node.value = next;
   delete node.extra;
-};
+}
 
 // GT's precomputeMessages and lowerTaggedTemplates hash and lower message templates from their
 // own `Program` enter, before any node visitor runs, so this rewrites from `Program` enter too and
@@ -121,15 +127,15 @@ const visitor = {
   StringLiteral(path) {
     if (path.parent.type === "ImportDeclaration" || path.parent.type === "ExportAllDeclaration")
       return;
-    update(path);
+    update.call(this, path);
   },
   JSXText: update,
   TemplateElement(path) {
     const { value } = path.node;
-    const raw = rewrite(path, value.raw);
+    const raw = rewrite(path, value.raw, this);
     if (raw === value.raw) return;
     value.raw = raw;
-    if (value.cooked != null) value.cooked = rewrite(path, value.cooked);
+    if (value.cooked != null) value.cooked = rewrite(path, value.cooked, this);
   },
 };
 
@@ -143,7 +149,7 @@ module.exports = function matterMobileRebrand() {
       Program(program, state) {
         const filename = state.filename?.split("\\").join("/") ?? "";
         if (!CLIENT_SOURCE.test(filename) || filename.includes("/node_modules/")) return;
-        program.traverse(visitor);
+        program.traverse(visitor, { keepArchive: BOT_ROOM_SOURCE.test(filename) });
       },
     },
   };

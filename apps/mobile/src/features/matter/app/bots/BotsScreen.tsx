@@ -201,11 +201,11 @@ export function BotsScreen() {
           ))}
         </MSection>
       )}
-      {empty === null && (canRoom || rooms.rooms.length > 0) ? (
+      {empty === null && (canRoom || rooms.rooms.length > 0 || rooms.archived.length > 0) ? (
         <MSection
           header={gt`Rooms`}
           footer={
-            rooms.rooms.length === 0
+            rooms.rooms.length === 0 && rooms.archived.length === 0
               ? gt`A room is a group chat with two to six of your bots, where they hand work to each other.`
               : undefined
           }
@@ -237,6 +237,13 @@ export function BotsScreen() {
               />
             ))}
           {canRoom ? <MRow title={gt`New Room`} action accessory="none" onPress={newRoom} /> : null}
+          {rooms.archived.length > 0 ? (
+            <MRow
+              title={gt`Archived Rooms`}
+              value={String(rooms.archived.length)}
+              onPress={() => root.navigate("ArchivedBotRooms")}
+            />
+          ) : null}
         </MSection>
       ) : null}
       {roster.failed.length > 0 && roster.bots.length > 0 ? (

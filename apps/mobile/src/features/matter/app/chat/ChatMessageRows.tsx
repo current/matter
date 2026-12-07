@@ -50,6 +50,7 @@ import { WORK_GLYPH_WEIGHT, workStepGlyph } from "./cards/workGlyph";
 import { useWorkLane } from "./cards/workLane";
 import { ChatAttachments } from "./ChatAttachments";
 import { ChatFoldBody, afterCommitMount } from "./ChatMotionHeight";
+import { ChatRoomDeliveryRow, isRoomDelivery } from "./ChatRoomDeliveryRow";
 import { BUBBLE_COLOR, BUBBLE_HEX, useChatGround } from "./chatColors";
 import { hasMarkdownTable } from "./chatMarkdown";
 import {
@@ -98,17 +99,21 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
       return (
         <View style={[frame, styles.userFrame]}>
           <View style={column}>
-            <ChatUserRow
-              messageId={row.item.messageId}
-              itemId={row.item.id}
-              text={row.item.text}
-              context={row.item.context}
-              attachments={row.item.attachments}
-              scheduledTaskId={row.item.scheduledTaskId}
-              startedAtMs={DateTime.toEpochMillis(row.item.startedAt ?? row.item.updatedAt)}
-              pending={null}
-              steer={row.steer}
-            />
+            {isRoomDelivery(row.item.text) ? (
+              <ChatRoomDeliveryRow text={row.item.text} />
+            ) : (
+              <ChatUserRow
+                messageId={row.item.messageId}
+                itemId={row.item.id}
+                text={row.item.text}
+                context={row.item.context}
+                attachments={row.item.attachments}
+                scheduledTaskId={row.item.scheduledTaskId}
+                startedAtMs={DateTime.toEpochMillis(row.item.startedAt ?? row.item.updatedAt)}
+                pending={null}
+                steer={row.steer}
+              />
+            )}
           </View>
         </View>
       );

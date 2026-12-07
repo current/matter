@@ -60,12 +60,11 @@ export function RoomRow(props: {
       : working
         ? gt({ context: "bots in a room are answering" })`Answering…`
         : null;
-  const lineTwo =
-    state ?? room.lastMessagePreview ?? props.members.map((bot) => bot.name).join(", ");
+  // The preview is the message's markdown; the row shows its words without code and bold marks.
+  const preview = room.lastMessagePreview?.replace(/\*\*|`/g, "");
+  const lineTwo = state ?? preview ?? props.members.map((bot) => bot.name).join(", ");
   const when = time(room.lastMessageAt);
-  const label = [room.title, state ?? room.lastMessagePreview, when, props.machine]
-    .filter(Boolean)
-    .join(", ");
+  const label = [room.title, state ?? preview, when, props.machine].filter(Boolean).join(", ");
   const imageColor = dark ? "#FFFFFF" : "#000000";
   const menu = [
     { id: "settings", title: gt`Room Settings`, image: "gearshape", imageColor },

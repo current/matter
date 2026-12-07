@@ -94,7 +94,9 @@ export function MatterRoutineTriggerSections(props: {
         header={gt`Starts`}
         footer={
           draft.kind === "schedule" ? (
-            <Footer error={props.error}>{gt`Runs on the schedule below.`}</Footer>
+            <Footer error={props.error}>
+              {gt`Runs at the times below, or when a webhook calls it.`}
+            </Footer>
           ) : undefined
         }
       >
@@ -138,11 +140,18 @@ function WatchSections(props: {
       ? gt`Checked ${{ checked: relativeTime(watch.checkedAt, now, m) }} ago · changed ${{ changed: relativeTime(watch.changedAt, now, m) }} ago.`
       : gt`Checked ${{ checked: relativeTime(watch.checkedAt, now, m) }} ago. No change yet.`
     : gt`The first check records what the page shows now. Later checks run the routine only when that changes, with both versions in the prompt.`;
+  const how = gt`Matter fetches the address without a browser, asks only for changes and waits longer after errors. Put ${{ old: "{{watch.old}}" }}, ${{ next: "{{watch.new}}" }} or ${{ url: "{{watch.url}}" }} in the prompt to place the values yourself.`;
+  // The explanation closes the editor: under Last Check when there is one, else under Page.
+  const lastCheck = Boolean(watch?.error || watch?.preview);
   return (
     <>
-      <MSection header={gt`Page`} footer={<Footer error={props.error}>{status}</Footer>}>
+      <MSection
+        header={gt`Page`}
+        footer={<Footer error={props.error}>{lastCheck ? status : `${status}\n\n${how}`}</Footer>}
+      >
         <FieldRow
           stacked
+          multiline
           title={gt`Page or API Address`}
           value={draft.url}
           placeholder="https://example.com/status"
@@ -183,6 +192,7 @@ function WatchSections(props: {
           />
         ) : null}
         <FieldRow
+          stacked
           title={gt`Check Every (Minutes, 15 or More)`}
           value={props.intervalMinutes}
           keyboardType="number-pad"
@@ -191,8 +201,8 @@ function WatchSections(props: {
           onChangeText={props.onIntervalChange}
         />
       </MSection>
-      {watch?.error || watch?.preview ? (
-        <MSection header={gt`Last Check`}>
+      {watch && lastCheck ? (
+        <MSection header={gt`Last Check`} footer={<Footer>{how}</Footer>}>
           {watch.error ? (
             <View style={styles.note}>
               <MSymbol
@@ -201,7 +211,7 @@ function WatchSections(props: {
                 type="hierarchical"
                 color="orange"
               />
-              <MText variant="subheadline" color="secondaryLabel" style={styles.grow}>
+              <MText variant="subheadline" style={styles.grow}>
                 {watch.error}
               </MText>
             </View>
@@ -220,13 +230,6 @@ function WatchSections(props: {
           ) : null}
         </MSection>
       ) : null}
-      <MSection>
-        <View style={styles.note}>
-          <MText variant="footnote" color="secondaryLabel" style={styles.grow}>
-            {gt`Matter fetches the address without a browser, asks only for changes and waits longer after errors. Put ${{ old: "{{watch.old}}" }}, ${{ next: "{{watch.new}}" }} or ${{ url: "{{watch.url}}" }} in the prompt to place the values yourself.`}
-          </MText>
-        </View>
-      </MSection>
     </>
   );
 }
@@ -383,7 +386,7 @@ export function MatterWebhookOptionsSection(props: {
       ) : null}
       <MSwitchRow
         title={gt`Refuse Replays`}
-        subtitle={gt`A request already accepted in the last day counts as a duplicate.`}
+        subtitle={gt`An exact copy of a request accepted in the last day is refused.`}
         value={draft.replayProtection}
         disabled={disabled}
         onValueChange={(replayProtection) =>

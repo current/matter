@@ -12,13 +12,13 @@ const { precomputeMessages, lowerTaggedTemplates } = requireFromMobile(
 );
 const requireFromHere = NodeModule.createRequire(import.meta.url);
 
-function compile(source: string, withRebrand: boolean): string {
+function compile(source: string, withRebrand: boolean, file = "src/rebrandCheck.tsx"): string {
   const vitest = process.env.VITEST;
   delete process.env.VITEST;
   try {
     const rebrand = requireFromHere("./mobile-rebrand-babel.cjs");
     return babel.transformSync(source, {
-      filename: NodePath.join(MOBILE_ROOT, "src/rebrandCheck.tsx"),
+      filename: NodePath.join(MOBILE_ROOT, file),
       babelrc: false,
       configFile: false,
       parserOpts: { plugins: ["jsx", "typescript"] },
@@ -60,5 +60,18 @@ export function Row({ archivedAt }: { archivedAt: string }) {
     expect(compiled).toContain('$_tree: ["Archived ", ["archivedAt"], " in Matter"]');
     expect(compiled).toContain("{\n  settled\n}");
     expect(compiled).not.toMatch(/Settl|T3 Code/);
+  });
+
+  it("keeps Archive for bot rooms, which restore, unlike a hidden thread", () => {
+    const source = `${header}export const a = msg\`Archive Room\`;\nexport const b = msg\`Archived Rooms\`;\n`;
+    for (const file of [
+      "src/features/matter/app/bots/BotsScreen.tsx",
+      "src/features/matter/app/bots/routes.tsx",
+      "src/features/matter/app/bots/rooms/ArchivedRoomsSheet.tsx",
+    ])
+      expect(compile(source, true, file)).toBe(compile(source, false, file));
+    expect(compile(source, true)).toBe(
+      compile(source.replace("Archive Room", "Hide Room").replace("Archived", "Hidden"), false),
+    );
   });
 });

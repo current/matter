@@ -54,6 +54,7 @@ import { startOpeningEnvironmentThread } from "../../../../../state/threads";
 import { matterBotRoomsActions, newRoomNonce, usePolled } from "../../api/matterBotRooms";
 import { useMatterBots } from "../../api/matterBots";
 import { BUBBLE_COLOR, useChatGround } from "../../chat/chatColors";
+import { ChatHeaderEdge } from "../../chat/ChatHeaderEdge";
 import { useChatMarkdownStyle } from "../../chat/chatMarkdown";
 import {
   useMatterNavigation,
@@ -397,11 +398,14 @@ function RoomPage(props: {
           />
         </View>
       </KeyboardChatScrollView>
+      {/* The log scrolls under the bar; the page colour behind the title keeps it readable. */}
+      <ChatHeaderEdge />
       <KeyboardStickyView
         pointerEvents="box-none"
         style={styles.dock}
         offset={{ closed: 0, opened: insets.bottom - 8 }}
       >
+        <ComposerEdge />
         <View
           pointerEvents="box-none"
           style={[column, { paddingHorizontal: margin - 4, paddingBottom: dockBottom }]}
@@ -418,6 +422,22 @@ function RoomPage(props: {
         </View>
       </KeyboardStickyView>
     </View>
+  );
+}
+
+/** The page colour behind the composer, fading in above it, so the log never reads through the field. */
+function ComposerEdge() {
+  const page = useChatGround().rgb;
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.dockEdge,
+        {
+          experimental_backgroundImage: `linear-gradient(to bottom, rgba(${page}, 0) 0%, rgba(${page}, 0.86) 34%, rgb(${page}) 58%)`,
+        },
+      ]}
+    />
   );
 }
 
@@ -702,6 +722,7 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   loading: { flex: 1, alignItems: "center", justifyContent: "center" },
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  dockEdge: { position: "absolute", left: 0, right: 0, top: -28, bottom: 0 },
   log: { flexGrow: 1, justifyContent: "flex-end" },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: 300 },
   titleText: { flexShrink: 1, minWidth: 0 },
