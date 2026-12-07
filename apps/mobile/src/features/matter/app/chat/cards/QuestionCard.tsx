@@ -43,6 +43,9 @@ import { SettledRow } from "./SettledRow";
 type QuestionItem = Extract<MatterChatCardProps["entry"]["item"], { type: "user_input_request" }>;
 
 const SINGLE_SELECT_ADVANCE_MS = 200;
+// The card usually folds about 65 ms after an answer lands, too soon to read "Sent"; it says
+// Sending… until then and shows Sent only when the fold is slower than this.
+const SENT_LABEL_DELAY_MS = 250;
 
 /** An agent's questions: answerable while they wait, then one line with what was picked. */
 export function QuestionCard(props: MatterChatCardProps) {
@@ -86,15 +89,18 @@ export function PendingQuestions() {
   // Answered or skipped stays locked until the request leaves the pending list: the hook clears
   // the drafts on success, which would otherwise bring Submit back for a second send.
   const sent = useRequestAnswer(thread, requestId) !== null;
+  const [sentShownFor, setSentShownFor] = useState<string | null>(null);
+  const sentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearAdvance = () => {
     if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
     advanceTimer.current = null;
   };
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a pending auto-advance timer must not outlive the card
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pending timers must not outlive the card
   useEffect(
     () => () => {
       if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
+      if (sentTimer.current !== null) clearTimeout(sentTimer.current);
     },
     [],
   );
@@ -109,6 +115,10 @@ export function PendingQuestions() {
   const responding = requests.respondingUserInputId === requestId;
   const live = input.responseCapability !== "not_resumable";
   const disabled = !live || access !== "granted" || responding || sent;
+  // An answer sent from this card waits out SENT_LABEL_DELAY_MS; one found already answered
+  // (the row recycled, or answered by Skip) says Sent at once.
+  const showSent = sent && (submitted?.requestId !== requestId || sentShownFor === requestId);
+  const showSending = responding || (sent && !showSent);
   const goTo = (index: number) => {
     clearAdvance();
     selectionHaptic();
@@ -137,6 +147,7 @@ export function PendingQuestions() {
     } else if (result) {
       markRequestAnswered(thread, requestId, "answered");
       successHaptic();
+      sentTimer.current = setTimeout(() => setSentShownFor(requestId), SENT_LABEL_DELAY_MS);
     } else setSubmitted(null);
   };
 
@@ -318,9 +329,9 @@ export function PendingQuestions() {
         <View style={styles.flex} />
         <SubmitButton
           title={
-            sent
+            showSent
               ? sentTitle
-              : responding
+              : showSending
                 ? sendingTitle
                 : progress.isLastQuestion
                   ? submitTitle
@@ -333,8 +344,8 @@ export function PendingQuestions() {
           }
           sendingTitle={sendingTitle}
           sentTitle={sentTitle}
-          loading={responding}
-          sent={sent}
+          loading={showSending}
+          sent={showSent}
           disabled={!canContinue}
           onPress={() => void submit()}
         />
