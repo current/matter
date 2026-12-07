@@ -243,7 +243,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", minHeight: 36, paddingTop: 4 },
   glyphLane: { alignItems: "center", justifyContent: "center" },
   layer: { ...StyleSheet.absoluteFill, justifyContent: "center" },
-  labelLane: { flex: 1, justifyContent: "center" },
+  // Hugs its label so the elapsed time follows it, left-aligned.
+  labelLane: { flexShrink: 1, justifyContent: "center" },
   sizer: { opacity: 0 },
   dot: { alignSelf: "center", borderRadius: 99, backgroundColor: MatterColors.orange },
 });
