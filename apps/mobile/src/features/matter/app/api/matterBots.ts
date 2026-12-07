@@ -1,0 +1,385 @@
+import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type {
+  AddonListResponse,
+  EnvironmentId,
+  MatterBot,
+  MatterBotActivity,
+  MatterBotCreateRequest,
+  MatterBotMemoryFile,
+  MatterBotMemoryWriteRequest,
+  MatterBotUpdateRequest,
+  MatterBotWithActivity,
+  ScheduledTask,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import { FetchHttpClient } from "effect/http";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { AtomRegistry } from "effect/reactivity";
+import { fetch as expoFetch } from "expo/fetch";
+import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
+
+import { connectionAtomRuntime } from "../../../../connection/runtime";
+import { appAtomRegistry } from "../../../../state/atom-registry";
+import { environmentSession } from "../../../../state/session";
+import { useMachinesJson, type MachineValue } from "./matterHttp";
+
+export const MATTER_BOTS_ADDON_ID = "matter-bots";
+const BOTS_PATH = "/api/mattr/native-bots";
+const TIMEOUT_MS = 15_000;
+
+/** A route answered with an error status; `code` is the server's `error` field. */
+export class MatterBotsRequestError extends Schema.TaggedError<MatterBotsRequestError>()(
+  "MatterBotsRequestError",
+  { status: Schema.Number, code: Schema.NullOr(Schema.String) },
+) {}
+class MatterBotsUnreachable extends Schema.TaggedError<MatterBotsUnreachable>()(
+  "MatterBotsUnreachable",
+  { message: Schema.String },
+) {}
+
+export const isMatterBotsRequestError = Schema.is(MatterBotsRequestError);
+export const isMatterBotsUnreachable = Schema.is(MatterBotsUnreachable);
+
+/** A memory save the file changed under: the server holds a newer version. */
+export function isMemoryConflict(error: unknown): boolean {
+  return isMatterBotsRequestError(error) && error.status === 409;
+}
+
+function preparedFor(environmentId: EnvironmentId): PreparedConnection {
+  const prepared = Option.getOrNull(
+    appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(environmentId)),
+  );
+  if (prepared === null) throw new MatterBotsUnreachable({ message: "not-connected" });
+  return prepared;
+}
+
+/**
+ * One call to a machine's `/api/mattr/native-bots` routes through the shared authorized request
+ * path (Bearer, cookie, DPoP). An error status rejects with {@link MatterBotsRequestError}.
+ */
+async function send<T>(
+  environmentId: EnvironmentId,
+  input: {
+    readonly method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+    readonly path: string;
+    readonly body?: unknown;
+  },
+): Promise<T> {
+  const prepared = preparedFor(environmentId);
+  const body = input.body === undefined ? undefined : JSON.stringify(input.body);
+  const result = await Effect.runPromise(
+    AtomRegistry.getResult(appAtomRegistry, connectionAtomRuntime).pipe(
+      Effect.flatMap((context) =>
+        executeMatterEnvironmentRequest<Response, MatterBotsUnreachable>({
+          prepared,
+          method: input.method,
+          path: input.path,
+          timeoutMs: TIMEOUT_MS,
+          isUnauthorizedResponse: (response) => response.status === 401,
+          send: ({ url, headers }) =>
+            Effect.tryPromise({
+              try: (signal) =>
+                expoFetch(url, {
+                  method: input.method,
+                  redirect: "error",
+                  ...(prepared.httpAuthorization === null
+                    ? { credentials: "include" as const }
+                    : {}),
+                  headers: {
+                    ...(headers.authorization ? { authorization: headers.authorization } : {}),
+                    ...(headers.dpop ? { dpop: headers.dpop } : {}),
+                    ...(body === undefined ? {} : { "content-type": "application/json" }),
+                    accept: "application/json",
+                  },
+                  signal,
+                  ...(body === undefined ? {} : { body }),
+                }) as unknown as Promise<Response>,
+              catch: (cause) => new MatterBotsUnreachable({ message: String(cause) }),
+            }),
+        }).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, (url, options) =>
+            expoFetch(url, { ...options, redirect: "error" }),
+          ),
+          Effect.provide(context),
+        ),
+      ),
+      Effect.flatMap((response) =>
+        Effect.tryPromise({
+          try: async () => ({
+            status: response.status,
+            ok: response.ok,
+            body: (await response.json().catch(() => null)) as unknown,
+          }),
+          catch: (cause) => new MatterBotsUnreachable({ message: String(cause) }),
+        }),
+      ),
+    ),
+  );
+  if (!result.ok) {
+    const code =
+      typeof result.body === "object" && result.body !== null && "error" in result.body
+        ? String((result.body as { error: unknown }).error)
+        : null;
+    throw new MatterBotsRequestError({ status: result.status, code });
+  }
+  return result.body as T;
+}
+
+const botPath = (id: string) => `${BOTS_PATH}/${encodeURIComponent(id)}`;
+
+/** A bot and the machine that hosts it. */
+export interface MachineBot {
+  readonly environmentId: EnvironmentId;
+  readonly machineLabel: string;
+  readonly bot: MatterBotWithActivity;
+}
+
+interface BotsState {
+  readonly machines: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly label: string;
+  }>;
+  readonly bots: ReadonlyArray<MachineBot>;
+  /** Machines with the add-on on have answered at least once. */
+  readonly loaded: boolean;
+  readonly failed: ReadonlyArray<string>;
+}
+
+let state: BotsState = { machines: [], bots: [], loaded: false, failed: [] };
+const listeners = new Set<() => void>();
+function setState(next: BotsState) {
+  state = next;
+  for (const listener of listeners) listener();
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Reads every bot-hosting machine's roster again; a machine that fails keeps its last list. */
+async function refresh(): Promise<void> {
+  const machines = state.machines;
+  const results = await Promise.allSettled(
+    machines.map((machine) =>
+      send<{ bots: ReadonlyArray<MatterBotWithActivity> }>(machine.environmentId, {
+        method: "GET",
+        path: BOTS_PATH,
+      }),
+    ),
+  );
+  if (state.machines !== machines) return;
+  const bots = machines.flatMap((machine, index) => {
+    const result = results[index]!;
+    if (result.status === "rejected") {
+      return state.bots.filter((entry) => entry.environmentId === machine.environmentId);
+    }
+    return result.value.bots
+      .filter((bot) => bot.archivedAt === null)
+      .map((bot) => ({ environmentId: machine.environmentId, machineLabel: machine.label, bot }));
+  });
+  setState({
+    ...state,
+    bots,
+    loaded: true,
+    failed: machines.flatMap((machine, index) =>
+      results[index]!.status === "rejected" ? [machine.label] : [],
+    ),
+  });
+}
+
+function replaceBot(environmentId: EnvironmentId, bot: MatterBot) {
+  const activity =
+    state.bots.find((entry) => entry.bot.id === bot.id)?.bot.activity ?? ("idle" as const);
+  const next = { ...bot, activity };
+  const exists = state.bots.some(
+    (entry) => entry.environmentId === environmentId && entry.bot.id === bot.id,
+  );
+  const machineLabel =
+    state.machines.find((machine) => machine.environmentId === environmentId)?.label ?? "";
+  setState({
+    ...state,
+    bots: (exists
+      ? state.bots.map((entry) =>
+          entry.environmentId === environmentId && entry.bot.id === bot.id
+            ? { ...entry, bot: next }
+            : entry,
+        )
+      : [...state.bots, { environmentId, machineLabel, bot: next }]
+    ).filter((entry) => entry.bot.archivedAt === null),
+  });
+}
+
+export const matterBotsActions = {
+  refresh,
+  create: async (environmentId: EnvironmentId, input: MatterBotCreateRequest) => {
+    const { bot } = await send<{ bot: MatterBot }>(environmentId, {
+      method: "POST",
+      path: BOTS_PATH,
+      body: input,
+    });
+    replaceBot(environmentId, bot);
+    return bot;
+  },
+  update: async (environmentId: EnvironmentId, id: string, patch: MatterBotUpdateRequest) => {
+    const { bot } = await send<{ bot: MatterBot }>(environmentId, {
+      method: "PATCH",
+      path: botPath(id),
+      body: patch,
+    });
+    replaceBot(environmentId, bot);
+    return bot;
+  },
+  memoryList: (environmentId: EnvironmentId, id: string) =>
+    send<{ files: ReadonlyArray<MatterBotMemoryFile> }>(environmentId, {
+      method: "GET",
+      path: `${botPath(id)}/memory`,
+    }).then((reply) => reply.files),
+  memoryRead: (environmentId: EnvironmentId, id: string, path: string) =>
+    send<{ file: MatterBotMemoryFile; content: string }>(environmentId, {
+      method: "GET",
+      path: `${botPath(id)}/memory?path=${encodeURIComponent(path)}`,
+    }),
+  memoryWrite: (environmentId: EnvironmentId, id: string, input: MatterBotMemoryWriteRequest) =>
+    send<{ file: MatterBotMemoryFile }>(environmentId, {
+      method: "PUT",
+      path: `${botPath(id)}/memory`,
+      body: input,
+    }).then((reply) => reply.file),
+  routines: (environmentId: EnvironmentId, id: string) =>
+    send<{ tasks: ReadonlyArray<Omit<ScheduledTask, "webhook">> }>(environmentId, {
+      method: "GET",
+      path: `${botPath(id)}/routines`,
+    }).then((reply) => reply.tasks),
+};
+
+/** Connected machines with the Matter Bots add-on on, from `/api/mattr/addons`. */
+export function useMatterBotsMachines(reloadKey = 0) {
+  const { loading, machines } = useMachinesJson<AddonListResponse>("/api/mattr/addons", reloadKey);
+  return {
+    loading,
+    machines: machines.filter((machine: MachineValue<AddonListResponse>) =>
+      machine.value.addons.some(
+        (addon) => addon.manifest.id === MATTER_BOTS_ADDON_ID && addon.state.enabled,
+      ),
+    ),
+  };
+}
+
+/**
+ * Keeps the bots store on the machines that host bots. The shell mounts it once, so the Bots
+ * section, the drawer and a bot's chat header all read one roster.
+ */
+export function useLoadMatterBots(
+  machines: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly label: string }>,
+) {
+  const key = machines.map((machine) => `${machine.environmentId}=${machine.label}`).join(",");
+  const current = useEffectEvent(() => machines);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads each bot-hosting machine's roster over HTTP when that set changes
+  useEffect(() => {
+    const list = current().map(({ environmentId, label }) => ({ environmentId, label }));
+    setState({
+      machines: list,
+      bots: state.bots.filter((entry) =>
+        list.some((machine) => machine.environmentId === entry.environmentId),
+      ),
+      loaded: list.length === 0 ? false : state.loaded,
+      failed: [],
+    });
+    if (list.length > 0) void refresh();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the machines by value: their list is a new array every render
+  }, [key]);
+}
+
+export function useMatterBots(): BotsState {
+  return useSyncExternalStore(subscribe, () => state);
+}
+
+/** The bot whose main chat this is, if one is. */
+export function useBotForChat(
+  chat: { readonly environmentId: string; readonly threadId: string } | null,
+): MachineBot | null {
+  const bots = useMatterBots().bots;
+  if (chat === null) return null;
+  return (
+    bots.find(
+      (entry) =>
+        entry.environmentId === chat.environmentId && entry.bot.mainThreadId === chat.threadId,
+    ) ?? null
+  );
+}
+
+/** The bot named by its machine and id. */
+export function useMachineBot(environmentId: string, botId: string): MachineBot | null {
+  return (
+    useMatterBots().bots.find(
+      (entry) => entry.environmentId === environmentId && entry.bot.id === botId,
+    ) ?? null
+  );
+}
+
+const WORKING = new Set(["starting", "preparing", "running"]);
+const WAITING = new Set(["waiting", "queued"]);
+
+/**
+ * A bot's activity from the live shells of its main chat and the chats under it, by the server's
+ * rules (`activityOf`); the roster's snapshot when its chat isn't loaded here.
+ */
+/** What a bot that needs you waits on, worded as the sidebar words its chat. */
+export type BotNeedsYouReason = "approval" | "question" | "plan" | "subagent";
+
+export function botNeedsYouReason(
+  entry: MachineBot,
+  shells: ReadonlyArray<EnvironmentThreadShell>,
+): BotNeedsYouReason | null {
+  const main = entry.bot.mainThreadId;
+  if (main === null) return null;
+  const own = shells.find(
+    (shell) => shell.environmentId === entry.environmentId && shell.id === main,
+  );
+  if (own?.hasPendingApprovals) return "approval";
+  if (own?.hasPendingUserInput) return "question";
+  if (own?.hasActionableProposedPlan) return "plan";
+  const child = shells.some(
+    (shell) =>
+      shell.environmentId === entry.environmentId &&
+      shell.id !== main &&
+      shell.lineage.rootThreadId === main &&
+      (shell.hasPendingApprovals || shell.hasPendingUserInput),
+  );
+  return child ? "subagent" : null;
+}
+
+export function liveBotActivity(
+  entry: MachineBot,
+  shells: ReadonlyArray<EnvironmentThreadShell>,
+): MatterBotActivity {
+  const { bot } = entry;
+  if (!bot.enabled) return "offline";
+  const main = bot.mainThreadId;
+  if (main === null) return bot.activity;
+  const family = shells.filter(
+    (shell) =>
+      shell.environmentId === entry.environmentId &&
+      (shell.id === main || shell.lineage.rootThreadId === main),
+  );
+  if (family.length === 0) return bot.activity;
+  if (
+    family.some(
+      (shell) =>
+        shell.hasPendingApprovals || shell.hasPendingUserInput || shell.hasActionableProposedPlan,
+    )
+  )
+    return "needs-you";
+  const status = (shell: EnvironmentThreadShell) => shell.latestRun?.status ?? "idle";
+  if (family.some((shell) => WORKING.has(status(shell)) && !shell.blockedOnThreadWait))
+    return "working";
+  if (family.some((shell) => WAITING.has(status(shell)) || shell.blockedOnThreadWait))
+    return "waiting";
+  if (family.find((shell) => shell.id === main)?.latestRun?.status === "failed") return "failed";
+  return "idle";
+}

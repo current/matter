@@ -12,6 +12,8 @@ import { createV5StackNavigator } from "../../../../native/createV5StackNavigato
 import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { useMatterDesignMachines } from "../api/matterDesign";
 import { archivePages, MatterArchivedTab } from "../archive/routes";
+import { useLoadMatterBots, useMatterBotsMachines } from "../api/matterBots";
+import { botsPage, MatterBotsTab } from "../bots/routes";
 import { MatterCanvasTab } from "../canvas/routes";
 import { ChatsScreen } from "../chats/ChatsScreen";
 import { ChatsSearchCapsule, MatterDrawer } from "../drawer/MatterDrawer";
@@ -74,6 +76,7 @@ function ChatsTab() {
       />
       {pullRequestPages(ChatsStack, gt, large)}
       {archivePages(ChatsStack, gt, large)}
+      {botsPage(ChatsStack, gt, large)}
       <ChatsStack.Screen
         name="Usage"
         component={UsageScreen}
@@ -169,6 +172,8 @@ function ShellSafeArea(props: { readonly children: ReactNode }) {
 export function MatterShell() {
   const gt = useGT();
   const design = useMatterDesignMachines();
+  const bots = useMatterBotsMachines();
+  useLoadMatterBots(bots.machines);
   const mode = useMatterNavigationMode();
   const needsYou = useMatterNeedsYouCount();
   const wide = isRegularShell(useWindowDimensions());
@@ -217,6 +222,13 @@ export function MatterShell() {
               icon: "square.on.square.dashed",
               selectedIcon: "square.on.square",
             }}
+          />
+        ) : null}
+        {bots.machines.length > 0 && !tabs ? (
+          <Shell.Screen
+            name="BotsTab"
+            component={MatterBotsTab}
+            options={{ title: gt`Bots`, icon: "person.2", selectedIcon: "person.2.fill" }}
           />
         ) : null}
         {tabs ? null : (

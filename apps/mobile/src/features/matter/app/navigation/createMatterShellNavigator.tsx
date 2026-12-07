@@ -102,6 +102,7 @@ const SCENE_FADE = 24;
  */
 const HELD_BY: Readonly<Record<string, string>> = {
   ArchivedTab: "HomeTab",
+  BotsTab: "HomeTab",
   CanvasTab: "HomeTab",
   SearchTab: "HomeTab",
   UsageTab: "SettingsTab",

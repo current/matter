@@ -24,6 +24,7 @@ import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, useLayoutMargin, usePageMargins, useUnderBarReach } from "../ui/tokens";
+import { useMatterBots } from "../api/matterBots";
 import { ChatRow, closeOpenChatRow, type ChatEntry } from "./ChatRow";
 import {
   ChatsFilterLine,
@@ -51,6 +52,7 @@ export function ChatsScreen(props: {
   const openChat = useOpenChat();
   const route = useMatterRoute<ChatsStackParamList, "Chats">();
   const window = useWindowDimensions();
+  const hasBots = useMatterBots().machines.length > 0;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's menu is a native UIMenu, set through the navigator's options
   useLayoutEffect(() => {
@@ -70,6 +72,16 @@ export function ChatsScreen(props: {
                 icon: { type: "sfSymbol", name: PullRequestGlyph.pullRequest },
                 onPress: () => navigation.navigate("PullRequests"),
               },
+              ...(hasBots
+                ? [
+                    {
+                      type: "action" as const,
+                      label: gt`Bots`,
+                      icon: { type: "sfSymbol" as const, name: "person.2" as const },
+                      onPress: () => navigation.navigate("Bots"),
+                    },
+                  ]
+                : []),
               {
                 type: "action",
                 label: gt`Usage`,
@@ -98,7 +110,7 @@ export function ChatsScreen(props: {
         },
       ],
     });
-  }, [navigation, root, gt, route.name]);
+  }, [navigation, root, gt, route.name, hasBots]);
 
   const open = (chat: ChatParams) => {
     startOpeningEnvironmentThread(chat.environmentId as EnvironmentId, chat.threadId as ThreadId);
