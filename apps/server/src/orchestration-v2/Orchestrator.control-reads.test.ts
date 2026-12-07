@@ -3120,7 +3120,7 @@ it.effect("refuses a message marked so while a task in a linked environment is u
     // A task delegated to a linked environment has no child thread here, so its requests are in
     // no table of this host: the sender reads them there and names the tasks it found clear.
     const now = yield* DateTime.now;
-    const linkedTask = (id: string, result: string | null) =>
+    const linkedTask = (id: string, result: string | null, stoppedThere?: boolean) =>
       projections.apply({
         id: EventId.make(`event:${id}`),
         type: "subagent.updated",
@@ -3141,6 +3141,7 @@ it.effect("refuses a message marked so while a task in a linked environment is u
             environmentId: EnvironmentId.make("env:there"),
             threadId: ThreadId.make("thread:there"),
             label: "Studio",
+            ...(stoppedThere === undefined ? {} : { stoppedThere }),
           },
           nativeTaskRef: null,
           prompt: "Check the build there",
@@ -3185,6 +3186,15 @@ it.effect("refuses a message marked so while a task in a linked environment is u
       Effect.ensuring(Effect.sync(() => launching.delete(threadId))),
     );
     assert.strictEqual(Orchestrator.dispatchRefusedForRequest(during)?.kind, "unverified");
+
+    // Ended here, but its stop there is still owed: it may run on there and ask.
+    yield* linkedTask("task:linked-done", "Done.", false);
+    const owed = {
+      ...spokenSend(threadId, "spoken-past-linked-owed"),
+      refuseWhileRequestPending: { clearedRemoteTaskIds: [NodeId.make("task:linked-open")] },
+    };
+    const stopOwed = yield* Effect.flip(orchestrator.dispatch(owed));
+    assert.strictEqual(Orchestrator.dispatchRefusedForRequest(stopOwed)?.kind, "unverified");
   }).pipe(Effect.provide(layerTest)),
 );
 

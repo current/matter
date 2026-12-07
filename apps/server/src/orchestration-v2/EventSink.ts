@@ -894,7 +894,15 @@ const layerBase: Layer.Layer<
               WHERE origin = 'app_owned'
                 AND child_thread_id IS NULL
                 AND json_type(payload_json, '$.remoteChild') = 'object'
-                AND json_type(payload_json, '$.result') = 'null'
+                -- Open, or ended here with its stop there still owed: it may run on and ask.
+                AND (
+                  json_type(payload_json, '$.result') = 'null'
+                  OR json_extract(payload_json, '$.remoteChild.stoppedThere') = 0
+                  OR (
+                    json_extract(payload_json, '$.status') IN ('cancelled', 'interrupted')
+                    AND json_extract(payload_json, '$.remoteChild.stoppedThere') IS NOT 1
+                  )
+                )
                 AND thread_id IN ${sql.in(owned)}
             `;
             const cleared = new Set<string>(guard.clearedRemoteTaskIds);

@@ -1387,6 +1387,8 @@ describe("ClaudeAdapterV2 memory upkeep", () => {
     };
     const options = confineClaudeUpkeepQuery(query, "t3-code", true);
     assert.isFalse(options.strictMcpConfig);
+    // A repository's own settings, and their hooks, are never read for upkeep.
+    assert.deepEqual(options.settingSources, ["user"]);
     assert.deepEqual(Object.keys(options.mcpServers ?? {}), ["t3-code"]);
     assert.deepEqual(options.tools, []);
     assert.isNotEmpty(options.hooks?.PreToolUse ?? []);

@@ -588,16 +588,18 @@ function setHostWait(ref: ScopedThreadRef, wait: MatterBotVoiceRefusal | null, r
  */
 export function beginBotTalkHostRead(
   ref: ScopedThreadRef,
-): (wait: MatterBotVoiceRefusal | null, refused?: boolean) => void {
+): (wait: MatterBotVoiceRefusal | null, refused?: boolean) => boolean {
   const key = hostWaitKey(ref);
   const follow = hostFollows.get(key);
   const read = (hostReads += 1);
   return (wait, refused) => {
-    if (follow === undefined || hostFollows.get(key) !== follow) return;
-    // A refusal is of words just spoken: it counts though a poll begun later came back first.
-    if (read < follow.applied && !(refused && wait !== null)) return;
-    if (wait?.error === "request_unknown") return;
-    follow.applied = Math.max(follow.applied, read);
+    if (follow === undefined || hostFollows.get(key) !== follow) return false;
+    // A refusal is of words just spoken: it counts though a poll begun later came back first,
+    // and is as new as its arrival, so a read still out (begun before) may predate it.
+    const refusal = refused === true && wait !== null;
+    if (read < follow.applied && !refusal) return false;
+    if (wait?.error === "request_unknown") return false;
+    follow.applied = refusal ? (hostReads += 1) : Math.max(follow.applied, read);
     // The host's all clear lets go of the refused request too, held as a card here or not.
     const said = hostSaysWaiting.has(key);
     if (wait === null) {
@@ -606,6 +608,7 @@ export function beginBotTalkHostRead(
     } else hostSaysWaiting.add(key);
     setHostWait(ref, wait, refused);
     if (said !== hostSaysWaiting.has(key)) for (const listener of hostWaitListeners) listener();
+    return true;
   };
 }
 
@@ -664,8 +667,8 @@ export function followBotTalkHostWait(
     if (hostFollows.get(key) !== follow) return;
     if (answer === undefined) tooOld = true;
     else if (answer !== null) {
-      apply(answer.waiting, named);
-      version = answer.version;
+      // An answer older than a refusal is not the host's last word: the next read asks plainly.
+      version = apply(answer.waiting, named) ? answer.version : undefined;
     }
   };
   // Held by the host until what waits changes: its answer is as of its arrival, so it is marked

@@ -165,6 +165,30 @@ it.each([
   );
 });
 
+it("never steers or restarts a memory upkeep run: words wait for a turn of their own", () => {
+  const base = dispatchProjection(baseCapabilities);
+  const projection = {
+    ...base,
+    runs: base.runs.map((run) => ({ ...run, unattended: true as const })),
+  } as unknown as OrchestrationV2ThreadProjection;
+  for (const deliveryIntent of ["auto", "steer", "restart"] as const) {
+    assert.deepEqual(
+      CommandPolicy.resolveMessageDispatchIntent(
+        projection,
+        { type: "start_immediately" },
+        deliveryIntent,
+      ),
+      { type: "queue_after_active" },
+    );
+  }
+  for (const type of ["steer_active", "restart_active"] as const) {
+    assert.deepEqual(
+      CommandPolicy.resolveMessageDispatchIntent(projection, { type, targetRunId: activeRunId }),
+      { type: "queue_after_active" },
+    );
+  }
+});
+
 // regression: #26695 an interrupt-restart steer cancels Copilot's background agents
 it("queues a steer for a provider that cannot steer either way", () => {
   const projection = dispatchProjection(
