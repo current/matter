@@ -1,0 +1,113 @@
+import * as Schema from "effect/Schema";
+import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+
+/**
+ * A room is one conversation between the user and 2–6 native Matter Bots. The server keeps
+ * the transcript; every bot answers in its own main thread and its reply is posted back here.
+ */
+export const MATTER_BOT_ROOM_MIN_MEMBERS = 2;
+export const MATTER_BOT_ROOM_MAX_MEMBERS = 6;
+export const MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES = 10;
+export const MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS = 3;
+
+const BotId = Schema.String.check(Schema.isUUID());
+const MemberIds = Schema.Array(BotId).check(
+  Schema.isMinLength(MATTER_BOT_ROOM_MIN_MEMBERS),
+  Schema.isMaxLength(MATTER_BOT_ROOM_MAX_MEMBERS),
+);
+/** Bot messages dispatched per human send (or per Continue). */
+const MaxMessages = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }));
+/** Bot-to-bot hops per human send (or per Continue); a direct answer to the user is round 1. */
+const MaxRounds = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10 }));
+
+/** `running` includes idle; `paused` holds deliveries a cap stopped until Continue. */
+export const MatterBotRoomState = Schema.Literals(["running", "paused", "stopped"]);
+export type MatterBotRoomState = typeof MatterBotRoomState.Type;
+
+export const MatterBotRoom = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  title: Schema.String,
+  memberIds: Schema.Array(BotId),
+  state: MatterBotRoomState,
+  maxMessages: MaxMessages,
+  maxRounds: MaxRounds,
+  /** Bot messages dispatched since the last human send or Continue. */
+  used: Schema.Int,
+  /** Deliveries waiting for a bot's answer (pending or dispatched). */
+  inFlight: Schema.Int,
+  /** Deliveries a cap is holding until Continue. */
+  held: Schema.Int,
+  lastSeq: Schema.Int,
+  lastMessageAt: Schema.NullOr(Schema.String),
+  lastMessagePreview: Schema.NullOr(Schema.String),
+  createdAt: Schema.String,
+  archivedAt: Schema.NullOr(Schema.String),
+});
+export type MatterBotRoom = typeof MatterBotRoom.Type;
+
+export const MatterBotRoomMessage = Schema.Struct({
+  id: Schema.String,
+  roomId: Schema.String,
+  seq: Schema.Int,
+  /** `"user"` or the speaking bot's id. */
+  speaker: Schema.String,
+  text: Schema.String,
+  /** The message this one answers; null for the user's own messages. */
+  parentId: Schema.NullOr(Schema.String),
+  /** Bot ids this message was routed to. */
+  recipients: Schema.Array(Schema.String),
+  createdAt: Schema.String,
+});
+export type MatterBotRoomMessage = typeof MatterBotRoomMessage.Type;
+
+export const MatterBotRoomDeliveryState = Schema.Literals([
+  "pending",
+  "held",
+  "dispatched",
+  "answered",
+  "passed",
+  "interrupted",
+  "cancelled",
+  "failed",
+]);
+export type MatterBotRoomDeliveryState = typeof MatterBotRoomDeliveryState.Type;
+
+export const MatterBotRoomDelivery = Schema.Struct({
+  id: Schema.String,
+  messageId: Schema.String,
+  botId: Schema.String,
+  state: MatterBotRoomDeliveryState,
+  threadId: Schema.NullOr(Schema.String),
+  runId: Schema.NullOr(Schema.String),
+});
+export type MatterBotRoomDelivery = typeof MatterBotRoomDelivery.Type;
+
+export const MatterBotRoomDetail = Schema.Struct({
+  room: MatterBotRoom,
+  messages: Schema.Array(MatterBotRoomMessage),
+  /** Deliveries that are not settled yet (pending, held, dispatched). */
+  deliveries: Schema.Array(MatterBotRoomDelivery),
+});
+export type MatterBotRoomDetail = typeof MatterBotRoomDetail.Type;
+
+export const MatterBotRoomCreateRequest = Schema.Struct({
+  title: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
+  memberIds: MemberIds,
+  maxMessages: Schema.optionalKey(MaxMessages),
+  maxRounds: Schema.optionalKey(MaxRounds),
+});
+export type MatterBotRoomCreateRequest = typeof MatterBotRoomCreateRequest.Type;
+
+export const MatterBotRoomUpdateRequest = Schema.Struct({
+  title: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
+  memberIds: Schema.optionalKey(MemberIds),
+  maxMessages: Schema.optionalKey(MaxMessages),
+  maxRounds: Schema.optionalKey(MaxRounds),
+});
+export type MatterBotRoomUpdateRequest = typeof MatterBotRoomUpdateRequest.Type;
+
+export const MatterBotRoomSendRequest = Schema.Struct({
+  text: TrimmedNonEmptyString.check(Schema.isMaxLength(32000)),
+  clientNonce: Schema.String.check(Schema.isUUID()),
+});
+export type MatterBotRoomSendRequest = typeof MatterBotRoomSendRequest.Type;

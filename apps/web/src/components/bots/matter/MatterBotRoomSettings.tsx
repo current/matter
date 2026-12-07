@@ -1,0 +1,370 @@
+/* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` and `mk-*` classes come from the fork stylesheets matter/bots.css and matter/kit.css, which load outside Tailwind. */
+import {
+  MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES,
+  MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
+  MATTER_BOT_ROOM_MAX_MEMBERS,
+  MATTER_BOT_ROOM_MIN_MEMBERS,
+  type MatterBotRoom,
+  type MatterBotWithActivity,
+} from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
+import { T, useGT } from "gt-react";
+import { useState, useSyncExternalStore } from "react";
+
+import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
+import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
+import { Button } from "../../ui/button";
+import { Checkbox } from "../../ui/checkbox";
+import {
+  Dialog,
+  DialogClose,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPanel,
+  DialogPopup,
+  DialogTitle,
+} from "../../ui/dialog";
+import { Input } from "../../ui/input";
+import { Label } from "../../ui/label";
+import { toastManager } from "../../ui/toast";
+import { MatterBotAvatar } from "./MatterBotAvatar";
+import { bumpMatterBotRooms, matterBotRoomsApi } from "./matterBotRoomsApi";
+import { matterBotErrorMessage, matterBotsApi, useMatterBotsQuery } from "./matterBotsApi";
+
+let open = false;
+const listeners = new Set<() => void>();
+function setNewRoomOpen(next: boolean) {
+  open = next;
+  for (const listener of listeners) listener();
+}
+/** Opens the New room sheet from anywhere (palette, Crew). */
+export function openMatterNewRoom() {
+  setNewRoomOpen(true);
+}
+function useNewRoomOpen() {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => open,
+    () => false,
+  );
+}
+
+/** Mounted once in the chat layout beside the New bot sheet. */
+export function MatterNewRoomHost() {
+  const enabled = useIsAddonEnabled("matter-bots");
+  const isOpen = useNewRoomOpen();
+  if (!enabled) return null;
+  return (
+    <Dialog open={isOpen} onOpenChange={setNewRoomOpen}>
+      <DialogPopup className="max-w-md" data-matter-new-room="">
+        {isOpen ? <NewRoomForm onDone={() => setNewRoomOpen(false)} /> : null}
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+function NewRoomForm({ onDone }: { onDone: () => void }) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const config = useMatterApiConfig();
+  const bots = useMatterBotsQuery(config ? "new-room" : null, () => matterBotsApi.list(config!));
+  const [title, setTitle] = useState("");
+  const [members, setMembers] = useState<string[]>([]);
+  const [limits, setLimits] = useState({
+    maxMessages: MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES,
+    maxRounds: MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
+  });
+  const [saving, setSaving] = useState(false);
+  const available = (bots.data ?? []).filter((bot) => bot.enabled);
+  const canSave =
+    !saving &&
+    config !== null &&
+    members.length >= MATTER_BOT_ROOM_MIN_MEMBERS &&
+    members.length <= MATTER_BOT_ROOM_MAX_MEMBERS;
+  const save = async () => {
+    if (!canSave || !config) return;
+    setSaving(true);
+    try {
+      const room = await matterBotRoomsApi.create(config, {
+        memberIds: members,
+        ...(title.trim() ? { title: title.trim() } : {}),
+        ...limits,
+      });
+      bumpMatterBotRooms();
+      onDone();
+      void navigate({ to: "/bots/matter/rooms/$roomId", params: { roomId: room.id } });
+    } catch (error) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not create the room`,
+        description: matterBotErrorMessage(error),
+      });
+      setSaving(false);
+    }
+  };
+  return (
+    <form
+      className="flex min-h-0 flex-col"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>
+          <T>New room</T>
+        </DialogTitle>
+        <DialogDescription>
+          <T>A group chat with two to six bots. They hear each other and hand work over.</T>
+        </DialogDescription>
+      </DialogHeader>
+      <DialogPanel>
+        <div data-mns-form="" className="flex flex-col gap-3">
+          <MemberPicker
+            bots={available}
+            loading={bots.loading}
+            value={members}
+            onChange={setMembers}
+          />
+          <div className="grid gap-1.5">
+            <Label htmlFor="matter-room-title">
+              <T>Name</T>
+            </Label>
+            <Input
+              id="matter-room-title"
+              value={title}
+              maxLength={128}
+              placeholder={
+                members.length
+                  ? available
+                      .filter((b) => members.includes(b.id))
+                      .map((b) => b.name)
+                      .join(", ")
+                  : gt`Launch crew`
+              }
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </div>
+          <LimitFields value={limits} onChange={setLimits} />
+        </div>
+      </DialogPanel>
+      <DialogFooter>
+        <DialogClose data-mns-cancel="" render={<Button type="button" variant="outline" />}>
+          <T>Cancel</T>
+        </DialogClose>
+        <Button type="submit" disabled={!canSave}>
+          {saving ? gt`Creating…` : gt`Create room`}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+function MemberPicker({
+  bots,
+  loading,
+  value,
+  onChange,
+}: {
+  bots: readonly MatterBotWithActivity[];
+  loading: boolean;
+  value: readonly string[];
+  onChange: (next: string[]) => void;
+}) {
+  const gt = useGT();
+  const full = value.length >= MATTER_BOT_ROOM_MAX_MEMBERS;
+  return (
+    <div className="grid gap-1.5" data-mns-form-stacked="">
+      <Label>
+        <T>Members</T>
+        <span className="ms-auto font-normal text-muted-foreground text-xs tabular-nums">
+          {gt`${{ count: value.length }} of 2–6`}
+        </span>
+      </Label>
+      {bots.length === 0 ? (
+        <p className="text-muted-foreground text-sm">
+          {loading ? gt`Loading bots…` : gt`Create at least two bots first.`}
+        </p>
+      ) : (
+        <ul className="mbr-pick" aria-label={gt`Members`}>
+          {bots.map((bot) => {
+            const checked = value.includes(bot.id);
+            return (
+              <li key={bot.id}>
+                <label className="mk-row" data-disabled={(!checked && full) || undefined}>
+                  <Checkbox
+                    checked={checked}
+                    disabled={!checked && full}
+                    onCheckedChange={(next) =>
+                      onChange(next ? [...value, bot.id] : value.filter((id) => id !== bot.id))
+                    }
+                  />
+                  <MatterBotAvatar avatar={bot.avatar} identity={bot.id} size={18} still />
+                  <span className="truncate">{bot.name}</span>
+                  <span className="truncate text-muted-foreground">{`@${bot.handle}`}</span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function LimitFields({
+  value,
+  onChange,
+}: {
+  value: { maxMessages: number; maxRounds: number };
+  onChange: (next: { maxMessages: number; maxRounds: number }) => void;
+}) {
+  const gt = useGT();
+  const number = (raw: string, min: number, max: number, fallback: number) => {
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
+  };
+  return (
+    <>
+      <div className="grid gap-1.5">
+        <Label htmlFor="matter-room-messages">
+          <T>Bot messages per send</T>
+        </Label>
+        <Input
+          id="matter-room-messages"
+          type="number"
+          min={1}
+          max={50}
+          className="w-20"
+          aria-description={gt`How many bot messages one message of yours can lead to before the room pauses.`}
+          value={value.maxMessages}
+          onChange={(event) =>
+            onChange({
+              ...value,
+              maxMessages: number(event.target.value, 1, 50, value.maxMessages),
+            })
+          }
+        />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="matter-room-rounds">
+          <T>Rounds per send</T>
+        </Label>
+        <Input
+          id="matter-room-rounds"
+          type="number"
+          min={1}
+          max={10}
+          className="w-20"
+          aria-description={gt`How many times bots may hand a conversation on before the room pauses.`}
+          value={value.maxRounds}
+          onChange={(event) =>
+            onChange({ ...value, maxRounds: number(event.target.value, 1, 10, value.maxRounds) })
+          }
+        />
+      </div>
+    </>
+  );
+}
+
+/** Rename, members and limits of an open room. */
+export function MatterBotRoomSettingsDialog({
+  config,
+  room,
+  bots,
+  onClose,
+  onSaved,
+}: {
+  config: MatterApiConfig;
+  room: MatterBotRoom;
+  bots: readonly MatterBotWithActivity[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const gt = useGT();
+  const [title, setTitle] = useState(room.title);
+  const [members, setMembers] = useState<string[]>([...room.memberIds]);
+  const [limits, setLimits] = useState({
+    maxMessages: room.maxMessages,
+    maxRounds: room.maxRounds,
+  });
+  const [saving, setSaving] = useState(false);
+  const canSave =
+    !saving &&
+    title.trim() !== "" &&
+    members.length >= MATTER_BOT_ROOM_MIN_MEMBERS &&
+    members.length <= MATTER_BOT_ROOM_MAX_MEMBERS;
+  const save = async () => {
+    if (!canSave) return;
+    setSaving(true);
+    try {
+      await matterBotRoomsApi.update(config, room.id, {
+        title: title.trim(),
+        memberIds: members,
+        ...limits,
+      });
+      onSaved();
+      onClose();
+    } catch (error) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not save the room`,
+        description: matterBotErrorMessage(error),
+      });
+      setSaving(false);
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(next) => (next ? null : onClose())}>
+      <DialogPopup className="max-w-md" data-matter-room-settings="">
+        <form
+          className="flex min-h-0 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              <T>Room settings</T>
+            </DialogTitle>
+          </DialogHeader>
+          <DialogPanel>
+            <div data-mns-form="" className="flex flex-col gap-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="matter-room-rename">
+                  <T>Name</T>
+                </Label>
+                <Input
+                  id="matter-room-rename"
+                  value={title}
+                  maxLength={128}
+                  onChange={(event) => setTitle(event.target.value)}
+                />
+              </div>
+              <MemberPicker
+                bots={bots.filter((b) => b.enabled || room.memberIds.includes(b.id))}
+                loading={false}
+                value={members}
+                onChange={setMembers}
+              />
+              <LimitFields value={limits} onChange={setLimits} />
+            </div>
+          </DialogPanel>
+          <DialogFooter>
+            <DialogClose data-mns-cancel="" render={<Button type="button" variant="outline" />}>
+              <T>Cancel</T>
+            </DialogClose>
+            <Button type="submit" disabled={!canSave}>
+              {saving ? gt`Saving…` : gt`Save`}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogPopup>
+    </Dialog>
+  );
+}

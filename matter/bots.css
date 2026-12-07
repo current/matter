@@ -124,3 +124,356 @@
 html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
   margin-inline-end: -9px;
 }
+
+/* ---------- Rooms: group chats with several bots ---------- */
+
+/* Stacked faces: each one rings in the page colour so overlaps read as separate faces. */
+.mbr-faces {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.mbr-face {
+  display: flex;
+  border-radius: 30%;
+  box-shadow: 0 0 0 1.5px var(--background);
+}
+
+.mbr-face + .mbr-face {
+  margin-inline-start: calc(var(--mbr-face) * -0.32);
+}
+
+/* Crew row: two faces share the 18px avatar slot, offset on the diagonal. */
+.mbr-crew-faces {
+  position: relative;
+  overflow: visible;
+}
+
+.mbr-crew-faces > * {
+  position: absolute;
+}
+
+.mbr-crew-faces[data-count="2"] > :first-child {
+  top: 0;
+  left: 0;
+}
+
+.mbr-crew-faces[data-count="2"] > :last-child {
+  right: 0;
+  bottom: 0;
+  border-radius: 30%;
+  box-shadow: 0 0 0 1.5px var(--mfs-bg, var(--background));
+}
+
+.mfs-row[data-matter-new-room-row] {
+  color: var(--mfs-muted);
+}
+
+.mfs-row[data-matter-new-room-row]:hover {
+  color: var(--mfs-fg);
+}
+
+.mfs-row[data-matter-new-room-row]:focus-visible {
+  outline: 1.5px solid var(--ring);
+  outline-offset: -1.5px;
+}
+
+/* Transcript: bots on the left with their faces, the user's messages as bubbles on the right,
+   in the chat's reading column. */
+.mbr-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.mbr-log {
+  display: flex;
+  max-width: 760px;
+  flex-direction: column;
+  margin: 0 auto;
+  padding: 28px 24px 16px;
+  list-style: none;
+}
+
+.mbr-msg {
+  display: flex;
+  gap: 10px;
+  padding-top: 14px;
+}
+
+.mbr-msg[data-grouped] {
+  padding-top: 4px;
+}
+
+.mbr-msg[data-user] {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.mbr-av {
+  display: flex;
+  width: 26px;
+  flex: none;
+  padding-top: 1px;
+}
+
+.mbr-body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mbr-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.mbr-who {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a.mbr-who:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.mbr-meta time {
+  color: var(--mk-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mbr-text {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.mbr-bubble {
+  max-width: min(80%, 560px);
+  padding: 7px 12px;
+  border-radius: 16px 16px 5px 16px;
+  background: var(--mk-fill-hover, color-mix(in srgb, var(--foreground) 8%, transparent));
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.mbr-msg[data-user][data-grouped] .mbr-bubble {
+  border-top-right-radius: 5px;
+}
+
+/* Markdown's outer block margins would double the bubble's padding. */
+.mbr-bubble > :first-child > :first-child,
+.mbr-text > :first-child > :first-child {
+  margin-top: 0;
+}
+
+.mbr-bubble > :last-child > :last-child,
+.mbr-text > :last-child > :last-child {
+  margin-bottom: 0;
+}
+
+.mbr-to {
+  color: var(--mk-muted);
+  font-size: 11.5px;
+}
+
+.mbr-dots {
+  display: inline-flex;
+  height: 20px;
+  align-items: center;
+  gap: 4px;
+}
+
+.mbr-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--mk-muted);
+  animation: mbr-dot 1.2s var(--mk-ease) infinite;
+}
+
+.mbr-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.mbr-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes mbr-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mbr-dots i {
+    animation: none;
+  }
+}
+
+.mbr-note {
+  align-self: center;
+  margin-top: 18px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--mk-fill);
+  color: var(--mk-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.mbr-note[data-tone="warning"] {
+  background: color-mix(in srgb, var(--warning, #c7782a) 12%, transparent);
+  color: color-mix(in srgb, var(--warning, #c7782a) 80%, var(--foreground));
+}
+
+.mbr-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 72px 24px 24px;
+  text-align: center;
+}
+
+.mbr-empty-title {
+  margin-top: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.mbr-empty-text {
+  max-width: 380px;
+  color: var(--mk-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Composer: the chat composer's shelf and card, without its tray. */
+.mbr-composer-wrap {
+  flex: none;
+  padding: 0 24px 18px;
+}
+
+.mbr-composer {
+  position: relative;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--mc-shelf-pad, 4px);
+  border-radius: var(--mc-radius-shelf, 17px);
+  background: var(--mc-shelf);
+  box-shadow: inset 0 0 0 1px var(--mc-shelf-line);
+}
+
+.mbr-card {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--mc-radius-card, 13px);
+  background: var(--mc-card);
+  box-shadow:
+    inset 0 0 0 1px var(--mc-card-line),
+    var(--mc-card-shadow);
+}
+
+.mbr-card textarea {
+  min-height: 28px;
+  max-height: 220px;
+  flex: 1;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--mc-text, var(--foreground));
+  field-sizing: content;
+  font-size: 14px;
+  line-height: 20px;
+  outline: none;
+  resize: none;
+}
+
+.mbr-card textarea::placeholder {
+  color: var(--mc-placeholder);
+}
+
+.mbr-send {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--mc-send-idle);
+  color: var(--mc-send-idle-ink, #fff);
+  transition: background-color 120ms var(--mk-ease);
+}
+
+.mbr-send[data-ready] {
+  background: var(--mc-send);
+  color: #fff;
+}
+
+.mbr-send[data-ready]:hover {
+  background: var(--mc-send-hover);
+}
+
+.mbr-send svg {
+  width: 16px;
+  height: 16px;
+}
+
+.mbr-send:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.mbr-mentions {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 4px;
+  z-index: 20;
+  min-width: 240px;
+  padding: 4px;
+  list-style: none;
+}
+
+.mbr-mentions .mk-row {
+  cursor: default;
+}
+
+/* New room: the member list scrolls inside the sheet once a crew is large. */
+.mbr-pick {
+  display: flex;
+  max-height: 232px;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 -8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.mbr-pick .mk-row {
+  cursor: default;
+}
+
+.mbr-pick .mk-row[data-disabled] {
+  opacity: 0.5;
+}
