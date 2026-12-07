@@ -17,6 +17,7 @@ import {
   speechSections,
   submitQuickBriefing,
   submitVoiceAssistantUtterance,
+  toggleVoiceAssistantMute,
 } from "./voiceAssistantStore";
 import { playMatterAudioCue } from "../speech/matterAudioCues";
 import type { VoicePlayback } from "./voiceModeAudio";
@@ -146,7 +147,7 @@ async function settle() {
   for (let i = 0; i < 50; i += 1) await Promise.resolve();
 }
 
-function approval(threadId: string, requestId: string) {
+function approval(threadId: string, requestId: string, detail: string | null = "Run the deploy") {
   return {
     environmentId: "env-1",
     threadId,
@@ -154,7 +155,7 @@ function approval(threadId: string, requestId: string) {
     requestId,
     requestKind: "command" as const,
     title: "Bash",
-    detail: null,
+    detail,
     reason: null,
   };
 }
@@ -537,6 +538,130 @@ describe("voice thread relay (a bot's Talk)", () => {
     mic!.onSpeechStart();
     await submitVoiceAssistantUtterance("approve it", { modeOverride: "voice-mode" });
     expect(executeClientAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes only approve or deny as the answer, not a yes said to someone in the room", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const executeClientAction = vi.fn();
+    connect({
+      spoken,
+      executeClientAction,
+      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
+    expect(getVoiceAssistantState().approvalBriefing?.stage).toBe("ready");
+    for (const stray of ["yeah", "yes", "no", "nope", "go ahead", "allow", "always allow"]) {
+      await submitVoiceAssistantUtterance(stray, { modeOverride: "voice-mode" });
+      expect(executeClientAction).not.toHaveBeenCalled();
+      expect(spoken.at(-1)?.text).toBe("Say approve or deny, or answer it in the chat.");
+    }
+    await submitVoiceAssistantUtterance("Deny it.", { modeOverride: "voice-mode" });
+    expect(executeClientAction).toHaveBeenCalledWith(
+      expect.objectContaining({ requestId: "req-bot", decision: "decline" }),
+    );
+  });
+
+  it("leaves a request to its card when the briefing read none of its details", async () => {
+    const executeClientAction = vi.fn();
+    const workspace = context({
+      pendingApprovals: [approval("bot-thread", "req-bot", "rm -rf build")],
+    });
+    // The request was known before its details had arrived, so the briefing names no command.
+    for (const detail of [null, "command"]) {
+      const spoken: VoiceSpeakRequest[] = [];
+      connect({ spoken, executeClientAction, workspace });
+      cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+      openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+      submitQuickBriefing(
+        { ...approvalBriefing, detail },
+        { environmentId: "env-1", threadId: "bot-thread", requestId: "req-bot" },
+      );
+      await settle();
+      if (detail === null) {
+        expect(spoken.at(-1)?.text).toBe("Rex needs approval. Approve or decline it in the chat.");
+      }
+      expect(getVoiceAssistantState().approvalBriefing).toBeNull();
+      await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+      expect(executeClientAction).not.toHaveBeenCalled();
+      setVoiceModeOpen(false);
+    }
+  });
+
+  it("drops words still being transcribed when you mute", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const executeClientAction = vi.fn();
+    let transcribed: (text: string) => void = () => {};
+    let mic: { onSpeechStart: () => void; onUtterance: (pcm: Float32Array, rate: 16000) => void };
+    registerHostBridge({
+      getWorkspaceContext: () => context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
+      executeClientAction,
+      transcribePcm: () =>
+        new Promise<string>((resolve) => {
+          transcribed = resolve;
+        }),
+      getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
+      fetchImpl: vi.fn() as unknown as typeof fetch,
+      canTranscribe: () => true,
+      createTtsPlayer: () => ({
+        speak: async (request) => {
+          spoken.push(request);
+          return "ended";
+        },
+        stop: vi.fn(),
+        isSpeaking: () => false,
+      }),
+      createVadCapture: (options) => {
+        mic = options;
+        let active = false;
+        return {
+          start: async () => {
+            active = true;
+          },
+          stop: () => {
+            active = false;
+          },
+          setMuted: vi.fn(),
+          setSpeakingDuck: vi.fn(),
+          isActive: () => active,
+        };
+      },
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1_000);
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
+    expect(getVoiceAssistantState().approvalBriefing?.stage).toBe("ready");
+    clock.mockReturnValue(5_000);
+    // "Approve" is said, and Mute is clicked before its text comes back.
+    mic!.onSpeechStart();
+    mic!.onUtterance(new Float32Array(16000).fill(0.3, 3200), 16000);
+    toggleVoiceAssistantMute();
+    transcribed("approve");
+    await settle();
+    expect(executeClientAction).not.toHaveBeenCalled();
+    // Unmuting before the text is back doesn't let those words through either.
+    toggleVoiceAssistantMute();
+    mic!.onSpeechStart();
+    mic!.onUtterance(new Float32Array(16000).fill(0.3, 3200), 16000);
+    toggleVoiceAssistantMute();
+    toggleVoiceAssistantMute();
+    transcribed("approve");
+    await settle();
+    expect(executeClientAction).not.toHaveBeenCalled();
+    clock.mockRestore();
   });
 
   it("reads out a request that arrived while it was telling you to use the chat", async () => {

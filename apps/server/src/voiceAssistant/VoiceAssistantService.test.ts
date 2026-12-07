@@ -1034,6 +1034,29 @@ describe("VoiceAssistantService", () => {
           assert.notInclude(briefing.spokenText, "say approve");
         }
 
+        // Nor one with no details to read: "approve" would approve what was never heard.
+        const bare = yield* VoiceAssistantService.VoiceAssistantService.pipe(
+          Effect.flatMap((service) =>
+            Effect.forEach([null, "  "], (detail) =>
+              service.generateBriefing({
+                kind: "approval",
+                threadTitle: "Rex",
+                projectTitle: null,
+                detail,
+                latestAssistantMessage: null,
+                talk: true,
+              }),
+            ),
+          ),
+          Effect.provide(harness.layer),
+        );
+        for (const briefing of bare) {
+          assert.strictEqual(briefing.partial, true);
+          assert.include(briefing.spokenText, "The details are on its card");
+          assert.notInclude(briefing.spokenText, "say approve");
+          assert.notInclude(briefing.spokenText, "run a command");
+        }
+
         const completion = yield* VoiceAssistantService.VoiceAssistantService.pipe(
           Effect.flatMap((service) =>
             service.generateBriefing({

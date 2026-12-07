@@ -197,6 +197,13 @@ const ACCEPT_SESSION_PHRASES = new Set([
   "approve for this session",
 ]);
 
+/**
+ * In a bot's Talk only the words it asks for decide a request: "yeah" or "no" said to someone in
+ * the room must not, and nothing said there grants more than this one request.
+ */
+const TALK_APPROVE_PHRASES = new Set(["approve", "approve it", "approve that", "approve once"]);
+const TALK_DENY_PHRASES = new Set(["deny", "deny it", "deny that", "decline", "decline it"]);
+
 const DECLINE_PHRASES = new Set([
   "deny",
   "deny it",
@@ -232,6 +239,7 @@ function normalizeCommandPhrase(raw: string): string {
 export function tryFastPathIntent(
   utterance: string,
   context: Pick<VoiceWorkspaceContext, "pendingApprovals">,
+  options: { readonly talk?: boolean } = {},
 ): FastPathIntent | null {
   const normalized = normalizeCommandPhrase(utterance);
   if (!normalized) return null;
@@ -257,7 +265,15 @@ export function tryFastPathIntent(
     let decision: "accept" | "acceptAlways" | "acceptForSession" | "decline" | null = null;
     let spokenReply = "";
 
-    if (ACCEPT_SESSION_PHRASES.has(normalized)) {
+    if (options.talk) {
+      if (TALK_APPROVE_PHRASES.has(normalized)) {
+        decision = "accept";
+        spokenReply = "Approved.";
+      } else if (TALK_DENY_PHRASES.has(normalized)) {
+        decision = "decline";
+        spokenReply = "Denied.";
+      }
+    } else if (ACCEPT_SESSION_PHRASES.has(normalized)) {
       decision = "acceptForSession";
       spokenReply = "Approved for this session.";
     } else if (ACCEPT_ALWAYS_PHRASES.has(normalized)) {
@@ -390,10 +406,12 @@ function fallbackBriefingResponse(req: VoiceBriefingRequest): VoiceBriefingRespo
       const detailSuffix = req.detail ? ` to run ${req.detail}` : "";
       // The voice cuts long text and leaves addresses and code marks out, so what it would say is
       // not the whole request: that one is answered on its card.
+      // One with no details to read is no better: "approve" would approve the unheard.
       if (
         req.talk &&
-        req.detail &&
-        (req.detail.length > 120 || /https?:\/\/|[`*_~#>[\]\n]/.test(req.detail))
+        (!req.detail?.trim() ||
+          req.detail.length > 120 ||
+          /https?:\/\/|[`*_~#>[\]\n]/.test(req.detail))
       ) {
         return {
           spokenText: m(
@@ -1288,13 +1306,23 @@ async function awaitReply(reply: VoiceChunkPlayer): Promise<void> {
   }
 }
 
-/** False once the request was answered on its card while its briefing was still being read. */
-function approvalStillPending(target: VoiceBriefingTarget): boolean {
-  return (hostBridge?.getWorkspaceContext().pendingApprovals ?? []).some(
-    (approval) =>
-      approval.environmentId === target.environmentId &&
-      approval.threadId === target.threadId &&
-      approval.requestId === target.requestId,
+/**
+ * True when `read` is what this request asks for, as its card shows it, and the request still
+ * waits. False once it was answered on its card during the briefing, and for a briefing made
+ * before the request's details had arrived: that one named no command, so it can't be approved.
+ */
+function approvalReadOut(target: VoiceBriefingTarget, read: string | null | undefined): boolean {
+  const words = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
+  const said = words(read);
+  return (
+    said !== "" &&
+    (hostBridge?.getWorkspaceContext().pendingApprovals ?? []).some(
+      (approval) =>
+        approval.environmentId === target.environmentId &&
+        approval.threadId === target.threadId &&
+        approval.requestId === target.requestId &&
+        words(approval.detail) === said,
+    )
   );
 }
 
@@ -1394,7 +1422,7 @@ async function drainBriefingQueue(): Promise<void> {
       heard &&
       approval &&
       !briefingResponse.partial &&
-      (!talk || approvalStillPending(approval))
+      (!talk || approvalReadOut(approval, request.detail))
     ) {
       // The cue marks the handover: from here "approve" or "deny" is heard as the answer.
       if (talk) playMatterAudioCue("voice-mode-open");
@@ -1842,6 +1870,9 @@ export function bargeInVoiceAssistant(): void {
   });
 }
 
+/** Counts each Mute: words heard before one are dropped, however late their text comes back. */
+let muteCount = 0;
+
 export function toggleVoiceAssistantMute(): void {
   const native = sessionNative();
   if (state.muted) {
@@ -1858,6 +1889,7 @@ export function toggleVoiceAssistantMute(): void {
     return;
   }
   // Mute wins over Paused, and the words still being heard go with it.
+  muteCount += 1;
   if (native) sendNativeStop();
   vadCapture?.setMuted(true);
   userSpeaking = false;
@@ -2163,10 +2195,16 @@ async function handleCapturedUtterance(pcm16k: Float32Array, sampleRate: 16000):
 
   emit({ phase: "transcribing", statusLabel: m(msg("Transcribing...")), error: null });
   const session = handsFreeSession;
+  const mutes = muteCount;
   try {
     const transcript = (await hostBridge.transcribePcm(pcm16k, sampleRate)).trim();
     // Words heard before End never reach the next session, even one in another bot's chat.
     if (!state.handsFreeActive || session !== handsFreeSession) return;
+    // Nor do words cut off by Mute: said before it, they must not answer an approval after it.
+    if (mutes !== muteCount || state.muted) {
+      emit({ phase: idlePhaseForMode(), statusLabel: null });
+      return;
+    }
     if (!transcript) {
       emit({ phase: "listening", statusLabel: null });
       void drainBriefingQueue();
@@ -2194,11 +2232,12 @@ async function handleUtteranceDuringReply(pcm16k: Float32Array, sampleRate: 1600
   }
   let transcript = "";
   const session = handsFreeSession;
+  const mutes = muteCount;
   try {
     transcript = (await hostBridge.transcribePcm(pcm16k, sampleRate)).trim();
   } catch {}
   if (!state.handsFreeActive || session !== handsFreeSession) return;
-  if (!/[\p{L}\p{N}]/u.test(transcript)) {
+  if (mutes !== muteCount || state.muted || !/[\p{L}\p{N}]/u.test(transcript)) {
     releaseReplyHold();
     return;
   }
@@ -2252,7 +2291,7 @@ export async function submitVoiceAssistantUtterance(
   const fastPath =
     effectiveMode === "dictation" && !state.handsFreeActive
       ? null
-      : tryFastPathIntent(utterance, fastPathContext);
+      : tryFastPathIntent(utterance, fastPathContext, { talk: relay !== null });
 
   if (fastPath) {
     if (fastPath.kind === "pause-hands-free") {

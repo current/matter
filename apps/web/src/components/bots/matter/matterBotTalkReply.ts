@@ -32,6 +32,12 @@ type TalkShell = Pick<
   "latestRun" | "runtime" | "hasPendingApprovals" | "hasPendingUserInput"
 >;
 
+/**
+ * The chat's own record of its runs. It arrives in order with the chat's items, after them, so a
+ * run it shows as ended has nothing more on its way; the shell can report the end well before.
+ */
+export type BotTalkRuns = ReadonlyArray<{ readonly id: string; readonly status: string }>;
+
 const ENDED = new Set(["completed", "interrupted", "failed", "cancelled", "rolled_back"]);
 /** How long Talk waits on a working bot; time it spends waiting on you doesn't count. */
 const BOT_TALK_WAIT_MS = 5 * 60_000;
@@ -97,8 +103,9 @@ export function botTalkReply(
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   shell: TalkShell | null,
   baseline: BotTalkBaseline,
+  runs: BotTalkRuns | null,
 ): string | null | undefined {
-  const answer = botTalkAnswer(items, shell, baseline);
+  const answer = botTalkAnswer(items, shell, baseline, runs);
   if (answer === undefined) return undefined;
   return answer.kind === "none" ? null : answer.text;
 }
@@ -108,12 +115,15 @@ function botTalkAnswer(
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   shell: TalkShell | null,
   baseline: BotTalkBaseline,
+  runs: BotTalkRuns | null,
 ): TalkAnswer | undefined {
   if (shell === null) return undefined;
   // Answered on the chat's card or by voice, the run goes on: keep waiting for its answer.
   if (shell.hasPendingApprovals || shell.hasPendingUserInput) return undefined;
   const run = shell.latestRun;
   const activeRunId = shell.runtime?.activeRunId ?? null;
+  const complete = (runId: string) =>
+    runs?.some((entry) => entry.id === runId && ENDED.has(entry.status)) ?? false;
   // Another message can land between the snapshot and the send, so the send's own id decides.
   const sent = items.find(
     (entry) =>
@@ -134,7 +144,7 @@ function botTalkAnswer(
     // Not the latest run any more, it ended once it wrote something; before that it is queued.
     const finished = run?.runId === ownRun ? ENDED.has(run.status) : own.length > 0;
     if (!finished) return undefined;
-    return spokenAnswer(own, run?.runId === ownRun && run.status !== "completed");
+    return spokenAnswer(own, run?.runId === ownRun && run.status !== "completed", complete(ownRun));
   }
   const ended =
     activeRunId === null &&
@@ -145,6 +155,7 @@ function botTalkAnswer(
   return spokenAnswer(
     items.filter((entry) => entry.position > sent.position),
     run.status !== "completed",
+    complete(run.runId),
   );
 }
 
@@ -153,8 +164,11 @@ type TalkAnswer =
   | { readonly kind: "final"; readonly text: string }
   /** The last words of a finished run whose model marks none as final, with no work after them. */
   | { readonly kind: "unmarked"; readonly text: string }
-  /** No answer in the chat (yet); `stopped` when the run failed or was interrupted. */
-  | { readonly kind: "none"; readonly stopped: boolean };
+  /**
+   * No answer in the chat (yet); `stopped` when the run failed or was interrupted, `arriving`
+   * while a message of the run is still being written into the chat.
+   */
+  | { readonly kind: "none"; readonly stopped: boolean; readonly arriving?: true };
 
 /** What can follow a run's answer in the chat without making that text a progress note. */
 const AFTER_ANSWER = new Set([
@@ -168,12 +182,15 @@ const AFTER_ANSWER = new Set([
 
 /**
  * The answer among an ended run's items. Text marked as commentary, text the run went on working
- * after, and the last words of a run that stopped are progress notes: never the answer.
+ * after, and the last words of a run that stopped are progress notes: never the answer. Unmarked
+ * last words count only once the chat holds the whole run (`complete`): until then the work that
+ * would make them a progress note may still be on its way.
  */
 function spokenAnswer(
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   stopped: boolean,
-): TalkAnswer | undefined {
+  complete: boolean,
+): TalkAnswer {
   const spoken = (entry: OrchestrationV2ProjectedTurnItem) =>
     entry.item.type === "assistant_message" &&
     entry.item.text.trim() !== "" &&
@@ -181,7 +198,7 @@ function spokenAnswer(
       ? entry.item
       : null;
   if (items.some((entry) => entry.item.type === "assistant_message" && entry.item.streaming)) {
-    return undefined;
+    return { kind: "none", stopped, arriving: true };
   }
   const final = items.findLast((entry) => spoken(entry)?.phase === "final_answer");
   if (final) return { kind: "final", text: spoken(final)!.text.trim() };
@@ -191,6 +208,7 @@ function spokenAnswer(
     last !== null &&
     last.phase == null &&
     !stopped &&
+    complete &&
     items.slice(lastIndex + 1).every((entry) => AFTER_ANSWER.has(entry.item.type))
   ) {
     return { kind: "unmarked", text: last.text.trim() };
@@ -210,6 +228,7 @@ export interface BotTalkChat {
   readonly read: () => {
     readonly items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
     readonly shell: TalkShell | null;
+    readonly runs: BotTalkRuns | null;
   };
   readonly subscribe: (onChange: () => void) => () => void;
 }
@@ -238,19 +257,21 @@ export function waitForBotTalkReply(
 ): Promise<VoiceRelayOutcome | null> {
   const itemsAtom = environmentThreadDetails.visibleTurnItemsAtom(ref);
   const shellAtom = environmentThreadShells.threadShellAtom(ref);
+  const structureAtom = environmentThreadDetails.quietThreadAtom(ref);
   return followBotTalkReply(
     {
       read: () => ({
         items: appAtomRegistry.get(itemsAtom),
         shell: appAtomRegistry.get(shellAtom),
+        runs: appAtomRegistry.get(structureAtom)?.projection.runs ?? null,
       }),
       subscribe: (onChange) => {
-        const offItems = appAtomRegistry.subscribe(itemsAtom, onChange);
-        const offShell = appAtomRegistry.subscribe(shellAtom, onChange);
-        return () => {
-          offItems();
-          offShell();
-        };
+        const offs = [
+          appAtomRegistry.subscribe(itemsAtom, onChange),
+          appAtomRegistry.subscribe(shellAtom, onChange),
+          appAtomRegistry.subscribe(structureAtom, onChange),
+        ];
+        return () => offs.forEach((off) => off());
       },
     },
     baseline,
@@ -307,8 +328,8 @@ export function followBotTalkReply(
       });
     };
     const answerNow = () => {
-      const { items, shell } = chat.read();
-      return { shell, answer: botTalkAnswer(items, shell, baseline) };
+      const { items, shell, runs } = chat.read();
+      return { shell, answer: botTalkAnswer(items, shell, baseline, runs) };
     };
     const check = () => {
       if (done) return;
@@ -344,6 +365,8 @@ export function followBotTalkReply(
       // Ended, and its answer isn't in the chat: it may still be on its way.
       unmarked = stop(unmarked);
       timer = stop(timer);
+      // Words still being written put the bound off: it counts from the last of them.
+      if (answer.arriving) late = stop(late);
       late ??= setTimeout(
         () => finish({ kind: "missing", stopped: answer.stopped }),
         answer.stopped ? waits.stopped : waits.late,

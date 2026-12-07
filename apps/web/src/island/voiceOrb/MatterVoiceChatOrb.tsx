@@ -269,7 +269,7 @@ function VoiceChatOrb(props: {
             <VoiceExceptionLine
               exception={exception}
               singleLine
-              onAction={() => exception.action && runAction(exception.action.id)}
+              onAction={() => exception.action && runAction(exception.action.id, root)}
               className={cn(
                 "pointer-events-auto min-h-7 max-w-[min(30rem,calc(100%-2rem))] rounded-full border border-border bg-popover py-0.5 ps-3 shadow-sm",
                 exception.action ? "pe-0.5" : "pe-3",

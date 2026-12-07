@@ -1145,7 +1145,17 @@ function buildDeterministicBriefing(req: VoiceBriefingRequest): VoiceBriefingRes
   const count = req.count ?? 1;
 
   if (req.kind === "approval") {
-    const detail = sanitizeSpeechText(req.detail ?? "", 120) || "run a command";
+    const said = sanitizeSpeechText(req.detail ?? "", 120);
+    if (req.talk && !said) {
+      // Nothing to read out: "approve" would approve what was never heard, so the card answers.
+      return {
+        spokenText: `Heads up: ${threadName} needs your approval. The details are on its card. Approve or decline it in the chat.`,
+        shortLabel: `Approval · ${threadName}`,
+        expectFollowUp: false,
+        partial: true,
+      };
+    }
+    const detail = said || "run a command";
     if (req.talk && speechLeftOut(req.detail ?? "", detail)) {
       // What was cut can change what is being approved, so this one is answered on its card.
       return {

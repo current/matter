@@ -70,18 +70,19 @@ export function showRequestCard<Card>(
   return stop;
 }
 
-const pageChat: RequestCardChat<HTMLElement> = {
+/** The chat in `root`: a chat left open under this page stays mounted, and its cards are not it. */
+const chatIn = (root: ParentNode): RequestCardChat<HTMLElement> => ({
   // Only a request still waiting counts: an answered one further up the chat is history.
   findCard: () =>
-    [...document.querySelectorAll<HTMLElement>("[data-pending-approval]")].at(-1) ??
-    document.querySelector<HTMLElement>("[data-matter-questions]"),
+    [...root.querySelectorAll<HTMLElement>("[data-pending-approval]")].at(-1) ??
+    root.querySelector<HTMLElement>("[data-matter-questions]"),
   onScreen: (card) => {
     const rect = card.getBoundingClientRect();
     const view = card.closest(".messages-timeline-scroll")?.getBoundingClientRect();
     return rect.bottom > (view?.top ?? 0) && rect.top < (view?.bottom ?? window.innerHeight);
   },
   scrollToEnd: () => {
-    const button = document.querySelector<HTMLElement>("[data-scroll-to-end]");
+    const button = root.querySelector<HTMLElement>("[data-scroll-to-end]");
     button?.click();
     return button !== null;
   },
@@ -112,13 +113,16 @@ const pageChat: RequestCardChat<HTMLElement> = {
       document.removeEventListener("scroll", onChange, { capture: true });
     };
   },
-};
+});
 
 let cancelPending: (() => void) | null = null;
 
-/** The card in the chat on screen that waits on you: its approval row, else its questions. */
-export function showPendingRequestCard(): void {
+/**
+ * Shows the card that waits on you in the chat `orb` stands in: its approval row, else its
+ * questions.
+ */
+export function showPendingRequestCard(orb: Element | null): void {
   // A second Show replaces the wait of the first.
   cancelPending?.();
-  cancelPending = showRequestCard(pageChat);
+  cancelPending = showRequestCard(chatIn(orb?.closest("[data-chat-canvas]") ?? document));
 }
