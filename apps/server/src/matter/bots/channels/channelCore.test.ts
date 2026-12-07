@@ -100,10 +100,9 @@ const baseHarness = Effect.fn("channelHarness")(function* <A, E>(
 });
 
 const testLayer = Layer.mergeAll(
-  NodeFileSystem.layer,
   Sqlite.layerMemory,
   Config.layerTest(process.cwd(), { prefix: "matter-channels-test-" }),
-).pipe(Layer.provide(NodeServices.layer));
+).pipe(Layer.provideMerge(NodeFileSystem.layer), Layer.provide(NodeServices.layer));
 
 it.live(
   "Telegram validates tokens, refuses strangers once, dedups and replies to the source chat",
