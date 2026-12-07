@@ -177,6 +177,8 @@ export function BotComputerSheet() {
           }}
           onHttpError={() => setLost(true)}
           onError={() => setLost(true)}
+          onContentProcessDidTerminate={() => setLost(true)}
+          onRenderProcessGone={() => setLost(true)}
           scrollEnabled={false}
         />
       ) : !view.error && !lost ? (

@@ -9,6 +9,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { it } from "@effect/vitest";
 import {
   type BrowserRecordingFrameRate,
+  type MatterBot,
   EnvironmentId,
   PreviewTabId,
   ProviderInstanceId,
@@ -39,6 +40,7 @@ import { beforeEach, expect, vi } from "vite-plus/test";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Broker from "../mcp/PreviewAutomationBroker.ts";
+import { BotComputer } from "../matter/bots/computer/BotComputer.ts";
 import * as DesktopChannel from "./DesktopBrowserChannel.ts";
 import * as Manager from "./Manager.ts";
 import * as PreviewAgentActivity from "./PreviewAgentActivity.ts";
@@ -2345,6 +2347,62 @@ it.effect("closing a tab with an unsaved-changes guard still closes it", () =>
     }),
   ).pipe(Effect.provide(layer)),
 );
+
+it.effect("a bot computer keeps its native popups and owns the lifetime of its tabs", () => {
+  const context = makeContext();
+  const page = Object.assign(context.page, { bringToFront: vi.fn(async () => {}) });
+  const native = Object.assign(context, { pages: () => [page] });
+  const bot: MatterBot = {
+    id: "166f397d-94bb-4251-bf81-c322fba5141a",
+    name: "Scout",
+    handle: "scout",
+    mainThreadId: scope.thread.threadId,
+    projectId: null,
+    archivedAt: null,
+    createdBy: "user",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    rolePrompt: "Read updates",
+    enabled: true,
+    avatar: { kind: "mascot", shape: 2, color: "cyan" },
+    model: "test",
+    options: [],
+    providerInstanceId: ProviderInstanceId.make("test"),
+    usageCap: null,
+    grants: { browser: true, delegate: false, createBots: false, messageBots: false },
+  };
+  const computers = Layer.mock(BotComputer)({
+    forThread: () => Effect.succeed(bot),
+    allowed: () => Effect.succeed(bot),
+    run: (_bot, action) => action,
+    desktop: () =>
+      Effect.succeed({
+        context: native as unknown as BrowserContext,
+        close: async () => {},
+        control: "control",
+        watch: "watch",
+      }),
+  });
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const manager = yield* Manager.PreviewManager;
+      const now = vi.spyOn(Date, "now").mockReturnValue(1);
+      yield* Effect.addFinalizer(() => Effect.sync(() => now.mockRestore()));
+      const { tabId } = yield* ready;
+      const popup = makeContext();
+      expect(page.emit("popup", popup.page)).toBe(false);
+      expect(popup.page.isClosed()).toBe(false);
+      now.mockReturnValue(31 * 60_000);
+      yield* TestClock.adjust("1 minute");
+      expect(page.isClosed()).toBe(false);
+      const { sessions } = yield* manager.list({ threadId: scope.thread.threadId });
+      expect(sessions.map((session) => session.tabId)).toEqual([tabId]);
+    }),
+  ).pipe(
+    Effect.provide(
+      ServerBrowser.layer.pipe(Layer.provideMerge(Layer.merge(dependencies, computers))),
+    ),
+  );
+});
 
 it.effect("a tab whose renderer crashes stays open instead of vanishing", () =>
   Effect.scoped(

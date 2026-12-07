@@ -85,7 +85,7 @@ describe("openNextAttentionThread", () => {
   it("cycles between waiting computers and chats, including from the last computer", () => {
     const state = model([asking], null);
     const open = vi.fn();
-    const computers = { ids: ["scout", "hatch"], activePath: "/home", open };
+    const computers = { ids: ["scout", "hatch"], activePath: "/home", computerTab: true, open };
     openNextAttentionThread(state, "updated", computers);
     expect(open).toHaveBeenLastCalledWith("scout");
     openNextAttentionThread(state, "updated", { ...computers, activePath: "/bots/matter/scout" });
@@ -94,6 +94,13 @@ describe("openNextAttentionThread", () => {
     expect(state.openThread).toHaveBeenCalledWith(asking);
     openNextAttentionThread({ ...state, activeThreadKey: asking.key }, "updated", computers);
     expect(open).toHaveBeenLastCalledWith("scout");
+  });
+
+  it("opens a waiting computer from the same bot's chat", () => {
+    const open = vi.fn();
+    const location = { ids: ["scout"], activePath: "/bots/matter/scout", computerTab: false, open };
+    openNextAttentionThread(model([], null), "updated", location);
+    expect(open).toHaveBeenCalledWith("scout");
   });
 
   it("says so when nothing waits", () => {
