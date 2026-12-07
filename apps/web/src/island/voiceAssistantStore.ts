@@ -929,7 +929,7 @@ async function speakText(text: string, voice: string | null = null): Promise<voi
   if (voiceSettings.ttsProvider === "off") return;
 
   const player = ensureTtsPlayer();
-  spokenAloud = trimmed;
+  startSpeakingAloud(trimmed);
   emit({ phase: "speaking", speaking: true });
   vadCapture?.setSpeakingDuck(true);
   try {
@@ -1142,6 +1142,13 @@ export function confirmsSpokenInterruption(text: string, speaking = ""): boolean
 let spokenAloud = "";
 /** When that speech stopped (epoch ms): Flux can finish an echo's text only after it. */
 let spokenAloudEndedAt = 0;
+/** How long the words of speech that ended still count as its echo, as the next speech starts. */
+const ECHO_CARRY_MS = 3_000;
+
+/** The text about to be said aloud, after what was said just before, whose echo may trail. */
+function startSpeakingAloud(text: string): void {
+  spokenAloud = Date.now() - spokenAloudEndedAt < ECHO_CARRY_MS ? `${spokenAloud} ${text}` : text;
+}
 
 const SUSTAINED_SPEECH_MS = 420;
 const MAX_SPEECH_GAP_MS = 140;
@@ -1356,7 +1363,7 @@ async function readTurnStream(
             },
           });
           activeReply = reply;
-          spokenAloud = "";
+          startSpeakingAloud("");
           vadCapture?.setSpeakingDuck(true);
           emit({ phase: "speaking", speaking: true, statusLabel: null });
         }

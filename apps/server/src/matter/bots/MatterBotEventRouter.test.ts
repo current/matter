@@ -2,6 +2,7 @@ import * as Database from "./MatterBotDatabase.ts";
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
+  MATTER_BOT_UPKEEP_PROMPT,
   OrchestrationV2DomainEventJson,
   type OrchestrationV2StoredEvent,
   type MatterBot,
@@ -173,10 +174,15 @@ it.effect(
         sql`INSERT INTO orchestration_v2_projection_nodes
           (node_id, thread_id, run_id, root_node_id, kind, status, payload_json)
           VALUES (${id}, ${threadId}, ${runId}, ${id}, 'tool', 'waiting', '{}')`;
-      const said = (id: string, runId: string, messageId: string) =>
+      const said = (
+        id: string,
+        runId: string,
+        messageId: string,
+        text = MATTER_BOT_UPKEEP_PROMPT,
+      ) =>
         sql`INSERT INTO orchestration_v2_projection_turn_items
           (turn_item_id, thread_id, run_id, ordinal, type, status, updated_at, payload_json)
-          VALUES (${id}, 'matter-bot-scout', ${runId}, ${id.length}, 'user_message', 'completed', ${stamp}, ${JSON.stringify({ messageId })})`;
+          VALUES (${id}, 'matter-bot-scout', ${runId}, ${id.length}, 'user_message', 'completed', ${stamp}, ${JSON.stringify({ messageId, text })})`;
       // Upkeep's own run, with only its own message in it.
       yield* run("run:upkeep", "matter-bot-scout", "matter-bot:scout:upkeep:run:5");
       yield* node("node:upkeep", "run:upkeep");
@@ -185,7 +191,11 @@ it.effect(
       yield* run("run:steered", "matter-bot-scout", "matter-bot:scout:upkeep:run:10");
       yield* node("node:steered", "run:steered");
       yield* said("item:steered", "run:steered", "matter-bot:scout:upkeep:run:10");
-      yield* said("item:steer", "run:steered", "matter-bot:scout:typed");
+      yield* said("item:steer", "run:steered", "matter-bot:scout:typed", "and check the build");
+      // Upkeep's message, edited into other work while it queued: same id, the user's words.
+      yield* run("run:edited-1", "matter-bot-scout", "matter-bot:scout:upkeep:run:20");
+      yield* node("node:edited", "run:edited-1");
+      yield* said("item:edited", "run:edited-1", "matter-bot:scout:upkeep:run:20", "Deploy it.");
       // A turn the user asked for, and a chat that is not the bot's own carrying upkeep's name.
       yield* run("run:asked", "matter-bot-scout", "matter-bot:scout:typed-2");
       yield* node("node:asked", "run:asked");
@@ -196,6 +206,7 @@ it.effect(
         asks(22, "request:upkeep-mail", "node:upkeep", "mcp-elicitation"),
         asks(23, "request:upkeep-question", "node:upkeep", "user_input"),
         asks(24, "request:steered", "node:steered"),
+        asks(27, "request:edited", "node:edited"),
         asks(25, "request:asked", "node:asked"),
         asks(26, "request:elsewhere", "node:elsewhere", "command", "thread:other"),
       ];
@@ -241,8 +252,8 @@ it.effect(
         Layer.mock(Addons.AddonConfigService)({ manifests: [] }),
       );
       yield* yield* Router.make.pipe(Effect.provide(deps));
-      // Only ever a decline, and only of upkeep's own approvals: its question, the steered
-      // run's request, the user's turn and the other chat are left as they are.
+      // Only ever a decline, and only of upkeep's own approvals: its question, the steered or
+      // edited run's request, the user's turn and the other chat are left as they are.
       expect(dispatched).toEqual(
         ["request:upkeep", "request:upkeep-mail"].map((requestId) => ({
           type: "runtime-request.respond",

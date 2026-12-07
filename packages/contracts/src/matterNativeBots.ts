@@ -10,6 +10,13 @@ import { ScopedThreadRef } from "./environment.ts";
 import { ProviderOptionSelections } from "./model.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
+/**
+ * What the bot's host sends for memory upkeep. A run is upkeep's only while its message still
+ * says exactly this, under upkeep's message id: its host declines what such a run asks approval for.
+ */
+export const MATTER_BOT_UPKEEP_PROMPT =
+  "Update MEMORY.md and topics from today's journal. Keep facts concise and preserve their sources.";
+
 export const MatterBotAvatar = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("mascot"),

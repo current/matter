@@ -1,4 +1,10 @@
-import { CommandId, RunId, ThreadId, type OrchestrationV2StoredEvent } from "@t3tools/contracts";
+import {
+  CommandId,
+  MATTER_BOT_UPKEEP_PROMPT,
+  RunId,
+  ThreadId,
+  type OrchestrationV2StoredEvent,
+} from "@t3tools/contracts";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -61,12 +67,7 @@ export const make = Effect.gen(function* () {
           ? memoryUpkeepEvery
           : 5;
       if (((count?.n ?? 0) + 1) % interval === 0)
-        yield* bots.message(
-          bot.id,
-          "Update MEMORY.md and topics from today's journal. Keep facts concise and preserve their sources.",
-          "upkeep",
-          `upkeep:${run.id}`,
-        );
+        yield* bots.message(bot.id, MATTER_BOT_UPKEEP_PROMPT, "upkeep", `upkeep:${run.id}`);
     }
     // A crash before advancing the cursor replays this receipt without repeating delivery.
     yield* sql`INSERT INTO matter_bot_finished_runs(bot_id,run_id,upkeep) VALUES (${bot.id},${run.id},${upkeep ? 1 : 0})`;
@@ -145,12 +146,19 @@ export const make = Effect.gen(function* () {
       !raised.message_id.startsWith(`matter-bot:${bot.id}:upkeep:`)
     )
       return;
-    const steered = yield* sql`
-      SELECT 1 FROM orchestration_v2_projection_turn_items
-      WHERE run_id = ${raised.run_id} AND type = 'user_message'
-        AND json_extract(payload_json, '$.messageId') <> ${raised.message_id}
-      LIMIT 1`;
-    if (steered.length > 0) return;
+    // Upkeep's words, unedited, and no one else's steered in: a queued message can be edited
+    // into other work under the same id.
+    const messages = yield* sql<{ message_id: string; text: string | null }>`
+      SELECT json_extract(payload_json, '$.messageId') AS message_id,
+        json_extract(payload_json, '$.text') AS text
+      FROM orchestration_v2_projection_turn_items
+      WHERE run_id = ${raised.run_id} AND type = 'user_message'`;
+    if (
+      messages.length !== 1 ||
+      messages[0]?.message_id !== raised.message_id ||
+      messages[0]?.text !== MATTER_BOT_UPKEEP_PROMPT
+    )
+      return;
     const feedback =
       request.responseCapability.type === "live" && request.responseCapability.supportsFeedback
         ? { feedback: UPKEEP_DECLINED }
