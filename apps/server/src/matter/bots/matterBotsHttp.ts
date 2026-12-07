@@ -5,6 +5,9 @@ import {
   MatterBotUpdateRequest,
   MatterBotMessageRequest,
   MatterBotMemoryWriteRequest,
+  MatterBotRoomCreateRequest,
+  MatterBotRoomSendRequest,
+  MatterBotRoomUpdateRequest,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -24,9 +27,11 @@ import * as Store from "./MatterBotStore.ts";
 
 const body = <A, I>(schema: Schema.Codec<A, I>) => readJson(Schema.decodeUnknownEffect(schema));
 const base = "/api/mattr/native-bots";
+const roomsBase = "/api/mattr/native-bot-rooms";
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const bots = yield* Service.MatterBotService;
+    const rooms = yield* bots.rooms;
     const store = yield* Store.MatterBotStore;
     const tasks = yield* Scheduled.ScheduledTaskService;
     const route = <R>(
@@ -38,7 +43,7 @@ export const layer = Layer.unwrap(
     ) =>
       HttpRouter.add(
         method,
-        `${base}${suffix}`,
+        suffix.startsWith("/rooms") ? `${roomsBase}${suffix.slice(6)}` : `${base}${suffix}`,
         Effect.gen(function* () {
           if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
           yield* authenticate(
@@ -113,6 +118,42 @@ export const layer = Layer.unwrap(
           const input = yield* body(MatterBotMemoryWriteRequest);
           return input ? json({ file: yield* store.writeMemory(id, input) }) : INVALID_REQUEST;
         }),
+      ),
+      route("GET", "/rooms", () => rooms.list().pipe(Effect.map((list) => json({ rooms: list })))),
+      route("POST", "/rooms", () =>
+        Effect.gen(function* () {
+          const input = yield* body(MatterBotRoomCreateRequest);
+          return input ? json({ room: yield* rooms.create(input) }, 201) : INVALID_REQUEST;
+        }),
+      ),
+      route("GET", "/rooms/:id", (id) =>
+        Effect.gen(function* () {
+          const after = Number((yield* readQuery).get("after") ?? 0);
+          return json(
+            yield* rooms.detail(id, Number.isSafeInteger(after) && after > 0 ? after : 0),
+          );
+        }),
+      ),
+      route("PATCH", "/rooms/:id", (id) =>
+        Effect.gen(function* () {
+          const patch = yield* body(MatterBotRoomUpdateRequest);
+          return patch ? json({ room: yield* rooms.update(id, patch) }) : INVALID_REQUEST;
+        }),
+      ),
+      route("DELETE", "/rooms/:id", (id) => rooms.archive(id).pipe(Effect.as(json({ ok: true })))),
+      route("POST", "/rooms/:id/messages", (id) =>
+        Effect.gen(function* () {
+          const input = yield* body(MatterBotRoomSendRequest);
+          return input
+            ? json({ message: yield* rooms.send(id, input.text, input.clientNonce) })
+            : INVALID_REQUEST;
+        }),
+      ),
+      route("POST", "/rooms/:id/continue", (id) =>
+        rooms.continue(id).pipe(Effect.map((room) => json({ room }))),
+      ),
+      route("POST", "/rooms/:id/stop", (id) =>
+        rooms.stop(id).pipe(Effect.map((room) => json({ room }))),
       ),
       route("GET", "/:id/routines", (id) =>
         Effect.gen(function* () {

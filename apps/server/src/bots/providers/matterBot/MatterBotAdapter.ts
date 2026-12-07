@@ -9,6 +9,7 @@ import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Router from "../../../matter/bots/MatterBotEventRouter.ts";
+import * as Rooms from "../../../matter/bots/MatterBotRooms.ts";
 import * as Env from "../../../environment/ServerEnvironment.ts";
 import { BotProviderError, type BotProviderAdapter } from "../../BotProviderAdapter.ts";
 
@@ -24,6 +25,7 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
   const bots = yield* Service.MatterBotService;
   const env = yield* Env.ServerEnvironmentIdentity;
   const follow = yield* Router.make;
+  const followRooms = yield* Rooms.makeRoomFollower(yield* bots.rooms);
   return {
     providerId: "matter",
     addonId: "matter-bots",
@@ -33,6 +35,7 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
     officialAppUrl: null,
     start: Effect.fn("MatterBotAdapter.start")(function* (ctx) {
       yield* follow.pipe(Effect.forkScoped);
+      yield* followRooms.pipe(Effect.forkScoped);
       const environmentId = yield* env.getEnvironmentId;
       const listBots = bots.list().pipe(
         Effect.map((entries) =>

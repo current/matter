@@ -58,7 +58,48 @@ const approve = Effect.fn("MatterBots.approve")(function* (
   if (answer !== "accepted")
     return yield* deny(answer === "asked" ? "Waiting for your approval." : refused);
 });
+const roomCaller = Effect.gen(function* () {
+  const c = yield* caller;
+  if (c.bot && !c.bot.grants.messageBots)
+    return yield* deny("This bot needs the messageBots grant.");
+  return { ...c, rooms: yield* c.service.rooms };
+});
+const memberOf = Effect.fn("MatterBotsMcp.roomMember")(function* (roomId: string) {
+  const c = yield* roomCaller;
+  if (!c.bot) return c;
+  const mine = yield* c.rooms.roomsFor(c.bot.id).pipe(Effect.mapError(failure));
+  if (!mine.some((room) => room.id === roomId))
+    return yield* deny("Your bot is not a member of this room.");
+  return c;
+});
+const roomHandlers = {
+  matter_room_list: Access.readsAsCaller(() =>
+    Effect.gen(function* () {
+      const { bot, rooms } = yield* roomCaller;
+      return {
+        rooms: yield* (bot ? rooms.roomsFor(bot.id) : rooms.list()).pipe(Effect.mapError(failure)),
+      };
+    }),
+  ),
+  matter_room_read: Access.readsAsCaller(
+    ({ roomId, afterSeq, limit }: { roomId: string; afterSeq?: number; limit?: number }) =>
+      Effect.gen(function* () {
+        const { rooms } = yield* memberOf(roomId);
+        return yield* rooms.read(roomId, afterSeq ?? 0, limit ?? 40).pipe(Effect.mapError(failure));
+      }),
+  ),
+  matter_room_post: Access.writes(({ roomId, text }: { roomId: string; text: string }) =>
+    Effect.gen(function* () {
+      const { bot, rooms } = yield* memberOf(roomId);
+      if (!bot) return yield* deny("Only a bot that belongs to this room can post to it.");
+      return {
+        message: yield* rooms.post(roomId, bot.id, text).pipe(Effect.mapError(failure)),
+      };
+    }),
+  ),
+};
 export const layer = Access.toLayer(MatterBotsToolkit, {
+  ...roomHandlers,
   matter_bot_list: Access.reads(() =>
     Effect.gen(function* () {
       const service = yield* Service.MatterBotService;

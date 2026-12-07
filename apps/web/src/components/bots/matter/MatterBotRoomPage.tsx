@@ -1,0 +1,596 @@
+/* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` and `mk-*` classes come from the fork stylesheets matter/bots.css and matter/kit.css, which load outside Tailwind. */
+import type {
+  MatterBotRoom,
+  MatterBotRoomDelivery,
+  MatterBotRoomDetail,
+  MatterBotRoomMessage,
+  MatterBotWithActivity,
+} from "@t3tools/contracts";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { T, useGT } from "gt-react";
+import { ArrowUpIcon, EllipsisIcon, PlayIcon, SquareIcon } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+
+import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
+import { randomUUID } from "../../../lib/utils";
+import ChatMarkdown from "../../ChatMarkdown";
+import { MatterInsetPage } from "../../MatterInsetPage";
+import { MatterContentUnavailableGlyph } from "../../matter/nativeMac/MatterContentUnavailableGlyph";
+import { Button } from "../../ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../../ui/menu";
+import { Spinner } from "../../ui/spinner";
+import { toastManager } from "../../ui/toast";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
+import { WorkspaceBreadcrumbText } from "../../WorkspaceBreadcrumb";
+import { MatterBotAvatar } from "./MatterBotAvatar";
+import { MatterBotRoomSettingsDialog } from "./MatterBotRoomSettings";
+import { bumpMatterBotRooms, matterBotRoomsApi, usePolled } from "./matterBotRoomsApi";
+import { matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
+
+type Bot = MatterBotWithActivity;
+
+/** Stacked faces of a room's members, first member on top. */
+function MatterBotRoomFaces({
+  bots,
+  size,
+  still = false,
+}: {
+  bots: readonly Pick<Bot, "id" | "avatar" | "activity">[];
+  size: number;
+  still?: boolean;
+}) {
+  return (
+    <span className="mbr-faces" style={{ ["--mbr-face" as string]: `${size}px` }}>
+      {bots.slice(0, 3).map((bot) => (
+        <span key={bot.id} className="mbr-face">
+          <MatterBotAvatar
+            avatar={bot.avatar}
+            identity={bot.id}
+            activity={bot.activity}
+            size={size}
+            still={still}
+          />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function useRoomState(room: MatterBotRoom | undefined) {
+  const gt = useGT();
+  if (!room) return null;
+  if (room.state === "stopped") return { label: gt`Stopped`, tone: "danger" };
+  if (room.state === "paused") return { label: gt`Paused`, tone: "warning" };
+  if (room.inFlight > 0) return { label: gt`Working`, tone: "success" };
+  return { label: gt`Idle`, tone: undefined };
+}
+
+/** A group chat between the user and 2–6 Matter Bots on the primary host. */
+export function MatterBotRoomPage({ roomId }: { roomId: string }) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const config = useMatterApiConfig();
+  const [optimistic, setOptimistic] = useState<MatterBotRoomMessage[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const room = usePolled(
+    config ? `${roomId}:${refresh}` : null,
+    () => matterBotRoomsApi.detail(config!, roomId),
+    (detail) =>
+      detail && (detail.room.inFlight > 0 || detail.deliveries.length > 0) ? 1500 : 6000,
+  );
+  const bots = usePolled(
+    config ? "bots" : null,
+    () => matterBotsApi.list(config!),
+    () => (room.data && room.data.room.inFlight > 0 ? 3000 : 15000),
+  );
+  const detail = room.data;
+  const members = (detail?.room.memberIds ?? []).flatMap((id) => {
+    const bot = bots.data?.find((b) => b.id === id);
+    return bot ? [bot] : [];
+  });
+  const state = useRoomState(detail?.room);
+  const reload = () => {
+    bumpMatterBotRooms();
+    setRefresh((value) => value + 1);
+  };
+  const act = async (action: "continue" | "stop") => {
+    if (!config) return;
+    try {
+      await matterBotRoomsApi[action](config, roomId);
+      reload();
+    } catch (error) {
+      toastManager.add({
+        type: "error",
+        title: action === "stop" ? gt`Could not stop the room` : gt`Could not continue`,
+        description: matterBotErrorMessage(error),
+      });
+    }
+  };
+  const archive = async () => {
+    if (!config) return;
+    try {
+      await matterBotRoomsApi.archive(config, roomId);
+      bumpMatterBotRooms();
+      void navigate({ to: "/" });
+    } catch (error) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not archive the room`,
+        description: matterBotErrorMessage(error),
+      });
+    }
+  };
+  const title = detail?.room.title ?? gt`Room`;
+  const breadcrumb = (
+    <div className="flex min-w-0 items-center gap-2" data-matter-bot-room-header="">
+      {members.length ? <MatterBotRoomFaces bots={members} size={20} still /> : null}
+      <WorkspaceBreadcrumbText className="font-medium">{title}</WorkspaceBreadcrumbText>
+      {detail ? (
+        <>
+          <span className="truncate text-muted-foreground text-xs">
+            {members.map((m) => `@${m.handle}`).join(" ")}
+          </span>
+          {state ? (
+            <span className="mk-pill shrink-0" data-dot="" data-tone={state.tone}>
+              {state.label}
+            </span>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+  const actions = detail ? (
+    <div className="flex items-center gap-1.5">
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span
+              className="px-1 text-muted-foreground text-xs tabular-nums"
+              data-matter-room-budget=""
+            />
+          }
+        >
+          {`${detail.room.used}/${detail.room.maxMessages}`}
+        </TooltipTrigger>
+        <TooltipPopup side="bottom">
+          {gt`Bot messages since your last message. The room pauses at ${{ max: detail.room.maxMessages }}.`}
+        </TooltipPopup>
+      </Tooltip>
+      {detail.room.state === "paused" ? (
+        <Button size="xs" onClick={() => void act("continue")} data-matter-room-continue="">
+          <PlayIcon />
+          <T>Continue</T>
+        </Button>
+      ) : null}
+      {detail.room.inFlight > 0 || detail.room.held > 0 ? (
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => void act("stop")}
+          data-matter-room-stop=""
+        >
+          <SquareIcon />
+          <T>Stop all</T>
+        </Button>
+      ) : null}
+      <Menu>
+        <MenuTrigger
+          render={<Button size="icon-xs" variant="ghost" aria-label={gt`Room options`} />}
+        >
+          <EllipsisIcon />
+        </MenuTrigger>
+        <MenuPopup align="end">
+          <MenuItem onClick={() => setSettingsOpen(true)}>{gt`Room settings…`}</MenuItem>
+          <MenuSeparator />
+          <MenuItem variant="destructive" onClick={() => void archive()}>
+            {gt`Archive room`}
+          </MenuItem>
+        </MenuPopup>
+      </Menu>
+    </div>
+  ) : null;
+
+  return (
+    <MatterInsetPage label={title} breadcrumb={breadcrumb} actions={actions}>
+      {!config ? (
+        <RoomMessage title={gt`Connecting…`} />
+      ) : room.error && !detail ? (
+        <RoomMessage
+          warning
+          title={gt`This room isn't available`}
+          description={matterBotErrorMessage(room.error)}
+        />
+      ) : !detail ? (
+        <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
+          <Spinner />
+        </div>
+      ) : (
+        <>
+          <RoomTranscript
+            detail={detail}
+            pending={optimistic.filter((o) => !detail.messages.some((m) => m.id === o.id))}
+            members={members}
+            allBots={bots.data ?? []}
+          />
+          <RoomComposer
+            config={config}
+            room={detail.room}
+            members={members}
+            onSent={(message) => {
+              setOptimistic((list) => [...list, message]);
+              reload();
+            }}
+          />
+          {settingsOpen ? (
+            <MatterBotRoomSettingsDialog
+              config={config}
+              room={detail.room}
+              bots={bots.data ?? []}
+              onClose={() => setSettingsOpen(false)}
+              onSaved={reload}
+            />
+          ) : null}
+        </>
+      )}
+    </MatterInsetPage>
+  );
+}
+
+const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+function RoomTranscript({
+  detail,
+  pending,
+  members,
+  allBots,
+}: {
+  detail: MatterBotRoomDetail;
+  pending: MatterBotRoomMessage[];
+  members: Bot[];
+  allBots: Bot[];
+}) {
+  const gt = useGT();
+  const scroller = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  const messages = [...detail.messages, ...pending];
+  const answering = uniqueBots(
+    detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched"),
+  );
+  const held = uniqueBots(detail.deliveries.filter((d) => d.state === "held"));
+  const botFor = (id: string) => allBots.find((b) => b.id === id);
+  const last = messages.at(-1)?.id ?? "";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the newest message in view while the reader is at the bottom
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new message or typing row is what grows the log
+  }, [last, answering.length]);
+  return (
+    <div
+      ref={scroller}
+      className="mbr-scroll"
+      onScroll={(event) => {
+        const el = event.currentTarget;
+        stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+      }}
+    >
+      <ol className="mbr-log" aria-label={gt`Room transcript`} aria-live="polite">
+        {messages.length === 0 ? (
+          <li className="mbr-empty">
+            {members.length ? <MatterBotRoomFaces bots={members} size={44} /> : null}
+            <p className="mbr-empty-title">{detail.room.title}</p>
+            <p className="mbr-empty-text">
+              <T>
+                Everyone hears a message without a mention. Use @handle to ask one bot; bots hand
+                work to each other the same way.
+              </T>
+            </p>
+          </li>
+        ) : null}
+        {messages.map((message, index) => {
+          const previous = messages[index - 1];
+          const grouped =
+            previous?.speaker === message.speaker &&
+            Date.parse(message.createdAt) - Date.parse(previous.createdAt) < 5 * 60_000;
+          return message.speaker === "user" ? (
+            <li
+              key={message.id}
+              className="mbr-msg"
+              data-user=""
+              data-grouped={grouped || undefined}
+            >
+              <div className="mbr-bubble">
+                <ChatMarkdown text={message.text} cwd={undefined} />
+              </div>
+              {message.recipients.length > 0 && message.recipients.length < members.length ? (
+                <span className="mbr-to">
+                  {gt`to ${{ names: handlesOf(message.recipients, allBots) }}`}
+                </span>
+              ) : null}
+            </li>
+          ) : (
+            <BotMessage
+              key={message.id}
+              message={message}
+              bot={botFor(message.speaker)}
+              grouped={grouped}
+              allBots={allBots}
+            />
+          );
+        })}
+        {answering.map((botId) => {
+          const bot = botFor(botId);
+          return bot ? (
+            <li key={`typing:${botId}`} className="mbr-msg" data-typing="">
+              <span className="mbr-av">
+                <MatterBotAvatar
+                  avatar={bot.avatar}
+                  identity={bot.id}
+                  activity="working"
+                  size={26}
+                />
+              </span>
+              <div className="mbr-body">
+                <span className="mbr-who">{bot.name}</span>
+                <span className="mbr-dots" aria-label={gt`${{ name: bot.name }} is answering`}>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              </div>
+            </li>
+          ) : null;
+        })}
+        {detail.room.state === "paused" && held.length > 0 ? (
+          <li className="mbr-note" data-tone="warning">
+            {gt`Paused at the room's limit. Continue lets ${{ names: handlesOf(held, allBots) }} answer.`}
+          </li>
+        ) : null}
+        {detail.room.state === "stopped" ? (
+          <li className="mbr-note">{gt`Stopped. Your next message starts the room again.`}</li>
+        ) : null}
+      </ol>
+    </div>
+  );
+}
+
+function BotMessage({
+  message,
+  bot,
+  grouped,
+  allBots,
+}: {
+  message: MatterBotRoomMessage;
+  bot: Bot | undefined;
+  grouped: boolean;
+  allBots: Bot[];
+}) {
+  const gt = useGT();
+  return (
+    <li className="mbr-msg" data-grouped={grouped || undefined}>
+      <span className="mbr-av" aria-hidden>
+        {bot && !grouped ? (
+          <MatterBotAvatar avatar={bot.avatar} identity={bot.id} size={26} still />
+        ) : null}
+      </span>
+      <div className="mbr-body">
+        {grouped ? null : (
+          <div className="mbr-meta">
+            {bot ? (
+              <Link
+                className="mbr-who"
+                to="/bots/matter/$botId"
+                params={{ botId: bot.id }}
+                title={gt`Open ${{ name: bot.name }}'s chat`}
+              >
+                {bot.name}
+              </Link>
+            ) : (
+              <span className="mbr-who">{gt`Former member`}</span>
+            )}
+            <time dateTime={message.createdAt}>{time.format(Date.parse(message.createdAt))}</time>
+          </div>
+        )}
+        <div className="mbr-text">
+          <ChatMarkdown text={message.text} cwd={undefined} />
+        </div>
+        {message.recipients.length > 0 ? (
+          <span className="mbr-to">
+            {gt`handed to ${{ names: handlesOf(message.recipients, allBots) }}`}
+          </span>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+function uniqueBots(deliveries: readonly MatterBotRoomDelivery[]) {
+  return [...new Set(deliveries.map((d) => d.botId))];
+}
+function handlesOf(ids: readonly string[], bots: readonly Bot[]) {
+  return ids
+    .map((id) => bots.find((b) => b.id === id))
+    .filter((b): b is Bot => b !== undefined)
+    .map((b) => `@${b.handle}`)
+    .join(", ");
+}
+
+const MENTION_AT_CARET = /(?:^|\s)@([a-z0-9-]*)$/i;
+
+function RoomComposer({
+  config,
+  room,
+  members,
+  onSent,
+}: {
+  config: MatterApiConfig;
+  room: MatterBotRoom;
+  members: Bot[];
+  onSent: (message: MatterBotRoomMessage) => void;
+}) {
+  const gt = useGT();
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [caret, setCaret] = useState(0);
+  const [highlight, setHighlight] = useState(0);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const query = MENTION_AT_CARET.exec(text.slice(0, caret))?.[1]?.toLowerCase();
+  const options =
+    query === undefined
+      ? []
+      : [
+          ...members.map((m) => ({ id: m.id, handle: m.handle, label: m.name, bot: m })),
+          { id: "all", handle: "all", label: gt`Everyone`, bot: null },
+        ].filter((o) => o.handle.startsWith(query) || o.label.toLowerCase().startsWith(query));
+  const complete = (handle: string) => {
+    const before = text.slice(0, caret).replace(/@([a-z0-9-]*)$/i, `@${handle} `);
+    const next = before + text.slice(caret);
+    setText(next);
+    setCaret(before.length);
+    requestAnimationFrame(() => {
+      input.current?.setSelectionRange(before.length, before.length);
+      input.current?.focus();
+    });
+  };
+  const send = async () => {
+    const body = text.trim();
+    if (sending || body === "") return;
+    setSending(true);
+    const sent = await matterBotRoomsApi.send(config, room.id, body, randomUUID()).then(
+      (message) => message,
+      (error: unknown) => {
+        toastManager.add({
+          type: "error",
+          title: gt`Could not send the message`,
+          description: matterBotErrorMessage(error),
+        });
+        return null;
+      },
+    );
+    setSending(false);
+    if (sent) {
+      setText("");
+      onSent(sent);
+    }
+    input.current?.focus();
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (options.length > 0) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        setHighlight((h) => (h + step + options.length) % options.length);
+        return;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault();
+        complete(options[Math.min(highlight, options.length - 1)]!.handle);
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setCaret(-1);
+        return;
+      }
+    }
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      void send();
+    }
+  };
+  const canSend = !sending && text.trim() !== "";
+  return (
+    <div className="mbr-composer-wrap">
+      <form
+        className="mbr-composer"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void send();
+        }}
+      >
+        {options.length > 0 ? (
+          <ul className="mbr-mentions mk-pop" role="listbox" aria-label={gt`Mention`}>
+            {options.map((option, index) => (
+              <li
+                key={option.id}
+                role="option"
+                aria-selected={index === Math.min(highlight, options.length - 1)}
+                className="mk-row"
+                data-selected={index === Math.min(highlight, options.length - 1) || undefined}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  complete(option.handle);
+                }}
+              >
+                {option.bot ? (
+                  <MatterBotAvatar
+                    avatar={option.bot.avatar}
+                    identity={option.bot.id}
+                    size={16}
+                    still
+                  />
+                ) : (
+                  <MatterBotRoomFaces bots={members} size={14} still />
+                )}
+                <span>{option.label}</span>
+                <span className="text-muted-foreground">{`@${option.handle}`}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="mbr-card">
+          <textarea
+            ref={input}
+            value={text}
+            rows={1}
+            autoFocus
+            aria-label={gt`Message the room`}
+            placeholder={
+              room.state === "stopped"
+                ? gt`Send a message to start the room again`
+                : gt`Message everyone, or @mention a bot`
+            }
+            onChange={(event) => {
+              setText(event.target.value);
+              setCaret(event.target.selectionStart);
+              setHighlight(0);
+            }}
+            onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+            onKeyDown={onKeyDown}
+          />
+          <button
+            type="submit"
+            className="mbr-send"
+            disabled={!canSend}
+            aria-label={gt`Send`}
+            data-ready={canSend || undefined}
+          >
+            {sending ? <Spinner className="size-3.5" /> : <ArrowUpIcon />}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function RoomMessage({
+  title,
+  description,
+  warning = false,
+}: {
+  title: string;
+  description?: string;
+  warning?: boolean;
+}) {
+  return (
+    <Empty className="flex-1" data-matter-content-unavailable={warning ? "warning" : ""}>
+      <EmptyHeader>
+        {warning ? <MatterContentUnavailableGlyph kind="warning" /> : null}
+        <EmptyTitle>{title}</EmptyTitle>
+        {description ? <EmptyDescription>{description}</EmptyDescription> : null}
+      </EmptyHeader>
+    </Empty>
+  );
+}

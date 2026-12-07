@@ -20,6 +20,7 @@ import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Store from "./MatterBotStore.ts";
 import * as Database from "./MatterBotDatabase.ts";
+import * as Rooms from "./MatterBotRooms.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
 
 export function ownerOf(bots: readonly MatterBot[], threadId: ThreadId, rootId?: ThreadId) {
@@ -183,7 +184,10 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError(threadError));
     return { threadId, delivery: sent.delivery };
   });
+  const rooms = yield* Rooms.makeRooms({ all: store.list(true), ensureMainThread });
   return {
+    /** The room coordinator; an effect so service mocks need not provide it. */
+    rooms: Effect.succeed(rooms),
     get,
     list,
     withActivity,

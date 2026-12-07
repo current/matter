@@ -6,6 +6,8 @@ import {
   MatterBotMessageResult,
   MatterBotMemoryWriteRequest,
   MatterRoutineTriggerInput,
+  MatterBotRoom,
+  MatterBotRoomMessage,
   OrchestratorMcpFailure,
   ScheduledTask,
   ScheduledTaskUpsertSchedule,
@@ -91,5 +93,36 @@ export const MatterBotsToolkit = Toolkit.make(
       "Propose a routine that runs in your own bot's chat: on a schedule, when a watched page or JSON value changes (interval schedule plus a watch trigger, 15 minutes at least), on a Matter event (webhook schedule without a signature plus an event trigger), or on an authenticated webhook. The user approves the exact proposal.",
     parameters: MatterBotRoutineCreateRequest,
     success: Schema.Struct({ task: ScheduledTask }),
+  }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_room_list", {
+    ...shared,
+    description:
+      "List the Matter Bot rooms (group chats with the user) your bot belongs to, or every room for a thread no bot owns.",
+    success: Schema.Struct({ rooms: Schema.Array(MatterBotRoom) }),
+  })
+    .annotate(Tool.Readonly, true)
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_room_read", {
+    ...shared,
+    description:
+      'Read a room\'s transcript, oldest first. Pass afterSeq to read only newer messages. Speakers are bot ids or "user". Requires the messageBots grant.',
+    parameters: Schema.Struct({
+      roomId: Schema.String,
+      afterSeq: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+      limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
+    }),
+    success: Schema.Struct({ room: MatterBotRoom, messages: Schema.Array(MatterBotRoomMessage) }),
+  })
+    .annotate(Tool.Readonly, true)
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_room_post", {
+    ...shared,
+    description:
+      "Post a message to a room you are a member of; @handle mentions wake those members. During a room turn your final reply is posted for you, so use this only to post from outside a room turn (posting during one replaces that reply). Requires the messageBots grant.",
+    parameters: Schema.Struct({
+      roomId: Schema.String,
+      text: TrimmedNonEmptyString.check(Schema.isMaxLength(32000)),
+    }),
+    success: Schema.Struct({ message: MatterBotRoomMessage }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
 );

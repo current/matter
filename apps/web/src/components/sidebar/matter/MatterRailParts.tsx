@@ -41,6 +41,7 @@ import {
 } from "./matterBots.logic";
 import { compactAge } from "./matterFinalSidebar.logic";
 import { MatterCloudCrew, useClaudeCloudCrewSessions } from "./MatterCloudCrew";
+import { MatterCrewRooms } from "./MatterCrewRooms";
 import { useMatterTimelineSubagents } from "./matterSidebarStore";
 
 /** A thread's provider as its own colored brand mark. */
@@ -326,6 +327,7 @@ export function MatterCrew({
             nowMs={nowMs}
           />
         ))}
+        {matterBotsOn ? <MatterCrewRooms bots={crew.bots} nowMs={nowMs} /> : null}
         {matterBotsOn ? (
           <li>
             <button
