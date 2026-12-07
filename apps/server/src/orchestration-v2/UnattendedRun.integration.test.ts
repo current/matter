@@ -405,6 +405,45 @@ it.live("a queued message is never steered into upkeep", () =>
   ),
 );
 
+it.live("a queued upkeep run is never sent into another turn", () =>
+  withOrchestrator("full-access", ({ turns, threadId }) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      yield* send(threadId, "first", { createdBy: "user" });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("upkeep"),
+        threadId,
+        messageId: MessageId.make("message:upkeep"),
+        text: "upkeep",
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        unattended: true,
+        createdBy: "system",
+        creationSource: "server",
+      });
+      const { runs } = yield* orchestrator.getThreadProjection(threadId);
+      const active = runs.find((run) => run.userMessageId === "message:first")!;
+      const upkeep = runs.find((run) => run.userMessageId === "message:upkeep")!;
+      assert.isTrue(upkeep.unattended);
+      // The queue's Send now would run the upkeep prompt in the chat's own turn and access.
+      const sent = yield* orchestrator
+        .dispatch({
+          type: "queued-message.promote-to-steer",
+          commandId: CommandId.make("promote-upkeep"),
+          threadId,
+          queuedRunId: upkeep.id,
+          targetRunId: active.id,
+        })
+        .pipe(Effect.flip);
+      assert.include(String(sent.cause), "Memory upkeep");
+      const after = (yield* orchestrator.getThreadProjection(threadId)).runs;
+      assert.equal(after.find((run) => run.id === upkeep.id)?.status, "queued");
+      assert.lengthOf(turns, 1);
+    }),
+  ),
+);
+
 it.live("an interrupted upkeep run cannot be resumed by hand", () =>
   withOrchestrator("full-access", ({ turns, threadId }) =>
     Effect.gen(function* () {

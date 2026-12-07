@@ -674,12 +674,15 @@ export function followBotTalkHostWait(
   // Held by the host until what waits changes: its answer is as of its arrival, so it is marked
   // read then, and a read begun before it arrived does not undo it.
   const askHeld = async (after: string) => {
+    const appliedBefore = follow.applied;
     const answer = await read(after, stopped.signal).catch(() => null);
     if (hostFollows.get(key) !== follow) return false;
     if (answer === undefined) tooOld = true;
     if (answer === undefined || answer === null) return false;
-    // An all clear held in transit may predate words refused since: a read begun now says.
-    if (answer.waiting === null && hostSaysWaiting.has(key)) {
+    // Held in transit, the answer may predate one applied meanwhile (a refusal, a plain read
+    // that saw a card answered), or an all clear may predate words refused since: a read begun
+    // now says.
+    if (follow.applied !== appliedBefore || (answer.waiting === null && hostSaysWaiting.has(key))) {
       await ask();
       return true;
     }
