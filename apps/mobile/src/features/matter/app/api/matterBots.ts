@@ -68,6 +68,8 @@ async function send<T>(
     readonly method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
     readonly path: string;
     readonly body?: unknown;
+    /** For a route that may wait on more than the machine (15 s when absent). */
+    readonly timeoutMs?: number;
   },
 ): Promise<T> {
   const prepared = preparedFor(environmentId);
@@ -79,7 +81,7 @@ async function send<T>(
           prepared,
           method: input.method,
           path: input.path,
-          timeoutMs: TIMEOUT_MS,
+          timeoutMs: input.timeoutMs ?? TIMEOUT_MS,
           isUnauthorizedResponse: (response) => response.status === 401,
           send: ({ url, headers }) =>
             Effect.tryPromise({

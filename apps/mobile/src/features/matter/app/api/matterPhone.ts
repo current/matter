@@ -42,6 +42,8 @@ import { useMachinesJson } from "./matterHttp";
 
 const BASE = "/api/mattr/phone";
 const CONNECT_TIMEOUT_MS = 15_000;
+/** The server's wait for a call's SID (60 s) and for the provider's answer (10 s), with room. */
+const HANGUP_TIMEOUT_MS = 75_000;
 /** How soon a machine is read again after its stream drops while a call is on the line. */
 const LIVE_RETRY_MS = 2_000;
 
@@ -260,6 +262,9 @@ async function act(environmentId: EnvironmentId, id: string, action: CallAction)
     method: "POST",
     path: callPath(id, action.type),
     body: action.type === "instruct" ? { text: action.text } : {},
+    // A Hang Up before the provider has returned the call waits for it (up to a minute), then
+    // for the provider's answer: its refusal has to reach the user, not a timeout.
+    ...(action.type === "hangup" ? { timeoutMs: HANGUP_TIMEOUT_MS } : {}),
   });
   // The event stream may already have shown something newer than this reply.
   upsertNewer(environmentId, call);

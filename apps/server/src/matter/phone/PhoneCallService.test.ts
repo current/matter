@@ -53,6 +53,10 @@ const fakeSignalWire = (port: number) => {
     leg: null as string | null,
     /** Fails the next hang-up request, as a provider outage would. */
     failHangup: false,
+    /** Never answers a hang-up request, as a stalled provider wouldn't. */
+    stallHangup: false,
+    /** Hang-up requests asked, answered or not. */
+    hangupsAsked: 0,
     /** Runs while Take over's redirect is still unanswered. */
     duringRedirect: null as (() => Promise<unknown>) | null,
     /** Holds the provider's reply to placing the call until it settles. */
@@ -63,6 +67,8 @@ const fakeSignalWire = (port: number) => {
     own: null as { status: string; end_time?: string } | null,
     /** How many of those asks fail first, as an outage would. */
     ownFailures: 0,
+    /** The calls those asks named, in order. */
+    asked: [] as string[],
     /** Each GET of the leg list, in order; the last one repeats. */
     legs: [] as Array<string | null>,
     /** The SID the call's leg callbacks name as their parent. */
@@ -92,6 +98,7 @@ const fakeSignalWire = (port: number) => {
       });
     }
     if ((init?.method ?? "GET") === "GET") {
+      state.asked.push(url.split("/Calls/")[1]?.split(".")[0] ?? "");
       if (state.ownFailures > 0) {
         state.ownFailures -= 1;
         return Response.json({ message: "Unavailable" }, { status: 503 });
@@ -106,6 +113,8 @@ const fakeSignalWire = (port: number) => {
       await state.duringRedirect?.();
     }
     if (form.get("Status") === "completed") {
+      state.hangupsAsked += 1;
+      if (state.stallHangup) return stall(init?.signal);
       if (state.failHangup) return Response.json({ message: "Unavailable" }, { status: 503 });
       state.hangups += 1;
     }
@@ -613,6 +622,26 @@ it.live("a Hang up the provider refuses doesn't credit the user when the call en
 );
 
 it.live(
+  "a Hang up the provider never answers isn't credited when the other side ends the call",
+  () =>
+    withAnsweredCall(({ phone, call, provider, until }) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          provider.state.stallHangup = true;
+          const hanging = yield* Effect.forkScoped(phone.hangup(call.id));
+          yield* Effect.promise(() => expect.poll(() => provider.state.hangupsAsked).toBe(1));
+          // The business hangs up while the request is still out: who ended it isn't known.
+          yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
+          yield* Fiber.join(hanging);
+          const ended = yield* until((current) => current.summary !== null);
+          expect(ended.endedBy).toBeUndefined();
+          expect(ended.transcript.map((line) => line.text)).not.toContain("You hung up.");
+        }),
+      ),
+    ),
+);
+
+it.live(
   "a hang-up saved as partly done, before it had its own outcome, is read as the user's",
   () =>
     Effect.gen(function* () {
@@ -826,6 +855,32 @@ it.live("the assistant's result stands when the provider refuses Take over", () 
 const redirectAsked = (provider: ReturnType<typeof fakeSignalWire>) =>
   Effect.promise(() => expect.poll(() => provider.state.twiml).toHaveLength(1));
 
+it.live("a leg the provider reports confirms Take over when the redirect's reply never comes", () =>
+  withAnsweredCall(({ phone, call, provider, until }) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const hooks = yield* engineOf(provider);
+        provider.state.stallRedirect = true;
+        const taking = yield* Effect.forkScoped(phone.takeOver(call.id));
+        yield* redirectAsked(provider);
+        // The assistant wraps up, then the user's phone picks up, all before any reply.
+        hooks.onEndCall("Moved the cleaning to Tuesday at 3.", "success");
+        yield* provider.webhook("transfer", {
+          CallSid: "CA-leg",
+          ParentCallSid: SID,
+          CallStatus: "in-progress",
+        });
+        expect((yield* Fiber.join(taking)).status).toBe("taken-over");
+        // The call is on the user's phone: the assistant's goodbye never hangs it up.
+        expect(provider.state.hangupsAsked).toBe(0);
+        yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
+        const ended = yield* until((current) => current.endedAt !== null);
+        expect(ended).toMatchObject({ outcome: "taken-over", transfer: { state: "answered" } });
+      }),
+    ),
+  ),
+);
+
 it.live("a redirect the provider never answers holds filing only to its deadline", () =>
   withAnsweredCall(({ phone, call, provider, until }) =>
     Effect.scoped(
@@ -959,6 +1014,43 @@ it.live(
   },
 );
 
+it.live("an end time a second restart still lacks is asked for, of the call's last segment", () => {
+  const providerEnd = DateTime.startOf(minutesBefore(1), "second");
+  const stoodIn = DateTime.formatIso(minutesBefore(2));
+  let asked: ReadonlyArray<string> = [];
+  return afterRestart(
+    [
+      {
+        // Filed by an earlier restart while the provider was down: its end time stands in.
+        ...savedCall({
+          id: "redirected",
+          status: "failed",
+          createdAt: DateTime.formatIso(minutesBefore(4)),
+          answeredAt: DateTime.formatIso(minutesBefore(3)),
+          endedAt: stoodIn,
+        }),
+        redirectSid: "CA-segment-2",
+        endTimePending: true,
+      },
+    ],
+    (provider) => {
+      asked = provider.state.asked;
+      provider.state.own = {
+        status: "completed",
+        end_time: DateTime.toDateUtc(providerEnd).toUTCString(),
+      };
+    },
+    (phone) =>
+      Effect.gen(function* () {
+        const until = yield* watch(phone, "redirected");
+        const settled = yield* until((current) => current.endedAt !== stoodIn);
+        expect(settled.endedAt).toBe(DateTime.formatIso(providerEnd));
+        expect(settled).not.toHaveProperty("endTimePending");
+        expect(asked[0]).toBe("CA-segment-2");
+      }),
+  );
+});
+
 it.live("a transfer still ringing when Matter came back is asked about again later", () =>
   afterRestart(
     [
@@ -987,19 +1079,21 @@ it.live("a transfer still ringing when Matter came back is asked about again lat
 );
 
 it("the thread's result names an agent's hang-up and keeps what happened on the line", () => {
-  const message = Phone.callResultMessage(
-    {
-      ...savedCall({ id: "agent-ended", status: "completed" }),
-      outcome: "partial",
-      endedAt: RECENT,
-      summary: "The assistant was on hold when the agent ended the call.",
-      transcript: [
-        { at: RECENT, speaker: "other", text: "Please hold." },
-        { at: RECENT, speaker: "system", text: "The agent hung up." },
-      ],
-    },
-    true,
-  );
+  const call: PhoneCall = {
+    ...savedCall({ id: "agent-ended", status: "completed" }),
+    outcome: "partial",
+    endedAt: RECENT,
+    summary: "The assistant was on hold when the agent ended the call.",
+    transcript: [
+      { at: RECENT, speaker: "other", text: "Please hold." },
+      { at: RECENT, speaker: "system", text: "The agent hung up." },
+    ],
+  };
+  const message = Phone.callResultMessage(call, true);
   expect(message).toContain("ended: partial, hung up by the agent (phone_call_hangup)");
+  // Who ended it is said even when the call went well.
+  expect(Phone.callResultMessage({ ...call, outcome: "success" }, true)).toContain(
+    "ended: success, hung up by the agent (phone_call_hangup)",
+  );
   expect(message).toContain("(The agent hung up.)");
 });
