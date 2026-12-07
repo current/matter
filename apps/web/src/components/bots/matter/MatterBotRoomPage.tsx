@@ -9,7 +9,7 @@ import type {
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ArrowUpIcon, EllipsisIcon, PlayIcon, SquareIcon } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
 import { randomUUID } from "../../../lib/utils";
@@ -77,8 +77,7 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
   const room = usePolled(
     config ? `${roomId}:${refresh}` : null,
     () => matterBotRoomsApi.detail(config!, roomId),
-    (detail) =>
-      detail && (detail.room.inFlight > 0 || detail.deliveries.length > 0) ? 1500 : 6000,
+    (detail) => (detail && detail.room.inFlight > 0 ? 1500 : 6000),
   );
   const bots = usePolled(
     config ? "bots" : null,
@@ -259,6 +258,9 @@ function RoomTranscript({
     detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched"),
   );
   const held = uniqueBots(detail.deliveries.filter((d) => d.state === "held"));
+  const unanswered = detail.deliveries.filter(
+    (d) => d.state === "interrupted" || d.state === "failed",
+  );
   const botFor = (id: string) => allBots.find((b) => b.id === id);
   const last = messages.at(-1)?.id ?? "";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the newest message in view while the reader is at the bottom
@@ -294,30 +296,40 @@ function RoomTranscript({
           const grouped =
             previous?.speaker === message.speaker &&
             Date.parse(message.createdAt) - Date.parse(previous.createdAt) < 5 * 60_000;
-          return message.speaker === "user" ? (
-            <li
-              key={message.id}
-              className="mbr-msg"
-              data-user=""
-              data-grouped={grouped || undefined}
-            >
-              <div className="mbr-bubble">
-                <ChatMarkdown text={message.text} cwd={undefined} />
-              </div>
-              {message.recipients.length > 0 && message.recipients.length < members.length ? (
-                <span className="mbr-to">
-                  {gt`to ${{ names: handlesOf(message.recipients, allBots) }}`}
-                </span>
-              ) : null}
-            </li>
-          ) : (
-            <BotMessage
-              key={message.id}
-              message={message}
-              bot={botFor(message.speaker)}
-              grouped={grouped}
-              allBots={allBots}
-            />
+          const missed = uniqueBots(unanswered.filter((d) => d.messageId === message.id));
+          return (
+            <Fragment key={message.id}>
+              {message.speaker === "user" ? (
+                <li className="mbr-msg" data-user="" data-grouped={grouped || undefined}>
+                  <div className="mbr-bubble">
+                    <ChatMarkdown text={message.text} cwd={undefined} />
+                  </div>
+                  {message.recipients.length > 0 && message.recipients.length < members.length ? (
+                    <span className="mbr-to">
+                      {gt`to ${{ names: handlesOf(message.recipients, allBots) }}`}
+                    </span>
+                  ) : null}
+                </li>
+              ) : (
+                <BotMessage
+                  message={message}
+                  bot={botFor(message.speaker)}
+                  grouped={grouped}
+                  allBots={allBots}
+                />
+              )}
+              {missed.map((botId) => {
+                const bot = botFor(botId);
+                return bot ? (
+                  <li key={`missed:${botId}`} className="mbr-note" data-missed="">
+                    {gt`${{ name: bot.name }} didn't answer.`}{" "}
+                    <Link to="/bots/matter/$botId" params={{ botId: bot.id }}>
+                      <T>Open chat</T>
+                    </Link>
+                  </li>
+                ) : null;
+              })}
+            </Fragment>
           );
         })}
         {answering.map((botId) => {

@@ -85,7 +85,7 @@ export type MatterBotRoomDelivery = typeof MatterBotRoomDelivery.Type;
 export const MatterBotRoomDetail = Schema.Struct({
   room: MatterBotRoom,
   messages: Schema.Array(MatterBotRoomMessage),
-  /** Deliveries that are not settled yet (pending, held, dispatched). */
+  /** Unsettled deliveries (pending, held, dispatched), plus those since the user's last message that ended unanswered (interrupted, failed). */
   deliveries: Schema.Array(MatterBotRoomDelivery),
 });
 export type MatterBotRoomDetail = typeof MatterBotRoomDetail.Type;

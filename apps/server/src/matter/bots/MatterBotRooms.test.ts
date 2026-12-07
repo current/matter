@@ -252,6 +252,8 @@ it.effect(
       yield* after.onRunFinished(h.finished(original, "", { status: "interrupted" }));
       let detail = yield* after.detail(room.id);
       expect(detail.room.inFlight).toBe(0);
+      // The page shows it as unanswered until a continuation adopts it.
+      expect(detail.deliveries.map((d) => [d.botId, d.state])).toEqual([[A, "interrupted"]]);
       const continuation = h.finished("run:continuation", "Done after restart", {
         restartContinuationOfRunId: original as RunId,
         threadId: ThreadId.make(`matter-bot-${A}`),
@@ -260,6 +262,7 @@ it.effect(
       yield* after.onRunFinished(continuation);
       detail = yield* after.detail(room.id);
       expect(detail.messages.map((m) => m.text)).toEqual(["@ana go", "Done after restart"]);
+      expect(detail.deliveries).toEqual([]);
       expect(firstCommand).toMatch(/^matter-room:/);
     }).pipe(Effect.provide(db)),
 );

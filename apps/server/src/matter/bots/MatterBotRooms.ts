@@ -342,9 +342,10 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     const messages = yield* sql<MessageRow>`SELECT * FROM matter_bot_room_messages
       WHERE room_id=${id} AND seq>${after} ORDER BY seq`.pipe(Effect.mapError(storage));
     const deliveries = yield* sql<DeliveryRow>`SELECT * FROM matter_bot_room_deliveries
-      WHERE room_id=${id} AND state IN ${sql.in(UNSETTLED)} ORDER BY created_at, id`.pipe(
-      Effect.mapError(storage),
-    );
+      WHERE room_id=${id} AND (state IN ${sql.in(UNSETTLED)} OR (state IN ('interrupted','failed')
+        AND message_id IN (SELECT id FROM matter_bot_room_messages WHERE room_id=${id} AND seq >=
+          (SELECT COALESCE(MAX(seq),0) FROM matter_bot_room_messages WHERE room_id=${id} AND speaker='user'))))
+      ORDER BY created_at, id`.pipe(Effect.mapError(storage));
     return {
       room,
       messages: messages.map(toMessage),
