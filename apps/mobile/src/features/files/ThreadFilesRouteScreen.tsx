@@ -265,6 +265,8 @@ function FileContent(props: {
   readonly resolveVideoUri: () => Promise<string | null>;
   readonly fileContents: string | null;
   readonly fileError: string | null;
+  /** Matter: a file that can't be read offers the chat it was linked from. */
+  readonly onOpenChat?: () => void;
   readonly relativePath: string;
   readonly threadId: ThreadId | null;
   readonly initialLine: number | null;
@@ -344,7 +346,12 @@ function FileContent(props: {
   if (props.fileError && props.fileContents === null) {
     return (
       <View className="flex-1 items-center justify-center bg-sheet px-6">
-        <EmptyState title={gt`File unavailable`} detail={props.fileError} />
+        <EmptyState
+          title={gt`File unavailable`}
+          detail={props.fileError}
+          actionLabel={props.onOpenChat ? gt`Open Chat` : undefined}
+          onAction={props.onOpenChat}
+        />
       </View>
     );
   }
@@ -1168,6 +1175,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
           resolveVideoUri={assetPreview.refresh}
           fileContents={fileContents}
           fileError={decodedTextPending ? null : fileQuery.error}
+          onOpenChat={threadId === null ? undefined : handleReturnToThread}
           initialLine={targetLine}
           relativePath={relativePath}
           threadId={threadId}

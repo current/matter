@@ -451,6 +451,21 @@ export function ChatTranscript({
     workspaceRoot: props.workspaceRoot,
     onPreview: props.onPreview,
     onToggleGroup: (key, open) => setFolds((current) => new Map(current).set(key, open)),
+    onReveal: (row) => {
+      const content = listRef.current?.getInnerViewRef();
+      if (content === undefined || content === null) return;
+      row.measureLayout(content, (_x, y) => {
+        // At the end the list holds its last row still, which would push this one's start away.
+        runOnUI(() => {
+          "worklet";
+          end.pinned.set(false);
+        })();
+        listRef.current?.scrollTo({
+          y: Math.max(0, y - above - barInset - JUMP_CLEARANCE),
+          animated: true,
+        });
+      });
+    },
     onSelectText: setSelecting,
   };
 

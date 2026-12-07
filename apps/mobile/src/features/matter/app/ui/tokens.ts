@@ -1,4 +1,4 @@
-import { PlatformColor, useWindowDimensions, type ColorValue } from "react-native";
+import { DynamicColorIOS, PlatformColor, useWindowDimensions, type ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useControlTheme } from "../../../../components/ui/useControlTheme";
@@ -10,6 +10,10 @@ import { layoutMarginForWidth, readableTint } from "./metrics";
 export const MatterColors = {
   label: PlatformColor("label"),
   secondaryLabel: PlatformColor("secondaryLabel"),
+  /** Guidance a reader must be able to act on: quieter than label, 4.5:1 on cells, glass and grouped pages. */
+  secondaryInk: DynamicColorIOS({ light: "#5A5A5E", dark: "#B0B0B5" }),
+  /** An error line in small text: UIKit's increased-contrast red, 4.5:1 on grouped pages. */
+  errorInk: DynamicColorIOS({ light: "#D70015", dark: "#FF6961" }),
   tertiaryLabel: PlatformColor("tertiaryLabel"),
   quaternaryLabel: PlatformColor("quaternaryLabel"),
   placeholder: PlatformColor("placeholderText"),

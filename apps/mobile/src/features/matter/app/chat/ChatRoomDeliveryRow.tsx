@@ -1,7 +1,7 @@
 import { parseMatterBotRoomDelivery } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useState } from "react";
-import { DynamicColorIOS, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { selectionHaptic, tapHaptic } from "../ui/haptics";
@@ -11,8 +11,6 @@ import { MatterColors, useMatterTint } from "../ui/tokens";
 import { BUBBLE_COLOR } from "./chatColors";
 import { useChatTranscript } from "./ChatTranscriptContext";
 
-/** The prompt's ink on the bubble: quieter than the message, and 4.5:1 on both bubble greys. */
-const CONTEXT_INK = DynamicColorIOS({ light: "#5A5A5E", dark: "#B0B0B5" });
 const BUBBLE_MAX_FRACTION = 0.8;
 const LATEST_LINES = 4;
 
@@ -32,6 +30,13 @@ export function ChatRoomDeliveryRow(props: { readonly text: string }) {
   const tint = useMatterTint();
   const transcript = useChatTranscript();
   const [expanded, setExpanded] = useState(false);
+  const row = useRef<ComponentRef<typeof View>>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list once the context has opened
+  useEffect(() => {
+    // The prompt is long: its start and Hide Context stay in view, the rest reads on down.
+    if (expanded && row.current) transcript.onReveal(row.current);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per opening
+  }, [expanded]);
   const delivery = parseMatterBotRoomDelivery(props.text);
   if (delivery === null) return null;
   // The room's own words for the reader of this chat.
@@ -53,7 +58,7 @@ export function ChatRoomDeliveryRow(props: { readonly text: string }) {
   };
   const maxWidth = Math.round(transcript.columnWidth * BUBBLE_MAX_FRACTION);
   return (
-    <View style={styles.row}>
+    <View ref={row} collapsable={false} style={styles.row}>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={gt`${{ from }}. Open room`}
@@ -72,44 +77,56 @@ export function ChatRoomDeliveryRow(props: { readonly text: string }) {
         </MText>
         <MSymbol name="chevron.forward" size={10} weight="semibold" tintColor={tint} />
       </Pressable>
-      <View
-        accessible
-        // To VoiceOver the bubble is one button whose double tap shows or hides the context.
-        accessibilityRole="button"
-        accessibilityLabel={latest ? gt`${{ from }}: ${{ message: latest }}` : from}
-        accessibilityHint={toggleTitle}
-        accessibilityState={{ expanded }}
-        accessibilityActions={[{ name: "activate" }]}
-        onAccessibilityAction={toggle}
-        style={[styles.bubble, { maxWidth }, expanded ? { width: maxWidth } : null]}
-      >
-        {latest ? (
-          <MText
-            style={[
-              styles.latest,
-              {
-                fontSize: transcript.markdownStyle.fontSize,
-                lineHeight: transcript.markdownStyle.lineHeight,
-              },
-            ]}
-            numberOfLines={expanded ? undefined : LATEST_LINES}
-          >
-            {latest}
-          </MText>
-        ) : null}
-        {/* Above the prompt, so the control stays where it was pressed when the prompt opens. */}
-        <Pressable
-          accessible={false}
-          hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
-          onPress={toggle}
-          style={styles.toggle}
+      <View style={[styles.bubble, { maxWidth }, expanded ? { width: maxWidth } : null]}>
+        {/* To VoiceOver the message and its control are one button whose double tap shows or
+            hides the context; the context it opens is the next element, read on its own, as the
+            Mac's disclosure leaves its prompt outside the button. */}
+        <View
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={latest ? gt`${{ from }}: ${{ message: latest }}` : from}
+          accessibilityHint={toggleTitle}
+          accessibilityState={{ expanded }}
+          accessibilityActions={[{ name: "activate" }]}
+          onAccessibilityAction={toggle}
+          style={styles.head}
         >
-          <MText variant="subheadline" weight="600" style={{ color: tint }}>
-            {toggleTitle}
-          </MText>
-        </Pressable>
+          {latest ? (
+            <MText
+              style={[
+                styles.latest,
+                {
+                  fontSize: transcript.markdownStyle.fontSize,
+                  lineHeight: transcript.markdownStyle.lineHeight,
+                },
+              ]}
+              // Capped open too: the context below holds the whole message, and a long one would
+              // push Hide Context and the context's start out of view.
+              numberOfLines={LATEST_LINES}
+            >
+              {latest}
+            </MText>
+          ) : null}
+          {/* Above the prompt, so the control stays where it was pressed when the prompt opens. */}
+          <Pressable
+            accessible={false}
+            hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
+            onPress={toggle}
+            style={styles.toggle}
+          >
+            <MText variant="subheadline" weight="600" style={{ color: tint }}>
+              {toggleTitle}
+            </MText>
+          </Pressable>
+        </View>
         {expanded ? (
-          <MText selectable variant="footnote" style={styles.context}>
+          <MText
+            selectable
+            accessible
+            accessibilityLabel={gt`Context the bot received: ${{ text: props.text }}`}
+            variant="footnote"
+            style={styles.context}
+          >
             {props.text}
           </MText>
         ) : null}
@@ -131,9 +148,11 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     gap: 6,
   },
+  head: { gap: 6 },
   latest: { color: MatterColors.label },
   context: {
-    color: CONTEXT_INK,
+    // Quieter than the message, and 4.5:1 on both bubble greys.
+    color: MatterColors.secondaryInk,
     marginTop: 2,
     paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,

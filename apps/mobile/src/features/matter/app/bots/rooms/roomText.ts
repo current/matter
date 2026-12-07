@@ -20,7 +20,9 @@ export function completeMention(
   handle: string,
 ): { readonly text: string; readonly caret: number } {
   const before = text.slice(0, caret).replace(/@([a-z0-9-]*)$/i, `@${handle} `);
-  return { text: before + text.slice(caret), caret: before.length };
+  // The rest of a handle the caret stood inside goes too, with the space the new one brings
+  // (a line break after it stays).
+  return { text: before + text.slice(caret).replace(/^[a-z0-9-]* ?/i, ""), caret: before.length };
 }
 
 /** Members whose handle or name starts with the query, then Everyone (`@all`). */
@@ -116,6 +118,37 @@ export function replaceMention(text: string, from: string, to: string): string {
     (match, before: string, handle: string) =>
       handle.toLowerCase() === from ? `${before}@${to}` : match,
   );
+}
+
+/**
+ * Who a past message of the user's was routed to, from its saved recipients, by the rule web's
+ * `roomMessageAudience` keeps. Null when that is exactly the room's members now: a message
+ * everyone here heard needs no line. A replaced member leaves the count alone, so ids decide.
+ */
+export function roomMessageAudience(
+  recipients: ReadonlyArray<string>,
+  memberIds: ReadonlyArray<string>,
+): ReadonlyArray<string> | null {
+  if (recipients.length === 0) return null;
+  const members = new Set(memberIds);
+  const everyone =
+    new Set(recipients).size === members.size && recipients.every((id) => members.has(id));
+  return everyone ? null : recipients;
+}
+
+/** The names behind saved bot ids, in order, and how many no longer resolve to a bot. */
+export function roomAudienceNames(
+  ids: ReadonlyArray<string>,
+  nameOf: (id: string) => string | undefined,
+): { readonly names: ReadonlyArray<string>; readonly former: number } {
+  const names: string[] = [];
+  let former = 0;
+  for (const id of new Set(ids)) {
+    const name = nameOf(id);
+    if (name === undefined) former += 1;
+    else names.push(name);
+  }
+  return { names, former };
 }
 
 /** Each bot once, in the order its first delivery came. */

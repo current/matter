@@ -2,7 +2,7 @@ import { DatePicker, Host } from "@expo/ui/swift-ui";
 import { datePickerStyle, labelsHidden } from "@expo/ui/swift-ui/modifiers";
 import { MenuView, type MenuAction } from "@react-native-menu/menu";
 import { useGT, useLocale, useMessages } from "gt-react-native";
-import type { ReactNode } from "react";
+import { createContext, use, useEffect, useRef, type ComponentRef, type ReactNode } from "react";
 import {
   StyleSheet,
   TextInput,
@@ -280,18 +280,40 @@ export function RepeatRow(props: {
   );
 }
 
+/**
+ * A form's failed saves: `attempt` counts them, and every footer showing an error then hands
+ * its line to `found`, so the form can bring the first one into view.
+ */
+export const FormErrorReveal = createContext<{
+  readonly attempt: number;
+  readonly found: (line: ComponentRef<typeof View>) => void;
+} | null>(null);
+
 /** A section footer that can carry an error line under its explanation. */
 export function Footer(props: { readonly children?: ReactNode; readonly error?: string | null }) {
+  const reveal = use(FormErrorReveal);
+  const line = useRef<ComponentRef<typeof View>>(null);
+  const attempt = reveal?.attempt ?? 0;
+  const failed = Boolean(props.error);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports its native view after a failed save so the form can scroll to it
+  useEffect(() => {
+    if (attempt > 0 && failed && line.current) reveal?.found(line.current);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per failed save, not as the error text changes
+  }, [attempt]);
   if (!props.children && !props.error) return null;
   return (
     <View style={styles.footer}>
       {props.error ? (
-        <MText variant="footnote" color="red" accessibilityRole="alert">
-          {props.error}
-        </MText>
+        // One element, so VoiceOver focus sent here after a failed save lands on the error.
+        <View ref={line} collapsable={false} accessible accessibilityRole="alert">
+          <MText variant="footnote" color="errorInk">
+            {props.error}
+          </MText>
+        </View>
       ) : null}
       {props.children ? (
-        <MText variant="footnote" color="secondaryLabel">
+        // Guidance on when a routine runs decides what gets saved: it reads at 4.5:1.
+        <MText variant="footnote" color="secondaryInk">
           {props.children}
         </MText>
       ) : null}

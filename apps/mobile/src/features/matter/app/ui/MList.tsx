@@ -221,7 +221,8 @@ export function MRow(props: MRowProps) {
   const stackValue = useAccessibilityTextSize();
   // A custom accessory may be a control (an Update button, a menu), which VoiceOver must reach
   // on its own, so it sits outside the grouped part of a row that isn't itself a button.
-  const splitAccessory = !props.onPress && isValidElement(props.accessory);
+  const splitAccessory = isValidElement(props.accessory);
+  const [groupPressed, setGroupPressed] = useState(false);
   const onTextLayout = useMatterRowTextEdge(splitAccessory ? ROW_PADDING : 0);
   const dimmed = props.disabled ? styles.dimmed : null;
   const main = (
@@ -260,10 +261,26 @@ export function MRow(props: MRowProps) {
     );
   if (splitAccessory) {
     return (
-      <View style={styles.row}>
-        <View accessible style={styles.group}>
-          {main}
-        </View>
+      <View style={[styles.row, groupPressed ? { backgroundColor: PRESSED } : null]}>
+        {props.onPress ? (
+          // The row opens something and its accessory does something else: two controls.
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={props.accessibilityHint}
+            accessibilityState={{ disabled: props.disabled === true }}
+            disabled={props.disabled}
+            onPress={props.onPress}
+            onPressIn={() => setGroupPressed(true)}
+            onPressOut={() => setGroupPressed(false)}
+            style={styles.group}
+          >
+            {main}
+          </Pressable>
+        ) : (
+          <View accessible style={styles.group}>
+            {main}
+          </View>
+        )}
         {trailing}
       </View>
     );

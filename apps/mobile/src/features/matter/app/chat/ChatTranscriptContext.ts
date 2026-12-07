@@ -1,5 +1,6 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { createContext, use } from "react";
+import { createContext, use, type ComponentRef } from "react";
+import type { View } from "react-native";
 
 import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";
 import type {
@@ -28,6 +29,8 @@ export interface ChatTranscriptValue {
   readonly workspaceRoot: string | null;
   readonly onPreview: (source: FilePreviewSource) => void;
   readonly onToggleGroup: (key: string, open: boolean) => void;
+  /** Scrolls a row that just opened to the top of the transcript, so its start is in view. */
+  readonly onReveal: (row: ComponentRef<typeof View>) => void;
   /** Opens a message on a sheet where its text can be selected. */
   readonly onSelectText: (selection: ChatTextSelection) => void;
 }
