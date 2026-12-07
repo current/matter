@@ -345,6 +345,7 @@ const layerRecordingTools = (calls: Array<unknown>) => {
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
     Layer.provide(
       Layer.mergeAll(
+        Layer.mock(MatterBotService)({}),
         McpToolAccessTestkit.liveThreadsLayer,
         Layer.mock(OrchestratorMcpService.OrchestratorMcpService)({}),
         Layer.mock(ProjectService.ProjectService)({}),

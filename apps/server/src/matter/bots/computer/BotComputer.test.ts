@@ -33,6 +33,7 @@ it.effect("parks sign-in and browser actions until the controlling session gives
       connected: false,
       current: false,
     };
+    let active = true;
     const services = Computer.layer.pipe(
       Layer.provideMerge(Bots.layer),
       Layer.provideMerge(
@@ -46,7 +47,7 @@ it.effect("parks sign-in and browser actions until the controlling session gives
           Layer.mock(SessionStore)({
             cookieName: "test-session",
             legacyCookieName: undefined,
-            listActive: () => Effect.succeed([session]),
+            listActive: () => Effect.succeed(active ? [session] : []),
           }),
         ),
       ),
@@ -95,6 +96,10 @@ it.effect("parks sign-in and browser actions until the controlling session gives
       yield* Fiber.join(parked);
       expect(yield* computer.state(bot.id)).toEqual({ controller: null, site: null, egress: null });
       expect(yield* computer.run(enabled, Effect.succeed("done"))).toBe("done");
+      yield* computer.changeControl(bot.id, session.sessionId, true);
+      active = false;
+      yield* bots.awaitComputer(bot.id);
+      expect((yield* computer.state(bot.id)).controller).toBeNull();
     }).pipe(Effect.provide(services));
   }),
 );

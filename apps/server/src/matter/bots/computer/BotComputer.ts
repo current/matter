@@ -10,7 +10,6 @@ import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import * as SqlClient from "effect/sql/SqlClient";
-import { SessionStore } from "../../../auth/SessionStore.ts";
 import { ServerConfig } from "../../../config.ts";
 import { BrowserControlInterrupted } from "../../../preview/SessionControl.ts";
 import { MatterBotService } from "../MatterBotService.ts";
@@ -24,7 +23,6 @@ import { launchBotDesktop, type BotDesktop } from "./BotDesktop.ts";
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
 const make = Effect.gen(function* () {
   const bots = yield* MatterBotService;
-  const sessions = yield* SessionStore;
   const sql = yield* SqlClient.SqlClient;
   const peers = yield* PeerLinks;
   const http = yield* HttpClient.HttpClient;
@@ -50,31 +48,7 @@ const make = Effect.gen(function* () {
       return yield* new MatterBotError({ reason: "forbidden" });
     return bot;
   });
-  const state = Effect.fn("BotComputer.state")(function* (id: string) {
-    const [row] = yield* sql<{
-      controller: string | null;
-      site: string | null;
-      egress_environment: string | null;
-    }>`SELECT controller, site, egress_environment FROM matter_bot_computers WHERE bot_id=${id}`.pipe(
-      Effect.mapError(storage),
-    );
-    let controller = row?.controller ?? null;
-    if (controller) {
-      const activeSessions = yield* sessions.listActive().pipe(Effect.mapError(storage));
-      if (!activeSessions.some((session) => session.sessionId === controller)) {
-        yield* sql`UPDATE matter_bot_computers SET controller=NULL WHERE bot_id=${id} AND controller=${controller}`.pipe(
-          Effect.mapError(storage),
-        );
-        controller = null;
-        yield* bots.computerChanged(id);
-      }
-    }
-    return {
-      controller,
-      site: row?.site ?? null,
-      egress: row?.egress_environment ?? null,
-    };
-  });
+  const state = bots.computerState;
   const haltViews = Effect.fnUntraced(function* (id: string) {
     const connected = [...(viewers.get(id) ?? [])];
     for (const viewer of connected) yield* Deferred.succeed(viewer.stop, undefined);
@@ -94,7 +68,7 @@ const make = Effect.gen(function* () {
       return existing.desktop;
     }
     const root = NodePath.join(config.stateDir, "server-browser");
-    const { egress } = yield* state(bot.id);
+    const { egress, site } = yield* state(bot.id);
     if (egress && !(yield* peers.enabled))
       return yield* new MatterBotError({ reason: "forbidden" });
     const peer = egress
@@ -104,8 +78,8 @@ const make = Effect.gen(function* () {
       try: async () => {
         const proxy = peer ? await openEgressProxy(peer) : null;
         try {
-          const directory = await botProfileDirectory(root, bot.id, bot.handle);
-          const host = await launchBotDesktop(directory, proxy?.options);
+          const directory = await botProfileDirectory(root, bot.id);
+          const host = await launchBotDesktop(directory, proxy?.options, site);
           host.context.once("close", () => proxy?.close());
           return host;
         } catch (error) {
@@ -140,6 +114,30 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.uninterruptible),
     );
   });
+  const supportsEgress = (peer: EnvironmentId) =>
+    peers.resolve(peer).pipe(
+      Effect.flatMap((link) =>
+        link.link.access !== "full-access"
+          ? Effect.succeed(false)
+          : http
+              .get(new URL(BOT_EGRESS_PATH, link.url).href, {
+                headers: { authorization: "Bearer " + link.token },
+              })
+              .pipe(Effect.map((response) => response.status === 204)),
+      ),
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+      Effect.timeout("3 seconds"),
+      Effect.orElseSucceed(() => false),
+    );
+  const availablePeers = yield* Effect.cachedWithTTL(
+    Effect.gen(function* () {
+      const names = yield* peers.names;
+      return yield* Effect.filter(names, (name) => supportsEgress(name.environmentId), {
+        concurrency: 4,
+      });
+    }),
+    "30 seconds",
+  );
   const setEgress = Effect.fn("BotComputer.setEgress")(function* (
     id: string,
     peer: string | null,
@@ -154,22 +152,7 @@ const make = Effect.gen(function* () {
         if (current.egress === peer) return;
         if (peer) {
           if (!(yield* peers.enabled)) return yield* new MatterBotError({ reason: "forbidden" });
-          const link = yield* peers
-            .resolve(EnvironmentId.make(peer))
-            .pipe(Effect.mapError(storage));
-          if (
-            link.link.access !== "full-access" ||
-            !(yield* http
-              .get(new URL(BOT_EGRESS_PATH, link.url).href, {
-                headers: { authorization: "Bearer " + link.token },
-              })
-              .pipe(
-                Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
-                Effect.map((response) => response.status === 204),
-                Effect.timeout("8 seconds"),
-                Effect.orElseSucceed(() => false),
-              ))
-          )
+          if (!(yield* supportsEgress(EnvironmentId.make(peer))))
             return yield* new MatterBotError({ reason: "forbidden" });
         }
         yield* retire(id);
@@ -283,12 +266,7 @@ const make = Effect.gen(function* () {
     ownsProfile: bots.ownsBrowserProfile,
     peers: Effect.gen(function* () {
       if (!(yield* peers.enabled)) return [];
-      const names = yield* peers.names;
-      return yield* Effect.filter(names, (name) =>
-        peers
-          .get(name.environmentId)
-          .pipe(Effect.map((link) => link._tag === "Some" && link.value.access === "full-access")),
-      );
+      return yield* availablePeers;
     }).pipe(Effect.mapError(storage)),
     allowed,
     attach,

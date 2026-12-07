@@ -10,7 +10,11 @@ import type { BrowserContext, LaunchOptions } from "playwright-core";
 const require = NodeModule.createRequire(import.meta.url);
 const install = "/opt/matter-bot-chrome";
 
-export async function launchBotDesktop(directory: string, proxy?: LaunchOptions["proxy"]) {
+export async function launchBotDesktop(
+  directory: string,
+  proxy?: LaunchOptions["proxy"],
+  signInHost?: string | null,
+) {
   const display = NodeChildProcess.spawn(
     "/usr/bin/python3",
     [NodePath.join(install, "display.py")],
@@ -57,6 +61,19 @@ export async function launchBotDesktop(directory: string, proxy?: LaunchOptions[
       ],
       ...(proxy ? { proxy } : {}),
     });
+    if (signInHost) {
+      // Playwright adds a blank startup tab beside Chromium's restored tabs.
+      const restored = await Promise.any(
+        context.pages().map(async (page) => {
+          await page.waitForURL((url) => url.hostname === signInHost, {
+            timeout: 2_000,
+            waitUntil: "commit",
+          });
+          return page;
+        }),
+      ).catch(() => null);
+      if (restored) await restored.bringToFront();
+    }
     const browser = context;
     void exited.then(() => browser.close().catch(() => undefined));
     browser.once("close", () => display.stdin.end());

@@ -956,6 +956,8 @@ const make = Effect.gen(function* () {
   };
 
   const report = (tab: ServerTab, navStatus: PreviewNavStatus) => {
+    // The bot desktop handles human sign-in. Keep its navigation out of the shared preview feed.
+    if (tab.computerId) return;
     const generation = tab.navigationGeneration;
     const loadError = tab.loadError;
     void tab.cdp
@@ -986,6 +988,7 @@ const make = Effect.gen(function* () {
   };
 
   const reportLoaded = async (tab: ServerTab) => {
+    if (tab.computerId) return;
     const url = tab.page.url();
     // Chromium's error page loads after `requestfailed` and must not clear LoadFailed.
     if (url === "about:blank" || url.startsWith("chrome-error://")) return;

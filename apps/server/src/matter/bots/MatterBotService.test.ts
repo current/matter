@@ -1,3 +1,4 @@
+import { SessionStore } from "../../auth/SessionStore.ts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -37,6 +38,11 @@ it.effect(
       const child = ThreadId.make("child");
       const projectId = ProjectId.make("vm");
       const deps = Layer.mergeAll(
+        Layer.mock(SessionStore)({
+          cookieName: "test-session",
+          legacyCookieName: undefined,
+          listActive: () => Effect.succeed([]),
+        }),
         Addons.layer,
         Layer.mock(Folders.ManagedProjectFolders)({
           namedProjectsRoot: "/projects",
@@ -145,6 +151,11 @@ it.effect("removes a bot whose chat failed to launch, so no bot is left without 
   Effect.gen(function* () {
     const projectId = ProjectId.make("vm");
     const deps = Layer.mergeAll(
+      Layer.mock(SessionStore)({
+        cookieName: "test-session",
+        legacyCookieName: undefined,
+        listActive: () => Effect.succeed([]),
+      }),
       Addons.layer,
       Layer.mock(Folders.ManagedProjectFolders)({
         namedProjectsRoot: "/projects",
@@ -190,6 +201,11 @@ it.effect("memory upkeep may use only its memory tools, and a refused one is jou
     const projectId = ProjectId.make("vm");
     let unattended = true;
     const deps = Layer.mergeAll(
+      Layer.mock(SessionStore)({
+        cookieName: "test-session",
+        legacyCookieName: undefined,
+        listActive: () => Effect.succeed([]),
+      }),
       Addons.layer,
       Layer.mock(Folders.ManagedProjectFolders)({
         namedProjectsRoot: "/projects",
@@ -397,6 +413,11 @@ it.effect(
       let raisedAsSentOn: EventSinkRequestPending | null = null;
       const sentOnWith: Array<ReadonlyArray<string>> = [];
       const deps = Layer.mergeAll(
+        Layer.mock(SessionStore)({
+          cookieName: "test-session",
+          legacyCookieName: undefined,
+          listActive: () => Effect.succeed([]),
+        }),
         Addons.layer,
         Layer.mock(Folders.ManagedProjectFolders)({
           namedProjectsRoot: "/projects",

@@ -1,3 +1,4 @@
+import { SessionStore } from "../../auth/SessionStore.ts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as DateTime from "effect/DateTime";
 import {
@@ -70,6 +71,7 @@ const modelFor = (bot: MatterBot) => ({
 
 const make = Effect.gen(function* () {
   const store = yield* Store.MatterBotStore;
+  const sessions = yield* SessionStore;
   const addons = yield* Addons.AddonConfigService;
   const launch = yield* Launch.ThreadLaunchService;
   const threads = yield* Threads.ThreadManagementService;
@@ -447,15 +449,34 @@ const make = Effect.gen(function* () {
     computerChanges.delete(id);
     if (signal) yield* Deferred.succeed(signal, undefined);
   });
-  const computerHold = Effect.fn("MatterBotService.computerHold")(function* (id: string) {
-    const [hold] = yield* sql<{
+  const computerState = Effect.fn("MatterBotService.computerState")(function* (id: string) {
+    const read = sql<{
       controller: string | null;
       site: string | null;
-    }>`SELECT controller, site FROM matter_bot_computers WHERE bot_id=${id} AND (site IS NOT NULL OR controller IS NOT NULL)`.pipe(
+      egress_environment: string | null;
+    }>`SELECT controller, site, egress_environment FROM matter_bot_computers WHERE bot_id=${id}`.pipe(
       Effect.mapError(threadError),
     );
-    return hold ?? null;
+    let [row] = yield* read;
+    const controller = row?.controller;
+    if (controller) {
+      const activeSessions = yield* sessions.listActive().pipe(Effect.mapError(threadError));
+      if (!activeSessions.some((session) => session.sessionId === controller)) {
+        yield* sql`UPDATE matter_bot_computers SET controller=NULL WHERE bot_id=${id} AND controller=${controller}`.pipe(
+          Effect.mapError(threadError),
+        );
+        [row] = yield* read;
+        yield* computerChanged(id);
+      }
+    }
+    return {
+      controller: row?.controller ?? null,
+      site: row?.site ?? null,
+      egress: row?.egress_environment ?? null,
+    };
   });
+  const computerHold = (id: string) =>
+    computerState(id).pipe(Effect.map((state) => (state.controller || state.site ? state : null)));
   const awaitComputer = Effect.fn("MatterBotService.awaitComputer")(function* (id: string) {
     while (true) {
       const bot = yield* get(id);
@@ -496,6 +517,7 @@ const make = Effect.gen(function* () {
     upkeepRefusesTool,
     awaitComputer,
     computerHold,
+    computerState,
     computerChanged,
     enabled,
     requireEnabled,

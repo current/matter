@@ -9,7 +9,12 @@ import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
 
 const access = Effect.gen(function* () {
   const scope = yield* requireThreadMcpCapability("preview");
-  return { scope, manager: yield* Preview.PreviewManager };
+  const bots = yield* MatterBotService;
+  const owner = yield* bots
+    .ownerForThread(scope.thread.threadId)
+    .pipe(Effect.mapError(unavailable));
+  if (owner) yield* bots.awaitComputer(owner.id).pipe(Effect.mapError(unavailable));
+  return { owner, scope, manager: yield* Preview.PreviewManager };
 });
 export const layer = McpToolAccess.toLayer(PreviewControlsToolkit, {
   t3_preview_list: McpToolAccess.readsAsCaller((input) =>
@@ -27,12 +32,7 @@ export const layer = McpToolAccess.toLayer(PreviewControlsToolkit, {
   ),
   t3_preview_close: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const { scope, manager } = yield* access;
-      const bots = yield* MatterBotService;
-      const owner = yield* bots
-        .ownerForThread(scope.thread.threadId)
-        .pipe(Effect.mapError(unavailable));
-      if (owner) yield* bots.awaitComputer(owner.id).pipe(Effect.mapError(unavailable));
+      const { scope, manager, owner } = yield* access;
       const { sessions } = yield* manager.list({ threadId: scope.thread.threadId });
       if (
         owner !== null ||
