@@ -170,6 +170,8 @@ export interface ThreadManagementSendInput {
   readonly freshContext?: boolean;
   /** Ask the run for a result as data matching this JSON Schema; it is queued, never steered. */
   readonly outputSchema?: Readonly<Record<string, Schema.Json>>;
+  /** Refused, atomically with the send, while the thread waits on an approval or a question. */
+  readonly refuseWhileRequestPending?: true;
   readonly createdBy: OrchestrationV2Actor;
   readonly creationSource: OrchestrationV2CreationSource;
 }
@@ -980,6 +982,7 @@ const make = Effect.gen(function* () {
       dispatchMode,
       ...(mode === "auto" ? { deliveryIntent: "auto" } : {}),
       ...(mode === "queue" ? { explicitQueue: true as const } : {}),
+      ...(input.refuseWhileRequestPending ? { refuseWhileRequestPending: true as const } : {}),
       createdBy: input.createdBy,
       creationSource: input.creationSource,
     });

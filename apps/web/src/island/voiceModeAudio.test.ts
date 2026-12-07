@@ -75,6 +75,8 @@ describe("createVoiceTtsPlayer playback result", () => {
 /** A Flux socket the test drives by hand. */
 class FakeFluxSocket {
   static all: FakeFluxSocket[] = [];
+  /** Whether Flux, behind this host, says Connected once the socket opens. */
+  static connects = true;
   binaryType = "blob";
   readyState = 0;
   onopen: (() => void) | null = null;
@@ -86,6 +88,8 @@ class FakeFluxSocket {
     queueMicrotask(() => {
       this.readyState = 1;
       this.onopen?.();
+      if (FakeFluxSocket.connects)
+        this.onmessage?.({ data: JSON.stringify({ type: "Connected" }) });
     });
   }
   send(): void {}
@@ -141,6 +145,7 @@ function stubMicrophone() {
 describe("createDeepgramFluxCapture", () => {
   afterEach(() => {
     FakeFluxSocket.all = [];
+    FakeFluxSocket.connects = true;
     vi.unstubAllGlobals();
   });
 
@@ -177,18 +182,42 @@ describe("createDeepgramFluxCapture", () => {
     capture.stop();
   });
 
+  it("is live only once Flux says Connected, and falls back if the stream closes before", async () => {
+    stubMicrophone();
+    const fallbacks: string[] = [];
+    // Opened to this host, which then never hears from Flux.
+    FakeFluxSocket.connects = false;
+    const capture = createDeepgramFluxCapture({
+      getApiConfig: () => ({ baseUrl: "http://localhost:3773" }),
+      webSocketImpl: FakeFluxSocket as unknown as typeof WebSocket,
+      connectTimeoutMs: 50,
+      onLevel: () => undefined,
+      onSpeechStart: () => undefined,
+      onLiveTranscript: () => undefined,
+      onFinalTranscript: () => undefined,
+      onFallbackToVad: (reason) => fallbacks.push(reason),
+      onError: () => undefined,
+    });
+    await capture.start();
+    expect(capture.isActive()).toBe(false);
+    expect(fallbacks).toEqual(["flux_connect_timeout"]);
+  });
+
   it("dates a turn from the microphone's first sign of a voice, not Flux's later StartOfTurn", async () => {
     const mic = stubMicrophone();
     let now = 1_000_000;
     vi.spyOn(Date, "now").mockImplementation(() => now);
-    const finals: Array<[string, number]> = [];
+    const finals: Array<[string, number, number?]> = [];
+    let ended = 0;
     const capture = createDeepgramFluxCapture({
       getApiConfig: () => ({ baseUrl: "http://localhost:3773" }),
       webSocketImpl: FakeFluxSocket as unknown as typeof WebSocket,
       onLevel: () => undefined,
       onSpeechStart: () => undefined,
+      onSpeechEnd: () => (ended += 1),
       onLiveTranscript: () => undefined,
-      onFinalTranscript: (text, startedAt) => finals.push([text, startedAt]),
+      onFinalTranscript: (text, startedAt, earliest) =>
+        finals.push(earliest === undefined ? [text, startedAt] : [text, startedAt, earliest]),
       onFallbackToVad: () => undefined,
       onError: () => undefined,
     });
@@ -213,7 +242,13 @@ describe("createDeepgramFluxCapture", () => {
     const flux = now;
     now += 800;
     socket.turn("EndOfTurn", "status");
-    expect(finals[1]).toEqual(["status", flux]);
+    // Only roughly: the quiet voice may have begun before Flux heard it.
+    expect(finals[1]).toEqual(["status", flux, flux - 1500]);
+    // A turn with no words in it ends all the same, so what waited for it can go on.
+    socket.turn("StartOfTurn", "");
+    socket.turn("EndOfTurn", "");
+    expect(finals).toHaveLength(2);
+    expect(ended).toBe(1);
     capture.stop();
     vi.restoreAllMocks();
   });

@@ -247,6 +247,8 @@ it.effect(
       const sent: Threads.ThreadManagementSendInput[] = [];
       const projectId = ProjectId.make("vm");
       let family: OrchestrationV2ThreadShell[] = [];
+      // A request the bot raises after the host looked, as the bot's chat takes the message.
+      let raisedAsSent: (() => void) | null = null;
       const deps = Layer.mergeAll(
         Addons.layer,
         Layer.mock(Folders.ManagedProjectFolders)({
@@ -272,14 +274,17 @@ it.effect(
                 archivedThreads: [],
               }),
             ),
-          sendToThread: (input) =>
-            Effect.sync(() => {
-              sent.push(input);
-              return {
-                delivery: "started",
-                message: { id: input.messageId },
-              } as Threads.ThreadManagementSendResult;
-            }),
+          sendToThread: (input) => {
+            if (raisedAsSent && input.refuseWhileRequestPending) {
+              raisedAsSent();
+              return Effect.fail(new Error("request_pending") as never);
+            }
+            sent.push(input);
+            return Effect.succeed({
+              delivery: "started",
+              message: { id: input.messageId },
+            } as Threads.ThreadManagementSendResult);
+          },
         }),
       );
       const services = Bots.layer.pipe(
@@ -341,6 +346,18 @@ it.effect(
         expect([asked.reason, asked.waitingOn]).toEqual(["request_waiting", "question"]);
         expect(sent).toHaveLength(1);
 
+        // An approval raised between the host's look and the send: the chat refuses the words as
+        // it takes them, and the host says why.
+        family = [thread(mainId, {})];
+        raisedAsSent = () => {
+          family = [thread(mainId, { pendingRuntimeRequest: request("command") })];
+        };
+        const raced = yield* Effect.flip(speak("go ahead"));
+        expect([raced.reason, raced.waitingOn]).toEqual(["request_waiting", "approval"]);
+        expect(sent).toHaveLength(1);
+        expect(sent[0]?.refuseWhileRequestPending).toBe(true);
+        raisedAsSent = null;
+
         // A client that says nothing of how the words came (typed, or an older build) still sends.
         expect((yield* bots.message(bot.id, "typed while it waits", "user")).delivery).toBe(
           "started",
@@ -349,6 +366,7 @@ it.effect(
           "how is the build",
           "typed while it waits",
         ]);
+        expect(sent[1]?.refuseWhileRequestPending).toBeUndefined();
       }).pipe(Effect.provide(services));
     }),
 );

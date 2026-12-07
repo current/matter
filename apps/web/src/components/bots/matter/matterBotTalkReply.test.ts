@@ -74,15 +74,23 @@ describe("botChatActivity", () => {
 
 describe("botTalkWaiting", () => {
   const at = (requestId: string, createdAt: string) => ({ requestId, createdAt });
-  it("names the newest request, an approval before a question, its subagents' included", () => {
+  it("names the newest request of either kind, its subagents' included", () => {
     expect(botTalkWaiting({ approvals: [], questions: [], summary: null })).toBeNull();
     expect(
       botTalkWaiting({
         approvals: [at("own", "2026-12-07T10:00:00Z"), at("child", "2026-12-07T10:05:00Z")],
-        questions: [at("ask", "2026-12-07T10:09:00Z")],
+        questions: [at("ask", "2026-12-07T10:01:00Z")],
         summary: "approval",
       }),
     ).toEqual({ kind: "approval", id: "child" });
+    // A question asked after an older approval is the one to answer now.
+    expect(
+      botTalkWaiting({
+        approvals: [at("own", "2026-12-07T10:00:00Z")],
+        questions: [at("ask", "2026-12-07T10:09:00Z")],
+        summary: "approval",
+      }),
+    ).toEqual({ kind: "question", id: "ask" });
     expect(
       botTalkWaiting({
         approvals: [],

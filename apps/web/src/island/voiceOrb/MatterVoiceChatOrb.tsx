@@ -1,4 +1,5 @@
 import { useGT } from "gt-react";
+import { ChevronDownIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
@@ -112,12 +113,16 @@ function useChatRunsUnderOrb(root: HTMLElement | null): boolean {
     let content: Element | null = null;
     let unobserve = () => {};
     let frame = 0;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const schedule = () => {
       if (frame !== 0) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         const nextScroller = canvas.querySelector<HTMLElement>(".messages-timeline-scroll");
         const nextContent = nextScroller?.firstElementChild ?? null;
+        // Caught between one timeline and the next: look again shortly, as nothing else will call.
+        clearTimeout(retry);
+        if (!nextScroller || !nextContent) retry = setTimeout(schedule, 250);
         if (nextScroller !== scroller || nextContent !== content) {
           unobserve();
           scroller = nextScroller;
@@ -138,6 +143,7 @@ function useChatRunsUnderOrb(root: HTMLElement | null): boolean {
     canvas.addEventListener("scroll", schedule, { capture: true, passive: true });
     return () => {
       cancelAnimationFrame(frame);
+      clearTimeout(retry);
       canvas.removeEventListener("scroll", schedule, { capture: true });
       unobserve();
     };
@@ -275,6 +281,23 @@ function VoiceChatOrb(props: {
       >
         {leaving ? null : label}
       </p>
+      {docked ? (
+        <button
+          type="button"
+          aria-label={gt`Scroll to end`}
+          // The chat's own Scroll to end, hidden while docked, so it lands the way it always does.
+          onClick={() => {
+            const canvas = root?.closest("[data-chat-canvas]");
+            const pill = canvas?.querySelector<HTMLElement>("[data-scroll-to-end]");
+            if (pill) return pill.click();
+            const scroller = canvas?.querySelector<HTMLElement>(".messages-timeline-scroll");
+            scroller?.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
+          }}
+          className="pointer-events-auto -me-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        >
+          <ChevronDownIcon className="size-3.5" aria-hidden />
+        </button>
+      ) : null}
     </>
   );
   return (

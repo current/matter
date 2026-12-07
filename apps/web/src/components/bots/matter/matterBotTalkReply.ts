@@ -255,21 +255,27 @@ export interface BotTalkRequests {
 }
 
 /**
- * The newest request the bot's chat waits on you for, an approval before a question; null for
- * none. Its id is null while only the summaries know of it.
+ * The newest request the bot's chat waits on you for, of either kind; null for none. One only the
+ * summaries know of yet is the newest, and its id is null.
  */
 export function botTalkWaiting(requests: BotTalkRequests): VoiceRelayRequest | null {
-  const newest = (list: ReadonlyArray<WaitingRequest>) =>
-    list.reduce<WaitingRequest | null>(
-      (latest, entry) => (latest === null || entry.createdAt >= latest.createdAt ? entry : latest),
-      null,
-    );
-  const approval = newest(requests.approvals);
-  if (approval) return { kind: "approval", id: approval.requestId };
-  if (requests.summary === "approval") return { kind: "approval", id: null };
-  const question = newest(requests.questions);
-  if (question) return { kind: "question", id: question.requestId };
-  return requests.summary === "question" ? { kind: "question", id: null } : null;
+  const { summary } = requests;
+  if (summary && (summary === "approval" ? requests.approvals : requests.questions).length === 0)
+    return { kind: summary, id: null };
+  let newest: VoiceRelayRequest | null = null;
+  let newestAt = "";
+  for (const [kind, list] of [
+    ["approval", requests.approvals],
+    ["question", requests.questions],
+  ] as const) {
+    for (const entry of list) {
+      if (newest === null || entry.createdAt > newestAt) {
+        newest = { kind, id: entry.requestId };
+        newestAt = entry.createdAt;
+      }
+    }
+  }
+  return newest;
 }
 
 /** Everything that says the bot's chat waits on you: its requests, its children's, the summaries. */

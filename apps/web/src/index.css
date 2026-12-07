@@ -2722,9 +2722,10 @@ code {
     inset-inline-end: var(--chat-lane-inset-end, 0px);
   }
   /* Matter: Voice Mode's orb docks into its line while the chat is scrolled away from its end.
-     Its 84px room stays, so the pill comes down to sit on the docked line. */
+     The chat then runs through the orb's room, so the pill would sit on it: the docked line,
+     on the composer's edge, offers Scroll to end instead. */
   [data-chat-canvas]:has([data-voice-docked]) .chat-scroll-to-bottom {
-    translate: 0 84px;
+    visibility: hidden;
   }
   @media (min-width: 640px) {
     .chat-composer-lane {
