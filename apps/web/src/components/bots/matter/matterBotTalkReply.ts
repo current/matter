@@ -345,12 +345,12 @@ const hostWaitKey = (ref: ScopedThreadRef) => `${ref.environmentId}:${ref.thread
 export const BOT_TALK_HOST_WAIT_POLL_MS = 5000;
 export const BOT_TALK_HOST_WAITING_POLL_MS = 2000;
 
-/**
- * Notes the host's answer to what spoken words would be refused for. Only a request on a linked
- * machine is kept: the app shows its own host's itself. A host that cannot tell changes nothing.
- */
-export function setBotTalkHostWait(ref: ScopedThreadRef, wait: MatterBotVoiceRefusal | null): void {
-  if (wait?.error === "request_unknown") return;
+/** The Talk that asks the host about a chat now, and the newest read of the host it applied. */
+const hostFollows = new Map<string, { applied: number }>();
+let hostReads = 0;
+
+/** Only a request on a linked machine is kept: the app shows its own host's itself. */
+function setHostWait(ref: ScopedThreadRef, wait: MatterBotVoiceRefusal | null): void {
   const key = hostWaitKey(ref);
   const linked = wait?.request?.environmentId != null ? botTalkRefusal(wait, ref) : null;
   const next = linked !== null && linked.kind !== "unreachable" ? linked : null;
@@ -367,6 +367,25 @@ export function setBotTalkHostWait(ref: ScopedThreadRef, wait: MatterBotVoiceRef
 }
 
 /**
+ * Marks a read of the host (a poll, or a send it may refuse) as it starts; call the result with
+ * its answer. An answer counts only in the Talk that asked and when no read begun later was
+ * applied, so a slow one never undoes newer news. A host that cannot tell changes nothing.
+ */
+export function beginBotTalkHostRead(
+  ref: ScopedThreadRef,
+): (wait: MatterBotVoiceRefusal | null) => void {
+  const key = hostWaitKey(ref);
+  const follow = hostFollows.get(key);
+  const read = (hostReads += 1);
+  return (wait) => {
+    if (follow === undefined || hostFollows.get(key) !== follow || read < follow.applied) return;
+    if (wait?.error === "request_unknown") return;
+    follow.applied = read;
+    setHostWait(ref, wait);
+  };
+}
+
+/**
  * Asks the bot's host what waits on linked machines (`read`) until the returned cleanup runs.
  * A read that fails leaves what was known; `read` resolving `undefined` (a host too old) ends it.
  */
@@ -374,22 +393,25 @@ export function followBotTalkHostWait(
   ref: ScopedThreadRef,
   read: () => Promise<{ readonly waiting: MatterBotVoiceRefusal | null } | undefined>,
 ): () => void {
+  const key = hostWaitKey(ref);
+  const follow = { applied: 0 };
+  hostFollows.set(key, follow);
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let stopped = false;
   const poll = async () => {
+    const apply = beginBotTalkHostRead(ref);
     const answer = await read().catch(() => null);
-    if (stopped || answer === undefined) return;
-    if (answer !== null) setBotTalkHostWait(ref, answer.waiting);
+    if (hostFollows.get(key) !== follow || answer === undefined) return;
+    if (answer !== null) apply(answer.waiting);
     timer = setTimeout(
       poll,
-      hostWaits.has(hostWaitKey(ref)) ? BOT_TALK_HOST_WAITING_POLL_MS : BOT_TALK_HOST_WAIT_POLL_MS,
+      hostWaits.has(key) ? BOT_TALK_HOST_WAITING_POLL_MS : BOT_TALK_HOST_WAIT_POLL_MS,
     );
   };
   void poll();
   return () => {
-    stopped = true;
+    if (hostFollows.get(key) === follow) hostFollows.delete(key);
     if (timer !== null) clearTimeout(timer);
-    setBotTalkHostWait(ref, null);
+    setHostWait(ref, null);
   };
 }
 

@@ -400,27 +400,18 @@ it.effect(
         expect((yield* speak("is it done")).delivery).toBe("started");
         expect(sent).toHaveLength(2);
 
-        // A new run goes in that subagent's chat. The question the ended run left there is not
-        // this run's, so it still keeps no words back; one this run raises does.
-        const again = {
-          ...family[1]!,
-          activityRunStatus: "running" as const,
-          activityRunStartedAt: DateTime.makeUnsafe(1000),
-        };
-        family = [thread(mainId, {}), again];
-        expect((yield* speak("and now")).delivery).toBe("started");
+        // A new run goes in that subagent's chat: the request counts again, whatever its age.
+        // The shell names one request, and a newer one may wait behind one an ended run left.
         family = [
           thread(mainId, {}),
           {
-            ...again,
-            pendingRuntimeRequest: {
-              ...request("user_input"),
-              createdAt: DateTime.makeUnsafe(2000),
-            },
+            ...family[1]!,
+            activityRunStatus: "running" as const,
+            activityRunStartedAt: DateTime.makeUnsafe(1000),
           },
         ];
         expect((yield* Effect.flip(speak("production"))).reason).toBe("request_waiting");
-        expect(sent).toHaveLength(3);
+        expect(sent).toHaveLength(2);
 
         // An approval raised between the host's look and the send: the chat refuses the words as
         // it takes them, and the host says why.
@@ -433,7 +424,7 @@ it.effect(
         const raced = yield* Effect.flip(speak("go ahead"));
         expect([raced.reason, raced.waitingOn]).toEqual(["request_waiting", "approval"]);
         expect(raced.request?.id).toBe("request:raced");
-        expect(sent).toHaveLength(3);
+        expect(sent).toHaveLength(2);
         expect(sent[0]?.refuseWhileRequestPending).toEqual({ clearedRemoteTaskIds: [] });
         raisedAsSent = null;
 
@@ -487,7 +478,7 @@ it.effect(
         // So are they when a task there could not even be named.
         linked = { clearedTaskIds: [], waiting: null, verified: false, unreachable: null };
         expect((yield* Effect.flip(speak("ship it"))).reason).toBe("request_unknown");
-        expect(sent).toHaveLength(3);
+        expect(sent).toHaveLength(2);
 
         // Read as waiting on nothing: the words go, naming the tasks that were read, and a task
         // delegated there since (unread) still refuses them as they commit.
@@ -499,7 +490,7 @@ it.effect(
         };
         expect(yield* waits()).toBeNull();
         expect((yield* speak("ship it")).delivery).toBe("started");
-        expect(sent[3]?.refuseWhileRequestPending).toEqual({
+        expect(sent[2]?.refuseWhileRequestPending).toEqual({
           clearedRemoteTaskIds: ["task-there"],
         });
         raisedAsSent = new EventSinkRequestPending({ kind: "unverified" });
@@ -515,11 +506,10 @@ it.effect(
         expect(sent.map((input) => input.text)).toEqual([
           "how is the build",
           "is it done",
-          "and now",
           "ship it",
           "typed while it waits",
         ]);
-        expect(sent[4]?.refuseWhileRequestPending).toBeUndefined();
+        expect(sent[3]?.refuseWhileRequestPending).toBeUndefined();
       }).pipe(Effect.provide(services));
     }),
 );
