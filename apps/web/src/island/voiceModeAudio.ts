@@ -17,6 +17,12 @@ const SCRIPT_BUFFER_SIZE = 2048;
 const FLUX_CHUNK_MS = 80;
 const FLUX_CHUNK_SAMPLES = Math.round((TARGET_SAMPLE_RATE * FLUX_CHUNK_MS) / 1000);
 const FLUX_DEFAULT_CONNECT_TIMEOUT_MS = 5_000;
+/** Local energy this loud for `ONSET_MS` is a voice: the first sign of a turn Flux reports later. */
+const FLUX_VOICE_RMS = 0.018;
+/** Sound that went quiet this long without Flux starting a turn was noise, not a turn's start. */
+const FLUX_VOICE_QUIET_MS = 1200;
+/** How far before Flux's StartOfTurn the local onset may put a turn's start. */
+const FLUX_ONSET_LEAD_MAX_MS = 4000;
 const FLUX_WS_PATH = "/api/mattr/voice-assistant/flux";
 const FLUX_WS_TICKET_PATH = "/api/auth/websocket-ticket/media";
 
@@ -53,7 +59,11 @@ export interface DeepgramFluxCaptureOptions {
   readonly onLevel: (level: number) => void;
   readonly onSpeechStart: () => void;
   readonly onLiveTranscript: (transcript: string) => void;
-  readonly onFinalTranscript: (transcript: string) => void;
+  /**
+   * `startedAt` is when the turn's speech began (epoch ms), by the earliest sign of it: the
+   * microphone's own level, which leads Flux's StartOfTurn, else that event's arrival.
+   */
+  readonly onFinalTranscript: (transcript: string, startedAt: number) => void;
   readonly onFallbackToVad: (reason: string) => void;
   readonly onError: (message: string) => void;
 }
@@ -65,14 +75,19 @@ export interface HandsFreeVadCaptureOptions {
   readonly maxUtteranceMs?: number | undefined;
   readonly onLevel: (level: number) => void;
   readonly onSpeechStart: () => void;
-  readonly onUtterance: (pcm16k: Float32Array, sampleRate: 16000) => void;
+  /** `startedAt` is when the clip's first sample was heard (epoch ms). */
+  readonly onUtterance: (pcm16k: Float32Array, sampleRate: 16000, startedAt: number) => void;
   readonly onError: (message: string) => void;
 }
 
 export interface HandsFreeVadCapture {
   readonly start: () => Promise<void>;
   readonly stop: () => void;
-  readonly setMuted: (muted: boolean) => void;
+  /**
+   * Unmuting a capture that Mute closed opens it again: the promise resolves once the microphone
+   * is heard again (or the reopen gave up, which its callbacks report).
+   */
+  readonly setMuted: (muted: boolean) => void | Promise<void>;
   readonly setSpeakingDuck: (speaking: boolean) => void;
   readonly isActive: () => boolean;
 }
@@ -234,6 +249,7 @@ export function createHandsFreeVadCapture(
   let onsetMs = 0;
   let silenceMs = 0;
   let speechDurationMs = 0;
+  let speechStartedAt = 0;
   let preSpeechChunks: Float32Array[] = [];
   let preSpeechSamples = 0;
   let speechChunks: Float32Array[] = [];
@@ -334,6 +350,8 @@ export function createHandsFreeVadCapture(
           inSpeech = true;
           speechChunks = preSpeechChunks.slice();
           speechDurationMs = (preSpeechSamples / TARGET_SAMPLE_RATE) * 1000;
+          // The clip opens on the sound kept from before the onset: that is when its words began.
+          speechStartedAt = Date.now() - speechDurationMs;
           preSpeechChunks = [];
           preSpeechSamples = 0;
           silenceMs = 0;
@@ -365,10 +383,11 @@ export function createHandsFreeVadCapture(
       const trimSamples = Math.max(0, trailingSilenceSamples - TRAILING_PAD_SAMPLES);
       const utterance = concatFloat32(speechChunks, trimSamples);
       const activeSpeechMs = speechDurationMs - silenceMs;
+      const startedAt = speechStartedAt;
       resetSpeechBuffer();
 
       if (activeSpeechMs >= MIN_UTTERANCE_MS && utterance.length > 0) {
-        options.onUtterance(utterance, TARGET_SAMPLE_RATE);
+        options.onUtterance(utterance, TARGET_SAMPLE_RATE, startedAt);
       }
     }
   };
@@ -609,6 +628,32 @@ export function createDeepgramFluxCapture(
   let latestTranscript = "";
   let pendingPcm = new Float32Array(FLUX_CHUNK_SAMPLES * 4);
   let pendingLength = 0;
+  // When the turn now forming began. The microphone's own level is its first sign (`voiceSince`),
+  // a few hundred ms before Flux says StartOfTurn, which fixes the turn's start (`turnStartedAt`).
+  let voiceSince: number | null = null;
+  let voiceOnsetMs = 0;
+  let voiceQuietMs = 0;
+  let turnStartedAt: number | null = null;
+
+  const resetTurnStart = () => {
+    voiceSince = null;
+    voiceOnsetMs = 0;
+    voiceQuietMs = 0;
+    turnStartedAt = null;
+  };
+
+  /** Follows the microphone's level for the first sign of a voice. */
+  const noteLevel = (rms: number, frameMs: number) => {
+    if (rms >= FLUX_VOICE_RMS) {
+      voiceQuietMs = 0;
+      voiceOnsetMs += frameMs;
+      if (voiceSince === null && voiceOnsetMs >= ONSET_MS) voiceSince = Date.now() - voiceOnsetMs;
+      return;
+    }
+    voiceOnsetMs = Math.max(0, voiceOnsetMs - frameMs * 1.5);
+    voiceQuietMs += frameMs;
+    if (turnStartedAt === null && voiceQuietMs >= FLUX_VOICE_QUIET_MS) voiceSince = null;
+  };
 
   const cleanupResources = (sendCloseStream: boolean) => {
     active = false;
@@ -616,6 +661,7 @@ export function createDeepgramFluxCapture(
     latestTranscript = "";
     pendingLength = 0;
     resampler = null;
+    resetTurnStart();
 
     if (processorNode) {
       processorNode.onaudioprocess = null;
@@ -685,7 +731,12 @@ export function createDeepgramFluxCapture(
     smoothedLevel = targetLevel + (smoothedLevel - targetLevel) * decay;
     options.onLevel(muted ? 0 : smoothedLevel);
 
-    if (muted || !ws || ws.readyState !== 1) {
+    if (muted) {
+      pendingLength = 0;
+      return;
+    }
+    noteLevel(rms, frameMs);
+    if (!ws || ws.readyState !== 1) {
       pendingLength = 0;
       return;
     }
@@ -733,13 +784,16 @@ export function createDeepgramFluxCapture(
 
     const trimmed = message.transcript.trim();
     switch (message.event) {
-      case "StartOfTurn":
+      case "StartOfTurn": {
         latestTranscript = trimmed;
+        const now = Date.now();
+        turnStartedAt ??= Math.max(voiceSince ?? now, now - FLUX_ONSET_LEAD_MAX_MS);
         options.onSpeechStart();
         if (trimmed.length > 0) {
           options.onLiveTranscript(trimmed);
         }
         return;
+      }
       case "Update":
       case "EagerEndOfTurn":
         latestTranscript = trimmed;
@@ -754,8 +808,10 @@ export function createDeepgramFluxCapture(
       case "EndOfTurn": {
         const finalText = trimmed.length > 0 ? trimmed : latestTranscript;
         latestTranscript = "";
+        const startedAt = turnStartedAt ?? voiceSince ?? Date.now();
+        resetTurnStart();
         if (finalText.length > 0) {
-          options.onFinalTranscript(finalText);
+          options.onFinalTranscript(finalText, startedAt);
         }
         return;
       }
@@ -926,16 +982,18 @@ export function createDeepgramFluxCapture(
         reopenOnUnmute = true;
         startToken += 1;
         cleanupResources(true);
-      } else if (!muted && reopenOnUnmute && !intentionalStop) {
-        reopenOnUnmute = false;
-        // A failed reopen falls back or reports through the capture's own callbacks.
-        void capture.start().catch(() => undefined);
       }
       if (muted) {
         pendingLength = 0;
         latestTranscript = "";
         smoothedLevel = 0;
         options.onLevel(0);
+        return;
+      }
+      if (reopenOnUnmute && !intentionalStop) {
+        reopenOnUnmute = false;
+        // A failed reopen falls back or reports through the capture's own callbacks.
+        return capture.start().catch(() => undefined);
       }
     },
     setSpeakingDuck: (speaking: boolean) => {

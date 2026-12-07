@@ -2,6 +2,7 @@ import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as DateTime from "effect/DateTime";
 import {
   CommandId,
+  isListedThreadLineage,
   MessageId,
   ThreadId,
   type MatterBot,
@@ -44,6 +45,47 @@ function activityOf(
     return "waiting";
   if (family.find((t) => t.id === bot.mainThreadId)?.status === "failed") return "failed";
   return "idle";
+}
+/** The run a thread works in right now; older shells omit the field, so its status stands in. */
+const runIsLive = (thread: OrchestrationV2ThreadShell) =>
+  thread.activityRunStatus !== undefined
+    ? thread.activityRunStatus !== null
+    : ["preparing", "starting", "running", "waiting"].includes(thread.status);
+/**
+ * What a bot waits on the user for: a request in its main chat, or in a chat shown inside it at
+ * any depth (subagents, side chats, workflow steps) whose run still goes; an approval before a
+ * question. A fork is the user's own chat, and a child whose run ended no longer asks.
+ */
+export function botRequestWaiting(
+  mainThreadId: ThreadId,
+  family: readonly OrchestrationV2ThreadShell[],
+): "approval" | "question" | null {
+  const owned = new Set<ThreadId>([mainThreadId]);
+  // Parents come before their children in no particular order, so sweep until nothing is added.
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const thread of family) {
+      const parent = thread.lineage.parentThreadId;
+      if (
+        owned.has(thread.id) ||
+        parent === null ||
+        !owned.has(parent) ||
+        isListedThreadLineage(thread.lineage)
+      )
+        continue;
+      owned.add(thread.id);
+      grew = true;
+    }
+  }
+  let waiting: "approval" | "question" | null = null;
+  for (const thread of family) {
+    const kind = thread.pendingRuntimeRequest?.kind;
+    if (kind === undefined || kind === "auth_refresh" || !owned.has(thread.id)) continue;
+    if (thread.id !== mainThreadId && !runIsLive(thread)) continue;
+    if (kind !== "user_input") return "approval";
+    waiting = "question";
+  }
+  return waiting;
 }
 const threadError = (cause: unknown) => new MatterBotError({ reason: "thread", cause });
 export const mainThreadIdFor = (id: string) => ThreadId.make(`matter-bot-${id}`);
@@ -166,12 +208,24 @@ const make = Effect.gen(function* () {
     text: string,
     from: "user" | "upkeep" | "email" | "slack" | { threadId: ThreadId; label: string },
     nonce?: string,
+    /** `voice`: spoken in Talk, and refused while the bot waits on a request. */
+    source?: "voice",
   ) {
     const bot = yield* get(id);
     if (!bot.enabled) return yield* new MatterBotError({ reason: "disabled" });
     const threadId = yield* ensureMainThread(id);
     const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
     if (!shell) return yield* new MatterBotError({ reason: "not_found" });
+    if (source === "voice") {
+      // Voice never decides a request, and words sent past one would queue behind it or steer the
+      // run that asked. The client checks too, but only this host sees a request the moment it is
+      // raised, and those of the bot's subagents.
+      const family = yield* Effect.flatten(threads.readShellSnapshot({ familyOf: threadId })).pipe(
+        Effect.mapError(threadError),
+      );
+      const waitingOn = botRequestWaiting(threadId, family.threads);
+      if (waitingOn) return yield* new MatterBotError({ reason: "request_waiting", waitingOn });
+    }
     const commandId = botCommandId(id, nonce ?? (yield* randomUuidV4));
     const sent = yield* threads
       .sendToThread({

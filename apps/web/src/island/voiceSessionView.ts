@@ -16,9 +16,7 @@ import { useVoiceAssistantState, type VoiceAssistantStoreState } from "./voiceAs
 const NO_REQUESTS: Atom.Atom<PendingThreadRequests | null> = Atom.make(null);
 
 /** What the voice thread waits on you for: its approvals and questions still open. */
-export function useVoiceScopedRequests(
-  state: VoiceAssistantStoreState,
-): PendingThreadRequests | null {
+function useVoiceScopedRequests(state: VoiceAssistantStoreState): PendingThreadRequests | null {
   const scope = state.sessionOpen ? state.scopedThread : null;
   return useAtomValue(
     scope

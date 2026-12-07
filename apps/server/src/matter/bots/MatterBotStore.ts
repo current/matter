@@ -28,7 +28,11 @@ export class MatterBotError extends Schema.TaggedError<MatterBotError>()("Matter
     "limit",
     "storage",
     "thread",
+    /** Spoken words (Talk) while the bot waits on a request: its card answers, never voice. */
+    "request_waiting",
   ]),
+  /** With `request_waiting`: what waits. */
+  waitingOn: Schema.optional(Schema.Literals(["approval", "question"])),
   cause: Schema.optional(Schema.Defect()),
 }) {}
 

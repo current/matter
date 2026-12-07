@@ -19,6 +19,28 @@ export type VoiceRelayOutcome =
   | { readonly kind: "timeout"; readonly settled: Promise<void> };
 
 /**
+ * A request the agent's chat shows that waits on you: its own, or one of its subagents'. `id` is
+ * null while only the chat's summary knows of it (the request itself has yet to load).
+ */
+export interface VoiceRelayRequest {
+  readonly kind: "approval" | "question";
+  readonly id: string | null;
+}
+
+/**
+ * Whether what waits now is news next to what waited before: the first request after none, one of
+ * another kind, or another request by id. An id that only just loaded is the same request.
+ */
+export function isNewRelayRequest(
+  before: VoiceRelayRequest | null,
+  now: VoiceRelayRequest | null,
+): boolean {
+  if (now === null) return false;
+  if (before === null || before.kind !== now.kind) return true;
+  return before.id !== null && now.id !== null && before.id !== now.id;
+}
+
+/**
  * A chat whose Voice Mode talks to the chat's own agent instead of the voice assistant: a Matter
  * Bot's Talk. Each heard turn is sent into the chat as an ordinary message, and the agent's
  * reply is what gets spoken, in the relay's voice.
@@ -31,7 +53,8 @@ export interface VoiceThreadRelay {
   /**
    * Sends the user's words into the chat. Resolves once they are sent, with the agent's answer
    * still to come: `outcome` follows the agent's run (across approvals and questions) and resolves
-   * null when aborted.
+   * null when aborted. `refused` instead when the agent's host kept the words out because a
+   * request waits there, which this client may not have heard of yet.
    */
   readonly send: (
     text: string,
@@ -39,9 +62,17 @@ export interface VoiceThreadRelay {
       readonly signal: AbortSignal;
       readonly onProgress: (progress: VoiceRelayProgress) => void;
     },
-  ) => Promise<{ readonly outcome: Promise<VoiceRelayOutcome | null> }>;
-  /** What the agent's chat waits on you for right now, from its live requests; null for nothing. */
-  readonly waitingOn: () => "approval" | "question" | null;
+  ) => Promise<
+    | { readonly outcome: Promise<VoiceRelayOutcome | null> }
+    | { readonly refused: "approval" | "question" }
+  >;
+  /**
+   * The newest request the agent's chat waits on you for right now, its subagents' included; an
+   * approval before a question. Null for nothing.
+   */
+  readonly waiting: () => VoiceRelayRequest | null;
+  /** Calls back whenever `waiting` may answer differently, until the returned cleanup runs. */
+  readonly watchWaiting: (onChange: () => void) => () => void;
   /** Brings the agent's chat on screen (the page may show another tab), for Show. */
   readonly openChat: () => void;
   /** ElevenLabs voice id for the replies; null speaks in Voice Mode's own voice. */
@@ -84,10 +115,12 @@ export function voiceThreadRelay(
   return scope ? (relays.get(keyOf(scope.environmentId, scope.threadId)) ?? null) : null;
 }
 
-function subscribe(listener: () => void) {
+/** Calls back whenever a chat starts or stops relaying, or its relay is replaced. */
+export function subscribeVoiceThreadRelays(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+const subscribe = subscribeVoiceThreadRelays;
 
 /** True while the chat with this key relays Voice Mode to its agent. */
 export function useHasVoiceThreadRelay(threadKey: string | null): boolean {

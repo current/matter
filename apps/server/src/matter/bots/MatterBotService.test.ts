@@ -4,9 +4,12 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   ProjectId,
   ProviderInstanceId,
+  RuntimeRequestId,
   ThreadId,
   type MatterBotCreateRequest,
+  type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Addons from "../../bots/AddonConfigService.ts";
@@ -161,4 +164,191 @@ it.effect("removes a bot whose chat failed to launch, so no bot is left without 
       expect(yield* bots.list()).toEqual([]);
     }).pipe(Effect.provide(services));
   }),
+);
+
+const main = ThreadId.make("matter-bot-main");
+/** A thread of the bot's family; `asks` puts a request on it. */
+function familyThread(
+  id: string,
+  options: {
+    readonly parent?: string;
+    readonly relationship?: "subagent" | "fork";
+    readonly sideChat?: boolean;
+    readonly asks?: "command" | "user_input" | "auth_refresh";
+    readonly ended?: boolean;
+  } = {},
+): OrchestrationV2ThreadShell {
+  const shell = liveThreadShell(ThreadId.make(id));
+  return {
+    ...shell,
+    lineage: {
+      rootThreadId: main,
+      parentThreadId: options.parent ? ThreadId.make(options.parent) : null,
+      relationshipToParent: options.parent ? (options.relationship ?? "subagent") : null,
+      ...(options.sideChat ? { sideChat: true } : {}),
+    },
+    activityRunStatus: options.ended ? null : "waiting",
+    pendingRuntimeRequest: options.asks
+      ? {
+          id: RuntimeRequestId.make(`request:${id}`),
+          kind: options.asks,
+          createdAt: DateTime.makeUnsafe(0),
+        }
+      : null,
+  };
+}
+
+it("finds what a bot waits on you for, in its main chat and the chats it owns", () => {
+  const waiting = (...family: OrchestrationV2ThreadShell[]) => Bots.botRequestWaiting(main, family);
+  expect(waiting(familyThread("matter-bot-main"))).toBeNull();
+  expect(waiting(familyThread("matter-bot-main", { asks: "command" }))).toBe("approval");
+  expect(waiting(familyThread("matter-bot-main", { asks: "user_input" }))).toBe("question");
+  // A request left on the main chat after its run ended still shows its card there.
+  expect(waiting(familyThread("matter-bot-main", { asks: "command", ended: true }))).toBe(
+    "approval",
+  );
+  // A subagent of a subagent, listed before its parent, and a side chat.
+  expect(
+    waiting(
+      familyThread("grandchild", { parent: "child", asks: "command" }),
+      familyThread("child", { parent: "matter-bot-main" }),
+      familyThread("matter-bot-main"),
+    ),
+  ).toBe("approval");
+  expect(
+    waiting(
+      familyThread("matter-bot-main"),
+      familyThread("aside", { parent: "matter-bot-main", sideChat: true, asks: "user_input" }),
+    ),
+  ).toBe("question");
+  // An approval outranks a question, wherever each waits.
+  expect(
+    waiting(
+      familyThread("matter-bot-main", { asks: "user_input" }),
+      familyThread("child", { parent: "matter-bot-main", asks: "command" }),
+    ),
+  ).toBe("approval");
+  // Not the bot's to answer for: a fork (the user's own chat) and its subagents, a child whose
+  // run has ended, and a sign-in refresh, which is neither an approval nor a question.
+  expect(
+    waiting(
+      familyThread("matter-bot-main", { asks: "auth_refresh" }),
+      familyThread("fork", { parent: "matter-bot-main", relationship: "fork", asks: "command" }),
+      familyThread("fork-child", { parent: "fork", asks: "command" }),
+      familyThread("done", { parent: "matter-bot-main", asks: "command", ended: true }),
+    ),
+  ).toBeNull();
+});
+
+it.effect(
+  "refuses spoken words while the bot or a chat it owns waits on a request, and sends typed ones",
+  () =>
+    Effect.gen(function* () {
+      const sent: Threads.ThreadManagementSendInput[] = [];
+      const projectId = ProjectId.make("vm");
+      let family: OrchestrationV2ThreadShell[] = [];
+      const deps = Layer.mergeAll(
+        Addons.layer,
+        Layer.mock(Folders.ManagedProjectFolders)({
+          namedProjectsRoot: "/projects",
+          ensureScratchProject: Effect.succeed({ projectId }),
+        }),
+        Layer.mock(Launch.ThreadLaunchService)({
+          launch: (input) =>
+            Effect.succeed({
+              threadId: input.threadId!,
+              projection: idleThreadProjection(liveThreadShell(input.threadId!)),
+              resumed: false,
+            }),
+        }),
+        Layer.mock(Threads.ThreadManagementService)({
+          getThreadShell: (id) => Effect.succeed({ ...liveThreadShell(id), projectId }),
+          readShellSnapshot: () =>
+            Effect.succeed(
+              Effect.succeed({
+                schemaVersion: 1,
+                snapshotSequence: 0,
+                threads: family,
+                archivedThreads: [],
+              }),
+            ),
+          sendToThread: (input) =>
+            Effect.sync(() => {
+              sent.push(input);
+              return {
+                delivery: "started",
+                message: { id: input.messageId },
+              } as Threads.ThreadManagementSendResult;
+            }),
+        }),
+      );
+      const services = Bots.layer.pipe(
+        Layer.provideMerge(deps),
+        Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-voice-" })),
+        Layer.provide(NodeServices.layer),
+        Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
+      );
+      yield* Effect.gen(function* () {
+        yield* (yield* Addons.AddonConfigService).setEnabled({ id: "matter-bots", enabled: true });
+        const bots = yield* Bots.MatterBotService;
+        const bot = yield* bots.create({
+          name: "Rex",
+          rolePrompt: "Ship releases",
+          avatar: { kind: "mascot", shape: 2, color: "cyan" },
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          model: "test",
+        });
+        const mainId = bot.mainThreadId!;
+        const thread = (
+          id: ThreadId,
+          patch: Partial<OrchestrationV2ThreadShell>,
+        ): OrchestrationV2ThreadShell => ({
+          ...liveThreadShell(id),
+          lineage: { rootThreadId: mainId, parentThreadId: null, relationshipToParent: null },
+          activityRunStatus: "waiting",
+          ...patch,
+        });
+        const request = (kind: "command" | "user_input") => ({
+          id: RuntimeRequestId.make(`request:${kind}`),
+          kind,
+          createdAt: DateTime.makeUnsafe(0),
+        });
+        const speak = (text: string) => bots.message(bot.id, text, "user", undefined, "voice");
+
+        // Nothing waits: spoken words are a message like any other.
+        family = [thread(mainId, {})];
+        expect((yield* speak("how is the build")).delivery).toBe("started");
+        expect(sent.map((input) => input.text)).toEqual(["how is the build"]);
+
+        // An approval in the bot's own chat: refused, and nothing reaches the chat.
+        family = [thread(mainId, { pendingRuntimeRequest: request("command") })];
+        const refused = yield* Effect.flip(speak("yes go ahead"));
+        expect([refused.reason, refused.waitingOn]).toEqual(["request_waiting", "approval"]);
+
+        // A question its subagent asks, which the client may not have heard of yet.
+        family = [
+          thread(mainId, {}),
+          thread(ThreadId.make("helper"), {
+            lineage: {
+              rootThreadId: mainId,
+              parentThreadId: mainId,
+              relationshipToParent: "subagent",
+            },
+            pendingRuntimeRequest: request("user_input"),
+          }),
+        ];
+        const asked = yield* Effect.flip(speak("production"));
+        expect([asked.reason, asked.waitingOn]).toEqual(["request_waiting", "question"]);
+        expect(sent).toHaveLength(1);
+
+        // A client that says nothing of how the words came (typed, or an older build) still sends.
+        expect((yield* bots.message(bot.id, "typed while it waits", "user")).delivery).toBe(
+          "started",
+        );
+        expect(sent.map((input) => input.text)).toEqual([
+          "how is the build",
+          "typed while it waits",
+        ]);
+      }).pipe(Effect.provide(services));
+    }),
 );

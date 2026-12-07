@@ -9,6 +9,7 @@ import {
   botTalkBaseline,
   botTalkProgress,
   botTalkReply,
+  botTalkWaiting,
   type BotTalkRuns,
   followBotTalkReply,
   matterBotTalkVoice,
@@ -68,6 +69,41 @@ describe("botChatActivity", () => {
     expect(botChatActivity(shell({}), "failed")).toBe("failed");
     expect(botChatActivity(null, "working")).toBe("working");
     expect(botChatActivity(shell({ active: true }), "offline")).toBe("offline");
+  });
+});
+
+describe("botTalkWaiting", () => {
+  const at = (requestId: string, createdAt: string) => ({ requestId, createdAt });
+  it("names the newest request, an approval before a question, its subagents' included", () => {
+    expect(botTalkWaiting({ approvals: [], questions: [], summary: null })).toBeNull();
+    expect(
+      botTalkWaiting({
+        approvals: [at("own", "2026-12-07T10:00:00Z"), at("child", "2026-12-07T10:05:00Z")],
+        questions: [at("ask", "2026-12-07T10:09:00Z")],
+        summary: "approval",
+      }),
+    ).toEqual({ kind: "approval", id: "child" });
+    expect(
+      botTalkWaiting({
+        approvals: [],
+        questions: [at("ask", "2026-12-07T10:09:00Z")],
+        summary: null,
+      }),
+    ).toEqual({ kind: "question", id: "ask" });
+  });
+
+  it("counts a request the summaries know of before it loads", () => {
+    expect(
+      botTalkWaiting({
+        approvals: [],
+        questions: [at("ask", "2026-12-07T10:09:00Z")],
+        summary: "approval",
+      }),
+    ).toEqual({ kind: "approval", id: null });
+    expect(botTalkWaiting({ approvals: [], questions: [], summary: "question" })).toEqual({
+      kind: "question",
+      id: null,
+    });
   });
 });
 
@@ -397,6 +433,19 @@ describe("followBotTalkReply", () => {
     const wait = follow(source);
     expect(wait.progress).toEqual(["answer"]);
     await vi.advanceTimersByTimeAsync(BOT_TALK_STOPPED_WAIT_MS);
+    expect(wait.outcome()).toEqual({ kind: "missing", stopped: true });
+  });
+
+  it("cuts the wait short when a run first seen finished turns out to have stopped", async () => {
+    // The run's end is seen before its record says it failed.
+    const source = chat([sent, own(3, "Let me look.", { phase: "commentary" })], shell({}));
+    const wait = follow(source);
+    await vi.advanceTimersByTimeAsync(1000);
+    source.set(source.read().items, shell({ status: "failed" }));
+    // The short wait counts from the run's end, not from when its record came.
+    await vi.advanceTimersByTimeAsync(BOT_TALK_STOPPED_WAIT_MS - 1001);
+    expect(wait.outcome()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
     expect(wait.outcome()).toEqual({ kind: "missing", stopped: true });
   });
 

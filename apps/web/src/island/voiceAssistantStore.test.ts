@@ -825,7 +825,7 @@ describe("Deepgram Flux streaming STT", () => {
     fluxOptions!.onLiveTranscript("how is the build looking");
     expect(getVoiceAssistantState().liveTranscript).toBe("how is the build looking");
 
-    fluxOptions!.onFinalTranscript("how is the build looking");
+    fluxOptions!.onFinalTranscript("how is the build looking", 0);
     await turnDone.promise;
 
     expect(transcribePcmMock).not.toHaveBeenCalled();
@@ -898,7 +898,7 @@ describe("Deepgram Flux streaming STT", () => {
     expect(getVoiceAssistantState().handsFreeActive).toBe(true);
     expect(getVoiceAssistantState().error).toBeNull();
 
-    vadOptions!.onUtterance(new Float32Array([0.1, -0.1, 0.2]), 16000);
+    vadOptions!.onUtterance(new Float32Array([0.1, -0.1, 0.2]), 16000, 0);
     await turnDone.promise;
 
     expect(transcribePcmMock).toHaveBeenCalledTimes(1);
@@ -1189,7 +1189,7 @@ describe("voice barge-in guard", () => {
     const harness = startStreamedReply({ flux: true });
     await vi.waitFor(() => expect(harness.flux()).not.toBeNull());
     const reply = await harness.speakFirstTurn(() =>
-      harness.flux().onFinalTranscript("how is the build"),
+      harness.flux().onFinalTranscript("how is the build", 0),
     );
 
     harness.flux().onSpeechStart();
@@ -1199,7 +1199,7 @@ describe("voice barge-in guard", () => {
     expect(reply.stop).not.toHaveBeenCalled();
     expect(getVoiceAssistantState().speaking).toBe(true);
     // A filler-only end of turn is not a new request.
-    harness.flux().onFinalTranscript("um");
+    harness.flux().onFinalTranscript("um", 0);
     expect(harness.utterances).toEqual(["how is the build"]);
   });
 
@@ -1207,7 +1207,7 @@ describe("voice barge-in guard", () => {
     const harness = startStreamedReply({ flux: true });
     await vi.waitFor(() => expect(harness.flux()).not.toBeNull());
     const reply = await harness.speakFirstTurn(() =>
-      harness.flux().onFinalTranscript("how is the build"),
+      harness.flux().onFinalTranscript("how is the build", 0),
     );
 
     harness.flux().onSpeechStart();
@@ -1218,7 +1218,7 @@ describe("voice barge-in guard", () => {
     expect(getVoiceAssistantState().speaking).toBe(false);
     expect(getVoiceAssistantState().liveTranscript).toBe("actually check");
 
-    harness.flux().onFinalTranscript("actually check the tests");
+    harness.flux().onFinalTranscript("actually check the tests", 0);
     await vi.waitFor(() =>
       expect(harness.utterances).toEqual(["how is the build", "actually check the tests"]),
     );
@@ -1228,7 +1228,7 @@ describe("voice barge-in guard", () => {
     const harness = startStreamedReply({ flux: true });
     await vi.waitFor(() => expect(harness.flux()).not.toBeNull());
     const reply = await harness.speakFirstTurn(() =>
-      harness.flux().onFinalTranscript("how is the build"),
+      harness.flux().onFinalTranscript("how is the build", 0),
     );
     harness.flux().onLiveTranscript("stop");
     expect(reply.stop).toHaveBeenCalledTimes(1);
@@ -1245,7 +1245,7 @@ describe("voice barge-in guard", () => {
     for (let index = 0; index < 2_400; index += 1) spike[index] = index % 2 === 0 ? 0.8 : -0.8;
     harness.vad().onSpeechStart();
     expect(reply.pause).toHaveBeenCalledTimes(1);
-    harness.vad().onUtterance(spike, 16_000);
+    harness.vad().onUtterance(spike, 16_000, 0);
     await vi.waitFor(() => expect(reply.resume).toHaveBeenCalledTimes(1));
     expect(harness.transcribePcm).not.toHaveBeenCalled();
     expect(reply.stop).not.toHaveBeenCalled();
@@ -1253,7 +1253,7 @@ describe("voice barge-in guard", () => {
     const speech = new Float32Array(16_000);
     for (let index = 0; index < 9_600; index += 1) speech[index] = Math.sin(index / 5) * 0.3;
     harness.vad().onSpeechStart();
-    harness.vad().onUtterance(speech, 16_000);
+    harness.vad().onUtterance(speech, 16_000, 0);
     await vi.waitFor(() =>
       expect(harness.utterances).toEqual(["how is the build", "actually check the tests"]),
     );

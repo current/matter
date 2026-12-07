@@ -24,8 +24,10 @@ import type { VoicePlayback } from "./voiceModeAudio";
 import {
   registerVoiceThreadRelay,
   voiceThreadRelay,
+  isNewRelayRequest,
   type VoiceRelayOutcome,
   type VoiceRelayProgress,
+  type VoiceRelayRequest,
   type VoiceThreadRelay,
 } from "./voiceThreadRelay";
 import { DEFAULT_VOICE_ASSISTANT_SETTINGS } from "../../../../matter/voice-assistant/types";
@@ -79,7 +81,8 @@ function relay(overrides: Partial<VoiceThreadRelay> = {}): VoiceThreadRelay {
     voice: null,
     voiceNote: null,
     apiConfig: null,
-    waitingOn: () => null,
+    waiting: () => null,
+    watchWaiting: () => () => {},
     openChat: () => {},
     send: async () => ({ outcome: Promise.resolve(null) }),
     ...overrides,
@@ -111,6 +114,25 @@ function replying(outcome: VoiceRelayOutcome) {
     answer: () => resolveOutcome(outcome),
     progress: (progress: VoiceRelayProgress) => onProgress(progress),
     signal: () => signal,
+  };
+}
+
+/** The bot's chat's live requests, its subagents' included; `set` changes them and tells Talk. */
+function liveRequests(initial: VoiceRelayRequest | null = null) {
+  let now = initial;
+  const listeners = new Set<() => void>();
+  return {
+    waiting: () => now,
+    watchWaiting: (onChange: () => void) => {
+      listeners.add(onChange);
+      return () => {
+        listeners.delete(onChange);
+      };
+    },
+    set: (next: VoiceRelayRequest | null) => {
+      now = next;
+      for (const listener of listeners) listener();
+    },
   };
 }
 
@@ -151,6 +173,7 @@ describe("voice thread relay (a bot's Talk)", () => {
     resetVoiceAssistantStoreForTests();
   });
   afterEach(() => {
+    vi.useRealTimers();
     for (const cleanup of cleanups.splice(0)) cleanup();
     resetVoiceAssistantStoreForTests();
   });
@@ -255,11 +278,6 @@ describe("voice thread relay (a bot's Talk)", () => {
     raiseApproval(workspace);
     bot.progress("approval");
     expect(getVoiceAssistantState().relayStatus).toBe("approval");
-    submitQuickBriefing(approvalBriefing, {
-      environmentId: "env-1",
-      threadId: "bot-thread",
-      requestId: "req-bot",
-    });
     await settle();
     // One line, said for the bot without asking the voice server to word it.
     expect(spoken.at(-1)?.text).toBe("Rex needs your OK on the card.");
@@ -298,20 +316,23 @@ describe("voice thread relay (a bot's Talk)", () => {
     expect(executeClientAction).not.toHaveBeenCalled();
   });
 
-  it("drops finished-run briefings while talking to a bot", () => {
+  it("drops finished- and failed-run briefings while talking to a bot", () => {
     connect({ spoken: [] });
     cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
     openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
-    submitQuickBriefing(
-      {
-        kind: "completed",
-        threadTitle: "Rex",
-        projectTitle: null,
-        detail: null,
-        latestAssistantMessage: "Done.",
-      },
-      { environmentId: "env-1", threadId: "bot-thread", requestId: null },
-    );
+    // A failed run's briefing would quote the previous answer over Talk's own "stopped" line.
+    for (const kind of ["completed", "failed", "limited"] as const) {
+      submitQuickBriefing(
+        {
+          kind,
+          threadTitle: "Rex",
+          projectTitle: null,
+          detail: null,
+          latestAssistantMessage: "Created the requested probe file.",
+        },
+        { environmentId: "env-1", threadId: "bot-thread", requestId: null },
+      );
+    }
     expect(getVoiceAssistantState().pendingBriefingCount).toBe(0);
   });
 
@@ -349,11 +370,6 @@ describe("voice thread relay (a bot's Talk)", () => {
     await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
     raiseApproval(workspace);
     bot.progress("approval");
-    submitQuickBriefing(approvalBriefing, {
-      environmentId: "env-1",
-      threadId: "bot-thread",
-      requestId: "req-bot",
-    });
     await settle();
     // Sent by voice, words would queue behind the request instead of declining it.
     for (const words of ["approve", "Approve it.", "deny", "yes", "always allow", "how long"]) {
@@ -368,7 +384,10 @@ describe("voice thread relay (a bot's Talk)", () => {
   /** A bridge whose microphone and transcripts the test drives by hand. */
   function handMic(input: { spoken: VoiceSpeakRequest[]; workspace?: VoiceWorkspaceContext }) {
     const hand: {
-      mic: { onSpeechStart: () => void; onUtterance: (pcm: Float32Array, rate: 16000) => void };
+      mic: {
+        onSpeechStart: () => void;
+        onUtterance: (pcm: Float32Array, rate: 16000, startedAt: number) => void;
+      };
       transcribed: Array<(text: string) => void>;
     } = { mic: { onSpeechStart: () => {}, onUtterance: () => {} }, transcribed: [] };
     registerHostBridge({
@@ -414,14 +433,14 @@ describe("voice thread relay (a bot's Talk)", () => {
     await settle();
     // Words are said, and Mute is clicked before their text comes back.
     hand.mic.onSpeechStart();
-    hand.mic.onUtterance(clip(), 16000);
+    hand.mic.onUtterance(clip(), 16000, 0);
     toggleVoiceAssistantMute();
     hand.transcribed[0]!("delete the branch");
     await settle();
     // Unmuting before the text is back doesn't let those words through either.
     toggleVoiceAssistantMute();
     hand.mic.onSpeechStart();
-    hand.mic.onUtterance(clip(), 16000);
+    hand.mic.onUtterance(clip(), 16000, 0);
     toggleVoiceAssistantMute();
     toggleVoiceAssistantMute();
     hand.transcribed[1]!("delete the branch");
@@ -438,7 +457,7 @@ describe("voice thread relay (a bot's Talk)", () => {
       registerVoiceThreadRelay(
         "env-1",
         "bot-thread",
-        relay({ ...bot, waitingOn: () => "question" }),
+        relay({ ...bot, ...liveRequests({ kind: "question", id: "ask-1" }) }),
       ),
     );
     openThreadVoiceMode(BOT_THREAD);
@@ -448,13 +467,23 @@ describe("voice thread relay (a bot's Talk)", () => {
     expect(spoken.map((request) => request.text)).toContain(
       "Rex asked you something. Answer on its card.",
     );
+    // The words stay in the chat, marked unsent, rather than vanish.
+    expect(getVoiceAssistantState().recentTurns.at(-2)).toMatchObject({
+      role: "user",
+      text: "production",
+      unsent: true,
+    });
   });
 
   it("says a card already waiting when Talk opens", async () => {
     const spoken: VoiceSpeakRequest[] = [];
     handMic({ spoken });
     cleanups.push(
-      registerVoiceThreadRelay("env-1", "bot-thread", relay({ waitingOn: () => "approval" })),
+      registerVoiceThreadRelay(
+        "env-1",
+        "bot-thread",
+        relay(liveRequests({ kind: "approval", id: "req-bot" })),
+      ),
     );
     openThreadVoiceMode(BOT_THREAD);
     await settle();
@@ -463,40 +492,121 @@ describe("voice thread relay (a bot's Talk)", () => {
 
   it("says nothing of a request answered on its card before its line's turn came", async () => {
     const spoken: VoiceSpeakRequest[] = [];
+    const hand = handMic({ spoken });
+    const requests = liveRequests();
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(requests)));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    // The approval comes in while you speak, and is answered on its card before you stop.
+    hand.mic.onSpeechStart();
+    requests.set({ kind: "approval", id: "req-bot" });
+    requests.set(null);
+    hand.mic.onUtterance(clip(), 16000, 0);
+    hand.transcribed[0]!("");
+    await settle();
+    expect(spoken).toEqual([]);
+  });
+
+  it("says the line for a card that comes in mid-session even with spoken briefings off", async () => {
+    updateVoiceAssistantSettings({ proactiveBriefings: false, announceApprovals: false });
+    const spoken: VoiceSpeakRequest[] = [];
+    handMic({ spoken });
+    const requests = liveRequests();
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(requests)));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    requests.set({ kind: "question", id: null });
+    await settle();
+    // The request loading its id is the same request, so its line isn't said again.
+    requests.set({ kind: "question", id: "ask-1" });
+    await settle();
+    expect(spoken.map((request) => request.text)).toEqual([
+      "Rex asked you something. Answer on its card.",
+    ]);
+    expect(getVoiceAssistantState().relayWaiting).toBe("question");
+  });
+
+  it("says only the newest request's line when one replaces another before its turn", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const hand = handMic({ spoken });
+    const requests = liveRequests();
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(requests)));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    // While you speak, a question comes and goes, then a subagent asks for an approval.
+    hand.mic.onSpeechStart();
+    requests.set({ kind: "question", id: "ask-1" });
+    requests.set({ kind: "approval", id: "req-child" });
+    hand.mic.onUtterance(clip(), 16000, 0);
+    hand.transcribed[0]!("");
+    await settle();
+    expect(spoken.map((request) => request.text)).toEqual(["Rex needs your OK on the card."]);
+  });
+
+  it("tells a new request from the same one loading", () => {
+    expect(isNewRelayRequest(null, { kind: "approval", id: null })).toBe(true);
+    expect(isNewRelayRequest({ kind: "approval", id: null }, { kind: "approval", id: "a" })).toBe(
+      false,
+    );
+    expect(isNewRelayRequest({ kind: "approval", id: "a" }, { kind: "approval", id: "b" })).toBe(
+      true,
+    );
+    expect(isNewRelayRequest({ kind: "approval", id: "a" }, { kind: "question", id: "a" })).toBe(
+      true,
+    );
+    expect(isNewRelayRequest({ kind: "approval", id: "a" }, null)).toBe(false);
+  });
+
+  it("keeps the words and says where to answer when the bot's host refuses them", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
     connect({ spoken });
-    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    const requests = liveRequests();
+    // The host knows of a subagent's question this client has yet to hear of.
+    const send = vi.fn(async () => ({ refused: "question" as const }));
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...requests, send })));
     openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("use production", { modeOverride: "voice-mode" });
     await settle();
-    // The approval came in and was answered on its card: neither the chat nor Talk's run has it.
-    submitQuickBriefing(approvalBriefing, {
-      environmentId: "env-1",
-      threadId: "bot-thread",
-      requestId: "req-bot",
-    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(spoken.map((request) => request.text)).toEqual([
+      "Rex asked you something. Answer on its card.",
+    ]);
+    expect(getVoiceAssistantState()).toMatchObject({ relayStatus: null, liveTranscript: "" });
+    expect(getVoiceAssistantState().recentTurns.find((turn) => turn.role === "user")).toMatchObject(
+      { text: "use production", unsent: true },
+    );
+    // The question then reaches this client: its line was said already.
+    requests.set({ kind: "question", id: "ask-child" });
     await settle();
-    expect(spoken.map((request) => request.text)).not.toContain("Rex needs your OK on the card.");
+    expect(spoken).toHaveLength(1);
   });
 
   it("drops words begun while a card waited, when it is answered before they end", async () => {
     const hand = handMic({ spoken: [] });
     const bot = replying({ kind: "reply", text: null });
-    let waiting: "question" | null = "question";
-    cleanups.push(
-      registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...bot, waitingOn: () => waiting })),
-    );
+    const requests = liveRequests({ kind: "question", id: "ask-1" });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...bot, ...requests })));
     openThreadVoiceMode(BOT_THREAD);
     await settle();
     // "Production" is said to the question, and its option is clicked before the text is back.
+    const begun = 1_000_000;
+    vi.setSystemTime(begun + 500);
     hand.mic.onSpeechStart();
-    hand.mic.onUtterance(clip(), 16000);
-    waiting = null;
+    hand.mic.onUtterance(clip(), 16000, begun);
+    requests.set(null);
     hand.transcribed[0]!("production");
+    await settle();
+    expect(bot.send).not.toHaveBeenCalled();
+    // Flux heard the turn begin only after the card was answered: its words began before.
+    hand.mic.onSpeechStart();
+    hand.mic.onUtterance(clip(), 16000, begun);
+    hand.transcribed[1]!("production please");
     await settle();
     expect(bot.send).not.toHaveBeenCalled();
     // Words begun after it was answered go to the bot.
     hand.mic.onSpeechStart();
-    hand.mic.onUtterance(clip(), 16000);
-    hand.transcribed[1]!("ship it");
+    hand.mic.onUtterance(clip(), 16000, begun + 1000);
+    hand.transcribed[2]!("ship it");
     await settle();
     expect(bot.send).toHaveBeenCalledTimes(1);
     expect(bot.send.mock.calls[0]![0]).toBe("ship it");
@@ -504,21 +614,15 @@ describe("voice thread relay (a bot's Talk)", () => {
 
   it("still reads out a request that arrived while muted words were being transcribed", async () => {
     const spoken: VoiceSpeakRequest[] = [];
-    const hand = handMic({
-      spoken,
-      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
-    });
-    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    const hand = handMic({ spoken });
+    const requests = liveRequests();
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(requests)));
     openThreadVoiceMode(BOT_THREAD);
     await settle();
     hand.mic.onSpeechStart();
-    hand.mic.onUtterance(clip(), 16000);
+    hand.mic.onUtterance(clip(), 16000, 0);
     // The request comes in while those words are transcribed; its line waits its turn.
-    submitQuickBriefing(approvalBriefing, {
-      environmentId: "env-1",
-      threadId: "bot-thread",
-      requestId: "req-bot",
-    });
+    requests.set({ kind: "approval", id: "req-bot" });
     await settle();
     expect(spoken).toEqual([]);
     toggleVoiceAssistantMute();
@@ -529,19 +633,13 @@ describe("voice thread relay (a bot's Talk)", () => {
 
   it("reads out a request that arrived while you spoke, when you mute mid-sentence", async () => {
     const spoken: VoiceSpeakRequest[] = [];
-    const hand = handMic({
-      spoken,
-      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
-    });
-    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    const hand = handMic({ spoken });
+    const requests = liveRequests();
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(requests)));
     openThreadVoiceMode(BOT_THREAD);
     await settle();
     hand.mic.onSpeechStart();
-    submitQuickBriefing(approvalBriefing, {
-      environmentId: "env-1",
-      threadId: "bot-thread",
-      requestId: "req-bot",
-    });
+    requests.set({ kind: "approval", id: "req-bot" });
     await settle();
     expect(spoken).toEqual([]);
     // Muted before the sentence ends: its clip never comes, and the line must not wait on it.
@@ -558,6 +656,7 @@ describe("voice thread relay (a bot's Talk)", () => {
     openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
     await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
     bot.progress("question");
+    // A briefing of the same question, were spoken briefings on, adds nothing: Talk says it.
     submitQuickBriefing(
       {
         kind: "question",
@@ -570,7 +669,8 @@ describe("voice thread relay (a bot's Talk)", () => {
       { environmentId: "env-1", threadId: "bot-thread", requestId: "ask-1" },
     );
     await settle();
-    // The briefing points at the card instead of inviting a spoken answer.
+    expect(spoken).toHaveLength(1);
+    // The line points at the card instead of inviting a spoken answer.
     expect(spoken.at(-1)?.text).toBe("Rex asked you something. Answer on its card.");
     expect(getVoiceAssistantState().statusLabel).toBeNull();
     await submitVoiceAssistantUtterance("production", { modeOverride: "voice-mode" });
@@ -761,20 +861,20 @@ describe("voice thread relay (a bot's Talk)", () => {
         }),
       });
       const bot = replying({ kind: "reply", text: null });
-      // The question waits on its card while its line is said.
-      const waitingOn = () => (holding ? ("question" as const) : null);
-      cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...bot, waitingOn })));
+      const requests = liveRequests();
+      cleanups.push(
+        registerVoiceThreadRelay("env-1", "bot-thread", relay({ ...bot, ...requests })),
+      );
       openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
       await submitVoiceAssistantUtterance("run the tests", { modeOverride: "voice-mode" });
       await vi.advanceTimersByTimeAsync(RELAY_UPDATE_MS - 1000);
+      // The question waits on its card while its line is said.
       holding = true;
-      submitQuickBriefing(
-        { ...approvalBriefing, kind: "question" as const },
-        { environmentId: "env-1", threadId: "bot-thread", requestId: null },
-      );
+      requests.set({ kind: "question", id: "ask-1" });
       await vi.advanceTimersByTimeAsync(2000);
       expect(spoken.map((request) => request.text)).not.toContain("Still working on it.");
       holding = false;
+      requests.set(null);
       finish();
       await vi.advanceTimersByTimeAsync(2000);
       expect(spoken.at(-1)?.text).toBe("Still working on it.");
@@ -785,7 +885,7 @@ describe("voice thread relay (a bot's Talk)", () => {
 
   it("drops words heard before End, even when Talk opens on another bot", async () => {
     let transcribed: (text: string) => void = () => {};
-    let utterance: (pcm: Float32Array, rate: 16000) => void = () => {};
+    let utterance: (pcm: Float32Array, rate: 16000, startedAt: number) => void = () => {};
     registerHostBridge({
       getWorkspaceContext: () => context(),
       executeClientAction: vi.fn(),
@@ -821,7 +921,7 @@ describe("voice thread relay (a bot's Talk)", () => {
     openThreadVoiceMode(BOT_THREAD);
     await settle();
     expect(getVoiceAssistantState().handsFreeActive).toBe(true);
-    utterance(new Float32Array(16000), 16000);
+    utterance(new Float32Array(16000), 16000, 0);
     setVoiceModeOpen(false);
     openThreadVoiceMode({ environmentId: "env-1", threadId: "ada-thread", title: "Ada" });
     await settle();
@@ -874,6 +974,47 @@ describe("voice thread relay (a bot's Talk)", () => {
     await settle();
     expect(getVoiceAssistantState().connecting).toBe(false);
     expect(playMatterAudioCue).toHaveBeenCalledWith("voice-mode-open");
+  });
+
+  it("says Connecting after Unmute until the reopened stream hears again", async () => {
+    let reopened: () => void = () => {};
+    let active = false;
+    registerHostBridge({
+      getWorkspaceContext: () => context(),
+      executeClientAction: vi.fn(),
+      transcribePcm: async () => "",
+      getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://primary" }),
+      canTranscribe: () => true,
+      createFluxCapture: () => ({
+        start: async () => {
+          active = true;
+        },
+        stop: vi.fn(),
+        // Mute closes the stream; Unmute opens a new one, which takes a moment.
+        setMuted: (muted: boolean) => {
+          active = false;
+          if (muted) return;
+          return new Promise<void>((resolve) => {
+            reopened = () => {
+              active = true;
+              resolve();
+            };
+          });
+        },
+        setSpeakingDuck: vi.fn(),
+        isActive: () => active,
+      }),
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    expect(getVoiceAssistantState().connecting).toBe(false);
+    toggleVoiceAssistantMute();
+    toggleVoiceAssistantMute();
+    expect(getVoiceAssistantState()).toMatchObject({ muted: false, connecting: true });
+    reopened();
+    await settle();
+    expect(getVoiceAssistantState().connecting).toBe(false);
   });
 
   it("asks to set up voice input when nothing can transcribe", async () => {

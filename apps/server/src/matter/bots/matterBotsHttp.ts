@@ -55,7 +55,7 @@ export const layer = Layer.unwrap(
               MatterBotError: (e) =>
                 Effect.succeed(
                   json(
-                    { error: e.reason },
+                    { error: e.reason, ...(e.waitingOn ? { detail: e.waitingOn } : {}) },
                     {
                       disabled: 404,
                       not_found: 404,
@@ -67,6 +67,7 @@ export const layer = Layer.unwrap(
                       forbidden: 403,
                       storage: 500,
                       thread: 409,
+                      request_waiting: 409,
                     }[e.reason],
                   ),
                 ),
@@ -103,7 +104,7 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           const input = yield* body(MatterBotMessageRequest);
           return input
-            ? json(yield* bots.message(id, input.text, "user", input.clientNonce))
+            ? json(yield* bots.message(id, input.text, "user", input.clientNonce, input.source))
             : INVALID_REQUEST;
         }),
       ),

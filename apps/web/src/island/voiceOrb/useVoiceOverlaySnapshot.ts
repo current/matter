@@ -25,11 +25,7 @@ import { useIslandSettings } from "../islandSettingsStore";
 import { showPendingRequestCard } from "./showPendingRequestCard";
 import { voiceModeThreadKey } from "../voiceModeHost";
 import { voiceThreadRelay } from "../voiceThreadRelay";
-import {
-  useVoiceScopedRequests,
-  useVoiceSessionLabel,
-  useVoiceSessionView,
-} from "../voiceSessionView";
+import { useVoiceSessionLabel, useVoiceSessionView } from "../voiceSessionView";
 
 /**
  * Where an open session stands apart from what the runtime reports: paused by the user, or not
@@ -91,7 +87,6 @@ export function useVoiceException(
 ): VoiceException | null {
   const gt = useGT();
   const state = useVoiceAssistantState();
-  const requests = useVoiceScopedRequests(state);
   const presence = voicePresence(state, view);
   if (state.voiceInputMissing) {
     return {
@@ -111,11 +106,9 @@ export function useVoiceException(
     label: gt({ context: "verb, scrolls the chat to the card that waits on the user" })`Show`,
   } as const;
   // A request is decided on its card, never by voice: the line says so, and Show leads there.
-  if (talk && (state.relayStatus === "approval" || (requests?.approvals.length ?? 0) > 0)) {
-    return { tone: "warning", text: talkWaitLine("approval", talk.name), action: showCard };
-  }
-  if (talk && (state.relayStatus === "question" || (requests?.userInputs.length ?? 0) > 0)) {
-    return { tone: "warning", text: talkWaitLine("question", talk.name), action: showCard };
+  // What waits is the chat's own requests and its subagents', newest first.
+  if (talk && state.relayWaiting) {
+    return { tone: "warning", text: talkWaitLine(state.relayWaiting, talk.name), action: showCard };
   }
   if (talk && state.relayNotice) {
     return {
@@ -242,7 +235,10 @@ export function useVoiceOverlaySnapshot(): {
   const presence = voicePresence(state, view);
   const label = useVoiceRelayLabel(view, useVoicePresenceLabel(presence, stateLabel));
   const userNewest = view.state === "user-speaking" || view.state === "interrupted";
-  const text = userNewest ? view.userCaption : view.assistantCaption || view.userCaption;
+  const said = userNewest ? view.userCaption : view.assistantCaption || view.userCaption;
+  // A line the card shows as its notice (Talk's "Rex needs your OK on the card.") isn't repeated
+  // as the caption above it.
+  const text = said && said.trim() === exception?.text.trim() ? "" : said;
   const role = userNewest || !view.assistantCaption ? "user" : "assistant";
   return {
     view,

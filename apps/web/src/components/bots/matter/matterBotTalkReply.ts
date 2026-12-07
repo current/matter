@@ -5,10 +5,20 @@ import type {
   OrchestrationV2ProjectedTurnItem,
   ScopedThreadRef,
 } from "@t3tools/contracts";
+import type { Atom } from "effect/reactivity";
 
-import type { VoiceRelayOutcome, VoiceRelayProgress } from "../../../island/voiceThreadRelay";
+import type {
+  VoiceRelayOutcome,
+  VoiceRelayProgress,
+  VoiceRelayRequest,
+} from "../../../island/voiceThreadRelay";
 import { appAtomRegistry } from "../../../rpc/atomRegistry";
-import { environmentThreadDetails, environmentThreadShells } from "../../../state/threads";
+import {
+  childThreadApprovalsAtom,
+  environmentThreadDetails,
+  environmentThreadShells,
+} from "../../../state/threads";
+import { childThreadUserInputsAtom } from "../../chat/matterChildQuestions.matter";
 
 // A bot's Talk: Voice Mode in the bot's chat, where each heard turn is sent to the bot as a message
 // and the bot's answer to it is spoken back. This module decides when that answer is ready.
@@ -230,11 +240,82 @@ export function readBotTalkBaseline(ref: ScopedThreadRef): BotTalkBaseline {
   );
 }
 
-/** What the bot's chat waits on you for right now, from its live requests. */
-export function readBotTalkWaitingOn(ref: ScopedThreadRef): "approval" | "question" | null {
-  const requests = appAtomRegistry.get(environmentThreadDetails.pendingRequestsAtom(ref));
-  if ((requests?.approvals.length ?? 0) > 0) return "approval";
-  return (requests?.userInputs.length ?? 0) > 0 ? "question" : null;
+type WaitingRequest = { readonly requestId: string; readonly createdAt: string };
+
+/** What a bot's chat shows that waits on you, as far as the app knows. */
+export interface BotTalkRequests {
+  /** The chat's own requests, and those of its subagents and side chats that it shows. */
+  readonly approvals: ReadonlyArray<WaitingRequest>;
+  readonly questions: ReadonlyArray<WaitingRequest>;
+  /**
+   * What the thread summaries say waits, in the chat or under it. They hear of a request before
+   * it loads, so they can be ahead of the lists above.
+   */
+  readonly summary: "approval" | "question" | null;
+}
+
+/**
+ * The newest request the bot's chat waits on you for, an approval before a question; null for
+ * none. Its id is null while only the summaries know of it.
+ */
+export function botTalkWaiting(requests: BotTalkRequests): VoiceRelayRequest | null {
+  const newest = (list: ReadonlyArray<WaitingRequest>) =>
+    list.reduce<WaitingRequest | null>(
+      (latest, entry) => (latest === null || entry.createdAt >= latest.createdAt ? entry : latest),
+      null,
+    );
+  const approval = newest(requests.approvals);
+  if (approval) return { kind: "approval", id: approval.requestId };
+  if (requests.summary === "approval") return { kind: "approval", id: null };
+  const question = newest(requests.questions);
+  if (question) return { kind: "question", id: question.requestId };
+  return requests.summary === "question" ? { kind: "question", id: null } : null;
+}
+
+/** Everything that says the bot's chat waits on you: its requests, its children's, the summaries. */
+const waitingAtoms = (ref: ScopedThreadRef) =>
+  [
+    environmentThreadDetails.pendingRequestsAtom(ref),
+    childThreadApprovalsAtom(ref),
+    childThreadUserInputsAtom(ref),
+    environmentThreadShells.threadShellAtom(ref),
+    environmentThreadShells.childThreadInputsAtom(ref),
+  ] as const;
+
+/** What the bot's chat waits on you for right now, its subagents' requests included. */
+export function readBotTalkWaiting(ref: ScopedThreadRef): VoiceRelayRequest | null {
+  const [ownAtom, childApprovalsAtom, childQuestionsAtom, shellAtom, childrenAtom] =
+    waitingAtoms(ref);
+  const own = appAtomRegistry.get(ownAtom);
+  const shell = appAtomRegistry.get(shellAtom);
+  const children = appAtomRegistry.get(childrenAtom);
+  return botTalkWaiting({
+    approvals: [
+      ...(own?.approvals ?? []),
+      ...appAtomRegistry.get(childApprovalsAtom).map((entry) => entry.approval),
+    ],
+    questions: [
+      ...(own?.userInputs ?? []),
+      ...appAtomRegistry.get(childQuestionsAtom).map((entry) => entry.userInput),
+    ],
+    summary:
+      shell?.hasPendingApprovals ||
+      shell?.pendingSubagentRequest === "approval" ||
+      children.some((child) => child.hasPendingApprovals)
+        ? "approval"
+        : shell?.hasPendingUserInput ||
+            shell?.pendingSubagentRequest === "user_input" ||
+            children.some((child) => child.hasPendingUserInput)
+          ? "question"
+          : null,
+  });
+}
+
+/** Calls back whenever `readBotTalkWaiting` may answer differently. */
+export function watchBotTalkWaiting(ref: ScopedThreadRef, onChange: () => void): () => void {
+  const atoms: ReadonlyArray<Atom.Atom<unknown>> = waitingAtoms(ref);
+  const offs = atoms.map((atom) => appAtomRegistry.subscribe(atom, onChange));
+  return () => offs.forEach((off) => off());
 }
 
 /** The chat a wait follows: the app's thread state, or a stand-in under test. */
@@ -314,6 +395,9 @@ export function followBotTalkReply(
     let timer: ReturnType<typeof setTimeout> | null = null;
     // Runs while an ended run has no answer in the chat: the bound on waiting for one to land.
     let late: ReturnType<typeof setTimeout> | null = null;
+    // When that bound began, and whether it was set for a run that stopped.
+    let lateSince = 0;
+    let lateStopped = false;
     let unmarked: ReturnType<typeof setTimeout> | null = null;
     // How much of a reply still being written was in the chat at the last look.
     let arrived: number | undefined;
@@ -387,9 +471,14 @@ export function followBotTalkReply(
       // else moving in the chat (another run's items) does not.
       if (answer.arriving !== undefined && answer.arriving !== arrived) late = stop(late);
       arrived = answer.arriving;
+      // How the run ended can arrive after its end does (its record follows its items): a run
+      // first seen as finished that turns out to have stopped gets the short wait and that line.
+      if (late !== null && lateStopped !== answer.stopped) late = stop(late);
+      else if (late === null) lateSince = Date.now();
+      lateStopped = answer.stopped;
       late ??= setTimeout(
-        () => finish({ kind: "missing", stopped: answer.stopped }),
-        answer.stopped ? waits.stopped : waits.late,
+        () => finish({ kind: "missing", stopped: lateStopped }),
+        Math.max(0, (lateStopped ? waits.stopped : waits.late) - (Date.now() - lateSince)),
       );
       if (settle !== null || progress === "answer") return;
       progress = "answer";

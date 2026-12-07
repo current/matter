@@ -43,6 +43,7 @@ const STATUS = {
   forbidden: 403,
   storage: 500,
   thread: 409,
+  request_waiting: 409,
 } as const;
 const decodeUpdate = Schema.decodeUnknownEffect(MatterBotConnectionUpdate);
 const base = "/api/mattr/native-bots/:id/connections";

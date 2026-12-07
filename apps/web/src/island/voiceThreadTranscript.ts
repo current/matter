@@ -210,10 +210,12 @@ function mirrorLiveTurns() {
       text,
       at: new Date(turn.timestamp).toISOString(),
       ...(cutAt.has(turn.id) ? { cut: true as const } : {}),
+      ...(turn.unsent ? { lost: true as const } : {}),
     };
     if (put(threadId, message)) {
       changed = true;
-      scheduleSave(threadId, message);
+      // Words kept from a bot's Talk stay on this device, as words Voice lost do.
+      if (!turn.unsent) scheduleSave(threadId, message);
     }
   }
   syncRevealTimer(revealing && streaming !== null);
