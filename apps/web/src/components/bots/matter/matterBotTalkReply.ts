@@ -675,6 +675,11 @@ export function followBotTalkHostWait(
     if (hostFollows.get(key) !== follow) return false;
     if (answer === undefined) tooOld = true;
     if (answer === undefined || answer === null) return false;
+    // An all clear held in transit may predate words refused since: a read begun now says.
+    if (answer.waiting === null && hostSaysWaiting.has(key)) {
+      await ask();
+      return true;
+    }
     beginBotTalkHostRead(ref)(answer.waiting);
     version = answer.version;
     return true;

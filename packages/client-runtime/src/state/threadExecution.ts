@@ -452,6 +452,8 @@ export function deriveResumableRunId(
   runtime: Pick<ThreadStructureRuntime, "lastErrorClass"> | null,
 ): RunId | null {
   const run = latestExecutedRun(projection.runs);
+  // Memory upkeep is never resumed as an ordinary run; its schedule runs it again.
+  if (run?.unattended === true) return null;
   const resumable =
     run?.status === "interrupted" ||
     (run?.status === "failed" &&
