@@ -1015,6 +1015,8 @@ describe("VoiceAssistantService", () => {
                 "cp reports/*.csv archive/",
                 // Read aloud, two lines would sound like one command.
                 "echo ready\npwd",
+                // Two spaces in a file name are another file than one, and sound the same.
+                'mv "draft  copy.txt" draft.txt',
               ],
               (detail) =>
                 service.generateBriefing({
