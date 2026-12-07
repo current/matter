@@ -25520,6 +25520,167 @@
   "fbcc65853c00759b": "Srebrny",
   "d8331ab6b65b3c91": "Shape",
   "42c550438a206e01": "Color",
+  "a4620bf76d66be52": "Zezwól",
+  "f8962773eb6a6afc": "Pytaj",
+  "193360ac7f32e1f2": ["Nie udało się połączyć ", ["server"]],
+  "9fc41f252e3352de": ["Nie udało się odświeżyć ", ["server"]],
+  "4f02b26b1582d828": ["Usunąć ", ["server"], " z ", ["name"], "?"],
+  "bb0aad8217a26283": [["name"], " traci ten serwer, a reguły jego narzędzi zostaną zapomniane."],
+  "c633cf185ad03b0c": ["Nie udało się usunąć ", ["server"]],
+  "38aa4237e3bb323e": [
+    ["name"],
+    " teraz pracuje. Zmiany wprowadzone tutaj obowiązują od następnej wiadomości po zakończeniu tej pracy."
+  ],
+  "26f17339eef7eb2d": [
+    ["name"],
+    " zaczyna bez dostępu do Twoich połączonych aplikacji. Dodaj serwer MCP, aby wybrać, z czego ",
+    ["name"],
+    " może korzystać."
+  ],
+  "a2af3e48f485ad78": "Dodaj połączenie",
+  "eb56c9c4603b7a8e": [
+    ["name"],
+    " zaczyna bez dostępu do Twoich połączonych aplikacji, a na tym komputerze nie ma jeszcze serwerów MCP."
+  ],
+  "5e4db41a0fdab793": [
+    ["name"],
+    " zaczyna bez dostępu do Twoich połączonych aplikacji, a Twoje serwery MCP (",
+    ["servers"],
+    ") są wyłączone."
+  ],
+  "74ff4cd206d34c66": "W dowolnym czacie poproś Matter o dodanie serwera, na przykład „Dodaj serwer MCP Linear”. Matter zapisze go dla tego komputera.",
+  "d8888bb5eeda1e58": [
+    "W dowolnym czacie poproś Matter o włączenie serwera, na przykład „Włącz serwer MCP ",
+    ["server"],
+    "”."
+  ],
+  "958ac5f69cb4bc29": ["Wróć tutaj i połącz go z ", ["name"], "."],
+  "88653aa29a96807d": "Wyłączony w Twoich serwerach MCP",
+  "64f23fee9b7aef4f": "Usunięty z Twoich serwerów MCP",
+  "1a72bbbe42a2aaa1": "Wymaga logowania",
+  "2699ad7e760e5bb4": "Pomijany w nowych sesjach",
+  "53b662fae4c6403b": "Pominięty",
+  "2530a90784b7dc70": "Reguła Wyłączone blokuje cały serwer",
+  "130e48b971799ea9": "Dostęp przyznany · Brak listy narzędzi",
+  "dab18aafe2692cb7": "Cały serwer dostępny w nowych sesjach",
+  "1c8bd738c95e5ec6": "Cały serwer dostępny",
+  "91543595b61de612": "Wyświetlana jest ostatnia lista.",
+  "cc3ce42ec6ceff64": "Dopóki jego narzędzia nie zostaną wylistowane, każde narzędzie najpierw pyta.",
+  "d4075b0ffcce035d": [
+    "Dopóki jego narzędzia nie zostaną wylistowane, działają zgodnie z trybem zatwierdzania ",
+    ["name"],
+    "."
+  ],
+  "4512d6783de5ad51": [
+    ["title"],
+    " wymaga logowania, więc Matter nie może wylistować jego narzędzi. ",
+    ["name"],
+    " nadal może się zalogować: napisz do ",
+    ["name"],
+    ", aby użyć ",
+    ["title"],
+    ", i wybierz Zaloguj się w powiadomieniu w tym czacie. Aby ustawić tutaj regułę dla każdego narzędzia, poproś w dowolnym czacie o dodanie tokena dostępu do serwera MCP ",
+    ["title"],
+    ", a potem spróbuj ponownie."
+  ],
+  "0bfc30e35213d51b": [
+    ["title"],
+    " wymaga logowania, a model ",
+    ["name"],
+    " nie może zalogować się z czatu, więc ",
+    ["name"],
+    " nie może go jeszcze używać. Poproś w dowolnym czacie o dodanie tokena dostępu do serwera MCP ",
+    ["title"],
+    ", a potem spróbuj ponownie."
+  ],
+  "847548afdfe9b54d": [
+    ["title"],
+    " nie odpowiedział w ciągu 20 sekund. Sprawdź, czy działa, a potem spróbuj ponownie."
+  ],
+  "2bbd9c177d4fb7f1": [
+    "Polecenie ",
+    ["title"],
+    " zatrzymało się, zanim wylistowało narzędzia. Sprawdź, czy działa na tym komputerze, a potem spróbuj ponownie."
+  ],
+  "8e2e08c18fe515e0": [
+    "Nie udało się połączyć z ",
+    ["title"],
+    ". Sprawdź adres i swoją sieć, a potem spróbuj ponownie."
+  ],
+  "7c1882378931b383": ["Nie udało się wylistować narzędzi ", ["title"], ": ", ["error"]],
+  "53d5254e3d930bdd": [
+    ["name"],
+    " nie może używać ",
+    ["title"],
+    ": nie ma go już wśród Twoich serwerów MCP. Poproś w dowolnym czacie o ponowne dodanie serwera MCP ",
+    ["title"],
+    " albo usuń to połączenie."
+  ],
+  "b8aa74f9546471f6": [
+    ["name"],
+    " nie może używać ",
+    ["title"],
+    ", dopóki jest wyłączony. Poproś w dowolnym czacie o włączenie serwera MCP ",
+    ["title"],
+    "."
+  ],
+  "e11eceae7542b475": [
+    "Model ",
+    ["name"],
+    " bierze cały serwer albo nic, więc jedna reguła Wyłączone pomija ",
+    ["title"],
+    ". Ustawione na Wyłączone: ",
+    ["tools"],
+    "."
+  ],
+  "c93a23a4b9992e34": "Odśwież narzędzia",
+  "4f321ae5ed7b134e": ["Odśwież narzędzia ", ["server"]],
+  "795f6b613f378165": "Usuń",
+  "4608505f13a681d4": ["Usuń ", ["server"]],
+  "c7ea57a7747e6c1e": "Zapisane reguły",
+  "97bd447467c847fe": [
+    "Zachowane do czasu, gdy ",
+    ["server"],
+    " znów będzie dostępny. Do tego czasu niczego nie zmieniają."
+  ],
+  "b813d975e807c974": ["Zapisane dla ", ["providers"]],
+  "96db7addff4fdccb": ["Te reguły obowiązują, gdy ", ["name"], " działa na ", ["providers"], "."],
+  "d2e1a4deb73efa4e": [
+    "Model ",
+    ["name"],
+    " bierze cały serwer albo nic, więc Zezwól i Pytaj nie zawężają tutaj tego, z czego może korzystać. Te reguły obowiązują, gdy ",
+    ["name"],
+    " działa na ",
+    ["providers"],
+    ". Do tego czasu liczy się tylko Wyłączone: pomija cały serwer."
+  ],
+  "f408b63d066e5c91": ["Szukaj w narzędziach ", ["server"]],
+  "89188975538dc3ff": ["Szukaj w narzędziach (", ["count"], ")"],
+  "4585a7e36831bc83": "Pokaż narzędzia według reguły",
+  "f96a92fb44e62c6f": "Brak narzędzi z tą regułą.",
+  "639e3e0134a15526": ["Żadne narzędzie nie pasuje do „", ["query"], "”."],
+  "d359d1e43cc5c9d7": ["Żadne narzędzie z tą regułą nie pasuje do „", ["query"], "”."],
+  "9ff0f59f8c6bec60": ["Narzędzia ", ["server"]],
+  "d7cc1f466620ab99": ["Ukryj szczegóły ", ["tool"]],
+  "6027cc80c940b1a1": ["Pokaż szczegóły ", ["tool"]],
+  "ab288f0fba648653": ["Uprawnienie ", ["tool"]],
+  "39367724633535fd": [
+    "Nie udało się zapisać: ",
+    ["wanted"],
+    ". Wyświetlana jest ostatnia potwierdzona reguła, ",
+    ["confirmed"],
+    "; może być nieaktualna."
+  ],
+  "33f1faebd8fe0096": ["Ponów: ", ["wanted"]],
+  "159d1099c4120790": "Nie udało się wczytać połączeń.",
+  "8d5668e9bda5096e": "Brak połączeń",
+  "884f1bb552eef7ed": "Łączenie i pobieranie listy narzędzi…",
+  "4171b79afccce069": "Na tym komputerze nie ma jeszcze serwerów MCP",
+  "12078f5c755235d8": "Wszystkie serwery MCP są połączone",
+  "8531d49fa2cfa438": "Pokaż reguły Wyłączone",
+  "002b2f455170f49c": "Nie ma jeszcze listy narzędzi.",
+  "6bc7d41e095831d3": "Pokaż wszystkie",
+  "6a62f1db34794bbb": "Zapisane · Dotyczy nowych sesji",
   "5a405b6906f6bce6": "Discard your changes to this draft?",
   "6ae41df2b1b361e2": "Add an AgentMail key to give bots email",
   "985b8063e329e7e4": "Bot Email uses AgentMail for each bot's inbox. Paste your API key in Settings, then come back here.",

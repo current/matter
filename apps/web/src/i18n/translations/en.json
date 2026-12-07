@@ -23632,6 +23632,159 @@
   "fbcc65853c00759b": "Silver",
   "d8331ab6b65b3c91": "Shape",
   "42c550438a206e01": "Color",
+  "a4620bf76d66be52": "Allow",
+  "f8962773eb6a6afc": "Ask",
+  "193360ac7f32e1f2": ["Could not connect ", ["server"]],
+  "9fc41f252e3352de": ["Could not refresh ", ["server"]],
+  "4f02b26b1582d828": ["Remove ", ["server"], " from ", ["name"], "?"],
+  "bb0aad8217a26283": [["name"], " loses this server, and its tool rules are forgotten."],
+  "c633cf185ad03b0c": ["Could not remove ", ["server"]],
+  "38aa4237e3bb323e": [
+    ["name"],
+    " is working now. Changes here apply from its next message after this work ends."
+  ],
+  "26f17339eef7eb2d": [
+    ["name"],
+    " starts without access to your connected apps. Add an MCP server to choose what ",
+    ["name"],
+    " can use."
+  ],
+  "a2af3e48f485ad78": "Add connection",
+  "eb56c9c4603b7a8e": [
+    ["name"],
+    " starts without access to your connected apps, and this computer has no MCP servers yet."
+  ],
+  "5e4db41a0fdab793": [
+    ["name"],
+    " starts without access to your connected apps, and your MCP servers (",
+    ["servers"],
+    ") are turned off."
+  ],
+  "74ff4cd206d34c66": "In any chat, ask Matter to add one, for example “Add the Linear MCP server”. Matter saves it for this computer.",
+  "d8888bb5eeda1e58": [
+    "In any chat, ask Matter to turn one on, for example “Turn on the ",
+    ["server"],
+    " MCP server”."
+  ],
+  "958ac5f69cb4bc29": ["Come back here and connect it to ", ["name"], "."],
+  "88653aa29a96807d": "Turned off in your MCP servers",
+  "64f23fee9b7aef4f": "Removed from your MCP servers",
+  "1a72bbbe42a2aaa1": "Needs sign-in",
+  "2699ad7e760e5bb4": "Left out of new sessions",
+  "53b662fae4c6403b": "Left out",
+  "2530a90784b7dc70": "An Off rule blocks the whole server",
+  "130e48b971799ea9": "Access granted · Tools not listed",
+  "dab18aafe2692cb7": "Whole server available in new sessions",
+  "1c8bd738c95e5ec6": "Whole server available",
+  "91543595b61de612": "Showing the last list.",
+  "cc3ce42ec6ceff64": "Until its tools are listed, every tool asks first.",
+  "d4075b0ffcce035d": ["Until its tools are listed, they follow ", ["name"], "'s approval mode."],
+  "4512d6783de5ad51": [
+    ["title"],
+    " needs sign-in, so Matter can't list its tools. ",
+    ["name"],
+    " can still sign in: message ",
+    ["name"],
+    " to use ",
+    ["title"],
+    " and choose Sign in on the notice in that chat. To set a rule per tool here, ask any chat to add an access token to the ",
+    ["title"],
+    " MCP server, then try again."
+  ],
+  "0bfc30e35213d51b": [
+    ["title"],
+    " needs sign-in, and ",
+    ["name"],
+    "'s model can't sign in from a chat, so ",
+    ["name"],
+    " can't use it yet. Ask any chat to add an access token to the ",
+    ["title"],
+    " MCP server, then try again."
+  ],
+  "847548afdfe9b54d": [
+    ["title"],
+    " didn't answer within 20 seconds. Check that it is running, then try again."
+  ],
+  "2bbd9c177d4fb7f1": [
+    ["title"],
+    "'s command stopped before it listed its tools. Check that it runs on this computer, then try again."
+  ],
+  "8e2e08c18fe515e0": [
+    ["title"],
+    " couldn't be reached. Check its address and your network, then try again."
+  ],
+  "7c1882378931b383": ["Couldn't list ", ["title"], "'s tools: ", ["error"]],
+  "53d5254e3d930bdd": [
+    ["name"],
+    " can't use ",
+    ["title"],
+    ": it is no longer in your MCP servers. Ask any chat to add the ",
+    ["title"],
+    " MCP server again, or remove this connection."
+  ],
+  "b8aa74f9546471f6": [
+    ["name"],
+    " can't use ",
+    ["title"],
+    " while it is turned off. Ask any chat to turn on the ",
+    ["title"],
+    " MCP server."
+  ],
+  "e11eceae7542b475": [
+    ["name"],
+    "'s model takes a whole server or none of it, so one Off rule leaves ",
+    ["title"],
+    " out. Set to Off: ",
+    ["tools"],
+    "."
+  ],
+  "c93a23a4b9992e34": "Refresh tools",
+  "4f321ae5ed7b134e": ["Refresh tools for ", ["server"]],
+  "795f6b613f378165": "Remove",
+  "4608505f13a681d4": ["Remove ", ["server"]],
+  "c7ea57a7747e6c1e": "Saved rules",
+  "97bd447467c847fe": [
+    "Kept for when ",
+    ["server"],
+    " is available again. They change nothing until then."
+  ],
+  "b813d975e807c974": ["Saved for ", ["providers"]],
+  "96db7addff4fdccb": ["These rules apply when ", ["name"], " runs on ", ["providers"], "."],
+  "d2e1a4deb73efa4e": [
+    ["name"],
+    "'s model takes a whole server or none of it, so Allow and Ask don't narrow what it can use here. These rules apply when ",
+    ["name"],
+    " runs on ",
+    ["providers"],
+    ". Until then only Off matters: it leaves the whole server out."
+  ],
+  "f408b63d066e5c91": ["Search ", ["server"], "'s tools"],
+  "89188975538dc3ff": ["Search ", ["count"], " tools"],
+  "4585a7e36831bc83": "Show tools by rule",
+  "f96a92fb44e62c6f": "No tools with this rule.",
+  "639e3e0134a15526": ["No tools match “", ["query"], "”."],
+  "d359d1e43cc5c9d7": ["No tools match “", ["query"], "” with this rule."],
+  "9ff0f59f8c6bec60": [["server"], "'s tools"],
+  "d7cc1f466620ab99": ["Hide details for ", ["tool"]],
+  "6027cc80c940b1a1": ["Show details for ", ["tool"]],
+  "ab288f0fba648653": [["tool"], " permission"],
+  "39367724633535fd": [
+    "Couldn't save ",
+    ["wanted"],
+    ". Showing ",
+    ["confirmed"],
+    ", the last confirmed rule; it may be out of date."
+  ],
+  "33f1faebd8fe0096": ["Retry ", ["wanted"]],
+  "159d1099c4120790": "Couldn't load connections.",
+  "8d5668e9bda5096e": "No connections yet",
+  "884f1bb552eef7ed": "Connecting and listing its tools…",
+  "4171b79afccce069": "No MCP servers on this computer yet",
+  "12078f5c755235d8": "Every MCP server is connected",
+  "8531d49fa2cfa438": "Show Off rules",
+  "002b2f455170f49c": "No tools listed yet.",
+  "6bc7d41e095831d3": "Show all",
+  "6a62f1db34794bbb": "Saved · Applies to new sessions",
   "5a405b6906f6bce6": "Discard your changes to this draft?",
   "6ae41df2b1b361e2": "Add an AgentMail key to give bots email",
   "985b8063e329e7e4": "Bot Email uses AgentMail for each bot's inbox. Paste your API key in Settings, then come back here.",

@@ -23935,6 +23935,170 @@
   "fbcc65853c00759b": "Prata",
   "d8331ab6b65b3c91": "Shape",
   "42c550438a206e01": "Color",
+  "a4620bf76d66be52": "Permitir",
+  "f8962773eb6a6afc": "Perguntar",
+  "193360ac7f32e1f2": ["Não foi possível conectar ", ["server"]],
+  "9fc41f252e3352de": ["Não foi possível atualizar ", ["server"]],
+  "4f02b26b1582d828": ["Remover ", ["server"], " de ", ["name"], "?"],
+  "bb0aad8217a26283": [
+    ["name"],
+    " perde este servidor e as regras das ferramentas dele são esquecidas."
+  ],
+  "c633cf185ad03b0c": ["Não foi possível remover ", ["server"]],
+  "38aa4237e3bb323e": [
+    ["name"],
+    " está trabalhando agora. As alterações feitas aqui valem a partir da próxima mensagem, depois que este trabalho terminar."
+  ],
+  "26f17339eef7eb2d": [
+    ["name"],
+    " começa sem acesso aos seus apps conectados. Adicione um servidor MCP para escolher o que ",
+    ["name"],
+    " pode usar."
+  ],
+  "a2af3e48f485ad78": "Adicionar conexão",
+  "eb56c9c4603b7a8e": [
+    ["name"],
+    " começa sem acesso aos seus apps conectados, e este computador ainda não tem servidores MCP."
+  ],
+  "5e4db41a0fdab793": [
+    ["name"],
+    " começa sem acesso aos seus apps conectados, e seus servidores MCP (",
+    ["servers"],
+    ") estão desativados."
+  ],
+  "74ff4cd206d34c66": "Em qualquer chat, peça ao Matter para adicionar um, por exemplo “Adicione o servidor MCP do Linear”. O Matter salva para este computador.",
+  "d8888bb5eeda1e58": [
+    "Em qualquer chat, peça ao Matter para ativar um, por exemplo “Ative o servidor MCP ",
+    ["server"],
+    "”."
+  ],
+  "958ac5f69cb4bc29": ["Volte aqui e conecte-o a ", ["name"], "."],
+  "88653aa29a96807d": "Desativado nos seus servidores MCP",
+  "64f23fee9b7aef4f": "Removido dos seus servidores MCP",
+  "1a72bbbe42a2aaa1": "Requer login",
+  "2699ad7e760e5bb4": "Excluído das novas sessões",
+  "53b662fae4c6403b": "Excluído",
+  "2530a90784b7dc70": "Uma regra Desativado bloqueia o servidor inteiro",
+  "130e48b971799ea9": "Acesso concedido · Ferramentas não listadas",
+  "dab18aafe2692cb7": "Servidor inteiro disponível nas novas sessões",
+  "1c8bd738c95e5ec6": "Servidor inteiro disponível",
+  "91543595b61de612": "Mostrando a última lista.",
+  "cc3ce42ec6ceff64": "Até que as ferramentas sejam listadas, cada ferramenta pergunta antes.",
+  "d4075b0ffcce035d": [
+    "Até que as ferramentas sejam listadas, elas seguem o modo de aprovação de ",
+    ["name"],
+    "."
+  ],
+  "4512d6783de5ad51": [
+    ["title"],
+    " requer login, então o Matter não consegue listar as ferramentas. ",
+    ["name"],
+    " ainda pode entrar: peça a ",
+    ["name"],
+    " para usar ",
+    ["title"],
+    " e escolha Entrar no aviso desse chat. Para definir aqui uma regra por ferramenta, peça em qualquer chat para adicionar um token de acesso ao servidor MCP ",
+    ["title"],
+    " e tente novamente."
+  ],
+  "0bfc30e35213d51b": [
+    ["title"],
+    " requer login, e o modelo de ",
+    ["name"],
+    " não consegue entrar a partir de um chat, então ",
+    ["name"],
+    " ainda não pode usá-lo. Peça em qualquer chat para adicionar um token de acesso ao servidor MCP ",
+    ["title"],
+    " e tente novamente."
+  ],
+  "847548afdfe9b54d": [
+    ["title"],
+    " não respondeu em 20 segundos. Verifique se está em execução e tente novamente."
+  ],
+  "2bbd9c177d4fb7f1": [
+    "O comando de ",
+    ["title"],
+    " parou antes de listar as ferramentas. Verifique se ele funciona neste computador e tente novamente."
+  ],
+  "8e2e08c18fe515e0": [
+    "Não foi possível acessar ",
+    ["title"],
+    ". Verifique o endereço e a sua rede e tente novamente."
+  ],
+  "7c1882378931b383": ["Não foi possível listar as ferramentas de ", ["title"], ": ", ["error"]],
+  "53d5254e3d930bdd": [
+    ["name"],
+    " não pode usar ",
+    ["title"],
+    ": ele não está mais nos seus servidores MCP. Peça em qualquer chat para adicionar o servidor MCP ",
+    ["title"],
+    " de novo, ou remova esta conexão."
+  ],
+  "b8aa74f9546471f6": [
+    ["name"],
+    " não pode usar ",
+    ["title"],
+    " enquanto ele estiver desativado. Peça em qualquer chat para ativar o servidor MCP ",
+    ["title"],
+    "."
+  ],
+  "e11eceae7542b475": [
+    "O modelo de ",
+    ["name"],
+    " usa um servidor inteiro ou nada, então uma única regra Desativado deixa ",
+    ["title"],
+    " de fora. Em Desativado: ",
+    ["tools"],
+    "."
+  ],
+  "c93a23a4b9992e34": "Atualizar ferramentas",
+  "4f321ae5ed7b134e": ["Atualizar ferramentas de ", ["server"]],
+  "795f6b613f378165": "Remover",
+  "4608505f13a681d4": ["Remover ", ["server"]],
+  "c7ea57a7747e6c1e": "Regras salvas",
+  "97bd447467c847fe": [
+    "Guardadas para quando ",
+    ["server"],
+    " voltar a ficar disponível. Até lá, não mudam nada."
+  ],
+  "b813d975e807c974": ["Salvo para ", ["providers"]],
+  "96db7addff4fdccb": ["Estas regras valem quando ", ["name"], " roda em ", ["providers"], "."],
+  "d2e1a4deb73efa4e": [
+    "O modelo de ",
+    ["name"],
+    " usa um servidor inteiro ou nada, então Permitir e Perguntar não restringem aqui o que ele pode usar. Estas regras valem quando ",
+    ["name"],
+    " roda em ",
+    ["providers"],
+    ". Até lá, só Desativado importa: ele deixa o servidor inteiro de fora."
+  ],
+  "f408b63d066e5c91": ["Buscar nas ferramentas de ", ["server"]],
+  "89188975538dc3ff": ["Buscar em ", ["count"], " ferramentas"],
+  "4585a7e36831bc83": "Mostrar ferramentas por regra",
+  "f96a92fb44e62c6f": "Nenhuma ferramenta com esta regra.",
+  "639e3e0134a15526": ["Nenhuma ferramenta corresponde a “", ["query"], "”."],
+  "d359d1e43cc5c9d7": ["Nenhuma ferramenta com esta regra corresponde a “", ["query"], "”."],
+  "9ff0f59f8c6bec60": ["Ferramentas de ", ["server"]],
+  "d7cc1f466620ab99": ["Ocultar detalhes de ", ["tool"]],
+  "6027cc80c940b1a1": ["Mostrar detalhes de ", ["tool"]],
+  "ab288f0fba648653": ["Permissão de ", ["tool"]],
+  "39367724633535fd": [
+    "Não foi possível salvar ",
+    ["wanted"],
+    ". Mostrando ",
+    ["confirmed"],
+    ", a última regra confirmada; ela pode estar desatualizada."
+  ],
+  "33f1faebd8fe0096": ["Tentar ", ["wanted"], " novamente"],
+  "159d1099c4120790": "Não foi possível carregar as conexões.",
+  "8d5668e9bda5096e": "Nenhuma conexão ainda",
+  "884f1bb552eef7ed": "Conectando e listando as ferramentas…",
+  "4171b79afccce069": "Ainda não há servidores MCP neste computador",
+  "12078f5c755235d8": "Todos os servidores MCP estão conectados",
+  "8531d49fa2cfa438": "Mostrar regras Desativado",
+  "002b2f455170f49c": "Nenhuma ferramenta listada ainda.",
+  "6bc7d41e095831d3": "Mostrar tudo",
+  "6a62f1db34794bbb": "Salvo · Vale para as novas sessões",
   "5a405b6906f6bce6": "Discard your changes to this draft?",
   "6ae41df2b1b361e2": "Add an AgentMail key to give bots email",
   "985b8063e329e7e4": "Bot Email uses AgentMail for each bot's inbox. Paste your API key in Settings, then come back here.",

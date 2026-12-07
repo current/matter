@@ -84,6 +84,8 @@ export const MatterBotConnectionsState = Schema.Struct({
    * rules it started with until it ends.
    */
   sessionOnOlderRules: Schema.optionalKey(Schema.Boolean),
+  /** The connected servers whose last change that session has not seen. */
+  serversOnOlderRules: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type MatterBotConnectionsState = typeof MatterBotConnectionsState.Type;
 
@@ -96,5 +98,6 @@ export type MatterBotConnectionUpdate = typeof MatterBotConnectionUpdate.Type;
 export const MatterBotConnectionSaved = Schema.Struct({
   connection: MatterBotConnection,
   sessionOnOlderRules: Schema.optionalKey(Schema.Boolean),
+  serversOnOlderRules: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type MatterBotConnectionSaved = typeof MatterBotConnectionSaved.Type;

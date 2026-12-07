@@ -17,6 +17,8 @@ export const FILTER_FROM_TOOLS = 8;
  */
 export type ConnectionAccess =
   | { readonly kind: "missing" | "disabled" }
+  /** A whole-server provider can't sign in from a chat, whatever tools were listed before. */
+  | { readonly kind: "signIn" }
   /** Granted, but its tools could not be listed. */
   | { readonly kind: "unlisted" }
   /** A whole-server provider leaves it out while any tool is Off. */
@@ -32,6 +34,7 @@ export function connectionAccess(
 ): ConnectionAccess {
   if (server === undefined) return { kind: "missing" };
   if (!server.enabled) return { kind: "disabled" };
+  if (!perTool && connection.listErrorKind === "sign_in") return { kind: "signIn" };
   if (connection.listError !== null && connection.tools.length === 0) return { kind: "unlisted" };
   if (perTool) return { kind: "rules" };
   const by = connection.tools.filter((tool) => tool.mode === "off");

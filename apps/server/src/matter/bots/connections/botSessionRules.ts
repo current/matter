@@ -23,10 +23,17 @@ export function makeBotSessionStamps() {
   const versions = new Map<string, number>();
   // The version of each bot's last change to which servers a whole-server driver gets.
   const serverVersions = new Map<string, number>();
+  // Per bot and server, the version of the last change to its rules and to that access.
+  const serverChanges = new Map<string, Map<string, { rules: number; access: number }>>();
   const read = new Map<ThreadId, Stamp>();
   const sessions = new Map<ProviderSessionId, Stamp>();
   const isOlder = (stamp: Stamp) =>
     stamp.version < ((stamp.perTool ? versions : serverVersions).get(stamp.botId) ?? 0);
+  /** The servers whose change the session has not seen. */
+  const unseen = (stamp: Stamp) =>
+    [...(serverChanges.get(stamp.botId) ?? [])]
+      .filter(([, at]) => (stamp.perTool ? at.rules : at.access) > stamp.version)
+      .map(([server]) => server);
   return {
     /** Called before a thread's rules are read, so a change made meanwhile counts as newer. */
     reading: (botId: string, threadId: ThreadId, perTool = true) => {
@@ -46,11 +53,16 @@ export function makeBotSessionStamps() {
         sessions.set(id, stamp);
       }
     },
-    /** `servers`: the change alters which servers a whole-server driver gets. */
-    changed: (botId: string, servers = true) => {
+    /** `servers`: the change alters which servers a whole-server driver gets. `server`: whose. */
+    changed: (botId: string, servers = true, server?: string) => {
       const version = (versions.get(botId) ?? 0) + 1;
       versions.set(botId, version);
       if (servers) serverVersions.set(botId, version);
+      if (server === undefined) return;
+      const changes =
+        serverChanges.get(botId) ?? new Map<string, { rules: number; access: number }>();
+      const access = servers ? version : (changes.get(server)?.access ?? 0);
+      serverChanges.set(botId, changes.set(server, { rules: version, access }));
     },
     isOlder: (id: ProviderSessionId) => {
       const stamp = sessions.get(id);
@@ -60,7 +72,7 @@ export function makeBotSessionStamps() {
     older: (botId?: string) =>
       [...sessions]
         .filter(([, stamp]) => (botId === undefined || stamp.botId === botId) && isOlder(stamp))
-        .map(([id, stamp]) => ({ id, botId: stamp.botId })),
+        .map(([id, stamp]) => ({ id, botId: stamp.botId, servers: unseen(stamp) })),
     forget: (id: ProviderSessionId) => {
       sessions.delete(id);
     },
@@ -93,9 +105,9 @@ export function makeOlderRulesSessions(stamps: BotSessionStamps, control: BotSes
   });
   return {
     /** The bot's rules changed. True when a session is still working on the older rules. */
-    changed: (botId: string, servers = true) =>
+    changed: (botId: string, servers = true, server?: string) =>
       Effect.suspend(() => {
-        stamps.changed(botId, servers);
+        stamps.changed(botId, servers, server);
         return settle(botId);
       }),
     /** Whether a session from before the bot's last change is still open. Changes nothing. */
@@ -103,6 +115,11 @@ export function makeOlderRulesSessions(stamps: BotSessionStamps, control: BotSes
       Effect.forEach(stamps.older(botId), (session) => control.isLive(session.id)).pipe(
         Effect.map((live) => live.some(Boolean)),
       ),
+    /** The servers whose last change a session that is still open has not seen. */
+    pendingServers: (botId: string) =>
+      Effect.forEach(stamps.older(botId), (session) =>
+        control.isLive(session.id).pipe(Effect.map((live) => (live ? session.servers : []))),
+      ).pipe(Effect.map((servers) => [...new Set(servers.flat())].toSorted())),
     /** Closes the older sessions that have gone idle since. */
     sweep: Effect.suspend(() => settle()).pipe(Effect.asVoid),
   };
