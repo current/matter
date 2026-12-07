@@ -62,11 +62,8 @@ const transport = (api: Api.TelegramApi["Service"]) => ({
     if (plan.webhookUrl) {
       const parsedBase = new URL(plan.webhookUrl);
       const base = `${parsedBase.origin}${parsedBase.pathname}`.replace(/\/+$/, "");
-      yield* api.setWebhook(
-        plan.token,
-        `${base}/api/mattr/bot-telegram/webhook/${encodeURIComponent(plan.botId)}`,
-        plan.hookSecret,
-      );
+      const endpoint = `${base}/api/mattr/bot-telegram/webhook/${encodeURIComponent(plan.botId)}`;
+      yield* api.setWebhook(plan.token, endpoint, plan.hookSecret);
       const webhookDetail = (info: Api.TelegramWebhookInfo) => {
         const pending = info.pending_update_count ?? 0;
         return pending > 0 && info.last_error_message
@@ -74,6 +71,16 @@ const transport = (api: Api.TelegramApi["Service"]) => ({
           : null;
       };
       const firstChecked = yield* Effect.result(api.getWebhookInfo(plan.token));
+      if (
+        firstChecked._tag === "Success" &&
+        typeof firstChecked.success.url === "string" &&
+        firstChecked.success.url !== endpoint
+      )
+        return yield* new MatterBotChannelError({
+          reason: "conflict",
+          detail:
+            "Telegram is delivering this bot token to a different webhook. Reconnect to claim it again.",
+        });
       let detail = firstChecked._tag === "Success" ? webhookDetail(firstChecked.success) : null;
       yield* handlers.connected(plan.botId, me, detail);
       let checkFailures = firstChecked._tag === "Failure" ? 1 : 0;
@@ -92,6 +99,12 @@ const transport = (api: Api.TelegramApi["Service"]) => ({
           continue;
         }
         checkFailures = 0;
+        if (typeof checked.success.url === "string" && checked.success.url !== endpoint)
+          return yield* new MatterBotChannelError({
+            reason: "conflict",
+            detail:
+              "Telegram is delivering this bot token to a different webhook. Reconnect to claim it again.",
+          });
         const nextDetail = webhookDetail(checked.success);
         if (nextDetail === detail) continue;
         detail = nextDetail;
