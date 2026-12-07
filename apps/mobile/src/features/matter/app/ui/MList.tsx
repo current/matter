@@ -73,8 +73,11 @@ export function MSection(props: {
   readonly children: ReactNode;
   /** Separators start after a 29pt icon tile, under the text, as in Settings. */
   readonly iconInset?: boolean;
+  /** The header's and footer's ink where `secondaryLabel` is too faint for what they say. */
+  readonly captionInk?: ColorValue;
 }) {
   const margins = usePageMargins();
+  const captionInk = props.captionInk ? { color: props.captionInk } : null;
   const [textEdges, setTextEdges] = useState<Readonly<Record<string, number>>>({});
   const rows = Children.toArray(props.children)
     .filter(isValidElement)
@@ -93,7 +96,7 @@ export function MSection(props: {
           weight="600"
           color="secondaryLabel"
           accessibilityRole="header"
-          style={styles.header}
+          style={[styles.header, captionInk]}
         >
           {props.header}
         </MText>
@@ -121,7 +124,7 @@ export function MSection(props: {
         </View>
       ) : null}
       {typeof props.footer === "string" ? (
-        <MText variant="footnote" color="secondaryLabel" style={styles.footer}>
+        <MText variant="footnote" color="secondaryLabel" style={[styles.footer, captionInk]}>
           {props.footer}
         </MText>
       ) : (

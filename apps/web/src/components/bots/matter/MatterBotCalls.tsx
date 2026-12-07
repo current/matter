@@ -1,6 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- `mk-pill` comes from the fork kit stylesheet (matter/kit.css), which loads outside Tailwind. */
 import {
   formatPhoneNumber,
+  isPhoneCallHungUpByUser,
   type PhoneCall,
   type PhoneCallOutcome,
   type PhoneTransferState,
@@ -31,8 +32,8 @@ const OUTCOME_LABELS: Record<PhoneCallOutcome, string | Msg> = {
   voicemail: msg({ context: "phone call outcome" })`Voicemail`,
   canceled: msg({ context: "phone call outcome" })`Canceled`,
   "taken-over": msg({ context: "phone call outcome" })`Transferred to you`,
-  "user-hung-up": msg({ context: "phone call outcome" })`You hung up`,
 };
+const HUNG_UP_LABEL = msg({ context: "phone call outcome" })`You hung up`;
 
 const OUTCOME_TONES: Partial<Record<PhoneCallOutcome, string>> = {
   success: "success",
@@ -42,7 +43,8 @@ const OUTCOME_TONES: Partial<Record<PhoneCallOutcome, string>> = {
 
 /** After Take over: whether the user's phone was answered, when the call's record says. */
 const TRANSFER_LABELS: Partial<Record<PhoneTransferState, string | Msg>> = {
-  answered: msg({ context: "phone call outcome" })`You took over`,
+  // The provider's "answered" is the phone picking up, which a voicemail does too.
+  answered: msg({ context: "phone call outcome" })`Connected to your phone`,
   "no-answer": msg({
     context: "phone call outcome: the user's phone did not answer the transfer",
   })`Transfer not answered`,
@@ -54,8 +56,12 @@ const TRANSFER_TONES: Partial<Record<PhoneTransferState, string>> = {
   failed: "danger",
 };
 
-/** A finished call's pill: its outcome, and for a call the user took over, how the transfer went. */
+/**
+ * A finished call's pill: its outcome; for a call the user took over, how the transfer went; and
+ * for one they hung up, that, in place of "partly done".
+ */
 const outcomePill = (call: PhoneCall & { readonly outcome: PhoneCallOutcome }) => {
+  if (isPhoneCallHungUpByUser(call)) return { label: HUNG_UP_LABEL, tone: undefined };
   const transfer = call.outcome === "taken-over" ? call.transfer?.state : undefined;
   return {
     label: (transfer && TRANSFER_LABELS[transfer]) ?? OUTCOME_LABELS[call.outcome],

@@ -29,7 +29,7 @@ export function callSummaryPrompt(call: PhoneCall): string {
     .join("\n");
   return [
     `An AI assistant phoned ${call.recipientName} (${call.to}) for the user. ${
-      call.outcome === "user-hung-up"
+      call.endedBy === "user"
         ? "The user hung up the call from their app"
         : "The other side hung up"
     } before the assistant ended the call.`,

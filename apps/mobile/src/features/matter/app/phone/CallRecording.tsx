@@ -13,6 +13,7 @@ import { errorHaptic, tapHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, useMatterTintFill } from "../ui/tokens";
+import { CallQuietText } from "./CallParts";
 import { formatCallClock } from "./phoneCalls";
 
 const DISC = 44;
@@ -84,15 +85,19 @@ export function CallRecording(props: {
           }}
         />
         <View style={styles.times}>
-          <MText variant="caption1" color={failed ? "red" : "secondaryLabel"} tabular>
-            {failed
-              ? gt`The recording couldn’t be loaded. Tap Play to try again.`
-              : formatCallClock(start * length)}
-          </MText>
-          {failed || props.lengthMs === null ? null : (
-            <MText variant="caption1" color="secondaryLabel" tabular>
-              {formatCallClock(props.lengthMs)}
+          {failed ? (
+            <MText variant="caption1" color="red">
+              {gt`The recording couldn’t be loaded. Tap Play to try again.`}
             </MText>
+          ) : (
+            <CallQuietText variant="caption1" tabular>
+              {formatCallClock(start * length)}
+            </CallQuietText>
+          )}
+          {failed || props.lengthMs === null ? null : (
+            <CallQuietText variant="caption1" tabular>
+              {formatCallClock(props.lengthMs)}
+            </CallQuietText>
           )}
         </View>
       </View>
@@ -169,12 +174,12 @@ function Player(props: {
           onSeek={(fraction) => seek(fraction * duration)}
         />
         <View style={styles.times}>
-          <MText variant="caption1" color="secondaryLabel" tabular>
+          <CallQuietText variant="caption1" tabular>
             {formatCallClock(position * 1000)}
-          </MText>
-          <MText variant="caption1" color="secondaryLabel" tabular>
+          </CallQuietText>
+          <CallQuietText variant="caption1" tabular>
             {formatCallClock(duration * 1000)}
-          </MText>
+          </CallQuietText>
         </View>
       </View>
     </View>

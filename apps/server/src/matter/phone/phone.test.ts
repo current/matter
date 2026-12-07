@@ -1,12 +1,7 @@
 import { checkPhoneNumber } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
-import {
-  fallbackOutcome,
-  nextCallStatus,
-  nextTransferState,
-  transferStateFor,
-} from "./callState.ts";
+import { fallbackOutcome, nextCallStatus, transferStateFor } from "./callState.ts";
 import {
   dtmfFrequencies,
   dtmfMulaw,
@@ -249,15 +244,16 @@ describe("call state", () => {
     expect(fallbackOutcome({ ...base, providerStatus: "busy" })).toBe("busy");
     expect(fallbackOutcome({ ...base, tookOver: true })).toBe("taken-over");
     expect(fallbackOutcome({ ...base, status: "failed" })).toBe("failed");
-    // The user ending it is its own outcome, not "partial"; before an answer it is a cancel.
-    expect(fallbackOutcome({ ...base, hungUp: true })).toBe("user-hung-up");
+    // The user ending it keeps an outcome older clients know (`endedBy` says who); before an
+    // answer it is a cancel.
+    expect(fallbackOutcome({ ...base, hungUp: true })).toBe("partial");
     expect(fallbackOutcome({ ...base, hungUp: true, answered: false, status: "canceled" })).toBe(
       "canceled",
     );
     expect(fallbackOutcome({ ...base, hungUp: true, tookOver: true })).toBe("taken-over");
   });
 
-  it("settles a transfer from the dialed leg's statuses, once", () => {
+  it("reads a transfer's state from the dialed leg's statuses", () => {
     // The leg's own callbacks (CallStatus) and the dial's action (DialCallStatus).
     expect(transferStateFor("ringing")).toBeNull();
     expect(transferStateFor("in-progress")).toBe("answered");
@@ -267,15 +263,6 @@ describe("call state", () => {
     expect(transferStateFor("busy")).toBe("no-answer");
     expect(transferStateFor("canceled")).toBe("no-answer");
     expect(transferStateFor("failed")).toBe("failed");
-
-    let state = nextTransferState("ringing", "initiated");
-    expect(state).toBe("ringing");
-    state = nextTransferState(state, "in-progress");
-    expect(state).toBe("answered");
-    // The answered leg ending, or a late failure report, doesn't undo the answer.
-    expect(nextTransferState(state, "completed")).toBe("answered");
-    expect(nextTransferState(state, "failed")).toBe("answered");
-    expect(nextTransferState("no-answer", "completed")).toBe("no-answer");
   });
 });
 

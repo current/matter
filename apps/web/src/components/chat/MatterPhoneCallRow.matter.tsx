@@ -52,12 +52,12 @@ export function usePhoneCallStatusText(call: PhoneCall): string {
     case "on-hold":
       return gt`On hold`;
     case "taken-over":
-      // After Take over: the user's phone rings, they answered, or it went unanswered.
+      // After Take over: the user's phone rings, it picked up, or it went unanswered.
       switch (call.transfer?.state) {
         case "ringing":
           return gt`Ringing your phone`;
         case "answered":
-          return gt`With you`;
+          return gt`On your phone`;
         case "no-answer":
           return gt`Phone not answered`;
         case "failed":
@@ -292,7 +292,7 @@ function MatterPhoneCallRow({ call }: { readonly call: PhoneCall }) {
                 role="status"
               >
                 {call.transfer?.state === "answered"
-                  ? gt`You're on the call. The assistant has left.`
+                  ? gt`Your phone picked up and the assistant has left. If it went to voicemail, hang up here.`
                   : call.transfer?.state === "no-answer"
                     ? gt`Your phone wasn't answered. The assistant had left, so the call is ending.`
                     : call.transfer?.state === "failed"

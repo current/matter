@@ -33,8 +33,6 @@ export const PhoneCallOutcome = Schema.Literals([
   "voicemail",
   "canceled",
   "taken-over",
-  /** The user ended an answered call from Matter. */
-  "user-hung-up",
 ]);
 export type PhoneCallOutcome = typeof PhoneCallOutcome.Type;
 
@@ -79,8 +77,17 @@ export const PhoneCall = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   /** Set by Take over; absent on calls never handed to the user and on older records. */
   transfer: Schema.optionalKey(PhoneCallTransfer),
+  /**
+   * "user" when the user ended the call from Matter. The outcome stays one every client knows
+   * ("partial", or "canceled" before an answer), so this is what says who ended it.
+   */
+  endedBy: Schema.optionalKey(Schema.Literal("user")),
 });
 export type PhoneCall = typeof PhoneCall.Type;
+
+/** An answered call the user hung up from Matter before the assistant finished. */
+export const isPhoneCallHungUpByUser = (call: Pick<PhoneCall, "outcome" | "endedBy">) =>
+  call.endedBy === "user" && call.outcome === "partial";
 
 export const isPhoneCallLive = (call: Pick<PhoneCall, "status">) =>
   call.status === "dialing" ||

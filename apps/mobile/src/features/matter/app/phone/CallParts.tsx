@@ -15,6 +15,7 @@ import {
   formatCallClock,
   formatPhoneNumber,
   isCallOnLine,
+  isPhoneCallHungUpByUser,
   outcomeTone,
   transcriptBlocks,
   type CallStanding,
@@ -51,11 +52,17 @@ export function useStandingWords(): (standing: CallStanding) => string {
           context: "a phone call being transferred: the user's own phone rings",
         })`Ringing your phone…`;
       case "with-you":
-        return gt({ context: "the user answered a transferred phone call" })`You’re on the call`;
+        return gt({
+          context: "a transferred phone call was picked up on the user's phone",
+        })`Connected to your phone`;
       case "not-answered":
         return gt({
           context: "the user's phone did not answer a transferred call",
         })`Your phone wasn’t answered`;
+      case "transfer-failed":
+        return gt({
+          context: "a phone call could not be transferred to the user's phone",
+        })`Couldn’t reach your phone`;
       case "talking":
         return gt({ context: "a phone call in progress" })`On the call`;
     }
@@ -63,35 +70,29 @@ export function useStandingWords(): (standing: CallStanding) => string {
 }
 
 /**
- * What a handed-over call's row says beside where it stands: which phone to answer, or that the
- * assistant is gone. Null when the call is still the assistant's, and where the standing's own
- * words leave no room for more on one line.
+ * What a handed-over call's row says beside where it stands: which phone to answer while it
+ * rings. Null otherwise: the other standings' own words leave no room for more on one line.
  */
-export function useTransferDetail(): (
+export const transferDetail = (
   call: Pick<PhoneCall, "status" | "pendingQuestion" | "transfer">,
-) => string | null {
-  const gt = useGT();
-  return (call) => {
-    switch (callStanding(call)) {
-      case "ringing-you":
-        return call.transfer ? formatPhoneNumber(call.transfer.to) : null;
-      case "with-you":
-        return gt`The assistant has left`;
-      default:
-        return null;
-    }
-  };
-}
+): string | null =>
+  callStanding(call) === "ringing-you" && call.transfer
+    ? formatPhoneNumber(call.transfer.to)
+    : null;
 
 /** How a finished call went, in words. */
-export function useOutcomeWords(): (call: Pick<PhoneCall, "outcome" | "transfer">) => string {
+export function useOutcomeWords(): (
+  call: Pick<PhoneCall, "outcome" | "transfer" | "endedBy">,
+) => string {
   const gt = useGT();
   return (call) => {
     switch (call.outcome) {
       case "success":
         return gt({ context: "phone call outcome" })`Done`;
       case "partial":
-        return gt({ context: "phone call outcome" })`Partly done`;
+        return isPhoneCallHungUpByUser(call)
+          ? gt({ context: "phone call outcome" })`You hung up`
+          : gt({ context: "phone call outcome" })`Partly done`;
       case "failed":
         return gt({ context: "phone call outcome" })`Failed`;
       case "no-answer":
@@ -102,12 +103,10 @@ export function useOutcomeWords(): (call: Pick<PhoneCall, "outcome" | "transfer"
         return gt({ context: "phone call outcome" })`Voicemail`;
       case "canceled":
         return gt({ context: "phone call outcome" })`Canceled`;
-      case "user-hung-up":
-        return gt({ context: "phone call outcome" })`You hung up`;
       case "taken-over":
         switch (call.transfer?.state) {
           case "answered":
-            return gt({ context: "phone call outcome" })`You took over`;
+            return gt({ context: "phone call outcome" })`Connected to your phone`;
           case "no-answer":
             return gt({
               context: "phone call outcome: the user's phone did not answer the transfer",
@@ -134,9 +133,11 @@ const TONES = {
 export function callColor(call: PhoneCall): ColorValue {
   if (!isCallOnLine(call)) return TONES[outcomeTone(call)];
   const standing = callStanding(call);
-  return standing === "asking" || standing === "not-answered"
-    ? MatterColors.orange
-    : MatterColors.green;
+  return standing === "transfer-failed"
+    ? MatterColors.red
+    : standing === "asking" || standing === "not-answered"
+      ? MatterColors.orange
+      : MatterColors.green;
 }
 
 /** The call's glyph, so a list of calls reads by shape as well as colour. */
@@ -147,15 +148,17 @@ export function callGlyph(call: PhoneCall): SFSymbol {
       ? "questionmark"
       : standing === "not-answered"
         ? "phone.arrow.down.left.fill"
-        : standing === "ringing-you" || standing === "transferred"
-          ? "phone.arrow.right.fill"
-          : "phone.fill";
+        : standing === "transfer-failed"
+          ? "xmark"
+          : standing === "ringing-you" || standing === "transferred"
+            ? "phone.arrow.right.fill"
+            : "phone.fill";
   }
   switch (call.outcome) {
     case "success":
       return "checkmark";
     case "partial":
-      return "exclamationmark";
+      return isPhoneCallHungUpByUser(call) ? "phone.down.fill" : "exclamationmark";
     case "failed":
       return "xmark";
     case "voicemail":
