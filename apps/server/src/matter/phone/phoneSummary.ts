@@ -18,13 +18,14 @@ export interface CallSummary {
 }
 
 /** Who ended a call before the assistant's own `end_call`. */
-export type CallEnding = "user" | "agent" | "limit" | "other";
+export type CallEnding = "user" | "agent" | "limit" | "other" | "unknown";
 
 const ENDINGS: Record<CallEnding, string> = {
   user: "The user hung up the call from their app",
   agent: "The agent that placed the call hung it up",
   limit: "Matter hung up at the call's time limit",
   other: "The other side hung up",
+  unknown: "The call was hung up (by the user's request or by the other side, which isn't known)",
 };
 
 export function callSummaryPrompt(call: PhoneCall, ending: CallEnding): string {

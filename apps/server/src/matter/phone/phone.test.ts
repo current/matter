@@ -406,6 +406,8 @@ describe("call summary", () => {
     expect(callSummaryPrompt(call, "user")).toContain("The user hung up the call from their app");
     expect(callSummaryPrompt(call, "limit")).toContain("time limit");
     expect(callSummaryPrompt(call, "agent")).not.toContain("other side hung up");
+    expect(callSummaryPrompt(call, "unknown")).toContain("which isn't known");
+    expect(callSummaryPrompt(call, "unknown")).not.toContain("The other side hung up");
   });
 
   it("parses the model's JSON and rejects unknown outcomes", () => {
