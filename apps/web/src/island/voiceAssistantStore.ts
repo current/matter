@@ -411,7 +411,7 @@ function fallbackBriefingResponse(req: VoiceBriefingRequest): VoiceBriefingRespo
         req.talk &&
         (!req.detail?.trim() ||
           req.detail.length > 120 ||
-          /https?:\/\/|[`*_~#>[\]\n]/.test(req.detail))
+          /https?:\/\/|[`*_~#>[\]\r\n]/.test(req.detail))
       ) {
         return {
           spokenText: m(
@@ -539,6 +539,18 @@ let handsFreeSession = 0;
  * its request, however late their transcript arrives.
  */
 let speechStartReady: string | null | undefined;
+interface SpeechStartReady {
+  readonly ready: string | null | undefined;
+}
+/**
+ * Takes `speechStartReady` for the words that just ended. Their text can come back after you have
+ * started speaking again, and that later speech must not lend them its moment.
+ */
+function takeSpeechStartReady(): SpeechStartReady {
+  const ready = speechStartReady;
+  speechStartReady = undefined;
+  return { ready };
+}
 /** When the request that can be answered aloud became so. */
 let announcedReadyAt = 0;
 /**
@@ -1312,8 +1324,8 @@ async function awaitReply(reply: VoiceChunkPlayer): Promise<void> {
  * before the request's details had arrived: that one named no command, so it can't be approved.
  */
 function approvalReadOut(target: VoiceBriefingTarget, read: string | null | undefined): boolean {
-  const words = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
-  const said = words(read);
+  // Compared as written: a line break read as a space would join two commands into one phrase.
+  const said = read?.trim() ?? "";
   return (
     said !== "" &&
     (hostBridge?.getWorkspaceContext().pendingApprovals ?? []).some(
@@ -1321,7 +1333,7 @@ function approvalReadOut(target: VoiceBriefingTarget, read: string | null | unde
         approval.environmentId === target.environmentId &&
         approval.threadId === target.threadId &&
         approval.requestId === target.requestId &&
-        words(approval.detail) === said,
+        approval.detail?.trim() === said,
     )
   );
 }
@@ -2196,6 +2208,7 @@ async function handleCapturedUtterance(pcm16k: Float32Array, sampleRate: 16000):
   emit({ phase: "transcribing", statusLabel: m(msg("Transcribing...")), error: null });
   const session = handsFreeSession;
   const mutes = muteCount;
+  const heard = takeSpeechStartReady();
   try {
     const transcript = (await hostBridge.transcribePcm(pcm16k, sampleRate)).trim();
     // Words heard before End never reach the next session, even one in another bot's chat.
@@ -2203,6 +2216,8 @@ async function handleCapturedUtterance(pcm16k: Float32Array, sampleRate: 16000):
     // Nor do words cut off by Mute: said before it, they must not answer an approval after it.
     if (mutes !== muteCount || state.muted) {
       emit({ phase: idlePhaseForMode(), statusLabel: null });
+      // A request that came in meanwhile still gets read out.
+      void drainBriefingQueue();
       return;
     }
     if (!transcript) {
@@ -2210,7 +2225,7 @@ async function handleCapturedUtterance(pcm16k: Float32Array, sampleRate: 16000):
       void drainBriefingQueue();
       return;
     }
-    await submitVoiceAssistantUtterance(transcript, { modeOverride: "voice-mode" });
+    await submitVoiceAssistantUtterance(transcript, { modeOverride: "voice-mode", heard });
   } catch (error) {
     if (!state.handsFreeActive || session !== handsFreeSession) return;
     emit({
@@ -2226,6 +2241,7 @@ async function handleCapturedUtterance(pcm16k: Float32Array, sampleRate: 16000):
 
 /** Local-VAD fallback: a clip heard over the reply is a turn only if it holds real speech. */
 async function handleUtteranceDuringReply(pcm16k: Float32Array, sampleRate: 16000): Promise<void> {
+  const heard = takeSpeechStartReady();
   if (!hostBridge || !hasSustainedSpeech(pcm16k, sampleRate)) {
     releaseReplyHold();
     return;
@@ -2242,7 +2258,7 @@ async function handleUtteranceDuringReply(pcm16k: Float32Array, sampleRate: 1600
     return;
   }
   bargeInVoiceAssistant();
-  await submitVoiceAssistantUtterance(transcript, { modeOverride: "voice-mode" });
+  await submitVoiceAssistantUtterance(transcript, { modeOverride: "voice-mode", heard });
 }
 
 export async function submitVoiceAssistantUtterance(
@@ -2250,6 +2266,8 @@ export async function submitVoiceAssistantUtterance(
   options?: {
     readonly modeOverride?: VoiceAssistantInteractionMode;
     readonly speakOverride?: boolean;
+    /** Taken when these words ended, where their text came back later (`takeSpeechStartReady`). */
+    readonly heard?: SpeechStartReady;
   },
 ): Promise<VoiceAssistantTurnResponse | null> {
   const utterance = text.trim();
@@ -2271,8 +2289,7 @@ export async function submitVoiceAssistantUtterance(
   const effectiveMode: VoiceAssistantInteractionMode =
     options?.modeOverride ?? (state.handsFreeActive ? "voice-mode" : state.mode);
   const relay = voiceThreadRelay(state.scopedThread);
-  const readyAtSpeechStart = speechStartReady;
-  speechStartReady = undefined;
+  const readyAtSpeechStart = (options?.heard ?? takeSpeechStartReady()).ready;
   // These words began before the request's briefing had ended, so they can't be its answer.
   const spokenEarly =
     relay !== null &&

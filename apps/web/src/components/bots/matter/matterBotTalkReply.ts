@@ -166,9 +166,9 @@ type TalkAnswer =
   | { readonly kind: "unmarked"; readonly text: string }
   /**
    * No answer in the chat (yet); `stopped` when the run failed or was interrupted, `arriving`
-   * while a message of the run is still being written into the chat.
+   * while a message of the run is still being written into the chat: how much of it is there.
    */
-  | { readonly kind: "none"; readonly stopped: boolean; readonly arriving?: true };
+  | { readonly kind: "none"; readonly stopped: boolean; readonly arriving?: number };
 
 /** What can follow a run's answer in the chat without making that text a progress note. */
 const AFTER_ANSWER = new Set([
@@ -197,8 +197,11 @@ function spokenAnswer(
     entry.item.delivery !== "async"
       ? entry.item
       : null;
-  if (items.some((entry) => entry.item.type === "assistant_message" && entry.item.streaming)) {
-    return { kind: "none", stopped, arriving: true };
+  const arriving = items.flatMap((entry) =>
+    entry.item.type === "assistant_message" && entry.item.streaming ? [entry.item.text.length] : [],
+  );
+  if (arriving.length > 0) {
+    return { kind: "none", stopped, arriving: arriving.reduce((sum, length) => sum + length, 0) };
   }
   const final = items.findLast((entry) => spoken(entry)?.phase === "final_answer");
   if (final) return { kind: "final", text: spoken(final)!.text.trim() };
@@ -301,6 +304,8 @@ export function followBotTalkReply(
     // Runs while an ended run has no answer in the chat: the bound on waiting for one to land.
     let late: ReturnType<typeof setTimeout> | null = null;
     let unmarked: ReturnType<typeof setTimeout> | null = null;
+    // How much of a reply still being written was in the chat at the last look.
+    let arrived: number | undefined;
     // Set once the wait timed out: resolves the outcome's `settled` when the run ends after all.
     let settle: (() => void) | null = null;
     const stop = (pending: ReturnType<typeof setTimeout> | null) => {
@@ -365,8 +370,10 @@ export function followBotTalkReply(
       // Ended, and its answer isn't in the chat: it may still be on its way.
       unmarked = stop(unmarked);
       timer = stop(timer);
-      // Words still being written put the bound off: it counts from the last of them.
-      if (answer.arriving) late = stop(late);
+      // Words still being written put the bound off: it counts from the last of them. Anything
+      // else moving in the chat (another run's items) does not.
+      if (answer.arriving !== undefined && answer.arriving !== arrived) late = stop(late);
+      arrived = answer.arriving;
       late ??= setTimeout(
         () => finish({ kind: "missing", stopped: answer.stopped }),
         answer.stopped ? waits.stopped : waits.late,

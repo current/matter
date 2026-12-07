@@ -59,10 +59,12 @@ interface WatchedEnvironment {
   readonly gate: ReturnType<typeof createThreadNotificationGate<ThreadId>>;
 }
 
+function cutBriefingText(text: string, maxLength: number): string {
+  return text.length <= maxLength ? text : `${text.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
 function truncateBriefingText(text: string, maxLength: number): string {
-  const cleaned = text.trim().replace(/\s+/g, " ");
-  if (cleaned.length <= maxLength) return cleaned;
-  return `${cleaned.slice(0, maxLength - 1).trimEnd()}…`;
+  return cutBriefingText(text.trim().replace(/\s+/g, " "), maxLength);
 }
 
 function extractLatestAssistantMessage(
@@ -155,7 +157,12 @@ function buildBriefingRequest(
     kind: briefingKind,
     threadTitle,
     projectTitle,
-    detail: detail ? truncateBriefingText(detail, 240) : null,
+    // An approval's details go as written: its line breaks decide whether the voice may read it.
+    detail: !detail
+      ? null
+      : briefingKind === "approval"
+        ? cutBriefingText(detail.trim(), 240)
+        : truncateBriefingText(detail, 240),
     latestAssistantMessage,
     ...(questionPrompts ? { questionPrompts } : {}),
   };
