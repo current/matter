@@ -12927,6 +12927,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Queued run ${command.queuedRunId} is not queued.`,
       });
     }
+    // Memory upkeep runs only as its own supervised turn: steered in, it would take the target's.
+    if (queuedRun.unattended === true) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Memory upkeep runs as its own turn; it starts after this one.",
+      });
+    }
     const queuedRootNode =
       queuedRun.rootNodeId === null
         ? undefined

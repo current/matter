@@ -521,6 +521,35 @@ describe("followBotTalkHostWait", () => {
     expect(held[3]!.signal?.aborted).toBe(true);
   });
 
+  it("does not let a held answer from before a newer read bring back an answered card", async () => {
+    const held: Array<{
+      after: string | undefined;
+      answer: (value: { waiting: typeof there | null; version: string }) => void;
+    }> = [];
+    const read = vi.fn(
+      (after?: string) =>
+        new Promise<{ waiting: typeof there | null; version: string }>((resolve) =>
+          held.push({ after, answer: resolve }),
+        ),
+    );
+    cleanups.push(followBotTalkHostWait(ref, read));
+    await vi.advanceTimersByTimeAsync(0);
+    held[0]!.answer({ waiting: there, version: "v1" });
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_HELD_GAP_MS);
+    expect(held[1]!.after).toBe("v1");
+    // The card is answered on another device, and a plain read (a send) sees it gone first.
+    beginBotTalkHostRead(ref)(null);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    // The held answer the host gave before that arrives late, still naming the card.
+    held[1]!.answer({ waiting: there, version: "v1b" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    expect(held[2]!.after).toBeUndefined();
+    held[2]!.answer({ waiting: null, version: "v3" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+  });
+
   it("drops a confirming read that a refusal arriving meanwhile may postdate", async () => {
     const held: Array<{
       after: string | undefined;

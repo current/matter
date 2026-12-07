@@ -167,6 +167,8 @@ interface BoxThread {
   readonly sent: Ref.Ref<ReadonlyArray<string>>;
   /** Runs as a launch or a message there is answered, before the laptop hears back. */
   readonly afterLaunch: Ref.Ref<Effect.Effect<void>>;
+  /** Runs once, the next time the real box reads what its chats wait on. */
+  readonly duringRead: Ref.Ref<Effect.Effect<void>>;
   /** Once set, the box's thread calls go to this real orchestration. */
   readonly real: Ref.Ref<ThreadManagement.ThreadManagementService["Service"] | null>;
   /** Waits on the task's run stay with the fakes, where it goes on: the real thread has no run. */
@@ -220,6 +222,7 @@ const makeBoxThread = Effect.gen(function* () {
     releaseStop: yield* Deferred.make<void>(),
     sent: yield* Ref.make<ReadonlyArray<string>>([]),
     afterLaunch: yield* Ref.make<Effect.Effect<void>>(Effect.void),
+    duringRead: yield* Ref.make<Effect.Effect<void>>(Effect.void),
     real: yield* Ref.make<ThreadManagement.ThreadManagementService["Service"] | null>(null),
     runStaysOpen: yield* Ref.make(false),
   } satisfies BoxThread;
@@ -608,6 +611,7 @@ const boxToolkitLayer = (thread: BoxThread) => {
                 )
               : Effect.void,
           ),
+          Effect.andThen(Ref.getAndSet(thread.duringRead, Effect.void).pipe(Effect.flatten)),
           Effect.andThen(real.readPendingRequests(threadIds)),
         ),
       ),
@@ -3427,6 +3431,49 @@ it.effect(
           waiting: null,
           verified: false,
           unreachable: there,
+        });
+
+        // A task launched and recorded while a round reads the open ones was on no list it read,
+        // and its launch is over by the end: the list is read again, so it is not taken for clear.
+        yield* Ref.set(thread.beyond, {
+          clearedTaskIds: [],
+          waiting: null,
+          verified: true,
+          unreachable: null,
+        });
+        const { subagents } = yield* a.projections.getThreadRecords(parentThreadId, ["subagents"]);
+        const recorded = subagents.find((task) => task.id === delegated.taskId)!;
+        yield* Ref.set(
+          thread.duringRead,
+          Effect.gen(function* () {
+            const recordedAt = yield* DateTime.now;
+            yield* a.projections.apply({
+              id: EventId.make("event:launched-mid-round"),
+              type: "subagent.updated",
+              threadId: parentThreadId,
+              occurredAt: recordedAt,
+              payload: {
+                ...recorded,
+                id: NodeId.make("task:launched-mid-round"),
+                updatedAt: recordedAt,
+              },
+            });
+          }).pipe(Effect.orDie),
+        );
+        const midRound = yield* a.remote.requestsWaiting(parents, { fresh: true });
+        expect(midRound.verified).toBe(false);
+        expect(midRound.clearedTaskIds).toEqual([delegated.taskId]);
+        yield* a.projections.apply({
+          id: EventId.make("event:launched-mid-round-done"),
+          type: "subagent.updated",
+          threadId: parentThreadId,
+          occurredAt: yield* DateTime.now,
+          payload: {
+            ...recorded,
+            id: NodeId.make("task:launched-mid-round"),
+            status: "completed",
+            result: "Done.",
+          },
         });
 
         // Read fresh, the box answers clear, but it reported a request while the round was out:

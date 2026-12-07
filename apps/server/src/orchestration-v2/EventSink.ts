@@ -897,10 +897,10 @@ const layerBase: Layer.Layer<
                 -- Open, or ended here with its stop there still owed: it may run on and ask.
                 AND (
                   json_type(payload_json, '$.result') = 'null'
-                  OR json_extract(payload_json, '$.remoteChild.stoppedThere') = 0
+                  OR json_type(payload_json, '$.remoteChild.stoppedThere') = 'false'
                   OR (
                     json_extract(payload_json, '$.status') IN ('cancelled', 'interrupted')
-                    AND json_extract(payload_json, '$.remoteChild.stoppedThere') IS NOT 1
+                    AND json_type(payload_json, '$.remoteChild.stoppedThere') IS NOT 'true'
                   )
                 )
                 AND thread_id IN ${sql.in(owned)}

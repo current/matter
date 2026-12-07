@@ -1410,8 +1410,16 @@ const make = Effect.gen(function* () {
     });
     const unread = tasks.find((task) => "unreachable" in task);
     // A task still being launched is on no list read above, and its thread there may already
-    // ask. Looked at after the reads, so one whose launch began during them counts too.
-    const unrecorded = [...parentThreadIds].some((id) => launching.has(id));
+    // ask. Looked at after the reads, so one whose launch began during them counts too, and the
+    // list is read again for one launched and recorded while they ran.
+    const since = yield* projections.getOpenRemoteDelegatedTasks.pipe(
+      Effect.map((tasks) => tasks.filter((task) => parentThreadIds.has(task.parentThreadId))),
+      Effect.orElseSucceed(() => undefined),
+    );
+    const unrecorded =
+      [...parentThreadIds].some((id) => launching.has(id)) ||
+      since === undefined ||
+      since.some((task) => !open.some((read) => read.taskId === task.taskId));
     return {
       clearedTaskIds: tasks.flatMap((task) =>
         "waiting" in task || "unreachable" in task ? [] : [task.taskId],
