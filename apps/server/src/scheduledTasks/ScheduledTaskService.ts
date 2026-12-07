@@ -1105,11 +1105,23 @@ export const layer = Layer.effect(
         if (park) {
           if (webhook) return yield* new WebhookDeliverySkipped({ reason: park.reason });
           if (trigger === "manual") return yield* taskError(park.reason, { taskId: active.id });
-          yield* sql`UPDATE scheduled_tasks SET next_run_at=${park.until} WHERE task_id=${active.id} AND next_run_at IS ${active.nextRunAt}`.pipe(
-            Effect.mapError((cause) =>
-              taskError("Could not park bot routine.", { taskId: active.id, cause }),
-            ),
-          );
+          yield* sql
+            .withTransaction(
+              Effect.gen(function* () {
+                const updated =
+                  yield* sql`UPDATE scheduled_tasks SET next_run_at=${park.until} WHERE task_id=${active.id} AND next_run_at IS ${active.nextRunAt} RETURNING task_id`;
+                if (updated.length) {
+                  if (park.usage)
+                    yield* sql`INSERT OR REPLACE INTO matter_bot_usage_parks(task_id,resume) VALUES(${active.id},${park.until})`;
+                  else yield* sql`DELETE FROM matter_bot_usage_parks WHERE task_id=${active.id}`;
+                }
+              }),
+            )
+            .pipe(
+              Effect.mapError((cause) =>
+                taskError("Could not park bot routine.", { taskId: active.id, cause }),
+              ),
+            );
           yield* notifyChanged;
           return { task: active, threadId: null, dispatchFailed: false };
         }

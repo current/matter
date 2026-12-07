@@ -2,11 +2,15 @@ import { isProviderAvailable, type ScheduledTask } from "@t3tools/contracts";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as SqlClient from "effect/sql/SqlClient";
+import { turnsOn } from "./matterBotHealth.ts";
+import { MatterBotError } from "./MatterBotStore.ts";
 import * as Option from "effect/Option";
 import * as Service from "./MatterBotService.ts";
 import * as Registry from "../../provider/ProviderRegistry.ts";
 
 export const makeRoutineAccess = Effect.gen(function* () {
+  const sql = Option.getOrUndefined(yield* Effect.serviceOption(SqlClient.SqlClient));
   const bots = Option.getOrUndefined(yield* Effect.serviceOption(Service.MatterBotService));
   const registry = Option.getOrUndefined(yield* Effect.serviceOption(Registry.ProviderRegistry));
   const bind = Effect.fn("MatterBotRoutine.bind")(function* (id: string) {
@@ -18,8 +22,8 @@ export const makeRoutineAccess = Effect.gen(function* () {
   const check = Effect.fn("MatterBotRoutine.check")(function* (task: ScheduledTask, now: number) {
     if (!task.botId) return { park: null, modelSelection: undefined };
     const fallbackReset = DateTime.formatIso(DateTime.makeUnsafe(now + 3600000));
-    const park = (reason: string, until = fallbackReset) => ({
-      park: { reason, until },
+    const park = (reason: string, until = fallbackReset, usage = false) => ({
+      park: { reason, until, usage },
       modelSelection: undefined,
     });
     const bot = bots
@@ -34,6 +38,18 @@ export const makeRoutineAccess = Effect.gen(function* () {
       : null;
     if (!bot?.enabled || bot.mainThreadId !== task.threadId)
       return park("Matter Bot is unavailable.");
+    if (sql && bot.usageCap != null) {
+      const day = DateTime.formatIso(DateTime.makeUnsafe(now)).slice(0, 10);
+      const turns = yield* turnsOn(sql, bot.id, day).pipe(
+        Effect.mapError((cause) => new MatterBotError({ reason: "storage", cause })),
+      );
+      if (turns >= bot.usageCap)
+        return park(
+          "Matter Bot daily turn cap reached.",
+          DateTime.formatIso(DateTime.add(DateTime.makeUnsafe(day), { days: 1 })),
+          true,
+        );
+    }
     const providers = registry ? yield* registry.getProviders : [];
     const account = providers.find((p) => p.instanceId === bot.providerInstanceId);
     if (
@@ -49,6 +65,7 @@ export const makeRoutineAccess = Effect.gen(function* () {
       return park(
         "Matter Bot account usage is exhausted.",
         limited.resetsAt && Date.parse(limited.resetsAt) > now ? limited.resetsAt : fallbackReset,
+        true,
       );
     return {
       park: null,

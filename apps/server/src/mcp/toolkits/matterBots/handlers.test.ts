@@ -62,6 +62,10 @@ it.effect(
         }),
         Layer.mock(Service.MatterBotService)({
           botForThread: () => Effect.succeed(owner),
+          searchMemory: (bot) =>
+            Effect.succeed([
+              { source: "MEMORY.md", part: 0, version: "v", snippet: bot.id, link: "/memory" },
+            ]),
           requireEnabled: Effect.suspend(() =>
             enabled ? Effect.void : Effect.fail(new Store.MatterBotError({ reason: "disabled" })),
           ),
@@ -82,6 +86,13 @@ it.effect(
           Effect.map((parts) => parts.at(-1)?.result),
           Effect.provide(deps),
         );
+        const search = toolkit.handle("matter_bot_memory_search", { query: "release" }).pipe(
+          Stream.unwrap,
+          Stream.runCollect,
+          Effect.map((parts) => parts.at(-1)?.result),
+          Effect.provide(deps),
+        );
+        expect(yield* search).toMatchObject({ code: "capability_denied" });
         expect(yield* read).toMatchObject({ code: "capability_denied" });
         owner = {
           ...input,
@@ -90,6 +101,7 @@ it.effect(
           grants: { createBots: false, delegate: false, messageBots: false, browser: false },
         } as MatterBot;
         expect(yield* read).toMatchObject({ content: "own" });
+        expect(yield* search).toMatchObject({ hits: [{ snippet: "own" }] });
         const hatch = toolkit.handle("matter_bot_create", input).pipe(
           Stream.unwrap,
           Stream.runCollect,

@@ -6,12 +6,17 @@ import {
   ThreadId,
   type MatterBot,
   type MatterBotActivity,
+  type MatterBotForgetRequest,
+  type EnvironmentId,
   type MatterBotCreateRequest,
   type MatterBotUpdateRequest,
   type NodeId,
   type OrchestrationV2ThreadShell,
   type MatterBotMessageResult,
 } from "@t3tools/contracts";
+import * as SqlClient from "effect/sql/SqlClient";
+import { readHealth } from "./matterBotHealth.ts";
+import * as Recall from "./matterBotRecall.ts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -68,6 +73,7 @@ const make = Effect.gen(function* () {
   const launch = yield* Launch.ThreadLaunchService;
   const threads = yield* Threads.ThreadManagementService;
   const folders = yield* Folders.ManagedProjectFolders;
+  const sql = yield* SqlClient.SqlClient;
   const mainLock = yield* Semaphore.make(1);
   const enabled = addons.isEnabled("matter-bots");
   const requireEnabled = enabled.pipe(
@@ -425,6 +431,14 @@ const make = Effect.gen(function* () {
   return {
     /** The room coordinator; an effect so service mocks need not provide it. */
     rooms: Effect.succeed(rooms),
+    fleetHealth: Effect.fn("MatterBotService.fleetHealth")(function* () {
+      yield* requireEnabled;
+      return yield* Effect.forEach(yield* store.list(), (bot) => readHealth(sql, bot));
+    }),
+    searchMemory: (bot: MatterBot, query: string, environmentId: EnvironmentId) =>
+      Recall.searchRecall(sql, store, bot, query, environmentId),
+    forgetMemory: (bot: MatterBot, hit: MatterBotForgetRequest) =>
+      Recall.forgetRecall(sql, store, bot, hit),
     get,
     list,
     retired,

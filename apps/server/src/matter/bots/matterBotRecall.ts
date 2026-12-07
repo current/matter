@@ -1,0 +1,175 @@
+import type {
+  EnvironmentId,
+  MatterBot,
+  MatterBotRecallHit,
+  MatterBotForgetRequest,
+} from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts";
+import { hostedThreadLink } from "@t3tools/shared/threadLinks";
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import type * as SqlClient from "effect/sql/SqlClient";
+import { MatterBotError, type MatterBotStore } from "./MatterBotStore.ts";
+
+export const ownedThreads = (sql: SqlClient.SqlClient, main: string | null) =>
+  sql`SELECT thread_id FROM orchestration_v2_projection_threads WHERE deleted_at IS NULL AND
+    (thread_id=${main} OR CASE WHEN json_valid(payload_json) THEN json_extract(payload_json,'$.lineage.rootThreadId') END=${main})`;
+
+export const createRecallTables = Effect.fn("MatterBotRecall.createTables")(function* (
+  sql: SqlClient.SqlClient,
+) {
+  const fts = yield* sql`SELECT 1 FROM pragma_module_list WHERE name='fts5'`;
+  if (!fts.length) return;
+  yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_sources (
+    id INTEGER PRIMARY KEY, bot TEXT NOT NULL, source TEXT NOT NULL, thread TEXT,
+    version TEXT NOT NULL, forgotten INTEGER NOT NULL DEFAULT 0, UNIQUE(bot,source))`;
+  yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_passages (
+    id INTEGER PRIMARY KEY, source_id INTEGER NOT NULL REFERENCES matter_bot_sources(id) ON DELETE CASCADE,
+    part INTEGER NOT NULL, text TEXT NOT NULL, UNIQUE(source_id,part))`;
+  yield* sql`CREATE VIRTUAL TABLE IF NOT EXISTS matter_bot_recall USING fts5(text,content='matter_bot_passages',content_rowid='id')`;
+  yield* sql`CREATE TRIGGER IF NOT EXISTS matter_bot_recall_insert AFTER INSERT ON matter_bot_passages BEGIN
+    INSERT INTO matter_bot_recall(rowid,text) VALUES(new.id,new.text); END`;
+  yield* sql`CREATE TRIGGER IF NOT EXISTS matter_bot_recall_delete AFTER DELETE ON matter_bot_passages BEGIN
+    INSERT INTO matter_bot_recall(matter_bot_recall,rowid,text) VALUES('delete',old.id,old.text); END`;
+});
+
+const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
+const refresh = Effect.fn("MatterBotRecall.refresh")(function* (
+  sql: SqlClient.SqlClient,
+  store: MatterBotStore["Service"],
+  bot: MatterBot,
+) {
+  const files = yield* store.memoryVersions(bot.id);
+  const previous = yield* sql<{
+    source: string;
+    version: string;
+  }>`SELECT source,version FROM matter_bot_sources WHERE bot=${bot.id} AND thread IS NULL`;
+  const versions = new Map(previous.map((row) => [row.source, row.version]));
+  for (const { path, version } of files) {
+    if (versions.get(path) !== version) {
+      const { content } = yield* store.readMemory(bot.id, path);
+      yield* sql`DELETE FROM matter_bot_sources WHERE bot=${bot.id} AND source=${path}`;
+      const [source] = yield* sql<{
+        id: number;
+      }>`INSERT INTO matter_bot_sources(bot,source,version) VALUES(${bot.id},${path},${version}) RETURNING id`;
+      const lines = content.split("\n");
+      const rows = lines.flatMap((text, part) =>
+        text.trim() ? [{ source_id: source!.id, part, text }] : [],
+      );
+      for (const chunk of Arr.chunksOf(rows, 200))
+        yield* sql`INSERT INTO matter_bot_passages ${sql.insert(chunk)}`;
+    }
+    versions.delete(path);
+  }
+  for (const path of versions.keys())
+    yield* sql`DELETE FROM matter_bot_sources WHERE bot=${bot.id} AND source=${path}`;
+  const family = ownedThreads(sql, bot.mainThreadId);
+  // A message may be edited, removed or moved outside this family during projection recovery.
+  yield* sql`DELETE FROM matter_bot_sources AS s WHERE bot=${bot.id} AND thread IS NOT NULL AND forgotten=0 AND NOT EXISTS (
+    SELECT 1 FROM orchestration_v2_projection_messages m WHERE m.message_id=substr(s.source,9)
+    AND m.thread_id=s.thread AND m.thread_id IN (${family})
+    AND m.streaming=0 AND m.role IN ('user','assistant') AND m.updated_at=s.version)`;
+  yield* sql`INSERT INTO matter_bot_sources(bot,source,version,thread)
+    SELECT ${bot.id},'message/' || m.message_id,m.updated_at,m.thread_id
+    FROM orchestration_v2_projection_messages m
+    WHERE m.thread_id IN (${family}) AND m.streaming=0 AND m.role IN ('user','assistant')
+    AND NOT EXISTS (SELECT 1 FROM matter_bot_sources s WHERE s.bot=${bot.id} AND s.source='message/' || m.message_id)
+    AND json_valid(m.payload_json) AND length(json_extract(m.payload_json,'$.text'))>0`;
+  yield* sql`INSERT INTO matter_bot_passages(source_id,part,text)
+    SELECT s.id,0,json_extract(m.payload_json,'$.text') FROM matter_bot_sources s
+    JOIN orchestration_v2_projection_messages m ON m.message_id=substr(s.source,9)
+    WHERE s.bot=${bot.id} AND s.thread IS NOT NULL AND s.forgotten=0
+    AND NOT EXISTS (SELECT 1 FROM matter_bot_passages p WHERE p.source_id=s.id AND p.part=0)`;
+});
+
+const common = new Set(
+  "a an and are as at be by can do for from how i in is it me my of on or our that the this to we what with you".split(
+    " ",
+  ),
+);
+export const searchRecall = Effect.fn("MatterBotRecall.search")(function* (
+  sql: SqlClient.SqlClient,
+  store: MatterBotStore["Service"],
+  bot: MatterBot,
+  query: string,
+  environmentId?: EnvironmentId,
+  excludeMessage?: string,
+) {
+  const words = [
+    ...new Set(
+      query
+        .slice(0, 2000)
+        .toLowerCase()
+        .match(/[\p{L}\p{N}]+/gu) ?? [],
+    ),
+  ]
+    .filter((w) => !common.has(w))
+    .slice(0, 16);
+  if (!words.length) return [];
+  const match = words.map((w) => `"${w}"`).join(" OR ");
+  return yield* sql
+    .withTransaction(
+      Effect.gen(function* () {
+        yield* refresh(sql, store, bot);
+        const rows = yield* sql<{
+          source: string;
+          part: number;
+          version: string;
+          thread: string | null;
+          snippet: string;
+        }>`
+      SELECT s.source,p.part,s.version,s.thread,substr(snippet(matter_bot_recall,0,'','','…',24),1,480) AS snippet
+      FROM matter_bot_recall JOIN matter_bot_passages p ON p.id=matter_bot_recall.rowid
+      JOIN matter_bot_sources s ON s.id=p.source_id
+      WHERE matter_bot_recall MATCH ${match} AND s.bot=${bot.id} AND s.forgotten=0 AND s.source!=${"message/" + (excludeMessage ?? "")}
+      ORDER BY rank,s.source,p.part LIMIT 8`;
+        return rows.map(({ thread, ...row }): MatterBotRecallHit => ({
+          ...row,
+          link: thread
+            ? environmentId
+              ? hostedThreadLink({ environmentId, threadId: ThreadId.make(thread) })
+              : thread
+            : `/bots/matter/${encodeURIComponent(bot.id)}?tab=memory&file=${encodeURIComponent(row.source)}${environmentId ? "&environmentId=" + encodeURIComponent(environmentId) : ""}`,
+        }));
+      }),
+    )
+    .pipe(Effect.mapError(storage));
+});
+
+export const forgetRecall = Effect.fn("MatterBotRecall.forget")(function* (
+  sql: SqlClient.SqlClient,
+  store: MatterBotStore["Service"],
+  bot: MatterBot,
+  hit: MatterBotForgetRequest,
+) {
+  return yield* sql
+    .withTransaction(
+      Effect.gen(function* () {
+        yield* refresh(sql, store, bot);
+        const [row] = yield* sql<{
+          id: number;
+          thread: string | null;
+          text: string;
+        }>`SELECT s.id,s.thread,p.text FROM matter_bot_sources s
+      JOIN matter_bot_passages p ON p.source_id=s.id WHERE s.bot=${bot.id} AND s.source=${hit.source} AND s.version=${hit.version} AND p.part=${hit.part}`;
+        if (!row) return yield* new MatterBotError({ reason: "conflict" });
+        if (row.thread !== null) {
+          yield* sql`UPDATE matter_bot_sources SET forgotten=1 WHERE id=${row.id}`;
+          yield* sql`DELETE FROM matter_bot_passages WHERE source_id=${row.id}`;
+        } else {
+          const { file, content } = yield* store.readMemory(bot.id, hit.source);
+          const lines = content.split("\n");
+          if (lines[hit.part] !== row.text)
+            return yield* new MatterBotError({ reason: "conflict" });
+          lines.splice(hit.part, 1);
+          yield* store.writeMemory(bot.id, {
+            path: hit.source,
+            expectedSha256: file.sha256,
+            content: lines.join("\n"),
+          });
+          yield* sql`DELETE FROM matter_bot_sources WHERE id=${row.id}`;
+        }
+      }),
+    )
+    .pipe(Effect.mapError((e) => (e._tag === "MatterBotError" ? e : storage(e))));
+});

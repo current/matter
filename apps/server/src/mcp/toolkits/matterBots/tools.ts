@@ -3,6 +3,7 @@ import {
   MatterBotWithActivity,
   MatterBotCreateRequest,
   MatterBotMemoryFile,
+  MatterBotRecallHit,
   MatterBotMessageResult,
   MatterBotMemoryWriteRequest,
   MatterRoutineTriggerInput,
@@ -64,6 +65,15 @@ export const MatterBotsToolkit = Toolkit.make(
     }),
     success: MatterBotMessageResult,
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_bot_memory_search", {
+    ...shared,
+    description:
+      "Find relevant passages in your bot’s memory files and past chats by keyword. Returns ranked snippets and links to their sources.",
+    parameters: Schema.Struct({ query: TrimmedNonEmptyString.check(Schema.isMaxLength(2000)) }),
+    success: Schema.Struct({ hits: Schema.Array(MatterBotRecallHit) }),
+  })
+    .annotate(Tool.Readonly, true)
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_memory_read", {
     ...shared,
     description:
