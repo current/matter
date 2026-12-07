@@ -131,7 +131,9 @@ export function callAnnouncement(
 ): "standing" | "ended" | null {
   if (before === undefined) return null;
   if (isCallSettled(after)) {
-    if (!isCallSettled(before)) return "ended";
+    // A summary still being written can change the outcome: the end is spoken once it's in.
+    if (after.summary === null) return null;
+    if (!isCallSettled(before) || before.summary === null) return "ended";
     // How a transfer went can come after the call was filed, when the provider is asked later.
     const was = before.transfer?.state;
     const is = after.transfer?.state;

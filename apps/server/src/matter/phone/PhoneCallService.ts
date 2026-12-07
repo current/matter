@@ -173,6 +173,8 @@ interface LiveCall {
   hungUp: "user" | "agent" | null;
   /** Matter hung up at the time limit. */
   timedOut: boolean;
+  /** A Hang up the provider never answered was out when the call ended: who ended it isn't known. */
+  endUnclear: boolean;
   /** A Hang up still with the provider: the call's end waits on it to know who ended it. */
   hangingUp: Promise<PhoneError | null> | null;
   ended: { summary: string; outcome: PhoneCallOutcome } | null;
@@ -819,12 +821,9 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     if (!call?.callSid || !recent(call)) return true;
     let patch: Partial<StoredCall> = {};
     if (needs.endTime) {
-      // The call's last segment (after Take over's redirect, when it got one) ends with the call.
-      const first = call.callSid;
-      const own = await client
-        .getCall(call.redirectSid ?? first)
-        .catch(() => (call.redirectSid ? client.getCall(first) : null))
-        .catch(() => null);
+      // The call's last segment (after Take over's redirect, when it got one) ends with the call;
+      // an earlier one can end sooner, so a failed ask stays pending for the next round.
+      const own = await client.getCall(call.redirectSid ?? call.callSid).catch(() => null);
       if (own && isEndedAtProvider(own.status)) {
         needs.endTime = false;
         patch = { endTimePending: false };
@@ -1052,7 +1051,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       if (needsSummary) {
         const written = await writeSummary(
           publicCall(entry.call),
-          entry.hungUp ?? (entry.timedOut ? "limit" : "other"),
+          entry.hungUp ?? (entry.timedOut ? "limit" : entry.endUnclear ? "unknown" : "other"),
         );
         // A call the user hung up stays "partial" with `endedBy`; the summary says what it reached.
         update(
@@ -1215,8 +1214,18 @@ const make = Effect.fn("PhoneCallService.make")(function* (
           // After a handover the call is the user's: the assistant doesn't end or file it.
           if (entry.tookOver || entry.finalized) return;
           entry.ended = { summary, outcome };
-          const end = () => {
+          const end = async () => {
             if (entry.tookOver || entry.finalized) return;
+            // Take over's redirect went unanswered, and the provider may have rung the user's
+            // phone all the same: a leg it lists makes the call the user's, never hung up under them.
+            const target = entry.lostRedirectTo;
+            const leg = target === null ? null : await dialedLeg(entry.client, entry);
+            if (entry.tookOver || entry.finalized) return;
+            if (target !== null && leg !== null) {
+              entry.earlyLeg = transferStateFor(leg.status);
+              handOver(entry, target);
+              return;
+            }
             update(entry, { summary, outcome });
             if (entry.callSid)
               void hangUpAtProvider(entry, entry.callSid).catch((error: unknown) =>
@@ -1226,7 +1235,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
           // Take over is with the provider: if it is taken, the call goes to the user's phone
           // and must not be hung up under it; if not, the assistant's ending stands.
           if (entry.takingOver) void entry.takingOver.then(end);
-          else end();
+          else void end();
         },
         onError: (message) => {
           addLine(entry, "system", message);
@@ -1254,7 +1263,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     const redirected = entry.takeOverTo !== null || entry.lostRedirectTo !== null;
     if (!redirected || entry.redirectSid !== null || sid === entry.legSid) return false;
     entry.redirectSid = sid;
-    entry.call = { ...entry.call, redirectSid: sid };
+    // Saved now: a restart before the call's next update still asks the provider of this segment.
+    update(entry, { redirectSid: sid });
     persist();
     return true;
   };
@@ -1356,7 +1366,8 @@ const make = Effect.fn("PhoneCallService.make")(function* (
         if (!(leg && leg === entry.legSid) && !ownSid(entry, parent)) return forbidden;
         if (leg && !entry.legSid) {
           entry.legSid = leg;
-          entry.call = { ...entry.call, legSid: leg };
+          update(entry, { legSid: leg });
+          persist();
         }
         const state = transferStateFor(params.DialCallStatus ?? params.CallStatus ?? "");
         if (entry.call.transfer) {
@@ -1585,6 +1596,7 @@ const make = Effect.fn("PhoneCallService.make")(function* (
       lostRedirectTo: null,
       hungUp: null,
       timedOut: false,
+      endUnclear: false,
       hangingUp: null,
       ended: null,
       finalized: false,
@@ -1687,10 +1699,13 @@ const make = Effect.fn("PhoneCallService.make")(function* (
     const sid = entry.callSid;
     const asking = (entry.hangingUp ??= hangUpAtProvider(entry, sid)
       .then(ended, (error: unknown) =>
-        // No answer isn't a refusal, but nor is it the request taking: a call that ended while
-        // it was out may have been ended by the other side, so it is over without a "you".
-        isLamlUnanswered(error) && entry.finalized ? null : providerError(error),
-      )
+      // No answer isn't a refusal, but nor is it the request taking: a call that ended while
+      // it was out may have been ended by the other side, so it is over without a "you".
+      {
+        if (!isLamlUnanswered(error) || !entry.finalized) return providerError(error);
+        entry.endUnclear = true;
+        return null;
+      })
       .finally(() => {
         entry.hangingUp = null;
       }));

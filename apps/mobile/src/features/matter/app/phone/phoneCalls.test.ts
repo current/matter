@@ -297,9 +297,16 @@ describe("what VoiceOver hears as a call moves on", () => {
       status: "completed" as const,
       endedAt: "2026-12-06T15:05:00.000Z",
       outcome: "taken-over" as const,
+      summary: "Moved.",
     };
     expect(callAnnouncement(picked, ended)).toBe("ended");
-    expect(callAnnouncement(ended, { ...ended, summary: "Moved." })).toBeNull();
+    expect(callAnnouncement(ended, { ...ended, summary: "Moved to Tuesday." })).toBeNull();
+    // Filed while its summary is written, which can change the outcome: spoken once it's in.
+    const writing = { ...ended, outcome: "partial" as const, summary: null };
+    expect(callAnnouncement(picked, writing)).toBeNull();
+    expect(
+      callAnnouncement(writing, { ...writing, outcome: "success" as const, summary: "Booked." }),
+    ).toBe("ended");
     // Over before it was filed: spoken once the outcome arrives.
     const unfiled = { ...ended, outcome: null };
     expect(callAnnouncement(picked, unfiled)).toBeNull();

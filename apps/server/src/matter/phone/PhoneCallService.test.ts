@@ -226,6 +226,7 @@ const withAnsweredCall = <A, E>(
     readonly call: PhoneCall;
     readonly provider: ReturnType<typeof fakeSignalWire>;
     readonly until: Effect.Success<ReturnType<typeof watch>>;
+    readonly stateDir: string;
   }) => Effect.Effect<A, E, never>,
 ) =>
   Effect.gen(function* () {
@@ -241,7 +242,7 @@ const withAnsweredCall = <A, E>(
       const call = yield* phone.get(placed.id);
       expect(call.status).toBe("in-progress");
       const until = yield* watch(phone, placed.id);
-      const result = yield* run({ phone, call, provider, until });
+      const result = yield* run({ phone, call, provider, until, stateDir });
       // The service saves a finished call off the request path: it has to land before the state
       // directory goes away, and what it saved is what the next launch shows.
       const live = yield* phone.get(placed.id);
@@ -878,6 +879,49 @@ it.live("a leg the provider reports confirms Take over when the redirect's reply
         expect(ended).toMatchObject({ outcome: "taken-over", transfer: { state: "answered" } });
       }),
     ),
+  ),
+);
+
+it.live(
+  "the assistant's goodbye after an unanswered redirect asks for the leg before hanging up",
+  () =>
+    withAnsweredCall(({ phone, call, provider, until }) =>
+      Effect.gen(function* () {
+        const hooks = yield* engineOf(provider);
+        provider.state.stallRedirect = true;
+        // The provider rang the user's phone, but its leg callback hasn't come yet.
+        provider.state.leg = "ringing";
+        expect((yield* Effect.flip(phone.takeOver(call.id))).reason).toBe("provider");
+        hooks.onEndCall("Moved the cleaning to Tuesday at 3.", "success");
+        const handed = yield* until((current) => current.transfer !== undefined);
+        expect(handed).toMatchObject({ status: "taken-over", transfer: { state: "ringing" } });
+        // Its goodbye never hangs up the call the user is picking up.
+        expect(provider.state.hangupsAsked).toBe(0);
+      }),
+    ),
+);
+
+it.live("the segment and leg a transfer's callbacks name are saved as they're learned", () =>
+  withAnsweredCall(({ phone, call, provider, stateDir }) =>
+    Effect.gen(function* () {
+      yield* phone.takeOver(call.id);
+      yield* provider.webhook("transfer", {
+        CallSid: "CA-leg",
+        ParentCallSid: "CA-segment-2",
+        CallStatus: "ringing",
+      });
+      // A restart now still knows which segment and leg to ask the provider about.
+      yield* Effect.promise(() =>
+        expect
+          .poll(async () => {
+            const { calls } = JSON.parse(
+              await NodeFSP.readFile(NodePath.join(stateDir, "matter-phone-calls.json"), "utf8"),
+            ) as { calls: ReadonlyArray<Record<string, unknown>> };
+            return calls.find((saved) => saved.id === call.id);
+          })
+          .toMatchObject({ redirectSid: "CA-segment-2", legSid: "CA-leg" }),
+      );
+    }),
   ),
 );
 
