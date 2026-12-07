@@ -700,6 +700,7 @@ function setRelayNotice(
 }
 
 function emit(patch: Partial<VoiceAssistantStoreState>): void {
+  if (patch.speaking === false && state.speaking) spokenAloudEndedAt = Date.now();
   state = { ...state, ...patch };
   if (patch.sessionOpen !== undefined || patch.recentTurns || patch.liveTranscript) armIdleEnd();
   if (patch.sessionOpen !== undefined || patch.scopedThread !== undefined) syncTalkWatch();
@@ -1119,19 +1120,28 @@ const spokenWords = (text: string) =>
     .split(/[^\p{L}\p{N}']+/u)
     .filter((word) => word.length > 0);
 
+/** Two words or more that run, in order, inside `speaking`: its own sound back through the mic. */
+export function echoesSpeech(text: string, speaking: string): boolean {
+  const words = spokenWords(text);
+  return (
+    words.length >= 2 && ` ${spokenWords(speaking).join(" ")} `.includes(` ${words.join(" ")} `)
+  );
+}
+
 /**
- * Barge-in needs real speech: two words, or one command word like "stop" or "wait". Two words or
- * more that run, in order, inside `speaking` (what is being said aloud right now) are its own
- * sound come back through the microphone, and interrupt nothing.
+ * Barge-in needs real speech: two words, or one command word like "stop" or "wait". The echo of
+ * `speaking` (what is being said aloud right now) interrupts nothing.
  */
 export function confirmsSpokenInterruption(text: string, speaking = ""): boolean {
   const words = spokenWords(text);
   if (words.length < 2) return words.some((word) => COMMAND_WORDS.has(word));
-  return !` ${spokenWords(speaking).join(" ")} `.includes(` ${words.join(" ")} `);
+  return !echoesSpeech(text, speaking);
 }
 
-/** The text being said aloud, for telling its echo from someone speaking over it. */
+/** The text last said aloud, for telling its echo from someone speaking over it. */
 let spokenAloud = "";
+/** When that speech stopped (epoch ms): Flux can finish an echo's text only after it. */
+let spokenAloudEndedAt = 0;
 
 const SUSTAINED_SPEECH_MS = 420;
 const MAX_SPEECH_GAP_MS = 140;
@@ -2156,6 +2166,12 @@ async function startHandsFree(): Promise<void> {
           return;
         }
         bargeInVoiceAssistant();
+      } else if (startedAt < spokenAloudEndedAt && echoesSpeech(trimmed, spokenAloud)) {
+        // Begun while the reply was spoken, and all of it the reply's words: its echo, whose
+        // text came only after the reply ended.
+        emit({ phase: "listening", statusLabel: null, liveTranscript: "" });
+        void drainBriefingQueue();
+        return;
       }
       if (!trimmed) {
         emit({ phase: "listening", statusLabel: null });
@@ -2951,6 +2967,8 @@ export function resetVoiceAssistantStoreForTests(): void {
   activeTurnRunning = false;
   activeBriefingRunning = false;
   userSpeaking = false;
+  spokenAloud = "";
+  spokenAloudEndedAt = 0;
   turnStreamUnsupported = false;
   talkWatch?.off();
   talkWatch = null;

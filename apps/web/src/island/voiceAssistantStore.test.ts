@@ -19,6 +19,7 @@ import {
   buildVoiceSpeakOptions,
   clearVoiceAssistantHistory as clearHistory,
   confirmsSpokenInterruption,
+  echoesSpeech,
   getVoiceAssistantState,
   hasSustainedSpeech,
   openThreadVoiceMode,
@@ -1128,6 +1129,10 @@ describe("voice barge-in guard", () => {
     // One word stays as it was: a command word interrupts, anything else is ignored.
     expect(confirmsSpokenInterruption("wait", "please wait here")).toBe(true);
     expect(confirmsSpokenInterruption("status", speaking)).toBe(false);
+    // The same test drops an echo whose text arrives after the reply ended; one word never is.
+    expect(echoesSpeech("The read me file.", speaking)).toBe(true);
+    expect(echoesSpeech("file", speaking)).toBe(false);
+    expect(echoesSpeech("how's it going", speaking)).toBe(false);
   });
 
   it("rejects short transients but accepts sustained speech in captured audio", () => {
@@ -1237,6 +1242,30 @@ describe("voice barge-in guard", () => {
     harness.flux().onFinalTranscript("actually check the tests", 0);
     await vi.waitFor(() =>
       expect(harness.utterances).toEqual(["how is the build", "actually check the tests"]),
+    );
+  });
+
+  it("the reply's own words through the microphone never cut it, nor become a request", async () => {
+    const harness = startStreamedReply({ flux: true });
+    await vi.waitFor(() => expect(harness.flux()).not.toBeNull());
+    const reply = await harness.speakFirstTurn(() =>
+      harness.flux().onFinalTranscript("how is the build", 0),
+    );
+    // Heard while it speaks: "Here is a long answer." coming back.
+    harness.flux().onSpeechStart();
+    harness.flux().onLiveTranscript("is a long");
+    harness.flux().onFinalTranscript("Is a long answer.", 0);
+    expect(reply.stop).not.toHaveBeenCalled();
+    expect(getVoiceAssistantState().speaking).toBe(true);
+    // Its tail: begun while it spoke, the text arrives once it has ended.
+    reply.finish();
+    await vi.waitFor(() => expect(getVoiceAssistantState().speaking).toBe(false));
+    harness.flux().onFinalTranscript("a long answer", 0);
+    expect(getVoiceAssistantState().liveTranscript).toBe("");
+    // The same words begun once it is quiet (any time after it ended) are the user's.
+    harness.flux().onFinalTranscript("a long answer", Number.MAX_SAFE_INTEGER);
+    await vi.waitFor(() =>
+      expect(harness.utterances).toEqual(["how is the build", "a long answer"]),
     );
   });
 
