@@ -134,6 +134,10 @@ it.live(
       fake.queueUpdate(polled);
       fake.queueUpdate(polled);
       yield* service.setToken(BOT, fake.token);
+      const duplicate = yield* service
+        .setToken("22222222-2222-4222-8222-222222222222", fake.token)
+        .pipe(Effect.flip);
+      expect(duplicate).toMatchObject({ reason: "conflict" });
       const polledDelivery = yield* Queue.take(h.sends);
       expect(polledDelivery.text).toContain("hello over long polling");
       expect(yield* Queue.size(h.sends)).toBe(0);

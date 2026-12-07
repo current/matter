@@ -19,14 +19,14 @@ export const layer = Layer.unwrap(
         // Telegram proves this call with the per-installation secret token configured on setWebhook.
         const request = yield* HttpServerRequest.HttpServerRequest;
         const params = yield* HttpRouter.params;
-        const update = yield* request.json.pipe(Effect.option);
-        if (update._tag === "None" || typeof update.value !== "object") return INVALID_REQUEST;
         const presented = request.headers["x-telegram-bot-api-secret-token"] ?? null;
         const authentication = presented
           ? yield* Effect.result(telegram.validHookSecret(params.id ?? "", presented))
           : ({ _tag: "Success", success: false } as const);
         if (authentication._tag === "Failure") return json({ error: "processing_failed" }, 500);
         if (!authentication.success) return json({ error: "unauthorized" }, 401);
+        const update = yield* request.json.pipe(Effect.option);
+        if (update._tag === "None" || typeof update.value !== "object") return INVALID_REQUEST;
         const received = yield* Effect.result(
           telegram.receiveWebhook(params.id ?? "", presented, update.value as TelegramUpdate),
         );

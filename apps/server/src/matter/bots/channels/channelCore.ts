@@ -133,6 +133,7 @@ interface SettingsRow {
 interface EventRow {
   event_id: string;
   bot_id: string;
+  external_account_id: string | null;
   sender_id: string;
   sender_name: string;
   conversation_id: string;
@@ -403,6 +404,15 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
         yield* store.get(botId).pipe(Effect.mapError(botError));
         const account = yield* transport.validateToken(token);
         const secrets = yield* readSecrets;
+        if (
+          Object.entries(secrets).some(
+            ([otherBotId, entry]) => otherBotId !== botId && entry.token === token,
+          )
+        )
+          return yield* new MatterBotChannelError({
+            reason: "conflict",
+            detail: `That ${config.label} token is already connected to another bot on this host.`,
+          });
         secrets[botId] = {
           token,
           hookSecret: secrets[botId]?.hookSecret ?? NodeCrypto.randomBytes(24).toString("hex"),
@@ -438,6 +448,11 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
         });
         signatures.delete(botId);
         yield* FiberMap.remove(connections, botId).pipe(Effect.ignore);
+        // Disconnect is deliberate: undelivered ingress must not wake the bot later, and a
+        // reconnected token must not answer work received by a different external account.
+        yield* sql`UPDATE ${eventsTable} SET state='dropped' WHERE bot_id=${botId} AND state='pending'`.pipe(
+          Effect.ignore,
+        );
         yield* Queue.offer(wake, undefined);
         return yield* status(botId);
       },
@@ -590,7 +605,20 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
           yield* sql`UPDATE ${eventsTable} SET state='replied' WHERE event_id=${row.event_id}`;
           return false;
         }
-        const secret = (yield* readSecrets)[row.bot_id];
+        const [secrets, settings, runtime] = yield* Effect.all([
+          readSecrets,
+          settingsRow(row.bot_id),
+          Ref.get(links),
+        ]);
+        const currentAccountId = runtime[row.bot_id]?.account?.id ?? settings?.account_id ?? null;
+        if (
+          row.external_account_id &&
+          (!currentAccountId || currentAccountId !== row.external_account_id)
+        ) {
+          yield* sql`UPDATE ${eventsTable} SET state='reply_failed' WHERE event_id=${row.event_id}`;
+          return false;
+        }
+        const secret = secrets[row.bot_id];
         if (!secret) {
           yield* sql`UPDATE ${eventsTable} SET state='reply_failed' WHERE event_id=${row.event_id}`;
           return false;
