@@ -1,3 +1,8 @@
+import {
+  claudeUpkeepAllows,
+  confineClaudeUpkeepQuery,
+  UPKEEP_REFUSAL,
+} from "../../matter/bots/claudeUpkeepGuard.ts";
 import { botCompactCommand, nativeBotNotes } from "../../matter/bots/matterBotProviderContext.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
@@ -2642,7 +2647,10 @@ export function makeClaudeQueryOptions(input: {
   readonly onStop?: HookCallback;
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
-  /** Launch arguments' --permission-mode and --dangerously-skip-permissions don't apply. */
+  /**
+   * Memory upkeep: launch arguments' --permission-mode and --dangerously-skip-permissions don't
+   * apply, and the process is confined to the memory tools whatever Claude's settings allow.
+   */
   readonly ignoreLaunchPermissions?: boolean;
   readonly appendSystemPromptFileText?: string;
   // Flag settings, because a user's settings.json env beats the process env in Claude Code.
@@ -2831,7 +2839,10 @@ export function makeClaudeQueryOptions(input: {
   ];
   const withDirectories =
     additionalDirectories.length === 0 ? options : { ...options, additionalDirectories };
-  return input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd };
+  const withCwd = input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd };
+  return input.ignoreLaunchPermissions
+    ? confineClaudeUpkeepQuery(withCwd, CLAUDE_T3_MCP_SERVER)
+    : withCwd;
 }
 
 /**
@@ -3998,7 +4009,7 @@ export interface ClaudeRuntimeQueryPolicy {
   readonly allowedTools?: ReadonlyArray<string>;
   readonly allowDangerouslySkipPermissions?: true;
   readonly installPermissionCallback: boolean;
-  /** An unattended turn: launch arguments can't widen its permission mode. */
+  /** An unattended turn (memory upkeep): only its memory tools run, whatever settings allow. */
   readonly ignoreLaunchPermissions?: true;
 }
 
@@ -13713,6 +13724,16 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             return {
               behavior: "deny",
               message: "Claude V2 adapter has no active turn for this tool request.",
+              toolUseID: callbackOptions.toolUseID,
+            } satisfies PermissionResult;
+          }
+          if (
+            context.input.runtimePolicy.unattended === true &&
+            !claudeUpkeepAllows(CLAUDE_T3_MCP_SERVER, toolName)
+          ) {
+            return {
+              behavior: "deny",
+              message: UPKEEP_REFUSAL,
               toolUseID: callbackOptions.toolUseID,
             } satisfies PermissionResult;
           }

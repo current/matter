@@ -34,6 +34,7 @@ import * as Store from "./MatterBotStore.ts";
 import * as Database from "./MatterBotDatabase.ts";
 import * as Rooms from "./MatterBotRooms.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
+import { UPKEEP_TOOLS } from "./claudeUpkeepGuard.ts";
 
 export function ownerOf(bots: readonly MatterBot[], threadId: ThreadId, rootId?: ThreadId) {
   return bots.find((bot) => bot.mainThreadId === threadId || bot.mainThreadId === rootId) ?? null;
@@ -56,11 +57,7 @@ function activityOf(
   if (family.find((t) => t.id === bot.mainThreadId)?.status === "failed") return "failed";
   return "idle";
 }
-/** What memory upkeep may call of this host's MCP tools. */
-export const UPKEEP_TOOLS: ReadonlySet<string> = new Set([
-  "matter_bot_memory_read",
-  "matter_bot_memory_write",
-]);
+export { UPKEEP_TOOLS };
 const threadError = (cause: unknown) => new MatterBotError({ reason: "thread", cause });
 export const mainThreadIdFor = (id: string) => ThreadId.make(`matter-bot-${id}`);
 const modelFor = (bot: MatterBot) => ({
