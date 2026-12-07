@@ -40,7 +40,7 @@ import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./Chat
 import { ChatDeckBar } from "./ChatDeckBar";
 import { useChatHeader } from "./chatHeader";
 import { ChatHeaderEdge } from "./ChatHeaderEdge";
-import { makeChatEndState } from "./ChatMotionHeight";
+import { ChatRevealContext, makeChatEndState } from "./ChatMotionHeight";
 import { ChatTranscript } from "./ChatTranscript";
 import { chatVisitTracker } from "./chatVisit";
 
@@ -145,41 +145,46 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
 
   return (
     <ThreadInspectorNavigationContext value={openLinkedThread}>
-      <KeepThreadLoaded thread={thread} />
-      {/* The ground is a leaf rather than this view's own fill, so the view stays flat: every
+      <ChatRevealContext value={end.revealing}>
+        <KeepThreadLoaded thread={thread} />
+        {/* The ground is a leaf rather than this view's own fill, so the view stays flat: every
           level above a message counts against the 64 XCTest reads. */}
-      <View style={styles.screen}>
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: ground }]} />
-        <ChatTranscript
-          thread={thread}
-          workspaceRoot={workspaceRoot}
-          canReply={canReply}
-          listRef={listRef}
-          contentInsetEndAdjustment={contentInsetEndAdjustment}
-          openingComposerHeight={Math.max(openingComposerHeight, deckRoom)}
-          keyboardOffset={keyboardOffset}
-          end={end}
-          onPreview={setPreview}
-          onFarFromEndChange={setFarFromEnd}
-        />
-        <ChatHeaderEdge />
-        {deck > 0 ? (
-          <ChatDeckBar
-            chat={props.chat}
-            placement={props.placement}
+        <View style={styles.screen}>
+          <View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, { backgroundColor: ground }]}
+          />
+          <ChatTranscript
+            thread={thread}
+            workspaceRoot={workspaceRoot}
+            canReply={canReply}
+            listRef={listRef}
+            contentInsetEndAdjustment={contentInsetEndAdjustment}
+            openingComposerHeight={Math.max(openingComposerHeight, deckRoom)}
+            keyboardOffset={keyboardOffset}
+            end={end}
+            onPreview={setPreview}
+            onFarFromEndChange={setFarFromEnd}
+          />
+          <ChatHeaderEdge />
+          {deck > 0 ? (
+            <ChatDeckBar
+              chat={props.chat}
+              placement={props.placement}
+              jumpVisible={farFromEnd}
+              onJumpToLatest={() => scrollToEnd(true, true)}
+            />
+          ) : null}
+          <ChatComposerDock
+            thread={thread}
+            contentInsetEndAdjustment={dockHeight}
+            scrollMessageToEnd={scrollMessageToEnd}
             jumpVisible={farFromEnd}
             onJumpToLatest={() => scrollToEnd(true, true)}
           />
-        ) : null}
-        <ChatComposerDock
-          thread={thread}
-          contentInsetEndAdjustment={dockHeight}
-          scrollMessageToEnd={scrollMessageToEnd}
-          jumpVisible={farFromEnd}
-          onJumpToLatest={() => scrollToEnd(true, true)}
-        />
-        <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
-      </View>
+          <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
+        </View>
+      </ChatRevealContext>
     </ThreadInspectorNavigationContext>
   );
 }

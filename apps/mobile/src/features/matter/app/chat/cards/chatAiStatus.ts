@@ -96,3 +96,34 @@ export function chatAiStatusPhase(
 export function chatAiStatusChangesAtOnce(from: MatterAiStatusPhase, to: MatterAiStatusPhase) {
   return from === "input" || to === "input" || (from === "thinking" && to === "writing");
 }
+
+const USER_WAITS: ReadonlySet<string> = new Set(["user_input_request", "approval_request"]);
+
+/**
+ * How much of the time from `sinceMs` to `nowMs` the turn spent waiting on the user (a question
+ * or approval open), overlaps counted once: the status line's time is the agent's, so an answer
+ * doesn't jump it by however long the reader took.
+ */
+export function chatUserWaitMs(
+  entries: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  sinceMs: number,
+  nowMs: number,
+): number {
+  const spans: Array<readonly [number, number]> = [];
+  for (const { item } of entries) {
+    if (!USER_WAITS.has(item.type) || item.startedAt === null) continue;
+    const ended = item.completedAt ?? (LIVE.has(item.status) ? null : item.updatedAt);
+    const from = Math.max(sinceMs, DateTime.toEpochMillis(item.startedAt));
+    const to = Math.min(nowMs, ended === null ? nowMs : DateTime.toEpochMillis(ended));
+    if (to > from) spans.push([from, to]);
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  let waited = 0;
+  let reached = Number.NEGATIVE_INFINITY;
+  for (const [from, to] of spans) {
+    const start = Math.max(from, reached);
+    if (to > start) waited += to - start;
+    reached = Math.max(reached, to);
+  }
+  return waited;
+}

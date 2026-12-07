@@ -159,6 +159,10 @@ export function PendingQuestions() {
     progress.total > 1
       ? gt`${{ count: progress.total }} Questions`
       : gt({ context: "card title, the agent asks the user" })`Question`;
+  const sentTitle = gt({ context: "an answer that reached the agent" })`Sent`;
+  const sendingTitle = gt`Sending…`;
+  const submitTitle = gt({ context: "button that sends the answers to the agent" })`Submit`;
+  const continueTitle = gt({ context: "button that goes to the next question" })`Continue`;
   const topic = question && shouldShowQuestionTopicPill(question.header) ? question.header : null;
   const letterInset = stacked ? 0 : 26 * Math.min(scale, 1.6) + 12;
 
@@ -315,13 +319,20 @@ export function PendingQuestions() {
         <SubmitButton
           title={
             sent
-              ? gt({ context: "an answer that reached the agent" })`Sent`
+              ? sentTitle
               : responding
-                ? gt`Sending…`
+                ? sendingTitle
                 : progress.isLastQuestion
-                  ? gt({ context: "button that sends the answers to the agent" })`Submit`
-                  : gt({ context: "button that goes to the next question" })`Continue`
+                  ? submitTitle
+                  : continueTitle
           }
+          titles={
+            progress.total > 1
+              ? [continueTitle, submitTitle, sendingTitle, sentTitle]
+              : [submitTitle, sendingTitle, sentTitle]
+          }
+          sendingTitle={sendingTitle}
+          sentTitle={sentTitle}
           loading={responding}
           sent={sent}
           disabled={!canContinue}
@@ -473,8 +484,16 @@ function CustomAnswerRow(props: {
   );
 }
 
+/**
+ * Submit, then Sending… and Sent in the same place: the button keeps the width of its widest
+ * title (with that title's glyph), so it never jumps as the answer goes out.
+ */
 function SubmitButton(props: {
   readonly title: string;
+  /** Every title the button can show, each with the glyph it shows beside it. */
+  readonly titles: ReadonlyArray<string>;
+  readonly sendingTitle: string;
+  readonly sentTitle: string;
   readonly loading: boolean;
   readonly sent: boolean;
   readonly disabled: boolean;
@@ -482,6 +501,18 @@ function SubmitButton(props: {
 }) {
   const scale = useMatterGlyphScale();
   const fill = useMatterTintFill();
+  const check = 15 * Math.min(scale, 1.6);
+  const content = (title: string, loading: boolean, sent: boolean) => (
+    <>
+      {loading ? <ActivityIndicator color={MatterColors.white} /> : null}
+      {sent ? (
+        <MSymbol name="checkmark" size={check} weight="semibold" tintColor={MatterColors.white} />
+      ) : null}
+      <MText variant="body" weight="600" style={{ color: MatterColors.white }}>
+        {title}
+      </MText>
+    </>
+  );
   return (
     <Pressable
       accessibilityRole="button"
@@ -497,18 +528,20 @@ function SubmitButton(props: {
         },
       ]}
     >
-      {props.loading ? <ActivityIndicator color={MatterColors.white} /> : null}
-      {props.sent ? (
-        <MSymbol
-          name="checkmark"
-          size={15 * Math.min(scale, 1.6)}
-          weight="semibold"
-          tintColor={MatterColors.white}
-        />
-      ) : null}
-      <MText variant="body" weight="600" style={{ color: MatterColors.white }}>
-        {props.title}
-      </MText>
+      {/* Every title lays out at no height, so the column takes the widest one's width. */}
+      <View style={styles.submitColumn}>
+        {props.titles.map((title) => (
+          <View
+            key={title}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.submitSizer}
+          >
+            {content(title, title === props.sendingTitle, title === props.sentTitle)}
+          </View>
+        ))}
+        <View style={styles.submitRow}>{content(props.title, props.loading, props.sent)}</View>
+      </View>
     </Pressable>
   );
 }
@@ -581,6 +614,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
+  submitColumn: { alignItems: "center" },
+  submitSizer: { flexDirection: "row", gap: 8, height: 0, opacity: 0, overflow: "hidden" },
+  submitRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   stepper: { flexDirection: "row", alignItems: "center" },
   chevron: {
     width: MatterSpace.hit,
