@@ -42,8 +42,10 @@ import {
   useComposerDraftStore,
   useComposerThreadDraft,
 } from "../../../composerDraftStore";
+import { composerRequiresModifier } from "../../../composer-logic";
+import { useEnvironmentSettings } from "../../../hooks/useSettings";
 import { observeResize } from "../../../lib/observeResize";
-import { randomUUID } from "../../../lib/utils";
+import { isMacPlatform, randomUUID } from "../../../lib/utils";
 import ChatMarkdown from "../../ChatMarkdown";
 import { MatterInsetPage } from "../../MatterInsetPage";
 import { MatterContentUnavailableGlyph } from "../../matter/nativeMac/MatterContentUnavailableGlyph";
@@ -69,7 +71,7 @@ import {
   requestMatterMessageReveal,
 } from "../../chat/matterMessageReply.matter";
 import { ScrollToEndButton } from "../../chat/TimelineOverlays";
-import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
+import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { MatterBotRoomSettingsDialog } from "./MatterBotRoomSettings";
 import {
@@ -488,9 +490,9 @@ function RoomMembers({ roster }: { roster: ReturnType<typeof roomRoster<MatterBo
         </span>
       </PopoverTrigger>
       <PopoverPopup side="bottom" align="start" width="md">
-        <p className="mbr-roster-title">
+        <PopoverTitle>
           <T>Members</T>
-        </p>
+        </PopoverTitle>
         <ul className="mbr-roster" data-matter-room-roster="">
           {roster.map(({ id, bot, availability }) => (
             <li key={id}>
@@ -954,6 +956,14 @@ function RoomComposer({
           },
         ].filter((o) => o.handle.startsWith(query) || o.label.toLowerCase().startsWith(query));
   const body = text.trim();
+  const needsModifier = composerRequiresModifier(
+    useEnvironmentSettings(environmentId, (settings) => settings.sendShortcut),
+    text,
+  );
+  /** The keys that send, as chat's Send shortcut setting has them. */
+  const sendWith = needsModifier
+    ? `${isMacPlatform(navigator.platform) ? "⌘" : "Ctrl"} + Enter`
+    : "Enter";
   const recipients = matterBotRoomRecipients("user", body, members);
   const { unknown } = matterBotRoomMentions(body, members);
   const pausedNames = pausedBots.map((bot) => bot.name).join(", ");
@@ -1036,6 +1046,8 @@ function RoomComposer({
       }
     }
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      // Chat's Send shortcut setting holds here too: where it asks for ⌘/Ctrl, a bare Enter is a new line.
+      if (needsModifier && !event.metaKey && !event.ctrlKey) return;
       event.preventDefault();
       // A held key repeats: it must not confirm the mention warning its first press raised.
       if (!event.repeat) void send();
@@ -1076,8 +1088,8 @@ function RoomComposer({
       icon: <AtSignIcon />,
       title: gt`${{ handles: unknown.map((h) => `@${h}`).join(", ") }} won't get this`,
       description: toEveryone
-        ? gt`Press Enter again to send it to everyone, or fix the handle.`
-        : gt`Press Enter again to send it to ${{ names: toNames }} only, or fix the handle.`,
+        ? gt`Press ${{ key: sendWith }} again to send it to everyone, or fix the handle.`
+        : gt`Press ${{ key: sendWith }} again to send it to ${{ names: toNames }} only, or fix the handle.`,
       actions: (
         <Button
           size="xs"

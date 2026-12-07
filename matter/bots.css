@@ -327,12 +327,6 @@ html[data-matter-native] [data-matter-bot-settings] [data-mns-pickers] {
 
 /* The header's Members button opens the roster: a face, name and handle per member, and whether
    a message reaches it. */
-.mbr-roster-title {
-  color: var(--mk-muted);
-  font-size: 11.5px;
-  font-weight: 500;
-}
-
 .mbr-roster {
   display: grid;
   gap: 10px;
@@ -921,6 +915,12 @@ a.mbr-who:hover {
 
 .mbr-mentions .mk-row {
   cursor: default;
+}
+
+/* The suggestions open over the transcript's foot, where Scroll to end sits: while they are open
+   the button steps aside, so a tap on a suggestion never jumps the transcript. */
+.mbr-transcript:has(+ .mbr-composer-wrap .mbr-mentions) .chat-scroll-to-bottom {
+  display: none;
 }
 
 /* New room: the member list scrolls inside the sheet once a crew is large. */
