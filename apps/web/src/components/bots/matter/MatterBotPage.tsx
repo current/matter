@@ -28,6 +28,7 @@ import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
 import { findBot, retainBotsSync, useBotsState } from "../botsStore";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
+import { MatterBotComputer } from "./MatterBotComputer";
 import { MatterBotEmail } from "./MatterBotEmail";
 import { MatterBotFirstMessage } from "./MatterBotFirstMessage";
 import { MatterBotCalls } from "./MatterBotCalls";
@@ -47,6 +48,7 @@ import {
 
 export type MatterBotTab =
   | "chat"
+  | "computer"
   | "memory"
   | "email"
   | "routines"
@@ -56,6 +58,7 @@ export type MatterBotTab =
 
 const TABS: ReadonlyArray<{ id: MatterBotTab; label: string | Msg }> = [
   { id: "chat", label: msg({ context: "bot page tab" })`Chat` },
+  { id: "computer", label: msg({ context: "bot page tab" })`Computer` },
   { id: "memory", label: msg({ context: "bot page tab" })`Memory` },
   { id: "email", label: msg({ context: "bot page tab" })`Email` },
   { id: "routines", label: msg({ context: "bot page tab" })`Routines` },
@@ -115,9 +118,17 @@ export function MatterBotPage({
   // Calls run on the primary environment's server, so only its bots have them.
   const showCalls = useIsAddonEnabled("matter-phone") && hostId === primaryId;
   const visibleTabs = TABS.filter(
-    (entry) => (entry.id !== "email" || emailOn) && (entry.id !== "calls" || showCalls),
+    (entry) =>
+      (entry.id !== "computer" || (bot?.enabled && bot.grants.browser)) &&
+      (entry.id !== "email" || emailOn) &&
+      (entry.id !== "calls" || showCalls),
   );
-  const shownTab = (tab === "email" && !emailOn) || (tab === "calls" && !showCalls) ? "chat" : tab;
+  const shownTab =
+    (tab === "computer" && (!bot?.enabled || !bot.grants.browser)) ||
+    (tab === "email" && !emailOn) ||
+    (tab === "calls" && !showCalls)
+      ? "chat"
+      : tab;
   const setTab = (next: MatterBotTab) =>
     void navigate({
       to: "/bots/matter/$botId",
@@ -225,6 +236,8 @@ export function MatterBotPage({
         <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
           <Spinner />
         </div>
+      ) : shownTab === "computer" ? (
+        <MatterBotComputer config={config} bot={bot} />
       ) : shownTab === "memory" ? (
         <MatterBotMemory key={memoryFile} initialFile={memoryFile} config={config} bot={bot} />
       ) : shownTab === "email" ? (

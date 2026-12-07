@@ -123,7 +123,10 @@ export function BotsScreen() {
   const onAction = useStableCallback((entry: MachineBot, action: BotRowAction) => {
     const params = { environmentId: entry.environmentId, botId: entry.bot.id };
     switch (action) {
+      case "computer":
+        return root.navigate("BotComputer", params);
       case "open": {
+        if (entry.bot.signInSite) return root.navigate("BotComputer", params);
         const main = entry.bot.mainThreadId;
         if (main === null) {
           Dialog.alert(
