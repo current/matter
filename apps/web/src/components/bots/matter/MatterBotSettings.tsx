@@ -29,6 +29,8 @@ const GRANTS: ReadonlyArray<{
   key: keyof MatterBotGrants;
   title: string | Msg;
   description: string | Msg;
+  /** Listed only while this add-on is on. */
+  addon?: "matter-phone";
 }> = [
   {
     key: "delegate",
@@ -55,6 +57,12 @@ const GRANTS: ReadonlyArray<{
     title: msg({ context: "bot permission" })`Use email`,
     description: msg`Read its inbox and draft mail. You approve every email before it is sent.`,
   },
+  {
+    key: "phoneCalls",
+    title: msg({ context: "bot permission" })`Place phone calls`,
+    description: msg`Call businesses for you. You approve each call before it dials.`,
+    addon: "matter-phone",
+  },
 ];
 
 /** Persona, model, permissions and limits. Every change saves as it is made, like Settings. */
@@ -68,6 +76,7 @@ export function MatterBotSettings({
   bot: MatterBotWithActivity;
 }) {
   const gt = useGT();
+  const phoneOn = useIsAddonEnabled("matter-phone");
   const m = useMessages();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
@@ -214,7 +223,10 @@ export function MatterBotSettings({
           </SettingsSection>
 
           <SettingsSection title={gt`Permissions`}>
-            {GRANTS.filter((grant) => grant.key !== "email" || emailOn).map((grant) => (
+            {GRANTS.filter(
+              (grant) =>
+                (grant.key !== "email" || emailOn) && (grant.addon !== "matter-phone" || phoneOn),
+            ).map((grant) => (
               <SettingsRow
                 key={grant.key}
                 title={m(grant.title)}

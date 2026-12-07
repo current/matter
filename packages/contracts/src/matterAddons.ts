@@ -14,7 +14,8 @@ export type KnownAddonId =
   | "devin-bot"
   | "voice-assistant"
   | "claude-cloud"
-  | "matter-design";
+  | "matter-design"
+  | "matter-phone";
 export type AddonId = KnownAddonId | (string & {});
 
 export const AddonIdSchema = TrimmedNonEmptyString.check(
@@ -315,6 +316,26 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
     // Network only for the optional Google Fonts catalog and files, cached in the state dir.
     contributions: ["settings", "sidebar-section", "routes", "commands", "network", "agent-tools"],
     experimental: false,
+  },
+  {
+    id: "matter-phone",
+    displayName: "Phone Calls",
+    description:
+      "Let agents and bots place phone calls for you, with your approval for every call.",
+    icon: "phone",
+    category: "assistant",
+    platformRequirements: { surfaces: ["desktop", "web", "mobile"] },
+    dependencies: [],
+    defaultEnabled: false,
+    onboarding: {
+      prompt:
+        "Do you want your agents to place phone calls for you, such as booking or support calls, after you approve each one?",
+      enableLabel: "Enable Phone Calls",
+      skipLabel: "Skip",
+    },
+    settingsRoute: "/settings/addons#addon-matter-phone",
+    contributions: ["settings", "network", "agent-tools", "background-service"],
+    experimental: true,
   },
 ];
 

@@ -1,5 +1,13 @@
 import type { AddonManifest, AddonRuntimeStatusKind } from "@t3tools/contracts";
-import { BotIcon, CloudIcon, MailIcon, MicIcon, PaletteIcon, PuzzleIcon } from "lucide-react";
+import {
+  BotIcon,
+  CloudIcon,
+  MailIcon,
+  MicIcon,
+  PaletteIcon,
+  PhoneIcon,
+  PuzzleIcon,
+} from "lucide-react";
 import { msg } from "gt-react";
 import type { ComponentType } from "react";
 
@@ -65,6 +73,13 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
       "A design canvas beside your chats: agents draw layouts you can edit, comment on and export.",
     ),
     Icon: PaletteIcon,
+  },
+  "matter-phone": {
+    title: msg("Phone Calls"),
+    description: msg(
+      "Agents call businesses for you: menus, hold music and the conversation. Each call asks you first.",
+    ),
+    Icon: PhoneIcon,
   },
 };
 

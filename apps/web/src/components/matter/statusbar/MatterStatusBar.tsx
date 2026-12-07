@@ -1,16 +1,24 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `msb-*` classes come from the fork stylesheet matter/statusbar.css, which loads outside Tailwind. */
-import { scopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
+import {
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
 import {
   deriveLatestContextWindowSnapshot,
   latestProviderTurnTokenUsage,
 } from "@t3tools/client-runtime/state/context-window";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { isPhoneCallLive, type ScopedThreadRef } from "@t3tools/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { GitBranchIcon } from "lucide-react";
+import { GitBranchIcon, PhoneIcon } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 
+import { useMatterApiConfig } from "../../../addons/matterApi";
+import { usePhoneCallSync, usePhoneCalls } from "../../../addons/phoneApi";
+import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { useShownThreadRouteTarget } from "../../../hooks/useShownThreadRouteTarget";
+import { buildThreadRouteParams } from "../../../threadRoutes";
 import { useNowMinute } from "../../../hooks/useNowMinute";
 import { selectActiveRightPanel, useRightPanelStore } from "../../../rightPanelStore";
 import { useDesktopUpdateState } from "../../../state/desktopUpdate";
@@ -27,6 +35,7 @@ import {
 } from "../../../state/environments";
 import { useEnvironmentQuery } from "../../../state/query";
 import { vcsEnvironment } from "../../../state/vcs";
+import { AgentElapsed } from "../../chat/AgentElapsed";
 import { ThreadDetailsContext } from "../../chat/ThreadDetailsUsage";
 import { MatterProviderMark } from "../../sidebar/matter/MatterRailParts";
 import { MatterTip } from "../../sidebar/matter/MatterSidebarParts";
@@ -295,6 +304,48 @@ function HostItem() {
   );
 }
 
+/** A phone call on the line anywhere in Matter: who, and for how long; opens its thread. */
+function PhoneCallItem() {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const enabled = useIsAddonEnabled("matter-phone");
+  const environmentId = usePrimaryEnvironmentId();
+  usePhoneCallSync(useMatterApiConfig(), enabled);
+  const live = [...usePhoneCalls().values()].filter(isPhoneCallLive);
+  const call = live.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  if (!enabled || !call || !environmentId) return null;
+  const threadId = call.threadId;
+  return (
+    <Item
+      label={
+        live.length > 1
+          ? gt`${{ count: live.length }} calls live. Open the call to ${{ name: call.recipientName }}`
+          : gt`On a call with ${{ name: call.recipientName }}. Open its thread`
+      }
+      onClick={() => {
+        if (threadId)
+          void navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(scopeThreadRef(environmentId, threadId)),
+          });
+      }}
+    >
+      <PhoneIcon aria-hidden data-matter-statusbar-call="" />
+      <span className="msb-t">{call.recipientName}</span>
+      <span className="msb-q">
+        <AgentElapsed
+          agent={{
+            status: "running",
+            startedAt: call.answeredAt ?? call.createdAt,
+            completedAt: null,
+          }}
+          compact
+        />
+      </span>
+    </Item>
+  );
+}
+
 /** Every provider's tightest limit as a compact meter; opens Usage. */
 function UsageMeters({ limit }: { limit: number }) {
   const gt = useGT();
@@ -356,6 +407,7 @@ function StatusBarItems() {
       <Side>
         <HostItem />
         {shown ? <BranchItem shown={shown} /> : null}
+        <PhoneCallItem />
       </Side>
       <Side end>
         {shown ? <ContextItem key={scopedThreadKey(shown.ref)} threadRef={shown.ref} /> : null}

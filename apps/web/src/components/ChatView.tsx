@@ -365,6 +365,7 @@ import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
 import { MatterThreadRibbon } from "./chat/MatterThreadRibbon.matter";
 import { MatterSmoothHeight } from "./chat/MatterSmoothHeight.matter";
 import { MatterWhisperPill } from "./chat/MatterWhisperPill.matter";
+import { MatterThreadPhoneCall } from "./chat/MatterPhoneCallRow.matter";
 import { MatterComposerLimitBand } from "./chat/MatterComposerLimitBand.matter";
 import { useMatterSendToTopEnabled } from "./chat/matterSendToTop.matter";
 import {
@@ -4209,6 +4210,7 @@ export default function ChatView(props: ChatViewProps) {
                               backgroundWork={matterBackgroundWork}
                             />
                           ) : null}
+                          {embedded ? null : <MatterThreadPhoneCall threadId={activeThread.id} />}
                         </MatterSmoothHeight>
                         <ComposerSurface.Host
                           inert={queuedRunEdit.isSaving}

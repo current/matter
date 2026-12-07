@@ -1,0 +1,1186 @@
+// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalDate:off globalDateInEffect:off globalTimersInEffect:off globalJsonInEffect:off effectFnOpportunity:off -- A live phone call is driven by provider callbacks and socket events at the adapter boundary, not fibers.
+import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
+import * as NodeFSP from "node:fs/promises";
+import * as NodeHttp from "node:http";
+import * as NodePath from "node:path";
+
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import {
+  checkPhoneNumber,
+  CommandId,
+  DEFAULT_PHONE_SETTINGS,
+  isPhoneCallLive,
+  MATTER_PHONE_ADDON_ID,
+  MessageId,
+  PHONE_BLOCKED_REASON,
+  type PhoneCall,
+  type PhoneCallEvent,
+  type PhoneCallOutcome,
+  type PhoneFunnelStatus,
+  type PhoneSettings,
+  type PhoneSettingsPatch,
+  type PhoneSettingsResponse,
+  type PhoneTranscriptLine,
+  type ThreadId,
+} from "@t3tools/contracts";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
+import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
+import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as Socket from "effect/socket/Socket";
+
+import * as AddonConfigService from "../../bots/AddonConfigService.ts";
+import * as ServerConfig from "../../config.ts";
+import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
+import * as VoiceTtsService from "../../voiceAssistant/VoiceTtsService.ts";
+import {
+  fallbackOutcome,
+  isTerminalStatus,
+  nextCallStatus,
+  type PhoneCallEvent as CallStep,
+} from "./callState.ts";
+import {
+  confirmCallerIdVerification,
+  dialTwiml,
+  isValidLamlSignature,
+  makeLamlClient,
+  startCallerIdVerification,
+  streamTwiml,
+  type LamlClient,
+  type LamlCredentials,
+} from "./laml.ts";
+import { CallRecorder } from "./phoneRecording.ts";
+import { funnelArgs, readFunnelStatus, type RunTailscale } from "./phoneFunnel.ts";
+import { GeminiLiveAgent } from "./geminiLiveAgent.ts";
+import {
+  DeepgramVoiceAgent,
+  type PhoneCallBrief,
+  type PhoneVoiceEngine,
+} from "./phoneVoiceAgent.ts";
+
+const PHONE_LISTENER_DEFAULT_PORT = 8787;
+const CALLS_FILE = "matter-phone-calls.json";
+const SECRETS_FILE = "matter-phone-secrets.json";
+const RECORDINGS_DIR = "matter-phone-recordings";
+const MAX_STORED_CALLS = 200;
+const MAX_TRANSCRIPT_LINES = 600;
+
+export class PhoneError extends Schema.TaggedError<PhoneError>()("PhoneError", {
+  reason: Schema.Literals([
+    "disabled",
+    "not_configured",
+    "consent_required",
+    "blocked",
+    "busy",
+    "not_found",
+    "not_live",
+    "provider",
+    "invalid_request",
+  ]),
+  message: Schema.String,
+}) {}
+
+const fail = (reason: PhoneError["reason"], message: string) =>
+  Effect.fail(new PhoneError({ reason, message }));
+
+export interface PlaceCallInput {
+  readonly threadId: ThreadId | null;
+  readonly botId: string | null;
+  readonly to: string;
+  readonly recipientName: string;
+  readonly objective: string;
+  readonly context?: string | undefined;
+  readonly constraints?: string | undefined;
+  readonly callerId?: string | undefined;
+}
+
+interface StoredCall extends PhoneCall {
+  readonly recordingUrl?: string | null;
+  readonly callSid?: string | null;
+}
+
+interface LiveCall {
+  call: StoredCall;
+  readonly token: string;
+  readonly brief: PhoneCallBrief;
+  readonly credentials: LamlCredentials;
+  readonly client: LamlClient;
+  readonly publicBaseUrl: string;
+  callSid: string | null;
+  providerStatus: string | null;
+  agent: PhoneVoiceEngine | null;
+  sendMedia: ((frame: string) => void) | null;
+  closeMedia: (() => void) | null;
+  streamSid: string | null;
+  tookOver: boolean;
+  ended: { summary: string; outcome: PhoneCallOutcome } | null;
+  finalized: boolean;
+  timeLimit: ReturnType<typeof setTimeout> | null;
+  readonly recorder: CallRecorder;
+}
+
+const TAILSCALE_CANDIDATES = [
+  "/usr/local/bin/tailscale",
+  "/opt/homebrew/bin/tailscale",
+  "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+  "tailscale",
+];
+
+const runTailscale: RunTailscale = async (args) => {
+  let last: { code: number; stdout: string; stderr: string } = {
+    code: 127,
+    stdout: "",
+    stderr: "tailscale not found",
+  };
+  for (const binary of TAILSCALE_CANDIDATES) {
+    const result = await new Promise<{ code: number; stdout: string; stderr: string } | null>(
+      (resolve) => {
+        NodeChildProcess.execFile(
+          binary,
+          [...args],
+          { timeout: 15_000, maxBuffer: 2 * 1024 * 1024 },
+          (error, stdout, stderr) => {
+            if (error && (error as NodeJS.ErrnoException).code === "ENOENT") return resolve(null);
+            const code = error ? (typeof error.code === "number" ? error.code : 1) : 0;
+            resolve({ code, stdout: String(stdout), stderr: String(stderr) });
+          },
+        );
+      },
+    );
+    if (result) return result;
+    last = { code: 127, stdout: "", stderr: `${binary} not found` };
+  }
+  return last;
+};
+
+const str = (value: unknown, fallback: string) => (typeof value === "string" ? value : fallback);
+
+function settingsFromConfig(config: Record<string, unknown>): PhoneSettings {
+  const callerIds = Array.isArray(config.callerIds)
+    ? (config.callerIds as Array<Record<string, unknown>>)
+        .filter((entry) => typeof entry?.number === "string")
+        .map((entry) => ({
+          number: String(entry.number),
+          ...(typeof entry.label === "string" ? { label: entry.label } : {}),
+        }))
+    : [];
+  const maxMinutes = Number(config.maxMinutes);
+  return {
+    provider: config.provider === "twilio" ? "twilio" : "signalwire",
+    engine: config.engine === "deepgram" ? "deepgram" : "gemini",
+    space: str(config.space, DEFAULT_PHONE_SETTINGS.space),
+    accountId: str(config.accountId, DEFAULT_PHONE_SETTINGS.accountId),
+    fromNumber: str(config.fromNumber, DEFAULT_PHONE_SETTINGS.fromNumber),
+    publicBaseUrl: str(config.publicBaseUrl, DEFAULT_PHONE_SETTINGS.publicBaseUrl),
+    callerName: str(config.callerName, DEFAULT_PHONE_SETTINGS.callerName),
+    callerIds,
+    takeoverNumber: str(config.takeoverNumber, callerIds[0]?.number ?? ""),
+    maxMinutes:
+      Number.isInteger(maxMinutes) && maxMinutes >= 1 && maxMinutes <= 60
+        ? maxMinutes
+        : DEFAULT_PHONE_SETTINGS.maxMinutes,
+    consentAcceptedAt:
+      typeof config.consentAcceptedAt === "string" ? config.consentAcceptedAt : null,
+  };
+}
+
+const publicCall = ({ recordingUrl: _r, callSid: _s, ...call }: StoredCall): PhoneCall => call;
+
+const clock = (iso: string, from: string | null) => {
+  if (!from) return "";
+  const seconds = Math.max(0, Math.round((Date.parse(iso) - Date.parse(from)) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+/** The message the calling thread gets when a call ends. */
+function callResultMessage(call: PhoneCall): string {
+  const outcome = call.outcome ?? "partial";
+  const lines = call.transcript
+    .filter((line) => line.speaker !== "system" || line.text.startsWith("Note:"))
+    .map((line) => {
+      const who =
+        line.speaker === "assistant"
+          ? "Assistant"
+          : line.speaker === "other"
+            ? call.recipientName
+            : "Note";
+      const at = clock(line.at, call.answeredAt);
+      return `${at ? `[${at}] ` : ""}${who}: ${line.text.replace(/^Note: /, "")}`;
+    });
+  const duration = call.answeredAt && call.endedAt ? clock(call.endedAt, call.answeredAt) : null;
+  return [
+    `Phone call to ${call.recipientName} (${call.to}) ended: ${outcome}${duration ? `, ${duration}` : ""}.`,
+    `Call ID: ${call.id}`,
+    "",
+    `Summary: ${call.summary ?? "No summary."}`,
+    call.error ? `Problem: ${call.error}` : "",
+    call.hasRecording ? "A recording is saved with the call in Matter." : "",
+    "",
+    lines.length > 0 ? "Transcript:" : "No one spoke on the call.",
+    ...lines,
+  ]
+    .filter((line, index, all) => line !== "" || (all[index - 1] ?? "") !== "")
+    .join("\n")
+    .slice(0, 30_000);
+}
+
+export class PhoneCallService extends Context.Service<
+  PhoneCallService,
+  {
+    readonly enabled: Effect.Effect<boolean>;
+    readonly getSettings: Effect.Effect<PhoneSettingsResponse>;
+    readonly updateSettings: (
+      patch: PhoneSettingsPatch,
+    ) => Effect.Effect<PhoneSettingsResponse, PhoneError>;
+    readonly setFunnel: (on: boolean) => Effect.Effect<PhoneFunnelStatus, PhoneError>;
+    readonly startVerification: (
+      number: string,
+    ) => Effect.Effect<
+      { readonly verificationId: string; readonly code: string | null },
+      PhoneError
+    >;
+    readonly confirmVerification: (input: {
+      readonly number: string;
+      readonly verificationId: string;
+      readonly code: string;
+    }) => Effect.Effect<PhoneSettingsResponse, PhoneError>;
+    /** Everything a call needs, checked before the user is asked to approve it. */
+    readonly preflight: (
+      input: PlaceCallInput,
+    ) => Effect.Effect<
+      { readonly to: string; readonly callerId: string; readonly callerName: string },
+      PhoneError
+    >;
+    readonly place: (input: PlaceCallInput) => Effect.Effect<PhoneCall, PhoneError>;
+    readonly list: (filter?: {
+      readonly threadId?: string;
+      readonly botId?: string;
+    }) => Effect.Effect<ReadonlyArray<PhoneCall>>;
+    readonly get: (id: string) => Effect.Effect<PhoneCall, PhoneError>;
+    readonly instruct: (id: string, text: string) => Effect.Effect<PhoneCall, PhoneError>;
+    readonly hangup: (id: string) => Effect.Effect<PhoneCall, PhoneError>;
+    readonly takeOver: (id: string) => Effect.Effect<PhoneCall, PhoneError>;
+    readonly recording: (id: string) => Effect.Effect<Response, PhoneError>;
+    readonly events: Stream.Stream<PhoneCallEvent>;
+  }
+>()("t3/matter/phone/PhoneCallService") {}
+
+const make = Effect.gen(function* () {
+  const stateDir = (yield* ServerConfig.ServerConfig).stateDir;
+  const addons = yield* AddonConfigService.AddonConfigService;
+  const tts = yield* VoiceTtsService.VoiceTtsService;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const pubsub = yield* PubSub.unbounded<PhoneCallEvent>();
+  const runFork = Effect.runForkWith(yield* Effect.context<never>());
+  const log = (message: string, data: Record<string, unknown> = {}) =>
+    runFork(Effect.logInfo(`Phone: ${message}`, data));
+
+  const callsPath = NodePath.join(stateDir, CALLS_FILE);
+  const secretsPath = NodePath.join(stateDir, SECRETS_FILE);
+  const recordingsDir = NodePath.join(stateDir, RECORDINGS_DIR);
+  const recordingPath = (id: string) => NodePath.join(recordingsDir, `${id}.wav`);
+  const writeLock = yield* Semaphore.make(1);
+
+  const loadCalls = async (): Promise<StoredCall[]> => {
+    const raw = await NodeFSP.readFile(callsPath, "utf8").catch(() => null);
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw) as { calls?: StoredCall[] };
+      return Array.isArray(parsed.calls) ? parsed.calls : [];
+    } catch {
+      return [];
+    }
+  };
+  const stored: StoredCall[] = yield* Effect.promise(loadCalls);
+  // A call the server lost track of (restart mid-call) is over; say so instead of showing it live.
+  for (let i = 0; i < stored.length; i++) {
+    const call = stored[i]!;
+    if (isPhoneCallLive(call) || call.status === "taken-over")
+      stored[i] = {
+        ...call,
+        status: "failed",
+        endedAt: call.endedAt ?? new Date().toISOString(),
+        error: call.error ?? "Matter restarted during the call.",
+      };
+  }
+  const live = new Map<string, LiveCall>();
+  const byToken = new Map<string, LiveCall>();
+
+  const persist = () =>
+    runFork(
+      writeLock.withPermit(
+        Effect.promise(async () => {
+          await NodeFSP.mkdir(stateDir, { recursive: true });
+          const tmp = `${callsPath}.${process.pid}.tmp`;
+          await NodeFSP.writeFile(tmp, JSON.stringify({ calls: stored.slice(-MAX_STORED_CALLS) }), {
+            mode: 0o600,
+          });
+          await NodeFSP.rename(tmp, callsPath);
+        }).pipe(Effect.ignoreCause),
+      ),
+    );
+
+  type Secrets = { token?: string; geminiApiKey?: string };
+  const readSecrets = async (): Promise<Secrets> => {
+    const raw = await NodeFSP.readFile(secretsPath, "utf8").catch(() => null);
+    if (!raw) return {};
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      const pick = (key: string) =>
+        typeof parsed[key] === "string" && (parsed[key] as string).trim()
+          ? (parsed[key] as string).trim()
+          : undefined;
+      const token = pick("token");
+      const geminiApiKey = pick("geminiApiKey");
+      return { ...(token ? { token } : {}), ...(geminiApiKey ? { geminiApiKey } : {}) };
+    } catch {
+      return {};
+    }
+  };
+  const readToken = async () => (await readSecrets()).token ?? null;
+  const readGeminiKey = async () => (await readSecrets()).geminiApiKey ?? null;
+  const writeSecrets = async (patch: { token?: string; geminiApiKey?: string }) => {
+    const next: Record<string, string> = { ...(await readSecrets()) };
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined) continue;
+      if (value.trim()) next[key] = value.trim();
+      else delete next[key];
+    }
+    await NodeFSP.mkdir(stateDir, { recursive: true });
+    if (Object.keys(next).length === 0) {
+      await NodeFSP.rm(secretsPath, { force: true });
+      return;
+    }
+    await NodeFSP.writeFile(secretsPath, `${JSON.stringify(next)}\n`, { mode: 0o600 });
+    await NodeFSP.chmod(secretsPath, 0o600);
+  };
+  /** The selected engine's key, or null. */
+  const engineKey = (engine: PhoneSettings["engine"]) =>
+    engine === "gemini" ? Effect.promise(readGeminiKey) : tts.resolveDeepgramApiKey();
+
+  const enabled = addons.isEnabled(MATTER_PHONE_ADDON_ID);
+  const requireEnabled = Effect.gen(function* () {
+    if (!(yield* enabled))
+      return yield* fail(
+        "disabled",
+        "The Phone Calls add-on is off. Turn it on in Settings → Add-ons.",
+      );
+  });
+  const loadSettings = addons.getConfig(MATTER_PHONE_ADDON_ID).pipe(
+    Effect.orElseSucceed(() => ({})),
+    Effect.map(settingsFromConfig),
+  );
+
+  const getSettings = Effect.gen(function* () {
+    const settings = yield* loadSettings;
+    const [secrets, deepgram, funnel] = yield* Effect.all(
+      [
+        Effect.promise(readSecrets),
+        tts.resolveDeepgramApiKey(),
+        Effect.promise(() => readFunnelStatus(runTailscale)),
+      ],
+      { concurrency: "unbounded" },
+    );
+    return {
+      settings,
+      tokenConfigured: secrets.token !== undefined,
+      geminiConfigured: secrets.geminiApiKey !== undefined,
+      deepgramConfigured: deepgram !== null,
+      funnel,
+    } satisfies PhoneSettingsResponse;
+  });
+
+  const updateSettings = Effect.fn("PhoneCallService.updateSettings")(function* (
+    patch: PhoneSettingsPatch,
+  ) {
+    const { token, geminiApiKey, acceptConsent, ...rest } = patch;
+    if (token !== undefined || geminiApiKey !== undefined)
+      yield* Effect.promise(() =>
+        writeSecrets({
+          ...(token !== undefined ? { token } : {}),
+          ...(geminiApiKey !== undefined ? { geminiApiKey } : {}),
+        }),
+      );
+    const config: Record<string, unknown> = { ...rest };
+    if (acceptConsent === true) config.consentAcceptedAt = new Date().toISOString();
+    if (acceptConsent === false) config.consentAcceptedAt = null;
+    if (Object.keys(config).length > 0)
+      yield* addons
+        .updateConfig(MATTER_PHONE_ADDON_ID, config)
+        .pipe(
+          Effect.mapError(
+            (error) => new PhoneError({ reason: "invalid_request", message: error.message }),
+          ),
+        );
+    return yield* getSettings;
+  });
+
+  const credentials = Effect.gen(function* () {
+    const settings = yield* loadSettings;
+    const token = yield* Effect.promise(readToken);
+    if (!token || !settings.accountId || (settings.provider === "signalwire" && !settings.space))
+      return yield* fail(
+        "not_configured",
+        "Phone Calls isn't set up: add the provider account and token in Settings → Add-ons → Phone Calls.",
+      );
+    return {
+      settings,
+      credentials: {
+        provider: settings.provider,
+        space: settings.space,
+        accountId: settings.accountId,
+        token,
+      } satisfies LamlCredentials,
+    };
+  });
+
+  const setFunnel = Effect.fn("PhoneCallService.setFunnel")(function* (on: boolean) {
+    const result = yield* Effect.promise(() =>
+      runTailscale(funnelArgs(on, PHONE_LISTENER_DEFAULT_PORT)),
+    );
+    if (result.code !== 0)
+      return yield* fail(
+        "provider",
+        result.stderr.trim().slice(0, 300) || "Tailscale Funnel failed.",
+      );
+    return yield* Effect.promise(() => readFunnelStatus(runTailscale));
+  });
+
+  const providerError = (error: unknown) =>
+    new PhoneError({
+      reason: "provider",
+      message: error instanceof Error ? error.message : "The phone provider refused the request.",
+    });
+
+  const startVerification = Effect.fn("PhoneCallService.startVerification")(function* (
+    number: string,
+  ) {
+    const checked = checkPhoneNumber(number);
+    if (!checked.ok) return yield* fail("blocked", PHONE_BLOCKED_REASON[checked.reason]);
+    const { credentials: creds } = yield* credentials;
+    return yield* Effect.tryPromise({
+      try: () => startCallerIdVerification(creds, checked.e164),
+      catch: providerError,
+    });
+  });
+
+  const confirmVerification = Effect.fn("PhoneCallService.confirmVerification")(function* (input: {
+    readonly number: string;
+    readonly verificationId: string;
+    readonly code: string;
+  }) {
+    const checked = checkPhoneNumber(input.number);
+    if (!checked.ok) return yield* fail("blocked", PHONE_BLOCKED_REASON[checked.reason]);
+    const { settings, credentials: creds } = yield* credentials;
+    const ok = yield* Effect.tryPromise({
+      try: () => confirmCallerIdVerification(creds, input.verificationId, input.code.trim()),
+      catch: providerError,
+    });
+    if (!ok) return yield* fail("provider", "That code didn't match. Start again for a new one.");
+    const callerIds = settings.callerIds.some((entry) => entry.number === checked.e164)
+      ? settings.callerIds
+      : [...settings.callerIds, { number: checked.e164 }];
+    return yield* updateSettings({
+      callerIds,
+      ...(settings.takeoverNumber ? {} : { takeoverNumber: checked.e164 }),
+    });
+  });
+
+  const publish = (entry: LiveCall | StoredCall) => {
+    const call = "token" in entry ? entry.call : entry;
+    const index = stored.findIndex((c) => c.id === call.id);
+    if (index === -1) stored.push(call);
+    else stored[index] = call;
+    runFork(PubSub.publish(pubsub, { type: "call" as const, call: publicCall(call) }));
+  };
+
+  const update = (entry: LiveCall, patch: Partial<StoredCall>) => {
+    entry.call = { ...entry.call, ...patch };
+    publish(entry);
+  };
+
+  const addLine = (entry: LiveCall, speaker: PhoneTranscriptLine["speaker"], text: string) => {
+    const line = { at: new Date().toISOString(), speaker, text: text.slice(0, 2000) };
+    const transcript = [...entry.call.transcript, line].slice(-MAX_TRANSCRIPT_LINES);
+    update(entry, { transcript });
+  };
+
+  const step = (entry: LiveCall, event: CallStep) => {
+    const status = nextCallStatus(entry.call.status, event);
+    if (status === entry.call.status) return;
+    update(entry, {
+      status,
+      ...(status === "in-progress" && entry.call.answeredAt === null
+        ? { answeredAt: new Date().toISOString() }
+        : {}),
+    });
+    if (isTerminalStatus(status)) finalize(entry);
+  };
+
+  let listenerScope: Scope.Closeable | null = null;
+  let listenerStarting: Promise<void> | null = null;
+  let funnelOpenedByUs = false;
+
+  const stopListenerIfIdle = () => {
+    if (live.size > 0 || !listenerScope) return;
+    const scope = listenerScope;
+    listenerScope = null;
+    runFork(Scope.close(scope, Exit.void));
+    if (funnelOpenedByUs) {
+      funnelOpenedByUs = false;
+      void runTailscale(funnelArgs(false, PHONE_LISTENER_DEFAULT_PORT));
+    }
+  };
+
+  const postToThread = (threadId: ThreadId, key: string, text: string) =>
+    runFork(
+      Effect.gen(function* () {
+        const shell = yield* threads.getThreadShell(threadId);
+        if (!shell || shell.deletedAt !== null) return;
+        yield* threads.sendToThread({
+          projectId: shell.projectId,
+          commandId: CommandId.make(`matter-phone:${key}`),
+          threadId: shell.id,
+          messageId: MessageId.make(`matter-phone:${key}`),
+          text,
+          attachments: [],
+          mode: "queue",
+          createdBy: "system",
+          creationSource: "server",
+        });
+      }).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Phone: could not post to the calling thread.", {
+            cause: String(cause),
+          }),
+        ),
+      ),
+    );
+
+  const finalize = (entry: LiveCall) => {
+    if (entry.finalized) return;
+    entry.finalized = true;
+    if (entry.timeLimit) clearTimeout(entry.timeLimit);
+    entry.agent?.close();
+    entry.agent = null;
+    entry.closeMedia?.();
+    live.delete(entry.call.id);
+    byToken.delete(entry.token);
+    const status = isTerminalStatus(entry.call.status) ? entry.call.status : "completed";
+    const outcome =
+      entry.ended?.outcome ??
+      fallbackOutcome({
+        status,
+        providerStatus: entry.providerStatus,
+        answered: entry.call.answeredAt !== null,
+        tookOver: entry.tookOver,
+      });
+    update(entry, {
+      status,
+      outcome: entry.tookOver && !entry.ended ? "taken-over" : outcome,
+      endedAt: entry.call.endedAt ?? new Date().toISOString(),
+      pendingQuestion: null,
+      summary:
+        entry.ended?.summary ??
+        entry.call.summary ??
+        (entry.tookOver
+          ? "You took over the call."
+          : status === "failed" && entry.call.answeredAt === null
+            ? "The call couldn't be connected."
+            : entry.call.answeredAt === null
+              ? "No one answered."
+              : "The call ended before the assistant finished."),
+    });
+    persist();
+    const finish = async () => {
+      if (entry.recorder.seconds >= 1) {
+        const saved = await NodeFSP.mkdir(recordingsDir, { recursive: true, mode: 0o700 })
+          .then(() =>
+            NodeFSP.writeFile(recordingPath(entry.call.id), entry.recorder.wav(), { mode: 0o600 }),
+          )
+          .then(() => true)
+          .catch((error: unknown) => {
+            log("recording not saved", { callId: entry.call.id, error: String(error) });
+            return false;
+          });
+        if (saved) update(entry, { hasRecording: true });
+      }
+      persist();
+      if (entry.call.threadId)
+        postToThread(
+          entry.call.threadId,
+          `result:${entry.call.id}`,
+          callResultMessage(publicCall(entry.call)),
+        );
+      stopListenerIfIdle();
+    };
+    void finish();
+  };
+
+  const bridgeMedia = (entry: LiveCall, sendFrame: (frame: string) => void, close: () => void) => {
+    entry.sendMedia = sendFrame;
+    entry.closeMedia = close;
+    return {
+      onFrame: (raw: string) => {
+        let message: Record<string, unknown>;
+        try {
+          message = JSON.parse(raw) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+        if (message.event === "start") {
+          const start = message.start as Record<string, unknown> | undefined;
+          const streamSid = start?.streamSid ?? message.streamSid ?? message.stream_sid;
+          entry.streamSid = typeof streamSid === "string" ? streamSid : null;
+          log("media stream started", {
+            callId: entry.call.id,
+            engine: entry.call.engine,
+            streamSid: entry.streamSid !== null,
+            keys: Object.keys(message).join(","),
+            startKeys: Object.keys(start ?? {}).join(","),
+          });
+          step(entry, { type: "stream-start" });
+          void startAgent(entry);
+        } else if (message.event === "media") {
+          const media = message.media as Record<string, unknown> | undefined;
+          if (typeof media?.payload === "string" && media.track !== "outbound") {
+            const audio = Buffer.from(media.payload, "base64");
+            entry.recorder.hear(audio);
+            entry.agent?.pushAudio(audio);
+          }
+        } else if (message.event === "stop") {
+          entry.agent?.close();
+          entry.agent = null;
+        }
+      },
+      onClose: () => {
+        entry.sendMedia = null;
+        entry.closeMedia = null;
+        entry.agent?.close();
+        entry.agent = null;
+      },
+    };
+  };
+
+  const startAgent = async (entry: LiveCall) => {
+    if (entry.agent) return;
+    const apiKey = await new Promise<string | null>((resolve) =>
+      runFork(engineKey(entry.call.engine)).addObserver((exit) =>
+        resolve(exit._tag === "Success" ? exit.value : null),
+      ),
+    );
+    if (!apiKey || entry.finalized) {
+      if (!apiKey) update(entry, { error: "The voice engine's key is missing." });
+      void entry.client.hangupCall(entry.callSid ?? "").catch(() => undefined);
+      return;
+    }
+    let dropped = false;
+    const sendAudio = (bytes: Uint8Array) => {
+      const send = entry.sendMedia;
+      if (!send || !entry.streamSid) {
+        if (!dropped) log("audio dropped: no open media stream", { callId: entry.call.id });
+        dropped = true;
+        return;
+      }
+      entry.recorder.say(bytes);
+      for (let i = 0; i < bytes.length; i += 160)
+        send(
+          JSON.stringify({
+            event: "media",
+            streamSid: entry.streamSid,
+            media: { payload: Buffer.from(bytes.subarray(i, i + 160)).toString("base64") },
+          }),
+        );
+    };
+    const Engine = entry.call.engine === "gemini" ? GeminiLiveAgent : DeepgramVoiceAgent;
+    const agent = new Engine({
+      apiKey,
+      brief: entry.brief,
+      hooks: {
+        onLatency: (ms) =>
+          log("turn latency", { callId: entry.call.id, engine: entry.call.engine, ms }),
+        sendAudio,
+        clearAudio: () => {
+          entry.recorder.clear();
+          if (entry.sendMedia && entry.streamSid)
+            entry.sendMedia(JSON.stringify({ event: "clear", streamSid: entry.streamSid }));
+        },
+        onLine: (speaker, text) => addLine(entry, speaker, text),
+        onHold: (on) => step(entry, { type: "hold", on }),
+        onAskUser: (question) => {
+          update(entry, { pendingQuestion: question });
+          addLine(entry, "system", `Asked you: ${question}`);
+          if (entry.call.threadId)
+            postToThread(
+              entry.call.threadId,
+              `ask:${entry.call.id}:${entry.call.transcript.length}`,
+              `The phone call to ${entry.call.recipientName} needs an answer (call ${entry.call.id}): ${question}\n\nAnswer with phone_call_instruct, or use Send instruction on the call card. The assistant is keeping the line open.`,
+            );
+        },
+        onEndCall: (summary, outcome) => {
+          entry.ended = { summary, outcome };
+          update(entry, { summary, outcome });
+          if (entry.callSid)
+            void entry.client
+              .hangupCall(entry.callSid)
+              .catch((error: unknown) => log("hangup failed", { error: String(error) }));
+        },
+        onError: (message) => {
+          addLine(entry, "system", message);
+          update(entry, { error: message });
+          if (entry.callSid && !entry.finalized)
+            void entry.client.hangupCall(entry.callSid).catch(() => undefined);
+        },
+      },
+    });
+    entry.agent = agent;
+    agent.start();
+  };
+
+  const tokenOf = (path: string, prefix: string) => {
+    const token = path.slice(prefix.length).split(/[/?#]/)[0] ?? "";
+    return /^[0-9a-f]{48}$/.test(token) ? token : null;
+  };
+
+  const readForm = Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const text = yield* request.text.pipe(Effect.orElseSucceed(() => ""));
+    return Object.fromEntries(new URLSearchParams(text)) as Record<string, string>;
+  });
+
+  /** The provider's signature, checked when present; the per-call token is required regardless. */
+  const signatureOk = Effect.fn("PhoneCallService.signatureOk")(function* (
+    entry: LiveCall,
+    path: string,
+    params: Record<string, string>,
+  ) {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const signature =
+      request.headers["x-twilio-signature"] ?? request.headers["x-signalwire-signature"];
+    if (!signature) return entry.credentials.provider !== "twilio";
+    const valid = isValidLamlSignature(
+      entry.credentials.token,
+      `${entry.publicBaseUrl}${path}`,
+      params,
+      signature,
+    );
+    // SignalWire signs with a separate signing key Matter doesn't store; its token gate stays.
+    return valid || entry.credentials.provider === "signalwire";
+  });
+
+  const forbidden = HttpServerResponse.text("Not found", { status: 404 });
+
+  const listenerRoutes = Layer.mergeAll(
+    HttpRouter.add(
+      "POST",
+      "/twiml/:token",
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const path = request.url.split("?")[0] ?? "";
+        const token = tokenOf(path, "/twiml/");
+        const entry = token ? byToken.get(token) : undefined;
+        if (!entry) return forbidden;
+        const params = yield* readForm;
+        if (!(yield* signatureOk(entry, path, params))) return forbidden;
+        if (params.CallSid && params.CallSid !== entry.callSid) return forbidden;
+        log("answered, connecting media", { callId: entry.call.id });
+        const mediaUrl = `${entry.publicBaseUrl.replace(/^http/, "ws")}/media/${entry.token}`;
+        return HttpServerResponse.text(streamTwiml(mediaUrl), { contentType: "text/xml" });
+      }),
+    ),
+    HttpRouter.add(
+      "POST",
+      "/status/:token",
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const path = request.url.split("?")[0] ?? "";
+        const token = tokenOf(path, "/status/");
+        const entry = token ? byToken.get(token) : undefined;
+        if (!entry) return HttpServerResponse.empty({ status: 204 });
+        const params = yield* readForm;
+        if (!(yield* signatureOk(entry, path, params))) return forbidden;
+        if (params.CallSid && params.CallSid !== entry.callSid) return forbidden;
+        const status = (params.CallStatus ?? "").toLowerCase();
+        if (status) {
+          log("provider status", { callId: entry.call.id, status });
+          entry.providerStatus = status;
+          step(entry, { type: "provider", status });
+        }
+        return HttpServerResponse.empty({ status: 204 });
+      }),
+    ),
+    HttpRouter.add(
+      "GET",
+      "/media/:token",
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const path = request.url.split("?")[0] ?? "";
+        const token = tokenOf(path, "/media/");
+        const entry = token ? byToken.get(token) : undefined;
+        if (!entry || request.headers.upgrade?.toLowerCase() !== "websocket" || entry.sendMedia)
+          return forbidden;
+        const socket = yield* request.upgrade;
+        const outgoing = yield* Queue.unbounded<string | null>();
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const reader = yield* socket.reader;
+            const write = yield* socket.writer;
+            const bridge = bridgeMedia(
+              entry,
+              (frame) => Queue.offerUnsafe(outgoing, frame),
+              () => Queue.offerUnsafe(outgoing, null),
+            );
+            const pumpOut = Effect.gen(function* () {
+              while (true) {
+                const frame = yield* Queue.take(outgoing);
+                if (frame === null) return;
+                yield* write.write(frame);
+              }
+            });
+            const pumpIn = Effect.gen(function* () {
+              while (true) {
+                const frames = yield* reader.pull;
+                for (const frame of frames) {
+                  if (typeof frame === "string") bridge.onFrame(frame);
+                  else if (frame instanceof Uint8Array)
+                    bridge.onFrame(new TextDecoder().decode(frame));
+                }
+              }
+            });
+            yield* Effect.raceFirst(pumpIn, pumpOut).pipe(
+              Effect.ensuring(Effect.sync(() => bridge.onClose())),
+            );
+            yield* write.write(new Socket.CloseEvent(1000, "call_ended")).pipe(Effect.ignore);
+          }),
+        ).pipe(Effect.ignoreCause);
+        return HttpServerResponse.empty();
+      }),
+    ),
+  );
+
+  const ensureListener = Effect.fn("PhoneCallService.ensureListener")(function* () {
+    if (listenerScope) return;
+    if (listenerStarting) return yield* Effect.promise(() => listenerStarting!);
+    const scope = yield* Scope.make();
+    const start = HttpRouter.serve(listenerRoutes, {
+      disableListenLog: true,
+      disableLogger: true,
+    }).pipe(
+      Layer.provide(
+        NodeHttpServer.layer(NodeHttp.createServer, {
+          host: "127.0.0.1",
+          port: PHONE_LISTENER_DEFAULT_PORT,
+          disablePreemptiveShutdown: true,
+        }),
+      ),
+      Layer.buildWithScope(scope),
+    );
+    // Routes pick up HttpRouter middleware from the building fiber's context. A call placed from
+    // an MCP tool carries the MCP auth middleware, which would wrap the provider's webhooks.
+    const exit = yield* Effect.exit(start).pipe(
+      Effect.updateContext((context: Context.Context<never>) =>
+        Context.makeUnsafe<never>(
+          new Map(
+            [...context.mapUnsafe].filter(
+              ([key]) => !key.startsWith("effect/http/HttpRouter/Middleware"),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (Exit.isFailure(exit)) {
+      yield* Scope.close(scope, Exit.void);
+      return yield* fail(
+        "provider",
+        `Couldn't open the phone listener on 127.0.0.1:${PHONE_LISTENER_DEFAULT_PORT}. Is something else using that port?`,
+      );
+    }
+    listenerScope = scope;
+  });
+
+  const resolvePublicBase = Effect.fn("PhoneCallService.resolvePublicBase")(function* (
+    settings: PhoneSettings,
+  ) {
+    const configured = settings.publicBaseUrl.trim().replace(/\/+$/, "");
+    if (configured) return configured;
+    let funnel = yield* Effect.promise(() => readFunnelStatus(runTailscale));
+    if (!funnel.available || !funnel.url)
+      return yield* fail(
+        "not_configured",
+        funnel.detail ??
+          "Set a public URL or turn on Tailscale Funnel in Settings → Add-ons → Phone Calls.",
+      );
+    if (!funnel.on) {
+      funnel = yield* setFunnel(true);
+      funnelOpenedByUs = true;
+    }
+    return funnel.url!;
+  });
+
+  const preflight = Effect.fn("PhoneCallService.preflight")(function* (input: PlaceCallInput) {
+    yield* requireEnabled;
+    const { settings } = yield* credentials;
+    if (!settings.consentAcceptedAt)
+      return yield* fail(
+        "consent_required",
+        "Accept the phone call terms once in Settings → Add-ons → Phone Calls before the first call.",
+      );
+    const checked = checkPhoneNumber(input.to);
+    if (!checked.ok) return yield* fail("blocked", PHONE_BLOCKED_REASON[checked.reason]);
+    const requested = input.callerId ? checkPhoneNumber(input.callerId) : null;
+    if (requested && !requested.ok)
+      return yield* fail("invalid_request", "That caller ID isn't a valid US number.");
+    const callerId = requested?.ok ? requested.e164 : settings.fromNumber;
+    if (!callerId)
+      return yield* fail(
+        "not_configured",
+        "Set the number calls come from in Settings → Add-ons → Phone Calls.",
+      );
+    const allowed = [settings.fromNumber, ...settings.callerIds.map((entry) => entry.number)];
+    if (!allowed.includes(callerId))
+      return yield* fail(
+        "invalid_request",
+        `Caller ID ${callerId} isn't one of your numbers. Use ${allowed.filter(Boolean).join(" or ")}.`,
+      );
+    if (
+      input.threadId &&
+      [...live.values()].some((entry) => entry.call.threadId === input.threadId)
+    )
+      return yield* fail("busy", "This thread already has a call in progress. Hang it up first.");
+    if (!(yield* engineKey(settings.engine)))
+      return yield* fail(
+        "not_configured",
+        settings.engine === "gemini"
+          ? "Add a Google AI key for Gemini Live in Settings → Add-ons → Phone Calls."
+          : "Add a Deepgram key in Settings → Voice to place calls.",
+      );
+    return { to: checked.e164, callerId, callerName: settings.callerName.trim() || "the user" };
+  });
+
+  const place = Effect.fn("PhoneCallService.place")(function* (input: PlaceCallInput) {
+    const { to, callerId, callerName } = yield* preflight(input);
+    const { settings, credentials: creds } = yield* credentials;
+    const publicBaseUrl = yield* resolvePublicBase(settings);
+    yield* ensureListener();
+    const client = makeLamlClient(creds);
+    const now = new Date().toISOString();
+    const entry: LiveCall = {
+      call: {
+        id: NodeCrypto.randomUUID(),
+        threadId: input.threadId,
+        botId: input.botId,
+        to,
+        recipientName: input.recipientName,
+        objective: input.objective,
+        callerId,
+        engine: settings.engine,
+        status: "dialing",
+        createdAt: now,
+        answeredAt: null,
+        endedAt: null,
+        transcript: [],
+        pendingQuestion: null,
+        summary: null,
+        outcome: null,
+        hasRecording: false,
+        error: null,
+        recordingUrl: null,
+        callSid: null,
+      },
+      token: NodeCrypto.randomBytes(24).toString("hex"),
+      brief: {
+        callerName,
+        recipientName: input.recipientName,
+        to,
+        objective: input.objective,
+        context: input.context,
+        constraints: input.constraints,
+      },
+      credentials: creds,
+      client,
+      publicBaseUrl,
+      callSid: null,
+      providerStatus: null,
+      agent: null,
+      sendMedia: null,
+      closeMedia: null,
+      streamSid: null,
+      tookOver: false,
+      ended: null,
+      finalized: false,
+      timeLimit: null,
+      recorder: new CallRecorder(settings.maxMinutes * 60 + 30),
+    };
+    live.set(entry.call.id, entry);
+    byToken.set(entry.token, entry);
+    publish(entry);
+    const created = yield* Effect.tryPromise({
+      try: () =>
+        client.createCall({
+          to,
+          from: callerId,
+          url: `${publicBaseUrl}/twiml/${entry.token}`,
+          statusCallback: `${publicBaseUrl}/status/${entry.token}`,
+          timeLimitSeconds: settings.maxMinutes * 60,
+          // Matter records from the media stream itself (see CallRecorder).
+          record: false,
+        }),
+      catch: providerError,
+    }).pipe(
+      Effect.tapError((error) =>
+        Effect.sync(() => {
+          update(entry, { error: error.message });
+          step(entry, { type: "error" });
+        }),
+      ),
+    );
+    entry.callSid = created.sid;
+    update(entry, { callSid: created.sid });
+    entry.timeLimit = setTimeout(
+      () => {
+        addLine(entry, "system", `Hung up at the ${settings.maxMinutes}-minute limit.`);
+        void client.hangupCall(created.sid).catch(() => undefined);
+      },
+      (settings.maxMinutes * 60 + 15) * 1000,
+    );
+    log("call placed", { callId: entry.call.id });
+    persist();
+    return publicCall(entry.call);
+  });
+
+  const find = (id: string) =>
+    Effect.suspend(() => {
+      const entry = live.get(id);
+      if (entry) return Effect.succeed(publicCall(entry.call));
+      const call = stored.find((c) => c.id === id);
+      return call ? Effect.succeed(publicCall(call)) : fail("not_found", "No call with that ID.");
+    });
+
+  const requireLive = (id: string) =>
+    Effect.suspend(() => {
+      const entry = live.get(id);
+      if (entry && !entry.finalized) return Effect.succeed(entry);
+      return stored.some((c) => c.id === id)
+        ? fail("not_live", "That call has already ended.")
+        : fail("not_found", "No call with that ID.");
+    });
+
+  const instruct = Effect.fn("PhoneCallService.instruct")(function* (id: string, text: string) {
+    const entry = yield* requireLive(id);
+    if (!entry.agent || !entry.agent.instruct(text))
+      return yield* fail("not_live", "The assistant isn't on the line yet.");
+    addLine(entry, "system", `You: ${text}`);
+    if (entry.call.pendingQuestion) update(entry, { pendingQuestion: null });
+    return publicCall(entry.call);
+  });
+
+  const hangup = Effect.fn("PhoneCallService.hangup")(function* (id: string) {
+    const entry = yield* requireLive(id);
+    addLine(entry, "system", "You hung up.");
+    entry.ended = entry.ended ?? {
+      summary: entry.call.summary ?? "You hung up the call.",
+      outcome: entry.call.answeredAt ? "partial" : "canceled",
+    };
+    if (entry.callSid)
+      yield* Effect.tryPromise({
+        try: () => entry.client.hangupCall(entry.callSid!),
+        catch: providerError,
+      });
+    step(entry, { type: "hangup" });
+    return publicCall(entry.call);
+  });
+
+  const takeOver = Effect.fn("PhoneCallService.takeOver")(function* (id: string) {
+    const entry = yield* requireLive(id);
+    const settings = yield* loadSettings;
+    const target = settings.takeoverNumber || settings.callerIds[0]?.number;
+    if (!target)
+      return yield* fail(
+        "not_configured",
+        "Verify your own number in Settings → Add-ons → Phone Calls to take over calls.",
+      );
+    if (!entry.callSid || entry.call.answeredAt === null)
+      return yield* fail("not_live", "The call hasn't been answered yet.");
+    yield* Effect.tryPromise({
+      try: () =>
+        entry.client.redirectCall(
+          entry.callSid!,
+          dialTwiml(target, settings.fromNumber || entry.call.callerId),
+        ),
+      catch: providerError,
+    });
+    entry.tookOver = true;
+    entry.agent?.close();
+    entry.agent = null;
+    addLine(entry, "system", `Transferred to you at ${target}.`);
+    step(entry, { type: "take-over" });
+    update(entry, { pendingQuestion: null });
+    return publicCall(entry.call);
+  });
+
+  const recording = Effect.fn("PhoneCallService.recording")(function* (id: string) {
+    const call = stored.find((c) => c.id === id);
+    const file = call?.hasRecording
+      ? yield* Effect.promise(() => NodeFSP.readFile(recordingPath(id)).catch(() => null))
+      : null;
+    if (!file) return yield* fail("not_found", "No recording for that call.");
+    return new Response(file, { headers: { "content-type": "audio/wav" } });
+  });
+
+  const list = (filter?: { readonly threadId?: string; readonly botId?: string }) =>
+    Effect.sync(() =>
+      stored
+        .filter(
+          (call) =>
+            (filter?.threadId === undefined || call.threadId === filter.threadId) &&
+            (filter?.botId === undefined || call.botId === filter.botId),
+        )
+        .map(publicCall)
+        .reverse(),
+    );
+
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      for (const entry of live.values()) {
+        entry.agent?.close();
+        if (entry.callSid) void entry.client.hangupCall(entry.callSid).catch(() => undefined);
+      }
+      if (funnelOpenedByUs) void runTailscale(funnelArgs(false, PHONE_LISTENER_DEFAULT_PORT));
+    }),
+  );
+
+  return PhoneCallService.of({
+    enabled,
+    getSettings,
+    updateSettings,
+    setFunnel,
+    startVerification,
+    confirmVerification,
+    preflight,
+    place,
+    list,
+    get: find,
+    instruct,
+    hangup,
+    takeOver,
+    recording,
+    events: Stream.fromPubSub(pubsub),
+  });
+});
+
+const layer = Layer.effect(PhoneCallService, make);
+
+/** One instance for the /api/mattr/phone routes and the MCP tools, by layer memoization. */
+export const layerLive = layer.pipe(
+  Layer.provide(Layer.mergeAll(AddonConfigService.layer, VoiceTtsService.layer)),
+);
