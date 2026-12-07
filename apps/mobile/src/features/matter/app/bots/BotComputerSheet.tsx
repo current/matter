@@ -42,10 +42,11 @@ export function BotComputerSheet() {
           state.controller === "you",
           gt`Keyboard`,
           gt`Return`,
+          { fit: gt`Fit`, actual: gt`Actual size`, pan: gt`Pan` },
         ),
       };
     },
-    Boolean(bot?.enabled && bot.grants.browser),
+    true,
     host + path + revision,
   );
   const reconnect = () => {
@@ -91,35 +92,31 @@ export function BotComputerSheet() {
       <MSection>
         {state && (
           <MRow
-            title={state.controller === "bot" ? gt`Take control` : gt`Give back`}
-            action
+            title={
+              state.controller === "another-device"
+                ? gt`Watching`
+                : state.controller === "bot"
+                  ? gt`Take control`
+                  : gt`Give back`
+            }
+            action={state.controller !== "another-device"}
             accessory="none"
-            disabled={pending || state.controller === "another-device"}
-            onPress={() => void change({ take: state?.controller === "bot" })}
+            disabled={pending}
+            {...(state.controller !== "another-device"
+              ? { onPress: () => void change({ take: state.controller === "bot" }) }
+              : {})}
             subtitle={
-              state.site
-                ? gt`Sign in needed on ${{ site: state.site }}`
-                : state.controller === "you"
-                  ? gt`You’re in control`
-                  : state.controller === "another-device"
-                    ? gt`Another device is in control`
-                    : gt`${{ name: bot?.name ?? "" }} is in control`
+              state.controller === "you"
+                ? gt`You’re in control`
+                : state.controller === "another-device"
+                  ? gt`Another device is in control`
+                  : gt`${{ name: bot?.name ?? state.botName ?? gt`Bot` }} is in control`
             }
           />
         )}
-        {state && (state.peers.length > 0 || state.egress) ? (
-          <TaskMenuRow
-            title={gt`Route via`}
-            icon={{ name: "network", tile: MatterColors.secondaryLabel }}
-            disabled={pending || state.controller === "another-device"}
-            choices={[
-              { value: "", label: gt`Bot host` },
-              ...state.peers.map((p) => ({ value: p.environmentId, label: p.label })),
-            ]}
-            selected={state.egress ?? ""}
-            onSelect={(value) => void change({ egress: value || null })}
-          />
-        ) : null}
+        {state?.site && (
+          <MRow title={gt`Sign in needed on ${{ site: state.site }}`} accessory="none" />
+        )}
         {lost || view.error || error ? (
           <MRow
             action
@@ -146,6 +143,21 @@ export function BotComputerSheet() {
         />
       ) : !view.error && !lost ? (
         <ActivityIndicator />
+      ) : null}
+      {state && (state.peers.length > 0 || state.egress) ? (
+        <MSection>
+          <TaskMenuRow
+            title={gt`Route via`}
+            icon={{ name: "network", tile: MatterColors.secondaryLabel }}
+            disabled={pending || state.controller === "another-device"}
+            choices={[
+              { value: "", label: gt`Bot host` },
+              ...state.peers.map((p) => ({ value: p.environmentId, label: p.label })),
+            ]}
+            selected={state.egress ?? ""}
+            onSelect={(value) => void change({ egress: value || null })}
+          />
+        </MSection>
       ) : null}
     </View>
   );
