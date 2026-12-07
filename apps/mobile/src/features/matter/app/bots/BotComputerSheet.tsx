@@ -5,7 +5,7 @@ import {
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useState } from "react";
-import { ActivityIndicator, AppState, Pressable, View } from "react-native";
+import { ActivityIndicator, AppState, Keyboard, Dimensions, Pressable, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { matterBotsRequest, botComputerOrigin, useMachineBot } from "../api/matterBots";
 import { useMatterRoute, type MatterRootParamList } from "../navigation/matterRoutes";
@@ -22,6 +22,19 @@ export function BotComputerSheet() {
   const { params } = useMatterRoute<MatterRootParamList, "BotComputer">();
   const host = EnvironmentId.make(params.environmentId);
   const bot = useMachineBot(host, params.botId)?.bot;
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep the streamed desktop and its controls above the iOS keyboard in a sheet.
+  useEffect(() => {
+    const change = Keyboard.addListener("keyboardWillChangeFrame", (event) => {
+      Keyboard.scheduleLayoutAnimation(event);
+      setKeyboardInset(Math.max(0, Dimensions.get("screen").height - event.endCoordinates.screenY));
+    });
+    const hide = Keyboard.addListener("keyboardWillHide", () => setKeyboardInset(0));
+    return () => {
+      change.remove();
+      hide.remove();
+    };
+  }, []);
   const path = "/api/mattr/native-bots/" + encodeURIComponent(params.botId) + "/computer";
   const [pending, setPending] = useState(false);
   const [lost, setLost] = useState(false);
@@ -86,53 +99,71 @@ export function BotComputerSheet() {
     setPending(false);
   };
   return (
-    <View style={{ flex: 1, backgroundColor: MatterColors.groupedBackground }}>
-      <View style={{ paddingTop: 22, paddingBottom: 12, alignItems: "center" }}>
-        <MText variant="headline" accessibilityRole="header">{gt`Computer`}</MText>
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: MatterColors.groupedBackground,
+        paddingBottom: keyboardInset,
+      }}
+    >
+      {keyboardInset > 0 && state?.controller === "you" && (
+        <MText
+          variant="footnote"
+          color="secondaryLabel"
+          align="center"
+          style={{ paddingTop: 14, paddingBottom: 4 }}
+        >
+          {gt`You’re in control`}
+        </MText>
+      )}
+      <View style={keyboardInset > 0 ? { display: "none" } : undefined}>
+        <View style={{ paddingTop: 22, paddingBottom: 12, alignItems: "center" }}>
+          <MText variant="headline" accessibilityRole="header">{gt`Computer`}</MText>
+        </View>
+        <MSection>
+          {state && (
+            <MRow
+              title={
+                state.controller === "you"
+                  ? gt`You’re in control`
+                  : state.controller === "another-device"
+                    ? gt`Another device is in control`
+                    : gt`${{ name: bot?.name ?? state.botName ?? gt`Bot` }} is in control`
+              }
+              {...(state.site ? { subtitle: gt`Sign in needed on ${{ site: state.site }}` } : {})}
+              accessory={
+                state.controller === "another-device" ? (
+                  <MText variant="subheadline" color="secondaryLabel">{gt`Watching`}</MText>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={pending}
+                    style={({ pressed }) => ({
+                      minHeight: 44,
+                      justifyContent: "center",
+                      paddingHorizontal: 6,
+                      opacity: pressed || pending ? 0.5 : 1,
+                    })}
+                    onPress={() => void change({ take: state.controller === "bot" })}
+                  >
+                    <MText variant="subheadline" weight="600" style={{ color: tint }}>
+                      {state.controller === "bot" ? gt`Take control` : gt`Give back`}
+                    </MText>
+                  </Pressable>
+                )
+              }
+            />
+          )}
+          {lost || view.error || error ? (
+            <MRow
+              action
+              title={gt`Reconnect`}
+              subtitle={error ? describeBotError(error, gt) : gt`Computer disconnected`}
+              onPress={reconnect}
+            />
+          ) : null}
+        </MSection>
       </View>
-      <MSection>
-        {state && (
-          <MRow
-            title={
-              state.controller === "you"
-                ? gt`You’re in control`
-                : state.controller === "another-device"
-                  ? gt`Another device is in control`
-                  : gt`${{ name: bot?.name ?? state.botName ?? gt`Bot` }} is in control`
-            }
-            {...(state.site ? { subtitle: gt`Sign in needed on ${{ site: state.site }}` } : {})}
-            accessory={
-              state.controller === "another-device" ? (
-                <MText variant="subheadline" color="secondaryLabel">{gt`Watching`}</MText>
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={pending}
-                  style={({ pressed }) => ({
-                    minHeight: 44,
-                    justifyContent: "center",
-                    paddingHorizontal: 6,
-                    opacity: pressed || pending ? 0.5 : 1,
-                  })}
-                  onPress={() => void change({ take: state.controller === "bot" })}
-                >
-                  <MText variant="subheadline" weight="600" style={{ color: tint }}>
-                    {state.controller === "bot" ? gt`Take control` : gt`Give back`}
-                  </MText>
-                </Pressable>
-              )
-            }
-          />
-        )}
-        {lost || view.error || error ? (
-          <MRow
-            action
-            title={gt`Reconnect`}
-            subtitle={error ? describeBotError(error, gt) : gt`Computer disconnected`}
-            onPress={reconnect}
-          />
-        ) : null}
-      </MSection>
       {view.value && !lost ? (
         <WebView
           key={view.value.url}
@@ -151,7 +182,7 @@ export function BotComputerSheet() {
       ) : !view.error && !lost ? (
         <ActivityIndicator />
       ) : null}
-      {state && (state.peers.length > 0 || state.egress) ? (
+      {keyboardInset === 0 && state && (state.peers.length > 0 || state.egress) ? (
         <MSection>
           <TaskMenuRow
             title={gt`Route via`}

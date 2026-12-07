@@ -61,6 +61,14 @@ if (mobile) {
   }
   const canvas=scroll.querySelector("canvas");
   new ResizeObserver(center).observe(canvas);
+  let tappedY=null;
+  canvas.addEventListener("pointerdown",event=>{
+    if(enlarged && !moving) tappedY=event.clientY-canvas.getBoundingClientRect().top;
+  },true);
+  new ResizeObserver(()=>{
+    if(enlarged && tappedY!==null && !document.getElementById("typing").hidden)
+      scroll.scrollTop=tappedY-scroll.clientHeight/2;
+  }).observe(surface);
   cover.onpointerdown=event=>{
     cover.setPointerCapture(event.pointerId);
     origin=[event.clientX,event.clientY,scroll.scrollLeft,scroll.scrollTop];
@@ -78,7 +86,7 @@ if (mobile) {
     actual.setAttribute("aria-pressed",String(full));
     pan.setAttribute("aria-pressed",String(moving));
     pan.disabled=!full;
-    if(recenter) requestAnimationFrame(center);
+    if(recenter){tappedY=null;requestAnimationFrame(center)}
   }
   fit.onclick=()=>viewport(false,false);
   actual.onclick=()=>viewport(true,screen.viewOnly,true);
