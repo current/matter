@@ -9,6 +9,7 @@ import {
   botTalkBaseline,
   botTalkProgress,
   botTalkReply,
+  type BotTalkRuns,
   followBotTalkReply,
   matterBotTalkVoice,
 } from "./matterBotTalkReply";
@@ -38,6 +39,26 @@ function shell(input: {
     hasPendingUserInput: false,
   } as unknown as Shell;
 }
+
+/** The chat's own run records once it has caught up with the shell: every run it names, ended. */
+function caughtUp(items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>, of: Shell): BotTalkRuns {
+  const latest = of?.latestRun ?? null;
+  const active = of?.runtime?.activeRunId ?? null;
+  const named = items.flatMap((entry) => {
+    const runId = (entry.item as { runId?: string | null }).runId;
+    return runId ? [runId] : [];
+  });
+  return [...new Set([...named, ...(latest ? [latest.runId as string] : [])])].map((id) => ({
+    id,
+    status: id === active ? "running" : id === latest?.runId ? latest.status : "completed",
+  }));
+}
+const reply = (
+  items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  of: Shell,
+  baseline: Parameters<typeof botTalkReply>[2],
+  runs: BotTalkRuns | null = caughtUp(items, of),
+) => botTalkReply(items, of, baseline, runs);
 
 describe("botChatActivity", () => {
   it("follows the bot's chat while it works or waits on you", () => {
@@ -70,7 +91,7 @@ describe("botTalkReply with run ids", () => {
 
   it("waits while its own run is queued behind another", () => {
     const busy = shell({ runId: "run-1", active: true });
-    expect(botTalkReply([sent, answer(3, "older run", { runId: "run-1" })], busy, baseline)).toBe(
+    expect(reply([sent, answer(3, "older run", { runId: "run-1" })], busy, baseline)).toBe(
       undefined,
     );
   });
@@ -83,16 +104,14 @@ describe("botTalkReply with run ids", () => {
       item(4, { type: "user_message", text: "routine", runId: "run-3" }),
       answer(5, "Routine report", { runId: "run-3" }),
     ];
-    expect(botTalkReply(items, routine, baseline)).toBe("All green.");
+    expect(reply(items, routine, baseline)).toBe("All green.");
   });
 
   it("waits while its own run is the active one", () => {
     expect(
-      botTalkReply([sent, own(3, "Looking")], shell({ runId: "run-2", active: true }), baseline),
+      reply([sent, own(3, "Looking")], shell({ runId: "run-2", active: true }), baseline),
     ).toBeUndefined();
-    expect(botTalkReply([sent, own(3, "Done.")], shell({ runId: "run-2" }), baseline)).toBe(
-      "Done.",
-    );
+    expect(reply([sent, own(3, "Done.")], shell({ runId: "run-2" }), baseline)).toBe("Done.");
   });
 });
 
@@ -104,22 +123,22 @@ describe("botTalkReply with the sent message's id", () => {
   const talk = item(4, { type: "user_message", messageId: "msg-talk", runId: "run-3" });
 
   it("waits for its own message instead of following the one that landed first", () => {
-    expect(botTalkReply([other, otherAnswer], shell({ runId: "run-2" }), baseline)).toBeUndefined();
+    expect(reply([other, otherAnswer], shell({ runId: "run-2" }), baseline)).toBeUndefined();
     expect(
-      botTalkReply([other, otherAnswer, talk], shell({ runId: "run-3", active: true }), baseline),
+      reply([other, otherAnswer, talk], shell({ runId: "run-3", active: true }), baseline),
     ).toBeUndefined();
   });
 
   it("speaks the answer to its own message, not the other one's", () => {
     const items = [other, otherAnswer, talk, answer(5, "Answer to Talk.", { runId: "run-3" })];
-    expect(botTalkReply(items, shell({ runId: "run-3" }), baseline)).toBe("Answer to Talk.");
+    expect(reply(items, shell({ runId: "run-3" }), baseline)).toBe("Answer to Talk.");
   });
 
   it("finds its message even when the chat had already moved past the snapshot", () => {
     // The message's position is at the snapshot's: only its id tells it apart.
     const early = item(1, { type: "user_message", messageId: "msg-talk", runId: "run-3" });
     const items = [early, answer(2, "Answer to Talk.", { runId: "run-3" })];
-    expect(botTalkReply(items, shell({ runId: "run-3" }), baseline)).toBe("Answer to Talk.");
+    expect(reply(items, shell({ runId: "run-3" }), baseline)).toBe("Answer to Talk.");
   });
 });
 
@@ -140,9 +159,9 @@ describe("botTalkReply", () => {
   it("waits while the bot's run is going or has not started", () => {
     const items = [...before, said(2, "how is it going")];
     // The run from before is still the latest one: the message has not started a run yet.
-    expect(botTalkReply(items, shell({ runId: "run-1" }), baseline)).toBeUndefined();
+    expect(reply(items, shell({ runId: "run-1" }), baseline)).toBeUndefined();
     expect(
-      botTalkReply([...items, answer(3, "Looking")], shell({ active: true }), baseline),
+      reply([...items, answer(3, "Looking")], shell({ active: true }), baseline),
     ).toBeUndefined();
   });
 
@@ -154,55 +173,69 @@ describe("botTalkReply", () => {
       answer(4, "All green.", { phase: "final_answer" }),
       answer(5, "Background note", { delivery: "async" }),
     ];
-    expect(botTalkReply(items, shell({}), baseline)).toBe("All green.");
+    expect(reply(items, shell({}), baseline)).toBe("All green.");
   });
 
-  it("waits for a reply still streaming", () => {
+  it("has no answer yet while a reply is still streaming", () => {
     const items = [...before, said(2, "hi"), answer(3, "Hel", { streaming: true })];
-    expect(botTalkReply(items, shell({}), baseline)).toBeUndefined();
+    expect(reply(items, shell({}), baseline)).toBeNull();
+  });
+
+  it("doesn't take unmarked words for the answer before the chat holds the whole run", () => {
+    // The shell says the run ended; the chat is behind, and work may still follow these words.
+    const items = [...before, said(2, "how is it going"), answer(3, "Let me check.")];
+    expect(reply(items, shell({}), baseline, [{ id: "run-2", status: "running" }])).toBeNull();
+    expect(reply(items, shell({}), baseline, [])).toBeNull();
+    expect(reply(items, shell({}), baseline, null)).toBeNull();
+    expect(reply(items, shell({}), baseline, [{ id: "run-2", status: "completed" }])).toBe(
+      "Let me check.",
+    );
+    // Words marked final by their model are the answer wherever the chat stands.
+    const marked = [...items.slice(0, 3), answer(3, "All green.", { phase: "final_answer" })];
+    expect(reply(marked, shell({}), baseline, [])).toBe("All green.");
   });
 
   it("says nothing for a run with no text", () => {
-    expect(botTalkReply([...before, said(2, "hi")], shell({}), baseline)).toBeNull();
+    expect(reply([...before, said(2, "hi")], shell({}), baseline)).toBeNull();
   });
 
   it("never takes a progress note for the answer", () => {
     const asked = [...before, said(2, "how is it going")];
     // Marked as commentary by its model.
     const commentary = [...asked, answer(3, "Let me look.", { phase: "commentary" })];
-    expect(botTalkReply(commentary, shell({}), baseline)).toBeNull();
+    expect(reply(commentary, shell({}), baseline)).toBeNull();
     // Unmarked, but the run went on working after it.
     const worked = [...asked, answer(3, "Let me look."), item(4, { type: "command_execution" })];
-    expect(botTalkReply(worked, shell({}), baseline)).toBeNull();
+    expect(reply(worked, shell({}), baseline)).toBeNull();
     // The last words of a run that failed or was interrupted.
     const cut = [...asked, answer(3, "I'll deploy it now.")];
-    expect(botTalkReply(cut, shell({ status: "failed" }), baseline)).toBeNull();
-    expect(botTalkReply(cut, shell({ status: "interrupted" }), baseline)).toBeNull();
+    expect(reply(cut, shell({ status: "failed" }), baseline)).toBeNull();
+    expect(reply(cut, shell({ status: "interrupted" }), baseline)).toBeNull();
     // What follows an answer without being work leaves it the answer.
     const closed = [...asked, answer(3, "All green."), item(4, { type: "checkpoint" })];
-    expect(botTalkReply(closed, shell({}), baseline)).toBe("All green.");
+    expect(reply(closed, shell({}), baseline)).toBe("All green.");
   });
 
   it("keeps waiting across an approval, then speaks the run's answer", () => {
     const items = [...before, said(2, "deploy it")];
     const waiting = shell({ active: true, approvals: true });
-    expect(botTalkReply(items, waiting, baseline)).toBeUndefined();
+    expect(reply(items, waiting, baseline)).toBeUndefined();
     expect(botTalkProgress(waiting)).toBe("approval");
     const resumed = shell({ active: true });
     expect(botTalkProgress(resumed)).toBe("working");
-    expect(botTalkReply([...items, answer(3, "Deployed.")], shell({}), baseline)).toBe("Deployed.");
+    expect(reply([...items, answer(3, "Deployed.")], shell({}), baseline)).toBe("Deployed.");
   });
 
   it("follows a message that steered a running turn", () => {
     const busy = botTalkBaseline(before, shell({ runId: "run-1", active: true }));
     const items = [...before, said(2, "also check lint"), answer(3, "Lint is clean too.")];
-    expect(botTalkReply(items, shell({ runId: "run-1", active: true }), busy)).toBeUndefined();
-    expect(botTalkReply(items, shell({ runId: "run-1" }), busy)).toBe("Lint is clean too.");
+    expect(reply(items, shell({ runId: "run-1", active: true }), busy)).toBeUndefined();
+    expect(reply(items, shell({ runId: "run-1" }), busy)).toBe("Lint is clean too.");
   });
 
   it("waits for a message queued behind a run that just ended", () => {
     const busy = botTalkBaseline(before, shell({ runId: "run-1", active: true }));
-    expect(botTalkReply(before, shell({ runId: "run-1" }), busy)).toBeUndefined();
+    expect(reply(before, shell({ runId: "run-1" }), busy)).toBeUndefined();
   });
 });
 
@@ -216,15 +249,19 @@ describe("followBotTalkReply", () => {
   /** A bot's chat the test moves along by hand. */
   function chat(items: OrchestrationV2ProjectedTurnItem[], initial: Shell) {
     const listeners = new Set<() => void>();
-    let now = { items, shell: initial };
+    let now = { items, shell: initial, runs: caughtUp(items, initial) };
     return {
       read: () => now,
       subscribe: (listener: () => void) => {
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
-      set: (next: OrchestrationV2ProjectedTurnItem[], nextShell: Shell = now.shell) => {
-        now = { items: next, shell: nextShell };
+      set: (
+        next: OrchestrationV2ProjectedTurnItem[],
+        nextShell: Shell = now.shell,
+        runs: BotTalkRuns = caughtUp(next, nextShell),
+      ) => {
+        now = { items: next, shell: nextShell, runs };
         for (const listener of listeners) listener();
       },
       listeners,
@@ -278,12 +315,39 @@ describe("followBotTalkReply", () => {
     expect(wait.outcome()).toEqual({ kind: "reply", text: "All green." });
   });
 
-  it("waits out a reply that is still streaming in after the run ended", async () => {
-    const source = chat([sent, own(3, "All gr", { streaming: true })], shell({}));
+  it("waits out a reply still streaming in after the run ended, however long it streams", async () => {
+    const source = chat([sent, own(3, "All", { streaming: true })], shell({}));
     const wait = follow(source);
-    await vi.advanceTimersByTimeAsync(BOT_TALK_LATE_ANSWER_MS * 2);
+    expect(wait.progress).toEqual(["answer"]);
+    // Each new piece puts the bound off, so a long answer is never cut short.
+    for (const text of ["All gr", "All gre", "All gree"]) {
+      await vi.advanceTimersByTimeAsync(BOT_TALK_LATE_ANSWER_MS - 1000);
+      source.set([sent, own(3, text, { streaming: true })]);
+    }
     expect(wait.outcome()).toBeUndefined();
     source.set([sent, own(3, "All green.")]);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(wait.outcome()).toEqual({ kind: "reply", text: "All green." });
+  });
+
+  it("stops waiting on a reply whose stream stalled after the run ended", async () => {
+    const source = chat([sent, own(3, "All gr", { streaming: true })], shell({}));
+    const wait = follow(source);
+    await vi.advanceTimersByTimeAsync(BOT_TALK_LATE_ANSWER_MS);
+    expect(wait.outcome()).toEqual({ kind: "missing", stopped: false });
+  });
+
+  it("doesn't read a progress note while the chat is behind the run's end", async () => {
+    // The run is reported ended while the chat still shows only its first unmarked words.
+    const behind = [{ id: "run-2", status: "running" }];
+    const source = chat([sent], shell({ active: true }));
+    const wait = follow(source);
+    source.set([sent, own(3, "Let me check.")], shell({}), behind);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(wait.outcome()).toBeUndefined();
+    expect(wait.progress).toEqual(["working", "answer"]);
+    // The rest of the run lands: the note was a note, and the answer is the last words.
+    source.set([sent, own(3, "Let me check."), work(4), own(5, "All green.")], shell({}));
     await vi.advanceTimersByTimeAsync(600);
     expect(wait.outcome()).toEqual({ kind: "reply", text: "All green." });
   });

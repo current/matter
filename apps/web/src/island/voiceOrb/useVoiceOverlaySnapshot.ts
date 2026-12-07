@@ -273,7 +273,8 @@ export function useVoiceException(
 
 export function useRunVoiceExceptionAction(view: VoiceSessionView) {
   const navigate = useNavigate();
-  return (id: VoiceExceptionActionId) => {
+  // `orb` is where the action was clicked: Show looks for the card in that orb's own chat.
+  return (id: VoiceExceptionActionId, orb: Element | null = null) => {
     switch (id) {
       case "retry":
         retryVoiceSession();
@@ -291,7 +292,7 @@ export function useRunVoiceExceptionAction(view: VoiceSessionView) {
         void navigate({ to: "/settings/voice" });
         return;
       case "show-request":
-        showPendingRequestCard();
+        showPendingRequestCard(orb);
         return;
       case "review-approval": {
         const approval = view.approval;
