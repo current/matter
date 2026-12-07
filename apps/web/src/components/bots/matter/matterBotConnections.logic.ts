@@ -19,13 +19,17 @@ export type ConnectionAccess =
   | { readonly kind: "missing" | "disabled" }
   /** A whole-server provider can't sign in from a chat, whatever tools were listed before. */
   | { readonly kind: "signIn" }
-  /** Granted, but its tools could not be listed. */
-  | { readonly kind: "unlisted" }
+  /**
+   * Granted, but its tools could not be listed. `listSignIn`: listing them needs a sign-in,
+   * which is not the bot's access: its chat can still sign in.
+   */
+  | { readonly kind: "unlisted"; readonly listSignIn: boolean }
   /** A whole-server provider leaves it out while any tool is Off. */
   | { readonly kind: "blocked"; readonly by: ReadonlyArray<MatterBotConnectionTool> }
   /** A whole-server provider gets every tool. */
   | { readonly kind: "whole" }
-  | { readonly kind: "rules" };
+  /** `listSignIn`: the rules are from an earlier list, and listing again needs a sign-in. */
+  | { readonly kind: "rules"; readonly listSignIn: boolean };
 
 export function connectionAccess(
   connection: MatterBotConnection,
@@ -34,9 +38,11 @@ export function connectionAccess(
 ): ConnectionAccess {
   if (server === undefined) return { kind: "missing" };
   if (!server.enabled) return { kind: "disabled" };
-  if (!perTool && connection.listErrorKind === "sign_in") return { kind: "signIn" };
-  if (connection.listError !== null && connection.tools.length === 0) return { kind: "unlisted" };
-  if (perTool) return { kind: "rules" };
+  const listSignIn = connection.listErrorKind === "sign_in";
+  if (!perTool && listSignIn) return { kind: "signIn" };
+  if (connection.listError !== null && connection.tools.length === 0)
+    return { kind: "unlisted", listSignIn };
+  if (perTool) return { kind: "rules", listSignIn };
   const by = connection.tools.filter((tool) => tool.mode === "off");
   return by.length > 0 ? { kind: "blocked", by } : { kind: "whole" };
 }
@@ -69,7 +75,12 @@ export type ToolSave =
   | { readonly phase: "saving"; readonly mode: MatterBotToolMode }
   /** The last confirmed rule is shown again; nobody knows whether `mode` was stored. */
   | { readonly phase: "failed"; readonly mode: MatterBotToolMode; readonly message: string }
-  | { readonly phase: "saved"; readonly effect: SaveEffect };
+  | {
+      readonly phase: "saved";
+      readonly effect: SaveEffect;
+      /** What it did to a whole-server model's access to the server, when it changed that. */
+      readonly whole: WholeServerChange | null;
+    };
 
 /**
  * What a stored rule does for the bot's chats: it applies from the next message (`now`), a
@@ -104,7 +115,64 @@ export function saveEffect(
   return sessionOnOlderRules ? "later" : "now";
 }
 
+/** A whole-server model loses the server (`out`) or gets all of it again (`in`). */
+export type WholeServerChange = "out" | "in";
+
+/**
+ * Which way a stored rule moved a whole-server model's access, given its `effect`: only the
+ * write that changed that access says so, at the control and to a screen reader.
+ */
+export function wholeServerChange(
+  after: MatterBotConnection,
+  server: MatterBotConnectionServer | undefined,
+  perTool: boolean,
+  effect: SaveEffect,
+): WholeServerChange | null {
+  if (effect === "kept") return null;
+  const access = connectionAccess(after, server, perTool).kind;
+  return access === "blocked" ? "out" : access === "whole" ? "in" : null;
+}
+
+/** The saves a working session no longer holds back: their server's access has caught up. */
+export function settledLaterSaves(
+  saves: ReadonlyMap<string, ToolSave>,
+  serversOnOlderRules: ReadonlyArray<string>,
+): string[] {
+  return [...saves]
+    .filter(
+      ([key, save]) =>
+        save.phase === "saved" &&
+        save.effect === "later" &&
+        !serversOnOlderRules.some((server) => key.startsWith(saveKey(server, ""))),
+    )
+    .map(([key]) => key);
+}
+
 export const saveKey = (server: string, tool: string) => `${server}\n${tool}`;
+
+/**
+ * The saves with one more stored. A write that moved a whole-server model's access replaces the
+ * server's earlier ones, which would now say the opposite.
+ */
+export function withSaved(
+  saves: ReadonlyMap<string, ToolSave>,
+  server: string,
+  tool: string,
+  save: ToolSave,
+): Map<string, ToolSave> {
+  const next = new Map(saves);
+  if (save.phase === "saved" && save.whole !== null) {
+    for (const [key, earlier] of saves) {
+      if (
+        key.startsWith(saveKey(server, "")) &&
+        earlier.phase === "saved" &&
+        earlier.whole !== null
+      )
+        next.delete(key);
+    }
+  }
+  return next.set(saveKey(server, tool), save);
+}
 
 /** The rule a tool's control shows: the one being sent, else the last one the server confirmed. */
 export const shownMode = (tool: MatterBotConnectionTool, save: ToolSave | undefined) =>

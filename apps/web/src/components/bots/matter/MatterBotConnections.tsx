@@ -21,9 +21,9 @@ import {
   RotateCwIcon,
   SearchIcon,
   TriangleAlertIcon,
-  XIcon,
 } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
@@ -46,9 +46,12 @@ import {
   modeCounts,
   saveEffect,
   saveKey,
+  settledLaterSaves,
   shownMode,
   toolLabel,
   TOOL_MODES,
+  wholeServerChange,
+  withSaved,
   type ToolFilter,
   type ToolSave,
 } from "./matterBotConnections.logic";
@@ -136,12 +139,18 @@ export function MatterBotConnections({
   const heard = (answer: {
     readonly sessionOnOlderRules?: boolean;
     readonly serversOnOlderRules?: ReadonlyArray<string>;
-  }) =>
-    setOlderAnswer({
-      base: state,
-      value: answer.sessionOnOlderRules === true,
-      servers: answer.serversOnOlderRules ?? [],
+  }) => {
+    const servers = answer.serversOnOlderRules ?? [];
+    setOlderAnswer({ base: state, value: answer.sessionOnOlderRules === true, servers });
+    // A rule set back, or the session's end: nothing of that server waits for a new session.
+    setSaves((current) => {
+      const settled = settledLaterSaves(current, servers);
+      if (settled.length === 0) return current;
+      const next = new Map(current);
+      for (const key of settled) next.delete(key);
+      return next;
     });
+  };
   const recheckOlder = useEffectEvent(() =>
     matterBotConnectionsApi.state(config, bot.id).then(heard, () => undefined),
   );
@@ -211,8 +220,9 @@ export function MatterBotConnections({
     if (!confirmed) return;
     await run(server, "remove", gt`Could not remove ${{ server }}`, async () => {
       heard(await matterBotConnectionsApi.remove(config, bot.id, server));
-      change(server, () => null);
-      // The row and its focused button are gone; focus moves to the section's action.
+      // The row and its focused button are gone; focus moves to the section's action. Drawn
+      // first, because removing the last connection swaps that action for the empty state's.
+      flushSync(() => change(server, () => null));
       addButton.current?.focus();
     });
   };
@@ -262,18 +272,21 @@ export function MatterBotConnections({
         );
         heard(answer);
         settled(mode, () => {
+          const granted = servers.find((entry) => entry.name === server);
+          const effect = saveEffect(
+            answer.connection,
+            tool,
+            from,
+            granted,
+            perTool,
+            answer.serversOnOlderRules?.includes(server) === true,
+          );
           const save: ToolSave = {
             phase: "saved",
-            effect: saveEffect(
-              answer.connection,
-              tool,
-              from,
-              servers.find((entry) => entry.name === server),
-              perTool,
-              answer.serversOnOlderRules?.includes(server) === true,
-            ),
+            effect,
+            whole: wholeServerChange(answer.connection, granted, perTool, effect),
           };
-          note(key, save);
+          setSaves((current) => withSaved(current, server, tool, save));
           // Stays for as long as the working session keeps the older rule.
           if (save.effect === "later") return;
           window.setTimeout(
@@ -600,8 +613,11 @@ function ConnectionRow({
           state: sessionOnOlderRules ? gt`Left out of new sessions` : gt`Left out`,
           detail: gt`An Off rule blocks the whole server`,
         };
+      // Listing needs the sign-in; the bot's own access does not, so the row keeps saying it.
       case "unlisted":
-        return { state: null, detail: gt`Access granted · Tools not listed` };
+        return access.listSignIn
+          ? { state: gt`Sign-in needed to list tools`, detail: gt`Access granted` }
+          : { state: null, detail: gt`Access granted · Tools not listed` };
       case "whole":
         return {
           state: null,
@@ -610,7 +626,9 @@ function ConnectionRow({
             : gt`Whole server available`,
         };
       case "rules":
-        return { state: null, detail: rules };
+        return access.listSignIn
+          ? { state: gt`Sign-in needed to list tools`, detail: gt`Last list: ${{ rules }}` }
+          : { state: null, detail: rules };
     }
   })();
   interface Fix {
@@ -639,7 +657,9 @@ function ConnectionRow({
         // here needs a token in the server's own settings.
         return perTool
           ? step(
-              gt`${{ title }} needs sign-in, so Matter can't list its tools. ${{ name }} can still sign in: message ${{ name }} to use ${{ title }} and choose Sign in on the notice in that chat. To set a rule per tool here, ask any chat to add an access token to the ${{ title }} MCP server, then try again.`,
+              connection.tools.length > 0
+                ? gt`${{ title }} needs sign-in, so Matter can't list its tools again. ${{ name }} can still sign in: message ${{ name }} to use ${{ title }} and choose Sign in on the notice in that chat. To refresh the list here, ask any chat to add an access token to the ${{ title }} MCP server, then try again.`
+                : gt`${{ title }} needs sign-in, so Matter can't list its tools. ${{ name }} can still sign in: message ${{ name }} to use ${{ title }} and choose Sign in on the notice in that chat. To set a rule per tool here, ask any chat to add an access token to the ${{ title }} MCP server, then try again.`,
               false,
             )
           : step(
@@ -699,7 +719,7 @@ function ConnectionRow({
       data-open={open || undefined}
       data-mbc-access={access.kind}
     >
-      <div className="flex items-center gap-3">
+      <div className="mbc-top flex items-center gap-3">
         <button
           type="button"
           className="mbc-head flex min-w-0 flex-1 items-center gap-3 text-left"
@@ -729,37 +749,34 @@ function ConnectionRow({
             )}
           />
         </button>
-        {access.kind === "missing" || access.kind === "disabled" ? null : (
-          <SharedTooltipTrigger
-            label={gt`Refresh tools`}
-            render={
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                aria-label={gt`Refresh tools for ${{ server: title }}`}
-                aria-busy={pending === "refresh" || undefined}
-                disabled={pending === "remove"}
-                onClick={onRefresh}
-              >
-                <RotateCwIcon className={cn(pending === "refresh" && "animate-spin")} />
-              </Button>
-            }
-          />
-        )}
-        <SharedTooltipTrigger
-          label={gt`Remove`}
-          render={
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label={gt`Remove ${{ server: title }}`}
-              disabled={pending !== undefined}
-              onClick={onRemove}
-            >
-              <XIcon />
-            </Button>
-          }
-        />
+        <div className="mbc-actions flex shrink-0 items-center gap-3">
+          {access.kind === "missing" || access.kind === "disabled" ? null : (
+            <SharedTooltipTrigger
+              label={gt`Refresh tools`}
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={gt`Refresh tools for ${{ server: title }}`}
+                  aria-busy={pending === "refresh" || undefined}
+                  disabled={pending === "remove"}
+                  onClick={onRefresh}
+                >
+                  <RotateCwIcon className={cn(pending === "refresh" && "animate-spin")} />
+                </Button>
+              }
+            />
+          )}
+          <Button
+            size="xs"
+            variant="destructive-outline"
+            aria-label={gt`Remove ${{ server: title }}`}
+            disabled={pending !== undefined}
+            onClick={onRemove}
+          >
+            {gt`Remove`}
+          </Button>
+        </div>
       </div>
       {fixes.map((fix) => (
         <div key={fix.text} className="mbc-warning mt-2 flex items-start gap-2 text-xs">
@@ -851,17 +868,31 @@ function ToolsPanel({
   // A tool changed under the current filter stays listed while the focus is in its row, so
   // the control in use never disappears.
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+  // It also stays, wherever the focus went, while its save is sent or its answer shows: the
+  // answer is announced in its row. Searching or filtering again lets it go.
+  const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
+  const search = useRef<HTMLInputElement>(null);
+  const offHintId = useId();
   const searchable = tools.length > FILTER_FROM_TOOLS;
+  // A list too short for the toolbar shows every tool: a rule filter left from a longer list
+  // would have no control to undo it.
+  const rule = searchable ? filter : "all";
   // The filter counts what the search found, so a count is the length of its list.
   const found = filterTools(tools, searchable ? query : "", "all");
   const counts = modeCounts(found);
   const matching = new Set(
-    found.filter((tool) => filter === "all" || tool.mode === filter).map((tool) => tool.name),
+    found.filter((tool) => rule === "all" || tool.mode === rule).map((tool) => tool.name),
   );
-  const listed = tools.filter((tool) => matching.has(tool.name) || kept.has(tool.name));
+  const listed = tools.filter(
+    (tool) =>
+      matching.has(tool.name) ||
+      kept.has(tool.name) ||
+      (changed.has(tool.name) && saves.has(saveKey(server, tool.name))),
+  );
   const refilter = (next: () => void) => {
     next();
     setKept(new Set());
+    setChanged(new Set());
   };
   const count = (label: string, total: number) => (
     <>
@@ -887,6 +918,9 @@ function ToolsPanel({
   // What a save says when it changed nothing for this model: who the rule is kept for.
   const keptNote =
     available && !perTool ? gt`Saved for ${{ providers: providers.all }}` : gt`Saved`;
+  // On a whole-server model one Off rule costs the bot the whole server: said at every Off
+  // control, where a screen reader is when it chooses.
+  const wholeServer = available && !perTool && tools.length > 0;
   return (
     <div id={id} className="mbc-panel mt-3" data-mbc-saved-only={heading === null ? undefined : ""}>
       {heading ? (
@@ -896,6 +930,12 @@ function ToolsPanel({
             <strong className="block">{heading.title}</strong>
             {heading.text}
           </p>
+          {wholeServer ? (
+            // Read only as the Off controls' description, which a hidden element still gives.
+            <span id={offHintId} hidden>
+              {gt`Off on any tool leaves the whole ${{ server }} server out of ${{ name }}'s sessions.`}
+            </span>
+          ) : null}
         </div>
       ) : null}
       {tools.length === 0 ? (
@@ -911,6 +951,7 @@ function ToolsPanel({
                   <SearchIcon aria-hidden className="size-3.5" />
                 </InputGroupAddon>
                 <InputGroupInput
+                  ref={search}
                   type="search"
                   size="sm"
                   value={query}
@@ -950,12 +991,14 @@ function ToolsPanel({
               <Button
                 size="xs"
                 variant="outline"
-                onClick={() =>
+                onClick={() => {
+                  // This button goes away with the list's return: the focus moves to the search.
+                  search.current?.focus();
                   refilter(() => {
                     setQuery("");
                     setFilter("all");
-                  })
-                }
+                  });
+                }}
               >
                 <T>Show all</T>
               </Button>
@@ -973,9 +1016,11 @@ function ToolsPanel({
                     }
                     save={save}
                     keptNote={keptNote}
+                    offHintId={wholeServer ? offHintId : undefined}
                     sessionOnOlderRules={sessionOnOlderRules}
                     onMode={(mode) => {
                       setKept((current) => new Set(current).add(tool.name));
+                      setChanged((current) => new Set(current).add(tool.name));
                       onMode(tool.name, mode);
                     }}
                     onLeave={() =>
@@ -1002,6 +1047,7 @@ function ToolRow({
   confirmed,
   save,
   keptNote,
+  offHintId,
   sessionOnOlderRules,
   onMode,
   onLeave,
@@ -1013,6 +1059,8 @@ function ToolRow({
   save: ToolSave | undefined;
   /** What a stored rule says when it left the bot's access as it was. */
   keptNote: string;
+  /** The text that says what Off costs on a whole-server model, read at the Off control. */
+  offHintId: string | undefined;
   sessionOnOlderRules: boolean;
   onMode: (mode: MatterBotToolMode) => void;
   /** The focus left this row. */
@@ -1026,6 +1074,7 @@ function ToolRow({
   const label = toolLabel(tool);
   const failed = save?.phase === "failed" ? save : null;
   const effect = save?.phase === "saved" ? save.effect : null;
+  const whole = save?.phase === "saved" ? save.whole : null;
   const [details, setDetails] = useState(false);
   // The text runs past the two lines a row shows, so there is more to read.
   const [clipped, setClipped] = useState(false);
@@ -1105,7 +1154,9 @@ function ToolRow({
         >
           <Toggle value="allow">{modes.allow}</Toggle>
           <Toggle value="ask">{modes.ask}</Toggle>
-          <Toggle value="off">{modes.off}</Toggle>
+          <Toggle value="off" aria-describedby={offHintId}>
+            {modes.off}
+          </Toggle>
         </ToggleGroup>
       </div>
       {/* Always mounted, so a screen reader hears the result where the focus already is. */}
@@ -1139,15 +1190,29 @@ function ToolRow({
           sessionOnOlderRules ? (
             <>
               <ClockIcon aria-hidden />
-              <span>
-                <T>Saved · Applies to new sessions</T>
-              </span>
+              {whole === "out" ? (
+                <span>{gt`Saved · Whole server left out of new sessions`}</span>
+              ) : whole === "in" ? (
+                <span>{gt`Saved · Whole server available in new sessions`}</span>
+              ) : (
+                <span>
+                  <T>Saved · Applies to new sessions</T>
+                </span>
+              )}
             </>
           ) : null
         ) : effect === null ? null : (
           <>
             <CheckIcon aria-hidden />
-            <span>{effect === "kept" ? keptNote : gt`Saved`}</span>
+            <span>
+              {whole === "out"
+                ? gt`Saved · Whole server left out`
+                : whole === "in"
+                  ? gt`Saved · Whole server available`
+                  : effect === "kept"
+                    ? keptNote
+                    : gt`Saved`}
+            </span>
           </>
         )}
       </div>

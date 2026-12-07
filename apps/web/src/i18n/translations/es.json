@@ -23956,9 +23956,12 @@
   "2699ad7e760e5bb4": "Excluido de las sesiones nuevas",
   "53b662fae4c6403b": "Excluido",
   "2530a90784b7dc70": "Una regla Desactivado bloquea todo el servidor",
+  "c573ccba67602823": "Hay que iniciar sesión para listar las herramientas",
+  "3eb600b872fc288e": "Acceso concedido",
   "130e48b971799ea9": "Acceso concedido · Herramientas sin listar",
   "dab18aafe2692cb7": "Servidor completo disponible en las sesiones nuevas",
   "1c8bd738c95e5ec6": "Servidor completo disponible",
+  "f8e5edbd1c3f5976": ["Última lista: ", ["rules"]],
   "91543595b61de612": "Se muestra la última lista.",
   "cc3ce42ec6ceff64": "Hasta que se listen sus herramientas, cada herramienta pregunta primero.",
   "d4075b0ffcce035d": [
@@ -23975,6 +23978,18 @@
     " que use ",
     ["title"],
     " y elige Iniciar sesión en el aviso de ese chat. Para definir aquí una regla por herramienta, pide en cualquier chat que se añada un token de acceso al servidor MCP ",
+    ["title"],
+    " y vuelve a intentarlo."
+  ],
+  "9d74588754917fc3": [
+    ["title"],
+    " requiere iniciar sesión, así que Matter no puede volver a listar sus herramientas. ",
+    ["name"],
+    " aún puede iniciar sesión: escríbele a ",
+    ["name"],
+    " que use ",
+    ["title"],
+    " y elige Iniciar sesión en el aviso de ese chat. Para actualizar aquí la lista, pide en cualquier chat que se añada un token de acceso al servidor MCP ",
     ["title"],
     " y vuelve a intentarlo."
   ],
@@ -24055,6 +24070,13 @@
     ["providers"],
     ". Hasta entonces solo importa Desactivado: deja fuera todo el servidor."
   ],
+  "0dca2dddf14884ab": [
+    "Desactivado en cualquier herramienta deja todo el servidor ",
+    ["server"],
+    " fuera de las sesiones de ",
+    ["name"],
+    "."
+  ],
   "f408b63d066e5c91": ["Buscar en las herramientas de ", ["server"]],
   "89188975538dc3ff": ["Buscar en ", ["count"], " herramientas"],
   "4585a7e36831bc83": "Mostrar herramientas por regla",
@@ -24073,6 +24095,10 @@
     ", la última regla confirmada; puede estar desactualizada."
   ],
   "33f1faebd8fe0096": ["Reintentar ", ["wanted"]],
+  "d1cf7dd9755f8f83": "Guardado · Servidor completo excluido de las sesiones nuevas",
+  "b324dbf09d640efd": "Guardado · Servidor completo disponible en las sesiones nuevas",
+  "5c7582d5fc4d8a9c": "Guardado · Servidor completo excluido",
+  "d029d596460dfcac": "Guardado · Servidor completo disponible",
   "159d1099c4120790": "No se pudieron cargar las conexiones.",
   "8d5668e9bda5096e": "Aún no hay conexiones",
   "884f1bb552eef7ed": "Conectando y listando sus herramientas…",
@@ -25095,7 +25121,7 @@
   "78532b4110ca0b48": "Mixed borders · click to unify",
   "57f2b2ed413799bf": "Border color",
   "ce17a92b1d567fa6": "Sides",
-  "cc61c0e08d01bcfe": "All",
+  "cc61c0e08d01bcfe": "Todo",
   "826afa8a42b1d550": "Border style",
   "7313b90e81b56d8a": "Dashed",
   "87225d3fe86e5b85": "Dotted",

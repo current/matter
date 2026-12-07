@@ -1,5 +1,6 @@
 import type { MatterBotConnection, ProviderSessionId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import { leftOutWhole } from "./botConnectionPolicy.ts";
 
 /** The rules a session opens with for one connection; equal keys mean nothing changed for it. */
 export const rulesKey = (connection: MatterBotConnection | null | undefined) =>
@@ -7,37 +8,69 @@ export const rulesKey = (connection: MatterBotConnection | null | undefined) =>
     ? null
     : JSON.stringify(connection.tools.map((tool) => `${tool.name}\n${tool.mode}`).toSorted());
 
+/**
+ * What a session gets from one connection: a per-tool driver its rules, any other driver the
+ * whole server or, with a tool Off, none of it. Equal keys mean the same access.
+ */
+export const accessKey = (connection: MatterBotConnection | null | undefined, perTool: boolean) =>
+  connection === null || connection === undefined
+    ? null
+    : perTool
+      ? rulesKey(connection)
+      : leftOutWhole(connection)
+        ? null
+        : "whole";
+
 interface Stamp {
   readonly botId: string;
-  readonly version: number;
   /** The session's driver takes a rule per tool; otherwise only whole servers reach it. */
   readonly perTool: boolean;
+  /** What the session opened with, per connected server. */
+  readonly access: ReadonlyMap<string, string | null>;
 }
 
 /**
- * Which version of its bot's rules each session opened with: one stamped before the bot's last
- * change still has the older rules, until whoever opens it next or the sweep closes it. A
- * whole-server session is older only than a change to which servers it gets. In memory.
+ * What each session opened with: one whose access differs from what its bot's saved rules give
+ * now still has the older rules, until whoever opens it next or the sweep closes it. A rule set
+ * back while it works leaves nothing to wait for, and a whole-server session differs only by
+ * which servers it gets. In memory.
  */
 export function makeBotSessionStamps() {
-  const versions = new Map<string, number>();
-  // The version of each bot's last change to which servers a whole-server driver gets.
-  const serverVersions = new Map<string, number>();
-  // Per bot and server, the version of the last change to its rules and to that access.
-  const serverChanges = new Map<string, Map<string, { rules: number; access: number }>>();
+  // Per bot, each connection as its last change left it (null: removed). A connection not
+  // changed since the server started is the one every session read.
+  const latest = new Map<string, Map<string, MatterBotConnection | null>>();
   const read = new Map<ThreadId, Stamp>();
   const sessions = new Map<ProviderSessionId, Stamp>();
-  const isOlder = (stamp: Stamp) =>
-    stamp.version < ((stamp.perTool ? versions : serverVersions).get(stamp.botId) ?? 0);
-  /** The servers whose change the session has not seen. */
+  /** The servers the saved rules now give differently from what the session opened with. */
   const unseen = (stamp: Stamp) =>
-    [...(serverChanges.get(stamp.botId) ?? [])]
-      .filter(([, at]) => (stamp.perTool ? at.rules : at.access) > stamp.version)
+    [...(latest.get(stamp.botId) ?? [])]
+      .filter(
+        ([server, connection]) =>
+          accessKey(connection, stamp.perTool) !== (stamp.access.get(server) ?? null),
+      )
       .map(([server]) => server);
+  const isOlder = (stamp: Stamp) => unseen(stamp).length > 0;
   return {
-    /** Called before a thread's rules are read, so a change made meanwhile counts as newer. */
-    reading: (botId: string, threadId: ThreadId, perTool = true) => {
-      read.set(threadId, { botId, version: versions.get(botId) ?? 0, perTool });
+    /** The connections just read for a thread, which its next session opens with. */
+    reading: (
+      botId: string,
+      threadId: ThreadId,
+      connections: ReadonlyArray<MatterBotConnection>,
+      perTool = true,
+    ) => {
+      // What was just read is what a session opening now gets: a server switched off in
+      // Settings since its last change gives nothing, so a session without it is not older.
+      for (const server of latest.get(botId)?.keys() ?? [])
+        latest
+          .get(botId)
+          ?.set(server, connections.find((connection) => connection.server === server) ?? null);
+      read.set(threadId, {
+        botId,
+        perTool,
+        access: new Map(
+          connections.map((connection) => [connection.server, accessKey(connection, perTool)]),
+        ),
+      });
     },
     /**
      * The session runs the rules last read for the thread. `fresh` is a new provider process;
@@ -49,26 +82,25 @@ export function makeBotSessionStamps() {
       const current = fresh ? undefined : sessions.get(id);
       if (stamp === undefined) {
         if (fresh) sessions.delete(id);
-      } else if (current?.botId !== stamp.botId || current.version > stamp.version) {
+      } else if (current?.botId !== stamp.botId || (!isOlder(current) && isOlder(stamp))) {
         sessions.set(id, stamp);
       }
     },
-    /** `servers`: the change alters which servers a whole-server driver gets. `server`: whose. */
-    changed: (botId: string, servers = true, server?: string) => {
-      const version = (versions.get(botId) ?? 0) + 1;
-      versions.set(botId, version);
-      if (servers) serverVersions.set(botId, version);
-      if (server === undefined) return;
-      const changes =
-        serverChanges.get(botId) ?? new Map<string, { rules: number; access: number }>();
-      const access = servers ? version : (changes.get(server)?.access ?? 0);
-      serverChanges.set(botId, changes.set(server, { rules: version, access }));
+    /** One connection as a change left it; null once it is removed. */
+    changed: (botId: string, server: string, connection: MatterBotConnection | null) => {
+      latest.set(
+        botId,
+        (latest.get(botId) ?? new Map<string, MatterBotConnection | null>()).set(
+          server,
+          connection,
+        ),
+      );
     },
     isOlder: (id: ProviderSessionId) => {
       const stamp = sessions.get(id);
       return stamp !== undefined && isOlder(stamp);
     },
-    /** Sessions stamped before their bot's last change; every bot's when none is named. */
+    /** Sessions whose access the bot's rules have since changed; every bot's when none is named. */
     older: (botId?: string) =>
       [...sessions]
         .filter(([, stamp]) => (botId === undefined || stamp.botId === botId) && isOlder(stamp))
@@ -104,18 +136,18 @@ export function makeOlderRulesSessions(stamps: BotSessionStamps, control: BotSes
     return still;
   });
   return {
-    /** The bot's rules changed. True when a session is still working on the older rules. */
-    changed: (botId: string, servers = true, server?: string) =>
+    /** A connection's rules changed. True when a session is still working on older rules. */
+    changed: (botId: string, server: string, connection: MatterBotConnection | null) =>
       Effect.suspend(() => {
-        stamps.changed(botId, servers, server);
+        stamps.changed(botId, server, connection);
         return settle(botId);
       }),
-    /** Whether a session from before the bot's last change is still open. Changes nothing. */
+    /** Whether a session whose access the rules have since changed is still open. Changes nothing. */
     pending: (botId: string) =>
       Effect.forEach(stamps.older(botId), (session) => control.isLive(session.id)).pipe(
         Effect.map((live) => live.some(Boolean)),
       ),
-    /** The servers whose last change a session that is still open has not seen. */
+    /** The servers a session that is still open gets differently from the saved rules. */
     pendingServers: (botId: string) =>
       Effect.forEach(stamps.older(botId), (session) =>
         control.isLive(session.id).pipe(Effect.map((live) => (live ? session.servers : []))),

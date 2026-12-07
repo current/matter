@@ -95,7 +95,6 @@ export const make = Effect.gen(function* () {
     const botId = botIdForThread(input.threadId, input.rootThreadId);
     if (botId === null) return input.tools;
     const perTool = supportsPerToolModes(input.driver);
-    sessionRules.reading(botId, input.threadId, perTool);
     const connections = yield* list(botId).pipe(
       Effect.tapError((cause) =>
         Effect.logWarning("Could not read a bot's connections; withholding its MCP servers.", {
@@ -104,6 +103,16 @@ export const make = Effect.gen(function* () {
         }),
       ),
       Effect.orElseSucceed(() => []),
+    );
+    // Only the servers that reach the session: one that is off in Settings gives it nothing,
+    // whatever its rules say.
+    sessionRules.reading(
+      botId,
+      input.threadId,
+      connections.filter((connection) =>
+        input.tools.servers.some((server) => server.name === connection.server),
+      ),
+      perTool,
     );
     return agentTools(
       restrictBotServers(input.tools.servers, connections, perTool),
