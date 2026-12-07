@@ -118,7 +118,9 @@ const make = Effect.gen(function* () {
   ) {
     yield* requireEnabled;
     const bot = yield* store.create(input, by);
-    yield* ensureMainThread(bot.id);
+    yield* ensureMainThread(bot.id).pipe(
+      Effect.tapError(() => store.remove(bot.id).pipe(Effect.ignore)),
+    );
     return yield* get(bot.id);
   });
   const update = Effect.fn("MatterBotService.update")(function* (
