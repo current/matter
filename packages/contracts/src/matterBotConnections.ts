@@ -21,12 +21,27 @@ export const MatterBotConnectionTool = Schema.Struct({
 });
 export type MatterBotConnectionTool = typeof MatterBotConnectionTool.Type;
 
+/**
+ * Why a server's tools could not be listed, so the client can name the fix: it needs sign-in,
+ * did not answer in time, its command stopped, its address refused, or something else.
+ */
+export const MatterBotConnectionListFailure = Schema.Literals([
+  "sign_in",
+  "timeout",
+  "stopped",
+  "unreachable",
+  "failed",
+]);
+export type MatterBotConnectionListFailure = typeof MatterBotConnectionListFailure.Type;
+
 /** One of the user's MCP servers granted to a bot. Tools it did not list ask first. */
 export const MatterBotConnection = Schema.Struct({
   server: TrimmedNonEmptyString,
   tools: Schema.Array(MatterBotConnectionTool),
   /** Why the tool list is empty or stale, when listing failed. */
   listError: Schema.NullOr(Schema.String),
+  /** The kind of `listError`; absent from servers older than the field. */
+  listErrorKind: Schema.optionalKey(MatterBotConnectionListFailure),
   updatedAt: Schema.String,
 });
 export type MatterBotConnection = typeof MatterBotConnection.Type;
@@ -49,6 +64,11 @@ export const MatterBotConnectionsState = Schema.Struct({
    * false, a connection with any tool Off is left out of its sessions whole.
    */
   perTool: Schema.Boolean,
+  /**
+   * A session of the bot opened before the last change is still working, so it keeps the
+   * rules it started with until it ends.
+   */
+  sessionOnOlderRules: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterBotConnectionsState = typeof MatterBotConnectionsState.Type;
 
@@ -56,3 +76,10 @@ export const MatterBotConnectionUpdate = Schema.Struct({
   tools: Schema.Record(ToolName, MatterBotToolMode),
 });
 export type MatterBotConnectionUpdate = typeof MatterBotConnectionUpdate.Type;
+
+/** A write's answer: the connection as stored, and whether a working session still has older rules. */
+export const MatterBotConnectionSaved = Schema.Struct({
+  connection: MatterBotConnection,
+  sessionOnOlderRules: Schema.optionalKey(Schema.Boolean),
+});
+export type MatterBotConnectionSaved = typeof MatterBotConnectionSaved.Type;

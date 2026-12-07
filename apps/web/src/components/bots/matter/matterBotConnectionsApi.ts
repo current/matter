@@ -1,5 +1,5 @@
 import type {
-  MatterBotConnection,
+  MatterBotConnectionSaved,
   MatterBotConnectionsState,
   MatterBotToolMode,
 } from "@t3tools/contracts";
@@ -16,25 +16,27 @@ export const matterBotConnectionsApi = {
   state: (config: MatterApiConfig, id: string) =>
     matterApiRequest<MatterBotConnectionsState>(config, path(id)),
   add: (config: MatterApiConfig, id: string, server: string) =>
-    matterApiRequest<{ connection: MatterBotConnection }>(config, path(id, server), {
+    matterApiRequest<MatterBotConnectionSaved>(config, path(id, server), {
       method: "POST",
       body: {},
-    }).then((r) => r.connection),
+    }),
   refresh: (config: MatterApiConfig, id: string, server: string) =>
-    matterApiRequest<{ connection: MatterBotConnection }>(config, path(id, server, "/refresh"), {
+    matterApiRequest<MatterBotConnectionSaved>(config, path(id, server, "/refresh"), {
       method: "POST",
       body: {},
-    }).then((r) => r.connection),
+    }),
   setModes: (
     config: MatterApiConfig,
     id: string,
     server: string,
     tools: Record<string, MatterBotToolMode>,
   ) =>
-    matterApiRequest<{ connection: MatterBotConnection }>(config, path(id, server), {
+    matterApiRequest<MatterBotConnectionSaved>(config, path(id, server), {
       method: "PATCH",
       body: { tools },
-    }).then((r) => r.connection),
+    }),
   remove: (config: MatterApiConfig, id: string, server: string) =>
-    matterApiRequest<{ ok: true }>(config, path(id, server), { method: "DELETE" }),
+    matterApiRequest<{ ok: true; sessionOnOlderRules?: boolean }>(config, path(id, server), {
+      method: "DELETE",
+    }),
 };

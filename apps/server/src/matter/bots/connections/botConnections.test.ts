@@ -1,11 +1,13 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Tests use a temp database file and an inline stdio server.
+// @effect-diagnostics nodeBuiltinImport:off -- Tests use a temp database file, an inline stdio server and a loopback HTTP server.
 import * as NodeFS from "node:fs";
+import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { afterAll, assert, describe, it } from "@effect/vitest";
 import {
   EnvironmentId,
   ProviderInstanceId,
+  ProviderSessionId,
   ThreadId,
   type MatterBotConnection,
   type ResolvedMcpServer,
@@ -25,8 +27,9 @@ import {
   supportsPerToolModes,
   toolModeFor,
 } from "./botConnectionPolicy.ts";
+import { makeBotSessionStamps, makeOlderRulesSessions, rulesKey } from "./botSessionRules.ts";
 import * as Connections from "./MatterBotConnections.ts";
-import { probeMcpTools } from "./probeMcpTools.ts";
+import { isMcpProbeError, probeMcpTools } from "./probeMcpTools.ts";
 
 const BOT = "0b7e3c1a-2f4d-4c8e-9a1b-3d5e7f901234";
 const BOT_THREAD = ThreadId.make(`matter-bot-${BOT}`);
@@ -239,11 +242,134 @@ describe("MatterBotConnections", () => {
           assert.deepStrictEqual(refreshed?.tools, [
             { name: "list_notes", readOnly: true, mode: "ask" },
           ]);
+          // A later write carries a later time, even within the same millisecond.
+          assert.isTrue((refreshed?.updatedAt ?? "") > notes.updatedAt);
           assert.isNull(yield* connections.update(BOT, "missing", () => null));
+          // Why a listing failed is kept with the connection, and cleared with the error.
+          yield* connections.save(BOT, {
+            ...notes,
+            listError: "The server did not answer in time.",
+            listErrorKind: "timeout",
+          });
+          assert.strictEqual((yield* connections.list(BOT))[0]?.listErrorKind, "timeout");
+          yield* connections.save(BOT, notes);
+          assert.deepStrictEqual(yield* connections.list(BOT), [notes]);
           yield* connections.remove(BOT, "notes");
           assert.deepStrictEqual(yield* connections.list(BOT), []);
         }).pipe(Effect.provide(database()));
       }),
+  );
+});
+
+describe("sessions on older rules", () => {
+  const first = ProviderSessionId.make("provider-session-1");
+  const second = ProviderSessionId.make("provider-session-2");
+  const helper = ThreadId.make("thread-helper");
+  /** Sessions by id: working ones stay open when asked to close. */
+  const fake = (state: Map<ProviderSessionId, "working" | "idle">) => {
+    const stamps = makeBotSessionStamps();
+    /** A thread of the bot opens a session with the rules as they are now. */
+    const open = (threadId: ThreadId, id: ProviderSessionId, fresh = true) => {
+      stamps.reading(BOT, threadId);
+      stamps.opened(threadId, id, fresh);
+    };
+    const older = makeOlderRulesSessions(stamps, {
+      isLive: (id) => Effect.succeed(state.has(id)),
+      closeIfIdle: (_botId, id) =>
+        Effect.sync(() => (state.get(id) === "idle" ? state.delete(id) : false)),
+    });
+    return { stamps, open, older };
+  };
+
+  it("tells a rule change from a refresh that changed nothing", () => {
+    assert.strictEqual(rulesKey(notes), rulesKey({ ...notes, tools: notes.tools.toReversed() }));
+    assert.notStrictEqual(
+      rulesKey(notes),
+      rulesKey({ ...notes, tools: notes.tools.map((tool) => ({ ...tool, mode: "ask" })) }),
+    );
+    assert.notStrictEqual(rulesKey(notes), rulesKey(undefined));
+  });
+
+  it.effect("closes idle sessions at once and reports nothing left on older rules", () =>
+    Effect.gen(function* () {
+      const state = new Map([[first, "idle" as const]]);
+      const { open, older } = fake(state);
+      open(BOT_THREAD, first);
+      assert.isFalse(yield* older.changed(BOT));
+      assert.isFalse(state.has(first));
+      assert.isFalse(yield* older.pending(BOT));
+    }),
+  );
+
+  it.effect("keeps a working session, reports it, and closes it once it goes idle", () =>
+    Effect.gen(function* () {
+      const state = new Map<ProviderSessionId, "working" | "idle">([
+        [first, "working"],
+        [second, "idle"],
+      ]);
+      const { open, older } = fake(state);
+      open(BOT_THREAD, first);
+      // A helper thread of the bot has a session of its own.
+      open(helper, second);
+      assert.isTrue(yield* older.changed(BOT));
+      assert.deepStrictEqual([...state.keys()], [first]);
+      assert.isTrue(yield* older.pending(BOT));
+      // Another bot is not affected.
+      assert.isFalse(yield* older.pending("another-bot"));
+      // Still working: a sweep leaves it open.
+      yield* older.sweep;
+      assert.isTrue(yield* older.pending(BOT));
+      state.set(first, "idle");
+      // Reading never closes a session.
+      assert.isTrue(yield* older.pending(BOT));
+      assert.isTrue(state.has(first));
+      yield* older.sweep;
+      assert.isFalse(state.has(first));
+      assert.isFalse(yield* older.pending(BOT));
+    }),
+  );
+
+  it.effect("a session on older rules stays marked until it reopens", () =>
+    Effect.gen(function* () {
+      const state = new Map([[first, "working" as const]]);
+      const { stamps, open, older } = fake(state);
+      open(BOT_THREAD, first);
+      assert.isFalse(stamps.isOlder(first));
+      assert.isTrue(yield* older.changed(BOT));
+      // The next turn's open sees this and closes the session before reusing it.
+      assert.isTrue(stamps.isOlder(first));
+      open(BOT_THREAD, first);
+      assert.isFalse(stamps.isOlder(first));
+      assert.isFalse(yield* older.pending(BOT));
+    }),
+  );
+
+  it("rules read before a change count as older, and a joining thread never renews a session", () => {
+    const { stamps } = fake(new Map());
+    stamps.reading(BOT, BOT_THREAD);
+    stamps.changed(BOT);
+    stamps.opened(BOT_THREAD, first, true);
+    assert.isTrue(stamps.isOlder(first));
+    // A helper joins the same live session with the new rules: the session is still older.
+    stamps.reading(BOT, helper);
+    stamps.opened(helper, first, false);
+    assert.isTrue(stamps.isOlder(first));
+    // A thread that is no bot's leaves no mark.
+    stamps.opened(helper, second, true);
+    assert.isFalse(stamps.isOlder(second));
+  });
+
+  it.effect("a kept session that ended on its own no longer counts", () =>
+    Effect.gen(function* () {
+      const state = new Map([[first, "working" as const]]);
+      const { open, older } = fake(state);
+      open(BOT_THREAD, first);
+      assert.isTrue(yield* older.changed(BOT));
+      state.delete(first);
+      assert.isFalse(yield* older.pending(BOT));
+      // A later change with no open session has nothing on older rules.
+      assert.isFalse(yield* older.changed(BOT));
+    }),
   );
 });
 
@@ -276,16 +402,63 @@ describe("probeMcpTools", () => {
     ]);
   });
 
-  it("reports a server that exits before answering", async () => {
-    let message = "";
-    await probeMcpTools({
-      type: "stdio",
-      command: process.execPath,
-      args: ["-e", "process.exit(3)"],
-      env: [],
-    }).catch((error: Error) => {
-      message = error.message;
+  const failure = (probe: Promise<unknown>) =>
+    probe.then(
+      () => null,
+      (error: unknown) => (isMcpProbeError(error) ? error : null),
+    );
+
+  it("reports a server that exits before answering as stopped", async () => {
+    const error = await failure(
+      probeMcpTools({
+        type: "stdio",
+        command: process.execPath,
+        args: ["-e", "process.exit(3)"],
+        env: [],
+      }),
+    );
+    assert.strictEqual(error?.kind, "stopped");
+    assert.match(error?.message ?? "", /exited/);
+  });
+
+  it("reports a command that is not installed as stopped", async () => {
+    const error = await failure(
+      probeMcpTools({ type: "stdio", command: "matter-no-such-command", args: [], env: [] }),
+    );
+    assert.strictEqual(error?.kind, "stopped");
+  });
+
+  it("reports a server that never answers as a timeout", async () => {
+    const error = await failure(
+      probeMcpTools(
+        {
+          type: "stdio",
+          command: process.execPath,
+          args: ["-e", "setInterval(() => {}, 1000)"],
+          env: [],
+        },
+        200,
+      ),
+    );
+    assert.strictEqual(error?.kind, "timeout");
+  });
+
+  it("reports an HTTP server that wants sign-in, one that refuses, and one that is not there", async () => {
+    let status = 401;
+    const server = NodeHttp.createServer((_request, response) => {
+      response.writeHead(status).end();
     });
-    assert.match(message, /exited/);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as { port: number };
+    const url = `http://127.0.0.1:${port}/mcp`;
+    const signIn = await failure(probeMcpTools({ type: "http", url, headers: [] }));
+    status = 403;
+    const refused = await failure(probeMcpTools({ type: "http", url, headers: [] }));
+    await new Promise((resolve) => server.close(resolve));
+    assert.strictEqual(signIn?.kind, "sign_in");
+    // Signing in again would not help a server that refuses outright.
+    assert.strictEqual(refused?.kind, "failed");
+    const gone = await failure(probeMcpTools({ type: "http", url, headers: [] }));
+    assert.strictEqual(gone?.kind, "unreachable");
   });
 });

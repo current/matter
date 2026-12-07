@@ -4,12 +4,15 @@ import {
   mcpServerTransportSummary,
   MatterBotConnectionUpdate,
   type MatterBot,
+  type MatterBotConnection,
+  type MatterBotConnectionSaved,
   type MatterBotConnectionsState,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import { HttpRouter, type HttpServerResponse } from "effect/http";
 import * as Addons from "../../../bots/AddonConfigService.ts";
@@ -20,14 +23,14 @@ import {
   json,
   readJson,
 } from "../../../bots/matterHttp.ts";
-import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
 import * as ProviderSessionManager from "../../../orchestration-v2/ProviderSessionManager.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import { mainThreadIdFor } from "../MatterBotService.ts";
 import * as Store from "../MatterBotStore.ts";
 import { mergeListedTools, supportsPerToolModes } from "./botConnectionPolicy.ts";
+import { makeOlderRulesSessions, rulesKey } from "./botSessionRules.ts";
 import * as Connections from "./MatterBotConnections.ts";
-import { probeMcpTools } from "./probeMcpTools.ts";
+import { isMcpProbeError, McpProbeError, probeMcpTools } from "./probeMcpTools.ts";
 
 const STATUS = {
   disabled: 404,
@@ -50,42 +53,47 @@ export const layer = Layer.unwrap(
     const addons = yield* Addons.AddonConfigService;
     const settingsService = yield* ServerSettings.ServerSettingsService;
     const connections = yield* Connections.MatterBotConnections;
-    const projections = yield* ProjectionStore.ProjectionStoreV2;
     const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const storage = (cause: unknown) => new Store.MatterBotError({ reason: "storage", cause });
 
-    /**
-     * A session's tools are fixed when it opens, so a change closes the bot's idle sessions and
-     * its next message opens one with the new rules. A session that is working keeps its tools
-     * until it ends.
-     */
-    const reopenIdleSessions = Effect.fn("MatterBotConnectionsHttp.reopenIdleSessions")(
-      function* (bot: MatterBot) {
-        const threadId = mainThreadIdFor(bot.id);
-        const { providerSessions } = yield* projections.getThreadRecords(threadId, [
-          "providerSessions",
-        ]);
-        for (const session of providerSessions) {
-          if (session.status === "stopped" || session.status === "error") continue;
-          if (!(yield* sessions.isLive(session.id))) continue;
+    const older = makeOlderRulesSessions(connections.sessionRules, {
+      isLive: sessions.isLive,
+      closeIfIdle: Effect.fn("MatterBotConnectionsHttp.closeIfIdle")(
+        function* (botId, providerSessionId) {
           const others = yield* sessions.otherWorkingThreads({
-            providerSessionId: session.id,
-            threadId,
+            providerSessionId,
+            threadId: mainThreadIdFor(botId),
           });
-          if (others.length > 0) continue;
-          yield* sessions.releaseUnlessBusy({
-            providerSessionId: session.id,
+          if (others.length > 0) return false;
+          return yield* sessions.releaseUnlessBusy({
+            providerSessionId,
             ownProviderThreadIds: [],
             throughRunOrdinal: 0,
             reason: "manual_shutdown",
             detail: "The bot's connections changed.",
           });
-        }
-      },
-      Effect.catchCause((cause) =>
-        Effect.logWarning("Matter Bot connections: could not reopen sessions", cause),
+        },
+        Effect.orElseSucceed(() => false),
       ),
-    );
+    });
+    // A session kept through a change closes once its turn ends. A turn that starts before the
+    // sweep gets there closes it itself (ProviderSessionManager.open).
+    yield* older.sweep.pipe(Effect.repeat(Schedule.spaced("5 seconds")), Effect.forkScoped);
+
+    /**
+     * The bot's rules changed: closes its idle sessions, so its next message opens one with the
+     * new rules. Succeeds with whether a session is still working on the older ones.
+     */
+    const rulesChanged = (bot: MatterBot) =>
+      older
+        .changed(bot.id)
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("Matter Bot connections: could not reopen sessions", cause).pipe(
+              Effect.as(false),
+            ),
+          ),
+        );
 
     const projectServers = (bot: MatterBot) =>
       settingsService.getSettings.pipe(
@@ -108,7 +116,19 @@ export const layer = Layer.unwrap(
           }))
           .toSorted((left, right) => left.name.localeCompare(right.name)),
         perTool: supportsPerToolModes(driver ?? bot.providerInstanceId),
+        sessionOnOlderRules: yield* older.pending(bot.id),
       } satisfies MatterBotConnectionsState;
+    });
+    /** A write's answer. A change to the rules closes the bot's idle sessions first. */
+    const saved = Effect.fn("MatterBotConnectionsHttp.saved")(function* (
+      bot: MatterBot,
+      connection: MatterBotConnection,
+      changed: boolean,
+    ) {
+      return {
+        connection,
+        sessionOnOlderRules: changed ? yield* rulesChanged(bot) : yield* older.pending(bot.id),
+      } satisfies MatterBotConnectionSaved;
     });
     /** Lists the server's tools now; a failure keeps the grant and the tools it had. */
     const listTools = Effect.fn("MatterBotConnectionsHttp.listTools")(function* (
@@ -122,26 +142,34 @@ export const layer = Layer.unwrap(
       if (!config.enabled) return yield* new Store.MatterBotError({ reason: "conflict" });
       const listed = yield* Effect.tryPromise({
         try: () => probeMcpTools(config.transport),
-        catch: (cause) => (cause instanceof Error ? cause.message : "Listing failed."),
+        catch: (cause) =>
+          isMcpProbeError(cause)
+            ? cause
+            : new McpProbeError({ kind: "failed", message: "Listing failed.", cause }),
       }).pipe(
         Effect.map((tools) => ({ tools, error: null })),
         Effect.catch((error) => Effect.succeed({ tools: null, error })),
       );
       const updatedAt = DateTime.formatIso(yield* DateTime.now);
+      let before: string | null = null;
       // Merged with what is stored now, so a rule changed while the listing ran is kept.
       const connection = yield* connections
-        .update(bot.id, server, (current) => ({
-          server,
-          tools:
-            listed.tools === null
-              ? (current?.tools ?? [])
-              : mergeListedTools(current?.tools ?? [], listed.tools),
-          listError: listed.error,
-          updatedAt,
-        }))
+        .update(bot.id, server, (current) => {
+          before = rulesKey(current);
+          return {
+            server,
+            tools:
+              listed.tools === null
+                ? (current?.tools ?? [])
+                : mergeListedTools(current?.tools ?? [], listed.tools),
+            listError: listed.error?.message ?? null,
+            ...(listed.error === null ? {} : { listErrorKind: listed.error.kind }),
+            updatedAt,
+          };
+        })
         .pipe(Effect.mapError(storage));
-      yield* reopenIdleSessions(bot);
-      return connection;
+      if (connection === null) return yield* new Store.MatterBotError({ reason: "not_found" });
+      return yield* saved(bot, connection, before !== rulesKey(connection));
     });
     const find = (bot: MatterBot, server: string) =>
       connections.list(bot.id).pipe(
@@ -179,16 +207,13 @@ export const layer = Layer.unwrap(
       route("GET", base, (bot) => state(bot).pipe(Effect.map(json))),
       // Adding lists the tools: read-only ones are allowed, the rest ask.
       route("POST", `${base}/:server`, (bot, server) =>
-        Effect.gen(function* () {
-          const connection = yield* listTools(bot, server);
-          return json({ connection }, 201);
-        }),
+        listTools(bot, server).pipe(Effect.map((answer) => json(answer, 201))),
       ),
       route("POST", `${base}/:server/refresh`, (bot, server) =>
         Effect.gen(function* () {
           const previous = yield* find(bot, server);
           if (previous === undefined) return json({ error: "not_found" }, 404);
-          return json({ connection: yield* listTools(bot, server) });
+          return json(yield* listTools(bot, server));
         }),
       ),
       route("PATCH", `${base}/:server`, (bot, server) =>
@@ -196,9 +221,18 @@ export const layer = Layer.unwrap(
           const input = yield* readJson(decodeUpdate);
           if (input === null) return INVALID_REQUEST;
           const updatedAt = DateTime.formatIso(yield* DateTime.now);
+          let before: string | null = null;
+          let unlisted = false;
           const connection = yield* connections
-            .update(bot.id, server, (current) =>
-              current === undefined
+            .update(bot.id, server, (current) => {
+              before = rulesKey(current);
+              // A refresh dropped the tool meanwhile: nothing would be stored, so nothing is confirmed.
+              unlisted =
+                current !== undefined &&
+                Object.keys(input.tools).some(
+                  (name) => !current.tools.some((tool) => tool.name === name),
+                );
+              return current === undefined || unlisted
                 ? null
                 : {
                     ...current,
@@ -207,22 +241,20 @@ export const layer = Layer.unwrap(
                       mode: input.tools[tool.name] ?? tool.mode,
                     })),
                     updatedAt,
-                  },
-            )
+                  };
+            })
             .pipe(Effect.mapError(storage));
-          if (connection === null) return json({ error: "not_found" }, 404);
-          yield* reopenIdleSessions(bot);
-          return json({ connection });
+          if (connection === null)
+            return unlisted ? json({ error: "conflict" }, 409) : json({ error: "not_found" }, 404);
+          return json(yield* saved(bot, connection, before !== rulesKey(connection)));
         }),
       ),
       route("DELETE", `${base}/:server`, (bot, server) =>
-        connections
-          .remove(bot.id, server)
-          .pipe(
-            Effect.mapError(storage),
-            Effect.andThen(reopenIdleSessions(bot)),
-            Effect.as(json({ ok: true })),
-          ),
+        connections.remove(bot.id, server).pipe(
+          Effect.mapError(storage),
+          Effect.andThen(rulesChanged(bot)),
+          Effect.map((sessionOnOlderRules) => json({ ok: true, sessionOnOlderRules })),
+        ),
       ),
     );
   }),
