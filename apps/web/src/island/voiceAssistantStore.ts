@@ -411,7 +411,7 @@ function fallbackBriefingResponse(req: VoiceBriefingRequest): VoiceBriefingRespo
         req.talk &&
         (!req.detail?.trim() ||
           req.detail.length > 120 ||
-          /https?:\/\/|[`*_~#>[\]\r\n]/.test(req.detail))
+          /https?:\/\/|[`*_~#>[\]]|\s{2,}|[^\S ]/.test(req.detail))
       ) {
         return {
           spokenText: m(
@@ -1434,7 +1434,8 @@ async function drainBriefingQueue(): Promise<void> {
       heard &&
       approval &&
       !briefingResponse.partial &&
-      (!talk || approvalReadOut(approval, request.detail))
+      // Read out while muted, it can't be answered aloud either: "approve" would not be heard.
+      (!talk || (!state.muted && approvalReadOut(approval, request.detail)))
     ) {
       // The cue marks the handover: from here "approve" or "deny" is heard as the answer.
       if (talk) playMatterAudioCue("voice-mode-open");
@@ -1905,7 +1906,12 @@ export function toggleVoiceAssistantMute(): void {
   if (native) sendNativeStop();
   vadCapture?.setMuted(true);
   userSpeaking = false;
+  // So does the spoken answer to a request: whatever a recogniser still reports of words said
+  // before or while muted, that request is answered on its card from here on.
+  if (announcedApproval) setAnnouncedApproval(null);
   emit({ muted: true, paused: false, inputLevel: 0, liveTranscript: "" });
+  // A request that came in while you spoke still gets read out.
+  void drainBriefingQueue();
 }
 
 /** The microphone is open and heard: the session stops Connecting, and Talk cues it's ready. */
@@ -1961,6 +1967,8 @@ async function startVadCapture(): Promise<void> {
   });
 
   vadCapture = capture;
+  // Started in place of a capture that dropped while muted, it stays muted.
+  if (state.muted) capture.setMuted(true);
   try {
     await capture.start();
     if (vadCapture !== capture) {
@@ -2112,6 +2120,8 @@ async function startHandsFree(): Promise<void> {
   });
 
   vadCapture = capture;
+  // Started in place of a capture that dropped while muted, it stays muted.
+  if (state.muted) capture.setMuted(true);
   try {
     await capture.start();
     if (vadCapture !== capture) {

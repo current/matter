@@ -358,7 +358,9 @@ export function followBotTalkReply(
         return;
       }
       if (answer.kind === "unmarked") {
-        // Probably the answer. A moment for more of the run to land decides, on what is there then.
+        // Probably the answer. A moment for more of the run to land decides, on what is there then;
+        // the bound on waiting for one no longer runs, so it can't cut that moment short.
+        late = stop(late);
         unmarked ??= setTimeout(() => {
           unmarked = null;
           const settled = answerNow().answer;

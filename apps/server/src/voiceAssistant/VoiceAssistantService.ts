@@ -1132,12 +1132,12 @@ function firstTwoSentences(text: string, maxChars: number): string {
 }
 
 /**
- * True when the words to be spoken dropped any part of `raw`: its tail, an address, a code block,
- * or a single mark. In a command `*`, `_`, `~` and a backtick are scope, not formatting.
+ * True when the words to be spoken are not `raw` as written: its tail, an address, a code block,
+ * a single mark or a second space dropped. In a command `*`, `_`, `~` and a backtick are scope,
+ * and two spaces in a quoted file name are another file than one.
  */
 function speechLeftOut(raw: string, spoken: string): boolean {
-  const bare = (text: string) => text.replace(/\s+/g, "");
-  return raw.trim() !== "" && bare(raw) !== bare(spoken);
+  return raw.trim() !== "" && raw.trim() !== spoken;
 }
 
 function buildDeterministicBriefing(req: VoiceBriefingRequest): VoiceBriefingResponse {
@@ -1156,11 +1156,8 @@ function buildDeterministicBriefing(req: VoiceBriefingRequest): VoiceBriefingRes
       };
     }
     const detail = said || "run a command";
-    // Read aloud, a line break is a pause at most: two commands would sound like one.
-    if (
-      req.talk &&
-      (/[\r\n]/.test((req.detail ?? "").trim()) || speechLeftOut(req.detail ?? "", detail))
-    ) {
+    // A line break counts too: read aloud, two commands would sound like one.
+    if (req.talk && speechLeftOut(req.detail ?? "", detail)) {
       // What was cut can change what is being approved, so this one is answered on its card.
       return {
         spokenText: `Heads up: ${threadName} wants permission to ${detail}, and there is more on its card. Approve or decline it in the chat.`,

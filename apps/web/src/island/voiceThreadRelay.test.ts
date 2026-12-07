@@ -795,7 +795,78 @@ describe("voice thread relay (a bot's Talk)", () => {
     hand.transcribed[0]!("how is it going");
     await settle();
     expect(spoken.at(-1)?.text).toContain("Rex needs approval");
+    // Read out while muted, it is answered on its card: "approve" would not be heard.
+    expect(getVoiceAssistantState().approvalBriefing).toBeNull();
+  });
+
+  it("reads out a request that arrived while you spoke, when you mute mid-sentence", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const hand = handMic({
+      spoken,
+      executeClientAction: vi.fn(),
+      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    hand.mic.onSpeechStart();
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
+    expect(spoken).toEqual([]);
+    // Muted before the sentence ends: its clip never comes, and the briefing must not wait on it.
+    toggleVoiceAssistantMute();
+    await settle();
+    expect(spoken.at(-1)?.text).toContain("Rex needs approval");
+  });
+
+  it("takes the spoken answer away once you mute, and leaves the request to its card", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    const executeClientAction = vi.fn();
+    connect({
+      spoken,
+      executeClientAction,
+      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
     expect(getVoiceAssistantState().approvalBriefing?.stage).toBe("ready");
+    toggleVoiceAssistantMute();
+    expect(getVoiceAssistantState().approvalBriefing).toBeNull();
+    // Whatever a recogniser reports after Unmute of words said before it decides nothing.
+    toggleVoiceAssistantMute();
+    await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+    expect(executeClientAction).not.toHaveBeenCalled();
+    expect(spoken.at(-1)?.text).toBe("Approve or decline it in the chat.");
+  });
+
+  it("leaves a request whose spacing the voice can't say to its card", async () => {
+    const executeClientAction = vi.fn();
+    const command = 'mv "draft  copy.txt" draft.txt';
+    connect({
+      spoken: [],
+      executeClientAction,
+      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot", command)] }),
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    submitQuickBriefing(
+      { ...approvalBriefing, detail: command },
+      { environmentId: "env-1", threadId: "bot-thread", requestId: "req-bot" },
+    );
+    await settle();
+    expect(getVoiceAssistantState().approvalBriefing).toBeNull();
+    await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+    expect(executeClientAction).not.toHaveBeenCalled();
   });
 
   it("reads out a request that arrived while it was telling you to use the chat", async () => {

@@ -158,7 +158,10 @@ export function useVoiceException(
     label: gt({ context: "verb, scrolls the chat to the card that waits on the user" })`Show`,
   } as const;
   const stage = talk ? talkApprovalStage(state, approvalIds) : null;
-  const approvalStage = stage === "chat" && briefingDue ? "reading" : stage;
+  // With listening paused, "approve" is not heard: the card answers, and Show leads to it.
+  const unheard = state.muted || state.paused;
+  const approvalStage =
+    stage === "chat" && briefingDue ? "reading" : stage === "ready" && unheard ? "chat" : stage;
   // One instruction at a time: nothing to say while the request is read, then how to answer it.
   if (talk && approvalStage === "reading") {
     return {

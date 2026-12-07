@@ -359,6 +359,15 @@ describe("followBotTalkReply", () => {
     expect(wait.outcome()).toEqual({ kind: "reply", text: "All green." });
   });
 
+  it("lets an answer that lands just before the wait is over settle and be spoken", async () => {
+    const source = chat([sent, own(3, "Let me look."), work(4)], shell({}));
+    const wait = follow(source);
+    await vi.advanceTimersByTimeAsync(BOT_TALK_LATE_ANSWER_MS - 200);
+    source.set([...source.read().items, own(5, "All green.")]);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(wait.outcome()).toEqual({ kind: "reply", text: "All green." });
+  });
+
   it("says no answer came once the wait for one is over, never the progress note", async () => {
     const source = chat([sent, own(3, "Let me look."), work(4)], shell({}));
     const wait = follow(source);
