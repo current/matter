@@ -112,10 +112,14 @@ function CallRow(props: { readonly entry: MachineCall }) {
     ? call.pendingQuestion
     : call.status === "taken-over"
       ? transferDetail(call)
-      : lastHeardLine(call.transcript);
+      : // A problem on a call still up (its hang-up didn't go through) is the user's to act on.
+        (call.error ?? lastHeardLine(call.transcript));
   const status = words(standing);
   // VoiceOver hears what the row shows after a handover: which phone rings, or that the assistant left.
-  const spoken = call.status === "taken-over" && detail ? `${status}, ${detail}` : status;
+  const spoken =
+    (call.status === "taken-over" || call.error !== null) && detail
+      ? `${status}, ${detail}`
+      : status;
   const open = (reply: boolean) => {
     Keyboard.dismiss();
     root.navigate("PhoneCall", { environmentId, callId: call.id, ...(reply ? { reply } : {}) });

@@ -29,12 +29,15 @@ const call = (patch: Partial<PhoneCall> = {}): PhoneCall => ({
 });
 
 /** A server whose `/events` and `/calls` answer as the test says; counts what was asked. */
-function server(routes: { events: () => Response; calls: () => Response }) {
+function server(routes: {
+  events: (init: RequestInit) => Response | Promise<Response>;
+  calls: () => Response;
+}) {
   const asked = { events: 0, calls: 0 };
-  vi.stubGlobal("fetch", async (input: string) => {
+  vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
     if (input.endsWith("/events")) {
       asked.events += 1;
-      return routes.events();
+      return routes.events(init);
     }
     asked.calls += 1;
     return routes.calls();
@@ -122,5 +125,47 @@ describe("phone call sync", () => {
     );
     expect(asked.events).toBe(1);
     expect(getPhoneCallsState().load).toBe("ready");
+  });
+
+  it("reads call history when the stream never answers at all", async () => {
+    const asked = server({
+      // A proxy that takes the request and says nothing: only giving up ends it.
+      events: (init) =>
+        new Promise((_resolve, reject) =>
+          init.signal?.addEventListener("abort", () => reject(new Error("gave up"))),
+        ),
+      calls: () => Response.json({ calls: [call()] }),
+    });
+    void syncPhoneCalls(config, controller.signal);
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(getPhoneCallsState().load).toBe("loading");
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(getPhoneCallsState().load).toBe("ready");
+    expect(asked.calls).toBe(1);
+  });
+
+  it("opens the stream again when it goes silent", async () => {
+    let closed = 0;
+    const asked = server({
+      // Open, and then nothing: not even the server's pings.
+      events: () =>
+        new Response(
+          new ReadableStream({
+            cancel: () => {
+              closed += 1;
+            },
+          }),
+        ),
+      calls: () => Response.json({ calls: [call()] }),
+    });
+    void syncPhoneCalls(config, controller.signal);
+    await vi.waitFor(() => expect(getPhoneCallsState().load).toBe("ready"));
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect({ closed, events: asked.events }).toEqual({ closed: 0, events: 1 });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(closed).toBe(1);
+    // The list is read on the way, then the stream is asked for again.
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(asked).toEqual({ events: 2, calls: 3 });
   });
 });

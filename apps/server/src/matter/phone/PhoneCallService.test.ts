@@ -81,6 +81,10 @@ const fakeSignalWire = (port: number) => {
     legDown: false,
     /** How many hang-up requests fail first. */
     hangupFailures: 0,
+    /** Refuses Take over's redirect outright. */
+    refuseRedirect: false,
+    /** When the provider's call list says the dialed leg ended. */
+    legEnd: null as string | null,
   };
   const stall = (signal: AbortSignal | null | undefined) =>
     new Promise<never>((_resolve, reject) =>
@@ -103,7 +107,14 @@ const fakeSignalWire = (port: number) => {
       return Response.json({
         calls:
           leg && parent === state.parentSid
-            ? [{ sid: "CA-leg", parent_call_sid: parent, status: leg }]
+            ? [
+                {
+                  sid: "CA-leg",
+                  parent_call_sid: parent,
+                  status: leg,
+                  ...(state.legEnd && leg === "completed" ? { end_time: state.legEnd } : {}),
+                },
+              ]
             : [],
       });
     }
@@ -125,6 +136,7 @@ const fakeSignalWire = (port: number) => {
       state.twiml.push(form.get("Twiml")!);
       if (state.stallRedirect) return stall(init?.signal);
       await state.duringRedirect?.();
+      if (state.refuseRedirect) return Response.json({ message: "Refused" }, { status: 400 });
     }
     if (form.get("Status") === "completed") {
       state.hangupsAsked += 1;
@@ -191,10 +203,17 @@ const thread = {
   failures: 0,
   /** Every send asked for, repeats and failures included. */
   sends: 0,
+  /** The thread is archived or deleted, and how often the service looked for it. */
+  gone: false,
+  lookups: 0,
 };
 const THREAD = ThreadId.make("thread-1");
 const threadsMock = Layer.mock(ThreadManagementService.ThreadManagementService)({
-  getThreadShell: (id) => Effect.succeed({ id, projectId: "project-1", deletedAt: null } as never),
+  getThreadShell: (id) =>
+    Effect.sync(() => {
+      thread.lookups += 1;
+      return (thread.gone ? null : { id, projectId: "project-1", deletedAt: null }) as never;
+    }),
   sendToThread: (input) =>
     Effect.suspend(() => {
       thread.sends += 1;
@@ -276,6 +295,7 @@ const withAnsweredCall = <A, E>(
     thread.posts.length = 0;
     thread.failures = 0;
     thread.sends = 0;
+    thread.gone = false;
     const port = yield* Effect.promise(freePort);
     const provider = fakeSignalWire(port);
     const layer = service(port).pipe(Layer.provideMerge(home()));
@@ -1115,6 +1135,7 @@ const afterRestart = <A, E>(
     thread.posts.length = 0;
     thread.failures = 0;
     thread.sends = 0;
+    thread.gone = false;
     const { stateDir } = yield* ServerConfig.ServerConfig;
     const port = yield* Effect.promise(freePort);
     const provider = fakeSignalWire(port);
@@ -1293,7 +1314,7 @@ it.live("a call's thread gets its result once, and the record says it was told",
         yield* Effect.promise(() =>
           expect
             .poll(savedRecord(stateDir, call.id))
-            .toMatchObject({ resultPosted: "partial:none" }),
+            .toMatchObject({ resultPosted: "partial:none", resultIntent: "partial:none" }),
         );
       }),
     THREAD_CALL,
@@ -1305,6 +1326,7 @@ it.live("a restart posts the results earlier launches still owed their threads, 
     thread.posts.length = 0;
     thread.failures = 0;
     thread.sends = 0;
+    thread.gone = false;
     const { stateDir } = yield* ServerConfig.ServerConfig;
     const port = yield* Effect.promise(freePort);
     fakeSignalWire(port);
@@ -1638,3 +1660,267 @@ it.live("a goodbye hang-up the provider refuses twice is said on the call, which
     }),
   ),
 );
+
+it.live(
+  "a result posted just before Matter stopped is followed up when the record changed since",
+  () =>
+    afterRestart(
+      [
+        {
+          ...savedCall({
+            id: "rang",
+            threadId: THREAD,
+            status: "completed",
+            endedAt: RECENT,
+            outcome: "taken-over",
+            summary: "Moved the cleaning to Tuesday at 3. The call was connected to your phone.",
+            transfer: { to: USER_PHONE, state: "answered" },
+          }),
+          // The post went out as a success; Matter stopped before marking it, and the leg turned up.
+          resultPosted: false,
+          resultIntent: "success:none",
+        },
+      ],
+      () => {
+        thread.posts.push({ id: "matter-phone:result:rang", text: "ended: success" });
+      },
+      (_phone, stateDir) =>
+        Effect.gen(function* () {
+          // The repeat is the message already there; what changed since is told after it.
+          yield* Effect.promise(() =>
+            expect
+              .poll(postIds)
+              .toEqual([
+                "matter-phone:result:rang",
+                "matter-phone:update:rang:taken-over:answered",
+              ]),
+          );
+          expect(thread.posts[0]!.text).toBe("ended: success");
+          yield* Effect.promise(() =>
+            expect
+              .poll(savedRecord(stateDir, "rang"))
+              .toMatchObject({ resultPosted: "taken-over:answered" }),
+          );
+        }),
+    ),
+);
+
+it.live("a days-old result an archived thread couldn't take is still owed at the next launch", () =>
+  Effect.gen(function* () {
+    thread.posts.length = 0;
+    thread.failures = 0;
+    thread.sends = 0;
+    thread.gone = true;
+    thread.lookups = 0;
+    const { stateDir } = yield* ServerConfig.ServerConfig;
+    const port = yield* Effect.promise(freePort);
+    fakeSignalWire(port);
+    const placed = DateTime.formatIso(DateTime.subtract(LOADED, { days: 3 }));
+    yield* Effect.promise(() =>
+      NodeFSP.writeFile(
+        NodePath.join(stateDir, "matter-phone-calls.json"),
+        JSON.stringify({
+          calls: [
+            {
+              ...savedCall({
+                id: "old",
+                threadId: THREAD,
+                status: "completed",
+                createdAt: placed,
+                answeredAt: placed,
+                endedAt: placed,
+                outcome: "success",
+                summary: "Moved the cleaning to Tuesday at 3.",
+              }),
+              resultPosted: false,
+            },
+          ],
+        }),
+      ),
+    );
+    yield* Effect.gen(function* () {
+      yield* Phone.PhoneCallService;
+      yield* Effect.promise(() => expect.poll(() => thread.lookups).toBeGreaterThan(0));
+      expect(thread.sends).toBe(0);
+      expect(yield* Effect.promise(savedRecord(stateDir, "old"))).toMatchObject({
+        resultPosted: false,
+      });
+    }).pipe(Effect.scoped, Effect.provide(service(port)));
+    // Unarchived by the next launch.
+    thread.gone = false;
+    yield* Effect.gen(function* () {
+      yield* Phone.PhoneCallService;
+      yield* Effect.promise(() => expect.poll(postIds).toEqual(["matter-phone:result:old"]));
+      yield* Effect.promise(() =>
+        expect.poll(savedRecord(stateDir, "old")).toMatchObject({ resultPosted: "success:none" }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(service(port)));
+  }).pipe(Effect.provide(home()), Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),
+);
+
+it.live("a leg the provider doesn't list yet doesn't file a call that goes on", () =>
+  withAnsweredCall(({ phone, call, provider, until }) =>
+    Effect.gen(function* () {
+      yield* phone.takeOver(call.id);
+      // The first segment says `completed` before the provider's call list shows the leg.
+      provider.state.legs = [null, null, "in-progress"];
+      yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
+      const held = yield* until((current) => current.transfer?.state === "answered");
+      expect(held).toMatchObject({ status: "taken-over", endedAt: null, outcome: null });
+      yield* provider.webhook("status", { CallSid: "CA-segment-2", CallStatus: "completed" });
+      const ended = yield* until((current) => current.endedAt !== null);
+      expect(ended).toMatchObject({ outcome: "taken-over", transfer: { state: "answered" } });
+    }),
+  ),
+);
+
+it.live("a first segment's end files the call once the provider keeps listing no leg", () =>
+  withAnsweredCall(({ phone, call, provider, until }) =>
+    Effect.gen(function* () {
+      yield* phone.takeOver(call.id);
+      yield* provider.webhook("status", { CallSid: SID, CallStatus: "completed" });
+      const heard = yield* DateTime.now;
+      const ended = yield* until((current) => current.endedAt !== null);
+      // Asked three times over before it was believed, and filed as of the status it held.
+      expect(provider.state.legAsks).toBeGreaterThanOrEqual(3);
+      expect(ended).toMatchObject({ status: "completed", outcome: "taken-over" });
+      expect(ended.endedAt! <= DateTime.formatIso(heard)).toBe(true);
+    }),
+  ),
+);
+
+it.live(
+  "Take over's number is saved before the provider is asked, and dropped when it refuses",
+  () =>
+    withAnsweredCall(({ phone, call, provider, stateDir }) =>
+      Effect.gen(function* () {
+        provider.state.refuseRedirect = true;
+        // While the redirect is out: a restart now would still ask whether the phone rang.
+        provider.state.duringRedirect = async () => {
+          await expect
+            .poll(savedRecord(stateDir, call.id))
+            .toMatchObject({ lostRedirectTo: USER_PHONE });
+        };
+        expect((yield* Effect.flip(phone.takeOver(call.id))).reason).toBe("provider");
+        yield* Effect.promise(() =>
+          expect.poll(savedRecord(stateDir, call.id)).toMatchObject({ lostRedirectTo: null }),
+        );
+      }),
+    ),
+);
+
+it.live("a restart while Take over's redirect was out finds the call on the user's phone", () => {
+  const legEnd = DateTime.formatIso(DateTime.startOf(minutesBefore(1), "second"));
+  return afterRestart(
+    [
+      {
+        ...savedCall({
+          id: "rang",
+          createdAt: DateTime.formatIso(minutesBefore(5)),
+          answeredAt: DateTime.formatIso(minutesBefore(4)),
+        }),
+        lostRedirectTo: USER_PHONE,
+      },
+    ],
+    (provider) => {
+      // The redirect ended the first segment; the user talks on, then hangs up.
+      provider.state.own = {
+        status: "completed",
+        end_time: DateTime.formatIso(DateTime.startOf(minutesBefore(2), "second")),
+      };
+      provider.state.legs = ["in-progress", "completed"];
+      provider.state.legEnd = legEnd;
+    },
+    (phone, stateDir) =>
+      Effect.gen(function* () {
+        const until = yield* watch(phone, "rang");
+        const corrected = yield* until((current) => current.outcome === "taken-over");
+        // On the user's phone, which is no failure.
+        expect(corrected).toMatchObject({
+          status: "completed",
+          error: null,
+          transfer: { to: USER_PHONE, state: "answered" },
+        });
+        // It lasted as long as that leg did, not as long as its first segment.
+        yield* Effect.promise(() =>
+          expect
+            .poll(savedRecord(stateDir, "rang"))
+            .toMatchObject({ endTimePending: false, endedAt: legEnd }),
+        );
+      }),
+  );
+});
+
+it.live("a second Take over after an unanswered one doesn't ring the phone twice", () =>
+  withAnsweredCall(({ phone, call, provider, stateDir }) =>
+    Effect.gen(function* () {
+      provider.state.stallRedirect = true;
+      provider.state.legDown = true;
+      expect((yield* Effect.flip(phone.takeOver(call.id))).reason).toBe("provider");
+      // The provider can't say whether the first one rang: not asked to dial again.
+      expect((yield* Effect.flip(phone.takeOver(call.id))).reason).toBe("busy");
+      expect(yield* Effect.promise(savedRecord(stateDir, call.id))).toMatchObject({
+        lostRedirectTo: USER_PHONE,
+      });
+      // It did ring: the leg it lists is the transfer, with no second redirect.
+      provider.state.legDown = false;
+      provider.state.leg = "ringing";
+      const taken = yield* phone.takeOver(call.id);
+      expect(taken).toMatchObject({
+        status: "taken-over",
+        transfer: { to: USER_PHONE, state: "ringing" },
+      });
+      expect(provider.state.twiml).toHaveLength(1);
+    }),
+  ),
+);
+
+it.live("the dial's action ends a call whose own last status never comes", () =>
+  withAnsweredCall(({ phone, call, provider, until }) =>
+    Effect.gen(function* () {
+      yield* phone.takeOver(call.id);
+      yield* provider.webhook("transfer", {
+        CallSid: SID,
+        DialCallSid: "CA-leg",
+        DialCallStatus: "completed",
+      });
+      const heard = yield* DateTime.now;
+      const ended = yield* until((current) => current.endedAt !== null);
+      expect(ended).toMatchObject({
+        status: "completed",
+        outcome: "taken-over",
+        transfer: { state: "answered" },
+      });
+      // Over when the dial was, not when Matter stopped waiting for the status.
+      expect(ended.endedAt! <= DateTime.formatIso(heard)).toBe(true);
+    }),
+  ),
+);
+
+it.live("a handed-over call a restart cut off ends when the leg on the user's phone does", () => {
+  const segmentEnd = DateTime.startOf(minutesBefore(2), "second");
+  const legEnd = DateTime.startOf(minutesBefore(1), "second");
+  return afterRestart(
+    [
+      savedCall({
+        id: "handed-over",
+        status: "taken-over",
+        createdAt: DateTime.formatIso(minutesBefore(5)),
+        answeredAt: DateTime.formatIso(minutesBefore(4)),
+        transfer: { to: USER_PHONE, state: "answered" },
+      }),
+    ],
+    (provider) => {
+      // The first segment is over; the leg is still up on the first ask.
+      provider.state.own = { status: "completed", end_time: DateTime.formatIso(segmentEnd) };
+      provider.state.legs = ["in-progress", "completed"];
+      provider.state.legEnd = DateTime.formatIso(legEnd);
+    },
+    (_phone, stateDir) =>
+      Effect.promise(() =>
+        expect
+          .poll(savedRecord(stateDir, "handed-over"))
+          .toMatchObject({ endTimePending: false, endedAt: DateTime.formatIso(legEnd) }),
+      ),
+  );
+});

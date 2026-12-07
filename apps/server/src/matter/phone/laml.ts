@@ -23,7 +23,7 @@ export interface LamlCall {
 }
 
 /** `status` is the provider's HTTP status; 0 when it never answered (a stall, a dropped line). */
-export class LamlError extends Error {
+class LamlError extends Error {
   readonly status: number;
   constructor(message: string, status: number) {
     super(message);

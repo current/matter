@@ -51,6 +51,8 @@ describe("Matter API requests", () => {
       "https://relay.example.test",
     );
     const config = matterApiConfigFor(connection);
+    // Nor does the config carry it for a caller that fetches on its own.
+    expect(config.headers).toEqual({});
     await expect(
       matterApiRequest(config, "/api/mattr/phone/calls/call-1/hangup", {
         method: "POST",
@@ -87,6 +89,34 @@ describe("Matter API requests", () => {
     await expect(
       matterApiRequest(config, "/api/mattr/phone/calls/call-1/hangup", { method: "POST" }),
     ).rejects.toMatchObject({ status: 409, code: "not_live" });
+  });
+
+  it("give up on a server that doesn't answer in the time allowed, and leave a body alone", async () => {
+    vi.useFakeTimers();
+    try {
+      const config = matterApiConfigFor(prepared({ _tag: "Bearer", token: "local-token" }));
+      fetchMock.mockImplementation(
+        (_input, init) =>
+          new Promise((_resolve, reject) =>
+            init?.signal?.addEventListener("abort", () => reject(new Error("gave up"))),
+          ),
+      );
+      const stalled = matterApiFetch(config, "/api/mattr/phone/events", { answerWithinMs: 20_000 });
+      const refused = expect(stalled).rejects.toThrow("gave up");
+      await vi.advanceTimersByTimeAsync(20_000);
+      await refused;
+      // Answered in time: the deadline is over, however long the body is read for.
+      let signal: AbortSignal | null | undefined;
+      fetchMock.mockImplementation(async (_input, init) => {
+        signal = init?.signal;
+        return new Response("data: {}\n\n");
+      });
+      await matterApiFetch(config, "/api/mattr/phone/events", { answerWithinMs: 20_000 });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(signal?.aborted).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("go back to a plain request once the same server is reached with a Bearer token", async () => {

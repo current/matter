@@ -341,6 +341,28 @@ describe("what VoiceOver hears as a call moves on", () => {
     expect(callAnnouncement(filing, { ...filing, summary: "The line dropped." })).toBe("ended");
   });
 
+  it("speaks a failing call's end once: not when its error arrives ahead of its filing", () => {
+    const talking = call({ status: "in-progress" });
+    // The line dropped: the status and error come first, the outcome and summary after.
+    const dropped = call({ status: "failed", endedAt: null, error: "The line dropped." });
+    expect(isCallCutOff(dropped)).toBe(false);
+    expect(callAnnouncement(talking, dropped)).toBeNull();
+    const filed = {
+      ...dropped,
+      endedAt: "2026-12-06T15:02:00.000Z",
+      outcome: "failed" as const,
+      summary: "The call dropped before anything was agreed.",
+    };
+    expect(callAnnouncement(dropped, filed)).toBe("ended");
+  });
+
+  it("speaks a problem on a call still on the line, once", () => {
+    const talking = call({ status: "in-progress" });
+    const stuck = { ...talking, error: "The assistant's hang-up didn't reach the phone provider." };
+    expect(callAnnouncement(talking, stuck)).toBe("trouble");
+    expect(callAnnouncement(stuck, { ...stuck, updatedAt: "2026-12-06T15:03:00.000Z" })).toBeNull();
+  });
+
   it("speaks a filed call again when the provider later says it went to the user's phone", () => {
     const filed = call({
       status: "completed",

@@ -187,9 +187,10 @@ function MatterPhoneCallRow({ call }: { readonly call: PhoneCall }) {
           <span data-matter-phone-status data-tone={asking && !reconnecting ? "needs" : undefined}>
             {asking && !reconnecting ? <T>Asks you</T> : status}
           </span>
-          {!expanded && last !== null ? (
-            <span data-matter-live-line-step aria-hidden>
-              {last.text}
+          {/* A problem on a call still up (its hang-up didn't go through) shows while folded, and is read. */}
+          {!expanded && (call.error ?? last) !== null ? (
+            <span data-matter-live-line-step aria-hidden={call.error === null || undefined}>
+              {call.error ?? last?.text}
             </span>
           ) : null}
           <CallTimer call={call} />

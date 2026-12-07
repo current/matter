@@ -157,12 +157,17 @@ export function onPhoneCallOpenRequest(id: string, open: () => void) {
   };
 }
 
+// How long the server may take to answer the list or open the stream before it is asked again.
+const ANSWER_MS = 20_000;
+// The stream carries a ping every 20 s: this long with nothing at all and it is dead.
+const SILENCE_MS = 60_000;
+
 /** The server's whole list; a call the store already shows newer stays as shown. */
 async function readCalls(config: MatterApiConfig, signal: AbortSignal) {
   const { calls: listed } = await matterApiRequest<{ readonly calls: ReadonlyArray<PhoneCall> }>(
     config,
     `${BASE}/calls`,
-    { signal },
+    { signal, answerWithinMs: ANSWER_MS },
   );
   calls = new Map(listed.map((call) => [call.id, newest(call)]));
   callsLoad = "ready";
@@ -172,12 +177,14 @@ async function readCalls(config: MatterApiConfig, signal: AbortSignal) {
 /**
  * The event stream opens before the list is read: it has no replay, so a call that ended between
  * the two would otherwise look live until the next refresh. (A server that opens the stream with
- * what changed recently covers the same gap.) Each update is kept only if it is newer.
+ * what changed recently covers the same gap.) Each update is kept only if it is newer. A stream
+ * that goes silent (a proxy holding a dead connection open) is closed, and so opened again.
  */
 async function readEvents(config: MatterApiConfig, signal: AbortSignal) {
   const response = await matterApiFetch(config, `${BASE}/events`, {
     headers: { accept: "text/event-stream" },
     signal,
+    answerWithinMs: ANSWER_MS,
   });
   if (!response.ok || !response.body) {
     void response.body?.cancel().catch(() => {});
@@ -190,7 +197,8 @@ async function readEvents(config: MatterApiConfig, signal: AbortSignal) {
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   while (true) {
-    const { value, done } = await reader.read();
+    const silent = setTimeout(() => void reader.cancel().catch(() => {}), SILENCE_MS);
+    const { value, done } = await reader.read().finally(() => clearTimeout(silent));
     if (done) return;
     buffer += value;
     let boundary = buffer.indexOf("\n\n");

@@ -32,17 +32,22 @@ export function useCallAnnouncements() {
               context:
                 "read by VoiceOver when a phone call was cut off, then the reason as the machine gave it",
             })`Call with ${{ name }} was cut off. ${{ reason: call.error ?? "" }}`
-          : kind === "ended"
+          : kind === "trouble"
             ? gt({
-                context: "read by VoiceOver when a phone call ends, then how it went",
-              })`Call with ${{ name }} ended: ${{ outcome: outcome(call) }}`
-            : callStanding(call) === "talking"
+                context:
+                  "read by VoiceOver when something goes wrong on a phone call still on the line, then the problem as the machine gave it",
+              })`Call with ${{ name }}: ${{ problem: call.error ?? "" }}`
+            : kind === "ended"
               ? gt({
-                  context: "read by VoiceOver when the business a call rang picks up",
-                })`${{ name }} answered`
-              : gt({
-                  context: "read by VoiceOver when a phone call moves on, then where it stands",
-                })`Call with ${{ name }}: ${{ status: standing(callStanding(call)) }}`,
+                  context: "read by VoiceOver when a phone call ends, then how it went",
+                })`Call with ${{ name }} ended: ${{ outcome: outcome(call) }}`
+              : callStanding(call) === "talking"
+                ? gt({
+                    context: "read by VoiceOver when the business a call rang picks up",
+                  })`${{ name }} answered`
+                : gt({
+                    context: "read by VoiceOver when a phone call moves on, then where it stands",
+                  })`Call with ${{ name }}: ${{ status: standing(callStanding(call)) }}`,
       );
     });
   }, [calls, gt, outcome, standing]);
