@@ -13,6 +13,7 @@ import {
   tabletopCrease,
   tabletopDeck,
   type ShellLayout,
+  verticalBarItemRoom,
 } from "./shellLayout";
 
 const IS_PAD = Platform.OS === "ios" && Platform.isPad;
@@ -79,12 +80,22 @@ export function usePageWidth(): number {
 /** Narrower than this, a page's bar can't fit its title beside the status block and three buttons. */
 const ROOMY_STATUS_BAND = 480;
 
+/** Home, Tasks, Pull Requests and Settings: the tab bar the Duo's vertical bar holds. */
+const BAR_TAB_COUNT = 4;
+
 /**
- * Whether the page's bar folds its buttons into More so its title keeps its room: upright on the
- * Duo's inner display, beside the full sidebar, the status block takes the bar's trailing end.
+ * Whether the page's bar folds its buttons into More: upright on the Duo's inner display, beside
+ * the full sidebar, so its title keeps its room beside the status block; and in the Duo's vertical
+ * bar when its `items` don't fit above the tab bar, as when a Live Activity grows the Island.
  */
-export function useCompactPageBar(): boolean {
+export function useCompactPageBar(items: number): boolean {
   const layout = useShellLayout();
   const width = usePageWidth();
-  return layout.statusBand && width < ROOMY_STATUS_BAND;
+  const chrome = use(ShellChromeContext);
+  const room = verticalBarItemRoom(
+    useNativeLayoutMetrics(),
+    useWindowDimensions(),
+    chrome?.barTabs ? BAR_TAB_COUNT : 0,
+  );
+  return (layout.statusBand && width < ROOMY_STATUS_BAND) || items > room;
 }

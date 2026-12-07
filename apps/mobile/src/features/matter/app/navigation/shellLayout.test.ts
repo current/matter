@@ -10,6 +10,7 @@ import {
   tabletopDeck,
   tabletopPadOverKeyboard,
   type ShellLayoutInput,
+  verticalBarItemRoom,
 } from "./shellLayout";
 
 vi.mock("react-native-reanimated", () => ({
@@ -229,5 +230,71 @@ describe("tabletop keyboard", () => {
 
   it("leaves the bar alone outside tabletop", () => {
     expect(tabletopBarOpacity(0, 300)).toBe(1);
+  });
+});
+
+describe("the Duo's vertical bar under a Live Activity", () => {
+  // Reported by the iOS 27.2 Duo simulator, closed and upright: the camera, then the status block.
+  const closedUpright: NativeLayoutMetrics = {
+    width: 466,
+    height: 678,
+    hasHinge: true,
+    horizontalSizeClass: "compact",
+    verticalBarEdge: "right",
+    safeArea: { top: 0, bottom: 34, left: 0, right: 84 },
+    reservedRegions: [
+      { kind: "occlusion", x: 399.67, y: 29.33, width: 37, height: 37 },
+      { kind: "occlusion", x: 382, y: 0, width: 84, height: 174 },
+    ],
+  };
+  const window = { width: 466, height: 678 };
+  const withStatusBlock = (height: number): NativeLayoutMetrics => ({
+    ...closedUpright,
+    reservedRegions: [
+      { kind: "occlusion", x: 399.67, y: 29.33, width: 37, height: height - 137 },
+      { kind: "occlusion", x: 382, y: 0, width: 84, height },
+    ],
+  });
+
+  it("holds More and the git menu above the tab bar at rest", () => {
+    expect(verticalBarItemRoom(closedUpright, window, 4)).toBe(2);
+  });
+
+  it("holds only More once music grows the Island", () => {
+    // Playing music pushed the bar's items about 71pt down on an iPhone Duo.
+    expect(verticalBarItemRoom(withStatusBlock(245), window, 4)).toBe(1);
+  });
+
+  it("gives up every item before letting one slide under the tab bar", () => {
+    expect(verticalBarItemRoom(withStatusBlock(330), window, 4)).toBe(0);
+  });
+
+  it("has more room without a tab bar", () => {
+    expect(verticalBarItemRoom(withStatusBlock(245), window, 0)).toBe(5);
+  });
+
+  it("reads the status block on a bar at the left", () => {
+    const left: NativeLayoutMetrics = {
+      ...withStatusBlock(245),
+      verticalBarEdge: "left",
+      safeArea: { top: 0, bottom: 34, left: 84, right: 0 },
+      reservedRegions: [{ kind: "occlusion", x: 0, y: 0, width: 84, height: 245 }],
+    };
+    expect(verticalBarItemRoom(left, window, 4)).toBe(1);
+  });
+
+  it("ignores blocks outside the bar", () => {
+    const stray: NativeLayoutMetrics = {
+      ...closedUpright,
+      reservedRegions: [{ kind: "occlusion", x: 0, y: 0, width: 200, height: 400 }],
+    };
+    expect(verticalBarItemRoom(stray, window, 4)).toBe(6);
+  });
+
+  it("never limits a bar that isn't vertical", () => {
+    expect(verticalBarItemRoom({ ...closedUpright, verticalBarEdge: "none" }, window, 4)).toBe(
+      Infinity,
+    );
+    expect(verticalBarItemRoom(null, window, 4)).toBe(Infinity);
   });
 });

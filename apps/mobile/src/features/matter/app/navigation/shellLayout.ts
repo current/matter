@@ -212,6 +212,42 @@ export function tabletopBarOpacity(pad: number, keyboard: number): number {
   return 1 - Math.min(1, Math.max(0, (keyboard - pad / 2) / (pad / 2)));
 }
 
+/**
+ * The Duo's vertical bar stacks the status block, toggle and right items from the top, its tab bar
+ * and New chat from the bottom, and never overflows: what doesn't fit slides under the tab bar.
+ * Measured on the iOS 27.2 simulator, closed and upright.
+ */
+const BAR_TOGGLE_BLOCK = 60;
+const BAR_ITEM_PITCH = 50;
+const BAR_BOTTOM_GROUP = 96;
+const BAR_TAB_PITCH = 50;
+const BAR_MIN_GAP = 8;
+
+/**
+ * How many of the page's right items fit in the Duo's vertical bar between the status block and
+ * its tab bar; Infinity without a vertical bar. A Live Activity (music, a timer, a call) grows the
+ * Island, which UIKit reports as a taller status block, and pushes the items down.
+ */
+export function verticalBarItemRoom(
+  metrics: NativeLayoutMetrics | null,
+  window: Box,
+  tabs: number,
+): number {
+  const edge = metrics?.verticalBarEdge;
+  if (!metrics || (edge !== "left" && edge !== "right")) return Infinity;
+  const barStart = edge === "left" ? 0 : window.width - metrics.safeArea.right;
+  const barEnd = edge === "left" ? metrics.safeArea.left : window.width;
+  let statusBottom = 0;
+  for (const region of metrics.reservedRegions) {
+    if (region.kind !== "occlusion" || region.y > window.height / 2) continue;
+    if (region.x + region.width <= barStart || region.x >= barEnd) continue;
+    statusBottom = Math.max(statusBottom, region.y + region.height);
+  }
+  const tabBarTop = window.height - BAR_BOTTOM_GROUP - tabs * BAR_TAB_PITCH;
+  const room = tabBarTop - BAR_MIN_GAP - statusBottom - BAR_TOGGLE_BLOCK;
+  return Math.max(0, Math.floor(room / BAR_ITEM_PITCH));
+}
+
 export function matterShellLayout(input: ShellLayoutInput): ShellLayout {
   const { window, frame, insets } = input;
   const rail = railOf(input);
