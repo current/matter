@@ -107,8 +107,11 @@ it.effect(
           text: "From @reviewer\n\nreview",
         });
         expect(sent[1]).toEqual(sent[0]);
+        expect(yield* bots.retired()).toEqual([]);
         yield* bots.archive(bot.id);
         expect((yield* Effect.flip(bots.message(bot.id, "hi", "user"))).reason).toBe("not_found");
+        expect(yield* bots.list()).toEqual([]);
+        expect((yield* bots.retired()).map((retired) => retired.name)).toEqual([bot.name]);
       }).pipe(Effect.provide(services));
     }),
 );

@@ -18,6 +18,11 @@ const path = (id: string, suffix = "") => `${BASE}/${encodeURIComponent(id)}${su
 export const matterBotsApi = {
   list: (config: MatterApiConfig) =>
     matterApiRequest<{ bots: MatterBotWithActivity[] }>(config, BASE).then((r) => r.bots),
+  /** Retired bots. A server from before this read answers with the active ones. */
+  retired: (config: MatterApiConfig) =>
+    matterApiRequest<{ bots: MatterBot[] }>(config, `${BASE}?archived=1`).then((r) =>
+      r.bots.filter((bot) => bot.archivedAt !== null),
+    ),
   get: (config: MatterApiConfig, id: string) =>
     matterApiRequest<{ bot: MatterBotWithActivity }>(config, path(id)).then((r) => r.bot),
   create: (config: MatterApiConfig, input: MatterBotCreateRequest) =>

@@ -402,7 +402,8 @@ a.mbr-who:hover {
   text-underline-offset: 2px;
 }
 
-.mbr-meta time {
+.mbr-meta time,
+.mbr-meta .mbr-tag {
   color: var(--mk-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -441,6 +442,71 @@ a.mbr-who:hover {
 .mbr-to {
   color: var(--mk-muted);
   font-size: 11.5px;
+}
+
+/* A late reply quotes the message it answers, as the chat's reply reference does; the button's
+   own inset is pulled back so its icon sits on the text column. */
+.mbr-quote[data-matter-reply-header] {
+  max-width: 100%;
+  align-self: flex-start;
+  margin: 1px 0 1px -8px;
+}
+
+/* The message a quote scrolled to flashes the chat's reply ring once: around the user's bubble,
+   or around a bot's message with room to breathe. */
+.mbr-msg[data-flash] .mbr-bubble {
+  animation: mbr-flash 1800ms ease-out 1 both;
+}
+
+/* The quote moves focus to its source. Reached by keyboard, the ring stays while focus does. */
+.mbr-msg:focus {
+  outline: none;
+}
+
+.mbr-msg:focus-visible .mbr-bubble {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.mbr-msg:focus-visible .mbr-body {
+  border-radius: 6px;
+  outline: 2px solid var(--ring);
+  outline-offset: 5px;
+}
+
+.mbr-msg[data-flash] .mbr-body {
+  border-radius: 6px;
+  outline: 2px solid transparent;
+  outline-offset: 5px;
+  animation: mbr-flash-outline 1800ms ease-out 1 both;
+}
+
+@keyframes mbr-flash {
+  /* Full strength first, long enough to find after a jump, then it fades. */
+  0%,
+  55% {
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
+@keyframes mbr-flash-outline {
+  0%,
+  55% {
+    outline-color: var(--ring);
+  }
+  100% {
+    outline-color: transparent;
+  }
+}
+
+/* Reduced motion holds the ring still, then drops it. */
+@media (prefers-reduced-motion: reduce) {
+  .mbr-msg[data-flash] .mbr-bubble,
+  .mbr-msg[data-flash] .mbr-body {
+    animation-timing-function: steps(1, end);
+  }
 }
 
 .mbr-dots {
@@ -547,6 +613,7 @@ a.mbr-who:hover {
   position: relative;
   max-width: var(--chat-content-max-width, 46rem);
   margin: 0 auto;
+  container: mbr-composer / inline-size;
 }
 
 /* The card's hairline is a border and its focus ring an outline, so neither depends on the
@@ -714,8 +781,34 @@ a.mbr-who:hover {
   max-width: 70%;
 }
 
-.mbr-recipients[hidden] {
+/* Beside the field the audience shows once there is a message to send. */
+.mbr-recipients[data-idle] {
   display: none;
+}
+
+/* A narrow pane has no room for the audience beside the field: it takes its own row below,
+   wrapping as it needs, with Send at the row's end. The row is there before anything is typed,
+   so the card doesn't grow on the first key. */
+@container mbr-composer (max-width: 600px) {
+  .mbr-card {
+    flex-wrap: wrap;
+    row-gap: 3px;
+  }
+
+  .mbr-card textarea {
+    flex-basis: 100%;
+  }
+
+  .mbr-recipients,
+  .mbr-recipients[data-nobody],
+  .mbr-recipients[data-idle] {
+    display: block;
+    min-width: 0;
+    max-width: none;
+    flex: 1;
+    text-align: start;
+    text-wrap: pretty;
+  }
 }
 
 .mbr-send {

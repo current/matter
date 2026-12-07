@@ -1,0 +1,219 @@
+import { EnvironmentId } from "@t3tools/contracts";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+
+import { readComposerDraftPrompt, useComposerDraftStore } from "../../../composerDraftStore";
+import {
+  completeRoomMention,
+  matterBotRoomDraftRef,
+  roomAudienceNames,
+  roomMentionDismissalAfter,
+  roomMentionQuery,
+  roomMessageAudience,
+  roomReplySource,
+  roomSends,
+} from "./matterBotRoomView";
+
+const message = (id: string, speaker: string, parentId: string | null = null) => ({
+  id,
+  speaker,
+  parentId,
+});
+
+describe("matterBotRoomDraftRef", () => {
+  const mac = EnvironmentId.make("env-mac");
+  const vps = EnvironmentId.make("env-vps");
+  beforeEach(() => {
+    useComposerDraftStore.setState({ draftsByThreadKey: {}, draftThreadsByThreadKey: {} });
+  });
+
+  it("keeps one draft per room and host", () => {
+    const { setPrompt } = useComposerDraftStore.getState();
+    setPrompt(matterBotRoomDraftRef(mac, "room-1"), "cut the onboarding tour?");
+    setPrompt(matterBotRoomDraftRef(mac, "room-2"), "@scout check the build");
+
+    expect(readComposerDraftPrompt(matterBotRoomDraftRef(mac, "room-1"))).toBe(
+      "cut the onboarding tour?",
+    );
+    expect(readComposerDraftPrompt(matterBotRoomDraftRef(mac, "room-2"))).toBe(
+      "@scout check the build",
+    );
+    expect(readComposerDraftPrompt(matterBotRoomDraftRef(vps, "room-1"))).toBe("");
+  });
+
+  it("drops the draft once it is cleared", () => {
+    const ref = matterBotRoomDraftRef(mac, "room-1");
+    useComposerDraftStore.getState().setPrompt(ref, "hello");
+    useComposerDraftStore.getState().setPrompt(ref, "");
+    expect(useComposerDraftStore.getState().draftsByThreadKey).toEqual({});
+  });
+});
+
+describe("roomMentionQuery", () => {
+  it("reads the handle being typed at the caret", () => {
+    expect(roomMentionQuery("ask @Scou", 9, null)).toBe("scou");
+    expect(roomMentionQuery("@", 1, null)).toBe("");
+    expect(roomMentionQuery("ask @scout now", 10, null)).toBe("scout");
+  });
+
+  it("finds none outside a mention", () => {
+    expect(roomMentionQuery("ask scout", 9, null)).toBeUndefined();
+    expect(roomMentionQuery("mail me@scou", 12, null)).toBeUndefined();
+    expect(roomMentionQuery("ask @scout now", 14, null)).toBeUndefined();
+  });
+
+  it("stays dismissed until the text or the caret changes", () => {
+    const dismissed = { text: "ask @scou", caret: 9 };
+    expect(roomMentionQuery("ask @scou", 9, dismissed)).toBeUndefined();
+    expect(roomMentionQuery("ask @scout", 10, dismissed)).toBe("scout");
+    expect(roomMentionQuery("ask @scou", 7, dismissed)).toBe("sc");
+  });
+});
+
+describe("roomMentionDismissalAfter", () => {
+  const dismissed = { text: "ask @cri", caret: 8 };
+
+  it("holds while nothing moved", () => {
+    expect(roomMentionDismissalAfter(dismissed, "ask @cri", 8)).toBe(dismissed);
+  });
+
+  it("ends at the first move, so returning to the same spot shows suggestions again", () => {
+    const afterLeft = roomMentionDismissalAfter(dismissed, "ask @cri", 7);
+    expect(afterLeft).toBeNull();
+    expect(
+      roomMentionQuery("ask @cri", 8, roomMentionDismissalAfter(afterLeft, "ask @cri", 8)),
+    ).toBe("cri");
+    expect(roomMentionDismissalAfter(dismissed, "ask @crit", 9)).toBeNull();
+  });
+});
+
+describe("roomSends", () => {
+  it("remembers a send on its way per room and tells its listeners", () => {
+    let calls = 0;
+    const stop = roomSends.subscribe(() => {
+      calls += 1;
+    });
+    roomSends.set("env-mac:room-1", true);
+    expect(roomSends.has("env-mac:room-1")).toBe(true);
+    expect(roomSends.has("env-mac:room-2")).toBe(false);
+    roomSends.set("env-mac:room-1", false);
+    expect(roomSends.has("env-mac:room-1")).toBe(false);
+    expect(calls).toBe(2);
+    stop();
+    roomSends.set("env-mac:room-1", false);
+    expect(calls).toBe(2);
+  });
+});
+
+describe("roomSends.nonce", () => {
+  let next = 0;
+  const fresh = () => `nonce-${(next += 1)}`;
+
+  it("reuses the nonce while the same message is tried again", () => {
+    const first = roomSends.nonce("env-mac:room-9", "ship it", ["a", "b"], fresh);
+    expect(roomSends.nonce("env-mac:room-9", "ship it", ["a", "b"], fresh)).toBe(first);
+  });
+
+  it("takes a new one for other words, other bots, another room, or after it was saved", () => {
+    const first = roomSends.nonce("env-mac:room-9", "ship it", ["a", "b"], fresh);
+    expect(roomSends.nonce("env-mac:room-8", "ship it", ["a", "b"], fresh)).not.toBe(first);
+    const edited = roomSends.nonce("env-mac:room-9", "ship it now", ["a", "b"], fresh);
+    expect(edited).not.toBe(first);
+    const rerouted = roomSends.nonce("env-mac:room-9", "ship it now", ["a"], fresh);
+    expect(rerouted).not.toBe(edited);
+    roomSends.sent("env-mac:room-9");
+    expect(roomSends.nonce("env-mac:room-9", "ship it now", ["a"], fresh)).not.toBe(rerouted);
+  });
+});
+
+describe("completeRoomMention", () => {
+  it("completes the handle being typed and leaves the caret after one space", () => {
+    expect(completeRoomMention("ask @sc", 7, "scout")).toEqual({ text: "ask @scout ", caret: 11 });
+  });
+
+  it("replaces the whole handle when the caret sits inside it", () => {
+    expect(completeRoomMention("@critic can you check?", 4, "critic")).toEqual({
+      text: "@critic can you check?",
+      caret: 8,
+    });
+    expect(completeRoomMention("ask @cri first", 6, "critic")).toEqual({
+      text: "ask @critic first",
+      caret: 12,
+    });
+  });
+});
+
+describe("roomReplySource", () => {
+  it("needs no quote when the reply follows its source", () => {
+    const messages = [message("q1", "user"), message("a1", "scout", "q1")];
+    expect(roomReplySource(messages, 1)).toBeNull();
+  });
+
+  it("needs no quote when only other answers to the same message sit between", () => {
+    const messages = [
+      message("q1", "user"),
+      message("a1", "scout", "q1"),
+      message("a2", "builder", "q1"),
+    ];
+    expect(roomReplySource(messages, 2)).toBeNull();
+  });
+
+  it("quotes the source once a newer request sits between", () => {
+    const messages = [
+      message("q1", "user"),
+      message("a1", "scout", "q1"),
+      message("q2", "user"),
+      message("a2", "builder", "q1"),
+    ];
+    expect(roomReplySource(messages, 3)?.id).toBe("q1");
+  });
+
+  it("quotes a bot's message when a hand-off's answer comes late", () => {
+    const messages = [
+      message("q1", "user"),
+      message("a1", "scout", "q1"),
+      message("a2", "critic", "q1"),
+      message("a3", "builder", "a1"),
+    ];
+    expect(roomReplySource(messages, 3)?.id).toBe("a1");
+  });
+
+  it("quotes nothing for the user, a post with no source, or a source not loaded", () => {
+    const messages = [
+      message("q2", "user"),
+      message("p1", "scout"),
+      message("a1", "builder", "q0"),
+    ];
+    expect(roomReplySource(messages, 0)).toBeNull();
+    expect(roomReplySource(messages, 1)).toBeNull();
+    expect(roomReplySource(messages, 2)).toBeNull();
+  });
+});
+
+describe("roomMessageAudience", () => {
+  it("has no line for a message every member heard", () => {
+    expect(roomMessageAudience(["b", "a"], ["a", "b"])).toBeNull();
+    expect(roomMessageAudience([], ["a", "b"])).toBeNull();
+  });
+
+  it("names the recipients of a message only some members heard", () => {
+    expect(roomMessageAudience(["a"], ["a", "b"])).toEqual(["a"]);
+  });
+
+  it("keeps the line when the room has as many members but not the same ones", () => {
+    expect(roomMessageAudience(["a", "b"], ["a", "c"])).toEqual(["a", "b"]);
+  });
+
+  it("keeps the line when a member joined after the message", () => {
+    expect(roomMessageAudience(["a", "b"], ["a", "b", "c"])).toEqual(["a", "b"]);
+  });
+});
+
+describe("roomAudienceNames", () => {
+  const names: Record<string, string> = { a: "Scout", b: "Builder" };
+  it("resolves names in order and counts the ones that are gone", () => {
+    expect(roomAudienceNames(["b", "gone", "a", "also-gone"], (id) => names[id])).toEqual({
+      names: ["Builder", "Scout"],
+      former: 2,
+    });
+  });
+});

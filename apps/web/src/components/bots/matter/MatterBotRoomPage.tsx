@@ -4,6 +4,8 @@ import {
   matterBotRoomRecipients,
   MessageId,
   ThreadId,
+  type EnvironmentId,
+  type MatterBot,
   type MatterBotRoom,
   type MatterBotRoomDelivery,
   type MatterBotRoomDetail,
@@ -19,6 +21,7 @@ import {
   EllipsisIcon,
   PauseIcon,
   PlayIcon,
+  ReplyIcon,
   SquareIcon,
 } from "lucide-react";
 import {
@@ -26,11 +29,17 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
+import {
+  readComposerDraftPrompt,
+  useComposerDraftStore,
+  useComposerThreadDraft,
+} from "../../../composerDraftStore";
 import { randomUUID } from "../../../lib/utils";
 import ChatMarkdown from "../../ChatMarkdown";
 import { MatterInsetPage } from "../../MatterInsetPage";
@@ -52,7 +61,10 @@ import { toastManager } from "../../ui/toast";
 import { WorkspaceBreadcrumbText } from "../../WorkspaceBreadcrumb";
 import { usePrimaryEnvironmentId } from "../../../state/environments";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../../chat/ComposerBannerStack";
-import { requestMatterMessageReveal } from "../../chat/matterMessageReply.matter";
+import {
+  extractReplyExcerpt,
+  requestMatterMessageReveal,
+} from "../../chat/matterMessageReply.matter";
 import { Popover, PopoverPopup, PopoverTrigger } from "../../ui/popover";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { MatterBotRoomSettingsDialog } from "./MatterBotRoomSettings";
@@ -62,6 +74,17 @@ import {
   useMatterBotRoomsRevision,
   usePolled,
 } from "./matterBotRoomsApi";
+import {
+  completeRoomMention,
+  matterBotRoomDraftRef,
+  roomAudienceNames,
+  roomMentionDismissalAfter,
+  roomMentionQuery,
+  roomMessageAudience,
+  roomReplySource,
+  roomSends,
+  type RoomMentionDismissal,
+} from "./matterBotRoomView";
 import { isMatterBotConflict, matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
 
 type Bot = MatterBotWithActivity;
@@ -109,6 +132,7 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
   const gt = useGT();
   const navigate = useNavigate();
   const config = useMatterApiConfig();
+  const environmentId = usePrimaryEnvironmentId();
   const [optimistic, setOptimistic] = useState<MatterBotRoomMessage[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
@@ -129,6 +153,18 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
   );
   const detail = room.data;
   const memberIds = detail?.room.memberIds ?? [];
+  // A retired bot leaves the bot list; the transcript still names it, so read those when one shows up.
+  const gone =
+    bots.data !== null &&
+    [...memberIds, ...(detail?.messages ?? []).flatMap((m) => [m.speaker, ...m.recipients])].some(
+      (id) => id !== "user" && !bots.data!.some((bot) => bot.id === id),
+    );
+  const retiredBots = usePolled(
+    config && gone ? "retired" : null,
+    () => matterBotsApi.retired(config!),
+    () => 60_000,
+    refresh,
+  );
   const members = memberIds.flatMap((id) => {
     const bot = bots.data?.find((b) => b.id === id);
     return bot ? [bot] : [];
@@ -215,11 +251,15 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
   };
   const breadcrumb = (
     <div className="flex min-w-0 items-center gap-2" data-matter-bot-room-header="">
-      {members.length ? <MatterBotRoomFaces bots={members} size={20} still /> : null}
+      {members.length ? (
+        <span className="shrink-0 max-sm:hidden">
+          <MatterBotRoomFaces bots={members} size={20} still />
+        </span>
+      ) : null}
       <WorkspaceBreadcrumbText className="font-medium">{title}</WorkspaceBreadcrumbText>
       {detail ? (
         <>
-          <span className="truncate text-muted-foreground text-xs">
+          <span className="min-w-0 shrink-[9999] truncate text-muted-foreground text-xs max-sm:hidden">
             {members.map((m) => `@${m.handle}`).join(" ")}
           </span>
           {state ? (
@@ -239,7 +279,9 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
             openOnHover
             render={<Button size="xs" variant="ghost-muted" data-matter-room-budget="" />}
           >
-            <T>Bot turns used</T>
+            <span className="max-sm:sr-only">
+              <T>Bot turns used</T>
+            </span>
             <span className="text-foreground tabular-nums">{`${detail.room.used}/${detail.room.maxMessages}`}</span>
           </PopoverTrigger>
           <PopoverPopup side="bottom" align="end" className="max-w-76">
@@ -283,7 +325,7 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
 
   return (
     <MatterInsetPage label={title} breadcrumb={breadcrumb} actions={actions}>
-      {!config ? (
+      {!config || !environmentId ? (
         <RoomMessage title={gt`Connecting…`} />
       ) : room.error && !detail ? (
         <RoomMessage
@@ -302,6 +344,7 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
             pending={optimistic.filter((o) => !detail.messages.some((m) => m.id === o.id))}
             members={members}
             allBots={bots.data ?? []}
+            retired={retiredBots.data ?? []}
           />
           {archived ? (
             <div className="mbr-composer-wrap">
@@ -318,6 +361,7 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
           ) : (
             <RoomComposer
               config={config}
+              environmentId={environmentId}
               room={detail.room}
               held={held}
               answering={answering}
@@ -399,15 +443,20 @@ function RoomTranscript({
   pending,
   members,
   allBots,
+  retired,
 }: {
   detail: MatterBotRoomDetail;
   pending: MatterBotRoomMessage[];
   members: Bot[];
   allBots: Bot[];
+  /** Retired bots, for the names of past speakers and recipients. */
+  retired: readonly MatterBot[];
 }) {
   const gt = useGT();
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  /** The message a reply's quote just scrolled to; it flashes once. */
+  const [flash, setFlash] = useState<string | null>(null);
   const messages = [...detail.messages, ...pending];
   const answering = uniqueBots(
     detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched"),
@@ -416,6 +465,25 @@ function RoomTranscript({
     (d) => d.state === "interrupted" || d.state === "failed",
   );
   const botFor = (id: string) => allBots.find((b) => b.id === id);
+  const formerFor = (id: string) => retired.find((b) => b.id === id);
+  const nameOf = (id: string) => (botFor(id) ?? formerFor(id))?.name;
+  /** Who a past message went to, from the ids saved with it. */
+  const audience = (ids: readonly string[]) => {
+    const { names, former } = roomAudienceNames(ids, nameOf);
+    if (former === 1) names.push(gt`a former member`);
+    else if (former > 1) names.push(gt`${{ count: former }} former members`);
+    return names.join(", ");
+  };
+  const reveal = (id: string, byKeyboard: boolean) => {
+    const target = document.getElementById(`mbr-${id}`);
+    if (!target) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Focus goes with the jump, so Tab and a screen reader continue from the source.
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "center", behavior: still ? "instant" : "smooth" });
+    // A keyboard jump wears the focus ring for as long as it stays; only a pointer jump flashes.
+    if (!byKeyboard) setFlash(id);
+  };
   const environmentId = usePrimaryEnvironmentId();
   // The bot's chat scrolls to the room's message that started the turn (its id is the delivery's command id).
   const revealTurn = (delivery: MatterBotRoomDelivery) => {
@@ -447,6 +515,9 @@ function RoomTranscript({
         aria-label={gt`Room transcript`}
         aria-live="polite"
         data-empty={messages.length === 0 || undefined}
+        onAnimationEnd={(event) => {
+          if (event.animationName.startsWith("mbr-flash")) setFlash(null);
+        }}
       >
         {messages.length === 0 ? (
           <li className="mbr-empty">
@@ -485,21 +556,27 @@ function RoomTranscript({
                 </span>
               ) : null;
             });
+          const source = roomReplySource(messages, index);
+          const sentTo =
+            message.speaker === "user"
+              ? roomMessageAudience(message.recipients, detail.room.memberIds)
+              : null;
           return message.speaker === "user" ? (
             <li
               key={message.id}
               className="mbr-msg"
               data-user=""
               data-grouped={grouped || undefined}
+              id={`mbr-${message.id}`}
+              tabIndex={-1}
+              data-flash={flash === message.id || undefined}
             >
               <span className="sr-only">{gt`You`}</span>
               <div className="mbr-bubble">
                 <ChatMarkdown text={message.text} cwd={undefined} />
               </div>
-              {message.recipients.length > 0 && message.recipients.length < members.length ? (
-                <span className="mbr-to">
-                  {gt`to ${{ names: handlesOf(message.recipients, allBots) }}`}
-                </span>
+              {sentTo ? (
+                <span className="mbr-to">{gt`to ${{ names: audience(sentTo) }}`}</span>
               ) : null}
               {missed}
             </li>
@@ -508,8 +585,22 @@ function RoomTranscript({
               key={message.id}
               message={message}
               bot={botFor(message.speaker)}
+              former={formerFor(message.speaker)}
               grouped={grouped}
-              allBots={allBots}
+              flash={flash === message.id}
+              handedTo={message.recipients.length > 0 ? audience(message.recipients) : null}
+              source={
+                source
+                  ? {
+                      author:
+                        source.speaker === "user"
+                          ? gt`You`
+                          : (nameOf(source.speaker) ?? gt`Former member`),
+                      excerpt: extractReplyExcerpt(source.text),
+                      onReveal: (byKeyboard: boolean) => reveal(source.id, byKeyboard),
+                    }
+                  : null
+              }
               missed={missed}
             />
           );
@@ -548,26 +639,43 @@ function RoomTranscript({
 function BotMessage({
   message,
   bot,
+  former,
   grouped,
-  allBots,
+  flash,
+  handedTo,
+  source,
   missed,
 }: {
   message: MatterBotRoomMessage;
   bot: Bot | undefined;
+  /** The speaker when it was retired since: it keeps its face and name, with no chat to open. */
+  former: MatterBot | undefined;
   grouped: boolean;
-  allBots: Bot[];
+  flash: boolean;
+  /** The members this message was handed to, by name. */
+  handedTo: string | null;
+  /** The message this one answers, when others have come between the two. */
+  source: { author: string; excerpt: string; onReveal: (byKeyboard: boolean) => void } | null;
   missed: ReactNode;
 }) {
   const gt = useGT();
+  const face = bot ?? former;
+  const name = face?.name ?? gt`Former member`;
   return (
-    <li className="mbr-msg" data-grouped={grouped || undefined}>
+    <li
+      className="mbr-msg"
+      data-grouped={grouped || undefined}
+      id={`mbr-${message.id}`}
+      tabIndex={-1}
+      data-flash={flash || undefined}
+    >
       <span className="mbr-av" aria-hidden>
-        {bot && !grouped ? (
-          <MatterBotAvatar avatar={bot.avatar} identity={bot.id} size={26} still />
+        {face && !grouped ? (
+          <MatterBotAvatar avatar={face.avatar} identity={face.id} size={26} still />
         ) : null}
       </span>
       <div className="mbr-body">
-        {grouped ? <span className="sr-only">{bot?.name ?? gt`Former member`}</span> : null}
+        {grouped ? <span className="sr-only">{name}</span> : null}
         {grouped ? null : (
           <div className="mbr-meta">
             {bot ? (
@@ -580,19 +688,32 @@ function BotMessage({
                 {bot.name}
               </Link>
             ) : (
-              <span className="mbr-who">{gt`Former member`}</span>
+              <span className="mbr-who">{name}</span>
             )}
+            {former && !bot ? <span className="mbr-tag">{gt`Retired`}</span> : null}
             <time dateTime={message.createdAt}>{time.format(Date.parse(message.createdAt))}</time>
           </div>
         )}
+        {source ? (
+          <button
+            type="button"
+            className="mbr-quote"
+            data-matter-reply-header=""
+            onClick={(event) => source.onReveal(event.detail === 0)}
+            aria-label={gt`Go to the message this answers, from ${{ author: source.author }}: ${{ excerpt: source.excerpt }}`}
+          >
+            <ReplyIcon aria-hidden data-matter-reply-header-icon="" />
+            <span data-matter-reply-header-author="">{source.author}</span>
+            <span aria-hidden data-matter-reply-header-sep="">
+              ·
+            </span>
+            <span data-matter-reply-header-excerpt="">{source.excerpt}</span>
+          </button>
+        ) : null}
         <div className="mbr-text">
           <ChatMarkdown text={message.text} cwd={undefined} />
         </div>
-        {message.recipients.length > 0 ? (
-          <span className="mbr-to">
-            {gt`handed to ${{ names: handlesOf(message.recipients, allBots) }}`}
-          </span>
-        ) : null}
+        {handedTo ? <span className="mbr-to">{gt`handed to ${{ names: handedTo }}`}</span> : null}
         {missed}
       </div>
     </li>
@@ -602,15 +723,6 @@ function BotMessage({
 function uniqueBots(deliveries: readonly MatterBotRoomDelivery[]) {
   return [...new Set(deliveries.map((d) => d.botId))];
 }
-function handlesOf(ids: readonly string[], bots: readonly Bot[]) {
-  return ids
-    .map((id) => bots.find((b) => b.id === id))
-    .filter((b): b is Bot => b !== undefined)
-    .map((b) => `@${b.handle}`)
-    .join(", ");
-}
-
-const MENTION_AT_CARET = /(?:^|\s)@([a-z0-9-]*)$/i;
 
 function namesOf(ids: readonly string[], bots: readonly Bot[]) {
   return ids
@@ -621,6 +733,7 @@ function namesOf(ids: readonly string[], bots: readonly Bot[]) {
 
 function RoomComposer({
   config,
+  environmentId,
   room,
   held,
   answering,
@@ -635,6 +748,8 @@ function RoomComposer({
   onSent,
 }: {
   config: MatterApiConfig;
+  /** The host the room is on: its unsent message is kept per room and host. */
+  environmentId: EnvironmentId;
   room: MatterBotRoom;
   held: readonly string[];
   answering: readonly string[];
@@ -654,14 +769,26 @@ function RoomComposer({
 }) {
   const gt = useGT();
   const listId = useId();
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const [caret, setCaret] = useState(0);
+  // The unsent message lives in the chat composer's draft store, so leaving the room keeps it.
+  const draftRef = matterBotRoomDraftRef(environmentId, room.id);
+  const text = useComposerThreadDraft(draftRef).prompt;
+  const setText = (next: string) => useComposerDraftStore.getState().setPrompt(draftRef, next);
+  // A send outlives this page: coming back to the room while one is on its way must not offer it again.
+  const sendKey = `${environmentId}:${room.id}`;
+  const sending = useSyncExternalStore(roomSends.subscribe, () => roomSends.has(sendKey));
+  const [caret, setCaret] = useState(text.length);
   const [highlight, setHighlight] = useState(0);
+  // Escape closes the suggestions until the text or caret first moves on. A draft that comes back
+  // ending in a mention starts closed too: nothing was typed yet.
+  const [dismissed, setDismissed] = useState<RoomMentionDismissal | null>({
+    text,
+    caret: text.length,
+  });
   /** The text a send was held back for because it mentions no member; sending it again goes. */
   const [warnedFor, setWarnedFor] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const query = MENTION_AT_CARET.exec(text.slice(0, caret))?.[1]?.toLowerCase();
+  const caretPlaced = useRef(false);
+  const query = roomMentionQuery(text, caret, dismissed);
   const options =
     query === undefined
       ? []
@@ -688,12 +815,11 @@ function RoomComposer({
     .filter((note) => note !== null)
     .join(" · ");
   const complete = (handle: string) => {
-    const before = text.slice(0, caret).replace(/@([a-z0-9-]*)$/i, `@${handle} `);
-    const next = before + text.slice(caret);
-    setText(next);
-    setCaret(before.length);
+    const done = completeRoomMention(text, caret, handle);
+    setText(done.text);
+    setCaret(done.caret);
     requestAnimationFrame(() => {
-      input.current?.setSelectionRange(before.length, before.length);
+      input.current?.setSelectionRange(done.caret, done.caret);
       input.current?.focus();
     });
   };
@@ -703,8 +829,13 @@ function RoomComposer({
       setWarnedFor(body);
       return;
     }
-    setSending(true);
-    const sent = await matterBotRoomsApi.send(config, room.id, body, recipients, randomUUID()).then(
+    // Focus returns to the field now, not when the answer lands: by then the user may be reading.
+    input.current?.focus();
+    roomSends.set(sendKey, true);
+    // The same message tried again carries the same nonce, so a send whose answer was lost on
+    // the way back is not saved twice.
+    const nonce = roomSends.nonce(sendKey, body, recipients, randomUUID);
+    const sent = await matterBotRoomsApi.send(config, room.id, body, recipients, nonce).then(
       (message) => message,
       (error: unknown) => {
         // A bot was paused or retired since this window last read them: nothing was sent.
@@ -720,14 +851,14 @@ function RoomComposer({
         return null;
       },
     );
-    setSending(false);
+    roomSends.set(sendKey, false);
     if (sent) {
+      roomSends.sent(sendKey);
       // Only the text that was sent is cleared; anything typed since stays.
-      setText((current) => (current.trim() === body ? "" : current));
+      if ((readComposerDraftPrompt(draftRef) ?? "").trim() === body) setText("");
       setWarnedFor(null);
       onSent(sent);
     }
-    input.current?.focus();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (options.length > 0) {
@@ -744,7 +875,7 @@ function RoomComposer({
       }
       if (event.key === "Escape") {
         event.preventDefault();
-        setCaret(-1);
+        setDismissed({ text, caret });
         return;
       }
     }
@@ -905,9 +1036,24 @@ function RoomComposer({
             onChange={(event) => {
               setText(event.target.value);
               setCaret(event.target.selectionStart);
+              setDismissed(null);
               setHighlight(0);
             }}
-            onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+            onSelect={(event) => {
+              const { value, selectionStart } = event.currentTarget;
+              setCaret(selectionStart);
+              setDismissed((was) => roomMentionDismissalAfter(was, value, selectionStart));
+            }}
+            onFocus={(event) => {
+              // The field opens focused with the caret at its start; a draft that came back
+              // continues from its end.
+              if (caretPlaced.current) return;
+              caretPlaced.current = true;
+              const end = event.currentTarget.value.length;
+              event.currentTarget.setSelectionRange(end, end);
+            }}
+            // Suggestions belong to the field: they close when focus leaves it.
+            onBlur={() => setDismissed({ text, caret })}
             onKeyDown={onKeyDown}
           />
           <span
@@ -916,7 +1062,7 @@ function RoomComposer({
             data-warning={unknown.length > 0 || nobody || undefined}
             data-nobody={nobody || undefined}
             aria-live="polite"
-            hidden={body === "" && !nobody}
+            data-idle={(body === "" && !nobody) || undefined}
           >
             {nobody
               ? retired === 0
