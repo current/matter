@@ -90,9 +90,14 @@ export function useVoiceException(
   if (relay && state.relayStatus === "approval" && view.state !== "error") {
     return {
       tone: "warning",
-      text: gt({ context: "a bot waits on an approval; the value is its name" })`${{
-        name: relay.name,
-      }} needs your approval. Say approve or deny.`,
+      // Only a request read out in full can be answered aloud; otherwise its card answers it.
+      text: state.approvalHeard
+        ? gt({ context: "a bot waits on an approval; the value is its name" })`${{
+            name: relay.name,
+          }} needs your approval. Say approve or deny.`
+        : gt({ context: "a bot waits on an approval; the value is its name" })`${{
+            name: relay.name,
+          }} needs your approval. Approve or deny it in the chat.`,
       action: null,
     };
   }

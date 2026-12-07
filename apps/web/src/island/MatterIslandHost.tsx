@@ -29,7 +29,7 @@ import {
 import { getProjectFaviconResourceKey } from "@t3tools/shared/projectFavicon";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
-import type { Atom } from "effect/reactivity";
+import { AsyncResult, type Atom } from "effect/reactivity";
 import * as Option from "effect/Option";
 import { msg, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
@@ -1241,7 +1241,8 @@ export function MatterIslandHost() {
           return;
         }
         case "respond-approval": {
-          await respondToApproval({
+          // Voice says "Approved" only once the host took it, so a failure has to surface here.
+          const result = await respondToApproval({
             environmentId: EnvironmentId.make(action.environmentId),
             input: {
               threadId: ThreadId.make(action.threadId),
@@ -1249,6 +1250,7 @@ export function MatterIslandHost() {
               decision: action.decision as ProviderApprovalDecision,
             },
           });
+          if (AsyncResult.isFailure(result)) throw new Error(gt`Could not send the decision.`);
           return;
         }
         case "respond-question": {
@@ -1390,7 +1392,11 @@ export function MatterIslandHost() {
 
   /** Any speech-to-text here: Deepgram, on-device Apple Speech, or the chosen speech engine. */
   const canTranscribe = useStableCallback((): boolean | null => {
-    if (deepgramAvailable || speech.available) return true;
+    if (deepgramAvailable) return true;
+    // A host whose speech model isn't downloaded yet can't hear anything until it is.
+    const missingModel =
+      speech.status?.supported === true && speech.status.state === "missing-model";
+    if (speech.available && !missingModel) return true;
     if (speechDestination.cloudProvider || speechDestination.device) return true;
     if (window.desktopBridge?.appleSpeech && readAppleSpeechLocales().length > 0) return true;
     return deepgramProbed ? false : null;

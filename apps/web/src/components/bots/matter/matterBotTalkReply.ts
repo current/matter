@@ -87,19 +87,39 @@ export function botTalkReply(
   // Answered on the chat's card or by voice, the run goes on: keep waiting for its answer.
   if (shell.hasPendingApprovals || shell.hasPendingUserInput) return undefined;
   const run = shell.latestRun;
-  const ended =
-    (shell.runtime?.activeRunId ?? null) === null &&
-    run !== null &&
-    ENDED.has(run.status) &&
-    (run.runId !== baseline.runId || baseline.busy);
-  if (!ended) return undefined;
+  const activeRunId = shell.runtime?.activeRunId ?? null;
   const sent = items.find(
     (entry) => entry.position > baseline.position && entry.item.type === "user_message",
   );
   // Queued behind a run that just ended: the message has not started yet.
   if (sent === undefined) return undefined;
+  const ownRun = sent.item.runId ?? null;
+  if (ownRun !== null) {
+    // The message names the run that answers it, so a routine starting next can't answer for it.
+    if (activeRunId === ownRun) return undefined;
+    const own = items.filter(
+      (entry) => entry.position > sent.position && entry.item.runId === ownRun,
+    );
+    // Not the latest run any more, it ended once it wrote something; before that it is queued.
+    const finished = run?.runId === ownRun ? ENDED.has(run.status) : own.length > 0;
+    if (!finished) return undefined;
+    return spokenAnswer(own);
+  }
+  const ended =
+    activeRunId === null &&
+    run !== null &&
+    ENDED.has(run.status) &&
+    (run.runId !== baseline.runId || baseline.busy);
+  if (!ended) return undefined;
+  return spokenAnswer(items.filter((entry) => entry.position > sent.position));
+}
+
+/** The answer worth reading out among a run's items: its final answer, else its last words. */
+function spokenAnswer(
+  items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+): string | null | undefined {
   const answers = items.flatMap((entry) =>
-    entry.position > sent.position && entry.item.type === "assistant_message" ? [entry.item] : [],
+    entry.item.type === "assistant_message" ? [entry.item] : [],
   );
   if (answers.some((answer) => answer.streaming)) return undefined;
   const spoken = answers.filter((answer) => answer.text.trim() && answer.delivery !== "async");

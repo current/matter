@@ -13,6 +13,7 @@ import {
   registerHostBridge,
   resetVoiceAssistantStoreForTests,
   RELAY_UPDATE_MS,
+  setVoiceModeOpen,
   speechSections,
   submitQuickBriefing,
   submitVoiceAssistantUtterance,
@@ -331,6 +332,215 @@ describe("voice thread relay (a bot's Talk)", () => {
     }
   });
 
+  it("never answers an approval that wasn't read out to the end", async () => {
+    updateVoiceAssistantSettings({ ttsProvider: "off" });
+    const spoken: VoiceSpeakRequest[] = [];
+    const executeClientAction = vi.fn();
+    connect({
+      spoken,
+      executeClientAction,
+      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
+    });
+    const bot = replying({ kind: "reply", text: null });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    bot.progress("approval");
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
+    expect(getVoiceAssistantState().approvalHeard).toBe(false);
+    // "Approve" neither answers the unheard request nor lands in the bot's chat as words.
+    await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+    expect(executeClientAction).not.toHaveBeenCalled();
+    expect(bot.send).toHaveBeenCalledTimes(1);
+    expect(bot.signal()?.aborted).toBe(false);
+    expect(getVoiceAssistantState().recentTurns.at(-1)?.text).toBe(
+      "Approve or deny it in the chat.",
+    );
+  });
+
+  it("says the decision failed instead of Approved when the host refuses it", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    connect({
+      spoken,
+      executeClientAction: () => {
+        throw new Error("Could not send the decision.");
+      },
+      workspace: context({ pendingApprovals: [approval("bot-thread", "req-bot")] }),
+    });
+    const bot = replying({ kind: "reply", text: null });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    bot.progress("approval");
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "bot-thread",
+      requestId: "req-bot",
+    });
+    await settle();
+    await submitVoiceAssistantUtterance("approve", { modeOverride: "voice-mode" });
+    expect(spoken.map((request) => request.text)).not.toContain("Approved.");
+    expect(getVoiceAssistantState().error).toBe("Could not send the decision.");
+  });
+
+  it("follows an approval the bot asked for before the send returned", async () => {
+    connect({ spoken: [] });
+    const send = vi.fn(
+      async (
+        _text: string,
+        options: { signal: AbortSignal; onProgress: (progress: VoiceRelayProgress) => void },
+      ) => {
+        options.onProgress("approval");
+        return { outcome: new Promise<VoiceRelayOutcome | null>(() => {}) };
+      },
+    );
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ send })));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    await submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    expect(getVoiceAssistantState().relayStatus).toBe("approval");
+  });
+
+  it("drops a briefing queued before Talk opened on a bot", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    connect({ spoken });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay()));
+    // Something is being said, so the other chat's briefing waits in the queue.
+    let finish: () => void = () => {};
+    registerHostBridge({
+      getWorkspaceContext: () => context(),
+      executeClientAction: vi.fn(),
+      transcribePcm: async () => "",
+      getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
+      fetchImpl: vi.fn() as unknown as typeof fetch,
+      createTtsPlayer: () => ({
+        speak: (request) => {
+          spoken.push(request);
+          return new Promise<void>((resolve) => {
+            finish = resolve;
+          });
+        },
+        stop: vi.fn(),
+        isSpeaking: () => false,
+      }),
+    });
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "other-chat",
+      requestId: "req-1",
+    });
+    submitQuickBriefing(approvalBriefing, {
+      environmentId: "env-1",
+      threadId: "other-chat",
+      requestId: "req-2",
+    });
+    await settle();
+    expect(spoken).toHaveLength(1);
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    finish();
+    await settle();
+    expect(spoken).toHaveLength(1);
+    expect(getVoiceAssistantState().pendingBriefingCount).toBe(0);
+  });
+
+  it("keeps the working update for after something else is said over its moment", async () => {
+    vi.useFakeTimers();
+    try {
+      const spoken: VoiceSpeakRequest[] = [];
+      let finish: () => void = () => {};
+      let holding = false;
+      registerHostBridge({
+        getWorkspaceContext: () => context(),
+        executeClientAction: vi.fn(),
+        transcribePcm: async () => "",
+        getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
+        fetchImpl: vi.fn() as unknown as typeof fetch,
+        createTtsPlayer: () => ({
+          speak: (request) => {
+            spoken.push(request);
+            if (!holding) return Promise.resolve();
+            return new Promise<void>((resolve) => {
+              finish = resolve;
+            });
+          },
+          stop: vi.fn(),
+          isSpeaking: () => false,
+        }),
+      });
+      const bot = replying({ kind: "reply", text: null });
+      cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(bot)));
+      openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+      await submitVoiceAssistantUtterance("run the tests", { modeOverride: "voice-mode" });
+      await vi.advanceTimersByTimeAsync(RELAY_UPDATE_MS - 1000);
+      holding = true;
+      submitQuickBriefing(
+        { ...approvalBriefing, kind: "question" as const },
+        { environmentId: "env-1", threadId: "bot-thread", requestId: null },
+      );
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(spoken.map((request) => request.text)).not.toContain("Still working on it.");
+      holding = false;
+      finish();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(spoken.at(-1)?.text).toBe("Still working on it.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops words heard before End, even when Talk opens on another bot", async () => {
+    let transcribed: (text: string) => void = () => {};
+    let utterance: (pcm: Float32Array, rate: 16000) => void = () => {};
+    registerHostBridge({
+      getWorkspaceContext: () => context(),
+      executeClientAction: vi.fn(),
+      transcribePcm: () =>
+        new Promise<string>((resolve) => {
+          transcribed = resolve;
+        }),
+      getApiBaseUrlAndHeaders: () => ({ baseUrl: "http://localhost:3773" }),
+      canTranscribe: () => true,
+      createVadCapture: (options) => {
+        utterance = options.onUtterance;
+        let active = false;
+        return {
+          start: async () => {
+            active = true;
+          },
+          stop: () => {
+            active = false;
+          },
+          setMuted: vi.fn(),
+          setSpeakingDuck: vi.fn(),
+          isActive: () => active,
+        };
+      },
+    });
+    const rex = relay({ send: vi.fn(async () => ({ outcome: Promise.resolve(null) })) });
+    const ada = relay({
+      name: "Ada",
+      send: vi.fn(async () => ({ outcome: Promise.resolve(null) })),
+    });
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", rex));
+    cleanups.push(registerVoiceThreadRelay("env-1", "ada-thread", ada));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    expect(getVoiceAssistantState().handsFreeActive).toBe(true);
+    utterance(new Float32Array(16000), 16000);
+    setVoiceModeOpen(false);
+    openThreadVoiceMode({ environmentId: "env-1", threadId: "ada-thread", title: "Ada" });
+    await settle();
+    expect(getVoiceAssistantState().handsFreeActive).toBe(true);
+    transcribed("tell Rex to deploy");
+    await settle();
+    expect(ada.send).not.toHaveBeenCalled();
+    expect(rex.send).not.toHaveBeenCalled();
+  });
+
   it("won't start Talk with a paused bot from any button, but ends one that runs", () => {
     connect({ spoken: [] });
     cleanups.push(
@@ -409,6 +619,10 @@ describe("voice thread relay (a bot's Talk)", () => {
     });
     const word = "word ".repeat(60);
     expect(speechSections(word, 100).sections.every((section) => section.length <= 100)).toBe(true);
+    // A reply with no spaces at all is still cut to size, and says the rest is in the chat.
+    const unbroken = speechSections("x".repeat(1500), 100, 4);
+    expect(unbroken.sections.every((section) => section.length <= 100)).toBe(true);
+    expect(unbroken.more).toBe(true);
   });
 
   it("reads a long answer in sections, then points to the chat for the rest", async () => {

@@ -42,7 +42,8 @@ export function MatterBotVoiceField({
         ? (list?.selectedVoiceId ?? null)
         : null;
   const fallback = voices.find((voice) => voice.id === fallbackId);
-  const chosen = voices.find((voice) => voice.id === value);
+  // Without a key there, Talk can't speak the saved voice, so the field shows the fallback.
+  const chosen = unavailable ? undefined : voices.find((voice) => voice.id === value);
   const defaultLabel = fallback
     ? gt`Voice Mode's voice (${{ name: fallback.name }})`
     : gt`Voice Mode's voice`;
@@ -65,7 +66,6 @@ export function MatterBotVoiceField({
         onValueChange={(next) => onChange(next === DEFAULT || next === null ? null : next)}
       >
         <SelectTrigger size="sm" aria-label={gt`Voice`} className="min-w-44">
-          {/* Without a key there, Talk speaks in Voice Mode's voice, so the field says so. */}
           <SelectValue>
             {chosen?.name ?? (value && !unavailable ? value : defaultLabel)}
           </SelectValue>
