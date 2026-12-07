@@ -130,7 +130,13 @@ export function callAnnouncement(
   after: PhoneCall,
 ): "standing" | "ended" | null {
   if (before === undefined) return null;
-  if (isCallSettled(after)) return isCallSettled(before) ? null : "ended";
+  if (isCallSettled(after)) {
+    if (!isCallSettled(before)) return "ended";
+    // How a transfer went can come after the call was filed, when the provider is asked later.
+    const was = before.transfer?.state;
+    const is = after.transfer?.state;
+    return was === "ringing" && is !== undefined && is !== "ringing" ? "ended" : null;
+  }
   if (!isCallOnLine(after)) return null;
   const was = callStanding(before);
   const is = callStanding(after);

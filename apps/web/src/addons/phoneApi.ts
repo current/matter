@@ -61,6 +61,15 @@ const callAction = (config: MatterApiConfig, id: string, action: string, body?: 
     return call;
   });
 
+/** One call as the machine that placed it has it; null when that machine doesn't list it. */
+export const fetchPhoneCall = (config: MatterApiConfig, id: string, signal: AbortSignal) =>
+  matterApiRequest<{ call: PhoneCall }>(config, `${BASE}/calls/${encodeURIComponent(id)}`, {
+    signal,
+  }).then(
+    ({ call }) => call,
+    () => null,
+  );
+
 export const hangUpPhoneCall = (config: MatterApiConfig, id: string) =>
   callAction(config, id, "hangup");
 export const takeOverPhoneCall = (config: MatterApiConfig, id: string) =>

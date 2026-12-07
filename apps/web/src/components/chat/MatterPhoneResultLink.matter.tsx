@@ -1,12 +1,18 @@
 /* oxlint-disable shadcn/no-unknown-classes -- `mk-pill` comes from the fork kit stylesheet (matter/kit.css), which loads outside Tailwind. */
-import { formatPhoneNumber, phoneResultCallId, type PhoneCall } from "@t3tools/contracts";
+import {
+  formatPhoneNumber,
+  phoneResultCallId,
+  type EnvironmentId,
+  type PhoneCall,
+} from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { PhoneIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../addons/matterApi";
-import { usePhoneCallSync, usePhoneCalls } from "../../addons/phoneApi";
+import { fetchPhoneCall, usePhoneCallSync, usePhoneCalls } from "../../addons/phoneApi";
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
+import { usePrimaryEnvironmentId } from "../../state/environments";
 import {
   callDuration,
   outcomePill,
@@ -28,19 +34,31 @@ import {
  * (outcome, summary, recording, transcript) once the live row has gone with the call. Nothing
  * under any other message, or while the add-on is off or the server no longer lists the call.
  */
-export function MatterPhoneResultLink({ messageId }: { readonly messageId: string }) {
-  const callId = phoneResultCallId(messageId);
-  return callId === null ? null : <PhoneResultLink callId={callId} />;
+export function MatterPhoneResultLink(props: {
+  readonly environmentId: EnvironmentId;
+  readonly messageId: string;
+}) {
+  const callId = phoneResultCallId(props.messageId);
+  return callId === null ? null : (
+    <PhoneResultLink environmentId={props.environmentId} callId={callId} />
+  );
 }
 
-function PhoneResultLink({ callId }: { readonly callId: string }) {
+function PhoneResultLink(props: {
+  readonly environmentId: EnvironmentId;
+  readonly callId: string;
+}) {
   const gt = useGT();
+  // The live store follows the primary machine; a thread on a linked one asks that machine.
+  const onPrimary = props.environmentId === usePrimaryEnvironmentId();
   const enabled = useIsAddonEnabled("matter-phone");
-  const config = useMatterApiConfig();
-  usePhoneCallSync(config, enabled);
-  const call = usePhoneCalls().get(callId);
+  const config = useMatterApiConfig(props.environmentId);
+  usePhoneCallSync(onPrimary ? config : null, enabled);
+  const listed = usePhoneCalls().get(props.callId);
+  const fetched = useLinkedMachineCall(onPrimary ? null : config, props.callId);
+  const call = onPrimary ? (enabled ? listed : undefined) : (fetched ?? undefined);
   const [open, setOpen] = useState(false);
-  if (!enabled || config === null || call === undefined) return null;
+  if (config === null || call === undefined) return null;
   return (
     <div className="flex justify-end pe-1 pt-1" data-matter-phone-result="">
       <Button
@@ -57,6 +75,21 @@ function PhoneResultLink({ callId }: { readonly callId: string }) {
       ) : null}
     </div>
   );
+}
+
+/** The call as a linked machine has it, asked once; null until (or unless) it answers. */
+function useLinkedMachineCall(config: MatterApiConfig | null, callId: string) {
+  const [call, setCall] = useState<PhoneCall | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the record from the machine that placed the call, which the primary machine's call stream doesn't carry
+  useEffect(() => {
+    if (config === null) return;
+    const controller = new AbortController();
+    void fetchPhoneCall(config, callId, controller.signal).then((found) => {
+      if (!controller.signal.aborted) setCall(found);
+    });
+    return () => controller.abort();
+  }, [config, callId]);
+  return config === null ? null : call;
 }
 
 function PhoneCallRecordDialog(props: {

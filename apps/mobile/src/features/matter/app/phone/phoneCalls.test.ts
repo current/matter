@@ -304,5 +304,13 @@ describe("what VoiceOver hears as a call moves on", () => {
     const unfiled = { ...ended, outcome: null };
     expect(callAnnouncement(picked, unfiled)).toBeNull();
     expect(callAnnouncement(unfiled, ended)).toBe("ended");
+    // Filed while the user's phone still rang, then the provider says how the transfer went.
+    const filedRinging = { ...ended, transfer: { to: "+16085550100", state: "ringing" as const } };
+    const missed = {
+      ...filedRinging,
+      transfer: { ...filedRinging.transfer, state: "no-answer" as const },
+    };
+    expect(callAnnouncement(filedRinging, missed)).toBe("ended");
+    expect(callAnnouncement(missed, { ...missed, summary: "Not answered." })).toBeNull();
   });
 });
