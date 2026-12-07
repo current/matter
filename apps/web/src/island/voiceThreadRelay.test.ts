@@ -24,7 +24,6 @@ import type { VoicePlayback } from "./voiceModeAudio";
 import {
   registerVoiceThreadRelay,
   voiceThreadRelay,
-  isNewRelayRequest,
   type VoiceRelayOutcome,
   type VoiceRelayProgress,
   type VoiceRelayRequest,
@@ -549,18 +548,46 @@ describe("voice thread relay (a bot's Talk)", () => {
     expect(spoken.map((request) => request.text)).toEqual(["Rex needs your OK on the card."]);
   });
 
-  it("tells a new request from the same one loading", () => {
-    expect(isNewRelayRequest(null, { kind: "approval", id: null })).toBe(true);
-    expect(isNewRelayRequest({ kind: "approval", id: null }, { kind: "approval", id: "a" })).toBe(
-      false,
-    );
-    expect(isNewRelayRequest({ kind: "approval", id: "a" }, { kind: "approval", id: "b" })).toBe(
-      true,
-    );
-    expect(isNewRelayRequest({ kind: "approval", id: "a" }, { kind: "question", id: "a" })).toBe(
-      true,
-    );
-    expect(isNewRelayRequest({ kind: "approval", id: "a" }, null)).toBe(false);
+  it("says an approval's line once, though it is back on top after a newer one is answered", async () => {
+    const spoken: VoiceSpeakRequest[] = [];
+    handMic({ spoken });
+    const requests = liveRequests();
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay(requests)));
+    openThreadVoiceMode(BOT_THREAD);
+    await settle();
+    requests.set({ kind: "approval", id: "req-bot" });
+    await settle();
+    requests.set({ kind: "question", id: "ask-child" });
+    await settle();
+    // The subagent's question is answered; the bot's approval, said already, still waits.
+    requests.set({ kind: "approval", id: "req-bot" });
+    await settle();
+    expect(spoken.map((request) => request.text)).toEqual([
+      "Rex needs your OK on the card.",
+      "Rex asked you something. Answer on its card.",
+    ]);
+  });
+
+  it("keeps refused words as Not sent, though more were said before the refusal came", async () => {
+    connect({ spoken: [] });
+    let refuseFirst: () => void = () => {};
+    const send = vi
+      .fn<VoiceThreadRelay["send"]>()
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (refuseFirst = () => resolve({ refused: "approval" }))),
+      )
+      .mockImplementationOnce(async () => ({ refused: "approval" }));
+    cleanups.push(registerVoiceThreadRelay("env-1", "bot-thread", relay({ send })));
+    openThreadVoiceMode(BOT_THREAD, { autoStartHandsFree: false });
+    // On a slow connection, the second words are said before the first ones' refusal is back.
+    const first = submitVoiceAssistantUtterance("deploy it", { modeOverride: "voice-mode" });
+    await settle();
+    await submitVoiceAssistantUtterance("now", { modeOverride: "voice-mode" });
+    refuseFirst();
+    await first;
+    await settle();
+    const unsent = getVoiceAssistantState().recentTurns.filter((turn) => turn.unsent);
+    expect(unsent.map((turn) => turn.text).toSorted()).toEqual(["deploy it", "now"]);
   });
 
   it("keeps the words and says where to answer when the bot's host refuses them", async () => {
@@ -1108,6 +1135,7 @@ describe("voice thread relay (a bot's Talk)", () => {
   it("says Connecting after Unmute until the reopened stream hears again", async () => {
     let reopened: () => void = () => {};
     let active = false;
+    let reopen = false;
     registerHostBridge({
       getWorkspaceContext: () => context(),
       executeClientAction: vi.fn(),
@@ -1119,10 +1147,15 @@ describe("voice thread relay (a bot's Talk)", () => {
           active = true;
         },
         stop: vi.fn(),
-        // Mute closes the stream; Unmute opens a new one, which takes a moment.
+        // Mute closes an open stream; Unmute opens a new one, which takes a moment.
         setMuted: (muted: boolean) => {
-          active = false;
-          if (muted) return;
+          if (muted) {
+            if (active) reopen = true;
+            active = false;
+            return;
+          }
+          if (!reopen) return;
+          reopen = false;
           return new Promise<void>((resolve) => {
             reopened = () => {
               active = true;
@@ -1144,6 +1177,14 @@ describe("voice thread relay (a bot's Talk)", () => {
     reopened();
     await settle();
     expect(getVoiceAssistantState().connecting).toBe(false);
+    // Muted again while it reopens: the stream opens all the same, and Unmute finds it live.
+    toggleVoiceAssistantMute();
+    toggleVoiceAssistantMute();
+    toggleVoiceAssistantMute();
+    reopened();
+    await settle();
+    toggleVoiceAssistantMute();
+    expect(getVoiceAssistantState()).toMatchObject({ muted: false, connecting: false });
   });
 
   it("asks to set up voice input when nothing can transcribe", async () => {

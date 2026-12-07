@@ -171,7 +171,7 @@ import {
   isBufferedProviderNotification,
   isUndeliveredMailboxSteer,
 } from "./NotificationMailbox.ts";
-import { EventSinkV2 } from "./EventSink.ts";
+import { EventSinkRequestPending, EventSinkV2, EventSinkWriteError } from "./EventSink.ts";
 import {
   decideGuestMessageSend,
   guestShareAfterCancelledSend,
@@ -254,6 +254,17 @@ export class OrchestratorDispatchError extends Schema.TaggedError<OrchestratorDi
   override get message(): string {
     return `Failed to dispatch orchestration command ${this.commandType} (${this.commandId}).`;
   }
+}
+
+const isDispatchError = Schema.is(OrchestratorDispatchError);
+const isEventSinkWriteError = Schema.is(EventSinkWriteError);
+const isRequestPending = Schema.is(EventSinkRequestPending);
+
+/** The request a message marked `refuseWhileRequestPending` was refused for, if it was. */
+export function dispatchRefusedForRequest(error: unknown): "approval" | "question" | null {
+  if (!isDispatchError(error)) return null;
+  const cause = isEventSinkWriteError(error.cause) ? error.cause.cause : error.cause;
+  return isRequestPending(cause) ? cause.kind : null;
 }
 
 export class OrchestratorThreadAlreadyExistsError extends Schema.TaggedError<OrchestratorThreadAlreadyExistsError>()(
@@ -7686,16 +7697,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }
         : undefined,
     );
-    // Checked here, in the thread's own dispatch, so a request raised after the sender looked
-    // still stops it.
-    if (
-      command.refuseWhileRequestPending &&
-      projection.runtimeRequests.some((request) => request.status === "pending")
-    ) {
+    // Checked first here, before anything is planned, and again as the message commits.
+    const pendingRequest = command.refuseWhileRequestPending
+      ? projection.runtimeRequests.find(
+          (request) => request.status === "pending" && request.kind !== "auth_refresh",
+        )
+      : undefined;
+    if (pendingRequest !== undefined) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
         commandType: command.type,
-        cause: "request_pending",
+        cause: new EventSinkRequestPending({
+          kind: pendingRequest.kind === "user_input" ? "question" : "approval",
+        }),
       });
     }
     if (command.steerFollowUpOfRunId !== undefined) {
@@ -17654,6 +17668,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(plan.updateDelegatedCompletionOnlyRunId === undefined
           ? {}
           : { updateDelegatedCompletionOnlyRunId: plan.updateDelegatedCompletionOnlyRunId }),
+        ...(command.type === "message.dispatch" && command.refuseWhileRequestPending
+          ? { refuseWhileRequestPendingIn: command.threadId }
+          : {}),
       })
       .pipe(
         Effect.mapError(

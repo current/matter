@@ -23,7 +23,7 @@ const FLUX_VOICE_RMS = 0.018;
 const FLUX_VOICE_QUIET_MS = 1200;
 /** How far before Flux's StartOfTurn the local onset may put a turn's start. */
 const FLUX_ONSET_LEAD_MAX_MS = 4000;
-/** How long after a quiet voice began Flux may say StartOfTurn, when nothing here heard it. */
+/** How long before its first sign here or from Flux a voice that began quietly may have begun. */
 const FLUX_START_LAG_MAX_MS = 1500;
 const FLUX_WS_PATH = "/api/mattr/voice-assistant/flux";
 const FLUX_WS_TICKET_PATH = "/api/auth/websocket-ticket/media";
@@ -65,8 +65,8 @@ export interface DeepgramFluxCaptureOptions {
   readonly onLiveTranscript: (transcript: string) => void;
   /**
    * `startedAt` is when the turn's speech began (epoch ms), by the earliest sign of it: the
-   * microphone's own level, which leads Flux's StartOfTurn, else that event's arrival. Without
-   * the level's sign, `earliestStart` is how much earlier it may have begun.
+   * microphone's own level, which leads Flux's StartOfTurn, else that event's arrival.
+   * `earliestStart` is how much earlier it may have begun, as a voice can begin quietly.
    */
   readonly onFinalTranscript: (
     transcript: string,
@@ -647,15 +647,12 @@ export function createDeepgramFluxCapture(
   let voiceOnsetMs = 0;
   let voiceQuietMs = 0;
   let turnStartedAt: number | null = null;
-  /** The turn's start came from StartOfTurn alone, so the voice may have begun a little before. */
-  let turnStartRough = false;
 
   const resetTurnStart = () => {
     voiceSince = null;
     voiceOnsetMs = 0;
     voiceQuietMs = 0;
     turnStartedAt = null;
-    turnStartRough = false;
   };
 
   /** Follows the microphone's level for the first sign of a voice. */
@@ -805,7 +802,6 @@ export function createDeepgramFluxCapture(
         const now = Date.now();
         if (turnStartedAt === null) {
           turnStartedAt = Math.max(voiceSince ?? now, now - FLUX_ONSET_LEAD_MAX_MS);
-          turnStartRough = voiceSince === null;
         }
         options.onSpeechStart();
         if (trimmed.length > 0) {
@@ -828,14 +824,10 @@ export function createDeepgramFluxCapture(
         const finalText = trimmed.length > 0 ? trimmed : latestTranscript;
         latestTranscript = "";
         const startedAt = turnStartedAt ?? voiceSince ?? Date.now();
-        const rough = turnStartedAt === null ? voiceSince === null : turnStartRough;
         resetTurnStart();
         if (finalText.length > 0) {
-          if (rough) {
-            options.onFinalTranscript(finalText, startedAt, startedAt - FLUX_START_LAG_MAX_MS);
-          } else {
-            options.onFinalTranscript(finalText, startedAt);
-          }
+          // Only roughly: a voice that began quietly shows on neither the level nor Flux at first.
+          options.onFinalTranscript(finalText, startedAt, startedAt - FLUX_START_LAG_MAX_MS);
         } else {
           options.onSpeechEnd?.();
         }

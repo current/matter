@@ -18,6 +18,7 @@ import * as Layer from "effect/Layer";
 import * as Semaphore from "effect/Semaphore";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Folders from "../../project/ManagedProjectFolders.ts";
+import { dispatchRefusedForRequest } from "../../orchestration-v2/Orchestrator.ts";
 import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Store from "./MatterBotStore.ts";
@@ -230,8 +231,8 @@ const make = Effect.gen(function* () {
     const commandId = botCommandId(id, nonce ?? (yield* randomUuidV4));
     const sent = yield* threads
       .sendToThread({
-        // The bot's own chat checks again as it takes the message, so a request raised since
-        // still refuses it; the failure is then told apart by looking once more.
+        // The bot's chat checks again as the message commits, its subagents' requests included,
+        // so a request raised since still refuses it.
         ...(source === "voice" ? { refuseWhileRequestPending: true as const } : {}),
         threadId,
         projectId: shell.projectId,
@@ -252,11 +253,12 @@ const make = Effect.gen(function* () {
         ...(typeof from === "object" ? { senderThreadId: from.threadId } : {}),
       })
       .pipe(
-        Effect.catch((cause) =>
-          (source === "voice" ? refuseIfWaiting : Effect.void).pipe(
-            Effect.andThen(Effect.fail(threadError(cause))),
-          ),
-        ),
+        Effect.mapError((cause) => {
+          const waitingOn = dispatchRefusedForRequest(cause);
+          return waitingOn
+            ? new MatterBotError({ reason: "request_waiting", waitingOn })
+            : threadError(cause);
+        }),
       );
     // Typed as the contract's result, where the id is optional, so other callers' fakes still fit.
     const result: MatterBotMessageResult = {
