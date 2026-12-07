@@ -119,7 +119,12 @@ export const layer = Layer.unwrap(
           return input ? json({ file: yield* store.writeMemory(id, input) }) : INVALID_REQUEST;
         }),
       ),
-      route("GET", "/rooms", () => rooms.list().pipe(Effect.map((list) => json({ rooms: list })))),
+      route("GET", "/rooms", () =>
+        Effect.gen(function* () {
+          const archived = (yield* readQuery).get("archived") === "1";
+          return json({ rooms: yield* archived ? rooms.listArchived() : rooms.list() });
+        }),
+      ),
       route("POST", "/rooms", () =>
         Effect.gen(function* () {
           const input = yield* body(MatterBotRoomCreateRequest);
@@ -140,17 +145,28 @@ export const layer = Layer.unwrap(
           return patch ? json({ room: yield* rooms.update(id, patch) }) : INVALID_REQUEST;
         }),
       ),
-      route("DELETE", "/rooms/:id", (id) => rooms.archive(id).pipe(Effect.as(json({ ok: true })))),
+      route("DELETE", "/rooms/:id", (id) =>
+        Effect.gen(function* () {
+          // Without `force` a room with replies still owed answers 409, so the client asks first.
+          yield* rooms.archive(id, (yield* readQuery).get("force") === "1");
+          return json({ ok: true });
+        }),
+      ),
       route("POST", "/rooms/:id/messages", (id) =>
         Effect.gen(function* () {
           const input = yield* body(MatterBotRoomSendRequest);
           return input
-            ? json({ message: yield* rooms.send(id, input.text, input.clientNonce) })
+            ? json({
+                message: yield* rooms.send(id, input.text, input.clientNonce, input.recipientIds),
+              })
             : INVALID_REQUEST;
         }),
       ),
       route("POST", "/rooms/:id/continue", (id) =>
         rooms.continue(id).pipe(Effect.map((room) => json({ room }))),
+      ),
+      route("POST", "/rooms/:id/restore", (id) =>
+        rooms.unarchive(id).pipe(Effect.map((room) => json({ room }))),
       ),
       route("POST", "/rooms/:id/stop", (id) =>
         rooms.stop(id).pipe(Effect.map((room) => json({ room }))),

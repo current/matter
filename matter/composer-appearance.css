@@ -118,7 +118,7 @@ html[data-matter-composer-material="minimal"] [data-matter-composer][data-contex
 
 /* Minimal: one flat card with a hairline, no shadow. */
 html[data-matter-composer-material="minimal"] [data-matter-composer] {
-  --mc-card-shadow: none;
+  --mc-card-shadow: 0 0 0 0 transparent;
 }
 
 html[data-matter-composer-material="minimal"] [data-matter-composer] [data-slot="composer-host"],

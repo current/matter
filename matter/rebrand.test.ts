@@ -164,6 +164,15 @@ describe("matter/rebrand", () => {
       rebrandSource(designCopy, "/repo/apps/web/src/components/matterDesign/CanvasLibraryView.tsx"),
     ).toBe(designCopy);
 
+    // A bot room's Archive stops its work and keeps it restorable, so it is not a thread's Hide.
+    const roomCopy = `gt\`Archive room\`; gt\`Archived rooms\`; <T>This room is archived. Restore it to send messages.</T>`;
+    for (const file of [
+      "components/bots/matter/MatterBotRoomPage.tsx",
+      "components/bots/matter/MatterBotArchivedRooms.tsx",
+      "components/sidebar/matter/MatterCrewRooms.tsx",
+    ])
+      expect(rebrandSource(roomCopy, `/repo/apps/web/src/${file}`)).toBe(roomCopy);
+
     const streamAnimations = rebrandSource(
       `name: msg({ context: "streaming text animation" })\`Rise & Settle\`,\ndescription: msg({ context: "streaming text animation" })\`New words settle in from a soft blur, with a caret\`,`,
       "/repo/apps/web/src/matterStreamAnimation.ts",

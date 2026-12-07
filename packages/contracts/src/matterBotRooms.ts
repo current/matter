@@ -109,6 +109,8 @@ export type MatterBotRoomUpdateRequest = typeof MatterBotRoomUpdateRequest.Type;
 export const MatterBotRoomSendRequest = Schema.Struct({
   text: TrimmedNonEmptyString.check(Schema.isMaxLength(32000)),
   clientNonce: Schema.String.check(Schema.isUUID()),
+  /** The bots the composer showed as recipients; the send is refused (409) if routing differs. */
+  recipientIds: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type MatterBotRoomSendRequest = typeof MatterBotRoomSendRequest.Type;
 
