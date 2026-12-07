@@ -3,6 +3,8 @@ import {
   type MatterBotVoiceWait,
   type MatterBotCreateRequest,
   type MatterBotMemoryFile,
+  type MatterBotRecallHit,
+  type MatterBotHealth,
   type MatterBotMessageResult,
   type MatterBotUpdateRequest,
   type MatterBotWithActivity,
@@ -47,6 +49,18 @@ export const matterBotsApi = {
   /** What the bot's host would refuse spoken words for now: it alone sees linked machines. */
   voiceWait: (config: MatterApiConfig, id: string) =>
     matterApiRequest<MatterBotVoiceWait>(config, path(id, "/voice-wait")),
+  health: (config: MatterApiConfig) =>
+    matterApiRequest<{ health: MatterBotHealth[] }>(config, BASE + "/health").then((r) => r.health),
+  recall: (config: MatterApiConfig, id: string, query: string) =>
+    matterApiRequest<{ hits: MatterBotRecallHit[] }>(
+      config,
+      path(id, "/recall?q=" + encodeURIComponent(query)),
+    ).then((r) => r.hits),
+  forget: (config: MatterApiConfig, id: string, { source, part, version }: MatterBotRecallHit) =>
+    matterApiRequest(config, path(id, "/recall/forget"), {
+      method: "POST",
+      body: { source, part, version },
+    }),
   memoryFiles: (config: MatterApiConfig, id: string) =>
     matterApiRequest<{ files: MatterBotMemoryFile[] }>(config, path(id, "/memory")).then(
       (r) => r.files,
