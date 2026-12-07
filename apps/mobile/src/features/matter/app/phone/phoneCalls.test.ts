@@ -10,6 +10,7 @@ import {
   callsForBot,
   createSseReader,
   formatCallClock,
+  isCallCutOff,
   formatPhoneNumber,
   isCallOnLine,
   lastHeardLine,
@@ -319,5 +320,41 @@ describe("what VoiceOver hears as a call moves on", () => {
     };
     expect(callAnnouncement(filedRinging, missed)).toBe("ended");
     expect(callAnnouncement(missed, { ...missed, summary: "Not answered." })).toBeNull();
+  });
+
+  it("speaks a call the machine's restart cut off, which never gets an outcome or summary", () => {
+    const talking = call({ status: "in-progress" });
+    // As the machine files it on the way back up: an error, and nothing else to wait for.
+    const cutOff = call({
+      status: "failed",
+      endedAt: "2026-12-06T15:02:00.000Z",
+      error: "Matter restarted during the call.",
+    });
+    expect(isCallCutOff(cutOff)).toBe(true);
+    expect(callAnnouncement(talking, cutOff)).toBe("ended");
+    // Once, however often the record is sent again (its end time settles later).
+    expect(callAnnouncement(cutOff, { ...cutOff, endedAt: "2026-12-06T15:01:40.000Z" })).toBeNull();
+    // A failure that was filed still waits for its summary.
+    const filing = { ...cutOff, outcome: "failed" as const };
+    expect(isCallCutOff(filing)).toBe(false);
+    expect(callAnnouncement(talking, filing)).toBeNull();
+    expect(callAnnouncement(filing, { ...filing, summary: "The line dropped." })).toBe("ended");
+  });
+
+  it("speaks a filed call again when the provider later says it went to the user's phone", () => {
+    const filed = call({
+      status: "completed",
+      endedAt: "2026-12-06T15:05:00.000Z",
+      outcome: "success",
+      summary: "Moved to Tuesday.",
+    });
+    const handed = {
+      ...filed,
+      outcome: "taken-over" as const,
+      transfer: { to: "+16085550100", state: "answered" as const },
+      summary: "Moved to Tuesday. The call was connected to your phone.",
+    };
+    expect(callAnnouncement(filed, handed)).toBe("ended");
+    expect(callAnnouncement(handed, handed)).toBeNull();
   });
 });

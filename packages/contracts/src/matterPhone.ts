@@ -121,11 +121,20 @@ export function isPhoneCallBehind(next: PhoneCallPicture, current: PhoneCallPict
 /** The thread message a finished call is reported in: `matter-phone:result:<call id>`. */
 const PHONE_RESULT_MESSAGE_PREFIX = "matter-phone:result:";
 export const phoneResultMessageId = (callId: string) => `${PHONE_RESULT_MESSAGE_PREFIX}${callId}`;
-/** The call a thread message reports, or null for any other message. */
+/**
+ * A follow-up to that message, posted when how the call went changed after it (a transfer the
+ * provider settled later): `matter-phone:update:<call id>:<what it changed to>`.
+ */
+const PHONE_RESULT_UPDATE_PREFIX = "matter-phone:update:";
+export const phoneResultUpdateMessageId = (callId: string, change: string) =>
+  `${PHONE_RESULT_UPDATE_PREFIX}${callId}:${change}`;
+/** The call a thread message reports (its result, or a follow-up to it), or null for any other message. */
 export const phoneResultCallId = (messageId: string): string | null =>
   messageId.startsWith(PHONE_RESULT_MESSAGE_PREFIX)
     ? messageId.slice(PHONE_RESULT_MESSAGE_PREFIX.length) || null
-    : null;
+    : messageId.startsWith(PHONE_RESULT_UPDATE_PREFIX)
+      ? messageId.slice(PHONE_RESULT_UPDATE_PREFIX.length).split(":")[0] || null
+      : null;
 
 export const isPhoneCallLive = (call: Pick<PhoneCall, "status">) =>
   call.status === "dialing" ||

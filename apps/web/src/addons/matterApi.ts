@@ -1,3 +1,4 @@
+import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -18,7 +19,17 @@ export function useMatterApiConfig(
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const environmentId = forEnvironmentId ?? primaryEnvironmentId;
   const prepared = Option.getOrNull(usePreparedConnection(environmentId));
-  if (!prepared) return null;
+  return prepared ? matterApiConfigFor(prepared) : null;
+}
+
+/**
+ * Connections whose token is bound to a proof of possession (DPoP, a machine reached through
+ * Matter Connect), by their config. The server refuses that token as a plain Bearer, so their
+ * requests go through the shared authorized request path, which signs each one.
+ */
+const proofBound = new WeakMap<MatterApiConfig, PreparedConnection>();
+
+export function matterApiConfigFor(prepared: PreparedConnection): MatterApiConfig {
   const rawBase = prepared.httpBaseUrl?.trim();
   const baseUrl =
     rawBase && rawBase.length > 0 ? rawBase.replace(/\/+$/, "") : window.location.origin;
@@ -29,7 +40,10 @@ export function useMatterApiConfig(
       : authorization?._tag === "Dpop"
         ? authorization.accessToken
         : null;
-  return internConfig(baseUrl, bearer);
+  const config = internConfig(baseUrl, bearer);
+  if (authorization?._tag === "Dpop") proofBound.set(config, prepared);
+  else proofBound.delete(config);
+  return config;
 }
 
 /**
@@ -63,6 +77,39 @@ export class MatterApiError extends Schema.TaggedError<MatterApiError>()("Matter
   body: Schema.optional(Schema.Unknown),
 }) {}
 
+export interface MatterApiFetchInit {
+  readonly method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** Request headers besides the authorization, which this adds. */
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly body?: string;
+  readonly signal?: AbortSignal;
+}
+
+/**
+ * A request to an `/api/mattr/*` route with the connection's authorization, whatever its kind:
+ * a cookie or a Bearer token goes out as it is; a proof-bound token is signed for this request
+ * and renewed once if the server rejects it. The caller reads the response (JSON, a stream, a file).
+ */
+export async function matterApiFetch(
+  config: MatterApiConfig,
+  path: string,
+  init: MatterApiFetchInit = {},
+): Promise<Response> {
+  const prepared = proofBound.get(config);
+  if (prepared !== undefined) {
+    // Loaded only for such a connection: every other caller keeps to a plain fetch.
+    const { fetchWithProof } = await import("./matterProofFetch");
+    return fetchWithProof(prepared, path, init);
+  }
+  return fetch(`${config.baseUrl}${path}`, {
+    method: init.method ?? "GET",
+    headers: { ...config.headers, ...init.headers },
+    credentials: matterFetchCredentials(config.headers),
+    ...(init.body === undefined ? {} : { body: init.body }),
+    ...(init.signal ? { signal: init.signal } : {}),
+  });
+}
+
 export async function matterApiRequest<A>(
   config: MatterApiConfig,
   path: string,
@@ -72,14 +119,11 @@ export async function matterApiRequest<A>(
     readonly signal?: AbortSignal;
   } = {},
 ): Promise<A> {
-  const response = await fetch(`${config.baseUrl}${path}`, {
+  const response = await matterApiFetch(config, path, {
     method: init.method ?? "GET",
-    headers: {
-      ...config.headers,
-      ...(init.body === undefined ? {} : { "content-type": "application/json" }),
-    },
-    credentials: matterFetchCredentials(config.headers),
-    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+    ...(init.body === undefined
+      ? {}
+      : { headers: { "content-type": "application/json" }, body: JSON.stringify(init.body) }),
     ...(init.signal ? { signal: init.signal } : {}),
   });
   if (!response.ok) {

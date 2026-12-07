@@ -120,10 +120,24 @@ const isCallSettled = (call: PhoneCall) =>
   !isCallOnLine(call) && (call.outcome !== null || call.error !== null);
 
 /**
+ * A call something cut off before it could be filed (the machine restarted mid-call): it has
+ * the error and nothing else, and no outcome or summary is coming.
+ */
+export const isCallCutOff = (call: Pick<PhoneCall, "outcome" | "error">) =>
+  call.outcome === null && call.error !== null;
+
+/**
+ * Settled with all it will say: a filed call's summary is in (while it is still being written
+ * the outcome can change), and a cut-off call never gets one.
+ */
+const isEndSpeakable = (call: PhoneCall) =>
+  isCallSettled(call) && (call.summary !== null || isCallCutOff(call));
+
+/**
  * What VoiceOver hears as a call moves on, wherever its focus is: the other side answering, how
  * a transfer to the user's phone went, and the call's end. Nothing for a call first seen (a list
  * read on launch), nor for steps the sidebar already speaks (a question) or that come and go
- * (holds).
+ * (holds). A call a restart cut off is spoken too, though it never gets an outcome or summary.
  */
 export function callAnnouncement(
   before: PhoneCall | undefined,
@@ -132,12 +146,16 @@ export function callAnnouncement(
   if (before === undefined) return null;
   if (isCallSettled(after)) {
     // A summary still being written can change the outcome: the end is spoken once it's in.
-    if (after.summary === null) return null;
-    if (!isCallSettled(before) || before.summary === null) return "ended";
-    // How a transfer went can come after the call was filed, when the provider is asked later.
+    if (!isEndSpeakable(after)) return null;
+    if (!isEndSpeakable(before)) return "ended";
+    // What the provider says later can change a filed call: how its transfer went, or that it
+    // went to the user's phone at all.
     const was = before.transfer?.state;
     const is = after.transfer?.state;
-    return was === "ringing" && is !== undefined && is !== "ringing" ? "ended" : null;
+    return before.outcome !== after.outcome ||
+      (was === "ringing" && is !== undefined && is !== "ringing")
+      ? "ended"
+      : null;
   }
   if (!isCallOnLine(after)) return null;
   const was = callStanding(before);

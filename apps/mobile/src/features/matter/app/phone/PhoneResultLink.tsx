@@ -7,7 +7,7 @@ import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { tapHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { useMatterGlyphScale } from "../ui/tokens";
+import { useMatterGlyphScale, useMatterTint } from "../ui/tokens";
 
 /**
  * Under the message a finished call leaves in its chat: back to the call's record (outcome,
@@ -28,6 +28,8 @@ function ResultLink(props: { readonly environmentId: string; readonly callId: st
   const gt = useGT();
   const root = useMatterRootNavigation();
   const glyph = useMatterGlyphScale();
+  // The theme accent as it reads at 4.5:1 on the chat's ground; systemBlue is 4:1 on white.
+  const tint = useMatterTint();
   const entry = useMachineCall(props.environmentId, props.callId);
   if (entry === null) return null;
   const name = entry.call.recipientName;
@@ -47,8 +49,8 @@ function ResultLink(props: { readonly environmentId: string; readonly callId: st
       }}
       style={({ pressed }) => [styles.link, pressed ? styles.pressed : null]}
     >
-      <MSymbol name="phone.fill" size={Math.round(12 * glyph)} color="blue" />
-      <MText variant="footnote" weight="600" color="blue">
+      <MSymbol name="phone.fill" size={Math.round(12 * glyph)} tintColor={tint} />
+      <MText variant="footnote" weight="600" style={{ color: tint }}>
         {gt({ context: "link under a finished phone call's message in a chat" })`View Call`}
       </MText>
     </Pressable>
