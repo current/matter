@@ -39,14 +39,13 @@ import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import { useWorkspaceConnectionState } from "../../../../state/workspace";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
-import { readMatterNextAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
+import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { setMatterTimelineFold, useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { chatsFilterName, ChatsUndoNotice, useChatsFilterMenu } from "../chats/ChatsListParts";
 import { OfflineNotice } from "../chats/ChatsScreen";
 import { inChatsScope } from "../chats/chatsTimeline";
 import { useChatsFilter, useChatsTimeline } from "../chats/useChatsTimeline";
-import { openWaitingComputer } from "../bots/openWaitingComputer";
 import { chatKey } from "../navigation/chatPlacement";
 import { useOpenChat, useOpenSearch } from "../navigation/useOpenChat";
 import {
@@ -250,9 +249,8 @@ export function MatterDrawer() {
     openChat({ environmentId: ref.environmentId, threadId: ref.threadId });
   };
   const openNextNeedsYou = () => {
-    if (openWaitingComputer()) return;
     const open = chrome.chat;
-    const { next } = readMatterNextAttention(
+    const { next } = jumpToMatterAttention(
       open === null
         ? null
         : {

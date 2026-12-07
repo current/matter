@@ -18,7 +18,21 @@ import { BotComputer } from "./BotComputer.ts";
 
 const base = "/api/mattr/native-bots/:id/computer";
 const assetBase = "/api/mattr/bot-computer-view";
-const view = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><style>html,body,#screen{margin:0;width:100%;height:100%;overflow:hidden;background:#141414}body{display:flex;flex-direction:column;color-scheme:light dark}#screen{min-height:0;flex:1;position:relative}#pan-surface{position:absolute;inset:0;touch-action:none;cursor:grab}#zoom:not([hidden]){display:flex;align-items:center;justify-content:center;gap:5px;background:Canvas;padding:4px}#zoom button{border:0;border-radius:7px;min-height:40px;padding:0 14px;font:500 15px system-ui;color:CanvasText;background:Canvas}#zoom button[aria-pressed=true]{background:color-mix(in srgb,CanvasText 14%,Canvas);color:CanvasText;font-weight:600}#zoom button:disabled{opacity:.35}#typing:not([hidden]){display:flex;background:Canvas;padding-bottom:env(safe-area-inset-bottom)}#keys,#enter{font:16px system-ui;padding:10px 12px;border:0;border-radius:0}#keys{flex:1;min-width:0}#enter{color:LinkText;background:Canvas;min-width:54px}</style></head><body><div id="zoom" hidden><button id="fit"></button><button id="actual"></button><button id="pan"></button></div><div id="screen"></div><form id="typing" hidden><input id="keys" type="password" autocomplete="off" spellcheck="false" enterkeyhint="go"><button id="enter" type="submit"></button></form><script type="module">
+const view = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><style>
+:root{color-scheme:light dark;font:15px -apple-system,system-ui,sans-serif;--bar:light-dark(#f2f2f7,#1c1c1e);--track:light-dark(#e3e3e8,#38383a);--selected:light-dark(white,#636366);--ink:light-dark(#161618,#f4f4f6);--rule:light-dark(#d1d1d6,#48484a)}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bar);color:var(--ink)}
+body{display:flex;flex-direction:column}#screen{min-height:0;flex:1;position:relative;overflow:hidden;background:#141414}#pan-surface{position:absolute;inset:0;touch-action:none;cursor:grab}
+[hidden]{display:none!important}#tools{display:flex;justify-content:center;align-items:center;gap:8px;min-height:50px;border-top:1px solid var(--rule);padding:2px 8px max(2px,env(safe-area-inset-bottom));background:var(--bar)}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:transparent;min-height:44px;min-width:44px;padding:0 9px}
+#zoom,#typing{display:flex;align-items:center}#zoom{position:relative;isolation:isolate}#zoom:before{content:"";position:absolute;inset:6px 0;background:var(--track);border-radius:9px;z-index:-2}
+#zoom button{font-size:14px;position:relative;padding:0 14px}#zoom button[aria-pressed=true]{font-weight:600}#zoom button[aria-pressed=true]:before{content:"";position:absolute;inset:8px 2px;background:var(--selected);border-radius:7px;box-shadow:0 1px 3px #0002;z-index:-1}
+#pan[aria-pressed=true],#keyboard[aria-expanded=true]{color:light-dark(#0055bb,#88bbff)}button:disabled{opacity:.35}svg{vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#typing{flex:1;min-width:0;gap:6px}#keys{min-width:0;flex:1;border:1px solid var(--rule);background:var(--selected);border-radius:8px;padding:6px 10px;font-size:16px}
+</style></head><body><div id="screen"></div><div id="tools" hidden>
+<div id="zoom" hidden><button id="fit"></button><button id="actual"></button></div>
+<button id="pan" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/></svg></button>
+<form id="typing" hidden><input id="keys" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"><button id="enter" type="submit"></button></form>
+<button id="keyboard" hidden aria-expanded="false"><svg aria-hidden="true" width="24" height="22" viewBox="0 0 26 24"><rect x="1.5" y="5" width="23" height="14" rx="3"/><path d="M5 9h1m3 0h1m3 0h1m3 0h1m3 0h.1M5 12h1m3 0h1m3 0h1m3 0h1m3 0h.1M8 15h10"/></svg></button>
+</div><script type="module">
 import RFB from "./core/rfb.js";
 const params = new URLSearchParams(location.hash.slice(1));
 history.replaceState(null,"",location.pathname);
@@ -28,10 +42,14 @@ url.searchParams.set("wsTicket",params.get("ticket"));
 const screen=new RFB(document.getElementById("screen"),url.href);
 screen.scaleViewport=true;
 screen.viewOnly=params.get("input")!=="1";
-if (params.has("actual")) {
-  const fit=document.getElementById("fit"), actual=document.getElementById("actual"), pan=document.getElementById("pan");
-  for (const button of [fit,actual,pan]) button.textContent=params.get(button.id);
-  document.getElementById("zoom").hidden=false;
+const tools=document.getElementById("tools"), zoom=document.getElementById("zoom"), pan=document.getElementById("pan");
+const mobile=params.has("actual");
+if (mobile) {
+  const fit=document.getElementById("fit"), actual=document.getElementById("actual");
+  for (const button of [fit,actual]) button.textContent=params.get(button.id);
+  pan.title=params.get("pan");
+  pan.setAttribute("aria-label",pan.title);
+  tools.hidden=zoom.hidden=pan.hidden=false;
   const surface=document.getElementById("screen");
   const scroll=surface.querySelector("canvas").parentElement;
   const cover=document.createElement("div");
@@ -51,8 +69,7 @@ if (params.has("actual")) {
     if(origin) scroll.scrollTo(origin[2]+origin[0]-event.clientX,origin[3]+origin[1]-event.clientY);
   };
   cover.onpointerup=cover.onpointercancel=()=>{origin=undefined};
-  function viewport(full, panMode) {
-    const changed=full!==enlarged;
+  function viewport(full, panMode, recenter=false) {
     enlarged=full;
     moving=full && panMode;
     screen.scaleViewport=!full;
@@ -61,28 +78,45 @@ if (params.has("actual")) {
     actual.setAttribute("aria-pressed",String(full));
     pan.setAttribute("aria-pressed",String(moving));
     pan.disabled=!full;
-    if(changed) requestAnimationFrame(center);
+    if(recenter) requestAnimationFrame(center);
   }
   fit.onclick=()=>viewport(false,false);
-  actual.onclick=()=>viewport(true,screen.viewOnly);
+  actual.onclick=()=>viewport(true,screen.viewOnly,true);
   pan.onclick=()=>viewport(true,!moving);
-  viewport(!screen.viewOnly,false);
+  viewport(!screen.viewOnly,false,true);
 }
 const keys=document.getElementById("keys");
-if(!screen.viewOnly && matchMedia("(pointer: coarse)").matches){
-  const typing=document.getElementById("typing");
-  typing.hidden=false;
-  document.getElementById("enter").textContent=params.get("enter") || "↵";
-  typing.addEventListener("submit",event=>{event.preventDefault();screen.sendKey(0xff0d,"Enter");keys.blur()});
-  keys.placeholder=params.get("keyboard");
+if(!screen.viewOnly && (mobile || matchMedia("(pointer: coarse)").matches)){
+  const typing=document.getElementById("typing"), keyboard=document.getElementById("keyboard");
+  tools.hidden=keyboard.hidden=false;
+  keys.placeholder=keyboard.title=params.get("keyboard");
   keys.setAttribute("aria-label",keys.placeholder);
+  keyboard.setAttribute("aria-label",keys.placeholder);
+  function setTyping(open){
+    typing.hidden=!open;
+    zoom.hidden=pan.hidden=open || !mobile;
+    keyboard.setAttribute("aria-expanded",String(open));
+    if(open) keys.focus();
+    else {keys.value="";keys.blur()}
+  }
+  keyboard.onclick=()=>setTyping(typing.hidden);
+  document.getElementById("enter").textContent=params.get("enter") || "↵";
+  typing.onsubmit=event=>{event.preventDefault();screen.sendKey(0xff0d,"Enter");setTyping(false)};
+  function sendText(value){
+    for(const ch of value){
+      const code=ch.codePointAt(0);
+      screen.sendKey(code>255 ? 0x1000000+code:code,"");
+    }
+  }
   keys.addEventListener("beforeinput",event=>{
-    if(event.isComposing)return;
+    if(event.isComposing || !event.cancelable)return;
     if(event.inputType==="deleteContentBackward")screen.sendKey(0xff08,"Backspace");
-    else if(event.data)for(const ch of event.data)screen.sendKey(ch.codePointAt(0)>255 ? 0x1000000+ch.codePointAt(0):ch.codePointAt(0),"");
+    else if(event.data)sendText(event.data);
     event.preventDefault();
   });
-
+  keys.addEventListener("input",event=>{
+    if(!event.isComposing && keys.value){sendText(keys.value);keys.value=""}
+  });
 }
 screen.addEventListener("disconnect",()=>{parent.postMessage("matter-computer-disconnected","*");window.ReactNativeWebView?.postMessage("disconnected")});
 </script></body></html>`;

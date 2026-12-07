@@ -2,6 +2,8 @@ import {
   matterAttentionQueue,
   nextAttentionKey,
 } from "@t3tools/client-runtime/matter/timeline-feed";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useCrewBots } from "./MatterRailParts";
 import { BellIcon } from "lucide-react";
 import { msg } from "gt-react";
 import { useEffect, useEffectEvent } from "react";
@@ -22,12 +24,23 @@ let cycleAttention: (() => void) | null = null;
 export function openNextAttentionThread(
   model: Pick<MatterSidebarModel, "items" | "children" | "activeThreadKey" | "actions">,
   sort: Parameters<typeof matterAttentionQueue>[1]["sort"],
+  computers?: { ids: string[]; activePath: string; open: (id: string) => void },
 ): void {
   const needsChildParents = parentsWithNeedsChild(indexChildrenByParent(model.children));
-  const queue = matterAttentionQueue(model.items, { needsChildParents, sort });
-  const nextKey = nextAttentionKey(queue, model.activeThreadKey);
+  const routes = new Map(
+    computers?.ids.map((id) => ["/bots/matter/" + encodeURIComponent(id), id]),
+  );
+  const active =
+    computers && routes.has(computers.activePath) ? computers.activePath : model.activeThreadKey;
+  const queue = [
+    ...routes.keys(),
+    ...matterAttentionQueue(model.items, { needsChildParents, sort }),
+  ];
+  const nextKey = nextAttentionKey(queue, active);
+  const bot = nextKey && routes.get(nextKey);
+  if (bot && nextKey !== active) return computers?.open(bot);
   const next = model.items.find((item) => item.key === nextKey);
-  if (next === undefined || next.key === model.activeThreadKey) {
+  if (next === undefined || next.key === active) {
     toastManager.add({
       id: "matter-attention-cycle",
       type: "info",
@@ -43,7 +56,23 @@ export function openNextAttentionThread(
 export function MatterAttentionCycling() {
   const model = useMatterSidebarModel();
   const [sort] = useMatterTimelineSort();
-  const cycle = useEffectEvent(() => openNextAttentionThread(model, sort));
+  const { bots } = useCrewBots();
+  const navigate = useNavigate();
+  const activePath = useLocation({ select: (location) => location.pathname });
+  const cycle = useEffectEvent(() =>
+    openNextAttentionThread(model, sort, {
+      ids: bots
+        .filter((bot) => bot.providerId === "matter" && bot.metadata["signInSite"])
+        .map((bot) => bot.remoteBotId),
+      activePath,
+      open: (botId) =>
+        void navigate({
+          to: "/bots/matter/$botId",
+          params: { botId },
+          search: { tab: "computer" },
+        }),
+    }),
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the global shortcut with the keyboard dispatcher
   useEffect(() => {
     const run = () => cycle();

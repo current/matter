@@ -1,11 +1,14 @@
-import { openWaitingComputer } from "../app/bots/openWaitingComputer";
 import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-react-native";
 import { useCallback, useMemo } from "react";
 
-import { useBotSignInCount } from "../app/api/matterBots";
+import { StackActions } from "@react-navigation/native";
+import { nextAttentionKey } from "@t3tools/client-runtime/matter/timeline-feed";
+import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
+import { matterNavigationRef } from "../app/navigation/matterLinking";
+import { waitingBotComputers, useBotSignInCount } from "../app/api/matterBots";
 import { m } from "../../../i18n/messages";
 import { appAtomRegistry } from "../../../state/atom-registry";
 import { steadyNavigationThreadShellsAtom } from "../../../state/threads";
@@ -17,7 +20,6 @@ import {
   matterActiveThreadKey,
   matterAttentionKeys,
   matterNeedsYouChats,
-  matterNextAttention,
   type MatterNeedsYouChat,
 } from "./matterAttention";
 
@@ -87,12 +89,32 @@ export function useMatterAttentionWaiting(activeRef: ScopedThreadRef | null): nu
 }
 
 /** The queue read at the moment of the jump, so the jump never acts on a stale count. */
-export function readMatterNextAttention(activeRef: ScopedThreadRef | null) {
-  return matterNextAttention(
-    appAtomRegistry.get(steadyNavigationThreadShellsAtom),
-    matterActiveThreadKey(activeRef),
-    new Date().toISOString(),
+export function jumpToMatterAttention(activeRef: ScopedThreadRef | null) {
+  const ready = matterNavigationRef.isReady();
+  const route = ready ? matterNavigationRef.getCurrentRoute() : null;
+  const computerOpen = route?.name === "BotComputer";
+  const computers = new Map(
+    (ready ? waitingBotComputers() : []).map(
+      ({ environmentId, bot }) =>
+        [JSON.stringify([environmentId, bot.id]), { environmentId, botId: bot.id }] as const,
+    ),
   );
+  const params = route?.params;
+  const active =
+    computerOpen && params && "botId" in params && "environmentId" in params
+      ? JSON.stringify([params.environmentId, params.botId])
+      : matterActiveThreadKey(activeRef);
+  const queue = [...computers.keys(), ...appAtomRegistry.get(matterAttentionKeysAtom)];
+  const key = nextAttentionKey(queue, active);
+  const computer = key && key !== active ? computers.get(key) : null;
+  if (computer) {
+    if (computerOpen) matterNavigationRef.dispatch(StackActions.replace("BotComputer", computer));
+    else matterNavigationRef.navigate("BotComputer", computer);
+    return { computer: true, next: null, empty: false };
+  }
+  const next = key && key !== active ? parseScopedThreadKey(key) : null;
+  if (next && computerOpen && matterNavigationRef.canGoBack()) matterNavigationRef.goBack();
+  return { computer: false, next, empty: queue.length === 0 };
 }
 
 /**
@@ -106,8 +128,8 @@ export function MatterNextAttentionCommand(props: {
   const selectDetail = useSelectWorkspaceDetail();
   const { activeRef, showFeedback } = props;
   const handle = useCallback(() => {
-    if (openWaitingComputer()) return;
-    const { next, empty } = readMatterNextAttention(activeRef);
+    const { next, empty, computer } = jumpToMatterAttention(activeRef);
+    if (computer) return;
     if (next === null) {
       showFeedback({
         phase: "success",
