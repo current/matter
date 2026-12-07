@@ -8167,13 +8167,16 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           }),
         );
 
-        /** Settles a /goal turn that never reaches Codex. State changes reply through the goal row. */
-        const completeGoalCommandTurn = Effect.fnUntraced(function* (
+        const completeLocalTurn = Effect.fnUntraced(function* (
           turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
           reply: string | null,
+          recoveredItemId?: string,
         ) {
           const now = yield* DateTime.now;
-          const nativeId = `goal-command:${turnInput.attemptId}`;
+          const nativeId =
+            recoveredItemId === undefined
+              ? `goal-command:${turnInput.attemptId}`
+              : `restart-result:${turnInput.attemptId}`;
           const context: ActiveCodexTurnContext = {
             input: turnInput,
             projectionAppThread: turnInput.appThread,
@@ -8199,6 +8202,8 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             runningCompactionItemIds: new Set(),
             runningWebSearchItems: new Map(),
           };
+          if (recoveredItemId !== undefined)
+            context.messagePhases.set(recoveredItemId, "final_answer");
           const providerTurn = {
             id: context.providerTurnId,
             providerThreadId: turnInput.providerThread.id,
@@ -8220,7 +8225,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           if (reply !== null) {
             const artifacts = yield* buildAgentMessageArtifacts(
               context,
-              { id: nativeId, text: reply },
+              { id: recoveredItemId ?? nativeId, text: reply },
               true,
             );
             yield* emitProviderEvent({
@@ -8592,7 +8597,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             const current = yield* readGoal;
             recordNativeGoal(threadId, current);
             if (command.type === "show") {
-              return yield* completeGoalCommandTurn(
+              return yield* completeLocalTurn(
                 turnInput,
                 current === null ? "No goal is set." : describeCodexGoal(current),
               );
@@ -8601,10 +8606,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             if (command.type === "clear") {
               const { cleared } = yield* client.request("thread/goal/clear", { threadId });
               goalsByNativeThread.set(threadId, null);
-              return yield* completeGoalCommandTurn(turnInput, cleared ? null : "No goal is set.");
+              return yield* completeLocalTurn(turnInput, cleared ? null : "No goal is set.");
             }
             if (current === null && command.type !== "set") {
-              return yield* completeGoalCommandTurn(turnInput, "No goal is set.");
+              return yield* completeLocalTurn(turnInput, "No goal is set.");
             }
             if (command.type === "pause") {
               const { goal } = yield* client.request("thread/goal/set", {
@@ -8612,7 +8617,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 status: "paused",
               });
               goalsByNativeThread.set(threadId, providerGoalFromCodex(goal));
-              return yield* completeGoalCommandTurn(turnInput, null);
+              return yield* completeLocalTurn(turnInput, null);
             }
             if (command.type === "set") {
               goalUpdatesHeld.add(threadId);
@@ -9062,6 +9067,43 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             return Effect.gen(function* () {
               yield* rejectIfRetired;
               const projectedGoal = turnInput.providerThread.goal;
+              // Codex can persist the final item after Matter stops consuming its event stream.
+              if (
+                turnInput.restartContinuationOfRunId !== undefined &&
+                turnInput.restartSourceNativeTurnId !== undefined &&
+                nativeThreadId != null &&
+                projectedGoal == null &&
+                !goalsByNativeThread.has(nativeThreadId)
+              ) {
+                const page = yield* client
+                  .request("thread/turns/list", {
+                    threadId: nativeThreadId,
+                    cursor: null,
+                    limit: 1,
+                    sortDirection: "desc",
+                    itemsView: "full",
+                  })
+                  .pipe(
+                    withAppServerDeadline("thread/turns/list"),
+                    Effect.catchTags({
+                      CodexAppServerRequestError: (error) =>
+                        error.code === -32601 ? Effect.undefined : Effect.fail(error),
+                    }),
+                  );
+                const source = page?.data[0];
+                if (
+                  source?.id === turnInput.restartSourceNativeTurnId &&
+                  source.status === "completed"
+                ) {
+                  const replies = source.items
+                    .filter((item) => item.type === "agentMessage")
+                    .filter((item) => item.delivery !== "async" && item.text.length > 0);
+                  const reply =
+                    replies.findLast((item) => item.phase === "final_answer") ??
+                    replies.findLast((item) => item.phase == null);
+                  if (reply) return yield* completeLocalTurn(turnInput, reply.text, reply.id);
+                }
+              }
               if (
                 !continuation &&
                 nativeThreadId != null &&
@@ -9092,7 +9134,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               }
               yield* startNativeTurn(
                 turnInput,
-                !continuation ? yield* toCodexInput(turnInput) : [],
+                turnInput.resume === true ? [] : yield* toCodexInput(turnInput),
               );
             }).pipe(
               Effect.mapError(
