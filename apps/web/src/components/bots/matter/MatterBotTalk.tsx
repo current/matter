@@ -63,8 +63,15 @@ export function useMatterBotTalk(
       if (!config || !bot || !environmentId || !threadId) throw new Error(gt`Talk isn't ready.`);
       const ref = { environmentId, threadId };
       const baseline = readBotTalkBaseline(ref);
-      await matterBotsApi.message(config, bot.id, text);
-      return { outcome: waitForBotTalkReply(ref, baseline, options.signal, options.onProgress) };
+      const sent = await matterBotsApi.message(config, bot.id, text);
+      return {
+        outcome: waitForBotTalkReply(
+          ref,
+          { ...baseline, messageId: sent.messageId ?? null },
+          options.signal,
+          options.onProgress,
+        ),
+      };
     },
   );
   const botId = bot?.id ?? null;

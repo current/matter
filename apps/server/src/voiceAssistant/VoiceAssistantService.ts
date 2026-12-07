@@ -1131,14 +1131,34 @@ function firstTwoSentences(text: string, maxChars: number): string {
   return sanitizeSpeechText(joined || clean, maxChars);
 }
 
+/**
+ * True when the words to be spoken dropped any part of `raw`: its tail, an address, a code block,
+ * or a single mark. In a command `*`, `_`, `~` and a backtick are scope, not formatting.
+ */
+function speechLeftOut(raw: string, spoken: string): boolean {
+  const bare = (text: string) => text.replace(/\s+/g, "");
+  return raw.trim() !== "" && bare(raw) !== bare(spoken);
+}
+
 function buildDeterministicBriefing(req: VoiceBriefingRequest): VoiceBriefingResponse {
   const threadName = sanitizeSpeechText(req.threadTitle, 80) || "A thread";
   const count = req.count ?? 1;
 
   if (req.kind === "approval") {
     const detail = sanitizeSpeechText(req.detail ?? "", 120) || "run a command";
-    const spokenText =
-      count > 1
+    if (req.talk && speechLeftOut(req.detail ?? "", detail)) {
+      // What was cut can change what is being approved, so this one is answered on its card.
+      return {
+        spokenText: `Heads up: ${threadName} wants permission to ${detail}, and there is more on its card. Approve or decline it in the chat.`,
+        shortLabel: `Approval · ${threadName}`,
+        expectFollowUp: false,
+        partial: true,
+      };
+    }
+    // In a bot's Talk the words are heard as an answer only once this has played to its end.
+    const spokenText = req.talk
+      ? `Heads up: ${threadName} wants permission to ${detail}. When I finish, say approve or deny.`
+      : count > 1
         ? `Heads up: ${threadName} and ${count - 1} other ${count - 1 === 1 ? "thread" : "threads"} need approval. First up, ${threadName} wants permission to ${detail}. Say approve, always allow, or deny.`
         : `Heads up: ${threadName} wants permission to ${detail}. Say approve, always allow, or deny.`;
     return {
@@ -1152,6 +1172,15 @@ function buildDeterministicBriefing(req: VoiceBriefingRequest): VoiceBriefingRes
     const firstQuestion =
       sanitizeSpeechText(req.questionPrompts?.[0] ?? req.detail ?? "", 180) ||
       "needs your input before continuing.";
+    if (req.talk) {
+      // A bot's question is answered on its card: a spoken answer would reach it as a new message.
+      const asked = /[.!?]$/.test(firstQuestion) ? firstQuestion : `${firstQuestion}.`;
+      return {
+        spokenText: `${threadName} has a question: ${asked} Answer on the card in the chat.`,
+        shortLabel: `Question · ${threadName}`,
+        expectFollowUp: false,
+      };
+    }
     const needsFollowUpPrompt = !firstQuestion.endsWith("?");
     const spokenText = needsFollowUpPrompt
       ? `${threadName} has a question: ${firstQuestion} What should I tell it?`

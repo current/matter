@@ -62,7 +62,10 @@ it.effect(
           sendToThread: (input) =>
             Effect.sync(() => {
               sent.push(input);
-              return { delivery: "started" } as Threads.ThreadManagementSendResult;
+              return {
+                delivery: "started",
+                message: { id: input.messageId },
+              } as Threads.ThreadManagementSendResult;
             }),
         }),
       );

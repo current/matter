@@ -15,6 +15,7 @@ import {
 } from "../voiceAssistantStore";
 import { useIslandSettings } from "../islandSettingsStore";
 import { voiceModeThreadKey } from "../voiceModeHost";
+import { voiceThreadRelay } from "../voiceThreadRelay";
 import { useVoiceSessionLabel, useVoiceSessionView } from "../voiceSessionView";
 import {
   useRunVoiceExceptionAction,
@@ -149,13 +150,17 @@ function VoiceChatOrb(props: {
   const label = useVoiceRelayLabel(view, presenceLabel);
   useVoiceTabTitle(props.leaving ? null : label);
   // The orb says most states by itself; these need words, and under Reduce Motion every one does.
+  // A bot's Talk always says whose turn it is (Listening, Speaking): its answers take a while.
   const showLabel =
     reducedMotion ||
+    voiceThreadRelay(state.sessionOpen ? scoped : null) !== null ||
     label !== presenceLabel ||
     presence === "starting" ||
     view.muted ||
     (view.mode === "ptt" && view.state === "listening");
-  const speaking = view.state === "speaking";
+  // A briefing read out while the bot waits on you is speech too: the orb cuts it off, not the session.
+  const speaking =
+    view.state === "speaking" || state.speaking || state.approvalBriefing?.stage === "reading";
   const orbAction = speaking
     ? {
         label: gt({ context: "verb, stops the spoken reply" })`Interrupt`,
@@ -208,7 +213,10 @@ function VoiceChatOrb(props: {
               exception={exception}
               singleLine
               onAction={() => exception.action && runAction(exception.action.id)}
-              className="pointer-events-auto max-w-[min(30rem,calc(100%-2rem))] rounded-full border border-border bg-popover py-0.5 ps-3 pe-0.5 shadow-sm"
+              className={cn(
+                "pointer-events-auto min-h-7 max-w-[min(30rem,calc(100%-2rem))] rounded-full border border-border bg-popover py-0.5 ps-3 shadow-sm",
+                exception.action ? "pe-0.5" : "pe-3",
+              )}
             />
           ) : null}
           <p

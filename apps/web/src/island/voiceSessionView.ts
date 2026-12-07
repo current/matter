@@ -15,16 +15,24 @@ import { useVoiceAssistantState, type VoiceAssistantStoreState } from "./voiceAs
 
 const NO_REQUESTS: Atom.Atom<PendingThreadRequests | null> = Atom.make(null);
 
-/** The voice thread's first live approval: the one the bar can answer on screen. */
-function useVoiceScopedApproval(state: VoiceAssistantStoreState): VoiceSessionApproval | null {
+/** What the voice thread waits on you for: its approvals and questions still open. */
+export function useVoiceScopedRequests(
+  state: VoiceAssistantStoreState,
+): PendingThreadRequests | null {
   const scope = state.sessionOpen ? state.scopedThread : null;
-  const requests = useAtomValue(
+  return useAtomValue(
     scope
       ? environmentThreadDetails.pendingRequestsAtom(
           scopeThreadRef(EnvironmentId.make(scope.environmentId), ThreadId.make(scope.threadId)),
         )
       : NO_REQUESTS,
   );
+}
+
+/** The voice thread's first live approval: the one the bar can answer on screen. */
+function useVoiceScopedApproval(state: VoiceAssistantStoreState): VoiceSessionApproval | null {
+  const scope = state.sessionOpen ? state.scopedThread : null;
+  const requests = useVoiceScopedRequests(state);
   const approval = requests?.approvals.find((item) => item.responseCapability === "live");
   if (!scope || !approval) return null;
   return {

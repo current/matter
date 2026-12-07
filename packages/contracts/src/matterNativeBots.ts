@@ -1,5 +1,11 @@
 import * as Schema from "effect/Schema";
-import { PositiveInt, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  MessageId,
+  PositiveInt,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 import { ScopedThreadRef } from "./environment.ts";
 import { ProviderOptionSelections } from "./model.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
@@ -126,5 +132,7 @@ export type MatterBotWithActivity = typeof MatterBotWithActivity.Type;
 export const MatterBotMessageResult = Schema.Struct({
   threadId: ThreadId,
   delivery: Schema.Literals(["started", "queued", "steered", "restarted"]),
+  /** The message this send put in the chat, so a caller can follow the run that answers it. */
+  messageId: Schema.optionalKey(MessageId),
 });
 export type MatterBotMessageResult = typeof MatterBotMessageResult.Type;

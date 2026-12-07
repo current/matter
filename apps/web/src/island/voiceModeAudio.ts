@@ -90,8 +90,14 @@ export interface VoiceTtsPlayerOptions {
   readonly onSpeakingChange?: ((speaking: boolean) => void) | undefined;
 }
 
+/**
+ * How a clip's playback finished: `ended` only when its audio played to its natural end, `stopped`
+ * when it was cut off or replaced, `failed` when nothing could be played.
+ */
+export type VoicePlayback = "ended" | "stopped" | "failed";
+
 export interface VoiceTtsPlayer {
-  readonly speak: (request: VoiceSpeakRequest) => Promise<void>;
+  readonly speak: (request: VoiceSpeakRequest) => Promise<VoicePlayback>;
   readonly stop: () => void;
   readonly isSpeaking: () => boolean;
 }
@@ -986,7 +992,7 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
   let activeSource: AudioBufferSourceNode | null = null;
   let activeAnalyser: AnalyserNode | null = null;
   let meterTimer: ReturnType<typeof setInterval> | null = null;
-  let resolvePending: (() => void) | null = null;
+  let resolvePending: ((playback: VoicePlayback) => void) | null = null;
 
   const setSpeakingState = (next: boolean) => {
     if (speaking === next) return;
@@ -1033,7 +1039,7 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
     if (resolvePending) {
       const resolve = resolvePending;
       resolvePending = null;
-      resolve();
+      resolve("stopped");
     }
   };
 
@@ -1047,13 +1053,17 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
     return audioContext;
   };
 
-  const playAudioBuffer = async (arrayBuffer: ArrayBuffer, token: number): Promise<boolean> => {
-    if (typeof AudioContext === "undefined") return false;
+  /** Null when this browser can't play decoded audio, so browser speech takes over. */
+  const playAudioBuffer = async (
+    arrayBuffer: ArrayBuffer,
+    token: number,
+  ): Promise<VoicePlayback | null> => {
+    if (typeof AudioContext === "undefined") return null;
     const ctx = await ensureAudioContext();
-    if (token !== playbackToken) return true;
+    if (token !== playbackToken) return "stopped";
 
     const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
-    if (token !== playbackToken) return true;
+    if (token !== playbackToken) return "stopped";
 
     const source = ctx.createBufferSource();
     const analyser = ctx.createAnalyser();
@@ -1082,7 +1092,7 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
       options.onOutputLevel(smoothed);
     }, 33);
 
-    await new Promise<void>((resolve) => {
+    return new Promise<VoicePlayback>((resolve) => {
       resolvePending = resolve;
       source.onended = () => {
         if (resolvePending === resolve) resolvePending = null;
@@ -1097,24 +1107,22 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
           stopMeter();
           setSpeakingState(false);
         }
-        resolve();
+        resolve(token === playbackToken ? "ended" : "stopped");
       };
       source.start(0);
     });
-
-    return true;
   };
 
   const speakWithBrowserSynthesis = async (
     request: VoiceSpeakRequest,
     token: number,
-  ): Promise<void> => {
+  ): Promise<VoicePlayback> => {
     if (
       typeof window === "undefined" ||
       !("speechSynthesis" in window) ||
       typeof SpeechSynthesisUtterance === "undefined"
     ) {
-      return;
+      return "failed";
     }
 
     const utterance = new SpeechSynthesisUtterance(request.text);
@@ -1137,18 +1145,21 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
       options.onOutputLevel(Math.max(0.08, Math.min(0.95, envelope)));
     }, 33);
 
-    await new Promise<void>((resolve) => {
-      const finish = () => {
+    return new Promise<VoicePlayback>((resolve) => {
+      const finish = (playback: VoicePlayback) => {
         if (resolvePending === finish) resolvePending = null;
         if (token === playbackToken) {
           stopMeter();
           setSpeakingState(false);
         }
-        resolve();
+        resolve(token === playbackToken ? playback : "stopped");
       };
       resolvePending = finish;
-      utterance.onend = finish;
-      utterance.onerror = finish;
+      utterance.onend = () => finish("ended");
+      // An utterance the browser refused or dropped was never heard: it must not pass for one
+      // that played through.
+      utterance.onerror = (event) =>
+        finish(event.error === "interrupted" || event.error === "canceled" ? "stopped" : "failed");
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(utterance);
     });
@@ -1158,7 +1169,7 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
     speak: async (request: VoiceSpeakRequest) => {
       stopPlaybackResources();
       const text = request.text.trim();
-      if (!text || request.provider === "off") return;
+      if (!text || request.provider === "off") return "failed";
 
       const token = ++playbackToken;
       const normalizedRequest: VoiceSpeakRequest = {
@@ -1172,7 +1183,7 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
         abortController = controller;
         try {
           const apiConfig = await options.getApiConfig();
-          if (token !== playbackToken) return;
+          if (token !== playbackToken) return "stopped";
           const fetchFn = options.fetchImpl ?? fetch;
           const base = apiConfig.baseUrl.replace(/\/+$/, "");
           const response = await fetchFn(`${base}/api/mattr/voice-assistant/speak`, {
@@ -1185,25 +1196,25 @@ export function createVoiceTtsPlayer(options: VoiceTtsPlayerOptions): VoiceTtsPl
             body: JSON.stringify(normalizedRequest),
             signal: controller.signal,
           });
-          if (token !== playbackToken) return;
+          if (token !== playbackToken) return "stopped";
           if (response.ok) {
             const bytes = await response.arrayBuffer();
-            if (token !== playbackToken) return;
+            if (token !== playbackToken) return "stopped";
             if (bytes.byteLength > 0) {
               const played = await playAudioBuffer(bytes, token);
-              if (played) return;
+              if (played !== null) return played;
             }
           }
         } catch {
-          if (controller.signal.aborted || token !== playbackToken) return;
+          if (controller.signal.aborted || token !== playbackToken) return "stopped";
           // Fall through seamlessly to browser speech synthesis.
         } finally {
           if (abortController === controller) abortController = null;
         }
       }
 
-      if (token !== playbackToken) return;
-      await speakWithBrowserSynthesis(normalizedRequest, token);
+      if (token !== playbackToken) return "stopped";
+      return speakWithBrowserSynthesis(normalizedRequest, token);
     },
     stop: () => {
       playbackToken += 1;

@@ -240,7 +240,7 @@ describe("web Voice Mode audio cue trigger points", () => {
           }),
       ) as unknown as typeof fetch,
       createTtsPlayer: () => ({
-        speak: vi.fn(async () => {}),
+        speak: vi.fn(async () => "ended" as const),
         stop: vi.fn(),
         isSpeaking: () => false,
       }),
