@@ -87,6 +87,11 @@ export const MatterBotRoomDetail = Schema.Struct({
   messages: Schema.Array(MatterBotRoomMessage),
   /** Unsettled deliveries (pending, held, dispatched), plus every one of the returned messages' deliveries that ended unanswered (interrupted, failed). */
   deliveries: Schema.Array(MatterBotRoomDelivery),
+  /**
+   * This machine refuses (409) a send that would reach other bots than its `recipientIds`. An
+   * older one leaves this out and routes by its own reading, so a client must not rely on it.
+   */
+  checksRecipients: Schema.optionalKey(Schema.Literal(true)),
 });
 export type MatterBotRoomDetail = typeof MatterBotRoomDetail.Type;
 

@@ -15,7 +15,7 @@ import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as Database from "./MatterBotDatabase.ts";
 import * as Rooms from "./MatterBotRooms.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
-import { deliveryText, isPass, recipientsFor } from "./matterBotRoomLogic.ts";
+import { deliveryText, isPass, recipientsFor, roomDeliveryWindow } from "./matterBotRoomLogic.ts";
 
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
@@ -166,6 +166,90 @@ it.effect("records each recipient before sending and posts each answer once", ()
     const first = yield* rooms.send(room.id, "again", key);
     const again = yield* rooms.send(room.id, "again", key);
     expect(again.id).toBe(first.id);
+  }).pipe(Effect.provide(db)),
+);
+
+it("hands a bot only what it was sent, the replies under it and what a hand-off answers", () => {
+  const message = (
+    seq: number,
+    speaker: string,
+    recipients: string[],
+    parent: number | null = null,
+  ) => ({
+    id: `m${seq}`,
+    seq,
+    speaker,
+    recipients,
+    parentId: parent === null ? null : `m${parent}`,
+  });
+  const room = [
+    message(1, "user", [A]), // "@ana …": Ana alone
+    message(2, A, [], 1), // Ana answers it
+    message(3, "user", [A, B, C]), // everyone
+    message(4, A, [C], 3), // Ana hands part of it to Cy
+    message(5, C, [], 4), // Cy answers Ana
+    message(6, "user", [B]), // "@ben …"
+  ];
+  const seqs = (botId: string, since: number, upTo = room.length) =>
+    roomDeliveryWindow(botId, room.slice(0, upTo), since).map((m) => m.seq);
+  // Ben never gets the ask that went to Ana or her answer to it, nor her hand-off to Cy and
+  // what Cy said back.
+  expect(seqs(B, 0)).toEqual([3, 6]);
+  expect(seqs(B, 3)).toEqual([6]);
+  // Ana's next turn brings the answer to her own hand-off.
+  expect(seqs(A, 4)).toEqual([5]);
+  // Cy's first turn: what the room sent it, not what came before.
+  expect(seqs(C, 0, 3)).toEqual([3]);
+  expect(seqs(C, 3, 4)).toEqual([4]);
+  // A hand-off out of a private ask brings that ask, and nothing beside it.
+  const handed = [message(1, "user", [A]), message(2, "user", [C]), message(3, A, [B], 1)];
+  expect(roomDeliveryWindow(B, handed, 0).map((m) => m.seq)).toEqual([1, 3]);
+  // A second hand-off in the same thread stops at what the first one already brought.
+  const again = [...handed, message(4, B, [A], 3), message(5, A, [B], 4)];
+  expect(roomDeliveryWindow(B, again, 3).map((m) => m.seq)).toEqual([5]);
+});
+
+it.effect("a bot addressed later is not handed the turns that went to others", () =>
+  Effect.gen(function* () {
+    const h = harness();
+    const rooms = yield* h.make;
+    const room = yield* rooms.create({ memberIds: [A, B, C] });
+    yield* rooms.send(room.id, "@ana the launch code is 4471", nonce());
+    yield* rooms.dispatchPending();
+    yield* rooms.onRunFinished(h.finished(h.runFor(A), "Noted: 4471"));
+    yield* rooms.send(room.id, "@ben what is on the roadmap?", nonce());
+    yield* rooms.dispatchPending();
+    const toBen = h.sends.at(-1)!;
+    expect(toBen.threadId).toBe(`matter-bot-${B}`);
+    expect(toBen.text).toContain("the user: @ben what is on the roadmap?");
+    expect(toBen.text).not.toContain("4471");
+    expect(toBen.text).not.toContain("omitted");
+    // A message to the whole room and the answers to it reach a bot's next turn as before.
+    yield* rooms.onRunFinished(h.finished(h.runFor(B), "(pass)"));
+    yield* rooms.send(room.id, "status, all of you?", nonce());
+    yield* rooms.dispatchPending();
+    yield* rooms.onRunFinished(h.finished(h.runFor(A), "Ana: on track"));
+    yield* rooms.send(room.id, "@cy and you?", nonce());
+    yield* rooms.dispatchPending();
+    const toCy = h.sends.at(-1)!;
+    expect(toCy.threadId).toBe(`matter-bot-${C}`);
+    expect(toCy.text).toContain("@ana: Ana: on track");
+    expect(toCy.text).not.toContain("4471");
+    // Ben hands part of it to Cy: neither that nor Cy's answer reaches Ana's next turn.
+    yield* rooms.onRunFinished(h.finished(h.runFor(B), "@cy the changelog is yours"));
+    yield* rooms.dispatchPending();
+    const handed = h.sends.at(-1)!;
+    expect(handed.threadId).toBe(`matter-bot-${C}`);
+    expect(handed.text).toContain("the changelog is yours");
+    yield* rooms.onRunFinished(h.finished(h.runFor(C), "Cy: on it"));
+    yield* rooms.send(room.id, "@ana anything to add?", nonce());
+    yield* rooms.dispatchPending();
+    const toAna = h.sends.at(-1)!;
+    expect(toAna.threadId).toBe(`matter-bot-${A}`);
+    expect(toAna.text).toContain("the user: @ana anything to add?");
+    expect(toAna.text).not.toContain("changelog");
+    expect(toAna.text).not.toContain("Cy: on it");
+    expect((yield* rooms.detail(room.id)).checksRecipients).toBe(true);
   }).pipe(Effect.provide(db)),
 );
 
