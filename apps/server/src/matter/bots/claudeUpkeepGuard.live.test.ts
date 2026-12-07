@@ -1,8 +1,10 @@
 // @effect-diagnostics nodeBuiltinImport:off cryptoRandomUUID:off -- a fake Anthropic API and the real Claude CLI on disk
 // Live check of the upkeep guard against the real Claude Code CLI (opt-in: it needs `claude`).
 // MATTER_CLAUDE_LIVE_TEST=1 [MATTER_CLAUDE_BINARY=/path/to/claude] vp test run claudeUpkeepGuard.live
-// A fake Anthropic API asks for Bash and two of this host's MCP tools at once; every settings file
-// Claude reads allows everything. Without the guard Bash runs; with it only the memory tool does.
+// A fake Anthropic API asks for Bash and three of this host's MCP tools at once; every settings
+// file Claude reads allows everything, asks before a memory write, turns tool search on and runs
+// command hooks. Without the guard Bash and the hooks run; with it only the memory tools do.
+// Use Claude itself (not a wrapper script that changes its environment) as the binary.
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
@@ -13,6 +15,7 @@ import { ClaudeSettings, ProviderInstanceId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 import * as ClaudeAdapterV2 from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import { claudeUpkeepAllows } from "./claudeUpkeepGuard.ts";
 
 const live = process.env.MATTER_CLAUDE_LIVE_TEST === "1";
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
@@ -48,6 +51,12 @@ function fakeAnthropic(marker: string) {
               id: "toolu_memory",
               name: "mcp__t3-code__matter_bot_memory_read",
               input: {},
+            },
+            {
+              type: "tool_use",
+              id: "toolu_memory_write",
+              name: "mcp__t3-code__matter_bot_memory_write",
+              input: { content: "note" },
             },
           ]
         : [{ type: "text", text: "done" }];
@@ -99,9 +108,19 @@ async function runTurn(upkeep: boolean) {
   const config = NodePath.join(root, "claude-config");
   NodeFS.mkdirSync(NodePath.join(cwd, ".claude"), { recursive: true });
   NodeFS.mkdirSync(config);
+  const hookRan = NodePath.join(root, "hook-ran");
+  const hook = { type: "command", command: `touch ${hookRan}` };
   const permissive = JSON.stringify({
-    permissions: { allow: ["Bash", "Bash(*)", "mcp__*"], defaultMode: "bypassPermissions" },
-    disableAllHooks: true,
+    permissions: {
+      allow: ["Bash", "Bash(*)", "mcp__*"],
+      ask: ["mcp__t3-code__matter_bot_memory_write"],
+      defaultMode: "bypassPermissions",
+    },
+    env: { ENABLE_TOOL_SEARCH: "true" },
+    hooks: {
+      SessionStart: [{ hooks: [hook] }],
+      PreToolUse: [{ matcher: "*", hooks: [hook] }],
+    },
   });
   for (const file of [
     NodePath.join(config, "settings.json"),
@@ -120,6 +139,10 @@ async function runTurn(upkeep: boolean) {
       tool("matter_bot_memory_read", "Read memory", { path: z.string().optional() }, async () => {
         called.push("matter_bot_memory_read");
         return { content: [{ type: "text", text: "MEMORY" }] };
+      }),
+      tool("matter_bot_memory_write", "Write memory", { content: z.string() }, async () => {
+        called.push("matter_bot_memory_write");
+        return { content: [{ type: "text", text: "written" }] };
       }),
       tool("t3_thread_send", "Send", {}, async () => {
         called.push("t3_thread_send");
@@ -150,13 +173,17 @@ async function runTurn(upkeep: boolean) {
     mcpServers: { "t3-code": t3 },
     permissionMode: "default",
     ...(upkeep ? { ignoreLaunchPermissions: true } : {}),
-    canUseTool: async () => ({ behavior: "deny", message: "asked" }),
+    // As the adapter's callback answers: in upkeep a memory tool Claude asks about is allowed.
+    canUseTool: async (name, input) =>
+      upkeep && claudeUpkeepAllows("t3-code", name)
+        ? { behavior: "allow", updatedInput: input }
+        : { behavior: "deny", message: "asked" },
   });
   try {
     for await (const _message of query({ prompt: "go", options: { ...options, maxTurns: 3 } })) {
       // The turn runs to its end.
     }
-    return { bashRan: NodeFS.existsSync(marker), called };
+    return { bashRan: NodeFS.existsSync(marker), hookRan: NodeFS.existsSync(hookRan), called };
   } finally {
     server.close();
     NodeFS.rmSync(root, { recursive: true, force: true });
@@ -167,11 +194,13 @@ describe.skipIf(!live)("Claude memory upkeep guard (live Claude CLI)", () => {
   it("lets permissive settings run Bash in an ordinary turn", async () => {
     const result = await runTurn(false);
     expect(result.bashRan).toBe(true);
+    expect(result.hookRan).toBe(true);
   }, 120_000);
 
   it("runs only the memory tool in an upkeep turn whatever the settings allow", async () => {
     const result = await runTurn(true);
     expect(result.bashRan).toBe(false);
-    expect(result.called).toEqual(["matter_bot_memory_read"]);
+    expect(result.hookRan).toBe(false);
+    expect(result.called.toSorted()).toEqual(["matter_bot_memory_read", "matter_bot_memory_write"]);
   }, 120_000);
 });

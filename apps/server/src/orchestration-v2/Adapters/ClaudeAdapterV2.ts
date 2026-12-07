@@ -4061,6 +4061,8 @@ export function claudeRuntimeQueryPolicyForRuntimePolicy(
       ...(allowedTools === undefined ? {} : { allowedTools }),
       // Claude routes Plan-mode writes to the callback even in Auto or Full access.
       installPermissionCallback: true,
+      // Upkeep starts in the default mode (runModesFor), but its process is confined in any mode.
+      ...(runtimePolicy.unattended === true ? { ignoreLaunchPermissions: true } : {}),
     };
   }
 
@@ -13881,7 +13883,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             } satisfies PermissionResult;
           }
 
-          if (!requiresClaudeApproval(context)) {
+          // Upkeep's memory tools need nobody's approval, though a Claude `ask` rule sends them
+          // here: asking would only decline them, as nobody is there for upkeep.
+          if (!requiresClaudeApproval(context) || context.input.runtimePolicy.unattended === true) {
             return {
               behavior: "allow",
               updatedInput: toolInput,

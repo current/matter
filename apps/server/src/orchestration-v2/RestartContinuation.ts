@@ -191,7 +191,9 @@ export function restartContinuationRun(
         : latest,
     undefined,
   );
-  if (!run) return;
+  // Memory upkeep is not resumed: a continuation would be an ordinary run, with the chat's own
+  // tools and modes. The next upkeep runs on its schedule.
+  if (!run || run.unattended === true) return;
   const preparedContinuation =
     run.status === "starting" && run.restartContinuationOfRunId !== undefined;
   const settled = run.status === "completed" || run.status === "waiting";
@@ -266,6 +268,7 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
     const source = projection.runs.find((run) => run.id === input.sourceRunId);
     if (
       !source ||
+      source.unattended === true ||
       !(
         isRestartContinuationSource(source, projection.providerTurns) ||
         continuationFailedBeforePrompt(source, projection.providerTurns)
