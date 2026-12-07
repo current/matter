@@ -28,13 +28,13 @@ import { MatterVoiceModeIcon } from "../../chat/MatterComposerParts.matter";
 import { Button } from "../../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import {
+  beginBotTalkHostRead,
   botTalkRefusal,
   followBotTalkHostWait,
   matterBotTalkVoice,
   readBotTalkBaseline,
   readBotTalkWaiting,
   readBotTalkWaitingIds,
-  setBotTalkHostWait,
   waitForBotTalkReply,
   watchBotTalkWaiting,
 } from "./matterBotTalkReply";
@@ -81,6 +81,8 @@ export function useMatterBotTalk(
       if (!config || !bot || !environmentId || !threadId) throw new Error(gt`Talk isn't ready.`);
       const ref = { environmentId, threadId };
       const baseline = readBotTalkBaseline(ref);
+      // The send reads the host too: what it says of linked machines counts like a poll's answer.
+      const hostSaid = beginBotTalkHostRead(ref);
       let sent: MatterBotMessageResult;
       try {
         sent = await matterBotsApi.message(config, bot.id, text, "voice");
@@ -89,11 +91,11 @@ export function useMatterBotTalk(
         const refusal = matterBotVoiceRefusal(error);
         if (refusal === null) throw error;
         // A request on a linked machine shows nowhere in this app: Talk holds what the host said.
-        setBotTalkHostWait(ref, refusal);
+        hostSaid(refusal);
         return { refused: botTalkRefusal(refusal, ref) };
       }
       // The host took the words, so nothing waits on a linked machine.
-      setBotTalkHostWait(ref, null);
+      hostSaid(null);
       return {
         outcome: waitForBotTalkReply(
           ref,

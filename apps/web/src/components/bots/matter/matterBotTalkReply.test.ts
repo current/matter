@@ -19,7 +19,7 @@ import {
   matterBotTalkVoice,
   readBotTalkWaiting,
   readBotTalkWaitingIds,
-  setBotTalkHostWait,
+  beginBotTalkHostRead,
 } from "./matterBotTalkReply";
 
 type Shell = Parameters<typeof botTalkReply>[1];
@@ -164,8 +164,12 @@ describe("followBotTalkHostWait", () => {
     detail: "approval",
     request: { id: "req-there", environmentId: "env-2", threadId: "thread-there", label: "Studio" },
   } as const;
+  const cleanups: Array<() => void> = [];
   beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0)) cleanup();
+    vi.useRealTimers();
+  });
 
   it("holds what the host says waits on a linked machine until the host says it cleared", async () => {
     let answer: Parameters<typeof followBotTalkHostWait>[1] = async () => ({ waiting: null });
@@ -199,17 +203,31 @@ describe("followBotTalkHostWait", () => {
     });
     await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAITING_POLL_MS);
     expect(readBotTalkWaiting(ref)).toBeNull();
-    // Talk ending ends the asking, and what was held.
-    setBotTalkHostWait(ref, there);
+    // A send the host refuses says so too. One that began before a newer answer was applied
+    // comes back too late to undo it.
+    const slow = beginBotTalkHostRead(ref);
+    beginBotTalkHostRead(ref)(there);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
+    slow(null);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
+    // Talk ending ends the asking, and what was held; an answer still out then is not heard,
+    // nor is it by a Talk opened on the bot again.
+    const late = beginBotTalkHostRead(ref);
     stop();
     expect(readBotTalkWaiting(ref)).toBeNull();
+    late(there);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    const again = followBotTalkHostWait(ref, read);
+    late(there);
+    expect(readBotTalkWaiting(ref)).toBeNull();
+    again();
     await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS * 3);
-    expect(read).toHaveBeenCalledTimes(5);
+    expect(read).toHaveBeenCalledTimes(6);
   });
 
   it("stops asking a host too old to say", async () => {
     const read = vi.fn(async () => undefined);
-    followBotTalkHostWait(ref, read);
+    cleanups.push(followBotTalkHostWait(ref, read));
     await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS * 3);
     expect(read).toHaveBeenCalledTimes(1);
   });
