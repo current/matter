@@ -175,10 +175,10 @@ function CallRow(props: { readonly entry: MachineCall }) {
               style={{ color: quietInk }}
             />
           </View>
-          {/* Status in label ink; the call's colour stays on its mark. A question gets two lines. */}
+          {/* Status in label ink; the call's colour stays on its mark. A question or a problem gets two lines. */}
           <MText
             variant="footnote"
-            numberOfLines={asking || largeText ? 2 : 1}
+            numberOfLines={asking || largeText || call.error !== null ? 2 : 1}
             maxFontSizeMultiplier={1.4}
           >
             <MText variant="footnote" weight="600">
