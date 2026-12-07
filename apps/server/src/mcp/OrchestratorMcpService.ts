@@ -58,7 +58,6 @@ import {
   type ProviderOptionSelection,
   ProviderRequestKind,
   type RuntimeMode,
-  RuntimeRequestId,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
   scheduledTaskThreadMode,
@@ -159,7 +158,7 @@ import {
   withMatterDelegationRanks,
 } from "../matter/delegation/matterDelegationPolicy.ts";
 import * as MatterDelegationQueue from "../matter/delegation/matterDelegationQueueHooks.ts";
-import { ownedThreadIds, requestWaitingIn } from "../matter/requestWaiting.ts";
+import { taskRequestWaiting } from "../peer/taskRequestWaiting.ts";
 
 // Return recoverable handles before common MCP client timeouts expire.
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000;
@@ -3975,40 +3974,12 @@ const make = Effect.gen(function* () {
       // A task delegated from a linked environment: its delegator asks whether it waits on the
       // user (a bot's Talk keeps spoken words from the bot meanwhile), by the one rule for that.
       if (shell.delegatedFrom != null) {
-        const family = yield* Effect.flatten(
-          threadManagement.readShellSnapshot({ familyOf: input.threadId }),
+        const { requestWaiting } = yield* taskRequestWaiting(
+          threadManagement,
+          remoteDelegation,
+          input.threadId,
         ).pipe(Effect.mapError(threadManagementFailure));
-        const owned = ownedThreadIds(input.threadId, family.threads);
-        // Each request by the run that raised it; unreadable, the chats' summaries stand in.
-        const requests = yield* threadManagement
-          .readPendingRequests([...owned])
-          .pipe(Effect.orElseSucceed(() => undefined));
-        const here = requestWaitingIn(input.threadId, family.threads, {
-          rootIsTask: true,
-          ...(requests === undefined ? {} : { requests }),
-        });
-        // Its own tasks on further machines ask there: read on, so no hop is taken for clear.
-        const beyond = here === null ? yield* remoteDelegation.requestsWaiting(owned) : null;
-        thread = {
-          ...thread,
-          requestWaiting:
-            here ??
-            (beyond?.waiting
-              ? {
-                  // The chat that asks and the machine it is on, so Show opens that chat itself.
-                  kind: beyond.waiting.kind,
-                  requestId:
-                    beyond.waiting.requestId === null
-                      ? null
-                      : RuntimeRequestId.make(beyond.waiting.requestId),
-                  threadId: beyond.waiting.askingThreadId,
-                  environmentId: (beyond.waiting.asker ?? beyond.waiting).environmentId,
-                  label: (beyond.waiting.asker ?? beyond.waiting).label,
-                }
-              : beyond?.verified === false
-                ? { kind: "unknown", requestId: null, threadId: input.threadId }
-                : null),
-        };
+        thread = { ...thread, requestWaiting };
       }
       const { items, start } = timelineItemsWithinBudget(
         {

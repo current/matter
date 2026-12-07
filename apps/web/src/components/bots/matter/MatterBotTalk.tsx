@@ -112,9 +112,9 @@ export function useMatterBotTalk(
       };
     },
   );
-  const readHostWait = useEffectEvent(() =>
+  const readHostWait = useEffectEvent((after?: string, signal?: AbortSignal) =>
     config && bot
-      ? matterBotsApi.voiceWait(config, bot.id).catch((error) => {
+      ? matterBotsApi.voiceWait(config, bot.id, after, signal).catch((error) => {
           if (isMatterBotRouteMissing(error)) return undefined;
           throw error;
         })
@@ -160,7 +160,9 @@ export function useMatterBotTalk(
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- while Talk runs, asks the bot's host what waits on linked machines: no thread state in this app holds that
   useEffect(() => {
     if (!active || !botId || !environmentId || !threadId) return;
-    return followBotTalkHostWait({ environmentId, threadId }, () => readHostWait());
+    return followBotTalkHostWait({ environmentId, threadId }, (after, signal) =>
+      readHostWait(after, signal),
+    );
   }, [active, botId, environmentId, threadId]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the bot's chat with the voice store, which lives outside React

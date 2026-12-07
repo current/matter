@@ -183,7 +183,12 @@ export const MatterBotVoiceRefusal = Schema.Struct({
 });
 export type MatterBotVoiceRefusal = typeof MatterBotVoiceRefusal.Type;
 /** What a spoken message to the bot would be refused for right now; null for nothing. */
-export const MatterBotVoiceWait = Schema.Struct({ waiting: Schema.NullOr(MatterBotVoiceRefusal) });
+// `version` names the answer: passed back as `?after=`, the host answers once it changes (or
+// after 25 s). Absent from a host too old to wait.
+export const MatterBotVoiceWait = Schema.Struct({
+  waiting: Schema.NullOr(MatterBotVoiceRefusal),
+  version: Schema.optionalKey(Schema.String),
+});
 export type MatterBotVoiceWait = typeof MatterBotVoiceWait.Type;
 export const MatterBotHealth = Schema.Struct({
   botId: Schema.String,

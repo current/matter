@@ -112,6 +112,12 @@ const PEER_LINK_THREAD_ROUTE_PREFIX = "/api/links/thread";
 export const PEER_LINK_THREAD_STREAM_ROUTE = `${PEER_LINK_THREAD_ROUTE_PREFIX}/stream`;
 export const PEER_LINK_THREAD_HISTORY_ROUTE = `${PEER_LINK_THREAD_ROUTE_PREFIX}/history`;
 export const PEER_LINK_THREAD_ITEM_ROUTE = `${PEER_LINK_THREAD_ROUTE_PREFIX}/item`;
+/**
+ * Where an environment reports to the one that delegated a task to it what that task waits on
+ * the user for (`PeerLinkRequestReport`), as it changes, for as long as the stream is open.
+ * Served when its descriptor says `linkRequestReports`.
+ */
+export const PEER_LINK_REQUESTS_STREAM_ROUTE = "/api/links/requests/stream";
 
 /** A thread on a linked environment, as a client of this environment names it. */
 export const PeerLinkThreadInput = Schema.Struct({

@@ -11,6 +11,8 @@ import {
   NodeId,
   type OrchestrationV2Run,
   type OrchestratorMcpThreadReadInput,
+  type PeerLinkRequestReport,
+  type PeerLinkThreadInput,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -18,6 +20,7 @@ import {
   type Project,
   type RepositoryIdentity,
   RunId,
+  RuntimeRequestId,
   type ServerProvider,
   ThreadId,
   TurnItemId,
@@ -72,6 +75,7 @@ import * as SourceControlRepositoryService from "../sourceControl/SourceControlR
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
+import * as PeerThreadRelay from "./PeerThreadRelay.ts";
 import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "./PeerLinks.testkit.ts";
 import * as RemoteDelegation from "./RemoteDelegation.ts";
 import * as PeerLinkRequests from "./PeerLinkRequests.ts";
@@ -792,6 +796,8 @@ const makeLaptop = (
   kept?: Context.Context<Layer.Success<ReturnType<typeof layerLinkingEnvironment>>>,
   /** Runs as each follow attempt here starts, on its follower's fiber. */
   beforeFollow: Effect.Effect<void, Orchestrator.OrchestratorV2Error> = Effect.void,
+  /** How the box reports what its tasks wait on; none, and its tasks are read. */
+  relay?: Pick<PeerThreadRelay.PeerThreadRelay["Service"], "subscribeRequests">,
 ) =>
   Effect.gen(function* () {
     const linking = kept ?? (yield* layerLinkingEnvironment(laptop).pipe(Layer.build));
@@ -820,6 +826,9 @@ const makeLaptop = (
       Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
       Layer.provideMerge(
         RemoteDelegation.layer.pipe(
+          Layer.provide(
+            relay === undefined ? Layer.empty : Layer.mock(PeerThreadRelay.PeerThreadRelay)(relay),
+          ),
           Layer.provide(
             Layer.effect(
               ThreadManagement.ThreadManagementService,
@@ -3196,6 +3205,98 @@ it.effect("says whether a task on the box waits on the user, and never takes sil
       yield* Deferred.succeed(thread.releaseRead, undefined);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect(
+  "a box that reports what waits there is heard without a read, and read again once it goes quiet",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const thread = yield* makeBoxThread;
+        const b = yield* serveBox(thread);
+        const offers = yield* SubscriptionRef.make<
+          ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+        >([]);
+        const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+        const reports = yield* Queue.unbounded<PeerLinkRequestReport>();
+        const subscribed = yield* Deferred.make<PeerLinkThreadInput>();
+        const a = yield* makeLaptop(database, offers, undefined, Effect.void, {
+          subscribeRequests: (input) =>
+            Stream.unwrap(
+              Deferred.succeed(subscribed, input).pipe(Effect.as(Stream.fromQueue(reports))),
+            ),
+        });
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedParent(a);
+        yield* Ref.set(thread.runStaysOpen, true);
+        const delegated = yield* delegateToBox(a);
+        const parents = new Set([parentThreadId]);
+        const there = {
+          environmentId: box.environmentId,
+          threadId: delegated.remoteChild.threadId,
+          label: "Box",
+        };
+        // The follower listens to the task's thread there for as long as it follows the task.
+        expect(yield* Deferred.await(subscribed)).toEqual({
+          environmentId: there.environmentId,
+          threadId: there.threadId,
+        });
+        const heard = (report: PeerLinkRequestReport) =>
+          Effect.gen(function* () {
+            const changed = yield* a.remote.reportChanges.pipe(
+              Stream.take(1),
+              Stream.runDrain,
+              Effect.forkScoped({ startImmediately: true }),
+            );
+            yield* Queue.offer(reports, report);
+            yield* Fiber.join(changed);
+          });
+        // From here a read of the box would wait for its 3 s timeout: what follows is no read.
+        yield* Ref.set(thread.holdRead, true);
+        yield* heard({ requestWaiting: null });
+        expect(yield* a.remote.requestsWaiting(parents)).toEqual({
+          clearedTaskIds: [delegated.taskId],
+          waiting: null,
+          verified: true,
+          unreachable: null,
+        });
+        yield* heard({
+          requestWaiting: {
+            kind: "question",
+            requestId: RuntimeRequestId.make("request:box"),
+            threadId: ThreadId.make("thread:box-sub"),
+          },
+        });
+        expect(yield* a.remote.requestsWaiting(parents)).toEqual({
+          clearedTaskIds: [],
+          waiting: {
+            ...there,
+            kind: "question",
+            requestId: "request:box",
+            askingThreadId: "thread:box-sub",
+          },
+          verified: true,
+          unreachable: null,
+        });
+        // Asked fresh, the box is read now: one that does not answer is not clear.
+        const fresh = yield* a.remote
+          .requestsWaiting(parents, { fresh: true })
+          .pipe(Effect.forkScoped);
+        yield* Deferred.await(thread.readStarted);
+        yield* TestClock.adjust("3 seconds");
+        expect((yield* Fiber.join(fresh)).verified).toBe(false);
+        yield* Deferred.succeed(thread.releaseRead, undefined);
+        // No report for longer than they come: the box is read as one that does not report.
+        // This box predates `requestWaiting`, and its count of none says nothing: not clear.
+        yield* TestClock.adjust("10 seconds");
+        expect(yield* a.remote.requestsWaiting(parents)).toEqual({
+          clearedTaskIds: [],
+          waiting: null,
+          verified: false,
+          unreachable: there,
+        });
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
 it.effect(

@@ -15,13 +15,18 @@ import {
   type OrchestrationV2ThreadShell,
   type MatterBotMessageResult,
 } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as SqlClient from "effect/sql/SqlClient";
 import { readHealth } from "./matterBotHealth.ts";
 import * as Recall from "./matterBotRecall.ts";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Folders from "../../project/ManagedProjectFolders.ts";
@@ -214,6 +219,7 @@ const make = Effect.gen(function* () {
     id: string,
     threadId: ThreadId,
     linkedRequests: RemoteDelegation["Service"]["requestsWaiting"],
+    options?: { readonly fresh?: boolean },
   ) {
     const family = yield* Effect.flatten(threads.readShellSnapshot({ familyOf: threadId })).pipe(
       Effect.mapError(threadError),
@@ -237,10 +243,11 @@ const make = Effect.gen(function* () {
         }),
       };
     }
-    // A task delegated to another machine asks there. That machine is read now; one that does
-    // not answer, or cannot say, is not assumed clear: the words are refused, since sending them
-    // past a card nobody here can see is the one thing Talk must never do, and typing still works.
-    const linked = yield* linkedRequests(owned);
+    // A task delegated to another machine asks there. That machine reports what waits as it
+    // changes, or is read now (`fresh`, or one too old to report); one that does not answer, or
+    // cannot say, is not assumed clear: the words are refused, since sending them past a card
+    // nobody here can see is the one thing Talk must never do, and typing still works.
+    const linked = yield* linkedRequests(owned, options);
     if (linked.waiting) {
       return {
         refusal: new MatterBotError({
@@ -298,6 +305,56 @@ const make = Effect.gen(function* () {
     const bot = yield* get(id);
     if (!bot.mainThreadId) return null;
     return (yield* voiceWait(id, bot.mainThreadId, linkedRequests)).refusal;
+  });
+  /**
+   * `voiceWaiting`, once it says other than `after` (a `voiceWaitVersion`) or after
+   * `VOICE_WAIT_HOLD`: Talk hears of a request here, or a linked machine's report, as it comes.
+   * Looked at again on each request, task or report change, and every 5 s for a machine too old
+   * to report.
+   */
+  const voiceWaitingAfter = Effect.fn("MatterBotService.voiceWaitingAfter")(function* (
+    id: string,
+    linked: Pick<RemoteDelegation["Service"], "requestsWaiting" | "reportChanges">,
+    after: string,
+  ) {
+    return yield* Effect.scoped(
+      Effect.gen(function* () {
+        // Listening before the first look, so a change between the two is not missed.
+        const nudged = yield* Queue.sliding<void>(1);
+        yield* Stream.mergeAll(
+          [
+            linked.reportChanges,
+            threads.streamDomainEvents.pipe(
+              Stream.filter(
+                ({ type }) =>
+                  type === "runtime-request.updated" ||
+                  type === "run.updated" ||
+                  type === "subagent.updated",
+              ),
+              Stream.map(() => undefined),
+              Stream.catchCause(() => Stream.never),
+            ),
+            Stream.tick(VOICE_WAIT_RECHECK).pipe(Stream.drop(1)),
+          ],
+          { concurrency: "unbounded" },
+        ).pipe(
+          Stream.runForEach(() => Queue.offer(nudged, undefined)),
+          Effect.forkScoped({ startImmediately: true }),
+        );
+        const deadline = (yield* Clock.currentTimeMillis) + Duration.toMillis(VOICE_WAIT_HOLD);
+        let refusal = yield* voiceWaiting(id, linked.requestsWaiting);
+        while (voiceWaitVersion(refusal) === after) {
+          const left = deadline - (yield* Clock.currentTimeMillis);
+          if (left <= 0) break;
+          const nudge = yield* Queue.take(nudged).pipe(Effect.timeoutOption(Duration.millis(left)));
+          if (Option.isNone(nudge)) break;
+          // Changes that land together are looked at once.
+          yield* Effect.sleep(VOICE_WAIT_SETTLE);
+          refusal = yield* voiceWaiting(id, linked.requestsWaiting);
+        }
+        return refusal;
+      }),
+    );
   });
   const message = Effect.fn("MatterBotService.message")(function* (
     id: string,
@@ -374,13 +431,13 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError(refusedAtCommit));
     let delivery = sent.delivery;
     if (voice !== undefined && hold) {
-      // The words are in the chat, held, through two reads of every linked machine. The first
-      // ends once each has answered or timed out, so the second re-asks one that answered clear
-      // early and asked since. Clear in both: all were clear at the moment between, words
-      // already in the chat. Anything waiting at either read keeps them back, whenever raised.
+      // The words are in the chat, held, through two reads of every linked machine, never a
+      // report (a stalled stream's last one may predate the commit). The first ends once each has
+      // answered or timed out, so the second re-asks one that answered clear early and asked
+      // since. Clear in both: all were clear at the moment between, words already in the chat.
       const settle = (send: false | { clearedRemoteTaskIds: ReadonlyArray<NodeId> }) =>
         threads.settleHeldMessage({ threadId, runId: sent.run.id, commandId, send });
-      const read = voiceWait(id, threadId, voice.linkedRequests).pipe(
+      const read = voiceWait(id, threadId, voice.linkedRequests, { fresh: true }).pipe(
         // The read itself failing says nothing is known to be clear.
         Effect.catch((cause) =>
           Effect.succeed({ refusal: cause, clearedRemoteTaskIds: undefined }),
@@ -511,6 +568,7 @@ const make = Effect.gen(function* () {
     ensureMainThread,
     message,
     voiceWaiting,
+    voiceWaitingAfter,
     upkeepRefusesTool,
     awaitComputer,
     computerHold,
@@ -520,6 +578,22 @@ const make = Effect.gen(function* () {
     requireEnabled,
   };
 });
+/** How long a voice-wait asked for a change holds before it answers as things stand. */
+const VOICE_WAIT_HOLD = Duration.seconds(25);
+const VOICE_WAIT_RECHECK = Duration.seconds(5);
+const VOICE_WAIT_SETTLE = Duration.millis(50);
+/** A short name for what `voiceWaiting` said, so Talk can ask to hear only of a change. */
+export const voiceWaitVersion = (refusal: MatterBotError | null) => {
+  const said = JSON.stringify(
+    refusal === null ? null : [refusal.reason, refusal.waitingOn ?? null, refusal.request ?? null],
+  );
+  // FNV-1a: short, and the same on every host.
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < said.length; index += 1) {
+    hash = Math.imul(hash ^ said.charCodeAt(index), 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+};
 /** The command and message id of a message to a bot; its run's userMessageId names it. */
 export const botCommandId = (id: string, nonce: string) =>
   CommandId.make(`matter-bot:${id}:${nonce}`);

@@ -25,6 +25,7 @@ import {
   botTalkWaitingNamed,
   type BotTalkRuns,
   followBotTalkHostWait,
+  BOT_TALK_HOST_HELD_GAP_MS,
   followBotTalkReply,
   matterBotTalkVoice,
   noteBotTalkRequestsResolved,
@@ -477,6 +478,47 @@ describe("followBotTalkHostWait", () => {
     again();
     await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS * 3);
     expect(read).toHaveBeenCalledTimes(6);
+  });
+
+  it("asks a host that names its answers again at once, and hears a change as the host sends it", async () => {
+    const held: Array<{
+      after: string | undefined;
+      signal: AbortSignal | undefined;
+      answer: (value: { waiting: typeof there | null; version: string } | Error) => void;
+    }> = [];
+    const read = vi.fn(
+      (after?: string, signal?: AbortSignal) =>
+        new Promise<{ waiting: typeof there | null; version: string }>((resolve, reject) =>
+          held.push({
+            after,
+            signal,
+            answer: (value) => (value instanceof Error ? reject(value) : resolve(value)),
+          }),
+        ),
+    );
+    const stop = followBotTalkHostWait(ref, read);
+    await vi.advanceTimersByTimeAsync(0);
+    held[0]!.answer({ waiting: null, version: "v1" });
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_HELD_GAP_MS);
+    // The next read names the answer it has; the host holds it until that changes.
+    expect(held[1]!.after).toBe("v1");
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS * 4);
+    expect(read).toHaveBeenCalledTimes(2);
+    held[1]!.answer({ waiting: there, version: "v2" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_HELD_GAP_MS);
+    expect(held[2]!.after).toBe("v2");
+    // A held read that fails is not retried at once.
+    held[2]!.answer(new Error("offline"));
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_HELD_GAP_MS);
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAITING_POLL_MS);
+    expect(held[3]!.after).toBe("v2");
+    // Talk ending lets go of the read still held.
+    stop();
+    expect(held[3]!.signal?.aborted).toBe(true);
   });
 
   it("holds a request its own host refused words for until the app shows it or the host says it is gone", async () => {
