@@ -11,6 +11,8 @@ export type KnownAddonId =
   | "matter-bots"
   | "matter-email"
   | "matter-slack"
+  | "matter-telegram"
+  | "matter-discord"
   | "grok-bot"
   | "devin-bot"
   | "voice-assistant"
@@ -228,6 +230,44 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
       skipLabel: "Skip",
     },
     settingsRoute: "/settings/addons#addon-matter-slack",
+    contributions: ["settings", "routes", "agent-tools", "background-service", "network"],
+    experimental: false,
+  },
+  {
+    id: "matter-telegram",
+    displayName: "Bot Telegram",
+    description:
+      "Talk to Matter Bots from Telegram: each bot connects its own bot token and answers only senders you allow.",
+    icon: "send",
+    category: "bots",
+    platformRequirements: { surfaces: ["desktop", "web", "mobile"] },
+    dependencies: ["matter-bots"],
+    defaultEnabled: false,
+    onboarding: {
+      prompt: "Talk to your Matter Bots from Telegram?",
+      enableLabel: "Enable Bot Telegram",
+      skipLabel: "Skip",
+    },
+    settingsRoute: "/settings/addons#addon-matter-telegram",
+    contributions: ["settings", "routes", "agent-tools", "background-service", "network"],
+    experimental: false,
+  },
+  {
+    id: "matter-discord",
+    displayName: "Bot Discord",
+    description:
+      "Talk to Matter Bots from Discord: each bot connects its own bot token and answers only senders you allow.",
+    icon: "message-circle",
+    category: "bots",
+    platformRequirements: { surfaces: ["desktop", "web", "mobile"] },
+    dependencies: ["matter-bots"],
+    defaultEnabled: false,
+    onboarding: {
+      prompt: "Talk to your Matter Bots from Discord?",
+      enableLabel: "Enable Bot Discord",
+      skipLabel: "Skip",
+    },
+    settingsRoute: "/settings/addons#addon-matter-discord",
     contributions: ["settings", "routes", "agent-tools", "background-service", "network"],
     experimental: false,
   },

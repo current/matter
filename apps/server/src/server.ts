@@ -78,6 +78,8 @@ import * as MatterBotConnections from "./matter/bots/connections/MatterBotConnec
 import * as AddonConfig from "./bots/AddonConfigService.ts";
 import * as MatterBotIMessageHttp from "./matter/bots/imessage/imessageHttp.ts";
 import * as MatterBotSlackHttp from "./matter/bots/slack/matterBotSlackHttp.ts";
+import * as MatterBotTelegramHttp from "./matter/bots/telegram/matterBotTelegramHttp.ts";
+import * as MatterBotDiscordHttp from "./matter/bots/discord/matterBotDiscordHttp.ts";
 import * as MatterBotStore from "./matter/bots/MatterBotStore.ts";
 import { layerMatterTasks } from "./matter/tasks/matterTasksHttp.ts";
 import { layerMatterThreadRecap } from "./matter/threadRecap/matterThreadRecapHttp.ts";
@@ -987,6 +989,8 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
     MatterBotSlackHttp.layer,
     MatterBotIMessageHttp.layer,
+    MatterBotTelegramHttp.layer,
+    MatterBotDiscordHttp.layer,
     layerMatterTasks,
     layerMatterThreadRecap.pipe(Layer.provide(ProjectionStoreV2.layer)),
     MatterDelegationInstructions.layer,

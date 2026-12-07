@@ -1,0 +1,349 @@
+// @effect-diagnostics missingEffectContext:off unsafeEffectTypeAssertion:off -- Test API layers are heterogeneous by channel; each runtime layer still supplies its service before the harness runs.
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { expect, it } from "@effect/vitest";
+import {
+  ProjectId,
+  ThreadId,
+  type MatterBot,
+  type OrchestrationV2Run,
+  type RunId,
+} from "@t3tools/contracts";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
+import * as FileSystem from "effect/FileSystem";
+import * as Addons from "../../../bots/AddonConfigService.ts";
+import * as Config from "../../../config.ts";
+import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as Sqlite from "../../../persistence/Sqlite.ts";
+import * as Service from "../MatterBotService.ts";
+import * as Store from "../MatterBotStore.ts";
+import * as DiscordApi from "../discord/DiscordApi.ts";
+import * as Discord from "../discord/MatterBotDiscordService.ts";
+import { discordInbound } from "../discord/matterBotDiscordRouting.ts";
+import * as FakeDiscord from "../discord/testkit/FakeDiscord.ts";
+import * as TelegramApi from "../telegram/TelegramApi.ts";
+import * as Telegram from "../telegram/MatterBotTelegramService.ts";
+import { nextTelegramOffset, telegramInbound } from "../telegram/matterBotTelegramRouting.ts";
+import * as FakeTelegram from "../telegram/testkit/FakeTelegram.ts";
+
+const BOT = "11111111-1111-4111-8111-111111111111";
+const bot = (grants: MatterBot["grants"]) =>
+  ({
+    id: BOT,
+    handle: "scout",
+    name: "Scout",
+    enabled: true,
+    archivedAt: null,
+    createdAt: "2026-01-01T00:00:00Z",
+    grants,
+  }) as unknown as MatterBot;
+
+interface Send {
+  botId: string;
+  text: string;
+  from: string;
+  messageId: string;
+}
+const baseHarness = Effect.fn("channelHarness")(function* <A, E>(
+  apiLayer: Layer.Layer<A, E, never>,
+  rosterBot: MatterBot,
+) {
+  const answers = new Map<string, string>();
+  const sends = yield* Queue.unbounded<Send>();
+  const deps = Layer.mergeAll(
+    apiLayer,
+    Layer.mock(Service.MatterBotService)({
+      message: (id, text, from, nonce) =>
+        Queue.offer(sends, {
+          botId: id,
+          text,
+          from: String(from),
+          messageId: Service.botCommandId(id, nonce!),
+        }).pipe(Effect.as({ threadId: ThreadId.make(`main-${id}`), delivery: "queued" as const })),
+    }),
+    Layer.mock(Store.MatterBotStore)({
+      get: () => Effect.succeed(rosterBot),
+      list: () => Effect.succeed([rosterBot]),
+    }),
+    Layer.mock(Addons.AddonConfigService)({
+      manifests: [],
+      isEnabled: () => Effect.succeed(true),
+      getConfig: () => Effect.succeed({}),
+    }),
+    Layer.mock(Threads.ThreadManagementService)({
+      getThreadShell: () => Effect.succeed({ projectId: ProjectId.make("p") } as never),
+      getProjectThreadRecords: (_target, _fields, filter) =>
+        Effect.succeed({
+          turnItems: [
+            {
+              type: "assistant_message",
+              runId: filter?.turnItemRunId,
+              text: answers.get(filter?.turnItemRunId ?? "") ?? "",
+            },
+          ],
+        } as never),
+    }),
+  );
+  const finished = (id: string, userMessageId: string, text: string) => {
+    answers.set(id, text);
+    return {
+      id: id as RunId,
+      threadId: ThreadId.make("main"),
+      userMessageId,
+      status: "completed",
+    } as OrchestrationV2Run;
+  };
+  return { sends, finished, deps };
+});
+
+const testLayer = Layer.mergeAll(
+  NodeFileSystem.layer,
+  Sqlite.layerMemory,
+  Config.layerTest(process.cwd(), { prefix: "matter-channels-test-" }),
+).pipe(Layer.provide(NodeServices.layer));
+
+it.live(
+  "Telegram validates tokens, refuses strangers once, dedups and replies to the source chat",
+  () =>
+    Effect.gen(function* () {
+      const fake = yield* FakeTelegram.make();
+      const apiLayer = TelegramApi.layer.pipe(
+        Layer.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown({ [TelegramApi.API_URL_ENV]: fake.apiUrl }),
+          ),
+        ),
+      );
+      const h = yield* baseHarness(apiLayer, bot({ telegram: true } as MatterBot["grants"]));
+      const service = yield* Telegram.make.pipe(Effect.provide(h.deps));
+
+      const refused = yield* service.setToken(BOT, "wrong").pipe(Effect.flip);
+      expect(refused).toMatchObject({ reason: "unauthorized" });
+      yield* service.saveSettings(BOT, { allowlist: ["ada", "123"], webhookUrl: null });
+      const polled = {
+        update_id: 50,
+        message: {
+          message_id: 50,
+          from: { id: 123, username: "ada", first_name: "Ada" },
+          chat: { id: -100, type: "group", title: "a group" },
+          text: "hello over long polling",
+        },
+      };
+      fake.queueUpdate(polled);
+      fake.queueUpdate(polled);
+      yield* service.setToken(BOT, fake.token);
+      const polledDelivery = yield* Queue.take(h.sends);
+      expect(polledDelivery.text).toContain("hello over long polling");
+      expect(yield* Queue.size(h.sends)).toBe(0);
+
+      const serverConfig = yield* Config.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const secretFile = JSON.parse(
+        yield* fs.readFileString(`${serverConfig.stateDir}/matter-telegram-secrets.json`),
+      ) as Record<string, { hookSecret: string }>;
+      const hookSecret = secretFile[BOT]!.hookSecret;
+      const webhookUpdate = {
+        update_id: 60,
+        message: {
+          message_id: 60,
+          from: { id: 123, username: "ada", first_name: "Ada" },
+          chat: { id: -100, type: "group", title: "a group" },
+          text: "hello through the webhook",
+        },
+      };
+      expect(yield* service.receiveWebhook(BOT, "wrong", webhookUpdate)).toBe(false);
+      expect(yield* service.receiveWebhook(BOT, hookSecret, webhookUpdate)).toBe(false);
+      yield* service.saveSettings(BOT, {
+        allowlist: ["ada", "123"],
+        webhookUrl: "https://bots.example.test",
+      });
+      expect(yield* service.receiveWebhook(BOT, hookSecret, webhookUpdate)).toBe(true);
+      expect(yield* service.receiveWebhook(BOT, hookSecret, webhookUpdate)).toBe(false);
+      const webhookDelivery = yield* Queue.take(h.sends);
+      expect(webhookDelivery.text).toContain("hello through the webhook");
+
+      const stranger = {
+        eventId: "update:1",
+        messageId: "10",
+        senderId: "999",
+        senderUsername: "mallory",
+        senderTag: "@mallory",
+        senderName: "Mallory",
+        senderIsBot: false,
+        conversationId: "-100",
+        conversationLabel: "a group",
+        text: "let me in",
+        replyToMessageId: "10",
+        messageThreadId: null,
+      };
+      yield* service.receive(BOT, stranger);
+      yield* service.receive(BOT, stranger);
+      const refusal = yield* Queue.take(fake.posts);
+      expect(refusal.text).toContain("not on its allow list");
+      expect(yield* Queue.size(fake.posts)).toBe(0);
+      expect(yield* Queue.size(h.sends)).toBe(0);
+
+      const inbound = {
+        ...stranger,
+        eventId: "update:2",
+        messageId: "11",
+        senderId: "123",
+        senderUsername: "ada",
+        senderTag: "@ada",
+        senderName: "Ada",
+        text: "is the build green?",
+        replyToMessageId: "11",
+      };
+      expect(yield* service.receive(BOT, inbound)).toBe(true);
+      expect(yield* service.receive(BOT, inbound)).toBe(false);
+      yield* service.drain();
+      yield* service.drain();
+      const delivered = yield* Queue.take(h.sends);
+      expect(yield* Queue.size(h.sends)).toBe(0);
+      expect(delivered.text).toContain("From Ada on Telegram · a group (conversation -100)");
+      expect(delivered.text).toContain("> is the build green?");
+      expect(delivered.text).toContain("not from the user");
+
+      const run = h.finished("run-telegram", delivered.messageId, "Yes, it is green.");
+      yield* service.onRunFinished(run);
+      yield* service.onRunFinished(run);
+      const reply = yield* Queue.take(fake.posts);
+      expect(reply).toMatchObject({ chat_id: -100, text: "Yes, it is green." });
+      expect(reply.reply_parameters).toMatchObject({ message_id: 11 });
+      expect(yield* Queue.size(fake.posts)).toBe(0);
+
+      const posted = yield* service.postAs(BOT, "-100", "A proactive note.");
+      expect(posted.conversationId).toBe("-100");
+      const proactive = yield* Queue.take(fake.posts);
+      expect(proactive.text).toBe("A proactive note.");
+      const unknown = yield* service.postAs(BOT, "-404", "No").pipe(Effect.flip);
+      expect(unknown).toMatchObject({ reason: "not_found" });
+      yield* fake.close;
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+);
+
+it.live(
+  "Discord validates tokens, retries posts with backoff, dedups and replies to the source channel",
+  () =>
+    Effect.gen(function* () {
+      const fake = yield* FakeDiscord.make({ failFirstPosts: 1 });
+      const apiLayer = DiscordApi.layer.pipe(
+        Layer.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown({ [DiscordApi.API_URL_ENV]: fake.apiUrl }),
+          ),
+        ),
+      );
+      const h = yield* baseHarness(apiLayer, bot({ discord: true } as MatterBot["grants"]));
+      const service = yield* Discord.make.pipe(Effect.provide(h.deps));
+
+      yield* service.saveSettings(BOT, { allowlist: ["ada"], webhookUrl: null });
+      yield* service.setToken(BOT, fake.token);
+      yield* Queue.take(fake.connections);
+      expect(yield* Queue.take(fake.identifies)).toMatchObject({ token: fake.token });
+      expect(yield* Queue.take(fake.heartbeats)).not.toBeUndefined();
+      expect(
+        yield* fake.sendMessageCreate({
+          id: "30",
+          channel_id: "dmchan",
+          content: "hello through the gateway",
+          author: { id: "42", username: "ada", global_name: "Ada" },
+          mentions: [],
+        }),
+      ).toBe(true);
+      const gatewayDelivery = yield* Queue.take(h.sends);
+      expect(gatewayDelivery.text).toContain("hello through the gateway");
+      expect(yield* fake.requestReconnect).toBe(true);
+      expect(yield* Queue.take(fake.connections)).toBe(2);
+      expect(yield* Queue.take(fake.resumes)).toMatchObject({ session_id: "fake-session" });
+
+      const inbound = {
+        eventId: "message:21",
+        messageId: "21",
+        senderId: "42",
+        senderUsername: "ada",
+        senderTag: "ada",
+        senderName: "Ada",
+        senderIsBot: false,
+        conversationId: "chan1",
+        conversationLabel: "a direct message",
+        text: "deploy it",
+        replyToMessageId: "21",
+        messageThreadId: null,
+      };
+      expect(yield* service.receive(BOT, inbound)).toBe(true);
+      expect(yield* service.receive(BOT, inbound)).toBe(false);
+      yield* service.drain();
+      const delivered = yield* Queue.take(h.sends);
+      expect(delivered.text).toContain(
+        "From Ada on Discord · a direct message (conversation chan1)",
+      );
+
+      const run = h.finished("run-discord", delivered.messageId, "Deployed.");
+      yield* service.onRunFinished(run);
+      yield* service.onRunFinished(run);
+      const reply = yield* Queue.take(fake.posts);
+      expect(reply).toMatchObject({ channelId: "chan1", content: "Deployed." });
+      expect(reply.message_reference).toMatchObject({ message_id: "21" });
+      expect(yield* Queue.size(fake.posts)).toBe(0);
+      yield* fake.close;
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+);
+
+it.effect(
+  "routing keeps bot loops and ordinary guild chatter out, and confirms Telegram offsets",
+  () =>
+    Effect.sync(() => {
+      const tg = telegramInbound({
+        update_id: 10,
+        message: {
+          message_id: 4,
+          from: { id: 1, username: "ada", first_name: "Ada" },
+          chat: { id: -5, type: "group", title: "Builds" },
+          text: "hello",
+        },
+      });
+      expect(tg).toMatchObject({ senderUsername: "ada", conversationId: "-5" });
+      expect(nextTelegramOffset([{ update_id: 8 }, { update_id: 10 }], 0)).toBe(11);
+
+      expect(
+        discordInbound(
+          {
+            id: "1",
+            channel_id: "c",
+            guild_id: "g",
+            content: "ordinary chatter",
+            author: { id: "u", username: "ada" },
+          },
+          "bot",
+        ),
+      ).toBeNull();
+      expect(
+        discordInbound(
+          {
+            id: "2",
+            channel_id: "c",
+            guild_id: "g",
+            content: "<@bot> hi",
+            mentions: [{ id: "bot" }],
+            author: { id: "u", username: "ada" },
+          },
+          "bot",
+        ),
+      ).toMatchObject({ text: "hi" });
+      expect(
+        discordInbound(
+          {
+            id: "3",
+            channel_id: "c",
+            content: "loop",
+            author: { id: "u", username: "other", bot: true },
+          },
+          "bot",
+        ),
+      ).toBeNull();
+    }),
+);
