@@ -465,12 +465,12 @@ interface HostFollow {
   applied: number;
   /** Requests this app saw answered: the host's word that one still waits is older than that. */
   readonly resolved: Set<string>;
-  /** By thread, what still waited there when this app last saw one answered, and the read then. */
-  readonly answered: Map<string, { readonly at: number; readonly pending: ReadonlyArray<string> }>;
   /** Asks the host now, outside its turn. */
   readonly ask: () => Promise<void>;
 }
 const hostFollows = new Map<string, HostFollow>();
+/** By thread, the requests that still waited when it last announced them. */
+const lastPending = new Map<string, ReadonlyArray<string>>();
 let hostReads = 0;
 
 /** Whether the chat that asks is on the machine Talk's bot runs on. */
@@ -482,29 +482,14 @@ const onBotHost = (ref: ScopedThreadRef, request: VoiceRelayRequest) =>
  * always; one on the bot's own host only from words the host just refused (`refused`), until the
  * app has loaded its card or the host stops naming it: Show can lead to it at once.
  */
-function setHostWait(
-  ref: ScopedThreadRef,
-  wait: MatterBotVoiceRefusal | null,
-  refused = false,
-  read?: number,
-) {
+function setHostWait(ref: ScopedThreadRef, wait: MatterBotVoiceRefusal | null, refused = false) {
   const key = hostWaitKey(ref);
   const last = hostWaits.get(key) ?? null;
   const heard = wait === null ? null : botTalkRefusal(wait, ref);
   const request = heard !== null && heard.kind !== "unreachable" ? heard : null;
-  const follow = hostFollows.get(key);
-  if (request !== null && request.id !== null && follow !== undefined && read !== undefined) {
-    // Named by a read begun before this app saw its chat's requests answered, and not among
-    // those that still waited then: it was answered while the host's word was on its way.
-    const asker = request.asker ?? ref;
-    const note = follow.answered.get(`${asker.environmentId}:${asker.threadId}`);
-    if (note && read < note.at && !note.pending.includes(request.id)) {
-      follow.resolved.add(request.id);
-    }
-  }
   const kept =
     request !== null &&
-    !(request.id !== null && follow?.resolved.has(request.id)) &&
+    !(request.id !== null && hostFollows.get(key)?.resolved.has(request.id)) &&
     (!onBotHost(ref, request) ||
       (request.id !== null &&
         (refused || last?.id === request.id) &&
@@ -540,7 +525,7 @@ export function beginBotTalkHostRead(
     if (read < follow.applied && !(refused && wait !== null)) return;
     if (wait?.error === "request_unknown") return;
     follow.applied = Math.max(follow.applied, read);
-    setHostWait(ref, wait, refused, read);
+    setHostWait(ref, wait, refused);
   };
 }
 
@@ -550,12 +535,15 @@ export function beginBotTalkHostRead(
  * once, and what the host said before that no longer counts. The host is not asked first.
  */
 export function noteBotTalkRequestsResolved(event: ThreadRequestsResolved): void {
+  // One that waited at the thread's last announcement and no longer does was resolved, whether
+  // or not Talk held it yet: the host's word of it, on its way or later, is older than that.
+  const thread = hostWaitKey(event);
+  const gone = (lastPending.get(thread) ?? []).filter(
+    (id) => !event.pendingRequestIds.some((pending) => pending === id),
+  );
+  lastPending.set(thread, event.pendingRequestIds);
   for (const [key, follow] of hostFollows) {
-    // Kept for a card answered before the host's word of it arrives (`setHostWait`).
-    follow.answered.set(hostWaitKey(event), {
-      at: (hostReads += 1),
-      pending: event.pendingRequestIds,
-    });
+    for (const id of gone) follow.resolved.add(id);
     const held = hostWaits.get(key);
     if (held === undefined || held.id === null) continue;
     const asker = held.asker ?? follow.ref;
@@ -587,7 +575,7 @@ export function followBotTalkHostWait(
     if (answer === undefined) tooOld = true;
     else if (answer !== null) apply(answer.waiting);
   };
-  const follow: HostFollow = { ref, applied: 0, resolved: new Set(), answered: new Map(), ask };
+  const follow: HostFollow = { ref, applied: 0, resolved: new Set(), ask };
   hostFollows.set(key, follow);
   const poll = async () => {
     await ask();

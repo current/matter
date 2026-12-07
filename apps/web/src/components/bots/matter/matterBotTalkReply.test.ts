@@ -444,27 +444,37 @@ describe("followBotTalkHostWait", () => {
     expect(readBotTalkWaiting(ref)).toBeNull();
   });
 
-  it("drops the host's word of a card this app saw answered while that word was on its way", async () => {
+  it("drops the host's word of a card this app saw answered before Talk held it", async () => {
     let answer: Parameters<typeof followBotTalkHostWait>[1] = async () => ({ waiting: null });
     cleanups.push(followBotTalkHostWait(ref, () => answer()));
     await vi.advanceTimersByTimeAsync(0);
-    // Talk holds nothing yet. The refusal that names the card is out as the card is answered.
+    const announce = (pending: string[]) =>
+      noteBotTalkRequestsResolved({
+        environmentId: "env-2",
+        threadId: "thread-early",
+        pendingRequestIds: pending,
+        unansweredRequestIds: [],
+      } as never);
+    const early = (id: string) => ({
+      ...there,
+      request: { ...there.request, id, threadId: "thread-early" },
+    });
+    // The app shows the card; Talk holds nothing yet. The refusal that names it is out as the
+    // card is answered here: it was resolved, so that word and the host's later ones are old.
+    announce(["req-early"]);
     const send = beginBotTalkHostRead(ref);
-    noteBotTalkRequestsResolved({
-      environmentId: "env-2",
-      threadId: "thread-there",
-      pendingRequestIds: ["req-other"],
-      unansweredRequestIds: [],
-    } as never);
-    send(there, true);
+    announce([]);
+    send(early("req-early"), true);
     expect(readBotTalkWaiting(ref)).toBeNull();
-    // The host, behind on that machine, goes on naming it: answered stays answered.
-    answer = async () => ({ waiting: there });
+    answer = async () => ({ waiting: early("req-early") });
     await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS);
     expect(readBotTalkWaiting(ref)).toBeNull();
-    // One that still waited there then is held.
-    beginBotTalkHostRead(ref)({ ...there, request: { ...there.request, id: "req-other" } }, true);
-    expect(readBotTalkWaiting(ref)?.id).toBe("req-other");
+    // One raised there after that answer, which a read begun before it then finds, is not
+    // taken for answered: it waits, and Show has it.
+    const slow = beginBotTalkHostRead(ref);
+    announce([]);
+    slow(early("req-raised-since"), true);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-raised-since");
   });
 
   it("asks the host at once when the wait on an answer is about to give up", async () => {

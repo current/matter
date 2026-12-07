@@ -1072,7 +1072,20 @@ const make = Effect.gen(function* () {
       commandId: CommandId.make(`${input.commandId}:${name}`),
     });
     if (!input.send) {
-      yield* dispatch({ type: "queued-run.cancel", ...step("cancel"), runId: input.runId });
+      yield* dispatch({ type: "queued-run.cancel", ...step("cancel"), runId: input.runId }).pipe(
+        // Already taken out of the queue by hand: it is as cancelled. Sent by hand, it fails.
+        Effect.catch((cause) =>
+          orchestrator
+            .getThreadRecords(input.threadId, ["runs"])
+            .pipe(
+              Effect.flatMap(({ runs }) =>
+                runs.find((run) => run.id === input.runId)?.status === "cancelled"
+                  ? Effect.void
+                  : Effect.fail(cause),
+              ),
+            ),
+        ),
+      );
       return "cancelled";
     }
     const refuseWhileRequestPending = input.send;
