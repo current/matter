@@ -186,6 +186,8 @@ export interface IslandVoiceAssistantTurn {
   readonly text: string;
   readonly toolResults?: ReadonlyArray<VoiceAssistantToolResult> | undefined;
   readonly timestamp: number;
+  /** Said to the chat's own agent (a bot's Talk): it is a real message there, so no copy is kept. */
+  readonly relayed?: true | undefined;
 }
 
 export interface IslandVoiceAssistantState {

@@ -188,7 +188,8 @@ function mirrorLiveTurns() {
   }
   let revealing = false;
   for (const turn of state.recentTurns) {
-    if (turn.role === "briefing") continue;
+    // A bot's Talk turns are real messages in its chat already.
+    if (turn.role === "briefing" || turn.relayed) continue;
     const text =
       turn.role === "assistant"
         ? replyText(turn.id, turn.text, turn.id === streaming, now)

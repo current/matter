@@ -59,8 +59,11 @@ const editable = {
   enabled: Schema.Boolean,
   usageCap: Schema.NullOr(PositiveInt),
 };
+/** The ElevenLabs voice Talk speaks the bot's replies in; null or absent: Voice Mode's own voice. */
+const MatterBotVoice = Schema.NullOr(Schema.String.check(Schema.isPattern(/^[A-Za-z0-9]{1,64}$/)));
 export const MatterBot = Schema.Struct({
   ...editable,
+  voice: Schema.optionalKey(MatterBotVoice),
   id: Schema.String.check(Schema.isUUID()),
   mainThreadId: Schema.NullOr(ThreadId),
   createdAt: Schema.String,
@@ -90,6 +93,7 @@ export const MatterBotUpdateRequest = Schema.Struct({
   grants: Schema.optionalKey(editable.grants),
   enabled: Schema.optionalKey(editable.enabled),
   usageCap: Schema.optionalKey(editable.usageCap),
+  voice: Schema.optionalKey(MatterBotVoice),
 });
 export type MatterBotUpdateRequest = typeof MatterBotUpdateRequest.Type;
 export const MatterBotMemoryFile = Schema.Struct({

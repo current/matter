@@ -188,6 +188,7 @@ import {
 } from "../../island/voiceOrb/MatterVoiceChatOrb";
 import { openThreadVoiceMode } from "../../island/voiceAssistantStore";
 import { useIsVoiceModeHost, voiceModeThreadKey } from "../../island/voiceModeHost";
+import { useHasVoiceThreadRelay } from "../../island/voiceThreadRelay";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
 import {
@@ -2190,7 +2191,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     routeKind === "server" && activeThreadId !== null
       ? voiceModeThreadKey(environmentId, activeThreadId)
       : null;
-  const voiceModeHere = useIsVoiceModeHost(voiceModeHostKey, !backgroundThread);
+  // A bot's page embeds its chat in the background, yet Talk there belongs on its composer.
+  const voiceRelayed = useHasVoiceThreadRelay(voiceModeHostKey);
+  const voiceModeHere = useIsVoiceModeHost(voiceModeHostKey, !backgroundThread || voiceRelayed);
   const voiceOrbPresence = useVoiceChatOrbPresence(voiceModeHere);
   const [gooeyVoiceEnabled] = useMatterGooeyVoiceSetting();
   const handleOpenThreadVoiceModeStable = useStableCallback(() => {
