@@ -94,7 +94,10 @@ it.effect(
             },
           }),
         ),
-        Layer.mock(Service.MatterBotService)({ botForThread: () => Effect.sync(() => bot) }),
+        Layer.mock(Service.MatterBotService)({
+          botForThread: () => Effect.sync(() => bot),
+          upkeepRefusesTool: () => Effect.succeed(false),
+        }),
         Layer.mock(Slack.MatterBotSlackService)({
           postAs: (_id, channel) => Effect.sync(() => (posts.push(channel), { ts: "1", channel })),
         }),

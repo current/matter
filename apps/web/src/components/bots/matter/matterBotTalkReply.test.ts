@@ -382,16 +382,17 @@ describe("botTalkRefusedRequest", () => {
   const refused = { kind: "approval", id: "req-refused", asker: null } as const;
   it("names the request a refusal named for as long as it waits", () => {
     // Shown beside a newer card, or known only by the host's word: still the one named.
-    expect(botTalkRefusedRequest(refused, ["req-refused", "req-newer"], null, false)).toBe(refused);
-    expect(botTalkRefusedRequest(refused, [], refused, false)).toBe(refused);
+    expect(botTalkRefusedRequest(refused, ["req-refused", "req-newer"], false, false)).toBe(
+      refused,
+    );
+    expect(botTalkRefusedRequest(refused, [], true, false)).toBe(refused);
     // A later check names another: that is not word this one was answered.
-    const other = { kind: "question", id: "req-other", asker: null } as const;
-    expect(botTalkRefusedRequest(refused, [], other, false)).toBe(refused);
+    expect(botTalkRefusedRequest(refused, [], true, false)).toBe(refused);
     // Answered, or nothing waits: what else waits is named in its turn.
-    expect(botTalkRefusedRequest(refused, ["req-refused"], other, true)).toBeNull();
-    expect(botTalkRefusedRequest(refused, ["req-newer"], null, false)).toBeNull();
-    expect(botTalkRefusedRequest(null, ["req-newer"], null, false)).toBeNull();
-    expect(botTalkRefusedRequest({ ...refused, id: null }, [], null, false)).toBeNull();
+    expect(botTalkRefusedRequest(refused, ["req-refused"], true, true)).toBeNull();
+    expect(botTalkRefusedRequest(refused, ["req-newer"], false, false)).toBeNull();
+    expect(botTalkRefusedRequest(null, ["req-newer"], false, false)).toBeNull();
+    expect(botTalkRefusedRequest({ ...refused, id: null }, [], false, false)).toBeNull();
   });
 });
 
@@ -535,6 +536,27 @@ describe("followBotTalkHostWait", () => {
       unansweredRequestIds: [],
     } as never);
     expect(readBotTalkWaiting(ref)?.id).toBe("req-later");
+  });
+
+  it("keeps Show on the refused request though the host then names one on its own machine", async () => {
+    let answer: Parameters<typeof followBotTalkHostWait>[1] = async () => ({ waiting: null });
+    cleanups.push(followBotTalkHostWait(ref, () => answer()));
+    await vi.advanceTimersByTimeAsync(0);
+    beginBotTalkHostRead(ref)(there, true);
+    // A card here, which the app shows itself, is not word that the refused one was answered.
+    answer = async () => ({
+      waiting: {
+        error: "request_waiting",
+        detail: "approval",
+        request: { id: "req-here", environmentId: null, threadId: "child-thread" },
+      },
+    });
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS);
+    expect(readBotTalkWaiting(ref)?.id).toBe("req-there");
+    // The host says nothing waits: the refused one is gone too.
+    answer = async () => ({ waiting: null });
+    await vi.advanceTimersByTimeAsync(BOT_TALK_HOST_WAIT_POLL_MS);
+    expect(readBotTalkWaiting(ref)).toBeNull();
   });
 
   it("lets go of a linked request the moment this app sees it answered", async () => {

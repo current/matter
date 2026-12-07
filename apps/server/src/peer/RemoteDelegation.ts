@@ -535,13 +535,13 @@ const make = Effect.gen(function* () {
       const parent = yield* threads
         .getThreadRecords(parentThreadId, ["subagents"])
         .pipe(Effect.orElseSucceed(() => undefined));
-      const toFinishedTask = parent?.subagents.some(
+      // A task still running here may finish while this is sent, so any task there counts.
+      const toKnownTask = parent?.subagents.some(
         (task) =>
           task.remoteChild?.environmentId === environmentId &&
-          task.remoteChild.threadId === request.threadId &&
-          task.result !== null,
+          task.remoteChild.threadId === request.threadId,
       );
-      if (toFinishedTask !== true) return yield* send;
+      if (toKnownTask !== true) return yield* send;
       // Its run there may ask before its task is on record here: it counts as launching till then.
       return yield* Effect.acquireUseRelease(
         launchingFor(parentThreadId, 1),

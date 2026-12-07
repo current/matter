@@ -525,6 +525,8 @@ const hostFollows = new Map<string, HostFollow>();
  * named in its turn.
  */
 const refusedFor = new Map<string, VoiceRelayRequest>();
+/** By chat, whether the host's last word was that something waits, held here or not. */
+const hostSaysWaiting = new Set<string>();
 /** By thread, the requests that still waited when it last announced them. */
 const lastPending = new Map<string, ReadonlyArray<string>>();
 let hostReads = 0;
@@ -594,6 +596,8 @@ export function beginBotTalkHostRead(
     if (read < follow.applied && !(refused && wait !== null)) return;
     if (wait?.error === "request_unknown") return;
     follow.applied = Math.max(follow.applied, read);
+    if (wait === null) hostSaysWaiting.delete(key);
+    else hostSaysWaiting.add(key);
     setHostWait(ref, wait, refused);
   };
 }
@@ -670,6 +674,7 @@ export function followBotTalkHostWait(
     if (timer !== null) clearTimeout(timer);
     offs.forEach((off) => off());
     refusedFor.delete(key);
+    hostSaysWaiting.delete(key);
     setHostWait(ref, null);
   };
 }
@@ -717,18 +722,18 @@ export function readBotTalkWaiting(ref: ScopedThreadRef): VoiceRelayRequest | nu
 
 /**
  * The request a refusal named, while it still waits: the app shows it, or the host still says
- * something waits (a later check that names another does not say this one was answered). Null
- * once it was seen answered (`resolved`), or nothing waits, so what else waits is named instead.
+ * something waits (`hostSays`; a later check that names another, here or there, does not say
+ * this one was answered). Null once it was seen answered (`resolved`), or nothing waits.
  */
 export function botTalkRefusedRequest(
   refused: VoiceRelayRequest | null,
   shown: ReadonlyArray<string>,
-  held: VoiceRelayRequest | null,
+  hostSays: boolean,
   resolved: boolean,
 ): VoiceRelayRequest | null {
   const id = refused?.id;
   if (!refused || !id || resolved) return null;
-  return shown.includes(id) || held !== null ? refused : null;
+  return shown.includes(id) || hostSays ? refused : null;
 }
 
 /** Whether this app saw the request answered, in the Talk that follows the bot's host now. */
@@ -752,7 +757,7 @@ function refusedStillWaiting(ref: ScopedThreadRef): VoiceRelayRequest | null {
   return botTalkRefusedRequest(
     named,
     readShownIds(ref),
-    hostWaits.get(key) ?? null,
+    hostSaysWaiting.has(key),
     botTalkSawResolved(ref, named?.id ?? null),
   );
 }

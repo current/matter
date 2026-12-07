@@ -1151,6 +1151,15 @@ export function confirmsSpokenInterruption(text: string, speaking = ""): boolean
   return true;
 }
 
+/**
+ * What of `text` is sent once the echo of `speaking` is taken out: nothing unless two words or
+ * more are left (a lone "wait" after the echo cuts the reply but is no message).
+ */
+export function echoRemainder(text: string, speaking: string): string {
+  const rest = withoutEcho(text, speaking);
+  return rest !== text.trim() && spokenWords(rest).length < 2 ? "" : rest;
+}
+
 /** The text being said aloud, for telling its echo from someone speaking over it. */
 let spokenAloud = "";
 /** When that speech stopped (epoch ms): Flux can finish an echo's text only after it. */
@@ -2196,7 +2205,7 @@ async function startHandsFree(): Promise<void> {
         }
         bargeInVoiceAssistant();
         // Only the words said over the reply are sent, not its echo before or after them.
-        trimmed = withoutEcho(trimmed, echoSource());
+        trimmed = echoRemainder(trimmed, echoSource());
       } else if (startedAt < spokenAloudEndedAt && withoutEcho(trimmed, echoSource()) !== trimmed) {
         // Begun while the reply was spoken, its text come only after the reply ended, and
         // holding the reply's words: their echo is dropped, the rest sent if still real speech.
@@ -2205,7 +2214,7 @@ async function startHandsFree(): Promise<void> {
           void drainBriefingQueue();
           return;
         }
-        trimmed = withoutEcho(trimmed, echoSource());
+        trimmed = echoRemainder(trimmed, echoSource());
       }
       if (!trimmed) {
         emit({ phase: "listening", statusLabel: null });

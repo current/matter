@@ -3428,6 +3428,48 @@ it.effect("a cancelled task whose stop on the box is still owed counts until the
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+it.effect("a follow-up sent while its task runs, which finishes meanwhile, is a new task", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const a = yield* makeLaptop(database, offers);
+      yield* a.remote.start();
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedParent(a);
+      const delegated = yield* delegateToBox(a);
+      const parents = new Set([parentThreadId]);
+      // The task finishes, and the laptop hears it, while the send is still unanswered.
+      const sentThere = yield* Deferred.make<void>();
+      const answerSend = yield* Deferred.make<void>();
+      yield* Ref.set(
+        thread.afterLaunch,
+        Deferred.succeed(sentThere, undefined).pipe(Effect.andThen(Deferred.await(answerSend))),
+      );
+      const sending = yield* a
+        .call("t3_thread_send", {
+          environmentId: box.environmentId,
+          threadId: delegated.remoteChild.threadId,
+          message: "Now run the slow suite too.",
+        })
+        .pipe(Effect.forkScoped);
+      yield* Deferred.await(sentThere);
+      yield* Ref.set(thread.reply, "All green.");
+      yield* Ref.set(thread.status, "completed");
+      yield* Deferred.succeed(thread.finished, undefined);
+      yield* taskResult(a, delegated.taskId);
+      expect((yield* a.remote.requestsWaiting(parents)).verified).toBe(false);
+      yield* Deferred.succeed(answerSend, undefined);
+      const sent = yield* Fiber.join(sending);
+      expect((sent.structuredContent as { taskId?: NodeId }).taskId).toBeDefined();
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
 it.effect("a follow-up to a finished task on the box is not taken for clear while it is sent", () =>
   Effect.scoped(
     Effect.gen(function* () {
