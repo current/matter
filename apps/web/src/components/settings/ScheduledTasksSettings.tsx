@@ -2083,7 +2083,7 @@ function ScheduledTaskEditorForm({
           </Field>
 
           {bot ? (
-            <div data-mns-form-block="" className="space-y-3">
+            <div data-mns-form-block="" data-mns-schedule="" className="space-y-3">
               <MatterRoutineTriggerKindPicker
                 value={matter.kind}
                 onChange={(kind) => {
