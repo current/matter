@@ -2932,7 +2932,7 @@ const raiseRequest = (threadId: ThreadId, name: string, kind: "command" | "user_
   });
 
 /** Gives the thread a run that still goes, or one that failed: only a live one's chat asks. */
-const giveRun = (threadId: ThreadId, name: string, status: "running" | "failed") =>
+const giveRun = (threadId: ThreadId, name: string, status: "running" | "failed", ordinal = 1) =>
   Effect.gen(function* () {
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const now = yield* DateTime.now;
@@ -2944,7 +2944,7 @@ const giveRun = (threadId: ThreadId, name: string, status: "running" | "failed")
       payload: {
         id: RunId.make(`run:${name}`),
         threadId,
-        ordinal: 1,
+        ordinal,
         providerInstanceId: instanceId,
         modelSelection,
         providerThreadId: null,
@@ -3056,6 +3056,59 @@ it.effect("takes a message marked so past a request its subagent's ended run lef
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("judges a subagent's request by the run that raised it, not by a later run", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const sql = yield* SqlClient.SqlClient;
+    const threadId = ThreadId.make("thread:spoken-per-run");
+    const childId = ThreadId.make("thread:spoken-per-run-sub");
+    yield* createSpokenThread(threadId, "spoken-per-run");
+    yield* createSpokenThread(childId, "spoken-per-run-sub");
+    yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = json_set(payload_json,
+      '$.lineage.rootThreadId', ${threadId}, '$.lineage.parentThreadId', ${threadId},
+      '$.lineage.relationshipToParent', 'subagent')
+      WHERE thread_id = ${childId}`;
+    // The node that asks ties a request to its run.
+    const askIn = (name: string, kind: "command" | "user_input") =>
+      Effect.gen(function* () {
+        yield* raiseRequest(childId, name, kind);
+        yield* sql`INSERT INTO orchestration_v2_projection_nodes
+          (node_id, thread_id, run_id, root_node_id, kind, status, payload_json)
+          VALUES (${`node:${name}`}, ${childId}, ${`run:${name}`}, ${`node:${name}`}, 'tool',
+            'running', '{}')`;
+      });
+    // Its first run fails with an approval never answered, then a new run starts in that chat.
+    yield* giveRun(childId, "spoken-per-run-first", "running");
+    yield* askIn("spoken-per-run-first", "command");
+    yield* giveRun(childId, "spoken-per-run-first", "failed");
+    yield* giveRun(childId, "spoken-per-run-second", "running", 2);
+    assert.deepStrictEqual(
+      (yield* projections.getPendingRequests([threadId, childId])).map((request) => [
+        String(request.id),
+        request.runLive,
+      ]),
+      [["request:spoken-per-run-first", false]],
+    );
+    // The chat works again, but the request is the ended run's: spoken words still go.
+    const send = spokenSend(threadId, "spoken-per-run-stale");
+    yield* orchestrator.dispatch(send);
+    const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
+    assert.isTrue(messages.some((message) => message.id === send.messageId));
+
+    // The new run asks a question: that one waits, named past the stale approval before it.
+    yield* askIn("spoken-per-run-second", "user_input");
+    const error = yield* Effect.flip(
+      orchestrator.dispatch(spokenSend(threadId, "spoken-per-run-live")),
+    );
+    const refused = Orchestrator.dispatchRefusedForRequest(error);
+    assert.deepStrictEqual(
+      [refused?.kind, refused?.requestId, refused?.threadId],
+      ["question", "request:spoken-per-run-second", childId],
+    );
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("refuses a message marked so while a task in a linked environment is unread", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -3119,6 +3172,100 @@ it.effect("refuses a message marked so while a task in a linked environment is u
     yield* orchestrator.dispatch(read);
     const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
     assert.isTrue(messages.some((message) => message.id === read.messageId));
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("commits a message marked so as a held queued run, sent on or cancelled alone", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = ThreadId.make("thread:spoken-held");
+    yield* createSpokenThread(threadId, "spoken-held");
+    const runs = () =>
+      projections.getThreadRecords(threadId, ["runs"]).pipe(Effect.map((records) => records.runs));
+    const runOf = (messageId: MessageId) =>
+      runs().pipe(Effect.map((all) => all.find((run) => run.userMessageId === messageId)!));
+    const held = (name: string) => ({
+      ...spokenSend(threadId, name),
+      explicitQueue: true as const,
+      refuseWhileRequestPending: { clearedRemoteTaskIds: [] as NodeId[], hold: true as const },
+    });
+
+    // A thread that never ran has nothing to hold a message behind: nothing is committed.
+    yield* Effect.flip(orchestrator.dispatch(held("spoken-held-early")));
+    assert.lengthOf(yield* runs(), 0);
+
+    // A run goes. Words committed held are in the chat, queued behind it, and start no turn.
+    yield* orchestrator.dispatch(spokenSend(threadId, "spoken-held-first"));
+    const first = held("spoken-held-one");
+    yield* orchestrator.dispatch(first);
+    const one = yield* runOf(first.messageId);
+    assert.deepStrictEqual([one.status, one.queueHeld, one.voiceHold], ["queued", true, true]);
+    const { messages } = yield* projections.getThreadRecords(threadId, ["messages"]);
+    assert.isTrue(messages.some((message) => message.id === first.messageId));
+
+    // The hold is that message's own: one queued after it is not held, and resuming the queue
+    // or the user sending another message leaves it held.
+    const next = { ...spokenSend(threadId, "spoken-held-next"), explicitQueue: true as const };
+    yield* orchestrator.dispatch({ ...next, dispatchMode: { type: "queue_after_active" } });
+    assert.notStrictEqual((yield* runOf(next.messageId)).queueHeld, true);
+    yield* orchestrator.dispatch({
+      type: "queue.resume",
+      commandId: CommandId.make("resume-spoken-held"),
+      threadId,
+    });
+    assert.strictEqual((yield* runOf(first.messageId)).queueHeld, true);
+
+    // Sent on: its hold alone is lifted, and it waits its turn behind the run that goes.
+    yield* orchestrator.dispatch({
+      type: "queued-run.start",
+      commandId: CommandId.make("start-spoken-held"),
+      threadId,
+      runId: one.id,
+      only: true,
+    });
+    const sentOn = yield* runOf(first.messageId);
+    assert.deepStrictEqual(
+      [sentOn.status, sentOn.queueHeld, sentOn.voiceHold],
+      ["queued", false, undefined],
+    );
+
+    // Taken back: a held message that is cancelled never ran.
+    const second = held("spoken-held-two");
+    yield* orchestrator.dispatch(second);
+    const two = yield* runOf(second.messageId);
+    assert.strictEqual(two.voiceHold, true);
+    yield* orchestrator.dispatch({
+      type: "queued-run.cancel",
+      commandId: CommandId.make("cancel-spoken-held"),
+      threadId,
+      runId: two.id,
+    });
+    assert.strictEqual((yield* runOf(second.messageId)).status, "cancelled");
+
+    // No run goes (the bot delegated and ended its turn): held words still start none, queued
+    // behind the last run that did.
+    const idleId = ThreadId.make("thread:spoken-held-idle");
+    yield* createSpokenThread(idleId, "spoken-held-idle");
+    yield* orchestrator.dispatch(spokenSend(idleId, "spoken-held-idle-first"));
+    const ended = (yield* projections.getThreadRecords(idleId, ["runs"])).runs[0]!;
+    const now = yield* DateTime.now;
+    yield* projections.apply({
+      id: EventId.make("run-spoken-held-idle-ended"),
+      type: "run.updated",
+      threadId: idleId,
+      occurredAt: now,
+      payload: { ...ended, status: "interrupted", startedAt: now, completedAt: now },
+    });
+    const idle = { ...held("spoken-held-idle"), threadId: idleId };
+    yield* orchestrator.dispatch(idle);
+    const waiting = (yield* projections.getThreadRecords(idleId, ["runs"])).runs.find(
+      (run) => run.userMessageId === idle.messageId,
+    )!;
+    assert.deepStrictEqual(
+      [waiting.status, waiting.queueHeld, waiting.voiceHold],
+      ["queued", true, true],
+    );
   }).pipe(Effect.provide(layerTest)),
 );
 

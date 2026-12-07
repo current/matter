@@ -58,6 +58,7 @@ import {
   type ProviderOptionSelection,
   ProviderRequestKind,
   type RuntimeMode,
+  RuntimeRequestId,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
   scheduledTaskThreadMode,
@@ -3977,20 +3978,33 @@ const make = Effect.gen(function* () {
         const family = yield* Effect.flatten(
           threadManagement.readShellSnapshot({ familyOf: input.threadId }),
         ).pipe(Effect.mapError(threadManagementFailure));
-        const here = requestWaitingIn(input.threadId, family.threads, { rootIsTask: true });
+        const owned = ownedThreadIds(input.threadId, family.threads);
+        // Each request by the run that raised it; unreadable, the chats' summaries stand in.
+        const requests = yield* threadManagement
+          .readPendingRequests([...owned])
+          .pipe(Effect.orElseSucceed(() => undefined));
+        const here = requestWaitingIn(input.threadId, family.threads, {
+          rootIsTask: true,
+          ...(requests === undefined ? {} : { requests }),
+        });
         // Its own tasks on further machines ask there: read on, so no hop is taken for clear.
-        const beyond =
-          here === null
-            ? yield* remoteDelegation.requestsWaiting(
-                ownedThreadIds(input.threadId, family.threads),
-              )
-            : null;
+        const beyond = here === null ? yield* remoteDelegation.requestsWaiting(owned) : null;
         thread = {
           ...thread,
           requestWaiting:
             here ??
             (beyond?.waiting
-              ? { kind: beyond.waiting.kind, requestId: null, threadId: input.threadId }
+              ? {
+                  // The chat that asks and the machine it is on, so Show opens that chat itself.
+                  kind: beyond.waiting.kind,
+                  requestId:
+                    beyond.waiting.requestId === null
+                      ? null
+                      : RuntimeRequestId.make(beyond.waiting.requestId),
+                  threadId: beyond.waiting.askingThreadId,
+                  environmentId: (beyond.waiting.asker ?? beyond.waiting).environmentId,
+                  label: (beyond.waiting.asker ?? beyond.waiting).label,
+                }
               : beyond?.verified === false
                 ? { kind: "unknown", requestId: null, threadId: input.threadId }
                 : null),

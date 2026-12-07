@@ -89,45 +89,79 @@ export function useLinkedThreadOpener(
 }
 
 /**
- * `useLinkedThreadOpener` for a click handled outside a render: opens a thread that
- * `viaEnvironmentId` says runs on a machine linked to it, in place when this client is connected
- * there, else read-only through that link on the main screen.
+ * `useLinkedThreadOpener` for a click handled outside a render: opens a thread on a machine
+ * linked to `viaEnvironmentId`, in place when this client is connected there, else read-only
+ * through that link. One only `between`'s machine links to is read through that machine when
+ * this client is connected to it; else `between` itself opens, the nearest chat that leads there.
  */
 export function openThreadOnLinkedEnvironment(input: {
   readonly viaEnvironmentId: EnvironmentId;
-  readonly thread: {
-    readonly environmentId: EnvironmentId;
-    readonly threadId: ThreadId;
-    readonly label: string;
-  };
+  readonly thread: LinkedThreadRef;
+  /** The thread on the machine between, when `thread` is two links from `viaEnvironmentId`. */
+  readonly between?: LinkedThreadRef | undefined;
   readonly navigate: ReturnType<typeof useNavigate>;
 }): void {
-  const { thread, viaEnvironmentId, navigate } = input;
-  const own = appAtomRegistry.get(environmentPresentations.presentationAtom(thread.environmentId));
-  const open = resolveLinkedThreadOpen({
-    environmentId: thread.environmentId,
-    viaEnvironmentId,
-    own: own === null ? undefined : { connected: own.connection.phase === "connected" },
-    linked: true,
+  const { thread, between, navigate } = input;
+  const connectedTo = (environmentId: EnvironmentId) =>
+    appAtomRegistry.get(environmentPresentations.presentationAtom(environmentId))?.connection
+      .phase === "connected";
+  const route = linkedThreadRoute({
+    viaEnvironmentId: input.viaEnvironmentId,
+    thread,
+    between,
+    connectedTo,
   });
-  if (open === "linked") {
-    openLinkedThreadRead({
-      panelRef: null,
-      target: {
-        viaEnvironmentId,
-        ...thread,
-        label: own?.entry.target.label ?? thread.label,
-        title: null,
-      },
-      intent: "primary",
-      navigate,
+  if (route.viaEnvironmentId === null) {
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(
+        scopeThreadRef(route.thread.environmentId, route.thread.threadId),
+      ),
     });
     return;
   }
-  void navigate({
-    to: "/$environmentId/$threadId",
-    params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.threadId)),
+  const own = appAtomRegistry.get(
+    environmentPresentations.presentationAtom(route.thread.environmentId),
+  );
+  openLinkedThreadRead({
+    panelRef: null,
+    target: {
+      viaEnvironmentId: route.viaEnvironmentId,
+      ...route.thread,
+      label: own?.entry.target.label ?? route.thread.label,
+      title: null,
+    },
+    intent: "primary",
+    navigate,
   });
+}
+
+interface LinkedThreadRef {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly label: string;
+}
+
+/**
+ * Which thread opens, and through which machine (null: in place, on this client's own
+ * connection), for a thread `viaEnvironmentId` names on a linked machine.
+ */
+export function linkedThreadRoute(input: {
+  readonly viaEnvironmentId: EnvironmentId;
+  readonly thread: LinkedThreadRef;
+  readonly between?: LinkedThreadRef | undefined;
+  readonly connectedTo: (environmentId: EnvironmentId) => boolean;
+}): { readonly thread: LinkedThreadRef; readonly viaEnvironmentId: EnvironmentId | null } {
+  const { thread, between, viaEnvironmentId, connectedTo } = input;
+  if (thread.environmentId === viaEnvironmentId || connectedTo(thread.environmentId)) {
+    return { thread, viaEnvironmentId: null };
+  }
+  if (between === undefined) return { thread, viaEnvironmentId };
+  // Only the machine between links to it: that machine reads it for a client connected there.
+  if (connectedTo(between.environmentId)) {
+    return { thread, viaEnvironmentId: between.environmentId };
+  }
+  return { thread: between, viaEnvironmentId };
 }
 
 type TabKey = readonly [

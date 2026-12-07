@@ -139,6 +139,17 @@ export const MatterBotVoiceRefusalRequest = Schema.Struct({
   threadId: Schema.String,
   /** A linked environment's name, as its link shows it. */
   label: Schema.optional(Schema.String),
+  /**
+   * Set when the asking chat is further than one link away: the bot's task on the machine
+   * between, which holds the link on to it.
+   */
+  via: Schema.optional(
+    Schema.Struct({
+      environmentId: Schema.String,
+      threadId: Schema.String,
+      label: Schema.optional(Schema.String),
+    }),
+  ),
 });
 export type MatterBotVoiceRefusalRequest = typeof MatterBotVoiceRefusalRequest.Type;
 /**

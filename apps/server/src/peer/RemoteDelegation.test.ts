@@ -4,6 +4,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
+  EnvironmentId,
   EventId,
   MessageId,
   type ModelSelection,
@@ -589,6 +590,8 @@ const boxToolkitLayer = (thread: BoxThread) => {
     // Only the real orchestration marks its thread as delegated, which is what reads its family.
     readShellSnapshot: (input) =>
       there(Effect.die("unused"), (real) => real.readShellSnapshot(input)),
+    readPendingRequests: (threadIds) =>
+      there(Effect.die("unused"), (real) => real.readPendingRequests(threadIds)),
     waitForThread: (input) =>
       there(mocked.waitForThread(input), (real) => real.waitForThread(input)),
     getTimelinePage: (threadId, options) =>
@@ -3236,26 +3239,56 @@ it.effect(
           unreachable: null,
         });
 
-        // A task of the box's task asks on a third machine: the box's task thread is where to go.
+        // A task of the box's task asks on a third machine, in a chat that task owns there: the
+        // laptop hears of that chat and its machine, by way of the box's task.
+        const third = EnvironmentId.make("environment:third");
         yield* Ref.set(thread.beyond, {
           clearedTaskIds: [],
           waiting: {
-            // Any machine but this one: the laptop hears only of the box's own task thread.
-            environmentId: box.environmentId,
+            environmentId: third,
             threadId: ThreadId.make("thread:third"),
             label: "Third",
             kind: "question",
             requestId: "request:third",
-            askingThreadId: ThreadId.make("thread:third"),
+            askingThreadId: ThreadId.make("thread:third-sub"),
           },
           verified: true,
           unreachable: null,
         });
         expect(yield* a.remote.requestsWaiting(parents)).toEqual({
           clearedTaskIds: [],
-          waiting: { ...there, kind: "question", requestId: null, askingThreadId: there.threadId },
+          waiting: {
+            ...there,
+            kind: "question",
+            requestId: "request:third",
+            askingThreadId: "thread:third-sub",
+            asker: { environmentId: third, label: "Third" },
+          },
           verified: true,
           unreachable: null,
+        });
+        // A fourth machine asks: the third names it to the box, and the box passes that on.
+        const fourth = EnvironmentId.make("environment:fourth");
+        yield* Ref.set(thread.beyond, {
+          clearedTaskIds: [],
+          waiting: {
+            environmentId: third,
+            threadId: ThreadId.make("thread:third"),
+            label: "Third",
+            kind: "approval",
+            requestId: "request:fourth",
+            askingThreadId: ThreadId.make("thread:fourth"),
+            asker: { environmentId: fourth, label: "Fourth" },
+          },
+          verified: true,
+          unreachable: null,
+        });
+        expect((yield* a.remote.requestsWaiting(parents)).waiting).toEqual({
+          ...there,
+          kind: "approval",
+          requestId: "request:fourth",
+          askingThreadId: "thread:fourth",
+          asker: { environmentId: fourth, label: "Fourth" },
         });
 
         // The box cannot read the third machine: no hop is taken for clear.

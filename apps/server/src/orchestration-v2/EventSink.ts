@@ -14,7 +14,7 @@ import {
   type ProjectId,
   ThreadId,
 } from "@t3tools/contracts";
-import { ownedThreadIds, requestWaitingIn } from "../matter/requestWaiting.ts";
+import { ownedThreadIds, readPendingRequests, requestWaitingIn } from "../matter/requestWaiting.ts";
 import { prepareDeletionFence } from "./DelegationDeletionFence.ts";
 import * as ProviderCommitBatch from "./ProviderCommitBatch.ts";
 import * as ThreadViewers from "./ThreadViewers.ts";
@@ -884,9 +884,10 @@ const layerBase: Layer.Layer<
             const family = yield* Effect.flatten(
               projectionStore.readShellSnapshot({ familyOf: guard.threadId }),
             );
-            const waiting = requestWaitingIn(guard.threadId, family.threads);
-            if (waiting !== null) return yield* new EventSinkRequestPending(waiting);
             const owned = [...ownedThreadIds(guard.threadId, family.threads)];
+            const requests = yield* readPendingRequests(sql, owned);
+            const waiting = requestWaitingIn(guard.threadId, family.threads, { requests });
+            if (waiting !== null) return yield* new EventSinkRequestPending(waiting);
             const linked = yield* sql<{ readonly subagent_id: string }>`
               SELECT subagent_id FROM orchestration_v2_projection_subagents
               WHERE origin = 'app_owned'

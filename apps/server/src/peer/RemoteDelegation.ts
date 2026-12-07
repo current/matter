@@ -92,13 +92,15 @@ export interface LinkedTaskThread {
 export interface LinkedRequests {
   /** The open tasks read there as waiting on nothing. */
   readonly clearedTaskIds: ReadonlyArray<NodeId>;
-  /** One that asks. Its request has no id when an older or a further environment holds it. */
+  /** One that asks, named by its task's thread. Its request has no id from an older environment. */
   readonly waiting:
     | (LinkedTaskThread & {
         readonly kind: "approval" | "question";
         readonly requestId: string | null;
-        /** The chat there that asks: the task's thread, or one it owns. */
+        /** The chat that asks: the task's thread, one it owns, or one on a further machine. */
         readonly askingThreadId: ThreadId;
+        /** The further machine that chat is on, as the task's machine names it. Absent: its own. */
+        readonly asker?: Pick<LinkedTaskThread, "environmentId" | "label">;
       })
     | null;
   /** False when some open task could not be read as clear or asking: it may wait unseen. */
@@ -1210,6 +1212,14 @@ const make = Effect.gen(function* () {
               kind: asks.kind,
               requestId: asks.requestId,
               askingThreadId: asks.threadId,
+              ...(asks.environmentId === undefined || asks.environmentId === remote.environmentId
+                ? {}
+                : {
+                    asker: {
+                      environmentId: asks.environmentId,
+                      label: asks.label ?? there.label,
+                    },
+                  }),
             },
           };
         }).pipe(

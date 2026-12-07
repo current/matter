@@ -6,6 +6,7 @@ import {
   NodeId,
   ProjectId,
   ProviderInstanceId,
+  RunId,
   RuntimeRequestId,
   ThreadId,
   type MatterBotCreateRequest,
@@ -262,6 +263,37 @@ it("finds what a bot waits on you for, in its main chat and the chats it owns", 
   expect(task(true)).toBeNull();
 });
 
+it("judges a request by the run that raised it", () => {
+  const request = (id: string, kind: string, runLive: boolean | null, threadId = "child") => ({
+    id: RuntimeRequestId.make(id),
+    threadId: ThreadId.make(threadId),
+    kind,
+    runLive,
+  });
+  const family = [
+    familyThread("matter-bot-main"),
+    // The chat runs again, and its summary still names the approval its failed run left.
+    familyThread("child", { parent: "matter-bot-main", asks: "command" }),
+  ];
+  const waiting = (...requests: ReturnType<typeof request>[]) =>
+    requestWaitingIn(main, family, { requests });
+  // A request from an ended run never counts, though a new run goes in its chat.
+  expect(waiting(request("request:child", "command", false))).toBeNull();
+  // One the new run raised does, and the stale approval before it does not outrank it.
+  expect(
+    waiting(request("request:child", "command", false), request("request:new", "user_input", true)),
+  ).toEqual({ kind: "question", requestId: "request:new", threadId: "child" });
+  // A run not on record leaves it to the chat's own run, as does reading no requests at all.
+  expect(waiting(request("request:child", "command", null))?.kind).toBe("approval");
+  expect(waiting()?.kind).toBe("approval");
+  // The bot's own chat keeps its card whatever became of the run.
+  expect(
+    requestWaitingIn(main, [familyThread("matter-bot-main", { asks: "command", ended: true })], {
+      requests: [request("request:matter-bot-main", "command", false, "matter-bot-main")],
+    })?.kind,
+  ).toBe("approval");
+});
+
 it.effect(
   "refuses spoken words while the bot or a chat it owns waits on a request, and sends typed ones",
   () =>
@@ -279,6 +311,13 @@ it.effect(
         unreachable: null,
       };
       const linkedAskedFor: Array<ReadonlySet<ThreadId>> = [];
+      // What happens once spoken words are in the chat, held, before the host reads again.
+      let afterHeldCommit: (() => void) | null = null;
+      // What happens once the host has read the linked machines after that commit.
+      let afterLinkedRead: (() => void) | null = null;
+      const settled: Array<{ readonly runId: string; readonly send: boolean }> = [];
+      // The held message left the queue another way before the host came back for it.
+      let heldMessageGone = false;
       const deps = Layer.mergeAll(
         Addons.layer,
         Layer.mock(Folders.ManagedProjectFolders)({
@@ -304,6 +343,7 @@ it.effect(
                 archivedThreads: [],
               }),
             ),
+          readPendingRequests: () => Effect.succeed([]),
           sendToThread: (input) => {
             if (raisedAsSent && input.refuseWhileRequestPending) {
               return Effect.fail(
@@ -315,10 +355,26 @@ it.effect(
               );
             }
             sent.push(input);
+            const held = input.refuseWhileRequestPending?.hold === true;
+            if (held) afterHeldCommit?.();
             return Effect.succeed({
-              delivery: "started",
+              delivery: held ? "queued" : "started",
               message: { id: input.messageId },
+              run: { id: RunId.make(`run:${input.messageId}`) },
             } as Threads.ThreadManagementSendResult);
+          },
+          settleHeldMessage: (input) => {
+            if (!input.send && heldMessageGone) {
+              return Effect.fail(
+                new OrchestratorDispatchError({
+                  commandId: input.commandId,
+                  commandType: "queued-run.cancel",
+                  cause: "not queued",
+                }),
+              );
+            }
+            settled.push({ runId: input.runId, send: input.send });
+            return Effect.succeed(input.send ? "started" : "cancelled");
           },
         }),
       );
@@ -358,7 +414,9 @@ it.effect(
             linkedRequests: (owned) =>
               Effect.sync(() => {
                 linkedAskedFor.push(owned);
-                return linked;
+                const read = linked;
+                afterLinkedRead?.();
+                return read;
               }),
           });
 
@@ -489,15 +547,93 @@ it.effect(
           unreachable: null,
         };
         expect(yield* waits()).toBeNull();
+        const clear = linked;
+        const asking: LinkedRequests = {
+          clearedTaskIds: [],
+          waiting: {
+            ...there,
+            kind: "approval",
+            requestId: "request:late",
+            askingThreadId: there.threadId,
+          },
+          verified: true,
+          unreachable: null,
+        };
+        // With a task open there the words commit held, starting no turn, and that machine is
+        // read again after the commit: still clear, so the held message is sent on.
+        linkedAskedFor.length = 0;
         expect((yield* speak("ship it")).delivery).toBe("started");
         expect(sent[2]?.refuseWhileRequestPending).toEqual({
           clearedRemoteTaskIds: ["task-there"],
+          hold: true,
         });
+        expect(linkedAskedFor).toHaveLength(2);
+        expect(settled).toEqual([{ runId: `run:${sent[2]!.messageId}`, send: true }]);
+
+        // The race, in each order. The task asks after it was read and before the words commit:
+        // the read after the commit sees it, and the held words are taken back out of the chat.
+        afterHeldCommit = () => {
+          linked = asking;
+        };
+        const late = yield* Effect.flip(speak("and deploy"));
+        expect([late.reason, late.waitingOn]).toEqual(["request_waiting", "approval"]);
+        expect(late.request).toEqual({
+          id: "request:late",
+          environmentId: "env-there",
+          threadId: "thread-there",
+          label: "Studio",
+        });
+        expect(settled.at(-1)).toEqual({ runId: `run:${sent[3]!.messageId}`, send: false });
+        // It stops answering in that window: unknown, so the words are taken back too.
+        linked = clear;
+        afterHeldCommit = () => {
+          linked = { clearedTaskIds: [], waiting: null, verified: false, unreachable: there };
+        };
+        expect((yield* Effect.flip(speak("and deploy"))).reason).toBe("request_unknown");
+        expect(settled.at(-1)?.send).toBe(false);
+        // The bot's own subagent asks in that window: the same.
+        linked = clear;
+        afterHeldCommit = () => {
+          family = [family[0]!, { ...family[1]!, pendingRuntimeRequest: request("command") }];
+        };
+        expect((yield* Effect.flip(speak("and deploy"))).waitingOn).toBe("approval");
+        expect(settled.at(-1)?.send).toBe(false);
+        family = [family[0]!, { ...family[1]!, pendingRuntimeRequest: null }];
+        // The task asks only after the read that followed the commit: the words were in the
+        // chat before the request was, so they go, as after any send.
+        afterHeldCommit = null;
+        let reads = 0;
+        afterLinkedRead = () => {
+          if ((reads += 1) === 2) linked = asking;
+        };
+        expect((yield* speak("and deploy")).delivery).toBe("started");
+        expect(settled.at(-1)?.send).toBe(true);
+        afterLinkedRead = null;
+        // Held words the user sent on by hand meanwhile are in the chat: reported as sent.
+        linked = clear;
+        afterHeldCommit = () => {
+          linked = asking;
+          heldMessageGone = true;
+        };
+        expect((yield* speak("never mind")).delivery).toBe("queued");
+        heldMessageGone = false;
+        afterHeldCommit = null;
+        linked = clear;
+        const heldSends = sent.splice(3);
+        expect(heldSends.every((input) => input.refuseWhileRequestPending?.hold)).toBe(true);
+
+        // A task delegated there since the first read (unread) still refuses them as they commit.
         raisedAsSent = new EventSinkRequestPending({ kind: "unverified" });
         expect((yield* Effect.flip(speak("and deploy"))).reason).toBe("request_unknown");
         raisedAsSent = null;
         linked = { clearedTaskIds: [], waiting: null, verified: true, unreachable: null };
         family = [thread(mainId, {})];
+        // Nothing linked: no hold and no second read.
+        linkedAskedFor.length = 0;
+        settled.length = 0;
+        expect((yield* speak("status")).delivery).toBe("started");
+        expect(sent.pop()?.refuseWhileRequestPending).toEqual({ clearedRemoteTaskIds: [] });
+        expect([linkedAskedFor.length, settled.length]).toEqual([1, 0]);
 
         // A client that says nothing of how the words came (typed, or an older build) still sends.
         expect((yield* bots.message(bot.id, "typed while it waits", "user")).delivery).toBe(

@@ -494,8 +494,8 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
   pendingRequestCount: NonNegativeInt,
   /**
    * For a task delegated from a linked environment: what it, a chat it owns, or a task of its
-   * own on a further environment waits on the user for (null: nothing). The last is named by
-   * this thread with no `requestId`; `unknown` when one cannot be read. Absent before this field.
+   * own on a further environment waits on the user for (null: nothing). `unknown` when one
+   * cannot be read, named by this thread. Absent before this field.
    */
   requestWaiting: Schema.optional(
     Schema.NullOr(
@@ -503,6 +503,9 @@ export const OrchestratorMcpThreadDetail = Schema.Struct({
         kind: Schema.Literals(["approval", "question", "unknown"]),
         requestId: Schema.NullOr(RuntimeRequestId),
         threadId: ThreadId,
+        /** Set when the chat that asks is on a further environment: that one, and its name. */
+        environmentId: Schema.optional(EnvironmentId),
+        label: Schema.optional(Schema.String),
       }),
     ),
   ),

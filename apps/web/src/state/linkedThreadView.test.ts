@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { linkedThreadSurface } from "../linkedThreadSurface";
 import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
-import { useConnectLinkedEnvironment } from "./linkedThreadView";
+import { linkedThreadRoute, useConnectLinkedEnvironment } from "./linkedThreadView";
 
 const pairing = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -100,4 +100,36 @@ describe("useConnectLinkedEnvironment", () => {
       });
     },
   );
+});
+
+describe("linkedThreadRoute", () => {
+  const env = (id: string) => EnvironmentId.make(id);
+  const chat = (environmentId: string, threadId: string) => ({
+    environmentId: env(environmentId),
+    threadId: ThreadId.make(threadId),
+    label: environmentId,
+  });
+  const via = env("laptop");
+  const thread = chat("lab", "asking");
+  const between = chat("studio", "task");
+  const route = (connected: string[], hop = true) =>
+    linkedThreadRoute({
+      viaEnvironmentId: via,
+      thread,
+      between: hop ? between : undefined,
+      connectedTo: (id) => connected.includes(id),
+    });
+
+  it("opens the asking chat itself wherever a way to it exists", () => {
+    // This client is connected there: in place, where its card can be answered.
+    expect(route(["lab", "studio"])).toEqual({ thread, viaEnvironmentId: null });
+    // One link away: read through the machine that links to it.
+    expect(route([], false)).toEqual({ thread, viaEnvironmentId: via });
+    // Two links away: read through the machine between, which holds the link on.
+    expect(route(["studio"])).toEqual({ thread, viaEnvironmentId: env("studio") });
+  });
+
+  it("opens the task on the machine between when nothing here reaches the asking chat", () => {
+    expect(route([])).toEqual({ thread: between, viaEnvironmentId: via });
+  });
 });

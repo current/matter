@@ -1,3 +1,4 @@
+import type { PendingRequest } from "../matter/requestWaiting.ts";
 import { AccountFallback } from "./CommandPolicy.ts";
 import type {
   OrchestrationV2ThreadLinkMetadata,
@@ -596,6 +597,10 @@ export interface OrchestratorV2Shape {
     Effect.Effect<OrchestrationV2ThreadShellSnapshot, OrchestratorV2Error>,
     OrchestratorV2Error
   >;
+  /** The unanswered requests of these threads, each with whether the run that raised it goes. */
+  readonly readPendingRequests: (
+    threadIds: ReadonlyArray<ThreadId>,
+  ) => Effect.Effect<ReadonlyArray<PendingRequest>, OrchestratorV2Error>;
   readonly getThreadShell: (
     threadId: ThreadId,
   ) => Effect.Effect<OrchestrationV2ThreadShell | null, OrchestratorV2Error>;
@@ -8530,7 +8535,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.steerFollowUpOfRunId === undefined
         ? undefined
         : projection.runs.find((run) => run.id === command.steerFollowUpOfRunId);
-    const queueBehindRun = activeRun ?? worktreeMissingRun ?? steerFollowUpSource;
+    // A spoken bot message held for its sender's second read of the bot's linked tasks: it is
+    // committed as a held queued run even when no run goes, behind the last one that did.
+    const voiceHold =
+      command.refuseWhileRequestPending?.hold === true &&
+      (dispatchMode.type === "queue_after_active" || dispatchMode.type === "start_immediately");
+    const queueBehindRun =
+      activeRun ??
+      worktreeMissingRun ??
+      steerFollowUpSource ??
+      (voiceHold ? (latestRun ?? undefined) : undefined);
+    if (voiceHold && queueBehindRun === undefined) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Thread ${command.threadId} has no run to hold a message behind.`,
+      });
+    }
     const pendingMergeBackTransfers = pendingMergeBackTransfersForThread(projection);
     const startsOrQueuesRun =
       dispatchMode.type === "defer_start" ||
@@ -8571,7 +8592,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.scheduledTaskId === undefined;
     const heldRunsToRelease =
       sentByUserFromClient && startsOrQueuesRun && !worktreeSetupUnresolved
-        ? projection.runs.filter((run) => run.status === "queued" && run.queueHeld === true)
+        ? projection.runs.filter(
+            (run) => run.status === "queued" && run.queueHeld === true && run.voiceHold !== true,
+          )
         : [];
     const releasedAt = yield* DateTime.now;
     for (const held of heldRunsToRelease) {
@@ -8685,8 +8708,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   }),
               ),
             );
+      // A spoken message's own hold is not the queue's: nothing queued after it joins it.
       const queueIsHeld = projection.runs.some(
-        (candidate) => candidate.status === "queued" && candidate.queueHeld === true,
+        (candidate) =>
+          candidate.status === "queued" &&
+          candidate.queueHeld === true &&
+          candidate.voiceHold !== true,
       );
       // Buffered wakes need a T3 run for output the CLI already started producing.
       // Stop still holds wakes that arrive before the active run settles.
@@ -8737,7 +8764,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.explicitQueue === true ? { explicitQueue: true as const } : {}),
         ...(steerWhenReadyRunId === undefined ? {} : { steerWhenReadyRunId }),
         // A restart cancels its run; nobody knows whether the provider read the steer, so a person decides.
-        ...(worktreeMissingRun !== undefined ||
+        ...(voiceHold ? { voiceHold: true as const } : {}),
+        ...(voiceHold ||
+        worktreeMissingRun !== undefined ||
         steerFollowUpSource?.status === "cancelled" ||
         (heldRunsToRelease.length === 0 &&
           queueIsHeld &&
@@ -13898,6 +13927,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const preparationOwnsQueue = latestExecutedRun(projection.runs)?.id === state.run.id;
     for (const run of projection.runs) {
       if (!preparationOwnsQueue || run.status !== "queued" || run.queueHeld !== true) continue;
+      if (run.voiceHold === true) continue;
       yield* emitEvent({
         type: "run.updated",
         threadId: command.threadId,
@@ -17216,6 +17246,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
         const projection = { thread, runs, messages };
         const selectedRunId = command.type === "queued-run.start" ? command.runId : undefined;
+        // A spoken message's hold is lifted for it alone (`only`), and by nothing else.
+        const only = command.type === "queued-run.start" && command.only === true;
         const selectedRun = queued.find((run) => run.id === selectedRunId);
         if (selectedRunId !== undefined) {
           const selectedMessage = projection.messages.find(
@@ -17226,7 +17258,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             selectedMessage === undefined ||
             selectedMessage.delegatedCompletion !== undefined ||
             selectedMessage.notification !== undefined ||
-            projection.runs.some(isActiveRun)
+            // Lifting one run's own hold starts nothing while a run goes: it waits its turn.
+            (projection.runs.some(isActiveRun) && !only)
           ) {
             return yield* new OrchestratorDispatchError({
               commandId: command.commandId,
@@ -17291,6 +17324,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
         const now = yield* DateTime.now;
         for (const run of queued) {
+          if (only ? run !== selectedRun : run.voiceHold === true && run !== selectedRun) continue;
+          const { voiceHold: _lifted, ...released } = run;
           yield* emit(
             events,
             command,
@@ -17300,7 +17335,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             runId: run.id,
             providerInstanceId: run.providerInstanceId,
             occurredAt: now,
-            payload: { ...run, queueHeld: false },
+            payload: { ...released, queueHeld: false },
           });
         }
         if (queued.length === 0) {
@@ -18636,6 +18671,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           Effect.mapError(shellProjectionError),
           Effect.map(Effect.mapError(shellProjectionError)),
         );
+    }),
+    readPendingRequests: Effect.fn("OrchestratorV2.readPendingRequests")(function (threadIds) {
+      return projectionStore
+        .getPendingRequests(threadIds)
+        .pipe(Effect.mapError(shellProjectionError));
     }),
     getThreadShell: Effect.fn("OrchestratorV2.getThreadShell")(function (threadId) {
       return projectionStore
