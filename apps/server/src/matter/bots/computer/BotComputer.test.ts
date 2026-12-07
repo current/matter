@@ -10,6 +10,7 @@ import * as Fiber from "effect/Fiber";
 import { SessionStore } from "../../../auth/SessionStore.ts";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as Config from "../../../config.ts";
+import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as Launch from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import { PeerLinks } from "../../../peer/PeerLinks.ts";
@@ -42,6 +43,7 @@ it.effect("parks sign-in and browser actions until the controlling session gives
           Store.layer,
           Layer.mock(Launch.ThreadLaunchService)({}),
           Layer.mock(Threads.ThreadManagementService)({}),
+          Layer.mock(EventSink.EventSinkV2)({}),
           Layer.mock(Folders.ManagedProjectFolders)({ namedProjectsRoot: "/projects" }),
           Layer.mock(PeerLinks)({}),
           Layer.mock(SessionStore)({
