@@ -286,3 +286,30 @@ it.effect(
       expect(h.interrupts).toEqual([]);
     }).pipe(Effect.provide(db)),
 );
+
+it.effect("keeps a missed reply on its message after later messages, until the bot answers", () =>
+  Effect.gen(function* () {
+    const h = harness();
+    const rooms = yield* h.make;
+    const room = yield* rooms.create({ memberIds: [A, B] });
+    const asked = yield* rooms.send(room.id, "@ana take a look", nonce());
+    yield* rooms.dispatchPending();
+    yield* rooms.onRunFinished(h.finished(h.runFor(A), "", { status: "failed" }));
+    yield* rooms.send(room.id, "@ben then you", nonce());
+    yield* rooms.dispatchPending();
+    yield* rooms.onRunFinished(h.finished(h.runFor(B), "Looked, all good"));
+    let detail = yield* rooms.detail(room.id);
+    const missed = detail.deliveries.filter((d) => d.state === "interrupted");
+    expect(missed.map((d) => [d.botId, d.messageId])).toEqual([[A, asked.id]]);
+    expect(missed[0]!.threadId).toBe(`matter-bot-${A}`);
+    expect(missed[0]!.runId).toBe(h.runFor(A));
+    // Paging past the message leaves its outcome out with it.
+    const later = yield* rooms.detail(room.id, detail.messages[0]!.seq);
+    expect(later.deliveries).toEqual([]);
+    // Ana answers later from her own chat; the room shows her answer, not the miss.
+    const posted = yield* rooms.post(room.id, A, "Sorry, late: it's the cache");
+    expect(posted.parentId).toBe(asked.id);
+    detail = yield* rooms.detail(room.id);
+    expect(detail.deliveries.filter((d) => d.state === "interrupted")).toEqual([]);
+  }).pipe(Effect.provide(db)),
+);

@@ -85,7 +85,7 @@ export type MatterBotRoomDelivery = typeof MatterBotRoomDelivery.Type;
 export const MatterBotRoomDetail = Schema.Struct({
   room: MatterBotRoom,
   messages: Schema.Array(MatterBotRoomMessage),
-  /** Unsettled deliveries (pending, held, dispatched), plus those since the user's last message that ended unanswered (interrupted, failed). */
+  /** Unsettled deliveries (pending, held, dispatched), plus every one of the returned messages' deliveries that ended unanswered (interrupted, failed). */
   deliveries: Schema.Array(MatterBotRoomDelivery),
 });
 export type MatterBotRoomDetail = typeof MatterBotRoomDetail.Type;
@@ -111,3 +111,59 @@ export const MatterBotRoomSendRequest = Schema.Struct({
   clientNonce: Schema.String.check(Schema.isUUID()),
 });
 export type MatterBotRoomSendRequest = typeof MatterBotRoomSendRequest.Type;
+
+type MatterBotRoomMember = { readonly id: string; readonly handle: string };
+
+const ROOM_MENTION = /(^|[^\w@./-])@([a-z0-9]+(?:-[a-z0-9]+)*)/gi;
+const ROOM_EVERYONE = new Set(["all", "everyone", "room"]);
+
+/**
+ * The @mentions in a room message: member ids in member order, whether it names the whole
+ * room, and handles that match no member (lowercased, in text order).
+ */
+export function matterBotRoomMentions(text: string, members: readonly MatterBotRoomMember[]) {
+  const handles = new Set<string>();
+  let all = false;
+  for (const match of text.matchAll(ROOM_MENTION)) {
+    const handle = match[2]!.toLowerCase();
+    if (ROOM_EVERYONE.has(handle)) all = true;
+    else handles.add(handle);
+  }
+  const known = new Set(members.map((m) => m.handle.toLowerCase()));
+  return {
+    all,
+    ids: members.filter((m) => handles.has(m.handle.toLowerCase())).map((m) => m.id),
+    unknown: [...handles].filter((handle) => !known.has(handle)),
+  };
+}
+
+/**
+ * The user's message reaches the members it mentions, or everyone when it mentions none, so
+ * the bots decide who answers. A bot's message wakes only the members it mentions: a reply
+ * that mentions nobody ends that branch of the conversation.
+ */
+export function matterBotRoomRecipients(
+  speaker: string,
+  text: string,
+  members: readonly MatterBotRoomMember[],
+): string[] {
+  const { all, ids } = matterBotRoomMentions(text, members);
+  if (speaker === "user") return all || ids.length === 0 ? members.map((m) => m.id) : ids;
+  return (all ? members.map((m) => m.id) : ids).filter((id) => id !== speaker);
+}
+
+/** A room delivery as a bot's main thread receives it; the server writes it with `deliveryText`. */
+export function parseMatterBotRoomDelivery(text: string) {
+  const open = /^<matter_room id="([^"]*)" title="([^"]*)">\r?\n/.exec(text);
+  if (!open) return null;
+  const end = text.indexOf("\n</matter_room>", open[0].length);
+  const body = end === -1 ? text.slice(open[0].length) : text.slice(open[0].length, end);
+  const lines = body.split(/\r?\n/);
+  const last = lines.findLast((line) => /^\[#\d+\] /.test(line));
+  return {
+    roomId: open[1]!,
+    title: open[2]!,
+    /** The newest room message in the delivery, without its sequence number. */
+    latest: last ? last.replace(/^\[#\d+\] /, "") : null,
+  };
+}

@@ -88,6 +88,7 @@ import { markdownProseDirection } from "~/textDirection";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { MatterWorkflowOpening } from "./MatterWorkflowOpening.matter";
+import { isMatterRoomDelivery, MatterRoomDeliveryRow } from "./MatterRoomDeliveryRow.matter";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import {
@@ -304,6 +305,8 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
     />
   ) : resolveUserMessagePresentation(row.message).attribution === "automation" ? (
     <AutomationMessageRow row={row} />
+  ) : isMatterRoomDelivery(row.message.text) ? (
+    <MatterRoomDeliveryRow row={row} />
   ) : (
     <UserTimelineRow row={row} />
   );

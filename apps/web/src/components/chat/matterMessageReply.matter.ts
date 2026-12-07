@@ -156,6 +156,8 @@ export function useMatterMessageReveal(input: {
       (row) => row.kind === "message" && row.message.id === request.messageId,
     );
     if (rowIndex === -1) {
+      // A chat opened for the reveal has no rows until its thread loads; wait for them.
+      if (currentRows.length === 0) return;
       if (hasMoreHistory && onLoadEarlier && requestedHistoryNonceRef.current !== request.nonce) {
         requestedHistoryNonceRef.current = request.nonce;
         onLoadEarlier(request.messageId);
