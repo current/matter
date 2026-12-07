@@ -1,5 +1,6 @@
-/* Matter Bots: the bot page's Memory tab (a source list beside a plain-text editor) and the Crew
-   row that makes a new bot. The page's other tabs reuse Settings' grouped lists. */
+/* Matter Bots: the bot page's Memory and Email tabs (a source list beside a plain-text editor or
+   message) and the Crew row that makes a new bot. The page's other tabs reuse Settings' grouped
+   lists. */
 
 /* ---------- Memory: source list ---------- */
 
@@ -101,6 +102,140 @@
   line-height: 1.6;
   outline: none;
   tab-size: 2;
+}
+
+/* ---------- Email: mailbox ---------- */
+
+/* The address sits under the header like a mailbox's account line in Mail. */
+.mbp-mail-address {
+  margin: -6px -8px 0;
+  padding: 0 8px 0 16px;
+  height: 32px;
+  color: var(--mk-muted);
+  font-size: 12px;
+}
+
+.mbp-mail {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 8px 8px;
+  border-radius: var(--mk-radius-item);
+  color: var(--foreground);
+  text-align: left;
+}
+
+.mbp-mail:hover {
+  background: var(--mk-fill);
+}
+
+.mbp-mail[aria-current] {
+  background: var(--mk-fill-hover);
+}
+
+.mbp-mail:focus-visible {
+  outline: 1.5px solid var(--ring);
+  outline-offset: -1.5px;
+}
+
+.mbp-mail-top {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.mbp-mail-who {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mbp-mail-who[data-draft] {
+  color: var(--mk-muted);
+  font-weight: 500;
+}
+
+.mbp-mail-time {
+  flex: none;
+  color: var(--mk-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mbp-mail-clip {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  align-self: center;
+  color: var(--mk-muted);
+}
+
+.mbp-mail-subject,
+.mbp-mail-preview {
+  overflow: hidden;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mbp-mail-preview {
+  color: var(--mk-muted);
+}
+
+.mbp-mail-empty {
+  padding: 4px 8px;
+  color: var(--mk-muted);
+  font-size: 12.5px;
+}
+
+/* ---------- Email: message and draft ---------- */
+
+.mbp-mail-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 3px 12px;
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--mk-line);
+  font-size: 12.5px;
+}
+
+.mbp-mail-meta dt {
+  color: var(--mk-muted);
+}
+
+.mbp-mail-meta dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mbp-mail-attachments {
+  padding: 12px 20px 0;
+}
+
+.mbp-mail-body {
+  padding: 16px 20px 48px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mbp-mail-fields {
+  gap: 6px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--mk-line);
+}
+
+/* A letter, not code: the body takes the reading face. */
+.mbp-mail-text {
+  font-family: inherit;
+  font-size: 13.5px;
 }
 
 /* ---------- Crew: New bot ---------- */

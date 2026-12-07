@@ -10,6 +10,7 @@ import {
   sheetOptions,
   useLargeTitle,
 } from "../navigation/matterScreenOptions";
+import { BotEmailSheet } from "./BotEmailSheet";
 import { BotMemorySheet } from "./BotMemorySheet";
 import { BotRoutinesSheet } from "./BotRoutinesSheet";
 import { BotSettingsSheet } from "./BotSettingsSheet";
@@ -26,6 +27,7 @@ export type BotSheetsParamList = {
   BotMemory: BotParams;
   BotRoutines: BotParams;
   BotSettings: BotParams;
+  BotEmail: BotParams;
 };
 
 const BotsStack = createV5StackNavigator<MatterBotsStackParamList>();
@@ -92,6 +94,12 @@ export function botSheets<ParamList extends ParamListBase & BotSheetsParamList>(
       name="BotSettings"
       component={BotSettingsSheet}
       options={full(gt`Bot Settings`)}
+    />,
+    <Stack.Screen
+      key="BotEmail"
+      name="BotEmail"
+      component={BotEmailSheet}
+      options={full(gt`Email`)}
     />,
   ];
 }

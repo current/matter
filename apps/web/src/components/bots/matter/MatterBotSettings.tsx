@@ -9,6 +9,7 @@ import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
+import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { useProjects } from "../../../state/entities";
 import { useEnvironment } from "../../../state/environments";
@@ -48,6 +49,11 @@ const GRANTS: ReadonlyArray<{
     title: msg({ context: "bot permission" })`Hatch teammates`,
     description: msg`Propose new bots. You approve each one before it exists.`,
   },
+  {
+    key: "email",
+    title: msg({ context: "bot permission" })`Use email`,
+    description: msg`Read its inbox and draft mail. You approve every email before it is sent.`,
+  },
 ];
 
 /** Persona, model, permissions and limits. Every change saves as it is made, like Settings. */
@@ -64,6 +70,7 @@ export function MatterBotSettings({
   const m = useMessages();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
+  const emailOn = useIsAddonEnabled("matter-email");
   const host = useEnvironment(environmentId);
   const project = useProjects().find(
     (entry) => entry.environmentId === environmentId && entry.id === bot.projectId,
@@ -194,14 +201,14 @@ export function MatterBotSettings({
           </SettingsSection>
 
           <SettingsSection title={gt`Permissions`}>
-            {GRANTS.map((grant) => (
+            {GRANTS.filter((grant) => grant.key !== "email" || emailOn).map((grant) => (
               <SettingsRow
                 key={grant.key}
                 title={m(grant.title)}
                 description={m(grant.description)}
                 control={
                   <Switch
-                    checked={bot.grants[grant.key]}
+                    checked={bot.grants[grant.key] === true}
                     disabled={saving}
                     aria-label={m(grant.title)}
                     onCheckedChange={(checked) =>

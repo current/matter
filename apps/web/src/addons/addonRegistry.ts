@@ -1,5 +1,5 @@
 import type { AddonManifest, AddonRuntimeStatusKind } from "@t3tools/contracts";
-import { BotIcon, CloudIcon, MicIcon, PaletteIcon, PuzzleIcon } from "lucide-react";
+import { BotIcon, CloudIcon, MailIcon, MicIcon, PaletteIcon, PuzzleIcon } from "lucide-react";
 import { msg } from "gt-react";
 import type { ComponentType } from "react";
 
@@ -22,6 +22,14 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
       enabled_unconfigured: msg("Needs debug port"),
       app_unavailable: msg("Grok Bot app not installed"),
     },
+  },
+  "matter-email": {
+    title: msg("Bot Email"),
+    description: msg(
+      "Give Matter Bots their own AgentMail inbox: mail arrives in the bot's chat, and nothing is sent without your approval.",
+    ),
+    Icon: MailIcon,
+    statusLabels: { connected: msg("On") },
   },
   "devin-bot": {
     title: msg("Devin Bot"),

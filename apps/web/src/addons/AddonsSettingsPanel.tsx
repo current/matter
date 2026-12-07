@@ -12,6 +12,7 @@ import {
 import { ADDON_STATUS_LABELS, addonPresentation } from "./addonRegistry";
 import { ClaudeCloudAddonSettings } from "./ClaudeCloudAddonSettings";
 import { DevinBotAddonSettings } from "./DevinBotAddonSettings";
+import { BotEmailAddonSettings } from "./BotEmailAddonSettings";
 import { GrokBotAddonSettings } from "./GrokBotAddonSettings";
 import { useAddonRegistry } from "./useAddonRegistry";
 
@@ -118,6 +119,8 @@ function AddonRow({
     />
   ) : manifest.id === "claude-cloud" ? (
     <ClaudeCloudAddonSettings canWrite={canWrite} />
+  ) : manifest.id === "matter-email" ? (
+    <BotEmailAddonSettings canWrite={canWrite} />
   ) : null;
   const statusDetail =
     state.enabled && manifest.id !== "grok-bot" && manifest.id !== "devin-bot"

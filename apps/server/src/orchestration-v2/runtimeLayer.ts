@@ -2,6 +2,7 @@ import * as MatterBotDatabase from "../matter/bots/MatterBotDatabase.ts";
 import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
 import * as MatterBotService from "../matter/bots/MatterBotService.ts";
 import * as MatterRoutineEvents from "../matter/bots/MatterRoutineEvents.ts";
+import * as MatterBotEmail from "../matter/bots/email/MatterBotEmailService.ts";
 import * as MatterBotAddons from "../bots/AddonConfigService.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
@@ -358,6 +359,10 @@ const layerNativeBots = MatterBotService.layer.pipe(
     ),
   ),
 );
+// One instance, so the mail watcher runs once; HTTP routes and agent tools share it.
+const layerNativeBotEmail = MatterBotEmail.layer.pipe(
+  Layer.provide(Layer.mergeAll(layerNativeBots, MatterBotStore.layer, MatterBotAddons.layer)),
+);
 const layerScheduledTaskProvided = ScheduledTaskService.layer.pipe(
   Layer.provide(layerNativeBots),
   Layer.provide(
@@ -458,6 +463,7 @@ export const layer = Layer.mergeAll(
 
 export const layerProduction = Layer.mergeAll(
   layerNativeBots,
+  layerNativeBotEmail,
   layerEventSink,
   WorktreeBranchSync.layer.pipe(
     Layer.provide(Layer.merge(layerThreadManagementProvided, ProjectionStore.layer)),

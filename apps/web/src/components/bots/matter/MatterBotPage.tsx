@@ -11,6 +11,7 @@ import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { useEffect } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
+import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { ComposerHandleContext } from "../../../composerHandleContext";
 import { useQuietThreadShell } from "../../../state/entities";
 import { useEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
@@ -26,6 +27,7 @@ import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
 import { findBot, retainBotsSync, useBotsState } from "../botsStore";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
+import { MatterBotEmail } from "./MatterBotEmail";
 import { MatterBotFirstMessage } from "./MatterBotFirstMessage";
 import { MatterBotMemory } from "./MatterBotMemory";
 import { useMatterBotModelLabel } from "./MatterBotModelField";
@@ -38,11 +40,12 @@ import {
   useMatterBotsRevision,
 } from "./matterBotsApi";
 
-export type MatterBotTab = "chat" | "memory" | "routines" | "settings";
+export type MatterBotTab = "chat" | "memory" | "email" | "routines" | "settings";
 
 const TABS: ReadonlyArray<{ id: MatterBotTab; label: string | Msg }> = [
   { id: "chat", label: msg({ context: "bot page tab" })`Chat` },
   { id: "memory", label: msg({ context: "bot page tab" })`Memory` },
+  { id: "email", label: msg({ context: "bot page tab" })`Email` },
   { id: "routines", label: msg({ context: "bot page tab" })`Routines` },
   { id: "settings", label: msg({ context: "bot page tab" })`Settings` },
 ];
@@ -89,6 +92,9 @@ export function MatterBotPage({
   const mainThreadId = live?.mainThreadId ?? bot?.mainThreadId ?? null;
   const host = useEnvironment(hostId);
   const modelLabel = useMatterBotModelLabel(hostId, bot);
+  const emailOn = useIsAddonEnabled("matter-email");
+  const visibleTabs = TABS.filter((entry) => entry.id !== "email" || emailOn);
+  const shownTab = tab === "email" && !emailOn ? "chat" : tab;
   const setTab = (next: MatterBotTab) =>
     void navigate({
       to: "/bots/matter/$botId",
@@ -126,12 +132,12 @@ export function MatterBotPage({
   );
   const tabs = (
     <div className="mk-seg" role="radiogroup" aria-label={gt`Bot view`}>
-      {TABS.map((entry) => (
+      {visibleTabs.map((entry) => (
         <button
           key={entry.id}
           type="button"
           role="radio"
-          aria-checked={tab === entry.id}
+          aria-checked={shownTab === entry.id}
           onClick={() => setTab(entry.id)}
         >
           {m(entry.label)}
@@ -154,11 +160,13 @@ export function MatterBotPage({
         <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
           <Spinner />
         </div>
-      ) : tab === "memory" ? (
+      ) : shownTab === "memory" ? (
         <MatterBotMemory config={config} bot={bot} />
-      ) : tab === "routines" ? (
+      ) : shownTab === "email" ? (
+        <MatterBotEmail config={config} bot={bot} />
+      ) : shownTab === "routines" ? (
         <MatterBotRoutines environmentId={hostId} bot={bot} mainThreadId={mainThreadId} />
-      ) : tab === "settings" ? (
+      ) : shownTab === "settings" ? (
         <MatterBotSettings config={config} environmentId={hostId} bot={bot} />
       ) : mainThreadId ? (
         <MatterBotChat threadRef={{ environmentId: hostId, threadId: mainThreadId }} />
