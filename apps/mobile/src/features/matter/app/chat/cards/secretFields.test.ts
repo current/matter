@@ -1,4 +1,4 @@
-import { ThreadId, TurnItemId } from "@t3tools/contracts";
+import { SecretProviderId, SecretProviderKind, ThreadId, TurnItemId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -6,7 +6,11 @@ import {
   secretCardFields,
   secretCardFilled,
   secretCardKeysToClear,
+  secretCardPickedSource,
+  secretCardReferenceSave,
   secretCardSaveInput,
+  secretCardSourceActions,
+  secretCardSources,
 } from "./secretFields";
 
 const threadId = ThreadId.make("thread");
@@ -103,5 +107,80 @@ describe("secret card", () => {
   it("empties only the masked fields as the answer goes out", () => {
     expect([...secretCardKeysToClear(secretCardFields(login))]).toEqual(["password"]);
     expect([...secretCardKeysToClear(secretCardFields(single))]).toEqual([""]);
+  });
+});
+
+describe("secret card sources", () => {
+  const onePassword = SecretProviderId.make("1password");
+  const vault = SecretProviderId.make("vault");
+  const config = {
+    secretRequestReferences: true,
+    settings: {
+      secretProviders: {
+        [onePassword]: {
+          kind: SecretProviderKind.make("one_password"),
+          label: "1Password",
+          config: { account: "my" },
+        },
+        [vault]: {
+          kind: SecretProviderKind.make("one_password"),
+          label: "Work 1Password",
+          config: { account: "work" },
+        },
+      },
+    },
+  };
+  const sources = secretCardSources(single, true, config);
+
+  it("offers the configured sources for a single value only", () => {
+    expect(sources.map((source) => source.label)).toEqual(["1Password", "Work 1Password"]);
+    expect(secretCardSources(login, true, config)).toEqual([]);
+  });
+
+  it("offers none without the scope, before the config loads, or when the server can't read them", () => {
+    expect(secretCardSources(single, false, config)).toEqual([]);
+    expect(secretCardSources(single, true, null)).toEqual([]);
+    expect(secretCardSources(single, true, { ...config, secretRequestReferences: false })).toEqual(
+      [],
+    );
+  });
+
+  it("lists Enter Value first and checks the current choice", () => {
+    expect(secretCardSourceActions(sources, null, "Enter Value")).toEqual([
+      { id: "value", title: "Enter Value", state: "on" },
+      { id: "source:1password", title: "1Password", state: "off" },
+      { id: "source:vault", title: "Work 1Password", state: "off" },
+    ]);
+    expect(
+      secretCardSourceActions(sources, vault, "Enter Value").map((action) => action.state),
+    ).toEqual(["off", "off", "on"]);
+  });
+
+  it("maps a picked action back to its choice, ignoring ones it doesn't know", () => {
+    expect(secretCardPickedSource(sources, "value")).toBeNull();
+    expect(secretCardPickedSource(sources, "source:vault")).toBe(vault);
+    expect(secretCardPickedSource(sources, "source:gone")).toBeUndefined();
+    expect(secretCardPickedSource(sources, "vault")).toBeUndefined();
+  });
+
+  it("answers with the trimmed reference, and the source's hint while it isn't its syntax", () => {
+    const [source] = sources;
+    if (source === undefined) throw new Error("expected a source");
+    expect(secretCardReferenceSave(single, source, "   ")).toBeNull();
+    expect(secretCardReferenceSave(single, source, "vault/item")).toEqual({
+      type: "invalid",
+      message: "Use a 1Password reference like op://vault/item/field.",
+    });
+    expect(secretCardReferenceSave(single, source, " op://vault/item/field\n")).toEqual({
+      type: "answer",
+      input: {
+        threadId,
+        turnItemId,
+        answer: {
+          type: "reference",
+          reference: { provider: onePassword, reference: "op://vault/item/field" },
+        },
+      },
+    });
   });
 });
