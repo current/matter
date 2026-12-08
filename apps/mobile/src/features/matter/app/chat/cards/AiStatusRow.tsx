@@ -13,6 +13,7 @@ import Animated, {
   FadeIn,
   FadeOut,
   LayoutAnimationConfig,
+  LinearTransition,
   ReduceMotion,
   withDelay,
   withTiming,
@@ -26,7 +27,7 @@ import { MATTER_AI_STATUS_LABELS } from "../../../chat/matterAiStatus";
 import { MText } from "../../ui/MText";
 import { MatterColors } from "../../ui/tokens";
 import { ChatShell, useHoldWhileRevealing } from "../ChatMotionHeight";
-import { MATTER_REDUCED_FADE_MS, useMatterMotion } from "../chatMotion";
+import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "../chatMotion";
 import { chatAiStatusChangesAtOnce, chatAiStatusPhase, chatUserWaitMs } from "./chatAiStatus";
 import { PHASE_GLYPHS, WORK_GLYPH_WEIGHT } from "./workGlyph";
 import { useWorkLane } from "./workLane";
@@ -66,6 +67,12 @@ const SWAP_OUT: EntryExitAnimationFunction = () => {
     },
   };
 };
+// The label lane hugs its word, so the time beside it moves when the word changes: it slides there
+// on the chat's spring while the words cross-fade, rather than jumping ahead of the fade.
+const TIME_SLIDE = LinearTransition.springify()
+  .duration(MATTER_SPRING.duration)
+  .dampingRatio(MATTER_SPRING.dampingRatio)
+  .reduceMotion(ReduceMotion.System);
 const REDUCED_IN = FadeIn.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
 const REDUCED_OUT = FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
 const GLYPH_TINT: ColorValue = MatterColors.secondaryLabel;
@@ -228,7 +235,7 @@ function LiveStatus(props: {
           </Animated.View>
         </View>
         {elapsed ? (
-          <Animated.View entering={swapIn} exiting={swapOut}>
+          <Animated.View entering={swapIn} exiting={swapOut} layout={TIME_SLIDE}>
             <MText variant="footnote" color="secondaryLabel" tabular>
               {elapsed}
             </MText>
