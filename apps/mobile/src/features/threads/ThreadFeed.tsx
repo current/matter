@@ -5176,7 +5176,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           props.contentPresentation.kind === "ready" ? (
             <View
               pointerEvents="none"
-              style={[StyleSheet.absoluteFill, { left: contentLeftInset, right: contentRightInset }]}
+              style={[
+                StyleSheet.absoluteFill,
+                { left: contentLeftInset, right: contentRightInset },
+              ]}
             >
               <ThreadFeedPlaceholder
                 title={gt`No conversation yet`}

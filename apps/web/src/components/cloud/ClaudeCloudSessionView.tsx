@@ -587,7 +587,10 @@ function CloudComposer({
                   <ComposerBannerStack items={notices} />
                 </ComposerBanner.Column>
               </ComposerBanner.Dock>
-              <div data-chat-composer-main-surface="true" className={composerMainSurfaceClassName()}>
+              <div
+                data-chat-composer-main-surface="true"
+                className={composerMainSurfaceClassName()}
+              >
                 <div data-chat-composer-surface="true" className="rounded-2xl">
                   <div data-chat-composer-body="true" className="relative px-4 pt-3.5 pb-2 sm:pt-4">
                     <textarea

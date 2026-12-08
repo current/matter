@@ -151,9 +151,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
         `${thread.environmentId}:${thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId}`,
       ) ?? null,
     );
-  const listedItems = filterVisibleThreadListThreads(threads, { delegatedUnderParent }).map(
-    toItem,
-  );
+  const listedItems = filterVisibleThreadListThreads(threads, { delegatedUnderParent }).map(toItem);
   const listedChildren = attachListedAncestors(
     threads
       .filter(

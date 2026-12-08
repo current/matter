@@ -213,8 +213,7 @@ export function resolveChatCanvasModel({
       ? {
           left: detailsCardForLane.x,
           right: detailsCardForLane.x + detailsCardForLane.width,
-          bottom:
-            detailsCardForLane.y + Math.min(measuredHeight ?? 0, detailsCardForLane.height),
+          bottom: detailsCardForLane.y + Math.min(measuredHeight ?? 0, detailsCardForLane.height),
         }
       : null;
   const layout = resolveChatCanvasLayout({

@@ -728,8 +728,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                         payload: { sources: projection.value.config.usageLimitSources ?? [] },
                       }
                     : previous?.sourcesEvent,
-              quietRunsEvent:
-                event.type === "quietRunsUpdated" ? event : previous?.quietRunsEvent,
+              quietRunsEvent: event.type === "quietRunsUpdated" ? event : previous?.quietRunsEvent,
               pressureEvent: event.type === "hostPressureUpdated" ? event : previous?.pressureEvent,
             } satisfies ServerConfigReplayState;
             return [

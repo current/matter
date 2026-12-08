@@ -567,7 +567,6 @@ export function HomeScreen(props: HomeScreenProps) {
     selectedThreadKeys,
     startSelection,
     toggleSelection,
-    cancelSelection,
     selectionBar,
   } = useThreadListSelection({
     selection: props.selection,

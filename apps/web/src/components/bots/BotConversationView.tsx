@@ -646,7 +646,10 @@ function BotConversationBody({
                       <ComposerBannerStack items={notices} />
                     </ComposerBanner.Column>
                   </ComposerBanner.Dock>
-                  <div data-chat-composer-main-surface="true" className={composerMainSurfaceClassName()}>
+                  <div
+                    data-chat-composer-main-surface="true"
+                    className={composerMainSurfaceClassName()}
+                  >
                     <p className="px-4 py-3 text-center text-xs text-muted-foreground">
                       {gt`Sending messages to ${{ name: bot.name }} isn't supported here yet. Use the official app to reply.`}
                     </p>
