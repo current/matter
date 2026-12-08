@@ -33,8 +33,8 @@ export function MatterClaudeCloudWelcome({
 }) {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const enabled = useIsAddonEnabled(CLAUDE_CLOUD_ADDON_ID);
-  const { serverConfig, found } = useWelcomeAgents(environmentId);
-  const hasClaudeAccount = found.some(
+  const { serverConfig, firstClass, found } = useWelcomeAgents(environmentId);
+  const hasClaudeAccount = [...firstClass, ...found].some(
     (provider) =>
       provider.driver === "claudeAgent" &&
       welcomeAgentState(provider, serverConfig?.settings) === "ready",

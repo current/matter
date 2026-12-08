@@ -15,8 +15,8 @@ export function MatterDelegationWelcome({
   readonly environmentId: EnvironmentId;
 }) {
   const gt = useGT();
-  const { serverConfig, found } = useWelcomeAgents(environmentId);
-  const signedIn = found.filter(
+  const { serverConfig, firstClass, found } = useWelcomeAgents(environmentId);
+  const signedIn = [...firstClass, ...found].filter(
     (provider) => welcomeAgentState(provider, serverConfig?.settings) === "ready",
   );
   if (serverConfig === null || signedIn.length < 2) return null;
