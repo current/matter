@@ -24,6 +24,7 @@ import { resolveProjectFaviconColorScheme } from "../../../../lib/projectFavicon
 import { resolveProjectIconSymbol } from "../../../../lib/projectIcon";
 import { projectFaviconUrlAtom } from "../../../../state/assets";
 import type { ChatRowActionSet, ChatRowState } from "../chats/chatRowActions";
+import { preloadChat } from "../navigation/useOpenChat";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -567,6 +568,7 @@ function DrawerChatRowView(props: {
       accessibilityState={props.selected ? { selected: true } : undefined}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
+      onPressIn={() => preloadChat(item.ref)}
       onPress={() => props.onOpen(props.entry)}
       style={[
         styles.chatRow,
