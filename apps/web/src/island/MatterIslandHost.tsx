@@ -36,7 +36,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { useMatterApiConfig } from "../addons/matterApi";
-import { resolveSidebarThreadStatus } from "../components/Sidebar.logic";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { approveMatterPlan } from "../components/chat/useMatterPlanApproval.matter";
 import { createMatterTasksActions } from "../components/tasks/matterTasksStore";
 import { useClientSettings } from "../hooks/useSettings";
@@ -365,7 +365,7 @@ function readIslandThreads(input: IslandThreadsInput): IslandThreadsView {
       ref,
       shell,
       title: untitled(shell.title),
-      state: islandShellState(resolveSidebarThreadStatus(shell), shell.latestRun?.status),
+      state: islandShellState(resolveThreadListStatus(shell), shell.latestRun?.status),
       approvals: [],
       questions: [],
       plan: null,
@@ -829,7 +829,7 @@ export function MatterIslandHost() {
                 subagentRequests.get(raw.id) ?? null,
               );
               const state = islandShellState(
-                resolveSidebarThreadStatus(presented),
+                resolveThreadListStatus(presented),
                 presented.latestRun?.status,
               );
               const outcome =
@@ -1163,7 +1163,7 @@ export function MatterIslandHost() {
           projectId: shell.projectId,
           projectTitle: projectTitleByKey.get(`${shell.environmentId}:${shell.projectId}`) ?? null,
           status: contextThreadStatus(
-            islandShellState(resolveSidebarThreadStatus(shell), shell.latestRun?.status),
+            islandShellState(resolveThreadListStatus(shell), shell.latestRun?.status),
             shell,
           ),
           updatedAt: shell.updatedAt,

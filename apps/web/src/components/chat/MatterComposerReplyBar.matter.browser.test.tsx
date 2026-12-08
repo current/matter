@@ -21,7 +21,7 @@ import {
   type FakeDriver,
 } from "../../../test/fakeEnvironment";
 import { act, render } from "../../../test/render";
-import { ComposerSurface } from "./ComposerSurface";
+import { ComposerSurface, composerMainSurfaceClassName } from "./ComposerSurface";
 import { MatterComposerReplyBar, MatterSentReplyHeader } from "./MatterComposerReplyBar.matter";
 import { clearPendingMatterMessageRevealForTests } from "./matterMessageReply.matter";
 
@@ -69,7 +69,7 @@ describe("MatterComposerReplyBar component", () => {
       <div style={{ width: 640 }}>
         <ComposerSurface.Shell data-matter-composer="" contextRow>
           <ComposerSurface.Host>
-            <ComposerSurface.Main>
+            <div data-chat-composer-main-surface="true" className={composerMainSurfaceClassName()}>
               <div data-chat-composer-surface="true">
                 <MatterComposerReplyBar
                   replyTo={record}
@@ -78,7 +78,7 @@ describe("MatterComposerReplyBar component", () => {
                 />
                 <div data-chat-composer-body="true" />
               </div>
-            </ComposerSurface.Main>
+            </div>
           </ComposerSurface.Host>
         </ComposerSurface.Shell>
       </div>,

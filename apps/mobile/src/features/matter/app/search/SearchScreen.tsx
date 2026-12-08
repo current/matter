@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Host, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { LegendList } from "@legendapp/list/react-native";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { use, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -10,7 +11,6 @@ import type { SearchBarCommands } from "react-native-screens";
 
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
-import { useThreadSearch } from "../../../../state/queries";
 import {
   startOpeningEnvironmentThread,
   steadyNavigationThreadShellsAtom,
@@ -61,6 +61,8 @@ import {
 } from "./searchEntries";
 
 const RECENT_CHATS = 8;
+const NO_PROJECTS: ReadonlyArray<EnvironmentProject> = [];
+const NO_ENVIRONMENT_LABELS: ReadonlyMap<EnvironmentId, string> = new Map();
 
 /**
  * Search, opened from the chats' search capsule: chats by title, project or branch, and the
@@ -95,8 +97,15 @@ export function SearchScreen() {
     [environments],
   );
   const trimmed = query.trim();
-  const search = useThreadSearch(environmentIds, scope === "chats" ? "" : trimmed);
-  const matchByKey = useThreadListSearchMatches(shells, search);
+  // Ranked by title alone, as Search shows no project or machine beside a match.
+  const { search, searchMatches: matchByKey } = useThreadListSearchMatches({
+    threads: shells,
+    projects: NO_PROJECTS,
+    environmentLabelsById: NO_ENVIRONMENT_LABELS,
+    environmentIds,
+    projectRefs: null,
+    query: scope === "chats" ? "" : trimmed,
+  });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the search field is the native UISearchController, configured through the navigator's options
   useLayoutEffect(() => {

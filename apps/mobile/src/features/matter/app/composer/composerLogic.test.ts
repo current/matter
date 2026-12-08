@@ -35,6 +35,7 @@ function option(input: {
 }): ModelOption {
   return {
     key: input.key,
+    slug: input.key,
     label: input.label,
     ...(input.shortName ? { shortName: input.shortName } : {}),
     subtitle: "",

@@ -5,7 +5,7 @@ import {
 import type { OrchestrationV2AppThreadLineage, OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
-import type { SidebarThreadStatus } from "../components/Sidebar.logic";
+import type { ThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type {
   IslandPhase,
   IslandPlanProgress,
@@ -37,7 +37,7 @@ export function isIslandMainThread(thread: {
 export type IslandShellState = "needs-you" | "running" | "done" | "failed" | "limited" | "idle";
 
 export function islandShellState(
-  sidebarStatus: SidebarThreadStatus,
+  sidebarStatus: ThreadListStatus,
   latestRunStatus: string | undefined,
 ): IslandShellState {
   switch (sidebarStatus) {

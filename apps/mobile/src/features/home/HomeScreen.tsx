@@ -938,12 +938,6 @@ export function HomeScreen(props: HomeScreenProps) {
           selectedProjectKey={props.selectedProjectKey}
           onEnvironmentChange={props.onEnvironmentChange}
           onProjectChange={props.onProjectChange}
-          selectionActive={selectionMode}
-          onToggleSelectionMode={
-            visibleThreads.length > 0 || selectionMode
-              ? () => (selectionMode ? cancelSelection() : startSelection())
-              : undefined
-          }
         />
       ) : null}
     </>

@@ -44,10 +44,12 @@ export function useStartTaskThread() {
     if (input.workspaceMode === "worktree") {
       const status = await readStatus({
         environmentId: project.environmentId,
-        input: { cwd: project.workspaceRoot },
+        input: { cwd: project.workspaceRoot, omitResult: false },
       });
       baseBranch =
-        status._tag === "Success" && status.value.isRepo ? (status.value.refName ?? null) : null;
+        status._tag === "Success" && !("omitted" in status.value) && status.value.isRepo
+          ? (status.value.refName ?? null)
+          : null;
       if (baseBranch === null) {
         throw new Error(m(msg("A worktree needs a Git project with a checked-out branch.")));
       }

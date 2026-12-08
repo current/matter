@@ -6,7 +6,10 @@ import {
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ProviderDriverKind } from "@t3tools/contracts";
 
-import { hasUnseenCompletion, resolveSidebarRowStatus } from "../../Sidebar.logic";
+import {
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 
 export {
   workingDescendantSince,
@@ -30,7 +33,7 @@ export function toMatterThreadItem(
   driver: ProviderDriverKind | null = null,
 ): MatterThreadItem {
   return buildMatterThreadItem(thread, project, nowIso, {
-    status: resolveSidebarRowStatus(thread),
+    status: resolveThreadListRowStatus(thread),
     unread: hasUnseenCompletion(thread),
     driver,
   });

@@ -17,7 +17,10 @@ import * as Option from "effect/Option";
 import { useEffect } from "react";
 
 import { resolveBackgroundThreadRequest } from "../components/backgroundThreadAnnouncement";
-import { resolveSidebarThreadStatus, type SidebarThreadStatus } from "../components/Sidebar.logic";
+import {
+  resolveThreadListStatus,
+  type ThreadListStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 import {
   createThreadNotificationGate,
   isSnoozedForNotification,
@@ -49,7 +52,7 @@ interface ObservedThreadState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
   readonly subagentRequest: PendingSubagentRequest | null;
   readonly thread: EnvironmentThreadShell;
-  readonly status: SidebarThreadStatus;
+  readonly status: ThreadListStatus;
 }
 
 interface WatchedEnvironment {
@@ -101,7 +104,7 @@ function resolveProjectTitle(
 
 function resolveBriefingKind(
   kind: ThreadNotificationKind,
-  status: SidebarThreadStatus,
+  status: ThreadListStatus,
 ): VoiceBriefingKind | null {
   if (kind === "completion") return "completed";
   if (status === "approval") return "approval";
@@ -319,7 +322,7 @@ export function VoiceBriefingCoordinator() {
           continue;
         }
         const thread = presentThreadShell(environmentId, rawThread, subagentRequest);
-        let status = resolveSidebarThreadStatus(thread);
+        let status = resolveThreadListStatus(thread);
         if (status === "ready" && thread.latestRun?.status === "failed") status = "failed";
         const needsAttention =
           status === "input" ||

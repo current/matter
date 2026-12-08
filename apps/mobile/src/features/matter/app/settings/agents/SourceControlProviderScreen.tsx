@@ -29,7 +29,7 @@ import { useEnvironmentQuery } from "../../../../../state/query";
 import { serverEnvironment } from "../../../../../state/server";
 import { sourceControlEnvironment } from "../../../../../state/sourceControl";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
-import { sourceControlProviderSummary } from "../../../../settings/components/SourceControlProvidersSection";
+import { sourceControlProviderSummary } from "@t3tools/client-runtime/source-control-clients";
 import type { SettingsTarget } from "../../../../settings/settings-environment-filter";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
 import { MNoteRow, MTextFieldRow } from "../kit/MSettingsRows";
