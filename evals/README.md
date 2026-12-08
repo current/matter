@@ -17,7 +17,7 @@ Write or run an eval when a change affects what a model sees or does: agent inst
 ## Run an eval
 
 1. Run `vp i` at the repo root.
-2. Put the API keys the eval needs in the repo root `.env`. It is gitignored, and the eval scripts load it. Never print or commit a key.
+2. Put the API keys the eval needs in the repo root `.env`. It is gitignored, and the eval scripts load it. Never print or commit a key. In Matter, name the Anthropic key `MATTER_EVALS_ANTHROPIC_API_KEY`: dev servers load `.env` too and pass it to provider CLIs, and Claude Code bills an `ANTHROPIC_API_KEY` in its env instead of the sign-in. The eval scripts map it to `ANTHROPIC_API_KEY` in their own process (`shared/matterEvalsKey.ts`).
 3. From `evals/`, run `pnpm <eval> --out runs/<name>`. `runs/` is gitignored.
 
 Each eval's README lists its models, flags, and cost. Start with one case and one sample to check the setup.

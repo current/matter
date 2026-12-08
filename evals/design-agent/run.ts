@@ -386,7 +386,9 @@ if (dryRun) {
               }));
       const apiKey = yield* Config.String("ANTHROPIC_API_KEY").pipe(Config.withDefault(""));
       if (apiKey === "" && recorded === undefined)
-        return yield* Effect.die(new Error("Set ANTHROPIC_API_KEY in the repo root .env."));
+        return yield* Effect.die(
+          new Error("Set MATTER_EVALS_ANTHROPIC_API_KEY in the repo root .env."),
+        );
       const rows =
         recorded ??
         (yield* Effect.forEach(
