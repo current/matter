@@ -15053,6 +15053,7 @@
   "f6d3abdd0a488a26": "This machine is no longer saved on this device.",
   "aeb8af95ec35e0f6": "Waiting for Approval",
   "a29e53881ada90fe": "Rename Machine",
+  "2fb666d667991e5a": "Leave it empty to use the computer's own name.",
   "0b721c6a99290314": [
     "Approve this device on ",
     ["name"],
