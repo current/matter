@@ -334,7 +334,7 @@ export function useThreadComposerSource(input: {
     },
     project: null,
     attachments: {
-      pickMedia: () => composer.onPickDraftMedia("library"),
+      pickMedia: composer.onPickDraftMedia,
       pickFiles: composer.onPickDraftFiles,
       addImages: composer.onNativePasteImages,
       pasteText: composer.onNativePasteText,

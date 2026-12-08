@@ -67,7 +67,7 @@ import { useGlobalVoiceInput } from "../../../voice-input/VoiceInputProvider";
 import { useVoiceInputController } from "../../../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../../../voice-input/voiceInputPresentation";
 import { tapHaptic } from "../ui/haptics";
-import { COMPOSER_SUPPORTS_CAMERA, takeComposerPhoto } from "./composerCamera";
+import { COMPOSER_SUPPORTS_CAMERA } from "./composerCamera";
 import {
   PLUS_ACTION,
   buildModeMenuActions,
@@ -631,14 +631,13 @@ export function useComposerController(input: {
   };
   const pickPlus = (actionId: string) => {
     if (source.project?.pick(actionId)) return;
-    if (actionId === PLUS_ACTION.photos) return void addingImages(source.attachments.pickMedia());
-    if (actionId === PLUS_ACTION.files) return void source.attachments.pickFiles();
-    if (actionId === PLUS_ACTION.camera) {
-      void takeComposerPhoto().then((uri) => {
-        if (uri !== null) void addImages([uri]);
-      });
-      return;
+    if (actionId === PLUS_ACTION.photos) {
+      return void addingImages(source.attachments.pickMedia("library"));
     }
+    if (actionId === PLUS_ACTION.camera) {
+      return void addingImages(source.attachments.pickMedia("camera"));
+    }
+    if (actionId === PLUS_ACTION.files) return void source.attachments.pickFiles();
     if (actionId === PLUS_ACTION.moreModelOptions) return source.model.openOptions?.();
     if (actionId === PLUS_ACTION.compact) return thread?.compactBeforeSend?.toggleKeepFullHistory();
     pickModel(actionId);
