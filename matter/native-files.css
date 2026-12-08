@@ -235,23 +235,36 @@ html[data-matter-native]
   border-color: transparent;
   box-shadow: 0 0 0 3px var(--mla-focus);
 }
+/* It grows with its words (field-sizing), so it shows no resize grip. */
 html[data-matter-native] [data-matter-workflow-decision] textarea {
   padding-inline: 6px;
+  resize: none;
 }
 html[data-matter-native] [data-matter-workflow-decision] textarea::placeholder {
   color: var(--mla-ink-3);
 }
-/* The hint line is a footer row: its words on the cells' text edge, and Cancel at its trailing end,
-   concentric in the card's corner (14 - 6 = 8), so the keycap beside the words is never set
-   against the taller push button. The row keeps Cancel's height while it shows nothing to cancel,
-   so arming a choice doesn't move the card. */
+/* The hint line is a footer row with its words on the cells' text edge; the Enter keycap and
+   Cancel sit on the words' baseline, so the push button's taller bezel reads as a button beside
+   a key, not as a misaligned keycap. Cancel carries no key hint (Esc is a Mac push button's
+   Cancel anyway). The row keeps Cancel's height while it shows nothing to cancel, so arming a
+   choice doesn't move the card. */
 html[data-matter-native] [data-matter-workflow-decision] [aria-live] {
   min-height: 32px;
+  align-items: baseline;
+  align-content: center;
+  flex-wrap: wrap;
   margin-top: 0;
   padding: 4px 4px 4px 7px;
 }
 html[data-matter-native] [data-matter-workflow-decision] [aria-live] > [data-slot="button"] {
-  margin-inline-start: auto;
+  margin-inline-start: 4px;
+}
+html[data-matter-native]
+  [data-matter-workflow-decision]
+  [aria-live]
+  > [data-slot="button"]
+  [data-slot="kbd"] {
+  display: none;
 }
 /* An answered or closed question says so on the same text edge, at the same height. */
 html[data-matter-native] [data-matter-workflow-decision] > p {
@@ -259,17 +272,36 @@ html[data-matter-native] [data-matter-workflow-decision] > p {
   padding-inline: 7px;
   align-content: center;
 }
-/* Opening the run is a toolbar chip (native-mac.css), at the page header's size. */
+/* Opening the run and the narrow views' way back are toolbar chips (native-mac.css), at the page
+   header's size; the back chip keeps its glyph and, in a run, its words. */
 html[data-matter-native]
   [data-matter-workflow-inbox]
   header
-  [data-slot="button"][data-variant="ghost"][aria-pressed] {
+  [data-slot="button"][data-variant="ghost"][aria-pressed],
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  header
+  > [data-slot="button"][data-variant="ghost"] {
   height: 26px;
   min-height: 26px;
   gap: 5px;
   padding-inline: 8px;
   font-size: 12px;
   font-weight: 500;
+}
+/* A chip has its own fill, so it sits on the content edge rather than bleeding past it. */
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  header
+  > [data-slot="button"][data-variant="ghost"] {
+  margin-inline-start: 0;
+}
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  header
+  > [data-slot="button"][data-variant="ghost"][data-size="icon-sm"] {
+  width: 26px;
+  padding-inline: 0;
 }
 
 /* A pointer keeps the toolbar's field, the problem strip's button and the reason field at desktop
@@ -373,8 +405,8 @@ html[data-matter-native] [data-matter-feed-card="ask"] {
   border-radius: 13px;
   box-shadow: var(--mla-card-shadow);
 }
-/* Why a run paused leads with the banners' tinted glyph well, and Resume is the accent push button
-   (native-mac.css). */
+/* Why a run paused leads with the banners' tinted glyph well, every line after the title on the
+   title's edge as a toast's are, and Resume is the accent push button (native-mac.css). */
 html[data-matter-native]
   [data-matter-feed-card="failed"]
   > :first-child
@@ -383,6 +415,10 @@ html[data-matter-native]
   width: 24px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--destructive) var(--mla-tone-tint), transparent);
+}
+html[data-matter-native] [data-matter-feed-card="failed"] > :first-child > :first-child ~ *,
+html[data-matter-native] [data-matter-feed-card="failed"] > p {
+  margin-inline-start: 32px;
 }
 
 /* Under the steps (below @2xl/feed), What happened's hairline ends where the step rows' durations

@@ -1122,6 +1122,10 @@ html[data-matter-native]
   [data-matter-workflow-inbox]
   header
   [data-slot="button"][data-variant="ghost"][aria-pressed],
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  header
+  > [data-slot="button"][data-variant="ghost"],
 html[data-matter-native] .mla-pane-back {
   border: 1px solid var(--mk-line);
   border-radius: var(--mk-radius-control);
@@ -1144,6 +1148,10 @@ html[data-matter-native]
   [data-matter-workflow-inbox]
   header
   [data-slot="button"][data-variant="ghost"][aria-pressed]:is(:hover, [aria-pressed="true"]),
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  header
+  > [data-slot="button"][data-variant="ghost"]:hover,
 html[data-matter-native] .mla-pane-back:hover {
   background: var(--mk-fill-hover);
   color: var(--foreground);
@@ -1163,6 +1171,10 @@ html[data-matter-native]
   [data-matter-workflow-inbox]
   header
   [data-slot="button"][data-variant="ghost"][aria-pressed]:focus-visible,
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  header
+  > [data-slot="button"][data-variant="ghost"]:focus-visible,
 html[data-matter-native] .mla-pane-back:focus-visible {
   border-color: var(--mk-field-focus);
   outline: none;
