@@ -15,7 +15,7 @@ import {
   resolveMarkdownFontSizes,
   TERMINAL_FONT_SIZE_STEP,
 } from "../../../../../lib/appearancePreferences";
-import type { MobileFontId, MobileMonoFontId } from "../../../../../lib/fontFamilies";
+import type { MobileMonoFontId } from "../../../../../lib/fontFamilies";
 import {
   MOBILE_THEME_OPTIONS,
   type MobileThemeId,
@@ -27,10 +27,12 @@ import {
   TerminalAppearancePreview,
 } from "../../../../settings/appearance/components/AppearancePreviews";
 import { NavigationSettingSection } from "../../navigation/NavigationSettingSection";
+import { useInterfaceFontFamilies } from "../../ui/interfaceFontStore";
 import { MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MText } from "../../ui/MText";
 import { MCheckRow, MMenuRow, MSegmentedRow, MSliderRow, type MChoice } from "../kit/MSettingsRows";
+import { InterfaceFontSection } from "./InterfaceFontSection";
 import { StreamingTextSection } from "./StreamingTextSection";
 import { ThemeSwatch } from "./ThemeSwatch";
 import { useDevicePreferences } from "./useDevicePreferences";
@@ -54,6 +56,7 @@ export function AppearanceScreen() {
       <NavigationSettingSection />
       <ThemeSections />
       <TextSection />
+      <InterfaceFontSection />
       <TerminalSection />
       <CodeSection />
       <ToolCallsSection />
@@ -164,24 +167,11 @@ function TextSection() {
     isReady,
     appearance,
     setBaseFontSize,
-    fontId,
-    setFontId,
     monoFontId,
     setMonoFontId,
     mathRenderingEnabled,
     setMathRenderingEnabled,
   } = useAppearancePreferences();
-  const fonts: MChoice<MobileFontId>[] = [
-    {
-      value: "system",
-      label: gt({ context: "font choice: the device's own system font" })`System`,
-      description: "SF Pro",
-    },
-    {
-      value: "dm-sans",
-      label: gt({ context: "font choice: the DM Sans typeface name" })`DM Sans`,
-    },
-  ];
   const monoFonts: MChoice<MobileMonoFontId>[] = [
     {
       value: "system",
@@ -213,13 +203,6 @@ function TextSection() {
         disabled={!isReady}
         accessibilityLabel={gt`Text Size`}
         onCommit={setBaseFontSize}
-      />
-      <MMenuRow
-        title={gt({ context: "settings row for the app typeface" })`Font`}
-        choices={fonts}
-        selected={fontId}
-        disabled={!isReady}
-        onSelect={setFontId}
       />
       <MMenuRow
         title={gt({
@@ -347,11 +330,12 @@ function ToolCallsSection() {
 /** The sample sits on the rows' text edge; only its sample line takes the chosen font and size. */
 function TextPreview(props: { readonly fontSize: number }) {
   const sizes = resolveMarkdownFontSizes(props.fontSize);
+  const fontFamily = useInterfaceFontFamilies().regular;
   return (
     <View style={{ gap: 4, paddingHorizontal: 16, paddingVertical: 12 }}>
       <AppText
         className="text-foreground"
-        style={{ fontSize: sizes.m, lineHeight: sizes.bodyLineHeight }}
+        style={{ fontSize: sizes.m, lineHeight: sizes.bodyLineHeight, fontFamily }}
       >
         <T>The quick brown fox jumps over the lazy dog.</T>
       </AppText>

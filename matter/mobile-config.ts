@@ -1,4 +1,5 @@
 import { BRAND_ASSET_PATHS } from "../scripts/lib/brand-assets.ts";
+import { interfaceFontFiles } from "../packages/client-runtime/src/matter/interfaceFont.ts";
 import { BUILD_ENV } from "./build-env.mjs";
 
 // Fork-only mobile config: Matter branding and free Apple ID ("Personal Team") signing, applied
@@ -43,6 +44,20 @@ export function rebrandMatterMobileText(text: string): string {
   return text
     .replace(/\bT3(\s+)Connect\b/g, "Matter$1Connect")
     .replace(/\bT3(\s+)Code(?! for GitHub)/g, "Matter");
+}
+
+// The iOS app's Interface Font faces, embedded so text draws in them from the first frame.
+function withInterfaceFonts(options: unknown) {
+  const record = (options !== null && typeof options === "object" ? options : {}) as Record<
+    string,
+    unknown
+  >;
+  const ios = (record.ios !== null && typeof record.ios === "object" ? record.ios : {}) as Record<
+    string,
+    unknown
+  >;
+  const fonts = Array.isArray(ios.fonts) ? (ios.fonts as unknown[]) : [];
+  return { ...record, ios: { ...ios, fonts: [...fonts, ...interfaceFontFiles()] } };
 }
 
 function rebrandDeep<T>(value: T): T {
@@ -125,16 +140,18 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
             plugin[0],
             { ...plugin[1], enableBackgroundPlayback: true, enableBackgroundRecording: true },
           ]
-        : plugin[0] === "expo-camera"
-          ? [
-              plugin[0],
-              {
-                ...plugin[1],
-                cameraPermission:
-                  "Allow Matter to use your camera to scan pairing QR codes and take photos for your messages.",
-              },
-            ]
-          : plugin,
+        : plugin[0] === "expo-font"
+          ? [plugin[0], withInterfaceFonts(plugin[1])]
+          : plugin[0] === "expo-camera"
+            ? [
+                plugin[0],
+                {
+                  ...plugin[1],
+                  cameraPermission:
+                    "Allow Matter to use your camera to scan pairing QR codes and take photos for your messages.",
+                },
+              ]
+            : plugin,
   );
   // Voice Mode's Live Activity extension. First in the list, its Xcode mod runs after every other
   // (expo-widgets' embed phase included). A Personal Team skips the extension unless asked: each

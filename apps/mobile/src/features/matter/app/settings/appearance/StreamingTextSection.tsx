@@ -24,6 +24,7 @@ import {
   matterStreamPreviewArrivals,
   PREVIEW_TURN_END_DELAY_MS,
 } from "../../../streaming/matterStreamPreview";
+import { useInterfaceFontFamilies } from "../../ui/interfaceFontStore";
 import { MSection } from "../../ui/MList";
 import { MSymbol } from "../../ui/MSymbol";
 import { MatterColors } from "../../ui/tokens";
@@ -58,7 +59,8 @@ const STREAM_ANIMATION_COPY: Readonly<
 };
 
 function usePreviewTextStyle(): NativeMarkdownTextStyle {
-  const { appearance, fontFamilies, monoFontFamily } = useAppearancePreferences();
+  const { appearance, monoFontFamily } = useAppearancePreferences();
+  const fontFamilies = useInterfaceFontFamilies();
   const theme = useUniwindTheme();
   const typography = resolveNativeMarkdownTypography(appearance.baseFontSize);
   return {
