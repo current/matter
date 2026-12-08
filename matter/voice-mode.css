@@ -1,37 +1,3 @@
-/* Voice Mode's strip and card: the strip eases in once; state words swap at once, since a fading
-   label reads as the wrong state. Only thinking's dots loop, and only while it thinks; reduced
-   motion keeps everything still. */
-@keyframes matter-voice-strip-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes matter-voice-thinking {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  40% {
-    opacity: 1;
-  }
-}
-
-[data-voice-mode-bar] {
-  animation: matter-voice-strip-in 180ms ease-out both;
-}
-
-[data-voice-thinking-dot] {
-  animation: matter-voice-thinking 1.2s ease-in-out infinite both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-voice-mode-bar],
-  [data-voice-thinking-dot] {
-    animation: none;
-  }
-}
-
 /* The composer stack holds Voice Mode's orb room above the composer. Only its parts take the
    pointer, so chat text that shows through the room's empty space can still be selected. */
 [data-chat-composer-stack] {
