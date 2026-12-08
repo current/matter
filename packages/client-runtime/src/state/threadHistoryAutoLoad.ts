@@ -31,6 +31,7 @@ export interface ThreadHistoryAutoLoadViewport {
 export interface ThreadHistoryScrollSample {
   readonly offset: number;
   readonly contentSize: number;
+  readonly viewportSize: number;
   readonly timestampMs: number;
   /** Smoothed velocity in px/s along the scroll axis (negative = up, positive = down). */
   readonly velocityPxPerSec: number;
@@ -169,6 +170,7 @@ function makeStillSample(viewport: ThreadHistoryAutoLoadViewport): ThreadHistory
   return {
     offset: clampScrollOffset(viewport),
     contentSize: viewport.contentSize,
+    viewportSize: viewport.viewportSize,
     timestampMs: viewport.timestampMs,
     velocityPxPerSec: 0,
   };
@@ -193,6 +195,15 @@ function advanceScrollSample(
   if (contentResized && Math.abs(deltaOffset - deltaContent) <= PREPEND_ANCHOR_TOLERANCE_PX) {
     return { sample: makeStillSample(viewport), direction: null };
   }
+  // An end-anchored list keeps its distance from the end while its viewport resizes (a drawer or
+  // panel sliding), so the offset moves by the resize; that is not the reader scrolling.
+  const deltaViewport = viewport.viewportSize - previous.viewportSize;
+  if (
+    Math.abs(deltaViewport) > CONTENT_RESIZE_EPSILON_PX &&
+    Math.abs(deltaOffset + deltaViewport) <= PREPEND_ANCHOR_TOLERANCE_PX
+  ) {
+    return { sample: makeStillSample(viewport), direction: null };
+  }
   const direction: ThreadHistoryAutoLoadDirection | null =
     deltaOffset < -SCROLL_DELTA_EPSILON_PX
       ? "up"
@@ -213,6 +224,7 @@ function advanceScrollSample(
     sample: {
       offset: clampedOffset,
       contentSize: viewport.contentSize,
+      viewportSize: viewport.viewportSize,
       timestampMs: viewport.timestampMs,
       velocityPxPerSec,
     },
