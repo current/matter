@@ -2875,7 +2875,10 @@
     [
       "count",
       "plural",
-      { "one": "Designleitfaden gelesen", "other": ["Designleitfaden ", 0, " Mal gelesen"] }
+      {
+        "one": "Designleitfaden gelesen",
+        "other": ["Designleitfaden ", 0, " Mal gelesen"]
+      }
     ]
   ],
   "78ca470c5cdea675": [
@@ -2893,7 +2896,10 @@
     [
       "count",
       "plural",
-      { "one": "Designflächen aufgelistet", "other": ["Designflächen ", 0, " Mal aufgelistet"] }
+      {
+        "one": "Designflächen aufgelistet",
+        "other": ["Designflächen ", 0, " Mal aufgelistet"]
+      }
     ]
   ],
   "5f022017a36c4e49": [
@@ -2911,7 +2917,10 @@
     [
       "count",
       "plural",
-      { "one": "Designfläche erstellt", "other": ["Es wurden ", 0, " Designflächen erstellt"] }
+      {
+        "one": "Designfläche erstellt",
+        "other": ["Es wurden ", 0, " Designflächen erstellt"]
+      }
     ]
   ],
   "511b6a72a07e42d6": [
@@ -2929,7 +2938,10 @@
     [
       "count",
       "plural",
-      { "one": "Designfläche geöffnet", "other": ["Es wurden ", 0, " Designflächen geöffnet"] }
+      {
+        "one": "Designfläche geöffnet",
+        "other": ["Es wurden ", 0, " Designflächen geöffnet"]
+      }
     ]
   ],
   "a804b7dd849468fe": [
@@ -2947,7 +2959,10 @@
     [
       "count",
       "plural",
-      { "one": "Designfläche gelesen", "other": ["Es wurden ", 0, " Designflächen gelesen"] }
+      {
+        "one": "Designfläche gelesen",
+        "other": ["Es wurden ", 0, " Designflächen gelesen"]
+      }
     ]
   ],
   "8d12a7f63fe5491c": [
@@ -2965,7 +2980,10 @@
     [
       "count",
       "plural",
-      { "one": "Ordner erstellt", "other": ["Es wurden ", 0, " Ordner erstellt"] }
+      {
+        "one": "Ordner erstellt",
+        "other": ["Es wurden ", 0, " Ordner erstellt"]
+      }
     ]
   ],
   "d7ffdc22279d4518": [
@@ -3004,7 +3022,10 @@
     [
       "count",
       "plural",
-      { "one": "Designfläche dupliziert", "other": ["Es wurden ", 0, " Designflächen dupliziert"] }
+      {
+        "one": "Designfläche dupliziert",
+        "other": ["Es wurden ", 0, " Designflächen dupliziert"]
+      }
     ]
   ],
   "4c4e0127670994e7": [
@@ -3022,7 +3043,10 @@
     [
       "count",
       "plural",
-      { "one": "Seiten aktualisiert", "other": ["Seiten ", 0, " Mal aktualisiert"] }
+      {
+        "one": "Seiten aktualisiert",
+        "other": ["Seiten ", 0, " Mal aktualisiert"]
+      }
     ]
   ],
   "340751d377342f09": [
@@ -3040,7 +3064,10 @@
     [
       "count",
       "plural",
-      { "one": "Rahmen hinzugefügt", "other": ["Es wurden ", 0, " Rahmen hinzugefügt"] }
+      {
+        "one": "Rahmen hinzugefügt",
+        "other": ["Es wurden ", 0, " Rahmen hinzugefügt"]
+      }
     ]
   ],
   "f009452c86c7f98d": [
@@ -3055,7 +3082,14 @@
     ]
   ],
   "f03e3f691421fe19": [
-    ["count", "plural", { "one": "Ebenen gelesen", "other": ["Ebenen ", 0, " Mal gelesen"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Ebenen gelesen",
+        "other": ["Ebenen ", 0, " Mal gelesen"]
+      }
+    ]
   ],
   "b75286c98099750d": [
     [
@@ -3069,7 +3103,14 @@
     ]
   ],
   "9adbb9fe56cea5dc": [
-    ["count", "plural", { "one": "Ebenen gefunden", "other": ["Ebenen ", 0, " Mal durchsucht"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Ebenen gefunden",
+        "other": ["Ebenen ", 0, " Mal durchsucht"]
+      }
+    ]
   ],
   "fc1a50f1036a5d94": [
     [
@@ -3086,7 +3127,10 @@
     [
       "count",
       "plural",
-      { "one": "Rahmencode gelesen", "other": ["Rahmencode ", 0, " Mal gelesen"] }
+      {
+        "one": "Rahmencode gelesen",
+        "other": ["Rahmencode ", 0, " Mal gelesen"]
+      }
     ]
   ],
   "3b3f2e57e2ff631d": [
@@ -3101,7 +3145,14 @@
     ]
   ],
   "c4f05901dfaed585": [
-    ["count", "plural", { "one": "Stile gelesen", "other": ["Stile ", 0, " Mal gelesen"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Stile gelesen",
+        "other": ["Stile ", 0, " Mal gelesen"]
+      }
+    ]
   ],
   "a57e556050e64b0d": [
     [
@@ -3115,7 +3166,14 @@
     ]
   ],
   "539e84a4afe67123": [
-    ["count", "plural", { "one": "Auswahl gelesen", "other": ["Auswahl ", 0, " Mal gelesen"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Auswahl gelesen",
+        "other": ["Auswahl ", 0, " Mal gelesen"]
+      }
+    ]
   ],
   "c3220401d853663e": [
     [
@@ -3129,7 +3187,14 @@
     ]
   ],
   "874c355058fcae7c": [
-    ["count", "plural", { "one": "Ebenen bearbeitet", "other": ["Ebenen ", 0, " Mal bearbeitet"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Ebenen bearbeitet",
+        "other": ["Ebenen ", 0, " Mal bearbeitet"]
+      }
+    ]
   ],
   "e5aca9f09f466d12": [
     [
@@ -3146,7 +3211,10 @@
     [
       "count",
       "plural",
-      { "one": "Layout aktualisiert", "other": ["Layout ", 0, " Mal aktualisiert"] }
+      {
+        "one": "Layout aktualisiert",
+        "other": ["Layout ", 0, " Mal aktualisiert"]
+      }
     ]
   ],
   "f0699e56ad4a64eb": [
@@ -3164,7 +3232,10 @@
     [
       "count",
       "plural",
-      { "one": "Schrift hinzugefügt", "other": ["Es wurden ", 0, " Schriften hinzugefügt"] }
+      {
+        "one": "Schrift hinzugefügt",
+        "other": ["Es wurden ", 0, " Schriften hinzugefügt"]
+      }
     ]
   ],
   "7416ee429bf388cd": [
@@ -3182,7 +3253,10 @@
     [
       "count",
       "plural",
-      { "one": "Asset importiert", "other": ["Es wurden ", 0, " Assets importiert"] }
+      {
+        "one": "Asset importiert",
+        "other": ["Es wurden ", 0, " Assets importiert"]
+      }
     ]
   ],
   "eb6fa808fea012a2": [
@@ -3197,7 +3271,14 @@
     ]
   ],
   "7a84f90706058b21": [
-    ["count", "plural", { "one": "Symbole gefunden", "other": ["Symbole ", 0, " Mal gefunden"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Symbole gefunden",
+        "other": ["Symbole ", 0, " Mal gefunden"]
+      }
+    ]
   ],
   "8f560d8134ecdc7f": [
     [
@@ -3214,7 +3295,10 @@
     [
       "count",
       "plural",
-      { "one": "Kommentare gelesen", "other": ["Kommentare ", 0, " Mal gelesen"] }
+      {
+        "one": "Kommentare gelesen",
+        "other": ["Kommentare ", 0, " Mal gelesen"]
+      }
     ]
   ],
   "a9dd49bb7061a79d": [
@@ -3232,7 +3316,10 @@
     [
       "count",
       "plural",
-      { "one": "Kommentar beantwortet", "other": ["Es wurden ", 0, " Kommentare beantwortet"] }
+      {
+        "one": "Kommentar beantwortet",
+        "other": ["Es wurden ", 0, " Kommentare beantwortet"]
+      }
     ]
   ],
   "1787ec06faeff4d6": [
@@ -3250,7 +3337,10 @@
     [
       "count",
       "plural",
-      { "one": "Screenshot erstellt", "other": ["Es wurden ", 0, " Screenshots erstellt"] }
+      {
+        "one": "Screenshot erstellt",
+        "other": ["Es wurden ", 0, " Screenshots erstellt"]
+      }
     ]
   ],
   "180302de76128ce4": [
@@ -6560,9 +6650,22 @@
   "a2c33f93d84367d1": [
     "Erstellen Sie einen Schlüssel unter",
     " ",
-    { "t": "a", "i": 1, "c": ["console.agentmail.to", { "t": "ExternalLinkIcon", "i": 2 }] },
+    {
+      "t": "a",
+      "i": 1,
+      "c": [
+        "console.agentmail.to",
+        {
+          "t": "ExternalLinkIcon",
+          "i": 2
+        }
+      ]
+    },
     ". Der kostenlose Tarif umfasst ",
-    { "i": 3, "v": "v" },
+    {
+      "i": 3,
+      "v": "v"
+    },
     " Postfächer und 100 E-Mails pro Tag."
   ],
   "53037346cd87af89": "Postfächer",
@@ -6656,7 +6759,13 @@
   "3c6028ee63793f7e": "Erneut in einen lokalen Worktree übernehmen",
   "ee903fa58aa8fe79": "In einen lokalen Worktree übernehmen",
   "920c5e84aca64d97": "Nicht geprüft",
-  "137b5f44c8e48e0f": ["Bereit · ", { "i": 1, "v": "v" }],
+  "137b5f44c8e48e0f": [
+    "Bereit · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "a697d09d9d25dd04": "Bereit",
   "861cbd07668127be": "Abgemeldet",
   "2de2c5b9ce950374": "Claude CLI nicht gefunden",
@@ -6743,7 +6852,13 @@
   "ba654f1f6a637e4d": "Öffentliche URL",
   "d2629e226354ebdf": "Lassen Sie das Feld leer, um Tailscale Funnel zu verwenden. Es bleibt nur während eines Anrufs geöffnet.",
   "b01fddc72c838bed": "Tailscale Funnel",
-  "4f80ee1f8b4bfc76": ["Öffnen unter ", { "i": 1, "v": "v" }],
+  "4f80ee1f8b4bfc76": [
+    "Öffnen unter ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "53b80c4203368803": "Aus. Matter öffnet den Zugang für einen Anruf und schließt ihn danach wieder.",
   "c6ddf008dad2ddc6": "Ihre Nummern",
   "60d295edaf53b468": "Bestätigte Nummern können als Anrufer-ID angezeigt werden. Wenn Sie einen Anruf übernehmen, klingelt die hier ausgewählte Nummer.",
@@ -6756,7 +6871,10 @@
   "e74139c17fab1fa1": "Bestätigen",
   "e703f99aeb51e6e3": [
     "Der Anbieter ruft diese Nummer an. Geben Sie nach der Aufforderung ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " ein und wählen Sie dann „Bestätigen“."
   ],
   "4b4cc60fd331faa9": "Geben Sie den Code ein, den der Anbieter an diese Nummer gesendet hat.",
@@ -7394,6 +7512,7 @@
   "6443f220f6574402": ["Vorschau von ", ["path"]],
   "32fc3d65c651252d": "Aktion bestätigen",
   "ba27d9c3929e12cb": "Diese Aktion erfordert deine Bestätigung.",
+  "423bf0fb5c489b8d": "Confirm",
   "4e1e3ca19a39d805": ["Neues Gerät bei ", ["environmentLabel"], " angemeldet"],
   "2e884d1919abbaa9": [
     ["device"],
@@ -9899,6 +10018,8 @@
   "d9a18bb98dbd779e": "Add-on-Einstellungen",
   "39cf2422ad0be923": "Matter Bots ist ausgeschaltet",
   "e78ee5c16aedcf94": "Schalte das Add-on Matter Bots in den Einstellungen ein, um deine Bots hier zu öffnen.",
+  "860e94135cd9a926": "Fleet health",
+  "9b8bef64b4b9610a": "Crew",
   "7c47f9ef2c0b4eba": "Aktivieren Sie in den Einstellungen das Add-on Matter Bots, um diesen Raum zu öffnen.",
   "9b9afa274b56257d": "Claude Cloud ist deaktiviert",
   "9ab1072aea00d0dd": "Aktivieren Sie das Add-on Claude Cloud in den Einstellungen, um hier Cloud-Sitzungen zu öffnen.",
@@ -10890,7 +11011,14 @@
   "db1ca9300ec96340": ["Modus ", ["label"], " verlassen"],
   "433f286da5f9baa8": "Zielmodus",
   "a10b30890e450f41": "Modus",
-  "2d399b57adb61182": [{ "t": "kbd", "i": 1, "c": "⇧Tab" }, " wechselt zwischen den Modi"],
+  "2d399b57adb61182": [
+    {
+      "t": "kbd",
+      "i": 1,
+      "c": "⇧Tab"
+    },
+    " wechselt zwischen den Modi"
+  ],
   "9d05421baf6e6d4b": "Lokal",
   "d8bdfd45e48aa53a": "Dateien erwähnen",
   "46d31b9560639bff": "Sprachaktionen",
@@ -11005,7 +11133,13 @@
   "e9cc11706d0f04d4": "Weitere Thread-Aktionen",
   "3ff07614758659b6": "Weitere Thread-Aktionen",
   "7321239f9f7b70e3": "Änderungen anzeigen",
-  "e6485aea7994eee9": ["Pull Request #", { "i": 1, "v": "v" }],
+  "e6485aea7994eee9": [
+    "Pull Request #",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "462f3d893b0b924b": "Verknüpfte Issues",
   "0e1bff5440c63cf3": "Frühere Agenten",
   "d19570d0b256a5fb": "Abstammung",
@@ -11033,13 +11167,23 @@
   "59c369007dd04b83": [["needs"], " warten auf Sie · ", ["running"], " laufen"],
   "96a66399cf83ca22": [["count"], " warten auf Sie"],
   "413cf42eeb810444": [
-    ["count", "plural", { "one": [["count"], " Server"], "other": [["count"], " Server"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Server"],
+        "other": [["count"], " Server"]
+      }
+    ]
   ],
   "344ccd2b2a7604a9": [
     [
       "count",
       "plural",
-      { "one": [["count"], " automation"], "other": [["count"], " automations"] }
+      {
+        "one": [["count"], " automation"],
+        "other": [["count"], " automations"]
+      }
     ],
     " laufen"
   ],
@@ -11060,13 +11204,26 @@
   "a3db5fd6c4b955ec": "Zurück",
   "f141f9037150876c": [
     "Agentenverlauf · ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " warten auf Sie ·",
     " ",
-    { "i": 2, "v": "v" },
+    {
+      "i": 2,
+      "v": "v"
+    },
     " laufen"
   ],
-  "46d6c130b648f5cb": ["Agentenverlauf · ", { "i": 1, "v": "v" }, " laufen"],
+  "46d6c130b648f5cb": [
+    "Agentenverlauf · ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " laufen"
+  ],
   "1e67b29b487e762f": "Abstammung",
   "58ac05b9fbce58ce": "Wird gestoppt...",
   "e4e261b848b26782": "Alle stoppen",
@@ -11505,7 +11662,15 @@
   "aae1e87a3919b642": "Möglicherweise ist der Speicher knapp. „Stopp erzwingen“ beendet seine Prozesse.",
   "e9d48e7c2bae2f68": "Stopp wird erzwungen...",
   "b9a547b1936fb658": "Stopp erzwingen",
-  "bcb560517b9e82f5": ["Seit", " ", { "i": 1, "v": "v" }, " keine Aktivität"],
+  "bcb560517b9e82f5": [
+    "Seit",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " keine Aktivität"
+  ],
   "942556fe0dd9861b": "Möglicherweise läuft noch ein Werkzeugaufruf oder der Agent ist hängen geblieben.",
   "e067efa06cc44adf": "Stoppen",
   "3ec95125ff90f5aa": [
@@ -12966,7 +13131,10 @@
   "bb31bc969c347f04": "Matter veröffentlicht das Ergebnis in diesem Chat, sobald der Lauf endet.",
   "2b49616fb4fda09e": [
     "Matter veröffentlicht das Ergebnis in ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ", sobald der Lauf endet."
   ],
   "32123a037f15a892": "Navigationspfad für Claude Cloud",
@@ -13040,7 +13208,13 @@
   "fb4516dffeebe159": "Fertig",
   "a4461ecfdea68985": "In deinem Konto sind noch keine anderen Umgebungen veröffentlicht. Veröffentliche eine von einem anderen Gerät, dann erscheint sie hier.",
   "459194ac9704c6f9": ["Gestartet von ", ["title"]],
-  "4119197adcec98ce": ["Gestartet von ", { "i": 1, "v": "v" }],
+  "4119197adcec98ce": [
+    "Gestartet von ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "1a8f76b3aee18b3c": "Aktuelle Installation wird geprüft",
   "eff1b91c43c2b398": "Warte auf das Installationsprogramm",
   "5e9af86ca862bfd6": "Relay-Client wird heruntergeladen",
@@ -14053,7 +14227,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " weiterer Rahmen"], "other": [["count"], " weitere Rahmen"] }
+      {
+        "one": [["count"], " weiterer Rahmen"],
+        "other": [["count"], " weitere Rahmen"]
+      }
     ]
   ],
   "41b924ec70b70db7": "Ordner",
@@ -14148,7 +14325,10 @@
     [
       "count",
       "plural",
-      { "one": ["", ["count"], " Rahmen erstellt"], "other": ["", ["count"], " Rahmen erstellt"] }
+      {
+        "one": ["", ["count"], " Rahmen erstellt"],
+        "other": ["", ["count"], " Rahmen erstellt"]
+      }
     ]
   ],
   "3ee34bf595fa92b8": [
@@ -14204,7 +14384,11 @@
   "5626c7217de4391e": [
     "Matter Design ist deaktiviert. Aktivieren Sie es unter",
     " ",
-    { "t": "Link", "i": 1, "c": "Settings → Add-ons" },
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Settings → Add-ons"
+    },
     "."
   ],
   "abb4988f12692056": "Doppelklicken Sie auf eine Seite, um sie umzubenennen",
@@ -23208,7 +23392,18 @@
   "b72e8f72cbb9e9b3": "Starten",
   "ff17e21638a9bc30": "Kein Agent bereit",
   "212fbcaa8bbb51d6": "Agent und Modell",
-  "9c1193ca623c46f8": ["Erfasst von", " ", { "t": "span", "i": 1, "c": { "i": 2, "v": "v" } }],
+  "9c1193ca623c46f8": [
+    "Erfasst von",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
   "f3cc37839360b474": "Zu erledigen",
   "a5698640005f0bcd": "In Arbeit",
   "5133aeee8609f84e": "In Prüfung",
@@ -24011,6 +24206,19 @@
   "f7f02cd3334eb159": "Verbindung wird wiederhergestellt… Diese Anrufe sind möglicherweise nicht aktuell.",
   "f7e8bedaeb1a3eda": "Die Aufzeichnung konnte nicht geladen werden.",
   "1643bd2d3b91c0cf": "Aufzeichnung wird geladen…",
+  "fabf341453338782": "Keyboard",
+  "31f70f4dd249d6b2": "Return",
+  "915ca9d64f34d3f9": "You’re in control",
+  "ee55c0c6c70e585f": "Watching · Another device is in control",
+  "0ea63d710494c5a0": [["name"], " is in control"],
+  "765b62f825da48b8": ["Sign in needed on ", ["site"]],
+  "43411429dcf45859": "Take control",
+  "cc54412fd1a7d942": "Give back",
+  "6f9f4fd7ce2dba4e": "Computer disconnected",
+  "4df657378c7749b3": [["name"], "’s computer"],
+  "4cf4c0b0a4709ee0": "Route traffic through",
+  "74f17ae01b3c5212": "Unavailable machine",
+  "ffac4fe85d39ad16": "Bot host",
   "a4620bf76d66be52": "Erlauben",
   "f8962773eb6a6afc": "Fragen",
   "193360ac7f32e1f2": [["server"], " konnte nicht verbunden werden"],
@@ -24264,6 +24472,65 @@
   "d9829ff416cd9e16": "Nachricht konnte nicht gesendet werden",
   "3a948789a06c83c7": ["Woran soll ", ["name"], " arbeiten?"],
   "925fe36973cd0a70": "Sende eine erste Nachricht, um den Chat dieses Bots zu starten.",
+  "daa2efc84a6e5742": [
+    "Raise the daily cap for ",
+    ["name"],
+    " from ",
+    ["cap"],
+    " to ",
+    ["next"],
+    " turns?"
+  ],
+  "231159d298a37267": "Could not update cap",
+  "aa2f2488fa2af339": "Host status",
+  "a1098e338381bdfc": "Health unavailable",
+  "a3df64dd94b41f48": "Showing last known values",
+  "0436a7e2275a2a5b": "No bots on this host",
+  "c1fe374c641d6b6d": "No runs yet",
+  "83c0638f75314775": "Failures in 24 hours",
+  "ea4152cc16800133": "Turns today (UTC)",
+  "cedb1e8aaeb600f5": [["count"], " · No cap"],
+  "5340c840ebd3c271": [["count"], " of ", ["cap"]],
+  "30009cfa84048888": "Waiting for usage reset",
+  "30947a1cc878bdb6": "No changes suggested",
+  "716fadb2630dad2b": "Review the daily turn cap",
+  "c3c6e99d979a1d9b": "Review paused routine",
+  "9eb915b12cd0a5cd": [["name"], " · ", ["routine"]],
+  "2cb31008a851111b": [
+    ["name"],
+    " reached its daily cap. Raise it from ",
+    ["cap"],
+    " to ",
+    ["next"],
+    " turns."
+  ],
+  "80eea8bf570080ab": "Review",
+  "eae67ee55f02ba4a": "Rolled back",
+  "5a3ab8c89d8611e4": "Disconnect iMessage?",
+  "27ae7dd43f674415": "This bot will stop receiving and sending iMessages. To reconnect, choose a Mac and enter the allowed handles again.",
+  "c692c133fd042255": "Disconnect",
+  "ba3603265e0f5920": "Checking Mac permissions…",
+  "a3f1cc14d6e2d568": "Matter needs Full Disk Access to read new messages and Automation to send them.",
+  "f0af6f08467eda6a": "Two permissions need attention on the bridge Mac.",
+  "6f95848fcb51a37e": "Full Disk Access needs attention on the bridge Mac.",
+  "2a4318eb0953d9d2": "Automation needs attention on the bridge Mac.",
+  "510c855a830062e4": "Full Disk Access and Automation are available.",
+  "7e7bfba8e3f95704": "iMessage",
+  "9c4a4ce6ae9917df": "Bridge Mac",
+  "e80ef166ec3888ae": "Messages on Mac",
+  "2a95c1182e50908e": "Send and receive iMessages with people you choose.",
+  "0c26059ad826d2b5": "Edit…",
+  "89b1d01031febba8": "Connect…",
+  "d997ca16a3bb89b4": "Use the Mac signed in to Messages.",
+  "9f1e96f87e5e0b55": "Connect a Mac to Matter to use Messages.",
+  "8b673caa979158e8": "Choose Mac",
+  "e07d4886c2113e1e": "Allowed handles",
+  "6c5444f4f9b5551c": "Mac permissions",
+  "1be977d054ff5272": "Check access",
+  "b522a0d616a92158": "Open Full Disk Access",
+  "65a8dc17055e95dd": "Open Automation",
+  "98b53e454bf9a555": "Enter one phone number with country code or email address per line. For group chats, include everyone.",
+  "a7dd70fe90d0a011": "Disconnect…",
   "64262a7caa0a1e76": "Kern",
   "e53f04e0866e0e29": "Themen",
   "7004330220e2e132": "Anleitungen",
@@ -24284,10 +24551,12 @@
   "96bc365df6a3a917": "Meine behalten",
   "7835e3f247962dd6": "Noch keine Gedächtnisdateien.",
   "9ca3ae5218182431": "Chat",
+  "f3b08868a3014980": "Computer",
   "53b7655feb5390d2": "Gedächtnis",
   "6883be912bac8bc0": "E-Mail",
   "248734b50a1192a8": "Routinen",
   "2865342daa34d2cd": "Anrufe",
+  "84f5ec09d714b58a": "Health",
   "45fb9f0a483c4a53": "Einstellungen",
   "3b3753c201c9b48a": "Inaktiv",
   "46cdfebc92dbf456": "Arbeitet",
@@ -24300,6 +24569,15 @@
   "6b8553b7520aff74": "Bot-Ansicht",
   "3a98576396e663b5": "Dieser Bot ist nicht verfügbar",
   "e2829914fb1031f8": "Der Chat dieses Bots ist nicht mehr da.",
+  "ec754adc683da114": "Forget this message in bot memory? The original stays in its chat.",
+  "af18405b08758a90": ["Remove this line from ", ["file"], "?"],
+  "739d6b3944a65455": "Could not forget entry",
+  "c455d69d00c1b67f": ["Found ", ["count"], " entries"],
+  "974246bb0ad2a890": "No matching entries",
+  "272bc7278b9c8126": "Search files and chats",
+  "7396d44bd1e6a2d7": "Clear search",
+  "f3ed61bf6a7422c0": "Chat message",
+  "e4433af732291e0d": ["Forget “", ["passage"], "”"],
   "a88dab75a8620d0e": "Raum konnte nicht gestoppt werden",
   "ed28bca2850738a9": "Fortsetzen fehlgeschlagen",
   "2cb8dac3fa962595": "Raum",
@@ -24349,7 +24627,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " neue Nachricht"], "other": [["count"], " neue Nachrichten"] }
+      {
+        "one": [["count"], " neue Nachricht"],
+        "other": [["count"], " neue Nachrichten"]
+      }
     ]
   ],
   "f1eba9127be9a81a": [
@@ -24548,8 +24829,20 @@
   "ec0aeccc920e4032": "Wenn sich eine Seite ändert",
   "478feb4eef642c97": "Bei einem Ereignis",
   "f24aeed70bdc96b3": "Bei der ersten Prüfung wird der aktuelle Seiteninhalt gespeichert. Weitere Prüfungen starten die Routine nur bei Änderungen und fügen beide Versionen in den Prompt ein.",
-  "2d656102f51076b2": ["Geprüft ", { "t": "Relative", "i": 1 }],
-  "bec2ae966a6d3569": ["geändert ", { "t": "Relative", "i": 1 }],
+  "2d656102f51076b2": [
+    "Geprüft ",
+    {
+      "t": "Relative",
+      "i": 1
+    }
+  ],
+  "bec2ae966a6d3569": [
+    "geändert ",
+    {
+      "t": "Relative",
+      "i": 1
+    }
+  ],
   "a42c3f8ae084f3f5": "Vergleichen",
   "5548e597c647ebea": "Seitentext",
   "4329f3b685a95d2d": "CSS-Selektor",
@@ -24740,7 +25033,14 @@
   "429183d24e43185d": "Hauptkomponente",
   "b241110fc83eef81": "Komponentenname",
   "9940540de1cee305": [
-    ["count", "plural", { "one": [["count"], " Instanz"], "other": [["count"], " Instanzen"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Instanz"],
+        "other": [["count"], " Instanzen"]
+      }
+    ]
   ],
   "df6a2d63c7b2bcb5": "Varianteneigenschaften",
   "20798502cee35bd9": "Varianteneigenschaft hinzufügen",
@@ -24758,7 +25058,14 @@
   ],
   "57be1c1038cda3dd": "Noch keine Komponenten. Wählen Sie eine Ebene und dann „Komponente erstellen“.",
   "b1cc6cc12d36aa13": [
-    ["count", "plural", { "one": [["count"], " Variante"], "other": [["count"], " Varianten"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Variante"],
+        "other": [["count"], " Varianten"]
+      }
+    ]
   ],
   "17cfaac40cef8129": "Ein Rahmen kann keine Komponente sein. Wählen Sie eine Ebene darin aus.",
   "70ecc5b14773a49e": "Diese Ebene ist bereits eine Komponente.",
@@ -24768,7 +25075,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " Komponente erstellt"], "other": [["count"], " Komponenten erstellt"] }
+      {
+        "one": [["count"], " Komponente erstellt"],
+        "other": [["count"], " Komponenten erstellt"]
+      }
     ]
   ],
   "bae618ea88790a78": "Komponente konnte nicht gespeichert werden",
@@ -25392,7 +25702,14 @@
   "a4a30fd3caf090ac": "Über Füllung",
   "446d3f99a37ee21d": "Unter Füllung",
   "74d336b2bcfc4c29": [
-    ["count", "plural", { "one": [["count"], " Token"], "other": [["count"], " Token"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Token"],
+        "other": [["count"], " Token"]
+      }
+    ]
   ],
   "0a4fe51fea63153d": "Token-Bibliothek verknüpfen",
   "560ae218b64564f0": "Keine andere Designfläche hat verknüpfbare Token",
@@ -25593,7 +25910,6 @@
   "8a630a7b74af33d2": "Sprachmodus",
   "16f310be3fd621f5": "Aktive Subagenten anzeigen",
   "4cc5324cb7ba4466": [["count"], " neu"],
-  "9b8bef64b4b9610a": "Crew",
   "70130c3d39a795b0": "Als gelesen markieren",
   "59cb6a1c8df0abff": ["Aktionen für ", ["project"]],
   "a70aeee08e56542e": "Zeigt aktive Subagenten unter ihrem Thread an. Sobald ein Subagent fertig ist, verschwindet er aus der Liste.",

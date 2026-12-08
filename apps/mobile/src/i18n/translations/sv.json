@@ -2850,7 +2850,10 @@
     [
       "count",
       "plural",
-      { "one": "Läste designguiden", "other": ["Läste designguiden ", 0, " gånger"] }
+      {
+        "one": "Läste designguiden",
+        "other": ["Läste designguiden ", 0, " gånger"]
+      }
     ]
   ],
   "78ca470c5cdea675": [
@@ -2868,7 +2871,10 @@
     [
       "count",
       "plural",
-      { "one": "Listade designytor", "other": ["Listade designytor ", 0, " gånger"] }
+      {
+        "one": "Listade designytor",
+        "other": ["Listade designytor ", 0, " gånger"]
+      }
     ]
   ],
   "5f022017a36c4e49": [
@@ -2883,7 +2889,14 @@
     ]
   ],
   "f091758caebc7c68": [
-    ["count", "plural", { "one": "Skapade en designyta", "other": ["Skapade ", 0, " designytor"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Skapade en designyta",
+        "other": ["Skapade ", 0, " designytor"]
+      }
+    ]
   ],
   "511b6a72a07e42d6": [
     [
@@ -2897,7 +2910,14 @@
     ]
   ],
   "e6776ffb7ffe5c78": [
-    ["count", "plural", { "one": "Öppnade en designyta", "other": ["Öppnade ", 0, " designytor"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Öppnade en designyta",
+        "other": ["Öppnade ", 0, " designytor"]
+      }
+    ]
   ],
   "a804b7dd849468fe": [
     [
@@ -2911,7 +2931,14 @@
     ]
   ],
   "f52302f084c4fe06": [
-    ["count", "plural", { "one": "Läste en designyta", "other": ["Läste ", 0, " designytor"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Läste en designyta",
+        "other": ["Läste ", 0, " designytor"]
+      }
+    ]
   ],
   "8d12a7f63fe5491c": [
     [
@@ -2925,7 +2952,14 @@
     ]
   ],
   "01a38c494f92be41": [
-    ["count", "plural", { "one": "Skapade en mapp", "other": ["Skapade ", 0, " mappar"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Skapade en mapp",
+        "other": ["Skapade ", 0, " mappar"]
+      }
+    ]
   ],
   "d7ffdc22279d4518": [
     [
@@ -2942,7 +2976,10 @@
     [
       "count",
       "plural",
-      { "one": "Uppdaterade en designyta", "other": ["Uppdaterade ", 0, " designytor"] }
+      {
+        "one": "Uppdaterade en designyta",
+        "other": ["Uppdaterade ", 0, " designytor"]
+      }
     ]
   ],
   "13bd54ede82b798a": [
@@ -2960,7 +2997,10 @@
     [
       "count",
       "plural",
-      { "one": "Duplicerade en designyta", "other": ["Duplicerade ", 0, " designytor"] }
+      {
+        "one": "Duplicerade en designyta",
+        "other": ["Duplicerade ", 0, " designytor"]
+      }
     ]
   ],
   "4c4e0127670994e7": [
@@ -2978,7 +3018,10 @@
     [
       "count",
       "plural",
-      { "one": "Uppdaterade sidor", "other": ["Uppdaterade sidor ", 0, " gånger"] }
+      {
+        "one": "Uppdaterade sidor",
+        "other": ["Uppdaterade sidor ", 0, " gånger"]
+      }
     ]
   ],
   "340751d377342f09": [
@@ -2993,17 +3036,35 @@
     ]
   ],
   "6fadc44159e28024": [
-    ["count", "plural", { "one": "Lade till en ram", "other": ["Lade till ", 0, " ramar"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Lade till en ram",
+        "other": ["Lade till ", 0, " ramar"]
+      }
+    ]
   ],
   "f009452c86c7f98d": [
     [
       "status",
       "select",
-      { "failed": "Kunde inte läsa lagren", "inProgress": "Läser lager", "other": "Läste lager" }
+      {
+        "failed": "Kunde inte läsa lagren",
+        "inProgress": "Läser lager",
+        "other": "Läste lager"
+      }
     ]
   ],
   "f03e3f691421fe19": [
-    ["count", "plural", { "one": "Läste lager", "other": ["Läste lager ", 0, " gånger"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Läste lager",
+        "other": ["Läste lager ", 0, " gånger"]
+      }
+    ]
   ],
   "b75286c98099750d": [
     [
@@ -3017,7 +3078,14 @@
     ]
   ],
   "9adbb9fe56cea5dc": [
-    ["count", "plural", { "one": "Hittade lager", "other": ["Sökte efter lager ", 0, " gånger"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Hittade lager",
+        "other": ["Sökte efter lager ", 0, " gånger"]
+      }
+    ]
   ],
   "fc1a50f1036a5d94": [
     [
@@ -3031,17 +3099,35 @@
     ]
   ],
   "62498da81f89039d": [
-    ["count", "plural", { "one": "Läste ramens kod", "other": ["Läste ramens kod ", 0, " gånger"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Läste ramens kod",
+        "other": ["Läste ramens kod ", 0, " gånger"]
+      }
+    ]
   ],
   "3b3f2e57e2ff631d": [
     [
       "status",
       "select",
-      { "failed": "Kunde inte läsa stilar", "inProgress": "Läser stilar", "other": "Läste stilar" }
+      {
+        "failed": "Kunde inte läsa stilar",
+        "inProgress": "Läser stilar",
+        "other": "Läste stilar"
+      }
     ]
   ],
   "c4f05901dfaed585": [
-    ["count", "plural", { "one": "Läste stilar", "other": ["Läste stilar ", 0, " gånger"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Läste stilar",
+        "other": ["Läste stilar ", 0, " gånger"]
+      }
+    ]
   ],
   "a57e556050e64b0d": [
     [
@@ -3058,7 +3144,10 @@
     [
       "count",
       "plural",
-      { "one": "Läste markeringen", "other": ["Läste markeringen ", 0, " gånger"] }
+      {
+        "one": "Läste markeringen",
+        "other": ["Läste markeringen ", 0, " gånger"]
+      }
     ]
   ],
   "c3220401d853663e": [
@@ -3073,7 +3162,14 @@
     ]
   ],
   "874c355058fcae7c": [
-    ["count", "plural", { "one": "Redigerade lager", "other": ["Redigerade lager ", 0, " gånger"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Redigerade lager",
+        "other": ["Redigerade lager ", 0, " gånger"]
+      }
+    ]
   ],
   "e5aca9f09f466d12": [
     [
@@ -3090,7 +3186,10 @@
     [
       "count",
       "plural",
-      { "one": "Uppdaterade layouten", "other": ["Uppdaterade layouten ", 0, " gånger"] }
+      {
+        "one": "Uppdaterade layouten",
+        "other": ["Uppdaterade layouten ", 0, " gånger"]
+      }
     ]
   ],
   "f0699e56ad4a64eb": [
@@ -3108,7 +3207,10 @@
     [
       "count",
       "plural",
-      { "one": "Lade till ett typsnitt", "other": ["Lade till ", 0, " typsnitt"] }
+      {
+        "one": "Lade till ett typsnitt",
+        "other": ["Lade till ", 0, " typsnitt"]
+      }
     ]
   ],
   "7416ee429bf388cd": [
@@ -3126,7 +3228,10 @@
     [
       "count",
       "plural",
-      { "one": "Importerade en resurs", "other": ["Importerade ", 0, " resurser"] }
+      {
+        "one": "Importerade en resurs",
+        "other": ["Importerade ", 0, " resurser"]
+      }
     ]
   ],
   "eb6fa808fea012a2": [
@@ -3141,7 +3246,14 @@
     ]
   ],
   "7a84f90706058b21": [
-    ["count", "plural", { "one": "Hittade ikoner", "other": ["Hittade ikoner ", 0, " gånger"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Hittade ikoner",
+        "other": ["Hittade ikoner ", 0, " gånger"]
+      }
+    ]
   ],
   "8f560d8134ecdc7f": [
     [
@@ -3158,7 +3270,10 @@
     [
       "count",
       "plural",
-      { "one": "Läste kommentarer", "other": ["Läste kommentarer ", 0, " gånger"] }
+      {
+        "one": "Läste kommentarer",
+        "other": ["Läste kommentarer ", 0, " gånger"]
+      }
     ]
   ],
   "a9dd49bb7061a79d": [
@@ -3176,7 +3291,10 @@
     [
       "count",
       "plural",
-      { "one": "Svarade på en kommentar", "other": ["Svarade på ", 0, " kommentarer"] }
+      {
+        "one": "Svarade på en kommentar",
+        "other": ["Svarade på ", 0, " kommentarer"]
+      }
     ]
   ],
   "1787ec06faeff4d6": [
@@ -3191,7 +3309,14 @@
     ]
   ],
   "51d3381e6a127db9": [
-    ["count", "plural", { "one": "Tog en skärmbild", "other": ["Tog ", 0, " skärmbilder"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Tog en skärmbild",
+        "other": ["Tog ", 0, " skärmbilder"]
+      }
+    ]
   ],
   "180302de76128ce4": [
     [
@@ -12702,6 +12827,7 @@
   "1e3318ef07196525": "Anslut en dator",
   "edb9a18f0af4a5f9": "Pull requests",
   "3a1e3ea77940f516": "Ny bot",
+  "bc6d7c6f8a892c2c": "Computer",
   "9aa8994558bdcf08": "Minne",
   "5e86ed2338772555": "Rutiner",
   "dc68db7541d8e0a7": "Botinställningar",
@@ -12819,7 +12945,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " agent körs"], "other": [["count"], " agenter körs"] }
+      {
+        "one": [["count"], " agent körs"],
+        "other": [["count"], " agenter körs"]
+      }
     ]
   ],
   "8ce3bfc7b0cb7cbd": "Öppnar trådens agenter",
@@ -12827,20 +12956,33 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " bakgrundskommando"], "other": [["count"], " bakgrundskommandon"] }
+      {
+        "one": [["count"], " bakgrundskommando"],
+        "other": [["count"], " bakgrundskommandon"]
+      }
     ]
   ],
   "a918ad44090a50cd": "Öppnar trådens bakgrundsarbete",
   "f89692cbe708183a": ["Servrar på portarna ", ["ports"]],
   "009beb10f308d598": "Öppnar förhandsvisningen i webbläsaren",
   "413cf42eeb810444": [
-    ["count", "plural", { "one": [["count"], " server"], "other": [["count"], " servrar"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " server"],
+        "other": [["count"], " servrar"]
+      }
+    ]
   ],
   "a20647fad5e9a88e": [
     [
       "count",
       "plural",
-      { "one": [["count"], " automatisering körs"], "other": [["count"], " automatiseringar körs"] }
+      {
+        "one": [["count"], " automatisering körs"],
+        "other": [["count"], " automatiseringar körs"]
+      }
     ]
   ],
   "728ac97a5e15fabe": "Öppnar schemalagda uppgifter",
@@ -13365,6 +13507,24 @@
   "04a144295345d7fd": "Arkiverad",
   "0fa9b7a9f14a4a9d": "Arkiverat",
   "ead4fc673fe42312": "Avarkivera",
+  "31f70f4dd249d6b2": "Return",
+  "39ffa14cd2534f52": "Fit",
+  "986c5cb23b632ee0": "Pan",
+  "915ca9d64f34d3f9": "You’re in control",
+  "a2634beeb459f568": "Another device is in control",
+  "0ea63d710494c5a0": [["name"], " is in control"],
+  "fdb07d6509f37d90": "Bot",
+  "765b62f825da48b8": ["Sign in needed on ", ["site"]],
+  "e1a0ce2e00552177": "Watching",
+  "cc54412fd1a7d942": "Give back",
+  "6f9f4fd7ce2dba4e": "Computer disconnected",
+  "f0506365c266cdaa": "Route via",
+  "ffac4fe85d39ad16": "Bot host",
+  "116b8b1eb512e5d7": "Datorn känner inte till den här boten. Den kan ha arkiverats.",
+  "8ac5b152d15e7496": "Den här enheten får inte ändra botar på den datorn.",
+  "363bc8b768c7f232": "Den har ändrats någon annanstans. Läs in den igen och försök på nytt.",
+  "ce706fd4b15e1ab5": "Det gick inte att nå datorn.",
+  "0f6d03b1323bca27": "Något gick fel. Försök igen.",
   "6dddf11a4e37a71c": "E-post för bottar är avstängd",
   "99ceaa130fccaae7": "Kunde inte läsa in e-posten",
   "b902b7c2a3352958": [
@@ -13383,11 +13543,6 @@
   "4826961d56f2f9a1": "Ingen e-post än",
   "f85d1855651c0ba7": ["Till ", ["name"]],
   "30452016a248782a": "(inget ämne)",
-  "116b8b1eb512e5d7": "Datorn känner inte till den här boten. Den kan ha arkiverats.",
-  "8ac5b152d15e7496": "Den här enheten får inte ändra botar på den datorn.",
-  "363bc8b768c7f232": "Den har ändrats någon annanstans. Läs in den igen och försök på nytt.",
-  "ce706fd4b15e1ab5": "Det gick inte att nå datorn.",
-  "0f6d03b1323bca27": "Något gick fel. Försök igen.",
   "7678a645a1c9dd5c": "Rollen är botens stående uppdrag: vad den gör, hur den arbetar och vad den ska lämna åt dig.",
   "29b41cfbaa36d417": "Roll",
   "944dd3d0ef74e083": "Roll, till exempel ”Granskar varje pull request och för ändringsloggen”",
@@ -13416,6 +13571,49 @@
   "99e847e7dedb6573": "Inget",
   "0132d0975abe030a": "En bot arbetar i sitt projekts mapp, eller i en tillfällig mapp om den saknar projekt.",
   "cebbc9b998ed9a0b": "Välj…",
+  "860e94135cd9a926": "Fleet health",
+  "0436a7e2275a2a5b": "No bots on this host",
+  "0ff5d7343860805e": "Host unreachable",
+  "0f2b9efb39707925": "Couldn’t Load Health",
+  "47f7cf211280e4c2": "Checking host…",
+  "658e08b27c9e0eeb": "Last run",
+  "c1fe374c641d6b6d": "No runs yet",
+  "83c0638f75314775": "Failures in 24 hours",
+  "ea4152cc16800133": "Turns today (UTC)",
+  "cedb1e8aaeb600f5": [["count"], " · No cap"],
+  "5340c840ebd3c271": [["count"], " of ", ["cap"]],
+  "30009cfa84048888": "Waiting for usage reset",
+  "46119b67f9a0235a": ["Resumes ", ["time"]],
+  "c3d067503b300cdb": "Suggestions",
+  "c3c6e99d979a1d9b": "Review paused routine",
+  "1995b50077f43ac3": "Raise the daily cap",
+  "14e8984436a49e0b": [["name"], " reached its daily cap of ", ["cap"], " turns."],
+  "cfff21f1516f5540": "Raise the daily cap?",
+  "daa2efc84a6e5742": [
+    "Raise the daily cap for ",
+    ["name"],
+    " from ",
+    ["cap"],
+    " to ",
+    ["next"],
+    " turns?"
+  ],
+  "4659dd92464cf155": "Raise Cap",
+  "6cd9e551a29ed056": "Det gick inte att spara boten",
+  "2511766c65226760": "Preparing",
+  "8e87a705b94895b2": "Running",
+  "eae67ee55f02ba4a": "Rolled back",
+  "c455d69d00c1b67f": ["Found ", ["count"], " entries"],
+  "974246bb0ad2a890": "No matching entries",
+  "4c34e04e53836c9a": "Couldn’t Forget Entry",
+  "926cd2a9f18c0e54": "Search memory",
+  "272bc7278b9c8126": "Search files and chats",
+  "f3ed61bf6a7422c0": "Chat message",
+  "fe2704928c9f0189": "Forget",
+  "e4433af732291e0d": ["Forget “", ["passage"], "”"],
+  "07b75c1ee7efc157": "Forget this entry?",
+  "7909cfde4d27cdd4": "The original message stays in its chat.",
+  "0bae91e047fff940": ["This removes the line from ", ["file"], "."],
   "25ec8260af0091a2": "Det gick inte att läsa in minnet",
   "2304a924eae2223e": "Inga minnen än",
   "bd7f0cab7e9cdf4b": [["name"], " skriver ner det den lär sig här medan den arbetar."],
@@ -13454,7 +13652,6 @@
   "35069d90e68e31cf": "Samtal",
   "23a9255fc744cb47": "Boten hittades inte",
   "53e88f83ef301e26": "Den kan ha arkiverats på en annan enhet.",
-  "6cd9e551a29ed056": "Det gick inte att spara boten",
   "8e01a093afa35be2": "En pausad bot behåller sin chatt och sitt minne men kör inga rutiner och tar inte emot meddelanden.",
   "62294507dfb526f1": "Aktiv",
   "0475363ab0dea4b0": "Ny",
@@ -13494,7 +13691,14 @@
   "fe27d7dea47bc13f": "Inga designer än",
   "27bd382e065ba946": "Här visas designer som dina agenter skapar i Matter Design.",
   "a5ac201b5a699141": [
-    ["count", "plural", { "one": [["count"], " ram"], "other": [["count"], " ramar"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ram"],
+        "other": [["count"], " ramar"]
+      }
+    ]
   ],
   "9077b42c6fe32d46": [["frames"], " · ", ["time"]],
   "61fa35f7f6ae7ab2": [["title"], ", ", ["detail"]],
@@ -13525,7 +13729,14 @@
   "b37504b0506720eb": "Kunde inte läsa kommentarerna",
   "9bddbff7ef8c9404": "Borttagen ram",
   "bc8ccbc339c3b31e": [
-    ["count", "plural", { "one": [["count"], " svar"], "other": [["count"], " svar"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " svar"],
+        "other": [["count"], " svar"]
+      }
+    ]
   ],
   "9d8cdb530dc5ef2e": ["Nål ", ["number"], ", olästa svar"],
   "c7640e4a50d49ea3": ["Fäst ", ["number"]],
@@ -13552,7 +13763,14 @@
   "21949c59a1c14a11": [
     ["size"],
     " · ",
-    ["count", "plural", { "one": [["count"], " kommentar"], "other": [["count"], " kommentarer"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kommentar"],
+        "other": [["count"], " kommentarer"]
+      }
+    ]
   ],
   "574aaaac67ae69b7": [["title"], ", ", ["detail"], ", olästa svar"],
   "fb5c8f81e8083f72": "Designyta",
@@ -13570,7 +13788,14 @@
   "d0f38c6b06c72e22": [
     ["status"],
     " · ",
-    ["count", "plural", { "one": [0, " bilaga"], "other": [0, " bilagor"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " bilaga"],
+        "other": [0, " bilagor"]
+      }
+    ]
   ],
   "3ac072a7cae956ed": "Styrning",
   "056f305517eb2506": "Levererat",
@@ -13581,7 +13806,16 @@
   "ac0528f71338a957": "Markera text",
   "63bcbc2793efea94": ["Svar till ", ["author"], ": ", ["excerpt"]],
   "763b7afcff6e9a51": "Visar det citerade meddelandet",
-  "70f3aa25e0cb560f": [["count", "plural", { "one": [0, " steg"], "other": [0, " steg"] }]],
+  "70f3aa25e0cb560f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " steg"],
+        "other": [0, " steg"]
+      }
+    ]
+  ],
   "838aad062fd1ac1d": ["Du: ", ["text"]],
   "3dfa8702d8334764": ["Från ", ["room"]],
   "444b5deb0d74cda5": "Dölj kontext",
@@ -13601,7 +13835,14 @@
   "84418f89709a72ab": "Sammanfatta tråden",
   "52759ec9031650a5": "Meddelanden i kön",
   "15621ed7b8e3fd7b": [
-    ["count", "plural", { "one": [0, " meddelande"], "other": [0, " meddelanden"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " meddelande"],
+        "other": [0, " meddelanden"]
+      }
+    ]
   ],
   "e69a20cfb12babbf": "Bakgrundsarbete",
   "eb346502abd53ce2": "Dela med en gäst",
@@ -13616,7 +13857,10 @@
     [
       "count",
       "plural",
-      { "one": ["Visa ", ["count"], " chatt till"], "other": ["Visa ", ["count"], " chattar till"] }
+      {
+        "one": ["Visa ", ["count"], " chatt till"],
+        "other": ["Visa ", ["count"], " chattar till"]
+      }
     ]
   ],
   "de798259b1a7004a": "Alla projekt",
@@ -13693,14 +13937,20 @@
     [
       "count",
       "plural",
-      { "one": "Väntar på en underagent", "other": ["Väntar på ", ["count"], " underagenter"] }
+      {
+        "one": "Väntar på en underagent",
+        "other": ["Väntar på ", ["count"], " underagenter"]
+      }
     ]
   ],
   "6c21d1b0087a1a8e": [
     [
       "count",
       "plural",
-      { "one": "Väntar på ett kommando", "other": ["Väntar på ", ["count"], " kommandon"] }
+      {
+        "one": "Väntar på ett kommando",
+        "other": ["Väntar på ", ["count"], " kommandon"]
+      }
     ]
   ],
   "82c896231b8b85aa": "I kö",
@@ -14194,7 +14444,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " chatt behöver dig"], "other": [["count"], " chattar behöver dig"] }
+      {
+        "one": [["count"], " chatt behöver dig"],
+        "other": [["count"], " chattar behöver dig"]
+      }
     ]
   ],
   "26ea1bc60a71e117": "Väntar på dig",
@@ -14416,7 +14669,14 @@
   "3e87d1831ac71015": "Ersatt av en nyare plan",
   "a4bf13f7cdfc8850": "Plan",
   "2d0ab4c1d065a9e3": [
-    ["count", "plural", { "one": [["count"], " steg till"], "other": [["count"], " steg till"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " steg till"],
+        "other": [["count"], " steg till"]
+      }
+    ]
   ],
   "e64ac3aae36b9beb": "Godkänn",
   "c37e32e5e64d6e07": "Kunde inte starta planen. Försök igen.",
@@ -14433,7 +14693,14 @@
   "7e47f9f3995002b9": "Frågan hoppades över",
   "1e87bda69b6f79d8": "Frågan väntar på svar",
   "5808d8387c49a573": [
-    ["count", "plural", { "one": "Besvarad", "other": ["Besvarade ", ["count"], " frågor"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "Besvarad",
+        "other": ["Besvarade ", ["count"], " frågor"]
+      }
+    ]
   ],
   "57a22d22bafcb893": "Inget svar",
   "5f8ee856b89c8cde": "Rulla för att se resten.",
@@ -14446,9 +14713,23 @@
   "9916ef5e1e83b9c4": "inte startad",
   "f8e073e578a57a8c": "Misslyckades",
   "c19c039e88b9004f": [
-    ["count", "plural", { "one": "1 rad tillagd", "other": [["count"], " rader tillagda"] }],
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 rad tillagd",
+        "other": [["count"], " rader tillagda"]
+      }
+    ],
     ", ",
-    ["count", "plural", { "one": "1 borttagen", "other": [["count"], " borttagna"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": "1 borttagen",
+        "other": [["count"], " borttagna"]
+      }
+    ]
   ],
   "4858ec16d99b6a65": ["exit ", ["code"]],
   "30c79f7bb7c0f1fe": ["Avslutades med kod ", ["code"]],
@@ -14954,7 +15235,16 @@
   "a6cc42654388e342": "Lokal modell",
   "f0cefecc6fc1fdc2": "Inte tillgängligt på den här datorn",
   "26b2d03b91861529": "Flytta längst upp",
-  "279b1ba05cf080c5": [["count", "plural", { "one": [0, " språk"], "other": [0, " språk"] }]],
+  "279b1ba05cf080c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " språk"],
+        "other": [0, " språk"]
+      }
+    ]
+  ],
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Hämtad",
   "d059498d70a6a602": "Avbryter hämtningen",
