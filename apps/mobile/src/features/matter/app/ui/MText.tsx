@@ -1,5 +1,7 @@
-import { Text, type TextProps, type TextStyle } from "react-native";
+import { StyleSheet, Text, type TextProps, type TextStyle } from "react-native";
 
+import { interfaceFontFamily } from "@t3tools/client-runtime/matter/interface-font";
+import { useInterfaceFont } from "./interfaceFontStore";
 import { MatterColors, type MatterColorName } from "./tokens";
 
 /** Apple's text styles at the default content size; each scales with the user's text size. */
@@ -41,7 +43,10 @@ export interface MTextProps extends TextProps {
   readonly tabular?: boolean;
 }
 
-/** Text in one of Apple's Dynamic Type styles, in a semantic color. */
+/**
+ * Text in one of Apple's Dynamic Type styles, in a semantic color, set in this device's interface
+ * font unless the style names its own family (code keeps its monospace face).
+ */
 export function MText({
   variant = "body",
   color = "label",
@@ -51,6 +56,12 @@ export function MText({
   style,
   ...props
 }: MTextProps) {
+  const font = useInterfaceFont();
+  const flat = font === "system" ? undefined : StyleSheet.flatten(style);
+  const family =
+    font === "system" || flat?.fontFamily !== undefined
+      ? undefined
+      : interfaceFontFamily(font, flat?.fontWeight ?? weight ?? VARIANTS[variant].fontWeight);
   return (
     <Text
       dynamicTypeRamp={RAMP[variant]}
@@ -62,6 +73,10 @@ export function MText({
         align === undefined ? null : { textAlign: align },
         tabular ? { fontVariant: ["tabular-nums"] } : null,
         style,
+        // Apple's tracking is tuned for SF; the bundled faces keep their own spacing.
+        family === undefined
+          ? null
+          : { fontFamily: family, letterSpacing: flat?.letterSpacing ?? 0 },
       ]}
     />
   );

@@ -256,6 +256,10 @@
       "types": "./src/matter/timelineFeed.ts",
       "default": "./src/matter/timelineFeed.ts"
     },
+    "./matter/interface-font": {
+      "types": "./src/matter/interfaceFont.ts",
+      "default": "./src/matter/interfaceFont.ts"
+    },
     "./matter/steer-receipt": {
       "types": "./src/matter/steerReceipt.ts",
       "default": "./src/matter/steerReceipt.ts"
@@ -311,6 +315,10 @@
     "./matter/message-reply": {
       "types": "./src/matter/messageReply.ts",
       "default": "./src/matter/messageReply.ts"
+    },
+    "./matter/delegation-settings": {
+      "types": "./src/matter/delegationSettings.ts",
+      "default": "./src/matter/delegationSettings.ts"
     },
     "./matter/limit-band": {
       "types": "./src/matter/limitBand.ts",

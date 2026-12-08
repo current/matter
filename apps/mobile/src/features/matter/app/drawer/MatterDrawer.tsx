@@ -1,3 +1,4 @@
+import type { MenuAction } from "@react-native-menu/menu";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
@@ -70,13 +71,17 @@ import { NeedsYouMenu } from "../ui/NeedsYouMenu";
 import { MatterColors, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { usePublishChatOrder } from "../keyboard/chatOrderStore";
-import { buildDrawerChats, PINNED_FOLD, type DrawerChatsEntry } from "./drawerChats";
+import {
+  buildDrawerChats,
+  BY_PROJECT_FOLD,
+  type DrawerChatsEntry,
+  type DrawerSectionKind,
+} from "./drawerChats";
 import {
   chatPillMargin,
   DrawerChatRow,
   SidebarNavRow,
   SidebarSectionHeader,
-  sidebarTextInset,
   type DrawerChat,
 } from "./DrawerRows";
 import { LatestReplyCapture, useLatestReplies } from "./latestReplies";
@@ -94,7 +99,7 @@ const NO_ENTRIES: ReadonlyArray<DrawerChatsEntry> = [];
 
 /**
  * The sidebar, after Apple's own (Files, Mail, Notes): a compact header like the page's bar, the
- * destinations as one row of glyphs, then Pinned and Recents running to the bottom edge. A drawer
+ * destinations as one row of glyphs, then the chats by activity (or by project) to the bottom edge. A drawer
  * on a phone, a column beside the page on the Duo and iPad (folded on the Duo to its icon rail),
  * or sliding over the page where the page must stay put.
  */
@@ -199,9 +204,38 @@ export function MatterDrawer() {
   const trailing = edge + crease;
 
   const filter = useChatsFilter();
-  const filterMenu = useChatsFilterMenu(filter);
+  const chatsFilterMenu = useChatsFilterMenu(filter);
   const timeline = useChatsTimeline(filter.scope, { pageArchived: false });
   const { folds } = useMatterTimelineFolds();
+  const grouping = folds[BY_PROJECT_FOLD] ? "project" : "activity";
+  // The Filter menu also picks how the list is filed; Activity is the default, as on the Mac.
+  const filterMenu = {
+    actions: [
+      {
+        id: "group",
+        title: gt`Group By`,
+        displayInline: true,
+        subactions: [
+          {
+            id: "group:activity",
+            title: gt({ context: "group sidebar chats by" })`Activity`,
+            state: grouping === "activity" ? "on" : "off",
+          },
+          {
+            id: "group:project",
+            title: gt({ context: "group sidebar chats by" })`Project`,
+            state: grouping === "project" ? "on" : "off",
+          },
+        ],
+      },
+      ...chatsFilterMenu.actions,
+    ] satisfies ReadonlyArray<MenuAction>,
+    onPick: (id: string) => {
+      if (!id.startsWith("group:")) return chatsFilterMenu.onPick(id);
+      selectionHaptic();
+      setMatterTimelineFold(BY_PROJECT_FOLD, id === "group:project");
+    },
+  };
   const { items, nowMs, shellByKey, projectByKey } = timeline;
   const scoped = useMemo(
     () => items.filter((item) => inChatsScope(item, filter.scope)),
@@ -212,24 +246,43 @@ export function MatterDrawer() {
   const entries = useMemo(
     () =>
       showColumn
-        ? buildDrawerChats({ items: scoped, nowMs, folds, shells: shellByKey, replies })
+        ? buildDrawerChats({ items: scoped, nowMs, folds, grouping, shells: shellByKey, replies })
         : NO_ENTRIES,
-    [showColumn, scoped, nowMs, folds, shellByKey, replies],
+    [showColumn, scoped, nowMs, folds, grouping, shellByKey, replies],
   );
   const unfolded = useMemo(
     () =>
       showRail
-        ? buildDrawerChats({ items: scoped, nowMs, folds: {}, shells: shellByKey, replies })
+        ? buildDrawerChats({
+            items: scoped,
+            nowMs,
+            folds: {},
+            grouping,
+            shells: shellByKey,
+            replies,
+          })
         : NO_ENTRIES,
-    [showRail, scoped, nowMs, shellByKey, replies],
+    [showRail, scoped, nowMs, grouping, shellByKey, replies],
   );
   // Folded to the Duo's rail no list shows, so the keyboard walks them all; over a phone's page
   // this is the only list.
   usePublishChatOrder(overlay && chrome.sidebar ? null : mode === "rail" ? unfolded : entries);
-  const recentsEmpty = entries.at(-1)?.type === "recents";
   // Nothing at all to list: the list gives way to the system's empty state.
-  const noChats = recentsEmpty && entries.length === 1;
-  const firstGroup = entries.find((entry) => entry.type === "project" || entry.type === "recents");
+  const noChats = entries.length === 0;
+  // The first header past Pinned carries the filter's chip.
+  const firstGroup = entries.find(
+    (entry) => entry.type === "project" || (entry.type === "section" && entry.kind !== "pinned"),
+  );
+  const sectionTitle: Record<DrawerSectionKind, string> = {
+    needs: gt`Needs You`,
+    pinned: gt`Pinned`,
+    active: gt({ context: "sidebar section: chats whose agents are working" })`Active`,
+    today: gt({ context: "sidebar section" })`Today`,
+    yesterday: gt({ context: "sidebar section" })`Yesterday`,
+    week: gt({ context: "sidebar section" })`Previous 7 Days`,
+    earlier: gt({ context: "sidebar section: chats older than a week" })`Earlier`,
+    recents: gt`Recents`,
+  };
   const rowActions = useChatRowActions();
   const { connectionState } = useWorkspaceConnectionState();
   const offline = connectionState !== "connected" && connectionState !== "connecting";
@@ -314,6 +367,11 @@ export function MatterDrawer() {
   );
   // Beside the Duo's tab bar the sidebar lists only what the bar doesn't hold, as rows.
   const rows = chrome.barTabs ? navs.filter((nav) => !BAR_TABS.has(nav.key)) : null;
+  // By activity the list leads with its own Needs You section, so the column drops the
+  // destination; the folded rail, which lists no chats, keeps it.
+  const columnNavs = (rows ?? navs).filter(
+    (nav) => grouping === "project" || nav.key !== "needs-you",
+  );
   const newChat = () => chrome.openSection("HomeTab");
   const search = useOpenSearch();
   // The Duo's vertical bar beside the page holds New chat in every pose that has one, and Search
@@ -379,7 +437,6 @@ export function MatterDrawer() {
       accessibilityRole="button"
       accessibilityLabel={gt`Filter chats`}
       actions={filterMenu.actions}
-      title={gt`Show Chats From`}
       themeVariant={dark ? "dark" : "light"}
       onPressAction={({ nativeEvent }) => filterMenu.onPick(nativeEvent.event)}
     >
@@ -465,7 +522,7 @@ export function MatterDrawer() {
             </SidebarHeader>
             {rows === null ? (
               <SidebarDestinations
-                items={navs}
+                items={columnNavs}
                 edge={edge}
                 trailing={trailing}
                 wrap={wrapNeedsYou}
@@ -482,7 +539,7 @@ export function MatterDrawer() {
               style={[styles.fill, { marginRight: crease, marginBottom: deck }]}
               ListHeaderComponent={
                 <>
-                  {rows?.map((nav) => {
+                  {(rows === null ? null : columnNavs)?.map((nav) => {
                     const row = (
                       <SidebarNavRow
                         key={nav.key}
@@ -517,43 +574,23 @@ export function MatterDrawer() {
                   onShowAll={filter.clear}
                 />
               }
-              ListFooterComponent={
-                recentsEmpty && !noChats ? (
-                  <MText
-                    variant="footnote"
-                    color="tertiaryLabel"
-                    style={{
-                      paddingLeft: sidebarTextInset(edge, glyphScale),
-                      paddingRight: edge,
-                      paddingTop: 2,
-                    }}
-                  >
-                    {filter.active
-                      ? gt`No chats in ${{ name: chatsFilterName(filter) }}`
-                      : gt`Chats you start show up here.`}
-                  </MText>
-                ) : null
-              }
               renderItem={({ item: entry }: { item: DrawerChatsEntry }) => {
-                if (entry.type === "pinned") {
+                if (entry.type === "section") {
+                  const open = entry.open;
                   return (
                     <SidebarSectionHeader
-                      title={gt`Pinned`}
+                      title={sectionTitle[entry.kind]}
                       edge={edge}
-                      open={entry.open}
-                      onToggle={() => {
-                        selectionHaptic();
-                        setMatterTimelineFold(PINNED_FOLD, !entry.open);
-                      }}
-                    />
-                  );
-                }
-                if (entry.type === "recents") {
-                  return (
-                    <SidebarSectionHeader
-                      title={gt`Recents`}
-                      edge={edge}
-                      trailing={filterTrailing}
+                      open={open ?? undefined}
+                      onToggle={
+                        open === null
+                          ? undefined
+                          : () => {
+                              selectionHaptic();
+                              setMatterTimelineFold(entry.key, !open);
+                            }
+                      }
+                      trailing={entry.key === firstGroup?.key ? filterTrailing : null}
                     />
                   );
                 }

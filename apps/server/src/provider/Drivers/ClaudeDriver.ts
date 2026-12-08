@@ -71,6 +71,7 @@ import {
 import { makeClaudeAuth } from "../ClaudeAuth.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { makeClaudeMaintenanceResolution } from "./ClaudeMaintenance.ts";
+import { makeMatterClaudeProbeCwd } from "./MatterClaudeProbeCwd.ts";
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("claudeAgent");
@@ -121,6 +122,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     // The server cwd is $HOME in packaged desktop builds, and `claude`
     // wrappers that scope themselves to their cwd refuse to run there.
     const { stateDir } = yield* ServerConfig.ServerConfig;
+    const probeCwd = yield* makeMatterClaudeProbeCwd(stateDir);
     const httpClient = yield* HttpClient.HttpClient;
     const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const resetCreditCoordinator = yield* ResetCreditCoordinator.ResetCreditCoordinator;
@@ -207,7 +209,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       {
         scopedLimitNames,
         onUsageLimits: (update) => snapshot.applyUsageLimits(update),
-        onSessionInit: (cwd) => Queue.offer(workspaceRescans, cwd).pipe(Effect.asVoid),
+        onSessionInit: (cwd) =>
+          Queue.offer(workspaceRescans, cwd).pipe(
+            Effect.andThen(probeCwd.noteSessionCwd(cwd, readCurrentSnapshot, snapshot.refresh)),
+          ),
         modelCatalog,
         routeModelCatalog: modelRoutes.route,
       },
@@ -240,8 +245,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     // A transient miss may reuse the last account once, but its usage windows keep their age.
     const lastGoodCapabilities = yield* Ref.make<ClaudeCapabilitiesProbe | undefined>(undefined);
     const capabilitiesProbeCache = yield* Cache.makeWith(
-      () =>
-        probeClaudeCapabilities(effectiveConfig, processEnv, stateDir).pipe(
+      // The key leads with the probe's cwd; paths never hold NUL.
+      (key: string) =>
+        probeClaudeCapabilities(effectiveConfig, processEnv, key.slice(0, key.indexOf("\0"))).pipe(
           Effect.flatMap((capabilities) =>
             readOrganizationId.pipe(
               Effect.map((workspaceId) => ({
@@ -295,36 +301,39 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       processEnv,
     );
     // A probe holds the organization ID only if access was allowed, so a changed answer probes again.
-    const resolveCapabilities = usageAccess.pipe(
-      Effect.flatMap((allowed) =>
-        Cache.get(capabilitiesProbeCache, `${capabilitiesCacheKey}\0${allowed}`),
-      ),
-      Effect.map((result) => result.capabilities),
-    );
+    const resolveCapabilities = (cwd: string) =>
+      usageAccess.pipe(
+        Effect.flatMap((allowed) =>
+          Cache.get(capabilitiesProbeCache, `${cwd}\0${capabilitiesCacheKey}\0${allowed}`),
+        ),
+        Effect.map((result) => result.capabilities),
+      );
 
     const checkProvider = catalogService.refreshInBackground.pipe(
       Effect.andThen(
         modelCatalog.pipe(
           Effect.flatMap((catalog) =>
-            checkClaudeProviderStatus(
-              effectiveConfig,
-              () => resolveCapabilities,
-              processEnv,
-              stateDir,
-              catalog,
-              scopedLimitNames,
-              // Reset credits need Claude's sign-in token, which T3 reads only with usage access.
-              (version) =>
-                usageAccess.pipe(
-                  Effect.flatMap((allowed) =>
-                    allowed
-                      ? ClaudeResetCredits.readClaudeResetCredits(configDir, version)
-                      : Effect.undefined,
+            probeCwd.check((cwd) =>
+              checkClaudeProviderStatus(
+                effectiveConfig,
+                () => resolveCapabilities(cwd),
+                processEnv,
+                cwd,
+                catalog,
+                scopedLimitNames,
+                // Reset credits need Claude's sign-in token, which T3 reads only with usage access.
+                (version) =>
+                  usageAccess.pipe(
+                    Effect.flatMap((allowed) =>
+                      allowed
+                        ? ClaudeResetCredits.readClaudeResetCredits(configDir, version)
+                        : Effect.undefined,
+                    ),
+                    Effect.provideService(HttpClient.HttpClient, httpClient),
+                    Effect.provideService(FileSystem.FileSystem, fileSystem),
+                    Effect.provideService(Path.Path, path),
                   ),
-                  Effect.provideService(HttpClient.HttpClient, httpClient),
-                  Effect.provideService(FileSystem.FileSystem, fileSystem),
-                  Effect.provideService(Path.Path, path),
-                ),
+              ),
             ),
           ),
           Effect.tap((provider) =>
@@ -351,7 +360,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       const probed = yield* probeClaudeCapabilities(
         effectiveConfig,
         processEnv,
-        stateDir,
+        yield* probeCwd.usageCwd,
         "usageOnly",
       ).pipe(Effect.result);
       if (probed._tag === "Failure") {

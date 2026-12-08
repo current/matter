@@ -5,7 +5,11 @@ import {
 } from "@t3tools/client-runtime/matter/ai-status";
 import type { WorkLogPresentationEntry } from "@t3tools/client-runtime/work-log/presentation";
 import { extractToolActivityPresentation } from "@t3tools/client-runtime/work-log/tool-presentation";
-import type { OrchestrationV2ProjectedTurnItem, OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2RuntimeRequest,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
 const LIVE: ReadonlySet<string> = new Set(["pending", "running", "waiting"]);
@@ -99,24 +103,64 @@ export function chatAiStatusChangesAtOnce(from: MatterAiStatusPhase, to: MatterA
 
 const USER_WAITS: ReadonlySet<string> = new Set(["user_input_request", "approval_request"]);
 
+/** A request's open span in epoch ms; `endMs` is null while it still waits. */
+export interface ChatUserWaitSpan {
+  readonly startMs: number;
+  readonly endMs: number | null;
+}
+
+/**
+ * The spans the thread's runtime requests waited on the user, the same kinds the cards answer
+ * (auth refreshes and dynamic tool calls never reach the reader). A request closed without a
+ * resolution time leaves no span.
+ */
+export function chatRequestWaitSpans(
+  requests: ReadonlyArray<
+    Pick<OrchestrationV2RuntimeRequest, "kind" | "status" | "createdAt" | "resolvedAt">
+  >,
+): ReadonlyArray<ChatUserWaitSpan> {
+  const spans: ChatUserWaitSpan[] = [];
+  for (const request of requests) {
+    if (request.kind === "auth_refresh" || request.kind === "dynamic_tool_call") continue;
+    if (request.status !== "pending" && request.resolvedAt === null) continue;
+    spans.push({
+      startMs: DateTime.toEpochMillis(request.createdAt),
+      endMs:
+        request.status === "pending" || request.resolvedAt === null
+          ? null
+          : DateTime.toEpochMillis(request.resolvedAt),
+    });
+  }
+  return spans;
+}
+
 /**
  * How much of the time from `sinceMs` to `nowMs` the turn spent waiting on the user (a question
  * or approval open), overlaps counted once: the status line's time is the agent's, so an answer
- * doesn't jump it by however long the reader took.
+ * doesn't jump it by however long the reader took. `requests` covers the waits shown as cards
+ * over the composer, which have no turn item in the timeline.
  */
 export function chatUserWaitMs(
   entries: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   sinceMs: number,
   nowMs: number,
+  requests: ReadonlyArray<ChatUserWaitSpan> = [],
 ): number {
   const spans: Array<readonly [number, number]> = [];
+  const add = (startMs: number, endMs: number | null) => {
+    const from = Math.max(sinceMs, startMs);
+    const to = Math.min(nowMs, endMs ?? nowMs);
+    if (to > from) spans.push([from, to]);
+  };
   for (const { item } of entries) {
     if (!USER_WAITS.has(item.type) || item.startedAt === null) continue;
     const ended = item.completedAt ?? (LIVE.has(item.status) ? null : item.updatedAt);
-    const from = Math.max(sinceMs, DateTime.toEpochMillis(item.startedAt));
-    const to = Math.min(nowMs, ended === null ? nowMs : DateTime.toEpochMillis(ended));
-    if (to > from) spans.push([from, to]);
+    add(
+      DateTime.toEpochMillis(item.startedAt),
+      ended === null ? null : DateTime.toEpochMillis(ended),
+    );
   }
+  for (const request of requests) add(request.startMs, request.endMs);
   spans.sort((a, b) => a[0] - b[0]);
   let waited = 0;
   let reached = Number.NEGATIVE_INFINITY;

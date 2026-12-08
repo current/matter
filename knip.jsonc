@@ -158,6 +158,11 @@
       // Fonts are configured as asset paths; Expo autolinks the native packages.
       "ignoreDependencies": [
         "@expo-google-fonts/dm-sans",
+        // Matter: the iOS Interface Font faces, embedded by matter/mobile-config.ts.
+        "@expo-google-fonts/figtree",
+        "@expo-google-fonts/geist",
+        "@expo-google-fonts/ibm-plex-sans",
+        "@expo-google-fonts/inter",
         "@t3tools/mobile-review-diff-native",
         "@t3tools/mobile-terminal-native",
       ],

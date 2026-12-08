@@ -80,6 +80,7 @@ export function ProviderSubagentBar(props: {
         )}
       </ReadOnlyComposerLead>
       <ReadOnlyComposerStatus
+        data-matter-status={status?.status ?? "pending"}
         ref={tickTextContent(
           (nowMs) => formatProviderSubagentStatus(status, nowMs, messages),
           live,

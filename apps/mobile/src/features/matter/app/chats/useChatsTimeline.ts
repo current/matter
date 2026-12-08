@@ -5,7 +5,7 @@ import {
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { OlderSettledScope } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { repositoryGroupingDisplayNameOf, type EnvironmentId } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useMessages } from "gt-react-native";
 import { useMemo, useState } from "react";
@@ -62,16 +62,18 @@ export function useChatsFilter() {
       : null;
   const projectScopes = useMemo(
     () =>
-      pickableProjectGroups(
-        sortHomeProjectScopes({
-          scopes: buildHomeProjectScopes(
-            { projects, environmentId, projectGroupingMode: "repository" },
-            m,
-          ),
-          threads,
-          pendingTasks: [],
-          projectSortOrder: "updated_at",
-        }),
+      menuProjectScopes(
+        pickableProjectGroups(
+          sortHomeProjectScopes({
+            scopes: buildHomeProjectScopes(
+              { projects, environmentId, projectGroupingMode: "repository" },
+              m,
+            ),
+            threads,
+            pendingTasks: [],
+            projectSortOrder: "updated_at",
+          }),
+        ),
       ),
     [projects, environmentId, threads, m],
   );
@@ -120,6 +122,35 @@ export function useChatsFilter() {
     setProject: (key: string | null) => setFilter({ environmentId, projectKey: key }),
     clear: () => setFilter({ environmentId: null, projectKey: null }),
   };
+}
+
+/**
+ * The scopes as the filter names them: one row per project however many machines show it (every
+ * scratch folder is one "No project"; the same folder under the same name is one project), and a
+ * project by its own name where the group would take its repository's owner/name.
+ */
+function menuProjectScopes(scopes: ReadonlyArray<HomeProjectScope>): HomeProjectScope[] {
+  const merged = new Map<string, HomeProjectScope>();
+  for (const scope of scopes) {
+    const identity = scope.representative.repositoryIdentity;
+    const slug = identity ? repositoryGroupingDisplayNameOf(identity) : undefined;
+    const title = scope.title === slug ? scope.representative.title : scope.title;
+    const key = scope.representative.isScratch
+      ? "scratch"
+      : `${title}\0${scope.representative.workspaceRoot}`;
+    const kept = merged.get(key);
+    merged.set(
+      key,
+      kept
+        ? {
+            ...kept,
+            projects: [...kept.projects, ...scope.projects],
+            projectRefs: [...kept.projectRefs, ...scope.projectRefs],
+          }
+        : { ...scope, title },
+    );
+  }
+  return [...merged.values()];
 }
 
 /**

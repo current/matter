@@ -41,6 +41,7 @@ import { currentNativeLayoutMetrics } from "../../../../native/native-layout-met
 import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
 import { withSteadyClock, type SteadyFollower } from "../ui/steadyClock";
 import { useChatGround } from "./chatColors";
+import { swapFadeFrame, type SwapFadeState } from "./chatSwapFade";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "./chatMotion";
 
 const NOT_MEASURED = -1;
@@ -163,7 +164,7 @@ export const ChatEndContext = createContext<ChatEndState | null>(null);
 /** The chat's `revealing` count, for what shows outside the transcript (the composer's Stop). */
 export const ChatRevealContext = createContext<SharedValue<number> | null>(null);
 
-/** How long a turn's end waits for its last chunk's growth to start. */
+/** How long a turn's end waits at least for its last chunk's growth to start. */
 const REVEAL_WAIT_MS = 120;
 /** The longest a turn's end waits for its reply to finish revealing. */
 const REVEAL_HOLD_MS = 1500;
@@ -179,21 +180,53 @@ export function useHoldWhileRevealing(active: boolean): boolean {
   if (active && !held) setHeld(true);
   if (revealing === null && !active && held) setHeld(false);
   const watching = useSharedValue(false);
+  const release = useRef<(() => void) | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits on the UI thread's reveal count, with a cap so a lost count can't hold the turn
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (active || !held) return;
-    const wait = setTimeout(() => watching.set(true), REVEAL_WAIT_MS);
+    let live = true;
+    let waited = false;
+    let armed = false;
+    release.current = () => setHeld(false);
+    watching.set(false);
+    // A last chunk's growth starts from the layout event its commit sends, through the JS thread.
+    // The watch starts only after a round trip queued behind that event and a frame after the spring
+    // it queues, so a stalled JS thread can't run a timer ahead of it and fold the row early.
+    const watch = () => {
+      if (!live || !waited || !armed) return;
+      runOnUI(() => {
+        "worklet";
+        requestAnimationFrame(() => watching.set(true));
+      })();
+    };
+    const wait = setTimeout(() => {
+      waited = true;
+      watch();
+    }, REVEAL_WAIT_MS);
+    const arm = () => {
+      armed = true;
+      watch();
+    };
+    afterCommitMount(() =>
+      runOnUI(() => {
+        "worklet";
+        requestAnimationFrame(() => runOnJS(arm)());
+      })(),
+    );
     const cap = setTimeout(() => setHeld(false), REVEAL_HOLD_MS);
     return () => {
+      live = false;
+      release.current = null;
       clearTimeout(wait);
       clearTimeout(cap);
       watching.set(false);
     };
   }, [active, held, watching]);
+  const settled = () => release.current?.();
   useAnimatedReaction(
     () => watching.get() && revealing !== null && revealing.get() <= 0,
-    (settled, before) => {
-      if (settled && before !== true) runOnJS(setHeld)(false);
+    (done, before) => {
+      if (done && before !== true) runOnJS(settled)();
     },
   );
   return active || held;
@@ -780,8 +813,6 @@ export function ChatFoldBody(props: { readonly open: boolean; readonly children:
 const SWAP_IN_DELAY_MS = 60;
 const SWAP_IN_MS = 220;
 const SWAP_OUT_MS = 140;
-/** A gate nobody opens (a swap outside any shell) lets the fade go after this many frames. */
-const SWAP_GATE_FRAMES = 60;
 const SWAP_IN_REDUCED = FadeIn.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
 const SWAP_OUT_REDUCED = FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
 
@@ -806,10 +837,9 @@ interface GatedFade extends AnimationObject {
 }
 
 /**
- * An opacity fade from `from` to `to` that holds until `gate` reaches `index`, then plays after
- * `delay` on wall-clock time. A layout animation starts as its view mounts, while the shell's
- * spring starts only once the layout reaches the UI thread; after a stall between the two, a fade
- * started at mount would already be over, leaving the old height empty.
+ * An opacity fade that holds until `gate` reaches `index`, then plays after `delay` on wall-clock
+ * time, so it never runs ahead of the shell's spring and leaves the old height empty. `open` starts
+ * that spring from the fade's first frame on the UI thread, so a stalled JS thread can't hold it.
  */
 function gatedFade(
   gate: SwapGate,
@@ -818,10 +848,12 @@ function gatedFade(
   to: number,
   delay: number,
   duration: number,
+  open: (() => void) | null,
 ): number {
   "worklet";
   return defineAnimation<GatedFade>(from, () => {
     "worklet";
+    const spec = { from, to, delay, duration, open, isOpen: () => swapOpen(gate, index) };
     const fade: GatedFade = {
       current: from,
       startAt: -1,
@@ -831,16 +863,7 @@ function gatedFade(
         state.startAt = -1;
         state.frames = 0;
       },
-      onFrame: (state, now) => {
-        if (state.startAt < 0) {
-          state.frames += 1;
-          if (!swapOpen(gate, index) && state.frames < SWAP_GATE_FRAMES) return false;
-          state.startAt = now + delay;
-        }
-        const t = Math.min(1, Math.max(0, (now - state.startAt) / duration));
-        state.current = from + (to - from) * (1 - (1 - t) * (1 - t));
-        return t >= 1;
-      },
+      onFrame: (state, now) => swapFadeFrame(state as SwapFadeState, now, spec),
     } as GatedFade;
     return fade;
   }) as unknown as number;
@@ -882,11 +905,22 @@ export function ChatSwap(props: { readonly swapKey: string; readonly children: R
   // Leaving with its row (the chat closing), the content fades at once: no swap opens its gate.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the native fade's gate as the swap unmounts
   useLayoutEffect(() => () => gate.set(Number.MAX_SAFE_INTEGER), [gate]);
+  // The arriving content's view has mounted by its fade's first frame, so the shell can measure it
+  // there and start its spring with the fades.
+  const open =
+    shell === null
+      ? null
+      : () => {
+          "worklet";
+          shell.remeasure(gate, index);
+        };
   const entering: EntryExitAnimationFunction = () => {
     "worklet";
     return {
       initialValues: { opacity: 0 },
-      animations: { opacity: gatedFade(swapGate, index, 0, 1, SWAP_IN_DELAY_MS, SWAP_IN_MS) },
+      animations: {
+        opacity: gatedFade(swapGate, index, 0, 1, SWAP_IN_DELAY_MS, SWAP_IN_MS, open),
+      },
     };
   };
   // The leaving content waits for the swap after its own: the gate it fades on opens then.
@@ -894,7 +928,7 @@ export function ChatSwap(props: { readonly swapKey: string; readonly children: R
     "worklet";
     return {
       initialValues: { opacity: 1 },
-      animations: { opacity: gatedFade(swapGate, index + 1, 1, 0, 0, SWAP_OUT_MS) },
+      animations: { opacity: gatedFade(swapGate, index + 1, 1, 0, 0, SWAP_OUT_MS, null) },
     };
   };
   return (

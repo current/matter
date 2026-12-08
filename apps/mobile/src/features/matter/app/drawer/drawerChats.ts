@@ -1,6 +1,8 @@
 import {
   buildTimelineSections,
+  isTimelineSectionOpen,
   type MatterThreadItem,
+  type MatterTimelineSection,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 
 import {
@@ -31,9 +33,28 @@ export type DrawerChatEntry = ChatEntry & {
   readonly time: ChatRowTime | null;
 };
 
+/** The sidebar's sections: the Mac Timeline's by activity, or Pinned and Recents by project. */
+export type DrawerSectionKind =
+  | "needs"
+  | "pinned"
+  | "active"
+  | "today"
+  | "yesterday"
+  | "week"
+  | "earlier"
+  | "recents";
+
+export type DrawerGrouping = "activity" | "project";
+
 export type DrawerChatsEntry =
-  | { readonly type: "pinned"; readonly key: "pinned"; readonly open: boolean }
-  | { readonly type: "recents"; readonly key: "recents" }
+  | {
+      readonly type: "section";
+      /** Also its fold's key. */
+      readonly key: string;
+      readonly kind: DrawerSectionKind;
+      /** Null for a section that never folds. */
+      readonly open: boolean | null;
+    }
   | {
       readonly type: "project";
       /** Also its fold's key. */
@@ -46,6 +67,20 @@ export type DrawerChatsEntry =
   | DrawerChatEntry;
 
 export const PINNED_FOLD = "pinned";
+/** Kept with the folds: whether this device files the sidebar by project instead of activity. */
+export const BY_PROJECT_FOLD = "sidebar:by-project";
+
+/** The Timeline's sections the sidebar shows, each under one header; older ones join Earlier. */
+const ACTIVITY_KIND: Partial<Record<MatterTimelineSection["kind"], DrawerSectionKind>> = {
+  needs: "needs",
+  pinned: "pinned",
+  working: "active",
+  today: "today",
+  yesterday: "yesterday",
+  week: "week",
+  days30: "earlier",
+  month: "earlier",
+};
 
 /**
  * Each top-level chat's subagents and delegated tasks, at any depth, that still work or wait on
@@ -83,21 +118,23 @@ export function activeChildrenByRoot(
   return index;
 }
 
+const RECENTS: DrawerChatsEntry = { type: "section", key: "recents", kind: "recents", open: null };
+
 /** The fold key of a project's section; each project folds on its own. */
 export function projectFold(projectKey: string | null): string {
   return `project:${projectKey ?? "none"}`;
 }
 
 /**
- * The drawer's chats: Pinned (foldable), then Recents in the Timeline's order. Once two chats
- * share a project, each project with two or more is filed under its header, folding on its own as
- * Files does its locations; a project's only chat stays a plain row in its place. Snoozed and
- * archived chats stay out; they come back by themselves or through Search.
+ * By activity, the Mac Timeline's sections (older days join Earlier). By project, Pinned then
+ * Recents, each project of two or more chats under its own header, a lone chat a plain row.
+ * Snoozed and archived chats stay out; they come back by themselves or through Search.
  */
 export function buildDrawerChats(input: {
   readonly items: ReadonlyArray<MatterThreadItem>;
   readonly nowMs: number;
   readonly folds: Readonly<Record<string, boolean>>;
+  readonly grouping?: DrawerGrouping;
   readonly shells?: ReadonlyMap<string, ChatPreviewShell>;
   readonly replies?: ReadonlyMap<string, LatestReply>;
 }): ReadonlyArray<DrawerChatsEntry> {
@@ -140,6 +177,23 @@ export function buildDrawerChats(input: {
     entry(item, pinned, grouped),
     ...(children.get(item.key) ?? []).map((child) => entry(child, false, grouped, true)),
   ];
+  if (input.grouping !== "project") {
+    const entries: DrawerChatsEntry[] = [];
+    let previous: DrawerSectionKind | null = null;
+    let showing = true;
+    for (const section of sections) {
+      const kind = ACTIVITY_KIND[section.kind];
+      if (kind === undefined) continue;
+      if (kind !== previous) {
+        const id = kind === "earlier" ? "earlier" : section.kind;
+        showing = isTimelineSectionOpen({ ...section, id }, input.folds);
+        previous = kind;
+        entries.push({ type: "section", key: id, kind, open: section.foldable ? showing : null });
+      }
+      if (showing) entries.push(...section.items.flatMap((item) => rows(item, item.pinned, false)));
+    }
+    return entries;
+  }
   const pinned = sections.filter((section) => section.kind === "pinned").flatMap((s) => s.items);
   const recents = sections
     .filter(
@@ -150,7 +204,7 @@ export function buildDrawerChats(input: {
   const pinnedEntries: ReadonlyArray<DrawerChatsEntry> =
     pinned.length > 0
       ? [
-          { type: "pinned", key: "pinned", open: open(PINNED_FOLD) },
+          { type: "section", key: PINNED_FOLD, kind: "pinned", open: open(PINNED_FOLD) },
           ...(open(PINNED_FOLD) ? pinned.flatMap((item) => rows(item, true, false)) : []),
         ]
       : [];
@@ -168,7 +222,7 @@ export function buildDrawerChats(input: {
   if (!shared) {
     return [
       ...pinnedEntries,
-      { type: "recents", key: "recents" },
+      ...(recents.length > 0 ? [RECENTS] : []),
       ...recents.flatMap((item) => rows(item, false, false)),
     ];
   }
@@ -176,7 +230,7 @@ export function buildDrawerChats(input: {
   return [
     ...pinnedEntries,
     // A lone chat leading Recents would otherwise sit under Pinned with no header of its own.
-    ...(leadsAlone ? [{ type: "recents", key: "recents" } as const] : []),
+    ...(leadsAlone ? [RECENTS] : []),
     ...[...projects].flatMap(([fold, chats]): ReadonlyArray<DrawerChatsEntry> => {
       const first = chats[0]!;
       if (chats.length < 2) return rows(first, false, false);

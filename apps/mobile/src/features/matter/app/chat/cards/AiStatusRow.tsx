@@ -1,9 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { MATTER_AI_STATUS_PHASE_HOLD_MS } from "@t3tools/client-runtime/matter/ai-status";
+import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import * as Option from "effect/Option";
+import { Atom } from "effect/reactivity";
 import { SymbolView } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
@@ -13,6 +16,7 @@ import Animated, {
   FadeIn,
   FadeOut,
   LayoutAnimationConfig,
+  LinearTransition,
   ReduceMotion,
   withDelay,
   withTiming,
@@ -26,8 +30,14 @@ import { MATTER_AI_STATUS_LABELS } from "../../../chat/matterAiStatus";
 import { MText } from "../../ui/MText";
 import { MatterColors } from "../../ui/tokens";
 import { ChatShell, useHoldWhileRevealing } from "../ChatMotionHeight";
-import { MATTER_REDUCED_FADE_MS, useMatterMotion } from "../chatMotion";
-import { chatAiStatusChangesAtOnce, chatAiStatusPhase, chatUserWaitMs } from "./chatAiStatus";
+import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "../chatMotion";
+import {
+  chatAiStatusChangesAtOnce,
+  chatAiStatusPhase,
+  chatRequestWaitSpans,
+  chatUserWaitMs,
+  type ChatUserWaitSpan,
+} from "./chatAiStatus";
 import { PHASE_GLYPHS, WORK_GLYPH_WEIGHT } from "./workGlyph";
 import { useWorkLane } from "./workLane";
 
@@ -66,11 +76,36 @@ const SWAP_OUT: EntryExitAnimationFunction = () => {
     },
   };
 };
+// The label lane hugs its word, so the time beside it moves when the word changes: it slides there
+// on the chat's spring while the words cross-fade, rather than jumping ahead of the fade.
+const TIME_SLIDE = LinearTransition.springify()
+  .duration(MATTER_SPRING.duration)
+  .dampingRatio(MATTER_SPRING.dampingRatio)
+  .reduceMotion(ReduceMotion.System);
 const REDUCED_IN = FadeIn.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
 const REDUCED_OUT = FadeOut.duration(MATTER_REDUCED_FADE_MS).reduceMotion(ReduceMotion.Never);
 const GLYPH_TINT: ColorValue = MatterColors.secondaryLabel;
 // Each phase's glyph pulses once as it arrives; nothing loops for the length of a turn.
 const PULSE = { effect: { type: "pulse" }, repeating: false } as const;
+
+// The thread's request waits, kept by reference while they don't change, so the row renders on a
+// request opening or closing, not on every update of the thread.
+const requestWaitSpans = Atom.family((key: string) => {
+  const ref = parseThreadKey(key);
+  let previous: ReadonlyArray<ChatUserWaitSpan> = [];
+  return Atom.make((get) => {
+    const projection = Option.getOrNull(get(environmentThreadDetails.stateAtom(ref)).data);
+    const next = chatRequestWaitSpans(projection?.runtimeRequests ?? []);
+    const same =
+      next.length === previous.length &&
+      next.every(
+        (span, index) =>
+          span.startMs === previous[index]?.startMs && span.endMs === previous[index]?.endMs,
+      );
+    if (!same) previous = next;
+    return previous;
+  }).pipe(Atom.withLabel(`matter-chat-request-waits:${key}`));
+});
 
 /**
  * `value`, changing at most once per `holdMs`; a value that reverts within the hold never shows.
@@ -159,6 +194,7 @@ function LiveStatus(props: {
   const m = useMessages();
   const { reduced } = useMatterMotion();
   const entries = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(props.thread));
+  const requestWaits = useAtomValue(requestWaitSpans(threadKey(props.thread)));
   const ticking = !props.awaitingUser && !props.settling && props.startedAt !== null;
   const nowMs = toServerClock(props.thread.environmentId, useVisibleSecondClock(ticking));
   const derived = chatAiStatusPhase(entries, { awaitingUser: props.awaitingUser, nowMs });
@@ -171,7 +207,12 @@ function LiveStatus(props: {
   const seconds =
     startMs === null
       ? null
-      : Math.max(0, Math.floor((nowMs - startMs - chatUserWaitMs(entries, startMs, nowMs)) / 1000));
+      : Math.max(
+          0,
+          Math.floor(
+            (nowMs - startMs - chatUserWaitMs(entries, startMs, nowMs, requestWaits)) / 1000,
+          ),
+        );
   const elapsed =
     seconds === null || phase === "input"
       ? null
@@ -228,7 +269,7 @@ function LiveStatus(props: {
           </Animated.View>
         </View>
         {elapsed ? (
-          <Animated.View entering={swapIn} exiting={swapOut}>
+          <Animated.View entering={swapIn} exiting={swapOut} layout={TIME_SLIDE}>
             <MText variant="footnote" color="secondaryLabel" tabular>
               {elapsed}
             </MText>

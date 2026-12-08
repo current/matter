@@ -21,6 +21,7 @@ import { fileRoutePathSegments, resolveFileLinkPath } from "../../../files/fileP
 import { useAppearancePreferences } from "../../../settings/appearance/AppearancePreferencesProvider";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { selectionHaptic } from "../ui/haptics";
+import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { useChatGround } from "./chatColors";
 
 /**
@@ -36,7 +37,8 @@ export function hasMarkdownTable(markdown: string): boolean {
 }
 
 export function useChatMarkdownStyle(): NativeMarkdownTextStyle {
-  const { appearance, fontFamilies, monoFontFamily } = useAppearancePreferences();
+  const { appearance, monoFontFamily } = useAppearancePreferences();
+  const fontFamilies = useInterfaceFontFamilies();
   const typography = resolveNativeMarkdownTypography(appearance.baseFontSize);
   const theme = useUniwindTheme();
   const { hex: ground, card } = useChatGround();

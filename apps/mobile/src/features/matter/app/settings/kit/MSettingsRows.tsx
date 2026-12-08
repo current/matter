@@ -12,6 +12,7 @@ import {
   useColorScheme,
   View,
   type KeyboardTypeOptions,
+  type TextStyle,
 } from "react-native";
 
 import { selectionHaptic } from "../../ui/haptics";
@@ -123,6 +124,8 @@ export function MMenuRow<Value extends string | number | null>(props: {
 /** One row of a pick-one list: title, optional explanation, a checkmark on the chosen row. */
 export function MCheckRow(props: {
   readonly title: string;
+  /** Draws the title in its own face, for choices that preview a font. */
+  readonly titleFontFamily?: string;
   readonly subtitle?: string | null;
   readonly icon?: MRowProps["icon"];
   readonly leading?: ReactNode;
@@ -146,7 +149,16 @@ export function MCheckRow(props: {
       {props.icon ? <RowIcon icon={props.icon} /> : null}
       {props.leading}
       <View style={styles.text}>
-        <MText color={props.disabled ? "tertiaryLabel" : "label"}>{props.title}</MText>
+        <MText
+          color={props.disabled ? "tertiaryLabel" : "label"}
+          style={
+            props.titleFontFamily === undefined
+              ? undefined
+              : ({ fontFamily: props.titleFontFamily, letterSpacing: 0 } satisfies TextStyle)
+          }
+        >
+          {props.title}
+        </MText>
         {props.subtitle ? (
           <MText variant="footnote" color="secondaryLabel">
             {props.subtitle}
@@ -156,6 +168,52 @@ export function MCheckRow(props: {
       <View style={styles.check}>
         {props.checked ? (
           <MSymbol name="checkmark" size={17} weight="semibold" tintColor={tint} />
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** One row of a pick-any list: tapping turns its checkmark on or off, as a checklist cell does. */
+export function MChecklistRow(props: {
+  readonly title: string;
+  readonly subtitle?: string | null;
+  readonly leading?: ReactNode;
+  readonly checked: boolean;
+  readonly disabled?: boolean;
+  readonly onToggle: (checked: boolean) => void;
+}) {
+  const tint = useMatterTint();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: props.checked, disabled: props.disabled === true }}
+      disabled={props.disabled}
+      onPress={() => {
+        selectionHaptic();
+        props.onToggle(!props.checked);
+      }}
+      style={({ pressed }) => [styles.row, pressed ? { backgroundColor: PRESSED } : null]}
+    >
+      {props.leading ? (
+        <View style={props.disabled ? styles.dimmed : null}>{props.leading}</View>
+      ) : null}
+      <View style={styles.text}>
+        <MText color={props.disabled ? "tertiaryLabel" : "label"}>{props.title}</MText>
+        {props.subtitle ? (
+          <MText variant="footnote" color="secondaryLabel">
+            {props.subtitle}
+          </MText>
+        ) : null}
+      </View>
+      <View style={styles.check}>
+        {props.checked ? (
+          <MSymbol
+            name="checkmark"
+            size={17}
+            weight="semibold"
+            tintColor={props.disabled ? MatterColors.tertiaryLabel : tint}
+          />
         ) : null}
       </View>
     </Pressable>
@@ -388,6 +446,7 @@ const styles = StyleSheet.create({
   },
   valueText: { flexShrink: 1, textAlign: "right" },
   check: { width: 20, alignItems: "center" },
+  dimmed: { opacity: 0.45 },
   controlRow: {
     paddingHorizontal: ROW_PADDING,
     paddingVertical: 12,

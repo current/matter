@@ -18,6 +18,7 @@ import type { DraftComposerFileAttachment } from "../../../../lib/composerImages
 import { useDuoBottomBarInset } from "../../../../native/native-layout-metrics";
 import { subscribeMatterReplyRequests, useMatterReply } from "../../replies/matterReplies";
 import { selectionHaptic } from "../ui/haptics";
+import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { useLayoutMargin } from "../ui/tokens";
@@ -253,6 +254,7 @@ function EditorRow(props: {
   const gt = useGT();
   const dark = useColorScheme() === "dark";
   const quietInk = useComposerQuietInk();
+  const fontFamily = useInterfaceFontFamilies().regular;
   const { controller, metrics, editorRef, hidden, prediction } = props;
   const [contentHeight, setContentHeight] = useState<number>(metrics.text.lineHeight);
   const [ghostHeight, setGhostHeight] = useState(0);
@@ -333,6 +335,7 @@ function EditorRow(props: {
           }}
           style={[styles.editor, { height: editor.frameHeight, top: -editorClip }]}
           textStyle={{
+            fontFamily,
             fontSize: metrics.text.fontSize,
             lineHeight: metrics.text.lineHeight,
             color: dark ? "#FFFFFF" : "#000000",

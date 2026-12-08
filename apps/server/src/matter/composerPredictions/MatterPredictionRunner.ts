@@ -18,6 +18,7 @@ import {
   makeClaudeEnvironment,
   mergeClaudeProcessEnvironment,
 } from "../../provider/Drivers/ClaudeHome.ts";
+import { readClaudeUserSettings } from "../../provider/Drivers/ClaudeSkills.ts";
 import * as ProviderInstanceRegistry from "../../provider/ProviderInstanceRegistry.ts";
 import { deriveProviderInstanceConfigMap } from "../../provider/ProviderInstanceRegistryHydration.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
@@ -40,13 +41,35 @@ export class MatterPredictionRunError extends Schema.TaggedError<MatterPredictio
     routeKind: Schema.Literals(["claude", "codex"]),
     instanceId: ProviderInstanceId,
     stage: Schema.Literals(["setup", "spawn", "exit", "output"]),
+    /** What the CLI said went wrong, such as "Not logged in". */
+    detail: Schema.optional(Schema.String),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {
-    return `The ${this.routeKind} prediction on ${this.instanceId} failed at ${this.stage}.`;
+    const failure = `The ${this.routeKind} prediction on ${this.instanceId} failed at ${this.stage}`;
+    return this.detail === undefined ? `${failure}.` : `${failure}: ${this.detail}`;
   }
 }
+
+// `--setting-sources ""` keeps the user's settings file out, so the keys that sign Claude in
+// (a gateway's endpoint and `apiKeyHelper`, say) come back through `--settings`.
+const SIGN_IN_SETTINGS: ReadonlySet<string> = new Set([
+  "env",
+  "apiKeyHelper",
+  "awsAuthRefresh",
+  "awsCredentialExport",
+  "gcpAuthRefresh",
+  "forceLoginMethod",
+  "forceLoginOrgUUID",
+]);
+
+const predictionSettings = (userSettings: Record<string, unknown> | undefined) => ({
+  ...Object.fromEntries(
+    Object.entries(userSettings ?? {}).filter(([key]) => SIGN_IN_SETTINGS.has(key)),
+  ),
+  disableAllHooks: true,
+});
 
 /**
  * Runs one stateless model call (composer predictions, thread recaps); callers own timing,
@@ -75,6 +98,20 @@ const ClaudeResult = Schema.Struct({
   result: Schema.optional(Schema.String),
 });
 const decodeClaudeResult = Schema.decodeUnknownOption(ClaudeResult);
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+const DETAIL_LIMIT = 300;
+
+/** Claude reports its own errors as the JSON result; stderr may hold only wrapper notices. */
+function claudeFailureDetail(stdout: string, stderr: string): string | undefined {
+  const reported = decodeJson(stdout).pipe(
+    Option.flatMap(decodeClaudeResult),
+    Option.filter((result) => result.is_error === true),
+    Option.flatMap((result) => Option.fromNullishOr(result.result)),
+  );
+  const detail = Option.getOrElse(reported, () => stderr).trim();
+  return detail.length === 0 ? undefined : detail.slice(-DETAIL_LIMIT);
+}
 
 const make = Effect.gen(function* () {
   const settingsService = yield* ServerSettings.ServerSettingsService;
@@ -113,11 +150,13 @@ const make = Effect.gen(function* () {
     route: PredictionRoute,
     stage: MatterPredictionRunError["stage"],
     cause?: unknown,
+    detail?: string,
   ) =>
     new MatterPredictionRunError({
       routeKind: route.kind,
       instanceId: route.instanceId,
       stage,
+      ...(detail === undefined ? {} : { detail }),
       ...(cause === undefined ? {} : { cause }),
     });
 
@@ -153,6 +192,16 @@ const make = Effect.gen(function* () {
       const cwd = yield* fileSystem
         .makeTempDirectoryScoped({ prefix: "matter-prediction-" })
         .pipe(Effect.mapError((cause) => fail(route, "setup", cause)));
+      // A file keeps credentials in the user's settings out of the process list.
+      const userSettings = yield* readClaudeUserSettings(claudeConfig, undefined, env);
+      const settingsFile = yield* fileSystem
+        .makeTempFileScoped({ prefix: "matter-prediction-settings-", suffix: ".json" })
+        .pipe(
+          Effect.tap((file) =>
+            fileSystem.writeFileString(file, encodeJson(predictionSettings(userSettings))),
+          ),
+          Effect.mapError((cause) => fail(route, "setup", cause)),
+        );
       const managedMcpConfig = yield* hasClaudeManagedMcpConfig();
       const spawnCommand = yield* resolveSpawnCommand(
         command,
@@ -168,7 +217,7 @@ const make = Effect.gen(function* () {
           "--permission-mode",
           "dontAsk",
           "--settings",
-          '{"disableAllHooks":true}',
+          settingsFile,
           "--system-prompt",
           task.systemPrompt,
           "--output-format",
@@ -194,13 +243,18 @@ const make = Effect.gen(function* () {
           }),
         )
         .pipe(Effect.mapError((cause) => fail(route, "spawn", cause)));
-      const [stdout, , exitCode] = yield* Effect.all(
+      const [stdout, stderr, exitCode] = yield* Effect.all(
         [collect(child.stdout), collect(child.stderr), child.exitCode],
         { concurrency: "unbounded" },
       ).pipe(Effect.mapError((cause) => fail(route, "exit", cause)));
       const result = decodeJson(stdout).pipe(Option.flatMap(decodeClaudeResult));
       if (exitCode !== 0 || Option.isNone(result) || result.value.is_error === true) {
-        return yield* fail(route, exitCode !== 0 ? "exit" : "output");
+        return yield* fail(
+          route,
+          exitCode !== 0 ? "exit" : "output",
+          undefined,
+          claudeFailureDetail(stdout, stderr),
+        );
       }
       return result.value.structured_output ?? result.value.result ?? null;
     },
