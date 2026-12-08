@@ -71,6 +71,20 @@ describe("predictionRoutes", () => {
     }
   });
 
+  it("never routes to lutheos, even when the thread runs on it", () => {
+    const withLutheos = [provider("lutheos", "claudeAgent"), ...providers];
+    for (const threadInstanceId of [null, ProviderInstanceId.make("lutheos")]) {
+      assert.deepStrictEqual(
+        routeIds({ providers: withLutheos, threadInstanceId, excludedInstanceIds: [], nowMs }),
+        [
+          "claude:claudeAgent:claude-sonnet-5-5",
+          "claude:claude-alt-2:claude-sonnet-5-5",
+          "codex:codex:gpt-5.5-mini",
+        ],
+      );
+    }
+  });
+
   it("puts the thread's own Claude account first and skips excluded ones", () => {
     assert.deepStrictEqual(
       routeIds({

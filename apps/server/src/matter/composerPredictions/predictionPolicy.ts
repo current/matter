@@ -10,8 +10,11 @@ import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import { buildPredictionTranscript, type PredictionMessage } from "./predictionText.ts";
 
 const PREDICTION_CLAUDE_MODEL = "claude-sonnet-5-5";
-/** Chris's protected account: never spent on predictions, whatever the settings say. */
-const NEVER_PREDICT_WITH: ReadonlySet<string> = new Set(["claude-alt"]);
+/**
+ * Never spent on predictions, whatever the settings say: `claude-alt` is Chris's protected account,
+ * and `lutheos` is a third-party model he tests by hand, so chat text must never reach it.
+ */
+const NEVER_PREDICT_WITH: ReadonlySet<string> = new Set(["claude-alt", "lutheos"]);
 const SMALL_CODEX_MODEL = /mini|spark|nano|flash/i;
 
 export type PredictionRoute =
@@ -28,7 +31,7 @@ const usable = (provider: ServerProvider, nowMs: number, model: string | undefin
 
 /**
  * Where a prediction may run, best first: Claude instances (the thread's own account first), then
- * a Codex instance with a small model. Excluded instances and `claude-alt` never appear.
+ * a Codex instance with a small model. Excluded instances, `claude-alt` and `lutheos` never appear.
  */
 export function predictionRoutes(input: {
   readonly providers: ReadonlyArray<ServerProvider>;
