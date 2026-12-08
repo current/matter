@@ -22,6 +22,11 @@ export { MatterBotChannelError as MatterBotTelegramError };
 
 const TEXT_LIMIT = 4096;
 const numeric = (id: string) => (/^-?\d{1,15}$/.test(id) ? Number(id) : id);
+const webhookEndpoint = (webhookUrl: string, botId: string) => {
+  const parsedBase = new URL(webhookUrl);
+  const base = `${parsedBase.origin}${parsedBase.pathname}`.replace(/\/+$/, "");
+  return `${base}/api/mattr/bot-telegram/webhook/${encodeURIComponent(botId)}`;
+};
 
 const transport = (api: Api.TelegramApi["Service"]) => ({
   validateToken: (token: string) => api.getMe(token),
@@ -60,9 +65,7 @@ const transport = (api: Api.TelegramApi["Service"]) => ({
   ) {
     const me = yield* api.getMe(plan.token);
     if (plan.webhookUrl) {
-      const parsedBase = new URL(plan.webhookUrl);
-      const base = `${parsedBase.origin}${parsedBase.pathname}`.replace(/\/+$/, "");
-      const endpoint = `${base}/api/mattr/bot-telegram/webhook/${encodeURIComponent(plan.botId)}`;
+      const endpoint = webhookEndpoint(plan.webhookUrl, plan.botId);
       yield* api.setWebhook(plan.token, endpoint, plan.hookSecret);
       const webhookDetail = (info: Api.TelegramWebhookInfo) => {
         const pending = info.pending_update_count ?? 0;
@@ -130,7 +133,14 @@ const transport = (api: Api.TelegramApi["Service"]) => ({
       offset = nextTelegramOffset(updates, offset);
     }
   }),
-  disconnect: (token: string) => api.deleteWebhook(token),
+  disconnect: Effect.fn("MatterBotTelegram.disconnect")(function* (plan: ChannelConnectionPlan) {
+    if (!plan.webhookUrl) return;
+    // Only remove a webhook this host still owns. After another host claims the token, local
+    // disconnect must not undo that host's active delivery.
+    const info = yield* api.getWebhookInfo(plan.token);
+    if (info.url === webhookEndpoint(plan.webhookUrl, plan.botId))
+      yield* api.deleteWebhook(plan.token);
+  }),
 });
 
 export const make = Effect.gen(function* () {

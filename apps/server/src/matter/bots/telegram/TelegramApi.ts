@@ -49,13 +49,15 @@ export class TelegramApi extends Context.Service<TelegramApi, TelegramApiShape>(
 ) {}
 
 const reasonFor = (status: number, description: string): MatterBotChannelError["reason"] =>
-  status === 401 || status === 404 || /unauthorized|forbidden|token/i.test(description)
-    ? "unauthorized"
-    : status === 400 || status === 422
-      ? "invalid_request"
-      : status === 404
-        ? "not_found"
-        : "upstream";
+  status === 409
+    ? "conflict"
+    : status === 401 || status === 404 || /unauthorized|forbidden|token/i.test(description)
+      ? "unauthorized"
+      : status === 400 || status === 422
+        ? "invalid_request"
+        : status === 404
+          ? "not_found"
+          : "upstream";
 
 const make = Effect.gen(function* () {
   const http = yield* HttpClient.HttpClient;
