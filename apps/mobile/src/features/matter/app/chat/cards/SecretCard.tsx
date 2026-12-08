@@ -10,22 +10,31 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import {
+  AuthProvidersManageScope,
+  type EnvironmentId,
+  type SecretProviderId,
+  type SecretRequestAnswerInput,
+} from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
   TextInput,
+  useColorScheme,
   View,
   type TextInputInstance,
 } from "react-native";
 
 import { tryOpenExternalUrl } from "../../../../../lib/openExternalUrl";
 import { serverEnvironment } from "../../../../../state/server";
+import { useEnvironmentScope } from "../../../../../state/session";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
 import { ChatSwap } from "../ChatMotionHeight";
+import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { errorHaptic, selectionHaptic, successHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
@@ -44,7 +53,11 @@ import {
   secretCardFields,
   secretCardFilled,
   secretCardKeysToClear,
+  secretCardPickedSource,
+  secretCardReferenceSave,
   secretCardSaveInput,
+  secretCardSourceActions,
+  secretCardSources,
   type SecretCardField,
 } from "./secretFields";
 import { SettledRow } from "./SettledRow";
@@ -100,11 +113,20 @@ function PendingSecretForm(props: {
     reportDefect: false,
   });
   const fields = secretCardFields(item, m);
+  const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
+  // The server accepts a reference answer only with this scope; without it the card is typed.
+  const canUseReferences = useEnvironmentScope(props.environmentId, AuthProvidersManageScope);
+  const sources = secretCardSources(item, canUseReferences, config, m);
+  const [sourceId, setSourceId] = useState<SecretProviderId | null>(null);
+  const source = sources.find((candidate) => candidate.id === sourceId) ?? null;
   const values = useRef(new Map<string, string>());
+  // A reference names where the secret lives, not the secret, but stays out of state all the same.
+  const reference = useRef("");
   const inputRefs = useRef<Array<TextInputInstance | null>>([]);
   // A submit key and a tap can both land before a re-render; this guard is synchronous.
   const inFlight = useRef(false);
   const [filled, setFilled] = useState(NO_KEYS);
+  const [referenceFilled, setReferenceFilled] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- typed secrets must not outlive the card
@@ -122,16 +144,23 @@ function PendingSecretForm(props: {
     if (error !== null) setError(null);
   };
 
-  const send = async (reply: "save" | "decline") => {
-    if (inFlight.current || access !== "granted") return;
-    const input =
-      reply === "save"
-        ? secretCardSaveInput(item, values.current)
-        : secretRequestAnswerInput(item, { type: "decline" });
-    if (input === null) return;
-    inFlight.current = true;
-    setSubmitting(true);
-    setError(null);
+  const changeReference = (text: string) => {
+    reference.current = text;
+    setReferenceFilled(text.trim().length > 0);
+    if (error !== null) setError(null);
+  };
+
+  // Stable, or React would run its cleanup, and forget the reference, on every render.
+  const referenceFieldRef = useCallback(
+    (_node: TextInputInstance | null) => () => {
+      reference.current = "";
+      setReferenceFilled(false);
+    },
+    [],
+  );
+
+  /** Empties the masked fields, natively too, before they leave the screen or the answer goes out. */
+  const clearMasked = () => {
     const cleared = secretCardKeysToClear(fields);
     fields.forEach((field, index) => {
       if (!cleared.has(field.key)) return;
@@ -139,12 +168,46 @@ function PendingSecretForm(props: {
       inputRefs.current[index]?.clear();
     });
     setFilled((current) => new Set([...current].filter((key) => !cleared.has(key))));
+  };
+
+  const choose = (next: SecretProviderId | null) => {
+    if (next === sourceId) return;
+    selectionHaptic();
+    if (next !== null) clearMasked();
+    setSourceId(next);
+    setError(null);
+  };
+
+  const save = () => {
+    if (inFlight.current || access !== "granted") return;
+    if (source === null) {
+      const input = secretCardSaveInput(item, values.current);
+      if (input !== null) void send(input);
+      return;
+    }
+    const result = secretCardReferenceSave(item, source, reference.current);
+    if (result === null) return;
+    if (result.type === "invalid") {
+      errorHaptic();
+      setError(result.message);
+      return;
+    }
+    void send(result.input);
+  };
+
+  const send = async (input: SecretRequestAnswerInput) => {
+    if (inFlight.current || access !== "granted") return;
+    inFlight.current = true;
+    setSubmitting(true);
+    setError(null);
+    clearMasked();
     const result = await answer({ environmentId: props.environmentId, input }).finally(() => {
       inFlight.current = false;
       setSubmitting(false);
     });
     if (result._tag === "Success") {
       values.current.clear();
+      reference.current = "";
       successHaptic();
       return;
     }
@@ -153,7 +216,13 @@ function PendingSecretForm(props: {
     setError(secretRequestFailureMessage(squashAtomCommandFailure(result), m));
   };
 
-  const canSave = !disabled && secretCardCanSave(fields, filled);
+  const decline = () => {
+    const input = secretRequestAnswerInput(item, { type: "decline" });
+    if (input !== null) void send(input);
+  };
+
+  const canSave =
+    !disabled && (source === null ? secretCardCanSave(fields, filled) : referenceFilled);
 
   return (
     <CardSurface>
@@ -179,22 +248,49 @@ function PendingSecretForm(props: {
         </Pressable>
       ) : null}
       <View style={styles.fields}>
-        {fields.map((field, index) => (
-          <SecretField
-            key={field.key}
-            field={field}
-            editable={!disabled}
-            onMount={(node) => {
-              inputRefs.current[index] = node;
-            }}
-            onChangeText={(text) => change(field, text)}
-            // Save reads the ref, so a value typed just before Done is never missed.
-            onSubmitEditing={() => {
-              if (field.returnKeyType === "next") inputRefs.current[index + 1]?.focus();
-              else void send("save");
-            }}
-          />
-        ))}
+        {sources.length > 0 ? (
+          <SourcePicker sources={sources} chosen={source} disabled={disabled} onChoose={choose} />
+        ) : null}
+        {source === null ? (
+          fields.map((field, index) => (
+            <SecretField
+              key={field.key}
+              field={field}
+              editable={!disabled}
+              onMount={(node) => {
+                inputRefs.current[index] = node;
+              }}
+              onChangeText={(text) => change(field, text)}
+              // Save reads the ref, so a value typed just before Done is never missed.
+              onSubmitEditing={() => {
+                if (field.returnKeyType === "next") inputRefs.current[index + 1]?.focus();
+                else save();
+              }}
+            />
+          ))
+        ) : (
+          <View style={[styles.field, { opacity: disabled ? 0.6 : 1 }]}>
+            <TextInput
+              accessibilityLabel={gt`${{ label: item.label }} reference in ${{ source: source.label }}`}
+              placeholder={source.referencePlaceholder}
+              placeholderTextColor={MatterColors.placeholder}
+              // Its text leaves with it, so Save never sends a reference that isn't on screen.
+              ref={referenceFieldRef}
+              editable={!disabled}
+              autoCorrect={false}
+              autoCapitalize="none"
+              autoComplete="off"
+              textContentType="none"
+              importantForAutofill="no"
+              spellCheck={false}
+              returnKeyType="done"
+              submitBehavior="blurAndSubmit"
+              onChangeText={changeReference}
+              onSubmitEditing={save}
+              style={[styles.input, { color: MatterColors.label }]}
+            />
+          </View>
+        )}
       </View>
       {access === "denied" ? (
         <CardNote>{gt`This connection can't answer this request.`}</CardNote>
@@ -218,7 +314,7 @@ function PendingSecretForm(props: {
           hitSlop={8}
           onPress={() => {
             selectionHaptic();
-            void send("decline");
+            decline();
           }}
           style={({ pressed }) => [
             styles.decline,
@@ -234,7 +330,7 @@ function PendingSecretForm(props: {
           title={gt`Save securely`}
           loading={submitting}
           disabled={!canSave}
-          onPress={() => void send("save")}
+          onPress={save}
         />
       </View>
       <View style={styles.privacy}>
@@ -249,6 +345,71 @@ function PendingSecretForm(props: {
         </MText>
       </View>
     </CardSurface>
+  );
+}
+
+/**
+ * Where the answer comes from, as a form's pop-up row: typed here, or read by the machine from one
+ * of its secret providers (1Password and the like).
+ */
+function SourcePicker(props: {
+  readonly sources: ReturnType<typeof secretCardSources>;
+  readonly chosen: ReturnType<typeof secretCardSources>[number] | null;
+  readonly disabled: boolean;
+  readonly onChoose: (next: SecretProviderId | null) => void;
+}) {
+  const gt = useGT();
+  const tint = useMatterTint();
+  const scale = useMatterGlyphScale();
+  const dark = useColorScheme() === "dark";
+  const { sources, chosen, disabled, onChoose } = props;
+  const valueTitle = gt({ context: "menu item, type the secret into the card" })`Enter Value`;
+  const current = chosen?.label ?? valueTitle;
+  const actions = useMemo(
+    () => secretCardSourceActions(sources, chosen?.id ?? null, valueTitle),
+    [sources, chosen, valueTitle],
+  );
+  const title = gt({ context: "label, where the secret's value comes from" })`Source`;
+  const row = (
+    <View style={[styles.field, styles.sourceRow, { opacity: disabled ? 0.6 : 1 }]}>
+      <MText variant="body" style={styles.flexText}>
+        {title}
+      </MText>
+      <View style={styles.sourceValue}>
+        <MText variant="body" style={[styles.flexText, { color: tint }]}>
+          {current}
+        </MText>
+        <MSymbol
+          name="chevron.up.chevron.down"
+          size={12 * scale}
+          weight="semibold"
+          tintColor={tint}
+        />
+      </View>
+    </View>
+  );
+  const accessibility = {
+    accessible: true,
+    accessibilityRole: "button",
+    accessibilityLabel: title,
+    accessibilityValue: { text: current },
+    accessibilityHint: gt`Type the secret here, or have the machine read it from a secret provider`,
+    accessibilityState: { disabled },
+  } as const;
+  if (disabled) return <View {...accessibility}>{row}</View>;
+  return (
+    <AccessibleMenuView
+      {...accessibility}
+      actions={actions}
+      themeVariant={dark ? "dark" : "light"}
+      shouldOpenOnLongPress={false}
+      onPressAction={({ nativeEvent }) => {
+        const next = secretCardPickedSource(sources, nativeEvent.event);
+        if (next !== undefined) onChoose(next);
+      }}
+    >
+      {row}
+    </AccessibleMenuView>
   );
 }
 
@@ -366,6 +527,14 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
   },
   input: { flex: 1, fontSize: 17, paddingVertical: 11, paddingRight: 12 },
+  sourceRow: {
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    columnGap: 12,
+    paddingVertical: 11,
+    paddingRight: 12,
+  },
+  sourceValue: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   reveal: {
     width: MatterSpace.hit,
     minHeight: MatterSpace.hit,

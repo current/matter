@@ -1,11 +1,18 @@
 import {
   secretRequestAnswerInput,
   secretRequestInputs,
+  secretRequestSources,
   type SecretRequestInput,
   type SecretRequestItem,
+  type SecretRequestSource,
 } from "@t3tools/client-runtime/secret-request";
+import type { SecretProviderId, SecretRequestAnswerInput } from "@t3tools/contracts";
+import type { MenuAction } from "@react-native-menu/menu";
 
 type Resolve = Parameters<typeof secretRequestInputs>[1];
+type SourcesConfig = Parameters<typeof secretRequestSources>[0] & {
+  readonly settings: { readonly secretProviders: Parameters<typeof secretRequestSources>[1] };
+};
 type CardItem = Pick<SecretRequestItem, "id" | "threadId" | "label" | "placeholder" | "fields">;
 
 export interface SecretCardField extends SecretRequestInput {
@@ -64,4 +71,70 @@ export function secretCardSaveInput(item: CardItem, values: ReadonlyMap<string, 
  */
 export function secretCardKeysToClear(fields: ReadonlyArray<SecretCardField>): ReadonlySet<string> {
   return new Set(fields.flatMap((field) => (field.secret ? [field.key] : [])));
+}
+
+const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
+
+/**
+ * The secret providers the card can read its answer from instead of a typed value. None for a
+ * card with fields (a reference answers one value) or without the scope the server checks.
+ */
+export function secretCardSources(
+  item: CardItem,
+  canUseReferences: boolean,
+  config: SourcesConfig | null | undefined,
+  resolve?: Resolve,
+): ReadonlyArray<SecretRequestSource> {
+  if (item.fields !== undefined || !canUseReferences || config == null) return NO_SOURCES;
+  return secretRequestSources(config, config.settings.secretProviders, resolve);
+}
+
+const VALUE_ACTION = "value";
+const SOURCE_ACTION = "source:";
+
+/** The source menu: typing the value, then each source, the chosen one checked. */
+export function secretCardSourceActions(
+  sources: ReadonlyArray<SecretRequestSource>,
+  chosen: SecretProviderId | null,
+  valueTitle: string,
+): MenuAction[] {
+  return [
+    { id: VALUE_ACTION, title: valueTitle, state: chosen === null ? "on" : "off" },
+    ...sources.map((source): MenuAction => ({
+      id: `${SOURCE_ACTION}${source.id}`,
+      title: source.label,
+      state: source.id === chosen ? "on" : "off",
+    })),
+  ];
+}
+
+/** The choice a menu action names: a source's id, null to type the value, undefined if unknown. */
+export function secretCardPickedSource(
+  sources: ReadonlyArray<SecretRequestSource>,
+  actionId: string,
+): SecretProviderId | null | undefined {
+  if (actionId === VALUE_ACTION) return null;
+  if (!actionId.startsWith(SOURCE_ACTION)) return undefined;
+  const id = actionId.slice(SOURCE_ACTION.length);
+  return sources.find((source) => source.id === id)?.id;
+}
+
+export type SecretCardReferenceSave =
+  | { readonly type: "answer"; readonly input: SecretRequestAnswerInput }
+  | { readonly type: "invalid"; readonly message: string };
+
+/**
+ * The answer that has the server read the secret from `source`, the source's own hint while the
+ * text isn't its syntax, or null while the field is blank.
+ */
+export function secretCardReferenceSave(
+  item: CardItem,
+  source: SecretRequestSource,
+  reference: string,
+): SecretCardReferenceSave | null {
+  if (reference.trim().length === 0) return null;
+  const input = secretRequestAnswerInput(item, { type: "reference", source, reference });
+  return input === null
+    ? { type: "invalid", message: source.invalidReferenceMessage }
+    : { type: "answer", input };
 }
