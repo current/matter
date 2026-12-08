@@ -24,10 +24,21 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
 }
 
 // Evals read the repo root .env; one shared key file outside every checkout keeps it out of git.
+// Dev servers load that .env too and pass it to provider CLIs, so a key under Anthropic's own
+// names would bill agent turns to it: evals take MATTER_EVALS_ANTHROPIC_API_KEY instead.
 const evalsEnv = NodePath.join(process.env.HOME ?? "", ".antimatter", "evals.env");
 const worktreeEnv = NodePath.join(worktree, ".env");
 if (NodeFS.existsSync(evalsEnv) && !NodeFS.existsSync(worktreeEnv)) {
-  NodeFS.symlinkSync(evalsEnv, worktreeEnv);
+  const providerKey = /^\s*(?:export\s+)?(ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN)\s*=/m.exec(
+    NodeFS.readFileSync(evalsEnv, "utf8"),
+  );
+  if (providerKey) {
+    console.log(
+      `[matter-setup] Not linking .env: ${evalsEnv} sets ${providerKey[1]}, which dev servers would hand to Claude. Rename it to MATTER_EVALS_ANTHROPIC_API_KEY.`,
+    );
+  } else {
+    NodeFS.symlinkSync(evalsEnv, worktreeEnv);
+  }
 }
 
 // pnpm's own state; every other dot entry is a per-checkout cache (vite, vitest, check:changed).

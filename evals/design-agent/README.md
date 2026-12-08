@@ -13,7 +13,7 @@ pnpm design-agent --samples 1 --out runs/check
 pnpm design-agent --model claude-opus-5-5 --out runs/opus
 ```
 
-- `ANTHROPIC_API_KEY` in the repo root `.env` pays for the agent. Default model: `claude-sonnet-5-5`. Pass `--model` once per model.
+- `MATTER_EVALS_ANTHROPIC_API_KEY` (or `ANTHROPIC_API_KEY`) in the repo root `.env` pays for the agent. Default model: `claude-sonnet-5-5`. Pass `--model` once per model.
 - Flags: `--case <id>` (repeatable), `--regrade <results.ndjson>` (grade a saved run's transcripts with the current graders; no key, no model calls), `--samples <n>` (default 3), `--effort <level>` (default `medium`), `--max-steps <n>` (model calls per sample, default 80), `--concurrency <n>` (default 3), `--dry-run` (no key, no model calls: prints the prompt and tool sizes, replays the reference run in `fixtures.ts` through the fake canvas and the real schemas, and grades it).
 - `results.ndjson` has one row per sample with each check's verdict and reason, the token use, and the whole transcript. `summary.md` gives pass counts per check and lists every failed check.
 - A case fails when half or more of its samples fail; a sample that errors counts as failed.
