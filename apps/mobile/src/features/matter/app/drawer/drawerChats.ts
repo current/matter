@@ -190,7 +190,7 @@ export function buildDrawerChats(input: {
         previous = kind;
         entries.push({ type: "section", key: id, kind, open: section.foldable ? showing : null });
       }
-      if (showing) entries.push(...section.items.flatMap((item) => rows(item, false, false)));
+      if (showing) entries.push(...section.items.flatMap((item) => rows(item, item.pinned, false)));
     }
     return entries;
   }
