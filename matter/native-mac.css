@@ -694,7 +694,7 @@ html[data-matter-native]
   [data-mns-cancel]
   ~ [data-variant="outline"],
 html[data-matter-native]
-  [data-matter-feed-card="ask"]
+  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
 html[data-matter-native]
   :is(
@@ -705,7 +705,8 @@ html[data-matter-native]
   )
   [data-slot="button"]:not([data-size]),
 html[data-matter-native] [data-matter-file-unavailable] > button,
-html[data-matter-native] [data-matter-workflow-decision] [aria-live] > [data-slot="button"] {
+html[data-matter-native] [data-matter-workflow-decision] [aria-live] > [data-slot="button"],
+html[data-matter-native] [data-matter-run-head] > [data-slot="button"] {
   height: 24px;
   padding-inline: 12px;
   border-radius: 6px;
@@ -735,7 +736,7 @@ html[data-matter-native]
   [data-mns-cancel]
   ~ [data-variant="outline"],
 html[data-matter-native]
-  [data-matter-feed-card="ask"]
+  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
 html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
@@ -772,7 +773,7 @@ html[data-matter-native]
   [data-mns-cancel]
   ~ [data-variant="outline"]::before,
 html[data-matter-native]
-  [data-matter-feed-card="ask"]
+  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"])::before,
 html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
@@ -788,7 +789,8 @@ html[data-matter-native]
   display: none;
 }
 html[data-matter-native] [data-matter-file-unavailable] > button,
-html[data-matter-native] [data-matter-workflow-decision] [aria-live] > [data-slot="button"] {
+html[data-matter-native] [data-matter-workflow-decision] [aria-live] > [data-slot="button"],
+html[data-matter-native] [data-matter-run-head] > [data-slot="button"] {
   border-color: transparent;
 }
 /* Like macOS, hover and keyboard focus leave the fill as it is (focus shows only its ring, below);
@@ -818,7 +820,7 @@ html[data-matter-native]
   [data-mns-cancel]
   ~ [data-variant="outline"]:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
-  [data-matter-feed-card="ask"]
+  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):is(
     :hover,
     :focus-visible
@@ -837,6 +839,9 @@ html[data-matter-native]
 html[data-matter-native]
   [data-matter-workflow-decision]
   [aria-live]
+  > [data-slot="button"]:is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  [data-matter-run-head]
   > [data-slot="button"]:is(:hover, :focus-visible):not(:disabled) {
   background: var(--mla-push);
 }
@@ -869,7 +874,7 @@ html[data-matter-native]
   [data-mns-cancel]
   ~ [data-variant="outline"]:active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
-  [data-matter-feed-card="ask"]
+  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):active:not(
     :disabled,
     [aria-disabled="true"]
@@ -888,6 +893,9 @@ html[data-matter-native]
 html[data-matter-native]
   [data-matter-workflow-decision]
   [aria-live]
+  > [data-slot="button"]:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-matter-run-head]
   > [data-slot="button"]:active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
   [data-mla-settings]
@@ -929,7 +937,9 @@ html[data-matter-native]
 html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
   [data-matter-approval-action="accept"],
-html[data-matter-native] [data-matter-feed-card="ask"] [data-slot="button"][data-variant="default"],
+html[data-matter-native]
+  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
+  [data-slot="button"][data-variant="default"],
 html[data-matter-native]
   :is(
     [data-v2-item-type="handoff_request"],
@@ -949,7 +959,7 @@ html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
   [data-matter-approval-action="accept"]:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
-  [data-matter-feed-card="ask"]
+  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
   [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
   :is(
@@ -965,7 +975,7 @@ html[data-matter-native]
   :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
   [data-matter-approval-action="accept"]:active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
-  [data-matter-feed-card="ask"]
+  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
   [data-slot="button"][data-variant="default"]:active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
   :is(
@@ -1054,7 +1064,7 @@ html[data-matter-native]
   [data-mns-cancel]
   ~ [data-variant="outline"]:focus-visible,
 html[data-matter-native]
-  [data-matter-feed-card="ask"]
+  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):focus-visible,
 html[data-matter-native]
   :is(
@@ -1068,7 +1078,8 @@ html[data-matter-native] [data-matter-file-unavailable] > button:focus-visible,
 html[data-matter-native]
   [data-matter-workflow-decision]
   [aria-live]
-  > [data-slot="button"]:focus-visible {
+  > [data-slot="button"]:focus-visible,
+html[data-matter-native] [data-matter-run-head] > [data-slot="button"]:focus-visible {
   outline: 3px solid var(--mla-focus);
   outline-offset: 1px;
 }

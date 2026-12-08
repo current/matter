@@ -160,7 +160,7 @@ html[data-matter-native] [data-matter-workflow-evidence] > ul > li + li::before 
    over a chat. */
 html[data-matter-native] [data-matter-workflow-decision] {
   margin: 0 16px 16px;
-  padding: 10px;
+  padding: 4px;
   border: 1px solid var(--mla-card-line);
   border-radius: 14px;
   background: var(--mla-card);
@@ -168,13 +168,19 @@ html[data-matter-native] [data-matter-workflow-decision] {
     var(--mla-card-shadow),
     0 6px 20px -8px rgb(0 0 0 / 14%);
 }
+/* Its cells sit concentric in it (14 - 4 = 10), and everything inside starts 12px from its edge,
+   where the evidence group's rows start: a choice's number and note, the reason's words and the
+   hint. */
+html[data-matter-native] [data-matter-workflow-decision] > div:first-child {
+  gap: 4px;
+}
 /* Its choices are filled cells, as the kit's chips are; the one a number armed fills with the
    accent's tint and its number turns solid accent, so only keyboard focus draws a ring. */
 html[data-matter-native] [data-matter-workflow-decision] button[aria-pressed] {
   gap: 2px;
-  padding: 8px 10px;
+  padding: 8px 6px;
   border-color: transparent;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--mk-fill);
   box-shadow: none;
 }
@@ -211,8 +217,9 @@ html[data-matter-native] [data-matter-workflow-decision] button[aria-pressed] > 
 }
 /* The reason field is filled like the cells and the toolbar's search field, ringed on focus. */
 html[data-matter-native] [data-matter-workflow-decision] [data-slot="textarea-control"] {
+  margin-top: 4px;
   border-color: transparent;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--mk-fill);
 }
 html[data-matter-native]
@@ -227,8 +234,29 @@ html[data-matter-native]
   border-color: transparent;
   box-shadow: 0 0 0 3px var(--mla-focus);
 }
+html[data-matter-native] [data-matter-workflow-decision] textarea {
+  padding-inline: 6px;
+}
 html[data-matter-native] [data-matter-workflow-decision] textarea::placeholder {
   color: var(--mla-ink-3);
+}
+/* The hint line is a footer row: its words on the cells' text edge, and Cancel at its trailing end,
+   concentric in the card's corner (14 - 6 = 8), so the keycap beside the words is never set
+   against the taller push button. The row keeps Cancel's height while it shows nothing to cancel,
+   so arming a choice doesn't move the card. */
+html[data-matter-native] [data-matter-workflow-decision] [aria-live] {
+  min-height: 32px;
+  margin-top: 0;
+  padding: 4px 4px 4px 7px;
+}
+html[data-matter-native] [data-matter-workflow-decision] [aria-live] > [data-slot="button"] {
+  margin-inline-start: auto;
+}
+/* An answered or closed question says so on the same text edge, at the same height. */
+html[data-matter-native] [data-matter-workflow-decision] > p {
+  min-height: 32px;
+  padding-inline: 7px;
+  align-content: center;
 }
 /* Opening the run is a toolbar chip (native-mac.css), at the page header's size. */
 html[data-matter-native]
@@ -243,8 +271,8 @@ html[data-matter-native]
   font-weight: 500;
 }
 
-/* A pointer keeps the toolbar's field and the problem strip's button at desktop size in a narrow
-   window; upstream grows them for touch below 640px. */
+/* A pointer keeps the toolbar's field, the problem strip's button and the reason field at desktop
+   size in a narrow window; upstream grows them for touch below 640px. */
 @media (pointer: fine) {
   html[data-matter-native] [data-matter-workflow-inbox] [data-matter-work-toolbar] input {
     height: 26px;
@@ -254,6 +282,9 @@ html[data-matter-native]
   html[data-matter-native] [data-matter-workflow-problem] [data-slot="button"] {
     height: 24px;
     font-size: 12px;
+  }
+  html[data-matter-native] [data-matter-workflow-decision] textarea {
+    font-size: 13px;
   }
 }
 
@@ -290,6 +321,25 @@ html[data-matter-native] [data-matter-run-head] {
     flex-basis: 100%;
   }
 }
+/* The run's state is the kit's status pill, in the Timeline's tones: green while it works, amber
+   while it needs you, red once it paused (native-messages.css's failed), quiet otherwise. The
+   pill's dot stands for upstream's own dot and tick. A child run's card and the runs listed on an
+   item take the same pill. */
+html[data-matter-native] [data-matter-status="working"] {
+  --mk-pill: var(--mk-success);
+}
+html[data-matter-native] [data-matter-status="input"] {
+  --mk-pill: var(--mk-warning);
+}
+html[data-matter-native] :is([data-matter-status="working"], [data-matter-status="done"]) > * {
+  display: none;
+}
+/* Stop is the shared push button (native-mac.css) with red words, as a destructive row action is. */
+html[data-matter-native] [data-matter-run-head] > [data-slot="button"] {
+  gap: 6px;
+  padding-inline: 10px;
+  color: var(--destructive-foreground);
+}
 
 /* A step's name keeps its room: the verb gives way first, then the name, and the note beside the
    name only fills what is left. The name and note start from the name's own width (at most 60% of
@@ -321,6 +371,17 @@ html[data-matter-native] [data-matter-step-verb] {
 html[data-matter-native] [data-matter-feed-card="ask"] {
   border-radius: 13px;
   box-shadow: var(--mla-card-shadow);
+}
+/* Why a run paused leads with the banners' tinted glyph well, and Resume is the accent push button
+   (native-mac.css). */
+html[data-matter-native]
+  [data-matter-feed-card="failed"]
+  > :first-child
+  > :first-child
+  > span:first-child {
+  width: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--destructive) var(--mla-tone-tint), transparent);
 }
 
 /* Under the steps (below @2xl/feed), What happened's hairline ends where the step rows' durations
