@@ -16534,5 +16534,7 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Heruntergeladen",
   "d059498d70a6a602": "Bricht den Download ab",
-  "83a613b5ead26d45": "Lädt dieses Modell herunter"
+  "83a613b5ead26d45": "Lädt dieses Modell herunter",
+  "cf6a0f6158053a3d": "Eine gesendete Nachricht rückt an den oberen Rand des Chats, und die Antwort erscheint darunter, ohne dass der Chat beim Wachsen mitscrollt.",
+  "834dc48decb7e1c9": "Neue Nachrichten nach oben scrollen"
 }

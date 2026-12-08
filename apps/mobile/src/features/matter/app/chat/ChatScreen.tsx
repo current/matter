@@ -41,7 +41,9 @@ import { ChatDeckBar } from "./ChatDeckBar";
 import { useChatHeader } from "./chatHeader";
 import { ChatHeaderEdge } from "./ChatHeaderEdge";
 import { ChatRevealContext, makeChatEndState } from "./ChatMotionHeight";
+import { letGoOfRise, makeSendPinState, PIN_NONE } from "./chatSendToTop";
 import { ChatTranscript } from "./ChatTranscript";
+import { useSendToTopSetting } from "./sendToTopStore";
 import { chatVisitTracker } from "./chatVisit";
 
 /** @public The root stack mounts the chat's sheets from here, beside `Chat`. */
@@ -94,12 +96,23 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   const workspaceRoot = shell?.worktreePath ?? project?.workspaceRoot ?? selectedThreadCwd;
   const listRef = useRef<KeyboardChatScrollViewRef | null>(null);
   const [end] = useState(makeChatEndState);
+  const [sendPin] = useState(makeSendPinState);
+  const sendToTop = useSendToTopSetting().value;
   // A reader already at the end stays there as a sent message grows in; one scrolled away is
   // brought back, and holds below the end go first so the scroll ends on the content's end.
   const scrollToEnd = (animated: boolean, always: boolean) => {
     const scroll = () => listRef.current?.scrollToEnd({ animated });
     runOnUI(() => {
       "worklet";
+      if (sendPin.phase.get() !== PIN_NONE) {
+        letGoOfRise(sendPin);
+        // With room still below the reply its end is the message's rest; past it, the chat
+        // follows its end again.
+        if (sendPin.reserve.get() <= 0.5) {
+          sendPin.reserve.set(0);
+          sendPin.phase.set(PIN_NONE);
+        }
+      }
       const following = end.pinned.get();
       end.pinned.set(true);
       if (following && !always) return;
@@ -108,8 +121,10 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
       runOnJS(scroll)();
     })();
   };
-  const scrollMessageToEnd = (options: { readonly animated: boolean }) =>
-    scrollToEnd(options.animated, false);
+  // A sent message that scrolls to the top places itself (`ChatTranscript`'s pin).
+  const scrollMessageToEnd = (options: { readonly animated: boolean }) => {
+    if (!sendToTop) scrollToEnd(options.animated, false);
+  };
   const composerBottomInset = useComposerBottomInset();
   const restPadding = useComposerRestPadding();
   // The dock measures itself on its first layout; until then the height it had before, or what
@@ -163,6 +178,8 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
             openingComposerHeight={Math.max(openingComposerHeight, deckRoom)}
             keyboardOffset={keyboardOffset}
             end={end}
+            sendToTop={sendToTop}
+            sendPin={sendPin}
             onPreview={setPreview}
             onFarFromEndChange={setFarFromEnd}
           />

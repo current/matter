@@ -1,4 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
+import {
+  SEND_TO_TOP_ANCHOR_OFFSET,
+  pinnedMessageTop,
+  pinnedReplyPastEnd,
+  sendToTopEndRoom,
+  sendToTopFinished,
+  sendToTopLiftTop,
+} from "@t3tools/client-runtime/matter/send-to-top";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { threadErrorText } from "@t3tools/client-runtime/state/threads";
 import { PROVIDER_DISPLAY_NAMES, type ScopedThreadRef } from "@t3tools/contracts";
@@ -20,6 +28,7 @@ import {
 import {
   ActivityIndicator,
   Dimensions,
+  PixelRatio,
   StyleSheet,
   View,
   type LayoutChangeEvent,
@@ -32,6 +41,7 @@ import {
 } from "react-native-keyboard-controller";
 import Animated, {
   measure,
+  ReduceMotion,
   runOnJS,
   runOnUI,
   scrollTo,
@@ -87,10 +97,19 @@ import {
   type ChatShellMotion,
 } from "./ChatMotionHeight";
 import { useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
-import { MATTER_REDUCED_FADE_MS, MATTER_SPINNER_DELAY_MS } from "./chatMotion";
+import { MATTER_REDUCED_FADE_MS, MATTER_SPINNER_DELAY_MS, useMatterMotion } from "./chatMotion";
 import { chatOpeningKey, chatPageDrawn, chatPageGone } from "./chatOpening";
 import { ChatThreadContext } from "./ChatThreadContext";
 import { ChatSelectTextSheet } from "./ChatSelectTextSheet";
+import {
+  PIN_NONE,
+  PIN_RESTING,
+  PIN_RISING,
+  SENT_ROW_LEAD,
+  letGoOfRise,
+  sentRowToPin,
+  type SendPinState,
+} from "./chatSendToTop";
 import {
   ChatTranscriptContext,
   type ChatTextSelection,
@@ -132,6 +151,11 @@ const NO_ROWS: ReadonlyArray<never> = [];
 const JUMP_CLEARANCE = 12;
 /** The most of the transcript's height a turn's leftover room may keep once it ends. */
 const KEPT_ROOM_SHARE = 0.3;
+/** How long a sent message's pin keeps fitting its room after the turn ends or the page moves. */
+const PIN_SETTLE_MS = 1200;
+/** The longest a rise waits for the room below its message to lay out. */
+const PIN_WAIT_MS = 400;
+const PIXEL_RATIO = PixelRatio.get();
 
 const NO_SEQUENCE_ATOM = Atom.make(0);
 
@@ -246,6 +270,8 @@ export function ChatTranscript({
   listRef,
   contentInsetEndAdjustment,
   end,
+  sendPin,
+  sendToTop,
   ...props
 }: {
   readonly thread: ScopedThreadRef;
@@ -258,6 +284,9 @@ export function ChatTranscript({
   readonly openingComposerHeight: number;
   readonly keyboardOffset: number;
   readonly end: ChatEndState;
+  /** "New messages scroll to top": on, a sent message rests under the bar while its reply grows. */
+  readonly sendToTop: boolean;
+  readonly sendPin: SendPinState;
   readonly onPreview: (source: FilePreviewSource) => void;
   /** Whether the reader is more than a screen from the newest message. */
   readonly onFarFromEndChange: (far: boolean) => void;
@@ -338,9 +367,22 @@ export function ChatTranscript({
   const rows = reuseChatRows(shownRows, built);
   if (rows !== shownRows) setShownRows(rows);
   const [arrival, setArrival] = useState({ rows, arrived: NO_KEYS });
+  // The message this device sent rests under the bar while its reply grows below it. A chat that
+  // opens on one (Home's send) pins it too.
+  const [pin, setPin] = useState<{ readonly key: string | null; readonly phase: number }>(() => {
+    const key = sendToTop ? sentRowToPin(NO_ROWS, rows, Date.now()) : null;
+    return { key, phase: key === null ? PIN_NONE : PIN_RISING };
+  });
   if (arrival.rows !== rows) {
     // oxlint-disable-next-line react/purity -- Reads the clock only in the render-phase adjustment that runs when the rows change, to tell a sync from live rows.
-    setArrival({ rows, arrived: arrivedRowKeys(arrival.rows, rows, arrival.arrived, Date.now()) });
+    const now = Date.now();
+    setArrival({ rows, arrived: arrivedRowKeys(arrival.rows, rows, arrival.arrived, now) });
+    const sent = sendToTop ? sentRowToPin(arrival.rows, rows, now) : null;
+    if (sent !== null && sent !== pin.key) setPin({ key: sent, phase: PIN_RISING });
+  }
+  // Turned off, or its message gone (a send that failed): the chat follows its end again.
+  if (pin.key !== null && (!sendToTop || !rows.some((row) => row.key === pin.key))) {
+    setPin({ key: null, phase: PIN_NONE });
   }
 
   const columnWidth = Math.max(0, Math.min(width + lead - margin * 2, PAGE_COLUMN));
@@ -592,7 +634,9 @@ export function ChatTranscript({
   const keepEndAfterRelayout = () => {
     if (!keepsEnd.current) return;
     keepsEnd.current = false;
-    if (end.pinned.get() && !end.dragging.get()) listRef.current?.scrollToEnd({ animated: false });
+    if (end.pinned.get() && !end.dragging.get() && sendPin.phase.get() === PIN_NONE) {
+      listRef.current?.scrollToEnd({ animated: false });
+    }
   };
   useAnimatedReaction(
     () => end.relayoutTail.get() === 0,
@@ -610,6 +654,8 @@ export function ChatTranscript({
       "worklet";
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
+          // A pinned turn keeps its message still instead; the chat never follows its reply.
+          if (sendPin.phase.get() !== PIN_NONE) return;
           if (end.pinned.get() && !end.dragging.get() && (resized || end.holding.get() === 0)) {
             runOnJS(keepEnd)();
           }
@@ -624,7 +670,7 @@ export function ChatTranscript({
   const markerRef = useAnimatedRef<View>();
   const contentTop = useSharedValue(0);
   const pinEnd = useFrameCallback(() => {
-    if (!end.pinned.get() || end.dragging.get()) return;
+    if (!end.pinned.get() || end.dragging.get() || sendPin.phase.get() !== PIN_NONE) return;
     const list = measure(scrollRef);
     const head = measure(headRef);
     const marker = measure(markerRef);
@@ -647,9 +693,16 @@ export function ChatTranscript({
   const far = useSharedValue(false);
   const momentum = useSharedValue(false);
   const { onFarFromEndChange } = props;
+  const reportFar = (isFar: boolean) => {
+    "worklet";
+    if (isFar === far.get()) return;
+    far.set(isFar);
+    runOnJS(onFarFromEndChange)(isFar);
+  };
   const onScroll = useAnimatedScrollHandler({
     onBeginDrag: () => {
       end.dragging.set(true);
+      letGoOfRise(sendPin);
       // Holds sit below the end; a drag could pull them into view, so they all go now.
       end.epoch.set(end.epoch.get() + 1);
       end.holding.set(0);
@@ -662,12 +715,22 @@ export function ChatTranscript({
         end.relayoutTail.get() +
         event.contentInset.bottom -
         (event.contentOffset.y + event.layoutMeasurement.height);
-      if (end.dragging.get() || momentum.get()) end.pinned.set(fromEnd <= FOLLOW_END_PT);
-      const isFar = fromEnd > event.layoutMeasurement.height - hidden.get();
-      if (isFar !== far.get()) {
-        far.set(isFar);
-        runOnJS(onFarFromEndChange)(isFar);
+      const phase = sendPin.phase.get();
+      if (end.dragging.get() || momentum.get()) {
+        const atEnd = fromEnd <= FOLLOW_END_PT;
+        end.pinned.set(atEnd);
+        // Scrolled to the end of a reply that ran past it, the chat follows its end again; with
+        // room still below the reply, the end is where the message rests.
+        if (phase === PIN_RESTING && atEnd && sendPin.reserve.get() <= 0.5) {
+          sendPin.reserve.set(0);
+          sendPin.phase.set(PIN_NONE);
+        }
       }
+      reportFar(
+        phase === PIN_NONE
+          ? fromEnd > event.layoutMeasurement.height - hidden.get()
+          : phase === PIN_RESTING && pinnedReplyPastEnd(fromEnd),
+      );
     },
     onEndDrag: () => {
       end.dragging.set(false);
@@ -679,6 +742,181 @@ export function ChatTranscript({
       momentum.set(false);
     },
   });
+
+  // A sent message's pin. The list's anchor holds the message still while anything below it
+  // changes, and the room after the rows grows and shrinks with what lies below it, so the chat's
+  // end stays on the bottom edge until the reply runs past it.
+  const { reduced } = useMatterMotion();
+  const pinKey = pin.key;
+  const pinIndex =
+    pinKey === null ? -1 : shown.findIndex((item) => item.row.key === pinKey && !item.leaving);
+  const pinRowRef = useAnimatedRef<View>();
+  const reserveRef = useAnimatedRef<View>();
+  const containerRef = useAnimatedRef<View>();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the list's content view to the UI thread, which reads the rows' content offsets from it
+  useLayoutEffect(() => {
+    const inner = listRef.current?.getInnerViewRef();
+    if (inner) containerRef(inner as never);
+  }, [listRef, containerRef]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- arms or drops the pin on the UI thread, whose frame callback lifts the message
+  useLayoutEffect(() => {
+    runOnUI((key: string | null) => {
+      "worklet";
+      sendPin.startedAt.set(-1);
+      sendPin.armedAt.set(-1);
+      sendPin.fade.set(1);
+      if (key === null) {
+        sendPin.phase.set(PIN_NONE);
+        sendPin.reserve.set(0);
+        return;
+      }
+      sendPin.phase.set(PIN_RISING);
+      // The message's rest is the end: rows below it hold their room as they shrink there.
+      end.pinned.set(true);
+    })(pinKey);
+  }, [pinKey, sendPin, end]);
+  const setPinPhase = (phase: number) =>
+    setPin((current) => (current.phase === phase ? current : { ...current, phase }));
+  useAnimatedReaction(
+    () => sendPin.phase.get(),
+    (next, previous) => {
+      if (previous !== null && next !== previous) runOnJS(setPinPhase)(next);
+    },
+  );
+  const placeMessage = (rowContentTop: number, top: number) => {
+    "worklet";
+    scrollTo(scrollRef, 0, rowContentTop - hidden.get() - top, false);
+  };
+  const pinFrame = useFrameCallback((frame) => {
+    const phase = sendPin.phase.get();
+    if (phase === PIN_NONE) return;
+    const list = measure(scrollRef);
+    const row = measure(pinRowRef);
+    const marker = measure(markerRef);
+    const reserve = measure(reserveRef);
+    const container = measure(containerRef);
+    if (list === null || row === null || marker === null || reserve === null) return;
+    if (container === null) return;
+    const bar = contentTop.get() - hidden.get();
+    const inset = end.insetBottom.get();
+    // From the transcript's top edge (under the bar) to its bottom edge (over the keyboard).
+    const visibleHeight = list.height - hidden.get() - inset;
+    if (phase === PIN_RISING) {
+      sendPin.rest.set(
+        pinnedMessageTop({
+          anchorOffset: bar + SEND_TO_TOP_ANCHOR_OFFSET - SENT_ROW_LEAD,
+          messageHeight: row.height,
+          visibleHeight: visibleHeight - bar - contentInsetEndAdjustment.get(),
+        }),
+      );
+    }
+    const rest = sendPin.rest.get();
+    const room =
+      Math.round(
+        sendToTopEndRoom({
+          visibleHeight,
+          restTop: rest,
+          belowTop: marker.pageY - row.pageY - reserve.height,
+        }) * PIXEL_RATIO,
+      ) / PIXEL_RATIO;
+    // Whether the room set last frame has laid out; the row it sits under may still be growing in.
+    const laid = Math.abs(reserve.height - sendPin.reserve.get()) <= 1;
+    if (room !== sendPin.reserve.get()) sendPin.reserve.set(room);
+    // Offsets within the content don't depend on the scroll state the measures read, which can
+    // trail the list's own; the scroll position comes from its events.
+    const rowContentTop = row.pageY - container.pageY;
+    const scrollY = end.scrollY.get();
+    if (phase === PIN_RESTING) {
+      const endBelow = marker.pageY - container.pageY - (scrollY + list.height - inset);
+      reportFar(pinnedReplyPastEnd(endBelow));
+      return;
+    }
+    reportFar(false);
+    if (sendPin.startedAt.get() < 0) {
+      // The rise starts once the room it rises into, set this first frame, has laid out.
+      if (sendPin.armedAt.get() < 0) {
+        sendPin.armedAt.set(frame.timestamp);
+        return;
+      }
+      if (!laid && frame.timestamp - sendPin.armedAt.get() < PIN_WAIT_MS) return;
+      sendPin.from.set(rowContentTop - scrollY - hidden.get());
+      // The first step is this frame's: the message has already shown where it landed.
+      sendPin.startedAt.set(frame.timestamp - (frame.timeSincePreviousFrame ?? 0));
+      if (reduced) {
+        sendPin.fade.set(
+          withTiming(0, {
+            duration: MATTER_REDUCED_FADE_MS / 2,
+            reduceMotion: ReduceMotion.Never,
+          }),
+        );
+      }
+    }
+    const elapsed = frame.timestamp - sendPin.startedAt.get();
+    sendPin.tick.set(elapsed);
+    // Reduce Motion dissolves the transcript to the message's rest instead of sliding it there.
+    if (reduced) {
+      if (elapsed < MATTER_REDUCED_FADE_MS / 2) return;
+      placeMessage(rowContentTop, rest);
+      sendPin.fade.set(
+        withTiming(1, { duration: MATTER_REDUCED_FADE_MS / 2, reduceMotion: ReduceMotion.Never }),
+      );
+      sendPin.phase.set(PIN_RESTING);
+      return;
+    }
+    placeMessage(
+      rowContentTop,
+      sendToTopLiftTop({
+        from: sendPin.from.get(),
+        rest,
+        visibleBottom: visibleHeight,
+        elapsedMs: elapsed,
+      }),
+    );
+    if (sendToTopFinished(elapsed)) sendPin.phase.set(PIN_RESTING);
+  }, false);
+  // The pin fits its room while anything below the message can move: the rise, the turn and a
+  // moment after it, and a moment after the keyboard, the composer or the page changes size.
+  const [settleCount, setSettleCount] = useState(0);
+  const [settledCount, setSettledCount] = useState(0);
+  const settling = settleCount !== settledCount;
+  const settle = () => setSettleCount((count) => count + 1);
+  const [wasWorking, setWasWorking] = useState(working);
+  if (wasWorking !== working) {
+    setWasWorking(working);
+    if (!working) settle();
+  }
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends the pin's settle window on a timer, after the UI thread's last change
+  useEffect(() => {
+    if (settleCount === settledCount) return;
+    const timer = setTimeout(() => setSettledCount(settleCount), PIN_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [settleCount, settledCount]);
+  useAnimatedReaction(
+    () =>
+      sendPin.phase.get() === PIN_NONE
+        ? null
+        : Math.round(end.insetBottom.get()) * 10_000 + Math.round(contentInsetEndAdjustment.get()),
+    (next, previous) => {
+      if (next !== null && previous !== null && next !== previous) runOnJS(settle)();
+    },
+  );
+  const [settledSize, setSettledSize] = useState({ laidWidth, height: viewport.height });
+  if (settledSize.laidWidth !== laidWidth || settledSize.height !== viewport.height) {
+    setSettledSize({ laidWidth, height: viewport.height });
+    if (pin.phase !== PIN_NONE) settle();
+  }
+  const pinTracking =
+    sendToTop &&
+    pin.phase !== PIN_NONE &&
+    pinIndex >= 0 &&
+    onScreen &&
+    drawn &&
+    (pin.phase === PIN_RISING || working || settling);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- runs the pin's frame callback only while something below the message can move
+  useEffect(() => pinFrame.setActive(pinTracking), [pinFrame, pinTracking]);
+  const reserveStyle = useAnimatedStyle(() => ({ height: sendPin.reserve.get() }));
+  const tickStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -sendPin.tick.get() }] }));
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: sendPin.fade.get() }));
 
   // The window grows a step once UIKit has mounted the last one, so no step shares a frame with
   // another; a reader scrolling meanwhile keeps the frames, and it grows once they let go.
@@ -744,9 +982,12 @@ export function ChatTranscript({
       </View>
     ) : null;
 
-  // The header, the rows, the footer cards, the status row, the room cards left and the composer's
-  // room come first.
-  const endIndex = shown.length + 5;
+  // The header, the rows, the footer cards, the status row, the room cards left, the room a sent
+  // message rests over (while new messages scroll to top) and the composer's room come first.
+  const endIndex = shown.length + (sendToTop ? 6 : 5);
+  // A pinned turn holds its message still, wherever the reader is.
+  const anchorIndex =
+    pin.phase !== PIN_NONE && pinIndex >= 0 ? pinIndex + 1 : pinned ? endIndex : 1;
   const relayoutTailStyle = useAnimatedStyle(() => ({ height: end.relayoutTail.get() }));
   const column = { width: laidWidth, alignSelf: "center" as const };
   return (
@@ -756,7 +997,9 @@ export function ChatTranscript({
           <ChatTailsContext value={registerTail}>
             <ChatScrollRefContext value={scrollRef}>
               <View style={styles.flex} onLayout={handleLayout}>
-                <View style={[styles.flex, styles.clip, reach.frame]}>
+                <Animated.View
+                  style={[styles.flex, styles.clip, reach.frame, sendToTop ? fadeStyle : null]}
+                >
                   <KeyboardChatScrollView
                     ref={listRef}
                     ScrollViewComponent={CHAT_SCROLL_VIEW}
@@ -765,13 +1008,15 @@ export function ChatTranscript({
                     contentInsetAdjustmentBehavior="never"
                     scrollIndicatorInsets={{ top: above + barInset, bottom: 0 }}
                     offset={props.keyboardOffset}
-                    keyboardLiftBehavior="whenAtEnd"
+                    // A pinned turn's message stays put as the keyboard comes and goes; its room
+                    // takes up the change.
+                    keyboardLiftBehavior={pin.phase !== PIN_NONE ? "never" : "whenAtEnd"}
                     onLayout={handleListLayout}
                     keyboardDismissMode="interactive"
                     keyboardShouldPersistTaps="always"
                     // Pinned, the end marker holds still; scrolled up, the first row in view does
                     // (never the header, so earlier messages join above what the reader sees).
-                    maintainVisibleContentPosition={{ minIndexForVisible: pinned ? endIndex : 1 }}
+                    maintainVisibleContentPosition={{ minIndexForVisible: anchorIndex }}
                     contentContainerStyle={[
                       styles.content,
                       reach.content,
@@ -813,8 +1058,14 @@ export function ChatTranscript({
                       >
                         <View
                           ref={(view) => {
-                            if (view === null) rowViews.delete(row.key);
-                            else rowViews.set(row.key, view);
+                            if (view === null) {
+                              rowViews.delete(row.key);
+                              return;
+                            }
+                            rowViews.set(row.key, view);
+                            // Never detached here: React detaches every ref before attaching again
+                            // each commit, and the pin's frames would read nothing between.
+                            if (row.key === pinKey) pinRowRef(view);
                           }}
                         >
                           <ChatRowView row={row} />
@@ -833,6 +1084,9 @@ export function ChatTranscript({
                       </View>
                     </View>
                     <ChatRoom end={end} />
+                    {sendToTop ? (
+                      <Animated.View ref={reserveRef} collapsable={false} style={reserveStyle} />
+                    ) : null}
                     <ComposerRoom height={contentInsetEndAdjustment} motion={composerRoom} />
                     <View ref={markerRef} collapsable={false} style={styles.endMarker} />
                     {/* Drawn from the first frame: the dock's first measure can shrink the room. */}
@@ -842,7 +1096,10 @@ export function ChatTranscript({
                     ))}
                     <Animated.View collapsable={false} style={relayoutTailStyle} />
                   </KeyboardChatScrollView>
-                </View>
+                </Animated.View>
+                {sendToTop ? (
+                  <Animated.View pointerEvents="none" style={[styles.commit, tickStyle]} />
+                ) : null}
                 {rows.length === 0 || holdsRows ? (
                   // Over the list, not inside it: an end-aligned list would sink it under the composer.
                   <View
@@ -929,4 +1186,6 @@ const styles = StyleSheet.create({
   // which cuts off a long message until the page grows.
   opening: { maxHeight: "100%", overflow: "scroll" },
   endMarker: { height: 0 },
+  // Moves with each frame of a sent message's rise, so Fabric commits and flushes its scroll then.
+  commit: { position: "absolute", width: 0, height: 0 },
 });
