@@ -959,6 +959,7 @@ export function WorkflowInbox({
     snapshot?.definition?.problem == null ? null : (
       <div
         role="alert"
+        data-matter-workflow-problem=""
         className="flex shrink-0 items-center gap-3 border-b bg-destructive/4 px-4 py-2 text-xs"
       >
         <span className="min-w-0 flex-1 text-muted-foreground">
@@ -1110,7 +1111,7 @@ export function WorkflowInbox({
   );
 
   return (
-    <div ref={root} className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div ref={root} data-matter-workflow-inbox="" className="flex min-h-0 min-w-0 flex-1 flex-col">
       {problemAlert}
       <div className="flex min-h-0 min-w-0 flex-1">
         <section
@@ -1119,7 +1120,10 @@ export function WorkflowInbox({
           hidden={listHidden}
           className="flex min-h-0 w-full flex-col border-r md:w-[42%] md:max-w-[620px] md:min-w-[340px]"
         >
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-2 py-1.5">
+          <div
+            data-matter-work-toolbar=""
+            className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-2 py-1.5"
+          >
             <div className="relative min-w-36 flex-1">
               <Input
                 ref={filterInput}
@@ -1736,7 +1740,7 @@ function InboxPreview({
         {runDetail}
         {viewer}
       </div>
-      <div className="shrink-0 border-t bg-card px-4 py-3">
+      <div data-matter-workflow-decision="" className="shrink-0 border-t bg-card px-4 py-3">
         {closedElsewhere ? (
           <p className="text-sm text-muted-foreground">
             <T>
@@ -2063,7 +2067,7 @@ function Evidence({ steps: all }: { readonly steps: ReadonlyArray<WorkflowStep> 
   const steps = all.filter((step) => step.kind !== "ask");
   if (steps.length === 0) return null;
   return (
-    <section className="mt-4 border-t pt-3">
+    <section data-matter-workflow-evidence="" className="mt-4 border-t pt-3">
       <h4 className="text-xs font-medium text-muted-foreground">
         <T>What the run did</T>
       </h4>

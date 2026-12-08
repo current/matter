@@ -12,7 +12,7 @@ export function WorkflowsEmpty({
 }) {
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center p-6">
-      <Empty>
+      <Empty data-matter-content-unavailable="">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <WorkflowIcon />

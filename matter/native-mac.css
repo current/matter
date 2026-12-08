@@ -704,7 +704,8 @@ html[data-matter-native]
     [data-v2-item-type="feedback_request"]
   )
   [data-slot="button"]:not([data-size]),
-html[data-matter-native] [data-matter-file-unavailable] > button {
+html[data-matter-native] [data-matter-file-unavailable] > button,
+html[data-matter-native] [data-matter-workflow-decision] [aria-live] > [data-slot="button"] {
   height: 24px;
   padding-inline: 12px;
   border-radius: 6px;
@@ -786,7 +787,8 @@ html[data-matter-native]
   [data-slot="button"]:not([data-size])::before {
   display: none;
 }
-html[data-matter-native] [data-matter-file-unavailable] > button {
+html[data-matter-native] [data-matter-file-unavailable] > button,
+html[data-matter-native] [data-matter-workflow-decision] [aria-live] > [data-slot="button"] {
   border-color: transparent;
 }
 /* Like macOS, hover and keyboard focus leave the fill as it is (focus shows only its ring, below);
@@ -831,7 +833,11 @@ html[data-matter-native]
   [data-slot="button"]:not([data-size]):is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
   [data-matter-file-unavailable]
-  > button:is(:hover, :focus-visible):not(:disabled) {
+  > button:is(:hover, :focus-visible):not(:disabled),
+html[data-matter-native]
+  [data-matter-workflow-decision]
+  [aria-live]
+  > [data-slot="button"]:is(:hover, :focus-visible):not(:disabled) {
   background: var(--mla-push);
 }
 
@@ -879,6 +885,10 @@ html[data-matter-native]
 html[data-matter-native]
   [data-matter-file-unavailable]
   > button:active:not(:disabled, [aria-disabled="true"]),
+html[data-matter-native]
+  [data-matter-workflow-decision]
+  [aria-live]
+  > [data-slot="button"]:active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
   [data-mla-settings]
   :is(
@@ -1054,7 +1064,11 @@ html[data-matter-native]
     [data-v2-item-type="feedback_request"]
   )
   [data-slot="button"]:not([data-size]):focus-visible,
-html[data-matter-native] [data-matter-file-unavailable] > button:focus-visible {
+html[data-matter-native] [data-matter-file-unavailable] > button:focus-visible,
+html[data-matter-native]
+  [data-matter-workflow-decision]
+  [aria-live]
+  > [data-slot="button"]:focus-visible {
   outline: 3px solid var(--mla-focus);
   outline-offset: 1px;
 }
@@ -1093,6 +1107,10 @@ html[data-matter-native]
     [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
   ),
 html[data-matter-native] [data-matter-guest-share] [data-slot="button"],
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  header
+  [data-slot="button"][data-variant="ghost"][aria-pressed],
 html[data-matter-native] .mla-pane-back {
   border: 1px solid var(--mk-line);
   border-radius: var(--mk-radius-control);
@@ -1111,6 +1129,10 @@ html[data-matter-native]
     [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
   ):is(:hover, [data-pressed], [data-popup-open]),
 html[data-matter-native] [data-matter-guest-share] [data-slot="button"]:hover:not(:disabled),
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  header
+  [data-slot="button"][data-variant="ghost"][aria-pressed]:is(:hover, [aria-pressed="true"]),
 html[data-matter-native] .mla-pane-back:hover {
   background: var(--mk-fill-hover);
   color: var(--foreground);
@@ -1126,6 +1148,10 @@ html[data-matter-native]
     [data-slot="select-trigger"]:is([data-variant="default"], [data-variant="ghost"])
   ):focus-visible,
 html[data-matter-native] [data-matter-guest-share] [data-slot="button"]:focus-visible,
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  header
+  [data-slot="button"][data-variant="ghost"][aria-pressed]:focus-visible,
 html[data-matter-native] .mla-pane-back:focus-visible {
   border-color: var(--mk-field-focus);
   outline: none;

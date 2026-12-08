@@ -1,11 +1,13 @@
 /* Native Mac: the Workflows page and the file browser and preview, scoped under
    html[data-matter-native].
 
-   Workflows reads like the work pages: its runs are the Pull requests list's raised card
-   (native-pages-work.css, on the same data-matter-work-* hooks), a question waiting on you keeps
-   its warning fill and takes the approval panel's push buttons, what a run touched are kit chips,
-   the pane beside a run has the right panel's segmented tab track, and the definition files are
-   one inset group.
+   Workflows is a Mail-like inbox: the list of questions and runs is a source list on the panel's
+   well, under a toolbar of a filled search field and the work pages' chips, whose rows select
+   with the Timeline's rounded tint; a definitions problem leads with the banners' glyph well; the
+   picked question reads like an inspector, what the run did is one inset group, and the decision
+   floats as a card like the composer, its choices filled cells that arm with the accent. In a
+   run, what it touched are kit chips, a question waiting on you takes the approval panel's corner
+   and push buttons, and the definition files are one inset group.
    In the file browser, the tree beside an open file is a source list on the panel's well, and a
    preview that can't show (a missing file, a failed read, a locked document) is a
    ContentUnavailableView at the panel's scale. Viewer toolbars and search rows are
@@ -18,13 +20,241 @@ html[data-matter-native] {
 }
 
 /* ======================================================================================
-   Workflows: the runs list
+   Workflows: the inbox list is a source list
    ====================================================================================== */
 
-/* The rows are the Pull requests list's (data-matter-work-*); the row's tint inside the card
-   replaces upstream's own hover fill on its button. */
-html[data-matter-native] [data-matter-workflow-runs] [data-matter-work-row] > button {
+/* The list column is the panel's well, parted from the detail by the panel's line. */
+html[data-matter-native] [data-matter-workflow-inbox] > div > section:first-child {
+  border-inline-end-color: var(--mnp-line);
+  background: var(--mnp-well);
+}
+/* Its toolbar sits on the well with no rule under it: a filled search field (as the work pages'
+   and the file tree's) beside the work pages' chips (data-matter-work-toolbar). */
+html[data-matter-native] [data-matter-workflow-inbox] [data-matter-work-toolbar] {
+  gap: 6px;
+  padding: 8px 8px 6px;
+  border-bottom-color: transparent;
+}
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  [data-matter-work-toolbar]
+  [data-slot="input-control"] {
+  border-color: transparent;
+  border-radius: 7px;
+  background: var(--mk-fill);
+}
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  [data-matter-work-toolbar]
+  [data-slot="input-control"]:hover:not(:has(:focus-visible)) {
+  border-color: transparent;
+  background: var(--mk-fill-hover);
+}
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  [data-matter-work-toolbar]
+  [data-slot="input-control"]:has(:focus-visible) {
+  border-color: transparent;
+  box-shadow: 0 0 0 3px var(--mla-focus);
+}
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  [data-matter-work-toolbar]
+  input::placeholder {
+  color: var(--mla-ink-3);
+}
+
+/* Rows select like the Timeline's: a rounded tint inset from the well's edges in place of
+   upstream's edge bar, and the focused list rings its selected row, inside the tint. */
+html[data-matter-native] [data-matter-workflow-inbox] [data-inbox-row] {
+  margin-inline: 6px;
+  padding-inline: 8px 10px;
+  border-left-width: 0;
+  border-radius: 7px;
   background: none;
+}
+html[data-matter-native] [data-matter-workflow-inbox] [data-inbox-row]:hover {
+  background: var(--mla-hover);
+}
+html[data-matter-native] [data-matter-workflow-inbox] [data-inbox-row][aria-selected="true"] {
+  background: var(--mla-selected);
+  box-shadow: none;
+}
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  [role="listbox"]:focus-visible
+  [data-inbox-row][aria-selected="true"] {
+  box-shadow: inset 0 0 0 2px var(--mla-focus);
+}
+/* On the well and the tint, light mode's words need darker inks than upstream's (ages fell to
+   4.3:1 on the well, amber to 3.7:1 on the tint), and its ring the accent's darker fill. */
+html[data-matter-native]:not(.dark) [data-matter-workflow-inbox] [data-inbox-row] {
+  --contrast-muted-foreground: var(--mla-ink-3);
+  --warning-foreground: var(--mk-warning-ink);
+}
+html[data-matter-native]:not(.dark)
+  [data-matter-workflow-inbox]
+  [data-inbox-row][aria-selected="true"] {
+  --contrast-muted-foreground: var(--mla-ink-2);
+  --warning-foreground: color-mix(in srgb, var(--mk-warning-ink) 85%, #000);
+}
+html[data-matter-native]:not(.dark)
+  [data-matter-workflow-inbox]
+  [role="listbox"]:focus-visible
+  [data-inbox-row][aria-selected="true"] {
+  box-shadow: inset 0 0 0 2px var(--mla-accent-fill);
+}
+
+/* The count under the list is a caption on the well, with no rule over it. */
+html[data-matter-native] [data-matter-workflow-inbox] > div > section:first-child > footer {
+  padding-inline: 14px;
+  border-top-color: transparent;
+  color: var(--mla-ink-3);
+}
+/* The key hints along the foot take the panel's line. */
+html[data-matter-native] [data-matter-workflow-inbox] > footer {
+  border-top-color: var(--mnp-line);
+}
+
+/* ======================================================================================
+   Workflows: the picked question
+   ====================================================================================== */
+
+/* What the run did is one inset group on the well: a label over it, then a row per step on
+   hairlines that start at the text. */
+html[data-matter-native] [data-matter-workflow-evidence] {
+  margin-top: 20px;
+  padding-top: 0;
+  border-top: 0;
+}
+html[data-matter-native] [data-matter-workflow-evidence] > h4 {
+  padding: 0 12px 6px;
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+}
+html[data-matter-native] [data-matter-workflow-evidence] > ul {
+  margin-top: 0;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--mnp-well);
+}
+html[data-matter-native] [data-matter-workflow-evidence] > ul > li {
+  position: relative;
+  align-items: baseline;
+  margin: 0;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  line-height: 16px;
+}
+html[data-matter-native] [data-matter-workflow-evidence] > ul > li + li::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 12px;
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+}
+
+/* The decision floats over the foot of the question as a card, the way the composer floats
+   over a chat. */
+html[data-matter-native] [data-matter-workflow-decision] {
+  margin: 0 16px 16px;
+  padding: 10px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 14px;
+  background: var(--mla-card);
+  box-shadow:
+    var(--mla-card-shadow),
+    0 6px 20px -8px rgb(0 0 0 / 14%);
+}
+/* Its choices are filled cells, as the kit's chips are; the one a number armed fills with the
+   accent's tint and its number turns solid accent, so only keyboard focus draws a ring. */
+html[data-matter-native] [data-matter-workflow-decision] button[aria-pressed] {
+  gap: 2px;
+  padding: 8px 10px;
+  border-color: transparent;
+  border-radius: 9px;
+  background: var(--mk-fill);
+  box-shadow: none;
+}
+html[data-matter-native] [data-matter-workflow-decision] button[aria-pressed]:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--mk-fill-hover);
+}
+html[data-matter-native] [data-matter-workflow-decision] button[aria-pressed="true"],
+html[data-matter-native] [data-matter-workflow-decision] button[aria-pressed="true"]:hover {
+  background: color-mix(in srgb, var(--mk-accent) 14%, transparent);
+  box-shadow: none;
+}
+html.dark[data-matter-native] [data-matter-workflow-decision] button[aria-pressed="true"],
+html.dark[data-matter-native] [data-matter-workflow-decision] button[aria-pressed="true"]:hover {
+  background: color-mix(in srgb, var(--mk-accent) 24%, transparent);
+}
+html[data-matter-native]
+  [data-matter-workflow-decision]
+  button[aria-pressed="true"]
+  [data-slot="kbd"] {
+  border-color: transparent;
+  background: var(--mla-accent-fill);
+  color: #fff;
+}
+html[data-matter-native] [data-matter-workflow-decision] button[aria-pressed]:focus-visible {
+  outline: 3px solid var(--mla-focus);
+  outline-offset: 1px;
+}
+html[data-matter-native] [data-matter-workflow-decision] button[aria-pressed] > span:first-child {
+  font-size: 13px;
+}
+html[data-matter-native] [data-matter-workflow-decision] button[aria-pressed] > span + span {
+  color: var(--mla-ink-2);
+}
+/* The reason field is filled like the cells and the toolbar's search field, ringed on focus. */
+html[data-matter-native] [data-matter-workflow-decision] [data-slot="textarea-control"] {
+  border-color: transparent;
+  border-radius: 9px;
+  background: var(--mk-fill);
+}
+html[data-matter-native]
+  [data-matter-workflow-decision]
+  [data-slot="textarea-control"]:hover:not(:has(:disabled, :focus-visible)) {
+  border-color: transparent;
+  background: var(--mk-fill-hover);
+}
+html[data-matter-native]
+  [data-matter-workflow-decision]
+  [data-slot="textarea-control"]:has(:focus-visible) {
+  border-color: transparent;
+  box-shadow: 0 0 0 3px var(--mla-focus);
+}
+html[data-matter-native] [data-matter-workflow-decision] textarea::placeholder {
+  color: var(--mla-ink-3);
+}
+/* Opening the run is a toolbar chip (native-mac.css), at the page header's size. */
+html[data-matter-native]
+  [data-matter-workflow-inbox]
+  header
+  [data-slot="button"][data-variant="ghost"][aria-pressed] {
+  height: 26px;
+  min-height: 26px;
+  gap: 5px;
+  padding-inline: 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* A pointer keeps the toolbar's field and the problem strip's button at desktop size in a narrow
+   window; upstream grows them for touch below 640px. */
+@media (pointer: fine) {
+  html[data-matter-native] [data-matter-workflow-inbox] [data-matter-work-toolbar] input {
+    height: 26px;
+    font-size: 13px;
+    line-height: 26px;
+  }
+  html[data-matter-native] [data-matter-workflow-problem] [data-slot="button"] {
+    height: 24px;
+    font-size: 12px;
+  }
 }
 
 /* What a run touched (and a run's subject) are kit chips: filled, no outline; the one open
@@ -152,128 +382,6 @@ html[data-matter-native] [data-matter-workflow-problem]::after {
   background: var(--destructive);
   -webkit-mask: var(--mnf-glyph-alert) center / 16px no-repeat;
   mask: var(--mnf-glyph-alert) center / 16px no-repeat;
-}
-
-/* ======================================================================================
-   Workflows: the pane beside a run has the right panel's segmented tab track
-   ====================================================================================== */
-
-/* Its 2px rim is a transparent border on the track's fill rather than padding, so a tab cut by
-   scrolling is clipped inside the rim, on the tabs' own 7px corner. */
-html[data-matter-native] [data-matter-pane-tabs] {
-  gap: 2px;
-  border: 2px solid transparent;
-  border-radius: 9px;
-  background: var(--mnp-track);
-}
-/* Tabs past the track's ends fade as the right panel's do (native-panel.css): over up to 4rem, as
-   far as the strip scrolls that way, the outer third clear. The tab list is its own scroller, so a
-   scroll timeline drives the fade, and the fill moves to a box anchored behind it (the bar's
-   ::before) so the mask leaves the rounded ends whole. The open tab scrolls in clear of a fade. */
-@property --mnf-tab-fade-start {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-@property --mnf-tab-fade-end {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-@keyframes mnf-tab-fade-start {
-  from {
-    --mnf-tab-fade-start: 0px;
-  }
-  to {
-    --mnf-tab-fade-start: 4rem;
-  }
-}
-@keyframes mnf-tab-fade-end {
-  from {
-    --mnf-tab-fade-end: 4rem;
-  }
-  to {
-    --mnf-tab-fade-end: 0px;
-  }
-}
-@supports (anchor-name: --a) and (animation-timeline: scroll()) {
-  html[data-matter-native] [data-matter-pane-bar] {
-    position: relative;
-    isolation: isolate;
-    anchor-scope: --mnf-pane-tabs;
-  }
-  html[data-matter-native] [data-matter-pane-bar]::before {
-    position: absolute;
-    position-anchor: --mnf-pane-tabs;
-    top: anchor(top);
-    right: anchor(right);
-    bottom: anchor(bottom);
-    left: anchor(left);
-    z-index: -1;
-    border-radius: 9px;
-    background: var(--mnp-track);
-    content: "";
-    pointer-events: none;
-  }
-  html[data-matter-native] [data-matter-pane-tabs] {
-    anchor-name: --mnf-pane-tabs;
-    scroll-padding-inline: 4rem;
-    background: none;
-    animation:
-      mnf-tab-fade-start linear both,
-      mnf-tab-fade-end linear both;
-    animation-timeline: scroll(self inline);
-    animation-range:
-      0 4rem,
-      calc(100% - 4rem) 100%;
-    mask-image: linear-gradient(
-      to right,
-      transparent calc(var(--mnf-tab-fade-start) / 3),
-      black var(--mnf-tab-fade-start),
-      black calc(100% - var(--mnf-tab-fade-end)),
-      transparent calc(100% - var(--mnf-tab-fade-end) / 3)
-    );
-  }
-  html[data-matter-native] [data-matter-pane-tabs]:focus-visible {
-    mask-image: none;
-  }
-}
-/* The track is the tab list, which is also its scroller. Its tabs shrink like Safari's, the label
-   giving way first but never below a few letters (a shorter tab keeps its own width); past that
-   the track scrolls. */
-html[data-matter-native] [data-matter-pane-tab] {
-  flex-shrink: 1;
-  min-width: calc-size(max-content, min(size, 7.5em));
-  height: 24px;
-  border-radius: 7px;
-  color: var(--mnp-ink-2);
-  font-size: 12.5px;
-}
-html[data-matter-native] [data-matter-pane-tab] > [role="tab"] {
-  flex: 1;
-  overflow: hidden;
-}
-html[data-matter-native] [data-matter-pane-tab=""]:hover {
-  background: var(--mnp-hover);
-  color: var(--mnp-ink);
-}
-html[data-matter-native] [data-matter-pane-tab="active"] {
-  background: var(--mnp-raised);
-  box-shadow: var(--mnp-raised-edge);
-  color: var(--mnp-ink);
-  font-weight: 500;
-}
-html[data-matter-native] [data-matter-pane-tab] [data-slot="button"] {
-  width: 18px;
-  min-width: 18px;
-  height: 18px;
-  margin-inline-end: 3px;
-  border-radius: 5px;
-  color: var(--mnp-ink-3);
-}
-html[data-matter-native] [data-matter-pane-tab] [data-slot="button"]:hover {
-  background: var(--mnp-press);
-  color: var(--mnp-ink);
 }
 
 /* ======================================================================================
