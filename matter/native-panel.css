@@ -747,7 +747,7 @@ html[data-matter-native] [data-matter-find-bar] input {
 html[data-matter-native] [data-matter-find-bar] [data-slot="input-group-addon"] {
   gap: 1px;
 }
-html[data-matter-native] [data-matter-find-bar] [aria-live] {
+html[data-matter-native] [data-matter-find-bar] :is([aria-live], [role="status"]) {
   min-width: 36px;
   margin-inline-end: 3px;
   font-size: 11.5px;
@@ -775,6 +775,7 @@ html[data-matter-native]
   [data-matter-viewer-bar]
   :is([data-slot="button"], [data-slot="toggle"]):not(
     :has(+ [data-matter-zoom-label]),
+    [data-matter-zoom-label],
     [data-matter-zoom-label] + *
   ) {
   width: 26px;
@@ -795,8 +796,17 @@ html[data-matter-native] [data-matter-viewer-bar] [data-slot="toggle"][data-pres
   color: var(--mnp-ink);
 }
 
+/* The PDF bar sets its controls side by side with no gap; they take the image bar's gap-1
+   (4px), so both bars space their items alike. */
+html[data-matter-native] [data-matter-viewer-bar] > [data-slot="button"] {
+  margin-inline-start: 4px;
+}
+html[data-matter-native] [data-matter-viewer-bar] > [data-slot="button"]:last-child {
+  margin-inline-end: 4px;
+}
+
 /* Zoom out, the zoom level and zoom in are one segmented control. Both bars space their items
-   with gap-1 (4px); the label's -4px margins cancel it so the three read as one track. */
+   with 4px; the label's -4px margins cancel it so the three read as one track. */
 html[data-matter-native] [data-matter-viewer-bar] :has(+ [data-matter-zoom-label]),
 html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label],
 html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label] + * {
@@ -829,36 +839,26 @@ html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label] {
   font-size: 11.5px;
   line-height: 24px;
 }
-
-/* Find in PDF is the toolbar's search field (see the surface toolbars above). */
-html[data-matter-native] [data-matter-viewer-find] {
-  width: 150px;
-}
-html[data-matter-native] [data-matter-viewer-find] [data-slot="input-control"] {
-  height: 26px;
-  border-color: transparent;
-  border-radius: var(--mk-radius-control);
-  background: var(--mnp-well);
-  box-shadow: none;
-}
-html[data-matter-native] [data-matter-viewer-find] [data-slot="input-control"]::before {
-  inset: 50% auto auto 8px;
-  width: 12px;
-  height: 12px;
-  translate: 0 -50%;
+/* The PDF's zoom level is a button that fits the width: the track's middle segment. Zoom out
+   carries the bar's 4px before it, not after, so this side needs no -4px. */
+html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label][data-slot="button"] {
+  min-width: 52px;
+  margin-inline-start: 0;
+  border: 0;
   border-radius: 0;
-  background: var(--mnp-ink-3);
-  box-shadow: none;
-  -webkit-mask: var(--mnp-magnifier) center / contain no-repeat;
-  mask: var(--mnp-magnifier) center / contain no-repeat;
+  padding-inline: 8px;
+  background: var(--mnp-track);
+  color: var(--mnp-ink);
 }
-html[data-matter-native] [data-matter-viewer-find] input {
-  height: 26px;
-  padding-inline-start: 26px;
-  font-size: 12px;
+html[data-matter-native]
+  [data-matter-viewer-bar]
+  [data-matter-zoom-label][data-slot="button"]::before {
+  display: none;
 }
-html[data-matter-native] [data-matter-viewer-find] [data-slot="input-control"]:focus-within {
-  box-shadow: 0 0 0 3px var(--mnp-focus);
+html[data-matter-native]
+  [data-matter-viewer-bar]
+  [data-matter-zoom-label][data-slot="button"]:not(:disabled):hover {
+  background: var(--mk-fill-hover);
 }
 
 /* Images and pages sit on a recessed canvas, each with a sheet's edge. */
