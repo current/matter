@@ -1373,6 +1373,7 @@ it.effect.each([
   "metadata-only transcript",
   "server restart",
   "legacy failure",
+  "exit before attach",
 ] as const)("recovers a missing Claude conversation after %s", (scenario) =>
   Effect.gen(function* () {
     const cwd = yield* checkpointWorkspace("claude-lost-session");
@@ -1380,7 +1381,10 @@ it.effect.each([
     const path = yield* Path.Path;
     const configDir = yield* fs.makeTempDirectoryScoped();
     const metadataOnly = scenario === "metadata-only transcript";
-    const recoveredOnSecond = metadataOnly || scenario === "startup refusal";
+    const exitBeforeAttach = scenario === "exit before attach";
+    const recoveredOnSecond = metadataOnly || scenario === "startup refusal" || exitBeforeAttach;
+    // Set once the resumed process has died, before its turn can attach.
+    const resumedExited = yield* Deferred.make<void>();
     const offered: { nativeSessionId: string; text: string }[] = [];
     const opens: { resume?: string; sessionId?: string }[] = [];
     let sessionNumber = 0;
@@ -1413,23 +1417,28 @@ it.effect.each([
             }
             const nativeSessionId = options.resume ?? options.sessionId!;
             const replies = yield* Queue.unbounded<SDKMessage>();
+            const resumedExitsAtOnce = exitBeforeAttach && options.resume !== undefined;
             return {
-              messages: Stream.fromQueue(replies).pipe(
-                Stream.mapEffect((reply) => {
-                  if (options.resume === undefined) return Effect.succeed(reply);
-                  if (scenario !== "error result") return Effect.fail(missing);
-                  return Effect.succeed(
-                    frame({
-                      ...reply,
-                      type: "result",
-                      subtype: "error_during_execution",
-                      is_error: true,
-                      num_turns: 0,
-                      errors: [`No conversation found with session ID: ${nativeSessionId}`],
+              messages: resumedExitsAtOnce
+                ? Stream.fail(missing).pipe(
+                    Stream.ensuring(Deferred.succeed(resumedExited, undefined)),
+                  )
+                : Stream.fromQueue(replies).pipe(
+                    Stream.mapEffect((reply) => {
+                      if (options.resume === undefined) return Effect.succeed(reply);
+                      if (scenario !== "error result") return Effect.fail(missing);
+                      return Effect.succeed(
+                        frame({
+                          ...reply,
+                          type: "result",
+                          subtype: "error_during_execution",
+                          is_error: true,
+                          num_turns: 0,
+                          errors: [`No conversation found with session ID: ${nativeSessionId}`],
+                        }),
+                      );
                     }),
-                  );
-                }),
-              ),
+                  ),
               offer: (message) =>
                 Effect.sync(() => {
                   offered.push({ nativeSessionId, text: JSON.stringify(message.message.content) });
@@ -1448,7 +1457,18 @@ it.effect.each([
               setModel: () => Effect.void,
               applyFlagSettings: () => Effect.void,
               setPermissionMode: () => Effect.void,
-              renameSession: () => Effect.void,
+              // A failed first rename makes the resume rename again, which holds the turn
+              // start until the resumed process has exited.
+              renameSession: () =>
+                !exitBeforeAttach
+                  ? Effect.void
+                  : options.resume === undefined
+                    ? nativeSessionId === "lost-session-1"
+                      ? Effect.fail(missing)
+                      : Effect.void
+                    : Deferred.await(resumedExited).pipe(
+                        Effect.andThen(Effect.repeat(Effect.yieldNow, { times: 10 })),
+                      ),
               backgroundTasks: () => Effect.succeed(false),
               mcpServerStatus: Effect.succeed([]),
               readMcpResource: () => Effect.die("unexpected MCP resource read"),

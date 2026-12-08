@@ -73,7 +73,7 @@ export function SidebarHeader({
         ) : null}
       </View>
       {Children.toArray(props.children).length > 0 ? (
-        <GlassControl radius={MatterSpace.hit / 2} style={styles.group}>
+        <GlassControl quiet radius={MatterSpace.hit / 2} style={styles.group}>
           {props.children}
         </GlassControl>
       ) : null}
@@ -117,7 +117,10 @@ export function SidebarIconButton({
   );
 }
 
-/** The machine the sidebar's chats come from, or how many, with the state of the weakest link. */
+/**
+ * The machine the sidebar's chats come from, or how many: green while all are connected, red while
+ * none can be reached, grey between (some offline or still connecting).
+ */
 function useMachineLine(): {
   readonly label: string;
   readonly status: string;
@@ -129,18 +132,26 @@ function useMachineLine(): {
   const count = machines.length;
   if (count === 0) return null;
   const states = machines.map((machine) => machineStatus(machine, m));
-  const worst =
+  const connecting = machines.some(
+    (machine) =>
+      machine.connectionState === "connecting" || machine.connectionState === "reconnecting",
+  );
+  const weakest =
     states.find((state) => state.tone === "failed") ??
-    states.find((state) => state.tone === "needs") ??
     states.find((state) => state.tone === "offline") ??
     states[0]!;
+  const tone: MatterStatusTone = states.every((state) => state.tone === "running")
+    ? "running"
+    : states.some((state) => state.tone === "running") || connecting
+      ? "offline"
+      : "failed";
   return {
     label:
       count === 1
         ? shortHostLabel(machines[0]!.environmentLabel)
         : gt`${plural({ count }, { one: part`${{ count }} machine`, other: part`${{ count }} machines` })}`,
-    status: worst.label,
-    tone: worst.tone,
+    status: weakest.label,
+    tone,
   };
 }
 

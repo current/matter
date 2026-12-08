@@ -1,3 +1,4 @@
+import { withMatterAccountSwitchable } from "@t3tools/client-runtime/matter/delegation-settings";
 import type { ProviderInstanceId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
@@ -35,9 +36,7 @@ export function MatterSwitchableAccounts({
                 disabled={disabled}
                 onCheckedChange={(switchable) =>
                   onChange(
-                    switchable
-                      ? excludedInstanceIds.filter((id) => id !== entry.instanceId)
-                      : [...excludedInstanceIds, entry.instanceId],
+                    withMatterAccountSwitchable(excludedInstanceIds, entry.instanceId, switchable),
                   )
                 }
               />

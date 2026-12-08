@@ -38,7 +38,7 @@ function chat(key: string, overrides: Partial<MatterThreadItem> = {}): MatterThr
 
 const keys = (entries: ReturnType<typeof buildDrawerChats>) => entries.map((entry) => entry.key);
 
-describe("buildDrawerChats", () => {
+describe("buildDrawerChats by project", () => {
   it("lists Pinned, then Recents with needs-you and running chats first, leaving out put-away chats", () => {
     const items = [
       chat("old", { activityAt: hoursAgo(24 * 90) }),
@@ -50,26 +50,26 @@ describe("buildDrawerChats", () => {
       chat("archived", { settled: true }),
       chat("child", { parentKey: "new" }),
     ];
-    expect(keys(buildDrawerChats({ items, nowMs: NOW_MS, folds: {} }))).toEqual([
-      "pinned",
-      "pin",
-      "project:env:project",
-      "needs",
-      "running",
-      "new",
-      "old",
-    ]);
+    expect(
+      keys(buildDrawerChats({ items, nowMs: NOW_MS, folds: {}, grouping: "project" })),
+    ).toEqual(["pinned", "pin", "project:env:project", "needs", "running", "new", "old"]);
   });
 
   it("keeps a folded Pinned header and drops it when nothing is pinned", () => {
     const pinned = [chat("a", { pinned: true }), chat("b")];
     expect(
-      keys(buildDrawerChats({ items: pinned, nowMs: NOW_MS, folds: { [PINNED_FOLD]: false } })),
+      keys(
+        buildDrawerChats({
+          items: pinned,
+          nowMs: NOW_MS,
+          folds: { [PINNED_FOLD]: false },
+          grouping: "project",
+        }),
+      ),
     ).toEqual(["pinned", "recents", "b"]);
-    expect(keys(buildDrawerChats({ items: [chat("b")], nowMs: NOW_MS, folds: {} }))).toEqual([
-      "recents",
-      "b",
-    ]);
+    expect(
+      keys(buildDrawerChats({ items: [chat("b")], nowMs: NOW_MS, folds: {}, grouping: "project" })),
+    ).toEqual(["recents", "b"]);
   });
 
   it("marks a chat whose subagent waits on you as needing you", () => {
@@ -78,7 +78,7 @@ describe("buildDrawerChats", () => {
       chat("child", { parentKey: "parent", attention: "needs", needsKind: "input" }),
       chat("newer"),
     ];
-    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {} });
+    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {}, grouping: "project" });
     const parent = entries.find((entry) => entry.key === "parent");
     expect(parent?.type === "chat" ? parent.state.tone : null).toBe("needs");
     expect(keys(entries)).toEqual(["project:env:project", "parent", "child", "newer"]);
@@ -91,7 +91,7 @@ describe("buildDrawerChats", () => {
       chat("runs", { parentKey: "parent", attention: "running", runningSince: hoursAgo(2) }),
       chat("asks", { parentKey: "runs", attention: "needs", needsKind: "input" }),
     ];
-    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {} });
+    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {}, grouping: "project" });
     expect(keys(entries)).toEqual(["recents", "parent", "asks", "runs"]);
     const nested = entries.filter((entry) => entry.type === "chat" && entry.nested);
     expect(nested.map((entry) => entry.key)).toEqual(["asks", "runs"]);
@@ -109,7 +109,7 @@ describe("buildDrawerChats", () => {
       }),
       chat("loose", { projectKey: null, projectName: null, activityAt: hoursAgo(1) }),
     ];
-    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {} });
+    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {}, grouping: "project" });
     expect(keys(entries)).toEqual([
       "project:env:t3",
       "t3-running",
@@ -132,7 +132,7 @@ describe("buildDrawerChats", () => {
       chat("x", { projectKey: null, projectName: null, activityAt: hoursAgo(3) }),
       chat("y", { projectKey: null, projectName: null, activityAt: hoursAgo(4) }),
     ];
-    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {} });
+    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {}, grouping: "project" });
     expect(keys(entries)).toEqual(["project:env:project", "a", "b", "project:none", "x", "y"]);
     const none = entries[3];
     expect(none?.type === "project" ? none.name : "named").toBeNull();
@@ -144,7 +144,7 @@ describe("buildDrawerChats", () => {
       chat("a", { activityAt: hoursAgo(2) }),
       chat("b", { activityAt: hoursAgo(3) }),
     ];
-    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {} });
+    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {}, grouping: "project" });
     expect(keys(entries)).toEqual(["recents", "x", "project:env:project", "a", "b"]);
   });
 
@@ -156,13 +156,78 @@ describe("buildDrawerChats", () => {
     ];
     expect(
       keys(
-        buildDrawerChats({ items, nowMs: NOW_MS, folds: { [projectFold("env:project")]: false } }),
+        buildDrawerChats({
+          items,
+          nowMs: NOW_MS,
+          folds: { [projectFold("env:project")]: false },
+          grouping: "project",
+        }),
       ),
     ).toEqual(["project:env:project", "c"]);
-    const flat = buildDrawerChats({ items: [items[0]!, items[2]!], nowMs: NOW_MS, folds: {} });
+    const flat = buildDrawerChats({
+      items: [items[0]!, items[2]!],
+      nowMs: NOW_MS,
+      folds: {},
+      grouping: "project",
+    });
     expect(keys(flat)).toEqual(["recents", "a", "c"]);
     const row = flat[1];
     expect(row?.type === "chat" ? row.grouped : null).toBe(false);
+  });
+});
+
+describe("buildDrawerChats by activity", () => {
+  it("files chats in the Mac Timeline's sections, older ones under a folded Earlier", () => {
+    const items = [
+      chat("month", { activityAt: hoursAgo(24 * 20) }),
+      chat("old", { activityAt: hoursAgo(24 * 90) }),
+      chat("week", { activityAt: hoursAgo(24 * 4) }),
+      chat("new"),
+      chat("pin", { pinned: true }),
+      chat("running", { attention: "running", runningSince: hoursAgo(1), activityAt: hoursAgo(5) }),
+      chat("needs", { attention: "needs", needsKind: "approval", activityAt: hoursAgo(30) }),
+      chat("snoozed", { snoozed: true }),
+      chat("archived", { settled: true }),
+    ];
+    const entries = buildDrawerChats({ items, nowMs: NOW_MS, folds: {} });
+    expect(keys(entries)).toEqual([
+      "needs",
+      "needs",
+      "pinned",
+      "pin",
+      "working",
+      "running",
+      "today",
+      "new",
+      "week",
+      "week",
+      "earlier",
+    ]);
+    const header = entries[0];
+    expect(header?.type === "section" ? [header.kind, header.open] : null).toEqual(["needs", null]);
+    expect(entries.every((entry) => entry.type !== "chat" || !entry.grouped)).toBe(true);
+    // VoiceOver still says Pinned for a pinned row filed by activity.
+    const pinnedRows = entries.filter((entry) => entry.type === "chat" && entry.pinned);
+    expect(pinnedRows.map((entry) => entry.key)).toEqual(["pin"]);
+    const opened = buildDrawerChats({
+      items,
+      nowMs: NOW_MS,
+      folds: { earlier: true, today: false },
+    });
+    expect(keys(opened).slice(-6)).toEqual(["today", "week", "week", "earlier", "month", "old"]);
+  });
+
+  it("nests a chat's working subagents under its row in its section", () => {
+    // The shared items already lift a parent whose subagent runs to running.
+    const items = [
+      chat("parent", { attention: "running", runningSince: hoursAgo(2) }),
+      chat("runs", { parentKey: "parent", attention: "running", runningSince: hoursAgo(2) }),
+    ];
+    expect(keys(buildDrawerChats({ items, nowMs: NOW_MS, folds: {} }))).toEqual([
+      "working",
+      "parent",
+      "runs",
+    ]);
   });
 });
 

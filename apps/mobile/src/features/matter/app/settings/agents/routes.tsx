@@ -3,6 +3,7 @@ import type { useGT } from "gt-react-native";
 import { pageOptions } from "../../navigation/matterScreenOptions";
 import type { MatterSettingsStack } from "../MatterSettingsTab";
 import { ClaudeAccountScreen } from "./ClaudeAccountScreen";
+import { DelegationScreen } from "./DelegationScreen";
 import { IssueTrackerScreen } from "./IssueTrackerScreen";
 import { ProjectScreen } from "./ProjectScreen";
 import { ProjectsScreen } from "./ProjectsScreen";
@@ -20,6 +21,8 @@ export type AgentPagesParamList = {
   /** A Claude account on a config folder; no `instanceId` adds one. */
   ClaudeAccount: { readonly environmentId: string; readonly instanceId?: string };
   Threads: undefined;
+  /** Account switching and delegation, under Threads. */
+  Delegation: undefined;
   Worktrees: undefined;
   SourceControl: undefined;
   SourceControlProvider: { readonly environmentId: string; readonly kind: string };
@@ -57,6 +60,12 @@ export function agentPages(Stack: MatterSettingsStack, gt: ReturnType<typeof use
       name="Threads"
       component={ThreadsScreen}
       options={pageOptions(gt`Threads`)}
+    />,
+    <Stack.Screen
+      key="Delegation"
+      name="Delegation"
+      component={DelegationScreen}
+      options={pageOptions(gt`Accounts & Delegation`)}
     />,
     <Stack.Screen
       key="Worktrees"

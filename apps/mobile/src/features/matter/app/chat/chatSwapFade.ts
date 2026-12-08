@@ -1,0 +1,39 @@
+/** A gate nobody opens (a swap outside any shell) lets the fade go after this many frames. */
+export const SWAP_GATE_FRAMES = 60;
+
+export interface SwapFadeState {
+  current: number;
+  /** When the fade plays from (wall-clock ms); negative while it waits on its gate. */
+  startAt: number;
+  frames: number;
+}
+
+export interface SwapFadeSpec {
+  readonly from: number;
+  readonly to: number;
+  readonly delay: number;
+  readonly duration: number;
+  readonly isOpen: () => boolean;
+  /**
+   * Run on the fade's first frame, on the UI thread: it measures the shell and opens the gate in
+   * the frame the shell's spring starts. A gate opened from the JS thread waits out any stall there.
+   */
+  readonly open: (() => void) | null;
+}
+
+/**
+ * One frame of a swap's cross-fade: it holds until its gate opens, then eases out on wall-clock
+ * time from that frame. Returns whether it has finished.
+ */
+export function swapFadeFrame(state: SwapFadeState, now: number, spec: SwapFadeSpec): boolean {
+  "worklet";
+  if (state.startAt < 0) {
+    state.frames += 1;
+    if (state.frames === 1 && spec.open !== null) spec.open();
+    if (!spec.isOpen() && state.frames < SWAP_GATE_FRAMES) return false;
+    state.startAt = now + spec.delay;
+  }
+  const t = Math.min(1, Math.max(0, (now - state.startAt) / spec.duration));
+  state.current = spec.from + (spec.to - spec.from) * (1 - (1 - t) * (1 - t));
+  return t >= 1;
+}

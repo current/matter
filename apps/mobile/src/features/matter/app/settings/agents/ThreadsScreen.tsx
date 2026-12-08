@@ -18,9 +18,11 @@ import {
   RUNTIME_MODE_CHOICES,
   withManagedRuntimeModeLimits,
 } from "../../../../threads/thread-settings-options";
+import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
 import { MCheckRow, MMenuRow, MNoteRow } from "../kit/MSettingsRows";
 import { useMatterServerSettings, type MatterServerSettings } from "../kit/useMatterServerSettings";
 import { useSettingsScopeMenu } from "../kit/useSettingsScopeMenu";
+import { useMatterNavigation } from "../../navigation/matterRoutes";
 import { MRow, MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import {
@@ -87,6 +89,7 @@ const DAY_PRESETS = [1, 3, 7, 14, 30, 60, 90].filter(
 export function ThreadsScreen() {
   const gt = useGT();
   const m = useMessages();
+  const navigation = useMatterNavigation<MatterSettingsStackParamList>();
   useSettingsScopeMenu({ projects: true });
   const settings = useMatterServerSettings(PROJECT_KEYS);
   if (settings.targets.length === 0 || settings.reference === null) {
@@ -177,6 +180,16 @@ export function ThreadsScreen() {
           title={gt`Agent Browser Access`}
         />
       </MSection>
+      {!settings.projectSelected ? (
+        <MSection
+          footer={gt`Which accounts work moves onto when usage runs out, and how agents spread subagents across them.`}
+        >
+          <MRow
+            title={gt`Accounts & Delegation`}
+            onPress={() => navigation.navigate("Delegation")}
+          />
+        </MSection>
+      ) : null}
       <AutoArchiveSections settings={settings} />
     </MGroupedScreen>
   );
