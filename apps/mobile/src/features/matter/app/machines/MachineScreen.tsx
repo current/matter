@@ -97,12 +97,13 @@ export function MachineScreen() {
   const rename = () =>
     Dialog.prompt({
       title: gt`Rename Machine`,
+      message: gt`Leave it empty to use the computer's own name.`,
       initialValue: machine.environmentLabel,
       confirmText: gt`Save`,
       onConfirm: (value) => {
         const label = value.trim();
-        if (label.length === 0 || label === machine.environmentLabel) return;
-        // The name lives on the machine, so every device shows it.
+        if (label === machine.environmentLabel) return;
+        // The name lives on the machine, so every device shows it; empty restores its own name.
         void updateSettings({
           environmentId,
           input: { patch: { environmentName: label.slice(0, ENVIRONMENT_NAME_MAX_LENGTH) } },
