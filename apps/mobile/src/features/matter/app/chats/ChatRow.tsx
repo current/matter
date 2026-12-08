@@ -22,6 +22,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reani
 import { ProjectFavicon } from "../../../../components/ProjectFavicon";
 import { ProviderIcon } from "../../../../components/ProviderIcon";
 import { matterTimelineStateLabel } from "../../timeline/matterTimelineCopy";
+import { preloadChat } from "../navigation/useOpenChat";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import {
@@ -179,6 +180,9 @@ function ChatRowView(props: ChatRowProps) {
         action.menu ? [] : [{ name: action.id, label: action.label }],
       )}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
+      onPressIn={() => {
+        if (!(actionSet && openRow)) preloadChat(item.ref);
+      }}
       onPress={() => {
         // A tap elsewhere in the same list first closes the swiped row, as Mail does.
         if (actionSet && openRow) return closeOpenChatRow();

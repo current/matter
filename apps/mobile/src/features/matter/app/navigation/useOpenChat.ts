@@ -1,12 +1,26 @@
 import { StackActions } from "@react-navigation/native";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { use } from "react";
 import { useWindowDimensions } from "react-native";
+
+import { startOpeningEnvironmentThread } from "../../../../state/threads";
 
 import { chatOpensInPage, openChatAction } from "./chatPlacement";
 import { isRegularShell } from "./regularShell";
 import { useMatterNavigationMode } from "./matterNavigationStore";
 import { useMatterRootNavigation, type ChatParams } from "./matterRoutes";
 import { ShellChromeContext } from "./shellChrome";
+
+/**
+ * Starts loading a chat a row was touched on, ahead of the tap that opens it, as the desktop
+ * sidebar loads on pointerdown. Data only: a touch that becomes a scroll opens nothing.
+ */
+export function preloadChat(chat: ChatParams) {
+  startOpeningEnvironmentThread(
+    EnvironmentId.make(chat.environmentId),
+    ThreadId.make(chat.threadId),
+  );
+}
 
 /** Opens a chat where it belongs: in the page under the drawer, beside the sidebar, or pushed. */
 export function useOpenChat(): (chat: ChatParams) => void {
