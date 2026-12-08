@@ -291,6 +291,10 @@
       "types": "./src/matter/messageReply.ts",
       "default": "./src/matter/messageReply.ts"
     },
+    "./matter/delegation-settings": {
+      "types": "./src/matter/delegationSettings.ts",
+      "default": "./src/matter/delegationSettings.ts"
+    },
     "./matter/limit-band": {
       "types": "./src/matter/limitBand.ts",
       "default": "./src/matter/limitBand.ts"

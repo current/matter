@@ -64,6 +64,7 @@ const config: NonNullable<LinkingOptions<MatterRootParamList>["config"]> = {
               path: "settings/new-threads",
               alias: ["settings/agent-behavior", "settings/thread-preferences"],
             },
+            Delegation: "settings/delegation",
             Worktrees: "settings/worktrees",
             SourceControl: "settings/source-control",
             Projects: "settings/project",

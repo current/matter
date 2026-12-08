@@ -214,7 +214,10 @@ function machineProviderStatus(gt: ReturnType<typeof useGT>, provider: ServerPro
 }
 
 /** A provider's own mark in the icon tile's place, so rows line up with Settings' tiles. */
-function ProviderLeading(props: { readonly driver: string | null; readonly iconUrl?: string }) {
+export function ProviderLeading(props: {
+  readonly driver: string | null;
+  readonly iconUrl?: string;
+}) {
   return (
     <View
       accessibilityElementsHidden
