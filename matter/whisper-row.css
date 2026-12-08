@@ -384,30 +384,6 @@
   margin-inline-start: auto;
 }
 
-[data-matter-live-line-actions] [data-matter-approval-action] {
-  height: 24px;
-  padding-inline: 10px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  color: var(--mlr-ink);
-  font-size: 12px;
-  text-decoration: none;
-}
-
-[data-matter-live-line-actions] [data-matter-approval-action]:is(:hover, :focus-visible) {
-  background-color: var(--mlr-hover);
-}
-
-[data-matter-live-line-actions] [data-matter-approval-action="accept"] {
-  border-color: var(--mc-card-line);
-  background-color: var(--mc-card);
-  box-shadow: var(--mc-card-shadow);
-}
-
-[data-matter-live-line-actions] [data-matter-approval-action="accept"]:is(:hover, :focus-visible) {
-  background-color: color-mix(in srgb, var(--mc-card) 92%, var(--mlr-ink));
-}
-
 [data-matter-live-line-notes] {
   display: flex;
   flex-direction: column;
