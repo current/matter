@@ -20,7 +20,7 @@ import {
 } from "react-native";
 
 import { ProjectFavicon } from "../../../../components/ProjectFavicon";
-import { resolveProjectFaviconColorScheme } from "../../../../lib/projectFaviconColorScheme";
+import { resolveProjectFaviconColorScheme } from "@t3tools/shared/projectFaviconColorScheme";
 import { resolveProjectIconSymbol } from "../../../../lib/projectIcon";
 import { projectFaviconUrlAtom } from "../../../../state/assets";
 import type { ChatRowActionSet, ChatRowState } from "../chats/chatRowActions";
