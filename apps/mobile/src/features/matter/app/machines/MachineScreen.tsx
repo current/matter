@@ -1,10 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { ENVIRONMENT_NAME_MAX_LENGTH, type EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect } from "react";
 
 import * as Dialog from "../../../../components/ui/Dialog";
+import { useServerConfigs } from "../../../../state/entities";
 import { environmentPresentations } from "../../../../state/presentation";
+import { serverEnvironment } from "../../../../state/server";
+import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
 import { useConnectionDiagnosis } from "../../../connection/ConnectionDiagnosisDetails";
 import { useConnectionController } from "../../../connection/useConnectionController";
@@ -47,6 +50,14 @@ export function MachineScreen() {
   const machine = connectedEnvironments.find((entry) => entry.environmentId === environmentId);
   const presentation = useAtomValue(environmentPresentations.presentationAtom(environmentId));
   const { diagnosis } = useConnectionDiagnosis(environmentId, presentation);
+  const serverConfig = useServerConfigs().get(environmentId) ?? null;
+  const canUpdateSettings = useAtomValue(
+    serverEnvironment.updateSettings.permissionAtom(environmentId),
+  );
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    label: "environment rename",
+    reportFailure: true,
+  });
   const title = machine?.environmentLabel ?? gt`Machine`;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar title follows a rename, set through the navigator's options
@@ -91,9 +102,10 @@ export function MachineScreen() {
       onConfirm: (value) => {
         const label = value.trim();
         if (label.length === 0 || label === machine.environmentLabel) return;
-        void controller.updateEnvironment(environmentId, {
-          label,
-          displayUrl: machine.displayUrl,
+        // The name lives on the machine, so every device shows it.
+        void updateSettings({
+          environmentId,
+          input: { patch: { environmentName: label.slice(0, ENVIRONMENT_NAME_MAX_LENGTH) } },
         });
       },
     });
@@ -165,9 +177,11 @@ export function MachineScreen() {
         environmentLabel={machine.environmentLabel}
       />
       <MSection>
-        {machine.isRelayManaged ? null : (
+        {connected &&
+        canUpdateSettings &&
+        serverConfig?.environment.capabilities.environmentName === true ? (
           <MRow action title={gt`Rename…`} accessory="none" onPress={rename} />
-        )}
+        ) : null}
         <MRow destructive title={gt`Remove from This Device`} accessory="none" onPress={remove} />
       </MSection>
     </MGroupedScreen>

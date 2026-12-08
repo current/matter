@@ -40,7 +40,7 @@ import { threadEnvironment } from "../../../state/threads";
 import { useOrchestrationCommand } from "../../../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../../../threadRoutes";
 import { useMatterCloudRuns } from "../../cloud/useMatterCloudRuns.matter";
-import { filterSidebarV2VisibleThreads } from "../../Sidebar.logic";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { stackedThreadToast, toastManager } from "../../ui/toast";
 import { useSidebarMobile } from "../../ui/sidebar";
 import { attachListedAncestors, type MatterChildItem } from "./matterFinalSidebar.logic";
@@ -151,7 +151,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
         `${thread.environmentId}:${thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId}`,
       ) ?? null,
     );
-  const listedItems = filterSidebarV2VisibleThreads(threads, null, delegatedUnderParent).map(
+  const listedItems = filterVisibleThreadListThreads(threads, { delegatedUnderParent }).map(
     toItem,
   );
   const listedChildren = attachListedAncestors(

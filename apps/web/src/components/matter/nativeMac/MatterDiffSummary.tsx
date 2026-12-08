@@ -1,5 +1,7 @@
 import { useGT, plural, part, n } from "gt-react";
 
+import { useFormattingLocale } from "~/i18n/I18nProvider";
+
 import { formatCompactDiffCount } from "../../chat/DiffStatLabel";
 
 /** The diff toolbar's summary of the change beside its picker ("3 files +14 −3", in upstream's order); Native Mac
@@ -10,6 +12,7 @@ function MatterDiffSummary(props: {
   stat: { additions: number; deletions: number };
 }) {
   const gt = useGT();
+  const decimal = new Intl.NumberFormat(useFormattingLocale(), { maximumFractionDigits: 1 });
   if (props.files === 0) return null;
   const { additions, deletions } = props.stat;
   return (
@@ -31,10 +34,10 @@ function MatterDiffSummary(props: {
         )}`}
       </span>
       <span aria-hidden="true" data-stat className="text-diff-addition-foreground">
-        +{formatCompactDiffCount(additions)}
+        +{formatCompactDiffCount(additions, decimal)}
       </span>
       <span aria-hidden="true" data-stat className="text-diff-deletion-foreground">
-        −{formatCompactDiffCount(deletions)}
+        −{formatCompactDiffCount(deletions, decimal)}
       </span>
     </span>
   );

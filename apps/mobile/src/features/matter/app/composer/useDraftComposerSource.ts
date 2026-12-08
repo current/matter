@@ -434,7 +434,7 @@ export function useDraftComposerSource(input: {
       pick: pickProjectAction,
     },
     attachments: {
-      pickMedia: attachmentActions.onPickDraftMedia,
+      pickMedia: () => attachmentActions.onPickDraftMedia("library"),
       pickFiles: attachmentActions.onPickDraftFiles,
       addImages: attachmentActions.onNativePasteImages,
       pasteText: attachmentActions.onNativePasteText,

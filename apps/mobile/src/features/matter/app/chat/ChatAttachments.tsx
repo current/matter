@@ -20,6 +20,7 @@ import {
 } from "../../../../lib/filePreviewGallery";
 import { useAssetUrl, useRefreshAssetUrl } from "../../../../state/assets";
 import { useMediaActions } from "../../../../state/mediaActions";
+import { useFormattingLocale } from "../../../../i18n/formattingLocale";
 import {
   ChatMessageMenu,
   chatMenuAccessibilityActions,
@@ -170,6 +171,7 @@ function ChatAttachmentFile(props: {
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const locale = useFormattingLocale();
   const { attachment } = props;
   const pdf = isPdfFile(attachment);
   const mimeType = pdf ? "application/pdf" : attachment.mimeType;
@@ -187,7 +189,7 @@ function ChatAttachmentFile(props: {
   const extension = attachment.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toUpperCase();
   const detail = [
     pdf ? "PDF" : (extension ?? gt({ context: "generic file type label" })`File`),
-    formatAttachmentSize(attachment.sizeBytes, messages),
+    formatAttachmentSize(attachment.sizeBytes, messages, locale),
   ].join(" · ");
   return (
     <ChatMessageMenu items={menu} style={{ maxWidth: props.width }}>
@@ -227,7 +229,7 @@ function ChatAttachmentFile(props: {
   );
 }
 
-/** Reply, then the viewer's own Save Image and Share for one attachment, in menu title case. */
+/** Reply, then the viewer's own Save Image (or Video) and Share for one attachment, in menu title case. */
 function useAttachmentMenu(
   source: MediaActionsSource | undefined,
   reply: ChatMessageMenuItem | null,
@@ -236,12 +238,13 @@ function useAttachmentMenu(
   const media = useMediaActions(source);
   const items: ChatMessageMenuItem[] = reply === null ? [] : [reply];
   for (const action of media.actions) {
-    if (action.id !== "save-image" && action.id !== "save") continue;
-    const image = action.id === "save-image";
+    if (action.id !== "save-to-library" && action.id !== "save") continue;
+    const save = action.id === "save-to-library";
+    const video = source?.mimeType.startsWith("video/") === true;
     items.push({
       id: action.id,
-      title: image ? gt`Save Image` : gt`Share`,
-      symbol: image ? "square.and.arrow.down" : "square.and.arrow.up",
+      title: save ? (video ? gt`Save Video` : gt`Save Image`) : gt`Share`,
+      symbol: save ? "square.and.arrow.down" : "square.and.arrow.up",
       onPress: action.run,
       ...(action.disabled ? { disabled: true } : {}),
     });

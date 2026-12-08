@@ -11,7 +11,7 @@ import {
   writeMatterGooeyVoice,
 } from "../../matterGooeyVoice";
 import { m } from "../../i18n/messages";
-import { ComposerSurface } from "./ComposerSurface";
+import { ComposerSurface, composerMainSurfaceClassName } from "./ComposerSurface";
 import {
   MatterComposerAttachButton,
   MatterComposerProjectLabel,
@@ -73,7 +73,7 @@ function Composer(props: {
       >
         <ComposerSurface.Shell data-matter-composer="" contextRow={props.contextRow}>
           <ComposerSurface.Host>
-            <ComposerSurface.Main>
+            <div data-chat-composer-main-surface="true" className={composerMainSurfaceClassName()}>
               <div data-chat-composer-surface="true">
                 <div data-chat-composer-body="true" />
                 <div data-chat-composer-footer="true" className="flex items-center">
@@ -131,7 +131,7 @@ function Composer(props: {
                   </div>
                 </div>
               </div>
-            </ComposerSurface.Main>
+            </div>
           </ComposerSurface.Host>
           {props.contextRow ? (
             <ComposerSurface.ContextStrip>

@@ -14,7 +14,7 @@ import { useEnvironmentProviders } from "../../state/environments";
 import { useQuietThreadShell } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { resolveSidebarRowStatus } from "../Sidebar.logic";
+import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
 import { type MatterTaskThreadState, taskThreadState } from "./matterTasks.logic";
 
 function toScopedThreadRef(ref: MatterTaskThreadRef): ScopedThreadRef {
@@ -41,7 +41,7 @@ export function useTaskThreadStateLabel() {
       case "running":
         return gt`Running`;
       case "needs":
-        switch (thread === null ? null : resolveSidebarRowStatus(thread)) {
+        switch (thread === null ? null : resolveThreadListRowStatus(thread)) {
           case "approval":
             return gt`Approval`;
           case "input":

@@ -3,7 +3,7 @@ import "./index.css";
 import { describe, expect, it } from "vite-plus/test";
 import shellCss from "../../../matter/shell.css?inline";
 import { render } from "../test/render";
-import { ComposerSurface } from "./components/chat/ComposerSurface";
+import { ComposerSurface, composerMainSurfaceClassName } from "./components/chat/ComposerSurface";
 import { MatterScrollEdgeBlur } from "./components/MatterScrollEdgeBlur";
 import {
   adaptComposerTint,
@@ -53,12 +53,12 @@ function Composer({
       <ComposerSurface.Shell data-matter-composer="" contextRow={contextRow}>
         <ComposerSurface.Host>
           {attachedBanner ? <div data-composer-banner-surface="attached">banner</div> : null}
-          <ComposerSurface.Main>
+          <div data-chat-composer-main-surface="true" className={composerMainSurfaceClassName()}>
             <div data-chat-composer-surface="true">
               <div data-chat-composer-body="true">prompt</div>
               <div data-chat-composer-footer="true" />
             </div>
-          </ComposerSurface.Main>
+          </div>
         </ComposerSurface.Host>
         {contextRow ? <ComposerSurface.ContextStrip>tray</ComposerSurface.ContextStrip> : null}
       </ComposerSurface.Shell>

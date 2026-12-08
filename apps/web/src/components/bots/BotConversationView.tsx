@@ -42,7 +42,7 @@ import { cn, randomUUID } from "../../lib/utils";
 import ChatMarkdown from "../ChatMarkdown";
 import { ComposerBanner } from "../chat/ComposerBanner";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
-import { ComposerSurface } from "../chat/ComposerSurface";
+import { ComposerSurface, composerMainSurfaceClassName } from "../chat/ComposerSurface";
 import { MessageCopyButton } from "../chat/MessageCopyButton";
 import { FileChip } from "../contextChipParts";
 import { Badge } from "../ui/badge";
@@ -646,11 +646,11 @@ function BotConversationBody({
                       <ComposerBannerStack items={notices} />
                     </ComposerBanner.Column>
                   </ComposerBanner.Dock>
-                  <ComposerSurface.Main>
+                  <div data-chat-composer-main-surface="true" className={composerMainSurfaceClassName()}>
                     <p className="px-4 py-3 text-center text-xs text-muted-foreground">
                       {gt`Sending messages to ${{ name: bot.name }} isn't supported here yet. Use the official app to reply.`}
                     </p>
-                  </ComposerSurface.Main>
+                  </div>
                 </ComposerSurface.Host>
               </ComposerSurface.Shell>
             )}
@@ -1270,7 +1270,7 @@ function BotComposer({
               <ComposerBannerStack items={notices} />
             </ComposerBanner.Column>
           </ComposerBanner.Dock>
-          <ComposerSurface.Main>
+          <div data-chat-composer-main-surface="true" className={composerMainSurfaceClassName()}>
             <div data-chat-composer-surface="true" className="rounded-2xl">
               <div data-chat-composer-body="true" className="relative px-4 pt-3.5 pb-2 sm:pt-4">
                 <textarea
@@ -1345,7 +1345,7 @@ function BotComposer({
                 </div>
               </div>
             </div>
-          </ComposerSurface.Main>
+          </div>
         </form>
       </ComposerSurface.Host>
     </ComposerSurface.Shell>

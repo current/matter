@@ -42,7 +42,7 @@ import { randomUUID } from "../../lib/utils";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
 import { ComposerBanner } from "../chat/ComposerBanner";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
-import { ComposerSurface } from "../chat/ComposerSurface";
+import { ComposerSurface, composerMainSurfaceClassName } from "../chat/ComposerSurface";
 import { ClaudeAI } from "../Icons";
 import { MatterProviderMark } from "../sidebar/matter/MatterRailParts";
 import { Badge } from "../ui/badge";
@@ -587,7 +587,7 @@ function CloudComposer({
                   <ComposerBannerStack items={notices} />
                 </ComposerBanner.Column>
               </ComposerBanner.Dock>
-              <ComposerSurface.Main>
+              <div data-chat-composer-main-surface="true" className={composerMainSurfaceClassName()}>
                 <div data-chat-composer-surface="true" className="rounded-2xl">
                   <div data-chat-composer-body="true" className="relative px-4 pt-3.5 pb-2 sm:pt-4">
                     <textarea
@@ -658,7 +658,7 @@ function CloudComposer({
                     </div>
                   </div>
                 </div>
-              </ComposerSurface.Main>
+              </div>
             </form>
           </ComposerSurface.Host>
           {source !== null ? (

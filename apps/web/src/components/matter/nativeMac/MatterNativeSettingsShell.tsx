@@ -26,6 +26,7 @@ import {
 import { handleSettingsSectionKeyDown } from "../../settings/settingsSectionNavigation";
 import {
   useAvailableSettingsSearchItems,
+  useHasMcpGatewayEnvironment,
   useHasSecretProvidersEnvironment,
 } from "../../settings/useAvailableSettingsSearchItems";
 import { useSettingsSectionPrefetch } from "../../settings/useSettingsSectionPrefetch";
@@ -228,7 +229,10 @@ function MatterNativeSettingsNav({ pathname, onBack }: { pathname: string; onBac
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  const navGroups = settingsNavGroups(useHasSecretProvidersEnvironment());
+  const navGroups = settingsNavGroups(
+    useHasSecretProvidersEnvironment(),
+    useHasMcpGatewayEnvironment(),
+  );
   const results = searchSettings(query, useAvailableSettingsSearchItems(), m);
   const isSearching = query.trim().length > 0;
   const maxIndex = Math.max(results.length - 1, 0);

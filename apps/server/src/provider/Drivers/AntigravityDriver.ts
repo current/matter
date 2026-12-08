@@ -736,7 +736,7 @@ export const AntigravityDriver: ProviderDriver<
       | undefined;
 
     const usageAfterTurn = yield* makeMatterAntigravityUsageAfterTurn(
-      Effect.suspend(() => provider.snapshot.refreshUsage ?? Effect.void),
+      Effect.suspend(() => provider.snapshot.refreshUsage?.() ?? Effect.void),
     );
     const makeRuntime = Effect.fn("AntigravityDriver.makeRuntime")(function* (
       input: AntigravityAdapterV2RuntimeInput,
