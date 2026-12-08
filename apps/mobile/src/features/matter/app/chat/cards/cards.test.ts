@@ -3,6 +3,7 @@ import {
   ThreadId,
   TurnItemId,
   type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -10,7 +11,12 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { m } from "../../../../../i18n/messages";
 import { approvalLayout, approvalOptions, approvalOutcome } from "./approvalOptions";
-import { chatAiStatusChangesAtOnce, chatAiStatusPhase, chatUserWaitMs } from "./chatAiStatus";
+import {
+  chatAiStatusChangesAtOnce,
+  chatAiStatusPhase,
+  chatRequestWaitSpans,
+  chatUserWaitMs,
+} from "./chatAiStatus";
 import { subagentBatch } from "./subagentBatch";
 
 const at = DateTime.makeUnsafe("2026-12-02T10:00:00.000Z");
@@ -175,6 +181,34 @@ describe("chatUserWaitMs", () => {
   it("ends an answered request without a completion at its last update", () => {
     const answered = { ...ask("q", 10_000, null, "completed"), updatedAt: ms(25_000) };
     expect(chatUserWaitMs(entries([answered]), start, start + 60_000)).toBe(15_000);
+  });
+
+  it("stops the clock for a request shown as a card, with no turn item", () => {
+    const request = (
+      kind: OrchestrationV2RuntimeRequest["kind"],
+      from: number,
+      to: number | null,
+      status: OrchestrationV2RuntimeRequest["status"] = to === null ? "pending" : "resolved",
+    ) => ({ kind, status, createdAt: ms(from), resolvedAt: to === null ? null : ms(to) });
+    const spans = chatRequestWaitSpans([
+      request("user_input", 10_000, 40_000),
+      request("command", 30_000, 60_000),
+      request("auth_refresh", 70_000, 90_000),
+      request("dynamic_tool_call", 70_000, 90_000),
+      request("permission", 70_000, null, "expired"),
+      request("file-change", 80_000, null),
+    ]);
+    const turn = entries([user("u"), command("c", "running")]);
+    // 10–60 s answered, then 80 s to now still open; auth and tool calls never wait on the reader.
+    expect(chatUserWaitMs(turn, start, start + 100_000, spans)).toBe(70_000);
+  });
+
+  it("counts a card's wait and the same question's turn item once", () => {
+    const turn = entries([user("u"), ask("q", 10_000, 70_000)]);
+    const spans = chatRequestWaitSpans([
+      { kind: "user_input", status: "resolved", createdAt: ms(10_000), resolvedAt: ms(70_000) },
+    ]);
+    expect(chatUserWaitMs(turn, start, start + 90_000, spans)).toBe(60_000);
   });
 });
 
