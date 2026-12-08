@@ -162,6 +162,52 @@ export function MCheckRow(props: {
   );
 }
 
+/** One row of a pick-any list: tapping turns its checkmark on or off, as a checklist cell does. */
+export function MChecklistRow(props: {
+  readonly title: string;
+  readonly subtitle?: string | null;
+  readonly leading?: ReactNode;
+  readonly checked: boolean;
+  readonly disabled?: boolean;
+  readonly onToggle: (checked: boolean) => void;
+}) {
+  const tint = useMatterTint();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: props.checked, disabled: props.disabled === true }}
+      disabled={props.disabled}
+      onPress={() => {
+        selectionHaptic();
+        props.onToggle(!props.checked);
+      }}
+      style={({ pressed }) => [styles.row, pressed ? { backgroundColor: PRESSED } : null]}
+    >
+      {props.leading ? (
+        <View style={props.disabled ? styles.dimmed : null}>{props.leading}</View>
+      ) : null}
+      <View style={styles.text}>
+        <MText color={props.disabled ? "tertiaryLabel" : "label"}>{props.title}</MText>
+        {props.subtitle ? (
+          <MText variant="footnote" color="secondaryLabel">
+            {props.subtitle}
+          </MText>
+        ) : null}
+      </View>
+      <View style={styles.check}>
+        {props.checked ? (
+          <MSymbol
+            name="checkmark"
+            size={17}
+            weight="semibold"
+            tintColor={props.disabled ? MatterColors.tertiaryLabel : tint}
+          />
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
 /**
  * A segmented control filling its row, SwiftUI's own. For two to four short choices; longer
  * lists use `MMenuRow`.
@@ -388,6 +434,7 @@ const styles = StyleSheet.create({
   },
   valueText: { flexShrink: 1, textAlign: "right" },
   check: { width: 20, alignItems: "center" },
+  dimmed: { opacity: 0.45 },
   controlRow: {
     paddingHorizontal: ROW_PADDING,
     paddingVertical: 12,
