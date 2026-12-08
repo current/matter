@@ -725,7 +725,9 @@ html[data-matter-native]
     [data-v2-item-type="feedback_request"]
   )
   [data-slot="button"]:not([data-size]),
-html[data-matter-native] [data-matter-file-unavailable] > button,
+html[data-matter-native]
+  :is([data-matter-file-unavailable], [data-matter-file-unavailable] > div)
+  > button,
 html[data-matter-native] [data-matter-workflow-decision] [aria-live] > [data-slot="button"],
 html[data-matter-native] [data-matter-run-head] > [data-slot="button"] {
   height: 24px;
@@ -817,10 +819,15 @@ html[data-matter-native]
   [data-slot="button"]:not([data-size])::before {
   display: none;
 }
-html[data-matter-native] [data-matter-file-unavailable] > button,
+html[data-matter-native]
+  :is([data-matter-file-unavailable], [data-matter-file-unavailable] > div)
+  > button,
 html[data-matter-native] [data-matter-workflow-decision] [aria-live] > [data-slot="button"],
 html[data-matter-native] [data-matter-run-head] > [data-slot="button"] {
   border-color: transparent;
+}
+html[data-matter-native] [data-matter-file-unavailable] > div > button::before {
+  display: none;
 }
 /* Like macOS, hover and keyboard focus leave the fill as it is (focus shows only its ring, below);
    these hold it over the area files' own hover tints (chat-cards.css). */
@@ -867,7 +874,7 @@ html[data-matter-native]
   )
   [data-slot="button"]:not([data-size]):is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
-  [data-matter-file-unavailable]
+  :is([data-matter-file-unavailable], [data-matter-file-unavailable] > div)
   > button:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
   [data-matter-workflow-decision]
@@ -925,7 +932,7 @@ html[data-matter-native]
   )
   [data-slot="button"]:not([data-size]):active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
-  [data-matter-file-unavailable]
+  :is([data-matter-file-unavailable], [data-matter-file-unavailable] > div)
   > button:active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
   [data-matter-workflow-decision]
@@ -1139,7 +1146,9 @@ html[data-matter-native]
     [data-v2-item-type="feedback_request"]
   )
   [data-slot="button"]:not([data-size]):focus-visible,
-html[data-matter-native] [data-matter-file-unavailable] > button:focus-visible,
+html[data-matter-native]
+  :is([data-matter-file-unavailable], [data-matter-file-unavailable] > div)
+  > button:focus-visible,
 html[data-matter-native]
   [data-matter-workflow-decision]
   [aria-live]
