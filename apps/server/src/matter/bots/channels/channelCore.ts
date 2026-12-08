@@ -104,7 +104,7 @@ export interface ChannelTransport {
     handlers: ChannelConnectionHandlers,
   ) => Effect.Effect<void, MatterBotChannelError>;
   /** Best-effort platform cleanup before a token is forgotten (Telegram deletes its webhook). */
-  readonly disconnect?: (token: string) => Effect.Effect<void, MatterBotChannelError>;
+  readonly disconnect?: (plan: ChannelConnectionPlan) => Effect.Effect<void, MatterBotChannelError>;
 }
 export interface ChannelCoreConfig {
   readonly channel: "telegram" | "discord";
@@ -444,8 +444,17 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
         yield* store.get(botId).pipe(Effect.mapError(botError));
         const secrets = yield* readSecrets;
         const existing = secrets[botId];
-        if (existing && transport.disconnect)
-          yield* transport.disconnect(existing.token).pipe(Effect.ignore);
+        if (existing && transport.disconnect) {
+          const settings = yield* settingsRow(botId).pipe(Effect.orElseSucceed(() => null));
+          yield* transport
+            .disconnect({
+              botId,
+              token: existing.token,
+              hookSecret: existing.hookSecret,
+              webhookUrl: settings?.webhook_url ?? null,
+            })
+            .pipe(Effect.ignore);
+        }
         delete secrets[botId];
         yield* writeSecrets(secrets);
         yield* Ref.update(links, (current) => {
