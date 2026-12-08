@@ -7,7 +7,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import { onCurrentMessagesChange } from "gt-react";
+import { msg, onCurrentMessagesChange } from "gt-react";
 
 import { applyAppearanceContrast } from "./appearanceContrast";
 import { applyMatterShellAppearance } from "./matterShellAppearance";
@@ -23,6 +23,7 @@ import { startSshPasswordPromptQueue } from "./components/desktop/SshPasswordPro
 import { startHostFreezeToasts } from "./components/HostFreezeToastCoordinator";
 import { startKeybindingsUpdateToasts } from "./components/KeybindingsUpdateToast";
 import { startLegacyThreadMigrationToast } from "./components/LegacyThreadMigrationToast";
+import { startGitHubStarPromptSync } from "./components/GitHubStarPrompt";
 import { startPermissionUpdateNotices } from "./components/PermissionUpdateNotice";
 import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
 import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
@@ -188,7 +189,7 @@ function startDocumentTitle(router: AppRouter): void {
         primaryServerVersion:
           appAtomRegistry.get(primaryServerConfigAtom)?.environment.serverVersion ?? null,
       }),
-      projectTitle: project?.title ?? null,
+      projectTitle: project?.isScratch ? m(msg("No project")) : (project?.title ?? null),
       threadTitle: thread?.title ?? null,
       ...(getClientSettings().screenReaderWindowTitle && {
         screenReader: {
@@ -296,6 +297,7 @@ export function startAppServices(): AppRouter {
   startBrowserChromeThemeSync(router);
   startDefaultThemeAdoption();
   startModelPreferencesMigration();
+  startGitHubStarPromptSync();
   startAgentOpenedPreviews();
   if (isElectron) startElectronBrowserHost();
   startPreviewTitleRecording();

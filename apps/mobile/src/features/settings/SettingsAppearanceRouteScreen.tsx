@@ -33,6 +33,7 @@ export function SettingsAppearanceRouteScreen() {
         <TerminalAppearanceSection />
         <CodeAppearanceSection />
         <ToolCallsAppearanceSection />
+        {/* Matter: no Thread rows row; the Timeline rows on Home ignore its layout. */}
         <MatterStreamAnimationSection />
       </ScrollView>
     </SettingsScreen>

@@ -5,7 +5,7 @@ import { useGT } from "gt-react-native";
 
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../../components/EnvironmentMachineSymbol";
 import * as Dialog from "../../../../../components/ui/Dialog";
-import { formatBytes } from "../../../../../lib/formatBytes";
+import { formatBytes } from "@t3tools/shared/formatBytes";
 import {
   clearClientCacheAtom,
   clientCacheSummaryAtom,

@@ -62,7 +62,7 @@ import { matterDesignCaptureWebPreferences } from "./MatterDesignCapture.ts";
 import { installMainWindowRemoteRequestHeaderPolicy } from "./RemoteRequestHeaders.ts";
 import { resolveSpellCheckerLanguages } from "./SpellCheckerLanguages.ts";
 
-const TITLEBAR_HEIGHT = 40;
+const WINDOWS_TITLEBAR_HEIGHT = 40;
 
 class ContextMenuImageCopyError extends Schema.TaggedError<ContextMenuImageCopyError>()(
   "ContextMenuImageCopyError",
@@ -73,7 +73,7 @@ class ContextMenuImageCopyError extends Schema.TaggedError<ContextMenuImageCopyE
   }
 }
 // Match the titlebar row in matter/shell.css; native macOS buttons stay 14 points at any zoom.
-const MACOS_WORKSPACE_TOPBAR_HEIGHT = 38;
+const WORKSPACE_TOPBAR_HEIGHT = 38;
 const MACOS_WINDOW_BUTTON_X = 20;
 const MACOS_WINDOW_BUTTON_RADIUS = 7;
 // Offset 1pt below mathematical center so the visible gaps below macOS's 1pt top rim and above the dark card match.
@@ -99,7 +99,7 @@ function syncMacosWindowButtons(window: Electron.BrowserWindow): void {
   window.setWindowButtonPosition({
     x: MACOS_WINDOW_BUTTON_X,
     y: Math.round(
-      (MACOS_WORKSPACE_TOPBAR_HEIGHT * window.webContents.getZoomFactor()) / 2 -
+      (WORKSPACE_TOPBAR_HEIGHT * window.webContents.getZoomFactor()) / 2 -
         MACOS_WINDOW_BUTTON_RADIUS +
         MACOS_WINDOW_BUTTON_OPTICAL_Y_OFFSET,
     ),
@@ -356,7 +356,7 @@ function getWindowTitleBarOptions(
       trafficLightPosition: {
         x: MACOS_WINDOW_BUTTON_X,
         y:
-          MACOS_WORKSPACE_TOPBAR_HEIGHT / 2 -
+          WORKSPACE_TOPBAR_HEIGHT / 2 -
           MACOS_WINDOW_BUTTON_RADIUS +
           MACOS_WINDOW_BUTTON_OPTICAL_Y_OFFSET,
       },
@@ -367,7 +367,7 @@ function getWindowTitleBarOptions(
     titleBarStyle: "hidden",
     titleBarOverlay: {
       color: TITLEBAR_COLOR,
-      height: TITLEBAR_HEIGHT,
+      height: platform === "win32" ? WINDOWS_TITLEBAR_HEIGHT : WORKSPACE_TOPBAR_HEIGHT,
       symbolColor: shouldUseDarkColors ? TITLEBAR_DARK_SYMBOL_COLOR : TITLEBAR_LIGHT_SYMBOL_COLOR,
     },
   };

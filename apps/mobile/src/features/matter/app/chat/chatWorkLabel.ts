@@ -8,7 +8,7 @@ import * as DateTime from "effect/DateTime";
 import { msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../../i18n/messages";
-import { workEntryRowLabel } from "../../../../lib/threadActivity";
+import { workEntryRowLabel } from "@t3tools/client-runtime/work-log/thread-feed";
 
 function lifecycle(item: OrchestrationV2TurnItem): WorkLogToolLifecycleStatus {
   switch (item.status) {

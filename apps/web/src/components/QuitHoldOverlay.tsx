@@ -62,7 +62,7 @@ export function QuitHoldOverlay() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-0 top-[22%] z-100 flex justify-center"
+      className="pointer-events-none fixed inset-x-0 top-[22%] z-[150] flex justify-center"
     >
       <div
         data-slot="quit-hint"

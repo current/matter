@@ -1,4 +1,5 @@
 export * from "./baseSchemas.ts";
+export * from "./canonicalDigest.ts";
 export * from "./assistantCitations.ts";
 export * from "./composerContext.ts";
 export * from "./composerContextClipboard.ts";
@@ -95,3 +96,4 @@ export * from "./matterDesign/index.ts";
 export * from "./matterThreadRecap.ts";
 export * from "./matterVoice.ts";
 export * from "./matterBotIMessage.ts";
+export * from "./readAloud.ts";

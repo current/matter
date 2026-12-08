@@ -10,7 +10,7 @@ import { Linking, StyleSheet, useColorScheme, View } from "react-native";
 
 import * as Dialog from "../../../../../../components/ui/Dialog";
 import { m } from "../../../../../../i18n/messages";
-import { formatBytes } from "../../../../../../lib/formatBytes";
+import { formatBytes } from "@t3tools/shared/formatBytes";
 import {
   isMicrophoneDevice,
   type MicrophoneEntry,

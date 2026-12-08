@@ -23,7 +23,7 @@ const dismissKey = (environmentId: EnvironmentId, runId: RunId) => `${environmen
  * A message promoted to Steer leaves a never-started cancelled run as latest, so this skips to the
  * last run that ran, but only once the runs include that cancelled run: detail can lag the shell.
  */
-export function offeredPromptSuggestion<Suggestion extends { readonly runId: RunId }>(
+function offeredPromptSuggestion<Suggestion extends { readonly runId: RunId }>(
   suggestion: Suggestion | null | undefined,
   latestRun: Thread["latestRun"] | undefined,
   runs: ReadonlyArray<OrchestrationV2Run>,
