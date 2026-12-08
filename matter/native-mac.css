@@ -611,12 +611,13 @@ html[data-matter-native]
   > span:first-child {
   font-size: 12px;
 }
+/* The choices sit together on the trailing edge, after the status. */
 html[data-matter-native]
   [data-v2-item-type="approval_request"][role="group"]
   > div:last-child
   > div
-  > span[aria-hidden] {
-  display: none;
+  > div {
+  margin-inline-start: auto;
 }
 
 /* Too narrow for the status and every choice: the status takes its own line and the choices
@@ -637,28 +638,44 @@ html[data-matter-native]
   }
 }
 
-/* An icon-only choice (the composer's More) is a square push button. */
+/* An icon-only choice (More) is a square push button. */
 html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
-  [data-matter-approval-action][data-size="icon-xs"] {
+  :is(
+    [data-v2-item-type="approval_request"],
+    [data-matter-child-approval],
+    [data-matter-live-line-actions]
+  )
+  [data-matter-approval-action][data-size="icon-sm"] {
   inline-size: 24px;
   padding-inline: 0;
 }
 
 /* Approvals: primary rightmost, in timeline and child-thread approvals alike. */
 html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  :is(
+    [data-v2-item-type="approval_request"],
+    [data-matter-child-approval],
+    [data-matter-live-line-actions]
+  )
   [data-matter-approval-action=""] {
   order: 1;
   margin-inline-start: auto;
 }
 html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  :is(
+    [data-v2-item-type="approval_request"],
+    [data-matter-child-approval],
+    [data-matter-live-line-actions]
+  )
   [data-matter-approval-action="decline"] {
   order: 2;
 }
 html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  :is(
+    [data-v2-item-type="approval_request"],
+    [data-matter-child-approval],
+    [data-matter-live-line-actions]
+  )
   [data-matter-approval-action="accept"] {
   order: 3;
 }
@@ -674,7 +691,11 @@ html[data-matter-native]
    the settings fields' 28px. */
 html[data-matter-native]
   :is(
-    :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+    :is(
+        [data-v2-item-type="approval_request"],
+        [data-matter-child-approval],
+        [data-matter-live-line-actions]
+      )
       [data-matter-approval-action],
     [data-v2-item-type="thread_created"] [data-slot="button"],
     [data-matter-device-list] [data-variant="outline"],
@@ -739,7 +760,11 @@ html[data-matter-native]
   :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
 html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  :is(
+    [data-v2-item-type="approval_request"],
+    [data-matter-child-approval],
+    [data-matter-live-line-actions]
+  )
   [data-matter-approval-action]:is([data-slot="button"], [data-slot="menu-trigger"]),
 html[data-matter-native]
   :is(
@@ -776,7 +801,11 @@ html[data-matter-native]
   :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"])::before,
 html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  :is(
+    [data-v2-item-type="approval_request"],
+    [data-matter-child-approval],
+    [data-matter-live-line-actions]
+  )
   [data-matter-approval-action]:is([data-slot="button"], [data-slot="menu-trigger"])::before,
 html[data-matter-native]
   :is(
@@ -797,7 +826,11 @@ html[data-matter-native] [data-matter-run-head] > [data-slot="button"] {
    these hold it over the area files' own hover tints (chat-cards.css). */
 html[data-matter-native]
   :is(
-    :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+    :is(
+        [data-v2-item-type="approval_request"],
+        [data-matter-child-approval],
+        [data-matter-live-line-actions]
+      )
       [data-matter-approval-action],
     [data-v2-item-type="thread_created"] [data-slot="button"],
     [data-matter-device-list] [data-variant="outline"],
@@ -851,7 +884,11 @@ html[data-matter-native]
    row buttons (above) join here. */
 html[data-matter-native]
   :is(
-    :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+    :is(
+        [data-v2-item-type="approval_request"],
+        [data-matter-child-approval],
+        [data-matter-live-line-actions]
+      )
       [data-matter-approval-action],
     [data-v2-item-type="thread_created"] [data-slot="button"],
     [data-matter-device-list] [data-variant="outline"],
@@ -907,7 +944,11 @@ html[data-matter-native]
     [data-slot="select-trigger"][data-variant="default"]
   ):active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  :is(
+    [data-v2-item-type="approval_request"],
+    [data-matter-child-approval],
+    [data-matter-live-line-actions]
+  )
   [data-matter-approval-action][data-popup-open]:not(:disabled),
 html[data-matter-native]
   [data-mla-settings]
@@ -922,12 +963,20 @@ html[data-matter-native]
 }
 /* Approvals too: the fill switches rather than fades, and the press doesn't shrink (chat-cards.css). */
 html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  :is(
+    [data-v2-item-type="approval_request"],
+    [data-matter-child-approval],
+    [data-matter-live-line-actions]
+  )
   [data-matter-approval-action] {
   transition-property: border-color, color, opacity;
 }
 html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  :is(
+    [data-v2-item-type="approval_request"],
+    [data-matter-child-approval],
+    [data-matter-live-line-actions]
+  )
   [data-matter-approval-action]:active:not(:disabled, [aria-disabled="true"]) {
   transform: none;
 }
@@ -935,7 +984,11 @@ html[data-matter-native]
 /* The default choice is the accent's, in the fill white words read on (--mla-accent-fill,
    native-contrast.css). */
 html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  :is(
+    [data-v2-item-type="approval_request"],
+    [data-matter-child-approval],
+    [data-matter-live-line-actions]
+  )
   [data-matter-approval-action="accept"],
 html[data-matter-native]
   :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
@@ -956,7 +1009,11 @@ html[data-matter-native]
   color: #fff;
 }
 html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  :is(
+    [data-v2-item-type="approval_request"],
+    [data-matter-child-approval],
+    [data-matter-live-line-actions]
+  )
   [data-matter-approval-action="accept"]:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
   :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
@@ -972,7 +1029,11 @@ html[data-matter-native]
   background: var(--mla-accent-fill);
 }
 html[data-matter-native]
-  :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+  :is(
+    [data-v2-item-type="approval_request"],
+    [data-matter-child-approval],
+    [data-matter-live-line-actions]
+  )
   [data-matter-approval-action="accept"]:active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
   :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"])
@@ -1041,7 +1102,11 @@ html[data-matter-native]
    its edge and no button looks wider or narrower than its neighbour. */
 html[data-matter-native]
   :is(
-    :is([data-v2-item-type="approval_request"], [data-matter-child-approval])
+    :is(
+        [data-v2-item-type="approval_request"],
+        [data-matter-child-approval],
+        [data-matter-live-line-actions]
+      )
       [data-matter-approval-action],
     [data-v2-item-type="thread_created"] [data-slot="button"],
     [data-matter-device-list] [data-variant="outline"],
