@@ -747,7 +747,7 @@ html[data-matter-native] [data-matter-find-bar] input {
 html[data-matter-native] [data-matter-find-bar] [data-slot="input-group-addon"] {
   gap: 1px;
 }
-html[data-matter-native] [data-matter-find-bar] :is([aria-live], [role="status"]) {
+html[data-matter-native] [data-matter-find-bar] [aria-live] {
   min-width: 36px;
   margin-inline-end: 3px;
   font-size: 11.5px;
@@ -849,6 +849,11 @@ html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label][data-
   padding-inline: 8px;
   background: var(--mnp-track);
   color: var(--mnp-ink);
+  font-weight: 400;
+}
+/* Find in PDF floats under the bar, its trailing edge on the zoom track's. */
+html[data-matter-native] [data-matter-find-bar]:has(+ [data-matter-viewer-canvas]) {
+  right: 8px;
 }
 html[data-matter-native]
   [data-matter-viewer-bar]
