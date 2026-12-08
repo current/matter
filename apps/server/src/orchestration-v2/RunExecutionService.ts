@@ -679,11 +679,15 @@ export interface RunExecutionServiceV2StartRootRunInput {
   ) => Effect.Effect<UnsettledWork, ProjectionStoreV2Error>;
   /**
    * Runs the turn in a fresh native session when its start found the native session gone,
-   * returning that session's thread, or undefined to let the start fail.
+   * tracking the replacement before it can produce events.
    */
   readonly recoverLostNativeSession?: (
     turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
     error: ProviderAdapter.ProviderAdapterV2Error,
+    trackRecovery: (
+      thread: OrchestrationV2ProviderThread,
+      attempt: OrchestrationV2RunAttempt,
+    ) => Effect.Effect<void>,
   ) => Effect.Effect<
     OrchestrationV2ProviderThread | undefined,
     ProviderAdapter.ProviderAdapterV2Error
@@ -1243,6 +1247,7 @@ export const layer: Layer.Layer<
         const terminalEvent = yield* Ref.make<ProviderTerminalEvent | null>(null);
         const latestTurnItemOrdinal = yield* Ref.make(input.providerTurnOrdinal * 100);
         const latestProviderThread = yield* Ref.make(input.providerThread);
+        const latestAttempt = yield* Ref.make(input.attempt);
         const latestRootProviderTurn = yield* Ref.make<OrchestrationV2ProviderTurn | null>(null);
         // Later root turns in one attempt are provider continuations, such as Codex goal turns.
         let firstRootProviderTurnId: ProviderTurnId | undefined;
@@ -1350,7 +1355,7 @@ export const layer: Layer.Layer<
                 rootNode: input.rootNode,
                 checkpointScope: input.checkpointScope,
                 providerThread,
-                attempt: input.attempt,
+                attempt: yield* Ref.get(latestAttempt),
                 ...(input.shouldFinalizeRun === undefined
                   ? {}
                   : {
@@ -2418,12 +2423,14 @@ export const layer: Layer.Layer<
                       input.recoverLostNativeSession === undefined
                         ? Effect.fail(error)
                         : input
-                            .recoverLostNativeSession(turnInput, error)
+                            .recoverLostNativeSession(turnInput, error, (thread, attempt) =>
+                              Ref.set(latestAttempt, attempt).pipe(
+                                Effect.andThen(Ref.set(latestProviderThread, thread)),
+                              ),
+                            )
                             .pipe(
                               Effect.flatMap((recovered) =>
-                                recovered === undefined
-                                  ? Effect.fail(error)
-                                  : Ref.set(latestProviderThread, recovered),
+                                recovered === undefined ? Effect.fail(error) : Effect.void,
                               ),
                             ),
                     ),
@@ -2448,27 +2455,33 @@ export const layer: Layer.Layer<
                 Ref.get(latestTurnItemOrdinal).pipe(
                   Effect.flatMap((latestItemOrdinal) =>
                     Ref.get(openRunOwnedSubagents).pipe(
-                      Effect.flatMap((openSubagents) =>
-                        writeFinalRunEvents({
-                          run: input.run,
-                          rootNode: input.rootNode,
-                          checkpointScope: input.checkpointScope,
-                          providerThread,
-                          attempt: input.attempt,
-                          writeIfRunCurrent: {
-                            activeAttemptId: input.attempt.id,
-                            expectedStatus: "running",
-                          },
-                          openRunOwnedSubagents: openSubagents,
-                          terminal: makeFailedTerminalEvent(
+                      Effect.flatMap(
+                        Effect.fnUntraced(function* (openSubagents) {
+                          const terminal = makeFailedTerminalEvent(
                             makeProviderFailure({
                               cause: Cause.squash(cause),
                               class: Exit.isFailure(shouldStart) ? "unknown" : "provider_error",
                             }),
                             latestItemOrdinal + 1,
-                          ),
-                          failureItemPersisted: false,
-                          refreshAfterTurn,
+                          );
+                          return yield* writeFinalRunEvents({
+                            run: input.run,
+                            rootNode: input.rootNode,
+                            checkpointScope: input.checkpointScope,
+                            providerThread,
+                            attempt: yield* Ref.get(latestAttempt),
+                            writeIfRunCurrent: {
+                              activeAttemptId: input.attempt.id,
+                              expectedStatus: "running",
+                            },
+                            openRunOwnedSubagents: openSubagents,
+                            terminal:
+                              providerThread.status === "error"
+                                ? { ...terminal, threadDisposition: "broken" }
+                                : terminal,
+                            failureItemPersisted: false,
+                            refreshAfterTurn,
+                          });
                         }),
                       ),
                     ),

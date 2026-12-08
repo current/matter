@@ -5,6 +5,7 @@ import { assert, it } from "@effect/vitest";
 import {
   ClaudeSettings,
   CommandId,
+  ContextHandoffId,
   EventId,
   MessageId,
   NodeId,
@@ -43,6 +44,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as LegacyV1ThreadImporter from "./legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ThreadLaunchService from "./ThreadLaunchService.ts";
@@ -1643,4 +1645,317 @@ it.effect("wakes the agent when Claude empties its roster before stopping awaite
 
 it.effect("records but does not wake for an unawaited shell lost when Claude's process exits", () =>
   exitWhileIdle({ awaited: false, signal: "SIGKILL" }),
+);
+
+it.effect.each([
+  "stream exit",
+  "error result",
+  "startup refusal",
+  "history read failure",
+  "metadata-only transcript",
+  "server restart",
+  "legacy failure",
+] as const)("recovers a missing Claude conversation after %s", (scenario) =>
+  Effect.gen(function* () {
+    const cwd = yield* checkpointWorkspace("claude-lost-session");
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const configDir = yield* fs.makeTempDirectoryScoped();
+    const metadataOnly = scenario === "metadata-only transcript";
+    const recoveredOnSecond = metadataOnly || scenario === "startup refusal";
+    const offered: { nativeSessionId: string; text: string }[] = [];
+    const opens: { resume?: string; sessionId?: string }[] = [];
+    let sessionNumber = 0;
+    let historyUnavailable = false;
+    const missing = new ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError({
+      method: "fromAsyncIterable",
+      cause: new ClaudeAdapterV2.ClaudeConversationNotFoundError({
+        cause: new Error("Claude Code process exited with code 1"),
+      }),
+    });
+    const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+      instanceId: modelSelection.instanceId,
+      settings,
+      environment: { CLAUDE_CONFIG_DIR: configDir },
+      attachmentsDir: cwd,
+      fileSystem: fs,
+      path,
+      random: yield* SecureRandom.SecureRandom,
+      idAllocator: yield* IdAllocator.IdAllocatorV2,
+      queryRunner: {
+        allocateSessionId: Effect.sync(() => `lost-session-${++sessionNumber}`),
+        open: ({ options }) =>
+          Effect.gen(function* () {
+            opens.push({
+              ...(options.resume === undefined ? {} : { resume: options.resume }),
+              ...(options.sessionId === undefined ? {} : { sessionId: options.sessionId }),
+            });
+            if (options.resume !== undefined && scenario === "startup refusal") {
+              return yield* missing;
+            }
+            const nativeSessionId = options.resume ?? options.sessionId!;
+            const replies = yield* Queue.unbounded<SDKMessage>();
+            return {
+              messages: Stream.fromQueue(replies).pipe(
+                Stream.mapEffect((reply) => {
+                  if (options.resume === undefined) return Effect.succeed(reply);
+                  if (scenario !== "error result") return Effect.fail(missing);
+                  return Effect.succeed(
+                    frame({
+                      ...reply,
+                      type: "result",
+                      subtype: "error_during_execution",
+                      is_error: true,
+                      num_turns: 0,
+                      errors: [`No conversation found with session ID: ${nativeSessionId}`],
+                    }),
+                  );
+                }),
+              ),
+              offer: (message) =>
+                Effect.sync(() => {
+                  offered.push({ nativeSessionId, text: JSON.stringify(message.message.content) });
+                }).pipe(
+                  Effect.andThen(
+                    Queue.offer(
+                      replies,
+                      frame({
+                        ...(result(`result-${message.uuid}`, false) as object),
+                        session_id: nativeSessionId,
+                        user_message_uuid: message.uuid,
+                      }),
+                    ),
+                  ),
+                ),
+              setModel: () => Effect.void,
+              applyFlagSettings: () => Effect.void,
+              setPermissionMode: () => Effect.void,
+              renameSession: () => Effect.void,
+              backgroundTasks: () => Effect.succeed(false),
+              mcpServerStatus: Effect.succeed([]),
+              readMcpResource: () => Effect.die("unexpected MCP resource read"),
+              callMcpTool: () => Effect.die("unexpected MCP tool call"),
+              mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
+              mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
+              reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
+              listPermissionRules: Effect.die("unexpected permission rules read"),
+              stopTask: () => Effect.void,
+              interrupt: Effect.void,
+              close: Queue.shutdown(replies),
+            } satisfies ClaudeAdapterV2.ClaudeAgentSdkQuerySession;
+          }),
+        forkSession: () => Effect.die("unused"),
+        subagentLaunchToolUseId: () => Effect.succeed(null),
+        subagentModel: () => Effect.succeed(null),
+        assertComplete: Effect.void,
+      },
+    });
+    const threadId = ThreadId.make("thread:claude-lost-session");
+    const send = Effect.fnUntraced(function* (ordinal: number, text: string, freshContext = false) {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make(`send-${ordinal}`),
+        threadId,
+        messageId: MessageId.make(`send-${ordinal}`),
+        text,
+        attachments: [],
+        ...(freshContext ? { freshContext: true } : {}),
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      yield* orchestrator.streamStoredEvents.pipe(
+        Stream.filter(
+          ({ event }) =>
+            event.type === "run.updated" &&
+            event.payload.ordinal === ordinal &&
+            (event.payload.status === "completed" || event.payload.status === "failed"),
+        ),
+        Stream.runHead,
+      );
+      yield* worker.drain();
+      return yield* orchestrator.getThreadProjection(threadId);
+    });
+    const databaseLayer = SqlitePersistence.layerFromPath(
+      path.join(yield* fs.makeTempDirectoryScoped(), "state.sqlite"),
+    ).pipe(Layer.provide(NodeServices.layer));
+    const replay = (recoverOnStartup: boolean) =>
+      ProviderReplayHarness.layerWithRegistry(
+        { name: "claude-lost-session" },
+        ProviderAdapterRegistry.layerFromAdapters([adapter]),
+        {
+          databaseLayer,
+          recoverOnStartup,
+          wrapProjectionStore: (store) => ({
+            ...store,
+            getTurnStartHistory: (threadId, runIds) =>
+              historyUnavailable
+                ? Effect.fail(new ProjectionStore.ProjectionStoreReadError({ threadId }))
+                : store.getTurnStartHistory(threadId, runIds),
+          }),
+        },
+      );
+    const initial = yield* Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create"),
+        threadId,
+        projectId: ProjectId.make("project:claude-lost-session"),
+        title: "Recover a lost Claude session",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: cwd,
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      const first = yield* send(1, "Remember the discussion about the orchard.");
+      assert.equal(first.runs[0]?.status, "completed");
+      const detach = Effect.fnUntraced(function* (projection: typeof first, command: string) {
+        const providerSessionId = projection.providerThreads[0]?.providerSessionId;
+        if (providerSessionId == null) return yield* Effect.die("Expected a Claude session");
+        yield* orchestrator.dispatch({
+          type: "provider-session.detach",
+          commandId: CommandId.make(command),
+          threadId,
+          providerSessionId,
+        });
+        yield* worker.drain();
+      });
+      yield* detach(first, "detach-first");
+      if (metadataOnly) {
+        const transcriptDir = path.join(configDir, "projects", "test-project");
+        yield* fs.makeDirectory(transcriptDir, { recursive: true });
+        yield* fs.writeFileString(
+          path.join(transcriptDir, "lost-session-1.jsonl"),
+          '{"type":"custom-title","customTitle":"Orchard discussion"}\n',
+        );
+        historyUnavailable = true;
+      }
+      const second = yield* send(2, "Continue the discussion.");
+      if (!recoveredOnSecond) {
+        assert.equal(second.runs[1]?.status, "failed");
+        assert.equal(second.providerThreads[0]?.status, "error");
+        assert.isTrue(
+          second.providerTurns.find((turn) => turn.runAttemptId === second.runs[1]?.activeAttemptId)
+            ?.promptDropped,
+        );
+        assert.isTrue(
+          second.turnItems.some(
+            (item) => item.type === "error" && item.failure.message.includes("to resume"),
+          ),
+        );
+        if (scenario === "legacy failure") {
+          const priorThread = second.providerThreads[0]!;
+          yield* (yield* EventSink.EventSinkV2).write({
+            events: [
+              {
+                id: EventId.make("legacy-idle"),
+                type: "provider-thread.updated",
+                threadId,
+                occurredAt: priorThread.updatedAt,
+                payload: { ...priorThread, nativeMetadata: null, status: "idle" },
+              },
+            ],
+          });
+          yield* detach(second, "detach-legacy");
+        }
+        historyUnavailable = scenario === "history read failure";
+        if (scenario !== "server restart") return yield* send(3, "Continue the discussion.");
+      }
+      return second;
+    }).pipe(Effect.provide(replay(false)), Effect.scoped);
+    const recovered =
+      scenario === "server restart"
+        ? yield* send(3, "Continue the discussion.").pipe(
+            Effect.provide(replay(true)),
+            Effect.scoped,
+          )
+        : initial;
+    const lastRun = recovered.runs.at(-1);
+    assert.equal(lastRun?.status, "completed");
+    assert.lengthOf(offered, recoveredOnSecond ? 2 : 3);
+    assert.deepEqual(opens, [
+      { sessionId: "lost-session-1" },
+      ...(metadataOnly ? [] : [{ resume: "lost-session-1" }]),
+      { sessionId: "lost-session-2" },
+    ]);
+    assert.equal(offered.at(-1)?.nativeSessionId, "lost-session-2");
+    assert.equal(
+      recovered.attempts.find((attempt) => attempt.id === lastRun?.activeAttemptId)?.nativeThreadId,
+      "lost-session-2",
+    );
+    const recoveredPrompt = offered.at(-1)?.text ?? "";
+    assert.include(recoveredPrompt, "Continue the discussion.");
+    if (historyUnavailable) {
+      assert.notInclude(recoveredPrompt, "Remember the discussion about the orchard.");
+      assert.isTrue(
+        recovered.turnItems.some(
+          (item) =>
+            item.runId === lastRun?.id &&
+            item.type === "system_notice" &&
+            item.message?.includes("earlier conversation could not be restored"),
+        ),
+      );
+    } else {
+      assert.include(recoveredPrompt, "Remember the discussion about the orchard.");
+    }
+    if (scenario === "history read failure") {
+      historyUnavailable = false;
+      const providerThreadId = lastRun?.providerThreadId;
+      if (lastRun === undefined || providerThreadId == null)
+        return yield* Effect.die("Expected the replacement run");
+      yield* Effect.gen(function* () {
+        const id = ContextHandoffId.make("deferred-merge-back");
+        const now = yield* DateTime.now;
+        yield* (yield* EventSink.EventSinkV2).write({
+          events: [
+            {
+              id: EventId.make("stage-deferred-merge-back"),
+              type: "context-handoff.updated",
+              threadId,
+              runId: lastRun.id,
+              occurredAt: now,
+              payload: {
+                id,
+                threadId,
+                targetRunId: lastRun.id,
+                fromProviderThreadIds: [providerThreadId],
+                toProviderThreadId: providerThreadId,
+                coveredRunOrdinals: { from: 1, to: 1 },
+                strategy: "fork_delta_summary",
+                status: "ready",
+                summaryMessageId: null,
+                summaryText: "Staged context from before the clear.",
+                deferredUntilNextPrompt: true,
+                createdByProviderInstanceId: null,
+                createdAt: now,
+                updatedAt: now,
+              },
+            },
+          ],
+        });
+        const cleared = yield* send(4, "Start another topic.", true);
+        assert.equal(cleared.runs.at(-1)?.status, "completed");
+        assert.equal(
+          cleared.contextHandoffs.find((handoff) => handoff.id === id)?.status,
+          "superseded",
+        );
+      }).pipe(Effect.provide(replay(true)), Effect.scoped);
+    }
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        IdAllocator.layer,
+        McpProviderSessions.layer,
+        NodeServices.layer,
+        NodeCrypto.layer,
+      ),
+    ),
+  ),
 );

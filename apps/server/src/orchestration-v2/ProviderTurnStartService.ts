@@ -41,8 +41,10 @@ import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ServerConfig from "../config.ts";
 import {
+  CLAUDE_CONVERSATION_NOT_FOUND_MESSAGE,
   CLAUDE_PROVIDER,
   CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
+  ClaudeConversationNotFoundError,
 } from "./Adapters/ClaudeAdapterV2.ts";
 import { withTurnStartReservation, withWorkspaceLease } from "../workspace/workspaceLease.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
@@ -310,7 +312,13 @@ const ACP_CONNECTION_LOST_TAGS = [
   "AcpInputStreamEndedError",
 ] as const;
 
+const isClaudeConversationNotFoundError = Schema.is(ClaudeConversationNotFoundError);
+const claudeSessionLoadFailed = (error: unknown): boolean =>
+  isClaudeConversationNotFoundError(error) ||
+  (Predicate.hasProperty(error, "cause") && claudeSessionLoadFailed(error.cause));
+
 const nativeSessionLoadFailed = (error: unknown): boolean =>
+  isClaudeConversationNotFoundError(error) ||
   (isAcpRequestError(error) && NATIVE_SESSION_LOAD_METHODS.has(error.method)) ||
   ACP_CONNECTION_LOST_TAGS.some((tag) => Predicate.isTagged(error, tag)) ||
   (Predicate.hasProperty(error, "cause") && nativeSessionLoadFailed(error.cause));
@@ -477,8 +485,19 @@ export const layer: Layer.Layer<
           );
       const isCurrentAttemptInStatus = (expectedStatus: OrchestrationV2Run["status"]) =>
         isCurrentAttemptIn([expectedStatus]);
+      const interruptItems = {
+        requestId: idAllocator.derive.runSignalTurnItem({
+          runId: input.runId,
+          signal: "interrupt-request",
+        }),
+        resultId: idAllocator.derive.runSignalTurnItem({
+          runId: input.runId,
+          signal: "interrupt-result",
+        }),
+      };
       return {
         isCurrentAttemptInStatus,
+        interruptItems,
         loadInheritedBackgroundTurnItems: () =>
           projectionStore.getRuntimeRecoveryProjection(input.threadId).pipe(
             Effect.map((current) =>
@@ -498,14 +517,8 @@ export const layer: Layer.Layer<
           projectionStore
             .hasUnpairedRunInterruptRequest(
               input.threadId,
-              idAllocator.derive.runSignalTurnItem({
-                runId: input.runId,
-                signal: "interrupt-request",
-              }),
-              idAllocator.derive.runSignalTurnItem({
-                runId: input.runId,
-                signal: "interrupt-result",
-              }),
+              interruptItems.requestId,
+              interruptItems.resultId,
             )
             .pipe(Effect.catchCause(() => Effect.succeed(false))),
         hasWorkspaceMoved: () =>
@@ -727,10 +740,15 @@ export const layer: Layer.Layer<
           .filter((transfer) => transfer.type === "subagent_result")
           .map((transfer) => transfer.id),
       );
+      const isDeferredHandoff = (handoff: OrchestrationV2ContextHandoff) =>
+        handoff.deferredUntilNextPrompt === true && handoff.delivery === undefined;
       const isPendingForRun = (handoff: OrchestrationV2ContextHandoff, anyProviderThread = false) =>
         handoff.status === "ready" &&
         (handoff.targetRunId === run.id ||
-          ((anyProviderThread || handoff.toProviderThreadId === run.providerThreadId) &&
+          ((run.freshContext !== true || !isDeferredHandoff(handoff)) &&
+            (anyProviderThread ||
+              handoff.toProviderThreadId === run.providerThreadId ||
+              isDeferredHandoff(handoff)) &&
             projection.runs.some(
               (source) =>
                 source.id === handoff.targetRunId &&
@@ -751,20 +769,29 @@ export const layer: Layer.Layer<
                   (source.status === "completed" &&
                     handoff.delivery === undefined &&
                     // Slash command turns defer history to the next turn.
-                    projection.messages.some(
-                      (message) =>
-                        message.id === source.userMessageId && isSlashCommandMessage(message),
-                    ))),
+                    (isDeferredHandoff(handoff) ||
+                      projection.messages.some(
+                        (message) =>
+                          message.id === source.userMessageId && isSlashCommandMessage(message),
+                      )))),
             )));
       const isSideChatHandoff = (handoff: OrchestrationV2ContextHandoff) =>
         projection.thread.lineage.sideChat === true &&
         ContextHandoffService.isSideChatContextHandoff(handoff);
-      const handoffs = projection.contextHandoffs.filter(
-        (handoff) =>
-          !isSideChatHandoff(handoff) &&
-          (handoff.transferId == null || !subagentResultTransfers.has(handoff.transferId)) &&
-          isPendingForRun(handoff),
-      );
+      const handoffs = projection.contextHandoffs
+        .filter(
+          (handoff) =>
+            !isSideChatHandoff(handoff) &&
+            (handoff.transferId == null || !subagentResultTransfers.has(handoff.transferId)) &&
+            isPendingForRun(handoff),
+        )
+        .map((handoff) =>
+          isDeferredHandoff(handoff) &&
+          run.providerThreadId !== null &&
+          handoff.toProviderThreadId !== run.providerThreadId
+            ? { ...handoff, toProviderThreadId: run.providerThreadId }
+            : handoff,
+        );
       // Carried forward until a provider turn accepts them, also after a provider switch. A fresh
       // session starts without them, and an unscheduled fresh run retires them. A schedule's fresh
       // run is a side conversation, so the thread's next turn still gets them.
@@ -796,30 +823,36 @@ export const layer: Layer.Layer<
           cause: `Run ${runId} is missing its execution projection state.`,
         });
       }
-      if (
-        carriedSideChatHandoffs.length > 0 &&
-        run.freshContext === true &&
-        !isScheduledFreshRun(run, projection.turnItems)
-      ) {
-        const updatedAt = yield* DateTime.now;
-        const retired = yield* eventSink.writeIfRunCurrent({
-          threadId: run.threadId,
-          runId,
-          activeAttemptId: attempt.id,
-          expectedStatus: "starting",
-          events: yield* Effect.forEach(carriedSideChatHandoffs, (handoff) =>
-            Effect.map(idAllocator.allocate.event({ threadId: projection.thread.id }), (id) => ({
-              id,
-              type: "context-handoff.updated" as const,
-              threadId: projection.thread.id,
-              runId: run.id,
-              providerInstanceId: run.providerInstanceId,
-              occurredAt: updatedAt,
-              payload: { ...handoff, status: "superseded" as const, updatedAt },
-            })),
-          ),
-        });
-        if (!retired.committed) return;
+      if (run.freshContext === true && !isScheduledFreshRun(run, projection.turnItems)) {
+        const sideChatHandoffIds = new Set(carriedSideChatHandoffs.map((handoff) => handoff.id));
+        const supersededHandoffs = projection.contextHandoffs.filter(
+          (handoff) =>
+            sideChatHandoffIds.has(handoff.id) ||
+            (handoff.targetRunId !== run.id &&
+              handoff.status === "ready" &&
+              isDeferredHandoff(handoff)),
+        );
+        if (supersededHandoffs.length > 0) {
+          const updatedAt = yield* DateTime.now;
+          const retired = yield* eventSink.writeIfRunCurrent({
+            threadId: run.threadId,
+            runId,
+            activeAttemptId: attempt.id,
+            expectedStatus: "starting",
+            events: yield* Effect.forEach(supersededHandoffs, (handoff) =>
+              Effect.map(idAllocator.allocate.event({ threadId: projection.thread.id }), (id) => ({
+                id,
+                type: "context-handoff.updated" as const,
+                threadId: projection.thread.id,
+                runId: run.id,
+                providerInstanceId: run.providerInstanceId,
+                occurredAt: updatedAt,
+                payload: { ...handoff, status: "superseded" as const, updatedAt },
+              })),
+            ),
+          });
+          if (!retired.committed) return;
+        }
       }
       const manualResume =
         run.manualContinuationOfRunId !== undefined && attempt.reason !== "steering_restart";
@@ -1189,7 +1222,48 @@ export const layer: Layer.Layer<
         checkpointScope,
         sourceOrdinalWithinScope,
       });
-      const brokenNativeThread = providerThread.status === "error";
+      const previouslyLostClaudeSession = Effect.gen(function* () {
+        if (providerThread.driver !== CLAUDE_PROVIDER || providerThread.nativeThreadRef === null)
+          return false;
+        const lastRun = projection.runs.findLast(
+          (source) =>
+            source.providerThreadId === providerThread.id &&
+            source.ordinal < run.ordinal &&
+            source.startedAt !== null,
+        );
+        if (lastRun?.status !== "failed") return false;
+        const nativeId =
+          projection.attempts.find((source) => source.id === lastRun.activeAttemptId)
+            ?.nativeThreadId ??
+          latestProviderTurnForAttempt(projection.providerTurns, lastRun.activeAttemptId)
+            ?.nativeThreadRef?.nativeId;
+        if (nativeId !== undefined && nativeId !== providerThread.nativeThreadRef.nativeId)
+          return false;
+        // Older Claude adapters left their missing conversation marked idle.
+        return yield* projectionStore
+          .getThreadRecords(input.threadId, ["turnItems"], {
+            turnItemRunId: lastRun.id,
+            turnItemTypes: ["error"],
+          })
+          .pipe(
+            Effect.map(({ turnItems }) =>
+              turnItems.some(
+                (item) =>
+                  item.type === "error" &&
+                  item.nodeId === lastRun.rootNodeId &&
+                  item.providerThreadId === providerThread.id &&
+                  item.failure.message.includes(CLAUDE_CONVERSATION_NOT_FOUND_MESSAGE),
+              ),
+            ),
+            Effect.orElseSucceed(() => false),
+          );
+      });
+      const lostClaudeSession =
+        (providerThread.nativeThreadRef !== null &&
+          providerThread.nativeMetadata?.claudeMissingConversationId ===
+            providerThread.nativeThreadRef.nativeId) ||
+        (yield* previouslyLostClaudeSession);
+      const brokenNativeThread = providerThread.status === "error" || lostClaudeSession;
       // Opened without the broken native id, a session that was not live starts fresh.
       const opensFreshSession =
         brokenNativeThread &&
@@ -1399,6 +1473,7 @@ export const layer: Layer.Layer<
       });
       let effectiveHandoffs = handoffs;
       let resumeFellBack = false;
+      let historyRecoveryUnavailable = false;
       const messageText = withMessageSenderNote(
         providerMessage,
         projectComposerContextForProvider({
@@ -1636,15 +1711,21 @@ export const layer: Layer.Layer<
           }),
         };
       };
+      const recoveryHistory = yield* Effect.cached(
+        projectionStore.getTurnStartHistory(input.threadId),
+      );
       const prepareRetryHandoff = Effect.fn("ProviderTurnStartService.prepareRetryHandoff")(
         function* (context: ReturnType<typeof handoffContextForThread>) {
+          if (historyRecoveryUnavailable) return { handoffs: [], attachments: [] };
           const { missedRunIds, coveredItemIds, missedRuns, acceptedAttempts } = context;
           const missedHistory =
             missedRunIds.size === 0
               ? []
-              : (yield* projectionStore.getTurnStartHistory(input.threadId, [
-                  ...missedRunIds,
-                ])).filter((item) => item.runId !== null && missedRunIds.has(item.runId));
+              : (yield* resumeFellBack
+                  ? recoveryHistory
+                  : projectionStore.getTurnStartHistory(input.threadId, [...missedRunIds])).filter(
+                  (item) => item.runId !== null && missedRunIds.has(item.runId),
+                );
           const missedItems = missedHistory.filter(
             (item) => !coveredItemIds.has(item.id) && historicalMessage(item) !== null,
           );
@@ -1704,7 +1785,7 @@ export const layer: Layer.Layer<
             type: "provider_resume_fallback",
           });
           const createdAt = yield* DateTime.now;
-          const history = yield* projectionStore.getTurnStartHistory(input.threadId);
+          const history = yield* recoveryHistory;
           const boundary = contextBoundaryOrdinal({ runs: projection.runs, turnItems: history });
           const from = Math.max(1, boundary);
           const handoff = yield* contextHandoffService.prepareProviderHandoff({
@@ -1843,6 +1924,85 @@ export const layer: Layer.Layer<
         ];
         return { handoff, turnItem: handoffTurnItem, events };
       });
+      const replacementRecords = Effect.fn("ProviderTurnStartService.replacementRecords")(
+        function* (replacement: OrchestrationV2ProviderThread, allowFreshWithoutHistory: boolean) {
+          if (!allowFreshWithoutHistory) return yield* recoveryRecords();
+          const freshContext = handoffContextForThread(replacement);
+          const prepared = yield* Effect.result(
+            recoveryRecords().pipe(
+              Effect.tap(({ handoff }) =>
+                deliverContextHandoffs({
+                  handoffs: withRecoveryHandoff(handoff),
+                  providerThread: replacement,
+                  budget: freshContext.budget,
+                  deferInline: slashCommand,
+                  alreadyDeliveredItemIds: freshContext.deliveredItemIds,
+                  persist: () => Effect.void,
+                }),
+              ),
+            ),
+          );
+          if (prepared._tag === "Success") return prepared.success;
+
+          yield* Effect.logWarning("Could not prepare history for the replacement Claude session", {
+            runId,
+            errorTag: prepared.failure._tag,
+          });
+          const now = yield* DateTime.now;
+          const id = idAllocator.derive.runSignalTurnItem({
+            runId,
+            signal: "resume-fallback-no-history",
+          });
+          const turnItem: OrchestrationV2TurnItem = {
+            id,
+            threadId: projection.thread.id,
+            runId,
+            nodeId: rootNode.id,
+            providerThreadId: providerThread.id,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: yield* turnItemPositions.allocate({
+              threadId: projection.thread.id,
+              turnItemId: id,
+              runId,
+              runOrdinal: run.ordinal,
+              placement: "run_start",
+            }),
+            status: "completed",
+            title: "Claude session history unavailable",
+            type: "system_notice",
+            level: "warning",
+            message:
+              "Started a new Claude session with this message because the earlier conversation could not be restored.",
+            startedAt: now,
+            completedAt: now,
+            updatedAt: now,
+          };
+          const events = yield* Effect.forEach(
+            [...effectiveHandoffs, ...(sideChatHandoff === undefined ? [] : [sideChatHandoff])],
+            ({ delivery: _delivery, ...handoff }) =>
+              Effect.map(
+                idAllocator.allocate.event({ threadId: projection.thread.id }),
+                (id): OrchestrationV2DomainEvent => ({
+                  id,
+                  type: "context-handoff.updated",
+                  threadId: projection.thread.id,
+                  runId: run.id,
+                  providerInstanceId: run.providerInstanceId,
+                  occurredAt: now,
+                  payload: { ...handoff, deferredUntilNextPrompt: true, updatedAt: now },
+                }),
+              ),
+          );
+          return { handoff: undefined, turnItem, events };
+        },
+      );
+      const useReplacementHistory = (handoff: OrchestrationV2ContextHandoff | undefined) => {
+        historyRecoveryUnavailable = handoff === undefined;
+        effectiveHandoffs = handoff === undefined ? [] : withRecoveryHandoff(handoff);
+        resumeFellBack = true;
+      };
       // A fresh session would orphan background work still running on the native thread.
       const hasPendingWork = (thread: OrchestrationV2ProviderThread) =>
         session.hasPendingBackgroundWorkForThread?.(thread, { includeSubagents: true }) ??
@@ -2152,18 +2312,20 @@ export const layer: Layer.Layer<
               handoff.strategy === "manual_context",
           );
         const resumed = yield* Effect.result(
-          uncertainDelivery || nativeSessionLacksKeptTurns || rejectedHistory
+          lostClaudeSession || uncertainDelivery || nativeSessionLacksKeptTurns || rejectedHistory
             ? Effect.fail(
                 new ProviderAdapter.ProviderAdapterTurnStartError({
                   driver: session.driver,
                   threadId: projection.thread.id,
                   providerThreadId: providerThread.id,
                   runId,
-                  cause: uncertainDelivery
-                    ? "Uncertain native history injection"
-                    : nativeSessionLacksKeptTurns
-                      ? "Native session holds none of the kept conversation"
-                      : "Rejected native history",
+                  cause: lostClaudeSession
+                    ? "Claude conversation lost"
+                    : uncertainDelivery
+                      ? "Uncertain native history injection"
+                      : nativeSessionLacksKeptTurns
+                        ? "Native session holds none of the kept conversation"
+                        : "Rejected native history",
                 }),
               )
             : session.resumeThread({
@@ -2235,9 +2397,17 @@ export const layer: Layer.Layer<
                   : "resume_failed",
           errorTag: resumed._tag === "Failure" ? resumed.failure._tag : "ContextHandoffBudgetError",
         });
+        const knownMissingClaudeConversation =
+          lostClaudeSession ||
+          (resumed._tag === "Failure" && claudeSessionLoadFailed(resumed.failure));
         // Until a replacement starts, a retry must not resume or prompt the abandoned native
         // session, even when opening the replacement fails (an initialize timeout).
-        if (providerThread.status !== "error") {
+        const abandonedNativeId = providerThread.nativeThreadRef.nativeId;
+        const markMissing =
+          knownMissingClaudeConversation &&
+          abandonedNativeId !== null &&
+          providerThread.nativeMetadata?.claudeMissingConversationId !== abandonedNativeId;
+        if (providerThread.status !== "error" || markMissing) {
           const abandonedAt = yield* DateTime.now;
           const abandoned = yield* eventSink.writeIfRunCurrent({
             threadId: projection.thread.id,
@@ -2252,7 +2422,19 @@ export const layer: Layer.Layer<
                 driver: session.driver,
                 providerInstanceId: providerThread.providerInstanceId,
                 occurredAt: abandonedAt,
-                payload: { ...providerThread, status: "error", updatedAt: abandonedAt },
+                payload: {
+                  ...providerThread,
+                  ...(markMissing
+                    ? {
+                        nativeMetadata: {
+                          ...providerThread.nativeMetadata,
+                          claudeMissingConversationId: abandonedNativeId,
+                        },
+                      }
+                    : {}),
+                  status: "error",
+                  updatedAt: abandonedAt,
+                },
               },
             ],
           });
@@ -2310,7 +2492,7 @@ export const layer: Layer.Layer<
           handoff,
           turnItem: handoffTurnItem,
           events: recoveryEventList,
-        } = yield* recoveryRecords();
+        } = yield* replacementRecords(replacement, knownMissingClaudeConversation);
         const replacementWrite = yield* eventSink.writeIfRunCurrent({
           threadId: projection.thread.id,
           runId: run.id,
@@ -2319,8 +2501,7 @@ export const layer: Layer.Layer<
           events: recoveryEventList,
         });
         if (!replacementWrite.committed) return undefined;
-        effectiveHandoffs = withRecoveryHandoff(handoff);
-        resumeFellBack = true;
+        useReplacementHistory(handoff);
         recoveryTurnItem = handoffTurnItem;
         return replacement;
       });
@@ -2569,7 +2750,7 @@ export const layer: Layer.Layer<
           const start = compact ? session.compactThread! : session.startTurn;
           // Like history, the side chat context waits for a turn that sends a prompt.
           const sideChatContext =
-            sideChatHandoff === undefined || compact || slashCommand
+            historyRecoveryUnavailable || sideChatHandoff === undefined || compact || slashCommand
               ? ""
               : sideChatHandoff.summaryText;
           // Record inline handoffs before startTurn so an immediate dropped terminal can restore them.
@@ -2584,7 +2765,7 @@ export const layer: Layer.Layer<
           const context = [
             delivery.context,
             sideChatContext,
-            restartNote,
+            historyRecoveryUnavailable ? "" : restartNote,
             yield* matterDesignTurnContext(
               projection.thread.id,
               compact || slashCommand || turnInput.resume === true,
@@ -2700,7 +2881,13 @@ export const layer: Layer.Layer<
         function* (
           turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
           error: ProviderAdapter.ProviderAdapterV2Error,
+          trackRecovery: (
+            thread: OrchestrationV2ProviderThread,
+            attempt: OrchestrationV2RunAttempt,
+          ) => Effect.Effect<void>,
         ) {
+          const failedNativeId = runningProviderThread.nativeThreadRef?.nativeId;
+          const lostClaudeSession = failedNativeId != null && claudeSessionLoadFailed(error);
           if (
             resumeFellBack ||
             !nativeSessionLoadFailed(error) ||
@@ -2716,6 +2903,37 @@ export const layer: Layer.Layer<
             reason: "native_session_lost_on_start",
             errorTag: error._tag,
           });
+          if (lostClaudeSession) {
+            const abandonedAt = yield* DateTime.now;
+            const abandoned = {
+              ...runningProviderThread,
+              nativeMetadata: {
+                ...runningProviderThread.nativeMetadata,
+                claudeMissingConversationId: failedNativeId,
+              },
+              status: "error" as const,
+              updatedAt: abandonedAt,
+            };
+            const write = yield* eventSink.writeIfRunCurrent({
+              threadId: projection.thread.id,
+              runId: run.id,
+              activeAttemptId: attempt.id,
+              expectedStatus: "running",
+              events: [
+                {
+                  id: yield* idAllocator.allocate.event({ threadId: projection.thread.id }),
+                  type: "provider-thread.updated",
+                  threadId: projection.thread.id,
+                  driver: session.driver,
+                  providerInstanceId: providerThread.providerInstanceId,
+                  occurredAt: abandonedAt,
+                  payload: abandoned,
+                },
+              ],
+            });
+            if (!write.committed) return undefined;
+            yield* trackRecovery(abandoned, runningAttempt);
+          }
           const replacement = yield* session.ensureThread({
             threadId: projection.thread.id,
             title: projection.thread.title,
@@ -2742,12 +2960,21 @@ export const layer: Layer.Layer<
             contextUsage: freshContext.handoffUsage,
             updatedAt: yield* DateTime.now,
           };
-          const { handoff, turnItem, events: recoveryEventList } = yield* recoveryRecords();
+          const {
+            handoff,
+            turnItem,
+            events: recoveryEventList,
+          } = yield* replacementRecords(replacement, lostClaudeSession);
+          const recoveredAttempt = {
+            ...runningAttempt,
+            nativeThreadId: replacement.nativeThreadRef.nativeId,
+          };
           const recoveryWrite = yield* eventSink.writeIfRunCurrent({
             threadId: projection.thread.id,
             runId: run.id,
             activeAttemptId: attempt.id,
             expectedStatus: "running",
+            unlessInterruptRequested: runControls.interruptItems,
             events: [
               ...recoveryEventList,
               ...(yield* Effect.forEach(
@@ -2756,10 +2983,7 @@ export const layer: Layer.Layer<
                   { type: "provider-thread.updated" as const, payload: recoveredThread },
                   {
                     type: "run-attempt.updated" as const,
-                    payload: {
-                      ...runningAttempt,
-                      nativeThreadId: replacement.nativeThreadRef.nativeId,
-                    },
+                    payload: recoveredAttempt,
                   },
                 ],
                 (event) =>
@@ -2780,15 +3004,19 @@ export const layer: Layer.Layer<
             ],
           });
           if (!recoveryWrite.committed) return undefined;
-          resumeFellBack = true;
-          effectiveHandoffs = withRecoveryHandoff(handoff);
+          yield* trackRecovery(recoveredThread, recoveredAttempt);
+          useReplacementHistory(handoff);
           deliveryTarget = {
             providerThread: recoveredThread,
             budget: freshContext.budget,
             deliveredItemIds: freshContext.deliveredItemIds,
             retryHandoff: yield* prepareRetryHandoff(freshContext),
           };
-          yield* startWithHandoffs({ ...turnInput, providerThread: recoveredThread });
+          yield* startWithHandoffs({
+            ...turnInput,
+            providerThread: recoveredThread,
+            nativeThreadHasTurns: false,
+          });
           return recoveredThread;
         },
         Effect.mapError((cause) =>
