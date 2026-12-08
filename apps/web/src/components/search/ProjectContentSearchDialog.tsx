@@ -306,7 +306,8 @@ function OpenContentSearchDialog(props: {
                     ) : null}
                     <span
                       data-matter-search-count=""
-                      className="ml-auto rounded-full bg-muted px-1.5 py-0.5 tabular-nums text-3xs text-muted-foreground">
+                      className="ml-auto rounded-full bg-muted px-1.5 py-0.5 tabular-nums text-3xs text-muted-foreground"
+                    >
                       {matchCounts.get(group.path)}
                     </span>
                   </div>

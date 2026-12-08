@@ -73,4 +73,3 @@ it("sends the recorded 16-bit samples as they are to a server that reads them", 
     options.signal,
   );
 });
-

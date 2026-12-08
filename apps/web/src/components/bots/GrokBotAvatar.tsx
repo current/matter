@@ -32,7 +32,7 @@ const FROM_SHARED_STATE: Readonly<Record<BotActivityState, GrokBotActivityState>
 };
 
 /** Grok Bot reports finer states (thinking, searching) than the shared model; prefer them. */
-export function grokBotCharacterActivity({
+function grokBotCharacterActivity({
   bot,
   activity,
 }: Pick<BotAvatarProps, "bot" | "activity">): GrokBotActivityState {
@@ -47,7 +47,7 @@ export function grokBotCharacterActivity({
   return FROM_SHARED_STATE[activity];
 }
 
-export function grokBotCharacterSize(size: number): GrokBotCharacterSize {
+function grokBotCharacterSize(size: number): GrokBotCharacterSize {
   if (size <= 20) return "xs";
   if (size <= 28) return "sm";
   if (size <= 40) return "md";
