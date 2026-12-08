@@ -804,6 +804,19 @@ html[data-matter-native] [data-matter-viewer-bar] > [data-slot="button"] {
 html[data-matter-native] [data-matter-viewer-bar] > [data-slot="button"]:last-child {
   margin-inline-end: 4px;
 }
+/* As NSToolbar does, the PDF bar keeps its controls on one row and lets the page counter give
+   way first: it ellipsizes rather than letting the zoom track wrap or clip. */
+html[data-matter-native]
+  [data-matter-viewer-bar]:has(> [data-matter-zoom-label][data-slot="button"]) {
+  flex-wrap: nowrap;
+}
+html[data-matter-native]
+  [data-matter-viewer-bar]:has(> [data-matter-zoom-label][data-slot="button"])
+  > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* Zoom out, the zoom level and zoom in are one segmented control. Both bars space their items
    with 4px; the label's -4px margins cancel it so the three read as one track. */
@@ -850,6 +863,7 @@ html[data-matter-native] [data-matter-viewer-bar] [data-matter-zoom-label][data-
   background: var(--mnp-track);
   color: var(--mnp-ink);
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 /* Find in PDF floats under the bar, its trailing edge on the zoom track's. */
 html[data-matter-native] [data-matter-find-bar]:has(+ [data-matter-viewer-canvas]) {
