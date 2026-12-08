@@ -562,25 +562,20 @@ export function HomeScreen(props: HomeScreenProps) {
   useEffect(() => {
     onHasSelectableThreadsChange?.(hasVisibleThreads);
   }, [hasVisibleThreads, onHasSelectableThreadsChange]);
-  const {
-    selectionMode,
-    selectedThreadKeys,
-    startSelection,
-    toggleSelection,
-    selectionBar,
-  } = useThreadListSelection({
-    selection: props.selection,
-    onSelectionChange: props.onSelectionChange,
-    visibleThreads,
-    active: props.visible,
-    now,
-    listEnvironments,
-    rowPermissionsByEnvironmentId,
-    resolvedSnoozePresets,
-    queuedThreadKeys,
-    actions: props.bulkActions,
-    onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
-  });
+  const { selectionMode, selectedThreadKeys, startSelection, toggleSelection, selectionBar } =
+    useThreadListSelection({
+      selection: props.selection,
+      onSelectionChange: props.onSelectionChange,
+      visibleThreads,
+      active: props.visible,
+      now,
+      listEnvironments,
+      rowPermissionsByEnvironmentId,
+      resolvedSnoozePresets,
+      queuedThreadKeys,
+      actions: props.bulkActions,
+      onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
+    });
   const homeListItems = insertThreadListShelfSpacer(threadListV2Items);
   const hasAnyThreads =
     props.threads.some((thread) => thread.archivedAt === null) ||
