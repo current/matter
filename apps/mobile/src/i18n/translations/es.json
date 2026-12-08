@@ -16460,5 +16460,7 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Descargado",
   "d059498d70a6a602": "Cancela la descarga",
-  "83a613b5ead26d45": "Descarga este modelo"
+  "83a613b5ead26d45": "Descarga este modelo",
+  "cf6a0f6158053a3d": "El mensaje que envías sube a la parte superior del chat y la respuesta aparece debajo, sin que el chat se desplace mientras crece.",
+  "834dc48decb7e1c9": "Desplazar los mensajes nuevos arriba"
 }

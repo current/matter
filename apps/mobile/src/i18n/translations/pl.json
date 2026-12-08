@@ -17531,5 +17531,7 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Pobrane",
   "d059498d70a6a602": "Anuluje pobieranie",
-  "83a613b5ead26d45": "Pobierz ten model"
+  "83a613b5ead26d45": "Pobierz ten model",
+  "cf6a0f6158053a3d": "Wysłana wiadomość przesuwa się na górę czatu, a odpowiedź pojawia się pod nią, bez przewijania czatu, gdy odpowiedź rośnie.",
+  "834dc48decb7e1c9": "Przewijaj nowe wiadomości na górę"
 }

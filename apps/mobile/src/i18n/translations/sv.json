@@ -16318,5 +16318,7 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Hämtad",
   "d059498d70a6a602": "Avbryter hämtningen",
-  "83a613b5ead26d45": "Hämtar modellen"
+  "83a613b5ead26d45": "Hämtar modellen",
+  "cf6a0f6158053a3d": "Ett meddelande du skickar flyttas till toppen av chatten och svaret visas under det, utan att chatten rullar medan det växer.",
+  "834dc48decb7e1c9": "Rulla nya meddelanden till toppen"
 }

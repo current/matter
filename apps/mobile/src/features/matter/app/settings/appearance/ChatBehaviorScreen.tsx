@@ -4,10 +4,29 @@ import {
   DEFAULT_FOLLOW_UP_BEHAVIOR,
   type FollowUpBehavior,
 } from "../../../../../lib/followUpBehavior";
-import { MSection } from "../../ui/MList";
+import { setSendToTop, useSendToTopSetting } from "../../chat/sendToTopStore";
+import { MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MCheckRow } from "../kit/MSettingsRows";
 import { useDevicePreferences } from "./useDevicePreferences";
+
+/** This device's "New messages scroll to top", as the desktop's Settings → Chat has it. */
+function SendToTopSection() {
+  const gt = useGT();
+  const { loaded, value } = useSendToTopSetting();
+  return (
+    <MSection
+      footer={gt`A message you send moves to the top of the chat and the reply appears below it, without the chat scrolling as it grows.`}
+    >
+      <MSwitchRow
+        title={gt`New Messages Scroll to Top`}
+        value={value}
+        disabled={!loaded}
+        onValueChange={setSendToTop}
+      />
+    </MSection>
+  );
+}
 
 export function ChatBehaviorScreen() {
   const gt = useGT();
@@ -47,6 +66,7 @@ export function ChatBehaviorScreen() {
           />
         ))}
       </MSection>
+      <SendToTopSection />
     </MGroupedScreen>
   );
 }

@@ -16207,5 +16207,7 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Downloaded",
   "d059498d70a6a602": "Cancels the download",
-  "83a613b5ead26d45": "Downloads this model"
+  "83a613b5ead26d45": "Downloads this model",
+  "cf6a0f6158053a3d": "A message you send moves to the top of the chat and the reply appears below it, without the chat scrolling as it grows.",
+  "834dc48decb7e1c9": "New Messages Scroll to Top"
 }
