@@ -1,0 +1,109 @@
+/* Native Mac: the bar that stands where the composer would in a provider-native subagent's own
+   chat (ProviderSubagentBar), scoped under html[data-matter-native]. It reads like that subagent's
+   row in its parent's timeline: the provider glyph in colour while it works and gray once it
+   settles, "model · effort", and its state as the kit's status pill (the hover card's tones). Its
+   actions are the shared push button (native-mac.css, Push buttons). The status word carries
+   data-matter-status, which is what tells this bar from a linked thread's read-only bar. */
+
+/* The push buttons' 12px from the bar's top and bottom (48 - 24) is their inset from its end too,
+   and the glyph mirrors it. */
+html[data-matter-native] [data-matter-readonly-bar]:has([data-matter-status]) {
+  padding-inline: 12px;
+}
+
+/* Below 420px Subagent work keeps only its glyph (NativeChildWorkDialog), and below 320px Open
+   parent its arrow (ProviderSubagentBar); a glyph-only push button is sized as AppKit sizes an
+   image button, not as wide as a labelled one. */
+@container composer-surface (width < 420px) {
+  html[data-matter-native]
+    [data-matter-readonly-bar]:has([data-matter-status])
+    [data-slot="button"]:not(:last-child) {
+    padding-inline: 7px;
+  }
+}
+@container composer-surface (width < 320px) {
+  html[data-matter-native]
+    [data-matter-readonly-bar]:has([data-matter-status])
+    [data-slot="button"]:last-child {
+    padding-inline: 7px;
+  }
+}
+
+/* "Opus 5.5 · High", the Timeline rows' title · step, with one even space either side of the dot. */
+html[data-matter-native]
+  [data-matter-readonly-bar]:has([data-matter-status])
+  .font-medium
+  + .text-muted-foreground {
+  margin-inline-start: -4px;
+}
+html[data-matter-native]
+  [data-matter-readonly-bar]:has([data-matter-status])
+  .font-medium
+  + .text-muted-foreground::before {
+  content: "·";
+  margin-inline-end: 4px;
+}
+
+/* The pill gives way to a narrow bar's actions with an ellipsis rather than a cut glyph, so it is
+   an inline block, its dot riding the text's middle. */
+html[data-matter-native] [data-matter-readonly-bar] [data-matter-status] {
+  display: inline-block;
+  overflow: hidden;
+  line-height: 20px;
+  text-overflow: ellipsis;
+}
+html[data-matter-native] [data-matter-readonly-bar] [data-matter-status]::before {
+  display: inline-block;
+  margin-inline-end: 5px;
+  vertical-align: 1px;
+}
+
+/* A narrow bar stacks the pill under the lead (ReadOnlyComposerBar); there it sits on the title's
+   text edge, past the 16px glyph and its 8px gap, as a Timeline row's second line does. */
+@container composer-surface (width < 560px) {
+  html[data-matter-native]
+    [data-matter-readonly-bar]:has(.font-medium:not(:first-child))
+    [data-matter-status] {
+    max-width: calc(100% - 24px);
+    margin-inline-start: 24px;
+  }
+}
+
+/* The hover card's tones: working or waiting reads green, interrupted and failed keep
+   native-messages.css's amber and red, and a finished agent goes quiet, as its row does. */
+html[data-matter-native]
+  [data-matter-readonly-bar]
+  :is(
+    [data-matter-status="pending"],
+    [data-matter-status="running"],
+    [data-matter-status="waiting"]
+  ) {
+  --mk-pill: var(--mk-success);
+}
+html[data-matter-native]
+  [data-matter-readonly-bar]
+  :is(
+    [data-matter-status="idle"],
+    [data-matter-status="completed"],
+    [data-matter-status="cancelled"],
+    [data-matter-status="rolled_back"]
+  ) {
+  --mk-pill: var(--muted-foreground);
+}
+
+/* Like the subagent rows' marks (chat-worklog.css): the brand colour only while it works. */
+html[data-matter-native]
+  [data-matter-readonly-bar]:has(
+    [data-matter-status]:not(
+      [data-matter-status="pending"],
+      [data-matter-status="running"],
+      [data-matter-status="waiting"]
+    )
+  )
+  > div
+  > span:first-child
+  > span:first-child
+  :is(svg, img) {
+  filter: grayscale(1);
+  opacity: 0.75;
+}

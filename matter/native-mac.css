@@ -683,6 +683,7 @@ html[data-matter-native]
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
+    [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
   ),
@@ -723,6 +724,7 @@ html[data-matter-native]
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
+    [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
   ),
@@ -756,6 +758,7 @@ html[data-matter-native]
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
+    [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
   )::before,
@@ -799,6 +802,7 @@ html[data-matter-native]
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
+    [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
   ):is(:hover, :focus-visible):not(:disabled),
@@ -845,6 +849,7 @@ html[data-matter-native]
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
+    [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
   ):active:not(:disabled, [aria-disabled="true"]),
@@ -1025,6 +1030,7 @@ html[data-matter-native]
     [data-matter-permission-checklist] [data-slot="button"],
     [data-matter-bg-task] [data-slot="button"],
     [data-matter-guest-link] [data-slot="button"],
+    [data-matter-readonly-bar]:where(:has([data-matter-status])) [data-slot="button"],
     [data-slot="dialog-footer"] [data-mns-cancel],
     [data-slot="alert-dialog-footer"] [data-mns-cancel]
   ):focus-visible,
