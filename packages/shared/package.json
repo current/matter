@@ -766,6 +766,47 @@
     "./matterDesign/fontFileInfo": {
       "types": "./src/matterDesign/fontFileInfo.ts",
       "import": "./src/matterDesign/fontFileInfo.ts"
+    },
+    "./read-aloud": "./src/readAloud.ts",
+    "./formatBytes": {
+      "types": "./src/formatBytes.ts",
+      "import": "./src/formatBytes.ts"
+    },
+    "./messageTimestamp": {
+      "types": "./src/messageTimestamp.ts",
+      "import": "./src/messageTimestamp.ts"
+    },
+    "./markdownFileIcon": {
+      "types": "./src/markdownFileIcon.ts",
+      "import": "./src/markdownFileIcon.ts"
+    },
+    "./mobileTheme": {
+      "types": "./src/mobileTheme.ts",
+      "import": "./src/mobileTheme.ts"
+    },
+    "./projectFaviconColorScheme": {
+      "types": "./src/projectFaviconColorScheme.ts",
+      "import": "./src/projectFaviconColorScheme.ts"
+    },
+    "./routineSpan": {
+      "types": "./src/routineSpan.ts",
+      "import": "./src/routineSpan.ts"
+    },
+    "./reviewCommentFormat": {
+      "types": "./src/reviewCommentFormat.ts",
+      "import": "./src/reviewCommentFormat.ts"
+    },
+    "./vendorCliInstall": {
+      "types": "./src/vendorCliInstall.ts",
+      "import": "./src/vendorCliInstall.ts"
+    },
+    "./hostRequest": {
+      "types": "./src/hostRequest.ts",
+      "import": "./src/hostRequest.ts"
+    },
+    "./turnFoldReplies": {
+      "types": "./src/turnFoldReplies.ts",
+      "import": "./src/turnFoldReplies.ts"
     }
   },
   "scripts": {

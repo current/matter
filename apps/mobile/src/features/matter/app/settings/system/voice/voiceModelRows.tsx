@@ -4,7 +4,7 @@ import { T, useGT, useLocale, Var, plural, part, n } from "gt-react-native";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, PlatformColor, StyleSheet, View } from "react-native";
 
-import { formatBytes } from "../../../../../../lib/formatBytes";
+import { formatBytes } from "@t3tools/shared/formatBytes";
 import type { VoiceModels } from "../../../../../settings/VoiceModelSection";
 import { MSymbol } from "../../../ui/MSymbol";
 import { MText } from "../../../ui/MText";

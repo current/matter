@@ -192,27 +192,29 @@ export function resolveChatCanvasModel({
         })
       : null;
   const preferredDetailsCard = closingDetailsCard ?? steadyPreferredDetailsCard;
+  const detailsCardForLane = preferredDetailsCard ?? openingObstacleCard;
   // The canvas outlives thread switches, so a measurement only counts for the
   // thread whose card is shown now.
-  const detailsCardMeasured =
+  const measuredHeight =
     threadRef !== null &&
     detailsCardMeasurement !== null &&
     detailsCardMeasurement.threadRef.environmentId === threadRef.environmentId &&
-    detailsCardMeasurement.threadRef.threadId === threadRef.threadId
-      ? detailsCardMeasurement
+    detailsCardMeasurement.threadRef.threadId === threadRef.threadId &&
+    detailsCardMeasurement.width === detailsCardForLane?.width
+      ? detailsCardMeasurement.fullContentHeight
       : null;
-  const detailsCardForLane = preferredDetailsCard ?? openingObstacleCard;
+  // Only the mini player uses detailsCard.bottom; reserve the card's lane immediately on thread
+  // switch when no preview is active so chat width stays steady until the card measures.
   const detailsCard =
     detailsCardInlineOpen &&
+    threadRef !== null &&
     detailsCardForLane &&
-    detailsCardMeasured?.width === detailsCardForLane.width &&
-    detailsCardMeasured.fullContentHeight > 0
+    (measuredHeight === null ? preview === null : measuredHeight > 0)
       ? {
           left: detailsCardForLane.x,
           right: detailsCardForLane.x + detailsCardForLane.width,
           bottom:
-            detailsCardForLane.y +
-            Math.min(detailsCardMeasured.fullContentHeight, detailsCardForLane.height),
+            detailsCardForLane.y + Math.min(measuredHeight ?? 0, detailsCardForLane.height),
         }
       : null;
   const layout = resolveChatCanvasLayout({
