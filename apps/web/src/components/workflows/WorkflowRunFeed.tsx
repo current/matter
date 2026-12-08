@@ -175,6 +175,7 @@ export function WorkflowStateWord({ node }: { readonly node: WorkflowRunNode }) 
   const state = workflowRunState(node, m);
   return (
     <span
+      data-matter-status={state.tone}
       className={cn(
         "flex shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap",
         WORKFLOW_TONE_CLASS[state.tone],
