@@ -257,7 +257,7 @@ html[data-matter-native] [data-matter-workflow-decision] [aria-live] {
   padding: 4px 4px 4px 7px;
 }
 html[data-matter-native] [data-matter-workflow-decision] [aria-live] > [data-slot="button"] {
-  margin-inline-start: 4px;
+  margin-inline-start: 8px;
 }
 html[data-matter-native]
   [data-matter-workflow-decision]
@@ -288,6 +288,11 @@ html[data-matter-native]
   padding-inline: 8px;
   font-size: 12px;
   font-weight: 500;
+}
+/* A web link that leads the header's linked items starts on the title's edge; its padding is only
+   for the focus ring. */
+html[data-matter-native] [data-matter-workflow-inbox] header [role="group"] > a:first-child {
+  margin-inline-start: -4px;
 }
 /* A chip has its own fill, so it sits on the content edge rather than bleeding past it. */
 html[data-matter-native]
