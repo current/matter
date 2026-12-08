@@ -1351,8 +1351,7 @@ html[data-matter-native]
   background: var(--mla-line);
 }
 
-html[data-matter-native]
-  :is(.mk-menu-label, [data-slot="menu-label"], [data-slot="menu-group-label"]) {
+html[data-matter-native] :is(.mk-menu-label, [data-slot="menu-label"]) {
   padding: 4px 8px 2px;
   color: var(--mla-ink-3);
   font-size: 11px;

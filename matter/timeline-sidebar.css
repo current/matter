@@ -1013,12 +1013,6 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   opacity: 0.85;
 }
 
-.mts .mts-ml {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .mts .mts-v {
   margin-left: auto;
   color: var(--mts-nav);

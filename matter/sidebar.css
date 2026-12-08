@@ -158,8 +158,7 @@ html[data-matter-shell-material]:not([data-matter-shell-material="solid"]) .mfs 
   text-align: left;
 }
 
-button.mfs-lab:hover,
-button.mfs-lab[data-menu-open] {
+button.mfs-lab:hover {
   color: var(--mfs-fg);
 }
 
@@ -265,37 +264,6 @@ button.mfs-lab[data-menu-open] {
 .mfs-pm > img {
   width: 14px;
   height: 14px;
-}
-
-.mfs-pr {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.mfs-pr svg {
-  width: 12px;
-  height: 12px;
-}
-
-.mfs-pr[data-state="open"] {
-  color: var(--mfs-pr-open);
-}
-
-.mfs-pr[data-state="merged"] {
-  color: var(--mfs-pr-merged);
-}
-
-.mfs-pr[data-state="closed"] {
-  color: var(--mfs-pr-closed);
-}
-
-.mfs-pr[data-state="draft"] {
-  color: var(--mfs-secondary);
 }
 
 /* Subagent tree: a trunk from the parent's mark down to curved 6px elbows. */

@@ -8,26 +8,22 @@
    Token rules also land on html, so popups portaled outside the composer (model picker, slash
    menu) follow its color and radii. */
 html[data-matter-composer-tint="custom"],
-html[data-matter-composer-tint="custom"]
-  :is([data-matter-composer], [data-matter-whisper-pill-row]) {
+html[data-matter-composer-tint="custom"] [data-matter-composer] {
   --mca-tint: var(--mca-tint-light);
 }
 
 html.dark[data-matter-composer-tint="custom"],
-html.dark[data-matter-composer-tint="custom"]
-  :is([data-matter-composer], [data-matter-whisper-pill-row]) {
+html.dark[data-matter-composer-tint="custom"] [data-matter-composer] {
   --mca-tint: var(--mca-tint-dark);
 }
 
 html[data-matter-composer-tint="shell"],
-html[data-matter-composer-tint="shell"]
-  :is([data-matter-composer], [data-matter-whisper-pill-row]) {
+html[data-matter-composer-tint="shell"] [data-matter-composer] {
   --mca-tint: color-mix(in oklab, var(--matter-shell-tint-light, var(--sidebar)) 45%, #ffffff);
 }
 
 html.dark[data-matter-composer-tint="shell"],
-html.dark[data-matter-composer-tint="shell"]
-  :is([data-matter-composer], [data-matter-whisper-pill-row]) {
+html.dark[data-matter-composer-tint="shell"] [data-matter-composer] {
   --mca-tint: color-mix(
     in oklab,
     var(--matter-shell-tint-dark, var(--app-theme-sidebar, #1c1c1c)) 55%,

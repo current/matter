@@ -183,8 +183,7 @@
   flex-shrink: 0;
 }
 
-[data-matter-ribbon-slot] > [role="group"] > :last-child:not(:first-child) svg,
-[data-matter-ribbon-slot] svg[data-matter-chevron] {
+[data-matter-ribbon-slot] > [role="group"] > :last-child:not(:first-child) svg {
   width: 12px;
   height: 12px;
   color: var(--mr-muted);
