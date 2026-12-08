@@ -281,6 +281,8 @@ export const CLAUDE_PROVIDER = ProviderDriverKind.make("claudeAgent");
 /** The query exited before the turn attached, so the prompt was never offered. */
 export const CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL =
   "Claude provider query ended before the turn could start.";
+export const CLAUDE_CONVERSATION_NOT_FOUND_MESSAGE =
+  "Claude Code could not find this conversation to resume.";
 const CLAUDE_AGENT_SDK_QUERY_PROTOCOL = "claude-agent-sdk.query" as const;
 
 interface ClaudeCacheCreation {
@@ -430,6 +432,11 @@ const CLAUDE_ROOT_REFUSAL =
   "--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons";
 // Claude Code's answer to a --resume whose session store is gone, as a result error and on stderr.
 const CLAUDE_CONVERSATION_NOT_FOUND = "No conversation found with session ID:";
+
+const claudeResultReportsMissingConversation = (message: SDKMessage): boolean =>
+  message.type === "result" &&
+  message.subtype !== "success" &&
+  message.errors.some((error) => error.startsWith(CLAUDE_CONVERSATION_NOT_FOUND));
 
 // fd 4 gates the launch until the server has recorded the process it is about to become.
 // The shell enters the cwd itself: as a native cwd, a mount that hangs chdir freezes the server.
@@ -920,7 +927,7 @@ export class ClaudeConversationNotFoundError extends Schema.TaggedError<ClaudeCo
   },
 ) {
   override get message(): string {
-    return "Claude Code could not find this conversation to resume. Send the message again to continue in a new Claude session with this thread's history.";
+    return `${CLAUDE_CONVERSATION_NOT_FOUND_MESSAGE} Send the message again to continue in a new Claude session with this thread's history.`;
   }
 }
 
@@ -2061,11 +2068,7 @@ export const layerQueryRunner: Layer.Layer<
           Stream.tap((message) =>
             Effect.sync(() => {
               answered = true;
-              if (
-                message.type === "result" &&
-                message.subtype !== "success" &&
-                message.errors.some((error) => error.startsWith(CLAUDE_CONVERSATION_NOT_FOUND))
-              ) {
+              if (claudeResultReportsMissingConversation(message)) {
                 conversationMissing = true;
               }
             }),
@@ -10717,6 +10720,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           }
 
           const threadDisposition = input.threadDisposition ?? "reusable";
+          const promptDelivery =
+            threadDisposition === "broken" ? { promptDropped: true as const } : {};
           const terminalEvent: ProviderAdapter.ProviderAdapterV2Event =
             input.status === "failed"
               ? {
@@ -10738,6 +10743,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                         retryStartedAt: providerRetry.startedAt,
                       }),
                   threadDisposition,
+                  ...promptDelivery,
                 }
               : {
                   type: "turn.terminal",
@@ -10748,6 +10754,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   status: input.status,
                   failure: null,
                   threadDisposition,
+                  ...promptDelivery,
                 };
           yield* Effect.all(
             [
@@ -10760,6 +10767,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     status: input.status,
                     completedAt: input.completedAt,
                   }),
+                  ...promptDelivery,
                   turnTokenUsage: normalizeClaudeTurnTokenUsage(
                     input.result,
                     input.context.subagentsByTaskId.size > 0 ||
@@ -10865,6 +10873,14 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 const providerThread: OrchestrationV2ProviderThread = {
                   ...input.context.input.providerThread,
                   providerSessionId: session.id,
+                  ...(threadDisposition === "broken"
+                    ? {
+                        nativeMetadata: {
+                          ...input.context.input.providerThread.nativeMetadata,
+                          claudeMissingConversationId: input.context.nativeThreadId,
+                        },
+                      }
+                    : {}),
                   ...(clearConversationHead ? { nativeConversationHeadRef: null } : {}),
                   ...(nativeThreadId !== null && goalsByNativeThread.has(nativeThreadId)
                     ? { goal: goalsByNativeThread.get(nativeThreadId) ?? null }
@@ -10877,7 +10893,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     ...publishedPendingBackgroundTasks(nativeThreadId, roster, awaitedTaskIds),
                     ...owedWakeTasks,
                   ],
-                  status: input.status === "completed" ? "active" : "idle",
+                  status:
+                    threadDisposition === "broken"
+                      ? "error"
+                      : input.status === "completed"
+                        ? "active"
+                        : "idle",
                   updatedAt: input.completedAt,
                 };
                 yield* rememberProviderThread(providerThread);
@@ -11019,10 +11040,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           const subagents = yield* Ref.get(sessionSubagentsByTaskId);
           const buffered = (yield* Ref.get(wakeBuffers)).get(closedQuery.nativeThreadId)?.messages;
           if (current === context) {
+            const conversationMissing = cause !== undefined && isClaudeConversationNotFound(cause);
             yield* finalizeActiveTurn({
               context,
               status: interrupted ? "interrupted" : "failed",
               completedAt: yield* DateTime.now,
+              ...(conversationMissing ? { threadDisposition: "broken" as const } : {}),
               ...(interrupted
                 ? {}
                 : {
@@ -14790,6 +14813,16 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             return context;
           });
           yield* querySession.messages.pipe(
+            Stream.mapEffect((message) =>
+              shouldResume && claudeResultReportsMissingConversation(message)
+                ? Effect.fail(
+                    queryRunnerError(
+                      new ClaudeConversationNotFoundError({ cause: message }),
+                      "resume",
+                    ),
+                  )
+                : Effect.succeed(message),
+            ),
             Stream.runForEach((message) =>
               sdkMessageLock.withPermits(1)(
                 Effect.suspend(() => {
@@ -14897,14 +14930,17 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             Effect.exit,
             Effect.flatMap(
               Effect.fnUntraced(function* (exit: ClaudeQueryStreamExit) {
+                const conversationMissing =
+                  exit._tag === "Failure" && isClaudeConversationNotFound(exit.cause);
                 if (exit._tag === "Failure") {
                   context.exitCause = exit.cause;
-                  if (isClaudeConversationNotFound(exit.cause)) {
+                  if (conversationMissing) {
                     missingNativeThreads.add(context.nativeThreadId);
                   }
                 }
                 const heldContext = yield* Ref.get(activeTurn);
                 if (
+                  !conversationMissing &&
                   (yield* Ref.get(queryContext))?.query === querySession &&
                   heldContext !== null &&
                   heldContext.heldRootFrames.length > 0
@@ -14915,6 +14951,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   current?.query === querySession ? [true, null] : [false, current],
                 );
                 if (ownsLiveQuery) {
+                  if (conversationMissing) yield* querySession.close.pipe(Effect.ignore);
                   yield* finalizeActiveTurnAfterQueryExit(
                     context,
                     exit._tag === "Failure" ? exit.cause : undefined,
@@ -14939,6 +14976,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             modelCatalog = yield* loadModelCatalog;
             const startedAt = yield* DateTime.now;
             const nativeThreadId = yield* getNativeThreadId(turnInput.providerThread);
+            if (missingNativeThreads.has(nativeThreadId)) {
+              return yield* new ClaudeConversationNotFoundError({ cause: undefined });
+            }
             const nativeTurnId = `turn:${turnInput.attemptId}`;
             // Use fresh uuids: native sessions can outlive this database, and Claude skips previously recorded prompts.
             const promptUuid = isClaudeProviderContinuationTurn(turnInput)
@@ -15164,6 +15204,14 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               });
               if (!attached) {
                 yield* Ref.update(activeTurn, (current) => (current === context ? null : current));
+                if (
+                  querySession.exitCause !== undefined &&
+                  isClaudeConversationNotFound(querySession.exitCause)
+                ) {
+                  return yield* new ClaudeConversationNotFoundError({
+                    cause: querySession.exitCause,
+                  });
+                }
                 return yield* new ProviderAdapter.ProviderAdapterProtocolError({
                   driver: CLAUDE_PROVIDER,
                   detail: CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
@@ -15937,10 +15985,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 (yield* Ref.get(queryContext))?.nativeThreadId !== nativeThreadId
               ) {
                 if (missingNativeThreads.has(nativeThreadId)) {
-                  return yield* new ProviderAdapter.ProviderAdapterProtocolError({
-                    driver: CLAUDE_PROVIDER,
-                    detail: `Claude Code has no conversation ${nativeThreadId} to resume.`,
-                  });
+                  return yield* new ClaudeConversationNotFoundError({ cause: undefined });
                 }
                 // An unreadable transcript leaves the resume to the CLI.
                 const transcript = yield* claudeTranscriptState(nativeThreadId).pipe(
@@ -15951,10 +15996,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   transcript === "empty" ||
                   (transcript === "missing" && threadInput.importedNativeSession === true)
                 ) {
-                  return yield* new ProviderAdapter.ProviderAdapterProtocolError({
-                    driver: CLAUDE_PROVIDER,
-                    detail: `Claude session ${nativeThreadId} has no conversation to resume.`,
-                  });
+                  return yield* new ClaudeConversationNotFoundError({ cause: undefined });
                 }
                 // A session imported from the terminal has history but no T3
                 // provider turns; opening it with sessionId fails "already in use".
