@@ -600,24 +600,29 @@ html[data-matter-native] [data-matter-file-unavailable=""] {
 html[data-matter-native] [data-matter-file-unavailable="error"]::before {
   background: var(--destructive);
 }
-/* The reason: direct text of a one-line state, or its first paragraph. */
-html[data-matter-native] [data-matter-file-unavailable="error"]:not(:has(> p)),
+/* The reason: direct text of a one-line state, or its first paragraph (wrapped with the file's
+   size in a surface failure). */
+html[data-matter-native] [data-matter-file-unavailable="error"]:not(:has(> p, > div)),
 html[data-matter-native] [data-matter-file-unavailable="error"] > p:first-of-type,
+html[data-matter-native] [data-matter-file-unavailable="error"] > div:first-child > p:first-child,
 html[data-matter-native] [data-matter-file-unavailable=""] {
   color: var(--mla-ink);
   font-size: 13px;
   font-weight: 600;
   line-height: 18px;
 }
-html[data-matter-native] [data-matter-file-unavailable="error"] > p:first-of-type ~ p {
+html[data-matter-native] [data-matter-file-unavailable="error"] > p:first-of-type ~ p,
+html[data-matter-native] [data-matter-file-unavailable="error"] > div:first-child > p ~ p {
   max-width: 420px;
   color: var(--mla-ink-3);
 }
 html[data-matter-native] [data-matter-file-unavailable] code {
   color: var(--mla-ink-2);
 }
-/* Try again is native-mac.css's push button. */
-html[data-matter-native] [data-matter-file-unavailable] > button {
+/* Try again (or Load anyway) is native-mac.css's push button. */
+html[data-matter-native]
+  [data-matter-file-unavailable]
+  > :is(button, div:last-child:has(> button)) {
   margin-top: 4px;
 }
 
