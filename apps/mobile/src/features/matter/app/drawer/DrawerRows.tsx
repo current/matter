@@ -166,48 +166,56 @@ export function SidebarSectionHeader(props: {
 }) {
   const gt = useGT();
   const scale = useMatterGlyphScale();
-  const content = (
-    <>
-      <MText variant="footnote" weight="600" color="secondaryLabel" style={styles.label}>
-        {props.title}
-      </MText>
-      {props.trailing}
-      {props.onToggle ? (
-        <MSymbol
-          name={props.open ? "chevron.down" : "chevron.right"}
-          size={11 * scale}
-          weight="semibold"
-          color="tertiaryLabel"
+  const [pressed, setPressed] = useState(false);
+  const toggles = props.onToggle !== undefined;
+  const faded = { opacity: pressed ? 0.6 : 1 };
+  // The fold's button lies under the words, so a trailing control (the filter's chip) stays its
+  // own VoiceOver element instead of being swallowed by the header's.
+  return (
+    <View
+      style={[styles.header, { paddingLeft: props.edge, paddingRight: props.edge - TRAILING_INK }]}
+    >
+      {toggles ? (
+        <Pressable
+          // A heading, so VoiceOver's rotor walks the sections; double tap still folds it.
+          accessibilityRole="header"
+          accessibilityLabel={props.title}
+          accessibilityState={{ expanded: props.open ?? false }}
+          // React Native names only the open state.
+          accessibilityValue={props.open ? undefined : { text: gt`collapsed` }}
+          onPress={props.onToggle}
+          onPressIn={() => setPressed(true)}
+          onPressOut={() => setPressed(false)}
+          style={StyleSheet.absoluteFill}
         />
       ) : null}
-    </>
-  );
-  const style = [
-    styles.header,
-    {
-      paddingLeft: props.edge,
-      paddingRight: props.edge - TRAILING_INK,
-    },
-  ];
-  if (!props.onToggle) {
-    return (
-      <View accessibilityRole="header" style={style}>
-        {content}
+      <View
+        pointerEvents={toggles ? "none" : "auto"}
+        accessibilityElementsHidden={toggles}
+        importantForAccessibility={toggles ? "no-hide-descendants" : "auto"}
+        style={[styles.label, faded]}
+      >
+        <MText
+          variant="footnote"
+          weight="600"
+          color="secondaryLabel"
+          accessibilityRole={toggles ? undefined : "header"}
+        >
+          {props.title}
+        </MText>
       </View>
-    );
-  }
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={props.title}
-      accessibilityState={{ expanded: props.open ?? false }}
-      // React Native names only the open state.
-      accessibilityValue={props.open ? undefined : { text: gt`collapsed` }}
-      onPress={props.onToggle}
-      style={({ pressed }) => [style, { opacity: pressed ? 0.6 : 1 }]}
-    >
-      {content}
-    </Pressable>
+      {props.trailing}
+      {toggles ? (
+        <View pointerEvents="none" accessibilityElementsHidden style={faded}>
+          <MSymbol
+            name={props.open ? "chevron.down" : "chevron.right"}
+            size={11 * scale}
+            weight="semibold"
+            color="tertiaryLabel"
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -576,10 +584,13 @@ function DrawerChatRowView(props: {
               ]}
             />
           ) : null}
-          {/* A row filed under its project's header or the chat that started it leaves the tile
-              column empty, so its words still start on the sidebar's one text column, and its
-              mark moves in beside them, as Mail's unread dot sits by its sender. */}
-          {tiled ? null : <View style={{ width: tile + TILE_GAP }} />}
+          {/* A row filed under its project's header leaves the tile column empty, so its words
+              still start on the sidebar's one text column, and its mark moves in beside them, as
+              Mail's unread dot sits by its sender. A subagent steps in one more level, its mark
+              under its parent's title, as an outline indents a child. */}
+          {tiled ? null : (
+            <View style={{ width: tile + TILE_GAP + (nested ? gutter + GUTTER_GAP : 0) }} />
+          )}
           {/* Beside a tile the mark centres on the row, as Messages' unread dot does by its
               avatar; else, and at accessibility sizes, on the title's first line. */}
           <View

@@ -206,6 +206,9 @@ describe("buildDrawerChats by activity", () => {
     const header = entries[0];
     expect(header?.type === "section" ? [header.kind, header.open] : null).toEqual(["needs", null]);
     expect(entries.every((entry) => entry.type !== "chat" || !entry.grouped)).toBe(true);
+    // VoiceOver still says Pinned for a pinned row filed by activity.
+    const pinnedRows = entries.filter((entry) => entry.type === "chat" && entry.pinned);
+    expect(pinnedRows.map((entry) => entry.key)).toEqual(["pin"]);
     const opened = buildDrawerChats({
       items,
       nowMs: NOW_MS,
