@@ -2,11 +2,28 @@ import type { ProjectReadFileInput, ProjectReadFileResult } from "@t3tools/contr
 import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
+import * as PlatformError from "effect/PlatformError";
 
 // Matter names the project file matter.json. A project without one still reads the fork's legacy
 // names in order, so repositories shared with T3 Code users (t3.json) keep working unchanged.
 const LEGACY_PROJECT_FILE_NAMES = ["mattr.json", "t3.json"];
 const PROJECT_FILE_NAMES = [T3_PROJECT_FILE_NAME, ...LEGACY_PROJECT_FILE_NAMES];
+
+// Only a regular file is read: a FIFO with no writer would block the read forever.
+const readRegularFile = (fileSystem: FileSystem.FileSystem, filePath: string) =>
+  fileSystem.stat(filePath).pipe(
+    Effect.filterOrFail(
+      (info) => info.type === "File",
+      () =>
+        PlatformError.systemError({
+          _tag: "BadResource",
+          module: "FileSystem",
+          method: "readFileString",
+          pathOrDescriptor: filePath,
+        }),
+    ),
+    Effect.flatMap(() => fileSystem.readFileString(filePath)),
+  );
 
 /** Reads the project's matter.json, else the first legacy project file it has. */
 export const readProjectFileString = (
@@ -18,10 +35,10 @@ export const readProjectFileString = (
       read.pipe(
         Effect.catchIf(
           (error) => error.reason._tag === "NotFound",
-          () => fileSystem.readFileString(pathOf(fileName)),
+          () => readRegularFile(fileSystem, pathOf(fileName)),
         ),
       ),
-    fileSystem.readFileString(pathOf(T3_PROJECT_FILE_NAME)),
+    readRegularFile(fileSystem, pathOf(T3_PROJECT_FILE_NAME)),
   );
 
 /** `git show`s matter.json from a ref, else the first legacy project file the ref has. */

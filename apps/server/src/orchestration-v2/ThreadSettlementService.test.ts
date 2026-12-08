@@ -1598,7 +1598,11 @@ describe("ThreadSettlementServiceV2 worker", () => {
             [sameThread, otherThread, unknownThread],
             [sameProject, otherProject, unknownProject],
           ),
-          settings: { ...DEFAULT_SERVER_SETTINGS, sidebarAutoSettleAfterDays: null },
+          settings: {
+            ...DEFAULT_SERVER_SETTINGS,
+            sidebarAutoSettleAfterDays: null,
+            sidebarAutoSettleOnMerge: true,
+          },
           pullRequestSummary: (input) =>
             Effect.succeed({
               ...makePullRequestSummary({ ...input, state: "merged" }),
