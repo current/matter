@@ -41,6 +41,7 @@
     "../../scripts/lib/public-config.ts",
     "../../matter/rebrand.ts",
     "../../matter/shell.ts",
+    "../../matter/highlights.ts",
     "../../matter/shellTint.ts",
     "../../matter/icons/plugin.ts",
     "../../matter/icons/sfSymbolIcon.ts",
