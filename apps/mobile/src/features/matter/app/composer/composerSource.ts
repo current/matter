@@ -12,6 +12,7 @@ import type {
 } from "@t3tools/contracts";
 
 import type { ComposerTextPaste } from "../../../../native/T3ComposerEditor.types";
+import type { ComposerMediaSource } from "../../../../lib/composerImages";
 import type { RemoteClientConnectionState } from "../../../../lib/connection";
 import type { ModelOption } from "../../../../lib/modelOptions";
 import type { MatterMobileInteractionModeState } from "../../composer/matterComposerLogic";
@@ -81,9 +82,9 @@ export interface ComposerSource {
     readonly pick: (actionId: string) => boolean;
   } | null;
   readonly attachments: {
-    readonly pickMedia: () => Promise<void>;
+    readonly pickMedia: (source: ComposerMediaSource) => Promise<void>;
     readonly pickFiles: () => Promise<void>;
-    /** Attaches images by file URI (paste, camera); false when none were added. */
+    /** Attaches images by file URI (paste); false when none were added. */
     readonly addImages: (uris: ReadonlyArray<string>) => Promise<boolean>;
     readonly pasteText: (paste: ComposerTextPaste) => Promise<void>;
     readonly remove: (attachmentId: string) => void;
