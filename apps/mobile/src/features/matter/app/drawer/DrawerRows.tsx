@@ -52,7 +52,7 @@ const TILE_GAP = 10;
 const GUTTER = 12;
 const GUTTER_GAP = 6;
 const DOT = 9;
-/** Subheadline's line, which the gutter centres its mark on. */
+/** Subheadline's line: the gutter's height, centred on the row or on the title's first line. */
 const TITLE_LINE = 20;
 /** A pill's padding before the gutter. Its trailing padding ends the row on the content edge. */
 const PILL_PAD = 6;
@@ -150,9 +150,8 @@ export function SidebarNavRow(props: {
 }
 
 /**
- * Pinned's, Recents' and each project's header, quiet as Mail's mailbox sections: on the content
- * edge with the wordmark, the rows indented under it, folding from the chevron that ends where their
- * times end.
+ * A section's header, quiet as Mail's mailbox sections: on the content edge with the wordmark, the
+ * rows indented under it, folding from the chevron that ends where their times end.
  */
 export function SidebarSectionHeader(props: {
   readonly title: string;
@@ -240,7 +239,8 @@ const AUTO_TINTS = [
   "systemPurple",
   "systemBlue",
 ];
-const TILE_WASH = 0.16;
+const TILE_GLYPH = "#FFFFFF";
+const NO_PROJECT_TINT = PlatformColor("systemGray");
 
 function projectTint(project: EnvironmentProject): ColorValue {
   const icon = project.projectIcon;
@@ -254,8 +254,8 @@ function projectTint(project: EnvironmentProject): ColorValue {
 
 /**
  * A chat's one glyph form: a rounded-square tile holding its project's favicon, else its project's
- * SF Symbol in the project's colour on a wash of it, so each project reads as its own; only a chat
- * without a project keeps the neutral `bubble.left`. An emoji or letters the user picked for the
+ * SF Symbol in white on a tile of the project's colour, so each project reads as its own; only a chat
+ * without a project keeps a grey `bubble.left.fill`. An emoji or letters the user picked for the
  * project stay; generated monograms never show.
  */
 function ChatTile(props: {
@@ -276,8 +276,9 @@ function ChatTile(props: {
   const tile = [styles.tile, { width: size, height: size, borderRadius: size / 4 }];
   const picked = icon?.kind === "emoji" || icon?.kind === "monogram";
   if (project && (picked || (url !== null && !isProjectFaviconFallbackUrl(url)))) {
+    // A favicon draws its own ground; the rim keeps a white one from melting into the light sidebar.
     return (
-      <View style={tile}>
+      <View style={[tile, styles.faviconRim]}>
         <ProjectFavicon
           environmentId={project.environmentId}
           faviconPath={project.faviconPath}
@@ -292,8 +293,8 @@ function ChatTile(props: {
   const glyph = Math.round(size * 0.58);
   if (!project) {
     return (
-      <View style={[tile, { backgroundColor: MatterColors.fill }]}>
-        <MSymbol name="bubble.left" size={glyph} weight="medium" color="secondaryLabel" />
+      <View style={[tile, { backgroundColor: NO_PROJECT_TINT }]}>
+        <MSymbol name="bubble.left.fill" size={glyph} weight="semibold" tintColor={TILE_GLYPH} />
       </View>
     );
   }
@@ -303,19 +304,18 @@ function ChatTile(props: {
       ? (symbol.name as SFSymbol)
       : symbol.name.ios
     : "folder.fill";
-  const tint = projectTint(project);
+  // Filled in the project's colour with a white glyph, as Settings' and Reminders' list icons.
   return (
-    <View style={tile}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: TILE_WASH }]} />
-      <MSymbol name={name} size={glyph} weight="medium" tintColor={tint} />
+    <View style={[tile, { backgroundColor: projectTint(project) }]}>
+      <MSymbol name={name} size={glyph} weight="semibold" tintColor={TILE_GLYPH} />
     </View>
   );
 }
 
 /**
  * The leading gutter's mark, where Messages puts its unread dot: orange while the chat waits on
- * you, red when its run failed unseen, a spinner while it runs, a ring while it waits on its own
- * background work, blue while unread. Line two, when there is one, says what it needs or does.
+ * you, red when its run failed unseen, a green spinner while it runs, a green ring while it waits
+ * on its own background work, blue while unread. Line two, when there is one, says what it needs or does.
  */
 function ChatStatusMark(props: {
   readonly entry: DrawerChat;
@@ -339,7 +339,7 @@ function ChatStatusMark(props: {
         <View style={[styles.spinner, { width: box, height: box }]}>
           <ActivityIndicator
             size="small"
-            color={MatterColors.secondaryLabel}
+            color={MatterColors.green}
             style={{ transform: [{ scale: box / 20 }] }}
           />
         </View>
@@ -354,7 +354,7 @@ function ChatStatusMark(props: {
             height: ring,
             borderRadius: ring / 2,
             borderWidth: 1.5,
-            borderColor: MatterColors.secondaryLabel,
+            borderColor: MatterColors.green,
           }}
         />
       );
@@ -534,6 +534,7 @@ function DrawerChatRowView(props: {
   const oneLine = preview === null && !stacked;
   const gutter = gutterWidth(scale);
   const tile = tileSize(scale);
+  const tiled = !nested && !grouped;
   const timeText = time ? (
     <MText variant="footnote" color="secondaryLabel" tabular numberOfLines={1}>
       {time}
@@ -563,19 +564,26 @@ function DrawerChatRowView(props: {
               ]}
             />
           ) : null}
-          {/* The gutter centres its mark on the title's first line. */}
-          <View style={[styles.gutter, { width: gutter, height: TITLE_LINE * scale }]}>
+          {/* A row filed under its project's header or the chat that started it leaves the tile
+              column empty, so its words still start on the sidebar's one text column, and its
+              mark moves in beside them, as Mail's unread dot sits by its sender. */}
+          {tiled ? null : <View style={{ width: tile + TILE_GAP }} />}
+          {/* Beside a tile the mark centres on the row, as Messages' unread dot does by its
+              avatar; else, and at accessibility sizes, on the title's first line. */}
+          <View
+            style={[
+              styles.gutter,
+              { width: gutter, height: TITLE_LINE * scale },
+              tiled && !stacked && styles.centred,
+            ]}
+          >
             <ChatStatusMark entry={props.entry} size={Math.round(DOT * Math.min(1.6, scale))} />
           </View>
-          {nested || grouped ? (
-            // Filed under its project's header, or under the chat that started it, a row leaves the
-            // tile column empty, so its words still start on the sidebar's one text column.
-            <View style={{ width: tile + TILE_GAP }} />
-          ) : (
+          {tiled ? (
             <View style={stacked ? styles.rowTileTop : styles.rowTile}>
               <ChatTile project={props.project} size={tile} />
             </View>
-          )}
+          ) : null}
           <View style={styles.body}>
             <View style={styles.titleLine}>
               {/* Semibold only while unread, as Mail and Messages set an unread sender. */}
@@ -676,6 +684,7 @@ const styles = StyleSheet.create({
   oneLine: { alignItems: "center" },
   chatPill: { ...StyleSheet.absoluteFill, borderRadius: PILL_RADIUS, borderCurve: "continuous" },
   gutter: { alignItems: "center", justifyContent: "center", marginRight: GUTTER_GAP },
+  centred: { alignSelf: "center" },
   rowTile: { alignSelf: "center", marginRight: TILE_GAP },
   rowTileTop: { marginRight: TILE_GAP },
   titleLine: { flexDirection: "row", alignItems: "baseline", gap: 8 },
@@ -686,5 +695,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  faviconRim: { borderWidth: StyleSheet.hairlineWidth, borderColor: MatterColors.separator },
   spinner: { alignItems: "center", justifyContent: "center" },
 });
