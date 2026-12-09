@@ -1,4 +1,5 @@
 import { useAtomMount } from "@effect/atom-react";
+import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { NavigationRouteContext } from "@react-navigation/native";
 import {
   AuthOrchestrationOperateScope,
@@ -11,6 +12,7 @@ import { StyleSheet, View } from "react-native";
 import type { KeyboardChatScrollViewRef } from "react-native-keyboard-controller";
 import { runOnJS, runOnUI, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 
+import { AsideChat } from "../aside/AsideChat";
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import {
@@ -52,8 +54,14 @@ export { CHAT_ROUTES, type ChatRouteParamList } from "./chatRoutes";
 /** The pushed chat (a linked or side chat, or any chat under the Tab Bar): the bar has Back. */
 export function ChatScreen() {
   const route = useMatterRoute<MatterRootParamList, "Chat">();
-  useChatHeader(route.params, "pushed");
-  return <ChatBody chat={route.params} placement="pushed" />;
+  if (asideSessionIdOfThread(route.params.threadId) !== null)
+    return <AsideChat chat={route.params} placement="pushed" />;
+  return <PushedChat chat={route.params} />;
+}
+
+function PushedChat(props: { readonly chat: ChatParams }) {
+  useChatHeader(props.chat, "pushed");
+  return <ChatBody chat={props.chat} placement="pushed" />;
 }
 
 /**
@@ -70,8 +78,14 @@ export function PageChat(props: { readonly chat: ChatParams }) {
         params: props.chat,
       }}
     >
-      <PageChatHeader chat={props.chat} />
-      <ChatBody chat={props.chat} placement="page" />
+      {asideSessionIdOfThread(props.chat.threadId) !== null ? (
+        <AsideChat chat={props.chat} placement="page" />
+      ) : (
+        <>
+          <PageChatHeader chat={props.chat} />
+          <ChatBody chat={props.chat} placement="page" />
+        </>
+      )}
     </NavigationRouteContext.Provider>
   );
 }

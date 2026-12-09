@@ -10,6 +10,7 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import type { MatterVoiceModeRouteParams } from "../../../matter-voice/MatterVoiceModeScreen";
 import type { PullRequestParams } from "../../../pull-requests/usePullRequestDiff";
 import type { ArchivePagesParamList } from "../archive/routes";
+import type { AsideSheetsParamList, MatterAsideStackParamList } from "../aside/routes";
 import type { BotSheetsParamList, MatterBotsStackParamList } from "../bots/routes";
 import type { MatterCanvasStackParamList } from "../canvas/routes";
 import type { PhoneSheetsParamList } from "../phone/routes";
@@ -31,6 +32,7 @@ export type ChatsStackParamList = {
   PullRequest: PullRequestParams;
   Usage: undefined;
   Bots: undefined;
+  Aside: undefined;
 } & ArchivePagesParamList;
 export type TasksStackParamList = MatterTasksStackParamList;
 export type CanvasStackParamList = MatterCanvasStackParamList;
@@ -54,6 +56,8 @@ export type MatterShellParamList = {
   CanvasTab: NavigatorScreenParams<CanvasStackParamList> | undefined;
   /** Every machine's bots, while Matter Bots is on somewhere (under the Tab Bar, Chats' More menu). */
   BotsTab: NavigatorScreenParams<MatterBotsStackParamList> | undefined;
+  /** Aside chats, while the Aside add-on is on somewhere (under the Tab Bar, Chats' More menu). */
+  AsideTab: NavigatorScreenParams<MatterAsideStackParamList> | undefined;
   PullRequestsTab: NavigatorScreenParams<PullRequestsStackParamList> | undefined;
   UsageTab: NavigatorScreenParams<UsageStackParamList> | undefined;
   /** Archived chats, with Hidden below; the drawer's row (under the Tab Bar, Chats' More menu). */
@@ -84,6 +88,7 @@ export type MatterRootParamList = {
   PairMachine: PairMachineParams | undefined;
   Account: undefined;
 } & BotSheetsParamList &
+  AsideSheetsParamList &
   PhoneSheetsParamList;
 
 /**

@@ -1,8 +1,10 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { Atom } from "effect/reactivity";
 import { createContext, use, type ComponentRef } from "react";
 import type { View } from "react-native";
 
 import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";
+import type { ChatTurnEntry } from "./chatTranscriptRows";
 import type {
   NativeMarkdownTextStyle,
   SelectableMarkdownTextProps,
@@ -33,6 +35,8 @@ export interface ChatTranscriptValue {
   readonly onReveal: (row: ComponentRef<typeof View>) => void;
   /** Opens a message on a sheet where its text can be selected. */
   readonly onSelectText: (selection: ChatTextSelection) => void;
+  /** Rows a chat outside the thread store reads (Aside's); null for a thread's own. */
+  readonly externalEntries: Atom.Atom<ReadonlyArray<ChatTurnEntry>> | null;
 }
 
 /** A message whose text is being selected. */

@@ -302,7 +302,7 @@ export function ChatComposerDock(props: {
  * The page fading out behind the floating composer, so text scrolling under it doesn't show
  * through its margins and the strip below it. Static: it never repaints while the list scrolls.
  */
-function ComposerBackdrop() {
+export function ComposerBackdrop() {
   const page = useChatGround().rgb;
   return (
     <View
