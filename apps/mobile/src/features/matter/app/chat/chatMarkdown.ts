@@ -19,8 +19,13 @@ import { enrichedThreadLinkCustomization } from "../../../../native/useEnrichedL
 import { useMarkdownImageSource } from "../../../../native/useMarkdownImageSource";
 import { fileRoutePathSegments, resolveFileLinkPath } from "../../../files/filePath";
 import { useAppearancePreferences } from "../../../settings/appearance/AppearancePreferencesProvider";
+import {
+  asideAnswerFilePreview,
+  asideAnswerImageSource,
+  isAsideAnswerFile,
+} from "../aside/asideAnswerFiles";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
-import { selectionHaptic } from "../ui/haptics";
+import { errorHaptic, selectionHaptic } from "../ui/haptics";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { useChatGround } from "./chatColors";
 
@@ -92,13 +97,22 @@ export function useChatLinkHandlers(input: {
     threadId: thread.threadId,
     workspaceRoot,
   };
-  const resolveImageSource = useMarkdownImageSource({
+  const resolveThreadImage = useMarkdownImageSource({
     environmentId: thread.environmentId,
     threadId: thread.threadId,
     workspaceRoot,
   });
+  const resolveImageSource: ChatLinkHandlers["resolveImageSource"] = (image) =>
+    isAsideAnswerFile(image.href)
+      ? asideAnswerImageSource(thread.environmentId, image.href)
+      : resolveThreadImage(image);
 
   const open = (href: string, imageEmbed: boolean) => {
+    if (isAsideAnswerFile(href)) {
+      selectionHaptic();
+      void asideAnswerFilePreview(thread.environmentId, href).then(onPreview, errorHaptic);
+      return;
+    }
     const linked = parseThreadLinkHref(href);
     if (linked) {
       selectionHaptic();

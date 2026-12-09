@@ -3,7 +3,7 @@ import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { EnvironmentId, ThreadId, type AsideSession } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Alert, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Alert, Keyboard, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import {
   KeyboardStickyView,
   type KeyboardChatScrollViewRef,
@@ -260,6 +260,8 @@ function useAsideChatHeader(
     parentId === null ? null : { environmentId: chat.environmentId, threadId: `aside:${parentId}` };
 
   const leave = () => {
+    // The page stays mounted under the section it leaves for, and its field would keep the keyboard.
+    Keyboard.dismiss();
     if (placement === "pushed") {
       if (navigation.canGoBack()) navigation.goBack();
       return;
@@ -292,7 +294,6 @@ function useAsideChatHeader(
             id: "archive",
             title: gt({ context: "verb, moves an Aside chat to Aside's archive" })`Archive`,
             icon: "archivebox",
-            destructive: true,
             onPress: () =>
               Alert.alert(
                 gt({ context: "confirm title, archives an Aside chat" })`Archive This Chat?`,

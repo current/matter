@@ -1,5 +1,7 @@
 import {
+  asideFileNameOfPath,
   asideLaunchOptions,
+  isAsideFilePath,
   isAsideMediaPath,
   type AsideLaunchOptions,
 } from "@t3tools/client-runtime/matter/aside";
@@ -137,9 +139,11 @@ export function asideMediaFile(
   const key = `${environmentId}\u0000${path}`;
   const known = mediaFiles.get(key);
   if (known) return known;
-  const name = `${encodeURIComponent(`${environmentId}${path}`).replace(/%/g, "_")}.${
-    EXTENSIONS[mimeType] ?? "png"
-  }`;
+  // A file an answer links keeps its own extension, so the system viewer knows its type.
+  const extension = isAsideFilePath(path)
+    ? (/\.([A-Za-z0-9]{1,8})$/.exec(asideFileNameOfPath(path))?.[1] ?? "bin")
+    : (EXTENSIONS[mimeType] ?? "png");
+  const name = `${encodeURIComponent(`${environmentId}${path}`).replace(/%/g, "_")}.${extension}`;
   const file = new File(Paths.cache, "aside-media", name);
   const loading = file.exists
     ? Promise.resolve(file.uri)
