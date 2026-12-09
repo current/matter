@@ -1,3 +1,10 @@
+import {
+  ASIDE_CHILDREN_TAKE_MESSAGES,
+  ASIDE_STATUS_KIND,
+  asideAnswerPrompt,
+  asideParentId,
+  asideSendMode,
+} from "@t3tools/client-runtime/matter/aside";
 import { EnvironmentId, ThreadId, type AsideSession } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
@@ -5,9 +12,15 @@ import {
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
 } from "@t3tools/client-runtime/state/pending-user-input";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import { ArchiveIcon, CircleAlertIcon, GlobeIcon, SquareIcon } from "lucide-react";
+import {
+  ArchiveIcon,
+  CircleAlertIcon,
+  CornerLeftUpIcon,
+  GlobeIcon,
+  SquareIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { runAsideAction, sendAsideMessage } from "../../addons/asideApi";
@@ -36,13 +49,7 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { AsideComposer } from "./AsideComposer";
-import {
-  ASIDE_ACTIVITY_LABELS,
-  asideAnswerPrompt,
-  asidePendingUserInput,
-  asideSendMode,
-  asideThreadKey,
-} from "./asideChat.logic";
+import { ASIDE_ACTIVITY_LABELS, asidePendingUserInput, asideThreadKey } from "./asideChat.logic";
 import {
   asideErrorText,
   forgetAsideSession,
@@ -57,14 +64,6 @@ import { AsideTimeline } from "./AsideTimeline";
 
 const NO_MESSAGES: ReadonlyArray<never> = [];
 const NO_ENVIRONMENT_ID = EnvironmentId.make("guest");
-
-/** Every status pill value has a tone in the kit (green working, amber input, red failed). */
-const STATUS_PILL: Readonly<Record<AsideSession["activity"], string>> = {
-  running: "working",
-  needs_input: "input",
-  idle: "idle",
-  failed: "failed",
-};
 
 async function settle<A>(
   request: Promise<A>,
@@ -92,6 +91,7 @@ export function AsideChatView({ sessionId }: { sessionId: string }) {
   const listed = useAsideSessionsState().sessions?.find((entry) => entry.id === sessionId);
   const transcript = useAsideTranscript(sessionId);
   const session = transcript.session ?? listed ?? null;
+  const parentId = transcript.parentId ?? asideParentId(listed);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the chat's transcript and the chat list on the server while the page is open
   useEffect(() => {
@@ -122,7 +122,7 @@ export function AsideChatView({ sessionId }: { sessionId: string }) {
           </WorkspaceBreadcrumbItem>
         </WorkspaceBreadcrumb>
         {config !== null && session !== null ? (
-          <AsideSessionActions config={config} session={session} />
+          <AsideSessionActions config={config} session={session} parentId={parentId} />
         ) : null}
       </WorkspacePageHeader>
 
@@ -140,7 +140,13 @@ export function AsideChatView({ sessionId }: { sessionId: string }) {
             </EmptyHeader>
           </Empty>
         ) : (
-          <AsideChatBody key={sessionId} config={config} sessionId={sessionId} session={session} />
+          <AsideChatBody
+            key={sessionId}
+            config={config}
+            sessionId={sessionId}
+            session={session}
+            parentId={parentId}
+          />
         )}
       </div>
     </SidebarInset>
@@ -188,7 +194,7 @@ function AsideSessionPills({ session }: { session: AsideSession }) {
                 ? "info"
                 : "outline"
         }
-        data-matter-status={STATUS_PILL[session.activity]}
+        data-matter-status={ASIDE_STATUS_KIND[session.activity]}
       >
         {m(ASIDE_ACTIVITY_LABELS[session.activity])}
       </Badge>
@@ -199,9 +205,11 @@ function AsideSessionPills({ session }: { session: AsideSession }) {
 function AsideSessionActions({
   config,
   session,
+  parentId,
 }: {
   config: MatterApiConfig;
   session: AsideSession;
+  parentId: string | null;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -231,6 +239,18 @@ function AsideSessionActions({
 
   return (
     <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
+      {parentId !== null ? (
+        <Button
+          size="xs"
+          variant="outline"
+          data-aside-open-parent=""
+          aria-label={gt`Open parent`}
+          render={<Link to="/aside/$sessionId" params={{ sessionId: parentId }} />}
+        >
+          <CornerLeftUpIcon aria-hidden="true" />
+          <span className="hidden sm:inline">{gt`Open parent`}</span>
+        </Button>
+      ) : null}
       {running ? (
         <Button
           size="xs"
@@ -243,19 +263,21 @@ function AsideSessionActions({
           <span>{gt({ context: "verb, stops the running agent" })`Stop`}</span>
         </Button>
       ) : null}
-      <Button
-        size="xs"
-        variant="outline"
-        data-aside-archive=""
-        disabled={busy !== null}
-        aria-label={gt`Archive chat`}
-        onClick={() => void act("archive")}
-      >
-        <ArchiveIcon aria-hidden="true" />
-        <span className="hidden sm:inline">{gt({
-          context: "verb, archives the chat",
-        })`Archive`}</span>
-      </Button>
+      {parentId !== null ? null : (
+        <Button
+          size="xs"
+          variant="outline"
+          data-aside-archive=""
+          disabled={busy !== null}
+          aria-label={gt`Archive chat`}
+          onClick={() => void act("archive")}
+        >
+          <ArchiveIcon aria-hidden="true" />
+          <span className="hidden sm:inline">{gt({
+            context: "verb, archives the chat",
+          })`Archive`}</span>
+        </Button>
+      )}
     </div>
   );
 }
@@ -264,10 +286,12 @@ function AsideChatBody({
   config,
   sessionId,
   session,
+  parentId,
 }: {
   config: MatterApiConfig;
   sessionId: string;
   session: AsideSession | null;
+  parentId: string | null;
 }) {
   const gt = useGT();
   const transcript = useAsideTranscript(sessionId);
@@ -337,13 +361,14 @@ function AsideChatBody({
   };
 
   const submitAnswers = async () => {
-    if (pendingInput === null) return;
-    const prompt = asideAnswerPrompt(pendingInput, answers);
+    if (pendingInput === null || pendingQuestion === null) return;
+    const prompt = asideAnswerPrompt(pendingQuestion, answers);
     if (prompt === null) return;
     setAnsweringId(pendingInput.requestId);
     if (!(await send(prompt, "steer"))) setAnsweringId(null);
   };
 
+  const readOnly = parentId !== null && !ASIDE_CHILDREN_TAKE_MESSAGES;
   const notices: Array<ComposerBannerStackItem> = [];
   if (activity === "failed") {
     notices.push({
@@ -386,7 +411,7 @@ function AsideChatBody({
         prompt={pendingInput}
         cwd={undefined}
         threadRef={scopeThreadRef(NO_ENVIRONMENT_ID, ThreadId.make(asideThreadKey(sessionId)))}
-        disabled={false}
+        disabled={readOnly}
         isResponding={answeringId === pendingInput.requestId}
         answers={answers}
         questionIndex={questionIndex}
@@ -440,7 +465,11 @@ function AsideChatBody({
               onDraftChange={setDraft}
               textareaRef={textareaRef}
               placeholder={pendingInput !== null ? gt`Answer Aside, or reply` : gt`Reply to Aside`}
-              disabledReason={null}
+              disabledReason={
+                readOnly
+                  ? gt`This subagent takes its instructions from the chat that started it.`
+                  : null
+              }
               running={running}
               stopping={stopping}
               sending={false}

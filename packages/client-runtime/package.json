@@ -300,6 +300,10 @@
       "types": "./src/matter/whisper.ts",
       "default": "./src/matter/whisper.ts"
     },
+    "./matter/aside": {
+      "types": "./src/matter/aside/index.ts",
+      "default": "./src/matter/aside/index.ts"
+    },
     "./matter/subagent-rows": {
       "types": "./src/matter/subagentRows.ts",
       "default": "./src/matter/subagentRows.ts"

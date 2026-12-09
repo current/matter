@@ -1,0 +1,160 @@
+import type { AsidePendingQuestion, AsideSession } from "@t3tools/contracts";
+
+import {
+  resolvePendingUserInputAnswer,
+  type PendingUserInputDraftAnswer,
+} from "../../state/pendingUserInput.ts";
+import { asideParentId, type AsideChildSummary } from "./adapter.ts";
+
+/** Aside chats as every Matter client shows them: send modes, polling, status and grouping. */
+
+export type AsideActivity = AsideSession["activity"];
+export type AsideSendMode = "resume" | "queue" | "steer";
+
+export const ASIDE_ACTIVE_POLL_MS = 1_000;
+export const ASIDE_IDLE_POLL_MS = 5_000;
+const ASIDE_LIST_ACTIVE_POLL_MS = 5_000;
+const ASIDE_LIST_IDLE_POLL_MS = 30_000;
+
+function isAsideActive(activity: AsideActivity | null | undefined): boolean {
+  return activity === "running" || activity === "needs_input";
+}
+
+/** About a second while a turn runs or waits on the user (or just after a send), else five. */
+export function asideTranscriptPollDelay(
+  activity: AsideActivity | null | undefined,
+  boosted: boolean,
+): number {
+  return boosted || isAsideActive(activity) ? ASIDE_ACTIVE_POLL_MS : ASIDE_IDLE_POLL_MS;
+}
+
+export function asideListPollDelay(sessions: ReadonlyArray<AsideSession> | null): number {
+  return sessions?.some((session) => isAsideActive(session.activity))
+    ? ASIDE_LIST_ACTIVE_POLL_MS
+    : ASIDE_LIST_IDLE_POLL_MS;
+}
+
+/**
+ * How a message goes out: an idle chat starts a turn; a running one queues it after the current
+ * step unless the user chose to interrupt; a waiting question is answered by steering.
+ */
+export function asideSendMode(
+  activity: AsideActivity | null | undefined,
+  interrupt: boolean,
+): AsideSendMode {
+  if (activity === "needs_input") return "steer";
+  if (activity === "running") return interrupt ? "steer" : "queue";
+  return "resume";
+}
+
+/** The status every client words and tints: working green, input amber, failed red. */
+export type AsideStatusKind = "working" | "input" | "idle" | "failed";
+
+export const ASIDE_STATUS_KIND: Readonly<Record<AsideActivity, AsideStatusKind>> = {
+  running: "working",
+  needs_input: "input",
+  idle: "idle",
+  failed: "failed",
+};
+
+/** Needs you first, then working, then newest activity. */
+function rankAsideSessions<S extends Pick<AsideSession, "activity" | "updatedAt">>(
+  sessions: ReadonlyArray<S>,
+): ReadonlyArray<S> {
+  const rank = (session: S) =>
+    session.activity === "needs_input" ? 0 : session.activity === "running" ? 1 : 2;
+  return [...sessions].sort(
+    (left, right) => rank(left) - rank(right) || right.updatedAt.localeCompare(left.updatedAt),
+  );
+}
+
+// ── Questions ──────────────────────────────────────────────────────────────────────────────
+
+export const asideQuestionId = (toolCallId: string, index: number) => `${toolCallId}:${index}`;
+
+/**
+ * The answer Aside reads as the next message: the chosen label (or typed text) for one question,
+ * one "question: answer" line each for several. Null while a question is unanswered.
+ */
+export function asideAnswerPrompt(
+  pending: AsidePendingQuestion,
+  answers: Readonly<Record<string, PendingUserInputDraftAnswer>>,
+): string | null {
+  const lines: Array<string> = [];
+  for (const [index, question] of pending.questions.entries()) {
+    const id = asideQuestionId(pending.toolCallId, index);
+    const answer = resolvePendingUserInputAnswer(
+      { id, options: question.options, multiSelect: false },
+      answers[id],
+    );
+    const text = typeof answer === "string" ? answer.trim() : (answer ?? []).join(", ");
+    if (text === "") return null;
+    lines.push(pending.questions.length === 1 ? text : `${question.question}: ${text}`);
+  }
+  return lines.length === 0 ? null : lines.join("\n");
+}
+
+// ── Subagents ──────────────────────────────────────────────────────────────────────────────
+
+export interface AsideSessionGroup {
+  readonly session: AsideSession;
+  /** The chat's state counting its subagents: a running child keeps it working. */
+  readonly activity: AsideActivity;
+  /** Subagents still running or waiting, oldest first. Finished ones never nest. */
+  readonly liveChildren: ReadonlyArray<AsideChildSummary>;
+}
+
+function childOfSession(session: AsideSession): AsideChildSummary {
+  return {
+    id: session.id,
+    title: session.title,
+    activity: session.activity,
+    model: session.model,
+    startedAt: session.createdAt,
+    finishedAt: null,
+  };
+}
+
+/**
+ * Top-level chats in rank order, each with its live subagents: children listed as sessions with a
+ * parent, plus those an open transcript reported. A child whose parent is not listed is left out.
+ */
+export function groupAsideSessions(
+  sessions: ReadonlyArray<AsideSession>,
+  reportedChildren: ReadonlyMap<string, ReadonlyArray<AsideChildSummary>> = new Map(),
+): ReadonlyArray<AsideSessionGroup> {
+  const children = new Map<string, Map<string, AsideChildSummary>>();
+  const add = (parentId: string, child: AsideChildSummary) => {
+    const known = children.get(parentId) ?? new Map<string, AsideChildSummary>();
+    known.set(child.id, child);
+    children.set(parentId, known);
+  };
+  for (const [parentId, reported] of reportedChildren) {
+    for (const child of reported) add(parentId, child);
+  }
+  // The list is read more often than a closed chat's transcript, so its word wins.
+  const roots: Array<AsideSession> = [];
+  for (const session of sessions) {
+    const parentId = asideParentId(session);
+    if (parentId === null) roots.push(session);
+    else add(parentId, childOfSession(session));
+  }
+  const groups = roots.map((session): AsideSessionGroup & { readonly updatedAt: string } => {
+    const liveChildren = [...(children.get(session.id)?.values() ?? [])]
+      .filter((child) => isAsideActive(child.activity))
+      .sort((left, right) => (left.startedAt ?? "").localeCompare(right.startedAt ?? ""));
+    const activity =
+      session.activity === "needs_input" ||
+      liveChildren.some((child) => child.activity === "needs_input")
+        ? "needs_input"
+        : session.activity === "running" || liveChildren.length > 0
+          ? "running"
+          : session.activity;
+    return { session, activity, liveChildren, updatedAt: session.updatedAt };
+  });
+  return rankAsideSessions(groups).map(({ session, activity, liveChildren }) => ({
+    session,
+    activity,
+    liveChildren,
+  }));
+}

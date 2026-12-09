@@ -93,6 +93,7 @@ import { rebrandTimelineServerText } from "./matterRebrandTimelineText";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { workEntryDurationMs } from "./matterWorkDuration.matter";
 import { useMatterDisclosure } from "./matterWorklog.matter";
+import { MatterToolImagesContext } from "./matterToolImages.matter";
 import { inspectorHasDetail, inspectorRepeatsLabel } from "./V2ItemInspector.logic";
 
 const NO_TARGET_ENVIRONMENT = Atom.make(null);
@@ -375,7 +376,8 @@ export function ViewedImagesTimelineRow({
   row: Extract<TimelineRow, { kind: "viewed-images" }>;
 }) {
   const { threadRef, workspaceRoot, onImageExpand } = use(TimelineRowCtx);
-  if (!threadRef) return null;
+  const renderToolImages = use(MatterToolImagesContext);
+  if (!threadRef) return renderToolImages?.(row.images) ?? null;
   return (
     <div className="flex flex-wrap items-start gap-2 px-0.5" data-image-gallery>
       {row.images.map(({ path, pending }) => {

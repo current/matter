@@ -1,5 +1,7 @@
 import type { LegendListRef } from "@legendapp/list/react";
+import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { EnvironmentId } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
 import { Atom } from "effect/reactivity";
 import { useGT } from "gt-react";
@@ -12,12 +14,16 @@ import { SideThreadsOpenContext } from "~/hooks/useSideThreadTrigger";
 import { useTheme } from "~/hooks/useTheme";
 import type { ChatMessage } from "~/types";
 
+import { ExpandedImageDialogHost, openExpandedImagePreview } from "../chat/ExpandedImageDialog";
+import type { ExpandedImagePreview } from "../chat/ExpandedImagePreview";
+import { MatterToolImagesContext } from "../chat/matterToolImages.matter";
 import { MessagesTimeline } from "../chat/MessagesTimeline";
 import { ScrollToEndButton } from "../chat/TimelineOverlays";
 import type { TurnItemSource } from "../chat/timelineRowContext";
 import { useTimelineFollow } from "../chat/useTimelineFollow";
 import type { CloudTranscriptRow } from "../cloud/claudeCloudTranscript.logic";
 import { getAsideTranscriptItem } from "./asideStore";
+import { AsideToolImages } from "./AsideToolImages";
 
 // No environment answers to this id, so a row that would ask one for something gets nothing.
 const NO_ENVIRONMENT_ID = EnvironmentId.make("guest");
@@ -37,7 +43,8 @@ const asideTurnItemSource = (sessionId: string): TurnItemSource => ({
 
 /**
  * An Aside chat drawn by the timeline every thread uses. Items have no runs, so live work reads
- * as runless; thread-only actions (fork, revert, reply, diffs) stay absent.
+ * as runless; thread-only actions (fork, revert, reply, diffs) stay absent. Subagent rows open
+ * their own Aside chat, and tool screenshots come from the Aside routes.
  */
 export function AsideTimeline(props: {
   readonly sessionId: string;
@@ -74,6 +81,20 @@ export function AsideTimeline(props: {
     timelineAnchorMessageId: null,
     setTimelineAnchor: ignore,
   });
+  const navigate = useNavigate();
+  const openThread = useStableCallback((threadId: string) => {
+    const childId = asideSessionIdOfThread(threadId);
+    if (childId !== null)
+      void navigate({ to: "/aside/$sessionId", params: { sessionId: childId } });
+  });
+  const expandImage = useStableCallback((preview: ExpandedImagePreview) =>
+    openExpandedImagePreview(threadKey, preview, true),
+  );
+  const renderToolImages = useStableCallback(
+    (images: Parameters<typeof AsideToolImages>[0]["images"]) => (
+      <AsideToolImages images={images} onImageExpand={expandImage} />
+    ),
+  );
   const renderHtmlRender = useStableCallback(() => (
     <p className="chat-content-lane text-xs text-muted-foreground">
       {gt`Open this chat in Aside to see this visual.`}
@@ -82,41 +103,43 @@ export function AsideTimeline(props: {
   return (
     <>
       <div className="relative min-h-0 flex-1">
-        <SideThreadsOpenContext value={false}>
-          <MessagesTimeline
-            listRef={listRef}
-            timelineEntries={entries}
-            isWorking={isWorking}
-            runlessWorkActive={isWorking}
-            activeTurnStartedAt={props.workStartedAt}
-            awaitingUser={props.awaitingUser ? "input" : null}
-            latestRun={null}
-            runningRunId={null}
-            turnDiffSummaries={NO_TURN_DIFFS}
-            runs={NO_RUNS}
-            routeThreadKey={threadKey}
-            onOpenThread={ignore}
-            supportsConversationRollback={false}
-            onRevertToTurnCount={ignore}
-            isRevertingCheckpoint={false}
-            onImageExpand={ignore}
-            renderHtmlRender={renderHtmlRender}
-            turnItemSource={turnItemSource}
-            activeThreadEnvironmentId={NO_ENVIRONMENT_ID}
-            markdownCwd={undefined}
-            resolvedTheme={resolvedTheme}
-            timestampFormat={timestampFormat}
-            workspaceRoot={undefined}
-            anchorMessageId={null}
-            onAnchorReady={ignore}
-            onAnchorSizeChanged={ignore}
-            contentInsetEndAdjustment={0}
-            emptyPlaceholderInset={0}
-            liveFollowEnabled={follow.timelineLiveFollowEnabled}
-            onIsAtEndChange={follow.onIsAtEndChangeStable}
-            onViewportAttach={follow.attachTimelineViewport}
-            onFooterGrow={follow.onTimelineFooterGrowStable}
-          />
+        <SideThreadsOpenContext value={true}>
+          <MatterToolImagesContext value={renderToolImages}>
+            <MessagesTimeline
+              listRef={listRef}
+              timelineEntries={entries}
+              isWorking={isWorking}
+              runlessWorkActive={isWorking}
+              activeTurnStartedAt={props.workStartedAt}
+              awaitingUser={props.awaitingUser ? "input" : null}
+              latestRun={null}
+              runningRunId={null}
+              turnDiffSummaries={NO_TURN_DIFFS}
+              runs={NO_RUNS}
+              routeThreadKey={threadKey}
+              onOpenThread={openThread}
+              supportsConversationRollback={false}
+              onRevertToTurnCount={ignore}
+              isRevertingCheckpoint={false}
+              onImageExpand={expandImage}
+              renderHtmlRender={renderHtmlRender}
+              turnItemSource={turnItemSource}
+              activeThreadEnvironmentId={NO_ENVIRONMENT_ID}
+              markdownCwd={undefined}
+              resolvedTheme={resolvedTheme}
+              timestampFormat={timestampFormat}
+              workspaceRoot={undefined}
+              anchorMessageId={null}
+              onAnchorReady={ignore}
+              onAnchorSizeChanged={ignore}
+              contentInsetEndAdjustment={0}
+              emptyPlaceholderInset={0}
+              liveFollowEnabled={follow.timelineLiveFollowEnabled}
+              onIsAtEndChange={follow.onIsAtEndChangeStable}
+              onViewportAttach={follow.attachTimelineViewport}
+              onFooterGrow={follow.onTimelineFooterGrowStable}
+            />
+          </MatterToolImagesContext>
         </SideThreadsOpenContext>
         {follow.showScrollToBottom ? (
           <ScrollToEndButton
@@ -127,6 +150,7 @@ export function AsideTimeline(props: {
         ) : null}
       </div>
       {props.children({ scrollToEnd: () => follow.scrollToEnd(true) })}
+      <ExpandedImageDialogHost threadKey={threadKey} />
     </>
   );
 }
