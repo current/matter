@@ -76,6 +76,11 @@ import { mediaUrlReference } from "@t3tools/client-runtime/media-reference";
 import { mediaKindFromPath, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import { InlineAudioPreview } from "./files/InlineAudioPreview";
 import { HostImageUrlContext } from "./chat/hostImageUrl";
+import {
+  MatterHostMediaContext,
+  MatterHostMediaImage,
+  MatterHostMediaLink,
+} from "./chat/matterHostMedia.matter";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -1445,6 +1450,14 @@ const CHAT_MARKDOWN_COMPONENTS = {
         <span>{label}</span>
       );
     }
+    const hostMedia = use(MatterHostMediaContext);
+    if (hostMedia !== null && href && hostMedia.serves(href)) {
+      return (
+        <MatterHostMediaLink source={hostMedia} target={href}>
+          {children}
+        </MatterHostMediaLink>
+      );
+    }
     const normalizedHref = href ? normalizeMarkdownLinkHrefKey(href) : "";
     const fileLinkMeta = normalizedHref
       ? (markdownFileLinkMetaByHref.get(normalizedHref) ??
@@ -1800,6 +1813,22 @@ const CHAT_MARKDOWN_COMPONENTS = {
     const copyMarkdown = markdownImageCopy(altText, srcString, authoredTitle);
     const { className, style: _style, width, height, ...imageProps } = props;
     const authoredSizeStyle = authoredImageSizeStyle(width, height);
+    const hostMedia = use(MatterHostMediaContext);
+    if (hostMedia !== null && hostMedia.serves(srcString)) {
+      return (
+        <MatterHostMediaImage
+          source={hostMedia}
+          target={srcString}
+          alt={altText}
+          copyMarkdown={copyMarkdown}
+          standalone={standalone}
+          className={className}
+          style={authoredSizeStyle}
+          imageProps={imageProps}
+          onImageExpand={imageExpand}
+        />
+      );
+    }
     const imageSource = classifyMarkdownImageSource(classifiedSrc, imageBaseDir ?? cwd);
     const mediaKind = mediaKindFromPath(classifiedSrc);
     if (mediaKind === "audio") {

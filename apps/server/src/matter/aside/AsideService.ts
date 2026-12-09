@@ -21,24 +21,37 @@ import {
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as AddonConfigService from "../../bots/AddonConfigService.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as ProcessRunner from "../../processRunner.ts";
 import {
+  type AsideSessionFile,
   type AsideSessionRow,
   type AsideStore,
   AsideStoreUnavailable,
   type AsideTurnSummary,
+  currentAsideAccountId,
   makeAsideStore,
 } from "./asideStore.ts";
-import { type AsideActivity, type AsideChildState, mapAsideEvents } from "./asideTranscript.ts";
+import {
+  type AsideActivity,
+  type AsideChildState,
+  asideAnswerFileTargets,
+  mapAsideEvents,
+} from "./asideTranscript.ts";
 
 /**
  * Matter's Aside add-on: Aside browser chats read from Aside's own event log (read-only) and
@@ -58,10 +71,14 @@ const DISABLED_MESSAGE = "The Aside add-on is off. Turn it on in Settings → Ad
 const CLI_MISSING_MESSAGE =
   "The aside command was not found. Install it from Aside's Settings, or check ~/.local/bin/aside.";
 
-// The CLI waits this long for a run before printing the session id; the run keeps going in Aside.
-const DETACH_AFTER = "3s";
+// A launch or resume answers once the CLI prints the new chat's id, well under a second.
+const LAUNCH_ID_TIMEOUT = Duration.seconds(30);
+const LAUNCH_SESSION_LINE = /(?:created new|continuing existing) session: ([A-Za-z0-9_-]+)/;
+// The CLI's terminal colours.
+const ANSI_ESCAPE = /\u001b\[[0-9;]*m/g;
+// Aside's agent manager extension; its id follows from the `key` in its manifest, so it is fixed.
+const ASIDE_EXTENSION_ID = "fjdhphbdlfjogobdofoaagnlnkoibdge";
 const QUICK_TIMEOUT_MS = 10_000;
-const DETACHED_TIMEOUT_MS = 30_000;
 const ERROR_PREVIEW_CHARS = 400;
 const TITLE_MAX_CHARS = 60;
 // Aside is macOS-only, so PATH splits on ":".
@@ -69,6 +86,34 @@ const PATH_ENV = Config.String("PATH").pipe(Config.withDefault(""));
 const MEDIA_HASH_PATTERN = /^[0-9a-f]{64}$/;
 const PROFILE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 const MODEL_LIST_LIMIT = 12;
+
+/** Where a chat opens in Aside's own window. */
+const asideChatUrl = (accountId: number, sessionId: string) =>
+  `chrome-extension://${ASIDE_EXTENSION_ID}/main.html#/u/${accountId}/tasks/${encodeURIComponent(sessionId)}`;
+
+// Parentheses too: the path goes back into a markdown link target.
+const encodePathSegment = (value: string) =>
+  encodeURIComponent(value).replace(
+    /[()]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+
+const filePath = (sessionId: string, file: AsideSessionFile) =>
+  ASIDE_HTTP_ROUTES.files
+    .split(" ", 2)[1]!
+    .replace(":id", encodePathSegment(sessionId))
+    .replace(":hash", file.hash)
+    .replace(":name", encodePathSegment(file.name));
+
+/** Types answers' non-image files are served as; anything else downloads as bytes. */
+const FILE_TYPES: Readonly<Record<string, string>> = {
+  pdf: "application/pdf",
+  csv: "text/csv; charset=utf-8",
+  tsv: "text/tab-separated-values; charset=utf-8",
+  txt: "text/plain; charset=utf-8",
+  md: "text/markdown; charset=utf-8",
+  json: "application/json",
+};
 
 const mediaPath = (sessionId: string, ref: string) =>
   ASIDE_HTTP_ROUTES.media
@@ -105,6 +150,18 @@ export class AsideService extends Context.Service<
       readonly sessionId: string;
       readonly hash: string;
     }) => Effect.Effect<{ readonly bytes: Uint8Array; readonly mimeType: string }, AsideError>;
+    readonly getFile: (input: {
+      readonly sessionId: string;
+      readonly hash: string;
+    }) => Effect.Effect<
+      {
+        readonly bytes: Uint8Array;
+        readonly mimeType: string;
+        readonly name: string;
+        readonly image: boolean;
+      },
+      AsideError
+    >;
     readonly getOptions: () => Effect.Effect<AsideOptionsResponse, AsideError>;
     readonly launch: (
       request: AsideLaunchRequest,
@@ -190,6 +247,9 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const home = yield* HostProcess.HomeDirectory;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  // Launched runs keep their CLI process here until they end; the server's shutdown ends them.
+  const runScope = yield* Effect.scope;
   const store: AsideStore = makeAsideStore();
   // Chats started here since the server started; `--agent other` marks the rest.
   const launchedHere = new Set<string>();
@@ -411,7 +471,15 @@ const make = Effect.gen(function* () {
       });
     }
     const events = yield* fromStore(() => store.events(input.sessionId));
-    const mapping = mapAsideEvents({ sessionId: input.sessionId, events, children: childStates });
+    const mapping = mapAsideEvents({
+      sessionId: input.sessionId,
+      events,
+      children: childStates,
+      resolveFile: (path) => {
+        const file = store.sessionFile(input.sessionId, path);
+        return file === null ? null : filePath(input.sessionId, file);
+      },
+    });
     const activity = combinedActivity(row.status, mapping.activity);
     const live = activity === "running" || activity === "needs_input";
     return {
@@ -445,6 +513,36 @@ const make = Effect.gen(function* () {
       return yield* fail("not_found", "Aside has no such image in this chat.");
     }
     return { bytes, mimeType };
+  });
+
+  const getFile = Effect.fn("AsideService.getFile")(function* (input: {
+    readonly sessionId: string;
+    readonly hash: string;
+  }) {
+    yield* requireEnabled;
+    yield* requireSessionId(input.sessionId);
+    if (!MEDIA_HASH_PATTERN.test(input.hash)) {
+      return yield* fail("invalid_request", "That is not an Aside file.");
+    }
+    // Only a file one of the chat's answers names, inside the chat's own folder, is served.
+    const events = yield* fromStore(() => store.events(input.sessionId));
+    let found: { readonly file: AsideSessionFile; readonly bytes: Uint8Array } | null = null;
+    for (const path of asideAnswerFileTargets(events)) {
+      const file = store.sessionFile(input.sessionId, path);
+      if (file === null || file.hash !== input.hash) continue;
+      const bytes = store.readSessionFile(file);
+      if (bytes !== null) found = { file, bytes };
+      break;
+    }
+    if (found === null) return yield* fail("not_found", "Aside has no such file in this chat.");
+    const imageType = sniffImageType(found.bytes);
+    const extension = found.file.name.split(".").at(-1)?.toLowerCase() ?? "";
+    return {
+      bytes: found.bytes,
+      mimeType: imageType ?? FILE_TYPES[extension] ?? "application/octet-stream",
+      name: found.file.name,
+      image: imageType !== null,
+    };
   });
 
   const getOptions = Effect.fn("AsideService.getOptions")(function* () {
@@ -496,34 +594,88 @@ const make = Effect.gen(function* () {
     } satisfies AsideOptionsResponse;
   });
 
+  /**
+   * Starts a CLI run (`exec`, `session resume`) and answers with the chat's id as soon as the CLI
+   * prints it, before the run's first step. The process
+   * stays the server's until the run ends: it is what sends the prompt, and ending it early with
+   * SIGTERM makes the CLI stop the run, so shutdown sends SIGKILL, which leaves the run going.
+   */
+  const startRun = Effect.fn("AsideService.startRun")(function* (args: ReadonlyArray<string>) {
+    const binary = yield* resolveBinary;
+    if (binary === null) return yield* fail("cli_missing", CLI_MISSING_MESSAGE);
+    const started = yield* Deferred.make<string, AsideError>();
+    let stderrTail = "";
+    const run = Effect.scoped(
+      Effect.gen(function* () {
+        const child = yield* spawner.spawn(
+          ChildProcess.make(binary, args, {
+            cwd: home,
+            stdin: "ignore",
+            killSignal: "SIGKILL",
+          }),
+        );
+        const readStderr = child.stderr.pipe(
+          Stream.decodeText(),
+          Stream.splitLines,
+          Stream.runForEach((line) => {
+            const clean = line.replaceAll(ANSI_ESCAPE, "");
+            stderrTail = `${stderrTail}${clean}\n`.slice(-ERROR_PREVIEW_CHARS * 2);
+            const sessionId = LAUNCH_SESSION_LINE.exec(clean)?.[1];
+            return sessionId === undefined ? Effect.void : Deferred.succeed(started, sessionId);
+          }),
+        );
+        yield* Effect.all([readStderr, Stream.runDrain(child.stdout)], {
+          concurrency: "unbounded",
+        });
+        yield* child.exitCode;
+      }),
+    ).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("The aside CLI run ended with an error", { cause }),
+      ),
+      // Settles a launch the process ended before naming a chat; after the id it does nothing.
+      Effect.ensuring(
+        Effect.suspend(() =>
+          Deferred.fail(
+            started,
+            /session not found/i.test(stderrTail)
+              ? new AsideError({ code: "not_found", message: "Aside has no such chat." })
+              : new AsideError({
+                  code: "cli_failed",
+                  message: preview(stderrTail) || "Aside did not start the run.",
+                }),
+          ),
+        ),
+      ),
+    );
+    const fiber = yield* Effect.forkIn(run, runScope);
+    const sessionId = yield* Deferred.await(started).pipe(Effect.timeoutOption(LAUNCH_ID_TIMEOUT));
+    if (Option.isNone(sessionId)) {
+      yield* Fiber.interrupt(fiber);
+      return yield* fail("cli_failed", "The aside command did not start the run in time.");
+    }
+    return sessionId.value;
+  });
+
   const launch = Effect.fn("AsideService.launch")(function* (request: AsideLaunchRequest) {
     yield* requireEnabled;
     if (request.profile !== undefined && !PROFILE_ID_PATTERN.test(request.profile)) {
       return yield* fail("invalid_request", "That is not an Aside browser profile.");
     }
-    const result = yield* runCli(
-      [
-        "exec",
-        "--json",
-        "--timeout",
-        DETACH_AFTER,
-        "--agent",
-        "other",
-        `--title=${defaultTitle(request.prompt)}`,
-        ...(request.effort === undefined ? [] : [`--effort=${request.effort}`]),
-        ...(request.model === undefined ? [] : [`--model=${request.model}`]),
-        ...(request.speed === undefined ? [] : [`--speed=${request.speed}`]),
-        ...(request.permission === undefined ? [] : [`--permission=${request.permission}`]),
-        ...(request.profile === undefined ? [] : [`--profile=${request.profile}`]),
-        ...(request.incognito === true ? ["--incognito"] : []),
-        "--",
-        request.prompt,
-      ],
-      DETACHED_TIMEOUT_MS,
-    );
-    // `--timeout` exits 1 while the run goes on; the id is what matters.
-    const sessionId = str(get(get(result.json, "session"), "id"));
-    if (sessionId === null) return yield* cliFailure(result, "Aside did not start the chat.");
+    const sessionId = yield* startRun([
+      "exec",
+      "--agent",
+      "other",
+      `--title=${defaultTitle(request.prompt)}`,
+      ...(request.effort === undefined ? [] : [`--effort=${request.effort}`]),
+      ...(request.model === undefined ? [] : [`--model=${request.model}`]),
+      ...(request.speed === undefined ? [] : [`--speed=${request.speed}`]),
+      ...(request.permission === undefined ? [] : [`--permission=${request.permission}`]),
+      ...(request.profile === undefined ? [] : [`--profile=${request.profile}`]),
+      ...(request.incognito === true ? ["--incognito"] : []),
+      "--",
+      request.prompt,
+    ]);
     launchedHere.add(sessionId);
     return { sessionId } satisfies AsideLaunchResponse;
   });
@@ -531,38 +683,51 @@ const make = Effect.gen(function* () {
   const send = Effect.fn("AsideService.send")(function* (request: AsideSendRequest) {
     yield* requireEnabled;
     yield* requireSessionId(request.sessionId);
-    // The CLI has no way to answer `ask_user_question`, so a reply to one goes in as a steer.
+    // A turn waiting on `ask_user_question` is still running, so only a steer reaches it. It does
+    // not answer the question: no CLI call can, which is why clients open the chat in Aside.
     const turns = yield* fromStore(() => store.latestTurns([request.sessionId])).pipe(
       Effect.orElseSucceed(() => new Map<string, AsideTurnSummary>()),
     );
     const mode = turns.get(request.sessionId)?.waitingOnQuestion === true ? "steer" : request.mode;
-    const result =
-      mode === "resume"
-        ? yield* runCli(
-            [
-              "session",
-              "resume",
-              request.sessionId,
-              "--json",
-              "--timeout",
-              DETACH_AFTER,
-              "--",
-              request.prompt,
-            ],
-            DETACHED_TIMEOUT_MS,
-          )
-        : yield* runCli(["session", mode, request.sessionId, "--json", "--", request.prompt]);
-    const outcome = str(get(result.json, "outcome"));
-    const accepted =
-      mode === "resume"
-        ? outcome === "timed_out" || outcome === "completed" || result.exitCode === 0
-        : result.exitCode === 0;
-    if (!accepted) return yield* cliFailure(result, "Aside did not take the message.");
+    if (mode === "resume") {
+      yield* startRun(["session", "resume", request.sessionId, "--", request.prompt]);
+      return;
+    }
+    const result = yield* runCli([
+      "session",
+      mode,
+      request.sessionId,
+      "--json",
+      "--",
+      request.prompt,
+    ]);
+    if (result.exitCode !== 0) return yield* cliFailure(result, "Aside did not take the message.");
+  });
+
+  /** Shows the chat in Aside on this Mac. The one answer path while no call answers a question. */
+  const openInAside = Effect.fn("AsideService.openInAside")(function* (sessionId: string) {
+    const url = asideChatUrl(currentAsideAccountId(), sessionId);
+    const result = yield* processes
+      .run({
+        command: "/usr/bin/open",
+        args: ["-a", "Aside", url],
+        timeout: Duration.millis(QUICK_TIMEOUT_MS),
+        outputMode: "truncate",
+      })
+      .pipe(
+        Effect.mapError(
+          (error) => new AsideError({ code: "cli_failed", message: preview(error.message) }),
+        ),
+      );
+    if (result.code !== null && Number(result.code) !== 0) {
+      return yield* fail("cli_failed", preview(result.stderr) || "Aside could not be opened.");
+    }
   });
 
   const act = Effect.fn("AsideService.act")(function* (request: AsideSessionActionRequest) {
     yield* requireEnabled;
     yield* requireSessionId(request.sessionId);
+    if (request.action === "open") return yield* openInAside(request.sessionId);
     const result = yield* runCli(["session", request.action, request.sessionId, "--json"]);
     if (result.exitCode !== 0) {
       return yield* cliFailure(
@@ -580,6 +745,7 @@ const make = Effect.gen(function* () {
     listSessions,
     getTranscript,
     getMedia,
+    getFile,
     getOptions,
     launch,
     send,

@@ -344,13 +344,8 @@ export function useAsideTranscript(sessionId: string): AsideTranscriptState {
 const launchEchoes = new Map<string, CloudEcho>();
 
 /** The prompt a new chat started with, shown as its first message until the transcript has it. */
-export function rememberAsideLaunchEcho(sessionId: string, text: string): void {
-  launchEchoes.set(sessionId, {
-    id: sessionId,
-    text,
-    createdAt: new Date().toISOString(),
-    knownUserItemIds: new Set(),
-  });
+export function rememberAsideLaunchEcho(sessionId: string, echo: CloudEcho): void {
+  launchEchoes.set(sessionId, echo);
 }
 
 export function peekAsideLaunchEcho(sessionId: string): CloudEcho | null {

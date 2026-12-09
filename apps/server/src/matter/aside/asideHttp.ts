@@ -48,6 +48,7 @@ const pathOf = (route: string) => route.split(" ", 2)[1]!.split("?", 1)[0]! as `
 const SESSIONS_PATH = pathOf(ASIDE_HTTP_ROUTES.sessions);
 const TRANSCRIPT_SUFFIX = "/transcript";
 const MEDIA_PATH = new RegExp(`^${SESSIONS_PATH}/([^/]+)/media/([0-9a-f]{64})$`);
+const FILE_PATH = new RegExp(`^${SESSIONS_PATH}/([^/]+)/files/([0-9a-f]{64})/[^/]+$`);
 
 const decodePathSegment = (value: string): string | null => {
   try {
@@ -196,6 +197,38 @@ export const layerAsideRoutes = Layer.unwrap(
       }).pipe(catchAuthErrors),
     );
 
+    const fileRoute = HttpRouter.add(
+      "GET",
+      pathOf(ASIDE_HTTP_ROUTES.files),
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationReadScope);
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const match = FILE_PATH.exec(request.url.split("?", 1)[0] ?? "");
+        const sessionId = match === null ? null : decodePathSegment(match[1]!);
+        if (match === null || sessionId === null) return invalid("Unknown path.");
+        return yield* aside.getFile({ sessionId, hash: match[2]! }).pipe(
+          Effect.map(({ bytes, mimeType, name, image }) =>
+            HttpServerResponse.uint8Array(bytes, {
+              contentType: mimeType,
+              headers: {
+                // Content-addressed, as screenshots are.
+                "cache-control": "private, max-age=31536000, immutable",
+                "x-content-type-options": "nosniff",
+                // Only images show inline; anything else is a download, never a page.
+                ...(image
+                  ? {}
+                  : {
+                      "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+                      "content-security-policy": "sandbox",
+                    }),
+              },
+            }),
+          ),
+          Effect.catchTags({ AsideError: errorResponse }),
+        );
+      }).pipe(catchAuthErrors),
+    );
+
     const optionsRoute = HttpRouter.add(
       "GET",
       pathOf(ASIDE_HTTP_ROUTES.options),
@@ -210,6 +243,7 @@ export const layerAsideRoutes = Layer.unwrap(
 
     return Layer.mergeAll(
       mediaRoute,
+      fileRoute,
       optionsRoute,
       statusRoute,
       settingsRoute,

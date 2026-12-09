@@ -171,6 +171,20 @@ html[data-theme-id]
   gap: 8px;
 }
 
+/* Answered in another app: the note takes the free width beside the hand-off button. */
+[data-matter-qp-actions="elsewhere"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+[data-matter-qp-elsewhere] {
+  min-width: 0;
+  color: var(--mq-ink-3);
+  font-size: 12px;
+  text-align: end;
+}
+
 [data-matter-qp-pill-button] {
   display: inline-flex;
   align-items: center;

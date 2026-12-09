@@ -4,53 +4,19 @@ import { useGT } from "gt-react";
 import { ImageOffIcon } from "lucide-react";
 import { useEffect, useSyncExternalStore } from "react";
 
-import { fetchAsideMedia } from "../../addons/asideApi";
-import { type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";
+import { useMatterApiConfig } from "../../addons/matterApi";
 import type { ExpandedImagePreview } from "../chat/ExpandedImagePreview";
+import type { MatterHostMediaState } from "../chat/matterHostMedia.matter";
 import { Spinner } from "../ui/spinner";
-import { asideErrorText, useAsideTranscript } from "./asideStore";
+import {
+  asideMediaState,
+  getAsideMediaVersion,
+  loadAsideMedia,
+  subscribeAsideMedia,
+} from "./asideMedia";
+import { useAsideTranscript } from "./asideStore";
 
-/**
- * Aside's tool screenshots, read with the connection's credentials (an `<img>` can't send them)
- * and kept as object URLs, so a lightbox outlives the row that opened it.
- */
-
-type MediaState =
-  | { readonly _tag: "loading" }
-  | { readonly _tag: "ready"; readonly url: string }
-  | { readonly _tag: "failed"; readonly error: string };
-
-const CACHE_LIMIT = 120;
-const media = new Map<string, MediaState>();
-const listeners = new Set<() => void>();
-let version = 0;
-const getVersion = () => version;
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-function settle(path: string, state: MediaState) {
-  media.set(path, state);
-  // Oldest first: a long chat keeps only its newest screenshots in memory.
-  while (media.size > CACHE_LIMIT) {
-    const [oldest, value] = media.entries().next().value!;
-    if (value._tag === "ready") URL.revokeObjectURL(value.url);
-    media.delete(oldest);
-  }
-  version += 1;
-  for (const listener of listeners) listener();
-}
-
-function load(config: MatterApiConfig, path: string) {
-  if (media.has(path)) return;
-  media.set(path, { _tag: "loading" });
-  fetchAsideMedia(config, path).then(
-    (blob) => settle(path, { _tag: "ready", url: URL.createObjectURL(blob) }),
-    (cause: unknown) => settle(path, { _tag: "failed", error: asideErrorText(cause) }),
-  );
-}
+/** Aside's tool screenshots, read through the Aside media cache. */
 
 const nameOf = (path: string) => decodeURIComponent(path.split("/").at(-1) ?? path);
 
@@ -78,16 +44,16 @@ export function AsideToolImages({
     ),
   ].filter((path) => asideMediaPathOfViewed(path) !== null);
   const key = paths.join("\n");
-  useSyncExternalStore(subscribe, getVersion, getVersion);
+  useSyncExternalStore(subscribeAsideMedia, getAsideMediaVersion, getAsideMediaVersion);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads each screenshot from the server once; the cache outlives the row
   useEffect(() => {
     if (config === null) return;
-    for (const path of key.split("\n")) if (path !== "") load(config, path);
+    for (const path of key.split("\n")) if (path !== "") loadAsideMedia(config, path);
   }, [config, key]);
   if (paths.length === 0) return null;
   const ready = paths.flatMap((path) => {
-    const state = media.get(path);
-    return state?._tag === "ready" ? [{ path, src: state.url, name: nameOf(path) }] : [];
+    const state = asideMediaState(path);
+    return state._tag === "ready" ? [{ path, src: state.url, name: nameOf(path) }] : [];
   });
   return (
     <div className="flex flex-wrap items-start gap-2 px-0.5" data-image-gallery>
@@ -95,7 +61,7 @@ export function AsideToolImages({
         <AsideToolImage
           key={path}
           path={path}
-          state={media.get(path) ?? { _tag: "loading" }}
+          state={asideMediaState(path)}
           onExpand={() => {
             const index = ready.findIndex((image) => image.path === path);
             if (index === -1) return;
@@ -116,7 +82,7 @@ function AsideToolImage({
   onExpand,
 }: {
   readonly path: string;
-  readonly state: MediaState;
+  readonly state: MatterHostMediaState;
   readonly onExpand: () => void;
 }) {
   const gt = useGT();

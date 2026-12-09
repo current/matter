@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Aside keeps its chats in local SQLite files, read here read-only.
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -41,6 +42,15 @@ export interface AsideTurnSummary {
   readonly waitingOnQuestion: boolean;
 }
 
+/** A file in a chat's own folder, as an answer may link or embed it. */
+export interface AsideSessionFile {
+  /** Resolved, inside the chat's folder. */
+  readonly path: string;
+  readonly name: string;
+  /** sha256 of its bytes, hex. */
+  readonly hash: string;
+}
+
 export interface AsideEventRow {
   readonly seq: number;
   /** Epoch milliseconds. */
@@ -52,8 +62,8 @@ export interface AsideEventRow {
 const ASIDE_ROOT = NodePath.join(NodeOS.homedir(), ".aside");
 const BUSY_TIMEOUT_MS = 250;
 
-/** The account directory the CLI uses (`currentAccountId` in `~/.aside/accounts.json`). */
-function asideAccountDir(root = ASIDE_ROOT): string {
+/** The account the CLI uses (`currentAccountId` in `~/.aside/accounts.json`). */
+export function currentAsideAccountId(root = ASIDE_ROOT): number {
   let accountId = 0;
   try {
     const parsed: unknown = JSON.parse(
@@ -69,7 +79,11 @@ function asideAccountDir(root = ASIDE_ROOT): string {
   } catch {
     // No accounts file: the CLI falls back to the first account too.
   }
-  return NodePath.join(root, "u", String(accountId));
+  return accountId;
+}
+
+function asideAccountDir(root = ASIDE_ROOT): string {
+  return NodePath.join(root, "u", String(currentAsideAccountId(root)));
 }
 
 function read<A>(file: string, query: (db: NodeSqlite.DatabaseSync) => A): A {
@@ -136,6 +150,8 @@ const LOG_KEY_SQL = `SELECT session FROM bayside_sessions
   ORDER BY length(session) LIMIT 1`;
 
 const MEDIA_KEY_PATTERN = /^media\/[0-9a-f]{64}$/;
+const SESSION_FILE_MAX_BYTES = 32 * 1024 * 1024;
+const FILE_HASH_CACHE_LIMIT = 500;
 
 export function makeAsideStore(accountDir: () => string = () => asideAccountDir()) {
   const stateDb = () => NodePath.join(accountDir(), "state.db");
@@ -259,6 +275,64 @@ export function makeAsideStore(accountDir: () => string = () => asideAccountDir(
     });
   };
 
+  // Folder names (`<yyyy-mm-dd>_<id>`) never change, and hashes are kept per file version.
+  const folders = new Map<string, string>();
+  const fileHashes = new Map<string, string>();
+
+  /** The chat's own folder under `sessions/`, resolved, or null when it has none. */
+  const sessionFolder = (id: string): string | null => {
+    const known = folders.get(id);
+    if (known !== undefined) return known;
+    const root = NodePath.join(accountDir(), "sessions");
+    try {
+      const name = NodeFS.readdirSync(root).find((entry) => entry.endsWith(`_${id}`));
+      if (name === undefined) return null;
+      const folder = NodeFS.realpathSync(NodePath.join(root, name));
+      folders.set(id, folder);
+      return folder;
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * A file an answer of the chat names, when it resolves (links followed) inside that chat's own
+   * folder; null for anything else, a missing file, or one too large to serve.
+   */
+  const sessionFile = (id: string, path: string): AsideSessionFile | null => {
+    if (!NodePath.isAbsolute(path)) return null;
+    const folder = sessionFolder(id);
+    if (folder === null) return null;
+    try {
+      const real = NodeFS.realpathSync(path);
+      if (!real.startsWith(`${folder}${NodePath.sep}`)) return null;
+      const stat = NodeFS.statSync(real);
+      if (!stat.isFile() || stat.size > SESSION_FILE_MAX_BYTES) return null;
+      const version = `${real}\0${stat.mtimeMs}\0${stat.size}`;
+      let hash = fileHashes.get(version);
+      if (hash === undefined) {
+        hash = sha256(NodeFS.readFileSync(real));
+        fileHashes.set(version, hash);
+        if (fileHashes.size > FILE_HASH_CACHE_LIMIT) {
+          fileHashes.delete(fileHashes.keys().next().value!);
+        }
+      }
+      return { path: real, name: NodePath.basename(real), hash };
+    } catch {
+      return null;
+    }
+  };
+
+  /** A session file's bytes, only while they still hash to what was served. */
+  const readSessionFile = (file: AsideSessionFile): Uint8Array | null => {
+    try {
+      const bytes = NodeFS.readFileSync(file.path);
+      return sha256(bytes) === file.hash ? bytes : null;
+    } catch {
+      return null;
+    }
+  };
+
   /** Model ids used by recent chats, newest first, as `provider/modelId`. */
   const recentModels = (limit: number): ReadonlyArray<string> =>
     read(stateDb(), (db) =>
@@ -309,6 +383,8 @@ export function makeAsideStore(accountDir: () => string = () => asideAccountDir(
     revision,
     events,
     media,
+    sessionFile,
+    readSessionFile,
     recentModels,
     settings,
     available,
@@ -316,6 +392,8 @@ export function makeAsideStore(accountDir: () => string = () => asideAccountDir(
 }
 
 export type AsideStore = ReturnType<typeof makeAsideStore>;
+
+const sha256 = (bytes: Uint8Array) => NodeCrypto.createHash("sha256").update(bytes).digest("hex");
 
 function hasUnansweredAsk(rows: ReadonlyArray<Record<string, unknown>>): boolean {
   const asked = new Set<string>();

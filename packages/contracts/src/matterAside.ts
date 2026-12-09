@@ -169,10 +169,9 @@ export const AsideLaunchResponse = Schema.Struct({ sessionId: TrimmedNonEmptyStr
 export type AsideLaunchResponse = typeof AsideLaunchResponse.Type;
 
 /**
- * A message to an existing chat. `resume` starts a new turn on an idle chat; `steer` interrupts
- * the running turn; `queue` runs after the current step. While a `pendingQuestion` waits, the
- * server sends it as a steer whatever the mode: the CLI has no way to answer the question itself.
- * Answered `{ ok: true }`, as is the action route.
+ * A message to an existing chat: `resume` starts a turn on an idle chat, `steer` interrupts the
+ * running one, `queue` runs after the current step. While a `pendingQuestion` waits it goes in as
+ * a steer, which does not answer it: only Aside can (the `open` action). Answered `{ ok: true }`.
  */
 export const AsideSendRequest = Schema.Struct({
   sessionId: TrimmedNonEmptyString,
@@ -181,9 +180,10 @@ export const AsideSendRequest = Schema.Struct({
 });
 export type AsideSendRequest = typeof AsideSendRequest.Type;
 
+/** `open` shows the chat in Aside on the server's Mac, where a waiting question can be answered. */
 export const AsideSessionActionRequest = Schema.Struct({
   sessionId: TrimmedNonEmptyString,
-  action: Schema.Literals(["stop", "archive"]),
+  action: Schema.Literals(["stop", "archive", "open"]),
 });
 export type AsideSessionActionRequest = typeof AsideSessionActionRequest.Type;
 
@@ -235,6 +235,12 @@ export const ASIDE_HTTP_ROUTES = {
   transcript: "GET /api/mattr/aside/sessions/:id/transcript?sinceRev=<rev>",
   /** Image bytes for an `AsideTranscriptImage`; `:hash` is the sha256 in Aside's `media/<hash>` ref. */
   media: "GET /api/mattr/aside/sessions/:id/media/:hash",
+  /**
+   * A file in the chat's own Aside folder that an answer links or embeds. The server rewrites
+   * those markdown targets to this route; `:hash` is the file's sha256, `:name` its file name.
+   * Images answer with their type; other files as attachments.
+   */
+  files: "GET /api/mattr/aside/sessions/:id/files/:hash/:name",
   options: "GET /api/mattr/aside/options",
   launch: "POST /api/mattr/aside/launch",
   send: "POST /api/mattr/aside/send",

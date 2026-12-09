@@ -21,6 +21,9 @@ import {
   asideSendMode,
   asideSessionIdOfThread,
   asideTranscriptPollDelay,
+  asideFileNameOfPath,
+  isAsideFilePath,
+  isAsideUnread,
   groupAsideSessions,
   isAsideMediaPath,
   withAsideImages,
@@ -59,6 +62,29 @@ describe("asideSendMode", () => {
 
   it("answers a waiting question by steering", () => {
     expect(asideSendMode("needs_input", false)).toBe("steer");
+  });
+});
+
+describe("isAsideUnread", () => {
+  const at = (minute: number) => `2026-01-01T00:${String(minute).padStart(2, "0")}:00.000Z`;
+  const chat = (updatedAt: string, readAt: string | null) => ({
+    ...session("a", "idle", updatedAt),
+    readAt,
+  });
+
+  it("reads as unread until opened in Aside or in Matter after its last update", () => {
+    expect(isAsideUnread(chat(at(5), null), null)).toBe(true);
+    expect(isAsideUnread(chat(at(5), at(3)), null)).toBe(true);
+    expect(isAsideUnread(chat(at(5), at(5)), null)).toBe(false);
+    // Opened in Matter: Aside's own readAt stays behind.
+    expect(isAsideUnread(chat(at(5), at(3)), at(5))).toBe(false);
+    expect(isAsideUnread(chat(at(5), null), at(5))).toBe(false);
+    // New activity since either open.
+    expect(isAsideUnread(chat(at(8), at(3)), at(5))).toBe(true);
+  });
+
+  it("keeps a chat that waits on the user unread", () => {
+    expect(isAsideUnread({ ...chat(at(5), at(5)), activity: "needs_input" }, at(5))).toBe(true);
   });
 });
 
@@ -175,6 +201,14 @@ describe("adapter", () => {
     expect(isAsideMediaPath("/api/mattr/tasks/shot.png")).toBe(false);
     expect(isAsideMediaPath("/api/mattr/aside/../tasks.png")).toBe(false);
     expect(isAsideMediaPath("screens/shot.png")).toBe(false);
+  });
+
+  it("knows the files an answer links by the route the server wrote", () => {
+    const path = `/api/mattr/aside/sessions/s_1/files/${"a".repeat(64)}/sent%20mail.jpg`;
+    expect(isAsideFilePath(path)).toBe(true);
+    expect(asideFileNameOfPath(path)).toBe("sent mail.jpg");
+    expect(isAsideFilePath("/api/mattr/aside/sessions/s_1/media/ab12")).toBe(false);
+    expect(isAsideFilePath("/Users/me/.aside/u/0/sessions/x/.internal/a.jpg")).toBe(false);
   });
 
   it("puts a tool row's first screenshot on it for the timeline", () => {

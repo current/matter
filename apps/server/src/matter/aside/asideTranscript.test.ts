@@ -4,7 +4,7 @@ import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
 import type { AsideEventRow } from "./asideStore.ts";
-import { mapAsideEvents } from "./asideTranscript.ts";
+import { asideAnswerFileTargets, mapAsideEvents } from "./asideTranscript.ts";
 
 const SESSION = "TestSession00001";
 const encodeItems = Schema.encodeUnknownSync(Schema.Array(OrchestrationV2TurnItem));
@@ -108,6 +108,8 @@ describe("mapAsideEvents", () => {
       "dynamic_tool",
       "assistant_message",
     ]);
+    // Aside logs no thinking time, so a thought gets no duration rather than a made-up one.
+    expect(mapping.turnItems[1]).toMatchObject({ status: "completed", completedAt: null });
     const tool = mapping.turnItems[3]!;
     expect(tool).toMatchObject({
       type: "dynamic_tool",
@@ -319,6 +321,47 @@ describe("mapAsideEvents", () => {
         mimeType: "image/jpeg",
       },
     ]);
+  });
+
+  it("points an answer's local images and files at the files route", () => {
+    const folder = "/home/u/.aside/u/0/sessions/2026-01-01_TestSession00001";
+    const served = new Map([
+      [`${folder}/.internal/sent mail.jpg`, "/served/1"],
+      [`${folder}/artifacts/report.csv`, "/served/2"],
+    ]);
+    const l = log();
+    l.input("r1", "Send it");
+    l.turnStart("t1", "r1");
+    l.assistant("t1", [
+      {
+        type: "text",
+        text: [
+          `Done.\n\n![Sent mail](${folder}/.internal/sent%20mail.jpg "Gmail")`,
+          `Export: [report.csv](<file://${folder}/artifacts/report.csv>)`,
+          `Elsewhere: ![x](/etc/hosts) and [site](https://example.com/a.png)`,
+        ].join("\n"),
+      },
+    ]);
+    l.turnEnd("t1");
+    const asked: Array<string> = [];
+    const mapping = mapAsideEvents({
+      sessionId: SESSION,
+      events: l.events,
+      resolveFile: (path) => {
+        asked.push(path);
+        return served.get(path) ?? null;
+      },
+    });
+    const answer = mapping.turnItems.find((item) => item.type === "assistant_message");
+    expect(answer).toMatchObject({
+      text: [
+        `Done.\n\n![Sent mail](/served/1 "Gmail")`,
+        "Export: [report.csv](/served/2)",
+        "Elsewhere: ![x](/etc/hosts) and [site](https://example.com/a.png)",
+      ].join("\n"),
+    });
+    expect(asked).toEqual([...served.keys(), "/etc/hosts"]);
+    expect([...asideAnswerFileTargets(l.events)]).toEqual(asked);
   });
 
   it("keeps earlier ids and ordinals as the log grows", () => {

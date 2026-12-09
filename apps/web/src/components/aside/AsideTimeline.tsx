@@ -16,12 +16,15 @@ import type { ChatMessage } from "~/types";
 
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "../chat/ExpandedImageDialog";
 import type { ExpandedImagePreview } from "../chat/ExpandedImagePreview";
+import { MatterHostMediaContext } from "../chat/matterHostMedia.matter";
 import { MatterToolImagesContext } from "../chat/matterToolImages.matter";
 import { MessagesTimeline } from "../chat/MessagesTimeline";
 import { ScrollToEndButton } from "../chat/TimelineOverlays";
 import type { TurnItemSource } from "../chat/timelineRowContext";
 import { useTimelineFollow } from "../chat/useTimelineFollow";
 import type { CloudTranscriptRow } from "../cloud/claudeCloudTranscript.logic";
+import { useMatterApiConfig } from "../../addons/matterApi";
+import { asideHostMediaSource } from "./asideMedia";
 import { getAsideTranscriptItem } from "./asideStore";
 import { AsideToolImages } from "./AsideToolImages";
 
@@ -44,7 +47,8 @@ const asideTurnItemSource = (sessionId: string): TurnItemSource => ({
 /**
  * An Aside chat drawn by the timeline every thread uses. Items have no runs, so live work reads
  * as runless; thread-only actions (fork, revert, reply, diffs) stay absent. Subagent rows open
- * their own Aside chat, and tool screenshots come from the Aside routes.
+ * their own Aside chat, and tool screenshots and the files answers embed or link come from the
+ * Aside routes.
  */
 export function AsideTimeline(props: {
   readonly sessionId: string;
@@ -81,6 +85,8 @@ export function AsideTimeline(props: {
     timelineAnchorMessageId: null,
     setTimelineAnchor: ignore,
   });
+  const config = useMatterApiConfig();
+  const hostMedia = config === null ? null : asideHostMediaSource(config);
   const navigate = useNavigate();
   const openThread = useStableCallback((threadId: string) => {
     const childId = asideSessionIdOfThread(threadId);
@@ -104,42 +110,44 @@ export function AsideTimeline(props: {
     <>
       <div className="relative min-h-0 flex-1">
         <SideThreadsOpenContext value={true}>
-          <MatterToolImagesContext value={renderToolImages}>
-            <MessagesTimeline
-              listRef={listRef}
-              timelineEntries={entries}
-              isWorking={isWorking}
-              runlessWorkActive={isWorking}
-              activeTurnStartedAt={props.workStartedAt}
-              awaitingUser={props.awaitingUser ? "input" : null}
-              latestRun={null}
-              runningRunId={null}
-              turnDiffSummaries={NO_TURN_DIFFS}
-              runs={NO_RUNS}
-              routeThreadKey={threadKey}
-              onOpenThread={openThread}
-              supportsConversationRollback={false}
-              onRevertToTurnCount={ignore}
-              isRevertingCheckpoint={false}
-              onImageExpand={expandImage}
-              renderHtmlRender={renderHtmlRender}
-              turnItemSource={turnItemSource}
-              activeThreadEnvironmentId={NO_ENVIRONMENT_ID}
-              markdownCwd={undefined}
-              resolvedTheme={resolvedTheme}
-              timestampFormat={timestampFormat}
-              workspaceRoot={undefined}
-              anchorMessageId={null}
-              onAnchorReady={ignore}
-              onAnchorSizeChanged={ignore}
-              contentInsetEndAdjustment={0}
-              emptyPlaceholderInset={0}
-              liveFollowEnabled={follow.timelineLiveFollowEnabled}
-              onIsAtEndChange={follow.onIsAtEndChangeStable}
-              onViewportAttach={follow.attachTimelineViewport}
-              onFooterGrow={follow.onTimelineFooterGrowStable}
-            />
-          </MatterToolImagesContext>
+          <MatterHostMediaContext value={hostMedia}>
+            <MatterToolImagesContext value={renderToolImages}>
+              <MessagesTimeline
+                listRef={listRef}
+                timelineEntries={entries}
+                isWorking={isWorking}
+                runlessWorkActive={isWorking}
+                activeTurnStartedAt={props.workStartedAt}
+                awaitingUser={props.awaitingUser ? "input" : null}
+                latestRun={null}
+                runningRunId={null}
+                turnDiffSummaries={NO_TURN_DIFFS}
+                runs={NO_RUNS}
+                routeThreadKey={threadKey}
+                onOpenThread={openThread}
+                supportsConversationRollback={false}
+                onRevertToTurnCount={ignore}
+                isRevertingCheckpoint={false}
+                onImageExpand={expandImage}
+                renderHtmlRender={renderHtmlRender}
+                turnItemSource={turnItemSource}
+                activeThreadEnvironmentId={NO_ENVIRONMENT_ID}
+                markdownCwd={undefined}
+                resolvedTheme={resolvedTheme}
+                timestampFormat={timestampFormat}
+                workspaceRoot={undefined}
+                anchorMessageId={null}
+                onAnchorReady={ignore}
+                onAnchorSizeChanged={ignore}
+                contentInsetEndAdjustment={0}
+                emptyPlaceholderInset={0}
+                liveFollowEnabled={follow.timelineLiveFollowEnabled}
+                onIsAtEndChange={follow.onIsAtEndChangeStable}
+                onViewportAttach={follow.attachTimelineViewport}
+                onFooterGrow={follow.onTimelineFooterGrowStable}
+              />
+            </MatterToolImagesContext>
+          </MatterHostMediaContext>
         </SideThreadsOpenContext>
         {follow.showScrollToBottom ? (
           <ScrollToEndButton

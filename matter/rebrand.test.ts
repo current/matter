@@ -173,6 +173,15 @@ describe("matter/rebrand", () => {
     ])
       expect(rebrandSource(roomCopy, `/repo/apps/web/src/${file}`)).toBe(roomCopy);
 
+    // Aside's Archive is Aside's own: the chat leaves Aside's list and stays restorable there.
+    const asideCopy = `gt({ context: "verb, archives the chat" })\`Archive\`; gt\`Archived in Aside\`; gt\`Couldn't archive the chat\`;`;
+    for (const file of [
+      "components/aside/AsideChatView.tsx",
+      "addons/AsideAddonSettings.tsx",
+      "components/sidebar/matter/MatterAsideCrew.tsx",
+    ])
+      expect(rebrandSource(asideCopy, `/repo/apps/web/src/${file}`)).toBe(asideCopy);
+
     const streamAnimations = rebrandSource(
       `name: msg({ context: "streaming text animation" })\`Rise & Settle\`,\ndescription: msg({ context: "streaming text animation" })\`New words settle in from a soft blur, with a caret\`,`,
       "/repo/apps/web/src/matterStreamAnimation.ts",

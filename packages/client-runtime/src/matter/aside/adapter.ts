@@ -36,6 +36,27 @@ export function isAsideMediaPath(path: string): boolean {
   return path.startsWith(ASIDE_MEDIA_PREFIX) && !path.includes("..") && !/[\s?#]/.test(path);
 }
 
+/**
+ * A file an answer links or embeds, as the server rewrote its markdown target
+ * (`/api/mattr/aside/sessions/<id>/files/<sha256>/<name>`).
+ */
+export function isAsideFilePath(target: string): boolean {
+  return (
+    isAsideMediaPath(target) &&
+    /^\/api\/mattr\/aside\/sessions\/[^/]+\/files\/[0-9a-f]{64}\/[^/]+$/.test(target)
+  );
+}
+
+/** The file name the files route names, decoded. */
+export function asideFileNameOfPath(target: string): string {
+  const segment = target.split("/").at(-1) ?? "";
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 const IMAGE_EXTENSIONS: Readonly<Record<string, string>> = {
   "image/png": "png",
   "image/jpeg": "jpg",
