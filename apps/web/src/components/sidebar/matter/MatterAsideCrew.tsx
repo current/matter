@@ -56,6 +56,7 @@ export function MatterAsideCrew({
   const live = ranked.filter((group) => group.activity === "running").length;
   const visible = showAll ? ranked : ranked.slice(0, PREVIEW_LIMIT);
   const hidden = ranked.length - visible.length;
+  const expanded = showAll && ranked.length > PREVIEW_LIMIT;
   return (
     <li data-matter-aside-crew="">
       <Link to="/aside/new" className="mfs-row" aria-label={gt`New Aside chat`}>
@@ -76,6 +77,7 @@ export function MatterAsideCrew({
       </Link>
       {ranked.length > 0 ? (
         <ul className="mfs-tree" aria-label={gt`Aside chats`}>
+          {expanded ? <AsideFoldRow onFold={() => setShowAll(false)} /> : null}
           {visible.map((group) => (
             <AsideSessionRow key={group.session.id} group={group} nowMs={nowMs} />
           ))}
@@ -86,14 +88,35 @@ export function MatterAsideCrew({
                   type="button"
                   className="mfs-hit"
                   aria-label={gt`Show ${{ count: hidden }} more Aside chats`}
+                  aria-expanded={false}
                   onClick={() => setShowAll(true)}
                 />
                 <span className="mfs-t mfs-more">{gt`${{ count: hidden }} more`}</span>
               </div>
             </li>
           ) : null}
+          {expanded ? <AsideFoldRow onFold={() => setShowAll(false)} /> : null}
         </ul>
       ) : null}
+    </li>
+  );
+}
+
+/** Folds an expanded list back to its most recent chats; it leads and ends the expanded group. */
+function AsideFoldRow({ onFold }: { onFold: () => void }) {
+  const gt = useGT();
+  return (
+    <li data-aside-show-fewer="">
+      <div className="mfs-sub">
+        <button
+          type="button"
+          className="mfs-hit"
+          aria-label={gt`Show fewer Aside chats`}
+          aria-expanded
+          onClick={onFold}
+        />
+        <span className="mfs-t mfs-more">{gt`Show fewer`}</span>
+      </div>
     </li>
   );
 }

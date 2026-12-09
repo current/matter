@@ -1,32 +1,15 @@
-import { asideAnswerPrompt, asideQuestionId } from "@t3tools/client-runtime/matter/aside";
-import {
-  isPendingUserInputOptionSelected,
-  setPendingUserInputCustomAnswer,
-  togglePendingUserInputOptionSelection,
-  type PendingUserInputDraftAnswer,
-} from "@t3tools/client-runtime/state/pending-user-input";
+import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
 import type { AsidePendingQuestion, EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { SelectableMarkdownText } from "../../../../native/SelectableMarkdownText";
-import {
-  deriveMatterQuestionProgress,
-  matterOptionKeyLabel,
-  shouldShowQuestionTopicPill,
-} from "../../cards/matterQuestions";
-import {
-  CardHeader,
-  CardNote,
-  CardRow,
-  CardSeparator,
-  CardSurface,
-} from "../chat/cards/cardSurface";
+import { matterOptionKeyLabel, shouldShowQuestionTopicPill } from "../../cards/matterQuestions";
+import { CardHeader, CardNote, CardSeparator, CardSurface } from "../chat/cards/cardSurface";
 import { OptionKey, QuestionStepper, SubmitButton } from "../chat/cards/QuestionCard";
 import { useChatTranscript } from "../chat/ChatTranscriptContext";
-import { errorHaptic, selectionHaptic, successHaptic } from "../ui/haptics";
-import { MSymbol } from "../ui/MSymbol";
+import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MText } from "../ui/MText";
 import {
   MatterColors,
@@ -35,22 +18,20 @@ import {
   useMatterTint,
 } from "../ui/tokens";
 import { asideErrorMessage } from "./asideCopy";
-import { answerAsideQuestion } from "./asideStore";
-
-type Drafts = Record<string, PendingUserInputDraftAnswer>;
+import { openAsideQuestion, useAsideList } from "./asideStore";
 
 /**
- * The question an Aside chat waits on, in the Questions card's look: lettered options, a typed
- * answer, and one button that sends the answers to Aside as the chat's next message.
+ * The question an Aside chat waits on, read-only in the Questions card's look. Only Aside can
+ * answer it (a message doesn't), so the card opens the chat in Aside on its machine, as the web's
+ * Answer in Aside does.
  */
 export function AsideQuestionCard(props: {
   readonly environmentId: EnvironmentId;
   readonly sessionId: string;
   readonly pending: AsidePendingQuestion;
 }) {
-  const { pending } = props;
-  // A new question starts from blank answers.
-  return <AsideQuestion key={pending.toolCallId} {...props} />;
+  // A new question starts on its first page.
+  return <AsideQuestion key={props.pending.toolCallId} {...props} />;
 }
 
 function AsideQuestion(props: {
@@ -63,41 +44,24 @@ function AsideQuestion(props: {
   const stacked = useAccessibilityTextSize();
   const tint = useMatterTint();
   const transcript = useChatTranscript();
-  const { pending } = props;
-  const questions = pending.questions.map((question, index) => ({
-    ...question,
-    id: asideQuestionId(pending.toolCallId, index),
-    multiSelect: false,
-    allowCustomAnswer: true,
-  }));
-  const [drafts, setDrafts] = useState<Drafts>({});
+  const machine = useAsideList().machines.find(
+    (entry) => entry.environmentId === props.environmentId,
+  );
+  const host = machine ? shortHostLabel(machine.label) : null;
+  const { questions } = props.pending;
   const [index, setIndex] = useState(0);
-  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [state, setState] = useState<"idle" | "opening" | "opened">("idle");
   const [error, setError] = useState<unknown>(null);
-  const progress = deriveMatterQuestionProgress(questions, drafts, index);
-  const question = progress.activeQuestion;
-  const locked = state !== "idle";
-  const answer = asideAnswerPrompt(pending, drafts);
-  const canContinue = !locked && (progress.isLastQuestion ? answer !== null : progress.canAdvance);
+  const page = Math.min(index, questions.length - 1);
+  const question = questions[page];
 
-  const setDraft = (id: string, draft: PendingUserInputDraftAnswer) =>
-    setDrafts((current) => ({ ...current, [id]: draft }));
-
-  const submit = async () => {
-    if (!canContinue) return;
-    if (!progress.isLastQuestion) {
-      selectionHaptic();
-      setIndex(progress.questionIndex + 1);
-      return;
-    }
-    if (answer === null) return;
-    setState("sending");
+  const open = async () => {
+    setState("opening");
     setError(null);
     try {
-      await answerAsideQuestion(props.environmentId, props.sessionId, answer);
+      await openAsideQuestion(props.environmentId, props.sessionId);
       successHaptic();
-      // Sent stays until the chat's next read takes the question away.
-      setState("sent");
+      setState("opened");
     } catch (cause) {
       errorHaptic();
       setError(cause);
@@ -106,13 +70,17 @@ function AsideQuestion(props: {
   };
 
   const title =
-    progress.total > 1
-      ? gt`${{ count: progress.total }} Questions`
+    questions.length > 1
+      ? gt`${{ count: questions.length }} Questions`
       : gt({ context: "card title, the agent asks the user" })`Question`;
-  const answerTitle = gt({ context: "button that sends the answers to Aside" })`Answer in Aside`;
-  const continueTitle = gt({ context: "button that goes to the next question" })`Continue`;
-  const sendingTitle = gt`Sending…`;
-  const sentTitle = gt({ context: "an answer that reached the agent" })`Sent`;
+  const openTitle =
+    host === null
+      ? gt({ context: "button that opens the chat in the Aside app" })`Open in Aside`
+      : gt({ context: "button that opens the chat in the Aside app on a Mac" })`Open in Aside on ${{
+          host,
+        }}`;
+  const openingTitle = gt`Opening…`;
+  const openedTitle = gt({ context: "the chat was opened in Aside" })`Opened`;
   const topic =
     question?.header && shouldShowQuestionTopicPill(question.header) ? question.header : null;
   const letterInset = stacked ? 0 : 26 * Math.min(scale, 1.6) + 12;
@@ -125,18 +93,12 @@ function AsideQuestion(props: {
         title={title}
         caption={topic}
         trailing={
-          progress.total > 1 ? (
+          questions.length > 1 ? (
             <QuestionStepper
-              index={progress.questionIndex}
-              total={progress.total}
-              onPrevious={
-                progress.isFirstQuestion ? null : () => setIndex(progress.questionIndex - 1)
-              }
-              onNext={
-                progress.isLastQuestion || !progress.canAdvance
-                  ? null
-                  : () => setIndex(progress.questionIndex + 1)
-              }
+              index={page}
+              total={questions.length}
+              onPrevious={page === 0 ? null : () => setIndex(page - 1)}
+              onNext={page === questions.length - 1 ? null : () => setIndex(page + 1)}
             />
           ) : null
         }
@@ -150,52 +112,21 @@ function AsideQuestion(props: {
           />
           <View>
             {question.options.map((option, optionIndex) => {
-              const selected = isPendingUserInputOptionSelected(
-                question,
-                progress.activeDraft,
-                option.label,
-              );
               const description =
                 option.description && option.description !== option.label
                   ? option.description
                   : null;
-              const key = (
-                <OptionKey label={matterOptionKeyLabel(optionIndex)} selected={selected} />
-              );
-              const check = selected ? (
-                <MSymbol name="checkmark" size={15 * scale} weight="semibold" tintColor={tint} />
-              ) : null;
               return (
-                <View key={`${question.id}:${option.label}`}>
+                <View key={`${page}:${option.label}`}>
                   {optionIndex > 0 ? <CardSeparator inset={letterInset} /> : null}
-                  <CardRow
-                    accessibilityRole="radio"
+                  <View
+                    accessible
                     accessibilityLabel={
                       description ? `${option.label}, ${description}` : option.label
                     }
-                    selected={selected}
-                    disabled={locked}
-                    onPress={() => {
-                      selectionHaptic();
-                      setDraft(
-                        question.id,
-                        togglePendingUserInputOptionSelection(
-                          question,
-                          progress.activeDraft,
-                          option.label,
-                        ),
-                      );
-                    }}
-                    style={stacked ? styles.stackedRow : undefined}
+                    style={[styles.option, stacked && styles.stackedOption]}
                   >
-                    {stacked ? (
-                      <View style={styles.keyLine}>
-                        {key}
-                        {check}
-                      </View>
-                    ) : (
-                      key
-                    )}
+                    <OptionKey label={matterOptionKeyLabel(optionIndex)} selected={false} hidden />
                     <View style={stacked ? styles.stackedText : styles.optionText}>
                       <MText variant="body">{option.label}</MText>
                       {description ? (
@@ -204,68 +135,29 @@ function AsideQuestion(props: {
                         </MText>
                       ) : null}
                     </View>
-                    {stacked ? null : check}
-                  </CardRow>
+                  </View>
                 </View>
               );
             })}
-            {question.options.length > 0 ? <CardSeparator inset={letterInset} /> : null}
-            <CardRow
-              accessible={false}
-              selected={progress.usingCustomAnswer}
-              disabled={locked}
-              style={stacked ? styles.stackedRow : undefined}
-            >
-              <OptionKey
-                label={matterOptionKeyLabel(question.options.length)}
-                selected={progress.usingCustomAnswer}
-                hidden
-              />
-              <TextInput
-                key={question.id}
-                value={progress.customAnswer}
-                editable={!locked}
-                multiline
-                submitBehavior="newline"
-                placeholder={gt`Something else…`}
-                placeholderTextColor={MatterColors.placeholder}
-                accessibilityLabel={gt`Your own answer`}
-                onChangeText={(text) =>
-                  setDraft(
-                    question.id,
-                    setPendingUserInputCustomAnswer(question, progress.activeDraft, text),
-                  )
-                }
-                style={[styles.input, stacked && styles.stackedText, { color: MatterColors.label }]}
-              />
-            </CardRow>
           </View>
         </>
       ) : null}
-      <CardNote>{gt`Aside reads your answer as your next message.`}</CardNote>
+      <CardNote>
+        {host === null
+          ? gt`Answer it in Aside. A reply here is sent as a message and doesn’t answer it.`
+          : gt`Answer it in Aside on ${{ host }}. A reply here is sent as a message and doesn’t answer it.`}
+      </CardNote>
       <View style={styles.actions}>
         <View style={styles.flex} />
         <SubmitButton
-          title={
-            state === "sent"
-              ? sentTitle
-              : state === "sending"
-                ? sendingTitle
-                : progress.isLastQuestion
-                  ? answerTitle
-                  : continueTitle
-          }
-          titles={
-            progress.total > 1
-              ? [continueTitle, answerTitle, sendingTitle, sentTitle]
-              : [answerTitle, sendingTitle, sentTitle]
-          }
-          sendingTitle={sendingTitle}
-          sentTitle={sentTitle}
-          loading={state === "sending"}
-          sent={state === "sent"}
-          disabled={!canContinue}
-          onPress={() => void submit()}
+          title={state === "opened" ? openedTitle : state === "opening" ? openingTitle : openTitle}
+          titles={[openTitle, openingTitle, openedTitle]}
+          sendingTitle={openingTitle}
+          sentTitle={openedTitle}
+          loading={state === "opening"}
+          sent={state === "opened"}
+          disabled={false}
+          onPress={() => void open()}
         />
       </View>
       {error !== null ? (
@@ -284,10 +176,9 @@ function AsideQuestion(props: {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  option: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
+  stackedOption: { flexDirection: "column", alignItems: "flex-start", gap: 6, paddingVertical: 8 },
   optionText: { flex: 1, minWidth: 0, gap: 2 },
-  keyLine: { flexDirection: "row", alignItems: "center", gap: 8 },
-  stackedRow: { flexDirection: "column", alignItems: "flex-start", gap: 6, paddingVertical: 8 },
-  stackedText: { alignSelf: "stretch", flexGrow: 0, flexBasis: "auto", gap: 2 },
-  input: { flex: 1, fontSize: 17, lineHeight: 22, paddingTop: 0, paddingBottom: 0, minHeight: 24 },
+  stackedText: { alignSelf: "stretch", gap: 2 },
   actions: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" },
 });

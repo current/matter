@@ -1,3 +1,4 @@
+import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
 import {
   ASIDE_DEFAULT_LAUNCH_CHOICES,
   ASIDE_DEFAULT_LAUNCH_OPTIONS,
@@ -13,6 +14,7 @@ import { fetchAsideLaunchOptions, launchAsideChat } from "../../addons/asideApi"
 import { useMatterApiConfig } from "../../addons/matterApi";
 import { isElectron } from "../../env";
 import { randomUUID } from "../../lib/utils";
+import { usePrimaryEnvironment } from "../../state/environments";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { cloudEchoMessage, type CloudEcho } from "../cloud/claudeCloudTranscript.logic";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
@@ -26,7 +28,11 @@ import {
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { AsideComposer } from "./AsideComposer";
 import { AsideCrumb } from "./AsideChatView";
-import { AsideLaunchControls } from "./AsideLaunchControls";
+import {
+  AsideLaunchOptionsMenu,
+  AsideModelPicker,
+  AsidePermissionControl,
+} from "./AsideLaunchControls";
 import { asideErrorText, pollAsideTranscriptSoon, rememberAsideLaunchEcho } from "./asideStore";
 import { AsideTimeline } from "./AsideTimeline";
 
@@ -95,6 +101,33 @@ export function AsideNewChatView() {
           },
         ];
 
+  const hostLabel = usePrimaryEnvironment()?.label ?? null;
+  const controls = { options, choices, onChange: setChoices };
+  const composer = (
+    <AsideComposer
+      notices={notices}
+      draft={draft}
+      onDraftChange={setDraft}
+      textareaRef={textareaRef}
+      placeholder={gt`Give Aside a task or ask anything`}
+      disabledReason={config === null ? gt`Connecting…` : null}
+      running={false}
+      stopping={false}
+      sending={launching !== null}
+      footerStart={<AsideLaunchOptionsMenu {...controls} />}
+      footerEnd={<AsideModelPicker {...controls} />}
+      tray={
+        <>
+          <span data-aside-host="">
+            {hostLabel === null ? gt`Aside` : gt`Aside on ${{ host: shortHostLabel(hostLabel) }}`}
+          </span>
+          <AsidePermissionControl {...controls} />
+        </>
+      }
+      onSend={(text) => void launch(text)}
+    />
+  );
+
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <WorkspacePageHeader electron={isElectron}>
@@ -122,27 +155,7 @@ export function AsideNewChatView() {
               workStartedAt={launching.createdAt}
               awaitingUser={false}
             >
-              {() => (
-                <AsideComposer
-                  notices={notices}
-                  draft={draft}
-                  onDraftChange={setDraft}
-                  textareaRef={textareaRef}
-                  placeholder={gt`Ask Aside to find, compare or do something on the web`}
-                  disabledReason={config === null ? gt`Connecting…` : null}
-                  running={false}
-                  stopping={false}
-                  sending={launching !== null}
-                  footerStart={
-                    <AsideLaunchControls
-                      options={options}
-                      choices={choices}
-                      onChange={setChoices}
-                    />
-                  }
-                  onSend={(text) => void launch(text)}
-                />
-              )}
+              {() => composer}
             </AsideTimeline>
           ) : (
             <>
@@ -153,25 +166,13 @@ export function AsideNewChatView() {
                   </EmptyMedia>
                   <EmptyTitle>{gt`Ask Aside`}</EmptyTitle>
                   <EmptyDescription>
-                    {gt`Aside browses for you on this Mac. Follow along here, from any device.`}
+                    {hostLabel === null
+                      ? gt`Aside browses on your connected Mac. Follow along here, from any device.`
+                      : gt`Aside browses on ${{ host: hostLabel }}. Follow along here, from any device.`}
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
-              <AsideComposer
-                notices={notices}
-                draft={draft}
-                onDraftChange={setDraft}
-                textareaRef={textareaRef}
-                placeholder={gt`Ask Aside to find, compare or do something on the web`}
-                disabledReason={config === null ? gt`Connecting…` : null}
-                running={false}
-                stopping={false}
-                sending={launching !== null}
-                footerStart={
-                  <AsideLaunchControls options={options} choices={choices} onChange={setChoices} />
-                }
-                onSend={(text) => void launch(text)}
-              />
+              {composer}
             </>
           )}
         </div>

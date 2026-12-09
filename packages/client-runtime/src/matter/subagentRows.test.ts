@@ -17,6 +17,14 @@ describe("matterSubagentDetail", () => {
     ).toBe("18 of 25 surfaces pass the 8.5 bar. Failing surfaces:");
   });
 
+  it("shortens absolute paths to their file name, leaving URLs and words alone", () => {
+    expect(
+      matterSubagentDetail(
+        "Saved to /Users/chris/Library/Aside/report.pdf and ~/notes/a.md; see https://x.com/a/b and/or /tmp",
+      ),
+    ).toBe("Saved to report.pdf and a.md; see https://x.com/a/b and/or /tmp");
+  });
+
   it("drops headings, quotes and single emphasis but keeps snake_case and globs", () => {
     expect(
       matterSubagentDetail("## Summary\n> The *new* card uses __bold__ and ~~old~~ text"),
