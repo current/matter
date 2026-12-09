@@ -27,6 +27,8 @@ import * as ClaudeCloudSessionsApi from "../cloud/ClaudeCloudSessionsApi.ts";
 import * as ClaudeCloudWatcher from "../cloud/ClaudeCloudWatcher.ts";
 import { layerClaudeCloudRoutes } from "../cloud/claudeCloudHttp.ts";
 import { eventStreamResponse } from "../eventStreamResponse.ts";
+import * as AsideService from "../matter/aside/AsideService.ts";
+import { layerAsideRoutes } from "../matter/aside/asideHttp.ts";
 import * as AddonConfigService from "./AddonConfigService.ts";
 import * as BotsPlatformService from "./BotsPlatformService.ts";
 import {
@@ -328,16 +330,18 @@ const layerBotsRoutes = Layer.unwrap(
   }),
 );
 
-/** Add-on, Bots and Claude Cloud routes with the platform and every registered provider. */
+/** Add-on, Bots, Claude Cloud and Aside routes with the platform and every registered provider. */
 export const layerMatterAddonsAndBots = Layer.mergeAll(
   layerBotsRoutes,
   layerRegisteredBotProviders,
   layerClaudeCloudRoutes,
   ClaudeCloudWatcher.layer,
+  layerAsideRoutes,
 ).pipe(
   Layer.provide(
     Layer.mergeAll(
       BotsPlatformService.layerWithConfig,
+      AsideService.layer,
       ClaudeCloudSessionsApi.layer.pipe(
         Layer.provideMerge(ClaudeCloudService.layerWithRunner),
         Layer.provide(ClaudeCloudRunner.layer),

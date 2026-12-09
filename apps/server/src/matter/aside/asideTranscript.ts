@@ -1,0 +1,564 @@
+import {
+  ASIDE_THREAD_ID_PREFIX,
+  type AsidePendingQuestion,
+  MessageId,
+  type OrchestrationV2PlanStep,
+  type OrchestrationV2TurnItem,
+  type OrchestrationV2TurnItemStatus,
+  PlanId,
+  RunId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts";
+import { dynamicToolTitle, formatReadToolLabel } from "@t3tools/shared/toolActivity";
+import { omitToolOutputImageData } from "@t3tools/shared/toolOutput";
+import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
+import * as DateTime from "effect/DateTime";
+
+import type { AsideEventRow } from "./asideStore.ts";
+
+/**
+ * Maps an Aside chat's event log (`bayside_events`) to Matter turn items, so it renders through
+ * the same timeline as a local thread. Pure and deterministic: ids and ordinals depend only on the
+ * events, so a recompute over a longer log keeps every earlier item's id and ordinal. Modeled on
+ * `mapClaudeCloudEvents`.
+ */
+
+export type AsideActivity = "running" | "idle" | "needs_input" | "failed";
+
+export interface AsideTranscriptMapping {
+  readonly turnItems: ReadonlyArray<OrchestrationV2TurnItem>;
+  readonly activity: AsideActivity;
+  readonly pendingQuestion: AsidePendingQuestion | null;
+  readonly workStartedAt: string | null;
+}
+
+// Transcripts travel whole over HTTP, so long bodies keep only both ends.
+const TEXT_EDGE_CHARS = 20_000;
+const VALUE_MAX_JSON_CHARS = 2 * TEXT_EDGE_CHARS;
+const WEB_SNIPPET_MAX_CHARS = 8_000;
+
+type Item = OrchestrationV2TurnItem;
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+type ItemDraft = DistributiveOmit<Item, "ordinal">;
+
+function get(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim().length > 0 ? value : undefined;
+}
+
+function withoutTrailingHighSurrogate(text: string): string {
+  const last = text.charCodeAt(text.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? text.slice(0, -1) : text;
+}
+
+function withoutLeadingLowSurrogate(text: string): string {
+  const first = text.charCodeAt(0);
+  return first >= 0xdc00 && first <= 0xdfff ? text.slice(1) : text;
+}
+
+function capText(text: string, edge = TEXT_EDGE_CHARS): string {
+  if (text.length <= edge * 2 + 200) return text;
+  const head = withoutTrailingHighSurrogate(text.slice(0, edge));
+  const tail = withoutLeadingLowSurrogate(text.slice(-edge));
+  const omitted = text.length - head.length - tail.length;
+  return `${head}\n\n… ${omitted} characters omitted …\n\n${tail}`;
+}
+
+function truncate(text: string, max: number): string {
+  const trimmed = text.trim().replaceAll(/\s+/g, " ");
+  return trimmed.length <= max
+    ? trimmed
+    : `${withoutTrailingHighSurrogate(trimmed.slice(0, max - 1))}…`;
+}
+
+function capValue(value: unknown): unknown {
+  if (value === undefined) return undefined;
+  if (typeof value === "string") return capText(value);
+  const stripped = omitToolOutputImageData(value);
+  const json = JSON.stringify(stripped);
+  if (json === undefined || json.length <= VALUE_MAX_JSON_CHARS) return stripped;
+  return capText(json);
+}
+
+/** Text of a pi-style content field: a string, or text blocks with images counted. */
+function contentText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  const parts: Array<string> = [];
+  let images = 0;
+  for (const block of content) {
+    const type = get(block, "type");
+    const text = get(block, "text");
+    if (type === "text" && typeof text === "string") parts.push(text);
+    else if (type === "image") images += 1;
+  }
+  const text = parts.join("\n");
+  if (images === 0) return text;
+  const marker = images === 1 ? "[image]" : `[${images} images]`;
+  return text.length > 0 ? `${text}\n${marker}` : marker;
+}
+
+function todoSteps(todos: ReadonlyMap<string, Omit<OrchestrationV2PlanStep, "id">>) {
+  return [...todos].map(([id, todo]) => ({ id: `todo-${id}`, ...todo }));
+}
+
+function todoStatus(value: unknown): OrchestrationV2PlanStep["status"] {
+  return value === "completed" ? "completed" : value === "in_progress" ? "running" : "pending";
+}
+
+function questionsOf(args: unknown): AsidePendingQuestion["questions"] {
+  const questions = get(args, "questions");
+  if (!Array.isArray(questions)) return [];
+  return questions.flatMap((entry) => {
+    const question = nonEmptyString(get(entry, "question"));
+    if (question === undefined) return [];
+    const options = get(entry, "options");
+    return [
+      {
+        header: nonEmptyString(get(entry, "header")) ?? null,
+        question,
+        options: Array.isArray(options)
+          ? options.flatMap((option) => {
+              const label = nonEmptyString(get(option, "label"));
+              return label === undefined
+                ? []
+                : [{ label, description: nonEmptyString(get(option, "description")) ?? null }];
+            })
+          : [],
+      },
+    ];
+  });
+}
+
+interface ToolCall {
+  readonly id: string;
+  readonly name: string;
+  readonly args: unknown;
+  readonly turn: number;
+  readonly startedAt: DateTime.Utc;
+  output: { readonly text: string; readonly isError: boolean } | null;
+  completedAt: DateTime.Utc | null;
+}
+
+interface PendingInput {
+  readonly seq: number;
+  readonly at: DateTime.Utc;
+  text: string;
+  readonly intent: "queued_turn" | "steer";
+}
+
+export function mapAsideEvents(input: {
+  readonly sessionId: string;
+  readonly events: ReadonlyArray<AsideEventRow>;
+}): AsideTranscriptMapping {
+  const threadId = ThreadId.make(`${ASIDE_THREAD_ID_PREFIX}${input.sessionId}`);
+  const itemId = (suffix: string) => TurnItemId.make(`${threadId}:${suffix}`);
+  const items: Array<Item> = [];
+  const indexById = new Map<string, number>();
+  const turnOfItem = new Map<string, number>();
+  let turnNumber = 0;
+  const put = (draft: ItemDraft) => {
+    const existing = indexById.get(draft.id);
+    if (existing === undefined) {
+      indexById.set(draft.id, items.length);
+      turnOfItem.set(draft.id, turnNumber);
+      items.push({ ...draft, ordinal: items.length } as Item);
+    } else {
+      items[existing] = { ...draft, ordinal: items[existing]!.ordinal } as Item;
+    }
+  };
+  const base = (
+    id: TurnItemId,
+    status: OrchestrationV2TurnItemStatus,
+    title: string | null,
+    startedAt: DateTime.Utc,
+    completedAt: DateTime.Utc | null,
+  ) => ({
+    id,
+    threadId,
+    runId: null,
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    status,
+    title,
+    startedAt,
+    completedAt,
+    updatedAt: completedAt ?? startedAt,
+  });
+
+  const tools = new Map<string, ToolCall>();
+  const todos = new Map<string, Omit<OrchestrationV2PlanStep, "id">>();
+  // Steers and queued follow-ups are logged when sent and shown where Aside places them.
+  const pending = new Map<string, PendingInput>();
+  const shownInputs = new Map<
+    string,
+    { seq: number; at: DateTime.Utc; intent: PendingInput["intent"] | "turn_start" }
+  >();
+  let openTurn: { readonly at: DateTime.Utc } | null = null;
+  let lastTurnStatus: string | null = null;
+
+  const putUser = (
+    seq: number,
+    at: DateTime.Utc,
+    text: string,
+    intent: "turn_start" | "queued_turn" | "steer",
+  ) => {
+    const id = itemId(`input:${seq}`);
+    put({
+      ...base(id, "completed", null, at, at),
+      type: "user_message",
+      createdBy: "user",
+      creationSource: "server",
+      messageId: MessageId.make(id),
+      inputIntent: intent,
+      text: capText(text),
+      attachments: [],
+    });
+  };
+
+  const showPending = (requestId: string) => {
+    const entry = pending.get(requestId);
+    if (entry === undefined) return;
+    pending.delete(requestId);
+    shownInputs.set(requestId, { seq: entry.seq, at: entry.at, intent: entry.intent });
+    putUser(entry.seq, entry.at, entry.text, entry.intent);
+  };
+
+  const putTool = (tool: ToolCall) => {
+    const turnOver = tool.output === null && tool.turn < turnNumber;
+    const status: OrchestrationV2TurnItemStatus =
+      tool.output === null
+        ? turnOver
+          ? "interrupted"
+          : "running"
+        : tool.output.isError
+          ? "failed"
+          : "completed";
+    const completedAt =
+      tool.output === null && !turnOver ? null : (tool.completedAt ?? tool.startedAt);
+    const text = tool.output?.text ?? "";
+    const label = nonEmptyString(get(tool.args, "title"))?.trim();
+    const common = (title: string | null) =>
+      base(itemId(tool.id), status, title, tool.startedAt, completedAt);
+
+    switch (tool.name) {
+      case "bash": {
+        put({
+          ...common(label ?? null),
+          type: "command_execution",
+          input: capText(
+            nonEmptyString(get(tool.args, "command")) ?? JSON.stringify(tool.args ?? {}),
+          ),
+          ...(text.length === 0 ? {} : { output: capText(text) }),
+        });
+        return;
+      }
+      case "websearch":
+      case "webfetch": {
+        const url = nonEmptyString(get(tool.args, "url"))?.trim();
+        const queries = get(tool.args, "search_queries");
+        const patterns =
+          url !== undefined
+            ? [url]
+            : Array.isArray(queries) && queries.every((query) => typeof query === "string")
+              ? queries.map(String)
+              : [nonEmptyString(get(tool.args, "objective")) ?? tool.name];
+        put({
+          ...common(null),
+          type: "web_search",
+          patterns,
+          ...(text.trim().length === 0
+            ? {}
+            : {
+                results: [
+                  {
+                    ...(url === undefined ? {} : { url }),
+                    snippet: withoutTrailingHighSurrogate(text.slice(0, WEB_SNIPPET_MAX_CHARS)),
+                  },
+                ],
+              }),
+        });
+        return;
+      }
+      case "write_file": {
+        const path =
+          nonEmptyString(get(tool.args, "file_path")) ?? nonEmptyString(get(tool.args, "path"));
+        const content = get(tool.args, "content");
+        if (path !== undefined) {
+          const patch =
+            typeof content === "string"
+              ? formatPatch(structuredPatch("/dev/null", path, "", content), FILE_HEADERS_ONLY)
+              : "";
+          put({
+            ...common(null),
+            type: "file_change",
+            fileName: path,
+            ...(patch.length === 0 ? {} : { diffStr: capText(patch) }),
+          });
+          return;
+        }
+        break;
+      }
+      default:
+        break;
+    }
+
+    const readPath = tool.name === "read_file" ? nonEmptyString(get(tool.args, "path")) : undefined;
+    const title =
+      readPath !== undefined
+        ? formatReadToolLabel(readPath)
+        : tool.name === "repl"
+          ? (label ?? "Browser")
+          : tool.name === "subagent"
+            ? (nonEmptyString(get(tool.args, "description"))?.trim() ?? "Subagent")
+            : tool.name === "ask_user_question"
+              ? (questionsOf(tool.args)[0]?.question ?? "Question")
+              : (label ?? dynamicToolTitle(tool.name, tool.args) ?? tool.name);
+    put({
+      ...common(truncate(title, 200)),
+      type: "dynamic_tool",
+      toolName: tool.name,
+      // repl's input is its Playwright code; everything else keeps its arguments.
+      input:
+        tool.name === "repl"
+          ? capText(nonEmptyString(get(tool.args, "code")) ?? "")
+          : (capValue(tool.args) ?? null),
+      ...(tool.output === null ? {} : { output: capText(text) }),
+    });
+  };
+
+  for (const event of input.events) {
+    const body = event.body;
+    const at = DateTime.makeUnsafe(event.at);
+    switch (event.kind) {
+      case "input": {
+        const message = get(body, "message");
+        if (get(message, "role") !== "user") continue;
+        const text = contentText(get(message, "content")).trim();
+        if (text.length === 0) continue;
+        const requestId = nonEmptyString(get(body, "requestId")) ?? `seq-${event.seq}`;
+        const mode = get(body, "mode");
+        if (mode === "steer" || mode === "followUp") {
+          pending.set(requestId, {
+            seq: event.seq,
+            at,
+            text,
+            intent: mode === "steer" ? "steer" : "queued_turn",
+          });
+        } else {
+          shownInputs.set(requestId, { seq: event.seq, at, intent: "turn_start" });
+          putUser(event.seq, at, text, "turn_start");
+        }
+        continue;
+      }
+      case "update": {
+        // An edit of a message already sent.
+        const requestId = nonEmptyString(get(body, "requestId"));
+        const text = contentText(get(get(body, "message"), "content")).trim();
+        if (requestId === undefined || text.length === 0) continue;
+        const queued = pending.get(requestId);
+        if (queued !== undefined) {
+          queued.text = text;
+          continue;
+        }
+        const shown = shownInputs.get(requestId);
+        if (shown !== undefined) putUser(shown.seq, shown.at, text, shown.intent);
+        continue;
+      }
+      case "turnStart": {
+        const requestId = nonEmptyString(get(body, "requestId"));
+        if (requestId !== undefined) showPending(requestId);
+        openTurn = { at };
+        continue;
+      }
+      case "place": {
+        const requestId = nonEmptyString(get(body, "requestId"));
+        if (requestId !== undefined) showPending(requestId);
+        continue;
+      }
+      case "retry": {
+        const attempt = get(body, "attempt");
+        const max = get(body, "maxAttempts");
+        const reason = nonEmptyString(get(body, "providerErrorMessage")) ?? "a provider error";
+        const message = `Retrying after ${truncate(reason, 200)}${
+          typeof attempt === "number"
+            ? ` (attempt ${attempt}${typeof max === "number" ? ` of ${max}` : ""})`
+            : ""
+        }.`;
+        put({
+          ...base(itemId(`retry:${event.seq}`), "completed", truncate(message, 200), at, at),
+          type: "system_notice",
+          message,
+        });
+        continue;
+      }
+      case "turnEnd": {
+        const status = nonEmptyString(get(body, "status")) ?? "done";
+        lastTurnStatus = status;
+        openTurn = null;
+        if (status === "failed") {
+          const reason =
+            nonEmptyString(get(body, "providerErrorMessage")) ??
+            nonEmptyString(get(body, "reason")) ??
+            "The Aside turn failed.";
+          put({
+            ...base(itemId(`end:${event.seq}`), "failed", "Turn failed", at, at),
+            type: "error",
+            failure: {
+              class: /usage limit/i.test(reason) ? "usage_limit" : "provider_error",
+              message: truncate(reason, 4_000),
+              code: null,
+              retryable: null,
+            },
+          });
+        } else if (status === "stopped") {
+          put({
+            ...base(itemId(`end:${event.seq}`), "interrupted", "Interrupted", at, at),
+            type: "run_interrupt_result",
+            message: "Stopped",
+          });
+        }
+        turnNumber += 1;
+        for (const tool of tools.values()) {
+          if (tool.output === null && tool.turn === turnNumber - 1) putTool(tool);
+        }
+        continue;
+      }
+      case "message":
+        break;
+      default:
+        continue;
+    }
+
+    const message = get(body, "message");
+    const role = get(message, "role");
+    if (role === "toolResult") {
+      const id = nonEmptyString(get(message, "toolCallId"));
+      const tool = id === undefined ? undefined : tools.get(id);
+      if (tool === undefined) continue;
+      tool.output = {
+        text: contentText(get(message, "content")),
+        isError: get(message, "isError") === true,
+      };
+      tool.completedAt = at;
+      putTool(tool);
+      continue;
+    }
+    if (role !== "assistant") continue;
+    const content = get(message, "content");
+    if (Array.isArray(content)) {
+      for (const [index, block] of content.entries()) {
+        const type = get(block, "type");
+        if (type === "text") {
+          const text = nonEmptyString(get(block, "text"));
+          if (text === undefined) continue;
+          const id = itemId(`${event.seq}:${index}`);
+          put({
+            ...base(id, "completed", null, at, at),
+            type: "assistant_message",
+            messageId: MessageId.make(id),
+            text: capText(text),
+            streaming: false,
+          });
+        } else if (type === "thinking") {
+          const text = nonEmptyString(get(block, "thinking"));
+          if (text === undefined) continue;
+          put({
+            ...base(itemId(`${event.seq}:${index}`), "completed", null, at, at),
+            type: "reasoning",
+            text: capText(text),
+            streaming: false,
+          });
+        } else if (type === "toolCall") {
+          const id = nonEmptyString(get(block, "id"));
+          const name = nonEmptyString(get(block, "name"));
+          if (id === undefined || name === undefined || tools.has(id)) continue;
+          const args = get(block, "arguments") ?? {};
+          if (name === "write_todos") {
+            const list = get(args, "todos");
+            if (get(args, "merge") !== true) todos.clear();
+            if (Array.isArray(list)) {
+              for (const [position, todo] of list.entries()) {
+                const key = nonEmptyString(get(todo, "id")) ?? String(position);
+                const text = nonEmptyString(get(todo, "content"))?.trim() ?? todos.get(key)?.text;
+                if (text === undefined) continue;
+                todos.set(key, { text, status: todoStatus(get(todo, "status")) });
+              }
+            }
+            put({
+              ...base(itemId(`todo:${id}`), "completed", null, at, at),
+              type: "todo_list",
+              planId: PlanId.make(`${threadId}:todo:${id}`),
+              steps: todoSteps(todos),
+            });
+            continue;
+          }
+          const tool: ToolCall = {
+            id,
+            name,
+            args,
+            turn: turnNumber,
+            startedAt: at,
+            output: null,
+            completedAt: null,
+          };
+          tools.set(id, tool);
+          putTool(tool);
+        }
+      }
+    }
+    const errorMessage = nonEmptyString(get(message, "errorMessage"));
+    if (get(message, "stopReason") === "error" && errorMessage !== undefined) {
+      put({
+        ...base(itemId(`error:${event.seq}`), "failed", "Model error", at, at),
+        type: "error",
+        failure: {
+          class: /usage limit/i.test(errorMessage) ? "usage_limit" : "provider_error",
+          message: truncate(errorMessage, 4_000),
+          code: null,
+          retryable: null,
+        },
+      });
+    }
+  }
+
+  // Messages Aside has not placed yet still show, last, in the order they were sent.
+  for (const requestId of pending.keys()) showPending(requestId);
+
+  const waiting = [...tools.values()].filter(
+    (tool) => tool.name === "ask_user_question" && tool.output === null && tool.turn === turnNumber,
+  );
+  const ask = openTurn === null ? undefined : waiting.at(-1);
+  const pendingQuestion: AsidePendingQuestion | null =
+    ask === undefined ? null : { toolCallId: ask.id, questions: questionsOf(ask.args) };
+  const activity: AsideActivity =
+    pendingQuestion !== null
+      ? "needs_input"
+      : openTurn !== null
+        ? "running"
+        : lastTurnStatus === "failed"
+          ? "failed"
+          : "idle";
+
+  // Finished turns get a run id so the timeline folds them like native runs; the open turn stays
+  // runless, which the timeline treats as the live response.
+  const turnItems = items.map((item) => {
+    const turn = turnOfItem.get(item.id);
+    return turn === undefined || turn >= turnNumber
+      ? item
+      : { ...item, runId: RunId.make(`${threadId}:run:${turn}`) };
+  });
+  return {
+    turnItems,
+    activity,
+    pendingQuestion,
+    workStartedAt: openTurn === null ? null : DateTime.formatIso(openTurn.at),
+  };
+}

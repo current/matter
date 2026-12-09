@@ -83,7 +83,9 @@ export type AsidePendingQuestion = typeof AsidePendingQuestion.Type;
 
 /**
  * A chat's transcript as Matter turn items, so it renders through the same timeline as a local
- * thread. Items carry `threadId` `aside:<sessionId>` and no run, node or provider ids.
+ * thread. Items carry `threadId` `aside:<sessionId>` and no node or provider ids. Items of finished
+ * turns carry a synthetic `runId` (`aside:<sessionId>:run:<n>`) so the timeline folds them; the
+ * open turn's items have none, which the timeline reads as the live response (as Claude Cloud's).
  */
 export const AsideTranscriptResponse = Schema.Struct({
   session: AsideSession,
@@ -123,7 +125,9 @@ export type AsideLaunchResponse = typeof AsideLaunchResponse.Type;
 
 /**
  * A message to an existing chat. `resume` starts a new turn on an idle chat; `steer` interrupts
- * the running turn; `queue` runs after the current step.
+ * the running turn; `queue` runs after the current step. While a `pendingQuestion` waits, the
+ * server sends it as a steer whatever the mode: the CLI has no way to answer the question itself.
+ * Answered `{ ok: true }`, as is the action route.
  */
 export const AsideSendRequest = Schema.Struct({
   sessionId: TrimmedNonEmptyString,
@@ -138,6 +142,7 @@ export const AsideSessionActionRequest = Schema.Struct({
 });
 export type AsideSessionActionRequest = typeof AsideSessionActionRequest.Type;
 
+/** Answered with the fresh `AsideStatusResponse`. */
 export const AsideSettingsPatch = Schema.Struct({ saveSessions: Schema.Boolean });
 export type AsideSettingsPatch = typeof AsideSettingsPatch.Type;
 
