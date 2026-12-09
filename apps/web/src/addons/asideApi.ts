@@ -1,6 +1,8 @@
 import {
   ASIDE_HTTP_ROUTES,
+  AsideOptionsResponse,
   AsideTranscriptResponse,
+  type AsideLaunchRequest,
   type AsideLaunchResponse,
   type AsideSendRequest,
   type AsideSessionActionRequest,
@@ -9,12 +11,8 @@ import {
   type AsideStatusResponse,
 } from "@t3tools/contracts";
 import {
-  asideParentId,
-  asideTranscriptChildren,
+  asideLaunchOptions,
   isAsideMediaPath,
-  readAsideLaunchOptions,
-  type AsideChildSummary,
-  type AsideLaunchBody,
   type AsideLaunchOptions,
 } from "@t3tools/client-runtime/matter/aside";
 import * as Schema from "effect/Schema";
@@ -59,31 +57,22 @@ const isMatterApiError = Schema.is(MatterApiError);
 
 const decodeTranscript = Schema.decodeUnknownSync(Schema.toCodecJson(AsideTranscriptResponse));
 
-/** A transcript read, with the subagent fields the server adds beyond the contract. */
-export type AsideTranscript = AsideTranscriptResponse & {
-  readonly children: ReadonlyArray<AsideChildSummary>;
-  readonly parentId: string | null;
-};
-
 /** Turn items carry DateTimes, so the response is decoded rather than cast. */
 export async function fetchAsideTranscript(
   config: MatterApiConfig,
   sessionId: string,
   options: { readonly sinceRev?: number | null; readonly signal?: AbortSignal } = {},
-): Promise<AsideTranscript> {
+): Promise<AsideTranscriptResponse> {
   const search = options.sinceRev == null ? "" : `?sinceRev=${options.sinceRev}`;
   const raw = await matterApiRequest<unknown>(
     config,
     `${routePath("transcript", sessionId)}${search}`,
     withSignal(options.signal),
   );
-  const record = typeof raw === "object" && raw !== null ? (raw as { session?: unknown }) : {};
-  return {
-    ...decodeTranscript(raw),
-    children: asideTranscriptChildren(raw),
-    parentId: asideParentId(record.session),
-  };
+  return decodeTranscript(raw);
 }
+
+const decodeOptions = Schema.decodeUnknownSync(AsideOptionsResponse);
 
 /** What a new chat can start with. A server without the route answers Aside's defaults. */
 export async function fetchAsideLaunchOptions(
@@ -92,13 +81,13 @@ export async function fetchAsideLaunchOptions(
 ): Promise<AsideLaunchOptions> {
   const raw = await matterApiRequest<unknown>(
     config,
-    "/api/mattr/aside/options",
+    routePath("options"),
     withSignal(options.signal),
   ).catch((cause: unknown) => {
     if (isMatterApiError(cause) && cause.status === 404) return null;
     throw cause;
   });
-  return readAsideLaunchOptions(raw);
+  return asideLaunchOptions(raw === null ? null : decodeOptions(raw));
 }
 
 /** A tool screenshot behind the Aside routes, read with the connection's credentials. */
@@ -111,7 +100,7 @@ export async function fetchAsideMedia(config: MatterApiConfig, path: string): Pr
 
 export function launchAsideChat(
   config: MatterApiConfig,
-  request: AsideLaunchBody,
+  request: AsideLaunchRequest,
 ): Promise<AsideLaunchResponse> {
   return matterApiRequest(config, routePath("launch"), { method: "POST", body: request });
 }

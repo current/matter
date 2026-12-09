@@ -1,10 +1,9 @@
-import type { AsidePendingQuestion, AsideSession } from "@t3tools/contracts";
+import type { AsideChild, AsidePendingQuestion, AsideSession } from "@t3tools/contracts";
 
 import {
   resolvePendingUserInputAnswer,
   type PendingUserInputDraftAnswer,
 } from "../../state/pendingUserInput.ts";
-import { asideParentId, type AsideChildSummary } from "./adapter.ts";
 
 /** Aside chats as every Matter client shows them: send modes, polling, status and grouping. */
 
@@ -101,13 +100,14 @@ export interface AsideSessionGroup {
   /** The chat's state counting its subagents: a running child keeps it working. */
   readonly activity: AsideActivity;
   /** Subagents still running or waiting, oldest first. Finished ones never nest. */
-  readonly liveChildren: ReadonlyArray<AsideChildSummary>;
+  readonly liveChildren: ReadonlyArray<AsideChild>;
 }
 
-function childOfSession(session: AsideSession): AsideChildSummary {
+function childOfSession(session: AsideSession): AsideChild {
   return {
     id: session.id,
     title: session.title,
+    status: session.status,
     activity: session.activity,
     model: session.model,
     startedAt: session.createdAt,
@@ -121,11 +121,11 @@ function childOfSession(session: AsideSession): AsideChildSummary {
  */
 export function groupAsideSessions(
   sessions: ReadonlyArray<AsideSession>,
-  reportedChildren: ReadonlyMap<string, ReadonlyArray<AsideChildSummary>> = new Map(),
+  reportedChildren: ReadonlyMap<string, ReadonlyArray<AsideChild>> = new Map(),
 ): ReadonlyArray<AsideSessionGroup> {
-  const children = new Map<string, Map<string, AsideChildSummary>>();
-  const add = (parentId: string, child: AsideChildSummary) => {
-    const known = children.get(parentId) ?? new Map<string, AsideChildSummary>();
+  const children = new Map<string, Map<string, AsideChild>>();
+  const add = (parentId: string, child: AsideChild) => {
+    const known = children.get(parentId) ?? new Map<string, AsideChild>();
     known.set(child.id, child);
     children.set(parentId, known);
   };
@@ -135,14 +135,13 @@ export function groupAsideSessions(
   // The list is read more often than a closed chat's transcript, so its word wins.
   const roots: Array<AsideSession> = [];
   for (const session of sessions) {
-    const parentId = asideParentId(session);
-    if (parentId === null) roots.push(session);
-    else add(parentId, childOfSession(session));
+    if (session.parentId === null) roots.push(session);
+    else add(session.parentId, childOfSession(session));
   }
   const groups = roots.map((session): AsideSessionGroup & { readonly updatedAt: string } => {
     const liveChildren = [...(children.get(session.id)?.values() ?? [])]
       .filter((child) => isAsideActive(child.activity))
-      .sort((left, right) => (left.startedAt ?? "").localeCompare(right.startedAt ?? ""));
+      .sort((left, right) => left.startedAt.localeCompare(right.startedAt));
     const activity =
       session.activity === "needs_input" ||
       liveChildren.some((child) => child.activity === "needs_input")

@@ -92,7 +92,7 @@ export function AsideTimeline(props: {
   );
   const renderToolImages = useStableCallback(
     (images: Parameters<typeof AsideToolImages>[0]["images"]) => (
-      <AsideToolImages images={images} onImageExpand={expandImage} />
+      <AsideToolImages sessionId={sessionId} images={images} onImageExpand={expandImage} />
     ),
   );
   const renderHtmlRender = useStableCallback(() => (

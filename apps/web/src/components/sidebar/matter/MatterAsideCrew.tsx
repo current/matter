@@ -1,10 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
-import {
-  groupAsideSessions,
-  type AsideChildSummary,
-  type AsideSessionGroup,
-} from "@t3tools/client-runtime/matter/aside";
-import type { AsideSession } from "@t3tools/contracts";
+import { groupAsideSessions, type AsideSessionGroup } from "@t3tools/client-runtime/matter/aside";
+import type { AsideChild, AsideSession } from "@t3tools/contracts";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { GlobeIcon, PlusIcon } from "lucide-react";
@@ -152,7 +148,7 @@ function AsideSessionRow({ group, nowMs }: { group: AsideSessionGroup; nowMs: nu
   );
 }
 
-function AsideChildRow({ child }: { child: AsideChildSummary }) {
+function AsideChildRow({ child }: { child: AsideChild }) {
   const gt = useGT();
   const m = useMessages();
   const active = isAsidePage(useAsidePathname(), child.id);

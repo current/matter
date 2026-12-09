@@ -1,4 +1,4 @@
-import { isAsideMediaPath } from "@t3tools/client-runtime/matter/aside";
+import { asideMediaPathOfViewed } from "@t3tools/client-runtime/matter/aside";
 import type { ViewedImage } from "@t3tools/client-runtime/work-log/presentation";
 import { useGT } from "gt-react";
 import { ImageOffIcon } from "lucide-react";
@@ -8,7 +8,7 @@ import { fetchAsideMedia } from "../../addons/asideApi";
 import { type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";
 import type { ExpandedImagePreview } from "../chat/ExpandedImagePreview";
 import { Spinner } from "../ui/spinner";
-import { asideErrorText } from "./asideStore";
+import { asideErrorText, useAsideTranscript } from "./asideStore";
 
 /**
  * Aside's tool screenshots, read with the connection's credentials (an `<img>` can't send them)
@@ -55,16 +55,28 @@ function load(config: MatterApiConfig, path: string) {
 const nameOf = (path: string) => decodeURIComponent(path.split("/").at(-1) ?? path);
 
 export function AsideToolImages({
+  sessionId,
   images,
   onImageExpand,
 }: {
+  readonly sessionId: string;
   readonly images: ReadonlyArray<ViewedImage>;
   readonly onImageExpand: (preview: ExpandedImagePreview) => void;
 }) {
   const config = useMatterApiConfig();
-  const paths = images
-    .filter((image) => !image.pending && isAsideMediaPath(image.path))
-    .map((image) => image.path);
+  const stored = useAsideTranscript(sessionId).images;
+  // A row carries its first screenshot; the transcript lists every one its tool took.
+  const paths = [
+    ...new Set(
+      images.flatMap((image) => {
+        const path = image.pending ? null : asideMediaPathOfViewed(image.path);
+        if (path === null) return [];
+        const itemId = stored.find((entry) => entry.path === path)?.itemId;
+        const all = stored.filter((entry) => entry.itemId === itemId).map((entry) => entry.path);
+        return all.length > 0 ? all : [path];
+      }),
+    ),
+  ].filter((path) => asideMediaPathOfViewed(path) !== null);
   const key = paths.join("\n");
   useSyncExternalStore(subscribe, getVersion, getVersion);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads each screenshot from the server once; the cache outlives the row

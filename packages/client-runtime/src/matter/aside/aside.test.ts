@@ -1,4 +1,11 @@
-import type { AsideSession } from "@t3tools/contracts";
+import {
+  MessageId,
+  ThreadId,
+  TurnItemId,
+  type AsideSession,
+  type OrchestrationV2TurnItem,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -9,13 +16,14 @@ import {
   asideAnswerPrompt,
   asideLaunchBody,
   asideQuestionId,
+  asideLaunchOptions,
+  asideMediaPathOfViewed,
   asideSendMode,
   asideSessionIdOfThread,
-  asideTranscriptChildren,
   asideTranscriptPollDelay,
   groupAsideSessions,
   isAsideMediaPath,
-  readAsideLaunchOptions,
+  withAsideImages,
 } from "./index.ts";
 
 const session = (
@@ -23,21 +31,20 @@ const session = (
   activity: AsideSession["activity"],
   updatedAt: string,
   parentId?: string,
-): AsideSession =>
-  ({
-    id,
-    title: id,
-    status: "idle",
-    activity,
-    model: null,
-    source: null,
-    startedInMatter: false,
-    onAsideChatList: true,
-    createdAt: updatedAt,
-    updatedAt,
-    readAt: null,
-    ...(parentId === undefined ? {} : { parentId }),
-  }) as AsideSession;
+): AsideSession => ({
+  id,
+  parentId: parentId ?? null,
+  title: id,
+  status: "idle",
+  activity,
+  model: null,
+  source: null,
+  startedInMatter: false,
+  onAsideChatList: true,
+  createdAt: updatedAt,
+  updatedAt,
+  readAt: null,
+});
 
 describe("asideSendMode", () => {
   it("starts a turn on an idle or failed chat", () => {
@@ -125,9 +132,17 @@ describe("groupAsideSessions", () => {
       new Map([
         [
           "b",
-          asideTranscriptChildren({
-            children: [{ id: "b1", title: "Compare", status: "running", startedAt: "t" }],
-          }),
+          [
+            {
+              id: "b1",
+              title: "Compare",
+              status: "running",
+              activity: "running",
+              model: null,
+              startedAt: "2026-12-09T10:01:00Z",
+              finishedAt: null,
+            },
+          ],
         ],
       ]),
     );
@@ -156,29 +171,80 @@ describe("adapter", () => {
   });
 
   it("fetches only screenshots behind the Aside routes", () => {
-    expect(isAsideMediaPath("/api/mattr/aside/sessions/s_1/media/shot-2.png")).toBe(true);
+    expect(isAsideMediaPath("/api/mattr/aside/sessions/s_1/media/ab12")).toBe(true);
     expect(isAsideMediaPath("/api/mattr/tasks/shot.png")).toBe(false);
     expect(isAsideMediaPath("/api/mattr/aside/../tasks.png")).toBe(false);
     expect(isAsideMediaPath("screens/shot.png")).toBe(false);
   });
 
-  it("reads Aside's defaults when the server has no options", () => {
-    expect(readAsideLaunchOptions(null)).toBe(ASIDE_DEFAULT_LAUNCH_OPTIONS);
-    expect(readAsideLaunchOptions({ models: "nope" }).efforts).toContain("ultrabrowse");
+  it("puts a tool row's first screenshot on it for the timeline", () => {
+    const time = DateTime.makeUnsafe("2026-12-09T09:00:00.000Z");
+    const base = {
+      threadId: ThreadId.make("aside:s_1"),
+      runId: null,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 0,
+      status: "completed",
+      title: null,
+      startedAt: time,
+      completedAt: time,
+      updatedAt: time,
+    } as const;
+    const items: Array<OrchestrationV2TurnItem> = [
+      { ...base, id: TurnItemId.make("tool"), type: "dynamic_tool", toolName: "repl", input: "" },
+      {
+        ...base,
+        id: TurnItemId.make("reply"),
+        type: "assistant_message",
+        messageId: MessageId.make("m"),
+        text: "Done",
+        streaming: false,
+      },
+    ];
+    const [tool, reply] = withAsideImages(items, [
+      { itemId: "tool", path: "/api/mattr/aside/sessions/s_1/media/aa", mimeType: "image/jpeg" },
+      { itemId: "tool", path: "/api/mattr/aside/sessions/s_1/media/bb", mimeType: "image/png" },
+    ]);
+    const viewed = tool?.type === "dynamic_tool" ? tool.viewedImagePath : undefined;
+    expect(viewed).toBe("/api/mattr/aside/sessions/s_1/media/aa#image.jpg");
+    expect(asideMediaPathOfViewed(viewed ?? "")).toBe("/api/mattr/aside/sessions/s_1/media/aa");
+    expect(reply).toBe(items[1]);
+  });
+
+  it("keeps only Aside's defaults without an options route", () => {
+    expect(asideLaunchOptions(null)).toBe(ASIDE_DEFAULT_LAUNCH_OPTIONS);
   });
 
   it("sends only the choices that differ from Aside's defaults and are offered", () => {
-    const options = readAsideLaunchOptions({
-      models: [{ id: "anthropic/opus", label: "Opus" }, "openai/gpt"],
-      speeds: ["fast", "standard"],
-      permissions: [{ id: "guard" }, { id: "full", label: "Full access" }],
-      profiles: [{ id: "work", name: "Work" }],
-      defaults: { model: "anthropic/opus", permission: "guard", effort: "medium" },
+    const options = asideLaunchOptions({
+      defaultModel: {
+        id: "anthropic/opus",
+        provider: "anthropic",
+        modelId: "opus",
+        thinkingLevel: "medium",
+        speed: null,
+      },
+      models: ["openai/gpt", "anthropic/opus"],
+      efforts: ["low", "medium", "ultrabrowse"],
+      speeds: ["default", "fast"],
+      permissions: ["guard", "full-access"],
+      defaultPermission: "full-access",
+      profiles: [
+        { id: "work", label: "Work", connected: true },
+        { id: "home", label: "Home", connected: false },
+      ],
     });
-    expect(options.models.map((model) => [model.id, model.label])).toEqual([
-      ["anthropic/opus", "Opus"],
-      ["openai/gpt", null],
-    ]);
+    expect(options.models.map((model) => model.id)).toEqual(["anthropic/opus", "openai/gpt"]);
+    expect(options.defaults).toMatchObject({
+      model: "anthropic/opus",
+      effort: "medium",
+      speed: "default",
+      permission: "full-access",
+    });
     expect(
       asideLaunchBody(
         "Find flights",
@@ -186,8 +252,9 @@ describe("adapter", () => {
           ...ASIDE_DEFAULT_LAUNCH_CHOICES,
           model: "anthropic/opus",
           effort: "ultrabrowse",
-          permission: "full",
-          profile: "personal",
+          speed: "fast",
+          permission: "guard",
+          profile: "home",
           incognito: true,
         },
         options,
@@ -195,7 +262,8 @@ describe("adapter", () => {
     ).toEqual({
       prompt: "Find flights",
       effort: "ultrabrowse",
-      permission: "full",
+      speed: "fast",
+      permission: "guard",
       incognito: true,
     });
   });

@@ -1,93 +1,27 @@
 import {
   ASIDE_THREAD_ID_PREFIX,
   AsideEffort,
+  AsidePermission,
+  AsideSpeed,
   type AsideLaunchRequest,
-  type AsideSession,
-  type AsideSessionModel,
+  type AsideOptionsResponse,
+  type AsideTranscriptImage,
+  type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 
 /**
- * Reads the Aside fields the server adds beyond the contract (subagents, launch options, tool
- * screenshots) leniently, so a server without them reads as Aside's defaults. Every assumption
- * about those shapes lives here.
+ * Turns the Aside routes' answers into what Matter's timeline, sidebar and launch form read:
+ * subagent rows that open their own chat, tool screenshots on their rows, launch options.
  */
-
-type Activity = AsideSession["activity"];
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const text = (value: unknown): string | null =>
-  typeof value === "string" && value.trim() !== "" ? value.trim() : null;
-
-const ACTIVITIES: ReadonlySet<string> = new Set(["running", "idle", "needs_input", "failed"]);
-
-function readActivity(record: Record<string, unknown>): Activity {
-  const activity = text(record.activity);
-  if (activity !== null && ACTIVITIES.has(activity)) return activity as Activity;
-  const status = text(record.status);
-  return status === "running"
-    ? "running"
-    : status === "errored" || status === "failed"
-      ? "failed"
-      : "idle";
-}
-
-function readModel(value: unknown): AsideSessionModel | null {
-  if (!isRecord(value)) return null;
-  const modelId = text(value.modelId);
-  if (modelId === null) return null;
-  return {
-    provider: text(value.provider) ?? "",
-    modelId,
-    thinkingLevel: text(value.thinkingLevel),
-  };
-}
-
-// ── Subagents ──────────────────────────────────────────────────────────────────────────────
-
-/** A subagent chat Aside started from a parent chat; it has its own transcript. */
-export interface AsideChildSummary {
-  readonly id: string;
-  readonly title: string;
-  readonly activity: Activity;
-  readonly model: AsideSessionModel | null;
-  readonly startedAt: string | null;
-  readonly finishedAt: string | null;
-}
 
 /** Aside's subagents take their instructions from the parent chat, not from the user. */
 export const ASIDE_CHILDREN_TAKE_MESSAGES = false;
 
-/** `parentId` on a session: null for a top-level chat. */
-export function asideParentId(session: unknown): string | null {
-  return isRecord(session) ? text(session.parentId) : null;
-}
-
-/** `children` on a transcript response. */
-export function asideTranscriptChildren(response: unknown): ReadonlyArray<AsideChildSummary> {
-  if (!isRecord(response) || !Array.isArray(response.children)) return [];
-  return response.children.flatMap((value): Array<AsideChildSummary> => {
-    if (!isRecord(value)) return [];
-    const id = text(value.id) ?? text(value.sessionId);
-    if (id === null) return [];
-    return [
-      {
-        id,
-        title: typeof value.title === "string" ? value.title : "",
-        activity: readActivity(value),
-        model: readModel(value.model),
-        startedAt: text(value.startedAt) ?? text(value.createdAt),
-        finishedAt: text(value.finishedAt) ?? text(value.completedAt),
-      },
-    ];
-  });
-}
-
 /** A subagent row's `childThreadId` (`aside:<sessionId>`) names the chat it opens. */
 export function asideSessionIdOfThread(threadId: string | null | undefined): string | null {
   if (!threadId?.startsWith(ASIDE_THREAD_ID_PREFIX)) return null;
-  return text(threadId.slice(ASIDE_THREAD_ID_PREFIX.length));
+  const id = threadId.slice(ASIDE_THREAD_ID_PREFIX.length).trim();
+  return id === "" ? null : id;
 }
 
 // ── Tool screenshots ───────────────────────────────────────────────────────────────────────
@@ -95,33 +29,73 @@ export function asideSessionIdOfThread(threadId: string | null | undefined): str
 const ASIDE_MEDIA_PREFIX = "/api/mattr/aside/";
 
 /**
- * A tool item's `viewedImagePath` that names a screenshot behind the server's Aside routes. Only
- * those paths are fetched (with the connection's credentials); anything else is not shown.
+ * A screenshot behind the server's Aside routes. Only those paths are fetched (with the
+ * connection's credentials); anything else is not shown.
  */
 export function isAsideMediaPath(path: string): boolean {
   return path.startsWith(ASIDE_MEDIA_PREFIX) && !path.includes("..") && !/[\s?#]/.test(path);
+}
+
+const IMAGE_EXTENSIONS: Readonly<Record<string, string>> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
+
+/**
+ * The timeline finds a tool row's image by its `viewedImagePath` ending in an image extension;
+ * Aside's media route has none, so the path carries one in a fragment the fetch drops.
+ */
+const viewedPathOf = (image: AsideTranscriptImage) =>
+  `${image.path}#image.${IMAGE_EXTENSIONS[image.mimeType] ?? "png"}`;
+
+/** The media route behind a tool row's `viewedImagePath`, or null when it names none. */
+export function asideMediaPathOfViewed(viewedPath: string): string | null {
+  const path = viewedPath.split("#")[0] ?? "";
+  return isAsideMediaPath(path) ? path : null;
+}
+
+/**
+ * Puts each tool row's first image on it as `viewedImagePath`, so the timeline draws its
+ * screenshots where it draws any tool's images; the rest of that row's images draw beside it.
+ */
+export function withAsideImages(
+  items: ReadonlyArray<OrchestrationV2TurnItem>,
+  images: ReadonlyArray<AsideTranscriptImage>,
+): ReadonlyArray<OrchestrationV2TurnItem> {
+  if (images.length === 0) return items;
+  const first = new Map<string, AsideTranscriptImage>();
+  for (const image of images) {
+    if (!first.has(image.itemId) && isAsideMediaPath(image.path)) first.set(image.itemId, image);
+  }
+  return items.map((item) => {
+    const image = first.get(item.id);
+    return image !== undefined && item.type === "dynamic_tool"
+      ? { ...item, viewedImagePath: viewedPathOf(image) }
+      : item;
+  });
 }
 
 // ── Launch options ─────────────────────────────────────────────────────────────────────────
 
 export interface AsideLaunchChoice {
   readonly id: string;
-  /** Null when the server gave no label: clients word known ids themselves. */
+  /** Null when the client words the id itself (models, speeds and permissions). */
   readonly label: string | null;
-  readonly detail: string | null;
+  /** False for a profile whose account isn't connected. */
+  readonly available: boolean;
 }
 
-/** What a new chat can start with: `GET /api/mattr/aside/options`, else Aside's defaults. */
+/** What a new chat can start with: the options route, else only Aside's defaults. */
 export interface AsideLaunchOptions {
   readonly models: ReadonlyArray<AsideLaunchChoice>;
   readonly efforts: ReadonlyArray<AsideEffort>;
   readonly speeds: ReadonlyArray<AsideLaunchChoice>;
-  /** Aside's permission modes, `guard` and `full`. */
   readonly permissions: ReadonlyArray<AsideLaunchChoice>;
-  /** Aside's accounts or browser profiles. */
   readonly profiles: ReadonlyArray<AsideLaunchChoice>;
   readonly incognito: boolean;
-  /** Aside's own pick for each, so the controls can show it as the default. */
+  /** Aside's own pick for each, which the controls show until the user changes it. */
   readonly defaults: {
     readonly model: string | null;
     readonly effort: AsideEffort | null;
@@ -141,57 +115,42 @@ export const ASIDE_DEFAULT_LAUNCH_OPTIONS: AsideLaunchOptions = {
   defaults: { model: null, effort: null, speed: null, permission: null, profile: null },
 };
 
-function readChoices(value: unknown): ReadonlyArray<AsideLaunchChoice> {
-  if (!Array.isArray(value)) return [];
-  const seen = new Set<string>();
-  return value.flatMap((entry): Array<AsideLaunchChoice> => {
-    const id = typeof entry === "string" ? text(entry) : isRecord(entry) ? text(entry.id) : null;
-    if (id === null || seen.has(id)) return [];
-    seen.add(id);
-    const record = isRecord(entry) ? entry : {};
-    return [
-      {
-        id,
-        label: text(record.label) ?? text(record.name),
-        detail: text(record.detail) ?? text(record.description),
-      },
-    ];
-  });
-}
+const choice = (id: string, label: string | null = null, available = true): AsideLaunchChoice => ({
+  id,
+  label,
+  available,
+});
 
-const isEffort = (value: unknown): value is AsideEffort =>
-  typeof value === "string" && (AsideEffort.literals as ReadonlyArray<string>).includes(value);
+const isEffort = (value: string | null | undefined): value is AsideEffort =>
+  value != null && (AsideEffort.literals as ReadonlyArray<string>).includes(value);
 
-function readDefault(
-  defaults: Record<string, unknown>,
-  key: string,
-  choices: ReadonlyArray<AsideLaunchChoice>,
-): string | null {
-  const id = text(defaults[key]);
-  return id !== null && choices.some((choice) => choice.id === id) ? id : null;
-}
-
-export function readAsideLaunchOptions(response: unknown): AsideLaunchOptions {
-  if (!isRecord(response)) return ASIDE_DEFAULT_LAUNCH_OPTIONS;
-  const efforts = Array.isArray(response.efforts) ? response.efforts.filter(isEffort) : [];
-  const models = readChoices(response.models);
-  const speeds = readChoices(response.speeds);
-  const permissions = readChoices(response.permissions);
-  const profiles = readChoices(response.profiles ?? response.accounts);
-  const defaults = isRecord(response.defaults) ? response.defaults : {};
+export function asideLaunchOptions(response: AsideOptionsResponse | null): AsideLaunchOptions {
+  if (response === null) return ASIDE_DEFAULT_LAUNCH_OPTIONS;
+  const defaultModel = response.defaultModel;
+  const modelIds = [
+    ...new Set([...(defaultModel === null ? [] : [defaultModel.id]), ...response.models]),
+  ];
+  const speed = defaultModel?.speed ?? null;
   return {
-    models,
-    efforts: efforts.length > 0 ? efforts : ASIDE_DEFAULT_LAUNCH_OPTIONS.efforts,
-    speeds,
-    permissions,
-    profiles,
-    incognito: response.incognito !== false,
+    models: modelIds.map((id) => choice(id)),
+    efforts: response.efforts.length > 0 ? response.efforts : AsideEffort.literals,
+    speeds: response.speeds.map((id) => choice(id)),
+    permissions: response.permissions.map((id) => choice(id)),
+    profiles: response.profiles.map((profile) =>
+      choice(profile.id, profile.label, profile.connected),
+    ),
+    incognito: true,
     defaults: {
-      model: readDefault(defaults, "model", models),
-      effort: isEffort(defaults.effort) ? defaults.effort : null,
-      speed: readDefault(defaults, "speed", speeds),
-      permission: readDefault(defaults, "permission", permissions),
-      profile: readDefault(defaults, "profile", profiles),
+      model: defaultModel?.id ?? null,
+      effort: isEffort(defaultModel?.thinkingLevel) ? defaultModel.thinkingLevel : null,
+      speed:
+        speed !== null && response.speeds.some((entry) => entry === speed)
+          ? speed
+          : response.speeds.includes("default")
+            ? "default"
+            : null,
+      permission: response.defaultPermission,
+      profile: null,
     },
   };
 }
@@ -215,23 +174,25 @@ export const ASIDE_DEFAULT_LAUNCH_CHOICES: AsideLaunchChoices = {
   incognito: false,
 };
 
-export type AsideLaunchBody = AsideLaunchRequest & {
-  readonly speed?: string;
-  readonly permission?: string;
-  readonly profile?: string;
-};
+const isSpeed = (value: string | null): value is AsideSpeed =>
+  value !== null && (AsideSpeed.literals as ReadonlyArray<string>).includes(value);
+const isPermission = (value: string | null): value is AsidePermission =>
+  value !== null && (AsidePermission.literals as ReadonlyArray<string>).includes(value);
 
-/** The launch request: only the choices that differ from Aside's defaults and the server offers. */
+/** The launch request: only the choices that differ from Aside's defaults and are offered. */
 export function asideLaunchBody(
   prompt: string,
   choices: AsideLaunchChoices,
   options: AsideLaunchOptions,
-): AsideLaunchBody {
+): AsideLaunchRequest {
   const offered = (
     id: string | null,
     list: ReadonlyArray<AsideLaunchChoice>,
     fallback: string | null,
-  ) => (id !== null && id !== fallback && list.some((choice) => choice.id === id) ? id : null);
+  ) =>
+    id !== null && id !== fallback && list.some((entry) => entry.id === id && entry.available)
+      ? id
+      : null;
   const model = offered(choices.model, options.models, options.defaults.model);
   const speed = offered(choices.speed, options.speeds, options.defaults.speed);
   const permission = offered(choices.permission, options.permissions, options.defaults.permission);
@@ -246,8 +207,8 @@ export function asideLaunchBody(
     prompt,
     ...(model === null ? {} : { model }),
     ...(effort === null ? {} : { effort }),
-    ...(speed === null ? {} : { speed }),
-    ...(permission === null ? {} : { permission }),
+    ...(isSpeed(speed) ? { speed } : {}),
+    ...(isPermission(permission) ? { permission } : {}),
     ...(profile === null ? {} : { profile }),
     ...(choices.incognito && options.incognito ? { incognito: true } : {}),
   };
