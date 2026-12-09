@@ -1,7 +1,7 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
   groupAsideSessions,
-  isAsideSessionUnread,
+  isAsideUnread,
   type AsideActivity,
 } from "@t3tools/client-runtime/matter/aside";
 import type {
@@ -26,6 +26,7 @@ import { MGroupedScreen } from "../ui/MScreen";
 import { MText } from "../ui/MText";
 import { MatterColors, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
 import { ASIDE_ACTIVITY_LABELS, asideErrorMessage, asideModelLabel } from "./asideCopy";
+import { useAsideSeen } from "./asideSeenStore";
 import {
   refreshAsideList,
   useAsideList,
@@ -198,10 +199,13 @@ function AsideRow(props: {
   const stacked = useAccessibilityTextSize();
   const onTextLayout = useMatterRowTextEdge();
   const { session } = props;
-  const unread = isAsideSessionUnread(session, props.activity);
+  const unread = isAsideUnread(
+    { ...session, activity: props.activity },
+    useAsideSeen()[session.id] ?? null,
+  );
   const title = session.title.trim() || gt`Untitled Aside Chat`;
   const words = useActivityWords(props.activity);
-  const lineTwo = words ?? asideModelLabel(session);
+  const lineTwo = words ?? asideModelLabel(session, messages);
   const when = relativeTime(session.updatedAt);
   const label = [
     title,

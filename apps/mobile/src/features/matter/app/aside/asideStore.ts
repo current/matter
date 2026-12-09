@@ -21,7 +21,12 @@ import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { isMatterBotsRequestError } from "../api/matterBots";
 import type { ChatPendingMessage } from "../chat/chatTranscriptRows";
-import { fetchAsideSessions, fetchAsideTranscript, postAsideSend } from "./asideApi";
+import {
+  fetchAsideSessions,
+  fetchAsideTranscript,
+  postAsideAction,
+  postAsideSend,
+} from "./asideApi";
 
 /**
  * Aside chats live on each machine's server, read over HTTP: the list of chats while a page shows
@@ -509,15 +514,12 @@ export async function sendAsideMessage(
 }
 
 /**
- * Answers the question a chat waits on. Aside's CLI can't answer the question itself, so the
- * answer goes in as the chat's next message, interrupting the wait. One function, so a real answer
+ * Hands the question a chat waits on to Aside: the CLI can't answer it and a message doesn't (it
+ * goes in as a steer), so the chat opens in Aside on its machine. One function, so a real answer
  * route can replace it.
  */
-export const answerAsideQuestion = (
-  environmentId: EnvironmentId,
-  sessionId: string,
-  answer: string,
-): Promise<void> => sendAsideMessage(environmentId, sessionId, answer, "steer");
+export const openAsideQuestion = (environmentId: EnvironmentId, sessionId: string): Promise<void> =>
+  postAsideAction(environmentId, { sessionId, action: "open" }).then(() => undefined);
 
 /** Drops an archived chat from the list at once; the next read agrees. */
 export function forgetAsideSession(environmentId: EnvironmentId, sessionId: string) {

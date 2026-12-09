@@ -2,7 +2,7 @@ import { asideSendMode, type AsideActivity } from "@t3tools/client-runtime/matte
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { StyleSheet, TextInput, useColorScheme, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, useColorScheme, View } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
@@ -16,7 +16,7 @@ import { errorHaptic, selectionHaptic } from "../ui/haptics";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, useLayoutMargin } from "../ui/tokens";
+import { MatterColors, useLayoutMargin, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
 import { postAsideAction } from "./asideApi";
 import { asideErrorMessage } from "./asideCopy";
 import { pollAsideSoon, sendAsideMessage } from "./asideStore";
@@ -37,10 +37,8 @@ export function AsideComposer(props: {
   readonly environmentId: EnvironmentId;
   readonly sessionId: string;
   readonly activity: AsideActivity;
-  /** A subagent takes its instructions from the chat that started it. */
+  /** The chat is gone from Aside: nothing can be sent to it. */
   readonly readOnly: boolean;
-  /** A question waits: a message answers it. */
-  readonly asking: boolean;
   readonly onSent: () => void;
 }) {
   const gt = useGT();
@@ -62,7 +60,7 @@ export function AsideComposer(props: {
           <View accessible style={[styles.readOnly, { minHeight: metrics.target + CARD_PAD * 2 }]}>
             <MSymbol name="lock" size={metrics.smallGlyph + 2} tintColor={quietInk} />
             <MText variant="subheadline" style={[styles.fill, { color: quietInk }]}>
-              {gt`This subagent takes its instructions from the chat that started it.`}
+              {gt`This chat is no longer in Aside.`}
             </MText>
           </View>
         </ComposerSurface>
@@ -121,9 +119,7 @@ export function AsideComposer(props: {
       ? { kind: "stop" as const, label: gt`Stop`, hint: "", onPress: () => void stop() }
       : { kind: "send" as const, label: gt`Send`, hint: "", onPress: () => undefined };
 
-  const placeholder = props.asking
-    ? gt({ context: "Aside composer placeholder while Aside asks a question" })`Answer, or reply`
-    : gt({ context: "Aside composer placeholder" })`Reply to Aside`;
+  const placeholder = gt({ context: "Aside composer placeholder" })`Reply to Aside`;
 
   return (
     <Animated.View style={[{ paddingHorizontal: margin }, bottom]}>
@@ -221,6 +217,53 @@ export function AsideComposer(props: {
   );
 }
 
+/**
+ * A subagent's foot in place of a composer: it takes its instructions from the chat that started
+ * it, so one compact row leads back there.
+ */
+export function AsideSubagentFooter(props: {
+  readonly parentTitle: string | null;
+  readonly onOpenParent: () => void;
+}) {
+  const gt = useGT();
+  const margin = useLayoutMargin();
+  const bottom = useCardBottomPadding();
+  const scale = useMatterGlyphScale();
+  const tint = useMatterTint();
+  const lead = gt`Continue in the parent chat`;
+  return (
+    <Animated.View style={[{ paddingHorizontal: margin }, bottom]}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={props.parentTitle === null ? lead : `${lead}, ${props.parentTitle}`}
+        onPress={() => {
+          selectionHaptic();
+          props.onOpenParent();
+        }}
+        style={({ pressed }) => [styles.subagentFoot, pressed ? { opacity: 0.6 } : null]}
+      >
+        <MSymbol name="arrow.turn.left.up" size={13 * Math.min(scale, 1.6)} tintColor={tint} />
+        <MText variant="subheadline" numberOfLines={2} style={styles.subagentText}>
+          {props.parentTitle === null ? (
+            <MText variant="subheadline" style={{ color: tint }}>
+              {lead}
+            </MText>
+          ) : (
+            <>
+              <MText variant="subheadline" color="secondaryLabel">
+                {gt`Continue in the parent chat:`}{" "}
+              </MText>
+              <MText variant="subheadline" weight="600" style={{ color: tint }}>
+                {props.parentTitle}
+              </MText>
+            </>
+          )}
+        </MText>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
 /** The card's gap to the bottom edge, growing to the keyboard gap as the keyboard rises. */
 function useCardBottomPadding() {
   const inset = useComposerBottomInset();
@@ -238,6 +281,15 @@ const styles = StyleSheet.create({
   editorRow: { paddingTop: CARD_PAD },
   field: { padding: 0, textAlignVertical: "top" },
   controlRow: { flexDirection: "row", alignItems: "center" },
+  subagentFoot: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
+  subagentText: { flexShrink: 1, textAlign: "center" },
   readOnly: {
     flexDirection: "row",
     alignItems: "center",

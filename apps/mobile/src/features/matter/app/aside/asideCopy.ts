@@ -1,6 +1,10 @@
-import type { AsideActivity } from "@t3tools/client-runtime/matter/aside";
+import {
+  formatAsideModelLabel,
+  isAsideEffort,
+  type AsideActivity,
+} from "@t3tools/client-runtime/matter/aside";
 import type { AsideEffort, AsideSession } from "@t3tools/contracts";
-import { msg, type Msg, type useGT } from "gt-react-native";
+import { msg, type Msg, type useGT, type useMessages } from "gt-react-native";
 
 import { isMatterBotsRequestError, isMatterBotsUnreachable } from "../api/matterBots";
 
@@ -33,15 +37,18 @@ export const ASIDE_PERMISSION_LABELS: Readonly<Record<string, string | Msg>> = {
   "full-access": msg({ context: "Aside permission mode" })`Full Access`,
 };
 
-/** Aside names models `provider/model`; people know them by the model part. */
-export const asideModelName = (id: string) => id.slice(id.indexOf("/") + 1);
-
-/** "opus-5 · high", or null before the chat says which model it runs. */
-export function asideModelLabel(session: AsideSession | null): string | null {
+/** "GPT-6.2 Sol · High", or null before the chat says which model it runs. */
+export function asideModelLabel(
+  session: AsideSession | null,
+  messages: ReturnType<typeof useMessages>,
+): string | null {
   const model = session?.model;
   if (!model) return null;
-  const name = model.modelId.split("/").at(-1) ?? model.modelId;
-  return model.thinkingLevel ? `${name} · ${model.thinkingLevel}` : name;
+  const level = model.thinkingLevel;
+  return formatAsideModelLabel(
+    model.modelId,
+    isAsideEffort(level) ? messages(ASIDE_EFFORT_LABELS[level]) : level,
+  );
 }
 
 /** What a request to Aside failed on, in words a person can act on. */
