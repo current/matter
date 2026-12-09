@@ -812,9 +812,13 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
   const m = useMessages();
   const transcript = useChatTranscript();
   const { group } = props;
+  const elapsedMs = group.endedAtMs - group.startedAtMs;
+  // Steps with no completion time (Aside's thoughts) span a millisecond; that is no duration.
   const label = group.live
     ? gt`Working`
-    : gt`Worked for ${{ duration: formatDuration(Math.max(0, group.endedAtMs - group.startedAtMs), m) }}`;
+    : elapsedMs < 1000
+      ? gt`Worked`
+      : gt`Worked for ${{ duration: formatDuration(elapsedMs, m) }}`;
   const steps = gt`${plural(
     { count: group.count },
     { one: part`${n} step`, other: part`${n} steps` },

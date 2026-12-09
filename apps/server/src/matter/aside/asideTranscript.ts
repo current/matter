@@ -37,6 +37,8 @@ export interface AsideChildState {
   /** Aside's own status (`idle`, `interrupted`, …). */
   readonly status: string;
   readonly finishedAt: DateTime.Utc | null;
+  /** Aside's provider for the child's model (`claude-code`, `openai-codex`), for its glyph. */
+  readonly modelProvider?: string | null;
 }
 
 export interface AsideTranscriptMapping {
@@ -170,6 +172,13 @@ interface ToolCall {
 const ASIDE_DRIVER = ProviderDriverKind.make(ASIDE_ADDON_ID);
 const ASIDE_INSTANCE = ProviderInstanceId.make(ASIDE_ADDON_ID);
 const SUBAGENT_RUN_ACTIONS = new Set(["spawn", "resume"]);
+// The drivers whose glyphs stand for Aside's model providers; any other keeps Aside's own.
+const DRIVER_OF_MODEL_PROVIDER: Readonly<Record<string, ProviderDriverKind>> = {
+  "claude-code": ProviderDriverKind.make("claudeAgent"),
+  anthropic: ProviderDriverKind.make("claudeAgent"),
+  "openai-codex": ProviderDriverKind.make("codex"),
+  openai: ProviderDriverKind.make("codex"),
+};
 
 /** Image blocks (`{ type: "image", ref }`) in a tool result's content and its display. */
 function imageRefs(message: unknown): ReadonlyArray<{ ref: string; mimeType: string }> {
@@ -428,7 +437,7 @@ export function mapAsideEvents(input: {
           type: "subagent",
           subagentId: NodeId.make(`${threadId}:subagent:${tool.id}`),
           origin: "provider_native",
-          driver: ASIDE_DRIVER,
+          driver: DRIVER_OF_MODEL_PROVIDER[child?.modelProvider ?? ""] ?? ASIDE_DRIVER,
           providerInstanceId: ASIDE_INSTANCE,
           childThreadId:
             taskId === undefined ? null : ThreadId.make(`${ASIDE_THREAD_ID_PREFIX}${taskId}`),

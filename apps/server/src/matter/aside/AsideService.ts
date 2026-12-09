@@ -458,6 +458,7 @@ const make = Effect.gen(function* () {
         activity,
         status: child.status,
         finishedAt: running ? null : DateTime.makeUnsafe(child.updatedAt * 1000),
+        modelProvider: session.model?.provider ?? null,
       });
     }
     const events = yield* fromStore(() => store.events(input.sessionId));
