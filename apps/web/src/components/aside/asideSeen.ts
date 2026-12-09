@@ -1,3 +1,9 @@
+import {
+  ASIDE_SEEN_STORAGE_KEY,
+  parseAsideSeen,
+  withAsideSeen,
+  type AsideSeen,
+} from "@t3tools/client-runtime/matter/aside";
 import type { AsideSession } from "@t3tools/contracts";
 import { useEffect, useSyncExternalStore } from "react";
 
@@ -6,29 +12,18 @@ import { useEffect, useSyncExternalStore } from "react";
  * chat read in Aside, so its own sidebar reads this beside Aside's `readAt`.
  */
 
-const STORAGE_KEY = "mattr:aside:seen:v1";
-const LIMIT = 300;
+let seen: AsideSeen | null = null;
+const listeners = new Set<() => void>();
 
-type Seen = Readonly<Record<string, string>>;
-
-function read(): Seen {
+function read(): AsideSeen {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
-    if (typeof parsed !== "object" || parsed === null) return {};
-    return Object.fromEntries(
-      Object.entries(parsed).filter((entry): entry is [string, string] => {
-        return typeof entry[1] === "string";
-      }),
-    );
+    return parseAsideSeen(JSON.parse(localStorage.getItem(ASIDE_SEEN_STORAGE_KEY) ?? "{}"));
   } catch {
     return {};
   }
 }
 
-let seen: Seen | null = null;
-const listeners = new Set<() => void>();
-
-const getSeen = (): Seen => (seen ??= read());
+const getSeen = (): AsideSeen => (seen ??= read());
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -37,22 +32,18 @@ function subscribe(listener: () => void) {
 
 function markAsideSeen(sessionId: string, updatedAt: string): void {
   const current = getSeen();
-  const known = current[sessionId];
-  if (known !== undefined && known >= updatedAt) return;
-  // Newest first, so the oldest fall off past the limit.
-  const entries = Object.entries({ ...current, [sessionId]: updatedAt })
-    .sort((left, right) => right[1].localeCompare(left[1]))
-    .slice(0, LIMIT);
-  seen = Object.fromEntries(entries);
+  const next = withAsideSeen(current, sessionId, updatedAt);
+  if (next === current) return;
+  seen = next;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(seen));
+    localStorage.setItem(ASIDE_SEEN_STORAGE_KEY, JSON.stringify(next));
   } catch {
     // Storage full or off: the mark lasts for this page.
   }
   for (const listener of listeners) listener();
 }
 
-export function useAsideSeen(): Seen {
+export function useAsideSeen(): AsideSeen {
   return useSyncExternalStore(subscribe, getSeen, getSeen);
 }
 

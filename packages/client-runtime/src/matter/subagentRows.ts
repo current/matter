@@ -34,12 +34,16 @@ function words(text: string): ReadonlyArray<string> {
     .filter((word) => word !== "" && !FILLER.has(word) && !TIME_UNIT.test(word));
 }
 
+// An absolute or home path of two segments or more, not part of a URL or a word ("and/or").
+const ABSOLUTE_PATH = /(?<![\w:/.~])~?\/(?:[^\s/`'"()<>[\]]+\/)+([^\s/`'"()<>[\]]+)/g;
+
 const TABLE_ROW = /^\s*\|.*\|\s*$/;
 const TABLE_RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 
 /**
  * A subagent's progress or result as one plain line: upstream's card detail also drops tables,
- * headings, quotes and emphasis markers, which a one-line row would otherwise show raw.
+ * headings, quotes and emphasis markers, which a one-line row would otherwise show raw, and
+ * absolute paths shrink to their file name (the child's transcript keeps them whole).
  */
 export function matterSubagentDetail(
   detail: string | null | undefined,
@@ -53,7 +57,8 @@ export function matterSubagentDetail(
     .join("\n")
     .replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, "$2")
     .replace(/(^|[\s(])([*_])(?=\S)([^*_\n]*?\S)\2(?=[\s).,;:!?]|$)/gm, "$1$3")
-    .replace(/~~(?=\S)([\s\S]*?\S)~~/g, "$1");
+    .replace(/~~(?=\S)([\s\S]*?\S)~~/g, "$1")
+    .replace(ABSOLUTE_PATH, "$1");
   // Live progress arrives as "Running <step>"; the row's mark already says it runs.
   const line = subagentCardDetail(plain.replace(/^\s*Running\s+(?=\S)/, ""));
   if (line === null || title === undefined) return line;

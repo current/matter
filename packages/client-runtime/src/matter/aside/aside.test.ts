@@ -23,10 +23,13 @@ import {
   asideTranscriptPollDelay,
   asideFileNameOfPath,
   isAsideFilePath,
+  formatAsideModelLabel,
+  formatAsideModelName,
   isAsideUnread,
+  parseAsideSeen,
+  withAsideSeen,
   groupAsideSessions,
   isAsideMediaPath,
-  isAsideSessionUnread,
   mergeAsideRows,
   withAsideImages,
 } from "./index.ts";
@@ -347,12 +350,22 @@ describe("mergeAsideRows", () => {
   });
 });
 
-describe("isAsideSessionUnread", () => {
-  it("reads a chat changed since it was read, or waiting on the user, as unread", () => {
-    const read = { updatedAt: "2026-12-09T09:00:00Z", readAt: "2026-12-09T09:00:00Z" };
-    expect(isAsideSessionUnread(read, "idle")).toBe(false);
-    expect(isAsideSessionUnread(read, "needs_input")).toBe(true);
-    expect(isAsideSessionUnread({ ...read, updatedAt: "2026-12-09T09:05:00Z" }, "idle")).toBe(true);
-    expect(isAsideSessionUnread({ ...read, readAt: null }, "idle")).toBe(false);
+describe("formatAsideModelName", () => {
+  it("words Aside's model ids as people say them", () => {
+    expect(formatAsideModelName("openai/gpt-6.2-sol")).toBe("GPT-6.2 Sol");
+    expect(formatAsideModelName("anthropic/claude-opus-5-5")).toBe("Claude Opus 5.5");
+    expect(formatAsideModelName("gpt-6-luna")).toBe("GPT-6 Luna");
+    expect(formatAsideModelName("gpt-4o")).toBe("GPT-4o");
+    expect(formatAsideModelName("o4-mini")).toBe("o4 Mini");
+    expect(formatAsideModelLabel("gpt-6.2-sol", "High")).toBe("GPT-6.2 Sol · High");
+  });
+});
+
+describe("withAsideSeen", () => {
+  it("keeps the newest showing and returns the same record when nothing is newer", () => {
+    const seen = withAsideSeen({}, "a", "2026-12-09T09:00:00Z");
+    expect(withAsideSeen(seen, "a", "2026-12-09T08:00:00Z")).toBe(seen);
+    expect(withAsideSeen(seen, "a", "2026-12-09T10:00:00Z")).toEqual({ a: "2026-12-09T10:00:00Z" });
+    expect(parseAsideSeen({ a: "x", b: 1 })).toEqual({ a: "x" });
   });
 });
