@@ -23,6 +23,8 @@ import {
   asideTranscriptPollDelay,
   groupAsideSessions,
   isAsideMediaPath,
+  isAsideSessionUnread,
+  mergeAsideRows,
   withAsideImages,
 } from "./index.ts";
 
@@ -266,5 +268,57 @@ describe("adapter", () => {
       permission: "guard",
       incognito: true,
     });
+  });
+});
+
+describe("mergeAsideRows", () => {
+  const time = DateTime.makeUnsafe("2026-12-09T09:00:00.000Z");
+  const reply = (id: string, text: string): OrchestrationV2TurnItem => ({
+    threadId: ThreadId.make("aside:s_1"),
+    runId: null,
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal: 0,
+    status: "completed",
+    title: null,
+    startedAt: time,
+    completedAt: time,
+    updatedAt: time,
+    id: TurnItemId.make(id),
+    type: "assistant_message",
+    messageId: MessageId.make(id),
+    text,
+    streaming: false,
+  });
+
+  it("keeps the rows of items that read the same, and the list when nothing moved", () => {
+    const first = mergeAsideRows(null, { unchanged: false, turnItems: [reply("a", "Hi")] });
+    expect(mergeAsideRows(first, { unchanged: true, turnItems: [] })).toBe(first);
+    expect(mergeAsideRows(first, { unchanged: false, turnItems: [reply("a", "Hi")] })).toBe(first);
+    const grown = mergeAsideRows(first, {
+      unchanged: false,
+      turnItems: [reply("a", "Hi"), reply("b", "There")],
+    });
+    expect(grown[0]).toBe(first[0]);
+    expect(grown[1]?.position).toBe(1);
+    const edited = mergeAsideRows(grown, {
+      unchanged: false,
+      turnItems: [reply("a", "Hello"), reply("b", "There")],
+    });
+    expect(edited[0]).not.toBe(grown[0]);
+    expect(edited[1]).toBe(grown[1]);
+  });
+});
+
+describe("isAsideSessionUnread", () => {
+  it("reads a chat changed since it was read, or waiting on the user, as unread", () => {
+    const read = { updatedAt: "2026-12-09T09:00:00Z", readAt: "2026-12-09T09:00:00Z" };
+    expect(isAsideSessionUnread(read, "idle")).toBe(false);
+    expect(isAsideSessionUnread(read, "needs_input")).toBe(true);
+    expect(isAsideSessionUnread({ ...read, updatedAt: "2026-12-09T09:05:00Z" }, "idle")).toBe(true);
+    expect(isAsideSessionUnread({ ...read, readAt: null }, "idle")).toBe(false);
   });
 });

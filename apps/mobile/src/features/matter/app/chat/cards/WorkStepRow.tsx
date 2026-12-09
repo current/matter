@@ -14,6 +14,7 @@ import { useServerConfigs } from "../../../../../state/entities";
 import { orchestrationEnvironment } from "../../../../../state/orchestration";
 import { useTurnItemDetail } from "../../../../../state/queries";
 import { useEnvironmentQuery } from "../../../../../state/query";
+import { AsideToolShots, useAsideToolShots } from "../../aside/AsideToolShots";
 import { useChatGround } from "../chatColors";
 import { ChatFoldBody } from "../ChatMotionHeight";
 import { chatWorkLabel } from "../chatWorkLabel";
@@ -52,7 +53,8 @@ export function WorkStepRow(props: MatterChatCardProps) {
   const live = isLive(item);
   const failed = item.status === "failed";
   const label = chatWorkLabel(item, transcript.workspaceRoot, m);
-  const opens = turnItemHasDetail(item);
+  const shots = useAsideToolShots(item.id);
+  const opens = turnItemHasDetail(item) || shots.length > 0;
   const { glyph, lane, gap } = useWorkLane();
   const counts = item.type === "file_change" ? changeCounts(item) : null;
   const exit =
@@ -183,9 +185,11 @@ function CommandDetail(props: {
 }) {
   const gt = useGT();
   const transcript = useChatTranscript();
+  const configs = useServerConfigs();
+  // A chat outside the thread store (Aside) has no command output stream on its machine.
   const streams =
-    useServerConfigs().get(transcript.environmentId)?.environment.capabilities
-      .commandOutputStreaming === true;
+    transcript.externalEntries === null &&
+    configs.get(transcript.environmentId)?.environment.capabilities.commandOutputStreaming === true;
   const command = toolCallLines({ command: props.item.input }).command;
   const exit = props.item.exitCode;
   return (
@@ -389,6 +393,7 @@ function ToolDetail(props: {
       ) : null}
       {call.args || call.argsText ? <View style={styles.wellRule} /> : null}
       <FetchedOutput entry={props.entry} />
+      <AsideToolShots itemId={props.item.id} />
     </Well>
   );
 }

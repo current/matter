@@ -8,6 +8,7 @@ import {
   sendToTopLiftTop,
 } from "@t3tools/client-runtime/matter/send-to-top";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
+import { EMPTY_THREAD_HISTORY_META } from "@t3tools/client-runtime/state/thread-history-merge";
 import { threadErrorText } from "@t3tools/client-runtime/state/threads";
 import { PROVIDER_DISPLAY_NAMES, type ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
@@ -23,6 +24,7 @@ import {
   useSyncExternalStore,
   type ComponentPropsWithRef,
   type ComponentRef,
+  type ReactNode,
   type RefObject,
 } from "react";
 import {
@@ -122,6 +124,7 @@ import {
   reuseChatRows,
   type ChatPendingMessage,
   type ChatRow,
+  type ChatTurnEntry,
 } from "./chatTranscriptRows";
 import {
   PageContentWidthContext,
@@ -158,6 +161,26 @@ const PIN_WAIT_MS = 400;
 const PIXEL_RATIO = PixelRatio.get();
 
 const NO_SEQUENCE_ATOM = Atom.make(0);
+const NO_STATUS_ATOM = Atom.make("live" as const);
+const NO_HISTORY_ATOM = Atom.make(EMPTY_THREAD_HISTORY_META);
+
+/**
+ * A chat whose rows come from outside the thread store (an Aside chat, read over HTTP), drawn by
+ * the same transcript and cards. Its footer stands in for the thread's cards and status row.
+ */
+export interface ChatTranscriptSource {
+  readonly entries: Atom.Atom<ReadonlyArray<ChatTurnEntry>>;
+  readonly pending: ReadonlyArray<ChatPendingMessage>;
+  /** The first read hasn't answered. */
+  readonly loading: boolean;
+  /** The chat no longer exists. */
+  readonly gone: boolean;
+  readonly working: boolean;
+  /** Cards after the rows, shut as the turn ends like the thread's footer cards. */
+  readonly cards: ReactNode;
+  /** The live status line under them. */
+  readonly status: ReactNode;
+}
 
 function pendingMessage(
   message: QueuedThreadMessage,
@@ -272,9 +295,12 @@ export function ChatTranscript({
   end,
   sendPin,
   sendToTop,
+  source = null,
   ...props
 }: {
   readonly thread: ScopedThreadRef;
+  /** Rows from outside the thread store; the thread's own when absent. */
+  readonly source?: ChatTranscriptSource | null;
   readonly workspaceRoot: string | null;
   readonly canReply: boolean;
   readonly listRef: RefObject<KeyboardChatScrollViewRef | null>;
@@ -336,11 +362,21 @@ export function ChatTranscript({
     return () => setTails((current) => current.filter((tail) => tail.id !== id));
   });
 
-  const entries = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(thread));
-  const status = useAtomValue(environmentThreadDetails.statusAtom(thread));
-  const history = useAtomValue(environmentThreadDetails.historyAtom(thread));
+  // A chat from outside the thread store reads none of the thread's atoms: each would open a
+  // subscription for a thread the server doesn't have.
+  const entries = useAtomValue(
+    source?.entries ?? environmentThreadDetails.timelineVisibleTurnItemsAtom(thread),
+  );
+  const threadStatus = useAtomValue(
+    source === null ? environmentThreadDetails.statusAtom(thread) : NO_STATUS_ATOM,
+  );
+  const status =
+    source === null ? threadStatus : source.gone ? "deleted" : source.loading ? "empty" : "live";
+  const history = useAtomValue(
+    source === null ? environmentThreadDetails.historyAtom(thread) : NO_HISTORY_ATOM,
+  );
   const shell = useQuietThreadShell(thread);
-  const working = threadRuntimeIsActive(shell?.runtime ?? null);
+  const working = source?.working ?? threadRuntimeIsActive(shell?.runtime ?? null);
   const outbox = useThreadOutboxMessages()[threadKey] ?? NO_OUTBOX;
   // A sent message leaves the outbox before the server's copy arrives; it stays on screen
   // meanwhile (as the classic feed keeps it), so its row never unmounts and re-enters.
@@ -358,7 +394,7 @@ export function ChatTranscript({
     sequence,
     projectedMessages: undefined,
   });
-  const pending: ReadonlyArray<ChatPendingMessage> = [
+  const pending: ReadonlyArray<ChatPendingMessage> = source?.pending ?? [
     ...acknowledged.map((message) => pendingMessage(message, true, working)),
     ...outbox.map((message) => pendingMessage(message, false, working)),
   ];
@@ -509,6 +545,7 @@ export function ChatTranscript({
       });
     },
     onSelectText: setSelecting,
+    externalEntries: source?.entries ?? null,
   };
 
   const loadEarlier = useAtomCommand(threadEnvironment.loadEarlierHistory, {
@@ -1073,14 +1110,18 @@ export function ChatTranscript({
                       </ChatShell>
                     ))}
                     <ChatShell leavesRoom={working}>
-                      <MatterChatFooterCards
-                        environmentId={thread.environmentId}
-                        threadId={thread.threadId}
-                      />
+                      {source === null ? (
+                        <MatterChatFooterCards
+                          environmentId={thread.environmentId}
+                          threadId={thread.threadId}
+                        />
+                      ) : (
+                        source.cards
+                      )}
                     </ChatShell>
                     <View collapsable={false} style={{ paddingHorizontal: margin }}>
                       <View style={column}>
-                        <AiStatusRow thread={thread} />
+                        {source === null ? <AiStatusRow thread={thread} /> : source.status}
                       </View>
                     </View>
                     <ChatRoom end={end} />

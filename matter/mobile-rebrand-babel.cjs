@@ -12,7 +12,9 @@ const MESSAGE_TAGS = new Set(["msg", "gt", "part"]);
 const BRANCH_HELPERS = new Set(["plural", "select", "ordinal"]);
 const PROJECT_CONTEXT = /project/i;
 // A bot room's Archive stops its work and keeps it restorable, as on the web: not a thread's Hide.
-const BOT_ROOM_SOURCE = /\/features\/matter\/app\/bots\/(BotsScreen\.tsx$|routes\.tsx$|rooms\/)/;
+// Aside's Archive is Aside's own archive on the machine, so its copy keeps the word too.
+const BOT_ROOM_SOURCE =
+  /\/features\/matter\/app\/(bots\/(BotsScreen\.tsx$|routes\.tsx$|rooms\/)|aside\/)/;
 
 const isProjectContext = (options) =>
   options?.type === "ObjectExpression" &&

@@ -344,6 +344,7 @@ export function MatterDrawer() {
       : []),
     section("TasksTab", gt`Tasks`, "list.bullet.clipboard"),
     ...(chrome.sections.includes("BotsTab") ? [section("BotsTab", gt`Bots`, "person.2")] : []),
+    ...(chrome.sections.includes("AsideTab") ? [section("AsideTab", gt`Aside`, "globe")] : []),
     section("PullRequestsTab", gt`Pull Requests`, PullRequestGlyph.pullRequest),
     ...(chrome.sections.includes("CanvasTab")
       ? [section("CanvasTab", gt`Canvas`, "square.on.square.dashed")]

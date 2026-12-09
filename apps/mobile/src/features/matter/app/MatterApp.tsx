@@ -16,6 +16,7 @@ import { setAgentNotificationPathname } from "../../agent-awareness/notification
 import { settleLaunchSplashHomeRows } from "../../home/home-launch-splash";
 import { SettingsAuthRouteScreen } from "../../settings/SettingsAuthRouteScreen";
 import { useChatGround } from "./chat/chatColors";
+import { asideSheets } from "./aside/routes";
 import { botSheets } from "./bots/routes";
 import { CHAT_ROUTES, ChatScreen } from "./chat/ChatScreen";
 import { OnboardingPairScreen, PairMachineScreen } from "./machines/PairMachineScreen";
@@ -137,6 +138,7 @@ export function MatterApp() {
               options={sheetOptions(gt`Add Machine`)}
             />
             {botSheets(Root, gt)}
+            {asideSheets(Root, gt)}
             {phoneSheets(Root, gt)}
           </>
         ) : (
