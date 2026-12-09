@@ -12,6 +12,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -30,6 +31,12 @@ vi.mock(import("../../addons/matterApi"), async (original) => ({
 vi.mock(import("@tanstack/react-router"), async (original) => ({
   ...(await original()),
   useNavigate: () => navigate,
+  // No router here: a link to another Aside chat is a plain anchor to its path.
+  Link: (({ params, to: _to, children, ...rest }: Record<string, unknown>) => (
+    <a {...rest} href={`/aside/${(params as { sessionId: string }).sessionId}`}>
+      {children as ReactNode}
+    </a>
+  )) as never,
 }));
 // Tests keep upstream's subagent rows elsewhere; Aside is drawn by Matter's.
 vi.mock(import("../chat/MatterSubagentRows.matter"), async (original) => ({
@@ -109,9 +116,14 @@ const items: ReadonlyArray<OrchestrationV2TurnItem> = [
   },
 ];
 
-const session = (activity: AsideSession["activity"]): AsideSession => ({
+const PARENT_ID = "AsideTrip0000001";
+
+const session = (
+  activity: AsideSession["activity"],
+  parentId: string | null = null,
+): AsideSession => ({
   id: SESSION_ID,
-  parentId: null,
+  parentId,
   title: "Compare stores",
   status: activity === "idle" ? "idle" : "running",
   activity,
@@ -138,19 +150,22 @@ async function pngBlob() {
 async function useAsideServer(input: {
   readonly activity: AsideSession["activity"];
   readonly pendingQuestion?: AsidePendingQuestion | null;
+  readonly parentId?: string;
 }) {
+  const parentId = input.parentId ?? null;
   const png = await pngBlob();
   const actions: Array<unknown> = [];
   const fetchMock = vi.fn<typeof fetch>(async (request, init) => {
     const url = new URL(String(request));
     const authorizedHeaders = init?.headers;
     if (url.pathname === "/api/mattr/aside/sessions") {
-      return json({ sessions: [session(input.activity)] });
+      const parent = { ...session("idle"), id: PARENT_ID, title: "Plan the trip" };
+      return json({ sessions: [session(input.activity, parentId), parent] });
     }
     if (url.pathname === `/api/mattr/aside/sessions/${SESSION_ID}/transcript`) {
       return json(
         encodeTranscript({
-          session: session(input.activity),
+          session: session(input.activity, parentId),
           rev: 7,
           unchanged: url.searchParams.get("sinceRev") === "7",
           turnItems: url.searchParams.get("sinceRev") === "7" ? [] : items,
@@ -253,13 +268,22 @@ describe("AsideChatView", () => {
     await expect.element(page.getByText("Which store should I order from?")).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Store A", exact: true })).toBeDisabled();
     await expect.element(page.getByText("Waiting for your answer in Aside")).toBeVisible();
-    await expect
-      .element(page.getByRole("textbox", { name: /Steer Aside \(this doesn't answer/ }))
-      .toBeVisible();
+    await expect.element(page.getByRole("textbox", { name: "Reply to Aside" })).toBeVisible();
 
     await userEvent.click(page.getByRole("button", { name: "Answer in Aside" }));
     await vi.waitFor(() =>
       expect(server.actions).toEqual([{ sessionId: SESSION_ID, action: "open" }]),
     );
+  });
+
+  it("points a subagent back to its parent chat instead of a composer", async () => {
+    using _server = await useAsideServer({ activity: "running", parentId: PARENT_ID });
+    await using screen = await renderView();
+
+    await expect.element(page.getByText("Continue in the parent chat:")).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Plan the trip" }))
+      .toHaveAttribute("href", `/aside/${PARENT_ID}`);
+    expect(screen.container.querySelector("[data-aside-composer]")).toBeNull();
   });
 });

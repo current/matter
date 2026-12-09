@@ -2,6 +2,8 @@ import {
   ASIDE_CHILDREN_TAKE_MESSAGES,
   ASIDE_STATUS_KIND,
   asideSendMode,
+  formatAsideModelLabel,
+  isAsideEffort,
 } from "@t3tools/client-runtime/matter/aside";
 import { EnvironmentId, ThreadId, type AsideSession } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -43,6 +45,7 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { AsideComposer } from "./AsideComposer";
+import { ASIDE_EFFORT_LABELS } from "./AsideLaunchControls";
 import { ASIDE_ACTIVITY_LABELS, asidePendingUserInput, asideThreadKey } from "./asideChat.logic";
 import {
   asideErrorText,
@@ -71,13 +74,6 @@ async function settle<A>(
   } catch (cause) {
     return { ok: false, error: asideErrorText(cause) };
   }
-}
-
-function asideModelLabel(session: AsideSession | null): string | null {
-  const model = session?.model;
-  if (!model) return null;
-  const name = model.modelId.split("/").at(-1) ?? model.modelId;
-  return model.thinkingLevel ? `${name} · ${model.thinkingLevel}` : name;
 }
 
 /** An Aside chat in Matter's page card: its transcript, live, and a composer to reply. */
@@ -173,7 +169,14 @@ function AsideLoading() {
 
 function AsideSessionPills({ session }: { session: AsideSession }) {
   const m = useMessages();
-  const model = asideModelLabel(session);
+  const level = session.model?.thinkingLevel ?? null;
+  const model =
+    session.model === null
+      ? null
+      : formatAsideModelLabel(
+          session.model.modelId,
+          isAsideEffort(level) ? m(ASIDE_EFFORT_LABELS[level]) : level,
+        );
   return (
     <span className="flex shrink-0 items-center gap-1.5">
       {model ? (
@@ -417,7 +420,7 @@ function AsideChatBody({
         prompt={pendingInput}
         cwd={undefined}
         threadRef={scopeThreadRef(NO_ENVIRONMENT_ID, ThreadId.make(asideThreadKey(sessionId)))}
-        disabled={readOnly}
+        disabled={false}
         isResponding={false}
         answers={NO_ANSWERS}
         questionIndex={questionIndex}
@@ -453,39 +456,75 @@ function AsideChatBody({
           workStartedAt={workStartedAt}
           awaitingUser={activity === "needs_input"}
         >
-          {({ scrollToEnd }) => (
-            <AsideComposer
-              notices={notices}
-              drawer={questions}
-              draft={draft}
-              onDraftChange={setDraft}
-              textareaRef={textareaRef}
-              placeholder={
-                pendingInput !== null
-                  ? gt`Steer Aside (this doesn't answer its question)`
-                  : gt`Reply to Aside`
-              }
-              disabledReason={
-                readOnly
-                  ? gt`This subagent takes its instructions from the chat that started it.`
-                  : null
-              }
-              running={running}
-              stopping={stopping}
-              sending={false}
-              onSend={(text, interrupt) => {
-                scrollToEnd();
-                void send(text, asideSendMode(activity, interrupt)).then((sent) => {
-                  if (!sent) setDraft((current) => (current.trim() === "" ? text : current));
-                });
-              }}
-              onStop={() => void stop()}
-            />
-          )}
+          {({ scrollToEnd }) =>
+            readOnly && parentId !== null ? (
+              <AsideSubagentFooter parentId={parentId} />
+            ) : (
+              <AsideComposer
+                notices={notices}
+                drawer={questions}
+                draft={draft}
+                onDraftChange={setDraft}
+                textareaRef={textareaRef}
+                placeholder={gt`Reply to Aside`}
+                disabledReason={null}
+                running={running}
+                stopping={stopping}
+                sending={false}
+                onSend={(text, interrupt) => {
+                  scrollToEnd();
+                  void send(text, asideSendMode(activity, interrupt)).then((sent) => {
+                    if (!sent) setDraft((current) => (current.trim() === "" ? text : current));
+                  });
+                }}
+                onStop={() => void stop()}
+              />
+            )
+          }
         </AsideTimeline>
       ) : (
         <AsideLoading />
       )}
+    </div>
+  );
+}
+
+/**
+ * A subagent takes its instructions from the chat that started it, so in place of a composer its
+ * page points back there.
+ */
+function AsideSubagentFooter({ parentId }: { parentId: string }) {
+  const gt = useGT();
+  const parent = useAsideSessionsState().sessions?.find((entry) => entry.id === parentId);
+  const title = parent?.title.trim() || null;
+  return (
+    <div className="chat-composer-lane flex shrink-0 flex-col pt-1.5 pb-4 sm:pt-2 sm:pb-5">
+      <p
+        data-aside-subagent-footer=""
+        className="mx-auto flex w-full max-w-(--chat-content-max-width) min-w-0 items-center justify-center gap-1.5 px-4 py-2 text-muted-foreground text-sm"
+      >
+        <CornerLeftUpIcon aria-hidden="true" className="size-3.5 shrink-0" />
+        {title === null ? (
+          <Link
+            to="/aside/$sessionId"
+            params={{ sessionId: parentId }}
+            className="truncate font-medium text-foreground underline-offset-4 hover:underline"
+          >
+            {gt`Continue in the parent chat`}
+          </Link>
+        ) : (
+          <>
+            <span className="shrink-0">{gt`Continue in the parent chat:`}</span>
+            <Link
+              to="/aside/$sessionId"
+              params={{ sessionId: parentId }}
+              className="min-w-0 truncate font-medium text-foreground underline-offset-4 hover:underline"
+            >
+              {title}
+            </Link>
+          </>
+        )}
+      </p>
     </div>
   );
 }

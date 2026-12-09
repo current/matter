@@ -50,9 +50,11 @@ import {
   forgetAsideSession,
   pollAsideSoon,
   retainAsideTranscript,
+  useAsideSession,
   useAsideTranscript,
 } from "./asideStore";
-import { AsideComposer } from "./AsideComposer";
+import { AsideComposer, AsideSubagentFooter } from "./AsideComposer";
+import { useMarkAsideSeen } from "./asideSeenStore";
 import { AsideQuestionCard } from "./AsideQuestionCard";
 import { AsideToolShotsContext } from "./AsideToolShots";
 
@@ -76,7 +78,15 @@ export function AsideChat(props: {
   const state = useAsideTranscript(environmentId, sessionId);
   const session = state.session;
   const activity = session?.activity ?? "idle";
-  const isChild = (session?.parentId ?? null) !== null;
+  const parentId = session?.parentId ?? null;
+  const isChild = parentId !== null;
+  const parent: ChatParams | null =
+    parentId === null
+      ? null
+      : { environmentId: props.chat.environmentId, threadId: `aside:${parentId}` };
+  const parentSession = useAsideSession(environmentId, parentId);
+  const openParent = useOpenParentChat();
+  useMarkAsideSeen(session);
   useAsideChatHeader(props.chat, props.placement, sessionId, session);
 
   const { reduced } = useMatterMotion();
@@ -169,14 +179,20 @@ export function AsideChat(props: {
             jumpVisible={farFromEnd}
             onJumpToLatest={() => scrollToEnd(true)}
           >
-            <AsideComposer
-              environmentId={environmentId}
-              sessionId={sessionId}
-              activity={activity}
-              readOnly={isChild || state.missing}
-              asking={state.pendingQuestion !== null}
-              onSent={() => scrollToEnd(!reduced)}
-            />
+            {parent !== null ? (
+              <AsideSubagentFooter
+                parentTitle={parentSession?.title.trim() || null}
+                onOpenParent={() => openParent(parent)}
+              />
+            ) : (
+              <AsideComposer
+                environmentId={environmentId}
+                sessionId={sessionId}
+                activity={activity}
+                readOnly={state.missing}
+                onSent={() => scrollToEnd(!reduced)}
+              />
+            )}
           </AsideComposerDock>
           <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
         </View>
@@ -227,6 +243,16 @@ function AsideComposerDock(props: {
   );
 }
 
+/** Opens the chat a subagent works for where chats open, as the bar's Back does. */
+function useOpenParentChat() {
+  const root = useMatterRootNavigation();
+  const chrome = use(ShellChromeContext);
+  return (parent: ChatParams) => {
+    if (chrome?.openChat) chrome.openChat(parent);
+    else root.dispatch(openChatAction(parent, true));
+  };
+}
+
 /**
  * The bar: the chat's title over its model and state, and More with Stop and Archive. A subagent
  * in Home's place leads with Back to the chat that started it.
@@ -240,7 +266,6 @@ function useAsideChatHeader(
   const gt = useGT();
   const messages = useMessages();
   const navigation = useMatterNavigation();
-  const root = useMatterRootNavigation();
   const chrome = use(ShellChromeContext);
   const tabletop = useTabletopDeck() > 0;
   const ground = useChatGround().hex;
@@ -250,7 +275,7 @@ function useAsideChatHeader(
   const activity = session?.activity ?? null;
   const title = session?.title.trim() || gt`Untitled Aside Chat`;
   const subtitle = [
-    asideModelLabel(session),
+    asideModelLabel(session, messages),
     activity === null ? null : messages(ASIDE_ACTIVITY_LABELS[activity]),
   ]
     .filter((part): part is string => part !== null && part.length > 0)
@@ -311,15 +336,10 @@ function useAsideChatHeader(
         ]
       : []),
   ];
+  const openParent = useOpenParentChat();
   const back =
     placement === "page" && parent !== null
-      ? {
-          label: gt`Back to the chat that started it`,
-          open: () => {
-            if (chrome?.openChat) chrome.openChat(parent);
-            else root.dispatch(openChatAction(parent, true));
-          },
-        }
+      ? { label: gt`Back to the chat that started it`, open: () => openParent(parent) }
       : null;
   const items =
     more.length === 0

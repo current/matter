@@ -1,8 +1,4 @@
-import type {
-  AsideSession,
-  AsideTranscriptResponse,
-  OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+import type { AsideTranscriptResponse, OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
 
 /** An Aside chat's turn items as the rows Matter's transcripts draw. */
 export type AsideTranscriptRow = OrchestrationV2ProjectedTurnItem;
@@ -40,17 +36,4 @@ export function mergeAsideRows(
     return toRow(item, position);
   });
   return same && current !== null ? current : next;
-}
-
-/**
- * A chat reads as unread while it waits on the user, or when it changed after it was last read.
- * A chat with no read time was never tracked, so it reads as read.
- */
-export function isAsideSessionUnread(
-  session: Pick<AsideSession, "updatedAt" | "readAt">,
-  activity: AsideSession["activity"],
-): boolean {
-  return (
-    activity === "needs_input" || (session.readAt !== null && session.updatedAt > session.readAt)
-  );
 }

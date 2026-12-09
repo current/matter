@@ -62,6 +62,35 @@ export function isAsideUnread(
   return readAt === null || session.updatedAt > readAt;
 }
 
+/**
+ * Aside chats a device showed, by session id, with the newest update it showed: `isAsideUnread`'s
+ * `seenAt`. Each client keeps it per device under this key.
+ */
+export type AsideSeen = Readonly<Record<string, string>>;
+export const ASIDE_SEEN_STORAGE_KEY = "mattr:aside:seen:v1";
+const ASIDE_SEEN_LIMIT = 300;
+
+export function parseAsideSeen(value: unknown): AsideSeen {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
+  );
+}
+
+/** The record with this showing added; the same record when it adds nothing. */
+export function withAsideSeen(seen: AsideSeen, sessionId: string, updatedAt: string): AsideSeen {
+  const known = seen[sessionId];
+  if (known !== undefined && known >= updatedAt) return seen;
+  // Newest first, so the oldest fall off past the limit.
+  return Object.fromEntries(
+    Object.entries({ ...seen, [sessionId]: updatedAt })
+      .sort((left, right) => right[1].localeCompare(left[1]))
+      .slice(0, ASIDE_SEEN_LIMIT),
+  );
+}
+
 /** The status every client words and tints: working green, input amber, failed red. */
 export type AsideStatusKind = "working" | "input" | "idle" | "failed";
 
