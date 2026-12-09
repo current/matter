@@ -57,6 +57,16 @@ export interface MatterQuestionsCardProps {
   readonly onPrevious: () => void;
   readonly onChangeCustomAnswer: (questionId: string, value: string) => void;
   readonly onDismiss: (requestId: RuntimeRequestId) => void;
+  /**
+   * The questions can only be answered somewhere else (Aside): they show read-only, and the
+   * primary action hands off there.
+   */
+  readonly answerElsewhere?: {
+    readonly label: string;
+    readonly note: string;
+    readonly busy: boolean;
+    readonly onAnswer: () => void;
+  };
 }
 
 /** Matter: the Questions card that replaces upstream's pending user input banner. */
@@ -73,10 +83,11 @@ export function MatterQuestionsCard({
   onPrevious,
   onChangeCustomAnswer,
   onDismiss,
+  answerElsewhere,
 }: MatterQuestionsCardProps) {
   const gt = useGT();
   const canRespond = prompt.responseCapability !== "not_resumable";
-  const inputDisabled = disabled || isResponding;
+  const inputDisabled = disabled || isResponding || answerElsewhere !== undefined;
   const responseDisabled = inputDisabled || !canRespond;
   const progress = derivePendingUserInputProgress(prompt.questions, answers, questionIndex);
   const activeQuestion = progress.activeQuestion;
@@ -343,7 +354,7 @@ export function MatterQuestionsCard({
                   )}
                 </div>
               ) : null}
-              {allowsCustomAnswer ? (
+              {allowsCustomAnswer && answerElsewhere === undefined ? (
                 <label
                   data-matter-qp-option=""
                   data-matter-qp-custom=""
@@ -407,7 +418,10 @@ export function MatterQuestionsCard({
             <button
               type="button"
               aria-label={gt`Next question`}
-              disabled={isLast || !progress.canAdvance || responseDisabled}
+              disabled={
+                isLast ||
+                (answerElsewhere === undefined && (!progress.canAdvance || responseDisabled))
+              }
               onClick={handleAdvance}
             >
               <ChevronDownIcon aria-hidden />
@@ -416,33 +430,50 @@ export function MatterQuestionsCard({
         ) : (
           <span />
         )}
-        <div data-matter-qp-actions="">
-          {prompt.dismissible ? (
+        {answerElsewhere ? (
+          <div data-matter-qp-actions="elsewhere">
+            <span data-matter-qp-elsewhere="" role="status">
+              {answerElsewhere.note}
+            </span>
             <button
               type="button"
-              data-matter-qp-pill-button="secondary"
-              disabled={isResponding}
-              onClick={() => {
-                clearAutoAdvance(autoAdvanceTimerRef);
-                onDismiss(prompt.requestId);
-              }}
+              data-matter-qp-pill-button="primary"
+              data-ready=""
+              disabled={answerElsewhere.busy}
+              onClick={answerElsewhere.onAnswer}
             >
-              {gt({ context: "button that dismisses the agent's questions" })`Skip`}
+              {answerElsewhere.label}
             </button>
-          ) : null}
-          <button
-            type="button"
-            data-matter-qp-pill-button="primary"
-            data-ready={canContinue ? "" : undefined}
-            disabled={!canContinue}
-            onClick={handleAdvance}
-          >
-            {continueLabel}
-            <span data-matter-qp-enter="" aria-hidden>
-              ↵
-            </span>
-          </button>
-        </div>
+          </div>
+        ) : (
+          <div data-matter-qp-actions="">
+            {prompt.dismissible ? (
+              <button
+                type="button"
+                data-matter-qp-pill-button="secondary"
+                disabled={isResponding}
+                onClick={() => {
+                  clearAutoAdvance(autoAdvanceTimerRef);
+                  onDismiss(prompt.requestId);
+                }}
+              >
+                {gt({ context: "button that dismisses the agent's questions" })`Skip`}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              data-matter-qp-pill-button="primary"
+              data-ready={canContinue ? "" : undefined}
+              disabled={!canContinue}
+              onClick={handleAdvance}
+            >
+              {continueLabel}
+              <span data-matter-qp-enter="" aria-hidden>
+                ↵
+              </span>
+            </button>
+          </div>
+        )}
       </footer>
     </section>
   );

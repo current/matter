@@ -46,6 +46,22 @@ export function asideSendMode(
   return "resume";
 }
 
+/**
+ * Bold until opened, in Aside (`readAt`) or in Matter (`seenAt`, the newest update this device
+ * showed: Matter can't mark a chat read in Aside). A question waiting on the user always is.
+ */
+export function isAsideUnread(
+  session: Pick<AsideSession, "activity" | "updatedAt" | "readAt">,
+  seenAt: string | null,
+): boolean {
+  if (session.activity === "needs_input") return true;
+  const readAt =
+    session.readAt === null || (seenAt !== null && seenAt > session.readAt)
+      ? seenAt
+      : session.readAt;
+  return readAt === null || session.updatedAt > readAt;
+}
+
 /** The status every client words and tints: working green, input amber, failed red. */
 export type AsideStatusKind = "working" | "input" | "idle" | "failed";
 

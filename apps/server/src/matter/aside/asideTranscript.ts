@@ -185,6 +185,54 @@ function imageRefs(message: unknown): ReadonlyArray<{ ref: string; mimeType: str
   });
 }
 
+// `![alt](target "title")` or `[label](target)`, the target bare or in angle brackets.
+const MARKDOWN_TARGET = /(!?\[(?:[^\]\\\n]|\\.)*\]\()(<[^>\n]+>|[^\s)]+)((?:\s+"[^"\n]*")?\))/g;
+
+/** The absolute path a markdown target names (`/…` or `file:///…`), or null. */
+function asideLocalPathOfTarget(target: string): string | null {
+  const bare = target.startsWith("<") && target.endsWith(">") ? target.slice(1, -1) : target;
+  const raw = bare.startsWith("file://") ? bare.slice("file://".length) : bare;
+  if (!raw.startsWith("/") || raw.startsWith("//")) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/** Absolute local paths the text links or embeds with markdown, in order. */
+function asideFileTargets(text: string): ReadonlyArray<string> {
+  return [...text.matchAll(MARKDOWN_TARGET)].flatMap((match) => {
+    const path = asideLocalPathOfTarget(match[2]!);
+    return path === null ? [] : [path];
+  });
+}
+
+/** Points each markdown link or image to a local file at where `resolve` serves it. */
+function rewriteFileTargets(text: string, resolve: (path: string) => string | null): string {
+  return text.replaceAll(MARKDOWN_TARGET, (whole, open: string, target: string, close: string) => {
+    const path = asideLocalPathOfTarget(target);
+    const served = path === null ? null : resolve(path);
+    return served === null ? whole : `${open}${served}${close}`;
+  });
+}
+
+/** Every local path the chat's answers link or embed, for checking a request against. */
+export function asideAnswerFileTargets(events: ReadonlyArray<AsideEventRow>): ReadonlySet<string> {
+  const paths = new Set<string>();
+  for (const event of events) {
+    if (event.kind !== "message") continue;
+    const message = get(event.body, "message");
+    const content = get(message, "content");
+    if (get(message, "role") !== "assistant" || !Array.isArray(content)) continue;
+    for (const block of content) {
+      const text = get(block, "type") === "text" ? nonEmptyString(get(block, "text")) : undefined;
+      if (text !== undefined) for (const path of asideFileTargets(text)) paths.add(path);
+    }
+  }
+  return paths;
+}
+
 interface PendingInput {
   readonly seq: number;
   readonly at: DateTime.Utc;
@@ -197,6 +245,11 @@ export function mapAsideEvents(input: {
   readonly events: ReadonlyArray<AsideEventRow>;
   /** The chat's subagents by session id, for their live status. */
   readonly children?: ReadonlyMap<string, AsideChildState>;
+  /**
+   * Where an answer's link or image to a local file can be read, or null to leave it as written.
+   * Called with the absolute path the answer names.
+   */
+  readonly resolveFile?: (path: string) => string | null;
 }): AsideTranscriptMapping {
   const children = input.children ?? new Map<string, AsideChildState>();
   const images: Array<{ itemId: string; ref: string; mimeType: string }> = [];
@@ -589,14 +642,17 @@ export function mapAsideEvents(input: {
             ...base(id, "completed", null, at, at),
             type: "assistant_message",
             messageId: MessageId.make(id),
-            text: capText(text),
+            text: capText(
+              input.resolveFile === undefined ? text : rewriteFileTargets(text, input.resolveFile),
+            ),
             streaming: false,
           });
         } else if (type === "thinking") {
           const text = nonEmptyString(get(block, "thinking"));
           if (text === undefined) continue;
+          // Aside logs a thought with the message it ends, so how long it took is unknown.
           put({
-            ...base(itemId(`${event.seq}:${index}`), "completed", null, at, at),
+            ...base(itemId(`${event.seq}:${index}`), "completed", null, at, null),
             type: "reasoning",
             text: capText(text),
             streaming: false,

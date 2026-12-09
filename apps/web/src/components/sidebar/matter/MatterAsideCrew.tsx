@@ -1,5 +1,9 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
-import { groupAsideSessions, type AsideSessionGroup } from "@t3tools/client-runtime/matter/aside";
+import {
+  groupAsideSessions,
+  isAsideUnread,
+  type AsideSessionGroup,
+} from "@t3tools/client-runtime/matter/aside";
 import type { AsideChild, AsideSession } from "@t3tools/contracts";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
@@ -8,6 +12,7 @@ import { useEffect, useState } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { ASIDE_ACTIVITY_LABELS } from "../../aside/asideChat.logic";
+import { useAsideSeen } from "../../aside/asideSeen";
 import {
   retainAsideSessions,
   useAsideReportedChildren,
@@ -106,7 +111,7 @@ function AsideSessionRow({ group, nowMs }: { group: AsideSessionGroup; nowMs: nu
   const needsYou = activity === "needs_input";
   const label = m(ASIDE_ACTIVITY_LABELS[activity]);
   const title = session.title || gt`Untitled Aside chat`;
-  const unread = needsYou || (session.readAt !== null && session.updatedAt > session.readAt);
+  const unread = isAsideUnread({ ...session, activity }, useAsideSeen()[session.id] ?? null);
   const trailing = needsYou ? (
     <span className="mfs-st" data-tone="needs">
       {label}

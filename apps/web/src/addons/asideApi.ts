@@ -118,3 +118,11 @@ export async function runAsideAction(
 ): Promise<void> {
   await matterApiRequest(config, routePath("action"), { method: "POST", body: request });
 }
+
+/**
+ * Answers a chat's waiting question. No call Aside offers answers one, so this shows the chat in
+ * Aside on the server's Mac, where the user answers it; a real answer path replaces this here.
+ */
+export function answerAsideQuestion(config: MatterApiConfig, sessionId: string): Promise<void> {
+  return runAsideAction(config, { sessionId, action: "open" });
+}

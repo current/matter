@@ -49,9 +49,10 @@ const rebrandProjectFile = (text: string) =>
     .replace(/\blabel: "t3\.json"/g, 'label: "matter.json"');
 
 const CLIENT_SOURCE = /\/(apps\/web\/src|packages\/[^/]+\/src)\//;
-// Matter Design canvases and bot rooms keep a real Archive; only threads' Archive became Hide.
+// Matter Design canvases, bot rooms and Aside chats keep a real Archive; only threads' Archive
+// became Hide.
 const ZIP_OR_PROJECT_FILE =
-  /\/(components\/files\/|components\/matterDesign\/|components\/bots\/matter\/MatterBot(?:Archived)?Room|sidebar\/matter\/MatterCrewRooms\.tsx$|zip\/|ProjectSettingsPanel\.tsx$)/;
+  /\/(components\/files\/|components\/matterDesign\/|components\/bots\/matter\/MatterBot(?:Archived)?Room|sidebar\/matter\/MatterCrewRooms\.tsx$|components\/aside\/|addons\/[Aa]side[A-Za-z]*\.tsx?$|sidebar\/matter\/MatterAsideCrew\.tsx$|zip\/|ProjectSettingsPanel\.tsx$)/;
 const STREAM_ANIMATION_FILE = /\/(matterStreamAnimation\.ts|MatterStreamAnimationSetting\.tsx)$/;
 const PROJECT_ARCHIVE_PHRASE = /\b(?:un)?archiv(?:e|ed|ing)\s+projects?\b/i;
 

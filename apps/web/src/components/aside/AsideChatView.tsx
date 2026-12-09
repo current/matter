@@ -1,16 +1,10 @@
 import {
   ASIDE_CHILDREN_TAKE_MESSAGES,
   ASIDE_STATUS_KIND,
-  asideAnswerPrompt,
   asideSendMode,
 } from "@t3tools/client-runtime/matter/aside";
 import { EnvironmentId, ThreadId, type AsideSession } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  setPendingUserInputCustomAnswer,
-  togglePendingUserInputOptionSelection,
-  type PendingUserInputDraftAnswer,
-} from "@t3tools/client-runtime/state/pending-user-input";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import {
@@ -22,10 +16,11 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { runAsideAction, sendAsideMessage } from "../../addons/asideApi";
+import { answerAsideQuestion, runAsideAction, sendAsideMessage } from "../../addons/asideApi";
 import { type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";
 import { isElectron } from "../../env";
 import { randomUUID } from "../../lib/utils";
+import { usePrimaryEnvironment } from "../../state/environments";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { MatterQuestionsCard } from "../chat/MatterQuestionsCard.matter";
 import {
@@ -59,9 +54,11 @@ import {
   useAsideSessionsState,
   useAsideTranscript,
 } from "./asideStore";
+import { useMarkAsideSeen } from "./asideSeen";
 import { AsideTimeline } from "./AsideTimeline";
 
 const NO_MESSAGES: ReadonlyArray<never> = [];
+const NO_ANSWERS = {};
 const NO_ENVIRONMENT_ID = EnvironmentId.make("guest");
 
 async function settle<A>(
@@ -91,6 +88,7 @@ export function AsideChatView({ sessionId }: { sessionId: string }) {
   const transcript = useAsideTranscript(sessionId);
   const session = transcript.session ?? listed ?? null;
   const parentId = session?.parentId ?? null;
+  useMarkAsideSeen(session);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the chat's transcript and the chat list on the server while the page is open
   useEffect(() => {
@@ -303,9 +301,9 @@ function AsideChatBody({
   const [sendError, setSendError] = useState<string | null>(null);
   const [stopping, setStopping] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
-  const [answers, setAnswers] = useState<Record<string, PendingUserInputDraftAnswer>>({});
   const [questionIndex, setQuestionIndex] = useState(0);
-  const [answeringId, setAnsweringId] = useState<string | null>(null);
+  const [openingAside, setOpeningAside] = useState(false);
+  const hostLabel = usePrimaryEnvironment()?.label ?? null;
 
   const activity = session?.activity ?? null;
   const waiting = pendingCloudEchoes(echoes, transcript.rows);
@@ -326,9 +324,7 @@ function AsideChatBody({
   const questionId = pendingQuestion?.toolCallId ?? null;
   if (questionId !== shownQuestionId) {
     setShownQuestionId(questionId);
-    setAnswers({});
     setQuestionIndex(0);
-    setAnsweringId(null);
   }
 
   const send = async (text: string, mode: "resume" | "queue" | "steer") => {
@@ -359,12 +355,23 @@ function AsideChatBody({
     pollAsideTranscriptSoon(sessionId);
   };
 
-  const submitAnswers = async () => {
-    if (pendingInput === null || pendingQuestion === null) return;
-    const prompt = asideAnswerPrompt(pendingQuestion, answers);
-    if (prompt === null) return;
-    setAnsweringId(pendingInput.requestId);
-    if (!(await send(prompt, "steer"))) setAnsweringId(null);
+  // Only Aside can answer its question, so the card hands off there.
+  const openQuestionInAside = async () => {
+    setOpeningAside(true);
+    const result = await settle(answerAsideQuestion(config, sessionId));
+    setOpeningAside(false);
+    if (!result.ok) {
+      toastManager.add({
+        type: "error",
+        title: gt`Couldn't open Aside`,
+        description: result.error,
+      });
+      return;
+    }
+    toastManager.add({
+      type: "success",
+      title: hostLabel ? gt`Opened in Aside on ${{ host: hostLabel }}` : gt`Opened in Aside`,
+    });
   };
 
   const readOnly = parentId !== null && !ASIDE_CHILDREN_TAKE_MESSAGES;
@@ -411,32 +418,22 @@ function AsideChatBody({
         cwd={undefined}
         threadRef={scopeThreadRef(NO_ENVIRONMENT_ID, ThreadId.make(asideThreadKey(sessionId)))}
         disabled={readOnly}
-        isResponding={answeringId === pendingInput.requestId}
-        answers={answers}
+        isResponding={false}
+        answers={NO_ANSWERS}
         questionIndex={questionIndex}
-        onToggleOption={(id, value) => {
-          const question = pendingInput.questions.find((entry) => entry.id === id);
-          if (!question) return;
-          setAnswers((current) => ({
-            ...current,
-            [id]: togglePendingUserInputOptionSelection(question, current[id], value),
-          }));
+        answerElsewhere={{
+          label: gt`Answer in Aside`,
+          note: hostLabel
+            ? gt`Waiting for your answer in Aside on ${{ host: hostLabel }}`
+            : gt`Waiting for your answer in Aside`,
+          busy: openingAside,
+          onAnswer: () => void openQuestionInAside(),
         }}
-        onChangeCustomAnswer={(id, value) => {
-          const question = pendingInput.questions.find((entry) => entry.id === id);
-          if (!question) return;
-          setAnswers((current) => ({
-            ...current,
-            [id]: setPendingUserInputCustomAnswer(question, current[id], value),
-          }));
-        }}
-        onAdvance={() => {
-          if (questionIndex < pendingInput.questions.length - 1) {
-            setQuestionIndex(questionIndex + 1);
-            return;
-          }
-          void submitAnswers();
-        }}
+        onToggleOption={() => {}}
+        onChangeCustomAnswer={() => {}}
+        onAdvance={() =>
+          setQuestionIndex(Math.min(pendingInput.questions.length - 1, questionIndex + 1))
+        }
         onPrevious={() => setQuestionIndex(Math.max(0, questionIndex - 1))}
         onDismiss={() => {}}
       />
@@ -463,7 +460,11 @@ function AsideChatBody({
               draft={draft}
               onDraftChange={setDraft}
               textareaRef={textareaRef}
-              placeholder={pendingInput !== null ? gt`Answer Aside, or reply` : gt`Reply to Aside`}
+              placeholder={
+                pendingInput !== null
+                  ? gt`Steer Aside (this doesn't answer its question)`
+                  : gt`Reply to Aside`
+              }
               disabledReason={
                 readOnly
                   ? gt`This subagent takes its instructions from the chat that started it.`
