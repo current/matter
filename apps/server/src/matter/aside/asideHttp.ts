@@ -1,0 +1,183 @@
+import {
+  ASIDE_HTTP_ROUTES,
+  AsideLaunchRequest,
+  AsideSendRequest,
+  AsideSessionActionRequest,
+  type AsideErrorCode,
+  AsideSettingsPatch,
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  AuthSettingsWriteScope,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
+import { HttpRouter, HttpServerRequest } from "effect/http";
+
+import { authenticate, catchAuthErrors, json, readJson, readQuery } from "../../bots/matterHttp.ts";
+import * as AsideService from "./AsideService.ts";
+
+const decodeLaunch = Schema.decodeUnknownEffect(AsideLaunchRequest);
+const decodeSend = Schema.decodeUnknownEffect(AsideSendRequest);
+const decodeAction = Schema.decodeUnknownEffect(AsideSessionActionRequest);
+const decodeSettings = Schema.decodeUnknownEffect(AsideSettingsPatch);
+
+const ERROR_STATUS: Record<AsideErrorCode, number> = {
+  addon_disabled: 409,
+  cli_missing: 412,
+  cli_failed: 502,
+  transcripts_unavailable: 503,
+  not_found: 404,
+  invalid_request: 400,
+};
+
+const errorResponse = (error: AsideService.AsideError) =>
+  Effect.succeed(
+    json(
+      { error: error.code, detail: error.message },
+      ERROR_STATUS[error.code as AsideErrorCode] ?? 500,
+    ),
+  );
+
+const invalid = (detail: string) => json({ error: "invalid_request", detail }, 400);
+const INVALID_BODY = invalid("The request body is missing or malformed.");
+
+/** The path of a route in `ASIDE_HTTP_ROUTES` ("GET /api/…?query" → "/api/…"). */
+const pathOf = (route: string) => route.split(" ", 2)[1]!.split("?", 1)[0]! as `/${string}`;
+
+const SESSIONS_PATH = pathOf(ASIDE_HTTP_ROUTES.sessions);
+const TRANSCRIPT_SUFFIX = "/transcript";
+
+const decodePathSegment = (value: string): string | null => {
+  try {
+    const decoded = decodeURIComponent(value);
+    return decoded.length > 0 ? decoded : null;
+  } catch {
+    return null;
+  }
+};
+
+/** `/api/mattr/aside/*`. Everything but status answers 409 while the add-on is off. */
+export const layerAsideRoutes = Layer.unwrap(
+  Effect.gen(function* () {
+    const aside = yield* AsideService.AsideService;
+
+    const statusRoute = HttpRouter.add(
+      "GET",
+      pathOf(ASIDE_HTTP_ROUTES.status),
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationReadScope);
+        return json(yield* aside.getStatus());
+      }).pipe(catchAuthErrors),
+    );
+
+    const settingsRoute = HttpRouter.add(
+      "POST",
+      pathOf(ASIDE_HTTP_ROUTES.settings),
+      Effect.gen(function* () {
+        yield* authenticate(AuthSettingsWriteScope);
+        const body = yield* readJson(decodeSettings);
+        if (!body) return INVALID_BODY;
+        return yield* aside.updateSettings(body).pipe(
+          Effect.map((status) => json(status)),
+          Effect.catchTags({ AsideError: errorResponse }),
+        );
+      }).pipe(catchAuthErrors),
+    );
+
+    const sessionsRoute = HttpRouter.add(
+      "GET",
+      SESSIONS_PATH,
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationReadScope);
+        return yield* aside.listSessions().pipe(
+          Effect.map((sessions) => json({ sessions })),
+          Effect.catchTags({ AsideError: errorResponse }),
+        );
+      }).pipe(catchAuthErrors),
+    );
+
+    const transcriptRoute = HttpRouter.add(
+      "GET",
+      pathOf(ASIDE_HTTP_ROUTES.transcript),
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationReadScope);
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const pathname = request.url.split("?", 1)[0] ?? "";
+        const prefix = `${SESSIONS_PATH}/`;
+        if (!pathname.startsWith(prefix) || !pathname.endsWith(TRANSCRIPT_SUFFIX)) {
+          return invalid("Unknown path.");
+        }
+        const sessionId = decodePathSegment(
+          pathname.slice(prefix.length, -TRANSCRIPT_SUFFIX.length),
+        );
+        if (sessionId === null) return invalid("The chat id is missing.");
+        const sinceRevParam = (yield* readQuery).get("sinceRev");
+        let sinceRev: number | undefined;
+        if (sinceRevParam !== null && sinceRevParam !== "") {
+          const parsed = Number(sinceRevParam);
+          if (!/^\d+$/.test(sinceRevParam) || !Number.isSafeInteger(parsed)) {
+            return invalid("sinceRev must be a whole number.");
+          }
+          sinceRev = parsed;
+        }
+        return yield* aside
+          .getTranscript({ sessionId, ...(sinceRev === undefined ? {} : { sinceRev }) })
+          .pipe(
+            Effect.map((response) => json(response)),
+            Effect.catchTags({ AsideError: errorResponse }),
+          );
+      }).pipe(catchAuthErrors),
+    );
+
+    const launchRoute = HttpRouter.add(
+      "POST",
+      pathOf(ASIDE_HTTP_ROUTES.launch),
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationOperateScope);
+        const body = yield* readJson(decodeLaunch);
+        if (!body) return INVALID_BODY;
+        return yield* aside.launch(body).pipe(
+          Effect.map((response) => json(response)),
+          Effect.catchTags({ AsideError: errorResponse }),
+        );
+      }).pipe(catchAuthErrors),
+    );
+
+    const sendRoute = HttpRouter.add(
+      "POST",
+      pathOf(ASIDE_HTTP_ROUTES.send),
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationOperateScope);
+        const body = yield* readJson(decodeSend);
+        if (!body) return INVALID_BODY;
+        return yield* aside
+          .send(body)
+          .pipe(Effect.as(json({ ok: true })), Effect.catchTags({ AsideError: errorResponse }));
+      }).pipe(catchAuthErrors),
+    );
+
+    const actionRoute = HttpRouter.add(
+      "POST",
+      pathOf(ASIDE_HTTP_ROUTES.action),
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationOperateScope);
+        const body = yield* readJson(decodeAction);
+        if (!body) return INVALID_BODY;
+        return yield* aside
+          .act(body)
+          .pipe(Effect.as(json({ ok: true })), Effect.catchTags({ AsideError: errorResponse }));
+      }).pipe(catchAuthErrors),
+    );
+
+    return Layer.mergeAll(
+      statusRoute,
+      settingsRoute,
+      sessionsRoute,
+      transcriptRoute,
+      launchRoute,
+      sendRoute,
+      actionRoute,
+    );
+  }),
+);
