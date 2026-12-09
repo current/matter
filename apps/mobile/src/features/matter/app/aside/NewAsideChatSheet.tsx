@@ -8,6 +8,7 @@ import {
   type AsideLaunchChoices,
   type AsideLaunchOptions,
 } from "@t3tools/client-runtime/matter/aside";
+import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
 import type { AsideEffort, EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -21,7 +22,7 @@ import { useOpenChat } from "../navigation/useOpenChat";
 import { MMenuRow, type MChoice } from "../settings/kit/MSettingsRows";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MSection, MSwitchRow, useMatterRowTextEdge } from "../ui/MList";
+import { MRow, MSection, MSwitchRow, useMatterRowTextEdge } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
 import { fetchAsideLaunchOptions, postAsideLaunch } from "./asideApi";
@@ -33,7 +34,10 @@ import {
 } from "./asideCopy";
 import { noteAsideLaunch, useAsideList } from "./asideStore";
 
-type Loaded = { readonly environmentId: EnvironmentId; readonly options: AsideLaunchOptions };
+type Loaded = {
+  readonly environmentId: EnvironmentId;
+  readonly options: AsideLaunchOptions | null;
+};
 
 /**
  * A new Aside chat, composed as Mail composes a message: what to do first, then how Aside runs it
@@ -54,10 +58,11 @@ export function NewAsideChatSheet() {
     list.machines[0]?.environmentId ??
     null;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const options =
-    loaded !== null && loaded.environmentId === machine
-      ? loaded.options
-      : ASIDE_DEFAULT_LAUNCH_OPTIONS;
+  const current = loaded !== null && loaded.environmentId === machine ? loaded : null;
+  // Permission must show before a launch, so Start waits until the machine's options are read.
+  const optionsStatus =
+    current === null ? "loading" : current.options === null ? "failed" : "ready";
+  const options = current?.options ?? ASIDE_DEFAULT_LAUNCH_OPTIONS;
   const [prompt, setPrompt] = useState("");
   const [choices, setChoices] = useState<AsideLaunchChoices>(ASIDE_DEFAULT_LAUNCH_CHOICES);
   const [starting, setStarting] = useState(false);
@@ -71,16 +76,23 @@ export function NewAsideChatSheet() {
     let live = true;
     fetchAsideLaunchOptions(machine).then(
       (next) => live && setLoaded({ environmentId: machine, options: next }),
-      // Without them the form offers Aside's defaults, which a launch still takes.
-      () => live && setLoaded({ environmentId: machine, options: ASIDE_DEFAULT_LAUNCH_OPTIONS }),
+      () => live && setLoaded({ environmentId: machine, options: null }),
     );
     return () => {
       live = false;
     };
   }, [machine]);
+  const retryOptions = () => {
+    if (machine === null) return;
+    setLoaded(null);
+    fetchAsideLaunchOptions(machine).then(
+      (next) => setLoaded({ environmentId: machine, options: next }),
+      () => setLoaded({ environmentId: machine, options: null }),
+    );
+  };
 
   const text = prompt.trim();
-  const canStart = text.length > 0 && machine !== null && !starting;
+  const canStart = text.length > 0 && machine !== null && !starting && optionsStatus === "ready";
   const start = useStableCallback(() => {
     if (!canStart || machine === null) return;
     setStarting(true);
@@ -171,6 +183,8 @@ export function NewAsideChatSheet() {
       };
     });
   const efforts = options.efforts.map((id) => ({ id, label: null, available: true }));
+  const hostEntry = list.machines.find((entry) => entry.environmentId === machine);
+  const hostName = hostEntry ? shortHostLabel(hostEntry.label) : null;
   const machineChoices = list.machines.map((entry) => ({
     value: entry.environmentId,
     label: entry.label,
@@ -178,7 +192,13 @@ export function NewAsideChatSheet() {
 
   return (
     <MGroupedScreen>
-      <MSection footer={gt`Aside works in its own browser on the machine and reports back here.`}>
+      <MSection
+        footer={
+          hostName === null
+            ? gt`Aside works in its own browser on your Mac and reports back here.`
+            : gt`Aside works in its own browser on ${{ host: hostName }} and reports back here.`
+        }
+      >
         <View style={styles.textRow} onLayout={onTextLayout}>
           <TextInput
             accessibilityLabel={gt`Task for Aside`}
@@ -209,6 +229,16 @@ export function NewAsideChatSheet() {
                 incognito: current.incognito,
               }));
             }}
+          />
+        ) : null}
+        {optionsStatus === "loading" ? (
+          <MRow title={gt`Reading Aside’s Settings…`} disabled />
+        ) : optionsStatus === "failed" ? (
+          <MRow
+            title={gt`Couldn’t Read Aside’s Settings`}
+            subtitle={gt`Start waits until permission and model show here.`}
+            value={gt`Try Again`}
+            onPress={retryOptions}
           />
         ) : null}
         {options.models.length > 0 ? (

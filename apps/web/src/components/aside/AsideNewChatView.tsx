@@ -47,6 +47,20 @@ export function AsideNewChatView() {
   const [draft, setDraft] = useState("");
   const [options, setOptions] = useState<AsideLaunchOptions>(ASIDE_DEFAULT_LAUNCH_OPTIONS);
   const [choices, setChoices] = useState(ASIDE_DEFAULT_LAUNCH_CHOICES);
+  // Folder access must show before a launch, so Send waits until Aside's options are read.
+  const [optionsStatus, setOptionsStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const readOptions = (signal?: AbortSignal) => {
+    if (config === null) return;
+    void fetchAsideLaunchOptions(config, signal ? { signal } : {}).then(
+      (read) => {
+        setOptions(read);
+        setOptionsStatus("ready");
+      },
+      () => {
+        if (!signal?.aborted) setOptionsStatus("failed");
+      },
+    );
+  };
   // The prompt being launched, shown as the chat's first message until the chat page takes over.
   const [launching, setLaunching] = useState<CloudEcho | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,8 +69,15 @@ export function AsideNewChatView() {
   useEffect(() => {
     if (config === null) return;
     const controller = new AbortController();
-    // Without options the controls keep Aside's defaults, so a failed read needs no notice.
-    void fetchAsideLaunchOptions(config, { signal: controller.signal }).then(setOptions, () => {});
+    void fetchAsideLaunchOptions(config, { signal: controller.signal }).then(
+      (read) => {
+        setOptions(read);
+        setOptionsStatus("ready");
+      },
+      () => {
+        if (!controller.signal.aborted) setOptionsStatus("failed");
+      },
+    );
     return () => controller.abort();
   }, [config]);
 
@@ -114,6 +135,7 @@ export function AsideNewChatView() {
       running={false}
       stopping={false}
       sending={launching !== null}
+      sendBlocked={optionsStatus !== "ready"}
       footerStart={<AsideLaunchOptionsMenu {...controls} />}
       footerEnd={<AsideModelPicker {...controls} />}
       tray={
@@ -121,7 +143,22 @@ export function AsideNewChatView() {
           <span data-aside-host="">
             {hostLabel === null ? gt`Aside` : gt`Aside on ${{ host: shortHostLabel(hostLabel) }}`}
           </span>
-          <AsidePermissionControl {...controls} />
+          {optionsStatus === "ready" ? (
+            <AsidePermissionControl {...controls} />
+          ) : optionsStatus === "loading" ? (
+            <span data-aside-permission-pending="">{gt`Reading folder access…`}</span>
+          ) : (
+            <button
+              type="button"
+              data-aside-permission-retry=""
+              onClick={() => {
+                setOptionsStatus("loading");
+                readOptions();
+              }}
+            >
+              {gt`Couldn't read folder access · Retry`}
+            </button>
+          )}
         </>
       }
       onSend={(text) => void launch(text)}
@@ -158,8 +195,8 @@ export function AsideNewChatView() {
               {() => composer}
             </AsideTimeline>
           ) : (
-            <>
-              <Empty className="flex-1">
+            <div className="flex flex-1 flex-col justify-center gap-6 pb-24">
+              <Empty className="flex-none">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
                     <GlobeIcon aria-hidden="true" />
@@ -173,7 +210,7 @@ export function AsideNewChatView() {
                 </EmptyHeader>
               </Empty>
               {composer}
-            </>
+            </div>
           )}
         </div>
       </div>
