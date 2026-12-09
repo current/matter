@@ -12,7 +12,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpRouter, HttpServerRequest } from "effect/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { authenticate, catchAuthErrors, json, readJson, readQuery } from "../../bots/matterHttp.ts";
 import * as AsideService from "./AsideService.ts";
@@ -47,6 +47,7 @@ const pathOf = (route: string) => route.split(" ", 2)[1]!.split("?", 1)[0]! as `
 
 const SESSIONS_PATH = pathOf(ASIDE_HTTP_ROUTES.sessions);
 const TRANSCRIPT_SUFFIX = "/transcript";
+const MEDIA_PATH = new RegExp(`^${SESSIONS_PATH}/([^/]+)/media/([0-9a-f]{64})$`);
 
 const decodePathSegment = (value: string): string | null => {
   try {
@@ -170,7 +171,46 @@ export const layerAsideRoutes = Layer.unwrap(
       }).pipe(catchAuthErrors),
     );
 
+    const mediaRoute = HttpRouter.add(
+      "GET",
+      pathOf(ASIDE_HTTP_ROUTES.media),
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationReadScope);
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const match = MEDIA_PATH.exec(request.url.split("?", 1)[0] ?? "");
+        const sessionId = match === null ? null : decodePathSegment(match[1]!);
+        if (match === null || sessionId === null) return invalid("Unknown path.");
+        return yield* aside.getMedia({ sessionId, hash: match[2]! }).pipe(
+          Effect.map(({ bytes, mimeType }) =>
+            HttpServerResponse.uint8Array(bytes, {
+              contentType: mimeType,
+              // Content-addressed: the hash names these bytes for good.
+              headers: {
+                "cache-control": "private, max-age=31536000, immutable",
+                "x-content-type-options": "nosniff",
+              },
+            }),
+          ),
+          Effect.catchTags({ AsideError: errorResponse }),
+        );
+      }).pipe(catchAuthErrors),
+    );
+
+    const optionsRoute = HttpRouter.add(
+      "GET",
+      pathOf(ASIDE_HTTP_ROUTES.options),
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationReadScope);
+        return yield* aside.getOptions().pipe(
+          Effect.map((options) => json(options)),
+          Effect.catchTags({ AsideError: errorResponse }),
+        );
+      }).pipe(catchAuthErrors),
+    );
+
     return Layer.mergeAll(
+      mediaRoute,
+      optionsRoute,
       statusRoute,
       settingsRoute,
       sessionsRoute,
