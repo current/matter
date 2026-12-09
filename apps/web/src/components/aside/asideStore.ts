@@ -1,3 +1,8 @@
+import {
+  asideListPollDelay,
+  asideTranscriptPollDelay,
+  type AsideChildSummary,
+} from "@t3tools/client-runtime/matter/aside";
 import type { AsidePendingQuestion, AsideSession } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
@@ -5,7 +10,7 @@ import { useSyncExternalStore } from "react";
 import { fetchAsideSessions, fetchAsideTranscript } from "../../addons/asideApi";
 import { MatterApiError, type MatterApiConfig } from "../../addons/matterApi";
 import type { CloudEcho, CloudTranscriptRow } from "../cloud/claudeCloudTranscript.logic";
-import { asideTranscriptPollDelay, isAsideActive, mergeAsideRows } from "./asideChat.logic";
+import { mergeAsideRows } from "./asideChat.logic";
 
 /**
  * Aside's client state: the chat list and one transcript per open chat. Both poll only while
@@ -55,9 +60,6 @@ export interface AsideSessionsState {
   readonly error: string | null;
 }
 
-const LIST_ACTIVE_POLL_MS = 5_000;
-const LIST_IDLE_POLL_MS = 30_000;
-
 let list: AsideSessionsState = { sessions: null, error: null };
 let listRefs = 0;
 let listConfig: MatterApiConfig | null = null;
@@ -72,8 +74,7 @@ function stopListTimer() {
 function scheduleList() {
   stopListTimer();
   if (pageHidden() || listRefs === 0) return;
-  const active = list.sessions?.some((session) => isAsideActive(session.activity));
-  listTimer = setTimeout(() => void loadList(), active ? LIST_ACTIVE_POLL_MS : LIST_IDLE_POLL_MS);
+  listTimer = setTimeout(() => void loadList(), asideListPollDelay(list.sessions));
 }
 
 async function loadList() {
@@ -156,6 +157,10 @@ export interface AsideTranscriptState {
   readonly rows: ReadonlyArray<CloudTranscriptRow>;
   readonly pendingQuestion: AsidePendingQuestion | null;
   readonly workStartedAt: string | null;
+  /** The chat's subagents, each its own Aside chat. */
+  readonly children: ReadonlyArray<AsideChildSummary>;
+  /** The chat that started this one, when it is a subagent. */
+  readonly parentId: string | null;
   readonly error: string | null;
   /** The server answered 404: the chat is gone. */
   readonly missing: boolean;
@@ -168,6 +173,8 @@ const EMPTY_TRANSCRIPT: AsideTranscriptState = {
   rows: [],
   pendingQuestion: null,
   workStartedAt: null,
+  children: [],
+  parentId: null,
   error: null,
   missing: false,
 };
@@ -238,9 +245,14 @@ async function pollTranscript(entry: TranscriptEntry) {
       rows: mergeAsideRows(latest.rev === null ? null : latest.rows, response),
       pendingQuestion: response.pendingQuestion,
       workStartedAt: response.workStartedAt,
+      children: sameChildren(latest.children, response.children)
+        ? latest.children
+        : response.children,
+      parentId: response.parentId,
       error: null,
       missing: false,
     };
+    if (entry.state.children !== latest.children) refreshReportedChildren();
     emit();
     patchListedSession(response.session);
   } catch (cause) {
@@ -272,6 +284,11 @@ export function retainAsideTranscript(config: MatterApiConfig, sessionId: string
     clearTimer(entry);
     entry.controller?.abort();
     entry.controller = null;
+    // A closed chat's subagents go stale; the list's own word takes over.
+    if (entry.state.children.length > 0) {
+      refreshReportedChildren();
+      emit();
+    }
   };
 }
 
@@ -285,6 +302,29 @@ export function pollAsideTranscriptSoon(sessionId: string): void {
 /** The item as last read, for expanded rows: Aside items arrive whole, with their output. */
 export function getAsideTranscriptItem(sessionId: string, itemId: string) {
   return transcripts.get(sessionId)?.state.rows.find((row) => row.item.id === itemId)?.item ?? null;
+}
+
+const sameChildren = (
+  left: ReadonlyArray<AsideChildSummary>,
+  right: ReadonlyArray<AsideChildSummary>,
+) => JSON.stringify(left) === JSON.stringify(right);
+
+let reportedChildren: ReadonlyMap<string, ReadonlyArray<AsideChildSummary>> = new Map();
+
+function refreshReportedChildren() {
+  const next = new Map<string, ReadonlyArray<AsideChildSummary>>();
+  for (const entry of transcripts.values()) {
+    if (entry.refs > 0 && entry.state.children.length > 0)
+      next.set(entry.sessionId, entry.state.children);
+  }
+  reportedChildren = next;
+}
+
+const getReportedChildren = () => reportedChildren;
+
+/** Subagents the open chats' transcripts reported, by parent, for the sidebar to nest. */
+export function useAsideReportedChildren(): ReadonlyMap<string, ReadonlyArray<AsideChildSummary>> {
+  return useSyncExternalStore(subscribe, getReportedChildren, getReportedChildren);
 }
 
 export function useAsideTranscript(sessionId: string): AsideTranscriptState {

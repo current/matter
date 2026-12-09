@@ -1,4 +1,9 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
+import {
+  groupAsideSessions,
+  type AsideChildSummary,
+  type AsideSessionGroup,
+} from "@t3tools/client-runtime/matter/aside";
 import type { AsideSession } from "@t3tools/contracts";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
@@ -6,8 +11,12 @@ import { GlobeIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
-import { ASIDE_ACTIVITY_LABELS, rankAsideSessions } from "../../aside/asideChat.logic";
-import { retainAsideSessions, useAsideSessionsState } from "../../aside/asideStore";
+import { ASIDE_ACTIVITY_LABELS } from "../../aside/asideChat.logic";
+import {
+  retainAsideSessions,
+  useAsideReportedChildren,
+  useAsideSessionsState,
+} from "../../aside/asideStore";
 import { compactAge } from "./matterFinalSidebar.logic";
 
 const PREVIEW_LIMIT = 4;
@@ -31,7 +40,7 @@ export function useAsideCrewSessions(enabled: boolean) {
   return enabled ? state : null;
 }
 
-/** Crew → Aside: a row that starts a chat, then the most recent chats. */
+/** Crew → Aside: a row that starts a chat, then the most recent chats with their live subagents. */
 export function MatterAsideCrew({
   sessions,
   nowMs,
@@ -41,9 +50,9 @@ export function MatterAsideCrew({
 }) {
   const gt = useGT();
   const [showAll, setShowAll] = useState(false);
-  const ranked = rankAsideSessions(sessions);
-  const waiting = ranked.filter((session) => session.activity === "needs_input").length;
-  const live = ranked.filter((session) => session.activity === "running").length;
+  const ranked = groupAsideSessions(sessions, useAsideReportedChildren());
+  const waiting = ranked.filter((group) => group.activity === "needs_input").length;
+  const live = ranked.filter((group) => group.activity === "running").length;
   const visible = showAll ? ranked : ranked.slice(0, PREVIEW_LIMIT);
   const hidden = ranked.length - visible.length;
   return (
@@ -66,8 +75,8 @@ export function MatterAsideCrew({
       </Link>
       {ranked.length > 0 ? (
         <ul className="mfs-tree" aria-label={gt`Aside chats`}>
-          {visible.map((session) => (
-            <AsideSessionRow key={session.id} session={session} nowMs={nowMs} />
+          {visible.map((group) => (
+            <AsideSessionRow key={group.session.id} group={group} nowMs={nowMs} />
           ))}
           {hidden > 0 ? (
             <li>
@@ -88,30 +97,35 @@ export function MatterAsideCrew({
   );
 }
 
-function AsideSessionRow({ session, nowMs }: { session: AsideSession; nowMs: number }) {
+const useAsidePathname = () => useLocation({ select: (location) => location.pathname });
+const isAsidePage = (pathname: string, sessionId: string) =>
+  pathname === `/aside/${encodeURIComponent(sessionId)}`;
+
+function AsideSessionRow({ group, nowMs }: { group: AsideSessionGroup; nowMs: number }) {
   const gt = useGT();
   const m = useMessages();
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const active = pathname === `/aside/${encodeURIComponent(session.id)}`;
-  const needsYou = session.activity === "needs_input";
-  const label = m(ASIDE_ACTIVITY_LABELS[session.activity]);
+  const pathname = useAsidePathname();
+  const { session, activity, liveChildren } = group;
+  const active = isAsidePage(pathname, session.id);
+  const needsYou = activity === "needs_input";
+  const label = m(ASIDE_ACTIVITY_LABELS[activity]);
   const title = session.title || gt`Untitled Aside chat`;
   const unread = needsYou || (session.readAt !== null && session.updatedAt > session.readAt);
   const trailing = needsYou ? (
     <span className="mfs-st" data-tone="needs">
       {label}
     </span>
-  ) : session.activity === "failed" ? (
+  ) : activity === "failed" ? (
     <span className="mfs-st" data-tone="failed">
       {label}
     </span>
   ) : (
-    <span className="mfs-st" data-tone={session.activity === "running" ? "running" : "done"}>
+    <span className="mfs-st" data-tone={activity === "running" ? "running" : "done"}>
       {compactAge(session.updatedAt, nowMs)}
     </span>
   );
   return (
-    <li data-aside-session={session.id} data-state={session.activity}>
+    <li data-aside-session={session.id} data-state={activity}>
       <Link
         to="/aside/$sessionId"
         params={{ sessionId: session.id }}
@@ -122,14 +136,45 @@ function AsideSessionRow({ session, nowMs }: { session: AsideSession; nowMs: num
         aria-label={`${title}, ${label}`}
       >
         <span className="mfs-pm">
-          <span
-            aria-hidden
-            className="mfs-dot"
-            style={{ background: DOT_COLOR[session.activity] }}
-          />
+          <span aria-hidden className="mfs-dot" style={{ background: DOT_COLOR[activity] }} />
         </span>
         <span className="mfs-t">{title}</span>
         {trailing}
+      </Link>
+      {liveChildren.length > 0 ? (
+        <ul className="mfs-tree" aria-label={gt`Subagents of ${{ title }}`}>
+          {liveChildren.map((child) => (
+            <AsideChildRow key={child.id} child={child} />
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+function AsideChildRow({ child }: { child: AsideChildSummary }) {
+  const gt = useGT();
+  const m = useMessages();
+  const active = isAsidePage(useAsidePathname(), child.id);
+  const label = m(ASIDE_ACTIVITY_LABELS[child.activity]);
+  const title = child.title || gt`Subagent`;
+  return (
+    <li data-aside-subagent={child.id} data-state={child.activity}>
+      <Link
+        to="/aside/$sessionId"
+        params={{ sessionId: child.id }}
+        className="mfs-sub"
+        data-active={active ? "" : undefined}
+        aria-current={active ? "page" : undefined}
+        aria-label={`${title}, ${label}`}
+      >
+        <span className="mfs-pm">
+          <span aria-hidden className="mfs-dot" style={{ background: DOT_COLOR[child.activity] }} />
+        </span>
+        <span className="mfs-t">{title}</span>
+        <span className="mfs-st" data-tone={child.activity === "needs_input" ? "needs" : "running"}>
+          {label}
+        </span>
       </Link>
     </li>
   );

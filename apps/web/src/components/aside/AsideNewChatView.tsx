@@ -1,15 +1,19 @@
-import { AsideEffort, type AsideEffort as AsideEffortValue } from "@t3tools/contracts";
+import {
+  ASIDE_DEFAULT_LAUNCH_CHOICES,
+  ASIDE_DEFAULT_LAUNCH_OPTIONS,
+  asideLaunchBody,
+  type AsideLaunchOptions,
+} from "@t3tools/client-runtime/matter/aside";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, type Msg, useGT, useMessages } from "gt-react";
+import { useGT } from "gt-react";
 import { CircleAlertIcon, GlobeIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { launchAsideChat } from "../../addons/asideApi";
+import { fetchAsideLaunchOptions, launchAsideChat } from "../../addons/asideApi";
 import { useMatterApiConfig } from "../../addons/matterApi";
 import { isElectron } from "../../env";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SidebarInset } from "../ui/sidebar";
 import {
   WorkspaceBreadcrumb,
@@ -20,47 +24,35 @@ import {
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { AsideComposer } from "./AsideComposer";
 import { AsideCrumb } from "./AsideChatView";
+import { AsideLaunchControls } from "./AsideLaunchControls";
 import { asideErrorText, pollAsideTranscriptSoon, rememberAsideLaunchEcho } from "./asideStore";
 
-const DEFAULT_EFFORT = "default";
-
-const EFFORT_LABELS: Readonly<Record<AsideEffortValue | typeof DEFAULT_EFFORT, string | Msg>> = {
-  default: msg({ context: "Aside reasoning effort: Aside's own default" })`Default effort`,
-  off: msg({ context: "Aside reasoning effort" })`Off`,
-  minimal: msg({ context: "Aside reasoning effort" })`Minimal`,
-  low: msg({ context: "Aside reasoning effort" })`Low`,
-  medium: msg({ context: "Aside reasoning effort" })`Medium`,
-  high: msg({ context: "Aside reasoning effort" })`High`,
-  xhigh: msg({ context: "Aside reasoning effort" })`Extra high`,
-  max: msg({ context: "Aside reasoning effort" })`Max`,
-  ultrabrowse: msg({ context: "Aside reasoning effort, its deepest browsing mode" })`Ultrabrowse`,
-};
-
-const EFFORT_ORDER: ReadonlyArray<AsideEffortValue | typeof DEFAULT_EFFORT> = [
-  DEFAULT_EFFORT,
-  ...AsideEffort.literals,
-];
-
-/** A new Aside chat: the composer alone, with the reasoning effort; sending launches the chat. */
+/** A new Aside chat: the composer alone, with Aside's launch choices; sending launches the chat. */
 export function AsideNewChatView() {
   const gt = useGT();
-  const m = useMessages();
   const navigate = useNavigate();
   const config = useMatterApiConfig();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState("");
-  const [effort, setEffort] = useState<AsideEffortValue | typeof DEFAULT_EFFORT>(DEFAULT_EFFORT);
+  const [options, setOptions] = useState<AsideLaunchOptions>(ASIDE_DEFAULT_LAUNCH_OPTIONS);
+  const [choices, setChoices] = useState(ASIDE_DEFAULT_LAUNCH_CHOICES);
   const [launching, setLaunching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the models, modes and profiles Aside offers on this Mac
+  useEffect(() => {
+    if (config === null) return;
+    const controller = new AbortController();
+    // Without options the controls keep Aside's defaults, so a failed read needs no notice.
+    void fetchAsideLaunchOptions(config, { signal: controller.signal }).then(setOptions, () => {});
+    return () => controller.abort();
+  }, [config]);
 
   const launch = async (prompt: string) => {
     if (config === null) return;
     setLaunching(true);
     setError(null);
-    const result = await launchAsideChat(config, {
-      prompt,
-      ...(effort === DEFAULT_EFFORT ? {} : { effort }),
-    }).then(
+    const result = await launchAsideChat(config, asideLaunchBody(prompt, choices, options)).then(
       (response) => ({ ok: true as const, sessionId: response.sessionId }),
       (cause: unknown) => ({ ok: false as const, error: asideErrorText(cause) }),
     );
@@ -131,31 +123,7 @@ export function AsideNewChatView() {
             stopping={false}
             sending={launching}
             footerStart={
-              <Select
-                value={effort}
-                onValueChange={(value) => {
-                  if (EFFORT_ORDER.includes(value as AsideEffortValue)) {
-                    setEffort(value as AsideEffortValue);
-                  }
-                }}
-              >
-                <SelectTrigger
-                  size="compact"
-                  variant="ghost"
-                  className="w-auto min-w-0"
-                  aria-label={gt`Reasoning effort`}
-                  data-aside-effort=""
-                >
-                  <SelectValue>{m(EFFORT_LABELS[effort])}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  {EFFORT_ORDER.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {m(EFFORT_LABELS[value])}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
+              <AsideLaunchControls options={options} choices={choices} onChange={setChoices} />
             }
             onSend={(text) => void launch(text)}
           />
