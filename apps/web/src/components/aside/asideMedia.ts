@@ -37,7 +37,8 @@ function settle(path: string, state: MatterHostMediaState) {
 }
 
 export function loadAsideMedia(config: MatterApiConfig, path: string) {
-  if (media.has(path)) return;
+  const known = media.get(path);
+  if (known !== undefined && known._tag !== "failed") return;
   media.set(path, LOADING);
   fetchAsideMedia(config, path).then(
     (blob) => settle(path, { _tag: "ready", url: URL.createObjectURL(blob) }),

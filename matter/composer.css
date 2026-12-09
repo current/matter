@@ -783,7 +783,9 @@ html[data-theme-id] [data-matter-composer] {
   white-space: nowrap;
 }
 
-[data-matter-composer] [data-aside-tray] > button[data-aside-permission] {
+[data-matter-composer] [data-aside-tray] > button[data-aside-permission],
+[data-matter-composer] [data-aside-tray] > [data-aside-permission-pending],
+[data-matter-composer] [data-aside-tray] > button[data-aside-permission-retry] {
   flex: none;
   margin-inline-start: auto;
 }

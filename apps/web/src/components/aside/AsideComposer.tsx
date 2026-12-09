@@ -24,6 +24,7 @@ export function AsideComposer({
   running,
   stopping,
   sending,
+  sendBlocked = false,
   footerStart,
   footerEnd,
   tray,
@@ -41,6 +42,8 @@ export function AsideComposer({
   running: boolean;
   stopping: boolean;
   sending: boolean;
+  /** Holds Send (not typing) until something the user must see first, as folder access, shows. */
+  sendBlocked?: boolean;
   footerStart?: ReactNode;
   /** Beside Send, where a thread's model picker sits. */
   footerEnd?: ReactNode;
@@ -58,7 +61,7 @@ export function AsideComposer({
   const submit = (interrupt: boolean, event?: FormEvent) => {
     event?.preventDefault();
     const text = draft.trim();
-    if (!text || disabled) return;
+    if (!text || disabled || sendBlocked) return;
     onDraftChange("");
     onSend(text, interrupt);
     textareaRef.current?.focus();
@@ -113,7 +116,7 @@ export function AsideComposer({
                       disabled={disabledReason !== null}
                       placeholder={disabledReason ?? placeholder}
                       aria-label={placeholder}
-                      className="field-sizing-content block max-h-52 min-h-[2lh] w-full resize-none bg-transparent text-base leading-relaxed text-foreground placeholder:text-muted-foreground/65 focus:outline-none disabled:cursor-not-allowed sm:text-sm"
+                      className="field-sizing-content block max-h-52 min-h-[2lh] w-full resize-none bg-transparent text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed sm:text-sm"
                     />
                   </div>
                   <div
@@ -143,7 +146,7 @@ export function AsideComposer({
                               <button
                                 type="submit"
                                 data-aside-send=""
-                                disabled={disabled || !hasContent}
+                                disabled={disabled || sendBlocked || !hasContent}
                                 aria-label={sendLabel}
                                 aria-busy={sending || undefined}
                                 className="relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-message-action text-message-action-foreground shadow-xs transition-all duration-150 enabled:cursor-pointer hover:bg-message-action-hover disabled:pointer-events-none disabled:opacity-64 sm:h-8 sm:w-8 [&_svg]:pointer-events-none"

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { requestConfirmDialog } from "../../confirmDialog";
 import { answerAsideQuestion, runAsideAction, sendAsideMessage } from "../../addons/asideApi";
 import { type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";
 import { isElectron } from "../../env";
@@ -218,6 +219,16 @@ function AsideSessionActions({
   const running = session.activity === "running" || session.activity === "needs_input";
 
   const act = async (action: "stop" | "archive" | "open") => {
+    if (action === "archive") {
+      const confirmed = await requestConfirmDialog(
+        gt`Archive this chat?\nIt moves to Aside's archive on the Mac and leaves this list.`,
+        {
+          initialFocus: "confirm",
+          confirmLabel: gt({ context: "verb, archives the chat" })`Archive`,
+        },
+      );
+      if (confirmed === false) return;
+    }
     setBusy(action);
     const result = await settle(runAsideAction(config, { sessionId: session.id, action }));
     setBusy(null);

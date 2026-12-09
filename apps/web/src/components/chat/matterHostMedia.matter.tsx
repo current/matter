@@ -28,6 +28,7 @@ export interface MatterHostMediaSource {
   readonly subscribe: (listener: () => void) => () => void;
   /** The same object until the target's state changes. */
   readonly state: (target: string) => MatterHostMediaState;
+  /** Reads the target unless it is loaded or loading; a failed read is tried again. */
   readonly load: (target: string) => void;
   readonly download: (target: string) => Promise<void>;
   readonly fileName: (target: string) => string;
@@ -56,8 +57,9 @@ export function MatterHostMediaImage(props: {
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the file from the server once; the source caches it past this image
   useEffect(() => source.load(target), [source, target]);
+  const gt = useGT();
   const src = state._tag === "ready" ? state.url : null;
-  return (
+  const image = (
     <ChatMarkdownImage
       src={src}
       sourceFailed={state._tag === "failed"}
@@ -71,6 +73,20 @@ export function MatterHostMediaImage(props: {
       actionsSource={{ kind: "image", name: props.alt || source.fileName(target), src }}
       onImageExpand={props.onImageExpand}
     />
+  );
+  if (state._tag !== "failed") return image;
+  return (
+    <>
+      {image}{" "}
+      <button
+        type="button"
+        data-matter-host-media-retry=""
+        className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        onClick={() => source.load(target)}
+      >
+        {gt`Try again`}
+      </button>
+    </>
   );
 }
 

@@ -106,6 +106,16 @@ export function AsideScreen() {
         />
       );
     }
+    if (list.machines.length === 0) {
+      return (
+        <MEmptyState
+          page
+          symbol="globe"
+          title={gt`No Mac with Aside`}
+          description={gt`Connect to a Mac running Matter with Aside installed, then turn on the Aside add-on there in Settings → Add-ons.`}
+        />
+      );
+    }
     if (count === 0) {
       return (
         <MEmptyState
