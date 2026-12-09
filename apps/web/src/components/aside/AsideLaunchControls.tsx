@@ -38,7 +38,13 @@ const EFFORT_LABELS: Readonly<Record<AsideEffort, string | Msg>> = {
 
 const PERMISSION_LABELS: Readonly<Record<string, string | Msg>> = {
   guard: msg({ context: "Aside permission mode: asks before risky actions" })`Guard`,
-  full: msg({ context: "Aside permission mode" })`Full access`,
+  "full-access": msg({ context: "Aside permission mode" })`Full access`,
+};
+
+const SPEED_LABELS: Readonly<Record<string, string | Msg>> = {
+  default: msg({ context: "Aside browsing speed" })`Standard`,
+  fast: msg({ context: "Aside browsing speed" })`Fast`,
+  ultrafast: msg({ context: "Aside browsing speed" })`Ultrafast`,
 };
 
 /**
@@ -58,10 +64,14 @@ export function AsideLaunchControls({
   const gt = useGT();
   const m = useMessages();
   const choiceLabel = (choice: AsideLaunchChoice) => choice.label ?? choice.id;
-  const permissionLabel = (choice: AsideLaunchChoice) => {
-    const known = PERMISSION_LABELS[choice.id];
-    return choice.label ?? (known === undefined ? choice.id : m(known));
-  };
+  // Aside names models `provider/model`; its picker shows the model part.
+  const modelLabel = (choice: AsideLaunchChoice) =>
+    choice.label ?? choice.id.slice(choice.id.indexOf("/") + 1);
+  const knownLabel =
+    (labels: Readonly<Record<string, string | Msg>>) => (choice: AsideLaunchChoice) => {
+      const known = labels[choice.id];
+      return choice.label ?? (known === undefined ? choice.id : m(known));
+    };
   const defaultSuffix = (isDefault: boolean, label: string) =>
     isDefault ? gt`${{ label }} (default)` : label;
 
@@ -70,12 +80,12 @@ export function AsideLaunchControls({
   const modelChoice = options.models.find((choice) => choice.id === model);
 
   const menuSections = [
-    { key: "speed", title: gt`Speed`, list: options.speeds, label: choiceLabel },
+    { key: "speed", title: gt`Speed`, list: options.speeds, label: knownLabel(SPEED_LABELS) },
     {
       key: "permission",
       title: gt`Permissions`,
       list: options.permissions,
-      label: permissionLabel,
+      label: knownLabel(PERMISSION_LABELS),
     },
     { key: "profile", title: gt`Profile`, list: options.profiles, label: choiceLabel },
   ] as const;
@@ -106,7 +116,7 @@ export function AsideLaunchControls({
             aria-label={gt`Model`}
             data-aside-model=""
           >
-            <SelectValue>{modelChoice ? choiceLabel(modelChoice) : gt`Default model`}</SelectValue>
+            <SelectValue>{modelChoice ? modelLabel(modelChoice) : gt`Default model`}</SelectValue>
           </SelectTrigger>
           <SelectPopup>
             {options.defaults.model === null ? (
@@ -114,7 +124,7 @@ export function AsideLaunchControls({
             ) : null}
             {options.models.map((choice) => (
               <SelectItem key={choice.id} value={choice.id}>
-                {defaultSuffix(choice.id === options.defaults.model, choiceLabel(choice))}
+                {defaultSuffix(choice.id === options.defaults.model, modelLabel(choice))}
               </SelectItem>
             ))}
           </SelectPopup>
@@ -191,11 +201,18 @@ export function AsideLaunchControls({
                       </MenuRadioItem>
                     ) : null}
                     {section.list.map((choice) => (
-                      <MenuRadioItem key={choice.id} value={choice.id} closeOnClick>
-                        {defaultSuffix(
-                          choice.id === options.defaults[section.key],
-                          section.label(choice),
-                        )}
+                      <MenuRadioItem
+                        key={choice.id}
+                        value={choice.id}
+                        disabled={!choice.available}
+                        closeOnClick
+                      >
+                        {choice.available
+                          ? defaultSuffix(
+                              choice.id === options.defaults[section.key],
+                              section.label(choice),
+                            )
+                          : gt`${{ label: section.label(choice) }} (not connected)`}
                       </MenuRadioItem>
                     ))}
                   </MenuRadioGroup>

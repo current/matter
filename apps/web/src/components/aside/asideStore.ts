@@ -1,9 +1,14 @@
 import {
   asideListPollDelay,
   asideTranscriptPollDelay,
-  type AsideChildSummary,
+  withAsideImages,
 } from "@t3tools/client-runtime/matter/aside";
-import type { AsidePendingQuestion, AsideSession } from "@t3tools/contracts";
+import type {
+  AsideChild,
+  AsidePendingQuestion,
+  AsideSession,
+  AsideTranscriptImage,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 
@@ -158,9 +163,9 @@ export interface AsideTranscriptState {
   readonly pendingQuestion: AsidePendingQuestion | null;
   readonly workStartedAt: string | null;
   /** The chat's subagents, each its own Aside chat. */
-  readonly children: ReadonlyArray<AsideChildSummary>;
-  /** The chat that started this one, when it is a subagent. */
-  readonly parentId: string | null;
+  readonly children: ReadonlyArray<AsideChild>;
+  /** Tool rows' screenshots; each row's first is also on the row as its viewed image. */
+  readonly images: ReadonlyArray<AsideTranscriptImage>;
   readonly error: string | null;
   /** The server answered 404: the chat is gone. */
   readonly missing: boolean;
@@ -174,7 +179,7 @@ const EMPTY_TRANSCRIPT: AsideTranscriptState = {
   pendingQuestion: null,
   workStartedAt: null,
   children: [],
-  parentId: null,
+  images: [],
   error: null,
   missing: false,
 };
@@ -238,17 +243,21 @@ async function pollTranscript(entry: TranscriptEntry) {
     });
     if (controller.signal.aborted) return;
     const latest = entry.state;
+    // An unchanged rev sends no children or images; the last read's stand.
+    const images = response.unchanged ? latest.images : (response.images ?? []);
+    const children = response.unchanged ? latest.children : (response.children ?? []);
     entry.state = {
       loaded: true,
       session: response.session,
       rev: response.rev,
-      rows: mergeAsideRows(latest.rev === null ? null : latest.rows, response),
+      rows: mergeAsideRows(latest.rev === null ? null : latest.rows, {
+        unchanged: response.unchanged,
+        turnItems: withAsideImages(response.turnItems, images),
+      }),
       pendingQuestion: response.pendingQuestion,
       workStartedAt: response.workStartedAt,
-      children: sameChildren(latest.children, response.children)
-        ? latest.children
-        : response.children,
-      parentId: response.parentId,
+      children: sameChildren(latest.children, children) ? latest.children : children,
+      images,
       error: null,
       missing: false,
     };
@@ -304,15 +313,13 @@ export function getAsideTranscriptItem(sessionId: string, itemId: string) {
   return transcripts.get(sessionId)?.state.rows.find((row) => row.item.id === itemId)?.item ?? null;
 }
 
-const sameChildren = (
-  left: ReadonlyArray<AsideChildSummary>,
-  right: ReadonlyArray<AsideChildSummary>,
-) => JSON.stringify(left) === JSON.stringify(right);
+const sameChildren = (left: ReadonlyArray<AsideChild>, right: ReadonlyArray<AsideChild>) =>
+  JSON.stringify(left) === JSON.stringify(right);
 
-let reportedChildren: ReadonlyMap<string, ReadonlyArray<AsideChildSummary>> = new Map();
+let reportedChildren: ReadonlyMap<string, ReadonlyArray<AsideChild>> = new Map();
 
 function refreshReportedChildren() {
-  const next = new Map<string, ReadonlyArray<AsideChildSummary>>();
+  const next = new Map<string, ReadonlyArray<AsideChild>>();
   for (const entry of transcripts.values()) {
     if (entry.refs > 0 && entry.state.children.length > 0)
       next.set(entry.sessionId, entry.state.children);
@@ -323,7 +330,7 @@ function refreshReportedChildren() {
 const getReportedChildren = () => reportedChildren;
 
 /** Subagents the open chats' transcripts reported, by parent, for the sidebar to nest. */
-export function useAsideReportedChildren(): ReadonlyMap<string, ReadonlyArray<AsideChildSummary>> {
+export function useAsideReportedChildren(): ReadonlyMap<string, ReadonlyArray<AsideChild>> {
   return useSyncExternalStore(subscribe, getReportedChildren, getReportedChildren);
 }
 

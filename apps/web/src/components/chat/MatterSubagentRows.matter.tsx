@@ -3,16 +3,17 @@ import {
   matterSubagentCounts,
   matterSubagentTone,
 } from "@t3tools/client-runtime/matter/subagent-rows";
-import type {
-  EnvironmentId,
-  OrchestrationV2RemoteTaskChild,
-  OrchestrationV2TurnItem,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ServerProvider,
+import {
+  ASIDE_ADDON_ID,
+  type EnvironmentId,
+  type OrchestrationV2RemoteTaskChild,
+  type OrchestrationV2TurnItem,
+  type ProviderDriverKind,
+  type ProviderInstanceId,
+  type ServerProvider,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { BotIcon, ChevronRightIcon } from "lucide-react";
+import { BotIcon, ChevronRightIcon, GlobeIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import {
@@ -67,7 +68,9 @@ function MatterSubagentMark(props: {
 }) {
   return (
     <span aria-hidden data-matter-subagent-mark data-live={props.live || undefined}>
-      {props.driver ? (
+      {props.driver === ASIDE_ADDON_ID ? (
+        <GlobeIcon className="size-3.5" />
+      ) : props.driver ? (
         <ProviderInstanceIcon
           driverKind={props.driver}
           displayName={props.driver}

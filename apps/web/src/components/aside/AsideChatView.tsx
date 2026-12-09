@@ -2,7 +2,6 @@ import {
   ASIDE_CHILDREN_TAKE_MESSAGES,
   ASIDE_STATUS_KIND,
   asideAnswerPrompt,
-  asideParentId,
   asideSendMode,
 } from "@t3tools/client-runtime/matter/aside";
 import { EnvironmentId, ThreadId, type AsideSession } from "@t3tools/contracts";
@@ -91,7 +90,7 @@ export function AsideChatView({ sessionId }: { sessionId: string }) {
   const listed = useAsideSessionsState().sessions?.find((entry) => entry.id === sessionId);
   const transcript = useAsideTranscript(sessionId);
   const session = transcript.session ?? listed ?? null;
-  const parentId = transcript.parentId ?? asideParentId(listed);
+  const parentId = session?.parentId ?? null;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the chat's transcript and the chat list on the server while the page is open
   useEffect(() => {
