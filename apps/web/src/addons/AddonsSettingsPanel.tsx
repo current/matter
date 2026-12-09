@@ -10,6 +10,7 @@ import {
   SettingsSection,
 } from "../components/settings/settingsLayout";
 import { ADDON_STATUS_LABELS, addonPresentation } from "./addonRegistry";
+import { AsideAddonSettings } from "./AsideAddonSettings";
 import { ClaudeCloudAddonSettings } from "./ClaudeCloudAddonSettings";
 import { DevinBotAddonSettings } from "./DevinBotAddonSettings";
 import { BotEmailAddonSettings } from "./BotEmailAddonSettings";
@@ -121,6 +122,8 @@ function AddonRow({
     />
   ) : manifest.id === "claude-cloud" ? (
     <ClaudeCloudAddonSettings canWrite={canWrite} />
+  ) : manifest.id === "aside" ? (
+    <AsideAddonSettings canWrite={canWrite} />
   ) : manifest.id === "matter-email" ? (
     <BotEmailAddonSettings canWrite={canWrite} />
   ) : manifest.id === "matter-phone" ? (
