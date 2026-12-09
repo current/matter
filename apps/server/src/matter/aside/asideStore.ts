@@ -19,6 +19,7 @@ export class AsideStoreUnavailable extends Schema.TaggedError<AsideStoreUnavaila
 
 export interface AsideSessionRow {
   readonly id: string;
+  readonly parentId: string | null;
   readonly title: string;
   readonly status: string;
   readonly trigger: unknown;
@@ -110,11 +111,12 @@ const num = (value: unknown): number | null =>
   typeof value === "number" ? value : typeof value === "bigint" ? Number(value) : null;
 
 const SESSION_COLUMNS =
-  "id, title, status, trigger, model, ephemeral, incognito, agent_id, read_at, created_at, updated_at";
+  "id, parent_id, title, status, trigger, model, ephemeral, incognito, agent_id, read_at, created_at, updated_at";
 
 function sessionRow(row: Record<string, unknown>): AsideSessionRow {
   return {
     id: String(row.id),
+    parentId: typeof row.parent_id === "string" && row.parent_id.length > 0 ? row.parent_id : null,
     title: typeof row.title === "string" ? row.title : "",
     status: typeof row.status === "string" ? row.status : "",
     trigger: parseJson(row.trigger),
@@ -128,9 +130,21 @@ function sessionRow(row: Record<string, unknown>): AsideSessionRow {
   };
 }
 
+// A subagent's log is keyed `<parent>/<child>` under its root chat; a top-level chat's by its id.
+const LOG_KEY_SQL = `SELECT session FROM bayside_sessions
+  WHERE session = ?1 OR (length(session) > length(?1) AND substr(session, -length(?1) - 1) = '/' || ?1)
+  ORDER BY length(session) LIMIT 1`;
+
+const MEDIA_KEY_PATTERN = /^media\/[0-9a-f]{64}$/;
+
 export function makeAsideStore(accountDir: () => string = () => asideAccountDir()) {
   const stateDb = () => NodePath.join(accountDir(), "state.db");
   const eventsDb = () => NodePath.join(accountDir(), "bayside.sqlite");
+
+  const logKey = (db: NodeSqlite.DatabaseSync, id: string): string | null => {
+    const row = db.prepare(LOG_KEY_SQL).get(id);
+    return typeof row?.session === "string" ? row.session : null;
+  };
 
   /** Top-level chats that are not archived, newest activity first. */
   const listSessions = (): ReadonlyArray<AsideSessionRow> =>
@@ -145,16 +159,23 @@ export function makeAsideStore(accountDir: () => string = () => asideAccountDir(
         .map(sessionRow),
     );
 
-  /** One chat, archived or not; null when Aside has no such chat or it is a subagent's. */
+  /** One chat or subagent, archived or not; null when Aside has no such session. */
   const getSession = (id: string): AsideSessionRow | null =>
     read(stateDb(), (db) => {
-      const row = db
-        .prepare(`SELECT ${SESSION_COLUMNS} FROM sessions WHERE id = ? AND parent_id IS NULL`)
-        .get(id);
+      const row = db.prepare(`SELECT ${SESSION_COLUMNS} FROM sessions WHERE id = ?`).get(id);
       return row === undefined ? null : sessionRow(row);
     });
 
-  /** Each chat's newest turn, keyed by session id. */
+  /** A session's subagents, oldest first. */
+  const listChildren = (parentId: string): ReadonlyArray<AsideSessionRow> =>
+    read(stateDb(), (db) =>
+      db
+        .prepare(`SELECT ${SESSION_COLUMNS} FROM sessions WHERE parent_id = ? ORDER BY created_at`)
+        .all(parentId)
+        .map(sessionRow),
+    );
+
+  /** Each session's newest turn, keyed by session id. */
   const latestTurns = (ids: ReadonlyArray<string>): ReadonlyMap<string, AsideTurnSummary> =>
     read(eventsDb(), (db) => {
       const out = new Map<string, AsideTurnSummary>();
@@ -167,48 +188,107 @@ export function makeAsideStore(accountDir: () => string = () => asideAccountDir(
          WHERE session = ? AND seq >= ? AND kind = 'message' AND instr(body, '"ask_user_question"') > 0`,
       );
       for (const id of ids) {
-        const row = latest.get(id);
-        if (row === undefined) continue;
+        const key = logKey(db, id);
+        const row = key === null ? undefined : latest.get(key);
+        if (key === null || row === undefined) continue;
         const startSeq = num(row.start_seq) ?? 0;
         const open = row.end_seq === null;
         out.set(id, {
           status: typeof row.status === "string" ? row.status : null,
           open,
           startSeq,
-          waitingOnQuestion: open && hasUnansweredAsk(asks.all(id, startSeq)),
+          waitingOnQuestion: open && hasUnansweredAsk(asks.all(key, startSeq)),
         });
       }
       return out;
     });
 
-  /** Aside's last event sequence number for a chat, or null when it has no event log. */
-  const revision = (id: string): number | null =>
-    read(eventsDb(), (db) =>
-      num(db.prepare("SELECT last_seq FROM bayside_sessions WHERE session = ?").get(id)?.last_seq),
-    );
-
-  /** A chat's whole event log in order, with the revision it was read at. */
-  const events = (
-    id: string,
-  ): { readonly rev: number; readonly events: ReadonlyArray<AsideEventRow> } | null =>
+  /**
+   * The sum of the sessions' last event sequence numbers. Each only grows, so the sum changes
+   * whenever any of them does: a parent's revision covers its subagents' progress too.
+   */
+  const revision = (ids: ReadonlyArray<string>): number =>
     read(eventsDb(), (db) => {
-      const rev = num(
-        db.prepare("SELECT last_seq FROM bayside_sessions WHERE session = ?").get(id)?.last_seq,
-      );
-      if (rev === null) return null;
-      const rows = db
-        .prepare(
-          "SELECT seq, at, kind, body FROM bayside_events WHERE session = ? AND seq <= ? ORDER BY seq",
-        )
-        .all(id, rev)
+      const lastSeq = db.prepare("SELECT last_seq FROM bayside_sessions WHERE session = ?");
+      let total = 0;
+      for (const id of ids) {
+        const key = logKey(db, id);
+        if (key !== null) total += num(lastSeq.get(key)?.last_seq) ?? 0;
+      }
+      return total;
+    });
+
+  /** A session's whole event log in order. */
+  const events = (id: string): ReadonlyArray<AsideEventRow> =>
+    read(eventsDb(), (db) => {
+      const key = logKey(db, id);
+      if (key === null) return [];
+      return db
+        .prepare("SELECT seq, at, kind, body FROM bayside_events WHERE session = ? ORDER BY seq")
+        .all(key)
         .map((row) => ({
           seq: num(row.seq) ?? 0,
           at: num(row.at) ?? 0,
           kind: String(row.kind),
           body: parseJson(row.body),
         }));
-      return { rev, events: rows };
     });
+
+  /** An image a session's log refers to (`media/<sha256>`), or null when it has no such image. */
+  const media = (id: string, ref: string): Uint8Array | null => {
+    if (!MEDIA_KEY_PATTERN.test(ref)) return null;
+    return read(eventsDb(), (db) => {
+      const key = logKey(db, id);
+      if (key === null) return null;
+      const owned = db
+        .prepare("SELECT 1 AS ok FROM bayside_media_refs WHERE key = ? AND session = ? LIMIT 1")
+        .get(ref, key);
+      if (owned === undefined) return null;
+      const parts = db
+        .prepare("SELECT data FROM bayside_blobs WHERE key = ? ORDER BY part")
+        .all(ref)
+        .flatMap((row) => (row.data instanceof Uint8Array ? [row.data] : []));
+      if (parts.length === 0) return null;
+      const out = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
+      let offset = 0;
+      for (const part of parts) {
+        out.set(part, offset);
+        offset += part.length;
+      }
+      return out;
+    });
+  };
+
+  /** Model ids used by recent chats, newest first, as `provider/modelId`. */
+  const recentModels = (limit: number): ReadonlyArray<string> =>
+    read(stateDb(), (db) =>
+      db
+        .prepare(
+          `SELECT json_extract(model, '$.provider') || '/' || json_extract(model, '$.modelId') AS model_id
+           FROM sessions WHERE json_extract(model, '$.modelId') IS NOT NULL
+           GROUP BY model_id ORDER BY max(updated_at) DESC LIMIT ?`,
+        )
+        .all(limit)
+        .flatMap((row) => (typeof row.model_id === "string" ? [row.model_id] : [])),
+    );
+
+  /** The account's own defaults from Aside's `settings.json`. */
+  const settings = (): {
+    readonly defaultModel: unknown;
+    readonly defaultPermissionMode: unknown;
+  } => {
+    try {
+      const parsed: unknown = JSON.parse(
+        NodeFS.readFileSync(NodePath.join(accountDir(), "settings.json"), "utf8"),
+      );
+      return {
+        defaultModel: Reflect.get(Object(parsed), "defaultModel"),
+        defaultPermissionMode: Reflect.get(Object(parsed), "defaultPermissionMode"),
+      };
+    } catch {
+      return { defaultModel: null, defaultPermissionMode: null };
+    }
+  };
 
   /** Whether both databases can be opened. */
   const available = (): boolean => {
@@ -221,7 +301,18 @@ export function makeAsideStore(accountDir: () => string = () => asideAccountDir(
     }
   };
 
-  return { listSessions, getSession, latestTurns, revision, events, available };
+  return {
+    listSessions,
+    getSession,
+    listChildren,
+    latestTurns,
+    revision,
+    events,
+    media,
+    recentModels,
+    settings,
+    available,
+  };
 }
 
 export type AsideStore = ReturnType<typeof makeAsideStore>;

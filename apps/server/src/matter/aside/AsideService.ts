@@ -1,5 +1,11 @@
 import {
   ASIDE_ADDON_ID,
+  ASIDE_HTTP_ROUTES,
+  type AsideChild,
+  AsideEffort,
+  type AsideOptionsResponse,
+  AsidePermission,
+  AsideSpeed,
   type AsideErrorCode,
   type AsideLaunchRequest,
   type AsideLaunchResponse,
@@ -32,7 +38,7 @@ import {
   type AsideTurnSummary,
   makeAsideStore,
 } from "./asideStore.ts";
-import { type AsideActivity, mapAsideEvents } from "./asideTranscript.ts";
+import { type AsideActivity, type AsideChildState, mapAsideEvents } from "./asideTranscript.ts";
 
 /**
  * Matter's Aside add-on: Aside browser chats read from Aside's own event log (read-only) and
@@ -60,6 +66,27 @@ const ERROR_PREVIEW_CHARS = 400;
 const TITLE_MAX_CHARS = 60;
 // Aside is macOS-only, so PATH splits on ":".
 const PATH_ENV = Config.String("PATH").pipe(Config.withDefault(""));
+const MEDIA_HASH_PATTERN = /^[0-9a-f]{64}$/;
+const PROFILE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
+const MODEL_LIST_LIMIT = 12;
+
+const mediaPath = (sessionId: string, ref: string) =>
+  ASIDE_HTTP_ROUTES.media
+    .split(" ", 2)[1]!
+    .replace(":id", encodeURIComponent(sessionId))
+    .replace(":hash", ref.replace(/^media\//, ""));
+
+/** The image type from its first bytes; null for anything else, which is never served. */
+const sniffImageType = (bytes: Uint8Array): string | null => {
+  const starts = (...signature: ReadonlyArray<number>) =>
+    signature.every((byte, index) => bytes[index] === byte);
+  if (starts(0x89, 0x50, 0x4e, 0x47)) return "image/png";
+  if (starts(0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (starts(0x47, 0x49, 0x46, 0x38)) return "image/gif";
+  if (starts(0x52, 0x49, 0x46, 0x46) && bytes[8] === 0x57 && bytes[9] === 0x45) return "image/webp";
+  return null;
+};
+
 const SESSION_ID_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$/;
 
 export class AsideService extends Context.Service<
@@ -74,6 +101,11 @@ export class AsideService extends Context.Service<
       readonly sessionId: string;
       readonly sinceRev?: number;
     }) => Effect.Effect<AsideTranscriptResponse, AsideError>;
+    readonly getMedia: (input: {
+      readonly sessionId: string;
+      readonly hash: string;
+    }) => Effect.Effect<{ readonly bytes: Uint8Array; readonly mimeType: string }, AsideError>;
+    readonly getOptions: () => Effect.Effect<AsideOptionsResponse, AsideError>;
     readonly launch: (
       request: AsideLaunchRequest,
     ) => Effect.Effect<AsideLaunchResponse, AsideError>;
@@ -246,6 +278,7 @@ const make = Effect.gen(function* () {
     const callerAgent = str(get(get(trigger, "caller"), "agent"));
     return {
       id: row.id,
+      parentId: row.parentId,
       title: row.title,
       status: decodeStatus(row.status).pipe((option) =>
         option._tag === "Some" ? option.value : "unknown",
@@ -323,6 +356,11 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const activityOf = (
+    row: AsideSessionRow,
+    turns: ReadonlyMap<string, AsideTurnSummary>,
+  ): AsideActivity => combinedActivity(row.status, turnActivity(turns.get(row.id)));
+
   const getTranscript = Effect.fn("AsideService.getTranscript")(function* (input: {
     readonly sessionId: string;
     readonly sinceRev?: number;
@@ -331,39 +369,138 @@ const make = Effect.gen(function* () {
     yield* requireSessionId(input.sessionId);
     const row = yield* fromStore(() => store.getSession(input.sessionId));
     if (row === null) return yield* fail("not_found", "Aside has no such chat.");
-    if (input.sinceRev !== undefined) {
-      const rev = yield* fromStore(() => store.revision(input.sessionId));
-      if (rev === input.sinceRev) {
-        const turns = yield* fromStore(() => store.latestTurns([input.sessionId]));
-        return {
-          session: toSession(
-            row,
-            combinedActivity(row.status, turnActivity(turns.get(input.sessionId))),
-          ),
-          rev,
-          unchanged: true,
-          turnItems: [],
-          pendingQuestion: null,
-          workStartedAt: null,
-        } satisfies AsideTranscriptResponse;
-      }
+    const childRows = yield* fromStore(() => store.listChildren(input.sessionId));
+    // Read before the logs, so a revision never claims events the answer lacks.
+    const rev = yield* fromStore(() =>
+      store.revision([input.sessionId, ...childRows.map((child) => child.id)]),
+    );
+    if (input.sinceRev === rev) {
+      const turns = yield* fromStore(() => store.latestTurns([input.sessionId]));
+      return {
+        session: toSession(row, activityOf(row, turns)),
+        rev,
+        unchanged: true,
+        turnItems: [],
+        pendingQuestion: null,
+        workStartedAt: null,
+      } satisfies AsideTranscriptResponse;
     }
-    const log = yield* fromStore(() => store.events(input.sessionId));
-    const mapping = mapAsideEvents({ sessionId: input.sessionId, events: log?.events ?? [] });
+    const childTurns = yield* fromStore(() =>
+      store.latestTurns(childRows.map((child) => child.id)),
+    );
+    const children: Array<AsideChild> = [];
+    const childStates = new Map<string, AsideChildState>();
+    for (const child of childRows) {
+      const activity = activityOf(child, childTurns);
+      const running = activity === "running" || activity === "needs_input";
+      const session = toSession(child, activity);
+      children.push({
+        id: child.id,
+        title: child.title,
+        status: session.status,
+        activity,
+        model: session.model,
+        startedAt: session.createdAt,
+        finishedAt: running ? null : session.updatedAt,
+      });
+      childStates.set(child.id, {
+        title: child.title,
+        activity,
+        status: child.status,
+        finishedAt: running ? null : DateTime.makeUnsafe(child.updatedAt * 1000),
+      });
+    }
+    const events = yield* fromStore(() => store.events(input.sessionId));
+    const mapping = mapAsideEvents({ sessionId: input.sessionId, events, children: childStates });
     const activity = combinedActivity(row.status, mapping.activity);
     const live = activity === "running" || activity === "needs_input";
     return {
       session: toSession(row, activity),
-      rev: log?.rev ?? 0,
+      rev,
       unchanged: false,
       turnItems: mapping.turnItems,
       pendingQuestion: activity === "needs_input" ? mapping.pendingQuestion : null,
       workStartedAt: live ? mapping.workStartedAt : null,
+      children,
+      images: mapping.images.map((image) => ({
+        itemId: image.itemId,
+        path: mediaPath(input.sessionId, image.ref),
+        mimeType: image.mimeType,
+      })),
     } satisfies AsideTranscriptResponse;
+  });
+
+  const getMedia = Effect.fn("AsideService.getMedia")(function* (input: {
+    readonly sessionId: string;
+    readonly hash: string;
+  }) {
+    yield* requireEnabled;
+    yield* requireSessionId(input.sessionId);
+    if (!MEDIA_HASH_PATTERN.test(input.hash)) {
+      return yield* fail("invalid_request", "That is not an Aside image.");
+    }
+    const bytes = yield* fromStore(() => store.media(input.sessionId, `media/${input.hash}`));
+    const mimeType = bytes === null ? null : sniffImageType(bytes);
+    if (bytes === null || mimeType === null) {
+      return yield* fail("not_found", "Aside has no such image in this chat.");
+    }
+    return { bytes, mimeType };
+  });
+
+  const getOptions = Effect.fn("AsideService.getOptions")(function* () {
+    yield* requireEnabled;
+    const settings = store.settings();
+    const models = yield* fromStore(() => store.recentModels(MODEL_LIST_LIMIT)).pipe(
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    );
+    const profiles = yield* runCli(["host", "profiles", "--json"]).pipe(
+      Effect.map((result) => {
+        const list = get(result.json, "profiles");
+        if (!Array.isArray(list)) return [];
+        return list.flatMap((profile) => {
+          const id = str(get(profile, "profileId"));
+          if (id === null) return [];
+          return [
+            {
+              id,
+              label: str(get(profile, "label")) ?? id,
+              connected: get(profile, "connected") === true,
+            },
+          ];
+        });
+      }),
+      Effect.orElseSucceed(() => []),
+    );
+    const defaultModel = sessionModel(settings.defaultModel);
+    const permission = settings.defaultPermissionMode;
+    return {
+      defaultModel:
+        defaultModel === null
+          ? null
+          : {
+              id: `${defaultModel.provider}/${defaultModel.modelId}`,
+              ...defaultModel,
+              speed: str(get(settings.defaultModel, "speed")),
+            },
+      models,
+      efforts: AsideEffort.literals,
+      speeds: AsideSpeed.literals,
+      permissions: AsidePermission.literals,
+      defaultPermission:
+        permission === "full-access"
+          ? "full-access"
+          : permission === "guard" || permission === "ask"
+            ? "guard"
+            : null,
+      profiles,
+    } satisfies AsideOptionsResponse;
   });
 
   const launch = Effect.fn("AsideService.launch")(function* (request: AsideLaunchRequest) {
     yield* requireEnabled;
+    if (request.profile !== undefined && !PROFILE_ID_PATTERN.test(request.profile)) {
+      return yield* fail("invalid_request", "That is not an Aside browser profile.");
+    }
     const result = yield* runCli(
       [
         "exec",
@@ -372,10 +509,12 @@ const make = Effect.gen(function* () {
         DETACH_AFTER,
         "--agent",
         "other",
-        "--title",
-        defaultTitle(request.prompt),
-        ...(request.effort === undefined ? [] : ["--effort", request.effort]),
-        ...(request.model === undefined ? [] : ["--model", request.model]),
+        `--title=${defaultTitle(request.prompt)}`,
+        ...(request.effort === undefined ? [] : [`--effort=${request.effort}`]),
+        ...(request.model === undefined ? [] : [`--model=${request.model}`]),
+        ...(request.speed === undefined ? [] : [`--speed=${request.speed}`]),
+        ...(request.permission === undefined ? [] : [`--permission=${request.permission}`]),
+        ...(request.profile === undefined ? [] : [`--profile=${request.profile}`]),
         ...(request.incognito === true ? ["--incognito"] : []),
         "--",
         request.prompt,
@@ -440,6 +579,8 @@ const make = Effect.gen(function* () {
     updateSettings,
     listSessions,
     getTranscript,
+    getMedia,
+    getOptions,
     launch,
     send,
     act,

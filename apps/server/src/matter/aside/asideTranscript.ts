@@ -1,11 +1,15 @@
 import {
+  ASIDE_ADDON_ID,
   ASIDE_THREAD_ID_PREFIX,
   type AsidePendingQuestion,
   MessageId,
+  NodeId,
   type OrchestrationV2PlanStep,
   type OrchestrationV2TurnItem,
   type OrchestrationV2TurnItemStatus,
   PlanId,
+  ProviderDriverKind,
+  ProviderInstanceId,
   RunId,
   ThreadId,
   TurnItemId,
@@ -26,8 +30,23 @@ import type { AsideEventRow } from "./asideStore.ts";
 
 export type AsideActivity = "running" | "idle" | "needs_input" | "failed";
 
+/** What the parent's transcript needs to know about one of its subagents. */
+export interface AsideChildState {
+  readonly title: string;
+  readonly activity: AsideActivity;
+  /** Aside's own status (`idle`, `interrupted`, …). */
+  readonly status: string;
+  readonly finishedAt: DateTime.Utc | null;
+}
+
 export interface AsideTranscriptMapping {
   readonly turnItems: ReadonlyArray<OrchestrationV2TurnItem>;
+  /** Images of tool rows, by Aside's `media/<sha256>` ref. */
+  readonly images: ReadonlyArray<{
+    readonly itemId: string;
+    readonly ref: string;
+    readonly mimeType: string;
+  }>;
   readonly activity: AsideActivity;
   readonly pendingQuestion: AsidePendingQuestion | null;
   readonly workStartedAt: string | null;
@@ -140,8 +159,30 @@ interface ToolCall {
   readonly args: unknown;
   readonly turn: number;
   readonly startedAt: DateTime.Utc;
-  output: { readonly text: string; readonly isError: boolean } | null;
+  output: { readonly text: string; readonly isError: boolean; readonly details: unknown } | null;
   completedAt: DateTime.Utc | null;
+  /** A subagent call's task: the child session id. */
+  taskId: string | undefined;
+  /** The child's report, from a later `subagent_wait`. */
+  subagentResult: string | undefined;
+}
+
+const ASIDE_DRIVER = ProviderDriverKind.make(ASIDE_ADDON_ID);
+const ASIDE_INSTANCE = ProviderInstanceId.make(ASIDE_ADDON_ID);
+const SUBAGENT_RUN_ACTIONS = new Set(["spawn", "resume"]);
+
+/** Image blocks (`{ type: "image", ref }`) in a tool result's content and its display. */
+function imageRefs(message: unknown): ReadonlyArray<{ ref: string; mimeType: string }> {
+  const blocks = [get(message, "content"), get(get(message, "details"), "display")].flatMap(
+    (list) => (Array.isArray(list) ? list : []),
+  );
+  const seen = new Set<string>();
+  return blocks.flatMap((block) => {
+    const ref = nonEmptyString(get(block, "ref"));
+    if (get(block, "type") !== "image" || ref === undefined || seen.has(ref)) return [];
+    seen.add(ref);
+    return [{ ref, mimeType: nonEmptyString(get(block, "mimeType")) ?? "image/png" }];
+  });
 }
 
 interface PendingInput {
@@ -154,7 +195,13 @@ interface PendingInput {
 export function mapAsideEvents(input: {
   readonly sessionId: string;
   readonly events: ReadonlyArray<AsideEventRow>;
+  /** The chat's subagents by session id, for their live status. */
+  readonly children?: ReadonlyMap<string, AsideChildState>;
 }): AsideTranscriptMapping {
+  const children = input.children ?? new Map<string, AsideChildState>();
+  const images: Array<{ itemId: string; ref: string; mimeType: string }> = [];
+  // The newest spawn or resume of each subagent, which carries its live status.
+  const latestCallOfTask = new Map<string, ToolCall>();
   const threadId = ThreadId.make(`${ASIDE_THREAD_ID_PREFIX}${input.sessionId}`);
   const itemId = (suffix: string) => TurnItemId.make(`${threadId}:${suffix}`);
   const items: Array<Item> = [];
@@ -231,6 +278,13 @@ export function mapAsideEvents(input: {
     putUser(entry.seq, entry.at, entry.text, entry.intent);
   };
 
+  // A resumed subagent's earlier rows are settled; only its newest row follows the child.
+  const setLatestCall = (taskId: string, tool: ToolCall) => {
+    const previous = latestCallOfTask.get(taskId);
+    latestCallOfTask.set(taskId, tool);
+    if (previous !== undefined && previous !== tool) putTool(previous);
+  };
+
   const putTool = (tool: ToolCall) => {
     const turnOver = tool.output === null && tool.turn < turnNumber;
     const status: OrchestrationV2TurnItemStatus =
@@ -284,6 +338,52 @@ export function mapAsideEvents(input: {
                   },
                 ],
               }),
+        });
+        return;
+      }
+      case "subagent": {
+        const action = nonEmptyString(get(tool.args, "action")) ?? "spawn";
+        if (!SUBAGENT_RUN_ACTIONS.has(action)) break;
+        const taskId = tool.taskId;
+        const child = taskId === undefined ? undefined : children.get(taskId);
+        const latest = taskId !== undefined && latestCallOfTask.get(taskId) === tool;
+        const childStatus: OrchestrationV2TurnItemStatus | undefined =
+          child === undefined || !latest
+            ? undefined
+            : child.activity === "running" || child.activity === "needs_input"
+              ? "running"
+              : child.activity === "failed"
+                ? "failed"
+                : child.status === "interrupted"
+                  ? "interrupted"
+                  : "completed";
+        const itemStatus =
+          childStatus ??
+          (status === "running" && taskId !== undefined && !latest ? "completed" : status);
+        const finished = itemStatus !== "running";
+        put({
+          ...base(
+            itemId(tool.id),
+            itemStatus,
+            truncate(
+              nonEmptyString(get(tool.args, "description")) ?? child?.title ?? "Subagent",
+              200,
+            ),
+            tool.startedAt,
+            finished ? (child?.finishedAt ?? tool.completedAt ?? tool.startedAt) : null,
+          ),
+          type: "subagent",
+          subagentId: NodeId.make(`${threadId}:subagent:${tool.id}`),
+          origin: "provider_native",
+          driver: ASIDE_DRIVER,
+          providerInstanceId: ASIDE_INSTANCE,
+          childThreadId:
+            taskId === undefined ? null : ThreadId.make(`${ASIDE_THREAD_ID_PREFIX}${taskId}`),
+          prompt: capText(nonEmptyString(get(tool.args, "prompt")) ?? ""),
+          result:
+            tool.subagentResult === undefined || tool.subagentResult.trim().length === 0
+              ? null
+              : capText(tool.subagentResult),
         });
         return;
       }
@@ -443,12 +543,37 @@ export function mapAsideEvents(input: {
       const id = nonEmptyString(get(message, "toolCallId"));
       const tool = id === undefined ? undefined : tools.get(id);
       if (tool === undefined) continue;
+      const details = get(message, "details");
       tool.output = {
         text: contentText(get(message, "content")),
         isError: get(message, "isError") === true,
+        details,
       };
       tool.completedAt = at;
+      for (const image of imageRefs(message)) {
+        images.push({ itemId: itemId(tool.id), ...image });
+      }
+      if (tool.name === "subagent") {
+        tool.taskId =
+          nonEmptyString(get(details, "taskId")) ?? nonEmptyString(get(tool.args, "task_id"));
+        if (tool.taskId !== undefined) setLatestCall(tool.taskId, tool);
+        tool.subagentResult = nonEmptyString(get(details, "result")) ?? tool.subagentResult;
+      }
       putTool(tool);
+      // `subagent_wait` reports what each child finished with.
+      const reports = get(details, "results");
+      if (Array.isArray(reports)) {
+        for (const report of reports) {
+          const taskId = nonEmptyString(get(report, "taskId"));
+          const call = taskId === undefined ? undefined : latestCallOfTask.get(taskId);
+          const result = get(report, "result");
+          if (call === undefined || typeof result !== "string" || result.trim().length === 0) {
+            continue;
+          }
+          call.subagentResult = result;
+          putTool(call);
+        }
+      }
       continue;
     }
     if (role !== "assistant") continue;
@@ -508,7 +633,10 @@ export function mapAsideEvents(input: {
             startedAt: at,
             output: null,
             completedAt: null,
+            taskId: name === "subagent" ? nonEmptyString(get(args, "task_id")) : undefined,
+            subagentResult: undefined,
           };
+          if (tool.taskId !== undefined) setLatestCall(tool.taskId, tool);
           tools.set(id, tool);
           putTool(tool);
         }
@@ -531,6 +659,9 @@ export function mapAsideEvents(input: {
 
   // Messages Aside has not placed yet still show, last, in the order they were sent.
   for (const requestId of pending.keys()) showPending(requestId);
+
+  // Subagents outlive the turn that started them; their own logs say how they stand now.
+  for (const call of latestCallOfTask.values()) putTool(call);
 
   const waiting = [...tools.values()].filter(
     (tool) => tool.name === "ask_user_question" && tool.output === null && tool.turn === turnNumber,
@@ -557,6 +688,7 @@ export function mapAsideEvents(input: {
   });
   return {
     turnItems,
+    images,
     activity,
     pendingQuestion,
     workStartedAt: openTurn === null ? null : DateTime.formatIso(openTurn.at),

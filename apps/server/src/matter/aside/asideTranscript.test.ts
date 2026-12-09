@@ -44,6 +44,31 @@ function log() {
         },
       }),
     custom: (data: Record<string, unknown>) => add("custom", { type: "aside.message", data }),
+    /** A tool result with Aside's `details` and an image block shown in the chat. */
+    richResult: (
+      turnId: string,
+      toolCallId: string,
+      toolName: string,
+      details: Record<string, unknown>,
+      imageRef?: string,
+    ) =>
+      add("message", {
+        turnId,
+        message: {
+          role: "toolResult",
+          toolCallId,
+          toolName,
+          content: [{ type: "text", text: "ok" }],
+          details:
+            imageRef === undefined
+              ? details
+              : {
+                  ...details,
+                  display: [{ type: "image", mimeType: "image/jpeg", data: "", ref: imageRef }],
+                },
+          isError: false,
+        },
+      }),
   };
 }
 
@@ -234,6 +259,66 @@ describe("mapAsideEvents", () => {
       patterns: ["https://example.com/item"],
       results: [{ url: "https://example.com/item", snippet: "Item page text" }],
     });
+  });
+
+  it("shows subagents with their child chat and live status", () => {
+    const l = log();
+    l.input("r1", "Sweep two stores");
+    l.turnStart("t1", "r1");
+    l.assistant("t1", [
+      call("sa", "subagent", { action: "spawn", description: "Store A", prompt: "Sweep A" }),
+      call("sb", "subagent", { action: "spawn", description: "Store B", prompt: "Sweep B" }),
+    ]);
+    l.richResult("t1", "sa", "subagent", { taskId: "ChildA0000000001", status: "running" });
+    l.richResult("t1", "sb", "subagent", { taskId: "ChildB0000000001", status: "running" });
+    l.assistant("t1", [call("w", "subagent_wait", { task_ids: ["ChildA0000000001"] })]);
+    l.richResult("t1", "w", "subagent_wait", {
+      results: [{ taskId: "ChildA0000000001", status: "idle", result: "A is done." }],
+    });
+    l.assistant("t1", [
+      call("ra", "subagent", { action: "resume", task_id: "ChildA0000000001", prompt: "Add more" }),
+    ]);
+    l.richResult("t1", "ra", "subagent", { taskId: "ChildA0000000001", status: "running" });
+    l.turnEnd("t1");
+
+    const children = new Map([
+      [
+        "ChildA0000000001",
+        { title: "Store A", activity: "running" as const, status: "running", finishedAt: null },
+      ],
+      [
+        "ChildB0000000001",
+        { title: "Store B", activity: "idle" as const, status: "interrupted", finishedAt: null },
+      ],
+    ]);
+    const items = mapAsideEvents({ sessionId: SESSION, events: l.events, children }).turnItems;
+    expect(() => encodeItems(items)).not.toThrow();
+    const subagents = items.filter((item) => item.type === "subagent");
+    expect(
+      subagents.map((item) => [item.title, item.childThreadId, item.status, item.result]),
+    ).toEqual([
+      ["Store A", "aside:ChildA0000000001", "completed", "A is done."],
+      ["Store B", "aside:ChildB0000000001", "interrupted", null],
+      ["Store A", "aside:ChildA0000000001", "running", null],
+    ]);
+    expect(subagents[0]).toMatchObject({ driver: "aside", origin: "provider_native" });
+  });
+
+  it("lists the images tool results showed", () => {
+    const l = log();
+    l.input("r1", "Screenshot it");
+    l.turnStart("t1", "r1");
+    l.assistant("t1", [
+      call("c1", "repl", { title: "Take a screenshot", code: "await page.screenshot()" }),
+    ]);
+    l.richResult("t1", "c1", "repl", {}, `media/${"a".repeat(64)}`);
+    expect(map(l.events).images).toEqual([
+      {
+        itemId: `aside:${SESSION}:c1`,
+        ref: `media/${"a".repeat(64)}`,
+        mimeType: "image/jpeg",
+      },
+    ]);
   });
 
   it("keeps earlier ids and ordinals as the log grows", () => {
