@@ -15,6 +15,7 @@ import { environmentThreadDetails } from "../../../../../state/threads";
 import { MatterProviderMark } from "../../../timeline/MatterProviderMark";
 import { useOpenLinkedChat } from "../../navigation/useOpenChat";
 import { useChatThread } from "../ChatThreadContext";
+import { useChatTranscript } from "../ChatTranscriptContext";
 import { selectionHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
@@ -43,7 +44,8 @@ function SubagentLine(props: { readonly item: SubagentItem }) {
   const { item } = props;
   // A string compares by value, so the row re-renders only when its own batch summary changes.
   const batchSummary = useAtomValue(
-    environmentThreadDetails.timelineVisibleTurnItemsAtom(thread),
+    useChatTranscript().externalEntries ??
+      environmentThreadDetails.timelineVisibleTurnItemsAtom(thread),
     (entries) => {
       const statuses = subagentBatch(entries, item.id);
       return statuses === null ? null : batchSummaryText(statuses, gt);

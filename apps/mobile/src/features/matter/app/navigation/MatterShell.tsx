@@ -15,6 +15,9 @@ import { archivePages, MatterArchivedTab } from "../archive/routes";
 import { useLoadMatterBots, useMatterBotsMachines } from "../api/matterBots";
 import { useLoadMatterPhone, useMatterPhoneMachines } from "../api/matterPhone";
 import { useCallAnnouncements } from "../phone/useCallAnnouncements";
+import { useAsideAddonMachines } from "../aside/asideApi";
+import { useLoadAsideMachines } from "../aside/asideStore";
+import { asidePage, MatterAsideTab } from "../aside/routes";
 import { botsPage, MatterBotsTab } from "../bots/routes";
 import { MatterCanvasTab } from "../canvas/routes";
 import { ChatsScreen } from "../chats/ChatsScreen";
@@ -79,6 +82,7 @@ function ChatsTab() {
       {pullRequestPages(ChatsStack, gt, large)}
       {archivePages(ChatsStack, gt, large)}
       {botsPage(ChatsStack, gt, large)}
+      {asidePage(ChatsStack, gt, large)}
       <ChatsStack.Screen
         name="Usage"
         component={UsageScreen}
@@ -176,6 +180,8 @@ export function MatterShell() {
   const design = useMatterDesignMachines();
   const bots = useMatterBotsMachines();
   useLoadMatterBots(bots.machines);
+  const aside = useAsideAddonMachines();
+  useLoadAsideMachines(aside.machines);
   useLoadMatterPhone(useMatterPhoneMachines());
   useCallAnnouncements();
   const mode = useMatterNavigationMode();
@@ -233,6 +239,13 @@ export function MatterShell() {
             name="BotsTab"
             component={MatterBotsTab}
             options={{ title: gt`Bots`, icon: "person.2", selectedIcon: "person.2.fill" }}
+          />
+        ) : null}
+        {aside.machines.length > 0 && !tabs ? (
+          <Shell.Screen
+            name="AsideTab"
+            component={MatterAsideTab}
+            options={{ title: gt`Aside`, icon: "globe" }}
           />
         ) : null}
         {tabs ? null : (
