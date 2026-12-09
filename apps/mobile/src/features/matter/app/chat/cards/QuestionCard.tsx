@@ -365,7 +365,7 @@ export function PendingQuestions() {
 }
 
 /** "‹ 2/3 ›": two 44pt chevrons around the count. */
-function QuestionStepper(props: {
+export function QuestionStepper(props: {
   readonly index: number;
   readonly total: number;
   readonly onPrevious: (() => void) | null;
@@ -409,7 +409,7 @@ function QuestionStepper(props: {
   );
 }
 
-function OptionKey(props: {
+export function OptionKey(props: {
   readonly label: string;
   readonly selected: boolean;
   /** Hidden from VoiceOver where the row isn't one element, so the letter isn't read alone. */
@@ -499,7 +499,7 @@ function CustomAnswerRow(props: {
  * Submit, then Sending… and Sent in the same place: the button keeps the width of its widest
  * title (with that title's glyph), so it never jumps as the answer goes out.
  */
-function SubmitButton(props: {
+export function SubmitButton(props: {
   readonly title: string;
   /** Every title the button can show, each with the glyph it shows beside it. */
   readonly titles: ReadonlyArray<string>;

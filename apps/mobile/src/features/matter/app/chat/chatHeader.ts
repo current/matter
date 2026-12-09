@@ -4,6 +4,7 @@ import type {
   NativeStackNavigationOptions,
 } from "@react-navigation/native-stack";
 import { StackActions, useNavigation } from "@react-navigation/native";
+import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { EnvironmentId, ThreadId, type OrchestrationV2AppThread } from "@t3tools/contracts";
 import { Option } from "effect";
 import { useGT, plural, part, n } from "gt-react-native";
@@ -29,6 +30,8 @@ import {
 } from "../../../threads/ThreadGitControls";
 import { jumpToMatterAttention, useMatterAttentionWaiting } from "../../attention/useNextAttention";
 import { useMatterRibbonGitMenu } from "../../ribbon/useMatterRibbonGitMenu";
+import { asideModelLabel } from "../aside/asideCopy";
+import { useAsideSession } from "../aside/asideStore";
 import { useBotForChat } from "../api/matterBots";
 import { useBotChatTitle } from "../bots/BotChatTitle";
 import {
@@ -48,11 +51,11 @@ type NativeIcon = NonNullable<Extract<NativeStackHeaderItem, { type: "button" }>
 
 export const GIT_SYMBOL = "arrow.triangle.branch";
 
-function sf(name: string): NativeIcon {
+export function sf(name: string): NativeIcon {
   return { type: "sfSymbol", name: name as never };
 }
 
-function nativeMenuItems(items: ReadonlyArray<AppBarMenuItem>): NativeMenuItems {
+export function nativeMenuItems(items: ReadonlyArray<AppBarMenuItem>): NativeMenuItems {
   return items.map((item) =>
     "items" in item
       ? {
@@ -493,7 +496,7 @@ export const PageChatBarContext = createContext<
 >(null);
 
 /** A chat's bar in Home's place, but for its right items. */
-function pageChatBar(
+export function pageChatBar(
   title: string,
   subtitle: string,
   hasDrawer: boolean,
@@ -566,6 +569,8 @@ export function useOpeningChatBar(
   const tabletop = useTabletopDeck() > 0;
   const ground = useChatGround().hex;
   const botTitle = useBotChatTitle(chat, project?.title ?? "");
+  const asideId = asideSessionIdOfThread(chat?.threadId);
+  const aside = useAsideSession(ref?.environmentId ?? EnvironmentId.make("none"), asideId);
   if (chat === null) return null;
   const placeholder = (label: string, symbol: string) =>
     withNativeGlassHeaderItem({
@@ -575,6 +580,11 @@ export function useOpeningChatBar(
       icon: sf(symbol),
       menu: { items: [] },
     });
+  if (asideId !== null)
+    return {
+      ...pageChatBar(aside?.title ?? "", asideModelLabel(aside) ?? "", hasDrawer, ground, null),
+      unstable_headerRightItems: () => (tabletop ? [] : [placeholder(gt`More`, "ellipsis")]),
+    } as NativeStackNavigationOptions;
   return {
     ...pageChatBar(shell?.title ?? "", project?.title ?? "", hasDrawer, ground, null),
     ...(botTitle === null ? {} : { headerTitle: botTitle, unstable_headerSubtitle: "" }),

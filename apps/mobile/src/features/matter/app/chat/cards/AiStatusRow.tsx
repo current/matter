@@ -30,6 +30,7 @@ import { MATTER_AI_STATUS_LABELS } from "../../../chat/matterAiStatus";
 import { MText } from "../../ui/MText";
 import { MatterColors } from "../../ui/tokens";
 import { ChatShell, useHoldWhileRevealing } from "../ChatMotionHeight";
+import type { ChatTurnEntry } from "../chatTranscriptRows";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "../chatMotion";
 import {
   chatAiStatusChangesAtOnce,
@@ -107,6 +108,17 @@ const requestWaitSpans = Atom.family((key: string) => {
   }).pipe(Atom.withLabel(`matter-chat-request-waits:${key}`));
 });
 
+const NO_REQUESTS_ATOM = Atom.make(null);
+const NO_WAITS_ATOM = Atom.make<ReadonlyArray<ChatUserWaitSpan>>([]);
+
+/** A chat outside the thread store (Aside) hands the row its own state. */
+export interface ExternalAiStatus {
+  readonly entries: Atom.Atom<ReadonlyArray<ChatTurnEntry>>;
+  readonly working: boolean;
+  readonly awaitingUser: boolean;
+  readonly startedAt: string | null;
+}
+
 /**
  * `value`, changing at most once per `holdMs`; a value that reverts within the hold never shows.
  * A change `immediate` names shows at once (a request arriving, or the user answering it).
@@ -134,20 +146,34 @@ function useHeldValue<T>(value: T, holdMs: number, immediate: (from: T, to: T) =
  * while a question or approval waits. It shows only while the chat works or waits on the user,
  * unfolding as a turn starts and folding away, on the phase it last showed, once it ends.
  */
-export function AiStatusRow(props: { readonly thread: ScopedThreadRef }) {
+export function AiStatusRow(props: {
+  readonly thread: ScopedThreadRef;
+  readonly external?: ExternalAiStatus;
+}) {
+  const external = props.external ?? null;
   const shell = useQuietThreadShell(props.thread);
   // The request list the cards answer from, not the shell's flags, which lag an answer by a beat.
-  const requests = useAtomValue(environmentThreadDetails.pendingRequestsAtom(props.thread));
+  const requests = useAtomValue(
+    external === null
+      ? environmentThreadDetails.pendingRequestsAtom(props.thread)
+      : NO_REQUESTS_ATOM,
+  );
   const awaitingUser =
-    requests === null
+    external?.awaitingUser ??
+    (requests === null
       ? shell?.hasPendingApprovals === true || shell?.hasPendingUserInput === true
-      : requests.approvals.length > 0 || requests.userInputs.length > 0;
-  const working = threadRuntimeIsActive(shell?.runtime ?? null);
+      : requests.approvals.length > 0 || requests.userInputs.length > 0);
+  const working = external?.working ?? threadRuntimeIsActive(shell?.runtime ?? null);
   // The turn's end waits for its reply to finish growing in, so the row folds after it lands.
-  const live = useHoldWhileRevealing(shell !== null && (working || awaitingUser));
+  const live = useHoldWhileRevealing(
+    (external !== null || shell !== null) && (working || awaitingUser),
+  );
   // From the send, not the run's start: a run that first prepares its workspace would count up,
   // then start again from 0 once it began.
-  const startedAt = shell?.latestRun?.requestedAt ?? shell?.latestRun?.startedAt ?? null;
+  const startedAt =
+    external === null
+      ? (shell?.latestRun?.requestedAt ?? shell?.latestRun?.startedAt ?? null)
+      : external.startedAt;
   // Kept while the row folds away, so it never redraws empty on its way out.
   const [shown, setShown] = useState<{
     readonly awaitingUser: boolean;
@@ -175,6 +201,7 @@ export function AiStatusRow(props: { readonly thread: ScopedThreadRef }) {
     >
       <LiveStatus
         thread={props.thread}
+        entries={external?.entries ?? null}
         awaitingUser={shown.awaitingUser}
         startedAt={shown.startedAt}
         settling={!live}
@@ -185,6 +212,7 @@ export function AiStatusRow(props: { readonly thread: ScopedThreadRef }) {
 
 function LiveStatus(props: {
   readonly thread: ScopedThreadRef;
+  readonly entries: Atom.Atom<ReadonlyArray<ChatTurnEntry>> | null;
   readonly awaitingUser: boolean;
   readonly startedAt: string | null;
   /** The turn ended: the row holds its last phase and time while it folds. */
@@ -193,8 +221,12 @@ function LiveStatus(props: {
   const gt = useGT();
   const m = useMessages();
   const { reduced } = useMatterMotion();
-  const entries = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(props.thread));
-  const requestWaits = useAtomValue(requestWaitSpans(threadKey(props.thread)));
+  const entries = useAtomValue(
+    props.entries ?? environmentThreadDetails.timelineVisibleTurnItemsAtom(props.thread),
+  );
+  const requestWaits = useAtomValue(
+    props.entries === null ? requestWaitSpans(threadKey(props.thread)) : NO_WAITS_ATOM,
+  );
   const ticking = !props.awaitingUser && !props.settling && props.startedAt !== null;
   const nowMs = toServerClock(props.thread.environmentId, useVisibleSecondClock(ticking));
   const derived = chatAiStatusPhase(entries, { awaitingUser: props.awaitingUser, nowMs });
