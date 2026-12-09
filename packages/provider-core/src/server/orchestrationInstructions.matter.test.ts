@@ -38,7 +38,7 @@ describe("Matter interaction mode instructions", () => {
   });
 
   it("keeps ACP's Default mode text for Goal, since Goal edits like Default", () => {
-    const state = { hasT3Mcp: false, hasDeviceTools: false } as const;
+    const state = { hasT3Mcp: false, hasDeviceTools: false, hasBrowserTools: false } as const;
     assert.equal(
       buildT3AcpInstructions({ ...state, interactionMode: "goal" }),
       buildT3AcpInstructions({ ...state, interactionMode: "default" }),
@@ -54,7 +54,7 @@ describe("Matter interaction mode instructions", () => {
   });
 
   it("sends no mode delta between Default and Goal, which ACP runs the same way", () => {
-    const state = { hasT3Mcp: false, hasDeviceTools: false } as const;
+    const state = { hasT3Mcp: false, hasDeviceTools: false, hasBrowserTools: false } as const;
     for (const [from, to] of [
       ["default", "goal"],
       ["goal", "default"],
@@ -86,6 +86,7 @@ describe("Matter interaction mode instructions", () => {
       interactionMode: "default",
       hasT3Mcp: true,
       hasDeviceTools: false,
+      hasBrowserTools: true,
       includeMcpFallback: false,
       toolExposure: "deferred-proxy",
     } as const;

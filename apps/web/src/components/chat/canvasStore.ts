@@ -206,7 +206,6 @@ export function resolveChatCanvasModel({
   // Only the mini player uses detailsCard.bottom; reserve the card's lane immediately on thread
   // switch when no preview is active so chat width stays steady until the card measures.
   const detailsCard =
-    detailsCardInlineOpen &&
     threadRef !== null &&
     detailsCardForLane &&
     (measuredHeight === null ? preview === null : measuredHeight > 0)
@@ -216,17 +215,23 @@ export function resolveChatCanvasModel({
           bottom: detailsCardForLane.y + Math.min(measuredHeight ?? 0, detailsCardForLane.height),
         }
       : null;
-  const layout = resolveChatCanvasLayout({
-    container,
-    preview,
-    padding: measurements.padding,
-    maxChatWidth: measurements.maxChatWidth,
-    maxHtmlPreviewWidth: measurements.maxHtmlPreviewWidth,
-    minChatWidth: measurements.minChatWidth,
-    composerHeight: measurements.composerHeight,
-    detailsCard,
-    findBar,
-  });
+  const resolveLayout = (card: typeof detailsCard) =>
+    resolveChatCanvasLayout({
+      container,
+      preview,
+      padding: measurements.padding,
+      maxChatWidth: measurements.maxChatWidth,
+      maxHtmlPreviewWidth: measurements.maxHtmlPreviewWidth,
+      minChatWidth: measurements.minChatWidth,
+      composerHeight: measurements.composerHeight,
+      detailsCard: card,
+      findBar,
+    });
+  const layout = resolveLayout(detailsCardInlineOpen ? detailsCard : null);
+  // A closed card reports the presentation it would open in; otherwise opening it under a
+  // dragged preview lands inline, flips to a closed popover, and the click does nothing.
+  const openLayout =
+    detailsCardInlineOpen || !detailsCard || !preview ? layout : resolveLayout(detailsCard);
   const resolvedDetailsCardPlacement =
     closingDetailsCard !== null && transition !== null
       ? resolveThreadDetailsCardLayout({
@@ -235,8 +240,8 @@ export function resolveChatCanvasModel({
           width: measurements.detailsCardWidth,
 
           lane,
-          frame: layout.frame,
-          overlapsDetailsCard: layout.overlapsDetailsCard,
+          frame: openLayout.frame,
+          overlapsDetailsCard: openLayout.overlapsDetailsCard,
           topInset: detailsCardTopInset,
         })
       : resolveThreadDetailsCardLayout({
@@ -245,8 +250,8 @@ export function resolveChatCanvasModel({
           width: measurements.detailsCardWidth,
 
           lane,
-          frame: layout.frame,
-          overlapsDetailsCard: layout.overlapsDetailsCard,
+          frame: openLayout.frame,
+          overlapsDetailsCard: openLayout.overlapsDetailsCard,
           topInset: detailsCardTopInset,
         });
   const detailsCardPlacement:

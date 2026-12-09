@@ -539,7 +539,19 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
           currentValue: "high",
         });
         expect(carbon?.isDefault).toBeUndefined();
-        expect(carbon?.capabilities?.optionDescriptors).toEqual([]);
+        expect(carbon?.capabilities?.optionDescriptors).toEqual([
+          {
+            id: "thought_level",
+            label: "Thinking Level",
+            type: "select",
+            role: "reasoning",
+            options: [
+              { id: "low", label: "low" },
+              { id: "medium", label: "medium" },
+              { id: "high", label: "high" },
+            ],
+          },
+        ]);
 
         // Updating an observed model's choices keeps its recorded default while still offered,
         // and falls back if the agent removes that default.
@@ -691,7 +703,7 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
 
         // A thread switches to hydrogen at xhigh before startup probing has reached hydrogen.
         yield* harness.provider.onConfigOptionsUpdated([onHydrogen, thinking("xhigh")]);
-        expect(yield* hydrogenLevel).toEqual([]);
+        expect((yield* hydrogenLevel)?.[0]).not.toHaveProperty("currentValue");
 
         // The probe then records hydrogen's real default, which later thread overrides keep.
         yield* harness.provider.onConfigOptionsUpdated([onHydrogen, thinking("medium")], {
