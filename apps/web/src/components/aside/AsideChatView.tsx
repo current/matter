@@ -13,6 +13,7 @@ import {
   ArchiveIcon,
   CircleAlertIcon,
   CornerLeftUpIcon,
+  ExternalLinkIcon,
   GlobeIcon,
   SquareIcon,
 } from "lucide-react";
@@ -213,19 +214,28 @@ function AsideSessionActions({
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const [busy, setBusy] = useState<"stop" | "archive" | null>(null);
+  const [busy, setBusy] = useState<"stop" | "archive" | "open" | null>(null);
   const running = session.activity === "running" || session.activity === "needs_input";
 
-  const act = async (action: "stop" | "archive") => {
+  const act = async (action: "stop" | "archive" | "open") => {
     setBusy(action);
     const result = await settle(runAsideAction(config, { sessionId: session.id, action }));
     setBusy(null);
     if (!result.ok) {
       toastManager.add({
         type: "error",
-        title: action === "stop" ? gt`Couldn't stop the chat` : gt`Couldn't archive the chat`,
+        title:
+          action === "stop"
+            ? gt`Couldn't stop the chat`
+            : action === "open"
+              ? gt`Couldn't open Aside`
+              : gt`Couldn't archive the chat`,
         description: result.error,
       });
+      return;
+    }
+    if (action === "open") {
+      toastManager.add({ type: "success", title: gt`Opened in Aside` });
       return;
     }
     if (action === "stop") {
@@ -263,6 +273,17 @@ function AsideSessionActions({
           <span>{gt({ context: "verb, stops the running agent" })`Stop`}</span>
         </Button>
       ) : null}
+      <Button
+        size="xs"
+        variant="outline"
+        data-aside-open-in-aside=""
+        disabled={busy !== null}
+        aria-label={gt`Open in Aside`}
+        onClick={() => void act("open")}
+      >
+        <ExternalLinkIcon aria-hidden="true" />
+        <span className="hidden sm:inline">{gt`Open in Aside`}</span>
+      </Button>
       {parentId !== null ? null : (
         <Button
           size="xs"
