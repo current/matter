@@ -56,7 +56,11 @@ export function MatterAsideCrew({
   const live = ranked.filter((group) => group.activity === "running").length;
   const pathname = useAsidePathname();
   // The open chat keeps its row when the list is folded, as an older chat opened from elsewhere.
-  const open = ranked.findIndex((group) => isAsidePage(pathname, group.session.id));
+  const open = ranked.findIndex(
+    (group) =>
+      isAsidePage(pathname, group.session.id) ||
+      group.liveChildren.some((child) => isAsidePage(pathname, child.id)),
+  );
   const visible = showAll
     ? ranked
     : open >= PREVIEW_LIMIT

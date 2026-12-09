@@ -81,6 +81,11 @@ export function AsideNewChatView() {
     return () => controller.abort();
   }, [config]);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- puts the caret in the prompt when the page opens, as a new thread does
+  useEffect(() => {
+    textareaRef.current?.focus();
+  }, []);
+
   const launch = async (prompt: string) => {
     if (config === null) return;
     const echo: CloudEcho = {
@@ -195,21 +200,23 @@ export function AsideNewChatView() {
               {() => composer}
             </AsideTimeline>
           ) : (
-            <div className="flex flex-1 flex-col justify-center gap-6 pb-24">
-              <Empty className="flex-none">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <GlobeIcon aria-hidden="true" />
-                  </EmptyMedia>
-                  <EmptyTitle>{gt`Ask Aside`}</EmptyTitle>
-                  <EmptyDescription>
-                    {hostLabel === null
-                      ? gt`Aside browses on your connected Mac. Follow along here, from any device.`
-                      : gt`Aside browses on ${{ host: hostLabel }}. Follow along here, from any device.`}
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-              {composer}
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+              <div className="my-auto flex flex-col gap-6 py-6">
+                <Empty className="flex-none">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <GlobeIcon aria-hidden="true" />
+                    </EmptyMedia>
+                    <EmptyTitle>{gt`Ask Aside`}</EmptyTitle>
+                    <EmptyDescription>
+                      {hostLabel === null
+                        ? gt`Aside browses on your connected Mac. Follow along here, from any device.`
+                        : gt`Aside browses on ${{ host: hostLabel }}. Follow along here, from any device.`}
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+                {composer}
+              </div>
             </div>
           )}
         </div>
