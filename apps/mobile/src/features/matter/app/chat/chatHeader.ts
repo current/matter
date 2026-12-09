@@ -7,7 +7,7 @@ import { StackActions, useNavigation } from "@react-navigation/native";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { EnvironmentId, ThreadId, type OrchestrationV2AppThread } from "@t3tools/contracts";
 import { Option } from "effect";
-import { useGT, plural, part, n } from "gt-react-native";
+import { useGT, useMessages, plural, part, n } from "gt-react-native";
 import { createContext, createElement, use, useLayoutEffect } from "react";
 import { View } from "react-native";
 
@@ -552,6 +552,7 @@ export function useOpeningChatBar(
   hasDrawer: boolean,
 ): NativeStackNavigationOptions | null {
   const gt = useGT();
+  const messages = useMessages();
   const ref =
     chat === null
       ? null
@@ -582,7 +583,13 @@ export function useOpeningChatBar(
     });
   if (asideId !== null)
     return {
-      ...pageChatBar(aside?.title ?? "", asideModelLabel(aside) ?? "", hasDrawer, ground, null),
+      ...pageChatBar(
+        aside?.title ?? "",
+        asideModelLabel(aside, messages) ?? "",
+        hasDrawer,
+        ground,
+        null,
+      ),
       unstable_headerRightItems: () => (tabletop ? [] : [placeholder(gt`More`, "ellipsis")]),
     } as NativeStackNavigationOptions;
   return {

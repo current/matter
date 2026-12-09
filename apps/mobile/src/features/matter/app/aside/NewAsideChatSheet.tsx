@@ -4,6 +4,7 @@ import {
   ASIDE_DEFAULT_LAUNCH_CHOICES,
   ASIDE_DEFAULT_LAUNCH_OPTIONS,
   asideLaunchBody,
+  formatAsideModelName,
   type AsideLaunchChoices,
   type AsideLaunchOptions,
 } from "@t3tools/client-runtime/matter/aside";
@@ -29,7 +30,6 @@ import {
   ASIDE_PERMISSION_LABELS,
   ASIDE_SPEED_LABELS,
   asideErrorMessage,
-  asideModelName,
 } from "./asideCopy";
 import { noteAsideLaunch, useAsideList } from "./asideStore";
 
@@ -181,11 +181,11 @@ export function NewAsideChatSheet() {
       <MSection footer={gt`Aside works in its own browser on the machine and reports back here.`}>
         <View style={styles.textRow} onLayout={onTextLayout}>
           <TextInput
-            accessibilityLabel={gt`What should Aside do?`}
+            accessibilityLabel={gt`Task for Aside`}
             autoFocus
             multiline
             maxLength={20_000}
-            placeholder={gt`What should Aside do?`}
+            placeholder={gt`Give Aside a task or ask anything`}
             placeholderTextColor={MatterColors.placeholder}
             selectionColor={tint}
             value={prompt}
@@ -214,7 +214,9 @@ export function NewAsideChatSheet() {
         {options.models.length > 0 ? (
           <MMenuRow
             title={gt`Model`}
-            choices={choicesOf(options.models, options.defaults.model, (id) => asideModelName(id))}
+            choices={choicesOf(options.models, options.defaults.model, (id) =>
+              formatAsideModelName(id),
+            )}
             selected={choices.model ?? options.defaults.model ?? undefined}
             onSelect={(model) => choose({ model })}
           />
