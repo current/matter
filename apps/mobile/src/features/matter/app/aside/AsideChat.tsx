@@ -1,5 +1,6 @@
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
+import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
 import { EnvironmentId, ThreadId, type AsideSession } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -50,6 +51,7 @@ import {
   forgetAsideSession,
   pollAsideSoon,
   retainAsideTranscript,
+  useAsideList,
   useAsideSession,
   useAsideTranscript,
 } from "./asideStore";
@@ -293,26 +295,45 @@ function useAsideChatHeader(
     }
     chrome?.openSection(chrome.sections.includes("AsideTab") ? "AsideTab" : "HomeTab");
   };
-  const act = (action: "stop" | "archive") =>
+  const act = (action: "stop" | "archive" | "open") =>
     postAsideAction(environmentId, { sessionId, action }).then(
       () => {
         if (action === "archive") {
           forgetAsideSession(environmentId, sessionId);
           leave();
-        } else pollAsideSoon(environmentId, sessionId);
+        } else if (action === "stop") pollAsideSoon(environmentId, sessionId);
       },
       (cause: unknown) => {
         errorHaptic();
         Alert.alert(
-          action === "stop" ? gt`Couldn’t Stop the Chat` : gt`Couldn’t Archive the Chat`,
+          action === "stop"
+            ? gt`Couldn’t Stop the Chat`
+            : action === "open"
+              ? gt`Couldn’t Open the Chat in Aside`
+              : gt`Couldn’t Archive the Chat`,
           asideErrorMessage(cause, gt),
         );
       },
     );
+  const host = useAsideList().machines.find((entry) => entry.environmentId === environmentId);
+  const hostName = host ? shortHostLabel(host.label) : null;
   const more: AppBarMenuItem[] = [
     ...(activity === "running" || activity === "needs_input"
       ? [{ id: "stop", title: gt`Stop`, icon: "stop.circle", onPress: () => void act("stop") }]
       : []),
+    {
+      id: "open",
+      title:
+        hostName === null
+          ? gt({ context: "menu item, opens the chat in the Aside app" })`Open in Aside`
+          : gt({
+              context: "menu item, opens the chat in the Aside app on a Mac",
+            })`Open in Aside on ${{
+              host: hostName,
+            }}`,
+      icon: "arrow.up.forward.app",
+      onPress: () => void act("open"),
+    },
     ...(parentId === null && session !== null
       ? [
           {
