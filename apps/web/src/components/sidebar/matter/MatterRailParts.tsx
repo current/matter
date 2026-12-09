@@ -41,6 +41,7 @@ import {
   shortHostLabel,
 } from "./matterBots.logic";
 import { compactAge } from "./matterFinalSidebar.logic";
+import { MatterAsideCrew, useAsideCrewSessions } from "./MatterAsideCrew";
 import { MatterCloudCrew, useClaudeCloudCrewSessions } from "./MatterCloudCrew";
 import { MatterCrewRooms } from "./MatterCrewRooms";
 import { useMatterTimelineSubagents } from "./matterSidebarStore";
@@ -319,7 +320,7 @@ function CrewBotRow({
   );
 }
 
-/** Crew: Bots and Claude Cloud as standing teammates. Absent while no such add-on is on. */
+/** Crew: Bots, Claude Cloud and Aside as standing teammates. Absent while no such add-on is on. */
 export function MatterCrew({
   crew,
   nowMs,
@@ -330,8 +331,9 @@ export function MatterCrew({
   const gt = useGT();
   const cloudEnabled = useIsAddonEnabled("claude-cloud");
   const cloud = useClaudeCloudCrewSessions(cloudEnabled);
+  const aside = useAsideCrewSessions(useIsAddonEnabled("aside"));
   const matterBotsOn = useIsAddonEnabled("matter-bots");
-  if (crew.bots.length === 0 && cloud === null && !matterBotsOn) return null;
+  if (crew.bots.length === 0 && cloud === null && aside === null && !matterBotsOn) return null;
   return (
     <section className="mfs-crew" aria-label={gt`Crew`}>
       <h3 className="mfs-lab">{gt`Crew`}</h3>
@@ -371,6 +373,7 @@ export function MatterCrew({
           </li>
         ) : null}
         {cloud !== null ? <MatterCloudCrew sessions={cloud.sessions ?? []} nowMs={nowMs} /> : null}
+        {aside !== null ? <MatterAsideCrew sessions={aside.sessions ?? []} nowMs={nowMs} /> : null}
       </ul>
     </section>
   );

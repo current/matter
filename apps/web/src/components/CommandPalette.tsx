@@ -96,6 +96,7 @@ import {
 import { setVoiceModeOpen, toggleVoiceAssistantHandsFree } from "../island/voiceAssistantStore";
 import { openClaudeCloudDialog } from "../addons/claudeCloudApi";
 import { useClaudeCloudPaletteItem } from "./cloud/useClaudeCloudPaletteItem";
+import { useAsidePaletteItems } from "./aside/useAsidePaletteItems";
 import { matterAttentionPaletteItem } from "./sidebar/matter/MatterAttentionCycling.matter";
 import { useIsAddonEnabled } from "../addons/useAddonRegistry";
 import { openThreadFind } from "./chat/threadFindStore";
@@ -570,6 +571,7 @@ function OpenCommandPaletteDialog(props: {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const claudeCloudEnabled = useIsAddonEnabled("claude-cloud");
   const claudeCloudSessionsItem = useClaudeCloudPaletteItem(claudeCloudEnabled);
+  const asideItems = useAsidePaletteItems(useIsAddonEnabled("aside"));
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
@@ -2095,6 +2097,7 @@ function OpenCommandPaletteDialog(props: {
     });
     if (claudeCloudSessionsItem) actionItems.push(claudeCloudSessionsItem);
   }
+  actionItems.push(...asideItems);
 
   actionItems.push({
     kind: "action",

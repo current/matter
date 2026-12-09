@@ -1,0 +1,311 @@
+import type { AsidePendingQuestion, AsideSession } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { useSyncExternalStore } from "react";
+
+import { fetchAsideSessions, fetchAsideTranscript } from "../../addons/asideApi";
+import { MatterApiError, type MatterApiConfig } from "../../addons/matterApi";
+import type { CloudEcho, CloudTranscriptRow } from "../cloud/claudeCloudTranscript.logic";
+import { asideTranscriptPollDelay, isAsideActive, mergeAsideRows } from "./asideChat.logic";
+
+/**
+ * Aside's client state: the chat list and one transcript per open chat. Both poll only while
+ * something holds them and the page is visible.
+ */
+
+const isMatterApiError = Schema.is(MatterApiError);
+
+export function asideErrorText(cause: unknown): string {
+  if (isMatterApiError(cause)) return cause.detail ?? cause.code;
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+const listeners = new Set<() => void>();
+const emit = () => {
+  for (const listener of listeners) listener();
+};
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+const pageHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+
+let visibilityListening = false;
+function ensureVisibilityListener() {
+  if (visibilityListening || typeof document === "undefined") return;
+  visibilityListening = true;
+  document.addEventListener("visibilitychange", () => {
+    if (pageHidden()) {
+      stopListTimer();
+      for (const entry of transcripts.values()) clearTimer(entry);
+      return;
+    }
+    if (listRefs > 0) void loadList();
+    for (const entry of transcripts.values()) {
+      if (entry.refs > 0) void pollTranscript(entry);
+    }
+  });
+}
+
+// ── Chat list ──────────────────────────────────────────────────────────────────────────────
+
+export interface AsideSessionsState {
+  /** Null until the first read. */
+  readonly sessions: ReadonlyArray<AsideSession> | null;
+  readonly error: string | null;
+}
+
+const LIST_ACTIVE_POLL_MS = 5_000;
+const LIST_IDLE_POLL_MS = 30_000;
+
+let list: AsideSessionsState = { sessions: null, error: null };
+let listRefs = 0;
+let listConfig: MatterApiConfig | null = null;
+let listTimer: ReturnType<typeof setTimeout> | null = null;
+let listController: AbortController | null = null;
+
+function stopListTimer() {
+  if (listTimer !== null) clearTimeout(listTimer);
+  listTimer = null;
+}
+
+function scheduleList() {
+  stopListTimer();
+  if (pageHidden() || listRefs === 0) return;
+  const active = list.sessions?.some((session) => isAsideActive(session.activity));
+  listTimer = setTimeout(() => void loadList(), active ? LIST_ACTIVE_POLL_MS : LIST_IDLE_POLL_MS);
+}
+
+async function loadList() {
+  const config = listConfig;
+  if (config === null) return;
+  listController?.abort();
+  const controller = new AbortController();
+  listController = controller;
+  stopListTimer();
+  try {
+    const response = await fetchAsideSessions(config, { signal: controller.signal });
+    if (controller.signal.aborted) return;
+    list = { sessions: response.sessions, error: null };
+    emit();
+  } catch (cause) {
+    if (controller.signal.aborted) return;
+    list = { ...list, error: asideErrorText(cause) };
+    emit();
+  }
+  if (listController === controller) listController = null;
+  scheduleList();
+}
+
+/** Keeps the chat list fresh while held; returns the release. */
+export function retainAsideSessions(config: MatterApiConfig): () => void {
+  ensureVisibilityListener();
+  listRefs += 1;
+  const changed = listConfig !== config;
+  listConfig = config;
+  if (changed || (list.sessions === null && listController === null)) void loadList();
+  else if (listTimer === null && listController === null) scheduleList();
+  return () => {
+    listRefs -= 1;
+    if (listRefs > 0) return;
+    stopListTimer();
+    listController?.abort();
+    listController = null;
+  };
+}
+
+const getList = () => list;
+
+export function useAsideSessionsState(): AsideSessionsState {
+  return useSyncExternalStore(subscribe, getList, getList);
+}
+
+/** A chat the transcript just reported, so the sidebar follows the open view. */
+function patchListedSession(session: AsideSession) {
+  if (list.sessions === null) return;
+  const index = list.sessions.findIndex((entry) => entry.id === session.id);
+  if (index === -1) {
+    list = { ...list, sessions: [session, ...list.sessions] };
+  } else {
+    const current = list.sessions[index];
+    if (
+      current?.activity === session.activity &&
+      current.title === session.title &&
+      current.updatedAt === session.updatedAt
+    ) {
+      return;
+    }
+    list = { ...list, sessions: list.sessions.with(index, session) };
+  }
+  emit();
+}
+
+/** Drops a chat from the list at once, as after archiving it. */
+export function forgetAsideSession(sessionId: string): void {
+  if (list.sessions === null) return;
+  list = { ...list, sessions: list.sessions.filter((session) => session.id !== sessionId) };
+  emit();
+}
+
+// ── Transcripts ────────────────────────────────────────────────────────────────────────────
+
+export interface AsideTranscriptState {
+  readonly loaded: boolean;
+  readonly session: AsideSession | null;
+  readonly rev: number | null;
+  readonly rows: ReadonlyArray<CloudTranscriptRow>;
+  readonly pendingQuestion: AsidePendingQuestion | null;
+  readonly workStartedAt: string | null;
+  readonly error: string | null;
+  /** The server answered 404: the chat is gone. */
+  readonly missing: boolean;
+}
+
+const EMPTY_TRANSCRIPT: AsideTranscriptState = {
+  loaded: false,
+  session: null,
+  rev: null,
+  rows: [],
+  pendingQuestion: null,
+  workStartedAt: null,
+  error: null,
+  missing: false,
+};
+
+const BOOST_MS = 20_000;
+
+interface TranscriptEntry {
+  readonly sessionId: string;
+  state: AsideTranscriptState;
+  refs: number;
+  config: MatterApiConfig | null;
+  timer: ReturnType<typeof setTimeout> | null;
+  controller: AbortController | null;
+  boostUntil: number;
+}
+
+const transcripts = new Map<string, TranscriptEntry>();
+
+function entryFor(sessionId: string): TranscriptEntry {
+  let entry = transcripts.get(sessionId);
+  if (!entry) {
+    entry = {
+      sessionId,
+      state: EMPTY_TRANSCRIPT,
+      refs: 0,
+      config: null,
+      timer: null,
+      controller: null,
+      boostUntil: 0,
+    };
+    transcripts.set(sessionId, entry);
+  }
+  return entry;
+}
+
+function clearTimer(entry: TranscriptEntry) {
+  if (entry.timer !== null) clearTimeout(entry.timer);
+  entry.timer = null;
+}
+
+function scheduleTranscript(entry: TranscriptEntry) {
+  clearTimer(entry);
+  if (entry.refs === 0 || pageHidden() || entry.state.missing) return;
+  const delay = asideTranscriptPollDelay(
+    entry.state.session?.activity,
+    Date.now() < entry.boostUntil,
+  );
+  entry.timer = setTimeout(() => void pollTranscript(entry), delay);
+}
+
+async function pollTranscript(entry: TranscriptEntry) {
+  const config = entry.config;
+  if (config === null || entry.controller !== null) return;
+  clearTimer(entry);
+  const controller = new AbortController();
+  entry.controller = controller;
+  try {
+    const response = await fetchAsideTranscript(config, entry.sessionId, {
+      sinceRev: entry.state.rev,
+      signal: controller.signal,
+    });
+    if (controller.signal.aborted) return;
+    const latest = entry.state;
+    entry.state = {
+      loaded: true,
+      session: response.session,
+      rev: response.rev,
+      rows: mergeAsideRows(latest.rev === null ? null : latest.rows, response),
+      pendingQuestion: response.pendingQuestion,
+      workStartedAt: response.workStartedAt,
+      error: null,
+      missing: false,
+    };
+    emit();
+    patchListedSession(response.session);
+  } catch (cause) {
+    if (controller.signal.aborted) return;
+    entry.state = {
+      ...entry.state,
+      loaded: true,
+      error: asideErrorText(cause),
+      missing: isMatterApiError(cause) && cause.status === 404,
+    };
+    emit();
+  } finally {
+    if (entry.controller === controller) entry.controller = null;
+  }
+  scheduleTranscript(entry);
+}
+
+/** Follows one chat's transcript while held; returns the release. */
+export function retainAsideTranscript(config: MatterApiConfig, sessionId: string): () => void {
+  ensureVisibilityListener();
+  const entry = entryFor(sessionId);
+  entry.refs += 1;
+  const changed = entry.config !== config;
+  entry.config = config;
+  if (changed || entry.timer === null) void pollTranscript(entry);
+  return () => {
+    entry.refs -= 1;
+    if (entry.refs > 0) return;
+    clearTimer(entry);
+    entry.controller?.abort();
+    entry.controller = null;
+  };
+}
+
+/** Reads now and keeps reading fast for a while, as after a send, a stop or a launch. */
+export function pollAsideTranscriptSoon(sessionId: string): void {
+  const entry = entryFor(sessionId);
+  entry.boostUntil = Date.now() + BOOST_MS;
+  if (entry.refs > 0 && entry.controller === null) void pollTranscript(entry);
+}
+
+/** The item as last read, for expanded rows: Aside items arrive whole, with their output. */
+export function getAsideTranscriptItem(sessionId: string, itemId: string) {
+  return transcripts.get(sessionId)?.state.rows.find((row) => row.item.id === itemId)?.item ?? null;
+}
+
+export function useAsideTranscript(sessionId: string): AsideTranscriptState {
+  const get = () => transcripts.get(sessionId)?.state ?? EMPTY_TRANSCRIPT;
+  return useSyncExternalStore(subscribe, get, get);
+}
+
+// ── Launches ───────────────────────────────────────────────────────────────────────────────
+
+const launchEchoes = new Map<string, CloudEcho>();
+
+/** The prompt a new chat started with, shown as its first message until the transcript has it. */
+export function rememberAsideLaunchEcho(sessionId: string, text: string): void {
+  launchEchoes.set(sessionId, {
+    id: sessionId,
+    text,
+    createdAt: new Date().toISOString(),
+    knownUserItemIds: new Set(),
+  });
+}
+
+export function peekAsideLaunchEcho(sessionId: string): CloudEcho | null {
+  return launchEchoes.get(sessionId) ?? null;
+}

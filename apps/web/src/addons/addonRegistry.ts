@@ -2,6 +2,7 @@ import type { AddonManifest, AddonRuntimeStatusKind } from "@t3tools/contracts";
 import {
   BotIcon,
   CloudIcon,
+  GlobeIcon,
   MailIcon,
   MessageCircleIcon,
   MessageSquareIcon,
@@ -92,6 +93,17 @@ const ADDON_PRESENTATION: Readonly<Record<string, AddonPresentation>> = {
     statusLabels: {
       enabled_unconfigured: msg("Check accounts"),
       auth_required: msg("Needs a claude.ai login"),
+    },
+  },
+  aside: {
+    title: msg("Aside"),
+    description: msg(
+      "Your Aside browser chats in Matter: read them live, start new ones and send follow-ups from any device.",
+    ),
+    Icon: GlobeIcon,
+    statusLabels: {
+      enabled_unconfigured: msg("Needs Aside"),
+      app_unavailable: msg("Aside not installed"),
     },
   },
   "matter-design": {
