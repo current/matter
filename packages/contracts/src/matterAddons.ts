@@ -17,6 +17,7 @@ export type KnownAddonId =
   | "devin-bot"
   | "voice-assistant"
   | "claude-cloud"
+  | "aside"
   | "matter-design"
   | "matter-phone";
 export type AddonId = KnownAddonId | (string & {});
@@ -354,6 +355,30 @@ export const MATTER_ADDON_MANIFESTS: ReadonlyArray<AddonManifest> = [
     },
     settingsRoute: "/settings/addons#addon-claude-cloud",
     contributions: ["settings", "commands", "network", "agent-tools"],
+    experimental: true,
+  },
+  {
+    id: "aside",
+    displayName: "Aside",
+    description:
+      "Your Aside browser chats in Matter: read them live, start new ones and send follow-ups from any device.",
+    icon: "globe",
+    category: "assistant",
+    platformRequirements: {
+      surfaces: ["desktop", "web", "mobile"],
+      hostOs: ["darwin"],
+      requiresLocalApp: "Aside",
+    },
+    dependencies: [],
+    defaultEnabled: false,
+    onboarding: {
+      prompt:
+        "Do you want your Aside browser chats in Matter, so you can run them from your phone too?",
+      enableLabel: "Enable Aside",
+      skipLabel: "Skip",
+    },
+    settingsRoute: "/settings/addons#addon-aside",
+    contributions: ["settings", "commands", "network"],
     experimental: true,
   },
   {
