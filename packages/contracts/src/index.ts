@@ -90,6 +90,7 @@ export * from "./matterPhone.ts";
 export * from "./matterBotConnections.ts";
 export * from "./matterBotSlack.ts";
 export * from "./matterBotChannels.ts";
+export * from "./matterAside.ts";
 export * from "./matterClaudeCloud.ts";
 export * from "./matterTasks.ts";
 export * from "./matterDesign/index.ts";
