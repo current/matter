@@ -343,7 +343,9 @@ function useAsideChatHeader(
             onPress: () =>
               Alert.alert(
                 gt({ context: "confirm title, archives an Aside chat" })`Archive This Chat?`,
-                gt`It moves to Aside’s archive on the machine and leaves this list.`,
+                hostName === null
+                  ? gt`It moves to Aside’s archive on your Mac and leaves this list.`
+                  : gt`It moves to Aside’s archive on ${{ host: hostName }} and leaves this list.`,
                 [
                   { text: gt`Cancel`, style: "cancel" },
                   {

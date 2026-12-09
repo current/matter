@@ -39,7 +39,9 @@ function settle(path: string, state: MatterHostMediaState) {
 export function loadAsideMedia(config: MatterApiConfig, path: string) {
   const known = media.get(path);
   if (known !== undefined && known._tag !== "failed") return;
-  media.set(path, LOADING);
+  // A retry shows as loading at once rather than keeping the failure up until it settles.
+  if (known === undefined) media.set(path, LOADING);
+  else settle(path, LOADING);
   fetchAsideMedia(config, path).then(
     (blob) => settle(path, { _tag: "ready", url: URL.createObjectURL(blob) }),
     (cause: unknown) => settle(path, { _tag: "failed", error: asideErrorText(cause) }),

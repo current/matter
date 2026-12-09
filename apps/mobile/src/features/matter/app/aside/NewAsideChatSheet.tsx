@@ -17,6 +17,7 @@ import { useKeyboardState } from "react-native-keyboard-controller";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../lib/useStableCallback";
+import { useComposerQuietInk } from "../composer/ComposerRow";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MMenuRow, type MChoice } from "../settings/kit/MSettingsRows";
@@ -50,6 +51,7 @@ export function NewAsideChatSheet() {
   const openChat = useOpenChat();
   const tint = useMatterTint();
   const tintFill = useMatterTintFill();
+  const quietInk = useComposerQuietInk();
   const { fontScale } = useWindowDimensions();
   const list = useAsideList();
   const [picked, setPicked] = useState<EnvironmentId | null>(null);
@@ -206,7 +208,7 @@ export function NewAsideChatSheet() {
             multiline
             maxLength={20_000}
             placeholder={gt`Give Aside a task or ask anything`}
-            placeholderTextColor={MatterColors.placeholder}
+            placeholderTextColor={quietInk}
             selectionColor={tint}
             value={prompt}
             onChangeText={setPrompt}
@@ -241,6 +243,16 @@ export function NewAsideChatSheet() {
             onPress={retryOptions}
           />
         ) : null}
+        {options.permissions.length > 0 ? (
+          <MMenuRow
+            title={gt({ context: "what Aside may do without asking" })`Permission`}
+            choices={choicesOf(options.permissions, options.defaults.permission, (id) =>
+              messages(ASIDE_PERMISSION_LABELS[id] ?? id),
+            )}
+            selected={choices.permission ?? options.defaults.permission ?? undefined}
+            onSelect={(permission) => choose({ permission })}
+          />
+        ) : null}
         {options.models.length > 0 ? (
           <MMenuRow
             title={gt`Model`}
@@ -272,16 +284,6 @@ export function NewAsideChatSheet() {
             )}
             selected={choices.speed ?? options.defaults.speed ?? undefined}
             onSelect={(speed) => choose({ speed })}
-          />
-        ) : null}
-        {options.permissions.length > 0 ? (
-          <MMenuRow
-            title={gt({ context: "what Aside may do without asking" })`Permission`}
-            choices={choicesOf(options.permissions, options.defaults.permission, (id) =>
-              messages(ASIDE_PERMISSION_LABELS[id] ?? id),
-            )}
-            selected={choices.permission ?? options.defaults.permission ?? undefined}
-            onSelect={(permission) => choose({ permission })}
           />
         ) : null}
         {options.profiles.length > 0 ? (
