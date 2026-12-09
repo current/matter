@@ -773,6 +773,25 @@ html[data-theme-id] [data-matter-composer] {
   color: var(--mc-amber);
 }
 
+/* Aside's new chat: where it browses on the left, its folder permission on the right, amber for
+   Full access as a thread's permissions are. */
+[data-matter-composer] [data-aside-tray] > [data-aside-host] {
+  min-width: 0;
+  overflow: hidden;
+  padding-inline: 6px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-matter-composer] [data-aside-tray] > button[data-aside-permission] {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+[data-matter-composer] [data-aside-tray] > button[data-aside-permission="full-access"] {
+  color: var(--mc-amber);
+}
+
 /* Gooey Dictate pop-out (libraries.dev/gooey two-layer SVG silhouette + crisp DOM): hovering the
    mic pours Voice Mode out above it. The SVG filter mounts only while opening/open/closing, so the
    closed state carries zero GPU cost. */

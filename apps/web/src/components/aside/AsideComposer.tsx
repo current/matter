@@ -25,6 +25,8 @@ export function AsideComposer({
   stopping,
   sending,
   footerStart,
+  footerEnd,
+  tray,
   onSend,
   onStop,
 }: {
@@ -40,6 +42,10 @@ export function AsideComposer({
   stopping: boolean;
   sending: boolean;
   footerStart?: ReactNode;
+  /** Beside Send, where a thread's model picker sits. */
+  footerEnd?: ReactNode;
+  /** The under-tray below the card, as a thread's (project, workspace, permissions). */
+  tray?: ReactNode;
   onSend: (text: string, interrupt: boolean) => void;
   onStop?: () => void;
 }) {
@@ -73,7 +79,7 @@ export function AsideComposer({
   return (
     <div className="chat-composer-lane flex shrink-0 flex-col pt-1.5 pb-4 sm:pt-2 sm:pb-5">
       <div className="mx-auto w-full max-w-(--chat-content-max-width)">
-        <ComposerSurface.Shell data-matter-composer="">
+        <ComposerSurface.Shell data-matter-composer="" contextRow={tray != null}>
           <ComposerSurface.Host>
             <form
               onSubmit={(event) => submit(false, event)}
@@ -115,7 +121,8 @@ export function AsideComposer({
                     className="flex min-w-0 flex-nowrap items-center gap-2 px-2 pb-2"
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-1.5">{footerStart}</div>
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex min-w-0 shrink items-center gap-1.5">
+                      {footerEnd}
                       {running && hasContent ? (
                         <Button
                           type="button"
@@ -168,6 +175,9 @@ export function AsideComposer({
               </div>
             </form>
           </ComposerSurface.Host>
+          {tray != null ? (
+            <ComposerSurface.ContextStrip data-aside-tray="">{tray}</ComposerSurface.ContextStrip>
+          ) : null}
         </ComposerSurface.Shell>
       </div>
     </div>
