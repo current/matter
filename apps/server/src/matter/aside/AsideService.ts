@@ -80,7 +80,6 @@ const ANSI_ESCAPE = /\u001b\[[0-9;]*m/g;
 const ASIDE_EXTENSION_ID = "fjdhphbdlfjogobdofoaagnlnkoibdge";
 const QUICK_TIMEOUT_MS = 10_000;
 const ERROR_PREVIEW_CHARS = 400;
-const TITLE_MAX_CHARS = 60;
 // Aside is macOS-only, so PATH splits on ":".
 const PATH_ENV = Config.String("PATH").pipe(Config.withDefault(""));
 const MEDIA_HASH_PATTERN = /^[0-9a-f]{64}$/;
@@ -230,15 +229,6 @@ const parseJsonOutput = (stdout: string): unknown => {
     }
   }
   return null;
-};
-
-const defaultTitle = (prompt: string) => {
-  // A leading dash would read as a flag.
-  const firstLine = (prompt.trim().split("\n", 1)[0] ?? "").replace(/^[\s-]+/, "");
-  if (firstLine.length === 0) return "Matter task";
-  return firstLine.length > TITLE_MAX_CHARS
-    ? `${firstLine.slice(0, TITLE_MAX_CHARS - 1)}…`
-    : firstLine;
 };
 
 const make = Effect.gen(function* () {
@@ -666,7 +656,6 @@ const make = Effect.gen(function* () {
       "exec",
       "--agent",
       "other",
-      `--title=${defaultTitle(request.prompt)}`,
       ...(request.effort === undefined ? [] : [`--effort=${request.effort}`]),
       ...(request.model === undefined ? [] : [`--model=${request.model}`]),
       ...(request.speed === undefined ? [] : [`--speed=${request.speed}`]),
