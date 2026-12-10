@@ -15,7 +15,14 @@ import { hasThreadLinks, threadLinkRefs } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages, plural, part, n } from "gt-react-native";
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from "react";
 import { Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   FadeIn,
@@ -141,7 +148,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
       return (
         <View style={[frame, styles.assistantFrame]}>
           <View style={column}>
-            <ChatAssistantRow item={row.item} final={row.final} group={row.group} />
+            <ChatAssistantRow item={row.item} final={row.final} groups={row.groups} />
           </View>
         </View>
       );
@@ -493,22 +500,24 @@ function ChatPendingCaption(props: { readonly text: string | null; readonly sinc
 
 /**
  * An assistant reply. While it streams, only this row reads the live text. With work details
- * hidden, a tap on its text unfolds the work before it (`group`).
+ * hidden, a tap on its text unfolds or folds its turn's work (`groups`).
  */
 function ChatAssistantRow(props: {
   readonly item: ChatAssistantItem;
   readonly final: boolean;
-  readonly group: ChatWorkGroup | null;
+  readonly groups: ReadonlyArray<ChatWorkGroup>;
 }) {
   const gt = useGT();
   const transcript = useChatTranscript();
-  const { item, group } = props;
+  const { item, groups } = props;
+  const stepsOpen = groups.some((group) => group.open);
   const toggleSteps =
-    group === null
+    groups.length === 0
       ? null
       : () => {
           selectionHaptic();
-          transcript.onToggleGroup(group.key, !group.open);
+          if (!stepsOpen) transcript.requestReveal(groups[0]!.key);
+          for (const group of groups) transcript.onToggleGroup(group.key, !stepsOpen);
         };
   const liveText = useAtomValue(
     item.streaming
@@ -573,22 +582,22 @@ function ChatAssistantRow(props: {
             style={{ width: transcript.columnWidth }}
             {...chatMessageAccessibility(stripReplyMarkdownToPlainText(text), [
               ...menu,
-              ...(toggleSteps === null || group === null
+              ...(toggleSteps === null
                 ? []
                 : [
                     { id: "activate", title: "", onPress: toggleSteps },
                     {
                       id: "steps",
-                      title: group.open ? gt`Hide Steps` : gt`Show Steps`,
+                      title: stepsOpen ? gt`Hide Steps` : gt`Show Steps`,
                       onPress: toggleSteps,
                     },
                   ]),
               ...chatReplyLinkActions(text, (href) => transcript.links.onLinkPress?.(href)),
             ])}
-            {...(group === null
+            {...(toggleSteps === null
               ? {}
               : {
-                  accessibilityHint: group.open
+                  accessibilityHint: stepsOpen
                     ? gt`Hides the steps the agent took`
                     : gt`Shows the steps the agent took`,
                 })}
@@ -863,8 +872,17 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
     { one: part`${n} step`, other: part`${n} steps` },
   )}`;
   const lines = useAccessibilityLines();
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a reply's tap opened this group above the end-anchored view; bring it in once mounted
+  useLayoutEffect(() => {
+    if (!transcript.takeReveal(group.key)) return;
+    afterCommitMount(() => {
+      if (ref.current !== null) transcript.onReveal(ref.current);
+    });
+  }, [transcript, group.key]);
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${steps}`}
       accessibilityState={{ expanded: group.open }}
