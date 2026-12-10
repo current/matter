@@ -16428,7 +16428,7 @@
   "5ce4689f582e9b7e": "Werkzeugaufrufe im Chat",
   "cf6a0f6158053a3d": "Eine gesendete Nachricht rückt an den oberen Rand des Chats, und die Antwort erscheint darunter, ohne dass der Chat beim Wachsen mitscrollt.",
   "834dc48decb7e1c9": "Neue Nachrichten nach oben scrollen",
-  "b2b0d13c5b65d8f0": "Antworten zeigen nicht, wie lange der Agent gearbeitet hat. Tippe auf eine Antwort, um ihre Schritte zu sehen. Während der Agent arbeitet, wird nur sein Status angezeigt.",
+  "e6e80db0abb5f75e": "Antworten zeigen nur die Antwort. Tippe auf eine Antwort, um ihre Schritte zu sehen. Während der Agent arbeitet, tippe auf seinen Status, um mitzuverfolgen.",
   "295faa4a546132a8": "Arbeitsdetails ausblenden",
   "121c5d1ce36d3389": "Während der Agent arbeitet",
   "c3c4facb0f41dc4a": [

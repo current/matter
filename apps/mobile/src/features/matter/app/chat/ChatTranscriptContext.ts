@@ -31,8 +31,11 @@ export interface ChatTranscriptValue {
   readonly workspaceRoot: string | null;
   readonly onPreview: (source: FilePreviewSource) => void;
   readonly onToggleGroup: (key: string, open: boolean) => void;
-  /** Scrolls a row that just opened to the top of the transcript, so its start is in view. */
-  readonly onReveal: (row: ComponentRef<typeof View>) => void;
+  /**
+   * Scrolls a row that just opened to the top of the transcript, so its start is in view;
+   * `onlyIfAbove` leaves it alone unless its start is above the visible top.
+   */
+  readonly onReveal: (row: ComponentRef<typeof View>, onlyIfAbove?: boolean) => void;
   /**
    * Hide Work Details: a reply's tap opened this group above it, out of view at the transcript's
    * end, so its header brings itself into view once it mounts (`takeReveal`).

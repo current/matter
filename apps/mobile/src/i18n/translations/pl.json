@@ -17425,7 +17425,7 @@
   "5ce4689f582e9b7e": "Wywołania narzędzi na czacie",
   "cf6a0f6158053a3d": "Wysłana wiadomość przesuwa się na górę czatu, a odpowiedź pojawia się pod nią, bez przewijania czatu, gdy odpowiedź rośnie.",
   "834dc48decb7e1c9": "Przewijaj nowe wiadomości na górę",
-  "b2b0d13c5b65d8f0": "Odpowiedzi nie pokazują, jak długo agent pracował. Stuknij odpowiedź, aby zobaczyć jej kroki. Gdy agent pracuje, widać tylko jego stan.",
+  "e6e80db0abb5f75e": "Odpowiedzi pokazują tylko odpowiedź. Stuknij odpowiedź, aby zobaczyć jej kroki. Gdy agent pracuje, stuknij jego status, aby śledzić postęp.",
   "295faa4a546132a8": "Ukryj szczegóły pracy",
   "121c5d1ce36d3389": "Podczas gdy agent ucieka",
   "c3c4facb0f41dc4a": [

@@ -16362,7 +16362,7 @@
   "5ce4689f582e9b7e": "Llamadas a herramientas en el chat",
   "cf6a0f6158053a3d": "El mensaje que envías sube a la parte superior del chat y la respuesta aparece debajo, sin que el chat se desplace mientras crece.",
   "834dc48decb7e1c9": "Desplazar los mensajes nuevos arriba",
-  "b2b0d13c5b65d8f0": "Las respuestas no muestran cuánto tiempo trabajó el agente. Toca una respuesta para ver sus pasos. Mientras el agente trabaja, solo se muestra su estado.",
+  "e6e80db0abb5f75e": "Las respuestas muestran solo la respuesta. Toca una respuesta para ver sus pasos. Mientras el agente trabaja, toca su estado para seguirlo.",
   "295faa4a546132a8": "Ocultar detalles del trabajo",
   "121c5d1ce36d3389": "Mientras se ejecuta el agente",
   "c3c4facb0f41dc4a": [

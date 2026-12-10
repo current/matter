@@ -16101,7 +16101,7 @@
   "5ce4689f582e9b7e": "Tool Calls in Chat",
   "cf6a0f6158053a3d": "A message you send moves to the top of the chat and the reply appears below it, without the chat scrolling as it grows.",
   "834dc48decb7e1c9": "New Messages Scroll to Top",
-  "b2b0d13c5b65d8f0": "Replies hide how long the agent worked. Tap a reply to see its steps. While the agent works, only its status shows.",
+  "e6e80db0abb5f75e": "Replies show only the answer. Tap a reply to see its steps. While the agent works, tap its status to follow along.",
   "295faa4a546132a8": "Hide Work Details",
   "121c5d1ce36d3389": "While the Agent Is Running",
   "c3c4facb0f41dc4a": [

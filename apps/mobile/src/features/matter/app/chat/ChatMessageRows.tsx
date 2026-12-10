@@ -146,7 +146,16 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
       );
     case "assistant":
       return (
-        <View style={[frame, styles.assistantFrame]}>
+        <View
+          style={[
+            frame,
+            styles.assistantFrame,
+            // Its work is hidden: a turn's gap where the header was keeps back-to-back replies apart.
+            row.groups.length > 0 && !row.groups.some((group) => group.open)
+              ? styles.assistantAfterHiddenWork
+              : null,
+          ]}
+        >
           <View style={column}>
             <ChatAssistantRow item={row.item} final={row.final} groups={row.groups} />
           </View>
@@ -854,6 +863,9 @@ function ChatReplyHeader(props: {
   );
 }
 
+/** About as long as a row shell's spring takes to settle (`MATTER_SPRING`). */
+const REVEAL_AFTER_GROW_MS = 520;
+
 /** "Worked for 2m 14s": a turn's thinking and tool calls, folded into one line. */
 function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
   const gt = useGT();
@@ -876,9 +888,11 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a reply's tap opened this group above the end-anchored view; bring it in once mounted
   useLayoutEffect(() => {
     if (!transcript.takeReveal(group.key)) return;
-    afterCommitMount(() => {
-      if (ref.current !== null) transcript.onReveal(ref.current);
-    });
+    // The steps grow upward over the reply's spring; only a header that ends above the top scrolls in.
+    // No cleanup: a re-render must not cancel it, and an unmounted header has no ref.
+    setTimeout(() => {
+      if (ref.current !== null) transcript.onReveal(ref.current, true);
+    }, REVEAL_AFTER_GROW_MS);
   }, [transcript, group.key]);
   return (
     <Pressable
@@ -984,6 +998,7 @@ function ChatWorkRow(props: { readonly entry: ChatTurnEntry }) {
 const styles = StyleSheet.create({
   userFrame: { paddingTop: 14, paddingBottom: 6 },
   assistantFrame: { paddingTop: 6, paddingBottom: 10 },
+  assistantAfterHiddenWork: { paddingTop: 18 },
   cardFrame: { paddingVertical: 6 },
   workLast: { paddingBottom: 6 },
   userRow: { alignItems: "flex-end", gap: 6 },
