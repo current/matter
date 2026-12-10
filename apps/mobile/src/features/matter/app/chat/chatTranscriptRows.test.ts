@@ -12,6 +12,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   arrivedRowKeys,
   buildChatRows,
+  buildChatTranscriptRows,
   lowRowHeight,
   openingFirstIndex,
   reuseChatRows,
@@ -228,6 +229,46 @@ describe("buildChatRows", () => {
     const rows = buildChatRows(entries([user("u", 0), assistant("a", 1)]), pending, idle);
     expect(rows.map((row) => row.key)).toEqual(["msg:m-u", "item:a", "msg:m-next"]);
     expect(rows.at(-1)?.kind).toBe("pending");
+  });
+
+  it("with work details hidden, leaves out the headers a reply or the status line unfolds", () => {
+    const hide = { ...idle, hideWork: true };
+    const build = (items: ReadonlyArray<OrchestrationV2TurnItem>, options: ChatRowOptions) =>
+      buildChatTranscriptRows(entries(items), [], options);
+    const turn = [user("u", 0), reasoning("r", 1), assistant("a", 2), command("c", 3)];
+
+    // The reply owns the work before it; work with no reply after it keeps its header.
+    const finished = build(turn, hide);
+    expect(finished.rows.map((row) => row.key)).toEqual(["msg:m-u", "item:a", "work:c"]);
+    expect(finished.rows[1]).toMatchObject({ group: { key: "work:r", open: false } });
+    expect([...finished.hidden]).toEqual(["work:r"]);
+
+    // A reply unfolds its group with its header, so either can fold it again.
+    const opened = build(turn, { ...hide, folds: new Map([["work:r", true]]) });
+    expect(opened.rows.map((row) => row.kind)).toEqual([
+      "user",
+      "work-group",
+      "work",
+      "assistant",
+      "work-group",
+    ]);
+
+    // The live group starts folded with no header: the status line stands in for it.
+    const live = build(turn, { ...hide, working: true });
+    expect(live.rows.map((row) => row.key)).toEqual(["msg:m-u", "item:a"]);
+    expect(live.live).toMatchObject({ key: "work:c", open: false });
+  });
+
+  it("grows a hidden group's header in with its steps", () => {
+    const items = entries([user("u", 0), reasoning("r", 1), assistant("a", 2)]);
+    const hide = { ...idle, hideWork: true };
+    const folded = buildChatTranscriptRows(items, [], hide);
+    const unfolded = buildChatRows(items, [], { ...hide, folds: new Map([["work:r", true]]) });
+    const reopened = Date.parse("2026-12-02T11:00:00.000Z");
+    expect([...arrivedRowKeys(folded.rows, unfolded, new Set(), reopened, folded.hidden)]).toEqual([
+      "work:r",
+      "item:r",
+    ]);
   });
 
   it("draws a registered card in place of the message row", () => {

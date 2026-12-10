@@ -141,7 +141,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
       return (
         <View style={[frame, styles.assistantFrame]}>
           <View style={column}>
-            <ChatAssistantRow item={row.item} final={row.final} />
+            <ChatAssistantRow item={row.item} final={row.final} group={row.group} />
           </View>
         </View>
       );
@@ -491,11 +491,25 @@ function ChatPendingCaption(props: { readonly text: string | null; readonly sinc
   );
 }
 
-/** An assistant reply. While it streams, only this row reads the live text. */
-function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly final: boolean }) {
+/**
+ * An assistant reply. While it streams, only this row reads the live text. With work details
+ * hidden, a tap on its text unfolds the work before it (`group`).
+ */
+function ChatAssistantRow(props: {
+  readonly item: ChatAssistantItem;
+  readonly final: boolean;
+  readonly group: ChatWorkGroup | null;
+}) {
   const gt = useGT();
   const transcript = useChatTranscript();
-  const { item } = props;
+  const { item, group } = props;
+  const toggleSteps =
+    group === null
+      ? null
+      : () => {
+          selectionHaptic();
+          transcript.onToggleGroup(group.key, !group.open);
+        };
   const liveText = useAtomValue(
     item.streaming
       ? environmentThreadDetails.assistantMessageTextAtom(
@@ -559,14 +573,35 @@ function ChatAssistantRow(props: { readonly item: ChatAssistantItem; readonly fi
             style={{ width: transcript.columnWidth }}
             {...chatMessageAccessibility(stripReplyMarkdownToPlainText(text), [
               ...menu,
+              ...(toggleSteps === null || group === null
+                ? []
+                : [
+                    { id: "activate", title: "", onPress: toggleSteps },
+                    {
+                      id: "steps",
+                      title: group.open ? gt`Hide Steps` : gt`Show Steps`,
+                      onPress: toggleSteps,
+                    },
+                  ]),
               ...chatReplyLinkActions(text, (href) => transcript.links.onLinkPress?.(href)),
             ])}
+            {...(group === null
+              ? {}
+              : {
+                  accessibilityHint: group.open
+                    ? gt`Hides the steps the agent took`
+                    : gt`Shows the steps the agent took`,
+                })}
           >
             <MatterStreamingMessageScope
               streaming={item.streaming}
               imageWidth={transcript.columnWidth}
             >
-              <ChatAssistantMarkdown markdown={text} tableBleed={transcript.tableBleed} />
+              <ChatAssistantMarkdown
+                markdown={text}
+                tableBleed={transcript.tableBleed}
+                {...(toggleSteps === null ? {} : { onTextPress: toggleSteps })}
+              />
             </MatterStreamingMessageScope>
           </View>
         </ChatMessageMenu>
@@ -664,6 +699,8 @@ export function ChatAssistantMarkdown(props: {
   readonly markdown: string;
   /** How far a table may scroll past the text on each side; none on the select-text sheet. */
   readonly tableBleed?: number;
+  /** A tap on plain text; links, images and code blocks keep their own taps. */
+  readonly onTextPress?: () => void;
 }) {
   const transcript = useChatTranscript();
   const textStyle = props.tableBleed
@@ -683,6 +720,7 @@ export function ChatAssistantMarkdown(props: {
   );
   const models = useModelMentions(environmentId, markdown);
   const chipIcons = useThreadChipIcons(environmentId, markdown);
+  const { onTextPress } = props;
   const links = {
     ...transcript.links,
     linkCustomization: (href: string) =>
@@ -709,6 +747,7 @@ export function ChatAssistantMarkdown(props: {
         textStyle={textStyle}
         models={models}
         {...links}
+        {...(onTextPress === undefined ? {} : { onTextPress: () => onTextPress() })}
       />
     ) : null,
   );
