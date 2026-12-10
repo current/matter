@@ -9,8 +9,8 @@ import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 import { SymbolView } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffect, useState } from "react";
-import { StyleSheet, View, type ColorValue } from "react-native";
+import { use, useEffect, useState } from "react";
+import { Pressable, StyleSheet, View, type ColorValue } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -27,9 +27,11 @@ import { useQuietThreadShell } from "../../../../../state/entities";
 import { environmentThreadDetails } from "../../../../../state/threads";
 import { useVisibleSecondClock } from "../../../../threads/use-visible-second-clock";
 import { MATTER_AI_STATUS_LABELS } from "../../../chat/matterAiStatus";
+import { selectionHaptic } from "../../ui/haptics";
 import { MText } from "../../ui/MText";
 import { MatterColors } from "../../ui/tokens";
 import { ChatShell, useHoldWhileRevealing } from "../ChatMotionHeight";
+import { ChatLiveWorkContext } from "../ChatTranscriptContext";
 import type { ChatTurnEntry } from "../chatTranscriptRows";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "../chatMotion";
 import {
@@ -221,6 +223,8 @@ function LiveStatus(props: {
   const gt = useGT();
   const m = useMessages();
   const { reduced } = useMatterMotion();
+  // With work details hidden, the line stands in for the live group's header and unfolds it.
+  const steps = use(ChatLiveWorkContext);
   const entries = useAtomValue(
     props.entries ?? environmentThreadDetails.timelineVisibleTurnItemsAtom(props.thread),
   );
@@ -257,10 +261,23 @@ function LiveStatus(props: {
   return (
     // The row's own shell fades the first phase in; only later phases swap.
     <LayoutAnimationConfig skipEntering>
-      <View
+      <Pressable
         accessible
         accessibilityLabel={elapsed ? gt`${{ status: label }}, ${{ elapsed }}` : label}
-        style={[styles.row, { gap }]}
+        {...(steps === null
+          ? {}
+          : {
+              accessibilityRole: "button",
+              accessibilityState: { expanded: steps.open },
+              onPress: () => {
+                selectionHaptic();
+                steps.onToggle();
+              },
+            })}
+        style={({ pressed }) => [
+          styles.row,
+          { gap, opacity: steps !== null && pressed ? 0.55 : 1 },
+        ]}
       >
         <View style={[styles.glyphLane, { width: lane, height: lane }]}>
           <Animated.View key={phase} entering={swapIn} exiting={swapOut} style={styles.layer}>
@@ -307,7 +324,7 @@ function LiveStatus(props: {
             </MText>
           </Animated.View>
         ) : null}
-      </View>
+      </Pressable>
     </LayoutAnimationConfig>
   );
 }

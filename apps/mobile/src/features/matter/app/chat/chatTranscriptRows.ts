@@ -65,6 +65,8 @@ export type ChatRow =
       readonly item: ChatAssistantItem;
       /** The turn's last reply, done streaming: it carries the turn's actions. */
       readonly final: boolean;
+      /** With work details hidden, the work just before this reply, which a tap on it unfolds. */
+      readonly group: ChatWorkGroup | null;
     }
   | { readonly kind: "card"; readonly key: string; readonly entry: ChatTurnEntry }
   | { readonly kind: "work-group"; readonly key: string; readonly group: ChatWorkGroup }
@@ -82,6 +84,20 @@ export interface ChatRowOptions {
   readonly folds: ReadonlyMap<string, boolean>;
   /** The thread is working, so its trailing work group is live and open. */
   readonly working: boolean;
+  /**
+   * Hide Work Details: a folded group drops its header when the reply after it owns it (a tap on
+   * the reply unfolds it) or when it is the live one (the status line unfolds it), and the live
+   * group starts folded.
+   */
+  readonly hideWork?: boolean;
+}
+
+export interface ChatTranscriptRows {
+  readonly rows: ReadonlyArray<ChatRow>;
+  /** The turn's trailing group while the thread works, shown or not. */
+  readonly live: ChatWorkGroup | null;
+  /** Groups whose header is left out, so rows that join when one unfolds grow in. */
+  readonly hidden: ReadonlySet<string>;
 }
 
 const RUNNING_STATUSES: ReadonlySet<string> = new Set(["pending", "running"]);
@@ -104,30 +120,45 @@ export function buildChatRows(
   pending: ReadonlyArray<ChatPendingMessage>,
   options: ChatRowOptions,
 ): ReadonlyArray<ChatRow> {
+  return buildChatTranscriptRows(entries, pending, options).rows;
+}
+
+export function buildChatTranscriptRows(
+  entries: ReadonlyArray<ChatTurnEntry>,
+  pending: ReadonlyArray<ChatPendingMessage>,
+  options: ChatRowOptions,
+): ChatTranscriptRows {
   const rows: ChatRow[] = [];
   const delivered = new Set<string>();
+  const hideWork = options.hideWork === true;
+  const hidden = new Set<string>();
+  let liveGroup: ChatWorkGroup | null = null;
   let run: ChatTurnEntry[] = [];
 
-  const flushRun = (trailing: boolean) => {
-    if (run.length === 0) return;
+  /** `owned`: a reply with text follows, so it can unfold the group when work details hide. */
+  const flushRun = (trailing: boolean, owned: boolean): ChatWorkGroup | null => {
+    if (run.length === 0) return null;
     const first = run[0]!.item;
     const key = `work:${first.id}`;
     // Between steps nothing runs, yet the turn's newest group is still being worked on.
     const live =
       run.some((entry) => RUNNING_STATUSES.has(entry.item.status)) || (trailing && options.working);
-    const open = options.folds.get(key) ?? (trailing && options.working);
-    rows.push({
-      kind: "work-group",
+    const open = options.folds.get(key) ?? (trailing && options.working && !hideWork);
+    const group: ChatWorkGroup = {
       key,
-      group: {
-        key,
-        count: run.length,
-        startedAtMs: itemStartMs(first),
-        endedAtMs: Math.max(...run.map((entry) => itemEndMs(entry.item))),
-        live,
-        open,
-      },
-    });
+      count: run.length,
+      startedAtMs: itemStartMs(first),
+      endedAtMs: Math.max(...run.map((entry) => itemEndMs(entry.item))),
+      live,
+      open,
+    };
+    if (trailing && live) liveGroup = group;
+    if (hideWork && !open && (owned || (trailing && live))) {
+      hidden.add(key);
+      run = [];
+      return group;
+    }
+    rows.push({ kind: "work-group", key, group });
     if (open) {
       run.forEach((entry, index) =>
         rows.push({
@@ -140,6 +171,7 @@ export function buildChatRows(
       );
     }
     run = [];
+    return group;
   };
 
   for (const entry of entries) {
@@ -151,15 +183,20 @@ export function buildChatRows(
     if (item.type === "user_message") delivered.add(item.messageId);
     const row = messageRow(entry, options);
     if (row === null) continue;
-    flushRun(false);
-    rows.push(row);
+    const owner = hideWork && row.kind === "assistant" && row.item.text.trim().length > 0;
+    const group = flushRun(false, owner);
+    rows.push(owner && group !== null ? { ...row, group } : row);
   }
   const undelivered = pending.filter((message) => !delivered.has(message.messageId));
-  flushRun(undelivered.length === 0);
+  flushRun(undelivered.length === 0, false);
   for (const message of undelivered) {
     rows.push({ kind: "pending", key: `msg:${message.messageId}`, message });
   }
-  return markEarlierSteers(markFinalReplies(rows, options.working));
+  return {
+    rows: markEarlierSteers(markFinalReplies(rows, options.working)),
+    live: liveGroup,
+    hidden,
+  };
 }
 
 function markEarlierSteers(rows: ChatRow[]): ReadonlyArray<ChatRow> {
@@ -245,7 +282,7 @@ function messageRow(entry: ChatTurnEntry, options: ChatRowOptions): ChatRow | nu
   }
   if (item.type === "assistant_message") {
     return item.text.trim().length > 0 || (item.attachments?.length ?? 0) > 0
-      ? { kind: "assistant", key: `item:${item.id}`, entry, item, final: false }
+      ? { kind: "assistant", key: `item:${item.id}`, entry, item, final: false, group: null }
       : null;
   }
   return null;
@@ -268,19 +305,23 @@ function rowChangedMs(row: ChatRow): number {
 
 /**
  * The rows that grow in as they arrive while the chat shows: a message the reader sends (even into
- * an empty chat), live rows, and the steps of a group the reader unfolds. Rows the chat opened
- * with, earlier history paged in above, and rows a sync brings (the app reopening) draw in place,
- * as Messages draws them.
+ * an empty chat), live rows, and the steps of a group the reader unfolds (with its header, when
+ * `hiddenBefore` left it out). Rows the chat opened with, earlier history paged in above, and rows
+ * a sync brings (the app reopening) draw in place, as Messages draws them.
  */
 export function arrivedRowKeys(
   previous: ReadonlyArray<ChatRow>,
   next: ReadonlyArray<ChatRow>,
   arrived: ReadonlySet<string>,
   nowMs: number,
+  hiddenBefore: ReadonlySet<string> = new Set(),
 ): ReadonlySet<string> {
   const seen = new Set(previous.map((row) => row.key));
-  // Groups that showed folded: steps that join them are the reader's unfold.
-  const folded = new Set(previous.flatMap((row) => (row.kind === "work-group" ? [row.key] : [])));
+  // Groups that showed folded or hidden: rows that join them are the reader's unfold.
+  const folded = new Set([
+    ...hiddenBefore,
+    ...previous.flatMap((row) => (row.kind === "work-group" ? [row.key] : [])),
+  ]);
   for (const row of previous) if (row.kind === "work") folded.delete(row.groupKey);
   // With nothing in common (a first load) only a sent message is new at the end.
   const firstSeen = next.findIndex((row) => seen.has(row.key));
@@ -292,6 +333,7 @@ export function arrivedRowKeys(
         (firstSeen !== -1 &&
           index > firstSeen &&
           ((row.kind === "work" && folded.has(row.groupKey)) ||
+            (row.kind === "work-group" && folded.has(row.key)) ||
             nowMs - rowChangedMs(row) < SYNCED_AGE_MS)));
     if (arrived.has(row.key) || isNew) result.add(row.key);
   });

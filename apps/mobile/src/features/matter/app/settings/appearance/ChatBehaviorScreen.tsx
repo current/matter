@@ -4,6 +4,7 @@ import {
   DEFAULT_FOLLOW_UP_BEHAVIOR,
   type FollowUpBehavior,
 } from "../../../../../lib/followUpBehavior";
+import { setHideWork, useHideWorkSetting } from "../../chat/hideWorkStore";
 import { setSendToTop, useSendToTopSetting } from "../../chat/sendToTopStore";
 import { MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
@@ -23,6 +24,24 @@ function SendToTopSection() {
         value={value}
         disabled={!loaded}
         onValueChange={setSendToTop}
+      />
+    </MSection>
+  );
+}
+
+/** Replies stand alone: a tap on one unfolds its steps, and a running turn shows only its status. */
+function HideWorkSection() {
+  const gt = useGT();
+  const { loaded, value } = useHideWorkSetting();
+  return (
+    <MSection
+      footer={gt`Replies hide how long the agent worked. Tap a reply to see its steps. While the agent works, only its status shows.`}
+    >
+      <MSwitchRow
+        title={gt`Hide Work Details`}
+        value={value}
+        disabled={!loaded}
+        onValueChange={setHideWork}
       />
     </MSection>
   );
@@ -67,6 +86,7 @@ export function ChatBehaviorScreen() {
         ))}
       </MSection>
       <SendToTopSection />
+      <HideWorkSection />
     </MGroupedScreen>
   );
 }

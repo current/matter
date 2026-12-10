@@ -48,6 +48,14 @@ export interface ChatTextSelection {
 
 export const ChatTranscriptContext = createContext<ChatTranscriptValue | null>(null);
 
+/** With work details hidden, the live turn's steps, which a tap on its status line unfolds. */
+export interface ChatLiveWorkToggle {
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}
+
+export const ChatLiveWorkContext = createContext<ChatLiveWorkToggle | null>(null);
+
 export function useChatTranscript(): ChatTranscriptValue {
   const value = use(ChatTranscriptContext);
   if (value === null) throw new Error("A chat row rendered outside its transcript");

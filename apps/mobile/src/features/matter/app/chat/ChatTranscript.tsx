@@ -113,19 +113,21 @@ import {
   type SendPinState,
 } from "./chatSendToTop";
 import {
+  ChatLiveWorkContext,
   ChatTranscriptContext,
   type ChatTextSelection,
   type ChatTranscriptValue,
 } from "./ChatTranscriptContext";
 import {
   arrivedRowKeys,
-  buildChatRows,
+  buildChatTranscriptRows,
   openingFirstIndex,
   reuseChatRows,
   type ChatPendingMessage,
   type ChatRow,
   type ChatTurnEntry,
 } from "./chatTranscriptRows";
+import { useHideWorkSetting } from "./hideWorkStore";
 import {
   PageContentWidthContext,
   ShellChromeContext,
@@ -398,11 +400,12 @@ export function ChatTranscript({
     ...acknowledged.map((message) => pendingMessage(message, true, working)),
     ...outbox.map((message) => pendingMessage(message, false, working)),
   ];
-  const built = buildChatRows(entries, pending, { hasCard, folds, working });
-  const [shownRows, setShownRows] = useState(built);
-  const rows = reuseChatRows(shownRows, built);
+  const hideWork = useHideWorkSetting().value;
+  const built = buildChatTranscriptRows(entries, pending, { hasCard, folds, working, hideWork });
+  const [shownRows, setShownRows] = useState(built.rows);
+  const rows = reuseChatRows(shownRows, built.rows);
   if (rows !== shownRows) setShownRows(rows);
-  const [arrival, setArrival] = useState({ rows, arrived: NO_KEYS });
+  const [arrival, setArrival] = useState({ rows, hidden: built.hidden, arrived: NO_KEYS });
   // The message this device sent rests under the bar while its reply grows below it. A chat that
   // opens on one (Home's send) pins it too.
   const [pin, setPin] = useState<{ readonly key: string | null; readonly phase: number }>(() => {
@@ -412,7 +415,11 @@ export function ChatTranscript({
   if (arrival.rows !== rows) {
     // oxlint-disable-next-line react/purity -- Reads the clock only in the render-phase adjustment that runs when the rows change, to tell a sync from live rows.
     const now = Date.now();
-    setArrival({ rows, arrived: arrivedRowKeys(arrival.rows, rows, arrival.arrived, now) });
+    setArrival({
+      rows,
+      hidden: built.hidden,
+      arrived: arrivedRowKeys(arrival.rows, rows, arrival.arrived, now, arrival.hidden),
+    });
     const sent = sendToTop ? sentRowToPin(arrival.rows, rows, now) : null;
     if (sent !== null && sent !== pin.key) setPin({ key: sent, phase: PIN_RISING });
   }
@@ -547,6 +554,14 @@ export function ChatTranscript({
     onSelectText: setSelecting,
     externalEntries: source?.entries ?? null,
   };
+  const liveGroup = built.live;
+  const liveWork =
+    hideWork && liveGroup !== null
+      ? {
+          open: liveGroup.open,
+          onToggle: () => value.onToggleGroup(liveGroup.key, !liveGroup.open),
+        }
+      : null;
 
   const loadEarlier = useAtomCommand(threadEnvironment.loadEarlierHistory, {
     label: "load earlier thread history",
@@ -1121,7 +1136,9 @@ export function ChatTranscript({
                     </ChatShell>
                     <View collapsable={false} style={{ paddingHorizontal: margin }}>
                       <View style={column}>
-                        {source === null ? <AiStatusRow thread={thread} /> : source.status}
+                        <ChatLiveWorkContext value={liveWork}>
+                          {source === null ? <AiStatusRow thread={thread} /> : source.status}
+                        </ChatLiveWorkContext>
                       </View>
                     </View>
                     <ChatRoom end={end} />
