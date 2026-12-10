@@ -35,7 +35,7 @@ function HideWorkSection() {
   const { loaded, value } = useHideWorkSetting();
   return (
     <MSection
-      footer={gt`Replies hide how long the agent worked. Tap a reply to see its steps. While the agent works, only its status shows.`}
+      footer={gt`Replies show only the answer. Tap a reply to see its steps. While the agent works, tap its status to follow along.`}
     >
       <MSwitchRow
         title={gt`Hide Work Details`}

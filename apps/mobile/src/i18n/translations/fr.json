@@ -16407,7 +16407,7 @@
   "5ce4689f582e9b7e": "Appels d’outils dans la discussion",
   "cf6a0f6158053a3d": "Un message envoyé remonte en haut du chat et la réponse s’affiche en dessous, sans que le chat défile pendant qu’elle s’allonge.",
   "834dc48decb7e1c9": "Faire défiler les nouveaux messages en haut",
-  "b2b0d13c5b65d8f0": "Les réponses ne montrent pas combien de temps l’agent a travaillé. Touchez une réponse pour voir ses étapes. Pendant que l’agent travaille, seul son état s’affiche.",
+  "e6e80db0abb5f75e": "Les réponses n’affichent que la réponse. Touchez une réponse pour voir ses étapes. Pendant que l’agent travaille, touchez son statut pour suivre.",
   "295faa4a546132a8": "Masquer les détails du travail",
   "121c5d1ce36d3389": "Pendant l’exécution de l’agent",
   "c3c4facb0f41dc4a": [

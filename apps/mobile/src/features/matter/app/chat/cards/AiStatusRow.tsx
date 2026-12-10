@@ -28,6 +28,8 @@ import { environmentThreadDetails } from "../../../../../state/threads";
 import { useVisibleSecondClock } from "../../../../threads/use-visible-second-clock";
 import { MATTER_AI_STATUS_LABELS } from "../../../chat/matterAiStatus";
 import { selectionHaptic } from "../../ui/haptics";
+import { useMatterTextScale } from "../../../kit/useMatterTextScale";
+import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors } from "../../ui/tokens";
 import { ChatShell, useHoldWhileRevealing } from "../ChatMotionHeight";
@@ -225,6 +227,7 @@ function LiveStatus(props: {
   const { reduced } = useMatterMotion();
   // With work details hidden, the line stands in for the live group's header and unfolds it.
   const steps = use(ChatLiveWorkContext);
+  const textScale = useMatterTextScale();
   const entries = useAtomValue(
     props.entries ?? environmentThreadDetails.timelineVisibleTurnItemsAtom(props.thread),
   );
@@ -324,6 +327,14 @@ function LiveStatus(props: {
             </MText>
           </Animated.View>
         ) : null}
+        {steps === null ? null : (
+          <MSymbol
+            name={steps.open ? "chevron.down" : "chevron.right"}
+            size={12 * textScale}
+            weight="semibold"
+            color="tertiaryLabel"
+          />
+        )}
       </Pressable>
     </LayoutAnimationConfig>
   );
