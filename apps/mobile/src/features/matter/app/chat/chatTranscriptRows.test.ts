@@ -237,21 +237,34 @@ describe("buildChatRows", () => {
       buildChatTranscriptRows(entries(items), [], options);
     const turn = [user("u", 0), reasoning("r", 1), assistant("a", 2), command("c", 3)];
 
-    // The reply owns the work before it; work with no reply after it keeps its header.
+    // A turn with a reply hides all its work, before and after the reply, and the reply owns it.
     const finished = build(turn, hide);
-    expect(finished.rows.map((row) => row.key)).toEqual(["msg:m-u", "item:a", "work:c"]);
-    expect(finished.rows[1]).toMatchObject({ group: { key: "work:r", open: false } });
-    expect([...finished.hidden]).toEqual(["work:r"]);
+    expect(finished.rows.map((row) => row.key)).toEqual(["msg:m-u", "item:a"]);
+    expect(finished.rows[1]).toMatchObject({ groups: [{ key: "work:r" }, { key: "work:c" }] });
+    expect([...finished.hidden]).toEqual(["work:r", "work:c"]);
 
-    // A reply unfolds its group with its header, so either can fold it again.
+    // Each reply owns the work that led to it, not its turn's earlier work.
+    const two = build(
+      [
+        user("u", 0),
+        reasoning("r1", 1),
+        assistant("a1", 2),
+        reasoning("r2", 3),
+        assistant("a2", 4),
+      ],
+      hide,
+    );
+    expect(
+      two.rows.map((row) => (row.kind === "assistant" ? row.groups.map((g) => g.key) : [])),
+    ).toEqual([[], ["work:r1"], ["work:r2"]]);
+
+    // A turn with no reply keeps its header, so its work stays reachable.
+    const silent = build([user("u", 0), reasoning("r", 1)], hide);
+    expect(silent.rows.map((row) => row.kind)).toEqual(["user", "work-group"]);
+
+    // An unfolded group shows with its header, so the reply or the header can fold it again.
     const opened = build(turn, { ...hide, folds: new Map([["work:r", true]]) });
-    expect(opened.rows.map((row) => row.kind)).toEqual([
-      "user",
-      "work-group",
-      "work",
-      "assistant",
-      "work-group",
-    ]);
+    expect(opened.rows.map((row) => row.kind)).toEqual(["user", "work-group", "work", "assistant"]);
 
     // The live group starts folded with no header: the status line stands in for it.
     const live = build(turn, { ...hide, working: true });

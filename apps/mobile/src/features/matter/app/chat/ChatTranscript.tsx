@@ -329,6 +329,7 @@ export function ChatTranscript({
   const barReach = useBarReach();
   const lead = barReach.left + barReach.right;
   const barInset = useBarInset();
+  const pendingReveal = useRef<string | null>(null);
   // The page's size until the transcript lays out: the window less the sides the shell keeps clear
   // (the Duo's vertical bar), so the first page lays its rows out at the width they keep.
   const sides = use(ShellSideInsetsContext);
@@ -550,6 +551,14 @@ export function ChatTranscript({
           animated: true,
         });
       });
+    },
+    requestReveal: (groupKey) => {
+      pendingReveal.current = groupKey;
+    },
+    takeReveal: (groupKey) => {
+      if (pendingReveal.current !== groupKey) return false;
+      pendingReveal.current = null;
+      return true;
     },
     onSelectText: setSelecting,
     externalEntries: source?.entries ?? null,

@@ -65,8 +65,8 @@ export type ChatRow =
       readonly item: ChatAssistantItem;
       /** The turn's last reply, done streaming: it carries the turn's actions. */
       readonly final: boolean;
-      /** With work details hidden, the work just before this reply, which a tap on it unfolds. */
-      readonly group: ChatWorkGroup | null;
+      /** With work details hidden, its turn's work, which a tap on it unfolds or folds. */
+      readonly groups: ReadonlyArray<ChatWorkGroup>;
     }
   | { readonly kind: "card"; readonly key: string; readonly entry: ChatTurnEntry }
   | { readonly kind: "work-group"; readonly key: string; readonly group: ChatWorkGroup }
@@ -101,6 +101,7 @@ export interface ChatTranscriptRows {
 }
 
 const RUNNING_STATUSES: ReadonlySet<string> = new Set(["pending", "running"]);
+const NO_GROUPS: ReadonlyArray<ChatWorkGroup> = [];
 
 function itemStartMs(item: TurnItem): number {
   return DateTime.toEpochMillis(item.startedAt ?? item.updatedAt);
@@ -135,9 +136,23 @@ export function buildChatTranscriptRows(
   let liveGroup: ChatWorkGroup | null = null;
   let run: ChatTurnEntry[] = [];
 
-  /** `owned`: a reply with text follows, so it can unfold the group when work details hide. */
-  const flushRun = (trailing: boolean, owned: boolean): ChatWorkGroup | null => {
-    if (run.length === 0) return null;
+  // Hide Work Details: each reply owns the work that led to it (back to the turn's previous
+  // reply), and a turn's last reply also owns the work after it. A turn runs from one message the
+  // reader sent to the next.
+  let unowned: ChatWorkGroup[] = [];
+  let lastReply: string | null = null;
+  const owned = new Map<string, ChatWorkGroup[]>();
+  const own = (replyKey: string, groups: ReadonlyArray<ChatWorkGroup>) => {
+    if (groups.length > 0) owned.set(replyKey, [...(owned.get(replyKey) ?? []), ...groups]);
+  };
+  const endTurn = () => {
+    if (lastReply !== null) own(lastReply, unowned);
+    unowned = [];
+    lastReply = null;
+  };
+
+  const flushRun = (trailing: boolean) => {
+    if (run.length === 0) return;
     const first = run[0]!.item;
     const key = `work:${first.id}`;
     // Between steps nothing runs, yet the turn's newest group is still being worked on.
@@ -153,11 +168,7 @@ export function buildChatTranscriptRows(
       open,
     };
     if (trailing && live) liveGroup = group;
-    if (hideWork && !open && (owned || (trailing && live))) {
-      hidden.add(key);
-      run = [];
-      return group;
-    }
+    unowned.push(group);
     rows.push({ kind: "work-group", key, group });
     if (open) {
       run.forEach((entry, index) =>
@@ -171,7 +182,6 @@ export function buildChatTranscriptRows(
       );
     }
     run = [];
-    return group;
   };
 
   for (const entry of entries) {
@@ -183,17 +193,44 @@ export function buildChatTranscriptRows(
     if (item.type === "user_message") delivered.add(item.messageId);
     const row = messageRow(entry, options);
     if (row === null) continue;
-    const owner = hideWork && row.kind === "assistant" && row.item.text.trim().length > 0;
-    const group = flushRun(false, owner);
-    rows.push(owner && group !== null ? { ...row, group } : row);
+    flushRun(false);
+    if (row.kind === "user") endTurn();
+    if (row.kind === "assistant" && row.item.text.trim().length > 0) {
+      own(row.key, unowned);
+      unowned = [];
+      lastReply = row.key;
+    }
+    rows.push(row);
   }
   const undelivered = pending.filter((message) => !delivered.has(message.messageId));
-  flushRun(undelivered.length === 0, false);
+  flushRun(undelivered.length === 0);
+  endTurn();
   for (const message of undelivered) {
     rows.push({ kind: "pending", key: `msg:${message.messageId}`, message });
   }
+
+  // An owned group hides while folded, and so does the live one, which the status line unfolds.
+  // Work in a turn with no reply keeps its header, so nothing becomes unreachable.
+  const ownedKeys = new Set([...owned.values()].flat().map((group) => group.key));
+  const shown = !hideWork
+    ? rows
+    : rows.flatMap((row): ChatRow[] => {
+        if (row.kind === "work-group") {
+          if (!row.group.open && (ownedKeys.has(row.key) || row.group === liveGroup)) {
+            hidden.add(row.key);
+            return [];
+          }
+          return [row];
+        }
+        if (row.kind === "assistant") {
+          const groups = owned.get(row.key);
+          return [groups === undefined ? row : { ...row, groups }];
+        }
+        return [row];
+      });
+
   return {
-    rows: markEarlierSteers(markFinalReplies(rows, options.working)),
+    rows: markEarlierSteers(markFinalReplies(shown, options.working)),
     live: liveGroup,
     hidden,
   };
@@ -249,7 +286,17 @@ const sameRow = (a: ChatRow, b: ChatRow) =>
   sameFields(
     a,
     b,
-    (x, y) => x === y || (isFields(x) && isFields(y) && sameFields(x, y, Object.is)),
+    (x, y) =>
+      x === y ||
+      (isFields(x) && isFields(y) && sameFields(x, y, Object.is)) ||
+      // A reply's groups (Hide Work Details) are rebuilt each pass too.
+      (Array.isArray(x) &&
+        Array.isArray(y) &&
+        x.length === y.length &&
+        x.every((value, index) => {
+          const other: unknown = y[index];
+          return isFields(value) && isFields(other) && sameFields(value, other, Object.is);
+        })),
   );
 
 function sameFields(a: Fields, b: Fields, same: (x: unknown, y: unknown) => boolean): boolean {
@@ -282,7 +329,7 @@ function messageRow(entry: ChatTurnEntry, options: ChatRowOptions): ChatRow | nu
   }
   if (item.type === "assistant_message") {
     return item.text.trim().length > 0 || (item.attachments?.length ?? 0) > 0
-      ? { kind: "assistant", key: `item:${item.id}`, entry, item, final: false, group: null }
+      ? { kind: "assistant", key: `item:${item.id}`, entry, item, final: false, groups: NO_GROUPS }
       : null;
   }
   return null;

@@ -33,6 +33,12 @@ export interface ChatTranscriptValue {
   readonly onToggleGroup: (key: string, open: boolean) => void;
   /** Scrolls a row that just opened to the top of the transcript, so its start is in view. */
   readonly onReveal: (row: ComponentRef<typeof View>) => void;
+  /**
+   * Hide Work Details: a reply's tap opened this group above it, out of view at the transcript's
+   * end, so its header brings itself into view once it mounts (`takeReveal`).
+   */
+  readonly requestReveal: (groupKey: string) => void;
+  readonly takeReveal: (groupKey: string) => boolean;
   /** Opens a message on a sheet where its text can be selected. */
   readonly onSelectText: (selection: ChatTextSelection) => void;
   /** Rows a chat outside the thread store reads (Aside's); null for a thread's own. */
