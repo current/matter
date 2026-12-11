@@ -128,8 +128,7 @@ if(input.op!=="discover" && input.op!=="send" && resolve(await googleAccounts.li
 console.log("matter-gmail:"+JSON.stringify(result));
 `;
 
-export const gmailProgram = (input: GmailRequest) =>
-  `const input = ${JSON.stringify(input)};\n${program}`;
+const gmailProgram = (input: GmailRequest) => `const input = ${JSON.stringify(input)};\n${program}`;
 
 export const makeAsideGmail = Effect.gen(function* () {
   const processes = yield* ProcessRunner.ProcessRunner;
