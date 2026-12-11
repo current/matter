@@ -103,6 +103,8 @@ import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
 import * as MatterBotGrants from "./toolkits/matterBots/grants.ts";
 import * as MatterBotsHandlers from "./toolkits/matterBots/handlers.ts";
 import { MatterBotsToolkit } from "./toolkits/matterBots/tools.ts";
+import * as GmailHandlers from "./toolkits/matterBotGmail/handlers.ts";
+import * as GmailTools from "./toolkits/matterBotGmail/tools.ts";
 import * as MatterBotEmailHandlers from "./toolkits/matterBotEmail/handlers.ts";
 import { MatterBotEmailToolkit } from "./toolkits/matterBotEmail/tools.ts";
 import * as IMessageTools from "./toolkits/matterBotIMessage/tools.ts";
@@ -1760,14 +1762,20 @@ const layerToolExposure = Layer.effect(
   McpToolExposure.McpToolExposure,
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
+    const bots = yield* Effect.serviceOption(MatterBotService);
     return McpToolExposure.make(
-      () =>
-        server.tools.map(({ tool, annotations }) => ({
-          name: tool.name,
-          description: tool.description ?? "",
-          inputSchema: tool.inputSchema,
-          isEnabled: () => isToolRegistrationEnabled(annotations),
-        })),
+      Effect.gen(function* () {
+        // Deferred search reads registrations directly, bypassing tools/list visibility.
+        const gmail = Option.isSome(bots) && (yield* GmailHandlers.visible(bots.value));
+        return server.tools
+          .filter(({ tool }) => gmail || !Object.hasOwn(GmailTools.toolkit.tools, tool.name))
+          .map(({ tool, annotations }) => ({
+            name: tool.name,
+            description: tool.description ?? "",
+            inputSchema: tool.inputSchema,
+            isEnabled: () => isToolRegistrationEnabled(annotations),
+          }));
+      }),
       () => server.notifications["notifications/tools/list_changed"]({}),
     );
   }),
@@ -2105,6 +2113,16 @@ export const layer = layerMcpTransport(
         ).layer,
       ),
       Layer.provide(Layer.merge(AddonConfigService.layer, MatterBotStore.layer)),
+    ),
+    toolkitRegistration(GmailTools.toolkit, GmailHandlers.layer).pipe(
+      Layer.provide(
+        McpServer.visibility(
+          Effect.gen(function* () {
+            const visible = GmailHandlers.visible(yield* MatterBotService);
+            return ({ method }) => (method === "tools/list" ? visible : Effect.succeed(true));
+          }),
+        ).layer,
+      ),
     ),
     layerGrokBotToolkit.pipe(Layer.provide(BotsPlatformService.layerWithConfig)),
     // Bot Email tools: listed only while matter-bots and matter-email are both on.

@@ -86,6 +86,7 @@ export * from "./matterNativeBots.ts";
 export * from "./matterRoutineTriggers.ts";
 export * from "./matterBotRooms.ts";
 export * from "./matterBotEmail.ts";
+export * from "./matterBotGmail.ts";
 export * from "./matterPhone.ts";
 export * from "./matterBotConnections.ts";
 export * from "./matterBotSlack.ts";

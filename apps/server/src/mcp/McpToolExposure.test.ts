@@ -7,10 +7,7 @@ import * as McpToolExposure from "./McpToolExposure.ts";
 import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 
 it("lists every delegation tool before a search, so a child can always be stopped", () => {
-  const exposure = McpToolExposure.make(
-    () => [],
-    () => Effect.void,
-  );
+  const exposure = McpToolExposure.make(Effect.succeed([]), () => Effect.void);
 
   for (const tool of [
     "orchestrator_capabilities",
