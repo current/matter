@@ -23,14 +23,20 @@ export function recordLatestReply(key: string, reply: LatestReply) {
   for (const listener of listeners) listener();
 }
 
-function subscribe(listener: () => void) {
+export function subscribeLatestReplies(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 /** The latest reply of each chat this session has shown, by thread key. */
+export function currentLatestReplies(): ReadonlyMap<string, LatestReply> {
+  return replies;
+}
+
 export function useLatestReplies(): ReadonlyMap<string, LatestReply> {
-  return useSyncExternalStore(subscribe, () => replies);
+  return useSyncExternalStore(subscribeLatestReplies, currentLatestReplies);
 }
 
 /**

@@ -8,6 +8,9 @@ struct MatterVoiceWidgets: WidgetBundle {
   var body: some Widget {
     VoiceLiveActivity()
     VoiceModeControl()
+    MatterRunLiveActivity()
+    MatterActivityWidget()
+    MatterUsageWidget()
   }
 }
 

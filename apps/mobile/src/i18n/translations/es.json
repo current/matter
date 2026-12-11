@@ -15369,34 +15369,6 @@
   "8a630a7b74af33d2": "Modo de voz",
   "0f1909a227fab25a": "Habla con el agente sin usar las manos",
   "c9ae304d2410989b": "contraído",
-  "dcac02b6c7eeaddd": "Un invitado te está esperando",
-  "bad20193c0b89c70": "En pausa al alcanzar su límite de uso",
-  "a69eb07b7056a217": "No se pudo terminar",
-  "35a2e5d9e760a1ec": ["No se ha podido terminar: ", ["error"]],
-  "65e1d63b6a429f8b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Esperando a un subagente",
-        "other": ["Esperando a ", ["count"], " subagentes"]
-      }
-    ]
-  ],
-  "6c21d1b0087a1a8e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Esperando a un comando",
-        "other": ["Esperando a ", ["count"], " comandos"]
-      }
-    ]
-  ],
-  "82c896231b8b85aa": "En cola",
-  "97ff97c0065ac4b0": "Terminando…",
-  "b527ec6eaaa39e38": "Respondiendo…",
-  "1dfcbc07ff3fc952": [["provider"], " está respondiendo…"],
   "407b69add624f3c6": "Ayer",
   "8633e68150659596": "Requiere tu atención",
   "a08721bc64102360": "Fallido",
@@ -15437,6 +15409,34 @@
       }
     ]
   ],
+  "dcac02b6c7eeaddd": "Un invitado te está esperando",
+  "bad20193c0b89c70": "En pausa al alcanzar su límite de uso",
+  "a69eb07b7056a217": "No se pudo terminar",
+  "35a2e5d9e760a1ec": ["No se ha podido terminar: ", ["error"]],
+  "65e1d63b6a429f8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Esperando a un subagente",
+        "other": ["Esperando a ", ["count"], " subagentes"]
+      }
+    ]
+  ],
+  "6c21d1b0087a1a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Esperando a un comando",
+        "other": ["Esperando a ", ["count"], " comandos"]
+      }
+    ]
+  ],
+  "82c896231b8b85aa": "En cola",
+  "97ff97c0065ac4b0": "Terminando…",
+  "b527ec6eaaa39e38": "Respondiendo…",
+  "1dfcbc07ff3fc952": [["provider"], " está respondiendo…"],
   "0c302dc2fe6fada0": ["Hola ", ["name"], ","],
   "439a52cb83ba20aa": "Hola:",
   "cb8bd50d21b13260": "¿en qué puedo ayudarte hoy?",
@@ -15967,6 +15967,23 @@
   "717e19243a1ae022": ["Reproduciendo en ", ["_gt_1"]],
   "f6f8008e94eaee21": "Conéctate a un equipo para usar Voice Mode.",
   "2ede3e8a3ba75fce": "Voice Mode no se ha podido conectar:",
+  "cd947cdd2d402877": ["Paso ", ["index"], " de ", ["count"]],
+  "d53626dc67109d77": "Trabajando",
+  "e2e94c7ac24d6da6": "Aún no hay chats",
+  "3a269e8718ab037e": "Uso restante",
+  "5e277308ff834e67": "Sin límites de uso",
+  "4c07e05a75d2a9b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hora"],
+        "other": [["count"], " horas"]
+      }
+    ]
+  ],
+  "95c52b2402930477": "Semana",
+  "57bd9d4935759b8d": "Mes",
   "e290137d462c8040": "El veloz murciélago hindú comía feliz cardillo y kiwi.",
   "db6e935f737ae3c0": "Los mensajes, etiquetas y encabezados se ajustan a este tamaño.",
   "742e09370bcf1022": "Renderizar matemáticas",

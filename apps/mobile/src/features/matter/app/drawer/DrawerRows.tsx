@@ -3,11 +3,10 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import type { ProjectIconColor } from "@t3tools/contracts";
 import { isProjectFaviconFallbackUrl } from "@t3tools/shared/projectFavicon";
 import { Atom } from "effect/reactivity";
 import type { SFSymbol } from "expo-symbols";
-import { part, plural, useGT, useLocale } from "gt-react-native";
+import { useGT, useLocale, useMessages } from "gt-react-native";
 import { memo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -21,7 +20,6 @@ import {
 
 import { ProjectFavicon } from "../../../../components/ProjectFavicon";
 import { resolveProjectFaviconColorScheme } from "@t3tools/shared/projectFaviconColorScheme";
-import { resolveProjectIconSymbol } from "../../../../lib/projectIcon";
 import { projectFaviconUrlAtom } from "../../../../state/assets";
 import type { ChatRowActionSet, ChatRowState } from "../chats/chatRowActions";
 import { preloadChat } from "../navigation/useOpenChat";
@@ -36,8 +34,10 @@ import {
   useMatterTint,
 } from "../ui/tokens";
 import type { ChatPreview, ChatRowTime } from "./chatPreview";
+import { chatPreviewText } from "./chatPreviewText";
 import type { DrawerChatsEntry } from "./drawerChats";
 import { useLightSquareFavicon } from "./faviconGround";
+import { projectTileSymbol, projectTileTint } from "./projectTile";
 
 export type DrawerChat = Extract<DrawerChatsEntry, { type: "chat" }>;
 
@@ -222,47 +222,11 @@ export function SidebarSectionHeader(props: {
 
 const NO_FAVICON = Atom.make<string | null>(null);
 
-/** iOS's own colour for each project colour, so tiles follow dark mode and Increase Contrast. */
-const PROJECT_TINT: Record<ProjectIconColor, string> = {
-  gray: "systemGray",
-  red: "systemRed",
-  orange: "systemOrange",
-  amber: "systemOrange",
-  yellow: "systemYellow",
-  lime: "systemGreen",
-  green: "systemGreen",
-  emerald: "systemMint",
-  teal: "systemTeal",
-  cyan: "systemCyan",
-  sky: "systemCyan",
-  blue: "systemBlue",
-  indigo: "systemIndigo",
-  violet: "systemPurple",
-  purple: "systemPurple",
-  fuchsia: "systemPink",
-  pink: "systemPink",
-  rose: "systemPink",
-};
-/** A project nobody gave a colour takes one of these by its title: never a status's or grey. */
-const AUTO_TINTS = [
-  "systemTeal",
-  "systemBrown",
-  "systemGreen",
-  "systemIndigo",
-  "systemPurple",
-  "systemBlue",
-];
 const TILE_GLYPH = "#FFFFFF";
 const NO_PROJECT_TINT = PlatformColor("systemGray");
 
 function projectTint(project: EnvironmentProject): ColorValue {
-  const icon = project.projectIcon;
-  if (icon?.kind === "lucide") return PlatformColor(PROJECT_TINT[icon.color]);
-  let index = 0;
-  for (const glyph of project.title.normalize("NFKC").trim().toLocaleLowerCase("en-US")) {
-    index = (index * 31 + (glyph.codePointAt(0) ?? 0)) % AUTO_TINTS.length;
-  }
-  return PlatformColor(AUTO_TINTS[index] ?? "systemTeal");
+  return PlatformColor(projectTileTint(project));
 }
 
 /**
@@ -319,12 +283,7 @@ function ChatTile(props: {
       </View>
     );
   }
-  const symbol = resolveProjectIconSymbol(icon);
-  const name: SFSymbol = symbol
-    ? typeof symbol.name === "string"
-      ? (symbol.name as SFSymbol)
-      : symbol.name.ios
-    : "folder.fill";
+  const name = projectTileSymbol(project) as SFSymbol;
   // Filled in the project's colour with a white glyph, as Settings' and Reminders' list icons.
   return (
     <View style={[tile, { backgroundColor: projectTint(project) }]}>
@@ -387,63 +346,7 @@ function ChatStatusMark(props: {
 
 /** Line two's words for a chat; null leaves the row one line, its mark carrying the state. */
 export function useChatPreviewText(preview: ChatPreview): string | null {
-  const gt = useGT();
-  switch (preview.kind) {
-    case "reply":
-      return preview.text;
-    case "approval":
-      return gt`Needs your approval`;
-    case "question":
-      return gt`Has a question for you`;
-    case "guest":
-      return gt`A guest is waiting for you`;
-    case "subagent":
-      return gt`A subagent needs you`;
-    case "limited":
-      return gt`Paused at its usage limit`;
-    case "plan":
-      return gt`Plan ready for review`;
-    case "failed":
-      return preview.error === null
-        ? gt`Couldn’t finish`
-        : gt`Couldn’t finish: ${{ error: preview.error }}`;
-    case "waiting": {
-      const { subagents, commands, other } = preview;
-      if (subagents > 0 && commands === 0 && other === 0) {
-        const count = subagents;
-        return gt`${plural(
-          { count },
-          {
-            one: part`Waiting on a subagent`,
-            other: part`Waiting on ${{ count }} subagents`,
-          },
-        )}`;
-      }
-      if (commands > 0 && subagents === 0 && other === 0) {
-        const count = commands;
-        return gt`${plural(
-          { count },
-          {
-            one: part`Waiting on a command`,
-            other: part`Waiting on ${{ count }} commands`,
-          },
-        )}`;
-      }
-      return gt`Waiting on background work`;
-    }
-    case "starting":
-      return gt`Starting…`;
-    case "queued":
-      return gt({ context: "a chat's next run waits its turn to start" })`Queued`;
-    case "finishing":
-      return gt`Wrapping up…`;
-    case "responding":
-      return preview.provider === null
-        ? gt`Responding…`
-        : gt`${{ provider: preview.provider }} is responding…`;
-    case "none":
-      return null;
-  }
+  return chatPreviewText(preview, useMessages());
 }
 
 /** The trailing time: today's clock time, Yesterday, the weekday, then the short date. */

@@ -15208,34 +15208,6 @@
   "8a630a7b74af33d2": "Röstläge",
   "0f1909a227fab25a": "Prata med agenten via handsfree",
   "c9ae304d2410989b": "hopfälld",
-  "dcac02b6c7eeaddd": "En gäst väntar på dig",
-  "bad20193c0b89c70": "Pausad vid användningsgränsen",
-  "a69eb07b7056a217": "Kunde inte slutföra",
-  "35a2e5d9e760a1ec": ["Kunde inte slutföra: ", ["error"]],
-  "65e1d63b6a429f8b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Väntar på en underagent",
-        "other": ["Väntar på ", ["count"], " underagenter"]
-      }
-    ]
-  ],
-  "6c21d1b0087a1a8e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Väntar på ett kommando",
-        "other": ["Väntar på ", ["count"], " kommandon"]
-      }
-    ]
-  ],
-  "82c896231b8b85aa": "I kö",
-  "97ff97c0065ac4b0": "Avslutar…",
-  "b527ec6eaaa39e38": "Svarar…",
-  "1dfcbc07ff3fc952": [["provider"], " svarar…"],
   "407b69add624f3c6": "Igår",
   "8633e68150659596": "Behöver dig",
   "a08721bc64102360": "Misslyckades",
@@ -15276,6 +15248,34 @@
       }
     ]
   ],
+  "dcac02b6c7eeaddd": "En gäst väntar på dig",
+  "bad20193c0b89c70": "Pausad vid användningsgränsen",
+  "a69eb07b7056a217": "Kunde inte slutföra",
+  "35a2e5d9e760a1ec": ["Kunde inte slutföra: ", ["error"]],
+  "65e1d63b6a429f8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Väntar på en underagent",
+        "other": ["Väntar på ", ["count"], " underagenter"]
+      }
+    ]
+  ],
+  "6c21d1b0087a1a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Väntar på ett kommando",
+        "other": ["Väntar på ", ["count"], " kommandon"]
+      }
+    ]
+  ],
+  "82c896231b8b85aa": "I kö",
+  "97ff97c0065ac4b0": "Avslutar…",
+  "b527ec6eaaa39e38": "Svarar…",
+  "1dfcbc07ff3fc952": [["provider"], " svarar…"],
   "0c302dc2fe6fada0": ["Hej ", ["name"], ","],
   "439a52cb83ba20aa": "Hej,",
   "cb8bd50d21b13260": "hur kan jag hjälpa dig i dag?",
@@ -15802,6 +15802,23 @@
   "717e19243a1ae022": ["Spelar upp på ", ["_gt_1"]],
   "f6f8008e94eaee21": "Anslut till en dator för att använda röstläget.",
   "2ede3e8a3ba75fce": "Röstläget kunde inte ansluta:",
+  "cd947cdd2d402877": ["Steg ", ["index"], " av ", ["count"]],
+  "d53626dc67109d77": "Arbetar",
+  "e2e94c7ac24d6da6": "Inga chattar än",
+  "3a269e8718ab037e": "Kvar att använda",
+  "5e277308ff834e67": "Inga användningsgränser",
+  "4c07e05a75d2a9b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " timme"],
+        "other": [["count"], " timmar"]
+      }
+    ]
+  ],
+  "95c52b2402930477": "Vecka",
+  "57bd9d4935759b8d": "Månad",
   "e290137d462c8040": "Flygande bäckasiner söka hwila på mjuka tuvor.",
   "db6e935f737ae3c0": "Meddelanden, etiketter och rubriker skalas med den här storleken.",
   "742e09370bcf1022": "Rendera matematik",

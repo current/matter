@@ -15349,34 +15349,6 @@
   "8a630a7b74af33d2": "Modo de voz",
   "0f1909a227fab25a": "Fale com o agente mãos-livres",
   "c9ae304d2410989b": "recolhido",
-  "dcac02b6c7eeaddd": "Um convidado está esperando por você",
-  "bad20193c0b89c70": "Pausado em seu limite de uso",
-  "a69eb07b7056a217": "Não foi possível concluir",
-  "35a2e5d9e760a1ec": ["Não consegui terminar: ", ["error"]],
-  "65e1d63b6a429f8b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Esperando um subagente",
-        "other": [["count"], " subagentes"]
-      }
-    ]
-  ],
-  "6c21d1b0087a1a8e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Esperando em um comando",
-        "other": ["Esperando em comandos ", ["count"]]
-      }
-    ]
-  ],
-  "82c896231b8b85aa": "Na fila",
-  "97ff97c0065ac4b0": "A carregar…",
-  "b527ec6eaaa39e38": "Respondendo…",
-  "1dfcbc07ff3fc952": [["provider"], " está respondendo…"],
   "407b69add624f3c6": "Ontem",
   "8633e68150659596": "Precisam de você",
   "a08721bc64102360": "Falhou",
@@ -15417,6 +15389,34 @@
       }
     ]
   ],
+  "dcac02b6c7eeaddd": "Um convidado está esperando por você",
+  "bad20193c0b89c70": "Pausado em seu limite de uso",
+  "a69eb07b7056a217": "Não foi possível concluir",
+  "35a2e5d9e760a1ec": ["Não consegui terminar: ", ["error"]],
+  "65e1d63b6a429f8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Esperando um subagente",
+        "other": [["count"], " subagentes"]
+      }
+    ]
+  ],
+  "6c21d1b0087a1a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Esperando em um comando",
+        "other": ["Esperando em comandos ", ["count"]]
+      }
+    ]
+  ],
+  "82c896231b8b85aa": "Na fila",
+  "97ff97c0065ac4b0": "A carregar…",
+  "b527ec6eaaa39e38": "Respondendo…",
+  "1dfcbc07ff3fc952": [["provider"], " está respondendo…"],
   "0c302dc2fe6fada0": [["name"], ","],
   "439a52cb83ba20aa": "Olá,",
   "cb8bd50d21b13260": "Como posso ajudá-lo hoje?",
@@ -15942,6 +15942,23 @@
   "717e19243a1ae022": ["Jogando em ", ["_gt_1"]],
   "f6f8008e94eaee21": "Conecte-se a uma máquina para usar o Voice Mode.",
   "2ede3e8a3ba75fce": "O Voice Mode não pôde se conectar:",
+  "cd947cdd2d402877": ["Etapa ", ["index"], " de ", ["count"]],
+  "d53626dc67109d77": "Trabalhando",
+  "e2e94c7ac24d6da6": "Nenhum chat ainda",
+  "3a269e8718ab037e": "Uso restante",
+  "5e277308ff834e67": "Sem limites de uso",
+  "4c07e05a75d2a9b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hora"],
+        "other": [["count"], " horas"]
+      }
+    ]
+  ],
+  "95c52b2402930477": "Semana",
+  "57bd9d4935759b8d": "Mês",
   "e290137d462c8040": "Um pequeno jabuti xereta viu dez cegonhas felizes.",
   "db6e935f737ae3c0": "Mensagens, rótulos e títulos acompanham este tamanho.",
   "742e09370bcf1022": "Renderizar matemática",
