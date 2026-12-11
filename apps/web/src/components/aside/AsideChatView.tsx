@@ -2,6 +2,7 @@ import {
   ASIDE_CHILDREN_TAKE_MESSAGES,
   ASIDE_STATUS_KIND,
   asideSendMode,
+  groupAsideSessions,
   formatAsideModelLabel,
   isAsideEffort,
 } from "@t3tools/client-runtime/matter/aside";
@@ -11,7 +12,10 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import {
   ArchiveIcon,
+  CheckIcon,
+  ChevronDownIcon,
   CircleAlertIcon,
+  SquarePenIcon,
   CornerLeftUpIcon,
   ExternalLinkIcon,
   GlobeIcon,
@@ -35,7 +39,15 @@ import {
 } from "../cloud/claudeCloudTranscript.logic";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
+import {
+  Menu,
+  MenuTrigger,
+  MenuPopup,
+  MenuItem,
+  MenuItemLabel,
+  MenuSearchInput,
+  MenuSeparator,
+} from "../ui/menu";
 import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
@@ -54,6 +66,7 @@ import {
   forgetAsideSession,
   peekAsideLaunchEcho,
   pollAsideTranscriptSoon,
+  refreshAsideList,
   retainAsideSessions,
   retainAsideTranscript,
   useAsideSessionsState,
@@ -88,22 +101,17 @@ export function AsideChatView({ sessionId }: { sessionId: string }) {
   const parentId = session?.parentId ?? null;
   useMarkAsideSeen(session);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the chat's transcript and the chat list on the server while the page is open
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the chat's transcript on the server while the page is open
   useEffect(() => {
     if (config === null) return;
-    const releaseTranscript = retainAsideTranscript(config, sessionId);
-    const releaseList = retainAsideSessions(config);
-    return () => {
-      releaseTranscript();
-      releaseList();
-    };
+    return retainAsideTranscript(config, sessionId);
   }, [config, sessionId]);
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <WorkspacePageHeader electron={isElectron}>
         <WorkspaceBreadcrumb ariaLabel={gt`Aside breadcrumb`} className="flex-1">
-          <AsideCrumb />
+          <AsideCrumb currentId={sessionId} />
           <WorkspaceBreadcrumbSeparator>
             <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
           </WorkspaceBreadcrumbSeparator>
@@ -113,27 +121,20 @@ export function AsideChatView({ sessionId }: { sessionId: string }) {
                 {session?.title || gt`Untitled Aside chat`}
               </WorkspaceBreadcrumbText>
             </h1>
-            {session ? <AsideSessionPills session={session} /> : null}
+            {session && session.activity !== "idle" && !transcript.error && config ? (
+              <AsideSessionPills session={session} />
+            ) : null}
           </WorkspaceBreadcrumbItem>
         </WorkspaceBreadcrumb>
-        {config !== null && session !== null ? (
+        {config !== null && session !== null && !transcript.error ? (
           <AsideSessionActions config={config} session={session} parentId={parentId} />
         ) : null}
       </WorkspacePageHeader>
 
       {/* Single child under WorkspacePageHeader so Matter's shell.css wraps the body in its card. */}
       <div className="relative flex min-h-0 flex-1 flex-col bg-background">
-        {config === null || (!transcript.loaded && session === null) ? (
+        {!transcript.loaded && !peekAsideLaunchEcho(sessionId) ? (
           <AsideLoading />
-        ) : transcript.missing ? (
-          <Empty className="flex-1" data-matter-content-unavailable="">
-            <EmptyHeader>
-              <EmptyTitle>{gt`This Aside chat isn't available`}</EmptyTitle>
-              <EmptyDescription>
-                {transcript.error ?? gt`It may have been archived or deleted in Aside.`}
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
         ) : (
           <AsideChatBody
             key={sessionId}
@@ -148,12 +149,76 @@ export function AsideChatView({ sessionId }: { sessionId: string }) {
   );
 }
 
-export function AsideCrumb() {
+export function AsideCrumb({ currentId }: { currentId?: string }) {
   const gt = useGT();
+  const m = useMessages();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const { sessions, error } = useAsideSessionsState();
+  const config = useMatterApiConfig();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps history available even with the sidebar closed on the new chat page
+  useEffect(() => (config ? retainAsideSessions(config) : undefined), [config]);
+  const search = query.trim().toLocaleLowerCase();
+  const chats = groupAsideSessions(open ? (sessions ?? []) : []).filter(({ session }) =>
+    session.title.toLocaleLowerCase().includes(search),
+  );
   return (
-    <WorkspaceBreadcrumbItem className="shrink-0 gap-1.5">
-      <GlobeIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
-      <WorkspaceBreadcrumbText>{gt`Aside`}</WorkspaceBreadcrumbText>
+    <WorkspaceBreadcrumbItem className="shrink-0 [-webkit-app-region:no-drag]">
+      <Menu
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setQuery("");
+        }}
+      >
+        <MenuTrigger render={<Button size="xs" variant="ghost" aria-label={gt`Aside chats`} />}>
+          <GlobeIcon aria-hidden="true" />
+          <span className="hidden sm:inline">{gt`Aside`}</span>
+          <ChevronDownIcon aria-hidden="true" />
+        </MenuTrigger>
+        <MenuPopup align="start">
+          <div className="w-[min(21rem,calc(100vw-3rem))]">
+            <MenuSearchInput
+              autoFocus
+              placeholder={gt`Search`}
+              aria-label={gt`Search`}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <MenuItem onClick={() => void navigate({ to: "/aside/new" })}>
+              <SquarePenIcon aria-hidden />
+              {gt`New Aside chat`}
+            </MenuItem>
+            {error ? (
+              <MenuItem onClick={() => void refreshAsideList()}>
+                <CircleAlertIcon aria-hidden />
+                {gt`Retry`}
+              </MenuItem>
+            ) : null}
+            {chats.length > 0 ? <MenuSeparator /> : null}
+            {chats.map(({ session, activity }) => (
+              <MenuItem
+                key={session.id}
+                onClick={() =>
+                  void navigate({ to: "/aside/$sessionId", params: { sessionId: session.id } })
+                }
+              >
+                <CheckIcon aria-hidden className={currentId === session.id ? "" : "invisible"} />
+                <MenuItemLabel>{session.title || gt`Untitled Aside chat`}</MenuItemLabel>
+                <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                  {activity === "idle"
+                    ? new Date(session.updatedAt).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                      })
+                    : m(ASIDE_ACTIVITY_LABELS[activity])}
+                </span>
+              </MenuItem>
+            ))}
+            {search && chats.length === 0 ? <MenuItem disabled>{gt`No results`}</MenuItem> : null}
+          </div>
+        </MenuPopup>
+      </Menu>
     </WorkspaceBreadcrumbItem>
   );
 }
@@ -171,36 +236,21 @@ function AsideLoading() {
 
 function AsideSessionPills({ session }: { session: AsideSession }) {
   const m = useMessages();
-  const level = session.model?.thinkingLevel ?? null;
-  const model =
-    session.model === null
-      ? null
-      : formatAsideModelLabel(
-          session.model.modelId,
-          isAsideEffort(level) ? m(ASIDE_EFFORT_LABELS[level]) : level,
-        );
   return (
-    <span className="flex shrink-0 items-center gap-1.5">
-      {model ? (
-        <Badge variant="outline" data-matter-pill="" className="hidden sm:inline-flex">
-          {model}
-        </Badge>
-      ) : null}
-      <Badge
-        variant={
-          session.activity === "failed"
-            ? "error"
-            : session.activity === "needs_input"
-              ? "warning"
-              : session.activity === "running"
-                ? "info"
-                : "outline"
-        }
-        data-matter-status={ASIDE_STATUS_KIND[session.activity]}
-      >
-        {m(ASIDE_ACTIVITY_LABELS[session.activity])}
-      </Badge>
-    </span>
+    <Badge
+      variant={
+        session.activity === "failed"
+          ? "error"
+          : session.activity === "needs_input"
+            ? "warning"
+            : session.activity === "running"
+              ? "info"
+              : "outline"
+      }
+      data-matter-status={ASIDE_STATUS_KIND[session.activity]}
+    >
+      {m(ASIDE_ACTIVITY_LABELS[session.activity])}
+    </Badge>
   );
 }
 
@@ -216,7 +266,8 @@ function AsideSessionActions({
   const gt = useGT();
   const navigate = useNavigate();
   const [busy, setBusy] = useState<"stop" | "archive" | "open" | null>(null);
-  const running = session.activity === "running" || session.activity === "needs_input";
+  const running =
+    (parentId !== null && session.activity === "running") || session.activity === "needs_input";
 
   const act = async (action: "stop" | "archive" | "open") => {
     if (action === "archive") {
@@ -320,7 +371,7 @@ function AsideChatBody({
   session,
   parentId,
 }: {
-  config: MatterApiConfig;
+  config: MatterApiConfig | null;
   sessionId: string;
   session: AsideSession | null;
   parentId: string | null;
@@ -334,16 +385,26 @@ function AsideChatBody({
     return launched ? [launched] : [];
   });
   const [sendError, setSendError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [openingAside, setOpeningAside] = useState(false);
   const hostLabel = usePrimaryEnvironment()?.label ?? null;
 
+  const m = useMessages();
+  const level = session?.model?.thinkingLevel ?? null;
+  const model = !session?.model
+    ? null
+    : formatAsideModelLabel(
+        session.model.modelId,
+        isAsideEffort(level) ? m(ASIDE_EFFORT_LABELS[level]) : level,
+      );
   const activity = session?.activity ?? null;
   const waiting = pendingCloudEchoes(echoes, transcript.rows);
   const running = activity === "running";
-  const isWorking = running || waiting.length > 0;
+  const isWorking =
+    transcript.error === null && (running || (waiting.length > 0 && activity !== "failed"));
   const optimisticMessages = waiting.length === 0 ? NO_MESSAGES : waiting.map(cloudEchoMessage);
   const workStartedAt = isWorking
     ? (transcript.workStartedAt ?? waiting.at(-1)?.createdAt ?? session?.updatedAt ?? null)
@@ -363,6 +424,8 @@ function AsideChatBody({
   }
 
   const send = async (text: string, mode: "resume" | "queue" | "steer") => {
+    if (!config || sending) return false;
+    setSending(true);
     const echo: CloudEcho = {
       id: randomUUID(),
       text,
@@ -372,6 +435,7 @@ function AsideChatBody({
     setEchoes((current) => [...current, echo]);
     setSendError(null);
     const result = await settle(sendAsideMessage(config, { sessionId, prompt: text, mode }));
+    setSending(false);
     if (!result.ok) {
       setEchoes((current) => current.filter((entry) => entry.id !== echo.id));
       setSendError(result.error);
@@ -382,6 +446,7 @@ function AsideChatBody({
   };
 
   const stop = async () => {
+    if (!config) return;
     setStopping(true);
     setStopError(null);
     const result = await settle(runAsideAction(config, { sessionId, action: "stop" }));
@@ -392,6 +457,7 @@ function AsideChatBody({
 
   // Only Aside can answer its question, so the card hands off there.
   const openQuestionInAside = async () => {
+    if (!config) return;
     setOpeningAside(true);
     const result = await settle(answerAsideQuestion(config, sessionId));
     setOpeningAside(false);
@@ -420,13 +486,22 @@ function AsideChatBody({
       description: gt`Send a message to try again.`,
     });
   }
-  if (transcript.error !== null && !transcript.missing) {
+  if (transcript.error !== null) {
     notices.push({
       id: "read-error",
       variant: "warning",
       icon: <CircleAlertIcon />,
       title: gt`Couldn't read the latest messages`,
       description: transcript.error,
+      actions: (
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          disabled={!config}
+          onClick={() => pollAsideTranscriptSoon(sessionId)}
+        >{gt`Retry`}</Button>
+      ),
     });
   }
   const actionError = sendError ?? stopError;
@@ -479,7 +554,7 @@ function AsideChatBody({
       data-chat-canvas
       className="flex h-full min-h-0 flex-col [--chat-lane-inset-end:0px] [--chat-lane-inset-start:0px] [--chat-timeline-gutter:0px]"
     >
-      {transcript.loaded ? (
+      {transcript.loaded || waiting.length > 0 ? (
         <AsideTimeline
           sessionId={sessionId}
           rows={transcript.rows}
@@ -490,19 +565,34 @@ function AsideChatBody({
         >
           {({ scrollToEnd }) =>
             readOnly && parentId !== null ? (
-              <AsideSubagentFooter parentId={parentId} />
+              <>
+                {transcript.error ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => pollAsideTranscriptSoon(sessionId)}
+                  >{gt`Retry`}</Button>
+                ) : null}
+                <AsideSubagentFooter parentId={parentId} />
+              </>
             ) : (
               <AsideComposer
+                footerStart={
+                  model ? (
+                    <span className="truncate px-2 text-xs text-muted-foreground">{model}</span>
+                  ) : null
+                }
                 notices={notices}
                 drawer={questions}
                 draft={draft}
                 onDraftChange={setDraft}
                 textareaRef={textareaRef}
                 placeholder={gt`Reply to Aside`}
-                disabledReason={null}
-                running={running}
+                disabledReason={config ? null : gt`Connecting…`}
+                sendBlocked={transcript.error !== null || !transcript.session}
+                running={running && transcript.error === null && config !== null}
                 stopping={stopping}
-                sending={false}
+                sending={sending}
                 onSend={(text, interrupt) => {
                   scrollToEnd();
                   void send(text, asideSendMode(activity, interrupt)).then((sent) => {

@@ -29,6 +29,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -198,6 +199,7 @@ const sessionModel = (value: unknown): AsideSessionModel | null => {
 
 /** Events lead; Aside's own status corrects a turn its log left open (a crash, a stop). */
 const combinedActivity = (status: string, fromEvents: AsideActivity): AsideActivity => {
+  if (status === "running" && fromEvents !== "needs_input") return "running";
   if (fromEvents !== "running" && fromEvents !== "needs_input") {
     return status === "errored" ? "failed" : fromEvents;
   }
@@ -349,7 +351,6 @@ const make = Effect.gen(function* () {
       const value = get(result.json, "saveSessions");
       return typeof value === "boolean" ? value : null;
     }),
-    Effect.orElseSucceed(() => null),
   );
 
   const getStatus = Effect.fn("AsideService.getStatus")(function* () {
@@ -361,7 +362,9 @@ const make = Effect.gen(function* () {
       Effect.catch((error) => Effect.succeed(error.code === "cli_missing" ? undefined : null)),
     );
     const cliAvailable = typeof version === "string";
-    const saveSessions = cliAvailable ? yield* readSaveSessions : null;
+    const saveSessions = cliAvailable
+      ? yield* readSaveSessions.pipe(Effect.orElseSucceed(() => null))
+      : null;
     const transcriptsAvailable = store.available();
     const problem =
       version === undefined
@@ -653,8 +656,32 @@ const make = Effect.gen(function* () {
     if (request.profile !== undefined && !PROFILE_ID_PATTERN.test(request.profile)) {
       return yield* fail("invalid_request", "That is not an Aside browser profile.");
     }
+    // Unsaved CLI sessions can be purged by Aside after the turn. Saving is a Mac-wide
+    // preference, so only the user's explicit settings action may turn it on.
+    if (!request.incognito) {
+      const saving = yield* readSaveSessions;
+      if (saving === false) {
+        return yield* fail(
+          "saving_disabled",
+          "Turn on “Show Matter's chats in Aside's chat list” in Settings → Add-ons → Aside to keep this chat.",
+        );
+      }
+      if (saving === null) {
+        return yield* fail(
+          "cli_failed",
+          "Couldn't check whether Aside saves chats. Check Aside's command line in Settings → Add-ons and try again.",
+        );
+      }
+    }
+    if (!store.available()) {
+      return yield* fail(
+        "transcripts_unavailable",
+        "Open Aside on this Mac so Matter can read the chat, then try again.",
+      );
+    }
     const sessionId = yield* startRun([
       "exec",
+      "--host=local",
       "--agent",
       "other",
       ...(request.effort === undefined ? [] : [`--effort=${request.effort}`]),
@@ -666,8 +693,22 @@ const make = Effect.gen(function* () {
       "--",
       request.prompt,
     ]);
+    yield* requireSessionId(sessionId);
     launchedHere.add(sessionId);
-    return { sessionId } satisfies AsideLaunchResponse;
+    // The CLI can print the id before SQLite publishes the row. Once it has accepted
+    // the prompt, always return that id, even if the read fails, so a retry is a GET.
+    const row = yield* fromStore(() => store.getSession(sessionId)).pipe(
+      Effect.repeat({
+        schedule: Schedule.spaced("100 millis"),
+        times: 10,
+        until: (row) => row !== null,
+      }),
+      Effect.orElseSucceed(() => null),
+    );
+    return {
+      sessionId,
+      ...(row === null ? {} : { session: toSession(row, combinedActivity(row.status, "running")) }),
+    } satisfies AsideLaunchResponse;
   });
 
   const send = Effect.fn("AsideService.send")(function* (request: AsideSendRequest) {

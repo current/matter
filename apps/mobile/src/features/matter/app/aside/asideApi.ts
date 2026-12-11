@@ -104,6 +104,7 @@ export const postAsideSend = (environmentId: EnvironmentId, request: AsideSendRe
     method: "POST",
     path: routePath("send"),
     body: request,
+    timeoutMs: 45_000,
   });
 
 export const postAsideAction = (environmentId: EnvironmentId, request: AsideSessionActionRequest) =>

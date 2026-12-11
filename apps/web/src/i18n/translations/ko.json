@@ -6371,6 +6371,7 @@
   "b2f34a3f62ed3a8b": "Aside on this Mac",
   "fc05a3512bf05489": "확인 중…",
   "9ec433045537acfc": "다시 확인",
+  "5b7a10450b9b39b8": "결과 없음",
   "cac008f92b9da6f7": "New Aside chat",
   "e0eb8b8c76cf7816": "Show Matter's chats in Aside's chat list",
   "884efbf2e4f7e5b6": [
@@ -9746,8 +9747,6 @@
   "78a3c5c5e2ef4710": "이 연결로는 스레드나 프로젝트를 변경할 수 없습니다.",
   "3528d4aac9f15af6": "Aside breadcrumb",
   "d0e159507ed027b2": "Untitled Aside chat",
-  "d410e0f79861e011": "This Aside chat isn't available",
-  "0837e61e855563d9": "It may have been archived or deleted in Aside.",
   "52e44b465165639d": "Archive this chat?\nIt moves to Aside's archive on the Mac and leaves this list.",
   "436fc1e0985fd977": "Archive",
   "c4b8602da9d7b1f7": "Couldn't stop the chat",

@@ -64,12 +64,14 @@ export function asideErrorMessage(cause: unknown, gt: ReturnType<typeof useGT>):
       return gt`Aside is turned off on this machine.`;
     case "cli_missing":
       return gt`Aside isn’t installed on this machine.`;
+    case "saving_disabled":
+      return gt`On your Mac, open Settings → Add-ons → Aside and turn on saving chats in Aside’s chat list.`;
     case "cli_failed":
       return gt`Aside couldn’t do that. Try again.`;
     case "transcripts_unavailable":
       return gt`Aside’s chats can’t be read right now.`;
     case "not_found":
-      return gt`This chat is no longer in Aside.`;
+      return gt`Aside’s chats can’t be read right now.`;
     default:
       return gt`The machine couldn’t do that (error ${{ status: cause.status }}).`;
   }

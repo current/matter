@@ -25,6 +25,7 @@ const decodeSettings = Schema.decodeUnknownEffect(AsideSettingsPatch);
 const ERROR_STATUS: Record<AsideErrorCode, number> = {
   addon_disabled: 409,
   cli_missing: 412,
+  saving_disabled: 409,
   cli_failed: 502,
   transcripts_unavailable: 503,
   not_found: 404,

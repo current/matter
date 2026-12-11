@@ -20,6 +20,7 @@ import { useStableCallback } from "../../../../lib/useStableCallback";
 import { BotStatusMark } from "../bots/BotRow";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
+import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MChevron, MSection, useMatterRowTextEdge } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
@@ -59,11 +60,20 @@ export function AsideScreen() {
   useRetainAsideList();
   const list = useAsideList();
   const [refreshing, setRefreshing] = useState(false);
+  const [query, setQuery] = useState("");
   const canAdd = list.machines.length > 0;
   const newChat = useStableCallback(() => root.navigate("NewAsideChat"));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- New Chat is a native bar item, set through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({
+      headerSearchBarOptions: {
+        placement: "stacked",
+        placeholder: gt`Search Chats`,
+        hideWhenScrolling: true,
+        allowToolbarIntegration: false,
+        onChangeText: (event) => setQuery(event.nativeEvent.text),
+        onCancelButtonPress: () => setQuery(""),
+      },
       unstable_headerRightItems: (): NativeStackHeaderItem[] =>
         canAdd
           ? [
@@ -83,10 +93,22 @@ export function AsideScreen() {
     void refreshAsideList().finally(() => setRefreshing(false));
   };
 
+  const search = query.trim().toLocaleLowerCase();
+  const matches = list.machines.map((machine) =>
+    search
+      ? {
+          ...machine,
+          sessions:
+            machine.sessions?.filter((session) =>
+              session.title.toLocaleLowerCase().includes(search),
+            ) ?? null,
+        }
+      : machine,
+  );
   const several = list.machines.length > 1;
   const loading = list.machines.length > 0 && list.machines.every((m) => m.sessions === null);
   const count = list.machines.reduce((sum, m) => sum + (m.sessions?.length ?? 0), 0);
-  const failed = list.machines.filter((m) => m.sessions === null && m.error !== null);
+  const failed = list.machines.filter((m) => m.error !== null);
 
   const content = (() => {
     if (loading && failed.length < list.machines.length) {
@@ -96,14 +118,22 @@ export function AsideScreen() {
         </View>
       );
     }
-    if (count === 0 && failed.length > 0 && failed.length === list.machines.length) {
+    if (count === 0 && failed.length > 0) {
       return (
         <MEmptyState
           page
           symbol="exclamationmark.triangle"
           title={gt`Couldn’t Load Aside Chats`}
           description={asideErrorMessage(failed[0]!.error, gt)}
-        />
+        >
+          <MButton
+            size="small"
+            variant="tinted"
+            title={gt`Try Again`}
+            loading={refreshing}
+            onPress={refresh}
+          />
+        </MEmptyState>
       );
     }
     if (list.machines.length === 0) {
@@ -118,15 +148,22 @@ export function AsideScreen() {
     }
     if (count === 0) {
       return (
-        <MEmptyState
-          page
-          symbol="globe"
-          title={gt`No Aside Chats`}
-          description={gt`Aside browses the web for you in its own browser. Start a chat with the bar’s button.`}
-        />
+        <MEmptyState page symbol="globe" title={gt`No Aside Chats`}>
+          <MButton
+            size="small"
+            title={gt`New Aside Chat`}
+            icon="square.and.pencil"
+            onPress={newChat}
+          />
+        </MEmptyState>
       );
     }
-    return list.machines.map((machine) => (
+    if (search && !matches.some((machine) => machine.sessions?.length)) {
+      return (
+        <MEmptyState page symbol="magnifyingglass" title={gt`No Results`} description={query} />
+      );
+    }
+    return matches.map((machine) => (
       <MachineSection key={machine.environmentId} machine={machine} named={several} />
     ));
   })();
@@ -254,7 +291,7 @@ function AsideRow(props: {
         <View style={styles.titleLine}>
           <MText
             weight={unread ? "600" : "400"}
-            numberOfLines={stacked ? 3 : 1}
+            numberOfLines={stacked ? 3 : 2}
             style={styles.title}
           >
             {title}

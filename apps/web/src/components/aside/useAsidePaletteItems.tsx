@@ -14,8 +14,6 @@ import {
 import { ASIDE_ACTIVITY_LABELS } from "./asideChat.logic";
 import { retainAsideSessions, useAsideSessionsState } from "./asideStore";
 
-const RECENT_LIMIT = 20;
-
 /** "New Aside chat" and "Aside chats…". Reads the chat list while the palette is open. */
 export function useAsidePaletteItems(
   enabled: boolean,
@@ -42,9 +40,8 @@ export function useAsidePaletteItems(
     },
   };
   if (!sessions || sessions.length === 0) return [newChat];
-  const items: ReadonlyArray<CommandPaletteActionItem> = groupAsideSessions(sessions)
-    .slice(0, RECENT_LIMIT)
-    .map(({ session, activity }) => ({
+  const items: ReadonlyArray<CommandPaletteActionItem> = groupAsideSessions(sessions).map(
+    ({ session, activity }) => ({
       kind: "action",
       value: `aside-session:${session.id}`,
       searchTerms: [session.title, "aside"],
@@ -54,7 +51,8 @@ export function useAsidePaletteItems(
       run: async () => {
         await navigate({ to: "/aside/$sessionId", params: { sessionId: session.id } });
       },
-    }));
+    }),
+  );
   return [
     newChat,
     {

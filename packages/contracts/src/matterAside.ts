@@ -165,7 +165,11 @@ export const AsideLaunchRequest = Schema.Struct({
 });
 export type AsideLaunchRequest = typeof AsideLaunchRequest.Type;
 
-export const AsideLaunchResponse = Schema.Struct({ sessionId: TrimmedNonEmptyString });
+export const AsideLaunchResponse = Schema.Struct({
+  sessionId: TrimmedNonEmptyString,
+  /** The newly saved row, so a stale list cannot hide it. Older hosts return only its id. */
+  session: Schema.optionalKey(AsideSession),
+});
 export type AsideLaunchResponse = typeof AsideLaunchResponse.Type;
 
 /**
@@ -220,6 +224,7 @@ export type AsideOptionsResponse = typeof AsideOptionsResponse.Type;
 export const AsideErrorCode = Schema.Literals([
   "addon_disabled",
   "cli_missing",
+  "saving_disabled",
   "cli_failed",
   "transcripts_unavailable",
   "not_found",

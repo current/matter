@@ -14,6 +14,7 @@ import { useMatterApiConfig } from "../../../addons/matterApi";
 import { ASIDE_ACTIVITY_LABELS } from "../../aside/asideChat.logic";
 import { useAsideSeen } from "../../aside/asideSeen";
 import {
+  refreshAsideList,
   retainAsideSessions,
   useAsideReportedChildren,
   useAsideSessionsState,
@@ -50,6 +51,7 @@ export function MatterAsideCrew({
   nowMs: number;
 }) {
   const gt = useGT();
+  const { error } = useAsideSessionsState();
   const [showAll, setShowAll] = useState(false);
   const ranked = groupAsideSessions(sessions, useAsideReportedChildren());
   const waiting = ranked.filter((group) => group.activity === "needs_input").length;
@@ -86,6 +88,18 @@ export function MatterAsideCrew({
         ) : null}
         <PlusIcon aria-hidden className="size-3.5 text-(--mfs-muted)" />
       </Link>
+      {error !== null ? (
+        <div className="mfs-sub">
+          <button
+            type="button"
+            className="mfs-hit"
+            aria-label={gt`Retry`}
+            onClick={() => void refreshAsideList()}
+          />
+          <span className="mfs-t">{error}</span>
+          <span className="mfs-st" data-tone="needs">{gt`Retry`}</span>
+        </div>
+      ) : null}
       {ranked.length > 0 ? (
         <ul className="mfs-tree" aria-label={gt`Aside chats`}>
           {expanded ? <AsideFoldRow onFold={() => setShowAll(false)} /> : null}

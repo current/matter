@@ -1,4 +1,9 @@
-import type { AsideChild, AsidePendingQuestion, AsideSession } from "@t3tools/contracts";
+import type {
+  AsideChild,
+  AsidePendingQuestion,
+  AsideSession,
+  AsideTranscriptResponse,
+} from "@t3tools/contracts";
 
 import {
   resolvePendingUserInputAnswer,
@@ -201,4 +206,39 @@ export function groupAsideSessions(
     activity,
     liveChildren,
   }));
+}
+
+/** The host omits live details on an unchanged revision. Clear them only when the turn ends. */
+export function asideLiveDetails(
+  previous: Pick<AsideTranscriptResponse, "pendingQuestion" | "workStartedAt">,
+  response: Pick<
+    AsideTranscriptResponse,
+    "unchanged" | "session" | "pendingQuestion" | "workStartedAt"
+  >,
+) {
+  const activity = response.session.activity;
+  return {
+    pendingQuestion:
+      activity === "needs_input"
+        ? (response.pendingQuestion ?? (response.unchanged ? previous.pendingQuestion : null))
+        : null,
+    workStartedAt: isAsideActive(activity)
+      ? (response.workStartedAt ?? (response.unchanged ? previous.workStartedAt : null))
+      : null,
+  };
+}
+
+/** A launch adds its saved row. Later reads only update listed chats, never re-list an archive. */
+export function updateAsideList(
+  sessions: ReadonlyArray<AsideSession> | null,
+  session: AsideSession,
+  launched = false,
+) {
+  if (session.parentId !== null) return sessions;
+  const index = sessions?.findIndex((item) => item.id === session.id) ?? -1;
+  if (index < 0 || sessions === null) return launched ? [session, ...(sessions ?? [])] : sessions;
+  const current = sessions[index]!;
+  if (current.updatedAt > session.updatedAt || JSON.stringify(current) === JSON.stringify(session))
+    return sessions;
+  return sessions.with(index, session);
 }

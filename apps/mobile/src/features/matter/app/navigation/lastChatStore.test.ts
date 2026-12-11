@@ -50,6 +50,12 @@ describe("lastChatRestoreStep", () => {
     expect(lastChatRestoreStep({ ...launch, threadKnown: true })).toBe("restore");
   });
 
+  it("restores an Aside chat without waiting for a thread projection it never creates", () => {
+    const stored = { ...CHAT, threadId: "aside:chat" };
+    expect(lastChatRestoreStep({ ...launch, stored, machineLive: true })).toBe("restore");
+    expect(lastChatRestoreStep({ ...launch, stored, onHome: false })).toBe("give-up");
+  });
+
   it("waits for the file and for the thread", () => {
     expect(lastChatRestoreStep({ ...launch, loaded: false, stored: null })).toBe("wait");
     expect(lastChatRestoreStep(launch)).toBe("wait");

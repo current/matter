@@ -1,3 +1,4 @@
+import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
@@ -34,7 +35,7 @@ export function useRestoreLastChat(
   const threadId = pending?.threadId ?? null;
   const ref = useMemo(
     () =>
-      environmentId === null || threadId === null
+      environmentId === null || threadId === null || asideSessionIdOfThread(threadId) !== null
         ? null
         : { environmentId: EnvironmentId.make(environmentId), threadId: ThreadId.make(threadId) },
     [environmentId, threadId],
@@ -67,10 +68,12 @@ export function useRestoreLastChat(
     const chat = stored.value;
     if (next !== "restore" || chat === null || chrome.openChat === null) return;
     reopening.current = true;
-    startOpeningEnvironmentThread(
-      EnvironmentId.make(chat.environmentId),
-      ThreadId.make(chat.threadId),
-    );
+    if (asideSessionIdOfThread(chat.threadId) === null) {
+      startOpeningEnvironmentThread(
+        EnvironmentId.make(chat.environmentId),
+        ThreadId.make(chat.threadId),
+      );
+    }
     chrome.openChat(chat);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening the chat is a navigation, once the shell's thread arrives from the cache or the machine
