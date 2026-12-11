@@ -50,6 +50,11 @@ public class T3VoiceRuntimeModule: Module {
     /// The session in the Dynamic Island and on the Lock Screen; JS sends it only when it changes.
     Function("presentActivity") { (content: [String: Any]) in VoiceActivityLink.present(content) }
     Function("dismissActivity") { VoiceActivityLink.dismiss() }
+    /// The Home Screen widgets' snapshot and the agent run's Live Activity; JS sends each only
+    /// when it changes.
+    Function("setWidgetSnapshot") { (json: String) in AgentActivityLink.setSnapshot(json) }
+    Function("presentRunActivity") { (content: [String: Any]) in AgentActivityLink.present(content) }
+    Function("endRunActivity") { AgentActivityLink.end() }
     Function("setMuted") { (muted: Bool) in self.runtime.setMuted(muted) }
     Function("cancel") { self.runtime.cancel() }
     Function("cancelLaunch") { self.runtime.cancelLaunch() }

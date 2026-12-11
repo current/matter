@@ -15415,34 +15415,6 @@
   "8a630a7b74af33d2": "Sprachmodus",
   "0f1909a227fab25a": "Freihändig mit dem Agenten sprechen",
   "c9ae304d2410989b": "eingeklappt",
-  "dcac02b6c7eeaddd": "Ein Gast wartet auf Sie",
-  "bad20193c0b89c70": "Am Nutzungslimit pausiert",
-  "a69eb07b7056a217": "Abschluss fehlgeschlagen",
-  "35a2e5d9e760a1ec": ["Konnte nicht abgeschlossen werden: ", ["error"]],
-  "65e1d63b6a429f8b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Wartet auf einen Subagenten",
-        "other": ["Wartet auf ", ["count"], " Subagenten"]
-      }
-    ]
-  ],
-  "6c21d1b0087a1a8e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Wartet auf einen Befehl",
-        "other": ["Wartet auf ", ["count"], " Befehle"]
-      }
-    ]
-  ],
-  "82c896231b8b85aa": "In Warteschlange",
-  "97ff97c0065ac4b0": "Wird abgeschlossen…",
-  "b527ec6eaaa39e38": "Antwortet…",
-  "1dfcbc07ff3fc952": [["provider"], " antwortet…"],
   "407b69add624f3c6": "Gestern",
   "8633e68150659596": "Ihre Eingabe erforderlich",
   "a08721bc64102360": "Fehlgeschlagen",
@@ -15483,6 +15455,34 @@
       }
     ]
   ],
+  "dcac02b6c7eeaddd": "Ein Gast wartet auf Sie",
+  "bad20193c0b89c70": "Am Nutzungslimit pausiert",
+  "a69eb07b7056a217": "Abschluss fehlgeschlagen",
+  "35a2e5d9e760a1ec": ["Konnte nicht abgeschlossen werden: ", ["error"]],
+  "65e1d63b6a429f8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Wartet auf einen Subagenten",
+        "other": ["Wartet auf ", ["count"], " Subagenten"]
+      }
+    ]
+  ],
+  "6c21d1b0087a1a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Wartet auf einen Befehl",
+        "other": ["Wartet auf ", ["count"], " Befehle"]
+      }
+    ]
+  ],
+  "82c896231b8b85aa": "In Warteschlange",
+  "97ff97c0065ac4b0": "Wird abgeschlossen…",
+  "b527ec6eaaa39e38": "Antwortet…",
+  "1dfcbc07ff3fc952": [["provider"], " antwortet…"],
   "0c302dc2fe6fada0": ["Hallo ", ["name"], ","],
   "439a52cb83ba20aa": "Hallo,",
   "cb8bd50d21b13260": "wie kann ich Ihnen heute helfen?",
@@ -16024,6 +16024,23 @@
   "717e19243a1ae022": ["Wiedergabe auf ", ["_gt_1"]],
   "f6f8008e94eaee21": "Verbinden Sie sich mit einem Rechner, um den Sprachmodus zu verwenden.",
   "2ede3e8a3ba75fce": "Der Sprachmodus konnte keine Verbindung herstellen:",
+  "cd947cdd2d402877": ["Schritt ", ["index"], " von ", ["count"]],
+  "d53626dc67109d77": "Aktiv",
+  "e2e94c7ac24d6da6": "Noch keine Chats",
+  "3a269e8718ab037e": "Verbleibende Nutzung",
+  "5e277308ff834e67": "Keine Nutzungslimits",
+  "4c07e05a75d2a9b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Stunde"],
+        "other": [["count"], " Stunden"]
+      }
+    ]
+  ],
+  "95c52b2402930477": "Woche",
+  "57bd9d4935759b8d": "Monat",
   "e290137d462c8040": "Victor jagt zwölf Boxkämpfer quer über den großen Sylter Deich.",
   "db6e935f737ae3c0": "Nachrichten, Labels und Überschriften skalieren mit dieser Größe.",
   "742e09370bcf1022": "Formeln darstellen",

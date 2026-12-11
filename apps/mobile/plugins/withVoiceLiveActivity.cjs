@@ -241,6 +241,7 @@ function extensionBuildSettings({ bundleIdentifier, appleTeamId, version, buildN
     DEBUG_INFORMATION_FORMAT: debug ? "dwarf" : quote("dwarf-with-dsym"),
     GENERATE_INFOPLIST_FILE: "NO",
     INFOPLIST_FILE: quote(`${TARGET_NAME}/Info.plist`),
+    CODE_SIGN_ENTITLEMENTS: quote(`${TARGET_NAME}/${TARGET_NAME}.entitlements`),
     IPHONEOS_DEPLOYMENT_TARGET: DEPLOYMENT_TARGET,
     LD_RUNPATH_SEARCH_PATHS: [
       quote("$(inherited)"),
@@ -286,6 +287,22 @@ ${entries.map(([key, value]) => `\t<key>${key}</key>\n\t<string>${escape(value)}
 \t\t<key>NSExtensionPointIdentifier</key>
 \t\t<string>com.apple.widgetkit-extension</string>
 \t</dict>
+</dict>
+</plist>
+`;
+}
+
+// The app's own keychain group: the agent widgets read the snapshot the app writes there, since a
+// Personal Team can't sign an App Group.
+function extensionEntitlements(appBundleIdentifier) {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+\t<key>keychain-access-groups</key>
+\t<array>
+\t\t<string>$(AppIdentifierPrefix)${appBundleIdentifier}</string>
+\t</array>
 </dict>
 </plist>
 `;
@@ -364,8 +381,20 @@ function addVoiceActivity(project, config, { extension }) {
       path.join(targetDir, "Info.plist"),
       extensionInfoPlist({ version, buildNumber }),
     );
+    fs.writeFileSync(
+      path.join(targetDir, `${TARGET_NAME}.entitlements`),
+      extensionEntitlements(config.ios?.bundleIdentifier),
+    );
     const infoPlist = addFileReference(project, "Info.plist", "text.plist.xml");
-    groups.unshift(addGroup(project, TARGET_NAME, TARGET_NAME, [infoPlist]), widget.group);
+    const entitlements = addFileReference(
+      project,
+      `${TARGET_NAME}.entitlements`,
+      "text.plist.entitlements",
+    );
+    groups.unshift(
+      addGroup(project, TARGET_NAME, TARGET_NAME, [infoPlist, entitlements]),
+      widget.group,
+    );
 
     const productName = `${TARGET_NAME}.appex`;
     const product = { uuid: project.generateUuid(), name: productName };

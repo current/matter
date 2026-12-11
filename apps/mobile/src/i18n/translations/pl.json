@@ -16447,34 +16447,6 @@
   "8a630a7b74af33d2": "Tryb głosowy",
   "0f1909a227fab25a": "Rozmawiaj z agentem bez użycia rąk",
   "c9ae304d2410989b": "zwinięte",
-  "dcac02b6c7eeaddd": "Gość czeka na ciebie.",
-  "bad20193c0b89c70": "Wstrzymane na poziomie jego stosowania",
-  "a69eb07b7056a217": "Nie udało się zakończyć",
-  "35a2e5d9e760a1ec": ["Nie można zakończyć: ", ["error"]],
-  "65e1d63b6a429f8b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Czekam na subagenta.",
-        "other": ["Czekamy na subagenty ", ["count"]]
-      }
-    ]
-  ],
-  "6c21d1b0087a1a8e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Czekam na polecenie",
-        "other": ["Czekamy na polecenia ", ["count"]]
-      }
-    ]
-  ],
-  "82c896231b8b85aa": "W kolejce",
-  "97ff97c0065ac4b0": "Kończę…",
-  "b527ec6eaaa39e38": "Odpowiadam…",
-  "1dfcbc07ff3fc952": [["provider"], " odpowiada…"],
   "407b69add624f3c6": "Wczoraj",
   "8633e68150659596": "Potrzebuje Ciebie",
   "a08721bc64102360": "Niepowodzenie",
@@ -16517,6 +16489,34 @@
       }
     ]
   ],
+  "dcac02b6c7eeaddd": "Gość czeka na ciebie.",
+  "bad20193c0b89c70": "Wstrzymane na poziomie jego stosowania",
+  "a69eb07b7056a217": "Nie udało się zakończyć",
+  "35a2e5d9e760a1ec": ["Nie można zakończyć: ", ["error"]],
+  "65e1d63b6a429f8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Czekam na subagenta.",
+        "other": ["Czekamy na subagenty ", ["count"]]
+      }
+    ]
+  ],
+  "6c21d1b0087a1a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Czekam na polecenie",
+        "other": ["Czekamy na polecenia ", ["count"]]
+      }
+    ]
+  ],
+  "82c896231b8b85aa": "W kolejce",
+  "97ff97c0065ac4b0": "Kończę…",
+  "b527ec6eaaa39e38": "Odpowiadam…",
+  "1dfcbc07ff3fc952": [["provider"], " odpowiada…"],
   "0c302dc2fe6fada0": ["Hej, ", ["name"], ","],
   "439a52cb83ba20aa": "Cześć.",
   "cb8bd50d21b13260": "W czym mogę pomóc?",
@@ -17039,6 +17039,25 @@
   "717e19243a1ae022": ["Odtwarzanie na ", ["_gt_1"]],
   "f6f8008e94eaee21": "Podłącz się do komputera, aby używać Voice Mode.",
   "2ede3e8a3ba75fce": "Voice Mode nie mógł się połączyć:",
+  "cd947cdd2d402877": ["Krok ", ["index"], " z ", ["count"]],
+  "d53626dc67109d77": "W toku",
+  "e2e94c7ac24d6da6": "Brak czatów",
+  "3a269e8718ab037e": "Pozostały limit",
+  "5e277308ff834e67": "Brak limitów użycia",
+  "4c07e05a75d2a9b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " godzina"],
+        "few": [["count"], " godziny"],
+        "many": [["count"], " godzin"],
+        "other": [["count"], " godziny"]
+      }
+    ]
+  ],
+  "95c52b2402930477": "Tydzień",
+  "57bd9d4935759b8d": "Miesiąc",
   "e290137d462c8040": "Pchnąć w tę łódź jeża lub ośm skrzyń fig.",
   "db6e935f737ae3c0": "Wiadomości, etykiety i nagłówki skalują się z tym rozmiarem.",
   "742e09370bcf1022": "Renderowanie matematyki",

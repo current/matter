@@ -15418,34 +15418,6 @@
   "8a630a7b74af33d2": "Mode vocal",
   "0f1909a227fab25a": "Parlez à l’agent en mode mains libres",
   "c9ae304d2410989b": "réduit",
-  "dcac02b6c7eeaddd": "Un invité vous attend",
-  "bad20193c0b89c70": "En pause à la limite d’utilisation",
-  "a69eb07b7056a217": "Impossible de terminer",
-  "35a2e5d9e760a1ec": ["Impossible de terminer : ", ["error"]],
-  "65e1d63b6a429f8b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "En attente d’un sous-agent",
-        "other": ["En attente de ", ["count"], " sous-agents"]
-      }
-    ]
-  ],
-  "6c21d1b0087a1a8e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "En attente d’une commande",
-        "other": ["En attente de ", ["count"], " commandes"]
-      }
-    ]
-  ],
-  "82c896231b8b85aa": "En file d’attente",
-  "97ff97c0065ac4b0": "Finalisation…",
-  "b527ec6eaaa39e38": "Réponse en cours…",
-  "1dfcbc07ff3fc952": [["provider"], " répond…"],
   "407b69add624f3c6": "Hier",
   "8633e68150659596": "Requiert votre attention",
   "a08721bc64102360": "Échec",
@@ -15486,6 +15458,34 @@
       }
     ]
   ],
+  "dcac02b6c7eeaddd": "Un invité vous attend",
+  "bad20193c0b89c70": "En pause à la limite d’utilisation",
+  "a69eb07b7056a217": "Impossible de terminer",
+  "35a2e5d9e760a1ec": ["Impossible de terminer : ", ["error"]],
+  "65e1d63b6a429f8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "En attente d’un sous-agent",
+        "other": ["En attente de ", ["count"], " sous-agents"]
+      }
+    ]
+  ],
+  "6c21d1b0087a1a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "En attente d’une commande",
+        "other": ["En attente de ", ["count"], " commandes"]
+      }
+    ]
+  ],
+  "82c896231b8b85aa": "En file d’attente",
+  "97ff97c0065ac4b0": "Finalisation…",
+  "b527ec6eaaa39e38": "Réponse en cours…",
+  "1dfcbc07ff3fc952": [["provider"], " répond…"],
   "0c302dc2fe6fada0": ["Bonjour ", ["name"], ","],
   "439a52cb83ba20aa": "Bonjour,",
   "cb8bd50d21b13260": "comment puis-je vous aider aujourd’hui ?",
@@ -16008,6 +16008,23 @@
   "717e19243a1ae022": ["Lecture sur ", ["_gt_1"]],
   "f6f8008e94eaee21": "Connectez-vous à une machine pour utiliser Voice Mode.",
   "2ede3e8a3ba75fce": "Voice Mode n’a pas pu se connecter :",
+  "cd947cdd2d402877": ["Étape ", ["index"], " sur ", ["count"]],
+  "d53626dc67109d77": "En cours",
+  "e2e94c7ac24d6da6": "Aucune discussion",
+  "3a269e8718ab037e": "Utilisation restante",
+  "5e277308ff834e67": "Aucune limite d’utilisation",
+  "4c07e05a75d2a9b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " heure"],
+        "other": [["count"], " heures"]
+      }
+    ]
+  ],
+  "95c52b2402930477": "Semaine",
+  "57bd9d4935759b8d": "Mois",
   "e290137d462c8040": "Portez ce vieux whisky au juge blond qui fume.",
   "db6e935f737ae3c0": "Les messages, libellés et titres s’adaptent à cette taille.",
   "742e09370bcf1022": "Afficher les formules",

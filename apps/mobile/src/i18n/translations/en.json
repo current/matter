@@ -15139,34 +15139,6 @@
   "8a630a7b74af33d2": "Voice Mode",
   "0f1909a227fab25a": "Talk with the agent hands-free",
   "c9ae304d2410989b": "collapsed",
-  "dcac02b6c7eeaddd": "A guest is waiting for you",
-  "bad20193c0b89c70": "Paused at its usage limit",
-  "a69eb07b7056a217": "Couldn’t finish",
-  "35a2e5d9e760a1ec": ["Couldn’t finish: ", ["error"]],
-  "65e1d63b6a429f8b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Waiting on a subagent",
-        "other": ["Waiting on ", ["count"], " subagents"]
-      }
-    ]
-  ],
-  "6c21d1b0087a1a8e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Waiting on a command",
-        "other": ["Waiting on ", ["count"], " commands"]
-      }
-    ]
-  ],
-  "82c896231b8b85aa": "Queued",
-  "97ff97c0065ac4b0": "Wrapping up…",
-  "b527ec6eaaa39e38": "Responding…",
-  "1dfcbc07ff3fc952": [["provider"], " is responding…"],
   "407b69add624f3c6": "Yesterday",
   "8633e68150659596": "Needs you",
   "a08721bc64102360": "Failed",
@@ -15207,6 +15179,34 @@
       }
     ]
   ],
+  "dcac02b6c7eeaddd": "A guest is waiting for you",
+  "bad20193c0b89c70": "Paused at its usage limit",
+  "a69eb07b7056a217": "Couldn’t finish",
+  "35a2e5d9e760a1ec": ["Couldn’t finish: ", ["error"]],
+  "65e1d63b6a429f8b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Waiting on a subagent",
+        "other": ["Waiting on ", ["count"], " subagents"]
+      }
+    ]
+  ],
+  "6c21d1b0087a1a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Waiting on a command",
+        "other": ["Waiting on ", ["count"], " commands"]
+      }
+    ]
+  ],
+  "82c896231b8b85aa": "Queued",
+  "97ff97c0065ac4b0": "Wrapping up…",
+  "b527ec6eaaa39e38": "Responding…",
+  "1dfcbc07ff3fc952": [["provider"], " is responding…"],
   "0c302dc2fe6fada0": ["Hey ", ["name"], ","],
   "439a52cb83ba20aa": "Hey there,",
   "cb8bd50d21b13260": "how can I help you today?",
@@ -15719,6 +15719,23 @@
   "717e19243a1ae022": ["Playing on ", ["_gt_1"]],
   "f6f8008e94eaee21": "Connect to a machine to use Voice Mode.",
   "2ede3e8a3ba75fce": "Voice Mode couldn't connect:",
+  "cd947cdd2d402877": ["Step ", ["index"], " of ", ["count"]],
+  "d53626dc67109d77": "Working",
+  "e2e94c7ac24d6da6": "No chats yet",
+  "3a269e8718ab037e": "Usage left",
+  "5e277308ff834e67": "No usage limits",
+  "4c07e05a75d2a9b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hour"],
+        "other": [["count"], " hours"]
+      }
+    ]
+  ],
+  "95c52b2402930477": "Week",
+  "57bd9d4935759b8d": "Month",
   "e290137d462c8040": "The quick brown fox jumps over the lazy dog.",
   "db6e935f737ae3c0": "Messages, labels, and headings scale with this size.",
   "742e09370bcf1022": "Render math",
