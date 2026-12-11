@@ -15,6 +15,7 @@ import {
   ASIDE_IDLE_POLL_MS,
   asideAnswerPrompt,
   asideLiveDetails,
+  mergeAsideList,
   updateAsideList,
   asideLaunchBody,
   asideQuestionId,
@@ -402,5 +403,16 @@ describe("Aside session updates", () => {
     expect(updateAsideList(launched, done)).toEqual([done]);
     expect(updateAsideList([done], chat)).toEqual([done]);
     expect(updateAsideList([], done)).toEqual([]);
+    const older = { ...chat, updatedAt: "2026-12-11T13:00:00+02:00" };
+    expect(updateAsideList([done], older)).toEqual([done]);
+    const remote = { ...done, id: "new" };
+    const launching = { ...chat, id: "launch" };
+    const removed = { ...done, id: "archived" };
+    const before = [chat, removed];
+    const current = [done, launching];
+    expect(
+      mergeAsideList(before, current, [removed, remote, chat], (id) => id === launching.id),
+    ).toEqual([launching, remote, done]);
+    expect(mergeAsideList(current, current, [remote], () => false)).toEqual([remote]);
   });
 });

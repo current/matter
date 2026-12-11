@@ -238,7 +238,40 @@ export function updateAsideList(
   const index = sessions?.findIndex((item) => item.id === session.id) ?? -1;
   if (index < 0 || sessions === null) return launched ? [session, ...(sessions ?? [])] : sessions;
   const current = sessions[index]!;
-  if (current.updatedAt > session.updatedAt || JSON.stringify(current) === JSON.stringify(session))
+  if (
+    Date.parse(current.updatedAt) > Date.parse(session.updatedAt) ||
+    JSON.stringify(current) === JSON.stringify(session)
+  )
     return sessions;
   return sessions.with(index, session);
+}
+
+export const ASIDE_PUBLICATION_GRACE_MS = 12_000;
+
+/** A list read owns membership, except for local archives and launches still being published. */
+export function mergeAsideList(
+  before: ReadonlyArray<AsideSession> | null,
+  current: ReadonlyArray<AsideSession> | null,
+  incoming: ReadonlyArray<AsideSession>,
+  publishing: (id: string) => boolean,
+): ReadonlyArray<AsideSession> {
+  if (!current) return incoming;
+  const previous = new Map(before?.map((row) => [row.id, row]));
+  const local = new Map(current.map((row) => [row.id, row]));
+  const merged: AsideSession[] = [];
+  for (const row of incoming) {
+    const active = local.get(row.id);
+    if (!active && previous.has(row.id)) continue;
+    local.delete(row.id);
+    const newer =
+      active &&
+      (Date.parse(active.updatedAt) > Date.parse(row.updatedAt) ||
+        (active !== previous.get(row.id) &&
+          Date.parse(active.updatedAt) === Date.parse(row.updatedAt)));
+    merged.push(newer ? active : row);
+  }
+  return [
+    ...Array.from(local.values()).filter((row) => !row.parentId && publishing(row.id)),
+    ...merged,
+  ];
 }

@@ -29,7 +29,7 @@ import { type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi
 import { isElectron } from "../../env";
 import { randomUUID } from "../../lib/utils";
 import { usePrimaryEnvironment } from "../../state/environments";
-import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
+import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { MatterQuestionsCard } from "../chat/MatterQuestionsCard.matter";
 import {
   cloudEchoMessage,
@@ -126,7 +126,7 @@ export function AsideChatView({ sessionId }: { sessionId: string }) {
             ) : null}
           </WorkspaceBreadcrumbItem>
         </WorkspaceBreadcrumb>
-        {config !== null && session !== null && !transcript.error ? (
+        {config !== null && session !== null ? (
           <AsideSessionActions config={config} session={session} parentId={parentId} />
         ) : null}
       </WorkspacePageHeader>
@@ -477,7 +477,7 @@ function AsideChatBody({
 
   const readOnly = parentId !== null && !ASIDE_CHILDREN_TAKE_MESSAGES;
   const notices: Array<ComposerBannerStackItem> = [];
-  if (activity === "failed") {
+  if (activity === "failed" && transcript.error === null && !readOnly) {
     notices.push({
       id: "failed",
       variant: "error",
@@ -491,8 +491,14 @@ function AsideChatBody({
       id: "read-error",
       variant: "warning",
       icon: <CircleAlertIcon />,
-      title: gt`Couldn't read the latest messages`,
-      description: transcript.error,
+      title: transcript.missing
+        ? gt`This chat is unavailable in Aside`
+        : gt`Couldn't read the latest messages`,
+      description: transcript.missing
+        ? gt`It may have been archived or deleted. Retry to check again.`
+        : readOnly
+          ? undefined
+          : gt`Retry to reconnect before sending. Your draft stays here.`,
       actions: (
         <Button
           type="button"
@@ -566,13 +572,7 @@ function AsideChatBody({
           {({ scrollToEnd }) =>
             readOnly && parentId !== null ? (
               <>
-                {transcript.error ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => pollAsideTranscriptSoon(sessionId)}
-                  >{gt`Retry`}</Button>
-                ) : null}
+                {notices.length > 0 ? <ComposerBannerStack items={notices} /> : null}
                 <AsideSubagentFooter parentId={parentId} />
               </>
             ) : (
@@ -590,7 +590,7 @@ function AsideChatBody({
                 placeholder={gt`Reply to Aside`}
                 disabledReason={config ? null : gt`Connecting…`}
                 sendBlocked={transcript.error !== null || !transcript.session}
-                running={running && transcript.error === null && config !== null}
+                running={running && !transcript.missing && config !== null}
                 stopping={stopping}
                 sending={sending}
                 onSend={(text, interrupt) => {

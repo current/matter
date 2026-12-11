@@ -198,8 +198,9 @@ const sessionModel = (value: unknown): AsideSessionModel | null => {
 };
 
 /** Events lead; Aside's own status corrects a turn its log left open (a crash, a stop). */
-const combinedActivity = (status: string, fromEvents: AsideActivity): AsideActivity => {
-  if (status === "running" && fromEvents !== "needs_input") return "running";
+const combinedActivity = (status: string, fromEvents: AsideActivity | undefined): AsideActivity => {
+  if (fromEvents === undefined)
+    return status === "running" ? "running" : status === "errored" ? "failed" : "idle";
   if (fromEvents !== "running" && fromEvents !== "needs_input") {
     return status === "errored" ? "failed" : fromEvents;
   }
@@ -208,9 +209,9 @@ const combinedActivity = (status: string, fromEvents: AsideActivity): AsideActiv
   return fromEvents;
 };
 
-const turnActivity = (turn: AsideTurnSummary | undefined): AsideActivity =>
+const turnActivity = (turn: AsideTurnSummary | undefined): AsideActivity | undefined =>
   turn === undefined
-    ? "idle"
+    ? undefined
     : turn.open
       ? turn.waitingOnQuestion
         ? "needs_input"
@@ -474,7 +475,10 @@ const make = Effect.gen(function* () {
         return file === null ? null : filePath(input.sessionId, file);
       },
     });
-    const activity = combinedActivity(row.status, mapping.activity);
+    const activity = combinedActivity(
+      row.status,
+      events.length === 0 ? undefined : mapping.activity,
+    );
     const live = activity === "running" || activity === "needs_input";
     return {
       session: toSession(row, activity),

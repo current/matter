@@ -71,7 +71,7 @@ export function asideErrorMessage(cause: unknown, gt: ReturnType<typeof useGT>):
     case "transcripts_unavailable":
       return gt`Aside’s chats can’t be read right now.`;
     case "not_found":
-      return gt`Aside’s chats can’t be read right now.`;
+      return gt`This chat is unavailable in Aside`;
     default:
       return gt`The machine couldn’t do that (error ${{ status: cause.status }}).`;
   }
