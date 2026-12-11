@@ -34,7 +34,7 @@ const caller = Effect.gen(function* () {
   if (bot && !bot.enabled) return yield* deny("This bot is disabled.");
   return { service, thread, bot, environmentId: scope.environmentId };
 });
-const own = caller.pipe(
+export const own = caller.pipe(
   Effect.flatMap((c) =>
     c.bot
       ? Effect.succeed({ ...c, bot: c.bot })
