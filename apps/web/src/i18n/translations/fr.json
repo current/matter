@@ -27078,5 +27078,80 @@
   "56a3cb02e961194c": "Aucun sous-agent pour le moment",
   "1108860eb12b1a2c": "Ouvrir proactivement les panneaux des sous-agents, des pull requests et des modifications",
   "5343a6d5a58c9fee": "Ouvre d’abord les sous-agents actifs et les pull requests associées. Sinon, ouvre Modifications pour des changements touchant au moins 3 fichiers ou 50 lignes.",
-  "03f05e395eb0ecad": "proactif ouvrir automatiquement sous-agents agents diff pull request pr panneau de droite agent fin"
+  "03f05e395eb0ecad": "proactif ouvrir automatiquement sous-agents agents diff pull request pr panneau de droite agent fin",
+  "6b60f5d66ee87a88": ["Impossible de connecter ", ["email"]],
+  "84ef2d984b609933": [
+    "Déconnecter ",
+    ["email"],
+    " ? Les bots perdent tout accès à ce compte. Aside reste connecté, et aucun e-mail n’est modifié."
+  ],
+  "3f0c7f8cc3ca942a": ["Impossible de déconnecter ", ["email"]],
+  "b8c4f5edd48e6906": ["Impossible de modifier l’accès de ", ["name"], " à ", ["email"]],
+  "71cb446cb0f0eab4": "Chargement des comptes Gmail",
+  "81fbdbd6f841a736": "Connecter Gmail",
+  "654af429dc0c7e16": "Tous les comptes Gmail connectés dans Aside sont reliés.",
+  "ecc61bc4231be448": "Comptes Gmail connectés dans Aside :",
+  "dc4367eed1185819": ["Connecter ", ["email"]],
+  "5501ebb87755eec0": "Comptes Gmail reliés",
+  "01ceed9e0e8c6bad": ["Actualisation impossible : ", ["error"]],
+  "fe4c94ce32695531": "Aucun bot n’y a encore accès.",
+  "4389d22728800f94": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot y a accès."],
+        "other": [["count"], " bots y ont accès."]
+      }
+    ]
+  ],
+  "c8d476dbd8f6071e": ["Déconnecter ", ["email"]],
+  "a2c3f7e71fd8d50f": "Chargement des bots",
+  "88f688a18ef67c92": ["Impossible de charger les bots : ", ["error"]],
+  "de822d09ebefc307": ["Accès de ", ["name"], " à ", ["email"]],
+  "4fdebe072951ff91": "Matter Bots est désactivé sur cet ordinateur. Activez-le dans Réglages → Modules complémentaires.",
+  "8649b56046b84a22": "Cet appareil n’est pas autorisé à modifier l’accès à Gmail sur cet ordinateur.",
+  "2754103a4eb90e8c": "Ce compte Gmail n’est plus connecté dans Aside. Recherchez à nouveau les comptes.",
+  "af1fcabaadae794c": "Ce compte Gmail était déjà déconnecté.",
+  "de6386675de36ccc": "Ce compte Gmail ou ce bot n’existe plus.",
+  "3a33f7dea4c55c5a": "Gmail n’est pas connecté dans Aside sur cet ordinateur. Connectez-vous à Gmail dans Aside, puis réessayez.",
+  "a6c27c8e7f8478dd": "Impossible de joindre Aside sur cet ordinateur. Vérifiez qu’Aside est installé et ouvert, puis réessayez.",
+  "81a0d4295693a48c": "Impossible d’enregistrer la modification sur cet ordinateur. Réessayez.",
+  "0179af6087731e03": "Cet ordinateur n’a pas accepté la requête. Matter y a peut-être besoin d’une mise à jour.",
+  "e35ef50041d9f068": "Matter sur cet ordinateur est trop ancien pour l’accès à Gmail. Mettez-le à jour, puis réessayez.",
+  "3aeb9bb1568e25ce": "Gmail",
+  "dbd3f20feb150fb5": "Permettez aux bots d’utiliser les comptes Gmail déjà connectés dans Aside sur cet ordinateur, et choisissez ce que chaque bot peut faire dans chacun. Le module complémentaire Aside n’a pas besoin d’être activé.",
+  "d449e52052e4677c": "Connecter Gmail…",
+  "5cea0e0ff9b24fbf": "Cet appareil n’est pas autorisé à modifier l’accès à Gmail sur cet ordinateur.",
+  "ab4c5db1072b08b6": "Recherche des comptes Gmail connectés dans Aside…",
+  "efe5002c321a6af0": "Aucun compte Gmail n’est connecté dans Aside sur cet ordinateur. Connectez-vous à Gmail dans Aside, puis recherchez à nouveau.",
+  "a6f17de142e80da5": "Rechercher à nouveau",
+  "be789144345ad26b": "Aucun compte Gmail relié.",
+  "147faa8e51f81039": "Pas encore de bot. Créez-en un sous Crew dans la barre latérale, puis choisissez son accès ici.",
+  "186ac9136f74583e": "Désactivé",
+  "a3f8e7f3c0cec8cb": "Aucun accès.",
+  "162bdeb10ce8c8c9": "Lecture",
+  "49f1823a8bca7059": "Rechercher et lire les e-mails.",
+  "4dfc93b251d96745": "Brouillon",
+  "f68a205c2940e04a": "Lire et enregistrer des brouillons dans Gmail.",
+  "f1dc2135bd66c2d5": "Envoi",
+  "4c03081cfde2db4d": "Lire, rédiger des brouillons et envoyer des e-mails. Vous approuvez chaque message avant.",
+  "59d4f2401f511965": "Gmail",
+  "2b779a4476d0a4d4": [
+    "Ce que ",
+    ["name"],
+    " peut faire dans chaque compte Gmail connecté dans Aside sur cet ordinateur."
+  ],
+  "6d20d16e54dff480": [
+    "Vous pouvez voir l’accès Gmail de ",
+    ["name"],
+    ", mais cet appareil n’est pas autorisé à le modifier."
+  ],
+  "c6b03b368b076ef6": "Accès à Gmail indisponible",
+  "ce4cbbd5903bd769": "Comptes Gmail",
+  "a7150cf481883064": "Aucun compte Gmail relié",
+  "8e386c573629ffa8": "Reliez un compte Gmail connecté dans Aside, puis choisissez ce que ce bot peut y faire.",
+  "e1fda69868b8244b": "Reliez-en un dans Réglages → Modules complémentaires → Matter Bots sur l’ordinateur où ce bot s’exécute.",
+  "644edc77b09ac50d": "Gérer les comptes",
+  "65370be653851f23": "Configurer Gmail"
 }

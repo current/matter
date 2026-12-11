@@ -27047,5 +27047,85 @@
   "56a3cb02e961194c": "Noch keine Subagenten",
   "1108860eb12b1a2c": "Subagenten-, Pull-Request- und Änderungs-Panels proaktiv öffnen",
   "5343a6d5a58c9fee": "Aktive Subagenten und verknüpfte Pull Requests zuerst öffnen. Andernfalls „Änderungen“ bei Bearbeitungen an mindestens 3 Dateien oder 50 Zeilen öffnen.",
-  "03f05e395eb0ecad": "proaktiv automatisch öffnen subagenten agenten diff pull request pr rechter bereich agent abschluss"
+  "03f05e395eb0ecad": "proaktiv automatisch öffnen subagenten agenten diff pull request pr rechter bereich agent abschluss",
+  "6b60f5d66ee87a88": [["email"], " konnte nicht verbunden werden"],
+  "84ef2d984b609933": [
+    ["email"],
+    " trennen? Bots verlieren jeden Zugriff darauf. Aside bleibt angemeldet, und keine E-Mail wird geändert."
+  ],
+  "3f0c7f8cc3ca942a": [["email"], " konnte nicht getrennt werden"],
+  "b8c4f5edd48e6906": [
+    "Zugriff von ",
+    ["name"],
+    " auf ",
+    ["email"],
+    " konnte nicht geändert werden"
+  ],
+  "71cb446cb0f0eab4": "Gmail-Konten werden geladen",
+  "81fbdbd6f841a736": "Gmail verbinden",
+  "654af429dc0c7e16": "Jedes in Aside angemeldete Gmail-Konto ist verbunden.",
+  "ecc61bc4231be448": "In Aside angemeldete Gmail-Konten:",
+  "dc4367eed1185819": [["email"], " verbinden"],
+  "5501ebb87755eec0": "Verbundene Gmail-Konten",
+  "01ceed9e0e8c6bad": ["Aktualisieren fehlgeschlagen: ", ["error"]],
+  "fe4c94ce32695531": "Noch kein Bot hat Zugriff.",
+  "4389d22728800f94": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Bot hat Zugriff."],
+        "other": [["count"], " Bots haben Zugriff."]
+      }
+    ]
+  ],
+  "c8d476dbd8f6071e": [["email"], " trennen"],
+  "a2c3f7e71fd8d50f": "Bots werden geladen",
+  "88f688a18ef67c92": ["Bots konnten nicht geladen werden: ", ["error"]],
+  "de822d09ebefc307": ["Zugriff von ", ["name"], " auf ", ["email"]],
+  "4fdebe072951ff91": "Matter Bots ist auf diesem Computer aus. Schalte es unter Einstellungen → Add-ons ein.",
+  "8649b56046b84a22": "Dieses Gerät darf den Gmail-Zugriff auf diesem Computer nicht ändern.",
+  "2754103a4eb90e8c": "Dieses Gmail-Konto ist nicht mehr in Aside angemeldet. Suche erneut nach Konten.",
+  "af1fcabaadae794c": "Dieses Gmail-Konto war bereits getrennt.",
+  "de6386675de36ccc": "Dieses Gmail-Konto oder dieser Bot existiert nicht mehr.",
+  "3a33f7dea4c55c5a": "Gmail ist in Aside auf diesem Computer nicht angemeldet. Melde dich in Aside bei Gmail an und versuche es dann erneut.",
+  "a6c27c8e7f8478dd": "Aside auf diesem Computer ist nicht erreichbar. Stelle sicher, dass Aside installiert und geöffnet ist, und versuche es dann erneut.",
+  "81a0d4295693a48c": "Die Änderung konnte auf diesem Computer nicht gespeichert werden. Versuche es erneut.",
+  "0179af6087731e03": "Dieser Computer hat die Anfrage nicht angenommen. Matter dort braucht vielleicht ein Update.",
+  "e35ef50041d9f068": "Matter auf diesem Computer ist zu alt für Gmail-Zugriff. Aktualisiere es und versuche es dann erneut.",
+  "3aeb9bb1568e25ce": "Gmail",
+  "dbd3f20feb150fb5": "Lass Bots Gmail-Konten nutzen, die in Aside auf diesem Computer bereits angemeldet sind, und lege fest, was jeder Bot in jedem davon darf. Das Aside-Add-on muss dafür nicht an sein.",
+  "d449e52052e4677c": "Gmail verbinden …",
+  "5cea0e0ff9b24fbf": "Dieses Gerät darf den Gmail-Zugriff auf diesem Computer nicht ändern.",
+  "ab4c5db1072b08b6": "Suche nach in Aside angemeldeten Gmail-Konten …",
+  "efe5002c321a6af0": "In Aside auf diesem Computer ist kein Gmail-Konto angemeldet. Melde dich in Aside bei Gmail an und suche dann erneut.",
+  "a6f17de142e80da5": "Erneut suchen",
+  "be789144345ad26b": "Keine Gmail-Konten verbunden.",
+  "147faa8e51f81039": "Noch keine Bots. Erstelle einen unter Crew in der Seitenleiste und lege dann hier seinen Zugriff fest.",
+  "186ac9136f74583e": "Aus",
+  "a3f8e7f3c0cec8cb": "Kein Zugriff.",
+  "162bdeb10ce8c8c9": "Lesen",
+  "49f1823a8bca7059": "E-Mails durchsuchen und lesen.",
+  "4dfc93b251d96745": "Entwurf",
+  "f68a205c2940e04a": "Lesen und Entwürfe in Gmail speichern.",
+  "f1dc2135bd66c2d5": "Senden",
+  "4c03081cfde2db4d": "Lesen, Entwürfe erstellen und E-Mails senden. Du bestätigst jede Nachricht vorher.",
+  "59d4f2401f511965": "Gmail",
+  "2b779a4476d0a4d4": [
+    "Was ",
+    ["name"],
+    " in jedem Gmail-Konto darf, das in Aside auf diesem Computer angemeldet ist."
+  ],
+  "6d20d16e54dff480": [
+    "Du siehst den Gmail-Zugriff von ",
+    ["name"],
+    ", aber dieses Gerät darf ihn nicht ändern."
+  ],
+  "c6b03b368b076ef6": "Gmail-Zugriff nicht verfügbar",
+  "ce4cbbd5903bd769": "Gmail-Konten",
+  "a7150cf481883064": "Keine Gmail-Konten verbunden",
+  "8e386c573629ffa8": "Verbinde ein Gmail-Konto, das in Aside angemeldet ist, und lege dann fest, was dieser Bot darin darf.",
+  "e1fda69868b8244b": "Verbinde eines unter Einstellungen → Add-ons → Matter Bots auf dem Computer, auf dem dieser Bot läuft.",
+  "644edc77b09ac50d": "Konten verwalten",
+  "65370be653851f23": "Gmail einrichten"
 }

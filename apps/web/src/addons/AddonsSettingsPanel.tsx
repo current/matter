@@ -14,6 +14,7 @@ import { AsideAddonSettings } from "./AsideAddonSettings";
 import { ClaudeCloudAddonSettings } from "./ClaudeCloudAddonSettings";
 import { DevinBotAddonSettings } from "./DevinBotAddonSettings";
 import { BotEmailAddonSettings } from "./BotEmailAddonSettings";
+import { BotGmailAddonSettings } from "./BotGmailAddonSettings";
 import { BotSlackAddonSettings } from "./BotSlackAddonSettings";
 import { GrokBotAddonSettings } from "./GrokBotAddonSettings";
 import { PhoneAddonSettings } from "./PhoneAddonSettings";
@@ -124,6 +125,8 @@ function AddonRow({
     <ClaudeCloudAddonSettings canWrite={canWrite} />
   ) : manifest.id === "aside" ? (
     <AsideAddonSettings canWrite={canWrite} />
+  ) : manifest.id === "matter-bots" ? (
+    <BotGmailAddonSettings canWrite={canWrite} />
   ) : manifest.id === "matter-email" ? (
     <BotEmailAddonSettings canWrite={canWrite} />
   ) : manifest.id === "matter-phone" ? (

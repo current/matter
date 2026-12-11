@@ -23,6 +23,7 @@ import { Textarea } from "../../ui/textarea";
 import { toastManager } from "../../ui/toast";
 import { MatterBotAvatarPicker } from "./MatterBotAvatarPicker";
 import { MatterBotConnections } from "./MatterBotConnections";
+import { MatterBotGmailSection } from "./MatterBotGmail";
 import { MatterBotModelField } from "./MatterBotModelField";
 import { MatterBotVoiceField } from "./MatterBotVoiceField";
 import { MatterBotIMessageSection } from "./MatterBotIMessageSection";
@@ -303,6 +304,7 @@ export function MatterBotSettings({
           </SettingsSection>
 
           <MatterBotConnections config={config} bot={bot} />
+          <MatterBotGmailSection config={config} environmentId={environmentId} bot={bot} />
           <MatterBotIMessageSection key={config.baseUrl + bot.id} config={config} id={bot.id} />
           {slackOn ? <MatterBotSlackSection config={config} bot={bot} /> : null}
           {telegramOn ? (

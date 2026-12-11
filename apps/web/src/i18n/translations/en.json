@@ -26602,5 +26602,80 @@
   "56a3cb02e961194c": "No subagents yet",
   "1108860eb12b1a2c": "Open subagents, pull requests, and changes panels proactively",
   "5343a6d5a58c9fee": "Open active subagents and linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines.",
-  "03f05e395eb0ecad": "proactive automatically open subagents agents diff pull request pr right panel agent completion"
+  "03f05e395eb0ecad": "proactive automatically open subagents agents diff pull request pr right panel agent completion",
+  "6b60f5d66ee87a88": ["Could not connect ", ["email"]],
+  "84ef2d984b609933": [
+    "Disconnect ",
+    ["email"],
+    "? Bots lose all access to it. Aside stays signed in, and no mail is changed."
+  ],
+  "3f0c7f8cc3ca942a": ["Could not disconnect ", ["email"]],
+  "b8c4f5edd48e6906": ["Could not change ", ["name"], "'s access to ", ["email"]],
+  "71cb446cb0f0eab4": "Loading Gmail accounts",
+  "81fbdbd6f841a736": "Connect Gmail",
+  "654af429dc0c7e16": "Every Gmail account signed in to Aside is connected.",
+  "ecc61bc4231be448": "Gmail accounts signed in to Aside:",
+  "dc4367eed1185819": ["Connect ", ["email"]],
+  "5501ebb87755eec0": "Connected Gmail accounts",
+  "01ceed9e0e8c6bad": ["Couldn't refresh: ", ["error"]],
+  "fe4c94ce32695531": "No bot has access yet.",
+  "4389d22728800f94": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot has access."],
+        "other": [["count"], " bots have access."]
+      }
+    ]
+  ],
+  "c8d476dbd8f6071e": ["Disconnect ", ["email"]],
+  "a2c3f7e71fd8d50f": "Loading bots",
+  "88f688a18ef67c92": ["Couldn't load bots: ", ["error"]],
+  "de822d09ebefc307": [["name"], "'s access to ", ["email"]],
+  "4fdebe072951ff91": "Matter Bots is off on this computer. Turn it on in Settings → Add-ons.",
+  "8649b56046b84a22": "This device isn't allowed to change Gmail access on this computer.",
+  "2754103a4eb90e8c": "That Gmail account is no longer signed in to Aside. Look for accounts again.",
+  "af1fcabaadae794c": "That Gmail account was already disconnected.",
+  "de6386675de36ccc": "That Gmail account or bot no longer exists.",
+  "3a33f7dea4c55c5a": "Gmail isn't signed in to Aside on this computer. Sign in to Gmail in Aside, then try again.",
+  "a6c27c8e7f8478dd": "Couldn't reach Aside on this computer. Make sure Aside is installed and open, then try again.",
+  "81a0d4295693a48c": "Couldn't save the change on this computer. Try again.",
+  "0179af6087731e03": "This computer didn't accept the request. Matter there may need an update.",
+  "e35ef50041d9f068": "Matter on this computer is too old for Gmail access. Update it, then try again.",
+  "3aeb9bb1568e25ce": "Gmail",
+  "dbd3f20feb150fb5": "Let bots use Gmail accounts already signed in to Aside on this computer, and choose what each bot may do in each one. The Aside add-on doesn't need to be on.",
+  "d449e52052e4677c": "Connect Gmail…",
+  "5cea0e0ff9b24fbf": "This device isn't allowed to change Gmail access on this computer.",
+  "ab4c5db1072b08b6": "Looking for Gmail accounts signed in to Aside…",
+  "efe5002c321a6af0": "No Gmail account is signed in to Aside on this computer. Sign in to Gmail in Aside, then look again.",
+  "a6f17de142e80da5": "Look again",
+  "be789144345ad26b": "No Gmail accounts connected.",
+  "147faa8e51f81039": "No bots yet. Create one under Crew in the sidebar, then choose its access here.",
+  "186ac9136f74583e": "Off",
+  "a3f8e7f3c0cec8cb": "No access.",
+  "162bdeb10ce8c8c9": "Read",
+  "49f1823a8bca7059": "Search and read mail.",
+  "4dfc93b251d96745": "Draft",
+  "f68a205c2940e04a": "Read, and save drafts in Gmail.",
+  "f1dc2135bd66c2d5": "Send",
+  "4c03081cfde2db4d": "Read, draft, and send mail. You approve every message first.",
+  "59d4f2401f511965": "Gmail",
+  "2b779a4476d0a4d4": [
+    "What ",
+    ["name"],
+    " may do in each Gmail account signed in to Aside on this computer."
+  ],
+  "6d20d16e54dff480": [
+    "You can see ",
+    ["name"],
+    "'s Gmail access, but this device isn't allowed to change it."
+  ],
+  "c6b03b368b076ef6": "Gmail access unavailable",
+  "ce4cbbd5903bd769": "Gmail accounts",
+  "a7150cf481883064": "No Gmail accounts connected",
+  "8e386c573629ffa8": "Connect a Gmail account that's signed in to Aside, then choose what this bot may do in it.",
+  "e1fda69868b8244b": "Connect one in Settings → Add-ons → Matter Bots on the computer this bot runs on.",
+  "644edc77b09ac50d": "Manage accounts",
+  "65370be653851f23": "Set up Gmail"
 }
