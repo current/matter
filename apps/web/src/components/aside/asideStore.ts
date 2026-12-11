@@ -1,4 +1,6 @@
 import {
+  ASIDE_PUBLICATION_GRACE_MS,
+  mergeAsideList,
   asideListPollDelay,
   asideLiveDetails,
   updateAsideList,
@@ -97,11 +99,17 @@ export async function refreshAsideList() {
   try {
     const response = await fetchAsideSessions(config, { signal: controller.signal });
     if (controller.signal.aborted) return;
-    // A launch or a transcript read may have published newer activity in the meantime.
-    if (list === before) {
-      list = { sessions: response.sessions, error: null };
-      emit();
-    }
+    const now = Date.now();
+    list = {
+      sessions: mergeAsideList(
+        before.sessions,
+        list.sessions,
+        response.sessions,
+        (id) => (transcripts.get(id)?.launchUntil ?? 0) > now,
+      ),
+      error: null,
+    };
+    emit();
   } catch (cause) {
     if (controller.signal.aborted) return;
     list = { ...list, error: asideErrorText(cause) };
@@ -145,6 +153,7 @@ function patchListedSession(session: AsideSession, launched = false) {
 /** Drops a chat from the list at once, as after archiving it. */
 export function forgetAsideSession(sessionId: string): void {
   launchEchoes.delete(sessionId);
+  entryFor(sessionId).launchUntil = 0;
   if (listRefs > 0) void refreshAsideList();
   if (list.sessions === null) return;
   list = { ...list, sessions: list.sessions.filter((session) => session.id !== sessionId) };
@@ -155,6 +164,7 @@ export function forgetAsideSession(sessionId: string): void {
 
 export interface AsideTranscriptState {
   readonly loaded: boolean;
+  readonly missing: boolean;
   readonly session: AsideSession | null;
   readonly rev: number | null;
   readonly rows: ReadonlyArray<CloudTranscriptRow>;
@@ -169,6 +179,7 @@ export interface AsideTranscriptState {
 
 const EMPTY_TRANSCRIPT: AsideTranscriptState = {
   loaded: false,
+  missing: false,
   session: null,
   rev: null,
   rows: [],
@@ -188,6 +199,8 @@ interface TranscriptEntry {
   config: MatterApiConfig | null;
   timer: ReturnType<typeof setTimeout> | null;
   controller: AbortController | null;
+  launchUntil: number;
+  missingSince: number | null;
   boostUntil: number;
 }
 
@@ -203,6 +216,8 @@ function entryFor(sessionId: string): TranscriptEntry {
       config: null,
       timer: null,
       controller: null,
+      launchUntil: 0,
+      missingSince: null,
       boostUntil: 0,
     };
     transcripts.set(sessionId, entry);
@@ -217,7 +232,7 @@ function clearTimer(entry: TranscriptEntry) {
 
 function scheduleTranscript(entry: TranscriptEntry) {
   clearTimer(entry);
-  if (entry.refs === 0 || pageHidden()) return;
+  if (entry.refs === 0 || pageHidden() || entry.state.missing) return;
   const delay = asideTranscriptPollDelay(
     entry.state.session?.activity,
     Date.now() < entry.boostUntil,
@@ -237,12 +252,14 @@ async function pollTranscript(entry: TranscriptEntry) {
       signal: controller.signal,
     });
     if (controller.signal.aborted) return;
+    entry.missingSince = null;
     const latest = entry.state;
     // An unchanged rev sends no children or images; the last read's stand.
     const images = response.unchanged ? latest.images : (response.images ?? []);
     const children = response.unchanged ? latest.children : (response.children ?? []);
     entry.state = {
       loaded: true,
+      missing: false,
       session: response.session,
       rev: response.rev,
       rows: mergeAsideRows(latest.rev === null ? null : latest.rows, {
@@ -261,10 +278,16 @@ async function pollTranscript(entry: TranscriptEntry) {
       launchEchoes.delete(entry.sessionId);
   } catch (cause) {
     if (controller.signal.aborted) return;
+    const absent = isMatterApiError(cause) && cause.status === 404;
+    const now = Date.now();
+    entry.missingSince = absent ? (entry.missingSince ?? now) : null;
+    const publishing = absent && entry.state.rev === null && now < entry.launchUntil;
     entry.state = {
       ...entry.state,
       loaded: true,
-      error: asideErrorText(cause),
+      missing:
+        entry.missingSince !== null && now - entry.missingSince >= ASIDE_PUBLICATION_GRACE_MS,
+      error: publishing ? null : asideErrorText(cause),
     };
     emit();
   } finally {
@@ -347,6 +370,9 @@ export function rememberAsideLaunchEcho(
   session?: AsideSession,
 ): void {
   launchEchoes.set(sessionId, echo);
+  const entry = entryFor(sessionId);
+  entry.launchUntil = Date.now() + ASIDE_PUBLICATION_GRACE_MS;
+  entry.boostUntil = Date.now() + BOOST_MS;
   if (session) patchListedSession(session, true);
   if (listRefs > 0) void refreshAsideList();
 }

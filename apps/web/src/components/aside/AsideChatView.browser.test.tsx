@@ -239,11 +239,13 @@ describe("AsideChatView", () => {
     try {
       await using screen = await renderView(id);
       const prompt = page.getByText(text);
-      await expect.element(page.getByText("Not visible yet")).toBeVisible();
       await expect.element(prompt).toBeVisible();
+      await expect
+        .element(page.getByText("Couldn't read the latest messages"))
+        .not.toBeInTheDocument();
       missing = false;
       window.dispatchEvent(new Event("online"));
-      await expect.element(page.getByText("Not visible yet")).not.toBeInTheDocument();
+      await expect.element(page.getByRole("button", { name: "Open in Aside" })).toBeVisible();
       await expect.element(prompt).toBeVisible();
       await userEvent.click(page.getByRole("button", { name: "Aside chats" }));
       await expect
@@ -254,11 +256,23 @@ describe("AsideChatView", () => {
       await userEvent.fill(field, "Include shipping");
       missing = true;
       pollAsideTranscriptSoon(id);
-      await expect.element(page.getByText("Not visible yet")).toBeVisible();
+      await expect
+        .element(page.getByText("Retry to reconnect before sending. Your draft stays here."))
+        .toBeVisible();
+      await expect.element(page.getByRole("button", { name: "Open in Aside" })).toBeVisible();
+      const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 13_000);
+      try {
+        pollAsideTranscriptSoon(id);
+        await expect.element(page.getByText("This chat is unavailable in Aside")).toBeVisible();
+      } finally {
+        now.mockRestore();
+      }
       expect(screen.container.textContent).toContain("Compare the two stores");
       missing = false;
       await userEvent.click(page.getByRole("button", { name: "Retry" }));
-      await expect.element(page.getByText("Not visible yet")).not.toBeInTheDocument();
+      await expect
+        .element(page.getByText("This chat is unavailable in Aside"))
+        .not.toBeInTheDocument();
       await expect.element(field).toHaveValue("Include shipping");
       await expect.element(prompt).toBeVisible();
       expect(writes).toEqual([]);
