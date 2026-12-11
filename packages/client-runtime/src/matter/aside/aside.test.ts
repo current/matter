@@ -14,6 +14,8 @@ import {
   ASIDE_DEFAULT_LAUNCH_OPTIONS,
   ASIDE_IDLE_POLL_MS,
   asideAnswerPrompt,
+  asideLiveDetails,
+  updateAsideList,
   asideLaunchBody,
   asideQuestionId,
   asideLaunchOptions,
@@ -367,5 +369,38 @@ describe("withAsideSeen", () => {
     expect(withAsideSeen(seen, "a", "2026-12-09T08:00:00Z")).toBe(seen);
     expect(withAsideSeen(seen, "a", "2026-12-09T10:00:00Z")).toEqual({ a: "2026-12-09T10:00:00Z" });
     expect(parseAsideSeen({ a: "x", b: 1 })).toEqual({ a: "x" });
+  });
+});
+
+describe("Aside session updates", () => {
+  it("keeps the question and timer across unchanged reads until the turn ends", () => {
+    const previous = {
+      pendingQuestion: { toolCallId: "ask", questions: [] },
+      workStartedAt: "2026-12-11T12:00:00Z",
+    };
+    const read = {
+      unchanged: true,
+      pendingQuestion: null,
+      workStartedAt: null,
+      session: session("a", "needs_input", previous.workStartedAt),
+    };
+    expect(asideLiveDetails(previous, read)).toEqual(previous);
+    expect(
+      asideLiveDetails(previous, {
+        ...read,
+        session: session("a", "idle", previous.workStartedAt),
+      }),
+    ).toEqual({ pendingQuestion: null, workStartedAt: null });
+  });
+
+  it("publishes a launch once, follows completion and never re-inserts an archived chat from a late transcript", () => {
+    const chat = session("a", "running", "2026-12-11T12:00:00Z");
+    const done = session("a", "idle", "2026-12-11T12:01:00Z");
+    const launched = updateAsideList(null, chat, true);
+    expect(launched).toEqual([chat]);
+    expect(updateAsideList(launched, chat, true)).toBe(launched);
+    expect(updateAsideList(launched, done)).toEqual([done]);
+    expect(updateAsideList([done], chat)).toEqual([done]);
+    expect(updateAsideList([], done)).toEqual([]);
   });
 });

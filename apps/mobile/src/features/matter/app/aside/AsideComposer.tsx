@@ -26,7 +26,6 @@ const CARD_PAD = 4;
 const ROW_TUCK = 6.5;
 const ROW_FOOT = 3;
 const KEYBOARD_GAP = 8;
-const READ_ONLY_RADIUS = 20;
 
 /**
  * An Aside chat's composer: the chat composer's card with a plain field. An idle chat takes the
@@ -37,8 +36,7 @@ export function AsideComposer(props: {
   readonly environmentId: EnvironmentId;
   readonly sessionId: string;
   readonly activity: AsideActivity;
-  /** The chat is gone from Aside: nothing can be sent to it. */
-  readonly readOnly: boolean;
+  readonly sendBlocked: boolean;
   readonly onSent: () => void;
 }) {
   const gt = useGT();
@@ -53,27 +51,12 @@ export function AsideComposer(props: {
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
-  if (props.readOnly) {
-    return (
-      <Animated.View style={[{ paddingHorizontal: margin }, bottom]}>
-        <ComposerSurface radius={READ_ONLY_RADIUS}>
-          <View accessible style={[styles.readOnly, { minHeight: metrics.target + CARD_PAD * 2 }]}>
-            <MSymbol name="lock" size={metrics.smallGlyph + 2} tintColor={quietInk} />
-            <MText variant="subheadline" style={[styles.fill, { color: quietInk }]}>
-              {gt`This chat is no longer in Aside.`}
-            </MText>
-          </View>
-        </ComposerSurface>
-      </Animated.View>
-    );
-  }
-
   const running = props.activity === "running";
   const hasText = text.trim().length > 0;
 
   const send = async (interrupt: boolean) => {
     const prompt = text.trim();
-    if (prompt.length === 0 || sending) return;
+    if (prompt.length === 0 || sending || stopping || props.sendBlocked) return;
     setSending(true);
     setError(null);
     setText("");
@@ -95,7 +78,7 @@ export function AsideComposer(props: {
   };
 
   const stop = async () => {
-    if (stopping) return;
+    if (stopping || props.sendBlocked) return;
     setStopping(true);
     setError(null);
     try {
@@ -111,7 +94,7 @@ export function AsideComposer(props: {
   const circle = hasText
     ? {
         kind: "send" as const,
-        label: gt`Send`,
+        label: running ? gt({ context: "verb, send after the current turn" })`Queue` : gt`Send`,
         hint: running ? gt`Runs after the current turn. Touch and hold to interrupt instead.` : "",
         onPress: () => void send(false),
       }
@@ -133,7 +116,7 @@ export function AsideComposer(props: {
             dismissLabel={gt`Dismiss`}
           />
         </View>
-      ) : props.activity === "failed" ? (
+      ) : props.activity === "failed" && !props.sendBlocked ? (
         <View style={styles.notice}>
           <MatterNotice
             floating
@@ -178,13 +161,21 @@ export function AsideComposer(props: {
             },
           ]}
         >
-          <View style={styles.fill} />
+          <View style={[styles.fill, { paddingLeft: metrics.textInset }]}>
+            {running && hasText ? (
+              <MText variant="footnote" color="secondaryLabel" numberOfLines={2}>
+                {gt`Runs after the current turn. Touch and hold to interrupt instead.`}
+              </MText>
+            ) : null}
+          </View>
           <ComposerCircle
             kind={circle.kind}
             metrics={metrics}
             accessibilityLabel={circle.label}
             {...(circle.hint.length > 0 ? { accessibilityHint: circle.hint } : {})}
-            disabled={circle.kind === "stop" ? stopping : !hasText}
+            disabled={
+              props.sendBlocked || sending || stopping || (circle.kind === "send" && !hasText)
+            }
             busy={sending || stopping}
             onPress={() => {
               selectionHaptic();
@@ -290,11 +281,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   subagentText: { flexShrink: 1, textAlign: "center" },
-  readOnly: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-  },
 });

@@ -1,6 +1,9 @@
 import { useGT } from "gt-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
+import { composerRequiresModifier } from "~/composer-logic";
+import { usePrimarySettings } from "~/hooks/useSettings";
+import { Spinner } from "../ui/spinner";
 import { isMacPlatform } from "~/lib/utils";
 import { ComposerBanner } from "../chat/ComposerBanner";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
@@ -54,8 +57,12 @@ export function AsideComposer({
 }) {
   const gt = useGT();
   const hasContent = draft.trim().length > 0;
-  const disabled = disabledReason !== null || sending;
-  const showStop = running && onStop !== undefined;
+  const disabled = disabledReason !== null || sending || stopping;
+  const showStop = running && !sending && onStop !== undefined;
+  const needsModifier = composerRequiresModifier(
+    usePrimarySettings((settings) => settings.sendShortcut),
+    draft,
+  );
   const modifier = isMacPlatform(navigator.platform) ? "⌘" : "Ctrl";
 
   const submit = (interrupt: boolean, event?: FormEvent) => {
@@ -70,14 +77,17 @@ export function AsideComposer({
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== "Enter" || event.shiftKey || event.altKey) return;
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    const modified = event.metaKey || event.ctrlKey;
+    if (needsModifier && !modified) return;
     event.preventDefault();
-    submit(event.metaKey || event.ctrlKey);
+    submit(modified && !needsModifier);
   };
 
   const sendLabel = running ? gt`Queue message` : gt`Submit message`;
-  const sendTooltip = running
-    ? gt`Runs after the current step. ${{ modifier }}-Enter interrupts and sends now.`
-    : sendLabel;
+  const sendTooltip =
+    running && !needsModifier
+      ? gt`Runs after the current step. ${{ modifier }}-Enter interrupts and sends now.`
+      : sendLabel;
 
   return (
     <div className="chat-composer-lane flex shrink-0 flex-col pt-1.5 pb-4 sm:pt-2 sm:pb-5">
@@ -116,7 +126,7 @@ export function AsideComposer({
                       disabled={disabledReason !== null}
                       placeholder={disabledReason ?? placeholder}
                       aria-label={placeholder}
-                      className="field-sizing-content block max-h-52 min-h-[2lh] w-full resize-none bg-transparent text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed sm:text-sm"
+                      className="field-sizing-content block max-h-52 min-h-[1lh] w-full resize-none bg-transparent text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed sm:text-sm"
                     />
                   </div>
                   <div
@@ -132,7 +142,7 @@ export function AsideComposer({
                           size="xs"
                           variant="outline"
                           data-aside-interrupt-send=""
-                          disabled={disabled}
+                          disabled={disabled || sendBlocked}
                           onClick={() => submit(true)}
                         >
                           {gt`Interrupt and send`}
@@ -153,21 +163,25 @@ export function AsideComposer({
                               />
                             }
                           >
-                            <svg
-                              width="14"
-                              height="14"
-                              viewBox="0 0 14 14"
-                              fill="none"
-                              aria-hidden="true"
-                            >
-                              <path
-                                d="M7 11.5V2.5M7 2.5L3 6.5M7 2.5L11 6.5"
-                                stroke="currentColor"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              />
-                            </svg>
+                            {sending ? (
+                              <Spinner size="sm" />
+                            ) : (
+                              <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 14 14"
+                                fill="none"
+                                aria-hidden="true"
+                              >
+                                <path
+                                  d="M7 11.5V2.5M7 2.5L3 6.5M7 2.5L11 6.5"
+                                  stroke="currentColor"
+                                  strokeWidth="1.8"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                />
+                              </svg>
+                            )}
                           </TooltipTrigger>
                           <TooltipPopup>{sendTooltip}</TooltipPopup>
                         </Tooltip>

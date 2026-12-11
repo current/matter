@@ -1,5 +1,7 @@
 import {
   asideListPollDelay,
+  asideLiveDetails,
+  updateAsideList,
   asideTranscriptPollDelay,
   mergeAsideRows,
   withAsideImages,
@@ -19,7 +21,6 @@ import { AppState } from "react-native";
 import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 
 import { appAtomRegistry } from "../../../../state/atom-registry";
-import { isMatterBotsRequestError } from "../api/matterBots";
 import type { ChatPendingMessage } from "../chat/chatTranscriptRows";
 import {
   fetchAsideSessions,
@@ -101,7 +102,8 @@ async function readList() {
       machines: list.machines.map((machine) => {
         const index = machines.findIndex((entry) => entry.environmentId === machine.environmentId);
         const read = index < 0 ? undefined : reads[index];
-        if (read === undefined) return machine;
+        // A launch, archive or fresher transcript may have changed this machine mid-read.
+        if (read === undefined || machines[index] !== machine) return machine;
         // A failed read keeps the last list it had.
         return read.sessions === null
           ? { ...machine, error: read.error }
@@ -168,6 +170,16 @@ function listedSession(environmentId: EnvironmentId, sessionId: string): AsideSe
   return machine?.sessions?.find((session) => session.id === sessionId) ?? null;
 }
 
+function patchListedSession(environmentId: EnvironmentId, session: AsideSession, launched = false) {
+  const machine = list.machines.find((item) => item.environmentId === environmentId);
+  if (!machine) return;
+  const sessions = updateAsideList(machine.sessions, session, launched);
+  if (sessions === machine.sessions) return;
+  setList({
+    machines: list.machines.map((item) => (item === machine ? { ...item, sessions } : item)),
+  });
+}
+
 // ── One chat's transcript ──────────────────────────────────────────────────────────────────
 
 interface AsideEcho {
@@ -182,8 +194,6 @@ interface AsideEcho {
 export interface AsideTranscriptState {
   readonly session: AsideSession | null;
   readonly loaded: boolean;
-  /** The chat is gone (archived or deleted in Aside). */
-  readonly missing: boolean;
   /** What the last read failed on (`asideErrorMessage` words it). */
   readonly error: unknown;
   readonly pendingQuestion: AsidePendingQuestion | null;
@@ -197,7 +207,6 @@ export interface AsideTranscriptState {
 const EMPTY_TRANSCRIPT: AsideTranscriptState = {
   session: null,
   loaded: false,
-  missing: false,
   error: null,
   pendingQuestion: null,
   workStartedAt: null,
@@ -222,6 +231,7 @@ interface TranscriptEntry {
   reading: boolean;
   /** A read asked for while one runs. */
   again: boolean;
+  awaitingLaunch: boolean;
   readonly resume: () => void;
 }
 
@@ -257,6 +267,7 @@ function entryFor(environmentId: EnvironmentId, sessionId: string): TranscriptEn
     timer: null,
     reading: false,
     again: false,
+    awaitingLaunch: false,
     resume: () => void readTranscript(entry),
   };
   transcripts.set(key, entry);
@@ -349,19 +360,18 @@ async function readTranscript(entry: TranscriptEntry) {
         turnItems: withAsideImages(response.turnItems, images),
       });
       settle(entry);
+      patchListedSession(entry.environmentId, response.session, entry.awaitingLaunch);
+      entry.awaitingLaunch = false;
       setTranscript(entry, {
         session: response.session,
         loaded: true,
-        missing: false,
         error: null,
-        pendingQuestion: response.pendingQuestion,
-        workStartedAt: response.workStartedAt,
+        ...asideLiveDetails(entry.state, response),
         children: sameChildren(entry.state.children, children) ? entry.state.children : children,
         images,
       });
     } catch (cause) {
-      const missing = isMatterBotsRequestError(cause) && cause.status === 404;
-      setTranscript(entry, { loaded: true, missing, error: cause });
+      setTranscript(entry, { loaded: true, error: cause });
     } finally {
       entry.reading = false;
     }
@@ -371,8 +381,8 @@ async function readTranscript(entry: TranscriptEntry) {
       return;
     }
   }
-  if (entry.retains === 0 || entry.state.missing) return;
-  const boosted = Date.now() < entry.boostUntil || entry.echoes.length > 0;
+  if (entry.retains === 0) return;
+  const boosted = Date.now() < entry.boostUntil;
   entry.timer = setTimeout(
     () => void readTranscript(entry),
     asideTranscriptPollDelay(entry.state.session?.activity, boosted),
@@ -395,6 +405,7 @@ export function retainAsideTranscript(environmentId: EnvironmentId, sessionId: s
     entry.retains -= 1;
     if (entry.retains > 0) return;
     resumers.delete(entry.resume);
+    if (entry.state.children.length > 0) for (const listener of transcriptListeners) listener();
     if (entry.timer !== null) clearTimeout(entry.timer);
     entry.timer = null;
   };
@@ -445,7 +456,11 @@ const reportedCache = new Map<EnvironmentId, ReadonlyMap<string, ReadonlyArray<A
 function reportedChildren(environmentId: EnvironmentId) {
   const next = new Map<string, ReadonlyArray<AsideChild>>();
   for (const entry of transcripts.values()) {
-    if (entry.environmentId === environmentId && entry.state.children.length > 0)
+    if (
+      entry.retains > 0 &&
+      entry.environmentId === environmentId &&
+      entry.state.children.length > 0
+    )
       next.set(entry.sessionId, entry.state.children);
   }
   const previous = reportedCache.get(environmentId);
@@ -482,11 +497,19 @@ function echoFor(entry: TranscriptEntry, text: string, queued: boolean): AsideEc
 }
 
 /** A launched chat opens on the prompt that started it, before its first read. */
-export function noteAsideLaunch(environmentId: EnvironmentId, sessionId: string, prompt: string) {
+export function noteAsideLaunch(
+  environmentId: EnvironmentId,
+  sessionId: string,
+  prompt: string,
+  session?: AsideSession,
+) {
+  if (session) patchListedSession(environmentId, session, true);
   const entry = entryFor(environmentId, sessionId);
+  entry.awaitingLaunch = true;
   entry.echoes = [...entry.echoes, echoFor(entry, prompt, false)];
   entry.boostUntil = Date.now() + SEND_BOOST_MS;
-  setTranscript(entry, {});
+  setTranscript(entry, session ? { session } : {});
+  void readList();
 }
 
 /**
@@ -523,6 +546,8 @@ export const openAsideQuestion = (environmentId: EnvironmentId, sessionId: strin
 
 /** Drops an archived chat from the list at once; the next read agrees. */
 export function forgetAsideSession(environmentId: EnvironmentId, sessionId: string) {
+  const entry = transcripts.get(keyOf(environmentId, sessionId));
+  if (entry) entry.awaitingLaunch = false;
   setList({
     machines: list.machines.map((machine) =>
       machine.environmentId !== environmentId || machine.sessions === null

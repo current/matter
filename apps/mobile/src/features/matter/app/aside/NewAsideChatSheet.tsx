@@ -99,10 +99,10 @@ export function NewAsideChatSheet() {
     if (!canStart || machine === null) return;
     setStarting(true);
     postAsideLaunch(machine, asideLaunchBody(text, choices, options)).then(
-      ({ sessionId }) => {
+      ({ sessionId, session }) => {
         started.current = true;
         successHaptic();
-        noteAsideLaunch(machine, sessionId, text);
+        noteAsideLaunch(machine, sessionId, text, session);
         navigation.goBack();
         openChat({ environmentId: machine, threadId: `aside:${sessionId}` });
       },
@@ -118,7 +118,12 @@ export function NewAsideChatSheet() {
   useLayoutEffect(() => {
     navigation.setOptions({
       unstable_headerLeftItems: (): NativeStackHeaderItem[] => [
-        { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
+        {
+          type: "button",
+          label: gt`Cancel`,
+          disabled: starting,
+          onPress: () => navigation.goBack(),
+        },
       ],
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
         {
@@ -203,6 +208,7 @@ export function NewAsideChatSheet() {
       >
         <View style={styles.textRow} onLayout={onTextLayout}>
           <TextInput
+            editable={!starting}
             accessibilityLabel={gt`Task for Aside`}
             autoFocus
             multiline

@@ -45,6 +45,7 @@ vi.mock(import("../chat/MatterSubagentRows.matter"), async (original) => ({
 }));
 
 import { AsideChatView } from "./AsideChatView";
+import { pollAsideTranscriptSoon, rememberAsideLaunchEcho } from "./asideStore";
 
 const SESSION_ID = "AsideParent00001";
 const threadId = ThreadId.make(`aside:${SESSION_ID}`);
@@ -193,13 +194,13 @@ async function useAsideServer(input: {
   };
 }
 
-const renderView = () => {
+const renderView = (id = SESSION_ID) => {
   const container = document.createElement("div");
   container.style.cssText = "height: 900px; width: 1000px; display: flex; flex-direction: column;";
   return render(
     <AppAtomRegistryProvider>
       <SidebarProvider>
-        <AsideChatView sessionId={SESSION_ID} />
+        <AsideChatView sessionId={id} />
       </SidebarProvider>
     </AppAtomRegistryProvider>,
     { container },
@@ -207,6 +208,65 @@ const renderView = () => {
 };
 
 describe("AsideChatView", () => {
+  it("keeps the transcript and draft through a missing read and retries without resending", async () => {
+    const id = "AsideRecover0001";
+    const chat = { ...session("running"), id };
+    let missing = true;
+    const text = "Compare the two stores and email me the result.";
+    rememberAsideLaunchEcho(id, {
+      id: "launch",
+      text,
+      createdAt: chat.createdAt,
+      knownUserItemIds: new Set(),
+    });
+    const writes: string[] = [];
+    vi.stubGlobal("fetch", async (request: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") writes.push(String(request));
+      const url = new URL(String(request));
+      if (url.pathname.endsWith("/sessions")) return json({ sessions: [] });
+      if (missing) return json({ error: "not_found", detail: "Not visible yet" }, 404);
+      return json(
+        encodeTranscript({
+          session: chat,
+          rev: 1,
+          unchanged: url.searchParams.has("sinceRev"),
+          turnItems: url.searchParams.has("sinceRev") ? [] : items.slice(0, 1),
+          pendingQuestion: null,
+          workStartedAt: null,
+        }),
+      );
+    });
+    try {
+      await using screen = await renderView(id);
+      const prompt = page.getByText(text);
+      await expect.element(page.getByText("Not visible yet")).toBeVisible();
+      await expect.element(prompt).toBeVisible();
+      missing = false;
+      window.dispatchEvent(new Event("online"));
+      await expect.element(page.getByText("Not visible yet")).not.toBeInTheDocument();
+      await expect.element(prompt).toBeVisible();
+      await userEvent.click(page.getByRole("button", { name: "Aside chats" }));
+      await expect
+        .element(page.getByRole("menuitem", { name: new RegExp(chat.title) }))
+        .toBeVisible();
+      await userEvent.keyboard("{Escape}");
+      const field = page.getByRole("textbox", { name: "Reply to Aside" });
+      await userEvent.fill(field, "Include shipping");
+      missing = true;
+      pollAsideTranscriptSoon(id);
+      await expect.element(page.getByText("Not visible yet")).toBeVisible();
+      expect(screen.container.textContent).toContain("Compare the two stores");
+      missing = false;
+      await userEvent.click(page.getByRole("button", { name: "Retry" }));
+      await expect.element(page.getByText("Not visible yet")).not.toBeInTheDocument();
+      await expect.element(field).toHaveValue("Include shipping");
+      await expect.element(prompt).toBeVisible();
+      expect(writes).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("draws subagents as Matter's batch row, an answer's files, and timeless thoughts", async () => {
     using server = await useAsideServer({ activity: "idle" });
     await using screen = await renderView();

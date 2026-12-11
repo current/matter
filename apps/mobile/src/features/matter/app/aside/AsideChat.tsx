@@ -42,6 +42,8 @@ import {
 } from "../navigation/matterRoutes";
 import { ShellChromeContext } from "../navigation/shellChrome";
 import { useTabletopDeck } from "../navigation/useShellLayout";
+import { MatterNotice } from "../../kit/MatterNotice.matter";
+import { MButton } from "../ui/MButton";
 import { errorHaptic } from "../ui/haptics";
 import { PAGE_COLUMN, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { postAsideAction } from "./asideApi";
@@ -71,6 +73,8 @@ export function AsideChat(props: {
   readonly chat: ChatParams;
   readonly placement: "pushed" | "page";
 }) {
+  const gt = useGT();
+  const margin = useLayoutMargin();
   const environmentId = EnvironmentId.make(props.chat.environmentId);
   const sessionId = asideSessionIdOfThread(props.chat.threadId) ?? props.chat.threadId;
   const thread = { environmentId, threadId: ThreadId.make(props.chat.threadId) };
@@ -128,8 +132,8 @@ export function AsideChat(props: {
     entries: asideEntriesAtomFor(environmentId, sessionId),
     pending: state.pending,
     loading: !state.loaded,
-    gone: state.missing,
-    working: activity === "running",
+    gone: false,
+    working: state.error === null && activity === "running",
     cards:
       state.pendingQuestion === null || isChild ? null : (
         <AsideQuestionCard
@@ -143,7 +147,7 @@ export function AsideChat(props: {
         thread={thread}
         external={{
           entries: asideEntriesAtomFor(environmentId, sessionId),
-          working: activity === "running",
+          working: state.error === null && activity === "running",
           awaitingUser: activity === "needs_input",
           startedAt: state.workStartedAt,
         }}
@@ -181,6 +185,23 @@ export function AsideChat(props: {
             jumpVisible={farFromEnd}
             onJumpToLatest={() => scrollToEnd(true)}
           >
+            {state.error !== null ? (
+              <View style={{ paddingHorizontal: margin, paddingBottom: 8 }}>
+                <MatterNotice
+                  floating
+                  tone="warning"
+                  message={asideErrorMessage(state.error, gt)}
+                  actions={
+                    <MButton
+                      size="small"
+                      variant="tinted"
+                      title={gt`Try Again`}
+                      onPress={() => pollAsideSoon(environmentId, sessionId)}
+                    />
+                  }
+                />
+              </View>
+            ) : null}
             {parent !== null ? (
               <AsideSubagentFooter
                 parentTitle={parentSession?.title.trim() || null}
@@ -191,7 +212,7 @@ export function AsideChat(props: {
                 environmentId={environmentId}
                 sessionId={sessionId}
                 activity={activity}
-                readOnly={state.missing}
+                sendBlocked={!state.loaded || state.error !== null}
                 onSent={() => scrollToEnd(!reduced)}
               />
             )}
@@ -293,7 +314,9 @@ function useAsideChatHeader(
       if (navigation.canGoBack()) navigation.goBack();
       return;
     }
-    chrome?.openSection(chrome.sections.includes("AsideTab") ? "AsideTab" : "HomeTab");
+    // Deselect the page in Home too, so launch restore can't reopen a chat we just left.
+    chrome?.openSection("HomeTab");
+    if (chrome?.sections.includes("AsideTab")) chrome.openSection("AsideTab");
   };
   const act = (action: "stop" | "archive" | "open") =>
     postAsideAction(environmentId, { sessionId, action }).then(
@@ -361,9 +384,13 @@ function useAsideChatHeader(
   ];
   const openParent = useOpenParentChat();
   const back =
-    placement === "page" && parent !== null
-      ? { label: gt`Back to the chat that started it`, open: () => openParent(parent) }
-      : null;
+    placement !== "page"
+      ? null
+      : parent !== null
+        ? { label: gt`Back to the chat that started it`, open: () => openParent(parent) }
+        : chrome?.sections.includes("AsideTab")
+          ? { label: gt`Aside`, open: leave }
+          : null;
   const items =
     more.length === 0
       ? []
@@ -383,6 +410,7 @@ function useAsideChatHeader(
     hasDrawer,
     ground,
     parentId,
+    back?.label,
     ...more.map((item) => item.id),
   ].join("\u0000");
 

@@ -1,3 +1,4 @@
+import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { useSyncExternalStore } from "react";
 
 import { writeFileAtomically } from "../../../../lib/atomic-file";
@@ -48,6 +49,8 @@ export function lastChatRestoreStep(input: {
   if (!input.inPage || !input.onHome || input.open !== null) return "give-up";
   if (!input.loaded) return input.expired ? "give-up" : "wait";
   if (input.stored === null) return "give-up";
+  // Aside has its own HTTP transcript. Its id will never appear in the machine's thread shell.
+  if (asideSessionIdOfThread(input.stored.threadId) !== null) return "restore";
   if (input.threadKnown) return "restore";
   if (input.machineLive || input.expired) return "give-up";
   return "wait";

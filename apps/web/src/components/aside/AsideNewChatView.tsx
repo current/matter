@@ -97,7 +97,7 @@ export function AsideNewChatView() {
     setLaunching(echo);
     setError(null);
     const result = await launchAsideChat(config, asideLaunchBody(prompt, choices, options)).then(
-      (response) => ({ ok: true as const, sessionId: response.sessionId }),
+      (response) => ({ ok: true as const, ...response }),
       (cause: unknown) => ({ ok: false as const, error: asideErrorText(cause) }),
     );
     if (!result.ok) {
@@ -107,7 +107,7 @@ export function AsideNewChatView() {
       return;
     }
     const { sessionId } = result;
-    rememberAsideLaunchEcho(sessionId, echo);
+    rememberAsideLaunchEcho(sessionId, echo, result.session);
     pollAsideTranscriptSoon(sessionId);
     await navigate({ to: "/aside/$sessionId", params: { sessionId } });
   };
