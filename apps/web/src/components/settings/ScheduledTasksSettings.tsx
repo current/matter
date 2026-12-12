@@ -2036,7 +2036,8 @@ function ScheduledTaskEditorForm({
           <Field label={gt`Prompt`} htmlFor="scheduled-task-prompt">
             <Textarea
               id="scheduled-task-prompt"
-              className="max-h-64 overflow-y-auto"
+              className={bot ? undefined : "max-h-64 overflow-y-auto"}
+              style={bot ? { maxHeight: "calc(22lh + 10px)" } : undefined}
               placeholder={gt`What should the agent do each time this runs?`}
               value={draft.prompt}
               onChange={(event) =>

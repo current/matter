@@ -84,7 +84,9 @@ export const makeGmailWatch = Effect.gen(function* () {
             case "not_found":
               return { error: noAccess };
             case "sign_in":
-              return { error: "Sign in to the selected Gmail account on this host." };
+              return {
+                error: "Reconnect the Gmail MCP connector or reopen the bot’s agent session.",
+              };
             default:
               return { error: "Could not check Gmail. The next check will retry." };
           }

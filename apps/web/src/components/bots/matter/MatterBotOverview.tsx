@@ -55,7 +55,7 @@ export function MatterBotOverview({
   const online = host?.connection.phase === "connected";
   const connection = !host
     ? gt`Unknown`
-    : host.connection.phase === "available"
+    : host.connection.phase === "available" || host.connection.phase === "offline"
       ? gt`Disconnected`
       : connectionStatusTitle(host.connection, messages);
   const shellStatus = useEnvironmentShellStatus(host?.environmentId ?? null);
@@ -167,7 +167,7 @@ export function MatterBotOverview({
             icon={LaptopIcon}
             title={host ? gt`Runs on ${{ host: host.label }}` : gt`Host status`}
             status={connection}
-            tone={online ? "success" : "danger"}
+            tone={online ? "success" : "warning"}
             detail={
               online
                 ? gt`Routines run while this computer is awake and Matter is running.`
@@ -377,7 +377,7 @@ function OverviewRow({
   title: string;
   detail?: string | null | undefined;
   status?: string | undefined;
-  tone?: "success" | "danger" | "neutral" | undefined;
+  tone?: "success" | "danger" | "warning" | "neutral" | undefined;
   action?: string;
   onClick: () => void;
 }) {

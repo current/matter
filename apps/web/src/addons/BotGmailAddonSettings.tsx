@@ -1,17 +1,22 @@
-import { AuthSettingsWriteScope } from "@t3tools/contracts";
+import { AuthSettingsWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import { Link } from "@tanstack/react-router";
 import { part, plural, T, useGT } from "gt-react";
-import { CheckIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { requestConfirmDialog } from "../confirmDialog";
-import { GmailAccessSelect, gmailErrorText } from "../components/bots/matter/MatterBotGmail";
+import {
+  GmailAccessSelect,
+  gmailConnectorText,
+  gmailErrorText,
+} from "../components/bots/matter/MatterBotGmail";
 import {
   gmailAccess,
   gmailErrorCode,
   matterBotGmailApi,
   type MatterBotGmailAccess,
   type MatterBotGmailAccount,
+  type MatterBotGmailDiscovery,
   type MatterBotGmailState,
 } from "../components/bots/matter/matterBotGmailApi";
 import {
@@ -26,31 +31,47 @@ import { Spinner } from "../components/ui/spinner";
 import { toastManager } from "../components/ui/toast";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { useEnvironmentScope } from "../state/session";
-import { useMatterApiConfig } from "./matterApi";
+import { useMatterApiConfig, type MatterApiConfig } from "./matterApi";
 
 type Picker =
   | { readonly phase: "looking" }
-  | { readonly phase: "ready"; readonly emails: ReadonlyArray<string> }
+  | ({ readonly phase: "ready" } & MatterBotGmailDiscovery)
   | { readonly phase: "failed"; readonly error: unknown };
 
-/**
- * Gmail in Matter Bots' card in Settings → Add-ons: connect Gmail accounts already signed in to
- * Aside on this computer, then pick what each bot may do in each one. Aside is asked only on
- * Connect Gmail, since asking wakes it.
- */
 export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
   const gt = useGT();
   const config = useMatterApiConfig();
-  const canManage =
-    useEnvironmentScope(usePrimaryEnvironmentId(), AuthSettingsWriteScope) && canWrite;
+  const environmentId = usePrimaryEnvironmentId();
+  const canManage = useEnvironmentScope(environmentId, AuthSettingsWriteScope) && canWrite;
+  // Discovery results and the host's MCP support both belong to this connection.
+  return config ? (
+    <GmailSettings
+      key={`${environmentId}:${config.baseUrl}`}
+      config={config}
+      environmentId={environmentId}
+      canManage={canManage}
+    />
+  ) : (
+    <Spinner className="size-4" aria-label={gt`Loading Gmail accounts`} />
+  );
+}
+
+function GmailSettings({
+  config,
+  environmentId,
+  canManage,
+}: {
+  config: MatterApiConfig;
+  environmentId: EnvironmentId | null;
+  canManage: boolean;
+}) {
+  const gt = useGT();
   const revision = useMatterBotsRevision();
   const [reloads, setReloads] = useState(0);
-  const state = useMatterBotsQuery(config ? `gmail:${revision}:${reloads}` : null, () =>
-    matterBotGmailApi.state(config!),
+  const state = useMatterBotsQuery(`gmail:${revision}:${reloads}`, () =>
+    matterBotGmailApi.state(config),
   );
-  const bots = useMatterBotsQuery(config ? `gmail-bots:${revision}` : null, () =>
-    matterBotsApi.list(config!),
-  );
+  const bots = useMatterBotsQuery(`gmail-bots:${revision}`, () => matterBotsApi.list(config));
   const [picker, setPicker] = useState<Picker | null>(null);
   // One write at a time: every write answers with the whole state.
   const [busy, setBusy] = useState<string | null>(null);
@@ -79,7 +100,8 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
         title,
         description: gmailErrorText(gt, error, action),
       });
-      if (gmailErrorCode(error) === "not_found") reload();
+      const code = gmailErrorCode(error);
+      if (code === "not_found" || code === "invalid_request") reload();
     }
     setBusy(null);
   };
@@ -87,11 +109,11 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
   // Each look counts, so one closed or started again can't land late.
   const lookups = useRef(0);
   const discover = async () => {
-    if (!config) return;
+    if (!canManage || state.data?.mcp !== true) return;
     const lookup = ++lookups.current;
     setPicker({ phase: "looking" });
     const next: Picker = await matterBotGmailApi.discover(config).then(
-      (emails) => ({ phase: "ready", emails }),
+      (result) => ({ phase: "ready", ...result }),
       (error: unknown) => ({ phase: "failed", error }),
     );
     if (lookup === lookups.current) setPicker(next);
@@ -102,15 +124,13 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
     flushSync(() => setPicker(null));
     connectButton.current?.focus();
   };
-  const connect = async (email: string) => {
-    if (!config) return;
-    await write(`connect:${email}`, "connect", gt`Could not connect ${{ email }}`, () =>
-      matterBotGmailApi.connect(config, email),
+  const connect = async (email: string, source: string) => {
+    await write(`connect:${email}:${source}`, "connect", gt`Could not connect ${{ email }}`, () =>
+      matterBotGmailApi.connect(config, email, source),
     );
   };
   const disconnect = async (email: string) => {
-    if (!config) return;
-    const message = gt`Disconnect ${{ email }}? Bots lose all access to it. Aside stays signed in, and no mail is changed.`;
+    const message = gt`Disconnect ${{ email }}? This removes bot access on this computer. Your connector and mail stay unchanged.`;
     const confirmed =
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
     if (!confirmed) return;
@@ -124,7 +144,6 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
     name: string,
     access: MatterBotGmailAccess,
   ) => {
-    if (!config) return;
     setPendingAccess({ email, botId, access });
     await write(
       `access:${email}:${botId}`,
@@ -135,11 +154,13 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
     setPendingAccess(null);
   };
 
-  if (!state.data)
-    return state.error ? (
+  if (state.data?.mcp !== true)
+    return state.data || state.error ? (
       <div className="flex items-center justify-between gap-3 text-sm" role="alert">
         <span className="text-xs text-muted-foreground">
-          {gmailErrorText(gt, state.error, "load")}
+          {state.data
+            ? gt`Update Matter on this computer to use Gmail connectors.`
+            : gmailErrorText(gt, state.error, "load")}
         </span>
         <Button size="xs" variant="outline" disabled={state.loading} onClick={reload}>
           <T>Retry</T>
@@ -150,7 +171,13 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
     );
 
   const accounts = state.data.accounts;
-  const connected = new Set(accounts.map((account) => account.email.toLowerCase()));
+  const connected = new Set(
+    accounts.filter((account) => account.connector).map((account) => account.email.toLowerCase()),
+  );
+  const choices =
+    picker?.phase === "ready"
+      ? picker.accounts.filter((account) => !connected.has(account.email.toLowerCase()))
+      : [];
   const live = (bots.data ?? [])
     .filter((bot) => bot.archivedAt === null)
     .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -167,7 +194,7 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
             <T>Gmail</T>
           </span>
           <span className="text-xs text-muted-foreground">
-            <T>Connect Gmail accounts signed in to Aside, then choose what each bot can do.</T>
+            <T>Choose a Gmail connector, then set each bot's access.</T>
           </span>
         </span>
         <Button
@@ -175,7 +202,7 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
           size="xs"
           variant="outline"
           className="shrink-0"
-          disabled={!config || !canManage || picker !== null}
+          disabled={!canManage || picker !== null || busy !== null}
           onClick={() => void discover()}
           data-matter-bot-gmail-connect=""
         >
@@ -188,7 +215,7 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
         </p>
       ) : null}
 
-      {picker ? (
+      {picker && canManage ? (
         <div
           role="group"
           aria-label={gt`Connect Gmail`}
@@ -198,56 +225,77 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
           {picker.phase === "looking" ? (
             <p role="status" className="flex items-center gap-2 text-muted-foreground">
               <Spinner size="xs" aria-hidden="true" />
-              <T>Looking for Gmail accounts signed in to Aside…</T>
+              <T>Looking for Gmail connectors…</T>
             </p>
           ) : picker.phase === "failed" ? (
             <p role="alert" className="text-muted-foreground">
               {gmailErrorText(gt, picker.error, "discover")}
             </p>
-          ) : picker.emails.length === 0 ? (
+          ) : picker.accounts.length === 0 && !picker.incomplete ? (
             <p role="status" className="text-muted-foreground">
-              <T>
-                No Gmail account is signed in to Aside on this computer. Sign in to Gmail in Aside,
-                then look again.
-              </T>
+              <T>No Gmail connectors found.</T>
             </p>
-          ) : (
-            <>
-              <p role="status" className="text-xs text-muted-foreground">
-                {picker.emails.every((email) => connected.has(email.toLowerCase()))
-                  ? gt`Every Gmail account signed in to Aside is connected.`
-                  : gt`Gmail accounts signed in to Aside:`}
-              </p>
-              <ul className="flex flex-col gap-1">
-                {picker.emails.map((email) => (
-                  <li key={email} className="flex min-h-7 items-center justify-between gap-3">
-                    <span className="min-w-0 truncate">{email}</span>
-                    {connected.has(email.toLowerCase()) ? (
-                      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                        <CheckIcon aria-hidden className="size-3.5" />
-                        <T>Connected</T>
+          ) : choices.length > 0 ? (
+            <ul className="flex flex-col gap-2">
+              {choices.map((choice) => {
+                const { email, source, connector } = choice;
+                const key = `connect:${email}:${source}`;
+                return (
+                  <li key={key} className="flex min-h-7 items-center justify-between gap-3">
+                    <span className="flex min-w-0 flex-col wrap-anywhere">
+                      <span>{email}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {gmailConnectorText(gt, choice)}
                       </span>
-                    ) : (
-                      <Button
-                        size="xs"
-                        className="shrink-0"
-                        disabled={busy !== null}
-                        aria-label={gt`Connect ${{ email }}`}
-                        onClick={() => void connect(email)}
-                      >
-                        {busy === `connect:${email}` ? <Spinner className="size-3" /> : null}
-                        <T>Connect</T>
-                      </Button>
-                    )}
+                    </span>
+                    <Button
+                      size="xs"
+                      className="shrink-0"
+                      disabled={busy !== null}
+                      aria-label={gt`Connect ${{ email }} via ${{ connector }}`}
+                      onClick={() => void connect(email, source)}
+                    >
+                      {busy === key ? <Spinner className="size-3" /> : null}
+                      <T>Connect</T>
+                    </Button>
                   </li>
-                ))}
-              </ul>
-            </>
-          )}
+                );
+              })}
+            </ul>
+          ) : null}
+          {picker.phase === "ready" && picker.incomplete ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              <T>Some Gmail connectors couldn't be checked.</T>
+            </p>
+          ) : null}
+          {picker.phase === "ready" && choices.length < picker.accounts.length ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              <T>Disconnect an account before changing its connector.</T>
+            </p>
+          ) : null}
+          <p className="text-xs text-muted-foreground">
+            <T>
+              Use Gmail from a bot's running Codex or Claude Code session. For multiple bots or
+              scheduled checks, add or enable a Gmail MCP server in{" "}
+              <Link
+                to="/settings/tools"
+                search={{ machine: environmentId ?? undefined }}
+                hash="mcp-servers"
+                className="underline underline-offset-2"
+              >
+                Settings → Tools
+              </Link>
+              .
+            </T>
+          </p>
           <div className="flex justify-end gap-2">
-            {picker.phase === "failed" ||
-            (picker.phase === "ready" && picker.emails.length === 0) ? (
-              <Button size="xs" variant="outline" onClick={() => void discover()}>
+            {picker.phase !== "looking" ? (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy !== null}
+                onClick={() => void discover()}
+              >
                 <T>Look again</T>
               </Button>
             ) : null}
@@ -265,7 +313,7 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
           </p>
         )
       ) : (
-        <ul className="flex flex-col gap-2" aria-label={gt`Connected Gmail accounts`}>
+        <ul className="flex flex-col gap-2" aria-label={gt`Gmail accounts`}>
           {accounts.map((account) => (
             <AccountRow
               key={account.email}
@@ -314,7 +362,9 @@ function AccountRow({
   onAccess: (botId: string, name: string, access: MatterBotGmailAccess) => void;
 }) {
   const gt = useGT();
-  const count = bots.filter((bot) => gmailAccess(account, bot.id) !== "off").length;
+  const eligible =
+    account.botId === undefined ? bots : bots.filter((bot) => bot.id === account.botId);
+  const count = eligible.filter((bot) => gmailAccess(account, bot.id) !== "off").length;
   return (
     <li
       className="flex flex-col gap-2 rounded-lg border p-3"
@@ -324,11 +374,16 @@ function AccountRow({
       <div className="flex items-start justify-between gap-3">
         <span className="flex min-w-0 flex-col">
           <span className="break-all">{account.email}</span>
-          <span className="text-xs text-muted-foreground">
-            {count === 0
-              ? gt`No bot has access yet.`
-              : gt`${plural({ count }, { one: part`${{ count }} bot has access.`, other: part`${{ count }} bots have access.` })}`}
+          <span className="wrap-anywhere text-xs text-muted-foreground">
+            {gmailConnectorText(gt, account)}
           </span>
+          {account.connector && !botsLoading && !botsError && eligible.length > 0 ? (
+            <span className="text-xs text-muted-foreground">
+              {count === 0
+                ? gt`No bot has access yet.`
+                : gt`${plural({ count }, { one: part`${{ count }} bot has access.`, other: part`${{ count }} bots have access.` })}`}
+            </span>
+          ) : null}
         </span>
         <Button
           size="xs"
@@ -342,19 +397,21 @@ function AccountRow({
           <T>Disconnect</T>
         </Button>
       </div>
-      {botsLoading ? (
+      {!account.connector ? null : botsLoading ? (
         <Spinner className="size-4" aria-label={gt`Loading bots`} />
       ) : botsError ? (
         <p className="text-xs text-muted-foreground" role="alert">
           {gt`Couldn't load bots: ${{ error: matterBotErrorMessage(botsError) }}`}
         </p>
-      ) : bots.length === 0 ? (
+      ) : eligible.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          <T>No bots yet. Create one under Crew in the sidebar, then choose its access here.</T>
+          {account.botId
+            ? gt`The bot that owns this connector is unavailable.`
+            : gt`No bots yet. Create one under Crew in the sidebar, then choose its access here.`}
         </p>
       ) : (
         <ul className="flex flex-col gap-1 border-t pt-2">
-          {bots.map((bot) => {
+          {eligible.map((bot) => {
             const pending =
               pendingAccess?.email === account.email && pendingAccess.botId === bot.id
                 ? pendingAccess.access
@@ -368,6 +425,7 @@ function AccountRow({
                   {pending !== null ? <Spinner className="size-3" aria-hidden /> : null}
                   <GmailAccessSelect
                     value={pending ?? gmailAccess(account, bot.id)}
+                    maxMode={account.maxMode}
                     disabled={!canManage || busy !== null}
                     label={gt`${{ name: bot.name }}'s access to ${{ email: account.email }}`}
                     onChange={(access) => onAccess(bot.id, bot.name, access)}

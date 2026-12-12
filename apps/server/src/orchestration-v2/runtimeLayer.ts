@@ -4,6 +4,7 @@ import * as MatterBotService from "../matter/bots/MatterBotService.ts";
 import * as MatterRoutineEvents from "../matter/bots/MatterRoutineEvents.ts";
 import * as MatterBotEmail from "../matter/bots/email/MatterBotEmailService.ts";
 import * as MatterBotGmail from "../matter/bots/gmail/MatterBotGmailService.ts";
+import * as GmailSources from "../matter/bots/gmail/gmailSources.ts";
 import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
 import * as MatterBotIMessage from "../matter/bots/imessage/MatterBotIMessageService.ts";
 import * as MatterBotSlack from "../matter/bots/slack/MatterBotSlackService.ts";
@@ -520,12 +521,23 @@ export const layer = Layer.mergeAll(
   layerLegacyV1ThreadImporterProvided,
 );
 
+export const layerBotGmail = MatterBotGmail.layer.pipe(
+  Layer.provide(GmailSources.layer),
+  Layer.provide(
+    Layer.mergeAll(
+      MatterBotStore.layer,
+      MatterBotAddons.layer,
+      MatterBotConnections.layer,
+      ProjectionStore.layer,
+      layerProviderSessionManagerProvided,
+    ),
+  ),
+);
+
 export const layerProduction = Layer.mergeAll(
   layerNativeBots,
   layerNativeBotEmail,
-  MatterBotGmail.layer.pipe(
-    Layer.provide(Layer.mergeAll(MatterBotStore.layer, MatterBotAddons.layer)),
-  ),
+  layerBotGmail,
   layerNativeBotSlack,
   MatterBotIMessage.layer.pipe(
     Layer.provide(Layer.mergeAll(layerNativeBots, MatterBotAddons.layer, PeerLinks.layer)),

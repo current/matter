@@ -1,27 +1,72 @@
-// @effect-diagnostics nodeBuiltinImport:off globalJsonInEffect:off -- Run the fixed Aside program with in-memory Gmail and CLI doubles.
-import * as NodeVM from "node:vm";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import type { MatterBot } from "@t3tools/contracts";
-import * as DateTime from "effect/DateTime";
+import { ThreadId, type MatterBot } from "@t3tools/contracts";
+import type {
+  ProviderAdapterV2McpApps,
+  ProviderAdapterV2SessionRuntime,
+} from "@t3tools/provider-core/server/ProviderAdapter";
+import * as Option from "effect/Option";
+import { ProjectionStoreV2 } from "../../../orchestration-v2/ProjectionStore.ts";
+import { ProviderSessionManagerV2 } from "../../../orchestration-v2/ProviderSessionManager.ts";
+import { ServerSettingsService } from "../../../serverSettings.ts";
+import { MatterBotConnections } from "../connections/MatterBotConnections.ts";
+import { makeBotSessionStamps } from "../connections/botSessionRules.ts";
+import { discoverGmail, callGmail } from "./gmailConnector.ts";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as Sqlite from "../../../persistence/Sqlite.ts";
-import * as ProcessRunner from "../../../processRunner.ts";
 import * as Store from "../MatterBotStore.ts";
 import * as Gmail from "./MatterBotGmailService.ts";
+import { make as makeSources, GmailSources, type GmailSource } from "./gmailSources.ts";
+import { MatterBotGmailError } from "./gmailTypes.ts";
 
 const database = Sqlite.layerMemory.pipe(Layer.provideMerge(NodeServices.layer));
 const email = "one@example.test";
 const other = "two@example.test";
 const botId = "a";
-const threadId = "thread-f:12";
 const message = { email, to: "recipient@example.test", subject: "Review", text: "For review" };
-const reply = { ...message, replyToThreadId: threadId };
-const makeService = (aside: Record<string, unknown>) =>
+const tool = (name: string, ...args: string[]) => ({
+  name: "gmail_" + name,
+  inputSchema: {
+    type: "object",
+    properties: Object.fromEntries(args.map((arg) => [arg, { type: "string" }])),
+  },
+});
+function source(address: string, owner?: string) {
+  const calls: string[] = [];
+  const data = { email: address };
+  const connector: GmailSource = {
+    source: address,
+    connector: "Gmail MCP",
+    ...(owner ? { botId: owner } : {}),
+    open: () =>
+      Effect.succeed({
+        tools: [
+          tool("get_profile"),
+          tool("read_email_thread", "thread_id"),
+          tool("search_emails", "query", "max_results", "next_page_token"),
+          ...(owner
+            ? []
+            : [
+                tool("create_draft", "to", "subject", "body"),
+                tool("send_email", "to", "subject", "body"),
+              ]),
+        ],
+        call: async (name) => {
+          calls.push(name);
+          if (name === "gmail_get_profile")
+            return { structuredContent: { email_address: data.email } };
+          if (name === "gmail_search_emails")
+            return { structuredContent: { emails: [], next_page_token: null } };
+          throw new Error("unexpected call");
+        },
+      }),
+  };
+  return { connector, data, calls };
+}
+const makeService = (sources: GmailSource[]) =>
   Gmail.make.pipe(
     Effect.provide(
       Layer.mergeAll(
@@ -32,44 +77,19 @@ const makeService = (aside: Record<string, unknown>) =>
           manifests: [],
           isEnabled: () => Effect.succeed(true),
         }),
-        FileSystem.layerNoop({ exists: () => Effect.succeed(true) }),
-        Layer.mock(ProcessRunner.ProcessRunner)({
-          run: ({ stdin }) =>
-            Effect.promise(async () => {
-              const content: Array<{ type: string; text: string }> = [];
-              await (NodeVM.runInNewContext(`(async()=>{\n${stdin}\n})()`, {
-                ...aside,
-                console: { log: (text: string) => content.push({ type: "text", text }) },
-              }) as Promise<void>);
-              return {
-                code: ChildProcessSpawner.ExitCode(0),
-                stderr: "",
-                stdout: JSON.stringify({ run: { content, error: null } }),
-                timedOut: false,
-                stdoutTruncated: false,
-                stderrTruncated: false,
-                stdoutInvalidUtf8: false,
-                stderrInvalidUtf8: false,
-              };
-            }),
-        }),
+        Layer.succeed(GmailSources)({ list: () => Effect.succeed(sources) }),
       ),
     ),
   );
 
 it.effect("keeps access per inbox and bot, including when a mailbox is reconnected", () =>
   Effect.gen(function* () {
-    const service = yield* makeService({
-      googleAccounts: {
-        list: () => [
-          { email, accountId: 0 },
-          { email: other, accountId: 1 },
-        ],
-      },
-      gmail: { search: () => ({ results: [], hasMore: false }) },
-    });
-    yield* service.connect(email);
-    yield* service.connect(other);
+    const first = source(email),
+      second = source(other);
+    const service = yield* makeService([first.connector, second.connector]);
+    expect((yield* service.discover).accounts.map((row) => row.email)).toEqual([email, other]);
+    yield* service.connect(email, email);
+    yield* service.connect(other, other);
     expect((yield* Effect.flip(service.search(botId, { email, query: "in:inbox" }))).reason).toBe(
       "forbidden",
     );
@@ -80,8 +100,11 @@ it.effect("keeps access per inbox and bot, including when a mailbox is reconnect
     );
     expect((yield* Effect.flip(service.send(botId, message))).reason).toBe("forbidden");
     expect((yield* Effect.flip(service.draft(botId, message))).reason).toBe("forbidden");
-    expect((yield* Effect.flip(service.read("b", { email, threadId }))).reason).toBe("forbidden");
+    expect((yield* Effect.flip(service.read("b", { email, threadId: "thread-f:12" }))).reason).toBe(
+      "forbidden",
+    );
     yield* service.search(botId, { email, query: "in:inbox" });
+    expect(second.calls).not.toContain("gmail_search_emails");
     yield* service.access({ email, botId, mode: "draft" });
     expect((yield* Effect.flip(service.send(botId, message))).reason).toBe("forbidden");
     yield* service.access({ email: other, botId, mode: "off" });
@@ -89,248 +112,178 @@ it.effect("keeps access per inbox and bot, including when a mailbox is reconnect
       "forbidden",
     );
     yield* service.disconnect(email);
-    yield* service.connect(email);
+    yield* service.connect(email, email);
     expect((yield* service.accounts(botId)).accounts).toEqual([]);
   }).pipe(Effect.provide(database)),
 );
 
-const incoming = {
-  messageId: "incoming",
-  from: { email: message.to },
-  to: [{ email }],
-  body: "Please review",
-  timestamp: DateTime.toDateUtc(DateTime.makeUnsafe("2026-12-01T00:00:00Z")),
-  labels: ["INBOX"],
-};
+it.effect(
+  "requires fresh consent for legacy accounts and binds provider connectors to their bot",
+  () =>
+    Effect.gen(function* () {
+      const account = source(email, botId);
+      const service = yield* makeService([account.connector]);
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`INSERT INTO matter_gmail_accounts(email) VALUES(${email})`;
+      yield* sql`INSERT INTO matter_gmail_grants VALUES(${email},${botId},'send')`;
+      expect((yield* service.state).accounts).toEqual([{ email, grants: [] }]);
+      expect((yield* service.accounts(botId)).accounts).toEqual([]);
+      yield* service.connect(email, email);
+      expect((yield* service.accounts(botId)).accounts).toEqual([]);
+      expect(
+        (yield* Effect.flip(service.access({ email, botId: "other", mode: "read" }))).reason,
+      ).toBe("forbidden");
+      expect((yield* Effect.flip(service.access({ email, botId, mode: "draft" }))).reason).toBe(
+        "forbidden",
+      );
+      yield* service.access({ email, botId, mode: "read" });
+      account.data.email = other;
+      expect((yield* Effect.flip(service.search(botId, { query: "in:inbox" }))).reason).toBe(
+        "sign_in",
+      );
+      expect(account.calls).not.toContain("gmail_search_emails");
+    }).pipe(Effect.provide(database)),
+);
 
-it.effect("resolves each inbox independently and drops results if the account moves", () =>
-  Effect.gen(function* () {
-    const work = { email: email.toUpperCase(), accountId: 0 };
-    const home = { email: other, accountId: 1 };
-    let accounts = [work, home, { email: "", accountId: 3 }];
-    let swap = false;
-    let incomplete = false;
-    const searches: unknown[] = [];
-    const rows = [true, false].map((isUnread, index) => ({
-      threadId: "thread-f:" + index,
-      subject: "Project",
-      timestamp: incoming.timestamp,
-      isUnread,
-    }));
-    const service = yield* makeService({
-      googleAccounts: { list: () => accounts },
-      gmail: {
-        search: (id: number, query: string, options: { offset: number }) => {
-          searches.push([id, query, options.offset]);
-          if (swap) accounts = [home];
-          return {
-            results: rows,
-            hasMore: true,
-            nextOffset: incomplete ? null : options.offset + rows.length,
-          };
+it.effect(
+  "reports a failed connector separately and never falls back to another for the same address",
+  () =>
+    Effect.gen(function* () {
+      const first = source(email),
+        second = source(email);
+      const sources: GmailSource[] = [
+        first.connector,
+        { ...second.connector, source: "different" },
+        {
+          source: "offline",
+          connector: "Offline",
+          open: () => Effect.fail(new MatterBotGmailError({ reason: "sign_in" })),
         },
-        getThread: (id: number) => ({
-          threadId,
-          subject: "Project",
-          messages:
-            id === 2
+      ];
+      const service = yield* makeService(sources);
+      const discovered = yield* service.discover;
+      expect(discovered.incomplete).toBe(true);
+      expect(discovered.accounts).toHaveLength(2);
+      yield* service.connect(email, email);
+      yield* service.access({ email, botId, mode: "read" });
+      expect((yield* Effect.flip(service.connect(email, "different"))).reason).toBe(
+        "invalid_request",
+      );
+      sources.shift();
+      expect((yield* Effect.flip(service.search(botId, { query: "in:inbox" }))).reason).toBe(
+        "sign_in",
+      );
+      expect(second.calls).not.toContain("gmail_search_emails");
+    }).pipe(Effect.provide(database)),
+);
+
+it.effect.each([
+  { driver: "codex", server: "codex_apps" },
+  { driver: "claudeAgent", server: "claude.ai Gmail" },
+] as const)(
+  "routes Gmail only through the owning botx27s live $driver session",
+  ({ driver, server }) =>
+    Effect.gen(function* () {
+      const id = "609aba6a-07fe-4cff-bca4-25e42592f059";
+      const mainThreadId = ThreadId.make("matter-bot-" + id);
+      const bot = {
+        id,
+        mainThreadId,
+        name: "Rex",
+        enabled: true,
+        providerInstanceId: driver,
+        projectId: null,
+      } as MatterBot;
+      const calls: unknown[] = [];
+      const claude = driver === "claudeAgent";
+      const mcpApps: ProviderAdapterV2McpApps = {
+        listTools: (input) => {
+          expect(input.server).toBe(server);
+          return Effect.succeed(
+            claude
               ? [
-                  incoming,
-                  {
-                    ...incoming,
-                    messageId: "older",
-                    timestamp: DateTime.toDateUtc(DateTime.makeUnsafe("2026-11-01T00:00:00Z")),
-                  },
-                ]
-              : [],
-        }),
-      },
-    });
-    expect((yield* service.discover).emails).toEqual([email, other]);
-    yield* service.connect(email);
-    yield* service.connect(other);
-    yield* service.access({ email, botId, mode: "read" });
-    yield* service.access({ email: other, botId, mode: "read" });
-    const search = service.search(botId, { email: work.email, query: "Project", offset: 4 });
-    accounts = [home];
-    expect((yield* Effect.flip(search)).reason).toBe("sign_in");
-    accounts = [work, { ...work, accountId: 2 }, home];
-    expect((yield* Effect.flip(search)).reason).toBe("sign_in");
-    accounts = [{ ...work, accountId: 2 }, home];
-    expect(yield* search).toEqual({
-      email,
-      results: rows.map((row) => ({ ...row, timestamp: row.timestamp.toISOString() })),
-      nextOffset: 6,
-    });
-    const thread = yield* service.read(botId, { email, threadId });
-    expect(thread.messages.map((entry) => entry.messageId)).toEqual(["older", "incoming"]);
-    expect((yield* Effect.flip(service.read(botId, { email: other, threadId }))).reason).toBe(
-      "not_found",
-    );
-    incomplete = true;
-    expect((yield* Effect.flip(search)).reason).toBe("unavailable");
-    incomplete = false;
-    swap = true;
-    expect((yield* Effect.flip(search)).reason).toBe("sign_in");
-    expect(searches).toEqual(Array.from({ length: 3 }, () => [2, "Project", 4]));
-  }).pipe(Effect.provide(database)),
-);
-
-const outgoing = {
-  messageId: "outgoing",
-  from: { email },
-  to: [{ email: message.to }],
-  body: message.text,
-  timestamp: DateTime.toDateUtc(DateTime.makeUnsafe("2026-12-02T00:00:00Z")),
-  labels: ["SENT"],
-};
-function composer() {
-  const state = {
-    accountId: 0,
-    threadId,
-    messages: [incoming],
-    cc: "",
-    opens: 0,
-    clicks: 0,
-    onClick: () => {},
-    onSave: () => {},
-  };
-  const box = {
-    matches: () => false,
-    querySelector: (selector: string) => {
-      if (selector.includes("name=from")) return { value: email };
-      if (selector.includes("name=subject")) return { value: message.subject };
-      if (selector.includes("data-tooltip")) return {};
-      return null;
-    },
-    querySelectorAll: (selector: string) => {
-      if (selector.includes("name=cc")) return [{ value: state.cc }];
-      if (selector.includes("name=to")) return [{ value: "Reviewer <" + message.to + ">" }];
-      if (selector.includes("data-tooltip")) return [{ getClientRects: () => [{}] }];
-      return [];
-    },
-  };
-  const body = {
-    getClientRects: () => [{}],
-    innerText: message.text,
-    querySelector: () => null,
-    parentElement: box,
-  };
-  const page = {
-    locator: () => ({
-      waitFor: async () => {},
-      count: () => 1,
-      click: () => {
-        state.clicks++;
-        state.onClick();
-      },
-    }),
-    evaluate: (check: (expected: unknown) => boolean, expected: unknown) => check(expected),
-    getByText: (text: string) => ({
-      first: () => ({
-        waitFor: async () => {
-          if (text === "Draft saved") state.onSave();
+                  "gmail_get_profile",
+                  "gmail_read_thread",
+                  "gmail_search_messages",
+                  "gmail_create_draft",
+                  "gmail_send_message",
+                ].map((name) => ({ name, inputSchema: { type: "object" } }))
+              : [
+                  tool("get_profile"),
+                  tool("search_emails", "query", "max_results"),
+                  tool("read_email_thread", "thread_id"),
+                ],
+          );
         },
-      }),
+        callTool: (input) =>
+          Effect.sync(() => {
+            calls.push([input.server, input.tool, input.arguments]);
+            return {
+              content: [],
+              structuredContent:
+                input.tool === "gmail_get_profile" ? { emailAddress: email } : { messages: [] },
+            };
+          }),
+        readResource: () => Effect.succeed({ contents: [] }),
+      };
+      let live = true;
+      const registry = yield* makeSources.pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            ServerSettingsService.layerTest(),
+            Layer.mock(Store.MatterBotStore)({ list: () => Effect.succeed([bot]) }),
+            Layer.mock(MatterBotConnections)({
+              sessionRules: makeBotSessionStamps(),
+              list: () => Effect.succeed([]),
+            }),
+            Layer.mock(ProjectionStoreV2)({
+              getThreadRecords: () =>
+                Effect.succeed({
+                  thread: { providerInstanceId: driver, activeProviderThreadId: "active" },
+                  providerThreads: [
+                    {
+                      id: "active",
+                      driver,
+                      providerSessionId: "session",
+                      providerInstanceId: driver,
+                      appThreadId: mainThreadId,
+                    },
+                  ],
+                } as never),
+            }),
+            Layer.mock(ProviderSessionManagerV2)({
+              get: () =>
+                Effect.succeed(
+                  live
+                    ? Option.some({ mcpApps } as ProviderAdapterV2SessionRuntime)
+                    : Option.none(),
+                ),
+            }),
+          ),
+        ),
+      );
+      const [entry] = yield* registry.list();
+      expect(entry?.botId).toBe(id);
+      if (!entry) throw new Error("missing connector");
+      expect((yield* Effect.flip(entry.open({ ...bot, id: "other" }))).reason).toBe("forbidden");
+      const client = yield* entry.open(bot);
+      expect(yield* Effect.promise(() => discoverGmail(client))).toEqual([
+        { email, mode: claude ? "draft" : "read" },
+      ]);
+      yield* Effect.promise(() =>
+        callGmail(client, { op: "search", email, query: "in:inbox", offset: 0 }, undefined),
+      );
+      expect(calls).toEqual([
+        [server, "gmail_get_profile", {}],
+        [server, "gmail_get_profile", {}],
+        claude
+          ? [server, "gmail_search_messages", { q: "in:inbox", maxResults: 50 }]
+          : [server, "gmail_search_emails", { query: "in:inbox", max_results: 50 }],
+      ]);
+      expect(yield* registry.list({ ...bot, mainThreadId: ThreadId.make("unrelated") })).toEqual(
+        [],
+      );
+      live = false;
+      expect(yield* registry.list(bot)).toEqual([]);
     }),
-    isClosed: () => true,
-  };
-  const open = () => {
-    state.opens++;
-    return page;
-  };
-  const service = makeService({
-    Date: { now: () => outgoing.timestamp.valueOf() },
-    location: { pathname: "/mail/u/0/" },
-    document: {
-      querySelectorAll: () => [body],
-      querySelector: () => ({ getAttribute: () => "Google Account (" + email + ")" }),
-    },
-    googleAccounts: { list: () => [{ email, accountId: state.accountId }] },
-    gmail: {
-      search: () => ({
-        results: [
-          {
-            threadId,
-            subject: message.subject,
-            timestamp: outgoing.timestamp,
-            participants: outgoing.to,
-          },
-        ],
-        hasMore: false,
-      }),
-      getThread: () => ({
-        threadId: state.threadId,
-        subject: message.subject,
-        messages: state.messages,
-      }),
-      openComposer: open,
-      openReplyComposer: open,
-    },
-    closeTab: async () => {},
-  });
-  return { service, state };
-}
-
-it.effect("preserves other drafts and allows an approved send of the exact saved reply", () =>
-  Effect.gen(function* () {
-    const { service, state } = composer();
-    const mail = yield* service;
-    yield* mail.connect(email);
-    yield* mail.access({ email, botId, mode: "draft" });
-    state.threadId = "thread-f:other";
-    expect((yield* Effect.flip(mail.draft(botId, reply))).reason).toBe("invalid_request");
-    state.threadId = threadId;
-    const draft = { ...outgoing, labels: ["DRAFT"] };
-    state.messages = [incoming, { ...draft, body: "A different draft" }];
-    expect((yield* Effect.flip(mail.draft(botId, reply))).reason).toBe("invalid_request");
-    expect(state.opens).toBe(0);
-    state.messages = [incoming];
-    expect(yield* mail.draft(botId, message)).toEqual({ status: "draft" });
-    expect((yield* Effect.flip(mail.draft(botId, reply))).reason).toBe("unavailable");
-    state.onSave = () => {
-      state.messages = [incoming, draft];
-    };
-    expect(yield* mail.draft(botId, reply)).toEqual({ status: "draft" });
-    expect(state.clicks).toBe(0);
-    yield* mail.access({ email, botId, mode: "send" });
-    state.cc = other;
-    expect((yield* Effect.flip(mail.send(botId, reply))).reason).toBe("invalid_request");
-    expect(state.clicks).toBe(0);
-    state.cc = "";
-    state.onClick = () => {
-      state.messages = [incoming, outgoing];
-    };
-    expect(yield* mail.send(botId, reply)).toEqual({ status: "sent" });
-    expect(state.clicks).toBe(1);
-  }).pipe(Effect.provide(database)),
-);
-
-it.effect("requires a matching new sent message even after a toast or a matching search hit", () =>
-  Effect.gen(function* () {
-    const { service, state } = composer();
-    const mail = yield* service;
-    yield* mail.connect(email);
-    yield* mail.access({ email, botId, mode: "send" });
-    expect((yield* Effect.flip(mail.send(botId, reply))).reason).toBe("delivery_unknown");
-    state.messages = [outgoing];
-    expect((yield* Effect.flip(mail.send(botId, message))).reason).toBe("delivery_unknown");
-    state.messages = [incoming];
-    state.onClick = () => {
-      state.messages = [{ ...outgoing, body: "Something else" }];
-    };
-    expect((yield* Effect.flip(mail.send(botId, message))).reason).toBe("delivery_unknown");
-    state.onClick = () => {
-      state.messages = [outgoing];
-      state.accountId = 1;
-    };
-    expect((yield* Effect.flip(mail.send(botId, message))).reason).toBe("delivery_unknown");
-    state.accountId = 0;
-    state.messages = [incoming];
-    state.onClick = () => {
-      state.messages = [outgoing];
-    };
-    expect(yield* mail.send(botId, message)).toEqual({ status: "sent" });
-    expect(state.clicks).toBe(5);
-  }).pipe(Effect.provide(database)),
 );

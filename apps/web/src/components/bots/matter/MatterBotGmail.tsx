@@ -1,7 +1,10 @@
-import { AuthSettingsWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import {
+  AuthSettingsWriteScope,
+  type EnvironmentId,
+  type MatterBotWithActivity,
+} from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import type { MatterBotWithActivity } from "@t3tools/contracts";
 import { useState } from "react";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
@@ -14,10 +17,11 @@ import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
 import {
   gmailAccess,
+  gmailAccessLevels,
   gmailErrorCode,
-  MATTER_BOT_GMAIL_ACCESS,
   matterBotGmailApi,
   type MatterBotGmailAccess,
+  type MatterBotGmailAccount,
 } from "./matterBotGmailApi";
 import {
   bumpMatterBots,
@@ -42,13 +46,29 @@ function useGmailAccessCopy(): Record<
     },
     draft: {
       label: gt({ context: "Gmail access level" })`Draft`,
-      description: gt`Read, and save drafts in Gmail.`,
+      description: gt`Read mail and save drafts in Gmail.`,
     },
     send: {
       label: gt({ context: "Gmail access level" })`Send`,
       description: gt`Read, draft, and send mail. You approve every message first.`,
     },
   };
+}
+
+export function gmailConnectorText(
+  gt: ReturnType<typeof useGT>,
+  account: Pick<MatterBotGmailAccount, "connector" | "botId" | "maxMode">,
+) {
+  if (!account.connector) return gt`Inactive. Reconnect this account to give bots access.`;
+  const permissions =
+    account.maxMode === "send"
+      ? gt`Read, draft and send`
+      : account.maxMode === "draft"
+        ? gt`Read and draft`
+        : gt`Read only`;
+  return [account.connector, account.botId ? gt`Bot session only` : null, permissions]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 type GmailAction = "load" | "discover" | "connect" | "disconnect" | "access";
@@ -66,18 +86,20 @@ export function gmailErrorText(
       return gt`This device isn't allowed to change Gmail access on this computer.`;
     case "not_found":
       return action === "connect"
-        ? gt`That Gmail account is no longer signed in to Aside. Look for accounts again.`
+        ? gt`That Gmail connector is no longer available. Look again.`
         : action === "disconnect"
           ? gt`That Gmail account was already disconnected.`
           : gt`That Gmail account or bot no longer exists.`;
     case "sign_in":
-      return gt`Gmail isn't signed in to Aside on this computer. Sign in to Gmail in Aside, then try again.`;
+      return gt`Check the Gmail connection in your agent or MCP server, then try again.`;
     case "unavailable":
-      return gt`Couldn't reach Aside on this computer. Make sure Aside is installed and open, then try again.`;
+      return gt`Couldn't reach the Gmail connector. Try again.`;
     case "storage":
       return gt`Couldn't save the change on this computer. Try again.`;
     case "invalid_request":
-      return gt`This computer didn't accept the request. Matter there may need an update.`;
+      return action === "connect"
+        ? gt`Disconnect this account before changing its connector.`
+        : gt`This computer didn't accept the request. Matter there may need an update.`;
     case "missing_route":
       return gt`Matter on this computer is too old for Gmail access. Update it, then try again.`;
     default:
@@ -88,11 +110,13 @@ export function gmailErrorText(
 /** One bot's access to one Gmail account: Off, Read, Draft or Send. */
 export function GmailAccessSelect({
   value,
+  maxMode,
   disabled,
   label,
   onChange,
 }: {
   value: MatterBotGmailAccess;
+  maxMode: MatterBotGmailAccount["maxMode"];
   disabled: boolean;
   label: string;
   onChange: (value: MatterBotGmailAccess) => void;
@@ -110,7 +134,7 @@ export function GmailAccessSelect({
         <SelectValue>{copy[value].label}</SelectValue>
       </SelectTrigger>
       <SelectPopup alignItemWithTrigger={false} align="end" className="w-64">
-        {MATTER_BOT_GMAIL_ACCESS.map((access) => (
+        {gmailAccessLevels(maxMode).map((access) => (
           <SelectItem key={access} value={access} data-matter-gmail-access={access}>
             <span className="flex flex-col py-0.5">
               <span>{copy[access].label}</span>
@@ -131,7 +155,7 @@ export function MatterBotGmailSection({
 }: {
   config: MatterApiConfig;
   environmentId: EnvironmentId;
-  bot: MatterBotWithActivity;
+  bot: Pick<MatterBotWithActivity, "id" | "name">;
 }) {
   const gt = useGT();
   const copy = useGmailAccessCopy();
@@ -163,8 +187,8 @@ export function MatterBotGmailSection({
     setSaving(null);
   };
 
-  // A host from before Gmail access shows nothing here.
-  if (gmailErrorCode(state.error) === "missing_route" && !state.data) return null;
+  if (state.data ? state.data.mcp !== true : gmailErrorCode(state.error) === "missing_route")
+    return null;
 
   const setupLink = onPrimary ? (
     <Button
@@ -175,7 +199,10 @@ export function MatterBotGmailSection({
       <T>Manage accounts</T>
     </Button>
   ) : null;
-  const accounts = state.data?.accounts ?? [];
+  const accounts =
+    state.data?.accounts.filter(
+      (account) => account.botId === undefined || account.botId === bot.id,
+    ) ?? [];
 
   return (
     <SettingsSection
@@ -183,7 +210,7 @@ export function MatterBotGmailSection({
       headerAction={accounts.length > 0 ? setupLink : null}
       description={
         canManage
-          ? gt`What ${{ name: bot.name }} may do in each Gmail account signed in to Aside on this computer.`
+          ? gt`Choose what ${{ name: bot.name }} can do in each Gmail account.`
           : gt`You can see ${{ name: bot.name }}'s Gmail access, but this device isn't allowed to change it.`
       }
     >
@@ -212,10 +239,10 @@ export function MatterBotGmailSection({
         )
       ) : accounts.length === 0 ? (
         <SettingsRow
-          title={gt`No Gmail accounts connected`}
+          title={gt`No Gmail accounts for this bot`}
           description={
             onPrimary
-              ? gt`Connect a Gmail account that's signed in to Aside, then choose what this bot may do in it.`
+              ? gt`Choose a Gmail connector from this bot's session or a Gmail MCP server.`
               : gt`Connect one in Settings → Add-ons → Matter Bots on the computer this bot runs on.`
           }
           control={
@@ -239,17 +266,27 @@ export function MatterBotGmailSection({
               key={account.email}
               data-matter-bot-gmail-account=""
               title={<span className="break-all">{account.email}</span>}
-              description={copy[access].description}
+              description={
+                <>
+                  <span className="wrap-anywhere">{gmailConnectorText(gt, account)}</span>
+                  {account.connector ? (
+                    <span className="block">{copy[access].description}</span>
+                  ) : null}
+                </>
+              }
               control={
-                <span className="flex items-center gap-2">
-                  {pending !== null ? <Spinner className="size-3" aria-hidden /> : null}
-                  <GmailAccessSelect
-                    value={access}
-                    disabled={!canManage || saving !== null}
-                    label={gt`${{ name: bot.name }}'s access to ${{ email: account.email }}`}
-                    onChange={(next) => void setAccess(account.email, next)}
-                  />
-                </span>
+                account.connector ? (
+                  <span className="flex items-center gap-2">
+                    {pending !== null ? <Spinner className="size-3" aria-hidden /> : null}
+                    <GmailAccessSelect
+                      value={access}
+                      maxMode={account.maxMode}
+                      disabled={!canManage || saving !== null}
+                      label={gt`${{ name: bot.name }}'s access to ${{ email: account.email }}`}
+                      onChange={(next) => void setAccess(account.email, next)}
+                    />
+                  </span>
+                ) : null
               }
             />
           );
