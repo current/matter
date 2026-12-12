@@ -1,5 +1,6 @@
 import {
   MatterBot,
+  MessageId,
   MatterBotDesktopAction,
   MatterBotDesktopProgram,
   MatterBotArtifact,
@@ -21,6 +22,13 @@ import {
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import * as FileSystem from "effect/FileSystem";
+import { IdAllocatorV2 } from "@t3tools/provider-core/server/IdAllocator";
+import { EventSinkV2 } from "../../../orchestration-v2/EventSink.ts";
+import { ServerConfig } from "../../../config.ts";
+import { DocumentText } from "../../../provider/DocumentText.ts";
+import { PendingUploadOwners } from "../../../assets/PendingUploadOwners.ts";
+import { McpAttachmentInput } from "../attachment/input.ts";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 import { BotComputer } from "../../../matter/bots/computer/BotComputer.ts";
 import * as Artifacts from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
@@ -81,6 +89,12 @@ const artifactTool = {
   ...shared,
   dependencies: [...shared.dependencies, Artifacts.MatterBotArtifacts],
 };
+export const BotReplyFileInput = Schema.Struct({
+  artifactId: Schema.optionalKey(MatterBotArtifact.fields.id),
+  version: Schema.optionalKey(MatterBotArtifact.fields.version),
+  format: Schema.optionalKey(Schema.Literals(["source", "docx", "csv"])),
+  upload: Schema.optionalKey(McpAttachmentInput),
+});
 export const MatterBotsToolkit = Toolkit.make(
   Tool.make("matter_bot_list", {
     ...shared,
@@ -167,6 +181,25 @@ export const MatterBotsToolkit = Toolkit.make(
       ...MatterBotArtifactUpdateRequest.fields,
     }),
     success: Schema.Struct({ artifact: MatterBotArtifact }),
+  }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_bot_attach_file", {
+    ...artifactTool,
+    dependencies: [
+      ...artifactTool.dependencies,
+      PendingUploadOwners,
+      ServerConfig,
+      DocumentText,
+      FileSystem.FileSystem,
+      EventSinkV2,
+      IdAllocatorV2,
+    ],
+    description:
+      "Attach one downloadable file to your current bot reply, without starting a new turn. Use artifactId and version for a saved revision, with format source, docx (document), or csv (one table). Or pass upload with the file or image metadata from your own completed t3_attachment_prepare_upload, using attachmentId as id. Only in this bot’s direct chat. Anyone who can read the chat can access the copy. Never pass paths. Check the chat before retrying.",
+    parameters: BotReplyFileInput,
+    success: Schema.Struct({
+      messageId: MessageId,
+      attachment: McpAttachmentInput,
+    }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_create", {
     ...shared,

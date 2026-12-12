@@ -19,6 +19,7 @@ import * as Tasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as Access from "../../McpToolAccess.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Input from "../../McpClientInput.ts";
+import { deliverReplyFile } from "./replyFile.ts";
 import { DesktopToolkit, MatterBotRoutineCreateRequest, MatterBotsToolkit } from "./tools.ts";
 
 const deny = (message: string) =>
@@ -207,6 +208,9 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
         .writeMemory(bot.id, input)
         .pipe(Effect.mapError(failure));
     }),
+  ),
+  matter_bot_attach_file: Access.actsAsCaller((input) =>
+    own.pipe(Effect.flatMap(({ bot }) => deliverReplyFile(bot, input))),
   ),
   matter_bot_artifact_create: Access.actsAsCaller((input) =>
     Effect.gen(function* () {

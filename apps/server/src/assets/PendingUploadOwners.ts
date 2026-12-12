@@ -8,7 +8,7 @@ import * as Layer from "effect/Layer";
 const OWNER_TTL_MS = 24 * 60 * 60 * 1000 + ATTACHMENT_UPLOAD_URL_TTL_MS;
 
 const make = Effect.sync(() => {
-  const owners = new Map<string, { readonly owner: string; readonly issuedAt: number }>();
+  const owners = new Map<string, { readonly owner: string | null; readonly issuedAt: number }>();
   return {
     record: Effect.fn("PendingUploadOwners.record")(function* (id: string, owner: string) {
       const now = yield* Clock.currentTimeMillis;
@@ -18,6 +18,16 @@ const make = Effect.sync(() => {
       owners.set(id, { owner, issuedAt: now });
     }),
     owns: (id: string, owner: string) => owners.get(id)?.owner === owner,
+    reserve: (id: string, owner: string) =>
+      Effect.sync(() => {
+        const entry = owners.get(id);
+        if (!entry || entry.owner !== owner) return undefined;
+        const reserved = { owner: null, issuedAt: entry.issuedAt };
+        owners.set(id, reserved);
+        return Effect.sync(() => {
+          if (owners.get(id) === reserved) owners.set(id, entry);
+        });
+      }),
     forget: (id: string) => Effect.sync(() => void owners.delete(id)),
   };
 });

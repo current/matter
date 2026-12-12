@@ -32,6 +32,7 @@ import {
 } from "@t3tools/contracts";
 
 import packageJson from "../../package.json" with { type: "json" };
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as PendingUploadOwners from "../assets/PendingUploadOwners.ts";
 import { parseBearerToken } from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
@@ -1786,7 +1787,9 @@ const isToolRegistrationEnabled = (
 };
 
 const isBotOnlyTool = (name: string) =>
-  name.startsWith("matter_bot_artifact_") || Object.hasOwn(GmailTools.toolkit.tools, name);
+  name === "matter_bot_attach_file" ||
+  name.startsWith("matter_bot_artifact_") ||
+  Object.hasOwn(GmailTools.toolkit.tools, name);
 
 const layerToolExposure = Layer.effect(
   McpToolExposure.McpToolExposure,
@@ -2152,7 +2155,13 @@ export const layer = layerMcpTransport(
         ).layer,
       ),
       Layer.provide(
-        Layer.mergeAll(AddonConfigService.layer, MatterBotStore.layer, MatterBotArtifacts.layer),
+        Layer.mergeAll(
+          AddonConfigService.layer,
+          MatterBotStore.layer,
+          MatterBotArtifacts.layer,
+          IdAllocator.layer,
+          PendingUploadOwners.layer,
+        ),
       ),
     ),
     imageToolRegistration(registerBotDesktop(), MatterBotsHandlers.desktopLayer).pipe(
