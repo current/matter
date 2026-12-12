@@ -423,3 +423,112 @@ it("never retries a send with an uncertain outcome or exposes connector errors",
   const denied = mock(codex(), profile, new MatterBotGmailError({ reason: "forbidden" }));
   await expect(callGmail(denied, send, link)).rejects.toMatchObject({ reason: "forbidden" });
 });
+
+function claudeAccount(id: string, owner: string) {
+  const calls: Array<[string, Record<string, unknown>]> = [];
+  const account = {
+    id,
+    draft: true,
+    send: true,
+    calls,
+    owner,
+    async call(name: string, args: Record<string, unknown>) {
+      calls.push([name, args]);
+      if (name === "search_threads") {
+        if (args.view === "THREAD_VIEW_IDS_ONLY") return ok({ threads: [{ id: "check" }] });
+        return ok({
+          threads: Array.from({ length: Math.min(14, Number(args.pageSize)) }, (_, i) => ({
+            id: "t" + i,
+            messages: [{ id: "mail", subject: "Review" }],
+          })),
+        });
+      }
+      if (name === "get_thread")
+        return ok({
+          id: args.threadId,
+          viewUrl:
+            "https://mail.google.com/mail/?authuser=" +
+            encodeURIComponent(account.owner) +
+            "#all/mail",
+          messages: [
+            {
+              id: "mail",
+              threadId: args.threadId,
+              date: hit.email_ts,
+              subject: "Review",
+              sender: to,
+              toRecipients: [owner],
+              labelIds: ["INBOX", "UNREAD"],
+              plaintextBody: "the question",
+            },
+          ],
+        });
+      if (name === "create_draft") return ok({ id: "draft", threadId: "ab12" });
+      if (name === "send_message") return ok({ id: "sent", threadId: "ab12", labelIds: ["SENT"] });
+      throw Error("unexpected Claude tool");
+    },
+  };
+  return account;
+}
+
+it("pins Claude mail to the selected account, rechecks the Gmail link and never redirects a write", async () => {
+  const school = claudeAccount("a", email);
+  const personal = claudeAccount("b", other);
+  const client = { claude: [personal, school] };
+  expect(await discoverGmail(client)).toEqual([
+    { email: other, linkId: "b", mode: "send" },
+    { email, linkId: "a", mode: "send" },
+  ]);
+  personal.calls.length = 0;
+  expect(await callGmail(client, read, "a")).toMatchObject({
+    messages: [{ from: to, to: [email], body: "the question" }],
+  });
+  expect(await callGmail(client, { ...reply, op: "draft" }, "a")).toEqual({ status: "draft" });
+  expect(school.calls.at(-1)).toEqual([
+    "create_draft",
+    {
+      to: [to],
+      subject: "Review",
+      body: send.text,
+      includeSignature: false,
+      replyToMessageId: "mail",
+    },
+  ]);
+  expect(await callGmail(client, reply, "a")).toEqual({ status: "sent" });
+  expect(school.calls.at(-1)).toEqual([
+    "send_message",
+    {
+      to: [to],
+      subject: "Review",
+      body: send.text,
+      includeSignature: false,
+      replyThreadId: "ab12",
+    },
+  ]);
+  school.owner = other;
+  await expect(callGmail(client, send, "a")).rejects.toMatchObject({ reason: "sign_in" });
+  await expect(callGmail(client, send, "gone")).rejects.toMatchObject({ reason: "sign_in" });
+  expect(school.calls.filter(([name]) => name === "send_message")).toHaveLength(1);
+  expect(personal.calls).toEqual([]);
+});
+
+it("pages Claude hits with no cursor and fetches only metadata for an inbox watch", async () => {
+  const inbox = claudeAccount("a", email);
+  const client = { claude: [inbox] };
+  const watch = { ...search, query: "in:inbox -from:me after:1 before:9999999999" };
+  expect(await callGmail(client, watch, "a")).toMatchObject({ nextOffset: 10 });
+  const next = await callGmail(client, { ...watch, offset: 10 }, "a");
+  expect(next).toMatchObject({
+    nextOffset: null,
+    results: [10, 11, 12, 13].map((i) => ({
+      threadId: "thread-f:t" + i,
+      isUnread: true,
+      subject: "Review",
+    })),
+  });
+  expect(
+    inbox.calls
+      .filter(([name]) => name === "get_thread")
+      .every(([, args]) => args.messageFormat === "METADATA_ONLY"),
+  ).toBe(true);
+});

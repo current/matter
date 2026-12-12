@@ -5,6 +5,8 @@ import * as Schema from "effect/Schema";
 import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 import { MatterBotGmailError, type GmailMessage, type GmailRequest } from "./gmailTypes.ts";
 
+import type { ClaudeInbox } from "./claudeMail.ts";
+export type GmailClient = GmailMcpClient | { readonly claude: ReadonlyArray<ClaudeInbox> };
 export interface GmailMcpClient {
   readonly tools: ReadonlyArray<{
     readonly name: string;
@@ -212,7 +214,22 @@ function composeField(tool: Tool) {
   return body;
 }
 
-export async function discoverGmail(client: GmailMcpClient): Promise<ReadonlyArray<Account>> {
+export async function discoverGmail(client: GmailClient): Promise<ReadonlyArray<Account>> {
+  if ("claude" in client) {
+    const accounts: Account[] = [];
+    for (const inbox of client.claude) {
+      // Claude can advertise signed-out accounts as connected. Keep usable siblings.
+      const email = await claudeAddress(inbox).catch(() => undefined);
+      if (email)
+        accounts.push({
+          email,
+          linkId: inbox.id,
+          mode: inbox.send ? "send" : inbox.draft ? "draft" : "read",
+        });
+    }
+    if (client.claude.length && !accounts.length) fail("sign_in");
+    return accounts;
+  }
   const tools = connector(client);
   if (!tools) return [];
   const { profile, search, read, draft, send } = tools;
@@ -457,10 +474,18 @@ function matchesSend(receipt: Fields, request: GmailMessage) {
 }
 
 export async function callGmail(
-  client: GmailMcpClient,
+  client: GmailClient,
   request: GmailRequest,
   linkId: string | undefined,
 ): Promise<unknown> {
+  if ("claude" in client) {
+    const matches = client.claude.filter((c) => c.id === linkId);
+    const inbox = matches[0];
+    if (!inbox || matches.length !== 1 || (await claudeAddress(inbox)) !== request.email)
+      fail("sign_in");
+    if (request.op === "search") return searchClaude(inbox, request);
+    return callGmail(claudeTools(inbox, request.email), request, undefined);
+  }
   const tools = connector(client);
   if (!tools) fail("sign_in");
   const { email, op } = request;
@@ -530,4 +555,171 @@ export async function callGmail(
     // A malformed receipt can still follow a successful send.
   }
   fail("delivery_unknown");
+}
+
+// Claude's Gmail tools don't offer get_profile. Use the owner in Gmail's
+// canonical thread link, never a message header, connector order or display name.
+async function claudeThread(
+  inbox: ClaudeInbox,
+  id: string,
+  format: "METADATA_ONLY" | "PLAIN_TEXT",
+) {
+  const data = result(await inbox.call("get_thread", { threadId: id, messageFormat: format }));
+  const url = string(data.viewUrl);
+  if (data.id !== id || data.omittedContent || !URL.canParse(url)) fail("sign_in");
+  const link = new URL(url);
+  const owner = link.searchParams.getAll("authuser");
+  if (
+    link.origin !== "https://mail.google.com" ||
+    link.pathname !== "/mail/" ||
+    link.username ||
+    link.password ||
+    owner.length !== 1
+  )
+    fail("sign_in");
+  return { email: address(owner[0]), messages: records(data.messages) };
+}
+
+async function claudeAddress(inbox: ClaudeInbox) {
+  const data = result(
+    await inbox.call("search_threads", { pageSize: 1, view: "THREAD_VIEW_IDS_ONLY" }),
+  );
+  const id = rawThreadId(records(data.threads)[0]?.id);
+  return (await claudeThread(inbox, id, "METADATA_ONLY")).email;
+}
+
+async function checkedThread(inbox: ClaudeInbox, email: string, id: string, full = false) {
+  const data = await claudeThread(inbox, id, full ? "PLAIN_TEXT" : "METADATA_ONLY");
+  if (data.email !== email || !data.messages.length || data.messages.some((m) => m.threadId !== id))
+    fail("sign_in");
+  return data.messages;
+}
+
+// Claude can omit the page token even for a full page. Use one extra hit
+// to prove there is another page. Overlap time boundaries and deduplicate IDs.
+async function searchClaude(inbox: ClaudeInbox, request: Extract<GmailRequest, { op: "search" }>) {
+  const { email, query, offset } = request;
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset >= PAGE_SIZE * MAX_PAGES)
+    fail("invalid_request");
+  const hits = new Map<string, Fields>();
+  const end = offset + 10;
+  let params: Fields = { query };
+  for (let page = 0; ; page++) {
+    if (page >= MAX_PAGES + 1) fail();
+    const pageSize = Math.min(PAGE_SIZE, end + 1);
+    const data = result(
+      await inbox.call("search_threads", { ...params, pageSize, view: "THREAD_VIEW_MINIMAL" }),
+    );
+    if (data.omittedContent) fail();
+    if (
+      !Object.keys(data).length ||
+      (data.threads == null && String(data.resultCountEstimate) === "0" && !data.nextPageToken)
+    )
+      break;
+    const rows = records(data.threads);
+    const previous = hits.size;
+    for (const row of rows) hits.set(rawThreadId(row.id), row);
+    if (hits.size > end) break;
+    if (data.nextPageToken) {
+      if (hits.size === previous || typeof data.nextPageToken !== "string") fail();
+      params.pageToken = data.nextPageToken;
+    } else {
+      if (rows.length < pageSize) break;
+      if (hits.size === previous) fail();
+      const last = await checkedThread(inbox, email, rawThreadId(rows.at(-1)?.id));
+      const seconds = Math.floor(Date.parse(timestamp(last.at(-1)!)) / 1000) + 1;
+      params = { query: query + " before:" + seconds };
+    }
+  }
+  // Search hits in Claude omit dates and labels. Only hydrate the visible
+  // page and never fetch bodies for the background inbox watch.
+  const watch = /^in:inbox -from:me after:\d+ before:\d+$/.test(query);
+  const rows = [...hits].slice(offset, end);
+  const results: ReturnType<typeof summary>[] = [];
+  for (let i = 0; i < rows.length; i += 4) {
+    const batch = await Promise.all(
+      rows.slice(i, i + 4).map(async ([id, hit]) => {
+        const messages = await checkedThread(inbox, email, id);
+        const latest = watch
+          ? messages.findLast(
+              (m) =>
+                Array.isArray(m.labelIds) &&
+                m.labelIds.includes("INBOX") &&
+                !m.labelIds.includes("SENT") &&
+                !m.labelIds.includes("DRAFT"),
+            )
+          : messages.at(-1);
+        if (!latest) fail();
+        const subject = records(hit.messages).find((m) => m.id === latest.id)?.subject;
+        return summary({ ...latest, subject });
+      }),
+    );
+    results.push(...batch);
+  }
+  return { email, results, nextOffset: hits.size > end ? end : null };
+}
+
+function claudeTools(inbox: ClaudeInbox, email: string): GmailMcpClient {
+  const text = { type: "string" };
+  const write = { to: { type: "array" }, body: text, subject: text };
+  const tool = (name: string, properties: Fields) => ({
+    name,
+    inputSchema: { type: "object", properties },
+  });
+  const wrap = (structuredContent: Fields) => ({ structuredContent });
+  return {
+    tools: [
+      tool("get_profile", {}),
+      tool("get_thread", { threadId: text }),
+
+      ...(inbox.draft ? [tool("create_draft", { ...write, reply_message_id: text })] : []),
+      ...(inbox.send ? [tool("send_message", { ...write, threadId: text })] : []),
+    ],
+    async call(name, args) {
+      if (name === "get_profile") return wrap({ email });
+      if (name === "get_thread") {
+        const id = rawThreadId(args.threadId);
+        return wrap({
+          id,
+          messages: (await checkedThread(inbox, email, id, true)).map((m) => ({
+            ...m,
+            from: m.sender,
+            to: m.toRecipients,
+            body: m.plaintextBody || htmlText(string(m.htmlBody)),
+          })),
+        });
+      }
+      const fields = {
+        to: args.to,
+        body: args.body,
+        subject: args.subject,
+        includeSignature: false,
+      };
+      if (name === "create_draft" && inbox.draft)
+        return inbox.call("create_draft", {
+          ...fields,
+          ...(args.reply_message_id ? { replyToMessageId: args.reply_message_id } : {}),
+        });
+      if (name !== "send_message" || !inbox.send) fail("forbidden");
+      const receipt = result(
+        await inbox.call("send_message", {
+          ...fields,
+          ...(args.threadId ? { replyThreadId: args.threadId } : {}),
+        }),
+      );
+      if (
+        populated(receipt.ccRecipients) ||
+        populated(receipt.bccRecipients) ||
+        !Array.isArray(receipt.labelIds) ||
+        !receipt.labelIds.includes("SENT")
+      )
+        fail("delivery_unknown");
+      return wrap({
+        ...receipt,
+        from: receipt.sender,
+        to: receipt.toRecipients,
+        body: receipt.plaintextBody,
+      });
+    },
+  };
 }
