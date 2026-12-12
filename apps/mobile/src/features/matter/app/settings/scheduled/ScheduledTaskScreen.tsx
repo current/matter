@@ -1065,7 +1065,11 @@ function TaskForm(props: {
             }
           >
             {draft.task || routine || props.availableTargets.length < 2 || !editable ? (
-              <MRow title={gt`Runs On`} value={props.environmentLabel} />
+              <MRow
+                title={gt`Runs On`}
+                subtitle={routine ? props.environmentLabel : undefined}
+                value={routine ? undefined : props.environmentLabel}
+              />
             ) : (
               <MMenuRow
                 title={gt`Runs On`}
