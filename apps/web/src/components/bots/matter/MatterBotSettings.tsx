@@ -60,6 +60,11 @@ const GRANTS: ReadonlyArray<{
     description: msg`Open and drive preview tabs.`,
   },
   {
+    key: "desktopApps",
+    title: msg({ context: "bot permission" })`Use desktop apps`,
+    description: msg`Open offline apps and work in this bot’s Documents folder. Requires browser access.`,
+  },
+  {
     key: "createBots",
     title: msg({ context: "bot permission" })`Hatch teammates`,
     description: msg`Propose new bots. You approve each one before it exists.`,
@@ -122,6 +127,12 @@ export function MatterBotSettings({
   const telegramOn = hostAddonOn("matter-telegram");
   const discordOn = hostAddonOn("matter-discord");
   const host = useEnvironment(environmentId);
+  const computer = useMatterBotsQuery(
+    host?.serverConfig?.environment.platform.os === "linux"
+      ? `computer:${environmentId}:${addonsReload}`
+      : null,
+    (signal) => matterBotsApi.hostStatus(config, signal),
+  );
   const project = useProjects().find(
     (entry) => entry.environmentId === environmentId && entry.id === bot.projectId,
   );
@@ -287,6 +298,9 @@ export function MatterBotSettings({
             ) : null}
             {GRANTS.filter(
               (grant) =>
+                (grant.key !== "desktopApps" ||
+                  bot.grants.desktopApps ||
+                  computer.data?.desktopApps) &&
                 (grant.key !== "email" || emailOn) &&
                 (grant.addon !== "matter-phone" || phoneOn) &&
                 (grant.key !== "slack" || slackOn) &&
@@ -300,7 +314,12 @@ export function MatterBotSettings({
                 control={
                   <Switch
                     checked={bot.grants[grant.key] === true}
-                    disabled={saving}
+                    disabled={
+                      saving ||
+                      (grant.key === "desktopApps" &&
+                        !bot.grants.browser &&
+                        !bot.grants.desktopApps)
+                    }
                     aria-label={m(grant.title)}
                     onCheckedChange={(checked) =>
                       void patch({ grants: { ...bot.grants, [grant.key]: checked } })

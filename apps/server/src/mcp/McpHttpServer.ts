@@ -103,7 +103,8 @@ import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
 import * as MatterBotArtifacts from "../matter/bots/artifacts/MatterBotArtifacts.ts";
 import * as MatterBotGrants from "./toolkits/matterBots/grants.ts";
 import * as MatterBotsHandlers from "./toolkits/matterBots/handlers.ts";
-import { MatterBotsToolkit } from "./toolkits/matterBots/tools.ts";
+import { BotComputer } from "../matter/bots/computer/BotComputer.ts";
+import { DesktopTool, DesktopToolkit, MatterBotsToolkit } from "./toolkits/matterBots/tools.ts";
 import * as GmailHandlers from "./toolkits/matterBotGmail/handlers.ts";
 import * as GmailTools from "./toolkits/matterBotGmail/tools.ts";
 import * as MatterBotEmailHandlers from "./toolkits/matterBotEmail/handlers.ts";
@@ -1074,6 +1075,31 @@ const registerImageTool = Effect.fn("McpHttpServer.registerImageTool")(function*
   });
 });
 
+const registerBotDesktop = Effect.fn("McpHttpServer.registerBotDesktop")(function* () {
+  const bots = yield* MatterBotService;
+  const computer = yield* BotComputer;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const built = yield* decodeAsAdvertised(DesktopToolkit);
+  yield* registerImageTool(
+    DesktopTool,
+    (payload) =>
+      built
+        .handle(DesktopTool.name, payload)
+        .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
+    (effect) =>
+      effect.pipe(
+        Effect.provideService(BotComputer, computer),
+        Effect.provideService(MatterBotService, bots),
+        Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
+      ),
+    "desktop",
+    (error) =>
+      isOrchestratorMcpFailure(error)
+        ? error.message
+        : (parameterValidationMessage(error) ?? "Bot desktop unavailable."),
+  );
+});
+
 const registerDeviceScreenshot = Effect.fn("McpHttpServer.registerDeviceScreenshot")(function* () {
   const devices = yield* DeviceService.DeviceService;
   const threads = yield* ThreadManagementService.ThreadManagementService;
@@ -1770,9 +1796,13 @@ const layerToolExposure = Layer.effect(
     return McpToolExposure.make(
       Effect.gen(function* () {
         // Deferred search reads registrations directly, bypassing tools/list visibility.
-        const inBotChat = Option.isSome(bots) && (yield* GmailHandlers.visible(bots.value));
+        const bot = Option.isSome(bots) ? yield* MatterBotsHandlers.activeBot(bots.value) : null;
+        const desktop =
+          Option.isSome(bots) && (yield* MatterBotsHandlers.canUseDesktop(bots.value, bot));
         return server.tools
-          .filter(({ tool }) => inBotChat || !isBotOnlyTool(tool.name))
+          .filter(({ tool }) =>
+            tool.name === DesktopTool.name ? desktop : bot !== null || !isBotOnlyTool(tool.name),
+          )
           .map(({ tool, annotations }) => ({
             name: tool.name,
             description: tool.description ?? "",
@@ -2123,6 +2153,21 @@ export const layer = layerMcpTransport(
       ),
       Layer.provide(
         Layer.mergeAll(AddonConfigService.layer, MatterBotStore.layer, MatterBotArtifacts.layer),
+      ),
+    ),
+    imageToolRegistration(registerBotDesktop(), MatterBotsHandlers.desktopLayer).pipe(
+      Layer.provide(
+        McpServer.visibility(
+          Effect.gen(function* () {
+            const bots = yield* MatterBotService;
+            return ({ method }) =>
+              method === "tools/list"
+                ? MatterBotsHandlers.activeBot(bots).pipe(
+                    Effect.flatMap((bot) => MatterBotsHandlers.canUseDesktop(bots, bot)),
+                  )
+                : Effect.succeed(true);
+          }),
+        ).layer,
       ),
     ),
     toolkitRegistration(GmailTools.toolkit, GmailHandlers.layer).pipe(

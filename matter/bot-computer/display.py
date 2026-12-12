@@ -67,7 +67,15 @@ def main():
     with tempfile.TemporaryDirectory(prefix="matter-display-") as folder, contextlib.ExitStack() as stack:
         root = Path(folder)
         server, env = display(root, stack)
-        children = [server, stack.enter_context(child(["/usr/bin/openbox", "--sm-disable"], env=env))]
+        workspace = len(sys.argv) == 3 and sys.argv[1] == "--apps"
+        if workspace:
+            import apps
+            desktop = apps.command(Path(sys.argv[2]), root, env)
+        elif len(sys.argv) == 1:
+            desktop = ["/usr/bin/openbox", "--sm-disable"]
+        else:
+            raise RuntimeError("Unknown display type.")
+        children = [server, stack.enter_context(child(desktop, env=env, stdin=subprocess.DEVNULL))]
         targets = []
         urls = {}
         with socket.socket() as listener:
@@ -97,9 +105,15 @@ def main():
                 if any(p.poll() is not None for p in children) or time.monotonic() > end:
                     raise RuntimeError("The desktop server did not start.")
                 if all((root / mode).is_socket() for mode in urls):
-                    break
+                    if not workspace or subprocess.run(
+                        ["/usr/bin/xdotool", "search", "--onlyvisible", "--class", "Thunar"],
+                        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        timeout=1,
+                    ).returncode == 0:
+                        break
                 time.sleep(0.03)
-            print(json.dumps(dict(display=env["DISPLAY"], authority=env["XAUTHORITY"], **urls)), flush=True)
+            print(json.dumps(dict(display=env["DISPLAY"], authority=env["XAUTHORITY"],
+                                  workspace=workspace, **urls)), flush=True)
             while not select.select([sys.stdin], [], [], 1)[0]:
                 if any(p.poll() is not None for p in children):
                     raise RuntimeError("A desktop helper exited.")

@@ -54,16 +54,13 @@ async function focusSignIn(context: BrowserContext, hostname: string, surface?: 
   }
 }
 
-export async function launchBotDesktop(
-  directory: string,
-  proxy?: LaunchOptions["proxy"],
-  signInHost?: string | null,
-) {
+export function startDisplay(documents?: string) {
   const display = NodeChildProcess.spawn(
     "/usr/bin/python3",
-    [NodePath.join(install, "display.py")],
+    ["-B", NodePath.join(install, "display.py"), ...(documents ? ["--apps", documents] : [])],
     {
       stdio: ["pipe", "pipe", "ignore"],
+      env: { PATH: "/usr/bin:/bin", LANG: "C.UTF-8" },
     },
   );
   let ended = false;
@@ -73,28 +70,19 @@ export async function launchBotDesktop(
       ended = true;
     });
   const lines = NodeReadline.createInterface({ input: display.stdout });
-  let context: BrowserContext | undefined;
-  let closing: Promise<void> | undefined;
-  const stopDisplay = () => {
+  const stop = () => {
     if (!display.stdin.writableEnded) display.stdin.end();
   };
-  const shutdown = async () => {
+  const close = async () => {
     lines.close();
-    try {
-      // Let Chromium flush the persistent profile before EOF tears down X and VNC.
-      if (context && !context.isClosed())
-        await within(context.close(), 10_000, "The bot browser did not close.");
-    } finally {
-      stopDisplay();
-      // The supervisor gives each of its five child processes three seconds to exit.
-      await within(exited, 20_000, "The Linux desktop helper did not exit.").catch((error) => {
-        display.kill("SIGKILL");
-        throw error;
-      });
-    }
+    stop();
+    // The supervisor gives each of its five child processes three seconds to exit.
+    await within(exited, 20_000, "The Linux desktop helper did not exit.").catch((error) => {
+      display.kill("SIGKILL");
+      throw error;
+    });
   };
-  const close = () => (closing ??= shutdown());
-  try {
+  const ready = async () => {
     const line = await within(
       Promise.race([
         NodeEvents.EventEmitter.once(lines, "line").then(([value]) => String(value)),
@@ -106,8 +94,45 @@ export async function launchBotDesktop(
       "The Linux desktop helper did not start.",
     );
     lines.close();
-    const endpoints: { display: string; authority: string; watch: string; control: string } =
-      JSON.parse(line);
+    const endpoints: {
+      display: string;
+      authority: string;
+      watch: string;
+      control: string;
+      workspace?: boolean;
+    } = JSON.parse(line);
+    if (
+      (endpoints.workspace === true) !== Boolean(documents) ||
+      !/^:[0-9]+$/.test(endpoints.display) ||
+      !NodePath.isAbsolute(endpoints.authority)
+    ) {
+      throw new Error("The Linux desktop helper did not open the requested workspace.");
+    }
+    return endpoints;
+  };
+  return { ready, stop, close, exited, ended: () => ended };
+}
+
+export async function launchBotDesktop(
+  directory: string,
+  proxy?: LaunchOptions["proxy"],
+  signInHost?: string | null,
+) {
+  const display = startDisplay();
+  let context: BrowserContext | undefined;
+  let closing: Promise<void> | undefined;
+  const shutdown = async () => {
+    try {
+      // Let Chromium flush the persistent profile before EOF tears down X and VNC.
+      if (context && !context.isClosed())
+        await within(context.close(), 10_000, "The bot browser did not close.");
+    } finally {
+      await display.close();
+    }
+  };
+  const close = () => (closing ??= shutdown());
+  try {
+    const endpoints = await display.ready();
     const { chromium } = require("playwright-core") as typeof import("playwright-core");
     await NodeFSP.mkdir(directory, { mode: 0o700, recursive: true });
     context = await chromium.launchPersistentContext(directory, {
@@ -129,10 +154,11 @@ export async function launchBotDesktop(
       ],
       ...(proxy ? { proxy } : {}),
     });
-    context.once("close", stopDisplay);
-    void exited.then(() => close().catch(() => undefined));
+    context.once("close", display.stop);
+    void display.exited.then(() => close().catch(() => undefined));
     if (signInHost) await focusSignIn(context, signInHost);
-    if (ended || context.isClosed()) throw new Error("The bot desktop stopped during startup.");
+    if (display.ended() || context.isClosed())
+      throw new Error("The bot desktop stopped during startup.");
     return { context, watch: endpoints.watch, control: endpoints.control, close };
   } catch (error) {
     await close().catch(() => undefined);

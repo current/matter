@@ -113,6 +113,10 @@ const make = Effect.gen(function* () {
       on ? Effect.void : Effect.fail(new MatterBotError({ reason: "disabled" })),
     ),
   );
+  const desktopAppsAvailable = yield* Effect.cachedWithTTL(
+    Effect.suspend(() => store.hostStatus()).pipe(Effect.map((info) => info.desktopApps === true)),
+    "30 seconds",
+  );
   const get = Effect.fn("MatterBotService.get")(function* (id: string) {
     yield* requireEnabled;
     return yield* store.get(id);
@@ -628,6 +632,7 @@ const make = Effect.gen(function* () {
     awaitComputer,
     computerHold,
     computerState,
+    desktopAppsAvailable,
     computerChanged,
     enabled,
     requireEnabled,

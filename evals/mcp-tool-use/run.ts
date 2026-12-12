@@ -74,7 +74,10 @@ import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.t
 import { MatterTasksToolkit } from "../../apps/server/src/mcp/toolkits/matterTasks/tools.ts";
 import { toolkit as MatterBotIMessageToolkit } from "../../apps/server/src/mcp/toolkits/matterBotIMessage/tools.ts";
 import { toolkit as MatterBotGmailToolkit } from "../../apps/server/src/mcp/toolkits/matterBotGmail/tools.ts";
-import { MatterBotsToolkit } from "../../apps/server/src/mcp/toolkits/matterBots/tools.ts";
+import {
+  DesktopTool,
+  MatterBotsToolkit,
+} from "../../apps/server/src/mcp/toolkits/matterBots/tools.ts";
 import { GrokBotToolkit } from "../../apps/server/src/mcp/toolkits/grokBot/tools.ts";
 import { matterDesignPrimer } from "../../apps/server/src/mcp/toolkits/matterDesign/guide.ts";
 import {
@@ -549,6 +552,7 @@ const designSourceTools: ReadonlyArray<Tool.Any> = [
 ];
 // Grok Bot's tools, listed only while its add-on is on (`setup.grokBot`).
 const matterBotsSourceTools: ReadonlyArray<Tool.Any> = [
+  DesktopTool,
   ...Object.values(MatterBotsToolkit.tools),
   ...Object.values(MatterBotIMessageToolkit.tools),
   ...Object.values(MatterBotGmailToolkit.tools),

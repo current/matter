@@ -12,7 +12,9 @@ import { useMatterBotHostIds } from "./matterBotHosts";
 import { useEnvironments } from "../../../state/environments";
 import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyDescription } from "../../ui/empty";
 import { setMatterNewBotOpen } from "./matterNewBotStore";
+import { MatterComputerDocuments } from "./MatterComputerDocuments";
 import { MatterBotAddComputer } from "./MatterBotAddComputer";
+import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { Button } from "../../ui/button";
 import { Select, SelectTrigger, SelectValue, SelectPopup, SelectItem } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
@@ -27,7 +29,7 @@ type ComputerProps = {
   config: MatterApiConfig;
   bot: MatterBot;
   controls?: ReactNode;
-  onSettings?: () => void;
+  onSettings?: (() => void) | undefined;
 };
 export function MatterBotComputer({ config, bot, controls, onSettings }: ComputerProps) {
   const gt = useGT();
@@ -124,6 +126,8 @@ export function MatterBotComputer({ config, bot, controls, onSettings }: Compute
       config={config}
       bot={bot}
       controls={controls}
+      supportsApps={!!status.data?.desktopApps}
+      onSettings={onSettings}
     />
   );
 }
@@ -131,11 +135,18 @@ export function MatterBotComputer({ config, bot, controls, onSettings }: Compute
 type Action =
   | { take: boolean }
   | { egress: string | null }
-  | { awake: boolean }
+  | { awake: boolean; closeApps?: boolean }
   | { recoverControl: string };
 const BACKOFF = [1000, 3000, 9000];
 
-function ComputerSession({ config, bot, controls }: ComputerProps) {
+function ComputerSession({
+  config,
+  bot,
+  controls,
+  supportsApps,
+  onSettings,
+}: ComputerProps & { supportsApps: boolean }) {
+  const [apps, setApps] = useState(false);
   const gt = useGT();
   const [revision, refresh] = useState(0);
   const [pending, setPending] = useState(false);
@@ -145,39 +156,44 @@ function ComputerSession({ config, bot, controls }: ComputerProps) {
   const attempts = useRef(0);
   const frame = useRef<HTMLIFrameElement>(null);
   const path = "/api/mattr/native-bots/" + encodeURIComponent(bot.id) + "/computer";
-  const connection = useMatterBotsQuery(config.baseUrl + path + revision, async (signal) => {
-    const state = await matterApiRequest<MatterBotComputerState>(config, path, { signal });
-    if (state.awake === false) return { state, url: null };
-    const { ticket } = await matterApiRequest<{ ticket: string }>(
-      config,
-      "/api/auth/websocket-ticket/media",
-      { method: "POST", signal },
-    );
-    return {
-      state,
-      url: matterBotComputerViewerUrl(
-        config.baseUrl,
-        bot.id,
-        ticket,
-        state.controller === "you",
-        gt`Keyboard`,
-        gt`Return`,
-        undefined,
-        {
-          back: gt`Back`,
-          forward: gt`Forward`,
-          reload: gt`Reload`,
-          site: gt`Web address`,
-          tabs: gt`Tabs`,
-          new: gt`New tab`,
-          close: gt`Close tab`,
-          problem: gt`Could not complete the action.`,
-        },
-      ),
-    };
-  });
+  const connection = useMatterBotsQuery(
+    JSON.stringify([config.baseUrl, path, revision, apps]),
+    async (signal) => {
+      const state = await matterApiRequest<MatterBotComputerState>(config, path, { signal });
+      if (state.awake === false) return { state, url: null };
+      const { ticket } = await matterApiRequest<{ ticket: string }>(
+        config,
+        "/api/auth/websocket-ticket/media",
+        { method: "POST", signal },
+      );
+      return {
+        state,
+        url: matterBotComputerViewerUrl(
+          config.baseUrl,
+          bot.id,
+          ticket,
+          state.controller === "you",
+          gt`Keyboard`,
+          gt`Return`,
+          undefined,
+          {
+            back: gt`Back`,
+            forward: gt`Forward`,
+            reload: gt`Reload`,
+            site: gt`Web address`,
+            tabs: gt`Tabs`,
+            new: gt`New tab`,
+            close: gt`Close tab`,
+            problem: gt`Could not complete the action.`,
+          },
+          apps && state.desktopApps === true,
+        ),
+      };
+    },
+  );
   const state = connection.data?.state;
   const asleep = state?.awake === false;
+  const usingApps = apps && state?.desktopApps === true;
   const url = connection.loading || connection.error ? null : connection.data?.url;
   const lost = !connection.loading && Boolean(connection.error || (url && lostUrl === url));
   const starting = Boolean(url && state?.mode && readyUrl !== url && !lost);
@@ -251,10 +267,12 @@ function ComputerSession({ config, bot, controls }: ComputerProps) {
     if (
       latest.controller !== state.controller ||
       latest.egress !== state.egress ||
+      latest.desktopApps !== state.desktopApps ||
       latest.awake !== state.awake
     )
       reconnect();
     else if (
+      latest.appsOpen !== state.appsOpen ||
       latest.site !== state.site ||
       latest.recoverControl !== state.recoverControl ||
       latest.viewers !== state.viewers
@@ -283,6 +301,17 @@ function ComputerSession({ config, bot, controls }: ComputerProps) {
     };
   }, [revision, pending, asleep]);
   const change = async (body: Action) => {
+    const closeApps = "awake" in body && !body.awake && (state?.appsOpen || usingApps);
+    if (closeApps) {
+      const question = gt`Sleep this computer? All apps will close. Only files saved in Documents will be kept.`;
+      if (!(
+        (await requestConfirmDialog(question, {
+          confirmLabel: gt`Sleep computer`,
+          variant: "destructive",
+        })) ?? window.confirm(question)
+      ))
+        return;
+    }
     if ("recoverControl" in body) {
       const question = gt`Take control on this device? The other device disconnected. Your bot will stay paused until you give control back.`;
       if (!(
@@ -294,7 +323,10 @@ function ComputerSession({ config, bot, controls }: ComputerProps) {
     setPending(true);
     setError(null);
     try {
-      await matterApiRequest(config, path, { method: "POST", body });
+      await matterApiRequest(config, path, {
+        method: "POST",
+        body: closeApps ? { awake: false, closeApps: true } : body,
+      });
       reconnect();
     } catch (cause) {
       setError(
@@ -371,6 +403,43 @@ function ComputerSession({ config, bot, controls }: ComputerProps) {
         )}
         {controls}
       </div>
+      {state && (state.desktopApps || supportsApps) && (
+        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-1.5">
+          {state.desktopApps ? (
+            <>
+              <MatterSegmented<"browser" | "apps">
+                label={gt`Computer view`}
+                value={usingApps ? "apps" : "browser"}
+                onChange={(value) => {
+                  if (pending || usingApps === (value === "apps")) return;
+                  setApps(value === "apps");
+                  reconnect();
+                }}
+                options={[
+                  { value: "browser", label: gt`Browser` },
+                  { value: "apps", label: gt`Desktop apps` },
+                ]}
+              />
+              <MatterComputerDocuments
+                config={config}
+                path={path}
+                allowUpload={seat !== "another-device"}
+              />
+              {usingApps ? (
+                <span className="text-xs text-muted-foreground">{gt`Offline · Save to Documents before apps close after an hour of inactivity.`}</span>
+              ) : state.appsOpen ? (
+                <span className="text-xs text-muted-foreground">{gt`Apps running`}</span>
+              ) : null}
+            </>
+          ) : onSettings ? (
+            <Button
+              variant="ghost-muted"
+              size="sm"
+              onClick={onSettings}
+            >{gt`Enable desktop apps in Bot Settings`}</Button>
+          ) : null}
+        </div>
+      )}
       {state?.site && (
         <p
           role="status"
@@ -450,9 +519,12 @@ function ComputerSession({ config, bot, controls }: ComputerProps) {
               (state.egress ? gt`Unavailable machine` : gt`Bot host`)}
           </summary>
           <div className="pt-2">
+            {state.appsOpen && (
+              <p className="mb-2">{gt`Put the computer to sleep before changing the browser route.`}</p>
+            )}
             <Select
               value={state.egress ?? ""}
-              disabled={pending || state.controller === "another-device"}
+              disabled={pending || state.controller === "another-device" || state.appsOpen}
               onValueChange={(value) => void change({ egress: value || null })}
             >
               <SelectTrigger size="sm" aria-label={gt`Route traffic through`}>

@@ -1,0 +1,250 @@
+import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+import {
+  MATTER_DESKTOP_FILE_BYTES,
+  MatterDesktopFilename,
+  MatterDesktopDocuments,
+  MatterDesktopTransfer,
+} from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { useGT, useMessages } from "gt-react";
+import { DownloadIcon, FolderIcon, RefreshCwIcon, UploadIcon } from "lucide-react";
+import { useRef, useState } from "react";
+import { MatterApiError, matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
+import { useRenderedAppearance } from "../../../hooks/useTheme";
+import { useFormattingLocale } from "../../../i18n/I18nProvider";
+import { PierreEntryIcon } from "../../chat/PierreEntryIcon";
+import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
+import { Button } from "../../ui/button";
+import {
+  Dialog,
+  DialogPopup,
+  DialogTitle,
+  DialogDescription,
+  DialogHeader,
+  DialogPanel,
+  DialogFooter,
+} from "../../ui/dialog";
+import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyDescription } from "../../ui/empty";
+import { Spinner } from "../../ui/spinner";
+import { useMatterBotsQuery } from "./matterBotsApi";
+
+const decodeFiles = Schema.decodeUnknownSync(MatterDesktopDocuments);
+const decodeFile = Schema.decodeUnknownSync(MatterDesktopTransfer);
+const valid = Schema.is(MatterDesktopFilename);
+const apiFailure = Schema.is(MatterApiError);
+
+function fileContent(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onabort = () => reject(new Error("Aborted"));
+    reader.onload = () => {
+      const value = reader.result;
+      if (typeof value !== "string" || !value.includes(";base64,"))
+        return reject(new Error("Invalid file"));
+      resolve(value.slice(value.indexOf(",") + 1));
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+type Props = { config: MatterApiConfig; path: string; allowUpload: boolean };
+export function MatterComputerDocuments({ config, path, allowUpload }: Props) {
+  const gt = useGT();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="ghost-muted"
+        className="ms-auto"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <FolderIcon />
+        {gt`Documents`}
+      </Button>
+      {open && (
+        <Files
+          config={config}
+          path={path + "/documents"}
+          allowUpload={allowUpload}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => void }) {
+  const gt = useGT();
+  const locale = useFormattingLocale();
+  const messages = useMessages();
+  const theme = useRenderedAppearance();
+  const [revision, reload] = useState(0);
+  const [error, showError] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
+  const locked = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useMatterBotsQuery(JSON.stringify([config.baseUrl, path, revision]), (signal) =>
+    matterApiRequest(config, path, { signal }).then(decodeFiles),
+  );
+  const refresh = () => {
+    reload((n) => n + 1);
+    showError("");
+  };
+  const transfer = async (item: File | string) => {
+    if (locked.current) return;
+    const uploading = typeof item !== "string";
+    const name = uploading ? item.name : item;
+    if (!valid(name) || new TextEncoder().encode(name).length > 240) {
+      showError(
+        gt`Choose a document, spreadsheet, presentation, text file or image with a short filename.`,
+      );
+      return;
+    }
+    if (uploading && (!allowUpload || item.size > MATTER_DESKTOP_FILE_BYTES)) {
+      showError(gt`Choose a file up to 8 MB.`);
+      return;
+    }
+    locked.current = true;
+    setPending(uploading ? "" : name);
+    showError("");
+    try {
+      if (uploading) {
+        const data = await fileContent(item);
+        await matterApiRequest(config, path + "/upload", { method: "POST", body: { name, data } });
+        refresh();
+      } else {
+        const file = decodeFile(
+          await matterApiRequest(config, path + "/download", { method: "POST", body: { name } }),
+        );
+        if (file.name !== name) throw new Error("File changed");
+        const binary = atob(file.data);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        downloadBlob(new Blob([bytes], { type: "application/octet-stream" }), name);
+      }
+    } catch (cause) {
+      const status = apiFailure(cause) ? cause.status : 0;
+      showError(
+        status === 409 && uploading
+          ? gt`Check who has control and choose a name that isn’t in Documents.`
+          : status === 413
+            ? gt`The file or folder is too large. Free up space or choose a smaller file.`
+            : gt`Couldn’t transfer the file. Refresh Documents and check the connection.`,
+      );
+    } finally {
+      locked.current = false;
+      setPending(null);
+    }
+  };
+  return (
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next && !locked.current) onClose();
+      }}
+    >
+      <DialogPopup className="max-w-lg" showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>{gt`Documents`}</DialogTitle>
+          <DialogDescription>{gt`These files stay on this bot’s computer when it sleeps. Transfer documents or images up to 8 MB each.`}</DialogDescription>
+        </DialogHeader>
+        <DialogPanel>
+          {list.loading && !list.data ? (
+            <div className="flex justify-center py-10" role="status" aria-label={gt`Loading…`}>
+              <Spinner />
+            </div>
+          ) : list.error ? (
+            <p
+              role="alert"
+              className="text-sm text-destructive"
+            >{gt`Couldn’t load Documents. Check the connection and refresh.`}</p>
+          ) : list.data?.files.length ? (
+            <ul className="divide-y divide-(--mk-line)" aria-label={gt`Documents`}>
+              {list.data.files.map((file) => (
+                <li key={file.name} className="flex min-w-0 items-center gap-3 py-2">
+                  <PierreEntryIcon pathValue={file.name} kind="file" theme={theme} />
+                  <div className="min-w-0 flex-1">
+                    <p className="wrap-anywhere text-sm font-medium">{file.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatAttachmentSize(file.bytes, messages, locale)} ·{" "}
+                      {new Date(file.updatedAt).toLocaleString(locale, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </p>
+                  </div>
+                  {file.bytes > MATTER_DESKTOP_FILE_BYTES ? (
+                    <span className="text-xs text-muted-foreground">{gt`Over 8 MB`}</span>
+                  ) : (
+                    <Button
+                      variant="ghost-muted"
+                      size="icon-sm"
+                      aria-label={gt`Download ${{ name: file.name }}`}
+                      disabled={pending !== null}
+                      onClick={() => void transfer(file.name)}
+                    >
+                      {pending === file.name ? <Spinner /> : <DownloadIcon />}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <FolderIcon />
+                </EmptyMedia>
+                <EmptyTitle>{gt`No documents yet`}</EmptyTitle>
+                <EmptyDescription>{gt`Save a file in Documents from a desktop app or upload one here.`}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
+          {list.data?.truncated && (
+            <p className="mt-2 text-sm text-muted-foreground">{gt`Only some files are shown. Open Desktop apps to see the whole folder.`}</p>
+          )}
+          {error && (
+            <p className="mt-2 text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          )}
+        </DialogPanel>
+        <DialogFooter>
+          <input
+            type="file"
+            hidden
+            ref={input}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void transfer(file);
+            }}
+          />
+          <Button
+            size="icon-sm"
+            variant="ghost-muted"
+            disabled={pending !== null || list.loading}
+            aria-label={gt`Refresh`}
+            onClick={refresh}
+          >
+            {list.loading ? <Spinner /> : <RefreshCwIcon />}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="me-auto"
+            disabled={!allowUpload || pending !== null}
+            onClick={() => input.current?.click()}
+          >
+            {pending === "" ? <Spinner /> : <UploadIcon />}
+            {gt`Upload file`}
+          </Button>
+          <Button size="sm" disabled={pending !== null} onClick={onClose}>{gt`Done`}</Button>
+        </DialogFooter>
+      </DialogPopup>
+    </Dialog>
+  );
+}

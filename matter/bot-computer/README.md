@@ -78,9 +78,27 @@ profile matter-bot-chrome /opt/matter-bot-chrome/chrome flags=(unconfined) {
 
 Load it with `sudo apparmor_parser -r /etc/apparmor.d/matter-bot-chrome`. Keep Chromium sandboxing enabled.
 
-Run `matter/bot-computer/linux-host.sh check` as the service user. Grant the bot **Browser** access and open its **Computer** panel to verify the live display. Use **Take control** to sign in and **Give back** to let the bot resume. Closing the viewer leaves a human hold in place. Matter closes the display after five idle minutes without viewers or browser actions. X and VNC use Unix sockets. Websockify stays on loopback behind a Matter media ticket. No VNC port needs forwarding.
+Run `matter/bot-computer/linux-host.sh check` as the service user. Grant the bot **Browser** access and open its **Computer** panel to verify the live display. Use **Take control** to sign in and **Give back** to let the bot resume. Closing the viewer leaves a human hold in place. A browser with no viewers or activity sleeps after five minutes. Pending sign-ins get up to thirty minutes. X and VNC use Unix sockets. Websockify stays on loopback behind a Matter media ticket. No VNC port needs forwarding.
 
 For Mac egress, enable Matter Bots and Linked Environments on the Mac, link the bot host to it with full access, then select the Mac under **Route traffic through**. This routes the profile’s public web connections on ports 80 and 443. Select **Bot host** to restore direct access.
+
+## Install the optional offline desktop
+
+Install the headed browser first. The optional apps need a Linux account with unprivileged user namespaces and a recent bubblewrap. The following packages were tested on Debian 13. As the administrator, install the helper from the same Matter revision as `display.py`.
+
+```sh
+sudo apt-get install bubblewrap dbus-x11 x11-xserver-utils scrot xdotool tint2 thunar mousepad galculator fonts-dejavu adwaita-icon-theme
+sudo install -o root -g root -m 0644 matter/bot-computer/apps.py /opt/matter-bot-chrome/apps.py
+```
+
+For word processing and spreadsheets, add `libreoffice-writer` and `libreoffice-calc`. The terminal appears if `xfce4-terminal` is installed. Run `matter/bot-computer/linux-host.sh check --apps` as the service user. This checks installed files. Open a desktop to verify that user namespaces work under the service account.
+
+1. In the bot’s settings, enable **Use the browser** and **Use desktop apps**. Each bot has a separate Documents folder.
+2. Open **Computer** and choose **Wake computer** if needed. Switch between **Browser** and **Desktop apps**. Both views share the same control handoff. Apps work offline, including when the browser uses a linked Mac.
+3. Save work in **Documents**. Use the **Documents** button to upload or download individual files in the top level of this folder. It accepts common text, spreadsheet, presentation, image and document formats up to 8 MB each. Rename a file before uploading a second copy. Existing files are preserved.
+4. Give control back when done. After an hour without viewers or activity, the apps close and only Documents is kept. Sleeping the computer, revoking access, restarting the server or pausing the bot can also close open apps. Save before changing settings.
+
+Back up `userdata/matter-bot-desktops` with the service data. These folders stay on the original host when a bot moves. They are separate from the bot’s project files and browser profile.
 
 ## Recover and update
 
@@ -91,7 +109,7 @@ For Mac egress, enable Matter Bots and Linked Environments on the Mac, link the 
 | Service stopped or endpoint failed             | Inspect `journalctl --user -u matter-bot-host.service -n 60 --no-pager` locally. Check for missing files, wrong state ownership or a port conflict. After fixing the cause, run `systemctl --user restart matter-bot-host.service` and check again. |
 | Service runs only while logged in              | Check lingering and `systemctl --user is-enabled matter-bot-host.service`. Retry install to restore boot startup.                                                                                                                                   |
 | Browser files pass but the viewer disconnects  | Check the Chrome architecture, shared libraries, AppArmor profile and browser grant. Verify the selected Mac is available or switch back to **Bot host**, then choose **Reconnect**.                                                                |
-| Bot waits after sign-in or restart             | Reopen **Computer** on the controlling device and choose **Give back**. Watching from another device cannot release that hold.                                                                                                                      |
+| Bot waits after sign-in or restart             | Reopen **Computer** on the controlling device and choose **Give back**. If the first device disconnected, an access manager can take over after thirty seconds and give control back.                                                               |
 
 To pause until the next start or boot, run `systemctl --user stop matter-bot-host.service`. Resume with `systemctl --user start matter-bot-host.service`.
 

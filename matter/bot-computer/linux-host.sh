@@ -8,10 +8,10 @@ fail() {
   exit 1
 }
 
-usage="Usage: $0 --dry-run | check [--host-only] | install | remove"
+usage="Usage: $0 --dry-run | check [--host-only|--apps] | install | remove"
 action=${1:-}
 case "$action" in
-  check) [[ $# == 1 || ( $# == 2 && $2 == --host-only ) ]] || fail "$usage" ;;
+  check) [[ $# == 1 || ( $# == 2 && ( $2 == --host-only || $2 == --apps ) ) ]] || fail "$usage" ;;
   --dry-run|install|remove) [[ $# == 1 ]] || fail "$usage" ;;
   *) fail "$usage" ;;
 esac
@@ -211,6 +211,21 @@ check_browser() {
   check_directory "$state/server-browser/bot-profiles"
 }
 
+check_apps() {
+  local helper path=/opt/matter-bot-chrome/apps.py
+  for helper in bwrap scrot xdotool tint2 thunar mousepad galculator xsetroot dbus-run-session; do
+    [[ -f /usr/bin/$helper && -x /usr/bin/$helper ]] || problem "Missing executable /usr/bin/$helper."
+  done
+  if [[ ! -f $path || -L $path || -w $path || $(stat -c %u "$path") != 0 ]] ||
+      ! cmp -s matter/bot-computer/apps.py "$path"; then
+    problem "Install the current matter/bot-computer/apps.py at $path as root."
+  fi
+  if [[ -x /usr/bin/bwrap ]] && ! /usr/bin/bwrap --help 2>&1 | grep -q -- --disable-userns; then
+    problem "The desktop needs bubblewrap with --disable-userns."
+  fi
+  check_directory "$state/matter-bot-desktops"
+}
+
 # Keep the diagnostic usable before the package manager or dependencies are installed.
 if [[ $action == check ]]; then
   printf 'Matter bot host\n'
@@ -249,6 +264,12 @@ if [[ $action == check ]]; then
     previous=$problems
     check_browser
     if (( problems == previous )); then printf 'OK    Browser files installed. Launch not tested.\n'; fi
+  fi
+  if [[ ${2:-} == --apps ]]; then
+    printf 'Offline desktop apps\n'
+    previous=$problems
+    check_apps
+    if (( problems == previous )); then printf 'OK    Desktop files installed. Launch not tested.\n'; fi
   fi
   (( problems == 0 )) || fail "Found $problems issue(s). See matter/bot-computer/README.md."
   exit 0

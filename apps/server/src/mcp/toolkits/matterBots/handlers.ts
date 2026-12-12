@@ -1,10 +1,16 @@
 import type * as Addons from "../../../bots/AddonConfigService.ts";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Schema from "effect/Schema";
-import { CommandId, MatterBotCreateRequest, OrchestratorMcpFailure } from "@t3tools/contracts";
+import {
+  CommandId,
+  type MatterBot,
+  MatterBotCreateRequest,
+  OrchestratorMcpFailure,
+} from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import * as Artifacts from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
+import { BotComputer } from "../../../matter/bots/computer/BotComputer.ts";
 import { loadCaller } from "../../threadAccess.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
@@ -13,7 +19,7 @@ import * as Tasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as Access from "../../McpToolAccess.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Input from "../../McpClientInput.ts";
-import { MatterBotRoutineCreateRequest, MatterBotsToolkit } from "./tools.ts";
+import { DesktopToolkit, MatterBotRoutineCreateRequest, MatterBotsToolkit } from "./tools.ts";
 
 const deny = (message: string) =>
   new OrchestratorMcpFailure({ code: "capability_denied", message });
@@ -43,6 +49,51 @@ export const own = caller.pipe(
       : Effect.fail(deny("This operation requires a bot-owned thread.")),
   ),
 );
+export const activeBot = Effect.fn("MatterBots.activeBot")(function* (
+  service: Service.MatterBotService["Service"],
+) {
+  const scope = Option.getOrUndefined(yield* Effect.serviceOption(Invocation.McpInvocationContext));
+  if (!scope?.thread) return null;
+  const bot = yield* service
+    .botForThread(scope.thread.threadId)
+    .pipe(Effect.orElseSucceed(() => null));
+  return bot?.enabled && !bot.archivedAt ? bot : null;
+});
+
+export const canUseDesktop = (
+  service: Service.MatterBotService["Service"],
+  bot: MatterBot | null,
+) =>
+  bot?.grants.browser && bot.grants.desktopApps
+    ? service.desktopAppsAvailable
+    : Effect.succeed(false);
+
+export const desktopLayer = Access.toLayer(DesktopToolkit, {
+  matter_bot_desktop: Access.actsAsCaller(({ action }) =>
+    Effect.gen(function* () {
+      const { bot, service } = yield* own;
+      if (!(yield* canUseDesktop(service, bot)))
+        return yield* deny(
+          "This bot needs an available desktop and permission to use desktop apps.",
+        );
+      const computer = yield* BotComputer;
+      return yield* computer.desktopAction(bot, action).pipe(
+        Effect.mapError((error) => {
+          if (error._tag === "BrowserControlInterrupted")
+            return deny("A person has control. Wait for Give back, then view the screen.");
+          if (error.reason === "forbidden")
+            return deny("Desktop access is unavailable for this bot.");
+          return new OrchestratorMcpFailure({
+            code: "provider_unavailable",
+            message:
+              "The desktop could not confirm that action. Check the screen before taking another action.",
+          });
+        }),
+      );
+    }),
+  ),
+});
+
 /** Asks the user in the calling thread to approve `proposal` exactly; fails until they do. */
 const approve = Effect.fn("MatterBots.approve")(function* (
   key: string,

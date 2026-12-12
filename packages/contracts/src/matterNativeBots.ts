@@ -42,6 +42,8 @@ export const MatterBotGrants = Schema.Struct({
   delegate: Schema.Boolean,
   createBots: Schema.Boolean,
   browser: Schema.Boolean,
+  /** Offline desktop in its own Linux namespaces. Requires the browser grant as well. */
+  desktopApps: Schema.optionalKey(Schema.Boolean),
   messageBots: Schema.Boolean,
   /** Read its mailbox and draft mail; every send still waits for the user's approval. Absent: off. */
   email: Schema.optionalKey(Schema.Boolean),
@@ -230,12 +232,84 @@ export const MatterBotHostStatus = Schema.Struct({
   writable: Schema.Boolean,
   desktop: Schema.Literals(["unsupported", "incomplete", "installed"]),
   browserOnly: Schema.optionalKey(Schema.Boolean),
+  desktopApps: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterBotHostStatus = typeof MatterBotHostStatus.Type;
+
+const px = (maximum: number) => Schema.Int.check(Schema.isBetween({ minimum: 0, maximum }));
+const point = { x: px(1279), y: px(799) };
+
+export const MatterBotDesktopProgram = Schema.Literals([
+  "files",
+  "editor",
+  "calculator",
+  "terminal",
+  "writer",
+  "spreadsheet",
+]);
+export type MatterBotDesktopProgram = typeof MatterBotDesktopProgram.Type;
+
+/** Pixel coordinates refer to the bot's fixed-size private display, regardless of viewer zoom. */
+export const MatterBotDesktopAction = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("view") }),
+  Schema.Struct({ type: Schema.Literal("open"), program: MatterBotDesktopProgram }),
+  Schema.Struct({
+    type: Schema.Literal("click"),
+    ...point,
+    button: Schema.optionalKey(Schema.Literals(["left", "right", "double"])),
+  }),
+  Schema.Struct({ type: Schema.Literal("move"), ...point }),
+  Schema.Struct({ type: Schema.Literal("drag"), ...point, toX: point.x, toY: point.y }),
+  Schema.Struct({
+    type: Schema.Literal("scroll"),
+    ...point,
+    direction: Schema.Literals(["up", "down", "left", "right"]),
+    steps: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 })),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("type"),
+    text: Schema.NonEmptyString.check(Schema.isMaxLength(2048), Schema.isPattern(/^[^\x00]+$/)),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("key"),
+    key: Schema.String.check(
+      Schema.isPattern(
+        /^(?:(?:ctrl|alt|shift)\+){0,3}(?:[a-z0-9]|F(?:[1-9]|1[0-2])|Tab|Return|space|Escape|Delete|BackSpace|Home|End|Left|Right|Up|Down|Page_Up|Page_Down|plus|minus|equal|slash|period)$/,
+      ),
+    ),
+  }),
+]);
+export type MatterBotDesktopAction = typeof MatterBotDesktopAction.Type;
+
+export const MATTER_DESKTOP_FILE_BYTES = 8 * 1024 * 1024;
+export const MatterDesktopFilename = Schema.String.check(
+  Schema.isMaxLength(160),
+  Schema.isPattern(
+    /^[^./\\:\p{C}\s][^/\\:\p{C}]*\.(?:txt|md|json|pdf|rtf|csv|tsv|odt|ods|odp|docx|xlsx|pptx|png|jpe?g|webp|gif)$/iu,
+  ),
+);
+export const MatterDesktopFile = Schema.Struct({
+  name: MatterDesktopFilename,
+  bytes: Schema.Int,
+  updatedAt: Schema.String,
+});
+export type MatterDesktopFile = typeof MatterDesktopFile.Type;
+export const MatterDesktopDocuments = Schema.Struct({
+  files: Schema.Array(MatterDesktopFile),
+  truncated: Schema.Boolean,
+});
+export type MatterDesktopDocuments = typeof MatterDesktopDocuments.Type;
+export const MatterDesktopTransfer = Schema.Struct({
+  name: MatterDesktopFilename,
+  data: Schema.String.check(Schema.isMaxLength(4 * Math.ceil(MATTER_DESKTOP_FILE_BYTES / 3))),
+});
+export type MatterDesktopTransfer = typeof MatterDesktopTransfer.Type;
 
 export const MatterBotComputerState = Schema.Struct({
   botName: Schema.optional(Schema.String),
   awake: Schema.optionalKey(Schema.Boolean),
+  desktopApps: Schema.optionalKey(Schema.Boolean),
+  appsOpen: Schema.optionalKey(Schema.Boolean),
   recoverControl: Schema.optionalKey(Schema.String),
   viewers: Schema.optionalKey(Schema.Number),
   mode: Schema.optionalKey(Schema.Literals(["desktop", "browser"])),
@@ -264,6 +338,7 @@ export function matterBotComputerViewerUrl(
     readonly close: string;
     readonly problem: string;
   },
+  apps = false,
 ) {
   const viewer = new URL("/api/mattr/bot-computer-view/viewer", origin);
   viewer.hash = new URLSearchParams({
@@ -274,6 +349,7 @@ export function matterBotComputerViewerUrl(
     enter,
     ...touch,
     ...labels,
+    ...(apps ? { apps: "1" } : {}),
   }).toString();
   return viewer.href;
 }

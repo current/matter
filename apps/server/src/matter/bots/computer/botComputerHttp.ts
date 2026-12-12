@@ -2,12 +2,21 @@ import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  MATTER_DESKTOP_FILE_BYTES,
+  MatterDesktopFilename,
+  MatterDesktopTransfer,
 } from "@t3tools/contracts";
+import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import {
+  HttpIncomingMessage,
+  HttpRouter,
+  HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
 import { authenticateMediaRequest } from "../../../auth/http.ts";
 import { SessionStore } from "../../../auth/SessionStore.ts";
 import {
@@ -18,6 +27,7 @@ import {
   INVALID_REQUEST,
 } from "../../../bots/matterHttp.ts";
 import { proxyWebSocket } from "../../../device/DeviceHubProxy.ts";
+import type { MatterBotError } from "../MatterBotStore.ts";
 import { BotComputer } from "./BotComputer.ts";
 import { streamBotBrowser } from "./botBrowserStream.ts";
 import { browserChrome, browserScript } from "./botBrowserViewer.ts";
@@ -47,6 +57,7 @@ history.replaceState(null,"",location.pathname);
 const url=new URL("/api/mattr/native-bots/"+encodeURIComponent(params.get("bot"))+"/computer/stream",location.href);
 url.protocol=location.protocol==="https:"?"wss:":"ws:";
 url.searchParams.set("wsTicket",params.get("ticket"));
+if(params.get("apps")==="1")url.searchParams.set("apps","1");
 const screen=new ${portable ? "BrowserView" : "RFB"}(document.getElementById("screen"),url.href);
 screen.scaleViewport=true;
 screen.viewOnly=params.get("input")!=="1";
@@ -166,15 +177,59 @@ const assets = (portable: boolean) =>
   );
 const controlBody = Schema.Union([
   Schema.Struct({ recoverControl: Schema.NonEmptyString }),
-  Schema.Struct({ awake: Schema.Boolean }),
+  Schema.Struct({ awake: Schema.Boolean, closeApps: Schema.optionalKey(Schema.Boolean) }),
   Schema.Struct({ take: Schema.Boolean }),
   Schema.Struct({ egress: Schema.NullOr(Schema.NonEmptyString) }),
 ]);
+const transferStatus: Partial<Record<MatterBotError["reason"], number>> = {
+  conflict: 409,
+  invalid_path: 400,
+  invalid_request: 400,
+  limit: 413,
+  storage: 500,
+  forbidden: 403,
+};
+const downloadRequest = Schema.Struct({ name: MatterDesktopFilename });
+const documents = `${base}/documents` as const;
+
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const computer = yield* BotComputer;
     return Layer.mergeAll(
       assets(computer.mode === "browser"),
+      ...(["list", "upload", "download"] as const).map((operation) =>
+        HttpRouter.add(
+          operation === "list" ? "GET" : "POST",
+          operation === "list" ? documents : `${documents}/${operation}`,
+          Effect.gen(function* () {
+            const auth = yield* authenticate(AuthOrchestrationOperateScope);
+            const id = (yield* HttpRouter.params).id ?? "";
+            if (operation === "list") return json(yield* computer.listDocuments(id));
+            if (operation === "download") {
+              const request = yield* readJson(Schema.decodeUnknownEffect(downloadRequest));
+              return request
+                ? json(yield* computer.downloadDocument(id, request.name))
+                : INVALID_REQUEST;
+            }
+            const upload = yield* readJson(Schema.decodeUnknownEffect(MatterDesktopTransfer));
+            return upload
+              ? json(yield* computer.uploadDocument(id, auth.sessionId, upload), 201)
+              : INVALID_REQUEST;
+          }).pipe(
+            Effect.provideService(
+              HttpIncomingMessage.MaxBodySize,
+              ByteSize.bytes(
+                operation === "upload" ? Math.ceil(MATTER_DESKTOP_FILE_BYTES / 3) * 4 + 4096 : 4096,
+              ),
+            ),
+            Effect.catchTags({
+              MatterBotError: ({ reason }) =>
+                Effect.succeed(json({ error: reason }, transferStatus[reason] ?? 404)),
+            }),
+            catchAuthErrors,
+          ),
+        ),
+      ),
       ...(["GET", "POST"] as const).map((method) =>
         HttpRouter.add(
           method,
@@ -192,7 +247,8 @@ export const layer = Layer.unwrap(
                 if (!auth.scopes.includes(AuthAccessWriteScope))
                   return json({ error: "forbidden" }, 403);
                 yield* computer.changeControl(id, auth.sessionId, true, input.recoverControl);
-              } else if ("awake" in input) yield* computer.power(id, auth.sessionId, input.awake);
+              } else if ("awake" in input)
+                yield* computer.power(id, auth.sessionId, input.awake, input.closeApps);
               else if ("take" in input)
                 yield* computer.changeControl(id, auth.sessionId, input.take);
               else yield* computer.setEgress(id, input.egress, auth.sessionId);
@@ -201,6 +257,8 @@ export const layer = Layer.unwrap(
             return json({
               botName: bot.name,
               ...computer.status(id),
+              desktopApps:
+                bot.grants.desktopApps === true && (yield* computer.desktopAppsAvailable),
               recoverControl:
                 controller &&
                 controller !== auth.sessionId &&
@@ -250,7 +308,8 @@ export const layer = Layer.unwrap(
           const session = yield* authenticateMediaRequest(AuthOrchestrationOperateScope);
           const id = (yield* HttpRouter.params).id ?? "";
           const sessions = yield* SessionStore;
-          const viewer = yield* computer.attach(id, session.sessionId, true);
+          const apps = new URL(request.url, "http://local").searchParams.get("apps") === "1";
+          const viewer = yield* computer.attach(id, session.sessionId, true, apps);
           const stream = viewer.surface
             ? streamBotBrowser(request, viewer.surface, viewer.control)
             : proxyWebSocket(request, viewer.url);

@@ -1,7 +1,13 @@
 // @effect-diagnostics nodeBuiltinImport:off -- The desktop runs beside the host's browser profiles.
 import * as NodePath from "node:path";
 import * as NodeCrypto from "node:crypto";
-import { EnvironmentId, type MatterBot, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  type MatterBot,
+  type MatterBotDesktopAction,
+  type MatterDesktopTransfer,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -11,6 +17,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -25,7 +32,15 @@ import { BOT_EGRESS_PATH, openEgressProxy } from "./egress.ts";
 import { botProfileDirectory } from "./profile.ts";
 import { signInSite } from "./login.ts";
 import { launchBotBrowser, launchBotDesktop, type BotDesktop } from "./BotDesktop.ts";
+import { launchWorkspace, type BotWorkspace } from "./BotWorkspace.ts";
+import {
+  desktopDocumentsDirectory,
+  listDesktopDocuments,
+  getDesktopDocument,
+  putDesktopDocument,
+} from "./desktopDocuments.ts";
 
+const isBotError = Schema.is(MatterBotError);
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
 interface Viewer {
   readonly session: string;
@@ -35,6 +50,7 @@ interface Viewer {
 }
 interface RunningDesktop {
   readonly desktop: BotDesktop;
+  apps?: BotWorkspace;
   readonly viewers: Set<Viewer>;
   readonly egress: string | null;
   lastUse: number;
@@ -77,6 +93,19 @@ const make = Effect.gen(function* () {
     return bot;
   });
   const state = bots.computerState;
+  const allowedApps = Effect.fn("BotComputer.allowedApps")(function* (id: string) {
+    const bot = yield* allowed(id);
+    if (platform !== "linux" || !bot.grants.desktopApps || !(yield* bots.desktopAppsAvailable))
+      return yield* new MatterBotError({ reason: "forbidden" });
+  });
+  const stopApps = Effect.fnUntraced(function* (live: RunningDesktop) {
+    const apps = live.apps;
+    if (!apps) return;
+    delete live.apps;
+    yield* Effect.tryPromise({ try: apps.close, catch: storage }).pipe(
+      Effect.catch(() => Effect.logWarning("The bot workspace did not stop cleanly.")),
+    );
+  });
   const haltViews = Effect.fnUntraced(function* (id: string, drain = true) {
     const viewers = [...(active.get(id)?.viewers ?? [])];
     for (const viewer of viewers) yield* Deferred.succeed(viewer.stop, undefined);
@@ -90,6 +119,7 @@ const make = Effect.gen(function* () {
     // Closing the display itself disconnects every client, even if a request scope never drains.
     yield* haltViews(id, false);
     active.delete(id);
+    yield* stopApps(running);
     yield* Effect.tryPromise({
       try: () => running.desktop.close(),
       catch: (cause) => new MatterBotError({ reason: "thread", cause }),
@@ -180,12 +210,30 @@ const make = Effect.gen(function* () {
     (effect, id) => locksFor(id).desktop.withPermit(effect),
   );
   const desktop = (bot: MatterBot) => open(bot.id, false).pipe(Effect.map((live) => live.desktop));
+  const workspace = Effect.fn("BotComputer.workspace")(
+    function* (id: string, live: RunningDesktop) {
+      yield* allowedApps(id);
+      if (closing || active.get(id) !== live)
+        return yield* new MatterBotError({ reason: "thread" });
+      if (live.apps && !live.apps.ended()) return live.apps;
+      const apps = yield* Effect.tryPromise({
+        try: () => launchWorkspace(config.stateDir, id),
+        catch: (cause) => new MatterBotError({ reason: "thread", cause }),
+      });
+      live.apps = apps;
+      yield* allowedApps(id).pipe(Effect.tapError(() => stopApps(live)));
+      return apps;
+    },
+    Effect.uninterruptible,
+    (effect, id) => locksFor(id).desktop.withPermit(effect),
+  );
   const mode = portable ? ("browser" as const) : ("desktop" as const);
   const status = (id: string) => {
     const live = active.get(id);
     return {
       mode,
       awake: Boolean(live && connected(live.desktop)),
+      appsOpen: Boolean(live?.apps && !live.apps.ended()),
       viewers: live?.viewers.size ?? 0,
     };
   };
@@ -197,6 +245,7 @@ const make = Effect.gen(function* () {
     id: string,
     session: string,
     awake: boolean,
+    closeApps = false,
   ) {
     return yield* locked(id)(
       awake
@@ -209,6 +258,7 @@ const make = Effect.gen(function* () {
               if (
                 hold.controller ||
                 hold.site ||
+                (!closeApps && live?.apps && !live.apps.ended()) ||
                 (live && [...live.viewers].some((viewer) => viewer.session !== session))
               )
                 return yield* new MatterBotError({ reason: "conflict" });
@@ -312,6 +362,7 @@ const make = Effect.gen(function* () {
         if (current.controller && current.controller !== session)
           return yield* new MatterBotError({ reason: "conflict" });
         if (current.egress === peer) return;
+        if (status(id).appsOpen) return yield* new MatterBotError({ reason: "conflict" });
         if (peer) {
           if (!(yield* peers.enabled)) return yield* new MatterBotError({ reason: "forbidden" });
           if (!(yield* supportsEgress(EnvironmentId.make(peer))))
@@ -332,10 +383,13 @@ const make = Effect.gen(function* () {
     id: string,
     session: string,
     canOperate: boolean,
+    showApps = false,
   ) {
     return yield* locked(id)(
       Effect.gen(function* () {
+        if (showApps) yield* allowedApps(id);
         const live = yield* open(id, true);
+        const surface = showApps ? yield* workspace(id, live) : live.desktop;
         const { controller } = yield* state(id);
         const lease: Viewer = {
           session,
@@ -358,9 +412,9 @@ const make = Effect.gen(function* () {
             }),
         );
         const stopped = Deferred.await(lease.stop);
-        return "surface" in live.desktop
-          ? { surface: live.desktop.surface, control: lease.controller !== null, stopped }
-          : { url: lease.controller ? live.desktop.control : live.desktop.watch, stopped };
+        return "surface" in surface
+          ? { surface: surface.surface, control: lease.controller !== null, stopped }
+          : { url: lease.controller ? surface.control : surface.watch, stopped };
       }),
     );
   });
@@ -403,6 +457,46 @@ const make = Effect.gen(function* () {
         );
       }),
     );
+  const documents = <A>(
+    id: string,
+    operation: (dir: string) => Promise<A>,
+    uploadingSession?: string,
+  ) =>
+    locked(id)(
+      Effect.gen(function* () {
+        yield* allowedApps(id);
+        if (uploadingSession) {
+          const { controller } = yield* state(id);
+          if (controller && controller !== uploadingSession)
+            return yield* new MatterBotError({ reason: "conflict" });
+        }
+        const result = yield* Effect.tryPromise({
+          try: async () => operation(await desktopDocumentsDirectory(config.stateDir, id)),
+          catch: (cause) => (isBotError(cause) ? cause : storage(cause)),
+        }).pipe(Effect.uninterruptible);
+        yield* allowedApps(id);
+        return result;
+      }),
+    );
+  const desktopAction = Effect.fn("BotComputer.desktopAction")(function* (
+    bot: MatterBot,
+    action: MatterBotDesktopAction,
+  ) {
+    return yield* run(
+      bot,
+      Effect.gen(function* () {
+        yield* allowedApps(bot.id);
+        const live = yield* open(bot.id, false);
+        const apps = yield* workspace(bot.id, live);
+        const result = yield* Effect.tryPromise({
+          try: () => apps.act(action),
+          catch: (cause) => new MatterBotError({ reason: "thread", cause }),
+        });
+        yield* allowedApps(bot.id);
+        return result;
+      }),
+    );
+  });
   const signIn = Effect.fn("BotComputer.signIn")(function* (id: string, site: string) {
     // A navigation callback from the previous owner can arrive after Give back.
     if (closing || active.get(id)?.lastBotAction === null) return;
@@ -440,10 +534,12 @@ const make = Effect.gen(function* () {
     const live = active.get(id);
     if (!live) return;
     const now = yield* Clock.currentTimeMillis;
+    if (live.apps && (live.apps.ended() || !(yield* Effect.isSuccess(allowedApps(id)))))
+      yield* stopApps(live);
     if (
       !connected(live.desktop) ||
       (!live.viewers.size &&
-        now - live.lastUse > 5 * 60_000 &&
+        now - live.lastUse > (live.apps ? 60 : 5) * 60_000 &&
         (now - live.lastUse > 30 * 60_000 || !(yield* state(id)).site)) ||
       !(yield* Effect.isSuccess(allowed(id))) ||
       !(yield* routeAvailable(live.egress))
@@ -492,6 +588,13 @@ const make = Effect.gen(function* () {
     run,
     signIn,
     desktop,
+    desktopAction,
+    listDocuments: (id: string) => documents(id, listDesktopDocuments),
+    downloadDocument: (id: string, name: string) =>
+      documents(id, (dir) => getDesktopDocument(dir, name)),
+    uploadDocument: (id: string, session: string, input: MatterDesktopTransfer) =>
+      documents(id, (dir) => putDesktopDocument(dir, input), session),
+    desktopAppsAvailable: bots.desktopAppsAvailable,
     forThread: (thread: string) => bots.ownerForThread(ThreadId.make(thread)),
   };
 });

@@ -7,6 +7,7 @@ import {
   type AuthClientSession,
   type PeerLink,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -32,6 +33,7 @@ import * as Bots from "../MatterBotService.ts";
 import * as Store from "../MatterBotStore.ts";
 import * as Computer from "./BotComputer.ts";
 import * as Desktop from "./BotDesktop.ts";
+import * as Workspace from "./BotWorkspace.ts";
 import * as Egress from "./egress.ts";
 import * as Login from "./login.ts";
 
@@ -403,6 +405,111 @@ it.effect(
       expect(computer.status(bot.id).awake).toBe(false);
     }),
 );
+it.effect("keeps apps under the human lease and requires explicit sleep confirmation", () =>
+  Effect.gen(function* () {
+    const { start, withBrowser, store } = yield* setup;
+    using _host = vi
+      .spyOn(store, "hostStatus")
+      .mockReturnValue(Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }));
+    const browser = yield* withBrowser("Paper");
+    const live = desktop();
+    using _launch = vi.spyOn(Desktop, "launchBotDesktop").mockResolvedValue(live);
+    const close = vi.fn(async () => undefined);
+    const act = vi.fn(async () => ({
+      programs: ["files" as const],
+      screenshot: { width: 1280, height: 800, mimeType: "image/png" as const, data: "ok" },
+    }));
+    using apps = vi.spyOn(Workspace, "launchWorkspace").mockResolvedValue({
+      control: "apps-control",
+      watch: "apps-watch",
+      ended: () => false,
+      act,
+      close,
+    });
+    const computer = yield* start;
+    expect((yield* Effect.flip(computer.desktopAction(browser, { type: "view" }))).reason).toBe(
+      "forbidden",
+    );
+    expect(apps).not.toHaveBeenCalled();
+    const bot = yield* store.update(browser.id, {
+      grants: { ...browser.grants, desktopApps: true },
+    });
+    expect(yield* computer.desktopAction(bot, { type: "view" })).toMatchObject({
+      programs: ["files"],
+    });
+    yield* computer.changeControl(bot.id, owner, true);
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        expect(yield* computer.attach(bot.id, owner, true, true)).toMatchObject({
+          url: "apps-control",
+        });
+        expect(yield* computer.attach(bot.id, "guest", true, true)).toMatchObject({
+          url: "apps-watch",
+        });
+        expect(
+          yield* Effect.flip(computer.desktopAction(bot, { type: "key", key: "ctrl+s" })),
+        ).toMatchObject({ reason: "humanControl" });
+      }),
+    );
+    expect(act).toHaveBeenCalledOnce();
+    yield* computer.changeControl(bot.id, owner, false);
+    yield* TestClock.adjust("6 minutes");
+    expect(computer.status(bot.id).appsOpen).toBe(true);
+    expect((yield* Effect.flip(computer.power(bot.id, owner, false))).reason).toBe("conflict");
+    expect(close).not.toHaveBeenCalled();
+    yield* computer.power(bot.id, owner, false, true);
+    expect(close).toHaveBeenCalledOnce();
+    const revoked = yield* store.update(bot.id, { grants: { ...bot.grants, browser: false } });
+    expect(revoked.grants.desktopApps).toBe(false);
+    expect((yield* Effect.flip(computer.desktopAction(bot, { type: "view" }))).reason).toBe(
+      "forbidden",
+    );
+  }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+);
+
+it.effect(
+  "transfers only the selected bot’s regular documents and never overwrites an existing file",
+  () =>
+    Effect.gen(function* () {
+      const { start, withBrowser, store } = yield* setup;
+      using _host = vi
+        .spyOn(store, "hostStatus")
+        .mockReturnValue(
+          Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }),
+        );
+      const computer = yield* start;
+      const first = yield* withBrowser("Fern");
+      const other = yield* withBrowser("Reed");
+      const file = { name: "Q1 notes – Zürich.txt", data: "SGVsbG8=" };
+      const put = (id: string) => computer.uploadDocument(id, owner, file);
+      expect((yield* Effect.flip(put(first.id))).reason).toBe("forbidden");
+      for (const bot of [first, other])
+        yield* store.update(bot.id, { grants: { ...bot.grants, desktopApps: true } });
+      expect((yield* put(first.id)).bytes).toBe(5);
+      expect((yield* Effect.flip(put(first.id))).reason).toBe("conflict");
+      expect(yield* computer.downloadDocument(first.id, file.name)).toEqual(file);
+      expect((yield* computer.listDocuments(first.id)).files).toMatchObject([
+        { name: file.name, bytes: 5 },
+      ]);
+      expect((yield* computer.listDocuments(other.id)).files).toHaveLength(0);
+      expect((yield* Effect.flip(computer.downloadDocument(other.id, file.name))).reason).toBe(
+        "not_found",
+      );
+      for (const name of [
+        "../copy.txt",
+        ".hidden.csv",
+        "folder/doc.pdf",
+        "run.desktop",
+        "notes\n.txt",
+      ]) {
+        expect(
+          (yield* Effect.flip(computer.uploadDocument(first.id, owner, { ...file, name }))).reason,
+        ).toBe("invalid_path");
+      }
+      expect(computer.status(first.id).awake).toBe(false);
+    }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+);
+
 it.effect("refuses a viewer when the browser grant is removed during launch", () =>
   Effect.gen(function* () {
     const { start, withBrowser, store } = yield* setup;

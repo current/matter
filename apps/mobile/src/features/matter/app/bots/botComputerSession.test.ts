@@ -66,6 +66,24 @@ it("checks for sleep before attaching, including on retry and after backgroundin
   expect(change).toHaveBeenCalledTimes(2);
 });
 
+it("changes to a fresh apps stream and returns to the browser after revocation", async () => {
+  const { session, read, change, viewer, current } = setup();
+  read.mockResolvedValue({ ...awake, desktopApps: true });
+  await session.resume();
+  await session.showApps(true);
+  expect(viewer).toHaveBeenLastCalledWith(false, true);
+  expect(current()).toMatchObject({ apps: true, url: "watch2" });
+  session.viewerEvent("watch1", "disconnected");
+  session.viewerEvent("watch2", "connected");
+  read.mockResolvedValue(awake);
+  await vi.advanceTimersToNextTimerAsync();
+  expect(viewer).toHaveBeenLastCalledWith(false, false);
+  expect(current()).toMatchObject({ apps: false, url: "watch3" });
+  await session.showApps(true);
+  expect(viewer).toHaveBeenCalledTimes(3);
+  expect(change).not.toHaveBeenCalled();
+});
+
 it("drops a stale ticket and WebView messages, and yields even with a broken viewer", async () => {
   const { session, read, change, viewer, current } = setup();
   const pending = Promise.withResolvers<string>();

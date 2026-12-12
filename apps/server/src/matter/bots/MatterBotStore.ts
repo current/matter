@@ -124,7 +124,32 @@ export const make = Effect.gen(function* () {
           () => false,
         ),
       );
-      return { writable, desktop: installed ? "installed" : "incomplete" };
+      const desktopApps =
+        installed &&
+        (yield* Effect.promise(async () =>
+          Promise.all([
+            ...[
+              "bwrap",
+              "scrot",
+              "xdotool",
+              "tint2",
+              "thunar",
+              "mousepad",
+              "galculator",
+              "xsetroot",
+              "dbus-run-session",
+            ].map((name) => NodeFSP.access("/usr/bin/" + name, NodeFSP.constants.X_OK)),
+            NodeFSP.access("/opt/matter-bot-chrome/apps.py", NodeFSP.constants.R_OK),
+          ]).then(
+            () => true,
+            () => false,
+          ),
+        ));
+      return {
+        writable,
+        desktop: installed ? "installed" : "incomplete",
+        ...(desktopApps ? { desktopApps: true } : {}),
+      };
     },
   );
   async function load() {
@@ -229,12 +254,15 @@ export const make = Effect.gen(function* () {
             projectId: input.projectId ?? null,
             enabled: input.enabled ?? true,
             options: input.options ?? [],
-            grants: input.grants ?? {
-              delegate: false,
-              createBots: false,
-              browser: false,
-              messageBots: false,
-            },
+            grants:
+              input.grants?.desktopApps && !input.grants.browser
+                ? { ...input.grants, desktopApps: false }
+                : (input.grants ?? {
+                    delegate: false,
+                    createBots: false,
+                    browser: false,
+                    messageBots: false,
+                  }),
             usageCap: input.usageCap ?? null,
           };
           await NodeFSP.mkdir(NodePath.dirname(root), { recursive: true });
@@ -267,6 +295,8 @@ export const make = Effect.gen(function* () {
           if (bots.some((b) => b.id !== id && b.handle === patch.handle))
             throw new MatterBotError({ reason: "conflict" });
           const next = { ...bot, ...patch };
+          if (!next.grants.browser && next.grants.desktopApps)
+            next.grants = { ...next.grants, desktopApps: false };
           await save(bots.map((b) => (b.id === id ? next : b)));
           return next;
         }),

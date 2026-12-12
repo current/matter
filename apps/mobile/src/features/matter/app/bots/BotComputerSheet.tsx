@@ -70,7 +70,7 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
       publish: setView,
       read: () => matterBotsRequest<ComputerState>(host, { method: "GET", path }),
       change: (body) => matterBotsRequest<ComputerState>(host, { method: "POST", path, body }),
-      viewer: async (input) => {
+      viewer: async (input, apps) => {
         const { ticket } = await matterBotsRequest<{ ticket: string }>(host, {
           method: "POST",
           path: "/api/auth/websocket-ticket/media",
@@ -93,6 +93,7 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
             close: gt`Close tab`,
             problem: gt`Could not complete the action.`,
           },
+          apps,
         );
       },
       onChangeError: (change, error) => {
@@ -116,7 +117,11 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
 
   const { state, url, phase, pending } = view;
   const name = bot?.name ?? state?.botName ?? gt`Bot`;
-  const title = state?.mode === "browser" ? gt`${{ name }}’s Browser` : gt`${{ name }}’s Computer`;
+  const title = view.apps
+    ? gt`${{ name }}’s Apps`
+    : state?.mode === "browser"
+      ? gt`${{ name }}’s Browser`
+      : gt`${{ name }}’s Computer`;
   const status = computerStatus(view, gt);
   const live = phase === "connected";
   const busy = pending !== null || phase === "offline";
@@ -143,6 +148,16 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
       onPress: reconnect,
     },
   ];
+  if (state?.desktopApps) {
+    menu.unshift({
+      id: "surface",
+      title: view.apps ? gt`Show Browser` : gt`Show Desktop Apps`,
+      icon: view.apps ? "globe" : "rectangle.on.rectangle",
+      disabled: busy,
+      subtitle: view.apps ? undefined : gt`Offline apps · Save files in Documents`,
+      onPress: () => void session.showApps(!view.apps),
+    });
+  }
   const recovery = state?.recoverControl;
   if (recovery && state?.controller === "another-device" && operate) {
     menu.push({
@@ -163,12 +178,13 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
     menu.push({
       id: "route",
       title: gt`Route via`,
+      subtitle: state.appsOpen ? gt`Sleep the computer to change routes` : undefined,
       icon: "network",
       items: [{ environmentId: null, label: gt`Bot host` }, ...state.peers].map((peer) => ({
         id: "route:" + (peer.environmentId ?? ""),
         title: peer.label,
         selected: peer.environmentId === state.egress,
-        disabled: busy || !operate || state.controller === "another-device",
+        disabled: busy || !operate || !!state.appsOpen || state.controller === "another-device",
         onPress: () => {
           if (peer.environmentId !== state.egress)
             void session.change({ egress: peer.environmentId });
@@ -190,7 +206,18 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
           : others
             ? gt`Another viewer is connected`
             : undefined,
-      onPress: () => void session.change({ awake: false }),
+      onPress: () => {
+        if (!state.appsOpen && !view.apps) {
+          void session.change({ awake: false });
+          return;
+        }
+        Dialog.confirm({
+          title: gt`Sleep Computer?`,
+          message: gt`All apps will close. Only files saved in Documents will be kept.`,
+          confirmText: gt`Sleep Computer`,
+          onConfirm: () => void session.change({ awake: false, closeApps: true }),
+        });
+      },
     });
   }
   const failed = phase === "unavailable" || phase === "disconnected";

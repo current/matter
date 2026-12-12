@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Config from "../../../config.ts";
+import { BotComputer } from "../../../matter/bots/computer/BotComputer.ts";
 import * as Artifacts from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
@@ -23,7 +24,7 @@ import * as Invocation from "../../McpInvocationContext.ts";
 import * as Access from "../../McpToolAccess.ts";
 import { liveThreadShell, liveThreadsLayer } from "../../McpToolAccess.testkit.ts";
 import * as Handlers from "./handlers.ts";
-import { MatterBotsToolkit } from "./tools.ts";
+import { DesktopToolkit, MatterBotsToolkit } from "./tools.ts";
 
 const decodeCreate = Schema.decodeEffect(MatterBotCreateRequest);
 const decodeArtifact = Schema.decodeUnknownEffect(Schema.Struct({ artifact: MatterBotArtifact }));
@@ -180,6 +181,81 @@ it.effect("removes native tools from discovery as soon as the host disables the 
     expect(yield* visible()).toBe(true);
     enabled = false;
     expect(yield* visible()).toBe(false);
+  }),
+);
+
+it.effect("checks ownership and both computer grants on every desktop call", () =>
+  Effect.gen(function* () {
+    let owner: MatterBot | null = null;
+    const calls: string[] = [];
+    const layer = Access.HandlersLayer.layer(Handlers.desktopLayer).pipe(
+      Layer.provideMerge(
+        Layer.mergeAll(
+          liveThreadsLayer,
+          Store.layer.pipe(
+            Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-desktop-mcp-" })),
+            Layer.provide(NodeServices.layer),
+          ),
+          Layer.mock(Service.MatterBotService)({
+            requireEnabled: Effect.void,
+            botForThread: () => Effect.succeed(owner),
+            desktopAppsAvailable: Effect.succeed(true),
+          }),
+          Layer.mock(BotComputer)({
+            mode: "desktop",
+            status: () => ({ mode: "desktop", awake: true, viewers: 0, appsOpen: false }),
+            focus: () => undefined,
+            desktopAction: (bot) =>
+              Effect.sync(() => {
+                calls.push(bot.id);
+                return {
+                  programs: ["editor" as const],
+                  screenshot: {
+                    data: "image",
+                    mimeType: "image/png" as const,
+                    width: 1280,
+                    height: 800,
+                  },
+                };
+              }),
+          }),
+          Layer.succeed(Invocation.McpInvocationContext, scope),
+        ),
+      ),
+    );
+    yield* Effect.gen(function* () {
+      const tools = yield* DesktopToolkit;
+      const service = yield* Service.MatterBotService;
+      const visible = Handlers.activeBot(service).pipe(
+        Effect.flatMap((bot) => Handlers.canUseDesktop(service, bot)),
+      );
+      const view = tools.handle("matter_bot_desktop", { action: { type: "view" } }).pipe(
+        Stream.unwrap,
+        Stream.runCollect,
+        Effect.map((parts) => parts.at(-1)?.result),
+      );
+      const store = yield* Store.MatterBotStore;
+      const input = yield* decodeCreate({
+        name: "Elm",
+        avatar: { kind: "mascot", shape: 1, color: "cyan" },
+        rolePrompt: "Test",
+        providerInstanceId: "codex",
+        model: "test",
+      });
+      const bot = yield* store.create(input, "user");
+      expect(yield* visible).toBe(false);
+      expect(yield* Effect.isFailure(view)).toBe(true);
+      owner = { ...bot, grants: { ...bot.grants, browser: true } };
+      expect(yield* visible).toBe(false);
+      expect(yield* Effect.isFailure(view)).toBe(true);
+      owner = { ...owner, grants: { ...owner.grants, desktopApps: true } };
+      expect(yield* visible).toBe(true);
+      expect(yield* view).toMatchObject({ programs: ["editor"] });
+      owner = { ...owner, grants: { ...owner.grants, browser: false } };
+      expect(yield* visible).toBe(false);
+      expect(yield* Effect.isFailure(view)).toBe(true);
+      expect(calls).toEqual([bot.id]);
+    }).pipe(Effect.provide(layer));
   }),
 );
 

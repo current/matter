@@ -4,12 +4,13 @@ export type ComputerState = MatterBotComputerState;
 
 type Change =
   | { take: boolean }
-  | { awake: boolean }
+  | { awake: boolean; closeApps?: boolean }
   | { egress: string | null }
   | { recoverControl: string };
 
 export interface ComputerView {
   readonly state: ComputerState | null;
+  readonly apps: boolean;
   readonly url: string | null;
   readonly phase:
     | "connecting"
@@ -25,6 +26,7 @@ export interface ComputerView {
 
 export const initialComputerView: ComputerView = {
   state: null,
+  apps: false,
   url: null,
   phase: "connecting",
   pending: null,
@@ -38,7 +40,7 @@ const CONNECT_MS = 15_000;
 export function createBotComputerSession(io: {
   readonly read: () => Promise<ComputerState>;
   readonly change: (change: Change) => Promise<ComputerState>;
-  readonly viewer: (input: boolean) => Promise<string>;
+  readonly viewer: (input: boolean, apps: boolean) => Promise<string>;
   readonly onChangeError: (change: Change, error: unknown) => void;
   readonly publish: (view: ComputerView) => void;
 }) {
@@ -83,6 +85,7 @@ export function createBotComputerSession(io: {
       if (
         state.controller !== previous.controller ||
         state.egress !== previous.egress ||
+        state.desktopApps !== previous.desktopApps ||
         state.mode !== previous.mode ||
         state.awake !== previous.awake
       ) {
@@ -98,15 +101,22 @@ export function createBotComputerSession(io: {
 
   async function show(state: ComputerState) {
     const id = invalidate();
+    const apps = view.apps && state.desktopApps === true;
     if (state.awake === false) {
-      update({ state, url: null, pending: null, phase: "sleeping" });
+      update({ state, apps, url: null, pending: null, phase: "sleeping" });
       timer = setTimeout(() => void poll(), POLL_MS);
       return;
     }
 
-    update({ state, pending: null, url: null, phase: retries ? "reconnecting" : "connecting" });
+    update({
+      state,
+      apps,
+      pending: null,
+      url: null,
+      phase: retries ? "reconnecting" : "connecting",
+    });
     try {
-      const url = await io.viewer(state.controller === "you");
+      const url = await io.viewer(state.controller === "you", apps);
       if (id !== generation) return;
       update({ url });
       timer = setTimeout(() => lost("disconnected"), CONNECT_MS);
@@ -154,6 +164,12 @@ export function createBotComputerSession(io: {
       active = false;
       invalidate();
       update({ url: null, pending: null, phase: "offline" });
+    },
+    async showApps(apps: boolean) {
+      if (!active || !view.state?.desktopApps || view.pending || view.apps === apps) return;
+      retries = 0;
+      update({ apps });
+      await connect();
     },
     change(change: Change) {
       retries = 0;
