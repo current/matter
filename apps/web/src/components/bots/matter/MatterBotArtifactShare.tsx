@@ -48,6 +48,21 @@ export function artifactFile({ kind, title, content }: ArtifactFile) {
   });
 }
 
+async function exportDocument(
+  format: "docx" | "print",
+  view: Window,
+  { title, content }: MatterBotArtifactDetail,
+) {
+  if (format === "docx") {
+    const { artifactDocx } = await import("./matterArtifactDocx");
+    const name = artifactName(title).replace(/\.(?:md|docx)$/i, "");
+    downloadBlob(artifactDocx(content), name + ".docx");
+  } else {
+    const { printArtifact } = await import("./matterArtifactPrint");
+    await printArtifact(view, title, content);
+  }
+}
+
 function DocumentExport({ revision }: { revision: MatterBotArtifactDetail }) {
   const gt = useGT();
   const view = useOwnerWindow();
@@ -57,16 +72,8 @@ function DocumentExport({ revision }: { revision: MatterBotArtifactDetail }) {
     if (pending) return;
     setPending(true);
     setError(null);
-    const { title, content } = revision;
     try {
-      if (format === "docx") {
-        const { artifactDocx } = await import("./matterArtifactDocx");
-        const name = artifactName(title).replace(/\.(?:md|docx)$/i, "");
-        downloadBlob(artifactDocx(content), name + ".docx");
-      } else {
-        const { printArtifact } = await import("./matterArtifactPrint");
-        await printArtifact(view, title, content);
-      }
+      await exportDocument(format, view, revision);
     } catch {
       setError(
         format === "docx"
