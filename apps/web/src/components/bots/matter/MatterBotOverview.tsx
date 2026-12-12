@@ -4,7 +4,12 @@ import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-repl
 import type { EnvironmentThreadShell, ThreadStructure } from "@t3tools/client-runtime/state/models";
 import { runOutcomeText } from "@t3tools/client-runtime/state/thread-activity-announcement";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
-import type { MatterBotActivity, MatterBotWithActivity, ScheduledTask } from "@t3tools/contracts";
+import {
+  AuthOrchestrationReadScope,
+  type MatterBotActivity,
+  type MatterBotWithActivity,
+  type ScheduledTask,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { useGT, useMessages } from "gt-react";
 import {
@@ -24,6 +29,7 @@ import { useQuietThreadProjection, useThreadError, useThreadStatus } from "../..
 import type { EnvironmentPresentation } from "../../../state/environments";
 import { useEnvironmentQuery } from "../../../state/query";
 import { serverEnvironment } from "../../../state/server";
+import { useEnvironmentScope } from "../../../state/session";
 import { useEnvironmentShellStatus } from "../../../state/shell";
 import { formatDateTimeTimestamp } from "../../../timestampFormat";
 import { WorkspacePageContainer } from "../../WorkspacePageContainer";
@@ -31,6 +37,7 @@ import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
 import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
 import type { MatterBotTab } from "./MatterBotPage";
+import { MatterBotUsage } from "./MatterBotUsage";
 import { useMatterRoutineLabel } from "./MatterRoutineTriggerFields";
 import { botWatchOutcome } from "./botWatchOutcome";
 import { bumpMatterBots, matterBotErrorMessage } from "./matterBotsApi";
@@ -74,6 +81,17 @@ export function MatterBotOverview({
   const threadStatus = useThreadStatus(ref);
   const thread = threadStatus === "live" ? detail?.projection : undefined;
   const chatError = useThreadError(ref);
+  const canRead = useEnvironmentScope(host?.environmentId ?? null, AuthOrchestrationReadScope);
+  const usageThread =
+    canRead &&
+    chat &&
+    !chatError &&
+    detail?.environmentId === chat.environmentId &&
+    thread?.thread.id === chat.id &&
+    thread.thread.projectId === chat.projectId &&
+    (bot?.projectId === null || bot?.projectId === chat.projectId)
+      ? thread
+      : null;
   const watchChat = useOpenWatchChat(
     host?.environmentId ?? null,
     bot,
@@ -256,6 +274,8 @@ export function MatterBotOverview({
             })}
           </SettingsSection>
         ) : null}
+
+        {usageThread ? <MatterBotUsage key={usageThread.thread.id} thread={usageThread} /> : null}
       </WorkspacePageContainer>
     </div>
   );
