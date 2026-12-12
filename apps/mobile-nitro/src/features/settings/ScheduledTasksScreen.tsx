@@ -88,6 +88,11 @@ import {
   weekdayLabel,
 } from "./scheduledTaskForm.ts";
 import {
+  routineBindingChanged,
+  routineScheduleError,
+  routineTriggerLines,
+} from "./ScheduledTaskRoutine.ts";
+import {
   useScheduledTaskBranches,
   useScheduledTaskDestinationLabel,
   useScheduledTaskThread,
@@ -246,9 +251,19 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
                 title: task.enabled ? m(msg("Pause")) : m(msg("Resume")),
                 disabled: !canOperate,
               },
-              ...(task.schedule.type === "webhook"
+              ...(task.schedule.type === "webhook" ||
+              (task.matterTrigger?.type === "gmail" && !task.enabled)
                 ? []
-                : [{ id: "run", title: m(msg("Run now")), disabled: !canOperate }]),
+                : [
+                    {
+                      id: "run",
+                      title:
+                        task.matterTrigger?.type === "gmail"
+                          ? m(msg("Check Now"))
+                          : m(msg("Run now")),
+                      disabled: !canOperate,
+                    },
+                  ]),
               { id: "delete", title: m(msg("Delete")), destructive: true, disabled: !canOperate },
             ]}
             onSelect={(id) => {
@@ -343,12 +358,13 @@ function ValueRow(props: {
   readonly label: string;
   readonly value: string;
   readonly chevron: "down" | "right";
+  readonly locked?: boolean;
   readonly onPress?: () => void;
   readonly menu?: ReactNode;
   readonly disabled?: boolean;
 }) {
   const theme = useTheme();
-  const disabled = props.disabled === true;
+  const disabled = props.disabled === true || props.locked === true;
   const content = (
     <View
       layout={{
@@ -359,7 +375,7 @@ function ValueRow(props: {
         paddingLeft: 18,
         paddingRight: 18,
       }}
-      style={{ opacity: disabled ? 0.5 : 1 }}
+      style={{ opacity: disabled && !props.locked ? 0.5 : 1 }}
     >
       <Text fontSize={17} color={theme.foreground}>
         {props.label}
@@ -367,7 +383,7 @@ function ValueRow(props: {
       <Text
         fontSize={15}
         color={theme.secondary}
-        numberOfLines={1}
+        numberOfLines={props.locked ? 0 : 1}
         iosRenderer="label"
         textAlign="end"
         layout={{ flex: 1 }}
@@ -375,7 +391,7 @@ function ValueRow(props: {
         {props.value}
       </Text>
       <Icon
-        name={props.chevron === "down" ? "chevron.down" : "chevron.right"}
+        name={props.locked ? "lock" : props.chevron === "down" ? "chevron.down" : "chevron.right"}
         size={14}
         color={theme.tertiary}
       />
@@ -427,6 +443,7 @@ function ScheduledTaskEditor(props: {
 
   // Initialize the shared editor session once per task so sub-pickers (branch, thread, model)
   // read and update the same draft across navigation pushes.
+  const [openedTask] = useState(props.task);
   const session = useAtomValue(scheduledTaskEditorAtom);
   useEffect(() => {
     const existing = readScheduledTaskEditorSession();
@@ -435,8 +452,8 @@ function ScheduledTaskEditor(props: {
       serverEnvironment.configValueAtom(props.initialEnvironmentId),
     );
     const initialDraft =
-      props.task !== null
-        ? editDraft(props.task)
+      openedTask !== null
+        ? editDraft(openedTask)
         : (() => {
             const project = defaultProjectForEnvironment(
               appAtomRegistry.get(environmentProjects.projectsAtom),
@@ -454,7 +471,7 @@ function ScheduledTaskEditor(props: {
         setScheduledTaskEditorSession(null);
       }
     };
-  }, [props.initialEnvironmentId, props.task, sessionKey]);
+  }, [props.initialEnvironmentId, openedTask, sessionKey]);
 
   const activeSession = session !== null && session.key === sessionKey ? session : null;
   const environmentId = activeSession?.environmentId ?? props.initialEnvironmentId;
@@ -462,14 +479,23 @@ function ScheduledTaskEditor(props: {
   const fallbackProject = defaultProjectForEnvironment(allProjects, environmentId);
   const draft: ScheduledTaskDraft =
     activeSession?.draft ??
-    (props.task !== null
-      ? editDraft(props.task)
+    (openedTask !== null
+      ? editDraft(openedTask)
       : createDraft(
           fallbackProject?.id ?? null,
           scheduledTaskDefaultModel(config, fallbackProject),
         ));
 
   const task = props.task;
+  const trigger = openedTask?.matterTrigger;
+  const routine = openedTask?.botId || trigger ? openedTask : null;
+  const bindingChanged = openedTask && task && routineBindingChanged(openedTask, task);
+  const eventProjectId = trigger?.type === "event" ? trigger.projectId : null;
+  const eventProject = eventProjectId
+    ? allProjects.find(
+        (project) => project.environmentId === environmentId && project.id === eventProjectId,
+      )?.title
+    : undefined;
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const environmentUnavailable = !targets.some((target) => target.environmentId === environmentId);
   const environmentLabel =
@@ -488,7 +514,8 @@ function ScheduledTaskEditor(props: {
 
   const selectedProject = projects.find((project) => project.id === draft.projectId) ?? null;
 
-  const automaticBaseRef = draft.workspace === "worktree" && !trimAsciiWhitespace(draft.baseRef);
+  const automaticBaseRef =
+    !routine && draft.workspace === "worktree" && !trimAsciiWhitespace(draft.baseRef);
   const automaticBaseRefCwd = automaticBaseRef ? (selectedProject?.workspaceRoot ?? null) : null;
   const automaticBaseRefs = useScheduledTaskBranches(environmentId, automaticBaseRefCwd, "");
   const worktreeBaseRef = scheduledTaskWorktreeBaseRef(draft.baseRef, automaticBaseRefs.branches);
@@ -523,7 +550,7 @@ function ScheduledTaskEditor(props: {
   const [saving, setSaving] = useState(false);
   const submissionPending = useRef(false);
 
-  const disabled = !canOperate || saving || environmentUnavailable;
+  const disabled = !canOperate || saving || environmentUnavailable || !!bindingChanged;
   const webhookDenial = managedCapabilityDenial(config?.managedPolicy, "webhookTasks", m);
   const offersOnce =
     config?.environment.capabilities.oneTimeSchedules === true || task?.schedule.type === "once";
@@ -568,10 +595,26 @@ function ScheduledTaskEditor(props: {
       automaticBaseRefLoading
     )
       return;
+    const latest =
+      task &&
+      AsyncResult.getOrElse(appAtomRegistry.get(tasksAtom(currentEnvId)), () => null)?.tasks.find(
+        (entry) => entry.id === task.id,
+      );
+    if (openedTask && !latest) {
+      void showAlert(m(msg("Could not save task")), m(msg("This task no longer exists.")));
+      return;
+    }
+    if (openedTask && latest && routineBindingChanged(openedTask, latest)) {
+      void showAlert(
+        m(msg("Could not save task")),
+        m(msg("This routine changed. Reopen it to edit the latest settings.")),
+      );
+      return;
+    }
     // Preserve signatures edited on other clients by sending the task's current value.
     const planned = scheduleFromDraft(
-      currentDraft.schedule.mode === "webhook" && task?.schedule.type === "webhook"
-        ? { ...currentDraft.schedule, signature: task.schedule.signature }
+      currentDraft.schedule.mode === "webhook" && latest?.schedule.type === "webhook"
+        ? { ...currentDraft.schedule, signature: latest.schedule.signature }
         : currentDraft.schedule,
     );
     if (
@@ -611,6 +654,11 @@ function ScheduledTaskEditor(props: {
       );
       return;
     }
+    const triggerError = routineScheduleError(trigger, planned);
+    if (triggerError) {
+      void showAlert(m(msg("Could not save task")), m(triggerError));
+      return;
+    }
     if (
       !currentDraft.title.trim() ||
       !currentDraft.prompt.trim() ||
@@ -638,16 +686,18 @@ function ScheduledTaskEditor(props: {
       prompt: currentDraft.prompt.trim(),
       enabled: currentDraft.enabled,
       schedule: planned,
-      projectId: ProjectId.make(currentDraft.projectId),
-      modelSelection: withImplicitFastModeSelection(
-        currentDraft.modelSelection,
-        config?.providers ?? [],
-      ),
-      threadId: currentDraft.threadId,
-      ...(currentDraft.threadId === null && task?.threadId != null ? { unbindThread: true } : {}),
-      ...(offersThreadModes ? { threadMode: currentDraft.threadMode } : {}),
-      workspaceStrategy:
-        currentDraft.workspace === "root"
+      projectId: routine?.projectId ?? ProjectId.make(currentDraft.projectId),
+      modelSelection:
+        routine?.modelSelection ??
+        withImplicitFastModeSelection(currentDraft.modelSelection, config?.providers ?? []),
+      threadId: routine ? routine.threadId : currentDraft.threadId,
+      ...(!routine && currentDraft.threadId === null && task?.threadId != null
+        ? { unbindThread: true }
+        : {}),
+      ...(!routine && offersThreadModes ? { threadMode: currentDraft.threadMode } : {}),
+      workspaceStrategy: routine
+        ? routine.workspaceStrategy
+        : currentDraft.workspace === "root"
           ? { type: "root" }
           : currentDraft.workspace === "existing_worktree"
             ? { type: "existing_worktree", worktreePath: currentDraft.checkoutPath.trim() }
@@ -697,6 +747,14 @@ function ScheduledTaskEditor(props: {
   ];
   const runAt = new Date(draft.schedule.runAt);
   const intervalValid = parseIntervalMinutes(draft.schedule.intervalMinutes) >= 1;
+  const triggerError = trigger
+    ? routineScheduleError(
+        trigger,
+        draft.schedule.mode === "interval"
+          ? scheduleFromDraft(draft.schedule)
+          : openedTask.schedule,
+      )
+    : null;
   const destinationFooter =
     draft.threadMode === "new_thread"
       ? m(msg("Each run starts a new thread."))
@@ -728,6 +786,11 @@ function ScheduledTaskEditor(props: {
       {environmentUnavailable ? (
         <Note tone="danger">
           {m(msg("This environment is disconnected. Reconnect before saving."))}
+        </Note>
+      ) : null}
+      {bindingChanged ? (
+        <Note tone="danger">
+          {m(msg("This routine changed. Reopen it to edit the latest settings."))}
         </Note>
       ) : null}
       {targets.length > 1 || task !== null ? (
@@ -782,6 +845,7 @@ function ScheduledTaskEditor(props: {
             (projects.length > 0 ? m(msg("Choose project")) : m(msg("No projects available")))
           }
           chevron="down"
+          locked={routine !== null}
           disabled={disabled || projects.length === 0}
           menu={
             projects.length === 0 ? undefined : (
@@ -824,6 +888,7 @@ function ScheduledTaskEditor(props: {
           value={modelLabel}
           chevron="right"
           // The saved selection only seeds new threads; bound runs use the thread's own model.
+          locked={routine !== null}
           disabled={disabled || draft.threadId !== null}
           onPress={() =>
             openModelPickerForDraft({
@@ -846,6 +911,7 @@ function ScheduledTaskEditor(props: {
           label={m(msg("Permissions"))}
           value={m(runtimeModeLabel)}
           chevron="down"
+          locked={routine !== null}
           disabled={disabled || allowedRuntimeModes.length <= 1}
           menu={
             <MenuOverlay
@@ -870,6 +936,7 @@ function ScheduledTaskEditor(props: {
             label={m(msg("Runs go to"))}
             value={m(THREAD_MODE_LABELS[draft.threadMode])}
             chevron="down"
+            locked={routine !== null}
             disabled={disabled}
             menu={
               <MenuOverlay
@@ -905,6 +972,7 @@ function ScheduledTaskEditor(props: {
                 : destinationLabel
             }
             chevron="right"
+            locked={routine !== null}
             disabled={disabled || draft.projectId === null}
             onPress={() => navigation.push("ScheduledTaskThread")}
           />
@@ -921,6 +989,7 @@ function ScheduledTaskEditor(props: {
                 : m(msg("Specific checkout"))
           }
           chevron="down"
+          locked={routine !== null}
           disabled={disabled}
           menu={
             <MenuOverlay
@@ -964,6 +1033,7 @@ function ScheduledTaskEditor(props: {
               m,
             )}
             chevron="right"
+            locked={routine !== null}
             disabled={disabled || draft.projectId === null}
             onPress={() => navigation.push("ScheduledTaskBranch")}
           />
@@ -974,7 +1044,7 @@ function ScheduledTaskEditor(props: {
             label={m(msg("Checkout path"))}
             placeholder="/path/to/worktree"
             defaultValue={draft.checkoutPath}
-            disabled={disabled}
+            disabled={disabled || routine !== null}
             onChange={(checkoutPath) =>
               updateDraft((current) => ({
                 ...current,
@@ -994,35 +1064,53 @@ function ScheduledTaskEditor(props: {
             }
           : {})}
       >
-        <View
-          key="mode"
-          layout={{ paddingLeft: 14, paddingRight: 14, paddingTop: 12, paddingBottom: 12 }}
-        >
-          <SegmentedControl
-            compact
-            options={scheduleOptions}
-            selected={draft.schedule.mode}
-            onSelect={(mode) => {
-              if (disabled) return;
-              if (mode === "webhook" && !draft.prompt.trim()) {
-                updateDraft((current) => ({ ...current, prompt: DEFAULT_WEBHOOK_PROMPT }));
-                setPromptRevision((revision) => revision + 1);
-              }
-              updateDraft((current) => ({
-                ...current,
-                schedule: {
-                  ...current.schedule,
-                  mode,
-                  runAt:
-                    mode === "once" && !current.schedule.runAt
-                      ? nextWholeHour(Date.now())
-                      : current.schedule.runAt,
-                },
-              }));
-            }}
+        {trigger ? (
+          <TextBlock
+            key="trigger"
+            title={m(msg("Starts"))}
+            lines={[
+              ...routineTriggerLines(trigger, m, eventProject),
+              m(msg("To change this trigger, open the routine on desktop or web.")),
+            ]}
           />
-        </View>
-        {draft.schedule.mode === "fixed_time" ? (
+        ) : (
+          <View
+            key="mode"
+            layout={{ paddingLeft: 14, paddingRight: 14, paddingTop: 12, paddingBottom: 12 }}
+          >
+            <SegmentedControl
+              compact
+              options={scheduleOptions}
+              selected={draft.schedule.mode}
+              onSelect={(mode) => {
+                if (disabled) return;
+                if (mode === "webhook" && !draft.prompt.trim()) {
+                  updateDraft((current) => ({ ...current, prompt: DEFAULT_WEBHOOK_PROMPT }));
+                  setPromptRevision((revision) => revision + 1);
+                }
+                updateDraft((current) => ({
+                  ...current,
+                  schedule: {
+                    ...current.schedule,
+                    mode,
+                    runAt:
+                      mode === "once" && !current.schedule.runAt
+                        ? nextWholeHour(Date.now())
+                        : current.schedule.runAt,
+                  },
+                }));
+              }}
+            />
+          </View>
+        )}
+        {triggerError ? (
+          <Caption key="trigger-error" tone="danger">
+            {m(triggerError)}
+          </Caption>
+        ) : null}
+        {trigger && webhookDenial && draft.schedule.mode === "webhook" && draft.enabled ? (
+          <Caption key="webhook-denied">{webhookDenial}</Caption>
+        ) : trigger?.type === "event" ? null : draft.schedule.mode === "fixed_time" ? (
           <>
             <FormField
               key="time"
@@ -1101,12 +1189,16 @@ function ScheduledTaskEditor(props: {
           <>
             <FormField
               key="interval"
-              label={m(msg("Minutes between runs"))}
+              label={
+                trigger
+                  ? m(msg("Check Every (Minutes, 15 or More)"))
+                  : m(msg("Minutes between runs"))
+              }
               defaultValue={draft.schedule.intervalMinutes}
               disabled={disabled}
               onChange={(intervalMinutes) => updateSchedule({ intervalMinutes })}
             />
-            {!intervalValid ? (
+            {trigger ? null : !intervalValid ? (
               <Caption key="interval-error" tone="danger">
                 {m(msg("Intervals must be at least 1 minute. Update this interval before saving."))}
               </Caption>
@@ -1223,6 +1315,7 @@ function ScheduledTaskEditor(props: {
           busy={saving}
           disabled={
             disabled ||
+            !!triggerError ||
             automaticBaseRefLoading ||
             // The server refuses an enabled webhook task under this policy.
             (draft.enabled && draft.schedule.mode === "webhook" && webhookDenial !== undefined)

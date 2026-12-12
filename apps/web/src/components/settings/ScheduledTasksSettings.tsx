@@ -9,6 +9,7 @@ import {
   Clock3Icon,
   CopyIcon,
   InboxIcon,
+  LockKeyholeIcon,
   MessageSquareIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -98,6 +99,11 @@ import {
   WEBHOOK_SIGNATURE_DEFAULTS,
   changeDraftProject,
   moveDraftToThread,
+  routineBindingChanged,
+  routineScheduleFromDraft,
+  routineTriggerDraft,
+  routineTriggerToSave,
+  scheduledTaskBot,
   scheduleDraftErrors,
   scheduledTaskDestinationThreads,
   toDateTimeLocalValue,
@@ -124,9 +130,8 @@ import {
 } from "../bots/matter/MatterRoutineTriggerFields";
 import {
   type BotRoutineStarter,
-  matterTriggerDraft,
+  MATTER_EVENT_LABELS,
   matterTriggerError,
-  matterTriggerFromDraft,
   watchIntervalMinutes,
 } from "../bots/matter/matterRoutineTriggerDraft";
 import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuSeparator } from "../ui/menu";
@@ -1281,7 +1286,7 @@ function WebhookDeliveryMode({ environmentId }: { readonly environmentId: Enviro
 
 export function ScheduledTaskEditorDialog({
   initialEnvironmentId,
-  task,
+  task: initialTask,
   bot,
   onClose,
 }: {
@@ -1292,6 +1297,7 @@ export function ScheduledTaskEditorDialog({
   readonly onClose: () => void;
 }) {
   const [saving, setSaving] = useState(false);
+  const [task] = useState(initialTask);
   return (
     <Dialog
       open
@@ -1306,12 +1312,7 @@ export function ScheduledTaskEditorDialog({
         <ScheduledTaskEditorForm
           initialEnvironmentId={initialEnvironmentId}
           task={task}
-          bot={
-            bot ??
-            (task?.botId && task.threadId && task.matterTrigger?.type === "gmail"
-              ? { id: task.botId, threadId: task.threadId, projectId: task.projectId }
-              : undefined)
-          }
+          bot={bot ?? scheduledTaskBot(task)}
           saving={saving}
           onSavingChange={setSaving}
           onClose={onClose}
@@ -1581,7 +1582,7 @@ function ScheduledTaskEditorForm({
           },
   );
   const [matter, setMatter] = useState(() => {
-    const trigger = matterTriggerDraft(task);
+    const trigger = routineTriggerDraft(task);
     if (starter?.trigger === "gmail")
       return { ...trigger, kind: "gmail" as const, gmail: starter.email };
     if (starter?.trigger === "blockers") {
@@ -1612,10 +1613,35 @@ function ScheduledTaskEditorForm({
   const liveTask = tasksQuery.data
     ? (tasksQuery.data.tasks.find((entry) => entry.id === draft.editingId) ?? null)
     : task;
+  const supportsGmailQuery =
+    environment?.serverConfig?.environment.capabilities.matterGmailWatchQuery === true;
+  const isRoutine = !!(bot || task?.botId || task?.matterTrigger);
+  const routineError =
+    task && liveTask && routineBindingChanged(task, liveTask)
+      ? gt`This routine changed. Reopen it to edit the latest settings.`
+      : task &&
+          isRoutine &&
+          (!bot ||
+            bot.id !== task.botId ||
+            bot.threadId !== task.threadId ||
+            bot.projectId !== task.projectId)
+        ? gt`This routine needs its original bot and chat. Open it from the bot’s Routines page.`
+        : connected &&
+            matter.kind === "gmail" &&
+            !supportsGmailQuery &&
+            (matter.gmailQuery ||
+              (task?.matterTrigger?.type === "gmail" && task.matterTrigger.query))
+          ? gt`Update this environment to save a filtered Gmail watch.`
+          : null;
+  const eventProject = task?.matterTrigger?.type === "event" ? task.matterTrigger.projectId : null;
+  const lockedEventProject = eventProject && eventProject !== bot?.projectId ? eventProject : null;
+  const usesWebhook =
+    matter.kind === "event" || (matter.kind === "schedule" && draft.scheduleMode === "webhook");
+  const webhookBlocked = usesWebhook && draft.enabled && webhookDenial !== undefined;
   const selectedProjectId = draft.projectId || projects[0]?.id || "";
   const selectedProject = projects.find((project) => project.id === selectedProjectId);
   const automaticBaseRef =
-    draft.workspaceMode === "worktree" && !trimAsciiWhitespace(draft.baseRef);
+    !bot && draft.workspaceMode === "worktree" && !trimAsciiWhitespace(draft.baseRef);
   const automaticBaseRefs = usePaginatedBranches({
     environmentId,
     cwd: automaticBaseRef ? (selectedProject?.workspaceRoot ?? null) : null,
@@ -1679,12 +1705,14 @@ function ScheduledTaskEditorForm({
       submissionPending.current ||
       saving ||
       editingTaskMissing ||
+      routineError !== null ||
+      webhookBlocked ||
       !connected ||
       tasksQuery.data === null ||
       automaticBaseRefLoading
     )
       return;
-    const selection = activeSelection;
+    const selection = bot && task ? task.modelSelection : activeSelection;
     if (
       !draft.title.trim() ||
       !draft.prompt.trim() ||
@@ -1694,41 +1722,28 @@ function ScheduledTaskEditorForm({
       reportFailure(gt`Scheduled task is incomplete`, gt`Add a title, prompt, project, and model.`);
       return;
     }
-    if (
-      task &&
-      liveTask &&
-      (task.matterTrigger?.type === "gmail" || liveTask.matterTrigger?.type === "gmail") &&
-      (task.matterTrigger?.type !== "gmail" ||
-        liveTask.matterTrigger?.type !== "gmail" ||
-        task.botId !== liveTask.botId ||
-        task.threadId !== liveTask.threadId ||
-        task.projectId !== liveTask.projectId ||
-        task.matterTrigger.email !== liveTask.matterTrigger.email ||
-        task.matterTrigger.query !== liveTask.matterTrigger.query)
-    ) {
-      reportFailure(
-        gt`Routine trigger is incomplete`,
-        gt`The inbox watch changed. Reopen it to edit the latest settings.`,
-      );
-      return;
-    }
     const parsedFilters = parseWebhookFilterDrafts(draft.filters, m);
-    if (draft.scheduleMode === "webhook" && "error" in parsedFilters) {
+    if (
+      matter.kind === "schedule" &&
+      draft.scheduleMode === "webhook" &&
+      "error" in parsedFilters
+    ) {
       reportFailure(gt`Invalid filter`, parsedFilters.error);
       return;
     }
-    const schedule = scheduleFromDraft(draft);
+    const schedule = bot ? routineScheduleFromDraft(draft, matter, task) : scheduleFromDraft(draft);
     if (schedule === null) {
       for (const error of scheduleDraftErrors(draft)) reportFailure(error.title, error.description);
       return;
     }
-    const matterError = bot
-      ? matterTriggerError(
-          matter,
-          draft.intervalMinutes,
-          liveTask?.matterTrigger?.type === "webhook" && liveTask.matterTrigger.hasBearerSecret,
-        )
-      : null;
+    const matterError =
+      bot && (matter.kind !== "schedule" || schedule.type === "webhook")
+        ? matterTriggerError(
+            matter,
+            draft.intervalMinutes,
+            liveTask?.matterTrigger?.type === "webhook" && liveTask.matterTrigger.hasBearerSecret,
+          )
+        : null;
     if (matterError !== null) {
       reportFailure(gt`Routine trigger is incomplete`, messages(matterError));
       return;
@@ -1781,7 +1796,7 @@ function ScheduledTaskEditorForm({
       threadId: draft.threadId ? (draft.threadId as ThreadId) : null,
       ...(draft.threadId === "" && draft.savedThreadId !== "" ? { unbindThread: true } : {}),
       ...(offersThreadModes ? { threadMode: draft.threadMode } : {}),
-      workspaceStrategy,
+      workspaceStrategy: bot && task ? task.workspaceStrategy : workspaceStrategy,
       modelSelection: selection,
       // Tasks have no mode picker; a mode above the administrator's ceiling would fail every run.
       runtimeMode:
@@ -1792,11 +1807,7 @@ function ScheduledTaskEditorForm({
       ...(bot
         ? {
             botId: bot.id,
-            matterTrigger: matterTriggerFromDraft(
-              matter,
-              schedule.type,
-              bot.projectId as ProjectId,
-            ),
+            matterTrigger: routineTriggerToSave(task, matter, schedule, bot.projectId),
           }
         : {}),
     };
@@ -1841,7 +1852,11 @@ function ScheduledTaskEditorForm({
 
       <DialogPanel>
         {/* Fieldsets default to min-width: min-content, which lets one wide control widen the form past the dialog. */}
-        <fieldset data-mns-form="" disabled={saving} className="min-w-0 space-y-5">
+        <fieldset
+          data-mns-form=""
+          disabled={saving || routineError !== null}
+          className="min-w-0 space-y-5"
+        >
           {!connected ? (
             <p data-mns-form-note="error" className="text-sm text-destructive">
               <T>Reconnect this environment before saving.</T>
@@ -1918,6 +1933,11 @@ function ScheduledTaskEditorForm({
               <T>This scheduled task no longer exists.</T>
             </p>
           ) : null}
+          {routineError ? (
+            <p data-mns-form-note="error" className="text-sm text-destructive" role="status">
+              {routineError}
+            </p>
+          ) : null}
           <Field label={gt`Name`} htmlFor="scheduled-task-title">
             <Input
               id="scheduled-task-title"
@@ -1930,7 +1950,17 @@ function ScheduledTaskEditorForm({
           </Field>
 
           {/* Matter: a bot routine always continues the bot's own chat. */}
-          {bot ? null : (
+          {isRoutine ? (
+            <Field label={gt`Destination`}>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <LockKeyholeIcon className="size-3.5 shrink-0" />
+                <span className="min-w-0 break-words">
+                  {selectedProject?.title ?? selectedProjectId} ·{" "}
+                  {boundThread?.title.trim() || bot?.id || task?.botId || draft.threadId}
+                </span>
+              </div>
+            </Field>
+          ) : (
             <>
               <ScheduledTaskDestination
                 environmentId={environmentId}
@@ -2112,7 +2142,7 @@ function ScheduledTaskEditorForm({
             </div>
           </Field>
 
-          {bot && matter.kind === "gmail" ? (
+          {matter.kind === "gmail" ? (
             <Field label={gt`Gmail`}>
               <span className="min-w-0 text-sm break-all text-muted-foreground">
                 {matter.gmail}
@@ -2120,27 +2150,25 @@ function ScheduledTaskEditorForm({
             </Field>
           ) : null}
 
-          {bot ? (
+          {isRoutine ? (
             <div data-mns-form-block="" data-mns-schedule="" className="space-y-3">
               {matter.kind !== "gmail" && (
                 <MatterRoutineTriggerKindPicker
                   value={matter.kind}
                   onChange={(kind) => {
                     setMatter((current) => ({ ...current, kind }));
-                    setDraft((current) =>
-                      kind === "watch"
-                        ? {
-                            ...current,
-                            scheduleMode: "interval",
-                            intervalMinutes: watchIntervalMinutes(current.intervalMinutes),
-                          }
-                        : kind === "event"
-                          ? { ...current, scheduleMode: "webhook", signatureEnabled: false }
-                          : current,
-                    );
+                    if (kind === "watch") {
+                      setDraft((current) => ({
+                        ...current,
+                        intervalMinutes: watchIntervalMinutes(current.intervalMinutes),
+                      }));
+                    }
                   }}
                 />
               )}
+              {matter.kind === "event" && webhookDenial ? (
+                <ManagedNotice>{webhookDenial}</ManagedNotice>
+              ) : null}
               {matter.kind === "watch" || matter.kind === "gmail" ? (
                 <MatterWatchFields
                   draft={matter}
@@ -2149,15 +2177,44 @@ function ScheduledTaskEditorForm({
                   onIntervalChange={(intervalMinutes) =>
                     setDraft((current) => ({ ...current, intervalMinutes }))
                   }
-                  supportsGmailQuery={
-                    environment?.serverConfig?.environment.capabilities.matterGmailWatchQuery ===
-                    true
-                  }
+                  supportsGmailQuery={supportsGmailQuery}
                   watch={liveTask?.matterWatch}
                   Relative={ScheduledRelativeLabel}
                 />
               ) : matter.kind === "event" ? (
-                <MatterEventFields draft={matter} onChange={setMatter} />
+                lockedEventProject ? (
+                  <Field label={gt`Event project`}>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <LockKeyholeIcon className="size-3.5 shrink-0" />
+                      <span className="min-w-0 break-words">
+                        {allProjects.find(
+                          (project) =>
+                            project.environmentId === environmentId &&
+                            project.id === lockedEventProject,
+                        )?.title ?? lockedEventProject}
+                      </span>
+                    </div>
+                    {MATTER_EVENT_LABELS.filter(({ type }) => matter.events.has(type)).map(
+                      ({ type, label }) => (
+                        <p key={type} className="text-sm">
+                          {messages(label)}
+                        </p>
+                      ),
+                    )}
+                    {matter.emailFrom && (
+                      <p className="text-sm">
+                        {gt`From contains`} · {matter.emailFrom}
+                      </p>
+                    )}
+                    {matter.emailSubject && (
+                      <p className="text-sm">
+                        {gt`Subject contains`} · {matter.emailSubject}
+                      </p>
+                    )}
+                  </Field>
+                ) : (
+                  <MatterEventFields draft={matter} onChange={setMatter} />
+                )
               ) : null}
             </div>
           ) : null}
@@ -2166,7 +2223,7 @@ function ScheduledTaskEditorForm({
             data-mns-form-block=""
             data-mns-schedule=""
             className="space-y-3"
-            hidden={bot !== undefined && matter.kind !== "schedule"}
+            hidden={matter.kind !== "schedule" || (isRoutine && !bot)}
           >
             {task?.schedule.type === "interval" &&
             task.schedule.everyMs < MIN_SCHEDULED_TASK_INTERVAL_MS ? (
@@ -2563,10 +2620,11 @@ function ScheduledTaskEditorForm({
             !canOperate ||
             saving ||
             editingTaskMissing ||
+            routineError !== null ||
             !connected ||
             !tasksQuery.data ||
             automaticBaseRefLoading ||
-            (draft.enabled && draft.scheduleMode === "webhook" && webhookDenial !== undefined)
+            webhookBlocked
           }
           onClick={() => void submit()}
         >

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
+import { ProjectId, ThreadId } from "@t3tools/contracts";
 import { mFallback } from "gt-i18n";
 
+import { routineBindingChanged, routineScheduleError } from "./ScheduledTaskRoutine.ts";
 import {
   DEFAULT_SCHEDULE,
   describeSchedule,
@@ -129,5 +131,56 @@ describe("toggleWeekday", () => {
   it("adds in order and removes", () => {
     expect(toggleWeekday([1, 5], 3)).toEqual([1, 3, 5]);
     expect(toggleWeekday([1, 3, 5], 3)).toEqual([1, 5]);
+  });
+});
+
+describe("routine edits without trigger controls", () => {
+  const interval = { type: "interval", everyMs: 900_000 } as const;
+  const webhook = { type: "webhook", signature: null } as const;
+  const signed = {
+    ...webhook,
+    signature: { header: "x-signature", encoding: "hex", prefix: "" },
+  } as const;
+  const gmail = { type: "gmail", email: "work@example.test", query: "invoices" } as const;
+  const watch = { type: "watch", url: "https://example.test", extract: { kind: "page" } } as const;
+  const event = { type: "event", events: ["thread.failed"], projectId: null } as const;
+  const guarded = {
+    type: "webhook",
+    bearer: true,
+    hasBearerSecret: true,
+    replayProtection: true,
+    passPayload: false,
+  } as const;
+
+  it("keeps watches on intervals of at least 15 minutes and events on unsigned webhooks", () => {
+    for (const trigger of [watch, gmail]) {
+      expect(routineScheduleError(trigger, interval)).toBeNull();
+      expect(routineScheduleError(trigger, { ...interval, everyMs: 899_999 })).not.toBeNull();
+      expect(routineScheduleError(trigger, webhook)).not.toBeNull();
+    }
+    expect(routineScheduleError(event, webhook)).toBeNull();
+    expect(routineScheduleError(event, signed)).not.toBeNull();
+    expect(routineScheduleError(event, interval)).not.toBeNull();
+    expect(routineScheduleError(guarded, signed)).toBeNull();
+    expect(routineScheduleError(guarded, webhook)).toBeNull();
+    expect(routineScheduleError(guarded, interval)).not.toBeNull();
+    expect(routineScheduleError(undefined, { type: "fixed_time", timeOfDay: "09:00" })).toBeNull();
+  });
+
+  it("rejects stale ownership and filter changes even when the timer still fits", () => {
+    const timer = {
+      botId: "lead",
+      threadId: ThreadId.make("main"),
+      projectId: ProjectId.make("project"),
+      schedule: interval,
+    };
+    const opened = { ...timer, matterTrigger: gmail };
+    expect(routineBindingChanged(opened, { ...opened, matterTrigger: { ...gmail } })).toBe(false);
+    expect(routineBindingChanged(opened, { ...opened, botId: "new" })).toBe(true);
+    expect(
+      routineBindingChanged(opened, { ...opened, matterTrigger: { ...gmail, query: "bills" } }),
+    ).toBe(true);
+    expect(routineBindingChanged(opened, timer)).toBe(true);
+    expect(routineBindingChanged(timer, opened)).toBe(true);
   });
 });

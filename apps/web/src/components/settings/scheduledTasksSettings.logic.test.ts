@@ -3,6 +3,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   ScheduledTaskId,
+  ThreadId,
   type ScheduledTask,
 } from "@t3tools/contracts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -14,6 +15,11 @@ import type {
 import { resolveSettingsScope, type SettingsScopeSearch } from "./settingsScope";
 import {
   matchesScheduledTaskScope,
+  routineBindingChanged,
+  routineScheduleFromDraft,
+  routineTriggerDraft,
+  routineTriggerToSave,
+  scheduledTaskBot,
   scheduleFromDraft,
   taskToDraft,
 } from "./scheduledTasksSettings.logic";
@@ -214,5 +220,109 @@ describe("webhook scheduled tasks", () => {
         filters: [{ id: "f1", path: "body.action", op: "in", value: " , " }],
       }),
     ).toBeNull();
+  });
+});
+
+describe("global routine edits", () => {
+  const bot = { id: "lead", threadId: ThreadId.make("main"), projectId: first.id };
+  const routine = {
+    ...legacyTask,
+    botId: bot.id,
+    threadId: bot.threadId,
+    projectId: bot.projectId,
+  };
+  const event = {
+    ...routine,
+    schedule: { type: "webhook", signature: null },
+    matterTrigger: {
+      type: "event",
+      events: ["thread.failed", "email.received"],
+      projectId: second.id,
+      fromContains: "billing",
+      subjectContains: "invoice",
+    },
+  } as const;
+  const watch = {
+    ...routine,
+    schedule: { type: "interval", everyMs: 900_000 },
+    matterTrigger: {
+      type: "watch",
+      url: "https://example.test",
+      extract: { kind: "json", path: "data.status" },
+    },
+  } as const;
+  const gmail = {
+    ...watch,
+    matterTrigger: { type: "gmail", email: "work@example.test", query: "from:billing" },
+  } as const;
+
+  it("keeps the owner, watched target, filters and event project on a title edit", () => {
+    for (const task of [event, watch, gmail]) {
+      expect(scheduledTaskBot(task)).toEqual(bot);
+      const draft = { ...taskToDraft(task), title: "Renamed" };
+      const matter = routineTriggerDraft(task);
+      const schedule = routineScheduleFromDraft(draft, matter, task);
+      expect(schedule).toEqual(task.schedule);
+      expect(routineTriggerToSave(task, matter, schedule!, bot.projectId)).toEqual(
+        task.matterTrigger,
+      );
+    }
+    expect(scheduledTaskBot(legacyTask)).toBeUndefined();
+    expect(scheduledTaskBot({ ...watch, threadId: null })).toBeUndefined();
+  });
+
+  it("keeps signing and bearer secrets write-only and doesn't opt legacy hooks into payload forwarding", () => {
+    const signature = { header: "x-signature", encoding: "hex", prefix: "" } as const;
+    const plain = { ...routine, schedule: { type: "webhook", signature } } as const;
+    const options = {
+      type: "webhook",
+      bearer: true,
+      passPayload: false,
+      replayProtection: true,
+    } as const;
+    const guarded = { ...plain, matterTrigger: { ...options, hasBearerSecret: true } };
+    const draft = taskToDraft(guarded);
+    const matter = routineTriggerDraft(guarded);
+    const schedule = routineScheduleFromDraft(draft, matter, guarded)!;
+    expect(schedule.type === "webhook" && schedule.signature).toEqual(signature);
+    expect(routineTriggerToSave(guarded, matter, schedule, bot.projectId)).toEqual(options);
+    expect(
+      routineTriggerToSave(plain, routineTriggerDraft(plain), schedule, bot.projectId),
+    ).toBeNull();
+    expect(routineScheduleFromDraft(draft, routineTriggerDraft(event), guarded)).toMatchObject({
+      type: "webhook",
+      signature: null,
+      filters: [],
+    });
+    expect(routineScheduleFromDraft(draft, routineTriggerDraft(watch), guarded)).toEqual(
+      watch.schedule,
+    );
+  });
+
+  it("blocks changed scopes in either direction without treating a watch check as an edit", () => {
+    expect(
+      routineBindingChanged(watch, { ...watch, runCount: 1, schedule: { ...watch.schedule } }),
+    ).toBe(false);
+    expect(routineBindingChanged(legacyTask, routine)).toBe(true);
+    expect(routineBindingChanged(routine, legacyTask)).toBe(true);
+    expect(
+      routineBindingChanged(event, {
+        ...event,
+        matterTrigger: { ...event.matterTrigger, projectId: null },
+      }),
+    ).toBe(true);
+    expect(
+      routineBindingChanged(watch, {
+        ...watch,
+        matterTrigger: { ...watch.matterTrigger, extract: { kind: "page" } },
+      }),
+    ).toBe(true);
+    expect(
+      routineBindingChanged(gmail, {
+        ...gmail,
+        matterTrigger: { ...gmail.matterTrigger, query: "urgent" },
+      }),
+    ).toBe(true);
+    expect(routineBindingChanged(gmail, { ...gmail, botId: "other" })).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { isWebhookDedupeTemplate } from "@t3tools/contracts";
@@ -45,6 +46,11 @@ import {
   formatTimeOfDay,
 } from "../../timestampFormat";
 
+import {
+  matterTriggerDraft,
+  matterTriggerFromDraft,
+  type MatterTriggerDraft,
+} from "../bots/matter/matterRoutineTriggerDraft";
 import type { ResolvedSettingsScope } from "./settingsScope";
 
 /** Abbreviated weekday name, 0 = Sunday. */
@@ -322,6 +328,75 @@ export function scheduleFromDraft(draft: DraftState): ScheduledTaskUpsertSchedul
     timeOfDay: draft.timeOfDay,
     ...(selectedEveryDay ? {} : { weekdays: [...draft.weekdays].toSorted() }),
   };
+}
+
+export function scheduledTaskBot(task: ScheduledTask | null) {
+  return task?.botId && task.threadId
+    ? { id: task.botId, threadId: task.threadId, projectId: task.projectId }
+    : undefined;
+}
+
+export function routineBindingChanged(opened: ScheduledTask, live: ScheduledTask) {
+  if (!opened.botId && !live.botId && !opened.matterTrigger && !live.matterTrigger) return false;
+  return (
+    opened.botId !== live.botId ||
+    opened.projectId !== live.projectId ||
+    opened.threadId !== live.threadId ||
+    !Equal.equals(opened.matterTrigger, live.matterTrigger) ||
+    !Equal.equals(opened.schedule, live.schedule)
+  );
+}
+
+export function routineTriggerDraft(task: ScheduledTask | null) {
+  const draft = matterTriggerDraft(task);
+  // Legacy webhooks without options don't forward payloads or reject replays.
+  return task?.schedule.type === "webhook" && !task.matterTrigger
+    ? { ...draft, passPayload: false, replayProtection: false }
+    : draft;
+}
+
+export function routineTriggerToSave(
+  task: ScheduledTask | null,
+  matter: MatterTriggerDraft,
+  schedule: ScheduledTaskUpsertSchedule,
+  projectId: ProjectId,
+) {
+  const original = task?.matterTrigger;
+  const trigger = matterTriggerFromDraft(matter, schedule.type, projectId);
+  if (
+    trigger?.type === "event" &&
+    original?.type === "event" &&
+    original.projectId &&
+    matter.projectOnly
+  ) {
+    return { ...trigger, projectId: original.projectId };
+  }
+  if (
+    trigger?.type === "webhook" &&
+    task?.schedule.type === "webhook" &&
+    !original &&
+    !trigger.bearer &&
+    !trigger.replayProtection &&
+    !trigger.passPayload
+  )
+    return null;
+  return trigger;
+}
+
+export function routineScheduleFromDraft(
+  draft: DraftState,
+  matter: MatterTriggerDraft,
+  task: ScheduledTask | null,
+): ScheduledTaskUpsertSchedule | null {
+  if (matter.kind === "event") {
+    // An event never inherits a public webhook's filters or signing requirements.
+    return task?.matterTrigger?.type === "event" && task.schedule.type === "webhook"
+      ? { ...task.schedule, signature: null }
+      : { type: "webhook", signature: null, filters: [], dedupe: {} };
+  }
+  return scheduleFromDraft(
+    matter.kind === "schedule" ? draft : { ...draft, scheduleMode: "interval" },
+  );
 }
 
 export function taskToDraft(task: ScheduledTask): DraftState {
