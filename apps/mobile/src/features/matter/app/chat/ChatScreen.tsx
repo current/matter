@@ -51,6 +51,8 @@ import { chatVisitTracker } from "./chatVisit";
 /** @public The root stack mounts the chat's sheets from here, beside `Chat`. */
 export { CHAT_ROUTES, type ChatRouteParamList } from "./chatRoutes";
 
+const TRANSCRIPT_DOCK_GAP = 4;
+
 /** The pushed chat (a linked or side chat, or any chat under the Tab Bar): the bar has Back. */
 export function ChatScreen() {
   const route = useMatterRoute<MatterRootParamList, "Chat">();
@@ -156,9 +158,10 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   // transcript only past it.
   const deck = useTabletopDeck();
   const deckRoom = deck > 0 ? deck + TABLETOP_EDGE_FADE : 0;
-  const contentInsetEndAdjustment = useSharedValue(Math.max(openingComposerHeight, deckRoom));
+  const openingRoom = Math.max(openingComposerHeight + TRANSCRIPT_DOCK_GAP, deckRoom);
+  const contentInsetEndAdjustment = useSharedValue(openingRoom);
   useAnimatedReaction(
-    () => Math.max(dockHeight.get(), deckRoom),
+    () => Math.max(dockHeight.get() + TRANSCRIPT_DOCK_GAP, deckRoom),
     (room) => contentInsetEndAdjustment.set(room),
   );
   const keyboardOffset = deck > 0 ? deck - COMPOSER_COLLAPSED_CHROME : composerBottomInset;
@@ -189,7 +192,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
             canReply={canReply}
             listRef={listRef}
             contentInsetEndAdjustment={contentInsetEndAdjustment}
-            openingComposerHeight={Math.max(openingComposerHeight, deckRoom)}
+            openingComposerHeight={openingRoom}
             keyboardOffset={keyboardOffset}
             end={end}
             sendToTop={sendToTop}
