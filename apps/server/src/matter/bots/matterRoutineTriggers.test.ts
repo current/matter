@@ -346,7 +346,11 @@ describe("Gmail routines", () => {
             ...inboxWatch,
             matterTrigger: { type: "gmail", email: inbox.toUpperCase() },
           });
-          expect((yield* tasks.list()).tasks[0]?.matterTrigger).toEqual(inboxWatch.matterTrigger);
+          const { matterTrigger, ...legacyEdit } = inboxWatch;
+          yield* Effect.flip(
+            tasks.upsert({ ...legacyEdit, schedule: { type: "webhook", signature: null } }),
+          );
+          expect((yield* tasks.list()).tasks[0]?.matterTrigger).toEqual(matterTrigger);
           expect(calls).toEqual([]);
           state.results = [hit("old", "11:52"), hit("a", "12:11"), hit("b", "12:11")];
           yield* pollInbox(h);
@@ -365,7 +369,8 @@ describe("Gmail routines", () => {
             failures: 0,
           });
           state.results = [{ ...hit("a", "12:11"), isUnread: false }];
-          const { task } = yield* tasks.upsert({ ...inboxWatch, title: "Renamed" });
+          const { task } = yield* tasks.upsert({ ...legacyEdit, title: "Renamed" });
+          expect(task.matterTrigger).toEqual(matterTrigger);
           yield* TestClock.adjust("5 minutes");
           expect((yield* tasks.runNow({ id })).task.nextRunAt).toBe(task.nextRunAt);
           yield* pollInbox(h);

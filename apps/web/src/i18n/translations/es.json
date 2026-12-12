@@ -25658,7 +25658,6 @@
   "4329f3b685a95d2d": "Selector CSS",
   "19afd38869ee19f8": "Valor JSON",
   "010800e7b2bb4a49": "Comprobar cada",
-  "194d022e87b9c965": "minutos, al menos 15",
   "c765e426899f6b66": "Solo el proyecto de este bot",
   "6e5a73bfc44bd752": "Ignorar chats de otros proyectos.",
   "da96047b116debe9": "Los detalles del evento se añaden después del mensaje. Los eventos de un chat nunca activan una rutina en ese mismo chat y una ejecución iniciada por un evento nunca inicia otra rutina por evento.",
@@ -27030,7 +27029,6 @@
   "627895f28ad56fc1": "Resumen",
   "ffcfc3d5389fdadb": "Abrir chat",
   "a3d2819013fb5ad6": ["Se ejecuta en ", ["host"]],
-  "6620e474c05dc28c": "Las rutinas siguen funcionando con esta ventana cerrada. Se pausan si el equipo entra en reposo o su servidor de Matter se detiene.",
   "86a99c2fdac34df7": "Gestionar",
   "16271c74d52d1fdc": "No hay rutinas activas",
   "39dbb4270aa709b6": "Ejecuciones recientes",
@@ -27057,5 +27055,9 @@
   "859fc977b1dbf79f": "Dale a este bot acceso a un navegador en el equipo seleccionado. Puedes ver lo que hace o tomar el control.",
   "b18e0ce804297291": "Elige un borrador para editarlo en el chat o escribe el tuyo.",
   "75252e1ef2685e52": "Dale un nombre y una función a tu bot. Una vez creado, no podrás cambiar su proyecto.",
-  "ef622af216382a17": "La rutina solo se ejecuta si hay correo nuevo. Si le quitas a este bot el acceso a Gmail, dejará de comprobar la bandeja de entrada."
+  "ef622af216382a17": "La rutina solo se ejecuta si hay correo nuevo. Si le quitas a este bot el acceso a Gmail, dejará de comprobar la bandeja de entrada.",
+  "2dbc608f5305252c": "Las rutinas se ejecutan mientras este equipo esté activo y Matter esté en marcha.",
+  "86a29449cab3b0bc": "Puede que las rutinas sigan en curso. Vuelve a conectarte para ver su estado.",
+  "67a08542f13ef721": "Añade un proyecto en este equipo o elige Asistente.",
+  "748e2296c6636b6b": "minutos (mínimo 15)"
 }

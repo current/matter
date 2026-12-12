@@ -167,8 +167,12 @@ export function MatterBotOverview({
             icon={LaptopIcon}
             title={host ? gt`Runs on ${{ host: host.label }}` : gt`Host status`}
             status={connection}
-            tone={online ? "success" : undefined}
-            detail={gt`Routines can run with this window closed. They pause when the host sleeps or its Matter server stops.`}
+            tone={online ? "success" : "danger"}
+            detail={
+              online
+                ? gt`Routines run while this computer is awake and Matter is running.`
+                : gt`Routines may still be running. Reconnect to check their status.`
+            }
             action={gt({ context: "bot page tab" })`Health`}
             onClick={() => onTab("health")}
           />

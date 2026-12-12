@@ -25345,7 +25345,6 @@
   "4329f3b685a95d2d": "CSS selector",
   "19afd38869ee19f8": "JSON value",
   "010800e7b2bb4a49": "Check every",
-  "194d022e87b9c965": "minutes, 15 at least",
   "c765e426899f6b66": "Only this bot's project",
   "6e5a73bfc44bd752": "Ignore chats in other projects.",
   "da96047b116debe9": "The event's details follow the prompt. A chat's events never fire a routine in that chat, and a run an event started never starts another event routine.",
@@ -26689,7 +26688,6 @@
   "627895f28ad56fc1": "Overview",
   "ffcfc3d5389fdadb": "Open chat",
   "a3d2819013fb5ad6": ["Runs on ", ["host"]],
-  "6620e474c05dc28c": "Routines can run with this window closed. They pause when the host sleeps or its Matter server stops.",
   "86a99c2fdac34df7": "Manage",
   "16271c74d52d1fdc": "No enabled routines",
   "39dbb4270aa709b6": "Recent runs",
@@ -26716,5 +26714,9 @@
   "859fc977b1dbf79f": "Give this bot a browser on the selected computer. You can watch or take control.",
   "b18e0ce804297291": "Pick a draft to edit in chat, or write your own.",
   "75252e1ef2685e52": "Give your bot a name and a role. Its project is fixed once you create it.",
-  "ef622af216382a17": "Only new mail starts a run. Removing this bot’s Gmail access stops inbox checks."
+  "ef622af216382a17": "Only new mail starts a run. Removing this bot’s Gmail access stops inbox checks.",
+  "2dbc608f5305252c": "Routines run while this computer is awake and Matter is running.",
+  "86a29449cab3b0bc": "Routines may still be running. Reconnect to check their status.",
+  "67a08542f13ef721": "Add a project on this computer or choose Assistant.",
+  "748e2296c6636b6b": "minutes (minimum 15)"
 }

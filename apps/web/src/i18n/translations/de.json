@@ -25764,7 +25764,6 @@
   "4329f3b685a95d2d": "CSS-Selektor",
   "19afd38869ee19f8": "JSON-Wert",
   "010800e7b2bb4a49": "Prüfen alle",
-  "194d022e87b9c965": "Minuten, mindestens 15",
   "c765e426899f6b66": "Nur das Projekt dieses Bots",
   "6e5a73bfc44bd752": "Chats in anderen Projekten ignorieren.",
   "da96047b116debe9": "Die Ereignisdetails folgen auf den Prompt. Ereignisse aus einem Chat lösen in diesem Chat keine Routine aus. Ein durch ein Ereignis gestarteter Lauf startet keine weitere Ereignisroutine.",
@@ -27139,7 +27138,6 @@
   "627895f28ad56fc1": "Übersicht",
   "ffcfc3d5389fdadb": "Chat öffnen",
   "a3d2819013fb5ad6": ["Läuft auf ", ["host"]],
-  "6620e474c05dc28c": "Routinen laufen auch bei geschlossenem Fenster. Sie pausieren, wenn der Computer im Ruhezustand ist oder sein Matter-Server stoppt.",
   "86a99c2fdac34df7": "Verwalten",
   "16271c74d52d1fdc": "Keine aktiven Routinen",
   "39dbb4270aa709b6": "Letzte Ausführungen",
@@ -27166,5 +27164,9 @@
   "859fc977b1dbf79f": "Gib diesem Bot auf dem ausgewählten Computer einen Browser. Du kannst zusehen oder die Steuerung übernehmen.",
   "b18e0ce804297291": "Wähle einen Entwurf, um ihn im Chat zu bearbeiten, oder schreibe einen eigenen.",
   "75252e1ef2685e52": "Gib deinem Bot einen Namen und eine Rolle. Nach dem Erstellen kannst du sein Projekt nicht mehr ändern.",
-  "ef622af216382a17": "Die Routine startet nur bei neuen E-Mails. Wenn du diesem Bot den Gmail-Zugriff entziehst, prüft er den Posteingang nicht mehr."
+  "ef622af216382a17": "Die Routine startet nur bei neuen E-Mails. Wenn du diesem Bot den Gmail-Zugriff entziehst, prüft er den Posteingang nicht mehr.",
+  "2dbc608f5305252c": "Routinen laufen, solange dieser Computer wach ist und Matter läuft.",
+  "86a29449cab3b0bc": "Routinen laufen möglicherweise weiter. Stelle die Verbindung wieder her, um ihren Status zu prüfen.",
+  "67a08542f13ef721": "Füge auf diesem Computer ein Projekt hinzu oder wähle „Assistent“.",
+  "748e2296c6636b6b": "Minuten (mindestens 15)"
 }
