@@ -550,7 +550,7 @@ function TaskForm(props: {
     (!synced ||
       !canRead ||
       removed ||
-      !tasks.successResult ||
+      !tasks.isSuccess ||
       roster.failedIds.includes(environmentId) ||
       config?.environment.capabilities.scheduledTaskThreadModes !== true ||
       (routine.matterTrigger?.type === "gmail" &&

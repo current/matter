@@ -130,7 +130,8 @@ export function BotRoutinesSheet() {
     project &&
     project.archivedAt == null &&
     routines.value &&
-    live.successResult
+    // The subscription stays open after its first snapshot, so even a success can still be waiting.
+    live.isSuccess
       ? routineChat(entry.bot, chat)
       : null;
   const showGmail =
@@ -157,7 +158,10 @@ export function BotRoutinesSheet() {
       </MGroupedScreen>
     );
   }
-  if (!rows || (!rows.length && canStart && (!routines.value || live.isPending))) {
+  if (
+    !rows ||
+    (!rows.length && canStart && (!routines.value || (!live.isSuccess && live.isPending)))
+  ) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={MatterColors.secondaryLabel} />
