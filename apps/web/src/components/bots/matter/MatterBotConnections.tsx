@@ -383,7 +383,7 @@ export function MatterBotConnections({
           </span>
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-medium">
-              <T>No connections yet</T>
+              <T>No MCP connections yet</T>
             </h3>
             {eligible.length > 0 ? (
               <>

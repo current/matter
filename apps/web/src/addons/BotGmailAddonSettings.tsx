@@ -5,15 +5,10 @@ import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { requestConfirmDialog } from "../confirmDialog";
-import {
-  GmailAccessSelect,
-  gmailErrorText,
-  useGmailAccessCopy,
-} from "../components/bots/matter/MatterBotGmail";
+import { GmailAccessSelect, gmailErrorText } from "../components/bots/matter/MatterBotGmail";
 import {
   gmailAccess,
   gmailErrorCode,
-  MATTER_BOT_GMAIL_ACCESS,
   matterBotGmailApi,
   type MatterBotGmailAccess,
   type MatterBotGmailAccount,
@@ -45,7 +40,6 @@ type Picker =
  */
 export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
   const gt = useGT();
-  const copy = useGmailAccessCopy();
   const config = useMatterApiConfig();
   const canManage =
     useEnvironmentScope(usePrimaryEnvironmentId(), AuthSettingsWriteScope) && canWrite;
@@ -173,10 +167,7 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
             <T>Gmail</T>
           </span>
           <span className="text-xs text-muted-foreground">
-            <T>
-              Let bots use Gmail accounts already signed in to Aside on this computer, and choose
-              what each bot may do in each one. The Aside add-on doesn't need to be on.
-            </T>
+            <T>Connect Gmail accounts signed in to Aside, then choose what each bot can do.</T>
           </span>
         </span>
         <Button
@@ -292,16 +283,6 @@ export function BotGmailAddonSettings({ canWrite }: { canWrite: boolean }) {
         </ul>
       )}
 
-      {accounts.length > 0 ? (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-          {MATTER_BOT_GMAIL_ACCESS.filter((access) => access !== "off").map((access) => (
-            <div key={access} className="contents">
-              <dt className="font-medium">{copy[access].label}</dt>
-              <dd>{copy[access].description}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
       {state.error ? (
         <p role="status" className="text-xs text-muted-foreground">
           {gt`Couldn't refresh: ${{ error: gmailErrorText(gt, state.error, "load") }}`}
