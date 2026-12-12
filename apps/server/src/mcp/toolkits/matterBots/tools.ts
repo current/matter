@@ -26,7 +26,7 @@ export const MatterBotRoutineCreateRequest = Schema.Struct({
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(120)),
   prompt: TrimmedNonEmptyString.check(Schema.isMaxLength(32000)),
   schedule: ScheduledTaskUpsertSchedule,
-  /** A watch needs an interval schedule; an event routine a webhook schedule with no signature. */
+  /** Page and Gmail watches need an interval. Events need a webhook without a signature. */
   matterTrigger: Schema.optionalKey(MatterRoutineTriggerInput),
 });
 const shared = {
@@ -101,7 +101,7 @@ export const MatterBotsToolkit = Toolkit.make(
     ...shared,
     dependencies: [...shared.dependencies, Tasks.ScheduledTaskService],
     description:
-      "Propose a routine that runs in your own bot's chat: on a schedule, when a watched page or JSON value changes (interval schedule plus a watch trigger, 15 minutes at least), on a Matter event (webhook schedule without a signature plus an event trigger), or on an authenticated webhook. The user approves the exact proposal.",
+      "Propose a routine in your bot's chat for user approval. For new mail, use a gmail trigger with one address from matter_bot_gmail_accounts. For page or JSON changes, use a watch trigger. Both require an interval of at least 15 minutes. For Matter events, use an event trigger and a webhook schedule without a signature. Ordinary schedules and authenticated webhooks also work.",
     parameters: MatterBotRoutineCreateRequest,
     success: Schema.Struct({ task: ScheduledTask }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),

@@ -1,6 +1,7 @@
 import {
   MATTER_WATCH_MIN_INTERVAL_MS,
   type MatterRoutineTrigger,
+  type MatterRoutineWatchTrigger,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
@@ -10,8 +11,11 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as SqlClient from "effect/sql/SqlClient";
+import type * as SqlError from "effect/sql/SqlError";
 import { renderWebhookPrompt, type WebhookRequest } from "../../scheduledTasks/webhookTemplate.ts";
 import { constantTimeEquals } from "../../scheduledTasks/webhookVerification.ts";
+import { makeGmailWatch, renderGmailPrompt } from "./gmail/matterRoutineGmail.ts";
+import { watchTarget } from "./MatterBotDatabase.ts";
 import { extractWatchValue } from "./matterRoutineExtract.ts";
 import { MatterRoutineWatchFetch } from "./matterRoutineWatchFetch.ts";
 
@@ -23,11 +27,11 @@ const PLACEHOLDER = /\{\{[^{}]*\}\}/;
 
 const iso = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
 
-/** Delay after `failures` failed checks in a row: the interval, doubling, at most six hours. */
+/** Cap exponential backoff at six hours without speeding up a slower watch. */
 export const watchBackoffMs = (everyMs: number, failures: number, retryAfterMs?: number) =>
-  Math.min(
-    MAX_BACKOFF_MS,
-    Math.max(everyMs * 2 ** Math.max(0, failures - 1), retryAfterMs ?? 0, everyMs),
+  Math.max(
+    everyMs,
+    Math.min(MAX_BACKOFF_MS, Math.max(everyMs * 2 ** Math.max(0, failures - 1), retryAfterMs ?? 0)),
   );
 
 /** Adds a payload block to a prompt that places none itself. */
@@ -44,9 +48,6 @@ export function routinePromptTemplate(task: Pick<ScheduledTask, "prompt" | "matt
     return `${task.prompt}\n\nRequest body:\n{{body}}`;
   return task.prompt;
 }
-
-const watchTarget = (trigger: Extract<MatterRoutineTrigger, { type: "watch" }>) =>
-  JSON.stringify({ url: trigger.url, extract: trigger.extract });
 
 /** Fills `{{watch.old}}`, `{{watch.new}}` and `{{watch.url}}`, or appends both values. */
 function renderWatchPrompt(
@@ -75,8 +76,61 @@ function renderWatchPrompt(
   return renderWebhookPrompt(template, request, frameId).prompt;
 }
 
+type WatchCheck =
+  | { error: string; retryAfterMs?: number }
+  | {
+      value: string;
+      etag: string | null;
+      lastModified: string | null;
+      observedChange: boolean;
+      prompt: ((frameId: string) => string) | null;
+    };
+
+const checkPage = Effect.fn("MatterRoutineTriggers.checkPage")(function* (
+  watch: MatterRoutineWatchTrigger,
+  task: ScheduledTask,
+  seen: string | null,
+  previous: string | null,
+  etag: string | null,
+  lastModified: string | null,
+): Effect.fn.Return<WatchCheck> {
+  const fetch = yield* MatterRoutineWatchFetch;
+  const response = yield* fetch({
+    url: watch.url,
+    etag: seen !== null ? etag : null,
+    lastModified: seen !== null ? lastModified : null,
+  });
+  if (response.status === "error")
+    return {
+      error: response.message,
+      ...(response.retryAfterMs !== undefined && { retryAfterMs: response.retryAfterMs }),
+    };
+  const result =
+    response.status === "ok"
+      ? extractWatchValue(response.body, response.contentType, watch.extract)
+      : seen === null
+        ? { error: "The page did not change, but no earlier value is stored." }
+        : { value: seen };
+  if ("error" in result) return result;
+  const value = result.value.slice(0, WATCH_VALUE_LIMIT);
+  const changed = previous !== null && value !== previous;
+  return {
+    value,
+    etag: response.status === "ok" ? response.etag : etag,
+    lastModified: response.status === "ok" ? response.lastModified : lastModified,
+    observedChange: seen !== null && value !== seen,
+    prompt: (frameId) =>
+      renderWatchPrompt(
+        task.prompt,
+        { url: watch.url, old: previous, new: value, changed },
+        frameId,
+      ),
+  };
+});
+
 export type WatchDecision =
   | { readonly kind: "none" }
+  | { readonly kind: "stale" }
   | { readonly kind: "skip"; readonly delayMs: number | null }
   | { readonly kind: "run"; readonly prompt: string }
   | { readonly kind: "fail"; readonly message: string };
@@ -85,11 +139,18 @@ export const makeRoutineTriggers = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const digest = yield* Digest.Digest;
   const random = yield* SecureRandom.SecureRandom;
+  const gmail = yield* makeGmailWatch;
+
+  // A check records what it saw before the scheduler can dispatch it. Keep one prior value
+  // until the next check can distinguish a missed send from an accepted (even failed) turn.
+  yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_watch_attempt (
+    task_id TEXT PRIMARY KEY REFERENCES matter_routine_watch(task_id) ON DELETE CASCADE,
+    started_at TEXT NOT NULL, command_id TEXT NOT NULL, previous_value TEXT NOT NULL)`;
 
   /** The trigger a save stores, or a message saying why the save is refused. */
   const resolve = Effect.fn("MatterRoutineTriggers.resolve")(function* (
-    input: Pick<ScheduledTaskUpsertInput, "matterTrigger">,
-    existing: Pick<ScheduledTask, "matterTrigger"> | null,
+    input: Pick<ScheduledTaskUpsertInput, "matterTrigger" | "botId">,
+    existing: Pick<ScheduledTask, "matterTrigger" | "botId"> | null,
     schedule: ScheduledTask["schedule"],
     storedSecret: boolean,
   ): Effect.fn.Return<
@@ -99,28 +160,34 @@ export const makeRoutineTriggers = Effect.gen(function* () {
     const kept = input.matterTrigger === undefined;
     const requested = kept ? existing?.matterTrigger : (input.matterTrigger ?? undefined);
     if (!requested) return { trigger: undefined, secret: null };
-    const fits =
-      requested.type === "watch"
-        ? schedule.type === "interval"
-        : schedule.type === "webhook" &&
-          (requested.type === "webhook" || schedule.signature === null);
-    // A client that predates a trigger may switch the schedule; the trigger then no longer applies.
+    const isWatch = requested.type === "watch" || requested.type === "gmail";
+    const fits = isWatch
+      ? schedule.type === "interval"
+      : schedule.type === "webhook" &&
+        (requested.type === "webhook" || schedule.signature === null);
+    // Legacy edits can drop an incompatible trigger, but a Gmail check must never silently
+    // turn into an unconditional model run.
     if (!fits) {
-      if (kept) return { trigger: undefined, secret: null };
+      if (kept && requested.type !== "gmail") return { trigger: undefined, secret: null };
       return yield* Effect.fail(
-        requested.type === "watch"
+        isWatch
           ? "A watch runs on an interval schedule."
           : requested.type === "event"
             ? "An event routine runs on a webhook schedule without a signature."
             : "Webhook options need a webhook schedule.",
       );
     }
-    if (
-      requested.type === "watch" &&
-      schedule.type === "interval" &&
-      schedule.everyMs < MATTER_WATCH_MIN_INTERVAL_MS
-    )
-      return yield* Effect.fail("A watch checks a page at most every 15 minutes.");
+    if (isWatch && schedule.type === "interval" && schedule.everyMs < MATTER_WATCH_MIN_INTERVAL_MS)
+      return yield* Effect.fail("A watch checks at most every 15 minutes.");
+    if (requested.type === "gmail") {
+      const botId = input.botId === undefined ? existing?.botId : input.botId;
+      if (!botId || (kept && botId !== existing?.botId))
+        return yield* Effect.fail("Choose a Gmail account for this bot.");
+      const email = requested.email.trim().toLowerCase();
+      if (!(yield* gmail.granted(botId, email)))
+        return yield* Effect.fail("This bot needs read access to the selected Gmail account.");
+      return { trigger: { type: "gmail", email }, secret: null };
+    }
     if (requested.type !== "webhook") return { trigger: requested, secret: null };
     const provided = "bearerSecret" in requested ? requested.bearerSecret : undefined;
     if (requested.bearer && provided === undefined && !storedSecret)
@@ -143,79 +210,148 @@ export const makeRoutineTriggers = Effect.gen(function* () {
     Effect.orElseSucceed(() => "watch"),
   );
 
-  /**
-   * Checks a watch before its run. A scheduled check runs only on a change after the first
-   * baseline; a manual run always runs, with the current value.
-   */
+  /** A manual page check may force a run. Gmail always requires an arrival. */
   const beforeRun = Effect.fn("MatterRoutineTriggers.beforeRun")(function* (
     task: ScheduledTask,
     trigger: "scheduled" | "manual" | "webhook",
     now: number,
-  ) {
+  ): Effect.fn.Return<WatchDecision, SqlError.SqlError> {
     const watch = task.matterTrigger;
-    if (watch?.type !== "watch" || task.schedule.type !== "interval" || trigger === "webhook")
-      return { kind: "none" } as WatchDecision;
+    if (watch?.type !== "watch" && watch?.type !== "gmail") return { kind: "none" };
+    if (
+      watch.type === "gmail" &&
+      (!task.enabled ||
+        !task.threadId ||
+        trigger === "webhook" ||
+        task.schedule.type !== "interval" ||
+        task.schedule.everyMs < MATTER_WATCH_MIN_INTERVAL_MS)
+    )
+      return { kind: "fail", message: "This Gmail watch is paused or unavailable." };
+    if (task.schedule.type !== "interval" || trigger === "webhook") return { kind: "none" };
     const everyMs = task.schedule.everyMs;
-    const target = watchTarget(watch);
+    const target = watchTarget(watch, task.botId);
     const [row] = yield* sql<{
       target: string;
       value: string | null;
       etag: string | null;
       last_modified: string | null;
       failures: number;
-    }>`SELECT target, value, etag, last_modified, failures FROM matter_routine_watch WHERE task_id=${task.id}`;
+      retry_from: string | null;
+    }>`SELECT w.target, w.value, w.etag, w.last_modified, w.failures, a.previous_value AS retry_from
+       FROM matter_routine_watch w
+       LEFT JOIN matter_routine_watch_attempt a ON a.task_id=w.task_id
+         AND (a.started_at IS NOT ${task.lastRunAt} OR ${task.lastRunStatus}='failed')
+         AND NOT EXISTS (SELECT 1 FROM orchestration_command_receipts
+                         WHERE command_id=a.command_id AND status='accepted')
+       WHERE w.task_id=${task.id}`;
     const same = row?.target === target;
-    const previous = same ? (row?.value ?? null) : null;
-    const fetch = yield* MatterRoutineWatchFetch;
-    const response = yield* fetch({
-      url: watch.url,
-      etag: same && previous !== null ? (row?.etag ?? null) : null,
-      lastModified: same && previous !== null ? (row?.last_modified ?? null) : null,
-    });
+    const seen = same ? row.value : null;
+    const previous = same ? (row.retry_from ?? seen) : null;
+    // A pause, edit or deletion can land during a request, including between Gmail pages.
+    const current = sql`SELECT 1 FROM scheduled_tasks
+      JOIN matter_routine_triggers USING(task_id)
+      LEFT JOIN matter_bot_routines USING(task_id)
+      LEFT JOIN matter_routine_watch USING(task_id)
+      WHERE task_id=${task.id} AND bot_id IS ${task.botId ?? null}
+      AND json_extract(trigger_json, '$.type')=${watch.type}
+      AND target IS ${watch.type === "gmail" ? target : (row?.target ?? null)}
+      AND created_at=${task.createdAt} AND updated_at=${task.updatedAt}
+      AND enabled=${task.enabled ? 1 : 0} AND next_run_at IS ${task.nextRunAt}
+      AND project_id=${task.projectId} AND thread_id IS ${task.threadId}`.pipe(
+      Effect.map((rows) => rows.length > 0),
+    );
     const checkedAt = iso(now);
-    const fail = Effect.fnUntraced(function* (message: string, retryAfterMs?: number) {
-      const failures = (same ? (row?.failures ?? 0) : 0) + 1;
-      yield* sql`INSERT INTO matter_routine_watch(task_id,target,value,checked_at,failures,error)
-        VALUES(${task.id},${target},${previous},${checkedAt},${failures},${message})
-        ON CONFLICT(task_id) DO UPDATE SET target=excluded.target, value=excluded.value,
-          checked_at=excluded.checked_at, failures=excluded.failures, error=excluded.error`;
-      if (trigger === "manual") return { kind: "fail", message } as WatchDecision;
-      return {
-        kind: "skip",
-        delayMs: watchBackoffMs(everyMs, failures, retryAfterMs),
-      } as WatchDecision;
-    });
-    if (response.status === "error") return yield* fail(response.message, response.retryAfterMs);
-    let value = previous;
-    let etag = row?.etag ?? null;
-    let lastModified = row?.last_modified ?? null;
-    if (response.status === "ok") {
-      const extracted = extractWatchValue(response.body, response.contentType, watch.extract);
-      if ("error" in extracted) return yield* fail(extracted.error);
-      value = extracted.value.slice(0, WATCH_VALUE_LIMIT);
-      etag = response.etag;
-      lastModified = response.lastModified;
+    let check: WatchCheck;
+    if (watch.type === "gmail") {
+      if (!task.botId) return { kind: "fail", message: "This Gmail watch has no bot." };
+      const inbox = yield* gmail.check(
+        task.botId,
+        watch.email,
+        previous,
+        now,
+        current.pipe(Effect.orElseSucceed(() => false)),
+      );
+      check =
+        "error" in inbox
+          ? inbox
+          : {
+              value: inbox.value,
+              etag: null,
+              lastModified: null,
+              observedChange: inbox.arrivals.length > 0,
+              prompt:
+                inbox.arrivals.length > 0
+                  ? (id) => renderGmailPrompt(task.prompt, watch.email, inbox.arrivals, id)
+                  : null,
+            };
+    } else {
+      check = yield* checkPage(
+        watch,
+        task,
+        seen,
+        previous,
+        same ? row.etag : null,
+        same ? row.last_modified : null,
+      );
     }
-    if (value === null)
-      return yield* fail("The page did not change, but no earlier value is stored.");
-    const changed = previous !== null && value !== previous;
-    yield* sql`INSERT INTO matter_routine_watch(task_id,target,value,etag,last_modified,checked_at,changed_at,failures,error)
-      VALUES(${task.id},${target},${value},${etag},${lastModified},${checkedAt},${changed ? checkedAt : null},0,NULL)
-      ON CONFLICT(task_id) DO UPDATE SET target=excluded.target, value=excluded.value, etag=excluded.etag,
-        last_modified=excluded.last_modified, checked_at=excluded.checked_at,
-        changed_at=CASE WHEN ${changed ? 1 : 0}=1 THEN excluded.changed_at
-          WHEN matter_routine_watch.target=excluded.target THEN matter_routine_watch.changed_at ELSE NULL END,
-        failures=0, error=NULL`;
-    if (!changed && trigger === "scheduled")
-      return { kind: "skip", delayMs: null } as WatchDecision;
-    return {
-      kind: "run",
-      prompt: renderWatchPrompt(
-        task.prompt,
-        { url: watch.url, old: previous, new: value, changed },
-        yield* frameId,
-      ),
-    } as WatchDecision;
+    const error = "error" in check ? check.error : null;
+    const value = "value" in check ? check.value : seen;
+    const failures = error === null ? 0 : (same ? row.failures : 0) + 1;
+    const etag = "value" in check ? check.etag : same ? row.etag : null;
+    const lastModified = "value" in check ? check.lastModified : same ? row.last_modified : null;
+    const observedChange = "value" in check && check.observedChange;
+    const changed =
+      watch.type === "gmail" ? observedChange : previous !== null && value !== previous;
+    const recorded = yield* sql.withTransaction(
+      Effect.gen(function* () {
+        if (!(yield* current)) return false;
+        yield* sql`INSERT INTO matter_routine_watch(task_id,target,value,etag,last_modified,checked_at,changed_at,failures,error)
+          VALUES(${task.id},${target},${value},${etag},${lastModified},${checkedAt},${observedChange ? checkedAt : null},${failures},${error})
+          ON CONFLICT(task_id) DO UPDATE SET target=excluded.target, value=excluded.value, etag=excluded.etag,
+            last_modified=excluded.last_modified, checked_at=excluded.checked_at,
+            changed_at=CASE WHEN excluded.changed_at IS NOT NULL THEN excluded.changed_at
+              WHEN matter_routine_watch.target=excluded.target THEN matter_routine_watch.changed_at ELSE NULL END,
+            failures=excluded.failures, error=excluded.error`;
+        if (error === null && changed) {
+          // Matches ScheduledTaskService's directRunFireKey for both bound and new threads.
+          const command = `scheduled-task:${task.id}:${now}:${trigger}`;
+          yield* sql`INSERT OR REPLACE INTO matter_routine_watch_attempt(task_id,started_at,command_id,previous_value)
+            VALUES(${task.id},${checkedAt},${command},${previous})`;
+        } else if (error === null || !same) {
+          yield* sql`DELETE FROM matter_routine_watch_attempt WHERE task_id=${task.id}`;
+        }
+        return true;
+      }),
+    );
+    if (!recorded)
+      return trigger === "manual"
+        ? { kind: "fail", message: "The watch changed during the check." }
+        : { kind: "stale" };
+    if ("error" in check) {
+      if (trigger === "manual") return { kind: "fail", message: check.error };
+      return { kind: "skip", delayMs: watchBackoffMs(everyMs, failures, check.retryAfterMs) };
+    }
+    if (!check.prompt || (!changed && trigger === "scheduled"))
+      return { kind: "skip", delayMs: null };
+    return { kind: "run", prompt: check.prompt(yield* frameId) };
+  });
+
+  // Settle with the scheduler's completion. A crash before then leaves the attempt above
+  // for the next poll to resolve against the command receipt.
+  const finishGmail = Effect.fn("MatterRoutineTriggers.finishGmail")(function* (
+    taskId: string,
+    commandId: string,
+    dispatched: boolean,
+  ) {
+    const [attempt] = yield* sql<{
+      previous_value: string;
+    }>`DELETE FROM matter_routine_watch_attempt
+      WHERE task_id=${taskId} AND command_id=${commandId} RETURNING previous_value`;
+    if (attempt && !dispatched)
+      yield* sql`UPDATE matter_routine_watch SET value=${attempt.previous_value}
+        WHERE task_id=${taskId} AND NOT EXISTS (
+          SELECT 1 FROM orchestration_command_receipts WHERE command_id=${commandId} AND status='accepted'
+        )`;
   });
 
   const sha256 = (text: string) =>
@@ -272,5 +408,5 @@ export const makeRoutineTriggers = Effect.gen(function* () {
           Effect.ignore,
         );
 
-  return { resolve, beforeRun, admitWebhook, releaseReplay };
+  return { resolve, beforeRun, finishGmail, admitWebhook, releaseReplay };
 });

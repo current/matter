@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import { IsoDateTime, ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { MatterBotGmailAccount } from "./matterBotGmail.ts";
 
 /** Watches poll other people's servers, so they check no more often than this. */
 export const MATTER_WATCH_MIN_INTERVAL_MS = 15 * 60_000;
@@ -32,6 +33,13 @@ export const MatterRoutineWatchTrigger = Schema.Struct({
   extract: MatterRoutineWatchExtract,
 });
 export type MatterRoutineWatchTrigger = typeof MatterRoutineWatchTrigger.Type;
+
+/** An interval watch for arrivals in one Gmail account granted to this bot. */
+export const MatterRoutineGmailTrigger = Schema.Struct({
+  type: Schema.Literal("gmail"),
+  email: MatterBotGmailAccount.fields.email,
+});
+export type MatterRoutineGmailTrigger = typeof MatterRoutineGmailTrigger.Type;
 
 export const MatterRoutineEventType = Schema.Literals([
   "thread.completed",
@@ -77,6 +85,7 @@ export type MatterRoutineWebhookOptions = typeof MatterRoutineWebhookOptions.Typ
 
 export const MatterRoutineTrigger = Schema.Union([
   MatterRoutineWatchTrigger,
+  MatterRoutineGmailTrigger,
   MatterRoutineEventTrigger,
   MatterRoutineWebhookOptions,
 ]);
@@ -84,6 +93,7 @@ export type MatterRoutineTrigger = typeof MatterRoutineTrigger.Type;
 
 export const MatterRoutineTriggerInput = Schema.Union([
   MatterRoutineWatchTrigger,
+  MatterRoutineGmailTrigger,
   MatterRoutineEventTrigger,
   Schema.Struct({
     ...WebhookOptionFields,
