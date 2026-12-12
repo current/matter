@@ -209,6 +209,12 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
                 onPress: () => root.navigate("BotArtifacts", botParams),
               },
               {
+                id: "bot-files",
+                title: gt`Files`,
+                icon: "folder",
+                onPress: () => root.navigate("BotConversationFiles", botParams),
+              },
+              {
                 id: "bot-memory",
                 title: gt({ context: "a bot's memory files" })`Memory`,
                 icon: "brain",

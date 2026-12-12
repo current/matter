@@ -137,6 +137,15 @@ function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof 
           icon={{ name: "doc.on.doc.fill", tile: MatterColors.indigo }}
           onPress={() => navigation.push("BotArtifacts", { environmentId, botId: bot.id })}
         />
+        {bot.mainThreadId ? (
+          <MRow
+            title={gt`Files`}
+            icon={{ name: "folder.fill", tile: MatterColors.blue }}
+            onPress={() =>
+              navigation.push("BotConversationFiles", { environmentId, botId: bot.id })
+            }
+          />
+        ) : null}
       </MSection>
       {bot.avatar.kind === "mascot" ? (
         <BotAvatarSection

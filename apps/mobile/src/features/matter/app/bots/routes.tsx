@@ -20,6 +20,7 @@ import {
   type ScheduledTaskSheetParamList,
 } from "../settings/scheduled/routes";
 import { BotArtifactsSheet, type ArtifactStackParams } from "./BotArtifactsSheet";
+import { BotConversationFilesSheet } from "./BotConversationFilesSheet";
 import { BotComputerSheet } from "./BotComputerSheet";
 import { BotConnectionsSheet } from "./BotConnectionsSheet";
 import { BotEmailSheet } from "./BotEmailSheet";
@@ -48,6 +49,7 @@ export type BotSheetsParamList = {
   BotSettings: BotParams;
   BotPermissions: BotParams;
   BotConnections: BotParams;
+  BotConversationFiles: BotParams;
   BotArtifacts:
     | ArtifactOwner
     | (ArtifactOwner & {
@@ -165,6 +167,12 @@ export function botSheets<ParamList extends ParamListBase & BotSheetsParamList>(
       name="BotConnections"
       component={BotConnectionsSheet}
       options={{ ...full(gt`Connections`), headerShown: false }}
+    />,
+    <Stack.Screen
+      key="BotConversationFiles"
+      name="BotConversationFiles"
+      component={BotConversationFilesSheet}
+      options={full(gt`Files`)}
     />,
     <Stack.Screen
       key="BotArtifacts"

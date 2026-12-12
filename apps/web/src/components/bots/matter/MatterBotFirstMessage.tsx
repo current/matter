@@ -25,6 +25,7 @@ import {
   KeyRoundIcon,
   ListChecksIcon,
   MapIcon,
+  PaperclipIcon,
   PencilLineIcon,
   SearchIcon,
   XIcon,
@@ -181,9 +182,11 @@ export function MatterBotStarters({
 export function BotFirstAttachments({
   files,
   onChange,
+  showLabel = false,
 }: {
   files: BotFirstFile[];
   onChange: (files: BotFirstFile[]) => void;
+  showLabel?: boolean;
 }) {
   const gt = useGT();
   const picker = useRef<HTMLInputElement>(null);
@@ -203,7 +206,19 @@ export function BotFirstAttachments({
           onChange(next);
         }}
       />
-      <ComposerAttachButton onOpenPicker={() => picker.current?.click()} />
+      {showLabel ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm-multiline"
+          onClick={() => picker.current?.click()}
+        >
+          <PaperclipIcon aria-hidden />
+          {gt`Attach files`}
+        </Button>
+      ) : (
+        <ComposerAttachButton onOpenPicker={() => picker.current?.click()} />
+      )}
       {files.map(({ id, file }) => (
         <div
           key={id}

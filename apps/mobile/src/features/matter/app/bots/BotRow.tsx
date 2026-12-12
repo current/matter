@@ -29,6 +29,7 @@ export type BotRowAction =
   | "unpin"
   | "open"
   | "artifacts"
+  | "files"
   | "computer"
   | "memory"
   | "routines"
@@ -114,6 +115,7 @@ export function BotRow(props: {
       menu.push({ id: "computer", title: gt`Computer`, image: "display" });
     }
     menu.push({ id: "artifacts", title: gt`Artifacts`, image: "doc.on.doc" });
+    if (bot.mainThreadId) menu.push({ id: "files", title: gt`Files`, image: "folder" });
     if (props.canEdit) {
       menu.push(
         { id: "memory", title: gt`Memory`, image: "brain" },

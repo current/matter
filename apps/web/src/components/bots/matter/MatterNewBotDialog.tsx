@@ -414,14 +414,14 @@ function NewBotForm({
               <Label>
                 <T>First message (optional)</T>
               </Label>
-              <div className="grid min-w-0 gap-1.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <MatterBotStarters
                   role={role}
                   value={starter}
                   onChange={(prompt) => setStarters({ ...starters, [role]: prompt })}
                 />
                 {hostId && canOperate ? (
-                  <BotFirstAttachments key={hostId} files={files} onChange={setFiles} />
+                  <BotFirstAttachments key={hostId} files={files} onChange={setFiles} showLabel />
                 ) : null}
               </div>
             </div>

@@ -189,7 +189,13 @@ export function BotsScreen() {
       );
       return;
     }
-    if (action !== "open" && action !== "artifacts" && !writable.has(entry.environmentId)) return;
+    if (
+      action !== "open" &&
+      action !== "artifacts" &&
+      action !== "files" &&
+      !writable.has(entry.environmentId)
+    )
+      return;
     const params = { environmentId: entry.environmentId, botId: entry.bot.id };
     switch (action) {
       case "computer":
@@ -209,6 +215,8 @@ export function BotsScreen() {
       }
       case "artifacts":
         return root.navigate("BotArtifacts", params);
+      case "files":
+        return root.navigate("BotConversationFiles", params);
       case "memory":
         return root.navigate("BotMemory", params);
       case "routines":

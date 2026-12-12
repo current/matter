@@ -28,7 +28,11 @@ import { environmentThreadDetails, threadEnvironment } from "../../../../state/t
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useQuietThreadStructure } from "../../../../state/use-thread-detail";
 import { useMachineBot } from "../api/matterBots";
-import { useMatterNavigation } from "../navigation/matterRoutes";
+import {
+  useMatterNavigation,
+  useMatterRoute,
+  type MatterRootParamList,
+} from "../navigation/matterRoutes";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection, type MRowProps } from "../ui/MList";
@@ -43,15 +47,11 @@ import {
   usePageMargins,
 } from "../ui/tokens";
 import { botConversationFiles, type BotConversationFile } from "./botConversationFiles";
-import type { BotParams } from "./routes";
 
 type Filter = "all" | "bot" | "uploads";
 
-export function BotConversationFilesSheet({
-  route,
-}: {
-  readonly route: { readonly params: BotParams };
-}) {
+export function BotConversationFilesSheet() {
+  const route = useMatterRoute<MatterRootParamList, "BotConversationFiles">();
   const { environmentId, botId } = route.params;
   const entry = useMachineBot(environmentId, botId);
   const threadId = entry?.bot.mainThreadId;
