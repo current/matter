@@ -3,6 +3,7 @@ import {
   AuthSettingsWriteScope,
   MatterBotGmailAccess,
   MatterBotGmailAccount,
+  MatterBotGmailConnect,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -28,6 +29,7 @@ const status = {
   delivery_unknown: 502,
 } as const;
 const decodeAccount = Schema.decodeUnknownEffect(MatterBotGmailAccount);
+const decodeConnect = Schema.decodeUnknownEffect(MatterBotGmailConnect);
 const decodeAccess = Schema.decodeUnknownEffect(MatterBotGmailAccess);
 const base = "/api/mattr/bot-gmail";
 
@@ -53,20 +55,25 @@ export const layer = Layer.unwrap(
           );
         }).pipe(catchAuthErrors),
       );
-    const accountChange = (op: "connect" | "disconnect") =>
-      route(
-        "POST",
-        "/" + op,
-        Effect.gen(function* () {
-          const input = yield* readJson(decodeAccount);
-          return input ? json(yield* mail[op](input.email)) : INVALID_REQUEST;
-        }),
-      );
     return Layer.mergeAll(
       route("GET", "", mail.state.pipe(Effect.map(json))),
       route("POST", "/discover", mail.discover.pipe(Effect.map(json))),
-      accountChange("connect"),
-      accountChange("disconnect"),
+      route(
+        "POST",
+        "/connect",
+        Effect.gen(function* () {
+          const input = yield* readJson(decodeConnect);
+          return input ? json(yield* mail.connect(input.email, input.source)) : INVALID_REQUEST;
+        }),
+      ),
+      route(
+        "POST",
+        "/disconnect",
+        Effect.gen(function* () {
+          const input = yield* readJson(decodeAccount);
+          return input ? json(yield* mail.disconnect(input.email)) : INVALID_REQUEST;
+        }),
+      ),
       route(
         "POST",
         "/access",

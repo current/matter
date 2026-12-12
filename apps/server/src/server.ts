@@ -76,7 +76,6 @@ import * as BotEgressHttp from "./matter/bots/computer/egressHttp.ts";
 import * as BotComputerHttp from "./matter/bots/computer/botComputerHttp.ts";
 import * as MatterBotsHttp from "./matter/bots/matterBotsHttp.ts";
 import * as MatterBotEmailHttp from "./matter/bots/email/matterBotEmailHttp.ts";
-import * as MatterBotGmail from "./matter/bots/gmail/MatterBotGmailService.ts";
 import * as MatterBotGmailHttp from "./matter/bots/gmail/matterBotGmailHttp.ts";
 import * as MatterPhoneHttp from "./matter/phone/phoneHttp.ts";
 import * as PhoneCallService from "./matter/phone/PhoneCallService.ts";
@@ -706,9 +705,7 @@ const layerTaskFolders = TaskFolders.layer.pipe(
 
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
   // Scheduled watches share the Gmail service (and grant checks) used by HTTP and MCP.
-  Layer.provide(
-    MatterBotGmail.layer.pipe(Layer.provide(Layer.merge(MatterBotStore.layer, AddonConfig.layer))),
-  ),
+  Layer.provide(RuntimeLayer.layerBotGmail),
   Layer.provide(
     WorkflowForge.layer.pipe(
       Layer.provide(layerIssueService),

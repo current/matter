@@ -16,6 +16,7 @@ import type * as McpProviderSession from "@t3tools/provider-core/server/mcpSessi
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import { vi } from "vite-plus/test";
 import { agentTools } from "../../../mcp/resolveAgentTools.ts";
 import * as ClaudeAdapterV2 from "../../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import * as CodexAdapterV2 from "../../../orchestration-v2/Adapters/CodexAdapterV2.ts";
@@ -35,7 +36,12 @@ import {
   rulesKey,
 } from "./botSessionRules.ts";
 import * as Connections from "./MatterBotConnections.ts";
-import { isMcpProbeError, probeMcpTools } from "./probeMcpTools.ts";
+import {
+  callConnectorTool,
+  isMcpProbeError,
+  listConnectorTools,
+  probeMcpTools,
+} from "./probeMcpTools.ts";
 
 const BOT = "0b7e3c1a-2f4d-4c8e-9a1b-3d5e7f901234";
 const BOT_THREAD = ThreadId.make(`matter-bot-${BOT}`);
@@ -531,22 +537,45 @@ describe("probeMcpTools", () => {
       if (message.id === undefined) return;
       const result = message.method === "initialize"
         ? { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "t", version: "1" } }
-        : { tools };
+        : message.method === "tools/call"
+          ? { content: [], structuredContent: message.params, isError: false }
+          : message.params.cursor === "next"
+            ? { tools: [{ name: "list_notes" }, tools[1]] }
+            : { tools: [tools[0]], nextCursor: "next" };
       console.log("a log line that is not JSON-RPC");
       process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }) + "\\n");
     });`;
 
-  it("lists a stdio server's tools with their read-only hint", async () => {
-    const tools = await probeMcpTools({
-      type: "stdio",
-      command: process.execPath,
-      args: ["-e", server],
-      env: [],
-    });
+  const transport = {
+    type: "stdio",
+    command: process.execPath,
+    args: ["-e", server],
+    env: [],
+  } as const;
+
+  it("keeps the first schema across stdio pages and limits the probe to display fields", async () => {
+    const tools = await probeMcpTools(transport);
     assert.deepStrictEqual(tools, [
       { name: "list_notes", title: "List notes", readOnly: true },
       { name: "add_note", description: "Saves a note.", readOnly: false },
     ]);
+    assert.deepStrictEqual(await listConnectorTools(transport), [
+      {
+        name: "list_notes",
+        inputSchema: { type: "object" },
+        annotations: { readOnlyHint: true, title: "List notes" },
+      },
+      { name: "add_note", inputSchema: { type: "object" } },
+    ]);
+  });
+
+  it("passes the named tool and its arguments over stdio and returns the raw result", async () => {
+    const args = { text: "one\ntwo" };
+    assert.deepStrictEqual(await callConnectorTool(transport, "add_note", args), {
+      content: [],
+      structuredContent: { name: "add_note", arguments: args },
+      isError: false,
+    });
   });
 
   const failure = (probe: Promise<unknown>) =>
@@ -554,6 +583,108 @@ describe("probeMcpTools", () => {
       () => null,
       (error: unknown) => (isMcpProbeError(error) ? error : null),
     );
+
+  const http = { type: "http", url: "https://connector.invalid/mcp", headers: [] } as const;
+  const mockHttp = () =>
+    vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("Unexpected request"))
+      .mockResolvedValueOnce(
+        Response.json(
+          { jsonrpc: "2.0", id: 1, result: {} },
+          { headers: { "mcp-session-id": "test" } },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 202 }));
+
+  it("returns an SSE tool error as data, cancels the open stream and closes the session", async () => {
+    const result = {
+      content: [{ type: "text", text: "Missing note" }],
+      structuredContent: { found: false },
+      isError: true,
+    };
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(Buffer.from('data: {"id":9,"result":{}}\n\n'));
+        controller.enqueue(
+          Buffer.from(`data: ${JSON.stringify({ jsonrpc: "2.0", id: 2, result })}\n\n`),
+        );
+      },
+      cancel,
+    });
+    using requests = mockHttp().mockResolvedValueOnce(
+      new Response(body, { headers: { "content-type": "text/event-stream" } }),
+    );
+    const args = { id: "unknown" };
+    assert.deepStrictEqual(await callConnectorTool(http, "get_note", args), result);
+    assert.strictEqual(cancel.mock.calls.length, 1);
+    const sent = requests.mock.calls.map(([, init]) => init);
+    assert.deepStrictEqual(
+      sent.map((init) => init?.method),
+      ["POST", "POST", "POST", "DELETE"],
+    );
+    assert.deepStrictEqual(await new Request(http.url, sent[2]).json(), {
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: { name: "get_note", arguments: args },
+    });
+    for (const init of sent.slice(1)) {
+      assert.strictEqual(new Headers(init?.headers).get("mcp-session-id"), "test");
+    }
+    assert.isTrue(sent.every((init) => init?.redirect === "error"));
+  });
+
+  it.each([307, 421])("never replays a write after HTTP %i", async (status) => {
+    let posts = 0;
+    await using server = NodeHttp.createServer((request, response) => {
+      request.resume();
+      posts++;
+      if (posts === 1) response.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: {} }));
+      else if (posts === 2) response.writeHead(202).end();
+      else response.writeHead(status, { location: "/other" }).end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as { port: number };
+    const url = `http://127.0.0.1:${port}/mcp`;
+    const error = await failure(callConnectorTool({ ...http, url }, "add_note", { text: "once" }));
+    assert.strictEqual(error?.kind, "unreachable");
+    assert.strictEqual(posts, 3);
+  });
+
+  it("propagates caller cancellation while reading a tool response", async () => {
+    const controller = new AbortController();
+    const reading = Promise.withResolvers<void>();
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>(
+      { pull: () => reading.resolve(), cancel },
+      { highWaterMark: 0 },
+    );
+    using _requests = mockHttp().mockResolvedValueOnce(new Response(body));
+    const result = callConnectorTool(http, "add_note", {}, controller.signal);
+    await reading.promise;
+    controller.abort();
+    assert.strictEqual(await result.catch((error: unknown) => error), controller.signal.reason);
+    assert.strictEqual(cancel.mock.calls.length, 1);
+  });
+
+  it("stops reading oversized HTTP and unterminated stdio responses", async () => {
+    const oversized = new Uint8Array(8 * 1024 * 1024 + 1);
+    using _requests = mockHttp().mockResolvedValueOnce(new Response(oversized));
+    const httpError = await failure(listConnectorTools(http));
+    const stdioError = await failure(
+      listConnectorTools({
+        ...transport,
+        args: [
+          "-e",
+          `process.stdin.resume(); process.stdout.write(Buffer.alloc(${oversized.byteLength}))`,
+        ],
+      }),
+    );
+    assert.match(httpError?.message ?? "", /too large/);
+    assert.match(stdioError?.message ?? "", /too large/);
+  });
 
   it("reports a server that exits before answering as stopped", async () => {
     const error = await failure(
