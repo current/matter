@@ -290,6 +290,8 @@ describe("OrchestratorMcpService Matter delegation", () => {
       const byId = yield* capabilitiesWith({}, pacedProviders).pipe(
         Effect.ensuring(Effect.sync(() => setMatterDelegationQueueHooks(null))),
       );
+      assert.isTrue(byId.get(claudeAlt)?.delegationAtCapacity);
+      assert.isUndefined(byId.get(claudeMain)?.delegationAtCapacity);
       // Alt spends faster but has no free slot, so main goes first.
       assert.equal(byId.get(claudeMain)?.delegationRank, 1);
       assert.equal(byId.get(claudeAlt)?.delegationRank, 2);
@@ -323,6 +325,7 @@ describe("OrchestratorMcpService Matter delegation", () => {
         startedAt: null,
         completedAt: null,
       };
+      let waitingForAccount = false;
       const childProjection = {
         thread: { id: childThreadId, title: "Child" },
         runs: [
@@ -330,6 +333,9 @@ describe("OrchestratorMcpService Matter delegation", () => {
             id: childRunId,
             ordinal: 1,
             status: "preparing",
+            get waitingForAccount() {
+              return waitingForAccount;
+            },
             modelSelection: { instanceId: claudeMain, model: "claude-opus-5-5" },
           },
         ],
@@ -350,6 +356,8 @@ describe("OrchestratorMcpService Matter delegation", () => {
       });
       yield* Effect.gen(function* () {
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const capabilities = yield* service.capabilities(scope);
+        assert.equal(capabilities.maxConcurrentDelegatesPerAccount, 2);
         const result = yield* service.delegateTask(scope, {
           task: "Review the change.",
           target: { providerInstanceId: claudeMain },
@@ -357,6 +365,7 @@ describe("OrchestratorMcpService Matter delegation", () => {
           clientRequestId: "matter-delegation-queued-1",
         });
         assert.equal(result.status, "queued");
+        assert.isTrue(result.waitingForAccount);
         assert.equal(result.taskId, taskId);
         assert.equal((yield* Ref.get(commands))[0]?.holdStart, true);
         assert.deepEqual(yield* Ref.get(dispatchedTo), [
@@ -370,9 +379,18 @@ describe("OrchestratorMcpService Matter delegation", () => {
           },
         ] as never);
         assert.equal((yield* service.taskStatus(scope, taskId)).status, "queued");
+        setMatterDelegationQueueHooks(null);
+        waitingForAccount = true;
+        const held = yield* service.taskStatus(scope, taskId);
+        assert.equal(held.status, "queued");
+        assert.isTrue(held.waitingForAccount);
+        waitingForAccount = false;
+        const preparing = yield* service.taskStatus(scope, taskId);
+        assert.equal(preparing.status, "starting");
+        assert.isUndefined(preparing.waitingForAccount);
       }).pipe(
         Effect.provide(
-          serviceLayer({}, unpacedProviders, {
+          serviceLayer({ mattrDelegationMaxPerAccount: 2 }, unpacedProviders, {
             getThreadRecords: (threadId) =>
               Ref.get(commands).pipe(
                 Effect.map((sent) =>

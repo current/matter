@@ -644,6 +644,7 @@ function taskStatusForRun(
   switch (run === undefined ? undefined : runOutcome(run)) {
     case "queued":
       return "queued";
+    case "preparing":
     case "starting":
       return "starting";
     case "waiting":
@@ -657,7 +658,6 @@ function taskStatusForRun(
       return "cancelled";
     case "interrupted":
       return "interrupted";
-    case "preparing":
     case "running":
     case undefined:
       return "running";
@@ -1085,6 +1085,8 @@ function threadPullRequests(
 
 // Awaited background work keeps a thread live after its turn ends, as auto-settle and the sidebar treat it.
 function threadStatus(shell: OrchestrationV2ThreadShell): OrchestratorMcpThreadListItem["status"] {
+  if (shell.activityRunStatus === "preparing" && shell.activityRunWaitingForAccount)
+    return "queued";
   if (shell.activityRunStatus != null) return shell.activityRunStatus;
   if (shell.status === "failed") return shell.status;
   return backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks ?? [])
@@ -1113,6 +1115,9 @@ function listItemFromShell(
     createdBy: shell.createdBy,
     creationSource: shell.creationSource,
     status: threadStatus(shell),
+    ...(shell.activityRunStatus === "preparing" && shell.activityRunWaitingForAccount
+      ? { waitingForAccount: true }
+      : {}),
     latestRunId: shell.latestRunId,
     providerInstanceId: shell.modelSelection.instanceId,
     model: shell.modelSelection.model,
@@ -1165,6 +1170,9 @@ function threadDetail(
     createdBy: projection.thread.createdBy,
     creationSource: projection.thread.creationSource,
     status: threadStatus(shell),
+    ...(shell.activityRunStatus === "preparing" && shell.activityRunWaitingForAccount
+      ? { waitingForAccount: true }
+      : {}),
     latestRunId: shell.latestRunId,
     activeRunId: detailActiveRunId(shell, projection),
     providerInstanceId: projection.thread.modelSelection.instanceId,
@@ -1224,10 +1232,12 @@ function threadRun(
   projection: Pick<OrchestrationV2ThreadProjection, "providerTurns">,
   run: OrchestrationV2Run,
 ): OrchestratorMcpThreadRun {
+  const waitingForAccount = run.status === "preparing" && run.waitingForAccount;
   return {
     runId: run.id,
     ordinal: run.ordinal,
-    status: run.status,
+    status: waitingForAccount ? "queued" : run.status,
+    ...(waitingForAccount ? { waitingForAccount: true } : {}),
     providerInstanceId: run.modelSelection.instanceId,
     model: run.modelSelection.model,
     executedModel: runExecutedModel(projection, run),
@@ -2123,9 +2133,12 @@ const make = Effect.gen(function* () {
     );
     const workState =
       task.result !== null ? "result_available" : heldForRestart ? "working" : taskWorkState;
-    const runStatus = MatterDelegationQueue.isMatterDelegationQueued(taskResultRun ?? childRun)
-      ? "queued"
-      : taskStatusForRun(taskResultRun ?? childRun);
+    const observedRun = taskResultRun ?? childRun;
+    const waitingForAccount =
+      observedRun?.status === "preparing" &&
+      (observedRun.waitingForAccount === true ||
+        MatterDelegationQueue.isMatterDelegationQueued(observedRun));
+    const runStatus = waitingForAccount ? "queued" : taskStatusForRun(observedRun);
     const status =
       task.result !== null
         ? taskStatusForRun(
@@ -2226,6 +2239,7 @@ const make = Effect.gen(function* () {
       childRunId: childRun?.id ?? null,
       childNodeId: task.id,
       status,
+      ...(status === "queued" && waitingForAccount ? { waitingForAccount: true } : {}),
       workState,
       hasPendingChildRuns: hasPendingChildRuns(childControls, childRun),
       providerInstanceId: modelSelection.instanceId,
@@ -2368,11 +2382,15 @@ const make = Effect.gen(function* () {
     waitTimedOut: boolean,
     acknowledgeTerminal: boolean,
   ): Effect.fn.Return<OrchestratorMcpDelegateTaskResult, OrchestratorMcpFailure> {
+    const remoteStatus =
+      task.result === null ? yield* remoteDelegation.runStatus(scope, task) : null;
     const status: OrchestratorMcpDelegateTaskResult["status"] =
       task.result === null
-        ? (yield* remoteDelegation.runStatus(scope, task)) === "starting"
-          ? "starting"
-          : "running"
+        ? remoteStatus === "queued"
+          ? "queued"
+          : remoteStatus === "starting" || remoteStatus === "preparing"
+            ? "starting"
+            : "running"
         : task.status === "completed" ||
             task.status === "failed" ||
             task.status === "cancelled" ||
@@ -3070,7 +3088,11 @@ const make = Effect.gen(function* () {
       const searchTerms =
         input.search?.normalize("NFD").toLowerCase().split(/\s+/).filter(Boolean) ?? [];
       const now = yield* Clock.currentTimeMillis;
-      return withMatterDelegationRanks(settings, providers, now, {
+      const atCapacity = MatterDelegationQueue.matterDelegationAtCapacity();
+      const result = {
+        ...(settings.mattrMultiProviderDelegation && settings.mattrDelegationMaxPerAccount > 0
+          ? { maxConcurrentDelegatesPerAccount: settings.mattrDelegationMaxPerAccount }
+          : {}),
         parentThreadId: parent?.thread.id ?? null,
         inheritedProviderInstanceId: inherited?.instanceId ?? null,
         inheritedModel: inherited?.model ?? null,
@@ -3142,6 +3164,9 @@ const make = Effect.gen(function* () {
                     })),
                   },
                 }),
+            ...(constraints.length === 0 && atCapacity.has(provider.instanceId)
+              ? { delegationAtCapacity: true }
+              : {}),
             canRunChildTask: constraints.length === 0,
             canRunCrossProviderChildTask: constraints.length === 0,
             constraints,
@@ -3158,7 +3183,8 @@ const make = Effect.gen(function* () {
           scheduledTasks: true,
           maxBatchThreads: 20,
         },
-      });
+      } satisfies OrchestratorMcpCapabilitiesResult;
+      return withMatterDelegationRanks(settings, providers, now, result, atCapacity);
     }),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
       const title = firstLineTitle(input.title);

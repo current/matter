@@ -4696,6 +4696,15 @@ describe("OrchestratorMcpService thread list", () => {
   const shells = [
     shell("thread:a-snoozed", "project:a", true),
     {
+      ...shell("thread:d-held", "project:d", false),
+      activityRunStatus: "preparing" as const,
+      activityRunWaitingForAccount: true,
+    },
+    {
+      ...shell("thread:d-checkout", "project:d", false),
+      activityRunStatus: "preparing" as const,
+    },
+    {
       ...shell("thread:a-awake", "project:a", false),
       title: "Re\u0301sume\u0301 parser fix",
     },
@@ -4774,6 +4783,23 @@ describe("OrchestratorMcpService thread list", () => {
         Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
       ),
     ),
+  );
+
+  it.effect("distinguishes a delegation slot wait from a checkout in thread filters", () =>
+    Effect.gen(function* () {
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const projectId = ProjectId.make("project:d");
+      const held = yield* mcp.listThreads(client, { projectId, statuses: ["queued"] });
+      const preparing = yield* mcp.listThreads(client, { projectId, statuses: ["preparing"] });
+      assert.deepStrictEqual(
+        held.threads.map((t) => [t.threadId, t.status, t.waitingForAccount]),
+        [[ThreadId.make("thread:d-held"), "queued", true]],
+      );
+      assert.deepStrictEqual(
+        preparing.threads.map((t) => [t.threadId, t.status, t.waitingForAccount]),
+        [[ThreadId.make("thread:d-checkout"), "preparing", undefined]],
+      );
+    }).pipe(Effect.provide(service)),
   );
 
   it.effect("lists snoozed threads across every project with allProjects", () =>
