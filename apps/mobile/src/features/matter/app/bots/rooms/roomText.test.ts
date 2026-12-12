@@ -1,6 +1,22 @@
 import { botPinKey, withBotPin } from "@t3tools/client-runtime/matter/bot-pins";
+import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
+import {
+  EnvironmentId,
+  matterBotMainThreadId,
+  MessageId,
+  NodeId,
+  ProjectId,
+  ProviderSessionId,
+  RunId,
+  RuntimeRequestId,
+  TurnItemId,
+  type OrchestrationV2ThreadShell,
+  type OrchestrationV2ThreadProjection,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
+import { makeRawThreadShell } from "../../../../../test-fixtures";
+import { roomDeliveryActivity, roomDeliveryDecision, roomDeliveryThread } from "./roomDelivery";
 import {
   completeMention,
   giveBackDraft,
@@ -422,4 +438,169 @@ it("keeps room post pins local to the exact host and room, even when the post is
   expect(scoped(saved).rows([post])).toEqual([{ id: "post", post }]);
   expect(saved).toEqual([...other, 'room-post:["a:b","c"]:post']);
   expect(withBotPin(saved, scoped(saved).key("post"), false)).toEqual(other);
+});
+
+describe("room delivery decisions", () => {
+  const environmentId = EnvironmentId.make("mac");
+  const threadId = matterBotMainThreadId("scout");
+  const bot = { id: "scout", mainThreadId: threadId, enabled: true, archivedAt: null };
+  const runId = RunId.make("reply");
+  const delivery = {
+    id: "delivery",
+    messageId: "post",
+    botId: bot.id,
+    threadId,
+    runId,
+    state: "dispatched",
+  } as const;
+  const ref = roomDeliveryThread(environmentId, bot, delivery);
+  const main = makeRawThreadShell({ id: threadId, status: "waiting" });
+  const { projectId, createdAt } = main;
+  const request = {
+    id: RuntimeRequestId.make("ask"),
+    nodeId: NodeId.make("node"),
+    createdAt,
+    kind: "command",
+    providerTurnId: null,
+    nativeRequestRef: null,
+    status: "pending",
+    responseCapability: { type: "live", providerSessionId: ProviderSessionId.make("session") },
+    resolvedAt: null,
+  } as const;
+  const activity = (changes: Partial<OrchestrationV2ThreadShell>) =>
+    roomDeliveryActivity(
+      ref,
+      projectId,
+      delivery,
+      presentThreadShell(environmentId, { ...main, pendingRuntimeRequest: request, ...changes }),
+    );
+
+  it("only considers the host's own Main and a possible blocking request on this run", () => {
+    expect(ref).toEqual({ environmentId, threadId });
+    expect(roomDeliveryThread(environmentId, bot, { ...delivery, state: "pending" })).toBeNull();
+    expect(roomDeliveryThread(environmentId, bot, { ...delivery, threadId: "topic" })).toBeNull();
+    expect(roomDeliveryThread(environmentId, bot, { ...delivery, runId: null })).toBeNull();
+    expect(activity({ activeRunId: runId, pendingRuntimeRequest: null })).toBe("typing");
+    expect(activity({ activeRunId: RunId.make("other") })).toBeNull();
+    expect(activity({ status: "completed" })).toBeNull();
+    expect(activity({ projectId: ProjectId.make("moved") })).toBeNull();
+    expect(activity({ pendingRuntimeRequest: { ...request, userOnly: true } })).toBeNull();
+    expect(activity({ pendingRuntimeRequest: { ...request, blocking: false } })).toBeNull();
+    expect(activity({})).toEqual({ thread: ref, projectId, pending: request });
+  });
+
+  it("matches the request item, live run and exact room prompt before linking to a decision", () => {
+    const run = {
+      id: runId,
+      threadId,
+      ordinal: 1,
+      providerInstanceId: main.providerInstanceId,
+      modelSelection: main.modelSelection,
+      providerThreadId: null,
+      userMessageId: MessageId.make("matter-room:delivery"),
+      rootNodeId: null,
+      activeAttemptId: null,
+      status: "waiting",
+      requestedAt: createdAt,
+      startedAt: createdAt,
+      completedAt: null,
+      checkpointId: null,
+      contextHandoffId: null,
+    } as const;
+    const base = {
+      id: TurnItemId.make("item"),
+      threadId,
+      runId,
+      nodeId: request.nodeId,
+      requestId: request.id,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: "waiting",
+      title: null,
+      startedAt: createdAt,
+      completedAt: null,
+      updatedAt: createdAt,
+    } as const;
+    const item = {
+      ...base,
+      type: "approval_request",
+      requestKind: request.kind,
+      prompt: "private command",
+    } as const;
+    const projection = {
+      thread: main,
+      runs: [run],
+      runtimeRequests: [request],
+      turnItems: [item],
+      attempts: [],
+      nodes: [],
+      subagents: [],
+      providerSessions: [],
+      providerThreads: [],
+      providerTurns: [],
+      messages: [],
+      plans: [],
+      checkpointScopes: [],
+      checkpoints: [],
+      contextHandoffs: [],
+      contextTransfers: [],
+      visibleTurnItems: [],
+      updatedAt: createdAt,
+    };
+    const candidate = activity({});
+    if (!candidate || candidate === "typing") throw new Error("Missing candidate");
+    const decision = (changes: Partial<OrchestrationV2ThreadProjection>) =>
+      roomDeliveryDecision(candidate, delivery, {
+        environmentId,
+        projection: { ...projection, ...changes },
+      });
+    expect(decision({})).toBe("approval");
+    expect(
+      roomDeliveryDecision(candidate, delivery, {
+        environmentId: EnvironmentId.make("another-mac"),
+        projection,
+      }),
+    ).toBeNull();
+    expect(
+      decision({ runs: [{ ...run, userMessageId: MessageId.make("matter-room:other") }] }),
+    ).toBeNull();
+    expect(decision({ runs: [{ ...run, status: "queued" }] })).toBeNull();
+    expect(decision({ runs: [{ ...run, completedAt: createdAt }] })).toBeNull();
+    expect(decision({ turnItems: [{ ...item, runId: RunId.make("other") }] })).toBeNull();
+    expect(decision({ turnItems: [{ ...item, nodeId: NodeId.make("different") }] })).toBeNull();
+    expect(decision({ runtimeRequests: [{ ...request, status: "resolved" }] })).toBeNull();
+    expect(
+      decision({
+        runtimeRequests: [
+          { ...request, responseCapability: { type: "not_resumable", reason: "restart" } },
+        ],
+      }),
+    ).toBeNull();
+
+    const question = { ...request, kind: "user_input" } as const;
+    const input = {
+      ...base,
+      type: "user_input_request",
+      questions: [{ id: "choice", header: "Choice", question: "Private question", options: [] }],
+    } as const;
+    const asking = { ...candidate, pending: question };
+    const questionDetail = { ...projection, runtimeRequests: [question], turnItems: [input] };
+    expect(
+      roomDeliveryDecision(asking, delivery, { environmentId, projection: questionDetail }),
+    ).toBe("question");
+    const other = RuntimeRequestId.make("earlier");
+    expect(
+      roomDeliveryDecision(asking, delivery, {
+        environmentId,
+        projection: {
+          ...questionDetail,
+          runtimeRequests: [{ ...question, id: other }, question],
+          turnItems: [{ ...input, requestId: other, id: TurnItemId.make("earlier") }, input],
+        },
+      }),
+    ).toBeNull();
+  });
 });

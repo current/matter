@@ -1,8 +1,11 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   canRetryRoomDelivery,
+  matterBotMainThreadId,
   ThreadId,
   type EnvironmentId,
   type MatterBot,
@@ -13,6 +16,7 @@ import {
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
 import { imageMimeType } from "@t3tools/shared/image";
+import { Atom } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import {
   Fragment,
@@ -72,14 +76,22 @@ import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { NativeScrollViewMarker } from "../../../../../native/NativeScrollViewMarker";
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
 import { useProject, useQuietThreadShell } from "../../../../../state/entities";
+import { environmentPresentations } from "../../../../../state/presentation";
 import { useEnvironmentScope } from "../../../../../state/session";
-import { startOpeningEnvironmentThread } from "../../../../../state/threads";
+import { useEnvironmentShellReadiness } from "../../../../../state/shell";
+import {
+  environmentThreadDetails,
+  startOpeningEnvironmentThread,
+  unconfirmedEnvironmentAtom,
+} from "../../../../../state/threads";
+import { useQuietThreadStructure } from "../../../../../state/use-thread-detail";
 import { resolveFileLinkPath } from "../../../../files/filePath";
 import {
   ChatMessageMenu,
   chatMenuAccessibilityActions,
   type ChatMessageMenuItem,
 } from "../../chat/ChatMessageMenu";
+import { useRequestAnswer } from "../../chat/cards/answeredRequests";
 import { ChatAttachments } from "../../chat/ChatAttachments";
 import { copyTextWithHaptic } from "../../../../../lib/copyTextWithHaptic";
 import {
@@ -110,6 +122,7 @@ import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { setBotPinned, useBotPins } from "../botPins";
 import { describeBotError } from "../botErrors";
 import { RoomComposer, type RoomReplyHandle } from "./RoomComposer";
+import { roomDeliveryActivity, roomDeliveryDecision, roomDeliveryThread } from "./roomDelivery";
 import { RoomQuote } from "./RoomQuote";
 import { RoomPinsSheet, RoomSearch } from "./RoomSearch";
 import { RoomFaces } from "./RoomFaces";
@@ -484,6 +497,7 @@ export function BotRoomScreen() {
       }
       environmentId={environmentId}
       detail={detail.value}
+      current={detail.error === null && room?.id === params.roomId && rosterReady}
       members={members}
       retired={retired}
       rosterReady={rosterReady}
@@ -558,6 +572,7 @@ function RoomPage(props: {
   readonly postPins: ReturnType<typeof roomPostPins>;
   readonly environmentId: EnvironmentId;
   readonly detail: MatterBotRoomDetail;
+  readonly current: boolean;
   readonly onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
   readonly members: ReadonlyArray<Bot>;
   readonly retired: number;
@@ -867,6 +882,7 @@ function RoomPage(props: {
                 : undefined
             }
             detail={detail}
+            current={props.current && focused}
             onRetry={props.onRetry}
             messages={messages}
             members={props.members}
@@ -1034,6 +1050,7 @@ function RoomLog(props: {
   readonly retired: readonly MatterBot[];
   readonly onReply: ((message: MatterBotRoomMessage) => void) | undefined;
   readonly detail: MatterBotRoomDetail;
+  readonly current: boolean;
   readonly onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
   readonly messages: ReadonlyArray<MatterBotRoomMessage>;
   readonly members: ReadonlyArray<Bot>;
@@ -1052,11 +1069,18 @@ function RoomLog(props: {
   const quoteTarget = useRef<ComponentRef<typeof View>>(null);
   const room = detail.room;
   const botFor = (id: string) => machineBots.find((bot) => bot.id === id);
-  const answering = botsOf(
-    detail.deliveries.filter(
-      (delivery) => delivery.state === "pending" || delivery.state === "dispatched",
-    ),
-  );
+  const canRead = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
+  const phase = useAtomValue(environmentPresentations.connectionPhaseAtom(props.environmentId));
+  const { synced, hasError } = useEnvironmentShellReadiness(props.environmentId);
+  const unconfirmed = useAtomValue(unconfirmedEnvironmentAtom(props.environmentId));
+  const current =
+    props.current && canRead && phase === "connected" && synced && !hasError && !unconfirmed;
+  const answering =
+    room.archivedAt !== null || room.state === "stopped"
+      ? []
+      : detail.deliveries.filter(
+          (delivery) => delivery.state === "pending" || delivery.state === "dispatched",
+        );
   const held = botsOf(detail.deliveries.filter((delivery) => delivery.state === "held"));
   const unanswered = detail.deliveries.filter(
     (delivery) => delivery.state === "interrupted" || delivery.state === "failed",
@@ -1083,6 +1107,21 @@ function RoomLog(props: {
     startOpeningEnvironmentThread(props.environmentId, ThreadId.make(bot.mainThreadId));
     openLinked({ environmentId: props.environmentId, threadId: bot.mainThreadId });
   };
+
+  const quoteFor = (source: MatterBotRoomMessage | null | undefined) =>
+    source === undefined ? null : (
+      <RoomQuote
+        source={source}
+        author={
+          !source
+            ? ""
+            : source.speaker === "user"
+              ? gt`You`
+              : ((botFor(source.speaker) ?? formerFor(source.speaker))?.name ?? gt`Former member`)
+        }
+        onJump={props.onJump}
+      />
+    );
 
   const [firstUnread] = useState(room.read?.firstUnreadSeq);
   if (messages.length === 0 && answering.length === 0) {
@@ -1156,21 +1195,7 @@ function RoomLog(props: {
               (file) => file.type === "image" || imageMimeType(file) !== null,
             ) ?? message.attachments?.[0])
           : null;
-        const quote =
-          source === undefined ? null : (
-            <RoomQuote
-              source={source}
-              author={
-                !source
-                  ? ""
-                  : source.speaker === "user"
-                    ? gt`You`
-                    : ((botFor(source.speaker) ?? formerFor(source.speaker))?.name ??
-                      gt`Former member`)
-              }
-              onJump={props.onJump}
-            />
-          );
+        const quote = quoteFor(source);
         return (
           <Fragment key={message.id}>
             {message.seq === firstUnread ? (
@@ -1255,9 +1280,27 @@ function RoomLog(props: {
           </Fragment>
         );
       })}
-      {answering.map((botId) => {
-        const bot = botFor(botId);
-        return bot ? <TypingRow key={`typing:${botId}`} bot={bot} /> : null;
+      {answering.map((delivery) => {
+        const bot = props.members.find((member) => member.id === delivery.botId);
+        return bot ? (
+          <RoomDeliveryRow
+            key={delivery.id}
+            bot={bot}
+            delivery={delivery}
+            environmentId={props.environmentId}
+            current={current && !room.controls?.heldBotIds.includes(bot.id)}
+            onOpen={() => openChatOf(bot)}
+            quote={
+              delivery.messageId === messages.at(-1)?.id
+                ? null
+                : quoteFor(
+                    messages.find(
+                      (post) => post.id === delivery.messageId && post.roomId === room.id,
+                    ) ?? null,
+                  )
+            }
+          />
+        ) : null;
       })}
       {room.archivedAt === null && room.state === "paused" ? (
         <View style={styles.noteBlock}>
@@ -1506,30 +1549,102 @@ function MissedNote(props: { readonly bot: Bot; readonly onOpen: () => void }) {
   );
 }
 
-/** A bot at work on its answer: its face moving and three dots, as Messages shows typing. */
-function TypingRow(props: { readonly bot: Bot }) {
+const NO_STATUS = Atom.make("empty" as const);
+const NO_ERROR = Atom.make<string | null>(null);
+
+function RoomDeliveryRow(props: {
+  readonly environmentId: EnvironmentId;
+  readonly bot: Bot;
+  readonly delivery: MatterBotRoomDelivery;
+  readonly current: boolean;
+  readonly onOpen: () => void;
+  readonly quote: ReactElement | null;
+}) {
+  const { bot, delivery } = props;
   const gt = useGT();
   const ground = useChatGround().hex;
+  const tint = useMatterTint();
+  const thread = props.current ? roomDeliveryThread(props.environmentId, bot, delivery) : null;
+  const shell = useQuietThreadShell(thread);
+  const activity = roomDeliveryActivity(thread, bot.projectId, delivery, shell);
+  const typing = activity === "typing";
+  // All deliveries to Main share one detail subscription, needed only for a possible decision.
+  const candidate = activity === "typing" ? null : activity;
+  const answered =
+    useRequestAnswer(
+      { environmentId: props.environmentId, threadId: matterBotMainThreadId(bot.id) },
+      candidate?.pending.id ?? null,
+    ) !== null;
+  const detail = useQuietThreadStructure(candidate?.thread ?? null);
+  const status = useAtomValue(
+    candidate ? environmentThreadDetails.statusAtom(candidate.thread) : NO_STATUS,
+  );
+  const error = useAtomValue(
+    candidate ? environmentThreadDetails.errorAtom(candidate.thread) : NO_ERROR,
+  );
+  const decision =
+    candidate && !answered && detail && status === "live" && error === null
+      ? roomDeliveryDecision(candidate, delivery, detail)
+      : null;
+  const label =
+    decision === "approval"
+      ? gt`Needs approval`
+      : decision === "question"
+        ? gt`Needs your input`
+        : gt({ context: "bot state" })`Waiting`;
   return (
     <Animated.View
       entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
-      accessible
-      accessibilityLabel={gt`${{ name: props.bot.name }} is answering`}
       style={[styles.botRow, styles.typingRow]}
     >
       <View style={styles.avatarColumn}>
         <MatterBotAvatar
-          avatar={props.bot.avatar}
-          identity={props.bot.id}
+          avatar={bot.avatar}
+          identity={bot.id}
           size={AVATAR}
-          activity="working"
+          activity={decision ? "needs-you" : typing ? "working" : "waiting"}
           ground={ground}
         />
       </View>
-      <View style={styles.typingBubble}>
-        <Dot index={0} />
-        <Dot index={1} />
-        <Dot index={2} />
+      <View style={styles.deliveryBody}>
+        {typing ? (
+          <View
+            accessible
+            accessibilityLabel={gt`${{ name: bot.name }} is answering`}
+            style={styles.typingBubble}
+          >
+            <Dot index={0} />
+            <Dot index={1} />
+            <Dot index={2} />
+          </View>
+        ) : decision ? (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityHint={gt`Open ${{ name: bot.name }}’s chat`}
+            onPress={props.onOpen}
+            style={({ pressed }) => [styles.deliveryLink, pressed && styles.pressedNote]}
+          >
+            <MText variant="subheadline" weight="600">
+              {bot.name}
+            </MText>
+            <MText variant="footnote" color="secondaryInk">
+              {label}
+              {" · "}
+              <MText variant="footnote" weight="600" style={{ color: tint }}>
+                {gt`Open Chat`}
+              </MText>
+            </MText>
+          </Pressable>
+        ) : (
+          <MText variant="subheadline" color="secondaryInk">
+            <MText variant="subheadline" weight="600">
+              {bot.name}
+            </MText>
+            {" · "}
+            {label}
+          </MText>
+        )}
+        {props.quote}
       </View>
     </Animated.View>
   );
@@ -1621,6 +1736,8 @@ const styles = StyleSheet.create({
   archivedText: { flex: 1, gap: 1 },
   noteBlock: { alignItems: "center", gap: 10, paddingVertical: 14, paddingHorizontal: 16 },
   typingRow: { paddingTop: 14, alignItems: "center" },
+  deliveryBody: { flex: 1, minWidth: 0, gap: 8, alignItems: "flex-start" },
+  deliveryLink: { minHeight: 44, justifyContent: "center", borderRadius: 8 },
   typingBubble: {
     flexDirection: "row",
     gap: 4,
