@@ -48,7 +48,7 @@ def display(root, stack):
     read_fd, write_fd = os.pipe()
     try:
         server = stack.enter_context(child([
-            "Xvfb", "-displayfd", str(write_fd), "-auth", str(cookie), "-nolisten", "tcp",
+            "/usr/bin/Xvfb", "-displayfd", str(write_fd), "-auth", str(cookie), "-nolisten", "tcp",
             "-screen", "0", "1280x800x24", "-noreset",
         ], pass_fds=(write_fd,)))
     finally:
@@ -67,7 +67,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="matter-display-") as folder, contextlib.ExitStack() as stack:
         root = Path(folder)
         server, env = display(root, stack)
-        children = [server, stack.enter_context(child(["openbox", "--sm-disable"], env=env))]
+        children = [server, stack.enter_context(child(["/usr/bin/openbox", "--sm-disable"], env=env))]
         targets = []
         urls = {}
         with socket.socket() as listener:
@@ -76,7 +76,7 @@ def main():
             for mode in ["watch", "control"]:
                 path = root / mode
                 # View-only is enforced by the VNC server, even with a modified viewer.
-                args = ["x11vnc", "-display", env["DISPLAY"], "-auth", env["XAUTHORITY"],
+                args = ["/usr/bin/x11vnc", "-display", env["DISPLAY"], "-auth", env["XAUTHORITY"],
                         "-unixsock", str(path), "-rfbport", "0", "-no6", "-forever", "-shared",
                         "-noremote", "-nosel", "-nopw"]
                 if mode == "watch":
@@ -88,13 +88,15 @@ def main():
             source = root / "targets"
             source.write_text("".join(targets))
             children.append(stack.enter_context(child([
-                "websockify", "--inetd", "--token-plugin", "ReadOnlyTokenFile",
+                "/usr/bin/websockify", "--inetd", "--token-plugin", "ReadOnlyTokenFile",
                 "--token-source", str(source),
             ], stdin=listener)))
             end = time.monotonic() + 10
-            while not all((root / mode).is_socket() for mode in urls):
+            while True:
                 if any(p.poll() is not None for p in children) or time.monotonic() > end:
                     raise RuntimeError("The desktop server did not start.")
+                if all((root / mode).is_socket() for mode in urls):
+                    break
                 time.sleep(0.03)
             print(json.dumps(dict(display=env["DISPLAY"], authority=env["XAUTHORITY"], **urls)), flush=True)
             while not select.select([sys.stdin], [], [], 1)[0]:
