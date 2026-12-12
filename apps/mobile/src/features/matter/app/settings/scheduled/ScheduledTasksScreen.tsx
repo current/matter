@@ -355,7 +355,7 @@ function EnvironmentTasks(props: {
     if (action === "run")
       return operate(async () => {
         const ok = report(
-          gt`Could Not Run Task`,
+          task.matterTrigger?.type === "gmail" ? gt`Could Not Check Gmail` : gt`Could Not Run Task`,
           await runNow({ environmentId, input: { id: task.id } }),
         );
         if (ok) successHaptic();
@@ -400,6 +400,15 @@ function EnvironmentTasks(props: {
   const summaryLine = (task: ScheduledTask) => {
     const schedule = describeSchedule(task, tasks.data?.timeZone, m, locale);
     if (!task.enabled) return gt`${{ schedule }} · Paused`;
+    if (task.matterTrigger?.type === "gmail" && task.nextRunAt) {
+      const time = new Date(task.nextRunAt).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+      return gt`${{ schedule }} · Next check ${{ time }}`;
+    }
     return task.nextRunAt
       ? gt`${{ schedule }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, props.now, m) }}`
       : schedule;
@@ -474,6 +483,7 @@ function TaskRow(props: {
   const scheme = useColorScheme();
   const { task } = props;
   const webhook = task.schedule.type === "webhook";
+  const gmail = task.matterTrigger?.type === "gmail";
   const locked = props.canOperate ? undefined : { disabled: true };
   const actions: MenuAction[] = [
     {
@@ -485,7 +495,16 @@ function TaskRow(props: {
         ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
           ? [{ id: "thread", title: gt`Open Thread`, image: "bubble.left.and.text.bubble.right" }]
           : []),
-        ...(webhook ? [] : [{ id: "run", title: gt`Run Now`, image: "play", attributes: locked }]),
+        ...(webhook || (gmail && !task.enabled)
+          ? []
+          : [
+              {
+                id: "run",
+                title: gmail ? gt`Check Now` : gt`Run Now`,
+                image: "play",
+                attributes: locked,
+              },
+            ]),
         {
           id: "toggle",
           title: task.enabled ? gt`Pause` : gt`Resume`,
@@ -557,13 +576,14 @@ function TaskRow(props: {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={task.title}
+          accessibilityValue={{ text: props.summary }}
           accessibilityHint={gt`Opens the task. Touch and hold for more actions.`}
           onPress={() => props.onAction("edit")}
           style={({ pressed }) => [styles.main, pressed ? { backgroundColor: PRESSED } : null]}
         >
           <View style={styles.glyph}>
             <MSymbol
-              name={SCHEDULE_SYMBOL[task.schedule.type]}
+              name={gmail ? "envelope" : SCHEDULE_SYMBOL[task.schedule.type]}
               size={18}
               weight="medium"
               tintColor={task.enabled ? tint : undefined}

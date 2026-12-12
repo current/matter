@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { scheduleDraftForTask } from "../../../../settings/scheduledTaskDraft";
 import {
+  gmailBindingChanged,
   matterTriggerDraft,
   matterTriggerError,
   matterTriggerFromDraft,
@@ -86,6 +87,39 @@ describe("matterRoutineTriggerDraft", () => {
   const signature = { header: "x-hub-signature-256", encoding: "hex" as const, prefix: "sha256=" };
   const filter = { path: "body.action", op: "equals" as const, value: "opened" };
   type Live = Pick<ScheduledTask, "schedule" | "matterTrigger">;
+
+  it("keeps Gmail polling on edit and rejects a timer that would bypass its minimum", () => {
+    const task: Live = {
+      schedule: { type: "interval", everyMs: 60 * 60_000 },
+      matterTrigger: { type: "gmail", email: "work@example.com" },
+    };
+    const draft = matterTriggerDraft(task);
+    const schedule = scheduleDraftForTask(task);
+    expect(matterTriggerFromDraft(draft, schedule.mode, project)).toEqual(task.matterTrigger);
+    expect(routineScheduleToSave(draft.kind, schedule, task)).toEqual(task.schedule);
+    expect(matterTriggerError(draft, "interval", "15", false)).toBeNull();
+    expect(matterTriggerError(draft, "interval", "14", false)).not.toBeNull();
+    expect(matterTriggerError(draft, "fixed_time", "60", false)).not.toBeNull();
+  });
+
+  it("refuses stale edits when Gmail is added, removed or reassigned to another bot or account", () => {
+    const task = {
+      botId: "assistant",
+      matterTrigger: { type: "gmail" as const, email: "work@example.com" },
+    };
+    const timer = { botId: task.botId };
+    expect(gmailBindingChanged(task, task)).toBe(false);
+    expect(gmailBindingChanged(timer, task)).toBe(true);
+    expect(gmailBindingChanged(task, timer)).toBe(true);
+    expect(gmailBindingChanged(task, { ...task, botId: "another-bot" })).toBe(true);
+    expect(
+      gmailBindingChanged(task, {
+        ...task,
+        matterTrigger: { type: "gmail", email: "personal@example.com" },
+      }),
+    ).toBe(true);
+  });
+
   const signedWebhook: Live = {
     schedule: { type: "webhook", signature, maxDeliveryAgeMinutes: 5, filters: [filter] },
     matterTrigger: {

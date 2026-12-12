@@ -114,7 +114,16 @@ export function FieldRow(props: {
     </>
   );
   return (
-    <View ref={row} collapsable={false} style={[styles.row, styles.stacked]}>
+    <View
+      ref={row}
+      collapsable={false}
+      style={[
+        styles.row,
+        styles.stacked,
+        props.stacked ? styles.stackedField : styles.inlineField,
+        props.showsError && error !== null ? styles.errorRow : null,
+      ]}
+    >
       {/* The label and the field keep their line, so an error can sit under both. */}
       {props.stacked ? field : <View style={styles.line}>{field}</View>}
       {props.showsError && error !== null ? (
@@ -382,14 +391,17 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   stacked: { flexDirection: "column", alignItems: "stretch", justifyContent: "center", gap: 4 },
+  errorRow: { paddingBottom: MatterSpace.rowVertical },
+  stackedField: { paddingBottom: 0, gap: 0 },
+  inlineField: { paddingVertical: 4 },
   line: { flexDirection: "row", alignItems: "center", gap: 12 },
   label: { flexShrink: 0, maxWidth: "50%" },
   grow: { flex: 1, minWidth: 0 },
-  input: { fontSize: 17, letterSpacing: -0.43, padding: 0, minHeight: 22 },
+  input: { fontSize: 17, letterSpacing: -0.43, padding: 0, minHeight: MatterSpace.rowMinHeight },
   inlineInput: { flex: 1, textAlign: "right" },
   promptRow: { paddingHorizontal: 16, paddingVertical: MatterSpace.rowVertical, gap: 6 },
   promptLine: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  promptInput: { flex: 1, minHeight: 110, lineHeight: 22 },
+  promptInput: { flex: 1, minHeight: 88, lineHeight: 22 },
   dictation: { height: 44, flexDirection: "row", alignItems: "center" },
   menuValue: {
     flexDirection: "row",

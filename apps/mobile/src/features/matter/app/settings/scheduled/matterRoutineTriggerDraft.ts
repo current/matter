@@ -9,14 +9,18 @@ import {
 } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
 
-import { scheduleFromDraft, type ScheduleDraft } from "../../../../settings/scheduledTaskDraft";
+import {
+  parseIntervalMinutes,
+  scheduleFromDraft,
+  type ScheduleDraft,
+} from "../../../../settings/scheduledTaskDraft";
 
-/** How a bot routine starts: its schedule, a watched page or a Matter event (as on the Mac). */
-export type MatterTriggerKind = "schedule" | "watch" | "event";
+export type MatterTriggerKind = "schedule" | "watch" | "event" | "gmail";
 export type MatterWatchExtractKind = "page" | "selector" | "json";
 
 export interface MatterTriggerDraft {
   readonly kind: MatterTriggerKind;
+  readonly gmail: string;
   readonly url: string;
   readonly extractKind: MatterWatchExtractKind;
   readonly selector: string;
@@ -42,12 +46,15 @@ export const MATTER_EVENT_TYPES: ReadonlyArray<MatterRoutineEventType> = [
   "email.received",
 ];
 
-export const MATTER_WATCH_MIN_MINUTES = MATTER_WATCH_MIN_INTERVAL_MS / 60_000;
+const MATTER_WATCH_MIN_MINUTES = MATTER_WATCH_MIN_INTERVAL_MS / 60_000;
 
-export function matterTriggerDraft(task: ScheduledTask | null): MatterTriggerDraft {
+export function matterTriggerDraft(
+  task: Pick<ScheduledTask, "matterTrigger"> | null,
+): MatterTriggerDraft {
   const trigger = task?.matterTrigger;
   return {
-    kind: trigger?.type === "watch" ? "watch" : trigger?.type === "event" ? "event" : "schedule",
+    kind: trigger && trigger.type !== "webhook" ? trigger.type : "schedule",
+    gmail: trigger?.type === "gmail" ? trigger.email : "",
     url: trigger?.type === "watch" ? trigger.url : "",
     extractKind: trigger?.type === "watch" ? trigger.extract.kind : "page",
     selector:
@@ -74,12 +81,29 @@ export function sameMatterTriggerDraft(a: MatterTriggerDraft, b: MatterTriggerDr
   return signature(a) === signature(b);
 }
 
+type RoutineBinding = Pick<ScheduledTask, "botId" | "matterTrigger">;
+
+/** A stale save must neither clear a new Gmail watch nor send the old account to a different bot. */
+export function gmailBindingChanged(opened: RoutineBinding, live: RoutineBinding): boolean {
+  const before = opened.matterTrigger;
+  const after = live.matterTrigger;
+  if (before?.type !== "gmail" && after?.type !== "gmail") return false;
+  return (
+    before?.type !== "gmail" ||
+    after?.type !== "gmail" ||
+    before.email !== after.email ||
+    opened.botId !== live.botId
+  );
+}
+
+export function validWatchInterval(value: string): boolean {
+  const minutes = parseIntervalMinutes(value);
+  return minutes >= MATTER_WATCH_MIN_MINUTES && Number.isSafeInteger(Math.round(minutes * 60_000));
+}
+
 /** Interval minutes a watch starts with, or keeps when already slow enough. */
 export function watchIntervalMinutes(current: string): string {
-  const minutes = Number(current);
-  return Number.isFinite(minutes) && minutes >= MATTER_WATCH_MIN_MINUTES
-    ? current
-    : String(MATTER_WATCH_DEFAULT_INTERVAL_MS / 60_000);
+  return validWatchInterval(current) ? current : String(MATTER_WATCH_DEFAULT_INTERVAL_MS / 60_000);
 }
 
 /** The watch field that keeps the trigger from saving, first one first, or null. */
@@ -90,7 +114,7 @@ export function matterWatchErrorField(
   if (!/^https?:\/\/[^\s/]+/i.test(draft.url.trim())) return "url";
   if (draft.extractKind === "selector" && !draft.selector.trim()) return "selector";
   if (draft.extractKind === "json" && !draft.jsonPath.trim()) return "jsonPath";
-  if (!(Number(intervalMinutes) >= MATTER_WATCH_MIN_MINUTES)) return "interval";
+  if (!validWatchInterval(intervalMinutes)) return "interval";
   return null;
 }
 
@@ -101,6 +125,11 @@ export function matterTriggerError(
   intervalMinutes: string,
   hasStoredBearer: boolean,
 ) {
+  if (
+    draft.kind === "gmail" &&
+    (scheduleMode !== "interval" || !validWatchInterval(intervalMinutes))
+  )
+    return msg("Gmail checks must be at least 15 minutes apart.");
   if (draft.kind === "watch") {
     const field = matterWatchErrorField(draft, intervalMinutes);
     if (field === "url") return msg("Enter the http or https address to watch.");
@@ -126,6 +155,7 @@ export function matterTriggerFromDraft(
   scheduleMode: string,
   projectId: ProjectId,
 ): MatterRoutineTriggerInput | null {
+  if (draft.kind === "gmail") return { type: "gmail", email: draft.gmail };
   if (draft.kind === "watch") {
     return {
       type: "watch",

@@ -98,6 +98,7 @@ import {
 import { WebhookSections } from "./ScheduledTaskWebhookSections";
 import { MatterRoutineTriggerSections, MatterWebhookOptionsSection } from "./matterRoutineTrigger";
 import {
+  gmailBindingChanged,
   matterTriggerDraft,
   matterTriggerError,
   matterTriggerFromDraft,
@@ -161,6 +162,16 @@ export function ScheduledTaskScreen() {
   const { availableTargets } = useSettingsEnvironmentFilter();
   const saved = useRef(false);
 
+  const ownerKey = editor ? `${voiceOwnerKey}:${editor.environmentId}` : null;
+  const [trigger, setTrigger] = useState<{
+    readonly ownerKey: string | null;
+    readonly draft: MatterTriggerDraft;
+  } | null>(null);
+  const originalTrigger = matterTriggerDraft(editor?.draft.task ?? null);
+  const triggerDraft = trigger?.ownerKey === ownerKey ? trigger.draft : originalTrigger;
+  const triggerChanged = !sameMatterTriggerDraft(triggerDraft, originalTrigger);
+  const dirty = hasChanges || triggerChanged || saving;
+
   const linkEnvironmentId = params?.environmentId ? (params.environmentId as EnvironmentId) : null;
   const linkTasks = useEnvironmentQuery(
     linkEnvironmentId !== null && params?.taskId
@@ -170,7 +181,9 @@ export function ScheduledTaskScreen() {
   const linkedTask = linkTasks.data?.tasks.find((task) => task.id === params?.taskId) ?? null;
   const linkPending =
     linkedTask !== null &&
-    (editor?.environmentId !== linkEnvironmentId || editor?.draft.task?.id !== linkedTask.id);
+    (editor?.environmentId !== linkEnvironmentId ||
+      editor?.draft.task?.id !== linkedTask.id ||
+      (!dirty && gmailBindingChanged(editor.draft.task, linkedTask)));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a link can open a task before its machine's list has loaded; the draft is seeded once it arrives
   useEffect(() => {
     if (!linkPending || linkEnvironmentId === null || linkedTask === null) return;
@@ -182,7 +195,6 @@ export function ScheduledTaskScreen() {
     });
   }, [linkPending, linkEnvironmentId, linkedTask, availableTargets, startEditor]);
 
-  const ownerKey = editor ? `${voiceOwnerKey}:${editor.environmentId}` : null;
   const prompt = editor?.draft.prompt ?? "";
   const [selectionState, setSelectionState] = useState<{
     readonly ownerKey: string | null;
@@ -214,20 +226,6 @@ export function ScheduledTaskScreen() {
     disabled: saving,
   });
 
-  // A bot routine's trigger, kept beside the classic draft (which knows nothing of it) for the task
-  // it was read from.
-  const triggerTask = editor?.draft.task ?? null;
-  const [trigger, setTrigger] = useState<{
-    readonly taskId: string;
-    readonly draft: MatterTriggerDraft;
-  } | null>(null);
-  const triggerDraft =
-    trigger !== null && trigger.taskId === String(triggerTask?.id ?? "")
-      ? trigger.draft
-      : matterTriggerDraft(triggerTask);
-  const triggerChanged = !sameMatterTriggerDraft(triggerDraft, matterTriggerDraft(triggerTask));
-
-  const dirty = hasChanges || triggerChanged || saving;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the sheet's swipe is the parent stack's native option; it closes only while there is nothing to lose
   useLayoutEffect(() => {
     navigation.getParent()?.setOptions({ gestureEnabled: !dirty });
@@ -257,7 +255,9 @@ export function ScheduledTaskScreen() {
   });
 
   const waitsForLink =
-    params?.taskId !== undefined && String(editor?.draft.task?.id ?? "") !== params.taskId;
+    params?.taskId !== undefined &&
+    (editor?.draft.task?.id !== params.taskId ||
+      (linkEnvironmentId !== null && editor.environmentId !== linkEnvironmentId));
   if (!editor || waitsForLink) {
     return (
       <MGroupedScreen>
@@ -295,7 +295,7 @@ export function ScheduledTaskScreen() {
 
   return (
     <TaskForm
-      key={editor.environmentId}
+      key={ownerKey}
       navigation={navigation}
       environmentId={editor.environmentId}
       environmentLabel={
@@ -312,8 +312,7 @@ export function ScheduledTaskScreen() {
       setSaving={setSaving}
       trigger={triggerDraft}
       setTrigger={(update) => {
-        if (!saving)
-          setTrigger({ taskId: String(triggerTask?.id ?? ""), draft: update(triggerDraft) });
+        if (!saving) setTrigger({ ownerKey, draft: update(triggerDraft) });
       }}
       dictationPending={voiceInput.blocksSubmission}
       promptRow={
@@ -512,13 +511,19 @@ function TaskForm(props: {
   const offersOnce =
     config?.environment.capabilities.oneTimeSchedules === true ||
     draft.task?.schedule.type === "once";
-  const offersThreadModes = config?.environment.capabilities.scheduledTaskThreadModes === true;
+  const live = liveTask(draft.task?.id);
+  const isGmail = draft.task?.matterTrigger?.type === "gmail";
+  const bindingChanged =
+    draft.task !== null && live !== undefined && gmailBindingChanged(draft.task, live);
+  const offersThreadModes =
+    !isGmail && config?.environment.capabilities.scheduledTaskThreadModes === true;
   const editable = !saving && !dictationPending && !environmentUnavailable;
   const saveDisabled =
     !canOperate ||
     saving ||
     dictationPending ||
     taskMissing ||
+    bindingChanged ||
     environmentUnavailable ||
     automaticBaseRefLoading ||
     draft.prompt.trim().length === 0 ||
@@ -527,9 +532,7 @@ function TaskForm(props: {
 
   const setSchedule = (update: (schedule: ScheduleDraft) => ScheduleDraft) =>
     setDraft((current) => ({ ...current, schedule: update(current.schedule) }));
-  // Bot routines can also start on a page change or a Matter event, as on the Mac.
   const isBotRoutine = draft.task?.botId != null;
-  const live = liveTask(draft.task?.id);
   const storedBearer =
     live?.matterTrigger?.type === "webhook" && live.matterTrigger.hasBearerSecret;
   const triggerKind = isBotRoutine ? props.trigger.kind : "schedule";
@@ -925,8 +928,13 @@ function TaskForm(props: {
           accessibilityElementsHidden={saving}
           importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
         >
-          {taskMissing || environmentUnavailable || !canOperate ? (
+          {taskMissing || bindingChanged || environmentUnavailable || !canOperate ? (
             <MSection>
+              {bindingChanged ? (
+                <MNoteRow symbol="exclamationmark.triangle.fill" tone="orange">
+                  {gt`This routine changed on another device. Reopen it before saving.`}
+                </MNoteRow>
+              ) : null}
               {taskMissing ? (
                 <MNoteRow symbol="exclamationmark.triangle.fill" tone="red">
                   {gt`This task no longer exists.`}
@@ -996,8 +1004,10 @@ function TaskForm(props: {
             <MRow
               title={gt`Project`}
               value={selectedProject?.title ?? (projects.length ? gt`Choose` : gt`None Available`)}
-              disabled={!editable || projects.length === 0}
-              onPress={() => navigation.navigate("ScheduledTaskProject")}
+              {...(!isGmail && {
+                disabled: !editable || projects.length === 0,
+                onPress: () => navigation.navigate("ScheduledTaskProject"),
+              })}
             />
             <MRow
               title={gt`Model`}
@@ -1083,8 +1093,10 @@ function TaskForm(props: {
                     ? gt`Started by the First Run`
                     : destinationLabel
                 }
-                disabled={!draft.projectId || !editable}
-                onPress={() => navigation.navigate("ScheduledTaskThread")}
+                {...(!isGmail && {
+                  disabled: !draft.projectId || !editable,
+                  onPress: () => navigation.navigate("ScheduledTaskThread"),
+                })}
               />
             ) : null}
           </MSection>

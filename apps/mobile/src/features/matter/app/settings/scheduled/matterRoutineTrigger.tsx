@@ -6,7 +6,7 @@ import type { MessageResolver } from "../../../../../i18n/messages";
 import { useNowMinuteMs } from "../../../../../lib/clock";
 import { relativeTime } from "../../../../../lib/time";
 import { selectionHaptic } from "../../ui/haptics";
-import { MSection, MSwitchRow, useMatterRowTextEdge } from "../../ui/MList";
+import { MRow, MSection, MSwitchRow, useMatterRowTextEdge } from "../../ui/MList";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterSpace, useMatterTint } from "../../ui/tokens";
@@ -14,11 +14,11 @@ import { MSegmentedRow, MTextFieldRow } from "../kit/MSettingsRows";
 import { FieldRow, Footer } from "./ScheduledTaskFields";
 import {
   MATTER_EVENT_TYPES,
-  MATTER_WATCH_MIN_MINUTES,
   type MatterTriggerDraft,
   type MatterTriggerKind,
   type MatterWatchExtractKind,
   matterWatchErrorField,
+  validWatchInterval,
 } from "./matterRoutineTriggerDraft";
 
 const EVENT_LABELS: Record<MatterRoutineEventType, string> = {
@@ -47,12 +47,18 @@ function hostOf(url: string) {
   }
 }
 
-/** A watch or event routine's one-line summary, or null for a plain schedule. */
+/** A routine's one-line summary, or null for a plain schedule. */
 export function describeMatterTrigger(
   task: ScheduledTask,
   resolve: MessageResolver,
 ): string | null {
   const trigger = task.matterTrigger;
+  if (trigger?.type === "gmail" && task.schedule.type === "interval") {
+    const minutes = Math.round(task.schedule.everyMs / 60_000);
+    return resolve(
+      msg`Checks Gmail for new mail every ${{ minutes }} min · ${{ email: trigger.email }}`,
+    );
+  }
   if (trigger?.type === "watch") {
     const host = hostOf(trigger.url);
     return task.schedule.type === "interval"
@@ -72,11 +78,28 @@ export function describeMatterTrigger(
 
 type Change = (update: (current: MatterTriggerDraft) => MatterTriggerDraft) => void;
 
-/**
- * How a bot routine starts, as the Mac's routine editor picks it: on its schedule (the Schedule
- * section below), when a page changes, or on a Matter event. Watch and event routines set their
- * own schedule, so the screen hides the Schedule section for them.
- */
+function CheckIntervalRow(props: {
+  readonly intervalMinutes: string;
+  readonly onIntervalChange: (minutes: string) => void;
+  readonly error: string | null;
+  readonly disabled: boolean;
+}) {
+  const gt = useGT();
+  return (
+    <FieldRow
+      stacked
+      title={gt`Check Every (Minutes, 15 or More)`}
+      value={props.intervalMinutes}
+      keyboardType="number-pad"
+      disabled={props.disabled}
+      invalid={!validWatchInterval(props.intervalMinutes)}
+      error={props.error}
+      showsError
+      onChangeText={props.onIntervalChange}
+    />
+  );
+}
+
 export function MatterRoutineTriggerSections(props: {
   readonly task: ScheduledTask | null;
   readonly draft: MatterTriggerDraft;
@@ -89,6 +112,14 @@ export function MatterRoutineTriggerSections(props: {
 }) {
   const gt = useGT();
   const { draft, onChange, disabled } = props;
+  if (draft.kind === "gmail") {
+    return (
+      <MSection header={gt`Starts`}>
+        <MRow title={gt`New Mail in Gmail`} subtitle={draft.gmail} detailColor="secondaryInk" />
+        <CheckIntervalRow {...props} />
+      </MSection>
+    );
+  }
   return (
     <>
       <MSection
@@ -134,7 +165,6 @@ function WatchSections(props: {
   const m = useMessages();
   const { draft, onChange, disabled } = props;
   const watch = props.task?.matterTrigger?.type === "watch" ? props.task.matterWatch : undefined;
-  const intervalInvalid = !(Number(props.intervalMinutes) >= MATTER_WATCH_MIN_MINUTES);
   const now = useNowMinuteMs(watch?.checkedAt != null);
   const status = watch?.checkedAt
     ? watch.changedAt
@@ -203,17 +233,7 @@ function WatchSections(props: {
             onChangeText={(jsonPath) => onChange((current) => ({ ...current, jsonPath }))}
           />
         ) : null}
-        <FieldRow
-          stacked
-          title={gt`Check Every (Minutes, 15 or More)`}
-          value={props.intervalMinutes}
-          keyboardType="number-pad"
-          disabled={disabled}
-          invalid={intervalInvalid}
-          error={errorAt("interval")}
-          showsError
-          onChangeText={props.onIntervalChange}
-        />
+        <CheckIntervalRow {...props} error={errorAt("interval")} />
       </MSection>
       {watch && lastCheck ? (
         <MSection header={gt`Last Check`} footer={<Footer>{how}</Footer>}>
