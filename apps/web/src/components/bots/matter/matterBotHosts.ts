@@ -125,20 +125,20 @@ const remoteRoster = Atom.family((id: EnvironmentId) => createRemoteBotRoster(re
 const remoteHosts = Atom.family((revision: number) =>
   Atom.make((get) => {
     const primary = get(primaryEnvironmentIdAtom);
-    const hosts = get(environmentSummaries.environmentsAtom).filter(
-      (host) => host.isEnabled && host.environmentId !== primary,
-    );
-    return hosts.map((host) => {
-      const { environmentId, environmentLabel } = host;
-      const roster = get(revisionedQuery(remoteRoster(environmentId), String(revision)));
-      const sameName = hosts.some(
-        (other) => other !== host && other.environmentLabel === environmentLabel,
-      );
-      const label = sameName
-        ? `${environmentLabel} · ${environmentId.slice(0, 8)}`
-        : environmentLabel;
-      return { environmentId, label, ...roster };
-    });
+    const hosts = get(environmentSummaries.environmentsAtom).filter((host) => host.isEnabled);
+    return hosts
+      .filter((host) => host.environmentId !== primary)
+      .map((host) => {
+        const { environmentId, environmentLabel } = host;
+        const roster = get(revisionedQuery(remoteRoster(environmentId), String(revision)));
+        const sameName = hosts.some(
+          (other) => other !== host && other.environmentLabel === environmentLabel,
+        );
+        const label = sameName
+          ? `${environmentLabel} · ${environmentId.slice(0, 8)}`
+          : environmentLabel;
+        return { environmentId, label, ...roster };
+      });
   }),
 );
 
@@ -208,6 +208,10 @@ function useHostRefresh(ids: readonly EnvironmentId[], key: string, intervalMs: 
 
 export function useMatterBotRoster(state: BotsState) {
   const { primaryId, primaryEnabled, ids, remotes } = useMatterBotHosts();
+  const hosts = useAtomValue(environmentSummaries.environmentsAtom);
+  const primaryLabel = remotes.some((host) => host.status === "enabled" || host.bots.length > 0)
+    ? (hosts.find((host) => host.environmentId === primaryId)?.environmentLabel ?? null)
+    : null;
   useHostRefresh(
     remotes
       .filter((host) => host.status === "enabled" || host.status === "unavailable")
@@ -236,7 +240,7 @@ export function useMatterBotRoster(state: BotsState) {
     )
       ? (state.botsByProvider["matter"] ?? [])
           .filter((bot) => bot.providerId === "matter" && bot.accountScopeId === primaryId)
-          .map((bot) => crewIdentity(bot, primaryId, null, !connected))
+          .map((bot) => crewIdentity(bot, primaryId, primaryLabel, !connected))
       : [];
   const bots = [
     ...primaryBots,
@@ -257,7 +261,10 @@ export function useMatterBotRoster(state: BotsState) {
     .map((id) => ({
       environmentId: id,
       primary: id === primaryId,
-      label: remotes.find((host) => host.environmentId === id)?.label ?? null,
+      label:
+        id === primaryId
+          ? primaryLabel
+          : (remotes.find((host) => host.environmentId === id)?.label ?? null),
       writable: writable.has(id),
       bots: bots.filter((bot) => bot.environmentId === id && !bot.disconnected),
     }));

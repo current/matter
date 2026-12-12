@@ -218,11 +218,13 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
       disabled: busy || !operate || !botInControl || !!state.site || others,
       subtitle: state.site
         ? gt`Finish signing in first`
-        : !botInControl
-          ? gt`Give back control first`
-          : others
-            ? gt`Another viewer is connected`
-            : undefined,
+        : state.controller === "another-device"
+          ? gt`Another device is in control`
+          : !botInControl
+            ? gt`Give back control first`
+            : others
+              ? gt`Another viewer is connected`
+              : undefined,
       onPress: () => {
         if (!state.appsOpen && !view.apps) {
           void session.change({ awake: false });

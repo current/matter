@@ -106,6 +106,7 @@ function HostRooms({
             type="button"
             className="mfs-row"
             data-matter-archived-rooms-row=""
+            style={label ? { height: "auto", minHeight: 40 } : undefined}
             onClick={() => setOpen(true)}
           >
             <span className="mfs-av">
@@ -184,6 +185,7 @@ function CrewRoomRow({
         aria-current={active ? "page" : undefined}
         className="mfs-row"
         data-matter-room-row=""
+        style={label ? { height: "auto", minHeight: 40 } : undefined}
       >
         <span className="mfs-av mbr-crew-faces" data-count={faces.length}>
           {faces.map((bot) => {
