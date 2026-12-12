@@ -20,7 +20,7 @@ import { writeGeneratedAttachmentFile } from "../../../../lib/attachmentDownload
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { SelectableMarkdownText } from "../../../../native/SelectableMarkdownText";
 import { useEnvironmentScope } from "../../../../state/session";
-import { artifactFile } from "../api/artifactSharing";
+import { artifactFile, artifactWordName, artifactWordCopy } from "../api/artifactSharing";
 import { botArtifacts } from "../api/matterBotArtifacts";
 import { isMatterBotsRequestError } from "../api/matterBots";
 import { useChatMarkdownStyle } from "../chat/chatMarkdown";
@@ -42,7 +42,7 @@ import { useBotRequest } from "./useBotRequest";
 
 type Draft = Pick<MatterBotArtifactDetail, "title" | "content">;
 
-type Copy = "file" | "text" | ReturnType<typeof tableAttachment>;
+type Copy = "file" | "text" | "docx" | ReturnType<typeof tableAttachment>;
 
 async function shareArtifactCopy(
   copy: Copy,
@@ -53,6 +53,11 @@ async function shareArtifactCopy(
     if (!shown) return false;
     await Share.share({ message: shown.content });
     return true;
+  }
+  if (copy === "docx") {
+    if (!shown || signal.aborted) return false;
+    copy = await artifactWordCopy(shown);
+    if (signal.aborted) return false;
   }
   if (copy === "file") {
     if (!shown) return false;
@@ -355,6 +360,17 @@ function Editor(
                 icon: { type: "sfSymbol", name: "doc" },
                 onPress: () => void shareCopy("file"),
               },
+              ...(shown.kind === "doc"
+                ? [
+                    {
+                      type: "action" as const,
+                      label: gt`Share Word Document`,
+                      description: artifactWordName(shown),
+                      icon: { type: "sfSymbol" as const, name: "doc.text" as const },
+                      onPress: () => void shareCopy("docx"),
+                    },
+                  ]
+                : []),
               {
                 type: "action",
                 label: gt`Share Text`,

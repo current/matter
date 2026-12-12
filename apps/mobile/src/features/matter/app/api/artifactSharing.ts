@@ -46,3 +46,22 @@ export function artifactFile(artifact: Pick<MatterBotArtifact, "kind" | "title" 
           : "text/plain",
   };
 }
+
+export function artifactWordName(artifact: Pick<MatterBotArtifact, "title" | "version">) {
+  return artifactFile({
+    ...artifact,
+    kind: "doc",
+    title: artifact.title.replace(/\.docx$/i, ""),
+  }).name.replace(/\.md$/, ".docx");
+}
+
+export async function artifactWordCopy(
+  artifact: Pick<MatterBotArtifact, "title" | "version" | "kind"> & { readonly content: string },
+) {
+  if (artifact.kind !== "doc") throw new Error("Only documents can be exported as Word files.");
+  const { artifactDocxBytes, DOCX_MIME } = await import("@t3tools/shared/matterArtifactDocx");
+  return {
+    bytes: artifactDocxBytes(artifact.content),
+    attachment: { name: artifactWordName(artifact), mimeType: DOCX_MIME },
+  };
+}

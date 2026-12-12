@@ -1,4 +1,4 @@
-import { parseMarkdownWithMath } from "@t3tools/shared/markdownMath";
+import { parseMarkdownWithMath } from "./markdownMath.ts";
 
 export type DocumentNode = ReturnType<typeof parseMarkdownWithMath>["children"][number];
 

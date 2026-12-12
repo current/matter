@@ -3,7 +3,7 @@ import {
   escapeText,
   nodeText,
   type DocumentNode,
-} from "./matterArtifactDocumentExport";
+} from "@t3tools/shared/matterArtifactDocumentExport";
 
 function printNode(node: DocumentNode): string {
   if (node.type === "table") {

@@ -1,7 +1,8 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { artifactFile, artifactShareUrl } from "./artifactSharing";
+import { artifactFile, artifactShareUrl, artifactWordCopy } from "./artifactSharing";
+import { strFromU8, unzipSync } from "fflate";
 
 import { botArtifacts } from "./matterBotArtifacts";
 import { botComputerOrigin, matterBotsRequest } from "./matterBots";
@@ -63,6 +64,25 @@ describe("artifact sharing", () => {
     ]) {
       expect(artifactShareUrl(`http://${host}:7777`, path)).toBeNull();
     }
+  });
+
+  it("exports the selected saved document as a local Word file with a safe name", async () => {
+    const file = await artifactWordCopy({
+      kind: "doc",
+      title: "../Résumé.docx",
+      version: 3,
+      content: "# Résumé\n\n**Café** & tea",
+    });
+    expect(file.attachment.name).toBe("Résumé v3.docx");
+    expect(file.attachment.mimeType).toBe(
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    );
+    const xml = strFromU8(unzipSync(file.bytes)["word/document.xml"]!);
+    expect(xml).toContain("Café");
+    expect(xml).toContain("&amp; tea");
+    await expect(
+      artifactWordCopy({ kind: "html", title: "Outside", version: 1, content: "<script />" }),
+    ).rejects.toThrow();
   });
 
   it("keeps the extension and selected revision under the file name limit even for untrusted titles", () => {
