@@ -116,10 +116,22 @@ function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof 
       />
       <MSection iconInset>
         <MRow
+          title={gt`Permissions`}
+          icon={{ name: "hand.raised.fill", tile: MatterColors.indigo }}
+          onPress={() => navigation.push("BotPermissions", { environmentId, botId: bot.id })}
+        />
+        <MRow
           title={gt`Connections`}
           icon={{ name: "link", tile: MatterColors.blue }}
           onPress={() => navigation.push("BotConnections", { environmentId, botId: bot.id })}
         />
+        {bot.enabled && bot.grants.browser ? (
+          <MRow
+            title={gt`Computer`}
+            icon={{ name: "display", tile: MatterColors.blue }}
+            onPress={() => navigation.push("BotComputer", { environmentId, botId: bot.id })}
+          />
+        ) : null}
         <MRow
           title={gt`Artifacts`}
           icon={{ name: "doc.on.doc.fill", tile: MatterColors.indigo }}

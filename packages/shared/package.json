@@ -463,6 +463,10 @@
       "types": "./src/matterArtifactJsx.ts",
       "import": "./src/matterArtifactJsx.ts"
     },
+    "./matterBotGrantsCopy": {
+      "types": "./src/matterBotGrantsCopy.ts",
+      "import": "./src/matterBotGrantsCopy.ts"
+    },
     "./matterMark": {
       "types": "./src/matterMark.ts",
       "import": "./src/matterMark.ts"

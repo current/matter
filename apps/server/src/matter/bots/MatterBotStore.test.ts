@@ -62,6 +62,25 @@ it.effect(
       ]);
       const reopened = yield* Store.make;
       expect(yield* reopened.list()).toEqual([bot]);
+      const current = yield* store.update(bot.id, {
+        grants: { ...bot.grants, browser: true, desktopApps: true },
+        expectedGrants: bot.grants,
+      });
+      const afterRevocation = yield* store.update(bot.id, {
+        grants: { ...current.grants, browser: false },
+        expectedGrants: current.grants,
+      });
+      expect(afterRevocation.grants.desktopApps).toBe(false);
+      expect(
+        yield* Effect.flip(
+          store.update(bot.id, {
+            grants: { ...current.grants, delegate: !current.grants.delegate },
+            expectedGrants: current.grants,
+          }),
+        ),
+      ).toMatchObject({ reason: "conflict" });
+      expect(yield* store.get(bot.id)).toEqual(afterRevocation);
+      expect(afterRevocation).not.toHaveProperty("expectedGrants");
       const config = yield* Config.ServerConfig;
       const root = NodePath.join(config.stateDir, "matter-bots");
       yield* Effect.promise(() =>

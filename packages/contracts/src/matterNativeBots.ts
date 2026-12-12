@@ -114,6 +114,8 @@ export const MatterBotUpdateRequest = Schema.Struct({
   options: Schema.optionalKey(editable.options),
   projectId: Schema.optionalKey(editable.projectId),
   grants: Schema.optionalKey(editable.grants),
+  /** A whole-object grant change from a stale client must not restore access revoked elsewhere. */
+  expectedGrants: Schema.optionalKey(MatterBotGrants),
   enabled: Schema.optionalKey(editable.enabled),
   usageCap: Schema.optionalKey(editable.usageCap),
   voice: Schema.optionalKey(MatterBotVoice),

@@ -224,6 +224,8 @@ const make = Effect.gen(function* () {
     patch: MatterBotUpdateRequest,
   ) {
     const bot = yield* get(id);
+    if (patch.expectedGrants && (!patch.grants || Object.keys(patch).length !== 2))
+      return yield* new MatterBotError({ reason: "invalid_request" });
     if (bot.mainThreadId && patch.projectId !== undefined && patch.projectId !== bot.projectId)
       return yield* new MatterBotError({ reason: "invalid_request" });
     if (

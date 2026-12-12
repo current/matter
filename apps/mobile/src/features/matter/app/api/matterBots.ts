@@ -1,6 +1,7 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { MatterBotHostStatus } from "@t3tools/contracts";
 import type {
   AddonListResponse,
   EnvironmentId,
@@ -181,7 +182,7 @@ function subscribe(listener: () => void) {
 
 /** Reads every bot-hosting machine's roster again; a machine that fails keeps its last list. */
 async function refresh(): Promise<void> {
-  const machines = state.machines;
+  const { machines, bots: previous } = state;
   const results = await Promise.allSettled(
     machines.map((machine) =>
       send<{ bots: ReadonlyArray<MatterBotWithActivity> }>(machine.environmentId, {
@@ -190,7 +191,7 @@ async function refresh(): Promise<void> {
       }),
     ),
   );
-  if (state.machines !== machines) return;
+  if (state.machines !== machines || state.bots !== previous) return;
   const bots = machines.flatMap((machine, index) => {
     const result = results[index]!;
     if (result.status === "rejected") {
@@ -214,17 +215,21 @@ async function refresh(): Promise<void> {
 }
 
 function replaceBot(environmentId: EnvironmentId, bot: MatterBot) {
-  const activity =
-    state.bots.find((entry) => entry.bot.id === bot.id)?.bot.activity ?? ("idle" as const);
-  const next = { ...bot, activity };
-  const exists = state.bots.some(
+  const existing = state.bots.find(
     (entry) => entry.environmentId === environmentId && entry.bot.id === bot.id,
-  );
+  )?.bot;
+  const next = {
+    ...bot,
+    activity: existing?.activity ?? ("idle" as const),
+    ...(bot.enabled && bot.grants.browser && existing?.signInSite
+      ? { signInSite: existing.signInSite }
+      : {}),
+  };
   const machineLabel =
     state.machines.find((machine) => machine.environmentId === environmentId)?.label ?? "";
   setState({
     ...state,
-    bots: (exists
+    bots: (existing
       ? state.bots.map((entry) =>
           entry.environmentId === environmentId && entry.bot.id === bot.id
             ? { ...entry, bot: next }
@@ -237,6 +242,10 @@ function replaceBot(environmentId: EnvironmentId, bot: MatterBot) {
 
 export const matterBotsActions = {
   refresh,
+  hostStatus: (environmentId: EnvironmentId) =>
+    send<unknown>(environmentId, { method: "GET", path: BOTS_PATH + "/host/status" }).then(
+      Schema.decodeUnknownSync(MatterBotHostStatus),
+    ),
   /** A machine's retired bots, which a room's transcript may still name. */
   retired: (environmentId: EnvironmentId) =>
     send<{ bots: ReadonlyArray<MatterBot> }>(environmentId, {

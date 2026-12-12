@@ -4,6 +4,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import {
   MatterBot,
+  MatterBotGrants,
   MatterBotVoiceRefusalRequest,
   type MatterBotCreateRequest,
   type MatterBotHostStatus,
@@ -294,7 +295,16 @@ export const make = Effect.gen(function* () {
           const bots = await load();
           if (bots.some((b) => b.id !== id && b.handle === patch.handle))
             throw new MatterBotError({ reason: "conflict" });
-          const next = { ...bot, ...patch };
+          const { expectedGrants, ...change } = patch;
+          if (
+            expectedGrants &&
+            Object.keys(MatterBotGrants.fields).some((name) => {
+              const key = name as keyof MatterBotGrants;
+              return Boolean(expectedGrants[key]) !== Boolean(bot.grants[key]);
+            })
+          )
+            throw new MatterBotError({ reason: "conflict" });
+          const next = { ...bot, ...change };
           if (!next.grants.browser && next.grants.desktopApps)
             next.grants = { ...next.grants, desktopApps: false };
           await save(bots.map((b) => (b.id === id ? next : b)));

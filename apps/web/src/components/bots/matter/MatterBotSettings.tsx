@@ -2,12 +2,12 @@ import type {
   AddonId,
   AddonListResponse,
   EnvironmentId,
-  MatterBotGrants,
   MatterBotUpdateRequest,
   MatterBotWithActivity,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, T, useGT, useMessages, type Msg } from "gt-react";
+import { visibleBotGrants } from "@t3tools/shared/matterBotGrantsCopy";
+import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
@@ -37,69 +37,6 @@ import {
   useMatterBotsQuery,
 } from "./matterBotsApi";
 
-const GRANTS: ReadonlyArray<{
-  key: keyof MatterBotGrants;
-  title: string | Msg;
-  description: string | Msg;
-  /** Listed only while this add-on is on. */
-  addon?: string;
-}> = [
-  {
-    key: "delegate",
-    title: msg({ context: "bot permission" })`Delegate work`,
-    description: msg`Start subagents and delegated tasks on other accounts.`,
-  },
-  {
-    key: "messageBots",
-    title: msg({ context: "bot permission" })`Message other bots`,
-    description: msg`Send messages to the other bots on this computer.`,
-  },
-  {
-    key: "browser",
-    title: msg({ context: "bot permission" })`Use the browser`,
-    description: msg`Open and drive preview tabs.`,
-  },
-  {
-    key: "desktopApps",
-    title: msg({ context: "bot permission" })`Use desktop apps`,
-    description: msg`Open offline apps and work in this bot’s Documents folder. Requires browser access.`,
-  },
-  {
-    key: "createBots",
-    title: msg({ context: "bot permission" })`Hatch teammates`,
-    description: msg`Propose new bots. You approve each one before it exists.`,
-  },
-  {
-    key: "email",
-    title: msg({ context: "bot permission" })`Use email`,
-    description: msg`Read its inbox and draft mail. You approve every email before it is sent.`,
-  },
-  {
-    key: "phoneCalls",
-    title: msg({ context: "bot permission" })`Place phone calls`,
-    description: msg`Call businesses for you. You approve each call before it dials.`,
-    addon: "matter-phone",
-  },
-  {
-    key: "slack",
-    title: msg({ context: "bot permission" })`Post in Slack`,
-    description: msg`Post in Slack on its own. You approve every message first. Replies to Slack messages need no approval.`,
-    addon: "matter-slack",
-  },
-  {
-    key: "telegram",
-    title: msg({ context: "bot permission" })`Post in Telegram`,
-    description: msg`Post in Telegram on its own. You approve every message first. Replies to Telegram messages need no approval.`,
-    addon: "matter-telegram",
-  },
-  {
-    key: "discord",
-    title: msg({ context: "bot permission" })`Post in Discord`,
-    description: msg`Post in Discord on its own. You approve every message first. Replies to Discord messages need no approval.`,
-    addon: "matter-discord",
-  },
-];
-
 /** Persona, model, permissions and limits. Every change saves as it is made, like Settings. */
 export function MatterBotSettings({
   config,
@@ -118,11 +55,9 @@ export function MatterBotSettings({
   );
   const hostAddonOn = (id: AddonId) =>
     addons.data?.addons.some((entry) => entry.manifest.id === id && entry.state.enabled) === true;
-  const phoneOn = hostAddonOn("matter-phone");
   const m = useMessages();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
-  const emailOn = hostAddonOn("matter-email");
   const slackOn = hostAddonOn("matter-slack");
   const telegramOn = hostAddonOn("matter-telegram");
   const discordOn = hostAddonOn("matter-discord");
@@ -145,6 +80,7 @@ export function MatterBotSettings({
       setSaving(false);
       return true;
     } catch (error) {
+      if (change.expectedGrants) bumpMatterBots();
       toastManager.add({
         type: "error",
         title: gt`Could not save ${{ name: bot.name }}`,
@@ -296,38 +232,33 @@ export function MatterBotSettings({
                 }
               />
             ) : null}
-            {GRANTS.filter(
-              (grant) =>
-                (grant.key !== "desktopApps" ||
-                  bot.grants.desktopApps ||
-                  computer.data?.desktopApps) &&
-                (grant.key !== "email" || emailOn) &&
-                (grant.addon !== "matter-phone" || phoneOn) &&
-                (grant.key !== "slack" || slackOn) &&
-                (grant.key !== "telegram" || telegramOn) &&
-                (grant.key !== "discord" || discordOn),
-            ).map((grant) => (
-              <SettingsRow
-                key={grant.key}
-                title={m(grant.title)}
-                description={m(grant.description)}
-                control={
-                  <Switch
-                    checked={bot.grants[grant.key] === true}
-                    disabled={
-                      saving ||
-                      (grant.key === "desktopApps" &&
-                        !bot.grants.browser &&
-                        !bot.grants.desktopApps)
-                    }
-                    aria-label={m(grant.title)}
-                    onCheckedChange={(checked) =>
-                      void patch({ grants: { ...bot.grants, [grant.key]: checked } })
-                    }
-                  />
-                }
-              />
-            ))}
+            {visibleBotGrants(bot.grants, addons.data, computer.data?.desktopApps === true).map(
+              (grant) => (
+                <SettingsRow
+                  key={grant.key}
+                  title={m(grant.title)}
+                  description={m(grant.description)}
+                  control={
+                    <Switch
+                      checked={bot.grants[grant.key] === true}
+                      disabled={
+                        saving ||
+                        (grant.key === "desktopApps" &&
+                          !bot.grants.browser &&
+                          !bot.grants.desktopApps)
+                      }
+                      aria-label={m(grant.title)}
+                      onCheckedChange={(checked) =>
+                        void patch({
+                          grants: { ...bot.grants, [grant.key]: checked },
+                          expectedGrants: bot.grants,
+                        })
+                      }
+                    />
+                  }
+                />
+              ),
+            )}
           </SettingsSection>
 
           <MatterBotConnections config={config} bot={bot} />
