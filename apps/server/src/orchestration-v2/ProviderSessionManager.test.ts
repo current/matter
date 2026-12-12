@@ -5396,6 +5396,7 @@ it.effect(
 
         yield* connections.save(botId, { ...executor, server: "disabled" });
         yield* open;
+        assert.equal((yield* sessions.read(threadId))?.botScoped, true);
         assert.deepStrictEqual((yield* sessions.read(threadId))?.tools?.servers, []);
         assert.isFalse(yield* routing.routes(threadId, "executor"));
         yield* open;

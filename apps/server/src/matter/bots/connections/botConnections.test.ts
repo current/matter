@@ -271,6 +271,31 @@ describe("provider session config", () => {
     });
   });
 
+  it("keeps account and workspace servers out of a bot without suppressing granted servers", () => {
+    const configuredMcpServers = {
+      stdio: ["personal", "granted"],
+      all: ["personal", "workspace", "private.dotted", "granted", "t3-code", "t3-code-direct"],
+    };
+    const mcpSession = session([stdio("granted")]);
+    const params = { threadId: BOT_THREAD, configuredMcpServers, mcpSession };
+    const { config } = CodexAdapterV2.codexThreadRuntimeParams({
+      ...params,
+      mcpSession: { ...mcpSession, botScoped: true },
+    });
+    assert.deepStrictEqual(config.mcp_servers, {
+      personal: { enabled: false },
+      workspace: { enabled: false },
+      "private.dotted": { enabled: false },
+    });
+    assert.isUndefined(config["mcp_servers.personal.env.T3CODE_THREAD_ID"]);
+    assert.isDefined(config["mcp_servers.granted"]);
+    assert.isDefined(config["mcp_servers.t3-code"]);
+    assert.isDefined(config["mcp_servers.t3-code-direct"]);
+    const chat = CodexAdapterV2.codexThreadRuntimeParams(params);
+    assert.isUndefined(chat.config.mcp_servers);
+    assert.strictEqual(chat.config["mcp_servers.personal.env.T3CODE_THREAD_ID"], BOT_THREAD);
+  });
+
   it("Codex: a server without tool rules is passed as before", () => {
     const { config } = CodexAdapterV2.codexThreadRuntimeParams({
       threadId: ThreadId.make("thread-1"),

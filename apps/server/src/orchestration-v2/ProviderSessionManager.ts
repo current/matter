@@ -626,12 +626,16 @@ export const layerWithOptions = (
           const read = yield* projectionStore.getThread(threadId).pipe(Effect.result);
           const subagent =
             read._tag === "Success" && read.success.lineage.relationshipToParent === "subagent";
+          const botScoped =
+            read._tag === "Failure" ||
+            botIdForThread(threadId, read.success.lineage.rootThreadId) !== null;
           if (Option.isNone(serverSettings))
             return {
               browser: true,
               device: false,
               tools: EMPTY_MCP_PROVIDER_SESSION_TOOLS,
               gatewayEnabled: false,
+              botScoped,
               subagent,
             };
           return yield* Effect.gen(function* () {
@@ -641,16 +645,15 @@ export const layerWithOptions = (
             const effective = resolveProjectSettings(settings, thread.projectId).settings;
             const resolved = resolveAgentTools(settings, thread.projectId, thread.toolOverrides);
             const rootThreadId = thread.lineage.rootThreadId;
-            const bot = botIdForThread(threadId, rootThreadId) !== null;
             // A bot's thread switches can narrow its project's enabled servers only.
-            const enabled = bot
+            const enabled = botScoped
               ? agentTools(
                   resolved.servers.filter((server) => effective.mcpServers[server.name]?.enabled),
                   resolved.disabledSkills,
                 )
               : resolved;
             const userTools = yield* withEnvironmentReferences(threadId, enabled);
-            const tools = !bot
+            const tools = !botScoped
               ? userTools
               : Option.isNone(botConnections)
                 ? agentTools([], userTools.disabledSkills)
@@ -660,7 +663,12 @@ export const layerWithOptions = (
                     driver,
                     tools: userTools,
                   });
-            const access = { tools, gatewayEnabled: settings.mcpGatewayEnabled, subagent };
+            const access = {
+              tools,
+              gatewayEnabled: settings.mcpGatewayEnabled,
+              subagent,
+              botScoped,
+            };
             const entries = Object.values(settings.projectSettingsOverrides);
             const browserOverridden = entries.some(
               (entry) => entry.enableAgentBrowserAccess !== undefined,
@@ -708,6 +716,7 @@ export const layerWithOptions = (
                   device: false,
                   tools: agentTools([], [...lastKnown, ...threadOff]),
                   gatewayEnabled: false,
+                  botScoped,
                   subagent,
                 };
               }),
@@ -874,6 +883,7 @@ export const layerWithOptions = (
                   device: deviceToolsAvailable,
                   tools,
                   gatewayEnabled,
+                  botScoped,
                   subagent,
                 } = yield* agentAccessSettings(threadId, driver);
                 const capabilities = new Set<
@@ -924,6 +934,7 @@ export const layerWithOptions = (
                       yield* mcpSessions.set({
                         ...existing,
                         ...gatewaySignInRequiredFor(threadId),
+                        botScoped,
                         tools: yield* routeThroughGateway(
                           threadId,
                           providerInstanceId,
@@ -965,6 +976,7 @@ export const layerWithOptions = (
                 yield* mcpSessions.set({
                   ...credential.config,
                   ...gatewaySignInRequiredFor(threadId),
+                  botScoped,
                   tools: yield* routeThroughGateway(
                     threadId,
                     providerInstanceId,
