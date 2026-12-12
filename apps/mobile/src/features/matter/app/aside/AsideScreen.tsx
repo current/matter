@@ -196,7 +196,7 @@ function MachineSection(props: {
     openChat({ environmentId: machine.environmentId, threadId: `aside:${id}` });
   return (
     <MSection
-      header={props.named ? machine.label : undefined}
+      header={machine.label}
       footer={
         machine.error !== null
           ? gt`Couldn’t refresh. These chats show as they last were.`
@@ -251,12 +251,12 @@ function AsideRow(props: {
     useAsideSeen()[session.id] ?? null,
   );
   const title = session.title.trim() || gt`Untitled Aside Chat`;
-  const words = useActivityWords(props.activity);
-  const lineTwo = words ?? asideModelLabel(session, messages);
+  const lineTwo = useActivityWords(props.activity);
   const when = relativeTime(session.updatedAt);
   const label = [
     title,
     unread ? gt`Unread` : null,
+    asideModelLabel(session, messages),
     props.activity === "idle" ? null : messages(ASIDE_ACTIVITY_LABELS[props.activity]),
     when,
   ]
@@ -296,11 +296,14 @@ function AsideRow(props: {
           >
             {title}
           </MText>
-          {stacked ? null : (
-            <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
-              {when}
-            </MText>
-          )}
+          <View style={styles.trailing}>
+            {stacked ? null : (
+              <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
+                {when}
+              </MText>
+            )}
+            <MChevron />
+          </View>
         </View>
         {lineTwo ? (
           <MText variant="subheadline" color="secondaryLabel" numberOfLines={stacked ? 3 : 1}>
@@ -308,7 +311,6 @@ function AsideRow(props: {
           </MText>
         ) : null}
       </View>
-      <MChevron />
     </Pressable>
   );
 }
@@ -360,11 +362,12 @@ const styles = StyleSheet.create({
     paddingRight: 16,
     paddingVertical: 10,
     gap: 10,
-    minHeight: 64,
+    minHeight: 50,
   },
   childRow: { minHeight: 44, paddingVertical: 8 },
   gutter: { alignItems: "center", justifyContent: "center", marginRight: -4 },
   text: { flex: 1, minWidth: 0, gap: 1 },
-  titleLine: { flexDirection: "row", alignItems: "baseline", gap: 8 },
+  titleLine: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  trailing: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 22 },
   title: { flex: 1, minWidth: 0 },
 });

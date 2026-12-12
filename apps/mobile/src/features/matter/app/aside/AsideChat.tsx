@@ -57,7 +57,7 @@ import {
   useAsideSession,
   useAsideTranscript,
 } from "./asideStore";
-import { AsideComposer, AsideSubagentFooter } from "./AsideComposer";
+import { AsideComposer, AsideSubagentFooter, useAsideComposerHeight } from "./AsideComposer";
 import { useMarkAsideSeen } from "./asideSeenStore";
 import { AsideQuestionCard } from "./AsideQuestionCard";
 import { AsideToolShotsContext } from "./AsideToolShots";
@@ -110,9 +110,8 @@ export function AsideChat(props: {
     })();
   };
   const composerBottomInset = useComposerBottomInset();
-  const [openingDockHeight] = useState(
-    () => dockHeights.get(key) ?? COMPOSER_COLLAPSED_CHROME + composerBottomInset,
-  );
+  const collapsedHeight = useAsideComposerHeight();
+  const [openingDockHeight] = useState(() => dockHeights.get(key) ?? collapsedHeight);
   const dockHeight = useSharedValue(openingDockHeight);
   // The deck's bar isn't drawn for Aside chats, so the keyboard lifts the end by the inset alone.
   const deck = useTabletopDeck();
@@ -290,10 +289,8 @@ function useAsideChatHeader(
   const messages = useMessages();
   const navigation = useMatterNavigation();
   const chrome = use(ShellChromeContext);
-  const tabletop = useTabletopDeck() > 0;
   const ground = useChatGround().hex;
   const setPageBar = use(PageChatBarContext);
-  const hasDrawer = !tabletop && (chrome?.menuDisc ?? null) !== null;
   const environmentId = EnvironmentId.make(chat.environmentId);
   const activity = session?.activity ?? null;
   const title = session?.title.trim() || gt`Untitled Aside Chat`;
@@ -388,9 +385,7 @@ function useAsideChatHeader(
       ? null
       : parent !== null
         ? { label: gt`Back to the chat that started it`, open: () => openParent(parent) }
-        : chrome?.sections.includes("AsideTab")
-          ? { label: gt`Aside`, open: leave }
-          : null;
+        : { label: chrome?.sections.includes("AsideTab") ? gt`Aside` : gt`Home`, open: leave };
   const items =
     more.length === 0
       ? []
@@ -407,7 +402,6 @@ function useAsideChatHeader(
     title,
     subtitle,
     placement,
-    hasDrawer,
     ground,
     parentId,
     back?.label,
@@ -419,7 +413,7 @@ function useAsideChatHeader(
     const options = {
       ...(placement === "page"
         ? // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the bar by its contents (barKey): Back and the menu's handlers are new every render
-          pageChatBar(title, subtitle, hasDrawer, ground, back)
+          pageChatBar(title, subtitle, false, ground, back)
         : {
             title,
             unstable_headerSubtitle: subtitle.length > 0 ? subtitle : undefined,

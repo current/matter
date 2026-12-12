@@ -528,8 +528,8 @@ export function ChatTranscript({
     threadId: thread.threadId,
     margin,
     columnWidth: laidWidth,
-    // A wide table scrolls into the margins on both sides alike, never under the vertical bar.
-    tableBleed: Math.max(0, (width - lead - laidWidth) / 2),
+    // Aside keeps its scrollable tables inside the same inset as the transcript cards.
+    tableBleed: source === null ? Math.max(0, (width - lead - laidWidth) / 2) : 0,
     markdownStyle,
     links,
     canReply: props.canReply,

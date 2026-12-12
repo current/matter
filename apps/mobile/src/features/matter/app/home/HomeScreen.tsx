@@ -1,4 +1,5 @@
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
+import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
   createContext,
@@ -152,7 +153,10 @@ export function HomeScreen() {
   }
   // The vertical bar carries the toggle as a bar item, and a pinned sidebar its own toggle. In
   // tabletop the page's deck carries it, under the crease.
-  const disc = useTabletopDeck() > 0 ? null : chrome.menuDisc;
+  const disc =
+    useTabletopDeck() > 0 || asideSessionIdOfThread(chrome.chat?.threadId) !== null
+      ? null
+      : chrome.menuDisc;
   const opening = useOpeningChatBar(chrome.chat, disc !== null);
   // The screen reaches under the Duo's vertical bar, where only its own ground shows.
   const ground = useChatGround().hex;
