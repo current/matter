@@ -1,5 +1,12 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbp-*` classes come from the fork stylesheet matter/bots.css, which loads outside Tailwind. */
-import type { MatterBotMemoryFile, MatterBotWithActivity } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  type MatterBotMemoryFile,
+  type MatterBotWithActivity,
+} from "@t3tools/contracts";
+import { replaceThreadLinks } from "@t3tools/shared/threadLinks";
+import { useSearch } from "@tanstack/react-router";
 import { FileTextIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";
@@ -8,6 +15,8 @@ import { MatterBotRecall } from "./MatterBotRecall";
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { cn } from "../../../lib/utils";
+import { usePrimaryEnvironmentId } from "../../../state/environments";
+import { useEnvironmentScope } from "../../../state/session";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../../ui/alert";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
@@ -16,6 +25,7 @@ import { toastManager } from "../../ui/toast";
 import {
   bumpMatterBots,
   isMatterBotConflict,
+  isMatterBotRouteMissing,
   matterBotErrorMessage,
   matterBotsApi,
   useMatterBotsQuery,
@@ -52,6 +62,90 @@ interface Doc {
   readonly draft: string;
 }
 
+async function latestVersion(config: MatterApiConfig, botId: string, path: string) {
+  try {
+    const latest = await matterBotsApi.readMemory(config, botId, path);
+    return latest.file.sha256;
+  } catch (error) {
+    if (isMatterBotRouteMissing(error)) return null;
+    throw error;
+  }
+}
+
+// Journals append a line per run. Other files have no per-line history, so show a current excerpt.
+function memoryExcerpt(content: string): string {
+  const lines = content.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/);
+  const line = lines.findLast((value) => value.trim() && !/^\s*#/.test(value));
+  if (!line) return "";
+  const text = replaceThreadLinks(line.trim().replace(/^[-*+] +/, ""), (_, label) => label ?? "");
+  return text.length > 140 ? text.slice(0, 139) + "…" : text;
+}
+
+function recentFiles(files: readonly MatterBotMemoryFile[]) {
+  const latest = new Map<string, MatterBotMemoryFile>();
+  for (const file of files) {
+    if (file.path === "IDENTITY.md" || !file.bytes || !Number.isFinite(Date.parse(file.updatedAt)))
+      continue;
+    const kind = file.path.startsWith("journal/") ? "journal" : "note";
+    const previous = latest.get(kind);
+    if (!previous || file.updatedAt > previous.updatedAt) latest.set(kind, file);
+  }
+  return [...latest.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+function RecentMemoryFile({
+  config,
+  botId,
+  file,
+  active,
+  savedContent,
+  onOpen,
+}: {
+  config: MatterApiConfig;
+  botId: string;
+  file: MatterBotMemoryFile;
+  active: boolean;
+  savedContent: string | undefined;
+  onOpen: (path: string) => Promise<void>;
+}) {
+  const preview = useMatterBotsQuery(!active && file.bytes <= 64 * 1024 ? file.sha256 : null, () =>
+    matterBotsApi.readMemory(config, botId, file.path),
+  );
+  const content = active
+    ? savedContent
+    : preview.data?.file.sha256 === file.sha256 && !preview.error
+      ? preview.data.content
+      : undefined;
+  const excerpt = content && file.bytes <= 64 * 1024 ? memoryExcerpt(content) : "";
+  const date = new Date(file.updatedAt);
+  return (
+    <li>
+      <button
+        type="button"
+        className="mbp-mail"
+        aria-current={active ? "true" : undefined}
+        onClick={() => void onOpen(file.path)}
+      >
+        <span className="mbp-mail-who">{file.path}</span>
+        {excerpt ? (
+          <span className="line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
+            {excerpt}
+          </span>
+        ) : null}
+        <time dateTime={file.updatedAt} className="mbp-mail-time">
+          {date.toLocaleString([], {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+          })}
+        </time>
+      </button>
+    </li>
+  );
+}
+
 /** The bot's memory files: a source list beside a plain-text editor that saves against the version it read. */
 export function MatterBotMemory({
   config,
@@ -64,8 +158,16 @@ export function MatterBotMemory({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const primaryId = usePrimaryEnvironmentId();
+  const selected = useSearch({
+    from: "/_chat/bots/matter/$botId",
+    select: (search) => search.environmentId,
+  });
+  const hostId = selected ?? primaryId;
+  const canRead = useEnvironmentScope(hostId, AuthOrchestrationReadScope);
+  const canEdit = useEnvironmentScope(hostId, AuthOrchestrationOperateScope);
   const revision = useMatterBotsRevision();
-  const files = useMatterBotsQuery(`${bot.id}:${revision}`, () =>
+  const files = useMatterBotsQuery(canRead ? `${bot.id}:${revision}` : null, () =>
     matterBotsApi.memoryFiles(config, bot.id),
   );
   const list = files.data ?? [];
@@ -75,13 +177,15 @@ export function MatterBotMemory({
   // An edit is kept per path; until there is one, the file shows as the host last read it.
   const [edit, setEdit] = useState<Doc | null>(null);
   const read = useMatterBotsQuery(
-    path && !(edit?.path === path && edit.sha === null) ? `${bot.id}:${path}:${reloads}` : null,
+    canRead && path && !(edit?.path === path && edit.sha === null)
+      ? `${bot.id}:${path}:${reloads}`
+      : null,
     () => matterBotsApi.readMemory(config, bot.id, path!),
   );
   const doc: Doc | null =
     edit?.path === path
       ? edit
-      : path && read.data && read.data.file.path === path
+      : path && !read.loading && !read.error && read.data && read.data.file.path === path
         ? { path, sha: read.data.file.sha256, base: read.data.content, draft: read.data.content }
         : null;
   const [saving, setSaving] = useState(false);
@@ -90,6 +194,7 @@ export function MatterBotMemory({
   const dirty = doc !== null && doc.draft !== doc.base;
 
   const confirmDiscard = async () => {
+    if (saving) return false;
     if (!dirty) return true;
     const message = gt`Discard your changes to ${{ path: doc.path }}?`;
     return (
@@ -103,18 +208,19 @@ export function MatterBotMemory({
     setPicked(next);
   };
   const reload = () => {
-    setEdit(null);
+    // Forget can finish after another file was opened or a new edit was made.
+    setEdit((current) => (current === edit ? null : current));
     setConflict(false);
     setReloads((count) => count + 1);
   };
-  const save = async (expectedSha256?: string | null) => {
-    if (!doc || saving) return;
+  const save = async (overwrite = false) => {
+    if (!doc || saving || !canEdit || (!dirty && doc.sha !== null)) return;
     setSaving(true);
     try {
       const file = await matterBotsApi.writeMemory(config, bot.id, {
         path: doc.path,
         content: doc.draft,
-        expectedSha256: expectedSha256 === undefined ? doc.sha : expectedSha256,
+        expectedSha256: overwrite ? await latestVersion(config, bot.id, doc.path) : doc.sha,
       });
       setEdit({ ...doc, sha: file.sha256, base: doc.draft });
       setConflict(false);
@@ -129,16 +235,6 @@ export function MatterBotMemory({
         });
     }
     setSaving(false);
-  };
-  const overwrite = async () => {
-    if (!doc) return;
-    try {
-      const latest = await matterBotsApi.readMemory(config, bot.id, doc.path);
-      await save(latest.file.sha256);
-    } catch {
-      // Deleted since: it saves as a new file.
-      await save(null);
-    }
   };
   const create = async () => {
     if (creating === null) return;
@@ -165,7 +261,13 @@ export function MatterBotMemory({
           },
     );
   };
+  if (!canRead) {
+    return (
+      <p className="p-4 text-sm text-muted-foreground">{gt`This device can’t read bots on this machine.`}</p>
+    );
+  }
   const opening = read.loading;
+  const recent = files.error ? [] : recentFiles(list);
 
   const shown: MatterBotMemoryFile[] =
     doc && doc.sha === null && !list.some((file) => file.path === doc.path)
@@ -190,26 +292,31 @@ export function MatterBotMemory({
           <span>
             <T>Files</T>
           </span>
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            aria-label={gt`New memory file`}
-            onClick={() => setCreating(creating === null ? "" : null)}
-          >
-            <PlusIcon />
-          </Button>
+          {canEdit ? (
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              disabled={saving}
+              aria-label={gt`New memory file`}
+              onClick={() => setCreating(creating === null ? "" : null)}
+            >
+              <PlusIcon />
+            </Button>
+          ) : null}
         </div>
-        <MatterBotRecall
-          config={config}
-          botId={bot.id}
-          onOpenFile={open}
-          confirmDiscard={confirmDiscard}
-          onForget={() => {
-            reload();
-            bumpMatterBots();
-          }}
-        />
-        {creating !== null ? (
+        {canEdit ? (
+          <MatterBotRecall
+            config={config}
+            botId={bot.id}
+            onOpenFile={open}
+            confirmDiscard={confirmDiscard}
+            onForget={() => {
+              reload();
+              bumpMatterBots();
+            }}
+          />
+        ) : null}
+        {canEdit && creating !== null ? (
           <form
             className="px-2 pb-2"
             onSubmit={(event) => {
@@ -236,6 +343,26 @@ export function MatterBotMemory({
         {files.loading && !files.data ? (
           <div className="grid place-items-center py-6">
             <Spinner />
+          </div>
+        ) : null}
+        {recent.length > 0 ? (
+          <div className="mbp-files-group">
+            <h3>{gt`Recent changes`}</h3>
+            <ul>
+              {recent.map((file) => (
+                <RecentMemoryFile
+                  key={file.path}
+                  config={config}
+                  botId={bot.id}
+                  file={file}
+                  active={path === file.path}
+                  savedContent={
+                    doc?.path === file.path && doc.sha === file.sha256 ? doc.base : undefined
+                  }
+                  onOpen={open}
+                />
+              ))}
+            </ul>
           </div>
         ) : null}
         {groups.map(({ group, files: entries }) => (
@@ -270,31 +397,37 @@ export function MatterBotMemory({
             <header className="mbp-editor-head flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate font-medium text-sm">{doc.path}</span>
               <span className="text-muted-foreground text-xs" role="status">
-                {saving
-                  ? gt`Saving…`
-                  : doc.sha === null
-                    ? gt`New file`
-                    : dirty
-                      ? gt`Edited`
-                      : gt`Saved`}
+                {!canEdit
+                  ? gt`Read-only`
+                  : saving
+                    ? gt`Saving…`
+                    : doc.sha === null
+                      ? gt`New file`
+                      : dirty
+                        ? gt`Edited`
+                        : gt`Saved`}
               </span>
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={!dirty || saving}
-                onClick={() => setEdit({ ...doc, draft: doc.base })}
-              >
-                <T>Revert</T>
-              </Button>
-              <Button
-                size="xs"
-                disabled={(!dirty && doc.sha !== null) || saving || conflict}
-                onClick={() => void save()}
-              >
-                <T>Save</T>
-              </Button>
+              {canEdit ? (
+                <>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={!dirty || saving}
+                    onClick={() => setEdit({ ...doc, draft: doc.base })}
+                  >
+                    <T>Revert</T>
+                  </Button>
+                  <Button
+                    size="xs"
+                    disabled={(!dirty && doc.sha !== null) || saving || conflict}
+                    onClick={() => void save()}
+                  >
+                    <T>Save</T>
+                  </Button>
+                </>
+              ) : null}
             </header>
-            {conflict ? (
+            {conflict && canEdit ? (
               // chat-banner-lane gives it the timeline banners' native anatomy (matter/native-chatheader.css).
               <div className="mbp-conflict chat-banner-lane">
                 <Alert variant="warning">
@@ -303,13 +436,17 @@ export function MatterBotMemory({
                     <T>This file changed while you were editing</T>
                   </AlertTitle>
                   <AlertDescription>
-                    <T>The bot or another window saved it first. Your draft is kept.</T>
+                    <T>A newer version of this file was saved. Your edits are still here.</T>
                   </AlertDescription>
                   <AlertAction>
-                    <Button size="xs" variant="outline" onClick={reload}>
+                    <Button size="xs" variant="outline" disabled={saving} onClick={reload}>
                       <T>Load theirs</T>
                     </Button>
-                    <Button size="xs" onClick={() => void overwrite()}>
+                    <Button
+                      size="xs"
+                      disabled={saving || (!dirty && doc.sha !== null)}
+                      onClick={() => void save(true)}
+                    >
                       <T>Keep mine</T>
                     </Button>
                   </AlertAction>
@@ -317,6 +454,7 @@ export function MatterBotMemory({
               </div>
             ) : null}
             <textarea
+              readOnly={!canEdit || saving}
               value={doc.draft}
               spellCheck={false}
               aria-label={gt`Contents of ${{ path: doc.path }}`}
@@ -334,8 +472,8 @@ export function MatterBotMemory({
           <div className="grid flex-1 place-items-center text-muted-foreground text-sm">
             {opening || files.loading ? (
               <Spinner />
-            ) : read.error ? (
-              matterBotErrorMessage(read.error)
+            ) : read.error || files.error ? (
+              matterBotErrorMessage(read.error ?? files.error)
             ) : (
               <T>No memory files yet.</T>
             )}
