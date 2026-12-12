@@ -29,7 +29,7 @@ import {
 const GMAIL_SETUP_HASH = "addon-matter-bots";
 
 /** Each access level by name, and what it lets a bot do. Each level includes the ones before it. */
-export function useGmailAccessCopy(): Record<
+function useGmailAccessCopy(): Record<
   MatterBotGmailAccess,
   { label: string; description: string }
 > {
