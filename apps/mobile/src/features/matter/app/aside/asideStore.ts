@@ -1,4 +1,5 @@
 import {
+  ASIDE_IDLE_POLL_MS,
   ASIDE_PUBLICATION_GRACE_MS,
   mergeAsideList,
   asideListPollDelay,
@@ -239,6 +240,7 @@ interface TranscriptEntry {
   /** Server user items an echo settled into, keeping the echo's message id (its row's key). */
   aliases: ReadonlyMap<string, MessageId>;
   retains: number;
+  connectingUntil: number;
   launchUntil: number;
   missingSince: number | null;
   boostUntil: number;
@@ -278,6 +280,7 @@ function entryFor(environmentId: EnvironmentId, sessionId: string): TranscriptEn
     echoes: [],
     aliases: new Map(),
     retains: 0,
+    connectingUntil: 0,
     launchUntil: 0,
     missingSince: null,
     boostUntil: 0,
@@ -403,7 +406,14 @@ async function readTranscript(entry: TranscriptEntry) {
       const absent = isMatterBotsRequestError(cause) && cause.status === 404;
       const now = Date.now();
       entry.missingSince = absent ? (entry.missingSince ?? now) : null;
-      if (!absent || !entry.awaitingLaunch || now >= entry.launchUntil) {
+      // On cold restore, the page may mount before its machine has a prepared connection.
+      const connecting =
+        !entry.state.loaded &&
+        now < entry.connectingUntil &&
+        cause instanceof Error &&
+        cause.message === "not-connected";
+      const publishing = absent && entry.awaitingLaunch && now < entry.launchUntil;
+      if (!connecting && !publishing) {
         setTranscript(entry, { loaded: true, error: cause });
       }
     } finally {
@@ -418,7 +428,7 @@ async function readTranscript(entry: TranscriptEntry) {
   if (entry.retains === 0) return;
   if (entry.missingSince !== null && Date.now() - entry.missingSince >= ASIDE_PUBLICATION_GRACE_MS)
     return;
-  const boosted = Date.now() < entry.boostUntil;
+  const boosted = !entry.state.loaded || Date.now() < entry.boostUntil;
   entry.timer = setTimeout(
     () => void readTranscript(entry),
     asideTranscriptPollDelay(entry.state.session?.activity, boosted),
@@ -434,6 +444,7 @@ export function retainAsideTranscript(environmentId: EnvironmentId, sessionId: s
   const entry = entryFor(environmentId, sessionId);
   entry.retains += 1;
   if (entry.retains === 1) {
+    entry.connectingUntil = Date.now() + ASIDE_IDLE_POLL_MS;
     resumers.add(entry.resume);
     void readTranscript(entry);
   }
