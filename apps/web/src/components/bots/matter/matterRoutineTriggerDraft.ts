@@ -1,4 +1,5 @@
 import {
+  isMatterRoutineGmailQuery,
   MATTER_WATCH_DEFAULT_INTERVAL_MS,
   MATTER_WATCH_MIN_INTERVAL_MS,
   type MatterRoutineEventType,
@@ -23,6 +24,7 @@ export type MatterWatchExtractKind = "page" | "selector" | "json";
 export interface MatterTriggerDraft {
   readonly kind: MatterTriggerKind;
   readonly gmail: string;
+  readonly gmailQuery: string | undefined;
   readonly url: string;
   readonly extractKind: MatterWatchExtractKind;
   readonly selector: string;
@@ -76,6 +78,7 @@ export function matterTriggerDraft(task: ScheduledTask | null): MatterTriggerDra
   const trigger = task?.matterTrigger;
   return {
     gmail: trigger?.type === "gmail" ? trigger.email : "",
+    gmailQuery: trigger?.type === "gmail" ? trigger.query : undefined,
     kind:
       trigger?.type === "gmail"
         ? "gmail"
@@ -119,6 +122,12 @@ export function matterTriggerError(
   intervalMinutes: string,
   hasStoredBearer: boolean,
 ): string | Msg | null {
+  if (
+    draft.kind === "gmail" &&
+    draft.gmailQuery &&
+    !isMatterRoutineGmailQuery(draft.gmailQuery.trim())
+  )
+    return msg`Enter up to 256 characters using keywords or filters like from:example.com.`;
   if (draft.kind === "gmail" && !(Number(intervalMinutes) >= MATTER_WATCH_MIN_INTERVAL_MS / 60_000))
     return msg`A watch checks at most every 15 minutes.`;
   if (draft.kind === "watch") {
@@ -143,7 +152,10 @@ export function matterTriggerFromDraft(
   scheduleType: string,
   botProjectId: ProjectId,
 ): MatterRoutineTriggerInput | null {
-  if (draft.kind === "gmail") return { type: "gmail", email: draft.gmail };
+  if (draft.kind === "gmail") {
+    const query = draft.gmailQuery?.trim();
+    return { type: "gmail", email: draft.gmail, ...(query !== undefined ? { query } : {}) };
+  }
   if (draft.kind === "watch") {
     return {
       type: "watch",

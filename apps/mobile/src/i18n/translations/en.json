@@ -16423,5 +16423,24 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Downloaded",
   "d059498d70a6a602": "Cancels the download",
-  "83a613b5ead26d45": "Downloads this model"
+  "83a613b5ead26d45": "Downloads this model",
+  "9e7efc7aa9e65225": "Assistant",
+  "7a2e953eb8e90cb4": "Project lead",
+  "b84738fac288b8b6": "Inbox triage",
+  "84199764cdbd6a72": "Study coach",
+  "36affe4c14bb9f6c": "Researcher",
+  "ba8341d11497781a": "Role",
+  "8943231fb35ee9a9": "Add a project on this computer or choose another role.",
+  "fa135143a68c39cb": "A project lead needs a project on this machine.",
+  "c4955b010c0c6a0a": "Disconnected",
+  "ce2b3f6bf8ccd415": "Delegate work",
+  "6ca07b846dccd5dd": "Start subagents and delegated tasks on other accounts.",
+  "3b02bddb431ddeff": [
+    "Use braces to match any keyword, like ",
+    ["example"],
+    ". Leave blank for all new inbox mail."
+  ],
+  "1a95cd06dcead304": "Gmail filter",
+  "f83f0c0965978304": "All new inbox mail",
+  "e421e3394eaa56ed": "Enter up to 256 characters using keywords or filters like from:example.com."
 }

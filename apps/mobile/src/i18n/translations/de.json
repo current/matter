@@ -16754,5 +16754,24 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Heruntergeladen",
   "d059498d70a6a602": "Bricht den Download ab",
-  "83a613b5ead26d45": "Lädt dieses Modell herunter"
+  "83a613b5ead26d45": "Lädt dieses Modell herunter",
+  "9e7efc7aa9e65225": "Assistent",
+  "7a2e953eb8e90cb4": "Projektleiter",
+  "b84738fac288b8b6": "E-Mail-Sortierassistent",
+  "84199764cdbd6a72": "Lerncoach",
+  "36affe4c14bb9f6c": "Rechercheassistent",
+  "ba8341d11497781a": "Rolle",
+  "8943231fb35ee9a9": "Füge auf diesem Computer ein Projekt hinzu oder wähle eine andere Rolle.",
+  "fa135143a68c39cb": "Ein Projektleiter benötigt ein Projekt auf diesem Computer.",
+  "c4955b010c0c6a0a": "Verbindung getrennt",
+  "ce2b3f6bf8ccd415": "Arbeit delegieren",
+  "6ca07b846dccd5dd": "Subagenten und delegierte Aufgaben über andere Konten starten.",
+  "3b02bddb431ddeff": [
+    "Setze die Suchbegriffe in geschweifte Klammern, um Treffer für mindestens einen davon zu finden, z. B. ",
+    ["example"],
+    ". Lass das Feld leer, um alle neuen E-Mails im Posteingang zu erfassen."
+  ],
+  "1a95cd06dcead304": "Gmail-Filter",
+  "f83f0c0965978304": "Alle neuen E-Mails im Posteingang",
+  "e421e3394eaa56ed": "Gib Suchbegriffe oder Filter wie from:example.com ein (maximal 256 Zeichen)."
 }

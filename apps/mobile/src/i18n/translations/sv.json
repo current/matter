@@ -16539,5 +16539,24 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Hämtad",
   "d059498d70a6a602": "Avbryter hämtningen",
-  "83a613b5ead26d45": "Hämtar modellen"
+  "83a613b5ead26d45": "Hämtar modellen",
+  "9e7efc7aa9e65225": "Assistent",
+  "7a2e953eb8e90cb4": "Projektledare",
+  "b84738fac288b8b6": "Assistent för e-postsortering",
+  "84199764cdbd6a72": "Studiecoach",
+  "36affe4c14bb9f6c": "Forskare",
+  "ba8341d11497781a": "Roll",
+  "8943231fb35ee9a9": "Lägg till ett projekt på den här datorn eller välj en annan roll.",
+  "fa135143a68c39cb": "En projektledare behöver ett projekt på den här datorn.",
+  "c4955b010c0c6a0a": "Frånkopplad",
+  "ce2b3f6bf8ccd415": "Delegera arbete",
+  "6ca07b846dccd5dd": "Starta underagenter och delegerade uppgifter på andra konton.",
+  "3b02bddb431ddeff": [
+    "Använd klammerparenteser för att hitta mejl som innehåller minst ett av sökorden, till exempel ",
+    ["example"],
+    ". Lämna fältet tomt för att inkludera alla nya mejl i inkorgen."
+  ],
+  "1a95cd06dcead304": "Gmail-filter",
+  "f83f0c0965978304": "Alla nya mejl i inkorgen",
+  "e421e3394eaa56ed": "Ange sökord eller filter som from:example.com (högst 256 tecken)."
 }

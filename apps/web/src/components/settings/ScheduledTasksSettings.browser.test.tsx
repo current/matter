@@ -114,7 +114,12 @@ function environment() {
     entry: { target: { _tag: "PrimaryConnectionTarget" } },
     connection: { phase: state.connected ? "connected" : "disconnected" },
     serverConfig: state.connected
-      ? { environment: { platform: "linux", capabilities: { oneTimeSchedules: true } } }
+      ? {
+          environment: {
+            platform: "linux",
+            capabilities: { oneTimeSchedules: true, matterGmailWatchQuery: true },
+          },
+        }
       : null,
   };
 }
@@ -308,6 +313,41 @@ describe("ScheduledTasksSettings", () => {
       );
     },
   );
+  it("keeps the bot and mailbox pinned when editing a Gmail filter from Scheduled tasks", async () => {
+    const modelSelection = setupEffortTask();
+    const watch = {
+      ...task,
+      botId: "project-lead",
+      modelSelection,
+      schedule: { type: "interval" as const, everyMs: 3600000 },
+      matterTrigger: { type: "gmail" as const, email: "work@example.test", query: "invoices" },
+    };
+    state.tasks = [watch];
+    await using _screen = await render(
+      <ScheduledTaskEditorDialog
+        task={watch}
+        initialEnvironmentId={environmentId}
+        onClose={() => {}}
+      />,
+    );
+    const filter = page.getByRole("textbox", { name: "Gmail filter" });
+    await expect.element(filter).toHaveValue("invoices");
+    await userEvent.fill(filter, "  {invoices estimates}  ");
+    await page.getByRole("button", { name: "Save routine" }).click();
+    await vi.waitFor(() =>
+      expect(state.upsert).toHaveBeenCalledWith(expect.anything(), {
+        environmentId,
+        input: expect.objectContaining({
+          projectId,
+          threadId: task.threadId,
+          botId: watch.botId,
+          schedule: watch.schedule,
+          matterTrigger: { ...watch.matterTrigger, query: "{invoices estimates}" },
+        }),
+      }),
+    );
+  });
+
   it("only deletes a scheduled task after confirmation, including after cancelling", async () => {
     setup();
     await using screen = await render(

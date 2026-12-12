@@ -97,6 +97,24 @@ describe("matterRoutineTriggerDraft", () => {
     const schedule = scheduleDraftForTask(task);
     expect(matterTriggerFromDraft(draft, schedule.mode, project)).toEqual(task.matterTrigger);
     expect(routineScheduleToSave(draft.kind, schedule, task)).toEqual(task.schedule);
+    const filtered = { type: "gmail" as const, email: "work@example.com", query: "invoice" };
+    const saved = matterTriggerDraft({ matterTrigger: filtered });
+    expect(matterTriggerFromDraft(saved, schedule.mode, project)).toEqual(filtered);
+    expect(matterTriggerFromDraft({ ...saved, gmailQuery: " " }, schedule.mode, project)).toEqual({
+      ...task.matterTrigger,
+      query: "",
+    });
+    expect(
+      matterTriggerError(
+        { ...draft, gmailQuery: "from:example.com OR in:trash" },
+        "interval",
+        "15",
+        false,
+      ),
+    ).not.toBeNull();
+    expect(
+      matterTriggerError({ ...draft, gmailQuery: "{日程 café}" }, "interval", "15", false),
+    ).toBeNull();
     expect(matterTriggerError(draft, "interval", "15", false)).toBeNull();
     expect(matterTriggerError(draft, "interval", "14", false)).not.toBeNull();
     expect(matterTriggerError(draft, "fixed_time", "60", false)).not.toBeNull();
@@ -109,6 +127,12 @@ describe("matterRoutineTriggerDraft", () => {
     };
     const timer = { botId: task.botId };
     expect(gmailBindingChanged(task, task)).toBe(false);
+    expect(
+      gmailBindingChanged(task, {
+        ...task,
+        matterTrigger: { ...task.matterTrigger, query: "invoice" },
+      }),
+    ).toBe(true);
     expect(gmailBindingChanged(timer, task)).toBe(true);
     expect(gmailBindingChanged(task, timer)).toBe(true);
     expect(gmailBindingChanged(task, { ...task, botId: "another-bot" })).toBe(true);

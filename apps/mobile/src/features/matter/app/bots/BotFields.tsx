@@ -286,7 +286,9 @@ export function BotPlacementSection(props: {
         props.lead
           ? candidates.length === 0
             ? gt`Add a project on this computer or choose another role.`
-            : gt`A project lead needs a project on this machine.`
+            : needsProject
+              ? gt`A project lead needs a project on this machine.`
+              : undefined
           : gt`A bot works in its project’s folder, or in a scratch folder without one.`
       }
     >

@@ -1306,7 +1306,12 @@ export function ScheduledTaskEditorDialog({
         <ScheduledTaskEditorForm
           initialEnvironmentId={initialEnvironmentId}
           task={task}
-          bot={bot}
+          bot={
+            bot ??
+            (task?.botId && task.threadId && task.matterTrigger?.type === "gmail"
+              ? { id: task.botId, threadId: task.threadId, projectId: task.projectId }
+              : undefined)
+          }
           saving={saving}
           onSavingChange={setSaving}
           onClose={onClose}
@@ -1687,6 +1692,24 @@ function ScheduledTaskEditorForm({
       selection === null
     ) {
       reportFailure(gt`Scheduled task is incomplete`, gt`Add a title, prompt, project, and model.`);
+      return;
+    }
+    if (
+      task &&
+      liveTask &&
+      (task.matterTrigger?.type === "gmail" || liveTask.matterTrigger?.type === "gmail") &&
+      (task.matterTrigger?.type !== "gmail" ||
+        liveTask.matterTrigger?.type !== "gmail" ||
+        task.botId !== liveTask.botId ||
+        task.threadId !== liveTask.threadId ||
+        task.projectId !== liveTask.projectId ||
+        task.matterTrigger.email !== liveTask.matterTrigger.email ||
+        task.matterTrigger.query !== liveTask.matterTrigger.query)
+    ) {
+      reportFailure(
+        gt`Routine trigger is incomplete`,
+        gt`The inbox watch changed. Reopen it to edit the latest settings.`,
+      );
       return;
     }
     const parsedFilters = parseWebhookFilterDrafts(draft.filters, m);
@@ -2089,6 +2112,14 @@ function ScheduledTaskEditorForm({
             </div>
           </Field>
 
+          {bot && matter.kind === "gmail" ? (
+            <Field label={gt`Gmail`}>
+              <span className="min-w-0 text-sm break-all text-muted-foreground">
+                {matter.gmail}
+              </span>
+            </Field>
+          ) : null}
+
           {bot ? (
             <div data-mns-form-block="" data-mns-schedule="" className="space-y-3">
               {matter.kind !== "gmail" && (
@@ -2117,6 +2148,10 @@ function ScheduledTaskEditorForm({
                   intervalMinutes={draft.intervalMinutes}
                   onIntervalChange={(intervalMinutes) =>
                     setDraft((current) => ({ ...current, intervalMinutes }))
+                  }
+                  supportsGmailQuery={
+                    environment?.serverConfig?.environment.capabilities.matterGmailWatchQuery ===
+                    true
                   }
                   watch={liveTask?.matterWatch}
                   Relative={ScheduledRelativeLabel}

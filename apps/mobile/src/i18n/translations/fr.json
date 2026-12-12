@@ -16738,5 +16738,24 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Téléchargé",
   "d059498d70a6a602": "Annule le téléchargement",
-  "83a613b5ead26d45": "Télécharge ce modèle"
+  "83a613b5ead26d45": "Télécharge ce modèle",
+  "9e7efc7aa9e65225": "Assistant",
+  "7a2e953eb8e90cb4": "Chef de projet",
+  "b84738fac288b8b6": "Assistant de tri des e-mails",
+  "84199764cdbd6a72": "Coach scolaire",
+  "36affe4c14bb9f6c": "Chercheur",
+  "ba8341d11497781a": "Rôle",
+  "8943231fb35ee9a9": "Ajoutez un projet sur cet ordinateur ou choisissez un autre rôle.",
+  "fa135143a68c39cb": "Le chef de projet a besoin d’un projet sur cet ordinateur.",
+  "c4955b010c0c6a0a": "Déconnecté",
+  "ce2b3f6bf8ccd415": "Déléguer du travail",
+  "6ca07b846dccd5dd": "Lancer des sous-agents et des tâches déléguées sur d’autres comptes.",
+  "3b02bddb431ddeff": [
+    "Utilisez des accolades pour rechercher les messages contenant au moins un des mots-clés, par exemple ",
+    ["example"],
+    ". Laissez ce champ vide pour inclure tous les nouveaux messages de la boîte de réception."
+  ],
+  "1a95cd06dcead304": "Filtre Gmail",
+  "f83f0c0965978304": "Tous les nouveaux messages de la boîte de réception",
+  "e421e3394eaa56ed": "Saisissez des mots-clés ou des filtres comme from:example.com (256 caractères maximum)."
 }

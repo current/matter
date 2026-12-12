@@ -27144,7 +27144,6 @@
   "ef622af216382a17": "Die Routine startet nur bei neuen E-Mails. Wenn du diesem Bot den Gmail-Zugriff entziehst, prüft er den Posteingang nicht mehr.",
   "2dbc608f5305252c": "Routinen laufen, solange dieser Computer wach ist und Matter läuft.",
   "86a29449cab3b0bc": "Routinen laufen möglicherweise weiter. Stelle die Verbindung wieder her, um ihren Status zu prüfen.",
-  "67a08542f13ef721": "Füge auf diesem Computer ein Projekt hinzu oder wähle „Assistent“.",
   "748e2296c6636b6b": "Minuten (mindestens 15)",
   "7d0b0cdbeb780d62": [
     "Verbindung mit ",
@@ -27181,5 +27180,24 @@
   "835ffa0f5c1c1167": "E-Mails in Gmail lesen und Entwürfe speichern.",
   "1cb63fe1a6520f14": ["Lege fest, was ", ["name"], " in den einzelnen Gmail-Konten tun darf."],
   "1e3a5e9b4be2a588": "Keine Gmail-Konten für diesen Bot",
-  "1c998b3f756f4bdd": "Wähle einen Gmail-Connector aus der Sitzung dieses Bots oder von einem Gmail-MCP-Server."
+  "1c998b3f756f4bdd": "Wähle einen Gmail-Connector aus der Sitzung dieses Bots oder von einem Gmail-MCP-Server.",
+  "b84738fac288b8b6": "E-Mail-Sortierassistent",
+  "84199764cdbd6a72": "Lerncoach",
+  "36affe4c14bb9f6c": "Rechercheassistent",
+  "636fdb497709f809": "Die Überwachung des Posteingangs wurde geändert. Öffne sie erneut, um die aktuellen Einstellungen zu bearbeiten.",
+  "b34e6aac8df81a21": "Meinen Posteingang sortieren",
+  "9261863a1fd3bf5e": "Fristen finden",
+  "f0ba591b1044afd2": "Frag mich ab",
+  "e7ad2a34cff989d4": "Wiederholung des Lernstoffs planen",
+  "437d446abaef6c23": "Quellen finden",
+  "ee18c6bd6bdd5da5": "Quellen vergleichen",
+  "bcfd44f8bbbbc3bd": "Füge auf diesem Computer ein Projekt hinzu oder wähle eine andere Rolle.",
+  "1a95cd06dcead304": "Gmail-Filter",
+  "f83f0c0965978304": "Alle neuen E-Mails im Posteingang",
+  "3b02bddb431ddeff": [
+    "Setze die Suchbegriffe in geschweifte Klammern, um Treffer für mindestens einen davon zu finden, z. B. ",
+    ["example"],
+    ". Lass das Feld leer, um alle neuen E-Mails im Posteingang zu erfassen."
+  ],
+  "e421e3394eaa56ed": "Gib Suchbegriffe oder Filter wie from:example.com ein (maximal 256 Zeichen)."
 }
