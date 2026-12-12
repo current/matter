@@ -1,4 +1,10 @@
 // @effect-diagnostics globalDate:off globalTimers:off -- Electron IPC and modifier handlers (hide fallback, hold delay, drag watch, double-tap timing) run outside Effect fibers.
+import {
+  MATTER_BOT_AVATAR_SHAPE_KEYS,
+  MATTER_BOT_AVATAR_VIEWBOX,
+  matterBotAvatarEyeRects,
+  matterBotAvatarShapePath,
+} from "@t3tools/client-runtime/matter/bot-avatar";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -181,9 +187,26 @@ export function isNearDropCatch(
   );
 }
 
+// Embed the eight still faces once. Streaming snapshots need only the shape index and colour.
+function botFaces() {
+  const eyes = matterBotAvatarEyeRects()
+    .map(
+      ({ x, y, width, height, rx }) =>
+        `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${rx}" fill="#000"/>`,
+    )
+    .join("");
+  return MATTER_BOT_AVATAR_SHAPE_KEYS.map(
+    (_, shape) =>
+      `<svg viewBox="${MATTER_BOT_AVATAR_VIEWBOX}"><path fill="currentColor" d="${matterBotAvatarShapePath(shape)}"/>${eyes}</svg>`,
+  );
+}
+
 /** What the island renderer may ask the main window to do; main-only actions never pass. */
 const ISLAND_RENDERER_ACTION_TYPES: ReadonlySet<string> = new Set<IslandAction["type"]>([
   "open-thread",
+  "open-bot",
+  "stop-bot",
+  "reply-bot",
   "submit-capture",
   "respond-approval",
   "respond-user-input",
@@ -208,13 +231,21 @@ const ISLAND_RENDERER_ACTION_TYPES: ReadonlySet<string> = new Set<IslandAction["
 ]);
 
 export function isIslandRendererAction(raw: unknown): raw is IslandAction {
-  return (
-    typeof raw === "object" &&
-    raw !== null &&
-    "type" in raw &&
-    typeof raw.type === "string" &&
-    ISLAND_RENDERER_ACTION_TYPES.has(raw.type)
-  );
+  if (
+    typeof raw !== "object" ||
+    raw === null ||
+    !("type" in raw) ||
+    typeof raw.type !== "string" ||
+    !ISLAND_RENDERER_ACTION_TYPES.has(raw.type)
+  )
+    return false;
+  if (raw.type !== "open-bot" && raw.type !== "stop-bot" && raw.type !== "reply-bot") return true;
+  if (!("key" in raw) || typeof raw.key !== "string" || !raw.key) return false;
+  if (raw.type === "open-bot") return true;
+  if (!("requestId" in raw) || typeof raw.requestId !== "string" || !raw.requestId) return false;
+  return raw.type === "stop-bot"
+    ? "runId" in raw && typeof raw.runId === "string" && !!raw.runId
+    : "text" in raw && typeof raw.text === "string" && !!raw.text.trim() && raw.text.length <= 2000;
 }
 
 export interface IslandMonitorControllerOptions {
@@ -458,13 +489,16 @@ export const layer = Layer.effect(
       });
 
       win.on("closed", () => {
+        sendToMainRenderer({ type: "panel-focus", focused: false });
         clearPendingHide();
         islandWindow = null;
         islandReady = false;
         forcedOpen = false;
       });
 
-      void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(buildIslandHtml())}`);
+      void win.loadURL(
+        `data:text/html;charset=utf-8,${encodeURIComponent(buildIslandHtml(botFaces()))}`,
+      );
       islandWindow = win;
       return win;
     };
@@ -510,6 +544,7 @@ export const layer = Layer.effect(
 
     /** Hands keyboard focus back to whatever app had it, without hiding the island for long. */
     const releaseIslandFocus = () => {
+      sendToMainRenderer({ type: "panel-focus", focused: false });
       forcedOpen = false;
       if (!usable(islandWindow)) return;
       islandWindow.setIgnoreMouseEvents(true, { forward: true });
@@ -705,6 +740,7 @@ export const layer = Layer.effect(
       if (
         action.type === "voice-session-open-chat" ||
         action.type === "open-thread" ||
+        action.type === "open-bot" ||
         action.type === "open-voice-settings" ||
         action.type === "open-island-settings" ||
         action.type === "assistant-open-voice-mode-modal"
@@ -725,7 +761,9 @@ export const layer = Layer.effect(
     };
 
     const onFocusWindow = (event: Electron.IpcMainEvent) => {
-      if (fromIsland(event)) focusIsland();
+      if (!fromIsland(event)) return;
+      focusIsland();
+      sendToMainRenderer({ type: "panel-focus", focused: true });
     };
 
     const onReleaseFocus = (event: Electron.IpcMainEvent) => {

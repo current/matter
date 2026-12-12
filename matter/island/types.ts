@@ -260,7 +260,43 @@ export interface IslandVoiceSession {
   readonly labels: IslandVoiceSessionLabels;
 }
 
+export interface IslandBot {
+  readonly key: string;
+  readonly name: string;
+  readonly host: string;
+  readonly face: { readonly shape: number; readonly color: string } | null;
+  readonly state: "needs-you" | "working" | "waiting" | "offline" | "error" | "idle";
+  readonly label: string;
+  readonly canReply: boolean;
+  readonly runId: string | null;
+}
+
+export interface IslandBotPanel {
+  readonly sendShortcut: "enter" | "mod-enter" | "mod-enter-multiline";
+  readonly rows: readonly IslandBot[];
+  readonly labels: {
+    readonly bots: string;
+    readonly threads: string;
+    readonly empty: string;
+    readonly reply: string;
+    readonly stop: string;
+    readonly send: string;
+    readonly cancel: string;
+    readonly unavailable: string;
+    readonly sent: string;
+    readonly stopped: string;
+    readonly failed: string;
+  };
+}
+
+export interface IslandBotResult {
+  readonly requestId: string;
+  readonly ok: boolean;
+}
+
 export interface IslandSnapshot {
+  readonly botPanel?: IslandBotPanel | null;
+  readonly botResult?: IslandBotResult | null;
   readonly theme: "dark" | "light";
   readonly mainWindowFocused: boolean;
   readonly settings: IslandSettings;
@@ -301,7 +337,24 @@ export type IslandApprovalDecision =
   | "decline"
   | "cancel";
 
+export type IslandBotCommand =
+  | {
+      readonly type: "stop-bot";
+      readonly key: string;
+      readonly runId: string;
+      readonly requestId: string;
+    }
+  | {
+      readonly type: "reply-bot";
+      readonly key: string;
+      readonly text: string;
+      readonly requestId: string;
+    };
+
 export type IslandAction =
+  | { readonly type: "panel-focus"; readonly focused: boolean }
+  | { readonly type: "open-bot"; readonly key: string }
+  | IslandBotCommand
   | { readonly type: "open-thread"; readonly environmentId: string; readonly threadId: string }
   | {
       readonly type: "submit-capture";

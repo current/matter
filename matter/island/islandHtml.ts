@@ -13,13 +13,14 @@ import { SIRI_FLUID_DOTS_FRAG, SIRI_WAVE_FRAG, SIRI_WAVE_VERT } from "./siriWave
  * easings, so nothing runs once a state settles. The pure logic is `islandModelRuntime`,
  * embedded by source.
  */
-export function buildIslandHtml(): string {
+export function buildIslandHtml(botFaces: readonly string[] = []): string {
   const shadersJson = JSON.stringify({
     vert: SIRI_WAVE_VERT,
     wave: SIRI_WAVE_FRAG,
     fluidDots: SIRI_FLUID_DOTS_FRAG,
   });
   const glyphsJson = JSON.stringify({
+    botFaces,
     marks: ISLAND_PROVIDER_GLYPHS,
     monograms: ISLAND_PROVIDER_MONOGRAMS,
   });
@@ -178,6 +179,25 @@ export function buildIslandHtml(): string {
   .row { border-radius: 16px; }
   .row.is-focused { background: var(--faint); }
   .row-main { display: flex; align-items: center; gap: 10px; padding: 7px 8px; min-height: 46px; border-radius: 16px; }
+  .bot-switch { max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
+  .wing .bot-switch { flex: 0 1 auto; min-width: 0; }
+  .mode-open #wing-right:has(.bot-switch) { padding: 0 12px 0 4px; gap: 5px; }
+  .wing button.btn.bot-switch { padding: 0 7px; }
+  .chips[hidden] { display: none; }
+  .bot-row { display: flex; align-items: center; padding-right: 8px; gap: 6px; }
+  .bot-row .row-main { flex: 1; text-align: left; min-width: 0; }
+  .bot-row .avatar .pi.svg svg { width: 25px; height: 25px; }
+  .bot-row .pi.svg { background: transparent; }
+  .bot-row.state-working .ph { color: var(--green); }
+  .bot-row.state-error .ph { color: var(--red); }
+  .bot-row.state-offline .avatar { opacity: .5; }
+  .bot-row button:disabled { color: var(--muted); }
+  .bot-row .icon-btn svg { fill: currentColor; stroke: none; }
+  .bot-row .ph { max-width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #bot-text { flex: 1; min-width: 0; font: inherit; color: inherit; background: transparent; border: 0; outline: 0; user-select: text; resize: none; field-sizing: content; min-height: 28px; max-height: 64px; padding: 5px 0; line-height: 18px; }
+  #bot-reply:focus-within { outline: 1px solid var(--muted); outline-offset: -1px; }
+  #bot-recipient { max-width: 38%; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bot-row button:focus-visible { outline: 1px solid var(--muted); outline-offset: -2px; }
   .row-main:hover { background: var(--surface); }
   .row.is-focused .row-main:hover { background: transparent; }
   .avatar { position: relative; width: 26px; height: 26px; flex: none; display: flex; align-items: center; justify-content: center;
@@ -388,6 +408,13 @@ export function buildIslandHtml(): string {
     <div id="voice"></div>
     <div id="panel">
       <div id="stage"></div>
+      <div class="composer is-hidden" id="bot-reply">
+        <button class="x" data-action="cancel-bot" id="cancel-bot"></button>
+        <label id="bot-recipient" for="bot-text"></label>
+        <textarea id="bot-text" rows="1" maxlength="2000" autocomplete="off"></textarea>
+        <button class="icon-btn send" data-action="send-bot" id="send-bot" disabled></button>
+      </div>
+      <div class="notice" role="status" id="bot-notice"></div>
       <div class="chips" id="chips"></div>
       <div class="composer is-hidden" id="composer">
         <button class="target" data-action="cycle-target" title="Tab to change"><span id="target-label"></span><svg viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3"/></svg></button>
@@ -452,6 +479,19 @@ export function buildIslandHtml(): string {
 
   let metrics = { hasNotch: true, notchWidth: 200, notchHeight: 32, windowWidth: 520 };
   let snapshot = null;
+  let botsOpen = false;
+  let replyKey = null;
+  let botPending = null;
+  let botFeedback = null;
+  const botDrafts = new Map();
+  const botReply = document.getElementById("bot-reply");
+  const botText = document.getElementById("bot-text");
+  const botRecipient = document.getElementById("bot-recipient");
+  const botSend = document.getElementById("send-bot");
+  const botCancel = document.getElementById("cancel-bot");
+  const botNotice = document.getElementById("bot-notice");
+  botSend.innerHTML = ICONS.send;
+  botCancel.innerHTML = ICONS.x;
   let open = false;
   let hover = false;
   let dropActive = false;
@@ -739,9 +779,20 @@ export function buildIslandHtml(): string {
     const listening = c.kind === "listening";
     // The hover glance is read-only: no Voice Mode button until the island is opened.
     // A Voice Mode session keeps its wave here, so the open list never hides that it listens.
-    const right = snapshot.voiceSession || listening ? { key: "o:wave", html: '<canvas id="wave" data-wave aria-hidden="true"></canvas>' }
+    let right = snapshot.voiceSession || listening ? { key: "o:wave", html: '<canvas id="wave" data-wave aria-hidden="true"></canvas>' }
       : open ? { key: "o:vm", html: '<button class="icon-btn" data-action="voice-mode" title="Voice Mode">' + ICONS.wave + "</button>" }
       : NONE;
+    if (open && snapshot.botPanel && !dropActive && !listening && !snapshot.voiceSession) {
+      const { rows, labels } = snapshot.botPanel;
+      if (botsOpen) {
+        left = '<button class="summary bot-switch" data-action="threads">‹ ' + esc(labels.threads) + '</button>';
+      } else {
+        const waiting = rows.some((row) => row.state === "needs-you");
+        const button = '<button class="btn small bot-switch" data-action="bots" title="' + esc(labels.bots) + '">' +
+          (waiting ? '<span class="alert"><i></i></span> ' : "") + esc(labels.bots) + '</button>';
+        right = { key: "o:" + button, html: button + right.html };
+      }
+    }
     return { left: { key: "o:" + left, html: left }, right };
   }
 
@@ -1095,6 +1146,72 @@ export function buildIslandHtml(): string {
     return { key: "drop:" + dropZone + ":" + (selected ? selected.title : ""), html };
   }
 
+  function botStage() {
+    const { rows, labels } = snapshot.botPanel;
+    const html = rows.length === 0 ? '<div class="empty">' + esc(labels.empty) + '</div>'
+      : '<div class="rows">' + rows.map((row) => {
+        const key = esc(row.key);
+        const face = row.face ? {kind:"svg", color:row.face.color, markup:GLYPHS.botFaces[row.face.shape]} : null;
+        const busy = botPending ? " disabled" : "";
+        const action = row.runId
+          ? '<button class="icon-btn" data-action="stop-bot" data-key="' + key + '" data-run="' + esc(row.runId) +
+            '" title="' + esc(labels.stop) + '" aria-label="' + esc(labels.stop + " · " + row.name) + '"' + busy +
+            '><svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2"/></svg></button>'
+          : row.canReply && row.key !== replyKey
+            ? '<button class="btn small" data-action="reply-bot" data-key="' + key + '"' + busy + '>' + esc(labels.reply) + '</button>'
+            : "";
+        return '<div class="row bot-row state-' + row.state + (replyKey === row.key ? " is-focused" : "") + '">' +
+          '<button class="row-main" data-action="open-bot" data-key="' + key + '" title="' + esc(row.name + " · " + row.host) + '">' +
+          '<span class="avatar">' + projectIcon({projectIcon:face, providerName:row.name}) + '</span><span class="text"><span class="title">' +
+          esc(row.name) + '</span><span class="sub"><span class="ph">' + esc(row.label) +
+          '</span><span class="detail">· ' + esc(row.host) + '</span></span></span></button>' + action + '</div>';
+      }).join("") + "</div>";
+    return { key:"bots:" + html, html };
+  }
+
+  function paintBotReply() {
+    const panel = botsOpen && !dropActive ? snapshot.botPanel : null;
+    const row = panel && panel.rows.find((item) => item.key === replyKey);
+    botReply.classList.toggle("is-hidden", !row);
+    const message = panel && botFeedback ? botFeedback : row && !row.canReply && !botPending ? panel.labels.unavailable : "";
+    if (botNotice.textContent !== message) botNotice.textContent = message;
+    if (!row) {
+      if (botText.value) botText.value = "";
+      if (botRecipient.textContent) botRecipient.textContent = "";
+      return;
+    }
+    const labels = panel.labels;
+    const text = botDrafts.get(replyKey) || "";
+    if (botText.value !== text) botText.value = text;
+    botRecipient.textContent = row.name + " · " + row.host;
+    botRecipient.title = botRecipient.textContent;
+    botText.placeholder = labels.reply;
+    botSend.title = labels.send;
+    botCancel.title = labels.cancel;
+    botCancel.disabled = Boolean(botPending);
+    botText.readOnly = Boolean(botPending);
+    botSend.disabled = !row.canReply || !!botPending || !text.trim();
+  }
+
+  botText.addEventListener("input", () => {
+    if (replyKey === null) return;
+    botDrafts.set(replyKey, botText.value);
+    botFeedback = null;
+    paintBotReply();
+  });
+
+  function submitBot(key, runId) {
+    if (!botsOpen || botPending || !snapshot.botPanel) return;
+    const row = snapshot.botPanel.rows.find((item) => item.key === key);
+    const text = (botDrafts.get(key) || "").trim();
+    if (!row || (runId ? runId !== row.runId : !row.canReply || !text || key !== replyKey)) return;
+    const requestId = String(Date.now()) + ":" + key;
+    botPending = { requestId, key, runId };
+    botFeedback = null;
+    bridge.sendAction(runId ? {type:"stop-bot", key, runId, requestId} : {type:"reply-bot", key, text, requestId});
+    render();
+  }
+
   function listStage() {
     focusedRequest();
     const all = M.rows(snapshot, answered);
@@ -1106,9 +1223,11 @@ export function buildIslandHtml(): string {
   }
 
   function paintStage() {
-    const next = mode !== "open" ? { key: "none", html: "" } : dropActive ? dropStage() : listStage();
+    const next = mode !== "open" ? { key: "none", html: "" } : dropActive ? dropStage() : botsOpen ? botStage() : listStage();
     inputGuard = M.stepInputGuard(inputGuard, next.item || "", Date.now());
-    composer.classList.toggle("is-hidden", !open || dropActive);
+    composer.classList.toggle("is-hidden", !open || dropActive || botsOpen);
+    noticeEl.hidden = chipsEl.hidden = botsOpen;
+    paintBotReply();
     if (next.key === lastStageKey) return;
     const wasEmpty = lastStageKey === "" || lastStageKey === "none";
     const kind = (key) => key.split(":")[0];
@@ -1117,9 +1236,10 @@ export function buildIslandHtml(): string {
     const active = document.activeElement;
     const customFocused = active && active.id === "custom-answer";
     const selection = customFocused ? [active.selectionStart, active.selectionEnd] : null;
-    const scroll = stage.querySelector(".rows") ? stage.querySelector(".rows").scrollTop : 0;
+    const scroll = sameKind ? stage.querySelector(".view:not(.content-out) .rows")?.scrollTop || 0 : 0;
     const old = stage.querySelector(".view:not(.content-out)");
     if (old && !sameKind && !wasEmpty && !reducedMotion.matches) {
+      old.inert = true;
       old.classList.add("content-out");
       old.addEventListener("animationend", () => old.remove(), { once: true });
     } else if (old) {
@@ -1173,7 +1293,7 @@ export function buildIslandHtml(): string {
 
   // The composer is built once, so typing and dictation never lose the caret.
   function paintComposer() {
-    if (!open || dropActive) return;
+    if (!open || dropActive || botsOpen) return;
     ensureTarget();
     const parsed = M.parseCapturePrefix(draft);
     const listening = snapshot.voice.phase !== "idle" && snapshot.voice.phase !== "error";
@@ -1324,6 +1444,7 @@ export function buildIslandHtml(): string {
       ? M.resolveMode({ open, dropActive, hover, hud: Boolean(event), compactKind: c.kind, voice: voiceSize })
       : "hidden";
     const voiceMode = mode === "voice" || mode === "voice-open";
+    if (!open || !snapshot.botPanel || voiceMode || !snapshot.settings.enabled) botsOpen = false;
     island.classList.toggle("voice-light", Boolean(session) && !metrics.hasNotch && snapshot.theme === "light");
     const wings = voiceMode ? { left: NONE, right: NONE } : mode === "open" ? openWings(c) : mode === "hud" ? hudContent(event) : mode === "compact" ? compactWings(c) : { left: NONE, right: NONE };
     paintWing(wingLeft, "left", wings.left);
@@ -1382,6 +1503,7 @@ export function buildIslandHtml(): string {
     flushDraft();
     const wasOpen = open;
     open = false;
+    botFeedback = null;
     hover = false;
     dictationHeld = false;
     dropActive = false;
@@ -1538,7 +1660,7 @@ export function buildIslandHtml(): string {
       // A click on the voice layout keeps it open; only its buttons ever reach the keyboard.
       if (!open && voiceHold) { voicePinned = !voicePinned; render(); return; }
       if (!open) openIsland("click");
-      if (event.target.closest(".composer")) focusDraft();
+      if (event.target.closest("#composer")) focusDraft();
       return;
     }
     const d = el.dataset;
@@ -1546,6 +1668,36 @@ export function buildIslandHtml(): string {
     const answers = d.action === "approve" || d.action === "approve-plan" || d.action === "pick-option" || d.action === "submit-question" || d.action === "skip-question";
     if (answers && inputBlocked()) { event.stopPropagation(); return; }
     switch (d.action) {
+      case "bots":
+        if (!open || !snapshot.botPanel) return;
+        flushDraft();
+        botsOpen = true;
+        render();
+        return;
+      case "threads":
+        botsOpen = false;
+        render();
+        focusDraft();
+        return;
+      case "open-bot":
+        if (!botsOpen) return;
+        bridge.sendAction({type:"open-bot", key:d.key});
+        closeIsland();
+        return;
+      case "reply-bot":
+        replyKey = d.key;
+        botFeedback = null;
+        render();
+        botText.focus();
+        return;
+      case "cancel-bot":
+        botDrafts.delete(replyKey);
+        replyKey = null;
+        botFeedback = null;
+        render();
+        return;
+      case "stop-bot": submitBot(d.key, d.run); return;
+      case "send-bot": submitBot(replyKey, null); return;
       case "approve": respondApproval(d.request, d.decision); return;
       case "approve-plan": approvePlan(d.plan); return;
       case "row": onRowClick(d.key); return;
@@ -1628,6 +1780,20 @@ export function buildIslandHtml(): string {
     if (!open) return;
     if (event.key === "Escape") { event.preventDefault(); closeIsland(); return; }
     if (dropActive) return;
+    if (botsOpen || event.target.closest?.("[data-action=bots]")) {
+      if (event.key === "Enter" && event.target === botText && !event.isComposing && event.keyCode !== 229) {
+        const shortcut = snapshot.botPanel?.sendShortcut;
+        const needsModifier = shortcut === "mod-enter" || (shortcut === "mod-enter-multiline" && botText.value.includes("\\n"));
+        if (event.altKey || event.shiftKey || (needsModifier && !event.ctrlKey && !event.metaKey)) return;
+        event.preventDefault();
+        if (!event.repeat) submitBot(replyKey, null);
+      }
+      return;
+    }
+    if (event.key === "Tab" && event.shiftKey && snapshot.botPanel) {
+      const showBots = wingRight.querySelector("[data-action=bots]");
+      if (showBots) { event.preventDefault(); showBots.focus(); return; }
+    }
     const inDraft = event.target === draftEl;
     const typing = inDraft || (event.target && event.target.tagName === "INPUT");
     if (event.metaKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) { event.preventDefault(); stepFocus(event.key === "ArrowDown" ? 1 : -1); return; }
@@ -1787,6 +1953,7 @@ export function buildIslandHtml(): string {
     dropActive = false;
     dropZone = null;
     open = true;
+    botsOpen = false;
     hover = false;
     bridge.focusWindow();
     render();
@@ -1807,6 +1974,21 @@ export function buildIslandHtml(): string {
 
   bridge.onSnapshot((next) => {
     snapshot = next;
+    if (!next.settings.enabled) {
+      botDrafts.clear();
+      replyKey = null;
+      botFeedback = null;
+    }
+    if (botPending && next.botResult?.requestId === botPending.requestId) {
+      const { key, runId } = botPending;
+      const labels = next.botPanel?.labels;
+      if (next.botResult.ok && !runId) {
+        botDrafts.delete(key);
+        if (replyKey === key) replyKey = null;
+      }
+      botFeedback = next.botResult.ok ? (runId ? labels?.stopped : labels?.sent) : labels?.failed;
+      botPending = null;
+    }
     // Adopt the host's draft only when dictation wrote it; keystrokes stay the island's own.
     if (next.voice.draftRevision !== draftRevision) {
       draftRevision = next.voice.draftRevision;
@@ -1829,7 +2011,7 @@ export function buildIslandHtml(): string {
       return;
     }
     if (command.type === "dictation-hold") {
-      if (!open) return;
+      if (!open || botsOpen) return;
       dictationHeld = command.phase === "start";
       if (command.phase === "start") { focusDraft(); syncDraft(draft, true); bridge.sendAction({ type: "voice-start" }); }
       else bridge.sendAction({ type: command.phase === "end" ? "voice-stop" : "voice-cancel" });

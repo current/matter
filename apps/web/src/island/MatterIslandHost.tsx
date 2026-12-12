@@ -29,6 +29,7 @@ import {
 import { getProjectFaviconResourceKey } from "@t3tools/shared/projectFavicon";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
+import * as Equal from "effect/Equal";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import * as Option from "effect/Option";
 import { msg, useGT } from "gt-react";
@@ -76,6 +77,7 @@ import { resolveThreadRouteTarget } from "../threadRoutes";
 import { MatterVoiceOrbOverlayHost } from "./voiceOrb/MatterVoiceOrbOverlayHost";
 import { MatterVoiceOrbPanelBridge } from "../voiceOverlay/MatterVoiceOrbPanelBridge";
 import { useHasVoiceModeHost } from "./voiceModeHost";
+import { IslandBotBridge } from "./IslandBotBridge";
 import { VoiceBriefingCoordinator } from "./VoiceBriefingCoordinator";
 import { captureTaskTitle, composeCaptureText } from "./islandCapture";
 import {
@@ -108,6 +110,8 @@ import { buildVoiceApiConfig } from "./voiceApiConfig";
 import { encodeWav16k } from "./voiceModeAudio";
 import type {
   IslandAction,
+  IslandBotPanel,
+  IslandBotResult,
   IslandApprovalOption,
   IslandDroppedFile,
   IslandPhase,
@@ -707,6 +711,12 @@ export function MatterIslandHost() {
   const [mainWindowFocused, setMainWindowFocused] = useState(() =>
     typeof document !== "undefined" ? document.hasFocus() : true,
   );
+  const [panelFocused, setPanelFocused] = useState(false);
+  const [botPanel, setBotPanel] = useState<IslandBotPanel | null>(null);
+  const [botResult, setBotResult] = useState<IslandBotResult | null>(null);
+  const publishBots = useStableCallback((next: IslandBotPanel | null) => {
+    setBotPanel((previous) => (Equal.equals(previous, next) ? previous : next));
+  });
   const [draftText, setDraftText] = useState("");
   const [draftRevision, setDraftRevision] = useState(0);
   const [doneEntries, setDoneEntries] = useState<ReadonlyArray<IslandDoneEntry>>([]);
@@ -1435,6 +1445,10 @@ export function MatterIslandHost() {
     const action = rawAction as IslandAction;
 
     switch (action.type) {
+      case "panel-focus":
+        setPanelFocused(action.focused);
+        if (!action.focused) setBotPanel(null);
+        return;
       case "open-thread": {
         const key = threadKey({
           environmentId: EnvironmentId.make(action.environmentId),
@@ -1617,6 +1631,8 @@ export function MatterIslandHost() {
   const snapshot: IslandSnapshot | null = islandBridge
     ? {
         theme: resolvedTheme,
+        botPanel: panelFocused && settings.enabled ? botPanel : null,
+        botResult,
         mainWindowFocused,
         settings,
         threads,
@@ -1708,6 +1724,14 @@ export function MatterIslandHost() {
 
   return (
     <>
+      {panelFocused && settings.enabled && islandBridge ? (
+        <IslandBotBridge
+          bridge={islandBridge}
+          mainShells={mainShells}
+          onPanel={publishBots}
+          onResult={setBotResult}
+        />
+      ) : null}
       <VoiceBriefingCoordinator />
       <MatterVoiceOrbPanelBridge mainWindowFocused={mainWindowFocused} />
       {floatingVoiceMode

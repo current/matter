@@ -2,6 +2,7 @@ import {
   EnvironmentId,
   MessageId,
   PlanId,
+  ProjectId,
   ThreadId,
   type OrchestrationV2AppThreadLineage,
   type OrchestrationV2TurnItem,
@@ -9,6 +10,7 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeStreamingTimelineFixture } from "../test-fixtures";
+import { currentBotCommand, islandBotKey, islandBotState } from "./islandBots";
 import {
   deriveIslandThreadActivity,
   describeToolItem,
@@ -217,5 +219,91 @@ describe("deriveIslandThreadActivity", () => {
     expect(
       deriveIslandThreadActivity(null, { awaitingUser: false, preparingWorktree: true }).phase,
     ).toBe("setup");
+  });
+});
+
+describe("Island bot commands", () => {
+  const environmentId = EnvironmentId.make("remote");
+  const id = ThreadId.make("main-chat");
+  const projectId = ProjectId.make("original");
+  const bot = {
+    providerId: "matter",
+    accountScopeId: environmentId,
+    remoteBotId: "scout",
+    defaultConversationId: id,
+  };
+  const fresh = {
+    id: bot.remoteBotId,
+    projectId,
+    enabled: true,
+    archivedAt: null,
+    mainThreadId: id,
+    activity: "idle" as const,
+  };
+  const shell = {
+    environmentId,
+    id,
+    projectId,
+    archivedAt: null,
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    hasActionableProposedPlan: false,
+    runtime: null,
+  };
+  const key = islandBotKey(environmentId, bot);
+  const requestId = "island-1";
+
+  it("never retargets Stop when the run or the host changed", () => {
+    const stop = { type: "stop-bot" as const, key, runId, requestId };
+    const working = { ...fresh, activity: "working" as const };
+    const active = { ...shell, runtime: { status: "running" as const, activeRunId: runId } };
+    expect(currentBotCommand(stop, environmentId, bot, working, active)).toEqual({
+      type: "stop",
+      input: { threadId: id, runId },
+    });
+    expect(
+      currentBotCommand({ ...stop, runId: historyRunId }, environmentId, bot, working, active),
+    ).toBeNull();
+    const other = EnvironmentId.make("primary");
+    expect(
+      currentBotCommand(stop, other, { ...bot, accountScopeId: other }, working, {
+        ...active,
+        environmentId: other,
+      }),
+    ).toBeNull();
+    expect(islandBotState({ status: "working" }, active, true, true)).toBe("offline");
+  });
+
+  it("withholds a draft if a request appeared, the bot was disabled or the chat changed", () => {
+    const reply = { type: "reply-bot" as const, key, requestId, text: "Follow up" };
+    expect(currentBotCommand(reply, environmentId, bot, fresh, shell)).toEqual({
+      type: "reply",
+      text: reply.text,
+    });
+    expect(
+      currentBotCommand(reply, environmentId, bot, fresh, { ...shell, hasPendingApprovals: true }),
+    ).toBeNull();
+    expect(
+      currentBotCommand(reply, environmentId, bot, { ...fresh, activity: "needs-you" }, shell),
+    ).toBeNull();
+    expect(
+      currentBotCommand(reply, environmentId, bot, { ...fresh, enabled: false }, shell),
+    ).toBeNull();
+    expect(
+      currentBotCommand(
+        reply,
+        environmentId,
+        bot,
+        { ...fresh, mainThreadId: ThreadId.make("new") },
+        shell,
+      ),
+    ).toBeNull();
+    expect(
+      currentBotCommand(reply, environmentId, bot, fresh, {
+        ...shell,
+        projectId: ProjectId.make("moved"),
+      }),
+    ).toBeNull();
+    expect(currentBotCommand(reply, environmentId, bot, fresh, null)).toBeNull();
   });
 });

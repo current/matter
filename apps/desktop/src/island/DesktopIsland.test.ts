@@ -517,6 +517,13 @@ describe("island actions", () => {
   it("forwards only the actions the island renderer may send to the main window", () => {
     expect(isIslandRendererAction({ type: "respond-approval" })).toBe(true);
     expect(isIslandRendererAction({ type: "submit-capture" })).toBe(true);
+    const bot = { key: "remote-bot", requestId: "request" };
+    expect(isIslandRendererAction({ type: "panel-focus", focused: true })).toBe(false);
+    expect(isIslandRendererAction({ type: "open-bot", key: bot.key })).toBe(true);
+    expect(isIslandRendererAction({ type: "stop-bot", ...bot, runId: "run" })).toBe(true);
+    expect(isIslandRendererAction({ type: "stop-bot", ...bot })).toBe(false);
+    expect(isIslandRendererAction({ type: "reply-bot", ...bot, text: "Hello" })).toBe(true);
+    expect(isIslandRendererAction({ type: "reply-bot", ...bot, text: " " })).toBe(false);
     expect(isIslandRendererAction({ type: "composer-dictation-hold", phase: "start" })).toBe(false);
     expect(isIslandRendererAction({ type: "close-panel" })).toBe(false);
     expect(isIslandRendererAction({ type: "voice-session-end" })).toBe(true);
