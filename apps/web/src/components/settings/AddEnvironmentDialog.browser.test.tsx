@@ -90,6 +90,24 @@ async function expectDefaultModeAfterReopen() {
 }
 
 describe("AddEnvironmentDialog", () => {
+  it.each(["backend.example.com", "PAIRCODE"])(
+    "accepts a full pairing link in %s without connecting before submission",
+    async (placeholder) => {
+      using _bridge = setup();
+      await using _screen = await render(<Owner />);
+      await userEvent.click(page.getByRole("button", { name: "Add environment" }));
+      await userEvent.fill(
+        page.getByPlaceholder(placeholder),
+        "http://127.0.0.1:44597/pair#token=PAIRCODE",
+      );
+      await expect
+        .element(page.getByPlaceholder("backend.example.com"))
+        .toHaveValue("http://127.0.0.1:44597");
+      await expect.element(page.getByPlaceholder("PAIRCODE")).toHaveValue("PAIRCODE");
+      expect(mocks.connectPairing).not.toHaveBeenCalled();
+    },
+  );
+
   it("pairs with a machine chosen elsewhere only if it answers as that machine", async () => {
     using _bridge = setup();
     const vm = EnvironmentId.make("vm");
