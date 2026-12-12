@@ -1,4 +1,12 @@
-import type { MatterBot, McpServerConfig } from "@t3tools/contracts";
+import * as FileSystem from "effect/FileSystem";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import { withClaudeMail } from "./claudeMail.ts";
+import {
+  ProviderInstanceId,
+  resolveProjectProviderInstanceEnabled,
+  type MatterBot,
+  type McpServerConfig,
+} from "@t3tools/contracts";
 import { hashToolInput } from "@t3tools/provider-core/server/McpProviderSessions";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
@@ -14,12 +22,12 @@ import { MatterBotStore } from "../MatterBotStore.ts";
 import { MatterBotConnections } from "../connections/MatterBotConnections.ts";
 import { botIdForThread, toolModeFor } from "../connections/botConnectionPolicy.ts";
 import { withConnectorSession } from "../connections/probeMcpTools.ts";
-import type { GmailMcpClient } from "./gmailConnector.ts";
+import type { GmailClient, GmailMcpClient } from "./gmailConnector.ts";
 import { MatterBotGmailError } from "./gmailTypes.ts";
 
 type UseClient = <A>(
   signal: AbortSignal,
-  operation: (client: GmailMcpClient) => Promise<A>,
+  operation: (client: GmailClient) => Promise<A>,
 ) => Promise<A>;
 export interface GmailSource {
   readonly source: string;
@@ -196,4 +204,49 @@ export const make = Effect.gen(function* () {
 export class GmailSources extends Context.Service<GmailSources, Effect.Success<typeof make>>()(
   "t3/matter/bots/gmail/gmailSources",
 ) {}
-export const layer = Layer.effect(GmailSources, make);
+// Settings can also choose the signed-in desktop Claude Code profile for
+// scheduled checks. Its grant never follows a bot's selected model or chat.
+export const layer = Layer.effect(
+  GmailSources,
+  Effect.gen(function* () {
+    const sources = yield* make;
+    const fs = yield* FileSystem.FileSystem;
+    const home = yield* HostProcess.HomeDirectory;
+    const platform = yield* HostProcess.Platform;
+    if (platform !== "darwin" && platform !== "linux") return sources;
+    const candidates = [
+      "/opt/homebrew/bin/claude",
+      "/usr/local/bin/claude",
+      home + "/.local/bin/claude",
+    ];
+    const binary = yield* Effect.findFirst(candidates, (path) =>
+      fs.exists(path).pipe(Effect.orElseSucceed(() => false)),
+    );
+    if (Option.isNone(binary)) return sources;
+    const settings = yield* ServerSettingsService;
+    const enabled = Effect.fn("Gmail.claudeEnabled")(function* (bot?: MatterBot) {
+      const current = yield* settings.getSettings.pipe(Effect.mapError(unavailable));
+      return resolveProjectProviderInstanceEnabled(
+        current,
+        bot?.projectId ?? null,
+        ProviderInstanceId.make("claudeAgent"),
+      );
+    });
+    const desktop: GmailSource = {
+      connector: "Claude Code",
+      source: hashToolInput({ profile: "claude-code-user", home, binary: binary.value }),
+      open: Effect.fn("Gmail.claudeCode")(function* (bot?: MatterBot) {
+        if (!(yield* enabled(bot))) return yield* denied();
+        const use: UseClient = (signal, operation) =>
+          withClaudeMail(binary.value, home, signal, operation);
+        return use;
+      }),
+    };
+    return {
+      list: Effect.fn("Gmail.allSources")(function* (target?: MatterBot) {
+        const entries = yield* sources.list(target);
+        return (yield* enabled(target)) ? [...entries, desktop] : entries;
+      }),
+    };
+  }),
+);
