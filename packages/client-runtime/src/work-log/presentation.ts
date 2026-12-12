@@ -11,6 +11,7 @@ import {
 } from "@t3tools/contracts";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import {
+  isMatterIntegrationTool,
   resolveT3McpSummaryAction,
   resolveT3McpToolDefinition,
   type T3McpToolDefinition,
@@ -138,6 +139,7 @@ export type ToolGroupAction =
 
 export type ToolGroupSummaryKind =
   | "pull-request"
+  | "t3-code"
   | ToolGroupAction
   | "dynamic-tool"
   | "reasoning"
@@ -159,7 +161,9 @@ function workEntryToolName(
     return `${data.server}.${data.tool}`;
   }
   if (typeof data?.toolName === "string") return data.toolName;
-  return resolveT3McpToolDefinition(entry.toolTitle) ? entry.toolTitle : entry.label;
+  return resolveT3McpToolDefinition(entry.toolTitle) || isMatterIntegrationTool(entry.toolTitle)
+    ? entry.toolTitle
+    : entry.label;
 }
 
 function workEntryDesignTool(
@@ -312,6 +316,16 @@ export function commandlessCommandLabel(
   return !title || GENERIC_COMMAND_TITLES.has(normalizeCompactToolLabel(title))
     ? genericCommandStatusLabel(status, resolve)
     : null;
+}
+
+export function resolveWorkEntryToolIcon(
+  entry: Pick<WorkLogPresentationEntry, "label" | "toolTitle" | "toolData" | "structuredPayload">,
+): T3McpToolDefinition["icon"] | undefined {
+  const name = workEntryToolName(entry);
+  const definition = resolveT3McpToolDefinition(name, workEntryToolInput(entry));
+  if (definition) return definition.icon;
+  if (isMatterIntegrationTool(name) || workEntryDesignTool(entry) !== null) return "t3-code";
+  return undefined;
 }
 
 export function resolveWorkEntryToolPresentation(
@@ -1002,11 +1016,12 @@ export function toolGroupSummaryKind(
   const toolEntries = entries.filter((entry) => entry.itemType !== "reasoning");
   if (entries.length > 0 && toolEntries.length === 0) return "reasoning";
   entries = summarizedSteps(toolEntries);
+  const icon = entries.length > 0 ? resolveWorkEntryToolIcon(entries[0]!) : undefined;
   if (
-    entries.length > 0 &&
-    entries.every((entry) => resolveWorkEntryToolPresentation(entry)?.icon === "pull-request")
+    (icon === "pull-request" || icon === "t3-code") &&
+    entries.every((entry) => resolveWorkEntryToolIcon(entry) === icon)
   )
-    return "pull-request";
+    return icon;
   const actions = new Set(entries.map(toolGroupAction));
   if (actions.size !== 1) return "mixed";
   const action = actions.values().next().value!;

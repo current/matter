@@ -517,7 +517,7 @@ function parseT3McpToolName(value: string): string | null {
 
   const prefixed = /^(?:mcp[-_]{1,2})?t3[-_ ]?code(?:__|[-_.:/ ])(?<tool>.+)$/i.exec(label);
   const candidate = prefixed?.groups?.tool ?? label;
-  if (Object.hasOwn(T3_MCP_TOOLS, candidate)) return candidate;
+  if (Object.hasOwn(T3_MCP_TOOLS, candidate) || MATTER_TOOL.test(candidate)) return candidate;
   // OpenCode 2 thread prefixes can contain underscores; choose the longest known tool-name suffix.
   if (!/^t3-code-/i.test(label)) return null;
   let longest: string | null = null;
@@ -525,6 +525,12 @@ function parseT3McpToolName(value: string): string | null {
     if (label.endsWith(`_${tool}`) && tool.length > (longest?.length ?? 0)) longest = tool;
   }
   return longest;
+}
+
+const MATTER_TOOL = /^matter_(?:bot|room|task)_[a-z0-9_]+$/;
+
+export function isMatterIntegrationTool(toolName: string | undefined): boolean {
+  return toolName !== undefined && MATTER_TOOL.test(resolveT3McpToolName(toolName) ?? "");
 }
 
 export function resolveT3McpToolId(toolName: string | null | undefined): string | null {

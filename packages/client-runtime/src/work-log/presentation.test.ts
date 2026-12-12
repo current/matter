@@ -5,8 +5,10 @@ import * as DateTime from "effect/DateTime";
 
 import {
   liveThoughtLine,
+  resolveWorkEntryToolIcon,
   resolveWorkEntryToolPresentation,
   summarizeToolGroup,
+  toolGroupSummaryKind,
   toolItemForDisplay,
   type WorkLogPresentationEntry,
   workEntryIndicatesToolFailure,
@@ -135,6 +137,27 @@ describe("workEntryIndicatesToolFailure", () => {
 });
 
 describe("resolveWorkEntryToolPresentation", () => {
+  it("keeps the Matter mark on individual and grouped integrations while preserving external tools", () => {
+    const calls = [
+      "mcp__t3_code_direct__delegate_task",
+      "mcp_t3-code_matter_task_create",
+      "T3-code.matter_room_read",
+      "matter_bot_gmail_search",
+    ].map((label): WorkLogPresentationEntry => ({
+      id: label,
+      createdAt: "2026-09-19T00:00:00.000Z",
+      tone: "tool",
+      label,
+      itemType: "dynamic_tool",
+    }));
+    for (const call of calls) expect(resolveWorkEntryToolIcon(call)).toBe("t3-code");
+    expect(toolGroupSummaryKind(calls)).toBe("t3-code");
+    expect(
+      resolveWorkEntryToolIcon({ label: "mcp__other__matter_bot_gmail_search" }),
+    ).toBeUndefined();
+    expect(resolveWorkEntryToolIcon({ label: "mcp__t3-code__preview_click" })).toBe("browser");
+  });
+
   it("shows returned MCP errors as failures even in the live activity row", () => {
     const entry: WorkLogPresentationEntry = {
       id: "clone",

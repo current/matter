@@ -37,7 +37,7 @@ import {
   workEntryRowLabel,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import {
-  resolveWorkEntryToolPresentation,
+  resolveWorkEntryToolIcon,
   type ToolGroupSummaryKind,
   toolGroupAction,
 } from "@t3tools/client-runtime/work-log/presentation";
@@ -213,7 +213,8 @@ function summarySymbol(kind: ToolGroupSummaryKind): string {
     case "edit":
       return "square.and.pencil";
     case "thread-create":
-      return "bubble.left";
+    case "t3-code":
+      return "t3-code";
     case "command":
       return "terminal";
     case "device":
@@ -1069,7 +1070,6 @@ const WorkRow = memo(function WorkRow(props: {
   const mcpSignIn = useMcpSignIn(threadRef.environmentId, item);
   const openAgentThread = useOpenAgentThread();
   if (item.type === "error" && item.status === "failed") return <ErrorRow row={row} />;
-  const tool = resolveWorkEntryToolPresentation(row.workEntry);
   // apps/mobile's thread-read row: named after the thread it read, with an arrow that opens it.
   const readTarget = threadReadTarget(item, threadRef.environmentId);
   const readTitle =
@@ -1090,7 +1090,7 @@ const WorkRow = memo(function WorkRow(props: {
     !usageLimit &&
     (row.icon === "alert" || row.icon === "warning");
   const failed = row.status === "failure";
-  const toolIcon = tool?.icon;
+  const toolIcon = resolveWorkEntryToolIcon(row.workEntry);
   const icon = item.type === "reasoning" ? "brain" : (toolIcon ?? ACTIVITY_SYMBOL[row.icon]);
   const tone = usageLimit ? theme.warningForeground : destructive ? theme.danger : undefined;
   // A sign-in notice opens its sheet instead; signed in, it is an ordinary row again.

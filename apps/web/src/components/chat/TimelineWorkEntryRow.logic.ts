@@ -1,7 +1,7 @@
 import { msg } from "gt-react";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import {
-  resolveWorkEntryToolPresentation,
+  resolveWorkEntryToolIcon,
   toolGroupAction,
 } from "@t3tools/client-runtime/work-log/presentation";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
@@ -29,6 +29,7 @@ export function toolGroupSummaryIconName(
     case "command":
       return "terminal";
     case "thread-create":
+    case "t3-code":
       return "t3-code";
     case "browser":
       return "browser";
@@ -192,8 +193,8 @@ export function workEntryIconName(workEntry: TimelineWorkEntry): WorkEntryIconNa
     isJavaScriptReplTool(workEntry.structuredPayload.toolName)
   )
     return "code";
-  const toolPresentation = resolveWorkEntryToolPresentation(workEntry, undefined, m);
-  if (toolPresentation) return toolPresentation.icon;
+  const icon = resolveWorkEntryToolIcon(workEntry);
+  if (icon) return icon;
   const action = toolGroupAction(workEntry);
   if (action !== "other") return toolGroupSummaryIconName(action);
 
