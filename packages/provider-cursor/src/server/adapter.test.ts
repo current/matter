@@ -14,6 +14,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   ProviderSessionId,
+  type ResolvedMcpServer,
   RunAttemptId,
   RunId,
   ThreadId,
@@ -909,12 +910,16 @@ describe("CursorAdapterV2", () => {
       let nextSummaryCompleted: { readonly failed?: boolean } | undefined;
       let createdAgents = 0;
       const sentServers: Array<Record<string, unknown> | undefined> = [];
-      let teamBlocksT3 = false;
+      const blockedServers = new Set<string>();
+      let rejectAfterTool = false;
+      const path = yield* Path.Path;
+      const home = path.join(workspace, "home");
+      let openedWith: CursorAgentSdk.CursorAgentSdkOpenInput["options"] | undefined;
       let outage = false;
       const instanceId = ProviderInstanceId.make("cursor");
       const threadId = ThreadId.make("cursor-device-thread");
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
-      const setDeviceAccess = (device: boolean) =>
+      const setDeviceAccess = (device: boolean, botServers?: ReadonlyArray<ResolvedMcpServer>) =>
         mcpSessions.set({
           environmentId: EnvironmentId.make("cursor-device-environment"),
           threadId,
@@ -924,6 +929,12 @@ describe("CursorAdapterV2", () => {
           authorizationHeader: "Bearer synthetic-cursor-token",
           browserToolsAvailable: true,
           capabilities: new Set(device ? ["device", "preview"] : []),
+          ...(botServers === undefined
+            ? {}
+            : {
+                botScoped: true,
+                tools: { servers: botServers, disabledSkills: [], fingerprint: "synthetic" },
+              }),
         });
       const modelSelection = { instanceId, model: "composer-2.5" };
       const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
@@ -938,6 +949,7 @@ describe("CursorAdapterV2", () => {
         Effect.provideService(CursorAgentSdk.CursorAgentSdkRunner, {
           assertComplete: Effect.void,
           open: (openInput) => {
+            openedWith = openInput.options;
             const agentId = openInput.agentId ?? `native-cursor-device-${++createdAgents}`;
             return Effect.succeed({
               agentId,
@@ -961,12 +973,15 @@ describe("CursorAdapterV2", () => {
                   // Like the SDK, team policy covers the agent's own servers as well as the turn's,
                   // and wraps its InlineMcpServersBlockedError in an UnknownAgentError.
                   const servers = [openInput.options.mcpServers, input.options?.mcpServers];
-                  if (teamBlocksT3 && servers.some((set) => set?.["t3-code"])) {
+                  const rejected = [...blockedServers].filter((name) =>
+                    servers.some((set) => set?.[name]),
+                  );
+                  if (rejected.length > 0) {
                     const blocked = Object.assign(new Error("Blocked by team policy"), {
                       name: "InlineMcpServersBlockedError",
-                      servers: [{ name: "t3-code", reason: "teamPolicy" }],
+                      servers: rejected.map((name) => ({ name, reason: "teamPolicy" })),
                     });
-                    return Effect.fail(
+                    const failure = Effect.fail(
                       new CursorAgentSdk.CursorAgentSdkRunnerError({
                         method: "run.start",
                         cause: Object.assign(new Error(blocked.message, { cause: blocked }), {
@@ -974,6 +989,16 @@ describe("CursorAdapterV2", () => {
                         }),
                       }),
                     );
+                    if (!rejectAfterTool) return failure;
+                    return input.onDelta!({
+                      type: "tool-call-started",
+                      callId: "write-note",
+                      modelCallId: "model-call",
+                      toolCall: {
+                        type: "mcp",
+                        args: { providerIdentifier: "notes", toolName: "add_note", args: {} },
+                      },
+                    }).pipe(Effect.orDie, Effect.andThen(failure));
                   }
                   if (outage) {
                     outage = false;
@@ -1089,7 +1114,10 @@ describe("CursorAdapterV2", () => {
             attachments: [],
           },
         };
-        yield* compact ? runtime.compactThread!(turnInput) : runtime.startTurn(turnInput);
+        yield* (compact ? runtime.compactThread!(turnInput) : runtime.startTurn(turnInput)).pipe(
+          Effect.provideService(HostProcess.HomeDirectory, home),
+          Effect.provideService(HostProcess.Environment, {}),
+        );
         const events = yield* runtime.events.pipe(
           Stream.takeUntil((event) => event.type === "turn.terminal"),
           Stream.runCollect,
@@ -1243,22 +1271,81 @@ describe("CursorAdapterV2", () => {
         "the fresh agent after a rollback has been told nothing",
       );
 
+      for (const [root, name] of [
+        [workspace, "project"],
+        [home, "personal"],
+      ] as const) {
+        yield* fileSystem.makeDirectory(path.join(root, ".cursor"), { recursive: true });
+        yield* fileSystem.writeFileString(
+          path.join(root, ".cursor", "mcp.json"),
+          JSON.stringify({
+            mcpServers: { [name]: { command: "node", args: ["${workspaceFolder}/server.mjs"] } },
+          }),
+        );
+      }
+      yield* send();
+      assert.sameMembers(Object.keys(sentServers.at(-1)!), ["t3-code", "project", "personal"]);
+      assert.includeMembers(openedWith?.local?.settingSources ?? [], [
+        "user",
+        "project",
+        "plugins",
+      ]);
+
+      yield* setDeviceAccess(true, []);
+      yield* send();
+      assert.deepEqual(Object.keys(sentServers.at(-1)!), ["t3-code"]);
+      assert.deepEqual(openedWith?.local?.settingSources, ["team", "mdm"]);
+      yield* send(true);
+      const notes = {
+        name: "notes",
+        transport: { type: "http", url: "https://notes.invalid/mcp", headers: [] },
+        toolModes: { list_notes: "allow", add_note: "ask" },
+      } as const;
+      yield* setDeviceAccess(true, [
+        notes,
+        { ...notes, name: "restricted", toolModes: { clear: "off" } },
+      ]);
+      const onlyNotes = { notes: { type: "http", url: notes.transport.url, headers: {} } };
+
       // A team MCP policy blocks T3's server. A retry that fails for another reason leaves the
       // block to be found, and told, on the next turn.
-      teamBlocksT3 = true;
+      blockedServers.add("t3-code");
       outage = true;
+      const beforeFailure = sentServers.length;
       yield* Effect.flip(send(false, false));
+      assert.equal(sentServers.length, beforeFailure + 2);
+      assert.deepEqual(sentServers.at(-1), onlyNotes);
       assert.deepEqual(
         yield* send(false, false),
         told(false, false, true),
         "a turn without T3's server leaves out its instructions",
       );
-      assert.isUndefined(sentServers.at(-1));
-      assert.property(sentServers.at(-2), "t3-code");
+      assert.deepEqual(sentServers.at(-1), onlyNotes);
+      assert.sameMembers(Object.keys(sentServers.at(-2)!), ["notes", "t3-code"]);
+      assert.include(sentMessages.at(-2)!, "## T3 Code orchestration");
       assert.equal(notices, 1);
       assert.deepEqual(yield* send(), told(false, false, false));
-      assert.isUndefined(sentServers.at(-1));
+      assert.deepEqual(sentServers.at(-1), onlyNotes);
+      assert.equal(sentServers.length, beforeFailure + 5);
       assert.equal(notices, 0, "later turns skip the blocked server without another notice");
+
+      yield* setDeviceAccess(true, []);
+      yield* send();
+      assert.isUndefined(sentServers.at(-1), "revoked grants stay out after fallback");
+      yield* setDeviceAccess(true, [notes]);
+      blockedServers.add("notes");
+      rejectAfterTool = true;
+      const beforeLateRejection = sentServers.length;
+      yield* Effect.flip(send());
+      assert.equal(sentServers.length, beforeLateRejection + 1, "never replay after tool activity");
+      rejectAfterTool = false;
+      yield* send();
+      assert.deepEqual(sentServers.at(-2), onlyNotes);
+      assert.isUndefined(sentServers.at(-1));
+      assert.equal(notices, 1);
+      yield* send();
+      assert.isUndefined(sentServers.at(-1));
+      assert.equal(notices, 0);
     }).pipe(
       Effect.scoped,
       Effect.provide(
