@@ -3,7 +3,7 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { AuthOrchestrationOperateScope, type MatterBotArtifactDetail } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { type ComponentRef, type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import { ActivityIndicator, Share, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, AppState, Share, StyleSheet, TextInput, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { writeGeneratedAttachmentFile } from "../../../../lib/attachmentDownload";
@@ -24,20 +24,34 @@ import { MText } from "../ui/MText";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
 import { prepareArtifactPreview } from "./artifactPreview";
 import { BotArtifactPreview } from "./BotArtifactPreview";
+import { BotArtifactTable } from "./BotArtifactTable";
+import { exceedsArtifactLimit, tableAttachment } from "./BotArtifactTable.logic";
 import type { ArtifactStackParams } from "./BotArtifactsSheet";
 import { describeBotError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
 
 type Draft = Pick<MatterBotArtifactDetail, "title" | "content">;
-const MAX_BYTES = 256 * 1024;
 
-async function shareArtifactFile(artifact: MatterBotArtifactDetail, isFocused: () => boolean) {
-  const file = await writeGeneratedAttachmentFile({
-    attachment: artifactFile(artifact),
-    bytes: new TextEncoder().encode(artifact.content),
-  });
+type Copy = "file" | "text" | ReturnType<typeof tableAttachment>;
+
+async function shareArtifactCopy(
+  copy: Copy,
+  shown: MatterBotArtifactDetail | null,
+  signal: AbortSignal,
+) {
+  if (copy === "text") {
+    if (!shown) return false;
+    await Share.share({ message: shown.content });
+    return true;
+  }
+  if (copy === "file") {
+    if (!shown) return false;
+    copy = { attachment: artifactFile(shown), bytes: new TextEncoder().encode(shown.content) };
+  }
+  const file = await writeGeneratedAttachmentFile(copy);
   try {
-    if (isFocused()) await file.share(new AbortController().signal);
+    if (!signal.aborted) await file.share(signal);
+    return true;
   } finally {
     file.dispose();
   }
@@ -92,6 +106,8 @@ function Editor(
     props.version !== undefined && props.version !== props.initial?.version ? props.version : null,
   );
   const [draft, setDraft] = useState<Draft | null>(current ? null : { title: "", content: "" });
+  const [tableIndex, setTableIndex] = useState<number | null>(null);
+  const sharing = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const body = useRef<ComponentRef<typeof TextInput>>(null);
@@ -105,10 +121,7 @@ function Editor(
   const dirty =
     draft !== null &&
     (draft.title !== (current?.title ?? "") || draft.content !== (current?.content ?? ""));
-  const tooLong =
-    draft !== null &&
-    draft.content.length * 3 > MAX_BYTES &&
-    new TextEncoder().encode(draft.content).length > MAX_BYTES;
+  const tooLong = draft !== null && exceedsArtifactLimit(draft.content);
   const canSave = operate && !busy && !!draft?.title.trim() && !tooLong && dirty;
   const editing = draft !== null;
   const title =
@@ -122,6 +135,10 @@ function Editor(
           ? gt`React Source`
           : gt`React App`;
 
+  const showVersion = useStableCallback((number: number | null) => {
+    setTableIndex(null);
+    setVersion(number);
+  });
   const perform = (
     request: () => Promise<MatterBotArtifactDetail>,
     onError: (error: unknown) => void,
@@ -134,7 +151,7 @@ function Editor(
         pending.current = false;
         setBusy(false);
         setCurrent(artifact);
-        setVersion(null);
+        showVersion(null);
         setDraft(null);
         successHaptic();
       },
@@ -192,19 +209,29 @@ function Editor(
       setDraft({ title: shown.title, content: shown.content });
     }
   });
-  const shareCopy = useStableCallback(async (format: "file" | "text") => {
-    if (!shown || pending.current) return;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel a pending native handoff when the editor closes.
+  useLayoutEffect(() => {
+    return () => sharing.current?.abort();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Switching drafts, revisions or tables also invalidates an in-flight export.
+  }, [shown, draft, tableIndex, operate]);
+  const shareCopy = useStableCallback(async (copy: Copy) => {
+    if (pending.current || !navigation.isFocused() || AppState.currentState !== "active") return;
+    if (draft && (!operate || typeof copy === "string")) return;
+    const controller = new AbortController();
+    sharing.current = controller;
     pending.current = true;
-    try {
-      if (format === "text") {
-        await Share.share({ message: shown.content });
-      } else {
-        await shareArtifactFile(shown, navigation.isFocused);
-      }
-    } catch {
+    const unsubscribe = navigation.addListener("blur", () => controller.abort());
+    const appState = AppState.addEventListener("change", (state) => {
+      if (state !== "active") controller.abort();
+    });
+    const shared = await shareArtifactCopy(copy, shown, controller.signal).catch(() => false);
+    unsubscribe();
+    appState.remove();
+    sharing.current = null;
+    pending.current = false;
+    if (!shared && !controller.signal.aborted) {
       Dialog.alert(gt`Couldn’t Share This Version`, gt`Could not open the share sheet. Try again.`);
     }
-    pending.current = false;
   });
   usePreventRemove(dirty || busy, ({ data }) => {
     if (pending.current) return;
@@ -237,7 +264,11 @@ function Editor(
         disabled: !done && !canSave,
         variant: done || canSave ? "done" : "plain",
         tintColor: done || canSave ? fill : undefined,
-        onPress: () => (done ? setDraft(null) : void save()),
+        onPress: () => {
+          if (!done) return save();
+          setTableIndex(null);
+          setDraft(null);
+        },
       });
     } else {
       if (current && current.version > 1) {
@@ -256,7 +287,7 @@ function Editor(
                     ? gt`Version ${{ version: number }} (Latest)`
                     : gt`Version ${{ version: number }}`,
                 state: (version ?? current.version) === number ? "on" : "off",
-                onPress: () => setVersion(index === 0 ? null : number),
+                onPress: () => showVersion(index === 0 ? null : number),
               };
             }),
           },
@@ -329,10 +360,58 @@ function Editor(
     operate,
     owner,
     shareCopy,
+    showVersion,
     save,
     edit,
   ]);
 
+  const updateContent = useStableCallback((content: string) => {
+    if (operate && !busy) setDraft((text) => text && { ...text, content });
+  });
+  const source = draft ?? shown;
+  const tables =
+    kind === "doc" && source && (editing || source.content.includes("|")) ? (
+      <>
+        <MRow
+          title={
+            tableIndex === null
+              ? editing
+                ? gt`Edit Tables`
+                : gt`View Tables`
+              : editing
+                ? gt`Edit Markdown`
+                : gt`View Document`
+          }
+          icon={
+            tableIndex === null
+              ? { name: "tablecells", tile: MatterColors.green }
+              : { name: "doc.text.fill", tile: MatterColors.blue }
+          }
+          accessory="none"
+          disabled={busy || (tooLong && tableIndex === null)}
+          onPress={() => setTableIndex(tableIndex === null ? 0 : null)}
+        />
+        {tableIndex !== null ? (
+          <BotArtifactTable
+            content={source.content}
+            selected={tableIndex}
+            onSelect={setTableIndex}
+            onChange={editing && operate ? updateContent : null}
+            disabled={busy || (editing && !operate)}
+            onShare={(table, number) =>
+              void shareCopy(
+                tableAttachment(
+                  source.title,
+                  draft ? null : (shown?.version ?? null),
+                  table,
+                  number,
+                ),
+              )
+            }
+          />
+        ) : null}
+      </>
+    ) : null;
   const code =
     kind !== "doc" ? { fontFamily: markdown.monoFontFamily, fontSize: 15, letterSpacing: 0 } : null;
   if (draft) {
@@ -350,35 +429,38 @@ function Editor(
         >
           <TextInput
             autoFocus={!current}
-            editable={!busy}
+            editable={operate && !busy}
             accessibilityLabel={gt`Title`}
             placeholder={gt`Title`}
             placeholderTextColor={MatterColors.placeholder}
             selectionColor={tint}
             maxLength={160}
-            returnKeyType="next"
+            returnKeyType={tableIndex === null ? "next" : "done"}
             onSubmitEditing={() => body.current?.focus()}
             value={draft.title}
             onChangeText={(title) => setDraft((text) => text && { ...text, title })}
             style={styles.title}
           />
-          <TextInput
-            ref={body}
-            accessibilityLabel={title}
-            placeholder={kind === "doc" ? "Markdown" : title}
-            placeholderTextColor={MatterColors.placeholder}
-            multiline
-            textAlignVertical="top"
-            editable={!busy}
-            autoCapitalize={kind === "doc" ? "sentences" : "none"}
-            autoCorrect={kind === "doc"}
-            spellCheck={kind === "doc"}
-            selectionColor={tint}
-            scrollEnabled={false}
-            value={draft.content}
-            onChangeText={(content) => setDraft((text) => text && { ...text, content })}
-            style={[styles.input, code]}
-          />
+          {tables}
+          {tableIndex === null ? (
+            <TextInput
+              ref={body}
+              accessibilityLabel={title}
+              placeholder={kind === "doc" ? "Markdown" : title}
+              placeholderTextColor={MatterColors.placeholder}
+              multiline
+              textAlignVertical="top"
+              editable={operate && !busy}
+              autoCapitalize={kind === "doc" ? "sentences" : "none"}
+              autoCorrect={kind === "doc"}
+              spellCheck={kind === "doc"}
+              selectionColor={tint}
+              scrollEnabled={false}
+              value={draft.content}
+              onChangeText={updateContent}
+              style={[styles.input, code]}
+            />
+          ) : null}
         </MSection>
       </MGroupedScreen>
     );
@@ -390,9 +472,10 @@ function Editor(
       shown={shown}
       latestVersion={version !== null && current ? current.version : null}
       operate={operate}
-      onLatest={() => setVersion(null)}
+      onLatest={() => showVersion(null)}
+      tables={tables}
     >
-      {shown.kind === "doc" ? (
+      {tableIndex !== null ? null : shown.kind === "doc" ? (
         <SelectableMarkdownText
           markdown={shown.content}
           textStyle={markdown}
@@ -413,6 +496,7 @@ function SavedRevision(props: {
   readonly latestVersion: number | null;
   readonly operate: boolean;
   readonly onLatest: () => void;
+  readonly tables: ReactNode;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
@@ -503,7 +587,8 @@ function SavedRevision(props: {
             onPress={() => setShowSource((opened) => !opened)}
           />
         ) : null}
-        {kind === "doc" || preview !== null || showSource ? (
+        {props.tables}
+        {props.children && (kind === "doc" || preview !== null || showSource) ? (
           <View style={styles.page}>{props.children}</View>
         ) : null}
       </MSection>
