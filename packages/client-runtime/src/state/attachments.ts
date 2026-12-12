@@ -206,6 +206,7 @@ export function clampFileAttachmentUploadBytes(advertisedMaxUploadBytes: number)
   return Math.min(advertisedMaxUploadBytes, PROVIDER_SEND_TURN_MAX_FILE_BYTES);
 }
 
+const kilobyteFormats = new Map<string | undefined, Intl.NumberFormat>();
 const megabyteFormats = new Map<string | undefined, Intl.NumberFormat>();
 
 /** `locale` is the app's formatting locale; `undefined` follows the host's, like `Intl`. */
@@ -215,7 +216,16 @@ export function formatAttachmentSize(
   locale: string | undefined,
 ): string {
   if (sizeBytes === 0) return resolve(msg("0 bytes"));
-  const kilobytes = Math.max(1, Math.ceil(sizeBytes / 1024));
+  if (sizeBytes < 1024) return resolve(msg`${{ size: sizeBytes }} B`);
+  if (sizeBytes < 10 * 1024) {
+    let format = kilobyteFormats.get(locale);
+    if (!format) {
+      format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2, useGrouping: false });
+      kilobyteFormats.set(locale, format);
+    }
+    return resolve(msg`${{ size: format.format(sizeBytes / 1024) }} KB`);
+  }
+  const kilobytes = Math.round(sizeBytes / 1024);
   // Pick the unit after rounding, so 1023.5 KB reads "1.0 MB", not "1024 KB".
   if (kilobytes < 1024) return resolve(msg`${{ size: kilobytes }} KB`);
   let format = megabyteFormats.get(locale);

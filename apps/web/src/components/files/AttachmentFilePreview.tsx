@@ -391,6 +391,7 @@ export function AttachmentFilePreview(props: {
         name={props.name}
         text={content.text}
         truncated={content.truncated}
+        {...(props.sizeBytes > 0 && !content.truncated ? { sizeBytes: props.sizeBytes } : {})}
         delimiter={delimiter}
       />
     ) : kind === "mermaid" && rendered ? (

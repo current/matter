@@ -348,6 +348,8 @@ export default function LargeTextViewer(props: {
       />
     );
   if (!meta || (meta.count > 0 && !pages.has(0))) return <FileSurfaceLoading />;
+  // Decoding a CSV strips its byte order mark. Report the original size when available.
+  const sizeBytes = props.text === undefined ? meta.sizeBytes : (props.sizeBytes ?? meta.sizeBytes);
   const header = props.delimiter ? pages.get(0)?.[0] : undefined;
   const rowCount = Math.max(0, meta.count - 1);
   const columnCount = meta.count ? meta.columns : 0;
@@ -381,8 +383,8 @@ export default function LargeTextViewer(props: {
                   other: part`${{ formatted: countFormat.format(meta.count) }} lines`,
                 },
               )}`}
-        {meta.complete && meta.sizeBytes !== undefined
-          ? ` · ${meta.sizeBytes === 0 ? gt`0 bytes` : formatAttachmentSize(meta.sizeBytes, messages, locale)}`
+        {meta.complete && sizeBytes !== undefined
+          ? ` · ${formatAttachmentSize(sizeBytes, messages, locale)}`
           : null}
       </div>
       {!meta.complete ? (
