@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  ProviderInstanceId,
   type MatterBotGmailDiscovery,
   type MatterBotGmailState,
 } from "@t3tools/contracts";
@@ -14,6 +15,14 @@ const config = vi.hoisted(() => ({ baseUrl: "http://server.test", headers: {} })
 vi.mock(import("./matterApi"), async (original) => ({
   ...(await original()),
   useMatterApiConfig: () => config,
+}));
+vi.mock(import("../state/environments"), async (original) => ({
+  ...(await original()),
+  useEnvironment: ((id: EnvironmentId) => ({
+    environmentId: id,
+    label: "Studio",
+    connection: { phase: "connected" },
+  })) as never,
 }));
 vi.mock(import("../state/session"), async (original) => ({
   ...(await original()),
@@ -30,6 +39,8 @@ import { BotGmailAddonSettings } from "./BotGmailAddonSettings";
 const rex = {
   id: "bot-rex",
   name: "Rex",
+  enabled: true,
+  providerInstanceId: ProviderInstanceId.make("codex"),
   handle: "rex",
   archivedAt: null,
   createdAt: "2026-12-01T00:00:00.000Z",

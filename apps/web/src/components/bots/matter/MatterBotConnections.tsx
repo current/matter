@@ -1,5 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbc-*` and `mk-*` classes come from the fork stylesheets matter/bot-connections.css and matter/kit.css, which load outside Tailwind. */
 import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   MATTER_BOT_PER_TOOL_DRIVERS,
   PROVIDER_DISPLAY_NAMES,
   type MatterBotConnection,
@@ -9,6 +11,7 @@ import {
   type MatterBotToolMode,
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
+import { useSearch } from "@tanstack/react-router";
 import { T, useGT, useLocale } from "gt-react";
 import {
   CheckIcon,
@@ -17,28 +20,34 @@ import {
   InfoIcon,
   LoaderCircleIcon,
   PlugIcon,
-  PlusIcon,
   RotateCwIcon,
   SearchIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useId, useRef, useState, type RefObject } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { observeResize } from "../../../lib/observeResize";
 import { cn } from "../../../lib/utils";
+import {
+  useEnvironment,
+  usePrimaryEnvironmentId,
+  type EnvironmentPresentation,
+} from "../../../state/environments";
+import { useEnvironmentScope } from "../../../state/session";
 import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { SettingsSection } from "../../settings/settingsLayout";
 import { Button, InlineButton } from "../../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-group";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../ui/menu";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { toastManager } from "../../ui/toast";
 import { Toggle, ToggleGroup } from "../../ui/toggle-group";
+import { ConnectionPicker, HostToolsLink } from "./MatterBotConnectionSetup";
 import {
   connectionAccess,
+  excludedOnWholeServer,
   FILTER_FROM_TOOLS,
   filterTools,
   mergeStored,
@@ -56,7 +65,11 @@ import {
   type ToolSave,
 } from "./matterBotConnections.logic";
 import { matterBotConnectionsApi } from "./matterBotConnectionsApi";
-import { matterBotErrorMessage, useMatterBotsQuery } from "./matterBotsApi";
+import {
+  isMatterBotRouteMissing,
+  matterBotErrorMessage,
+  useMatterBotsQuery,
+} from "./matterBotsApi";
 
 type Pending = "add" | "refresh" | "remove";
 /** How long a plain "Saved" stays beside a tool. */
@@ -83,12 +96,52 @@ function usePerToolProviders() {
  * The user's MCP servers this bot may use, and per tool whether it runs freely, asks on the
  * approval card, or stays hidden. The server enforces it: a bot's chats get nothing else.
  */
-export function MatterBotConnections({
-  config,
-  bot,
-}: {
+interface ConnectionProps {
   config: MatterApiConfig;
   bot: MatterBotWithActivity;
+}
+
+export function MatterBotConnections({ config, bot }: ConnectionProps) {
+  const gt = useGT();
+  const primaryId = usePrimaryEnvironmentId();
+  const selected = useSearch({
+    from: "/_chat/bots/matter/$botId",
+    select: (search) => search.environmentId,
+  });
+  const id = selected ?? primaryId;
+  const host = useEnvironment(id);
+  const canRead = useEnvironmentScope(id, AuthOrchestrationReadScope);
+  const canEdit = useEnvironmentScope(id, AuthOrchestrationOperateScope);
+  if (!host || host.connection.phase !== "connected" || !canRead) {
+    return (
+      <SettingsSection title={gt`Connections`}>
+        <p className="mbc-note px-3 py-3 sm:px-4">
+          {host
+            ? gt`Connections are unavailable on ${{ host: host.label }}.`
+            : gt`Connections unavailable`}
+        </p>
+      </SettingsSection>
+    );
+  }
+  return (
+    <HostConnections
+      key={JSON.stringify([id, bot.id, bot.providerInstanceId])}
+      host={host}
+      config={config}
+      bot={bot}
+      canEdit={canEdit}
+    />
+  );
+}
+
+function HostConnections({
+  config,
+  bot,
+  host,
+  canEdit,
+}: ConnectionProps & {
+  host: EnvironmentPresentation;
+  canEdit: boolean;
 }) {
   const gt = useGT();
   const name = bot.name;
@@ -120,10 +173,11 @@ export function MatterBotConnections({
   const connections =
     local !== null && local.base === state ? local.connections : [...(state?.connections ?? [])];
   const servers = state?.servers ?? [];
-  const unconnected = servers.filter(
-    (server) => !connections.some((connection) => connection.server === server.name),
-  );
-  const perTool = state?.perTool ?? true;
+  const writable = canEdit && !loaded.loading && !loaded.error && state !== null;
+  const writing = pending.size > 0 || [...saves.values()].some((save) => save.phase === "saving");
+  const providers = usePerToolProviders();
+  const excluded = excludedOnWholeServer(connections, servers);
+  const perTool = state?.perTool === true;
   const unlistedAsk = state?.unlistedToolsAsk ?? false;
   // A session opened before the last change is still working, so it has the older rules:
   // `servers` are the connections whose change it has not seen.
@@ -188,7 +242,7 @@ export function MatterBotConnections({
       return next;
     });
   const run = (server: string, action: Pending, failure: string, work: () => Promise<unknown>) => {
-    if (pending.has(server)) return Promise.resolve();
+    if (!writable || pending.has(server)) return Promise.resolve();
     mark(server, action);
     return work()
       .catch((error: unknown) =>
@@ -241,7 +295,7 @@ export function MatterBotConnections({
     /** The rule the server holds, when a queued change follows one it just confirmed. */
     confirmed?: MatterBotToolMode,
   ) => {
-    if (pending.get(server) === "remove") return;
+    if (!writable || pending.get(server) === "remove") return;
     const key = saveKey(server, tool);
     // The rule this change starts from, to tell afterwards what it did to the bot's access.
     const from =
@@ -326,16 +380,20 @@ export function MatterBotConnections({
     )
     .map(([server]) => server);
   const empty = state !== null && connections.length === 0 && adding.length === 0;
-  const eligible = unconnected.filter((server) => server.enabled);
-  const addMenu = (label: string, variant: "outline" | "default") => (
-    <AddConnectionMenu
+  const addButtonFor = (label: string, variant: "outline" | "default") => (
+    <ConnectionPicker
       label={label}
       variant={variant}
       buttonRef={addButton}
-      disabled={state === null}
-      servers={unconnected}
-      none={servers.length === 0}
-      busy={(server) => pending.has(server)}
+      disabled={!writable}
+      writing={writing}
+      onReload={() => setReloads((count) => count + 1)}
+      host={host}
+      name={name}
+      servers={servers}
+      connections={connections}
+      perTool={perTool}
+      unlistedAsk={unlistedAsk}
       onAdd={(server) => void add(server)}
     />
   );
@@ -343,7 +401,14 @@ export function MatterBotConnections({
   return (
     <SettingsSection
       title={gt`Connections`}
-      headerAction={empty ? undefined : addMenu(gt`Add`, "outline")}
+      headerAction={empty || !canEdit ? undefined : addButtonFor(gt`Add`, "outline")}
+      description={
+        !canEdit
+          ? gt`You can view connections on ${{ host: host.label }} but can't change them.`
+          : !bot.enabled
+            ? gt`${{ name }} is paused. Changing access won't restart it.`
+            : undefined
+      }
       data-matter-bot-connections=""
     >
       {/* Always mounted, so what appears in it is announced. Empty, it draws no divider. */}
@@ -355,7 +420,11 @@ export function MatterBotConnections({
               <p className="text-foreground">
                 <T>Couldn't load connections.</T>
               </p>
-              <p>{matterBotErrorMessage(loaded.error)}</p>
+              <p>
+                {isMatterBotRouteMissing(loaded.error)
+                  ? gt`Check that Matter is up to date and Matter Bots is enabled on ${{ host: host.label }}.`
+                  : matterBotErrorMessage(loaded.error)}
+              </p>
             </div>
             <Button size="xs" variant="outline" onClick={() => setReloads((count) => count + 1)}>
               <T>Retry</T>
@@ -385,41 +454,12 @@ export function MatterBotConnections({
             <h3 className="text-sm font-medium">
               <T>No MCP connections yet</T>
             </h3>
-            {eligible.length > 0 ? (
-              <>
-                <p className="mbc-copy mt-0.5">
-                  {gt`${{ name }} starts without access to your connected apps. Add an MCP server to choose what ${{ name }} can use.`}
-                </p>
-                <div className="mt-2.5">{addMenu(gt`Add connection`, "default")}</div>
-              </>
-            ) : (
-              <>
-                <p className="mbc-copy mt-0.5">
-                  {servers.length === 0
-                    ? gt`${{ name }} starts without access to your connected apps, and this computer has no MCP servers yet.`
-                    : gt`${{ name }} starts without access to your connected apps, and your MCP servers (${{ servers: servers.map((server) => server.name).join(", ") }}) are turned off.`}
-                </p>
-                <ol className="mbc-steps mt-2">
-                  <li>
-                    {servers.length === 0
-                      ? gt`In any chat, ask Matter to add one, for example “Add the Linear MCP server”. Matter saves it for this computer.`
-                      : gt`In any chat, ask Matter to turn one on, for example “Turn on the ${{ server: servers[0]?.name ?? "" }} MCP server”.`}
-                  </li>
-                  <li>{gt`Come back here and connect it to ${{ name }}.`}</li>
-                </ol>
-                <Button
-                  ref={addButton}
-                  className="mt-2.5"
-                  size="xs"
-                  variant="outline"
-                  disabled={loaded.loading}
-                  onClick={() => setReloads((count) => count + 1)}
-                >
-                  <RotateCwIcon className={cn(loaded.loading && "animate-spin")} />
-                  <T>Check again</T>
-                </Button>
-              </>
-            )}
+            <p className="mbc-copy mt-0.5">
+              {gt`${{ name }} has no access to your MCP servers on ${{ host: host.label }}. Choose a server to get started.`}
+            </p>
+            {canEdit ? (
+              <div className="mt-2.5">{addButtonFor(gt`Add connection`, "default")}</div>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -427,6 +467,8 @@ export function MatterBotConnections({
         <ConnectionRow
           key={connection.server}
           name={name}
+          host={host}
+          writable={writable}
           connection={connection}
           server={servers.find((server) => server.name === connection.server)}
           perTool={perTool}
@@ -460,72 +502,28 @@ export function MatterBotConnections({
           </span>
         </div>
       ))}
+      {state && !empty ? (
+        <details className="mbc-note px-3 py-2.5 sm:px-4">
+          <summary className="cursor-pointer text-foreground">
+            {gt`How model changes affect access on ${{ host: host.label }}`}
+          </summary>
+          <div className="mt-2 space-y-1.5">
+            <p>
+              {perTool
+                ? gt`This model follows per-tool rules. Allow runs a tool freely, Ask requires approval and Off hides it.`
+                : gt`This model gets whole servers. Only Off affects its access.`}
+            </p>
+            <p>{gt`${{ providers: providers.all }} use saved tool rules. Codex asks before running unlisted tools. Other providers follow the bot's approval mode for them.`}</p>
+            <p>{gt`All other providers get the whole server unless a tool is Off or sign-in is required. Work in progress keeps its current rules.`}</p>
+            {excluded.length > 0 ? (
+              <p className="wrap-anywhere">{gt`Whole-server models leave out ${{ servers: excluded.join(", ") }}.`}</p>
+            ) : null}
+            <p>{gt`An Executor rule covers the whole tool, including the apps and actions it can reach. Gmail permissions apply only to Matter's Gmail tools.`}</p>
+            {canEdit ? <HostToolsLink environmentId={host.environmentId} /> : null}
+          </div>
+        </details>
+      ) : null}
     </SettingsSection>
-  );
-}
-
-function AddConnectionMenu({
-  label,
-  variant,
-  buttonRef,
-  disabled,
-  servers,
-  none,
-  busy,
-  onAdd,
-}: {
-  label: string;
-  variant: "outline" | "default";
-  buttonRef: RefObject<HTMLButtonElement | null>;
-  disabled: boolean;
-  /** The servers not connected yet. */
-  servers: ReadonlyArray<MatterBotConnectionServer>;
-  /** This computer has no MCP servers at all. */
-  none: boolean;
-  busy: (server: string) => boolean;
-  onAdd: (server: string) => void;
-}) {
-  const gt = useGT();
-  return (
-    <Menu>
-      <MenuTrigger
-        render={
-          <Button ref={buttonRef} size="xs" variant={variant} disabled={disabled} data-mbc-add="" />
-        }
-      >
-        <PlusIcon />
-        {label}
-      </MenuTrigger>
-      <MenuPopup
-        align={variant === "default" ? "start" : "end"}
-        className="w-72 max-w-[calc(100vw-2rem)]"
-      >
-        {servers.length === 0 ? (
-          <MenuItem disabled>
-            {none ? (
-              <T>No MCP servers on this computer yet</T>
-            ) : (
-              <T>Every MCP server is connected</T>
-            )}
-          </MenuItem>
-        ) : (
-          servers.map((server) => (
-            <MenuItem
-              key={server.name}
-              disabled={!server.enabled || busy(server.name)}
-              onClick={() => onAdd(server.name)}
-            >
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate">{server.name}</span>
-                <span className="text-muted-foreground truncate text-xs">
-                  {server.enabled ? server.summary : gt`Turned off in your MCP servers`}
-                </span>
-              </span>
-            </MenuItem>
-          ))
-        )}
-      </MenuPopup>
-    </Menu>
   );
 }
 
@@ -549,6 +547,8 @@ function useToolList() {
 
 function ConnectionRow({
   name,
+  host,
+  writable,
   connection,
   server,
   perTool,
@@ -565,6 +565,8 @@ function ConnectionRow({
   onMode,
 }: {
   name: string;
+  host: EnvironmentPresentation;
+  writable: boolean;
   connection: MatterBotConnection;
   server: MatterBotConnectionServer | undefined;
   perTool: boolean;
@@ -637,6 +639,7 @@ function ConnectionRow({
     where?: string;
     retry?: boolean;
     offRules?: boolean;
+    setup?: boolean;
   }
   const listFix = ((): Fix | null => {
     if (connection.listError === null) return null;
@@ -650,11 +653,12 @@ function ConnectionRow({
       text: `${text}${until}${stale}`,
       ...(showWhere && where !== undefined ? { where } : {}),
       retry: true,
+      setup: connection.listErrorKind === "sign_in",
     });
     switch (connection.listErrorKind) {
       case "sign_in":
         return step(
-          gt`On the bot’s computer, open Settings → Tools and sign in to ${{ title }}. Then refresh this list.`,
+          gt`Sign in to ${{ title }} in Tools on ${{ host: host.label }}, then refresh its tools.`,
           false,
           perTool ? unlisted : "",
         );
@@ -664,7 +668,7 @@ function ConnectionRow({
         );
       case "stopped":
         return step(
-          gt`${{ title }}'s command stopped before it listed its tools. Check that it runs on this computer, then try again.`,
+          gt`${{ title }}'s command stopped before it listed its tools. Check that it runs on ${{ host: host.label }}, then try again.`,
         );
       case "unreachable":
         return step(
@@ -682,13 +686,15 @@ function ConnectionRow({
     if (access.kind === "missing")
       return [
         {
-          text: gt`${{ name }} can't use ${{ title }}: it is no longer in your MCP servers. Ask any chat to add the ${{ title }} MCP server again, or remove this connection.`,
+          text: gt`${{ name }} can't use ${{ title }}. Add it back in Tools on ${{ host: host.label }} or remove this connection.`,
+          setup: true,
         },
       ];
     if (access.kind === "disabled")
       return [
         {
-          text: gt`${{ name }} can't use ${{ title }} while it is turned off. Ask any chat to turn on the ${{ title }} MCP server.`,
+          text: gt`${{ name }} can't use ${{ title }} while it is turned off. Check Tools on ${{ host: host.label }} and the project settings.`,
+          setup: true,
         },
       ];
     const blocked: Fix[] =
@@ -750,7 +756,7 @@ function ConnectionRow({
                   variant="ghost"
                   aria-label={gt`Refresh tools for ${{ server: title }}`}
                   aria-busy={pending === "refresh" || undefined}
-                  disabled={pending === "remove"}
+                  disabled={!writable || pending !== undefined}
                   onClick={onRefresh}
                 >
                   <RotateCwIcon className={cn(pending === "refresh" && "animate-spin")} />
@@ -762,7 +768,7 @@ function ConnectionRow({
             size="xs"
             variant="destructive-outline"
             aria-label={gt`Remove ${{ server: title }}`}
-            disabled={pending !== undefined}
+            disabled={!writable || pending !== undefined}
             onClick={onRemove}
           >
             {gt`Remove`}
@@ -775,13 +781,17 @@ function ConnectionRow({
           <div className="min-w-0 flex-1">
             <p>{fix.text}</p>
             {fix.where ? <code className="mbc-where">{fix.where}</code> : null}
-            {fix.retry || fix.offRules ? (
+            {fix.retry || fix.offRules || fix.setup ? (
               <div ref={handFocusToRow} className="mt-1.5 flex flex-wrap gap-1.5">
+                {fix.setup && writable ? (
+                  <HostToolsLink environmentId={host.environmentId} />
+                ) : null}
                 {fix.retry ? (
                   <Button
                     size="xs"
                     variant="outline"
                     aria-busy={pending === "refresh" || undefined}
+                    disabled={!writable || pending !== undefined}
                     onClick={onRefresh}
                   >
                     <RotateCwIcon className={cn(pending === "refresh" && "animate-spin")} />
@@ -802,6 +812,7 @@ function ConnectionRow({
         <ToolsPanel
           key={offRules}
           id={panelId}
+          writable={writable && pending !== "remove"}
           initialFilter={offRules > 0 && !short ? "off" : "all"}
           name={name}
           server={title}
@@ -823,6 +834,7 @@ function ConnectionRow({
 
 function ToolsPanel({
   id,
+  writable,
   initialFilter,
   name,
   server,
@@ -836,6 +848,7 @@ function ToolsPanel({
   onMode,
 }: {
   id: string;
+  writable: boolean;
   initialFilter: ToolFilter;
   name: string;
   server: string;
@@ -1002,6 +1015,7 @@ function ToolsPanel({
                   <ToolRow
                     key={tool.name}
                     tool={tool}
+                    writable={writable}
                     confirmed={
                       confirmed.find((entry) => entry.name === tool.name)?.mode ?? tool.mode
                     }
@@ -1035,6 +1049,7 @@ function ToolsPanel({
 
 function ToolRow({
   tool,
+  writable,
   confirmed,
   save,
   keptNote,
@@ -1045,6 +1060,7 @@ function ToolRow({
 }: {
   /** With the rule its control shows. */
   tool: MatterBotConnectionTool;
+  writable: boolean;
   /** The last rule the server confirmed. */
   confirmed: MatterBotToolMode;
   save: ToolSave | undefined;
@@ -1132,6 +1148,7 @@ function ToolRow({
           aria-label={gt`${{ tool: label }} permission`}
           aria-describedby={statusId}
           aria-busy={save?.phase === "saving" || undefined}
+          disabled={!writable}
           value={[tool.mode]}
           onValueChange={(next) => {
             // After a failed save, choosing the rule shown asks the server to confirm it.
@@ -1165,6 +1182,7 @@ function ToolRow({
             <Button
               size="xs"
               variant="outline"
+              disabled={!writable}
               onClick={() => {
                 // This button goes away with the retry: the focus moves to the rule being sent.
                 row.current

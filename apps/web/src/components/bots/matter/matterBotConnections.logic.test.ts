@@ -3,6 +3,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   connectionAccess,
+  connectionChoices,
+  excludedOnWholeServer,
+  gmailChoices,
   filterTools,
   mergeStored,
   mergeToolRule,
@@ -262,5 +265,79 @@ describe("withSaved", () => {
       [saveKey("notes", "clear_notes"), leftOut],
       [saveKey("notes", "add_note"), plain],
     ]);
+  });
+});
+
+describe("connection setup", () => {
+  it("keeps the project's disabled server and existing grant distinct from other matching servers", () => {
+    const second = { ...on, name: "team", summary: "node notes.mjs", enabled: false };
+    expect(connectionChoices([second, on], [notes], "NOTES")).toEqual([
+      { server: on, granted: true },
+      { server: second, granted: false },
+    ]);
+    expect(connectionChoices([second, on], [notes], "Delete notes")).toEqual([
+      { server: on, granted: true },
+    ]);
+  });
+
+  it("previews exactly the available servers that a switch to whole-server access leaves out", () => {
+    const signedOut = {
+      ...notes,
+      server: "mail",
+      tools: [],
+      listError: "401",
+      listErrorKind: "sign_in" as const,
+    };
+    expect(
+      excludedOnWholeServer(
+        [
+          notes,
+          signedOut,
+          { ...notes, server: "disabled" },
+          { ...notes, server: "removed" },
+          { ...notes, server: "ready", tools: [] },
+        ],
+        [
+          on,
+          { ...on, name: "mail" },
+          { ...on, name: "disabled", enabled: false },
+          { ...on, name: "ready" },
+        ],
+      ),
+    ).toEqual(["notes", "mail"]);
+  });
+
+  it("keeps Gmail sources distinct, hides other sessions and never replaces a host binding", () => {
+    const host = {
+      email: "work@example.com",
+      source: "host",
+      connector: "Claude Code",
+      maxMode: "read",
+    } as const;
+    const session = { ...host, source: "session", botId: "rex", connector: "Codex · Rex" };
+    const other = { ...session, source: "other", botId: "ivy", email: "private@example.com" };
+    const found = [other, host, session];
+    expect(gmailChoices(found, [], null).choices).toEqual([host]);
+    expect(gmailChoices([...found, { ...host }], [], "rex")).toEqual({
+      choices: [session],
+      alreadyBound: false,
+      ambiguous: true,
+    });
+    expect(gmailChoices(found, [{ email: host.email, grants: [] }], "rex")).toEqual({
+      choices: [host, session],
+      alreadyBound: false,
+      ambiguous: false,
+    });
+    expect(
+      gmailChoices(
+        found,
+        [{ email: "WORK@example.com", connector: "Codex · Ivy", botId: "ivy", grants: [] }],
+        "rex",
+      ),
+    ).toEqual({
+      choices: [],
+      alreadyBound: true,
+      ambiguous: false,
+    });
   });
 });

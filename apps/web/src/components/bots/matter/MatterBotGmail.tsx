@@ -1,20 +1,23 @@
 import {
+  AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   type EnvironmentId,
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
-import { usePrimaryEnvironmentId } from "../../../state/environments";
+import { useEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
 import { useEnvironmentScope } from "../../../state/session";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
+import { HostToolsLink } from "./MatterBotConnectionSetup";
+import { gmailChoices } from "./matterBotConnections.logic";
 import {
   gmailAccess,
   gmailAccessLevels,
@@ -22,6 +25,7 @@ import {
   matterBotGmailApi,
   type MatterBotGmailAccess,
   type MatterBotGmailAccount,
+  type MatterBotGmailDiscovery,
 } from "./matterBotGmailApi";
 import {
   bumpMatterBots,
@@ -60,15 +64,19 @@ export function gmailConnectorText(
   account: Pick<MatterBotGmailAccount, "connector" | "botId" | "maxMode">,
 ) {
   if (!account.connector) return gt`Inactive. Reconnect this account to give bots access.`;
-  const permissions =
+  const limit =
     account.maxMode === "send"
-      ? gt`Read, draft and send`
+      ? gt`Up to Send`
       : account.maxMode === "draft"
-        ? gt`Read and draft`
+        ? gt`Up to Draft`
         : gt`Read only`;
-  return [account.connector, account.botId ? gt`Bot session only` : null, permissions]
-    .filter(Boolean)
-    .join(" · ");
+  const connector = account.connector;
+  const source = account.botId
+    ? gt`${{ connector }} · Requires a running bot session`
+    : connector === "Claude Code"
+      ? gt`Claude Code on host · Supports scheduled checks`
+      : gt`MCP · ${{ connector }} · Supports scheduled checks`;
+  return gt`${{ source }} · ${{ limit }}`;
 }
 
 type GmailAction = "load" | "discover" | "connect" | "disconnect" | "access";
@@ -147,19 +155,55 @@ export function GmailAccessSelect({
   );
 }
 
-/** A bot's Gmail accounts on its Settings tab: what it may do in each, beside its connections. */
-export function MatterBotGmailSection({
-  config,
-  environmentId,
-  bot,
-}: {
+interface GmailProps {
   config: MatterApiConfig;
   environmentId: EnvironmentId;
-  bot: Pick<MatterBotWithActivity, "id" | "name">;
-}) {
+  bot: Pick<MatterBotWithActivity, "id" | "name" | "enabled" | "providerInstanceId">;
+}
+
+export function MatterBotGmailSection(props: GmailProps) {
+  const gt = useGT();
+  const { environmentId, bot, config } = props;
+  const host = useEnvironment(environmentId);
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  if (!host || host.connection.phase !== "connected" || !canRead || !canWrite) {
+    return (
+      <SettingsSection title={gt`Gmail`}>
+        <SettingsRow
+          title={gt`Gmail access unavailable`}
+          description={
+            host?.connection.phase === "connected"
+              ? gt`This device needs permission to change settings on ${{ host: host.label }} to manage Gmail.`
+              : gt`Reconnect to ${{ host: host?.label ?? environmentId }} to manage Gmail.`
+          }
+        />
+      </SettingsSection>
+    );
+  }
+  return (
+    <HostGmail
+      key={JSON.stringify([
+        environmentId,
+        config.baseUrl,
+        bot.id,
+        bot.enabled,
+        bot.providerInstanceId,
+      ])}
+      {...props}
+      host={host.label}
+    />
+  );
+}
+
+type Picker =
+  | { phase: "looking" }
+  | { phase: "ready"; result: MatterBotGmailDiscovery }
+  | { phase: "failed"; error: unknown };
+
+function HostGmail({ config, environmentId, bot, host }: GmailProps & { host: string }) {
   const gt = useGT();
   const copy = useGmailAccessCopy();
-  const canManage = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   const onPrimary = usePrimaryEnvironmentId() === environmentId;
   const revision = useMatterBotsRevision();
   const [reloads, setReloads] = useState(0);
@@ -171,7 +215,43 @@ export function MatterBotGmailSection({
     null,
   );
 
+  const [picker, setPicker] = useState<Picker | null>(null);
+  const [connecting, setConnecting] = useState<MatterBotGmailDiscovery["accounts"][number] | null>(
+    null,
+  );
+  const attempts = useRef(0);
+  const busy = saving !== null || connecting !== null || state.loading || !!state.error;
+  const discover = async () => {
+    if (busy || state.data?.mcp !== true) return;
+    const attempt = ++attempts.current;
+    setPicker({ phase: "looking" });
+    const next: Picker = await matterBotGmailApi.discover(config).then(
+      (result) => ({ phase: "ready", result }),
+      (error: unknown) => ({ phase: "failed", error }),
+    );
+    if (attempt === attempts.current) setPicker(next);
+  };
+  const connect = async (choice: MatterBotGmailDiscovery["accounts"][number]) => {
+    if (busy || state.data?.mcp !== true) return;
+    const { email, source } = choice;
+    setConnecting(choice);
+    try {
+      state.setData(await matterBotGmailApi.connect(config, email, source));
+      setPicker(null);
+      bumpMatterBots();
+    } catch (error) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not connect ${{ email }}`,
+        description: gmailErrorText(gt, error, "connect"),
+      });
+      setReloads((count) => count + 1);
+    }
+    setConnecting(null);
+  };
+
   const setAccess = async (email: string, access: MatterBotGmailAccess) => {
+    if (busy || state.data?.mcp !== true) return;
     setSaving({ email, access });
     try {
       state.setData(await matterBotGmailApi.setAccess(config, email, bot.id, access));
@@ -187,38 +267,43 @@ export function MatterBotGmailSection({
     setSaving(null);
   };
 
-  if (state.data ? state.data.mcp !== true : gmailErrorCode(state.error) === "missing_route")
-    return null;
-
-  const setupLink = onPrimary ? (
+  const legacy =
+    (state.data !== null && state.data.mcp !== true) ||
+    gmailErrorCode(state.error) === "missing_route";
+  const hostAccounts = legacy ? [] : (state.data?.accounts ?? []);
+  const accounts = hostAccounts.filter(
+    (account) => account.botId === undefined || account.botId === bot.id,
+  );
+  const { choices, alreadyBound, ambiguous } = gmailChoices(
+    picker?.phase === "ready" ? picker.result.accounts : [],
+    hostAccounts,
+    bot.enabled ? bot.id : null,
+  );
+  const find = (
     <Button
       size="xs"
       variant="outline"
-      render={<Link to="/settings/addons" hash={GMAIL_SETUP_HASH} />}
+      disabled={busy || picker !== null}
+      onClick={() => void discover()}
     >
-      <T>Manage accounts</T>
+      <T>Find accounts</T>
     </Button>
-  ) : null;
-  const accounts =
-    state.data?.accounts.filter(
-      (account) => account.botId === undefined || account.botId === bot.id,
-    ) ?? [];
-
+  );
   return (
     <SettingsSection
       title={gt`Gmail`}
-      headerAction={accounts.length > 0 ? setupLink : null}
-      description={
-        canManage
-          ? gt`Choose what ${{ name: bot.name }} can do in each Gmail account.`
-          : gt`You can see ${{ name: bot.name }}'s Gmail access, but this device isn't allowed to change it.`
-      }
+      headerAction={accounts.length > 0 && !legacy ? find : null}
+      description={gt`Choose ${{ name: bot.name }}'s Gmail access on ${{ host }}. Every send through these tools needs approval. Executor apps have separate access.`}
     >
-      {!state.data ? (
-        state.error ? (
+      {legacy || !state.data ? (
+        legacy || state.error ? (
           <SettingsRow
             title={gt`Gmail access unavailable`}
-            description={gmailErrorText(gt, state.error, "load")}
+            description={
+              legacy
+                ? gt`Update Matter on ${{ host }} to use Gmail connectors.`
+                : gmailErrorText(gt, state.error, "load")
+            }
             control={
               <Button
                 size="xs"
@@ -241,21 +326,11 @@ export function MatterBotGmailSection({
         <SettingsRow
           title={gt`No Gmail accounts for this bot`}
           description={
-            onPrimary
-              ? gt`Choose a Gmail connector from this bot's session or a Gmail MCP server.`
-              : gt`Connect one in Settings → Add-ons → Matter Bots on the computer this bot runs on.`
+            bot.enabled
+              ? gt`Use Claude Code or a Gmail MCP server on ${{ host }}, or this bot's running Codex or Claude Code session.`
+              : gt`While paused, ${{ name: bot.name }} has no live session. You can set up Claude Code or a Gmail MCP server on ${{ host }} without resuming it.`
           }
-          control={
-            onPrimary ? (
-              <Button
-                size="xs"
-                variant="outline"
-                render={<Link to="/settings/addons" hash={GMAIL_SETUP_HASH} />}
-              >
-                <T>Set up Gmail</T>
-              </Button>
-            ) : null
-          }
+          control={find}
         />
       ) : (
         accounts.map((account) => {
@@ -270,7 +345,11 @@ export function MatterBotGmailSection({
                 <>
                   <span className="wrap-anywhere">{gmailConnectorText(gt, account)}</span>
                   {account.connector ? (
-                    <span className="block">{copy[access].description}</span>
+                    <span className="block">
+                      {!bot.enabled && account.botId
+                        ? gt`This session is unavailable while ${{ name: bot.name }} is paused.`
+                        : copy[access].description}
+                    </span>
                   ) : null}
                 </>
               }
@@ -281,7 +360,7 @@ export function MatterBotGmailSection({
                     <GmailAccessSelect
                       value={access}
                       maxMode={account.maxMode}
-                      disabled={!canManage || saving !== null}
+                      disabled={busy || picker !== null}
                       label={gt`${{ name: bot.name }}'s access to ${{ email: account.email }}`}
                       onChange={(next) => void setAccess(account.email, next)}
                     />
@@ -292,10 +371,118 @@ export function MatterBotGmailSection({
           );
         })
       )}
-      {state.data && state.error ? (
-        <p role="status" className="px-3 py-2 text-xs text-muted-foreground sm:px-4">
+      {state.data && !legacy && picker ? (
+        <div
+          className="space-y-2 px-3 py-3 text-xs text-muted-foreground sm:px-4"
+          role="group"
+          aria-label={gt`Gmail connectors on ${{ host }}`}
+        >
+          {picker.phase === "looking" ? (
+            <p role="status" className="flex items-center gap-2">
+              <Spinner size="xs" />
+              <T>Looking for Gmail connectors…</T>
+            </p>
+          ) : picker.phase === "failed" ? (
+            <p role="alert">{gmailErrorText(gt, picker.error, "discover")}</p>
+          ) : (
+            <>
+              {choices.length > 0 ? (
+                <>
+                  <p>{gt`Connect an inbox on ${{ host }}, then choose ${{ name: bot.name }}'s access. New accounts start Off.`}</p>
+                  <ul className="divide-y">
+                    {choices.map((choice) => (
+                      <li
+                        key={JSON.stringify([choice.email, choice.source])}
+                        className="flex items-center justify-between gap-3 py-2"
+                      >
+                        <span className="min-w-0 wrap-anywhere">
+                          <span className="block text-sm font-medium text-foreground">
+                            {choice.email}
+                          </span>
+                          {gmailConnectorText(gt, choice)}
+                        </span>
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          disabled={busy}
+                          aria-label={gt`Connect ${{ email: choice.email }} via ${{ connector: choice.connector }}`}
+                          onClick={() => void connect(choice)}
+                        >
+                          {connecting === choice ? <Spinner size="xs" aria-hidden /> : null}
+                          <T>Connect</T>
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p role="status">{gt`No new Gmail accounts found for ${{ name: bot.name }}.`}</p>
+              )}
+              {picker.result.incomplete ? (
+                <p role="status">
+                  <T>Some Gmail connectors couldn't be checked.</T>
+                </p>
+              ) : null}
+              {ambiguous ? (
+                <p role="status">{gt`A connector returned the same address twice. Check the accounts on ${{ host }} and try again.`}</p>
+              ) : null}
+              {alreadyBound ? (
+                <p>{gt`To switch sources, disconnect the account in Settings → Add-ons → Matter Bots on ${{ host }} first. This removes access for all bots.`}</p>
+              ) : null}
+            </>
+          )}
+          {picker.phase !== "looking" ? (
+            <p>{gt`For scheduled checks, connect Gmail in Claude Code on ${{ host }} or enable a signed-in MCP server for all projects. Use a name like gmail or google-workspace and check that it offers a profile, message search and thread reading.`}</p>
+          ) : null}
+          <div className="flex flex-wrap justify-end gap-2">
+            {picker.phase !== "looking" ? (
+              <>
+                <HostToolsLink environmentId={environmentId} />
+                <Button size="xs" variant="outline" disabled={busy} onClick={() => void discover()}>
+                  <T>Look again</T>
+                </Button>
+              </>
+            ) : null}
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={connecting !== null}
+              onClick={() => {
+                attempts.current += 1;
+                setPicker(null);
+              }}
+            >
+              {picker.phase === "looking" ? gt`Cancel` : gt`Done`}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {state.data && !legacy && (accounts.length > 0 || alreadyBound) && onPrimary ? (
+        <div className="flex justify-end px-3 py-2 sm:px-4">
+          <Button
+            size="xs"
+            variant="outline"
+            render={<Link to="/settings/addons" hash={GMAIL_SETUP_HASH} />}
+          >
+            <T>Manage accounts</T>
+          </Button>
+        </div>
+      ) : null}
+      {state.data && !legacy && state.error ? (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-muted-foreground sm:px-4"
+        >
           {gt`Couldn't refresh: ${{ error: gmailErrorText(gt, state.error, "load") }}`}
-        </p>
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={state.loading}
+            onClick={() => setReloads((count) => count + 1)}
+          >
+            <T>Retry</T>
+          </Button>
+        </div>
       ) : null}
     </SettingsSection>
   );

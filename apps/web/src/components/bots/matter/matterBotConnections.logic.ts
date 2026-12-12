@@ -2,6 +2,8 @@ import type {
   MatterBotConnection,
   MatterBotConnectionServer,
   MatterBotConnectionTool,
+  MatterBotGmailDiscovery,
+  MatterBotGmailState,
   MatterBotToolMode,
 } from "@t3tools/contracts";
 
@@ -212,5 +214,75 @@ export function mergeToolRule(
     tools: current.tools.map((entry) =>
       entry.name === tool ? { ...entry, mode: confirmed } : entry,
     ),
+  };
+}
+
+/** A model switch only changes access to servers the project can already reach. */
+export function excludedOnWholeServer(
+  connections: readonly MatterBotConnection[],
+  servers: readonly MatterBotConnectionServer[],
+) {
+  return connections.flatMap((connection) => {
+    const server = servers.find((entry) => entry.name === connection.server);
+    const { kind } = connectionAccess(connection, server, false);
+    return kind === "blocked" || kind === "signIn" ? [connection.server] : [];
+  });
+}
+
+export function connectionChoices(
+  servers: readonly MatterBotConnectionServer[],
+  connections: readonly MatterBotConnection[],
+  query: string,
+) {
+  const grants = new Map(connections.map((entry) => [entry.server, entry]));
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return servers
+    .flatMap((server) => {
+      const grant = grants.get(server.name);
+      const choice = { server, granted: grant !== undefined };
+      if (words.length === 0) return [choice];
+      const text = [
+        server.name,
+        server.summary,
+        ...(grant?.tools.map((tool) => `${tool.name} ${tool.title ?? ""}`) ?? []),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return words.every((word) => text.includes(word)) ? [choice] : [];
+    })
+    .toSorted(
+      (a, b) =>
+        Number(b.granted) - Number(a.granted) ||
+        Number(b.server.enabled) - Number(a.server.enabled),
+    );
+}
+
+/** A mailbox can have several candidate sources, but only one binding across the host. */
+export function gmailChoices(
+  discovered: MatterBotGmailDiscovery["accounts"],
+  accounts: MatterBotGmailState["accounts"],
+  botId: string | null,
+) {
+  const bound = new Set(
+    accounts.filter((account) => account.connector).map((account) => account.email.toLowerCase()),
+  );
+  const candidates = discovered.filter(
+    (account) => account.botId === undefined || account.botId === botId,
+  );
+  const unbound = candidates.filter((account) => !bound.has(account.email.toLowerCase()));
+  // The host refuses a source that cannot identify one unique profile for this email.
+  const choices = unbound.filter(
+    (account, index) =>
+      !unbound.some(
+        (other, otherIndex) =>
+          otherIndex !== index &&
+          other.source === account.source &&
+          other.email.toLowerCase() === account.email.toLowerCase(),
+      ),
+  );
+  return {
+    choices,
+    alreadyBound: unbound.length < candidates.length,
+    ambiguous: choices.length < unbound.length,
   };
 }
