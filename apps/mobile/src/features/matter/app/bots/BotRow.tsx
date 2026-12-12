@@ -1,3 +1,4 @@
+import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
 import type { MatterBotActivity } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import {
@@ -76,6 +77,8 @@ export function useBotStateWords(
 export function BotRow(props: {
   readonly entry: MachineBot;
   readonly pinned: boolean;
+  readonly namesake: boolean;
+  readonly compactMachine: boolean;
   readonly disconnected: boolean;
   readonly canEdit: boolean;
   readonly activity: MatterBotActivity;
@@ -97,8 +100,9 @@ export function BotRow(props: {
       ? gt`Sign in needed on ${{ site: bot.signInSite }}`
       : words;
   const role = roleLine(bot.rolePrompt);
-  const lineTwo = state ?? role;
-  const label = [bot.name, state, props.machine, props.pinned ? gt`Pinned` : null]
+  const handle = props.namesake ? `@${bot.handle}` : null;
+  const lineTwo = [handle, state ?? role].filter(Boolean).join(" · ");
+  const label = [bot.name, handle, state, props.machine, props.pinned ? gt`Pinned` : null]
     .filter(Boolean)
     .join(", ");
   // UIKit draws these symbols only when tinted, and only with a plain colour.
@@ -146,7 +150,7 @@ export function BotRow(props: {
       accessibilityActions={menu.map((item) => ({ name: item.id, label: item.title }))}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
       actions={menu.map((item) => ({ ...item, imageColor }))}
-      title={bot.name}
+      title={handle ? `${bot.name} ${handle}` : bot.name}
       themeVariant={dark ? "dark" : "light"}
       shouldOpenOnLongPress
       onPressAction={({ nativeEvent }) => act(nativeEvent.event)}
@@ -177,7 +181,7 @@ export function BotRow(props: {
                 numberOfLines={1}
                 style={styles.machine}
               >
-                {props.machine}
+                {props.compactMachine ? shortHostLabel(props.machine) : props.machine}
               </MText>
             ) : null}
           </View>
@@ -268,6 +272,6 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: 1 },
   titleLine: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   title: { flex: 1, minWidth: 0 },
-  machine: { maxWidth: "45%" },
+  machine: { maxWidth: "68%", flexShrink: 1 },
   spinner: { alignItems: "center", justifyContent: "center" },
 });

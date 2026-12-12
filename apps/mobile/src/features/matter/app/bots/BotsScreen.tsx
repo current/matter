@@ -1,5 +1,6 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import { botPinKey, pinnedBotsFirst } from "@t3tools/client-runtime/matter/bot-pins";
+import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
+import { botNamesakes, botPinKey, pinnedBotsFirst } from "@t3tools/client-runtime/matter/bot-pins";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -237,6 +238,10 @@ export function BotsScreen() {
   };
 
   const several = machines.length > 1;
+  const duplicates = botNamesakes(
+    bots.map(({ environmentId, bot }) => ({ environmentId, botId: bot.id, name: bot.name })),
+  );
+  const shortLabels = new Set([...labels.values()].map(shortHostLabel));
   const term = query.trim().toLocaleLowerCase();
   const ranked = bots
     .filter(
@@ -328,6 +333,8 @@ export function BotsScreen() {
               disconnected={!online.has(entry.environmentId)}
               canEdit={online.has(entry.environmentId) && writable.has(entry.environmentId)}
               entry={entry}
+              namesake={duplicates.has(key)}
+              compactMachine={shortLabels.size === labels.size}
               activity={activity}
               reason={reason}
               machine={several ? (labels.get(entry.environmentId) ?? entry.machineLabel) : null}

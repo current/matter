@@ -1,4 +1,4 @@
-import { botPinKey, pinnedBotsFirst } from "@t3tools/client-runtime/matter/bot-pins";
+import { botNamesakes, botPinKey, pinnedBotsFirst } from "@t3tools/client-runtime/matter/bot-pins";
 import type { BotIdentity, BotPendingRequest } from "@t3tools/contracts";
 
 export function botKey(
@@ -46,11 +46,30 @@ export function crewRows<T extends BotIdentity & { readonly disconnected?: boole
   primaryId: string | null,
   pins: readonly string[],
 ) {
-  const ranked = bots.map((bot) => ({
-    bot,
-    key: botKey(bot, primaryId),
-    needsYou: !bot.disconnected && botNeedsAttention(bot, pending),
-  }));
+  const namesakes = botNamesakes(
+    bots
+      .filter((bot) => bot.providerId === "matter")
+      .map((bot) => ({
+        environmentId: bot.accountScopeId,
+        botId: bot.remoteBotId,
+        name: bot.name,
+      })),
+  );
+  const ranked = bots.map((bot) => {
+    const key = botKey(bot, primaryId);
+    const handle = bot.metadata["handle"];
+    return {
+      bot,
+      key,
+      displayName:
+        namesakes.has(key) && typeof handle === "string" && handle
+          ? `${bot.name} @${handle}`
+          : bot.name,
+      paused:
+        bot.providerId === "matter" && !bot.disconnected && bot.metadata["activity"] === "offline",
+      needsYou: !bot.disconnected && botNeedsAttention(bot, pending),
+    };
+  });
   const rank = (row: (typeof ranked)[number]) => (row.needsYou ? -1 : crewRank(row.bot));
   ranked.sort((a, b) => rank(a) - rank(b));
   const rows = pinnedBotsFirst(ranked, pins);

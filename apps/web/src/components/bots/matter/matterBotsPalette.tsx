@@ -41,8 +41,14 @@ export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
     });
   }
   const { rows } = crewRows(bots, state.pending, null, pins);
-  for (const { bot, key, pinned, needsYou } of rows) {
-    const status = bot.disconnected ? gt`Disconnected` : needsYou ? gt`Needs you` : null;
+  for (const { bot, displayName, key, pinned, needsYou, paused } of rows) {
+    const status = bot.disconnected
+      ? gt`Disconnected`
+      : needsYou
+        ? gt`Needs you`
+        : paused
+          ? gt({ context: "bot state" })`Paused`
+          : null;
     items.push({
       kind: "action",
       value: `action:matter-bot-message:${key}`,
@@ -57,9 +63,9 @@ export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
         bot.hostLabel ?? "",
         bot.environmentId,
       ],
-      title: gt`Message ${{ name: bot.name }}`,
+      title: gt`Message ${{ name: displayName }}`,
       pin: {
-        name: [bot.name, bot.hostLabel].filter(Boolean).join(", "),
+        name: [displayName, bot.hostLabel].filter(Boolean).join(", "),
         pinned,
         toggle: () => setPinned(key, !pinned),
       },

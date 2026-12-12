@@ -153,6 +153,32 @@ it("keeps the latest remote roster through a late reload and disconnect, clearin
 });
 
 describe("crewRows", () => {
+  it("labels matching names by local handle and separates paused from disconnected", () => {
+    const river = bot({
+      providerId: "matter",
+      accountScopeId: "linux",
+      name: "River",
+      remoteBotId: "one",
+      status: "offline",
+      metadata: { handle: "river", activity: "offline" },
+    });
+    const copy = {
+      ...river,
+      remoteBotId: "two",
+      metadata: { ...river.metadata, handle: "fieldwork" },
+    };
+    const other = { ...river, accountScopeId: "mac", disconnected: true };
+    expect(
+      crewRows([river, copy, other, other], [], "mac", []).rows.map(({ displayName, paused }) => [
+        displayName,
+        paused,
+      ]),
+    ).toEqual([
+      ["River @river", true],
+      ["River @fieldwork", true],
+      ["River", false],
+    ]);
+  });
   it("lifts working and unread Bots and keeps the rest in order", () => {
     const ranked = crewRows(
       [

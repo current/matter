@@ -271,7 +271,7 @@ function CrewBotRow({
   setPinned: (key: string, pinned: boolean) => void;
   nowMs: number;
 }) {
-  const { bot, needsYou, pinned, key } = row;
+  const { bot, displayName, paused, needsYou, pinned, key } = row;
   const navigate = useNavigate();
   const gt = useGT();
   const m = useMessages();
@@ -336,7 +336,9 @@ function CrewBotRow({
     ? gt`Disconnected`
     : needsYou
       ? need
-      : m(BOT_ACTIVITY_LABELS[bot.status]);
+      : paused
+        ? gt({ context: "bot state" })`Paused`
+        : m(BOT_ACTIVITY_LABELS[bot.status]);
   const status = native?.disconnected ? (
     <span className="mfs-a mfs-st">
       <UnplugIcon aria-hidden size={13} absoluteStrokeWidth strokeWidth={1.5} />
@@ -344,6 +346,8 @@ function CrewBotRow({
     </span>
   ) : needsYou ? (
     <span className="mfs-need">{need}</span>
+  ) : paused ? (
+    <span className="mfs-a">{activity}</span>
   ) : bot.status === "working" ? (
     <span className="mfs-st" data-tone="running" data-bot-working="">
       <span aria-hidden className="mfs-dot bg-success" />
@@ -366,7 +370,7 @@ function CrewBotRow({
               params: { providerId: bot.providerId, botId: bot.remoteBotId },
             }))}
         aria-current={active ? "page" : undefined}
-        aria-label={[bot.name, hostLabel, activity, pinned ? gt`Pinned` : null]
+        aria-label={[displayName, hostLabel, activity, pinned ? gt`Pinned` : null]
           .filter(Boolean)
           .join(", ")}
         onContextMenu={(event) => void showMenu(event)}
@@ -380,12 +384,12 @@ function CrewBotRow({
         </span>
         {site || hostLabel ? (
           <span className="min-w-0 flex-1 py-1 leading-tight">
-            <span className="block truncate">{bot.name}</span>
+            <span className="block truncate">{displayName}</span>
             {hostLabel ? <span className="mfs-a block truncate">{hostLabel}</span> : null}
             {site ? <span className="mfs-need block truncate">{need}</span> : null}
           </span>
         ) : (
-          <span className="mfs-t">{bot.name}</span>
+          <span className="mfs-t">{displayName}</span>
         )}
         {pinned ? <PinGlyph className="mts-pin" /> : null}
         {site ? null : status}

@@ -193,12 +193,12 @@ export function MatterBotPage({
       {bot ? (
         <MatterBotAvatar avatar={bot.avatar} identity={bot.id} activity={activity} size={22} />
       ) : null}
-      <WorkspaceBreadcrumbText className="max-w-44 font-medium" title={name}>
+      <WorkspaceBreadcrumbText className="max-w-[min(11rem,55%)] shrink-0 font-medium" title={name}>
         {name}
       </WorkspaceBreadcrumbText>
       {bot ? (
         <>
-          <span className="truncate text-muted-foreground text-xs" data-matter-bot-meta="">
+          <span className="min-w-0 truncate text-muted-foreground text-xs" data-matter-bot-meta="">
             {[`@${bot.handle}`, host?.label, modelLabel].filter(Boolean).join(" · ")}
           </span>
           <span

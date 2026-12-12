@@ -4,6 +4,25 @@ export function botPinKey(environmentId: string, botId: string) {
   return JSON.stringify([environmentId, botId]);
 }
 
+/** Only bots that would otherwise have the same name on the same host need a handle. */
+export function botNamesakes(
+  roster: readonly { environmentId: string; botId: string; name: string }[],
+) {
+  const first = new Map<string, string>();
+  const duplicates = new Set<string>();
+  for (const { environmentId, name, botId } of roster) {
+    const nameKey = JSON.stringify([environmentId, name.trim().normalize().toLowerCase()]);
+    const key = botPinKey(environmentId, botId);
+    const previous = first.get(nameKey);
+    if (previous === undefined) first.set(nameKey, key);
+    else if (previous !== key) {
+      duplicates.add(previous);
+      duplicates.add(key);
+    }
+  }
+  return duplicates;
+}
+
 export function withBotPin(pins: readonly string[], key: string, pinned: boolean) {
   const next = new Set(pins);
   if (pinned) next.add(key);
