@@ -47,6 +47,7 @@ import { DocumentMoveError } from "./matterBotTransferDocuments.logic";
 import { bumpMatterBots, isMatterBotConflict, useMatterBotsQuery } from "./matterBotsApi";
 import {
   canMoveBot,
+  ComputerMoveError,
   moveMatterBot,
   routineOmission,
   transferInventory,
@@ -54,6 +55,7 @@ import {
   type TransferStep,
 } from "./matterBotTransfer.logic";
 
+const isComputerMoveError = Schema.is(ComputerMoveError);
 const isDocumentMoveError = Schema.is(DocumentMoveError);
 
 interface Source {
@@ -372,7 +374,14 @@ function MoveForm({
         documents: documents.files.length,
       });
     } catch (error) {
-      if (isDocumentMoveError(error)) {
+      if (isComputerMoveError(error)) {
+        const failures = {
+          apps: gt`Moving would close open apps. In the original bot’s Computer, save your work in Documents. Choose Give back if you’re in control, then Sleep computer before retrying.`,
+          control: gt`The original bot’s Computer is in use. On the device in control, finish any sign-in and save your work. Choose Give back, then Sleep computer before retrying.`,
+          unavailable: gt`Couldn’t check the original bot’s Computer. Reconnect or update Matter on the original host and try again.`,
+        };
+        setFailure(failures[error.reason]);
+      } else if (isDocumentMoveError(error)) {
         setFailure(documentMoveFailure(gt, error, step));
       } else if (staged) {
         const failures: Record<TransferStep, string> = {

@@ -4,6 +4,7 @@ import {
   MATTER_BOT_MAX_ARTIFACT_VERSIONS,
   type MatterBot,
   type MatterBotArtifact,
+  MatterBotComputerState,
   type MatterBotMemoryFile,
   type MatterBotWithActivity,
   ModelSelection,
@@ -16,7 +17,7 @@ import {
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 
-import type { MatterApiConfig } from "../../../addons/matterApi";
+import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 import { matterBotArtifactsApi } from "./matterBotArtifactsApi";
 import { matterBotsApi } from "./matterBotsApi";
 import {
@@ -59,6 +60,32 @@ export function canMoveBot(bot: MatterBotWithActivity) {
     !bot.signInSite &&
     (bot.enabled ? bot.activity === "idle" : bot.activity === "offline")
   );
+}
+
+export class ComputerMoveError extends Schema.TaggedError<ComputerMoveError>()(
+  "ComputerMoveError",
+  {
+    reason: Schema.Literals(["apps", "control", "unavailable"]),
+  },
+) {}
+
+const isComputerState = Schema.is(MatterBotComputerState);
+
+async function checkSourceComputer(config: MatterApiConfig, bot: MatterBot) {
+  // Paused bots cannot open Computer or read its status, including after a lost pause reply.
+  if (!bot.enabled || !bot.grants.browser) return;
+  const state = await matterApiRequest(
+    config,
+    `/api/mattr/native-bots/${encodeURIComponent(bot.id)}/computer`,
+    { signal: AbortSignal.timeout(15_000) },
+  ).catch(() => null);
+  if (!isComputerState(state)) throw new ComputerMoveError({ reason: "unavailable" });
+  // Browser connectivity (awake) is independent of the Linux apps display.
+  if (state.appsOpen) throw new ComputerMoveError({ reason: "apps" });
+  if (state.controller !== "bot" || state.site !== null)
+    throw new ComputerMoveError({ reason: "control" });
+  if (bot.grants.desktopApps && state.mode !== "browser" && state.appsOpen === undefined)
+    throw new ComputerMoveError({ reason: "unavailable" });
 }
 
 type Computer = { id: EnvironmentId; config: MatterApiConfig };
@@ -308,6 +335,7 @@ export async function moveMatterBot({
   const verifySource = async (expected = bot) => {
     const current = await matterBotsApi.get(from, bot.id);
     check(canMoveBot(current) && Equal.equals(current, expected));
+    await checkSourceComputer(from, current);
     check(
       !routines.some((task) => task.lastRunStatus === "running") &&
         (!readRoutines || Equal.equals(readRoutines(), routines)),

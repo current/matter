@@ -90,6 +90,8 @@ function hosts(
     | "document-late-edit"
     | "document-unavailable"
     | "different-version"
+    | "late-apps"
+    | "unknown-apps"
     | "lost-routine"
     | "lost-pause"
     | "late-journal"
@@ -97,6 +99,7 @@ function hosts(
     | "resumed"
     | "active-routine",
   includeHistory = false,
+  original = bot,
 ) {
   let enabled = true;
   let created: MatterBotWithActivity | undefined;
@@ -141,7 +144,7 @@ function hosts(
     moveMatterBot({
       source,
       destination,
-      bot: enabled ? bot : { ...bot, enabled, activity: "offline" },
+      bot: enabled ? original : { ...original, enabled, activity: "offline" },
       ...(checkpoint ? { resume: checkpoint } : {}),
       ...(selected ? { documents: selected } : {}),
       handle: bot.handle,
@@ -168,10 +171,28 @@ function hosts(
         ),
       saveRoutine,
     });
+  const computer = {
+    controller: "bot",
+    site: null,
+    peers: [],
+    egress: null,
+    mode: "desktop",
+    awake: false,
+    appsOpen: false,
+  };
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
     const { origin, pathname, search, searchParams } = new URL(String(url));
     const remote = origin === destination.config.baseUrl;
     const body = init?.body ? JSON.parse(String(init.body)) : null;
+    if (pathname.endsWith("/computer")) {
+      if (!enabled || !original.grants.browser) return new Response(null, { status: 403 });
+      expect(remote).toBe(false);
+      expect(init?.method).toBe("GET");
+      if (fault === "late-apps" && saved.size) computer.appsOpen = true;
+      return Response.json(
+        fault === "unknown-apps" ? { ...computer, appsOpen: undefined } : computer,
+      );
+    }
     if (pathname.endsWith("/computer/document-transfer")) {
       expect(remote).toBe(true);
       return Response.json({ available: fault !== "document-unavailable" });
@@ -311,7 +332,7 @@ function hosts(
     }
     return Response.json({
       bot: {
-        ...bot,
+        ...original,
         enabled,
         activity: !enabled ? "offline" : fault === "busy" && written ? "working" : "idle",
       },
@@ -319,6 +340,7 @@ function hosts(
   });
   return {
     fetch,
+    computer,
     move,
     documents,
     originalsOnDisk,
@@ -373,6 +395,47 @@ it.each([
   await expect(h.move()).rejects.toThrow();
   expect(h.state().enabled).toBe(true);
   expect(h.state().created?.enabled).not.toBe(true);
+});
+
+it("protects open apps even when the browser disconnected, then reuses the paused copy after sleep", async () => {
+  const h = hosts("late-apps");
+  using _fetch = h.fetch;
+  h.computer.appsOpen = true;
+  await expect(h.move()).rejects.toMatchObject({ reason: "apps" });
+  expect(h.state()).toMatchObject({ enabled: true, posts: 0 });
+  h.computer.appsOpen = false;
+  await expect(h.move()).rejects.toMatchObject({ reason: "apps" });
+  const checkpoint = h.state().checkpoint;
+  expect(checkpoint?.targetId).toBe("target");
+  expect(h.state().enabled).toBe(true);
+  await expect(h.retry()).rejects.toMatchObject({ reason: "apps" });
+  expect(h.state().checkpoint).toBe(checkpoint);
+  h.computer.appsOpen = false;
+  await expect(h.retry()).resolves.toBe("target");
+  expect(h.state()).toMatchObject({ posts: 1, artifactPosts: 1, enabled: false });
+});
+
+it("requires verified app status and released control before staging a move", async () => {
+  const h = hosts("unknown-apps");
+  using _fetch = h.fetch;
+  h.computer.awake = true;
+  await expect(h.move()).rejects.toMatchObject({ reason: "unavailable" });
+  h.computer.controller = "another-device";
+  await expect(h.retry()).rejects.toMatchObject({ reason: "control" });
+  expect(h.state()).toMatchObject({ enabled: true, posts: 0 });
+  h.computer.controller = "bot";
+  h.computer.mode = "browser";
+  await expect(h.retry("unknown-apps")).resolves.toBe("target");
+});
+
+it("moves a bot without Computer access without asking for a desktop", async () => {
+  const h = hosts(undefined, false, {
+    ...bot,
+    grants: { ...bot.grants, browser: false, desktopApps: false },
+  });
+  using _fetch = h.fetch;
+  await expect(h.move()).resolves.toBe("target");
+  expect(h.fetch.mock.calls.some(([url]) => String(url).endsWith("/computer"))).toBe(false);
 });
 
 it("resumes opted-in history after a lost revision response without repeating a write", async () => {
