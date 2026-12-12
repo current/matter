@@ -82,11 +82,16 @@ export function MatterWorkingTimelineRow({
   row: Extract<TimelineRow, { kind: "working" }>;
 }) {
   const [style] = useMatterAiStatusStyle();
-  const { backgroundWorktreeSetup } = use(TimelineRowActivityCtx);
+  const { backgroundWorktreeSetup, waitingForAccount } = use(TimelineRowActivityCtx);
   const { thinkingRowOwnsStatus } = use(MatterThinkingCoordinationCtx);
   // Upstream's row keeps the background setup chip, and stays a calm elapsed timer when a lower
   // thinking row (e.g. below a reply or steer) already owns the live RareUI status.
-  if (style === "default" || backgroundWorktreeSetup !== null || thinkingRowOwnsStatus) {
+  if (
+    style === "default" ||
+    waitingForAccount ||
+    backgroundWorktreeSetup !== null ||
+    thinkingRowOwnsStatus
+  ) {
     return <WorkingTimelineRow row={row} />;
   }
   return <RareUiWorkingRow row={row} />;

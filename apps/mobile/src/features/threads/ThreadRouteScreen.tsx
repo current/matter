@@ -1384,7 +1384,15 @@ function ThreadRouteContent(
   const creationState = ((): ThreadDetailScreenProps["creationState"] => {
     if (selectedThreadCreation === null) {
       return awaitingBootstrapTurn
-        ? { kind: "preparing", preparingWorktree: true, serverOwned: true }
+        ? {
+            kind: "preparing",
+            preparingWorktree: true,
+            serverOwned: true,
+            waitingForAccount:
+              selectedThreadDetail?.runs.some(
+                (run) => run.status === "preparing" && run.waitingForAccount,
+              ) === true,
+          }
         : null;
     }
     if (selectedThreadCreation.outcome?.kind === "failed") {

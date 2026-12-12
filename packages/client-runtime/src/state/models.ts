@@ -86,6 +86,7 @@ export interface EnvironmentThreadStructure {
 
 export interface ThreadRunSummary {
   readonly runId: RunId;
+  readonly waitingForAccount?: boolean;
   readonly status: OrchestrationV2RunStatus;
   readonly requestedAt: string | null;
   readonly startedAt: string | null;
@@ -342,6 +343,9 @@ export function presentThreadShell(
       ? null
       : ({
           runId: thread.latestRunId,
+          ...(thread.activityRunWaitingForAccount && thread.latestRunId === thread.activeRunId
+            ? { waitingForAccount: true }
+            : {}),
           status: thread.status === "idle" ? "completed" : thread.status,
           requestedAt: nullableIso(thread.latestRunRequestedAt ?? null),
           startedAt: nullableIso(thread.latestRunStartedAt ?? null),

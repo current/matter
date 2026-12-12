@@ -175,6 +175,18 @@ describe("MatterWhisperPill", () => {
     expect(getComputedStyle(composer).backgroundColor).toBe("rgb(243, 243, 245)");
   });
 
+  it("separates queued agents from running ones in the composer until admission", async () => {
+    using _styles = withStyles();
+    state.subagents = [agent("a", 2), agent("b", 18)];
+    state.shells = [{ id: "child-a", activityRunWaitingForAccount: true, lineage: {} }];
+    await using screen = await render(shelf({ contextRow: true }));
+    await page.getByRole("button", { name: "Lineage: 1 running · 1 queued" }).click();
+    await expect.element(screen.getByText("Queued", { exact: true })).toBeVisible();
+    state.shells = [];
+    await screen.rerender(shelf({ contextRow: true }));
+    await expect.element(page.getByRole("button", { name: "Lineage: 2 running" })).toBeVisible();
+  });
+
   it("opens into one line per run, with Stop, Stop all, and folds back", async () => {
     using _styles = withStyles();
     state.subagents = [agent("a", 2), agent("b", 18)];

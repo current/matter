@@ -1,4 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
+import { useDescendantSubagentShells } from "../../../state/entities";
 import {
   deriveMatterWhisperRows,
   deriveMatterWhisperSegments,
@@ -173,6 +174,10 @@ export function MatterWhisperPill(props: {
     (task) => task.threadId === props.threadId && task.lastRunStatus === "running",
   ).length;
   const rows = deriveMatterWhisperRows({
+    childShells: useDescendantSubagentShells({
+      environmentId: props.environmentId,
+      threadId: props.threadId,
+    }),
     subagents: props.subagents,
     backgroundTasks: props.backgroundTasks,
     fallbackTitle: gt`Subagent`,
@@ -218,19 +223,33 @@ export function MatterWhisperPill(props: {
     const first = index === 0;
     if (kind === "agents") {
       const count = summary.agents.length;
+      const queued = summary.agents.filter((row) => row.waitingForAccount).length;
+      const label = [
+        count > queued ? gt`${{ count: count - queued }} running` : "",
+        queued > 0 ? gt`${{ count: queued }} queued` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
       return (
         <Segment
           key={kind}
           first={first}
-          accessibilityLabel={gt`${plural(
-            { count },
-            { one: part`${{ count }} agent running`, other: part`${{ count }} agents running` },
-          )}`}
+          accessibilityLabel={
+            queued > 0
+              ? label
+              : gt`${plural(
+                  { count },
+                  {
+                    one: part`${{ count }} agent running`,
+                    other: part`${{ count }} agents running`,
+                  },
+                )}`
+          }
           accessibilityHint={gt`Opens this thread's agents`}
           onPress={() => open(kind)}
         >
           <AgentAvatars rows={summary.agents} providers={props.providers} />
-          <SegmentCount>{gt`${{ count }} running`}</SegmentCount>
+          <SegmentCount>{label}</SegmentCount>
           {oldestAgent === null ? null : <OldestTimer startedAtMs={oldestAgent} />}
         </Segment>
       );

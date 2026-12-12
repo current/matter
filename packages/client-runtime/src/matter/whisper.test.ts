@@ -7,6 +7,7 @@ import {
   deriveMatterWhisperRows,
   deriveMatterWhisperSegments,
   matterCommandTitle,
+  oldestMatterWhisperStart,
   type MatterWhisperSubagent,
 } from "./whisper.ts";
 
@@ -38,6 +39,31 @@ function command(taskId: string): OrchestrationV2PendingBackgroundTask {
 }
 
 describe("deriveMatterWhisperSegments", () => {
+  it("distinguishes a child waiting for its account from a running agent and keeps Stop available", () => {
+    const child = subagent("one");
+    const input = {
+      subagents: [child],
+      backgroundTasks: [],
+      fallbackTitle: "Subagent",
+    };
+    const held = deriveMatterWhisperRows({
+      ...input,
+      childShells: [{ id: child.childThreadId!, activityRunWaitingForAccount: true }],
+    });
+    expect(held[0]).toMatchObject({
+      waitingForAccount: true,
+      status: "pending",
+      stopTarget: { subagentId: child.id },
+    });
+    expect(oldestMatterWhisperStart(held)).toBeNull();
+    const active = deriveMatterWhisperRows({
+      ...input,
+      childShells: [{ id: child.childThreadId!, activityRunWaitingForAccount: false }],
+    });
+    expect(active[0]?.status).toBe("running");
+    expect(oldestMatterWhisperStart(active)).not.toBeNull();
+  });
+
   it("is empty, hiding the pill, while nothing runs", () => {
     const rows = deriveMatterWhisperRows({
       subagents: [subagent("done", { status: "completed" })],

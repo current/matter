@@ -220,7 +220,11 @@ function entryCellType(entry: TimelineRow["entry"]): EntryCellType {
 
 type Rows = { [Type in EntryCellType]: TimelineRow } & {
   history: { readonly loading: boolean; readonly error: string | null; readonly hasMore: boolean };
-  worktreeSetup: { readonly setup: WorktreeSetupCardProps | null; readonly chipCarried: boolean };
+  worktreeSetup: {
+    readonly setup: WorktreeSetupCardProps | null;
+    readonly chipCarried: boolean;
+    readonly waitingForAccount: boolean;
+  };
   pendingGuest: { readonly guestName: string; readonly message: ThreadGuestMessage };
 };
 
@@ -255,6 +259,7 @@ const sameWorktreeSetupRow = (
 ) =>
   left.data.setup?.snapshot === right.data.setup?.snapshot &&
   left.data.setup?.turnStarted === right.data.setup?.turnStarted &&
+  left.data.waitingForAccount === right.data.waitingForAccount &&
   left.data.chipCarried === right.data.chipCarried;
 
 const samePendingGuestRow = (
@@ -272,7 +277,7 @@ const renderers = {
   ),
   worktreeSetup: ({ item }: { readonly item: { readonly data: Rows["worktreeSetup"] } }) =>
     item.data.setup === null ? (
-      <WorktreePreparingHeader />
+      <WorktreePreparingHeader waitingForAccount={item.data.waitingForAccount} />
     ) : (
       <WorktreeSetupCard {...item.data.setup} chipCarried={item.data.chipCarried} />
     ),
@@ -1145,6 +1150,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           },
     [worktreeSetupSnapshot, setupTurnStarted, environmentId, threadId],
   );
+  const waitingForAccount =
+    latestRun?.waitingForAccount ?? shell?.source.activityRunWaitingForAccount ?? false;
   const preparingWorktree =
     worktreeSetupProps === null &&
     (latestRun?.status === "preparing" || shell?.runtime?.status === "preparing");
@@ -1233,7 +1240,11 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         listed.push({
           type: "worktreeSetup",
           key: `worktree-setup:${threadId}`,
-          data: { setup: worktreeSetupProps, chipCarried: setupFoldRowId !== undefined },
+          data: {
+            setup: worktreeSetupProps,
+            chipCarried: setupFoldRowId !== undefined,
+            waitingForAccount,
+          },
         });
       }
     }
@@ -1241,7 +1252,11 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       listed.push({
         type: "worktreeSetup",
         key: `worktree-setup:${threadId}`,
-        data: { setup: worktreeSetupProps, chipCarried: setupFoldRowId !== undefined },
+        data: {
+          setup: worktreeSetupProps,
+          chipCarried: setupFoldRowId !== undefined,
+          waitingForAccount,
+        },
       });
     }
     if (hasMoreHistory || historyError !== null) {
@@ -1345,6 +1360,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     m,
     pendingGuestMessages,
     preparingWorktree,
+    waitingForAccount,
     projection,
     rows,
     runlessWorkStartedAt,

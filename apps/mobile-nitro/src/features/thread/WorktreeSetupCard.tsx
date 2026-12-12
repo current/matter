@@ -366,9 +366,22 @@ const PREPARING_STAGES: ReadonlyArray<WorktreeSetupStage> = WORKTREE_SETUP_STAGE
 }));
 
 /** Holds the card's place until the server publishes the first setup snapshot. */
-export function WorktreePreparingHeader() {
+export function WorktreePreparingHeader({
+  waitingForAccount = false,
+}: {
+  waitingForAccount?: boolean;
+}) {
   const theme = useTheme();
   const m = useMessages();
+  if (waitingForAccount) {
+    return (
+      <View layout={{ paddingLeft: 16, paddingRight: 16, minHeight: 44, justifyContent: "center" }}>
+        <Text fontSize={14} color={theme.working} numberOfLines={2} iosRenderer="label">
+          {m(msg("Queued until another agent on this account finishes."))}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View layout={{ paddingLeft: 16, paddingRight: 16, paddingTop: 4, paddingBottom: 4 }}>
       <View

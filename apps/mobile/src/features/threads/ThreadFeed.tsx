@@ -461,6 +461,7 @@ export interface ThreadFeedProps {
   readonly windowsHost?: boolean;
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
   readonly preparingWorktree?: boolean;
+  readonly waitingForAccount?: boolean;
   /** A question or approval waits on the user, so the live status says so. */
   readonly awaitingUser?: boolean;
   readonly queuedMessages: ReadonlyArray<QueuedThreadMessage>;
@@ -5000,7 +5001,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               onOpenDetails={openSetupDetails}
             />
           ) : props.preparingWorktree && info.index === setupAnchorIndex ? (
-            <WorktreePreparingHeader />
+            <WorktreePreparingHeader waitingForAccount={props.waitingForAccount === true} />
           ) : null}
         </ThreadMediaVisibility>
       </MessageImageGalleryScope>
@@ -5147,7 +5148,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                       onOpenDetails={openSetupDetails}
                     />
                   ) : setupAnchorIndex < 0 && props.preparingWorktree ? (
-                    <WorktreePreparingHeader />
+                    <WorktreePreparingHeader waitingForAccount={props.waitingForAccount === true} />
                   ) : null}
                   {props.historyControls ? (
                     <ThreadFeedLoadEarlierControl {...props.historyControls} />

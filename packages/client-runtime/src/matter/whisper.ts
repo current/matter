@@ -21,6 +21,7 @@ export interface MatterWhisperRow {
   /** What it is doing now, as one plain line; null when unknown or it only restates the title. */
   readonly step: string | null;
   readonly status: "pending" | "running" | "waiting";
+  readonly waitingForAccount?: boolean;
   readonly driver: ProviderDriverKind | null;
   readonly providerInstanceId: string | null;
   readonly childThreadId: ThreadId | null;
@@ -68,6 +69,10 @@ export function canStopMatterSubagent(agent: MatterWhisperSubagent): boolean {
  * waits on. Newest first, so the row that just started sits at the top of the list.
  */
 export function deriveMatterWhisperRows(input: {
+  readonly childShells?: ReadonlyArray<{
+    readonly id: ThreadId;
+    readonly activityRunWaitingForAccount?: boolean | undefined;
+  }>;
   readonly subagents: ReadonlyArray<MatterWhisperSubagent>;
   readonly backgroundTasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
   readonly fallbackTitle: string;
@@ -122,7 +127,18 @@ export function deriveMatterWhisperRows(input: {
       remoteChild: null,
     });
   }
-  return [...rows].sort((left, right) => (right.startedAtMs ?? 0) - (left.startedAtMs ?? 0));
+  const ordered = rows.sort((left, right) => (right.startedAtMs ?? 0) - (left.startedAtMs ?? 0));
+  if (!input.childShells?.some((shell) => shell.activityRunWaitingForAccount)) return ordered;
+  const queued = new Set(
+    input.childShells
+      .filter((shell) => shell.activityRunWaitingForAccount)
+      .map((shell) => shell.id),
+  );
+  return ordered.map((row) =>
+    row.remoteChild === null && row.childThreadId !== null && queued.has(row.childThreadId)
+      ? { ...row, status: "pending", waitingForAccount: true, startedAtMs: null, step: null }
+      : row,
+  );
 }
 
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=\S*$/;

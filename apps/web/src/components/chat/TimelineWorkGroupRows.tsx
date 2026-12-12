@@ -356,8 +356,18 @@ function ExpandedWorkGroupEntries({
 const workEntryKey = (entry: TimelineWorkEntry) => entry.id;
 
 export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "working" }> }) {
-  const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup } =
+  const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup, waitingForAccount } =
     use(TimelineRowActivityCtx);
+  if (waitingForAccount) {
+    return (
+      <div
+        role="status"
+        className="border-b border-border/60 px-1 pt-1 pb-2 text-sm leading-6 text-muted-foreground"
+      >
+        <T>Queued until another agent on this account finishes.</T>
+      </div>
+    );
+  }
   const compacting = row.compacting === true || isCompacting;
   const shimmer = isPreparingWorktree || compacting;
   const label = isPreparingWorktree ? (

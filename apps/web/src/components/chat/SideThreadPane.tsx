@@ -253,6 +253,9 @@ export default function SideThreadPane(props: {
     ? undefined
     : selectLatestSubagentsByChildThread(ownerParentProjection?.subagents ?? []).get(threadId);
   const timingSource = shell?.source ?? projectionToTimingSource(projection);
+  const waitingForAccount =
+    shell?.source.activityRunWaitingForAccount ??
+    projection?.runs.some((run) => run.status === "preparing" && run.waitingForAccount);
   const reconciledSubagent =
     matchedSubagent === undefined
       ? null
@@ -405,9 +408,11 @@ export default function SideThreadPane(props: {
                           : undefined
                     }
                   >
-                    {threadRelationshipStatusLabel(subagentStatus, m)}
+                    {waitingForAccount
+                      ? gt`Queued`
+                      : threadRelationshipStatusLabel(subagentStatus, m)}
                   </span>
-                  {showSubagentElapsed && subagentTiming !== null ? (
+                  {!waitingForAccount && showSubagentElapsed && subagentTiming !== null ? (
                     <>
                       <span aria-hidden>·</span>
                       <AgentElapsed agent={subagentTiming} compact />

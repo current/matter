@@ -50,10 +50,12 @@ const shared = {
   onToggleWorkGroup: vi.fn(),
 } as unknown as TimelineRowSharedState;
 
-function WorkingRow({ phase }: { phase: MatterAiStatusPhase }) {
+function WorkingRow({ phase, queued = false }: { phase: MatterAiStatusPhase; queued?: boolean }) {
   return (
     <TimelineRowCtx value={shared}>
-      <TimelineRowActivityCtx value={activity}>
+      <TimelineRowActivityCtx
+        value={{ ...activity, waitingForAccount: queued, isPreparingWorktree: phase === "setup" }}
+      >
         <MatterAiStatusPhaseCtx value={phase}>
           <MatterWorkingTimelineRow
             row={{
@@ -90,6 +92,15 @@ describe("AI status style store", () => {
 });
 
 describe("MatterWorkingTimelineRow", () => {
+  it("only announces setup once the account has admitted a queued worker", async () => {
+    await using screen = await render(<WorkingRow phase="setup" queued />, { router: false });
+    expect(screen.container.textContent).toContain("Queued until another agent");
+    expect(screen.container.textContent).not.toContain("worktree");
+    await screen.rerender(<WorkingRow phase="setup" />);
+    expect(screen.container.textContent).toContain("Setting up worktree");
+    expect(screen.container.textContent).not.toContain("Queued");
+  });
+
   it("renders upstream's working timer by default", async () => {
     await using screen = await render(<WorkingRow phase="editing" />, { router: false });
     await expect.poll(() => screen.container.textContent).toMatch(/Working for \d/);

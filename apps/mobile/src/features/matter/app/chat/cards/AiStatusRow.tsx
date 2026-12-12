@@ -207,6 +207,7 @@ export function AiStatusRow(props: {
         thread={props.thread}
         entries={external?.entries ?? null}
         awaitingUser={shown.awaitingUser}
+        waitingForAccount={external === null && shell?.source.activityRunWaitingForAccount === true}
         startedAt={shown.startedAt}
         settling={!live}
       />
@@ -216,6 +217,7 @@ export function AiStatusRow(props: {
 
 function LiveStatus(props: {
   readonly thread: ScopedThreadRef;
+  readonly waitingForAccount: boolean;
   readonly entries: Atom.Atom<ReadonlyArray<ChatTurnEntry>> | null;
   readonly awaitingUser: boolean;
   readonly startedAt: string | null;
@@ -234,14 +236,17 @@ function LiveStatus(props: {
   const requestWaits = useAtomValue(
     props.entries === null ? requestWaitSpans(threadKey(props.thread)) : NO_WAITS_ATOM,
   );
-  const ticking = !props.awaitingUser && !props.settling && props.startedAt !== null;
+  const ticking =
+    !props.waitingForAccount && !props.awaitingUser && !props.settling && props.startedAt !== null;
   const nowMs = toServerClock(props.thread.environmentId, useVisibleSecondClock(ticking));
   const derived = chatAiStatusPhase(entries, { awaitingUser: props.awaitingUser, nowMs });
   const held = useHeldValue(derived, MATTER_AI_STATUS_PHASE_HOLD_MS, chatAiStatusChangesAtOnce);
   const [last, setLast] = useState(held);
   if (!props.settling && last !== held) setLast(held);
   const phase = props.settling ? last : held;
-  const label = m(MATTER_AI_STATUS_LABELS[phase]);
+  const label = props.waitingForAccount
+    ? gt`Queued for this account`
+    : m(MATTER_AI_STATUS_LABELS[phase]);
   const startMs = props.startedAt === null ? null : Date.parse(props.startedAt);
   const seconds =
     startMs === null
@@ -253,7 +258,7 @@ function LiveStatus(props: {
           ),
         );
   const elapsed =
-    seconds === null || phase === "input"
+    props.waitingForAccount || seconds === null || phase === "input"
       ? null
       : seconds > 0
         ? formatDuration(seconds * 1000, m)
@@ -288,7 +293,7 @@ function LiveStatus(props: {
               <View style={[styles.dot, { width: glyph * 0.6, height: glyph * 0.6 }]} />
             ) : (
               <SymbolView
-                name={PHASE_GLYPHS[phase]}
+                name={props.waitingForAccount ? "clock" : PHASE_GLYPHS[phase]}
                 size={glyph}
                 weight={WORK_GLYPH_WEIGHT}
                 tintColor={GLYPH_TINT as string}

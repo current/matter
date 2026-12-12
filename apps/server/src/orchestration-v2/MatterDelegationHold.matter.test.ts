@@ -85,7 +85,7 @@ const startParent = (threadId: ThreadId) =>
     });
   });
 
-const delegateHeld = (parentThreadId: ThreadId, task: string) =>
+const delegateHeld = (parentThreadId: ThreadId, task: string, worktree = false) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const parentRun = (yield* orchestrator.getThreadProjection(parentThreadId)).runs.at(-1)!;
@@ -101,6 +101,7 @@ const delegateHeld = (parentThreadId: ThreadId, task: string) =>
       interactionMode: "default",
       completionWake: "always",
       holdStart: true,
+      ...(worktree ? { workspaceStrategy: { type: "worktree" as const, baseRef: "main" } } : {}),
       createdBy: "agent",
       creationSource: "mcp",
     });
@@ -122,6 +123,10 @@ it.effect("a held delegation keeps its child waiting in its parent's checkout un
       ["preparing"],
     );
     assert.isUndefined(child.runs[0]!.workspacePreparation);
+    assert.isTrue(child.runs[0]!.waitingForAccount);
+    assert.isTrue(
+      (yield* orchestrator.getThreadShell(childThreadId))?.activityRunWaitingForAccount,
+    );
     // Shared isolation: the child keeps the parent's checkout rather than waiting for a new one.
     assert.equal(child.thread.worktreePath, parent.thread.worktreePath);
     assert.equal(parent.subagents[0]!.status, "running");
@@ -133,11 +138,47 @@ it.effect("a held delegation keeps its child waiting in its parent's checkout un
       runId: child.runs[0]!.id,
     });
     const released = yield* orchestrator.getThreadProjection(childThreadId);
+    assert.notStrictEqual(released.runs[0]?.waitingForAccount, true);
+    assert.notStrictEqual(
+      (yield* orchestrator.getThreadShell(childThreadId))?.activityRunWaitingForAccount,
+      true,
+    );
     assert.deepEqual(
       released.runs.map((run) => run.status),
       ["starting"],
     );
   }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect(
+  "a held worktree changes from waiting for its account to setting up before the provider starts",
+  () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const parentThreadId = ThreadId.make("thread:matter-hold-worktree");
+      yield* startParent(parentThreadId);
+      const { childThreadId, child } = yield* delegateHeld(parentThreadId, "worktree task", true);
+      const run = child.runs[0]!;
+      assert.isTrue(run.waitingForAccount);
+      assert.equal(run.workspacePreparation?.type, "worktree");
+      assert.isTrue(
+        (yield* orchestrator.getThreadShell(childThreadId))?.activityRunWaitingForAccount,
+      );
+      yield* orchestrator.dispatch({
+        type: "prepared-run.progress",
+        commandId: CommandId.make("progress:worktree task"),
+        threadId: childThreadId,
+        runId: run.id,
+        phase: "worktree",
+      });
+      const admitted = yield* orchestrator.getThreadProjection(childThreadId);
+      assert.equal(admitted.runs[0]?.status, "preparing");
+      assert.notStrictEqual(admitted.runs[0]?.waitingForAccount, true);
+      assert.notStrictEqual(
+        (yield* orchestrator.getThreadShell(childThreadId))?.activityRunWaitingForAccount,
+        true,
+      );
+    }).pipe(Effect.provide(layerTest)),
 );
 
 it.effect("stopping a held child ends it without starting it", () =>
@@ -153,6 +194,10 @@ it.effect("stopping a held child ends it without starting it", () =>
       threadId: childThreadId,
     });
     const stopped = yield* orchestrator.getThreadProjection(childThreadId);
+    assert.notStrictEqual(
+      (yield* orchestrator.getThreadShell(childThreadId))?.activityRunWaitingForAccount,
+      true,
+    );
     assert.notInclude(
       stopped.runs.map((run) => run.status),
       "preparing",

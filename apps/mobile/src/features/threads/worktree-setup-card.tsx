@@ -239,8 +239,21 @@ const PREPARING_STAGES: ReadonlyArray<WorktreeSetupStage> = WORKTREE_SETUP_STAGE
   tail: [],
 }));
 
-export function WorktreePreparingHeader() {
+export function WorktreePreparingHeader({
+  waitingForAccount = false,
+}: {
+  waitingForAccount?: boolean;
+}) {
   const gt = useGT();
+  if (waitingForAccount) {
+    return (
+      <View className="min-h-11 justify-center px-1 py-1">
+        <Text className="text-sm text-muted-foreground">
+          {gt`Queued until another agent on this account finishes.`}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View className="py-1">
       <View className="min-h-11 flex-row items-center border-b border-border px-1">

@@ -37,7 +37,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { ProviderIcon } from "../../../../components/ProviderIcon";
-import { useSideChats } from "../../../../state/entities";
+import { useDescendantSubagentShells, useSideChats } from "../../../../state/entities";
 import { useEnvironmentQuery } from "../../../../state/query";
 import { previewEnvironment } from "../../../../state/preview";
 import { serverEnvironment } from "../../../../state/server";
@@ -105,6 +105,10 @@ export function ChatWorkPill(props: {
     (task) => task.threadId === props.threadId && task.lastRunStatus === "running",
   ).length;
   const rows = deriveMatterWhisperRows({
+    childShells: useDescendantSubagentShells({
+      environmentId: props.environmentId,
+      threadId: props.threadId,
+    }),
     subagents: props.subagents,
     backgroundTasks: props.backgroundTasks,
     fallbackTitle: gt`Subagent`,
@@ -255,24 +259,31 @@ function PillCapsule(
     const divided = index > 0;
     if (kind === "agents") {
       const count = summary.agents.length;
+      const queued = summary.agents.filter((row) => row.waitingForAccount).length;
+      const agentLabel = gt`${plural(
+        { count },
+        { one: part`${{ count }} agent`, other: part`${{ count }} agents` },
+      )}`;
       return (
         <Segment
           key={kind}
           divided={divided}
-          accessibilityLabel={gt`${plural(
-            { count },
-            { one: part`${{ count }} agent running`, other: part`${{ count }} agents running` },
-          )}`}
+          accessibilityLabel={
+            queued > 0
+              ? `${agentLabel} · ${gt`${{ count: queued }} queued`}`
+              : gt`${plural(
+                  { count },
+                  {
+                    one: part`${{ count }} agent running`,
+                    other: part`${{ count }} agents running`,
+                  },
+                )}`
+          }
           accessibilityHint={gt`Opens this thread's agents`}
           onPress={() => open(kind)}
         >
           <AgentStack rows={summary.agents} providers={props.providers} />
-          <Count>
-            {gt`${plural(
-              { count },
-              { one: part`${{ count }} agent`, other: part`${{ count }} agents` },
-            )}`}
-          </Count>
+          <Count>{queued === count ? gt`${{ count }} queued` : agentLabel}</Count>
           {oldestAgent === null ? null : <Elapsed startedAtMs={oldestAgent} />}
         </Segment>
       );

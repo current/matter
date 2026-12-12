@@ -107,6 +107,7 @@ export function useMatterLineageModel(props: LineageThreadProps) {
   const relationshipShells = useThreadRelationshipShells(ref);
   const subagents = projection?.subagents ?? [];
   const rows = deriveMatterWhisperRows({
+    childShells: relationshipShells,
     subagents,
     backgroundTasks: props.backgroundWork.tasks,
     fallbackTitle: gt`Subagent`,
@@ -247,7 +248,11 @@ function LineageRow(props: {
             </span>
           ) : null}
           <span data-matter-lineage-row-time>
-            <WhisperRowTimer startedAtMs={row.startedAtMs} />
+            {row.waitingForAccount ? (
+              <T>Queued</T>
+            ) : (
+              <WhisperRowTimer startedAtMs={row.startedAtMs} />
+            )}
           </span>
         </TooltipTrigger>
         {/* Clears the row's Stop button, which shows on the same hover. */}
@@ -432,7 +437,8 @@ export function MatterLineagePopoverContent(
   const { rows, cloudRuns, previousCount, sideChatCount } = props.model;
   const { canInterrupt, stoppingKeys, stopRow, canStopAll, stopAll, stoppingAll } =
     useMatterLineageStops({ ...props, rows });
-  const runningCount = rows.length + cloudRuns.length;
+  const queuedCount = rows.filter((row) => row.waitingForAccount).length;
+  const runningCount = rows.length + cloudRuns.length - queuedCount;
   const needsYouCount = cloudRuns.filter((run) => run.state === "needs_input").length;
   const drilldownTitle = useMatterLineageViewTitle(props.view === "main" ? "previous" : props.view);
 
@@ -476,6 +482,7 @@ export function MatterLineagePopoverContent(
           ) : (
             <T context="heading of the subagents popover">Lineage</T>
           )}
+          {queuedCount > 0 ? ` · ${gt`${{ count: queuedCount }} queued`}` : null}
         </span>
         {rows.length > 0 ? (
           <button
@@ -493,7 +500,7 @@ export function MatterLineagePopoverContent(
           </button>
         ) : null}
       </div>
-      {runningCount > 0 ? (
+      {runningCount > 0 || queuedCount > 0 ? (
         <ul data-matter-lineage-rows aria-label={gt`Running agents`}>
           {cloudRuns.map((run) => (
             <CloudRunLineageRow key={run.id} run={run} />
@@ -814,7 +821,11 @@ function LiveLine(props: {
             <span data-matter-live-line-step>{row.step}</span>
           ) : null}
           <span data-matter-live-line-time>
-            <WhisperRowTimer startedAtMs={row.startedAtMs} />
+            {row.waitingForAccount ? (
+              <T>Queued</T>
+            ) : (
+              <WhisperRowTimer startedAtMs={row.startedAtMs} />
+            )}
           </span>
         </button>
         {row.stopTarget !== null ? (
@@ -1004,19 +1015,24 @@ export function MatterWhisperPill(props: LineageThreadProps) {
           requestRows.set(key, row);
           return false;
         });
+  const queuedCount = linesWithoutApproval.filter((row) => row.waitingForAccount).length;
   const othersRunning =
-    linesWithoutApproval.length + cloudRuns.filter((run) => run.state !== "needs_input").length;
+    linesWithoutApproval.length -
+    queuedCount +
+    cloudRuns.filter((run) => run.state !== "needs_input").length;
   const serverLabel =
     servers.length > 0
       ? gt`Servers on ports ${{ ports: servers.map((server) => server.port).join(", ") }}`
       : "";
-  const label =
+  const activeLabel =
     needsYouCount > 0
       ? othersRunning > 0
         ? gt`${{ needs: needsYouCount }} needs you · ${{ running: othersRunning }} running`
         : gt`${{ count: needsYouCount }} needs you`
       : runningCount > 0
-        ? gt`${{ count: runningCount }} running`
+        ? othersRunning > 0
+          ? gt`${{ count: othersRunning }} running`
+          : ""
         : servers.length > 0
           ? gt`${plural(
               { count: servers.length },
@@ -1032,11 +1048,14 @@ export function MatterWhisperPill(props: LineageThreadProps) {
                 other: part`${{ count: automations.running }} automations`,
               },
             )} running`;
+  const queuedLabel = queuedCount > 0 ? gt`${{ count: queuedCount }} queued` : "";
+  const label = [activeLabel, queuedLabel].filter(Boolean).join(" · ");
   const labelView =
     needsYouCount > 0 ? (
       <>
         <span data-tone="needs">{gt`${{ count: needsYouCount }} needs you`}</span>
         {othersRunning > 0 ? ` · ${gt`${{ count: othersRunning }} running`}` : null}
+        {queuedLabel ? ` · ${queuedLabel}` : null}
       </>
     ) : (
       label

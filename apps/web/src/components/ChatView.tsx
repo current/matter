@@ -4527,7 +4527,9 @@ export default function ChatView(props: ChatViewProps) {
                                             : threadDetailLoading
                                               ? gt`Messages loading`
                                               : worktreeSetupBlocksSend
-                                                ? gt`Preparing worktree`
+                                                ? activeActivityRun?.waitingForAccount
+                                                  ? gt`Queued for this account`
+                                                  : gt`Preparing worktree`
                                                 : projectCloneSendBlockReason))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}

@@ -298,6 +298,7 @@ export interface ThreadDetailScreenProps {
     | {
         readonly kind: "preparing";
         readonly preparingWorktree: boolean;
+        readonly waitingForAccount?: boolean;
         readonly serverOwned: boolean;
       }
     | { readonly kind: "failed"; readonly reason: string; readonly onEditTask: () => void }
@@ -1787,6 +1788,10 @@ function ThreadDetailBody(
                     worktreeSetup={props.worktreeSetup}
                     awaitingUser={
                       props.activePendingApproval !== null || props.activePendingUserInput !== null
+                    }
+                    waitingForAccount={
+                      props.creationState?.kind === "preparing" &&
+                      props.creationState.waitingForAccount === true
                     }
                     preparingWorktree={
                       props.creationState?.kind === "preparing" &&
