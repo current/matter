@@ -3,8 +3,9 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { AuthOrchestrationOperateScope, type MatterBotArtifact } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 
+import { useNowMinuteMs } from "../../../../lib/clock";
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { ShellBarItemsContext } from "../../../../native/header-shell-items";
 import { useEnvironmentScope } from "../../../../state/session";
@@ -20,15 +21,19 @@ import {
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
 import { pageOptions } from "../navigation/matterScreenOptions";
+import { selectionHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
-import { MatterColors, useMatterTint } from "../ui/tokens";
+import { MSymbol } from "../ui/MSymbol";
+import { MatterColors, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
 import { artifactIcons } from "./artifactIcons";
+import { artifactLibrarySections } from "./artifactLibrary";
 import { BotArtifactLink } from "./BotArtifactLink";
 import { BotArtifactEditor } from "./BotArtifactEditor";
 import { describeBotError } from "./botErrors";
+import { setBotPinned, useBotPins } from "./botPins";
 import { useBotRequest } from "./useBotRequest";
 
 type Kind = MatterBotArtifact["kind"];
@@ -90,6 +95,9 @@ function ArtifactLibrary() {
   const operate = useEnvironmentScope(owner.environmentId, AuthOrchestrationOperateScope);
   const canAdd = operate && list.value !== null && entry != null;
   const tint = useMatterTint();
+  const scale = useMatterGlyphScale();
+  const pins = useBotPins();
+  const today = new Date(useNowMinuteMs(focused)).setHours(0, 0, 0, 0);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Kind | "all">("all");
   const populated = !!list.value?.length;
@@ -99,6 +107,14 @@ function ArtifactLibrary() {
       (file) =>
         (filter === "all" || file.kind === filter) && file.title.toLocaleLowerCase().includes(term),
     ) ?? [];
+  const sections = artifactLibrarySections(visible, owner.environmentId, pins, today);
+  const headings = {
+    pinned: gt`Pinned`,
+    today: gt`Today`,
+    yesterday: gt`Yesterday`,
+    week: gt`Previous 7 Days`,
+    earlier: gt`Earlier`,
+  };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- UIKit owns the sheet's Done button and creation menu
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -203,25 +219,52 @@ function ArtifactLibrary() {
         </MEmptyState>
       ) : (
         <View style={{ paddingBottom: 52 }}>
-          <MSection header={entry?.bot.name} iconInset captionInk={MatterColors.secondaryInk}>
-            {visible.map(({ id, kind, title, version, updatedAt }) => (
-              <MRow
-                key={id}
-                title={title}
-                icon={artifactIcons[kind]}
-                subtitle={[
-                  kind === "doc" ? gt`Document` : kind === "html" ? "HTML" : "React",
-                  gt`Version ${{ version }}`,
-                  new Date(updatedAt).toLocaleString([], {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  }),
-                ].join(" · ")}
-                detailColor="secondaryInk"
-                onPress={() => navigation.push("Artifact", { owner, kind, id })}
-              />
-            ))}
-          </MSection>
+          {sections.map(([section, rows]) => (
+            <MSection
+              key={section}
+              header={
+                sections.length > 1 || section === "pinned" ? headings[section] : entry?.bot.name
+              }
+              iconInset
+              captionInk={MatterColors.secondaryInk}
+            >
+              {rows.map(({ key, pinned, item: { id, kind, title, version, updatedAt } }) => (
+                <MRow
+                  key={id}
+                  title={title}
+                  icon={artifactIcons[kind]}
+                  subtitle={[
+                    kind === "doc" ? gt`Document` : kind === "html" ? "HTML" : "React",
+                    gt`Version ${{ version }}`,
+                    new Date(updatedAt).toLocaleString([], {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }),
+                  ].join(" · ")}
+                  detailColor="secondaryInk"
+                  accessory={
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={pinned ? gt`Unpin ${{ title }}` : gt`Pin ${{ title }}`}
+                      hitSlop={12}
+                      style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+                      onPress={() => {
+                        selectionHaptic();
+                        void setBotPinned(key, !pinned);
+                      }}
+                    >
+                      <MSymbol
+                        name={pinned ? "pin.fill" : "pin"}
+                        size={20 * scale}
+                        tintColor={pinned ? tint : MatterColors.secondaryInk}
+                      />
+                    </Pressable>
+                  }
+                  onPress={() => navigation.push("Artifact", { owner, kind, id })}
+                />
+              ))}
+            </MSection>
+          ))}
         </View>
       )}
     </MGroupedScreen>

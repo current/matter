@@ -1,3 +1,4 @@
+import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type { MatterBotArtifact, MatterBotArtifactTurn } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { AppWindowIcon, ChevronRightIcon, CodeXmlIcon, FileTextIcon } from "lucide-react";
@@ -49,11 +50,7 @@ function ArtifactCard({ item, turn }: TurnCard) {
   if (!chat) return null;
   const Icon = icons[item.kind];
   const newer = item.version > turn.version;
-  const excerpt = turn.excerpt
-    .replace(/^#{1,6}[ \t]+([^\n]+)\n+(?=\S)/gm, "$1 · ")
-    .replace(/^\s*#{1,6}\s+/gm, "")
-    .replace(/[*`_]+/g, "")
-    .trim();
+  const excerpt = extractReplyExcerpt(turn.excerpt, 180);
   return (
     <div className="overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xs">
       <button

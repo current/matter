@@ -1,5 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- mk-row comes from matter/kit.css. */
+import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type { MatterBotArtifact } from "@t3tools/contracts";
+import { useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {
   AppWindowIcon,
@@ -7,6 +9,8 @@ import {
   CodeXmlIcon,
   FileTextIcon,
   LibraryBigIcon,
+  PinIcon,
+  PinOffIcon,
   PlusIcon,
   SearchIcon,
   XIcon,
@@ -14,9 +18,11 @@ import {
 import { useRef, useState } from "react";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
+import { useNowMinute } from "../../../hooks/useNowMinute";
 import { useFormattingLocale } from "../../../i18n/I18nProvider";
 import { observeIntersection } from "../../../lib/observeIntersection";
 import { cn } from "../../../lib/utils";
+import { usePrimaryEnvironmentId } from "../../../state/environments";
 import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { Button } from "../../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../../ui/empty";
@@ -24,8 +30,10 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-gro
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import type { ArtifactSelection } from "./MatterBotArtifactEditor";
+import { artifactLibraryRows, type ArtifactOrder } from "./matterArtifactLibrary.logic";
 import { matterBotArtifactsApi } from "./matterBotArtifactsApi";
 import { useMatterBotsQuery } from "./matterBotsApi";
+import { useBotPins } from "./useBotPins";
 
 type Kind = MatterBotArtifact["kind"];
 const formats = { doc: "md markdown", html: "html", react: "react jsx" };
@@ -63,15 +71,15 @@ export function NewArtifactMenu({
 // A scroll through the library must never mount app code or request external resources.
 function excerpt({ kind, title }: MatterBotArtifact, content: string) {
   const start = content.slice(0, 4096);
-  const lines =
-    kind === "doc"
-      ? start
-          .replace(/^#{1,6}[ \t]+/gm, "")
-          .replace(/[*_\x60]/g, "")
-          .split("\n")
-      : Array.from(start.matchAll(/>([^<>{}]+)</g), (match) => match[1] ?? "");
+  if (kind === "doc") {
+    const body = start
+      .split("\n")
+      .filter((line) => line.replace(/^#{1,6}[ \t]+/, "").trim() !== title);
+    return extractReplyExcerpt(body.join("\n"), 280);
+  }
+  const lines = Array.from(start.matchAll(/>([^<>{}]+)</g), (match) => match[1] ?? "");
   const text = lines.map((line) => line.trim()).filter((line) => line && line !== title);
-  return (text.join(" · ") || start).replace(/\s+/g, " ").trim().slice(0, 280);
+  return text.join(" · ").replace(/\s+/g, " ").trim().slice(0, 280);
 }
 
 function ArtifactExcerpt({ item, config }: { item: MatterBotArtifact; config: MatterApiConfig }) {
@@ -164,8 +172,51 @@ export function ArtifactRow({
           ) : null}
         </span>
       </span>
-      <ChevronRightIcon aria-hidden className="size-3.5" />
+      {config ? null : <ChevronRightIcon aria-hidden className="size-3.5" />}
     </button>
+  );
+}
+
+function ArtifactPinButton({
+  title,
+  pinned,
+  onToggle,
+}: {
+  title: string;
+  pinned: boolean;
+  onToggle: () => void;
+}) {
+  const gt = useGT();
+  const action = pinned ? gt`Unpin artifact` : gt`Pin artifact`;
+  return (
+    <span
+      className={cn(
+        "group/pin flex",
+        !pinned &&
+          "pointer-fine:opacity-0 group-hover/artifact:opacity-100 group-focus-within/artifact:opacity-100",
+      )}
+    >
+      <Button
+        size="icon-sm"
+        variant="ghost-muted"
+        aria-label={action}
+        aria-description={title}
+        title={action}
+        onClick={onToggle}
+      >
+        {pinned ? (
+          <>
+            <PinIcon
+              aria-hidden
+              className="fill-current text-(--mk-accent) group-hover/pin:hidden"
+            />
+            <PinOffIcon aria-hidden className="hidden group-hover/pin:block" />
+          </>
+        ) : (
+          <PinIcon aria-hidden />
+        )}
+      </Button>
+    </span>
   );
 }
 
@@ -180,9 +231,19 @@ export function MatterBotArtifactLibrary({
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
+  const primaryId = usePrimaryEnvironmentId();
+  const selectedHost = useSearch({
+    from: "/_chat/bots/matter/$botId",
+    shouldThrow: false,
+    select: (search) => search.environmentId,
+  });
+  const hostId = selectedHost ?? primaryId;
+  const { pins, setPinned } = useBotPins();
+  const now = useNowMinute();
+  const today = new Date(`${now}Z`).setHours(0, 0, 0, 0);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<Kind | "all">("all");
-  const [sort, setSort] = useState<"updated" | "title" | "created">("updated");
+  const [sort, setSort] = useState<ArtifactOrder>("updated");
   const field = useRef<HTMLInputElement>(null);
   const labels = { doc: gt`Document`, html: gt`HTML page`, react: gt`React app` };
   const orders = [
@@ -198,9 +259,16 @@ export function MatterBotArtifactLibrary({
       .toLocaleLowerCase(locale);
     return terms.every((word) => searchable.includes(word));
   });
-  const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
-  if (sort === "title") matches.sort((a, b) => collator.compare(a.title, b.title));
-  if (sort === "created") matches.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const rows = artifactLibraryRows(matches, hostId, pins, sort, locale, today);
+  const headings = {
+    pinned: gt`Pinned`,
+    today: gt`Today`,
+    yesterday: gt`Yesterday`,
+    week: gt`Previous 7 days`,
+    earlier: gt`Earlier`,
+    other: gt`Other artifacts`,
+  };
+  const grouped = rows[0]?.pinned || rows[0]?.section !== rows.at(-1)?.section;
   const clear = () => {
     setQuery("");
     field.current?.focus();
@@ -284,14 +352,33 @@ export function MatterBotArtifactLibrary({
       </div>
       {matches.length ? (
         <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-          {matches.map((item) => (
-            <li key={item.id} className="border-b border-(--mk-line) last:border-0">
-              <ArtifactRow
-                item={item}
-                config={config}
-                created={sort === "created"}
-                onOpen={() => onSelect({ id: item.id, updatedAt: item.updatedAt })}
-              />
+          {rows.map(({ item, key, pinned, section }, index) => (
+            <li key={key}>
+              {grouped && rows[index - 1]?.section !== section ? (
+                <h3 className="px-2 pt-3 pb-1 text-xs font-semibold text-secondary-label">
+                  {headings[section]}
+                </h3>
+              ) : null}
+              <div
+                className={cn(
+                  "group/artifact flex items-center gap-1 pe-1",
+                  rows[index + 1]?.section === section && "border-b border-(--mk-line)",
+                )}
+              >
+                <ArtifactRow
+                  item={item}
+                  config={config}
+                  created={sort === "created"}
+                  onOpen={() => onSelect({ id: item.id, updatedAt: item.updatedAt })}
+                />
+                {hostId ? (
+                  <ArtifactPinButton
+                    title={item.title}
+                    pinned={pinned}
+                    onToggle={() => setPinned(key, !pinned)}
+                  />
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>

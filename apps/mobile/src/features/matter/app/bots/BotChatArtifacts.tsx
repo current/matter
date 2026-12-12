@@ -1,5 +1,5 @@
 import { useIsFocused } from "@react-navigation/native";
-import { stripReplyMarkdownToPlainText } from "@t3tools/client-runtime/matter/message-reply";
+import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type { MatterBotArtifact, MatterBotArtifactTurn } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { createContext, use, type ReactNode } from "react";
@@ -67,7 +67,7 @@ function ArtifactLink({ owner, revision }: { owner: ArtifactOwner; revision: Rev
   const { card } = useChatGround();
   const { id, kind, version, title, excerpt } = revision;
   const type = kind === "doc" ? gt`Document` : kind === "html" ? gt`HTML Page` : gt`React App`;
-  const preview = kind === "doc" ? stripReplyMarkdownToPlainText(excerpt).trim() : "";
+  const preview = kind === "doc" ? extractReplyExcerpt(excerpt).trim() : "";
   const detail = [type, gt`Version ${{ version }}`].join(" · ");
   return (
     <Pressable
