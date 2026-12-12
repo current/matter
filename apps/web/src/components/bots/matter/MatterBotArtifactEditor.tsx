@@ -27,6 +27,7 @@ import { Input } from "../../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
+import type { ArtifactEdit } from "./matterArtifactDraft";
 import { MatterArtifactPreview } from "./MatterArtifactPreview";
 import { artifactFile, MatterBotArtifactShare } from "./MatterBotArtifactShare";
 import { MatterBotArtifactSource } from "./MatterBotArtifactSource";
@@ -48,8 +49,9 @@ interface EditorProps {
   selection: ArtifactSelection;
   visible: boolean;
   items: readonly MatterBotArtifact[] | undefined;
-  draft: ArtifactDraft | null;
-  setDraft: (draft: ArtifactDraft | null) => void;
+  draft: ArtifactEdit | null;
+  canResume: boolean;
+  setDraft: (draft: ArtifactEdit | null) => void;
   busy: boolean;
   setBusy: (busy: boolean) => void;
   controls: ReactNode;
@@ -76,6 +78,7 @@ export function MatterBotArtifactEditor({
   visible,
   items,
   draft,
+  canResume,
   setDraft,
   busy,
   setBusy,
@@ -88,8 +91,12 @@ export function MatterBotArtifactEditor({
   const [id, setId] = useState("id" in selection ? selection.id : null);
   const [reload, setReload] = useState(0);
   const [saved, setSaved] = useState<MatterBotArtifactDetail | null>(null);
-  const read = useMatterBotsQuery(id && !saved ? JSON.stringify([id, reload]) : null, (signal) =>
-    matterBotArtifactsApi.read(config, botId, id!, signal),
+  // A parked draft can offer Resume editing without reading the artifact in the background.
+  const [opened, setOpened] = useState(visible);
+  if (visible && !opened) setOpened(true);
+  const read = useMatterBotsQuery(
+    id && !saved && opened ? JSON.stringify([id, reload]) : null,
+    (signal) => matterBotArtifactsApi.read(config, botId, id!, signal),
   );
   const current = saved ?? (read.loading || read.error ? null : read.data);
   const [version, setVersion] = useState<number | null>(
@@ -103,16 +110,36 @@ export function MatterBotArtifactEditor({
   const shown = historical ? (past.loading || past.error ? null : past.data) : current;
   const title = draft?.title ?? shown?.title ?? "";
   const content = draft?.content ?? shown?.content ?? "";
-  const kind = current?.kind ?? ("kind" in selection ? selection.kind : "doc");
-  const dirty =
-    draft !== null && (title !== (current?.title ?? "") || content !== (current?.content ?? ""));
-  const [mode, setMode] = useState<ArtifactView>(id ? "preview" : "source");
+  const kind = draft?.kind ?? current?.kind ?? ("kind" in selection ? selection.kind : "doc");
+  const dirty = draft !== null;
+  const edit = (value: ArtifactDraft) => {
+    if (
+      (!id || current) &&
+      value.title === (current?.title ?? "") &&
+      value.content === (current?.content ?? "")
+    ) {
+      setDraft(null);
+      return;
+    }
+    const base = current
+      ? { id: current.id, updatedAt: current.updatedAt, version: current.version }
+      : null;
+    setDraft({ ...(draft ?? { kind, base }), ...value });
+  };
+  const [mode, setMode] = useState<ArtifactView>(id && !draft ? "preview" : "source");
   const [tableIndex, setTableIndex] = useState(0);
   const [error, setError] = useState<unknown>(null);
   const newer =
     current && items?.find((item) => item.id === current.id && item.version > current.version);
-  const conflict = isMatterBotConflict(error) || !!newer;
-  const missing = artifactErrorCode(error) === "not_found";
+  const conflict =
+    isMatterBotConflict(error) ||
+    !!newer ||
+    draft?.issue === "conflict" ||
+    !!(draft?.base && current && draft.base.version !== current.version);
+  const missing =
+    draft?.issue === "not_found" ||
+    artifactErrorCode(error) === "not_found" ||
+    (dirty && !current && artifactErrorCode(read.error) === "not_found");
   const limit = artifactErrorCode(error) === "limit";
   const maxBytes = 256 * 1024;
   const tooLong =
@@ -121,11 +148,12 @@ export function MatterBotArtifactEditor({
   const canWrite = canEdit && !busy && !tooLong && title.trim() !== "";
   const canSave = canWrite && (dirty || historical || !current);
   const canCopy = dirty || historical;
+  const canCommit = canSave && !missing && !conflict && (!id || !!current);
   const discard = async () =>
     !dirty || (await confirmLoss(gt`Discard your unsaved changes?`, gt`Discard`));
   useBlocker({
     disabled: !dirty && !busy,
-    shouldBlockFn: async () => busy || !(await discard()),
+    shouldBlockFn: async () => busy || (!canResume && !(await discard())),
     enableBeforeUnload: dirty || busy,
   });
 
@@ -138,7 +166,7 @@ export function MatterBotArtifactEditor({
     setReload((n) => n + 1);
   };
   const save = async (action: "save" | "duplicate" | "recover" = "save") => {
-    if (!canWrite || (action === "save" && (!canSave || missing || conflict))) return;
+    if (!canWrite || (action === "save" && !canCommit)) return;
     setBusy(true);
     setError(null);
     const name = title.trim();
@@ -158,6 +186,11 @@ export function MatterBotArtifactEditor({
       setMode((view) => (view === "table" ? view : "preview"));
       onSaved();
     } catch (cause) {
+      if (action === "save" && draft?.base) {
+        if (isMatterBotConflict(cause)) setDraft({ ...draft, issue: "conflict" });
+        else if (artifactErrorCode(cause) === "not_found")
+          setDraft({ ...draft, issue: "not_found" });
+      }
       setError(cause);
     }
     setBusy(false);
@@ -251,6 +284,7 @@ export function MatterBotArtifactEditor({
             config={config}
             botId={botId}
             current={current}
+            revision={shown}
             source={{ kind, title, content }}
             disabled={busy}
             onConflict={setError}
@@ -315,7 +349,7 @@ export function MatterBotArtifactEditor({
         ) : null}
         {controls}
       </div>
-      {current || !id ? (
+      {current || !id || (missing && dirty) ? (
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2">
           <MatterSegmented<ArtifactView>
             label={gt`Artifact view`}
@@ -358,18 +392,14 @@ export function MatterBotArtifactEditor({
               </span>
             ) : null}
             {canEdit && !historical && (dirty || !current) ? (
-              <Button
-                size="xs"
-                disabled={!canSave || conflict || missing}
-                onClick={() => void save()}
-              >
+              <Button size="xs" disabled={!canCommit} onClick={() => void save()}>
                 <T>Save</T>
               </Button>
             ) : null}
           </div>
         </div>
       ) : null}
-      {error || tooLong || newer ? (
+      {error || tooLong || conflict || missing ? (
         <div
           role="alert"
           className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-4 py-3 text-xs wrap-anywhere"
@@ -399,15 +429,21 @@ export function MatterBotArtifactEditor({
         <div className="grid flex-1 place-items-center">
           <Spinner />
         </div>
-      ) : !shown && (id || historical) ? (
+      ) : !shown && (id || historical) && !(missing && dirty) ? (
         <div
           className="flex flex-1 flex-col items-center justify-center gap-2 text-sm text-muted-foreground"
           role="alert"
         >
           <T>Couldn’t load this version.</T>
-          <Button size="sm" variant="outline" onClick={() => void reloadLatest()}>
-            <T>Load latest</T>
-          </Button>
+          {draft ? (
+            <Button size="sm" variant="outline" onClick={() => setReload((n) => n + 1)}>
+              <T>Retry</T>
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => void reloadLatest()}>
+              <T>Load latest</T>
+            </Button>
+          )}
         </div>
       ) : (
         <>
@@ -433,7 +469,7 @@ export function MatterBotArtifactEditor({
                   <Button
                     size="xs"
                     variant="outline"
-                    disabled={!canSave || conflict || missing}
+                    disabled={!canCommit}
                     onClick={() => void save()}
                   >
                     <T>Restore as new version</T>
@@ -454,7 +490,7 @@ export function MatterBotArtifactEditor({
                     maxLength={160}
                     value={title}
                     readOnly={busy}
-                    onChange={(event) => setDraft({ title: event.target.value, content })}
+                    onChange={(event) => edit({ title: event.target.value, content })}
                   />
                 </div>
               ) : null}
@@ -466,7 +502,7 @@ export function MatterBotArtifactEditor({
                     readOnly={!editable}
                     selected={tableIndex}
                     onSelect={setTableIndex}
-                    onChange={(value) => setDraft({ title, content: value })}
+                    onChange={(value) => edit({ title, content: value })}
                   />
                 </Suspense>
               ) : (
@@ -475,7 +511,7 @@ export function MatterBotArtifactEditor({
                   label={sourceLabel}
                   readOnly={!editable}
                   content={content}
-                  onChange={(value) => setDraft({ title, content: value })}
+                  onChange={(value) => edit({ title, content: value })}
                 />
               )}
             </>

@@ -1,4 +1,5 @@
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
+import { useSearch } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {
   LibraryBigIcon,
@@ -14,6 +15,8 @@ import type { MatterApiConfig } from "../../../addons/matterApi";
 import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "../../../hooks/useResizableWidth";
 import { observeResize } from "../../../lib/observeResize";
 import { cn } from "../../../lib/utils";
+import { usePrimaryEnvironmentId } from "../../../state/environments";
+import { useEnvironmentSessionId } from "../../../state/session";
 import { RightPanelResizeHandle } from "../../preview/RightPanelResizeHandle";
 import { Button } from "../../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty";
@@ -21,12 +24,14 @@ import { Spinner } from "../../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import { ArtifactChatContext, artifactCardsByRun } from "./MatterArtifactTurnCards";
 import { MatterBotArtifactEditor, type ArtifactSelection } from "./MatterBotArtifactEditor";
-import { ArtifactRow, MatterBotArtifactLibrary, NewArtifactMenu } from "./MatterBotArtifactLibrary";
 import {
-  artifactErrorCode,
-  matterBotArtifactsApi,
-  type ArtifactDraft,
-} from "./matterBotArtifactsApi";
+  type ArtifactChoice,
+  ArtifactRow,
+  MatterBotArtifactLibrary,
+  NewArtifactMenu,
+} from "./MatterBotArtifactLibrary";
+import { useArtifactDraft } from "./matterArtifactDraft";
+import { artifactErrorCode, matterBotArtifactsApi } from "./matterBotArtifactsApi";
 import { isMatterBotRouteMissing, useMatterBotsQuery } from "./matterBotsApi";
 
 interface PanelControl {
@@ -65,7 +70,31 @@ const MIN_ARTIFACT_WIDTH = 424;
 const MIN_CHAT_WIDTH = 400;
 const MIN_SPLIT_WIDTH = 880;
 
-export function MatterBotArtifacts({
+interface ArtifactsProps extends PanelControl {
+  config: MatterApiConfig;
+  botId: string;
+  canEdit: boolean;
+  unavailable?: boolean;
+  paused?: boolean;
+  latestRun: Pick<ThreadRunSummary, "startedAt" | "completedAt"> | null | undefined;
+  children: ReactNode;
+}
+
+export function MatterBotArtifacts(props: ArtifactsProps) {
+  const primaryId = usePrimaryEnvironmentId();
+  const selectedHost = useSearch({
+    from: "/_chat/bots/matter/$botId",
+    shouldThrow: false,
+    select: (search) => search.environmentId,
+  });
+  const hostId = selectedHost ?? primaryId;
+  const sessionId = useEnvironmentSessionId(hostId);
+  const key = JSON.stringify([hostId, sessionId, props.botId]);
+  return <ArtifactWorkspace key={key} {...props} scope={hostId && sessionId ? key : null} />;
+}
+
+function ArtifactWorkspace({
+  scope,
   config,
   botId,
   canEdit,
@@ -75,18 +104,15 @@ export function MatterBotArtifacts({
   open,
   onOpenChange,
   children,
-}: PanelControl & {
-  config: MatterApiConfig;
-  botId: string;
-  canEdit: boolean;
-  unavailable?: boolean;
-  paused?: boolean;
-  latestRun: Pick<ThreadRunSummary, "startedAt" | "completedAt"> | null | undefined;
-  children: ReactNode;
-}) {
+}: ArtifactsProps & { scope: string | null }) {
   const gt = useGT();
-  const [selection, setSelection] = useState<ArtifactSelection | null>(null);
-  const [draft, setDraft] = useState<ArtifactDraft | null>(null);
+  const { draft, setDraft, canResume } = useArtifactDraft(scope);
+  const [selection, setSelection] = useState<ArtifactSelection | null>(() => {
+    if (!draft) return null;
+    return draft.base
+      ? { id: draft.base.id, updatedAt: draft.base.updatedAt }
+      : { kind: draft.kind };
+  });
   const [busy, setBusy] = useState(false);
   const editing = draft !== null || busy;
   const panel = useRef<HTMLElement>(null);
@@ -139,6 +165,17 @@ export function MatterBotArtifacts({
   const unsupported =
     isMatterBotRouteMissing(list.error) || list.error instanceof SyntaxError || !list.error;
   const editable = canEdit && !unavailable && !list.error;
+  const canCreate = editable && !!items && !!scope && !selection && !editing;
+  const create = (choice: ArtifactChoice) => {
+    if (!canCreate) return;
+    if (typeof choice === "string") {
+      setSelection({ kind: choice });
+      return;
+    }
+    const { kind, title, content } = choice;
+    setDraft({ kind, title, content, base: null });
+    setSelection({ kind });
+  };
   const controls = (
     <>
       {wide ? (
@@ -292,7 +329,7 @@ export function MatterBotArtifacts({
                   </span>
                 ) : null}
                 <div className="flex-1" />
-                {editable && items ? <NewArtifactMenu onSelect={setSelection} /> : null}
+                {canCreate ? <NewArtifactMenu onSelect={create} /> : null}
                 {controls}
               </div>
             ) : null}
@@ -323,6 +360,7 @@ export function MatterBotArtifacts({
                 busy={busy}
                 setBusy={setBusy}
                 draft={draft}
+                canResume={canResume}
                 setDraft={setDraft}
                 canEdit={editable}
                 selection={selection}
@@ -342,6 +380,7 @@ export function MatterBotArtifacts({
                 <MatterBotArtifactLibrary
                   config={config}
                   items={items}
+                  onCreate={canCreate ? create : undefined}
                   onSelect={(item) => {
                     if ("updatedAt" in item) setDismissed(item.updatedAt);
                     setSelection(item);

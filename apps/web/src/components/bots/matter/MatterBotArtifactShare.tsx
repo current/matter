@@ -1,11 +1,20 @@
 import type { MatterBotArtifact, MatterBotArtifactDetail } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { CheckIcon, CopyIcon, DownloadIcon, Link2Icon, ShareIcon, UnlinkIcon } from "lucide-react";
+import {
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  Link2Icon,
+  PrinterIcon,
+  ShareIcon,
+  UnlinkIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { writeTextToClipboard } from "../../../hooks/useCopyToClipboard";
 import { useClientSettings } from "../../../hooks/useSettings";
+import { useOwnerWindow } from "../../../lib/ownerWindow";
 import { formatDateTimeTimestamp } from "../../../timestampFormat";
 import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { Button } from "../../ui/button";
@@ -22,16 +31,84 @@ import { isMatterBotConflict, useMatterBotsQuery } from "./matterBotsApi";
 
 type ArtifactFile = Pick<MatterBotArtifactDetail, "kind" | "title" | "content">;
 
-export function artifactFile({ kind, title, content }: ArtifactFile) {
-  const name =
+function artifactName(title: string) {
+  return (
     title
       .trim()
       .replace(/[\\/:*?"<>|]/g, "-")
-      .replace(/^\.+/, "") || "artifact";
+      .replace(/^\.+/, "") || "artifact"
+  );
+}
+
+export function artifactFile({ kind, title, content }: ArtifactFile) {
+  const name = artifactName(title);
   const suffix = { doc: ".md", html: ".html", react: ".jsx" }[kind];
   return new File([content], name.toLowerCase().endsWith(suffix) ? name : name + suffix, {
     type: "text/plain",
   });
+}
+
+function DocumentExport({ revision }: { revision: MatterBotArtifactDetail }) {
+  const gt = useGT();
+  const view = useOwnerWindow();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const exportRevision = async (format: "docx" | "print") => {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    const { title, content } = revision;
+    try {
+      if (format === "docx") {
+        const { artifactDocx } = await import("./matterArtifactDocx");
+        const name = artifactName(title).replace(/\.(?:md|docx)$/i, "");
+        downloadBlob(artifactDocx(content), name + ".docx");
+      } else {
+        const { printArtifact } = await import("./matterArtifactPrint");
+        await printArtifact(view, title, content);
+      }
+    } catch {
+      setError(
+        format === "docx"
+          ? gt`Couldn’t export the document. Try again.`
+          : gt`Couldn’t open the print dialog.`,
+      );
+    }
+    setPending(false);
+  };
+  return (
+    <div className="flex flex-col gap-2 border-t pt-3">
+      <p className="font-medium text-foreground">{gt`Export saved version ${{ version: revision.version }}`}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="compact"
+          variant="outline"
+          disabled={pending}
+          onClick={() => void exportRevision("docx")}
+        >
+          <DownloadIcon />
+          <T>Download DOCX</T>
+        </Button>
+        {typeof view.print === "function" ? (
+          <Button
+            size="compact"
+            variant="ghost"
+            disabled={pending}
+            title={gt`Choose Save as PDF in the print dialog if available.`}
+            onClick={() => void exportRevision("print")}
+          >
+            <PrinterIcon />
+            <T>Print…</T>
+          </Button>
+        ) : null}
+      </div>
+      {error ? (
+        <p role="alert" className="text-destructive-foreground">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function SendCopy({ source }: { source: ArtifactFile }) {
@@ -83,6 +160,7 @@ interface ShareProps {
   config: MatterApiConfig;
   botId: string;
   current: MatterBotArtifact;
+  revision: MatterBotArtifactDetail;
   source: ArtifactFile;
   blocked: string | null;
   disabled: boolean;
@@ -268,6 +346,7 @@ export function MatterBotArtifactShare(props: ShareProps) {
           </div>
           <LinkSharing key={artifactShareOrigin(props.config.baseUrl)} {...props} />
           <SendCopy source={props.source} />
+          {props.revision.kind === "doc" ? <DocumentExport revision={props.revision} /> : null}
         </div>
       </PopoverPopup>
     </Popover>

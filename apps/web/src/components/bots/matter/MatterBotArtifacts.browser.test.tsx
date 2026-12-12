@@ -1,4 +1,4 @@
-import type { MatterBotArtifactDetail } from "@t3tools/contracts";
+import { EnvironmentId, type MatterBotArtifactDetail } from "@t3tools/contracts";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -7,6 +7,25 @@ import { render } from "../../../../test/render";
 import "../../../index.css";
 import "../../../../../../matter/shell.css";
 import { MatterBotArtifacts, MatterBotArtifactsButton } from "./MatterBotArtifacts";
+
+const { session, host } = vi.hoisted(() => ({
+  session: vi.fn<() => string | null>(),
+  host: vi.fn<() => string>(),
+}));
+vi.mock(import("../../../state/environments"), async (original) => ({
+  ...(await original()),
+  usePrimaryEnvironmentId: () => EnvironmentId.make(host()),
+}));
+vi.mock(import("../../../state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentSessionId: session,
+}));
+
+let sessionIndex = 0;
+function setup() {
+  host.mockReturnValue("local");
+  session.mockReturnValue(`test-session-${++sessionIndex}`);
+}
 
 const latest = {
   id: "241ed42c-58b8-4491-91d1-de832eea057e",
@@ -62,6 +81,7 @@ const button = (name: string | RegExp) => page.getByRole("button", { name });
 const history = () => page.getByRole("combobox", { name: "Version history" });
 
 it("restores an earlier title and body against the current version, then deletes only the confirmed version", async () => {
+  setup();
   const writes: unknown[] = [];
   let current: MatterBotArtifactDetail | null = latest;
   using _fetch = vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
@@ -102,6 +122,7 @@ it("restores an earlier title and body against the current version, then deletes
 });
 
 it("keeps a conflicting draft across panel toggles and saves a copy without overwriting the bot’s changes", async () => {
+  setup();
   const writes: unknown[] = [];
   using _fetch = vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
     if (init?.method === "PUT") {
@@ -145,8 +166,20 @@ it("keeps a conflicting draft across panel toggles and saves a copy without over
   await button("Close artifacts").click();
   await button(/^Artifacts$/).click();
   await expect.element(body).toHaveValue("My route");
+  const reads = () =>
+    _fetch.mock.calls.filter(
+      ([url, init]) => init?.method === "GET" && url === base + "/" + latest.id,
+    ).length;
+  expect(reads()).toBe(1);
+  await screen.rerender(<Fixture key="reconnected" initial={false} />);
+  expect(reads()).toBe(1);
+  await button(/Resume editing/).click();
+  await expect.element(body).toHaveValue("My route");
+  await expect.element(button(/^Save$/)).toBeDisabled();
   await button("Save a copy").click();
   await expect.element(screen.getByText("My route")).toBeVisible();
+  await screen.rerender(<Fixture key="after-copy" initial={false} />);
+  expect(button(/Resume editing/).elements()).toHaveLength(0);
   expect(writes).toEqual([
     { title: latest.title, content: "My route", expectedVersion: 2 },
     { title: latest.title, content: "My route", kind: "doc" },
@@ -154,6 +187,7 @@ it("keeps a conflicting draft across panel toggles and saves a copy without over
 });
 
 it("keeps app previews inert while filtering and honors the host's write scope on a paused bot", async () => {
+  setup();
   const app = {
     ...latest,
     id: "app",
@@ -187,7 +221,76 @@ it("keeps app previews inert while filtering and honors the host's write scope o
   await screen.rerender(<Fixture unavailable />);
   await expect.element(body).toHaveAttribute("readonly");
   expect(button("Save").elements()).toHaveLength(0);
-  await screen.rerender(<Fixture paused />);
+  await screen.rerender(<Fixture key="reconnected" paused />);
   await expect.element(body).toHaveValue("Revised plan");
   await expect.element(button("Save")).toBeEnabled();
+});
+
+it("keeps the original revision through navigation and reconnect until the user discards the draft", async () => {
+  setup();
+  let current = latest;
+  const writes: string[] = [];
+  using confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  using _fetch = vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (init?.method && init.method !== "GET") writes.push(init.method);
+    return Response.json(url === base ? { artifacts: [current] } : { artifact: current });
+  });
+  await using screen = await render(<Fixture />);
+  await button(/Field guide/).click();
+  await screen.getByRole("radio", { name: "Markdown" }).click();
+  const body = screen.getByRole("textbox", { name: "Markdown" });
+  await body.fill("First edit");
+  await body.fill(latest.content);
+  await expect.element(history()).toBeVisible();
+  await body.fill("Keep this route");
+  await screen.router!.navigate({ to: "/settings" });
+  expect(confirm).not.toHaveBeenCalled();
+  await screen.rerender(null);
+  current = { ...latest, version: 3, content: "Updated on host" };
+  await screen.rerender(<Fixture />);
+  await expect.element(body).toHaveValue("Keep this route");
+  await expect.element(button(/^Save$/)).toBeDisabled();
+  await expect.element(button("Save a copy")).toBeEnabled();
+  await body.fill("My revised route");
+  await button("Load latest").click();
+  await expect.element(body).toHaveValue("My revised route");
+  await button("Load latest").click();
+  await expect.element(body).toHaveValue(current.content);
+  await screen.rerender(<Fixture key="after-discard" initial={false} />);
+  expect(button(/Resume editing/).elements()).toHaveLength(0);
+  expect(writes).toEqual([]);
+});
+
+it("resumes new artifacts only in their original host and session and clears them on confirmed Back", async () => {
+  setup();
+  const original = session();
+  using _fetch = vi
+    .spyOn(window, "fetch")
+    .mockImplementation(async () => Response.json({ artifacts: [] }));
+  using confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  await using screen = await render(<Fixture />);
+  await button("New artifact").click();
+  await page.getByRole("menuitem", { name: "HTML page" }).click();
+  const title = screen.getByRole("textbox", { name: "Artifact title" });
+  const source = screen.getByRole("textbox", { name: "Source" });
+  await title.fill("Private draft");
+  await source.fill("<main>Notes</main>");
+  session.mockReturnValue("other-session");
+  await screen.rerender(<Fixture paused />);
+  await expect.element(button("New artifact")).toBeVisible();
+  expect(source.elements()).toHaveLength(0);
+  expect(button(/Resume editing/).elements()).toHaveLength(0);
+  session.mockReturnValue(original);
+  host.mockReturnValue("other-host");
+  await screen.rerender(<Fixture key="remote" initial={false} />);
+  expect(button(/Resume editing/).elements()).toHaveLength(0);
+  host.mockReturnValue("local");
+  await screen.rerender(<Fixture key="original" initial={false} />);
+  await button(/Resume editing.*Private draft/).click();
+  await expect.element(source).toHaveValue("<main>Notes</main>");
+  await expect.element(title).toHaveValue("Private draft");
+  await button("Back to artifacts").click();
+  expect(confirm).toHaveBeenCalledOnce();
+  await screen.rerender(<Fixture key="after-back" initial={false} />);
+  expect(button(/Resume editing/).elements()).toHaveLength(0);
 });

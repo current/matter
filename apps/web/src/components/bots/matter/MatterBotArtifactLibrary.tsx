@@ -1,12 +1,18 @@
 /* oxlint-disable shadcn/no-unknown-classes -- mk-row comes from matter/kit.css. */
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
-import type { MatterBotArtifact } from "@t3tools/contracts";
+import type { MatterBotArtifact, MatterBotArtifactCreateRequest } from "@t3tools/contracts";
+import { matterArtifactStarters } from "@t3tools/shared/matterArtifactStarters";
 import { useSearch } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   AppWindowIcon,
+  BackpackIcon,
+  BookOpenCheckIcon,
+  BriefcaseBusinessIcon,
   ChevronRightIcon,
+  ClipboardListIcon,
   CodeXmlIcon,
+  FileCheck2Icon,
   FileTextIcon,
   LibraryBigIcon,
   PinIcon,
@@ -27,7 +33,15 @@ import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { Button } from "../../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../../ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-group";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../ui/menu";
+import {
+  Menu,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+} from "../../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import type { ArtifactSelection } from "./MatterBotArtifactEditor";
 import { artifactLibraryRows, type ArtifactOrder } from "./matterArtifactLibrary.logic";
@@ -36,14 +50,22 @@ import { useMatterBotsQuery } from "./matterBotsApi";
 import { useBotPins } from "./useBotPins";
 
 type Kind = MatterBotArtifact["kind"];
+export type ArtifactChoice = Kind | MatterBotArtifactCreateRequest;
 const formats = { doc: "md markdown", html: "html", react: "react jsx" };
+const icons = { doc: FileTextIcon, html: CodeXmlIcon, react: AppWindowIcon };
+const starterIcons = {
+  assignments: ClipboardListIcon,
+  rubric: FileCheck2Icon,
+  brief: BriefcaseBusinessIcon,
+  cards: BookOpenCheckIcon,
+  packing: BackpackIcon,
+};
+const kinds = ["doc", "html", "react"] as const;
 
-export function NewArtifactMenu({
-  onSelect,
-}: {
-  onSelect: (selection: ArtifactSelection) => void;
-}) {
+export function NewArtifactMenu({ onSelect }: { onSelect: (choice: ArtifactChoice) => void }) {
   const gt = useGT();
+  const starters = matterArtifactStarters(useMessages());
+  const labels = { doc: gt`Document`, html: gt`HTML page`, react: gt`React app` };
   return (
     <Menu>
       <MenuTrigger render={<Button size="sm" aria-label={gt`New artifact`} />}>
@@ -51,18 +73,43 @@ export function NewArtifactMenu({
         <T>New</T>
       </MenuTrigger>
       <MenuPopup align="end">
-        <MenuItem onClick={() => onSelect({ kind: "doc" })}>
-          <FileTextIcon />
-          <T>Document</T>
-        </MenuItem>
-        <MenuItem onClick={() => onSelect({ kind: "html" })}>
-          <CodeXmlIcon />
-          <T>HTML page</T>
-        </MenuItem>
-        <MenuItem onClick={() => onSelect({ kind: "react" })}>
-          <AppWindowIcon />
-          <T>React app</T>
-        </MenuItem>
+        <MenuGroup>
+          <MenuGroupLabel>
+            <T>Blank files</T>
+          </MenuGroupLabel>
+          {kinds.map((kind) => {
+            const Icon = icons[kind];
+            return (
+              <MenuItem key={kind} onClick={() => onSelect(kind)}>
+                <Icon />
+                {labels[kind]}
+              </MenuItem>
+            );
+          })}
+        </MenuGroup>
+        <MenuSeparator />
+        <MenuGroup>
+          <MenuGroupLabel>
+            <T>Templates</T>
+          </MenuGroupLabel>
+          {starters.map((starter) => {
+            const Icon = starterIcons[starter.id];
+            return (
+              <MenuItem
+                key={starter.id}
+                aria-label={starter.title}
+                aria-description={labels[starter.kind]}
+                onClick={() => onSelect(starter)}
+              >
+                <Icon />
+                {starter.title}
+                <span className="ms-auto ps-3 text-xs text-secondary-label">
+                  {labels[starter.kind]}
+                </span>
+              </MenuItem>
+            );
+          })}
+        </MenuGroup>
       </MenuPopup>
     </Menu>
   );
@@ -116,8 +163,6 @@ function ArtifactExcerpt({ item, config }: { item: MatterBotArtifact; config: Ma
     </span>
   );
 }
-
-const icons = { doc: FileTextIcon, html: CodeXmlIcon, react: AppWindowIcon };
 
 export function ArtifactRow({
   item,
@@ -224,12 +269,15 @@ export function MatterBotArtifactLibrary({
   items,
   config,
   onSelect,
+  onCreate,
 }: {
   items: readonly MatterBotArtifact[];
   config: MatterApiConfig;
   onSelect: (selection: ArtifactSelection) => void;
+  onCreate: ((choice: ArtifactChoice) => void) | undefined;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const locale = useFormattingLocale();
   const primaryId = usePrimaryEnvironmentId();
   const selectedHost = useSearch({
@@ -273,6 +321,51 @@ export function MatterBotArtifactLibrary({
     setQuery("");
     field.current?.focus();
   };
+  if (!items.length && onCreate)
+    return (
+      <div className="mx-auto w-full max-w-xl overflow-y-auto px-3 py-5">
+        <h2 className="px-2 text-base font-semibold">
+          <T>No artifacts yet</T>
+        </h2>
+        <p className="mt-1 px-2 text-sm text-secondary-label">
+          <T>Choose a blank file or a template. Save your draft to add it to the library.</T>
+        </p>
+        <div className="flex flex-wrap gap-2 px-2 pt-4">
+          {kinds.map((kind) => {
+            const Icon = icons[kind];
+            return (
+              <Button key={kind} size="sm" variant="outline" onClick={() => onCreate(kind)}>
+                <Icon />
+                {labels[kind]}
+              </Button>
+            );
+          })}
+        </div>
+        <h3 className="px-2 pt-6 pb-1 text-xs font-semibold text-secondary-label">
+          <T>Templates</T>
+        </h3>
+        {matterArtifactStarters(messages).map((starter) => {
+          const Icon = starterIcons[starter.id];
+          return (
+            <button
+              key={starter.id}
+              type="button"
+              className="mk-row w-full"
+              onClick={() => onCreate(starter)}
+            >
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-current/10 text-(--mk-accent)">
+                <Icon aria-hidden className="size-5" strokeWidth={1.6} />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-2.5 ps-1">
+                <span className="text-sm font-medium">{starter.title}</span>
+                <span className="text-xs text-secondary-label">{starter.description}</span>
+              </span>
+              <ChevronRightIcon aria-hidden />
+            </button>
+          );
+        })}
+      </div>
+    );
   if (!items.length)
     return (
       <Empty size="compact">

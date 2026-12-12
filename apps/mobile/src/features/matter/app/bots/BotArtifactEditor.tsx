@@ -105,7 +105,9 @@ function Editor(
   const [version, setVersion] = useState<number | null>(
     props.version !== undefined && props.version !== props.initial?.version ? props.version : null,
   );
-  const [draft, setDraft] = useState<Draft | null>(current ? null : { title: "", content: "" });
+  const [draft, setDraft] = useState<Draft | null>(
+    current ? null : (props.starter ?? { title: "", content: "" }),
+  );
   const [tableIndex, setTableIndex] = useState<number | null>(null);
   const sharing = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);

@@ -6,7 +6,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "../../../../test/render";
 import "../../../index.css";
 import { MatterBotArtifactEditor } from "./MatterBotArtifactEditor";
-import type { ArtifactDraft } from "./matterBotArtifactsApi";
+import type { ArtifactEdit } from "./matterArtifactDraft";
 
 const latest = {
   id: "241ed42c-58b8-4491-91d1-de832eea057e",
@@ -26,7 +26,7 @@ const linkPath = "/api/mattr/shared-artifact?token=example_only";
 const expiresAt = "2026-12-19T09:01:00.000Z";
 
 function Fixture({ baseUrl = config.baseUrl, canEdit = true } = {}) {
-  const [draft, setDraft] = useState<ArtifactDraft | null>(null);
+  const [draft, setDraft] = useState<ArtifactEdit | null>(null);
   const [busy, setBusy] = useState(false);
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
@@ -36,6 +36,7 @@ function Fixture({ baseUrl = config.baseUrl, canEdit = true } = {}) {
         canEdit={canEdit}
         selection={latest}
         draft={draft}
+        canResume={false}
         setDraft={setDraft}
         visible
         items={[latest]}
