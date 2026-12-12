@@ -226,6 +226,12 @@ export const MatterBotMessageResult = Schema.Struct({
 });
 export type MatterBotMessageResult = typeof MatterBotMessageResult.Type;
 
+export const MatterBotHostStatus = Schema.Struct({
+  writable: Schema.Boolean,
+  desktop: Schema.Literals(["unsupported", "incomplete", "installed"]),
+});
+export type MatterBotHostStatus = typeof MatterBotHostStatus.Type;
+
 export const MatterBotComputerState = Schema.Struct({
   botName: Schema.optional(Schema.String),
   egress: Schema.NullOr(Schema.String),
