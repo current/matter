@@ -3,6 +3,7 @@ import * as NodePath from "node:path";
 import { EnvironmentId, type MatterBot, ThreadId } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -21,77 +22,144 @@ import { signInSite } from "./login.ts";
 import { launchBotDesktop, type BotDesktop } from "./BotDesktop.ts";
 
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
+interface Viewer {
+  readonly controller: string | null;
+  readonly stop: Deferred.Deferred<void>;
+  readonly done: Deferred.Deferred<void>;
+}
+interface RunningDesktop {
+  readonly desktop: BotDesktop;
+  readonly viewers: Set<Viewer>;
+  readonly egress: string | null;
+  lastUse: number;
+  lastBotAction: number | null;
+}
+
+const connected = (host: BotDesktop) =>
+  !host.context.isClosed() && host.context.browser()?.isConnected();
+
 const make = Effect.gen(function* () {
   const bots = yield* MatterBotService;
   const sql = yield* SqlClient.SqlClient;
   const peers = yield* PeerLinks;
   const http = yield* HttpClient.HttpClient;
   const config = yield* ServerConfig;
-  const active = new Map<
-    string,
-    { desktop: BotDesktop; lastUse: number; lastBotAction?: number; egress: string | null }
-  >();
-  const launchLock = yield* Semaphore.make(1);
-  const locks = new Map<string, Semaphore.Semaphore>();
-  const viewers = new Map<
-    string,
-    Set<{ stop: Deferred.Deferred<void>; done: Deferred.Deferred<void> }>
-  >();
-  const locked = (id: string) => {
-    const lock = locks.get(id) ?? Semaphore.makeUnsafe(1);
-    locks.set(id, lock);
-    return lock.withPermit;
+  let closing = false;
+  const active = new Map<string, RunningDesktop>();
+  // ServerBrowser can open a tab from inside an action. Launch and teardown need their own lock.
+  const locks = new Map<string, { action: Semaphore.Semaphore; desktop: Semaphore.Semaphore }>();
+  const locksFor = (id: string) => {
+    const existing = locks.get(id);
+    if (existing) return existing;
+    const pair = { action: Semaphore.makeUnsafe(1), desktop: Semaphore.makeUnsafe(1) };
+    locks.set(id, pair);
+    return pair;
   };
+  const locked = (id: string) => locksFor(id).action.withPermit;
   const allowed = Effect.fn("BotComputer.allowed")(function* (id: string) {
+    if (closing) return yield* new MatterBotError({ reason: "thread" });
     const bot = yield* bots.get(id);
     if (bot.archivedAt || !bot.enabled || !bot.grants.browser)
       return yield* new MatterBotError({ reason: "forbidden" });
     return bot;
   });
   const state = bots.computerState;
-  const haltViews = Effect.fnUntraced(function* (id: string) {
-    const connected = [...(viewers.get(id) ?? [])];
-    for (const viewer of connected) yield* Deferred.succeed(viewer.stop, undefined);
-    for (const viewer of connected) yield* Deferred.await(viewer.done);
+  const haltViews = Effect.fnUntraced(function* (id: string, drain = true) {
+    const viewers = [...(active.get(id)?.viewers ?? [])];
+    for (const viewer of viewers) yield* Deferred.succeed(viewer.stop, undefined);
+    if (drain) {
+      for (const viewer of viewers) yield* Deferred.await(viewer.done);
+    }
   });
   const retire = Effect.fnUntraced(function* (id: string) {
-    yield* haltViews(id);
     const running = active.get(id);
+    if (!running) return;
+    // Closing the display itself disconnects every client, even if a request scope never drains.
+    yield* haltViews(id, false);
     active.delete(id);
-    if (running) yield* Effect.promise(() => running.desktop.close());
-  });
-  const desktop = Effect.fn("BotComputer.desktop")(function* (bot: MatterBot) {
-    const now = yield* Clock.currentTimeMillis;
-    const existing = active.get(bot.id);
-    if (existing?.desktop.context.browser()?.isConnected()) {
-      existing.lastUse = now;
-      return existing.desktop;
-    }
-    const root = NodePath.join(config.stateDir, "server-browser");
-    const { egress, site } = yield* state(bot.id);
-    if (egress && !(yield* peers.enabled))
-      return yield* new MatterBotError({ reason: "forbidden" });
-    const peer = egress
-      ? yield* peers.resolve(EnvironmentId.make(egress)).pipe(Effect.mapError(storage))
-      : null;
-    const opened = yield* Effect.tryPromise({
-      try: async () => {
-        const proxy = peer ? await openEgressProxy(peer) : null;
-        try {
-          const directory = await botProfileDirectory(root, bot.id);
-          const host = await launchBotDesktop(directory, proxy?.options, site);
-          host.context.once("close", () => proxy?.close());
-          return host;
-        } catch (error) {
-          proxy?.close();
-          throw error;
-        }
-      },
+    yield* Effect.tryPromise({
+      try: () => running.desktop.close(),
       catch: (cause) => new MatterBotError({ reason: "thread", cause }),
-    });
-    active.set(bot.id, { desktop: opened, lastUse: now, egress });
-    return opened;
-  }, launchLock.withPermit);
+    }).pipe(Effect.catch(() => Effect.logWarning("A bot desktop failed to close.", { botId: id })));
+  }, Effect.uninterruptible);
+  const routeAvailable = Effect.fnUntraced(function* (egress: string | null) {
+    if (!egress) return true;
+    if (!(yield* peers.enabled)) return false;
+    const link = yield* peers
+      .get(EnvironmentId.make(egress))
+      .pipe(Effect.orElseSucceed(() => null));
+    return (
+      link?._tag === "Some" &&
+      link.value.access === "full-access" &&
+      DateTime.isGreaterThan(link.value.expiresAt, yield* DateTime.now)
+    );
+  });
+  const open = Effect.fn("BotComputer.desktop")(
+    function* (id: string, forViewer: boolean) {
+      yield* allowed(id);
+      const { egress, site, controller } = yield* state(id);
+      if (!forViewer && (controller || site))
+        return yield* new MatterBotError({ reason: "conflict" });
+      const existing = active.get(id);
+      if (
+        existing &&
+        existing.egress === egress &&
+        connected(existing.desktop) &&
+        (yield* routeAvailable(egress))
+      ) {
+        existing.lastUse = yield* Clock.currentTimeMillis;
+        if (!forViewer) existing.lastBotAction = existing.lastUse;
+        return existing;
+      }
+      if (existing) yield* retire(id);
+      const root = NodePath.join(config.stateDir, "server-browser");
+      if (egress && !(yield* peers.enabled))
+        return yield* new MatterBotError({ reason: "forbidden" });
+      const peer = egress
+        ? yield* peers.resolve(EnvironmentId.make(egress)).pipe(Effect.mapError(storage))
+        : null;
+      if (peer && peer.link.access !== "full-access")
+        return yield* new MatterBotError({ reason: "forbidden" });
+      const opened = yield* Effect.tryPromise({
+        try: async () => {
+          const directory = await botProfileDirectory(root, id);
+          let proxy = peer ? await openEgressProxy(peer) : null;
+          const closeProxy = () => {
+            proxy?.close();
+            proxy = null;
+          };
+          try {
+            const host = await launchBotDesktop(directory, proxy?.options, site);
+            if (!proxy) return host;
+            host.context.once("close", closeProxy);
+            return { ...host, close: () => host.close().finally(closeProxy) };
+          } catch (error) {
+            closeProxy();
+            throw error;
+          }
+        },
+        catch: (cause) => new MatterBotError({ reason: "thread", cause }),
+      });
+      const now = yield* Clock.currentTimeMillis;
+      const live: RunningDesktop = {
+        desktop: opened,
+        lastUse: now,
+        lastBotAction: forViewer ? null : now,
+        egress,
+        viewers: new Set(),
+      };
+      active.set(id, live);
+      yield* allowed(id).pipe(Effect.tapError(() => retire(id)));
+      if (!connected(opened) || !(yield* routeAvailable(egress))) {
+        yield* retire(id);
+        return yield* new MatterBotError({ reason: "thread" });
+      }
+      return live;
+    },
+    Effect.uninterruptible,
+    (effect, id) => locksFor(id).desktop.withPermit(effect),
+  );
+  const desktop = (bot: MatterBot) => open(bot.id, false).pipe(Effect.map((live) => live.desktop));
   const changeControl = Effect.fn("BotComputer.changeControl")(function* (
     id: string,
     session: string,
@@ -110,6 +178,8 @@ const make = Effect.gen(function* () {
         ON CONFLICT(bot_id) DO UPDATE SET controller=excluded.controller, site=CASE WHEN excluded.controller IS NULL THEN NULL ELSE site END`.pipe(
           Effect.mapError(storage),
         );
+        const live = active.get(id);
+        if (live) live.lastBotAction = null;
         yield* bots.computerChanged(id);
       }).pipe(Effect.uninterruptible),
     );
@@ -155,9 +225,13 @@ const make = Effect.gen(function* () {
           if (!(yield* supportsEgress(EnvironmentId.make(peer))))
             return yield* new MatterBotError({ reason: "forbidden" });
         }
-        yield* retire(id);
-        yield* sql`INSERT INTO matter_bot_computers(bot_id,egress_environment) VALUES(${id},${peer}) ON CONFLICT(bot_id) DO UPDATE SET egress_environment=excluded.egress_environment`.pipe(
-          Effect.mapError(storage),
+        yield* locksFor(id).desktop.withPermit(
+          retire(id).pipe(
+            Effect.andThen(
+              sql`INSERT INTO matter_bot_computers(bot_id,egress_environment) VALUES(${id},${peer}) ON CONFLICT(bot_id) DO UPDATE SET egress_environment=excluded.egress_environment`,
+            ),
+            Effect.mapError(storage),
+          ),
         );
       }).pipe(Effect.uninterruptible),
     );
@@ -167,31 +241,33 @@ const make = Effect.gen(function* () {
     session: string,
     canOperate: boolean,
   ) {
-    const lease = { stop: yield* Deferred.make<void>(), done: yield* Deferred.make<void>() };
-    return yield* Effect.acquireRelease(
-      locked(id)(
-        Effect.gen(function* () {
-          const bot = yield* allowed(id);
-          const { controller } = yield* state(id);
-          const host = yield* desktop(bot);
-          const clients = viewers.get(id) ?? new Set<typeof lease>();
-          clients.add(lease);
-          viewers.set(id, clients);
-          return {
-            url: canOperate && controller === session ? host.control : host.watch,
-            stopped: Deferred.await(lease.stop),
-          };
-        }),
-      ),
-      () =>
-        Effect.gen(function* () {
-          const clients = viewers.get(id);
-          clients?.delete(lease);
-          if (!clients?.size) viewers.delete(id);
-          const running = active.get(id);
-          if (running) running.lastUse = yield* Clock.currentTimeMillis;
-          yield* Deferred.succeed(lease.done, undefined);
-        }),
+    return yield* locked(id)(
+      Effect.gen(function* () {
+        const live = yield* open(id, true);
+        const { controller } = yield* state(id);
+        const lease: Viewer = {
+          controller: canOperate && controller === session ? session : null,
+          stop: yield* Deferred.make<void>(),
+          done: yield* Deferred.make<void>(),
+        };
+        yield* Effect.acquireRelease(
+          Effect.gen(function* () {
+            if (closing || active.get(id) !== live)
+              return yield* new MatterBotError({ reason: "thread" });
+            live.viewers.add(lease);
+          }),
+          () =>
+            Effect.gen(function* () {
+              live.viewers.delete(lease);
+              live.lastUse = yield* Clock.currentTimeMillis;
+              yield* Deferred.succeed(lease.done, undefined);
+            }),
+        );
+        return {
+          url: lease.controller ? live.desktop.control : live.desktop.watch,
+          stopped: Deferred.await(lease.stop),
+        };
+      }),
     );
   });
   const run = <A, E, R>(bot: MatterBot, action: Effect.Effect<A, E, R>) =>
@@ -207,59 +283,100 @@ const make = Effect.gen(function* () {
             reason: "humanControl",
           });
         const running = active.get(bot.id);
-        if (running) running.lastUse = yield* Clock.currentTimeMillis;
-        const result = yield* action;
-        const live = active.get(bot.id);
-        if (live) {
-          live.lastBotAction = yield* Clock.currentTimeMillis;
-          yield* checkSignIn(bot.id, live.desktop);
+        if (running) {
+          if ([...running.viewers].some((viewer) => viewer.controller)) {
+            // The stored session may expire before its input stream finishes disconnecting.
+            yield* haltViews(bot.id);
+            yield* allowed(bot.id);
+          }
+          if (!(yield* routeAvailable(running.egress))) {
+            yield* locksFor(bot.id).desktop.withPermit(retire(bot.id));
+            return yield* new MatterBotError({ reason: "forbidden" });
+          }
+          running.lastUse = running.lastBotAction = yield* Clock.currentTimeMillis;
         }
-        return result;
+        // Playwright keeps executing a dispatched action when its caller goes away.
+        return yield* action.pipe(
+          Effect.onExit(() =>
+            Effect.gen(function* () {
+              const live = active.get(bot.id);
+              if (!live) return;
+              live.lastUse = live.lastBotAction = yield* Clock.currentTimeMillis;
+              yield* checkSignIn(bot.id, live.desktop);
+            }),
+          ),
+          Effect.uninterruptible,
+        );
       }),
     );
-  const signIn = (id: string, site: string) =>
-    sql`INSERT INTO matter_bot_computers(bot_id,site) VALUES(${id},${site}) ON CONFLICT(bot_id) DO UPDATE SET site=excluded.site WHERE controller IS NULL`.pipe(
+  const signIn = Effect.fn("BotComputer.signIn")(function* (id: string, site: string) {
+    // A navigation callback from the previous owner can arrive after Give back.
+    if (closing || active.get(id)?.lastBotAction === null) return;
+    yield* sql`INSERT INTO matter_bot_computers(bot_id,site) VALUES(${id},${site}) ON CONFLICT(bot_id) DO UPDATE SET site=excluded.site WHERE controller IS NULL`.pipe(
       Effect.mapError(storage),
-      Effect.asVoid,
     );
-  const checkSignIn = Effect.fnUntraced(function* (id: string, desktop: BotDesktop) {
-    for (const page of desktop.context.pages()) {
-      const site = yield* Effect.promise(() => signInSite(page));
-      if (site) {
-        yield* signIn(id, site);
-        return;
-      }
-    }
   });
-  yield* Effect.gen(function* () {
+  const checkSignIn = Effect.fnUntraced(
+    function* (id: string, desktop: BotDesktop) {
+      for (const page of desktop.context.pages()) {
+        const site = yield* Effect.tryPromise({
+          try: () => signInSite(page),
+          catch: (cause) => new MatterBotError({ reason: "thread", cause }),
+        }).pipe(Effect.orElseSucceed(() => null));
+        if (site) {
+          yield* signIn(id, site);
+          return;
+        }
+      }
+    },
+    Effect.interruptible,
+    Effect.timeoutOption("3 seconds"),
+    Effect.asVoid,
+  );
+  yield* Effect.addFinalizer(() =>
+    Effect.gen(function* () {
+      closing = true;
+      yield* Effect.forEach([...locks], ([id, lock]) => lock.desktop.withPermit(retire(id)), {
+        concurrency: "unbounded",
+        discard: true,
+      });
+    }),
+  );
+  const maintain = Effect.fnUntraced(function* (id: string) {
+    const live = active.get(id);
+    if (!live) return;
     const now = yield* Clock.currentTimeMillis;
-    for (const id of active.keys())
-      yield* locked(id)(
-        Effect.gen(function* () {
-          const live = active.get(id);
-          if (!live) return;
-          const routeLost =
-            live.egress !== null &&
-            (!(yield* peers.enabled) ||
-              !(yield* peers.get(EnvironmentId.make(live.egress)).pipe(
-                Effect.map((link) => link._tag === "Some"),
-                Effect.orElseSucceed(() => false),
-              )));
-          if (
-            routeLost ||
-            !(yield* Effect.isSuccess(allowed(id))) ||
-            (!viewers.has(id) && now - live.lastUse > 5 * 60_000)
-          )
-            yield* retire(id);
-          else if (live.lastBotAction && now - live.lastBotAction < 60_000) {
-            // Client-rendered sign-in forms can appear after both navigation and the browser action finish.
-            const hold = yield* state(id);
-            if (!hold.controller && !hold.site) yield* checkSignIn(id, live.desktop);
-          }
-        }),
-      );
-  }).pipe(Effect.repeat(Schedule.spaced("5 seconds")), Effect.forkScoped);
-  yield* Effect.addFinalizer(() => Effect.forEach([...active.keys()], retire, { discard: true }));
+    if (
+      !connected(live.desktop) ||
+      (!live.viewers.size && now - live.lastUse > 5 * 60_000) ||
+      !(yield* Effect.isSuccess(allowed(id))) ||
+      !(yield* routeAvailable(live.egress))
+    )
+      return yield* retire(id);
+    // Client-rendered sign-in forms can appear after both navigation and the browser action finish.
+    const recent = live.lastBotAction !== null && now - live.lastBotAction < 60_000;
+    if (!recent && ![...live.viewers].some((viewer) => viewer.controller)) return;
+    const hold = yield* state(id);
+    for (const viewer of live.viewers) {
+      if (viewer.controller && viewer.controller !== hold.controller)
+        yield* Deferred.succeed(viewer.stop, undefined);
+    }
+    if (recent && !hold.controller && !hold.site) yield* checkSignIn(id, live.desktop);
+  });
+  yield* Effect.suspend(() =>
+    Effect.forEach(
+      [...active.keys()],
+      (id) => {
+        const lock = locksFor(id);
+        return maintain(id).pipe(
+          Effect.catch(() => Effect.logWarning("Could not check a bot desktop.", { botId: id })),
+          lock.desktop.withPermitsIfAvailable(1),
+          lock.action.withPermitsIfAvailable(1),
+        );
+      },
+      { concurrency: "unbounded", discard: true },
+    ),
+  ).pipe(Effect.repeat(Schedule.spaced("5 seconds")), Effect.forkScoped);
   return {
     state,
     setEgress,
