@@ -18,6 +18,15 @@ import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matter
 import { useEnvironments, usePrimaryEnvironmentId } from "../../../state/environments";
 import { useEnvironmentsWithScope, readEnvironmentScope } from "../../../state/session";
 import { useMatterBotHostIds } from "./matterBotHosts";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "../../ui/alert-dialog";
 import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
 import {
@@ -363,9 +372,7 @@ function ResponderPicker({
         </SelectPopup>
       </Select>
       <p className="text-muted-foreground text-xs">
-        {selected === "mentions"
-          ? gt`Mention a bot or type @all to send a message.`
-          : gt`Use @mentions to choose other responders for a message.`}
+        {gt`Use @handle to ask one bot or @all to ask everyone. All members can read the conversation.`}
       </p>
     </div>
   );
@@ -445,6 +452,7 @@ export function MatterBotRoomSettingsDialog({
   const [responder, setResponder] = useState(room.defaultResponder ?? "everyone");
   const [revision, setRevision] = useState(room.controls?.revision);
   const changed = revision !== room.controls?.revision;
+  const [confirmReload, setConfirmReload] = useState(false);
   // A retired bot has no row to untick and the server refuses it, so it leaves on save.
   const choices = bots.filter((b) => !b.archivedAt && (b.enabled || room.memberIds.includes(b.id)));
   const [members, setMembers] = useState<string[]>(
@@ -543,29 +551,50 @@ export function MatterBotRoomSettingsDialog({
             </div>
           </DialogPanel>
           {changed ? (
-            <p
-              role="status"
-              className="px-5 pb-2 text-sm text-muted-foreground"
-            >{gt`Room settings changed. Reload to discard your edits and see the latest settings.`}</p>
+            <div className="flex items-center gap-3 px-5 pb-3">
+              <p
+                role="status"
+                className="flex-1 text-sm text-muted-foreground"
+              >{gt`Room settings changed. Reload to discard your edits and see the latest settings.`}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirmReload(true)}
+                disabled={saving}
+              >{gt`Reload`}</Button>
+            </div>
           ) : null}
           <DialogFooter>
             <DialogClose data-mns-cancel="" render={<Button type="button" variant="outline" />}>
               <T>Cancel</T>
             </DialogClose>
-            {changed ? (
-              <Button
-                type="button"
-                key="reload"
-                onClick={reload}
-                disabled={saving}
-              >{gt`Reload`}</Button>
-            ) : (
-              <Button type="submit" disabled={!canSave}>
-                {saving ? gt`Saving…` : gt`Save`}
-              </Button>
-            )}
+            <Button type="submit" disabled={!canSave}>
+              {saving ? gt`Saving…` : gt`Save`}
+            </Button>
           </DialogFooter>
         </form>
+        <AlertDialog open={changed && confirmReload} onOpenChange={setConfirmReload}>
+          <AlertDialogPopup className="max-w-md">
+            <AlertDialogHeader>
+              <AlertDialogTitle>{gt`Discard your unsaved changes?`}</AlertDialogTitle>
+              <AlertDialogDescription>{gt`Room settings changed. Reload to discard your edits and see the latest settings.`}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogClose render={<Button type="button" variant="outline" />}>
+                <T>Keep editing</T>
+              </AlertDialogClose>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => {
+                  setConfirmReload(false);
+                  reload();
+                }}
+              >{gt`Discard changes`}</Button>
+            </AlertDialogFooter>
+          </AlertDialogPopup>
+        </AlertDialog>
       </DialogPopup>
     </Dialog>
   );

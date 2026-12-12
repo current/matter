@@ -1,3 +1,4 @@
+import { useIsFocused } from "@react-navigation/native";
 import { MatterBotRoomAttachments } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
@@ -41,14 +42,18 @@ interface RoomsState {
 
 let state: RoomsState = { rooms: [], archived: [], loaded: false };
 let machines: ReadonlyArray<EnvironmentId> = [];
+let rosterRevision = 0;
 const listeners = new Set<() => void>();
 function setState(next: RoomsState) {
+  // A list read that started before this change must not undo a local archive, reply or read marker.
+  rosterRevision++;
   state = next;
   for (const listener of listeners) listener();
 }
 
 /** Reads every bot-hosting machine's rooms again; a machine that fails keeps its last list. */
 async function refresh(): Promise<void> {
+  const revision = ++rosterRevision;
   const asked = machines;
   const read = (path: string) =>
     Promise.allSettled(
@@ -60,7 +65,7 @@ async function refresh(): Promise<void> {
       ),
     );
   const [open, archived] = await Promise.all([read(BASE), read(`${BASE}?archived=1`)]);
-  if (asked !== machines) return;
+  if (revision !== rosterRevision) return;
   const merge = (
     results: typeof open,
     last: ReadonlyArray<MachineRoom>,
@@ -265,24 +270,24 @@ export const matterBotRoomsActions = {
 
 export const newRoomNonce = uuidv4;
 
-/** Keeps the rooms store on the machines that host bots, read again when that set changes. */
-export function useLoadMatterBotRooms(environmentIds: ReadonlyArray<EnvironmentId>) {
-  const key = environmentIds.join(",");
+/** The roster owns the machine list. Its archive sheet shares that list while it has focus. */
+export function useMatterBotRooms(environmentIds?: ReadonlyArray<EnvironmentId>): RoomsState {
+  const focused = useIsFocused();
+  const key = environmentIds?.join(",");
   const current = useEffectEvent(() => environmentIds);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads each bot-hosting machine's rooms over HTTP when that set changes
   useEffect(() => {
-    machines = [...current()];
+    const hosts = current();
+    if (!hosts) return;
+    machines = [...hosts];
     setState({
       loaded: machines.length === 0 ? false : state.loaded,
       rooms: state.rooms.filter((entry) => machines.includes(entry.environmentId)),
       archived: state.archived.filter((entry) => machines.includes(entry.environmentId)),
     });
-    if (machines.length > 0) void refresh();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the machines by value: their list is a new array every render
   }, [key]);
-}
-
-export function useMatterBotRooms(): RoomsState {
+  usePolled(focused && key !== "" ? (key ?? "archived") : null, refresh, () => 15_000);
   return useSyncExternalStore(
     (listener) => {
       listeners.add(listener);

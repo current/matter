@@ -25,12 +25,7 @@ import {
   useMatterBots,
   type MachineBot,
 } from "../api/matterBots";
-import {
-  matterBotRoomsActions,
-  useLoadMatterBotRooms,
-  useMatterBotRooms,
-  type MachineRoom,
-} from "../api/matterBotRooms";
+import { matterBotRoomsActions, useMatterBotRooms, type MachineRoom } from "../api/matterBotRooms";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
@@ -89,8 +84,7 @@ export function BotsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   // Rooms live on the machines that host bots; a room needs two bots on one machine.
   const hosts = [...new Set(bots.map((entry) => entry.environmentId))];
-  useLoadMatterBotRooms(hosts);
-  const rooms = useMatterBotRooms();
+  const rooms = useMatterBotRooms(hosts);
   const canRoom = hosts.some(
     (id) =>
       online.has(id) &&
