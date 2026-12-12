@@ -52,6 +52,7 @@ export function RoomComposer(props: {
   readonly members: ReadonlyArray<MatterBotWithActivity>;
   /** Members the machine no longer lists. */
   readonly retired: number;
+  readonly heldBotIds: readonly string[];
   /** False until the bots are read: who a send reaches isn't known before that. */
   readonly ready: boolean;
   /** The last read of the bots failed; the room keeps trying. */
@@ -100,15 +101,23 @@ export function RoomComposer(props: {
     setRows((current) => (current[row] === height ? current : { ...current, [row]: height }));
   };
   const body = text.trim();
-  const routing = roomDraftRouting(body, props.members, props.retired);
-  const { active, paused, unknown, nobody } = routing;
+  const routing = roomDraftRouting(body, props.members, props.retired, props.heldBotIds);
+  const { active, paused, onHold, unknown, nobody } = routing;
   // "Everyone" is only true while every member can receive.
-  const skips = paused.length > 0 || props.retired > 0;
-  const options = nobody
-    ? []
-    : mentionOptions(mentionQuery(text, caret), active, skips ? gt`All active bots` : gt`Everyone`);
+  const skips = onHold.length > 0 || paused.length > 0 || props.retired > 0;
+  const options =
+    active.length === 0
+      ? []
+      : mentionOptions(
+          mentionQuery(text, caret),
+          active,
+          skips ? gt`All active bots` : gt`Everyone`,
+        );
   const names = routing.recipients.map((bot) => bot.name).join(", ");
   const skipped = [
+    onHold.length > 0
+      ? gt`On hold here: ${{ names: onHold.map((bot) => bot.name).join(", ") }}`
+      : null,
     paused.length > 0 ? gt`Paused: ${{ names: paused.map((bot) => bot.name).join(", ") }}` : null,
     props.retired > 0 ? gt`Retired: ${{ count: props.retired }}` : null,
   ]
@@ -119,11 +128,13 @@ export function RoomComposer(props: {
       ? gt`Can’t read this room’s bots. Trying again…`
       : gt`Reading this room’s bots…`
     : nobody
-      ? props.retired === 0
-        ? gt`No one to send to: every bot is paused`
-        : paused.length === 0
-          ? gt`No one to send to: every bot was retired`
-          : gt`No one to send to: every bot is paused or retired`
+      ? onHold.length > 0
+        ? gt`No recipients. Resume a bot in Members or change the mention.`
+        : props.retired === 0
+          ? gt`No one to send to: every bot is paused`
+          : paused.length === 0
+            ? gt`No one to send to: every bot was retired`
+            : gt`No one to send to: every bot is paused or retired`
       : routing.everyone
         ? gt`To: Everyone`
         : routing.unaddressed === 0 && skipped
@@ -146,6 +157,7 @@ export function RoomComposer(props: {
           text.slice(0, caret - typing.length - 1) + text.slice(caret),
           props.members,
           props.retired,
+          props.heldBotIds,
         ).unknown;
   // A machine that can't check a send routes it by its own reading and drops waiting replies
   // unasked: a bot paused or a cap reached there since this page last read the room would
@@ -166,14 +178,19 @@ export function RoomComposer(props: {
     paused.some((bot) => bot.handle.toLowerCase() === handle),
   ).length;
   // Says what this send does, not what a bot may read later in the room.
-  const heldTitle =
-    pausedHandles === named.length
+  const mentionsHold = named.some((handle) =>
+    onHold.some((bot) => bot.handle.toLowerCase() === handle),
+  );
+  const heldTitle = mentionsHold
+    ? gt`Not sending to ${{ handles }}`
+    : pausedHandles === named.length
       ? gt`Paused: ${{ handles }}`
       : pausedHandles === 0
         ? gt`Can’t find ${{ handles }} in this room`
         : gt`Not sending to ${{ handles }}`;
-  const heldDetail =
-    pausedHandles === named.length
+  const heldDetail = mentionsHold
+    ? gt`Resume held bots in Members or remove their handles.`
+    : pausedHandles === named.length
       ? gt`Paused bots don’t hear the room. Remove the handle, or turn the bot back on.`
       : gt`Fix the handle, or remove it.`;
   const fixes = flagged.flatMap((handle) => {

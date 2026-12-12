@@ -1,5 +1,6 @@
 import type {
   MatterBotRoom,
+  MatterBotRoomControlRequest,
   MatterBotRoomCreateRequest,
   MatterBotRoomDetail,
   MatterBotRoomMessage,
@@ -54,6 +55,11 @@ export const matterBotRoomsApi = {
       method: "POST",
       body: { text, clientNonce, recipientIds, heldIds },
     }).then((r) => r.message),
+  control: (config: MatterApiConfig, id: string, input: MatterBotRoomControlRequest) =>
+    matterApiRequest<{ room: MatterBotRoom }>(config, path(id, "/controls"), {
+      method: "POST",
+      body: input,
+    }).then((r) => r.room),
   continue: (config: MatterApiConfig, id: string) =>
     matterApiRequest<{ room: MatterBotRoom }>(config, path(id, "/continue"), {
       method: "POST",
@@ -106,6 +112,7 @@ export function usePolled<A>(
   useEffect(() => {
     if (key === null) return;
     let live = true;
+    let request: symbol;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let last: A | null = null;
     const tick = () => {
@@ -113,16 +120,18 @@ export function usePolled<A>(
         timer = setTimeout(tick, 1000);
         return;
       }
+      const currentRequest = Symbol();
+      request = currentRequest;
       read().then(
         (data) => {
-          if (!live) return;
+          if (!live || currentRequest !== request) return;
           last = data;
           setState({ key, data, error: null });
           timer = setTimeout(tick, delay(data));
         },
         (error: unknown) => {
-          if (!live) return;
-          setState((current) => ({ ...current, key, error }));
+          if (!live || currentRequest !== request) return;
+          setState((current) => ({ key, data: current.key === key ? current.data : null, error }));
           timer = setTimeout(tick, delay(last) * 2);
         },
       );

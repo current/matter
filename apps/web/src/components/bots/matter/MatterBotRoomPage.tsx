@@ -1,5 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` and `mk-*` classes come from the fork stylesheets matter/bots.css and matter/kit.css, which load outside Tailwind. */
 import {
+  AuthOrchestrationOperateScope,
+  canRetryRoomDelivery,
   matterBotRoomMentions,
   matterBotRoomRecipients,
   MessageId,
@@ -7,6 +9,7 @@ import {
   type EnvironmentId,
   type MatterBot,
   type MatterBotRoom,
+  type MatterBotRoomControlRequest,
   type MatterBotRoomDelivery,
   type MatterBotRoomDetail,
   type MatterBotRoomMessage,
@@ -64,6 +67,7 @@ import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../../ui/
 import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
 import { WorkspaceBreadcrumbText } from "../../WorkspaceBreadcrumb";
+import { useEnvironmentScope } from "../../../state/session";
 import { usePrimaryEnvironmentId } from "../../../state/environments";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../../chat/ComposerBannerStack";
 import {
@@ -148,10 +152,26 @@ function useRoomState(room: MatterBotRoom | undefined) {
 
 /** A group chat between the user and 2–6 Matter Bots on the primary host. */
 export function MatterBotRoomPage({ roomId }: { roomId: string }) {
+  const environmentId = usePrimaryEnvironmentId();
+  return <HostRoom key={environmentId} roomId={roomId} environmentId={environmentId} />;
+}
+
+function HostRoom({
+  roomId,
+  environmentId,
+}: {
+  roomId: string;
+  environmentId: EnvironmentId | null;
+}) {
   const gt = useGT();
   const navigate = useNavigate();
-  const config = useMatterApiConfig();
-  const environmentId = usePrimaryEnvironmentId();
+  const config = useMatterApiConfig(environmentId);
+  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const [confirm, setConfirm] = useState<{
+    input: MatterBotRoomControlRequest;
+    name: string;
+  } | null>(null);
+  const [changing, setChanging] = useState(false);
   const [optimistic, setOptimistic] = useState<MatterBotRoomMessage[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
@@ -189,10 +209,12 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
     return bot ? [bot] : [];
   });
   // The members the server routes to: a paused or retired bot is skipped, so the composer skips it too.
-  const active = members.filter((bot) => bot.enabled && !bot.archivedAt);
-  const paused = members.filter((bot) => !bot.enabled && !bot.archivedAt);
+  const controls = detail?.room.controls;
+  const onHold = members.filter((bot) => controls?.heldBotIds.includes(bot.id));
+  const active = members.filter((bot) => bot.enabled && !bot.archivedAt && !onHold.includes(bot));
+  const paused = members.filter((bot) => !bot.enabled && !bot.archivedAt && !onHold.includes(bot));
   // A retired bot leaves the bot list, so it is a member with no bot to show.
-  const retired = bots.data ? memberIds.length - active.length - paused.length : 0;
+  const retired = bots.data ? memberIds.length - active.length - paused.length - onHold.length : 0;
   const archived = Boolean(detail?.room.archivedAt);
   // Replies an archive would drop: bots answering now, and bots a cap holds until Continue.
   const answering = uniqueBots(
@@ -208,6 +230,25 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
     bumpMatterBotRooms();
     setRefresh((value) => value + 1);
   };
+  const control = async (input: MatterBotRoomControlRequest) => {
+    if (!config || !canOperate || archived || changing || !controls) return;
+    setChanging(true);
+    await matterBotRoomsApi.control(config, roomId, input).catch((error: unknown) => {
+      toastManager.add({
+        type: "error",
+        title:
+          input.action === "retry"
+            ? gt`Could not retry this reply`
+            : gt`Could not change this member`,
+        description: isMatterBotConflict(error)
+          ? gt`Check the latest room and bot activity before trying again.`
+          : matterBotErrorMessage(error),
+      });
+    });
+    setChanging(false);
+    reload();
+  };
+  const editable = controls !== undefined && canOperate && !archived;
   const act = async (action: "continue" | "stop") => {
     if (!config) return;
     try {
@@ -284,7 +325,30 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
             // The open popover adds focus guards beside its trigger; the span keeps them out of the header's gaps.
             <span className="flex shrink-0">
               <RoomMembers
-                roster={roomRoster<MatterBot>(memberIds, bots.data, retiredBots.data ?? [])}
+                roster={roomRoster<MatterBot>(
+                  memberIds,
+                  bots.data,
+                  retiredBots.data ?? [],
+                  controls?.heldBotIds,
+                )}
+                changing={changing}
+                onChange={
+                  editable
+                    ? (bot, held) => {
+                        if (held)
+                          void control({
+                            action: "resume",
+                            botId: bot.id,
+                            revision: controls.revision,
+                          });
+                        else
+                          setConfirm({
+                            name: bot.name,
+                            input: { action: "hold", botId: bot.id, revision: controls.revision },
+                          });
+                      }
+                    : undefined
+                }
               />
             </span>
           ) : null}
@@ -372,6 +436,21 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
         <>
           <RoomTranscript
             detail={detail}
+            onRetry={
+              editable && !changing
+                ? (delivery, name) =>
+                    setConfirm({
+                      name,
+                      input: {
+                        action: "retry",
+                        botId: delivery.botId,
+                        deliveryId: delivery.id,
+                        revision: controls.revision,
+                        confirm: true,
+                      },
+                    })
+                : undefined
+            }
             pending={optimistic.filter((o) => !detail.messages.some((m) => m.id === o.id))}
             sent={optimistic.at(-1)?.id ?? null}
             members={members}
@@ -405,6 +484,7 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
               allBots={bots.data ?? []}
               onAct={(action) => void act(action)}
               members={active}
+              onHold={onHold}
               paused={paused}
               retired={retired}
               onOpenSettings={() => setSettingsOpen(true)}
@@ -414,6 +494,40 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
               }}
             />
           )}
+          <AlertDialog
+            open={confirm !== null && editable}
+            onOpenChange={(open) => {
+              if (!open) setConfirm(null);
+            }}
+          >
+            <AlertDialogPopup className="max-w-md">
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  {confirm?.input.action === "retry"
+                    ? gt`Retry ${{ name: confirm.name }}’s reply?`
+                    : gt`Hold ${{ name: confirm?.name ?? "" }} here?`}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {confirm?.input.action === "retry"
+                    ? gt`Only this bot gets the message again. It may repeat earlier actions. If the room reaches its limit, the retry waits for Continue.`
+                    : gt`This bot stops working here and loses its waiting replies. After you resume, it answers new messages only. Other chats stay active.`}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogClose render={<Button variant="outline" />}>
+                  <T>Cancel</T>
+                </AlertDialogClose>
+                <Button
+                  onClick={() => {
+                    if (confirm) void control(confirm.input);
+                    setConfirm(null);
+                  }}
+                >
+                  {confirm?.input.action === "retry" ? gt`Retry reply` : gt`Hold here`}
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogPopup>
+          </AlertDialog>
           <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>
             <AlertDialogPopup className="max-w-md" data-matter-room-archive-confirm="">
               <AlertDialogHeader>
@@ -473,15 +587,25 @@ export function MatterBotRoomPage({ roomId }: { roomId: string }) {
 
 const AVAILABILITY_TONE: Record<RoomAvailability, string | undefined> = {
   active: "success",
+  held: "warning",
   paused: "warning",
   retired: undefined,
 };
 
 /** Who is in the room and whether a message reaches them, behind one button at every width. */
-function RoomMembers({ roster }: { roster: ReturnType<typeof roomRoster<MatterBot>> }) {
+function RoomMembers({
+  roster,
+  changing,
+  onChange,
+}: {
+  roster: ReturnType<typeof roomRoster<MatterBot>>;
+  changing: boolean;
+  onChange: ((bot: MatterBot, held: boolean) => void) | undefined;
+}) {
   const gt = useGT();
   const words: Record<RoomAvailability, string> = {
     active: gt`Active`,
+    held: gt`On hold`,
     paused: gt`Paused`,
     retired: gt`Retired`,
   };
@@ -528,10 +652,27 @@ function RoomMembers({ roster }: { roster: ReturnType<typeof roomRoster<MatterBo
               <span className="mk-pill" data-dot="" data-tone={AVAILABILITY_TONE[availability]}>
                 {words[availability]}
               </span>
+              {onChange && bot && (availability === "active" || availability === "held") ? (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={changing}
+                  aria-label={
+                    availability === "held"
+                      ? gt`Resume ${{ name: bot.name }} here`
+                      : gt`Hold ${{ name: bot.name }} here`
+                  }
+                  onClick={() => onChange(bot, availability === "held")}
+                >
+                  {availability === "held" ? gt`Resume` : gt`Hold`}
+                </Button>
+              ) : null}
             </li>
           ))}
         </ul>
-        {roster.some((member) => member.availability !== "active") ? (
+        {roster.some(
+          (member) => member.availability === "retired" || member.availability === "paused",
+        ) ? (
           <p className="mbr-roster-note">
             <T>Paused and retired bots don't get messages.</T>
           </p>
@@ -545,6 +686,7 @@ const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-di
 
 function RoomTranscript({
   detail,
+  onRetry,
   pending,
   sent,
   members,
@@ -553,6 +695,7 @@ function RoomTranscript({
   pagerRef,
 }: {
   detail: MatterBotRoomDetail;
+  onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
   pending: MatterBotRoomMessage[];
   /** The last message sent from this window, or null before the first. */
   sent: string | null;
@@ -715,6 +858,16 @@ function RoomTranscript({
                         ? gt`View ${{ name: bot.name }}'s turn`
                         : gt`Open ${{ name: bot.name }}'s chat`}
                     </Link>
+                    {onRetry && bot.enabled && canRetryRoomDelivery(detail.room, delivery) ? (
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        aria-label={gt`Retry ${{ name: bot.name }}’s reply`}
+                        onClick={() => onRetry(delivery, bot.name)}
+                      >
+                        <T>Retry</T>
+                      </Button>
+                    ) : null}
                   </span>
                 ) : null;
               });
@@ -944,6 +1097,7 @@ function RoomComposer({
   allBots,
   onAct,
   members,
+  onHold,
   paused: pausedBots,
   retired,
   ready,
@@ -966,6 +1120,7 @@ function RoomComposer({
   members: Bot[];
   /** Members the room skips: paused bots, and how many were retired. */
   paused: Bot[];
+  onHold: Bot[];
   retired: number;
   /** False until the bots are read: who a send reaches isn't known before that. */
   ready: boolean;
@@ -998,7 +1153,7 @@ function RoomComposer({
   const input = useRef<HTMLTextAreaElement>(null);
   const caretPlaced = useRef(false);
   const query = roomMentionQuery(text, caret, dismissed);
-  const skipped = pausedBots.length > 0 || retired > 0;
+  const skipped = onHold.length > 0 || pausedBots.length > 0 || retired > 0;
   const options =
     query === undefined
       ? []
@@ -1021,17 +1176,25 @@ function RoomComposer({
   const sendWith = needsModifier
     ? `${isMacPlatform(navigator.platform) ? "⌘" : "Ctrl"} + Enter`
     : "Enter";
-  const recipients = matterBotRoomRecipients("user", body, members);
+  const recipients = matterBotRoomRecipients(
+    "user",
+    body,
+    [...members, ...onHold],
+    room.controls?.heldBotIds,
+  );
   const { unknown } = matterBotRoomMentions(body, members);
   const pausedNames = pausedBots.map((bot) => bot.name).join(", ");
   /** No member can receive a send; false while the bots are still loading. */
-  const nobody = members.length === 0 && skipped;
+  const nobody = recipients.length === 0 && skipped;
   const warned = unknown.length > 0 && warnedFor === body && !nobody;
   const toAll = recipients.length >= members.length;
   // "Everyone" is only true while every member can receive; otherwise the names say who does.
   const toEveryone = toAll && !skipped;
   const toNames = namesOf(recipients, members);
   const skippedNote = [
+    onHold.length > 0
+      ? gt`On hold here: ${{ names: onHold.map((bot) => bot.name).join(", ") }}`
+      : null,
     pausedBots.length > 0 ? gt`Paused: ${{ names: pausedNames }}` : null,
     retired > 0 ? gt`Retired: ${{ count: retired }}` : null,
   ]
@@ -1169,7 +1332,7 @@ function RoomComposer({
     </Button>
   );
   const notices: ComposerBannerStackItem[] = [];
-  if (nobody) {
+  if (nobody && onHold.length === 0) {
     notices.push({
       id: "nobody",
       variant: "warning",
@@ -1353,11 +1516,13 @@ function RoomComposer({
             data-idle={(body === "" && !nobody) || undefined}
           >
             {nobody
-              ? retired === 0
-                ? gt`No one to send to: every bot is paused`
-                : pausedBots.length === 0
-                  ? gt`No one to send to: every bot was retired`
-                  : gt`No one to send to: every bot is paused or retired`
+              ? onHold.length > 0
+                ? gt`No recipients. Resume a bot in Members or change the mention.`
+                : retired === 0
+                  ? gt`No one to send to: every bot is paused`
+                  : pausedBots.length === 0
+                    ? gt`No one to send to: every bot was retired`
+                    : gt`No one to send to: every bot is paused or retired`
               : toEveryone
                 ? gt`To: everyone`
                 : toAll

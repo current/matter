@@ -1,6 +1,7 @@
 import type {
   EnvironmentId,
   MatterBotRoom,
+  MatterBotRoomControlRequest,
   MatterBotRoomCreateRequest,
   MatterBotRoomDetail,
   MatterBotRoomMessage,
@@ -163,6 +164,12 @@ export const matterBotRoomsActions = {
       path: roomPath(id, "/messages"),
       body: { text, clientNonce, recipientIds, heldIds },
     }).then((reply) => reply.message),
+  control: (environmentId: EnvironmentId, id: string, input: MatterBotRoomControlRequest) =>
+    matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {
+      method: "POST",
+      path: roomPath(id, "/controls"),
+      body: input,
+    }).then((reply) => (replaceRoom(environmentId, reply.room), reply.room)),
   continue: (environmentId: EnvironmentId, id: string) =>
     matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {
       method: "POST",
@@ -225,20 +232,27 @@ export function usePolled<A>(
   useEffect(() => {
     if (key === null) return;
     let live = true;
+    let request: symbol;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let last: A | null = null;
     const tick = () => {
       if (AppState.currentState !== "active") return;
+      const currentRequest = Symbol();
+      request = currentRequest;
       read().then(
         (value) => {
-          if (!live) return;
+          if (!live || currentRequest !== request) return;
           last = value;
           setResult({ key, value, error: null });
           timer = setTimeout(tick, delay(value));
         },
         (error: unknown) => {
-          if (!live) return;
-          setResult((current) => ({ ...current, key, error }));
+          if (!live || currentRequest !== request) return;
+          setResult((current) => ({
+            key,
+            value: current.key === key ? current.value : null,
+            error,
+          }));
           timer = setTimeout(tick, delay(last) * 2);
         },
       );

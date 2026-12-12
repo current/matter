@@ -28,6 +28,13 @@ export const MatterBotRoom = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
   title: Schema.String,
   memberIds: Schema.Array(BotId),
+  /** Present on hosts with member holds and targeted retries. Holds never replay missed work. */
+  controls: Schema.optionalKey(
+    Schema.Struct({
+      revision: Schema.Int,
+      heldBotIds: Schema.Array(BotId),
+    }),
+  ),
   state: MatterBotRoomState,
   maxMessages: MaxMessages,
   maxRounds: MaxRounds,
@@ -111,6 +118,34 @@ export const MatterBotRoomUpdateRequest = Schema.Struct({
 });
 export type MatterBotRoomUpdateRequest = typeof MatterBotRoomUpdateRequest.Type;
 
+export const MatterBotRoomControlRequest = Schema.Union([
+  Schema.Struct({
+    action: Schema.Literals(["hold", "resume"]),
+    botId: BotId,
+    revision: Schema.Int,
+  }),
+  Schema.Struct({
+    action: Schema.Literal("retry"),
+    botId: BotId,
+    revision: Schema.Int,
+    /** The failed attempt itself is the idempotency key. */
+    deliveryId: Schema.String.check(Schema.isUUID()),
+    confirm: Schema.Literal(true),
+  }),
+]);
+export type MatterBotRoomControlRequest = typeof MatterBotRoomControlRequest.Type;
+
+export function canRetryRoomDelivery(room: MatterBotRoom, delivery: MatterBotRoomDelivery) {
+  return (
+    room.controls !== undefined &&
+    room.archivedAt === null &&
+    room.state !== "stopped" &&
+    delivery.state === "failed" &&
+    room.memberIds.includes(delivery.botId) &&
+    !room.controls.heldBotIds.includes(delivery.botId)
+  );
+}
+
 export const MatterBotRoomSendRequest = Schema.Struct({
   text: TrimmedNonEmptyString.check(Schema.isMaxLength(32000)),
   clientNonce: Schema.String.check(Schema.isUUID()),
@@ -158,10 +193,13 @@ export function matterBotRoomRecipients(
   speaker: string,
   text: string,
   members: readonly MatterBotRoomMember[],
+  heldBotIds: readonly string[] = [],
 ): string[] {
   const { all, ids } = matterBotRoomMentions(text, members);
-  if (speaker === "user") return all || ids.length === 0 ? members.map((m) => m.id) : ids;
-  return (all ? members.map((m) => m.id) : ids).filter((id) => id !== speaker);
+  // Resolve mentions before excluding held members. A private @held ask must never become a broadcast.
+  const recipients =
+    all || (speaker === "user" && ids.length === 0) ? members.map((m) => m.id) : ids;
+  return recipients.filter((id) => id !== speaker && !heldBotIds.includes(id));
 }
 
 /** How `deliveryText` opens each message: `[#seq] the user: `, `[#seq] @handle: `. */

@@ -228,14 +228,16 @@ describe("roomRoster", () => {
 
   it("lists members in the room's order with who a message can reach", () => {
     const roster = roomRoster(
-      ["c", "a", "b"],
-      [bot("a"), bot("b", false)],
+      ["c", "a", "b", "d"],
+      [bot("a"), bot("b", false), bot("d")],
       [bot("c", true, "2026-12-01T00:00:00.000Z")],
+      ["d"],
     );
     expect(roster.map((m) => [m.id, m.availability])).toEqual([
       ["c", "retired"],
       ["a", "active"],
       ["b", "paused"],
+      ["d", "held"],
     ]);
     expect(roster[0]!.bot?.id).toBe("c");
   });

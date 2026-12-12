@@ -6,6 +6,7 @@ import {
   MatterBotMessageRequest,
   MatterBotMemoryWriteRequest,
   MatterBotForgetRequest,
+  MatterBotRoomControlRequest,
   MatterBotRoomCreateRequest,
   MatterBotRoomSendRequest,
   MatterBotRoomUpdateRequest,
@@ -232,6 +233,12 @@ export const layer = Layer.unwrap(
                 ),
               })
             : INVALID_REQUEST;
+        }),
+      ),
+      route("POST", "/rooms/:id/controls", (id) =>
+        Effect.gen(function* () {
+          const input = yield* body(MatterBotRoomControlRequest);
+          return input ? json({ room: yield* rooms.control(id, input) }) : INVALID_REQUEST;
         }),
       ),
       route("POST", "/rooms/:id/continue", (id) =>

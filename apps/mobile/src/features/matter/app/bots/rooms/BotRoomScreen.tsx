@@ -1,8 +1,12 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
+  AuthOrchestrationOperateScope,
+  canRetryRoomDelivery,
   ThreadId,
   type EnvironmentId,
   type MatterBot,
+  type MatterBotRoomControlRequest,
+  type MatterBotRoomDelivery,
   type MatterBotRoomDetail,
   type MatterBotRoomMessage,
   type MatterBotWithActivity,
@@ -59,6 +63,7 @@ import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { NativeScrollViewMarker } from "../../../../../native/NativeScrollViewMarker";
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
 import { useProject, useQuietThreadShell } from "../../../../../state/entities";
+import { useEnvironmentScope } from "../../../../../state/session";
 import { startOpeningEnvironmentThread } from "../../../../../state/threads";
 import { resolveFileLinkPath } from "../../../../files/filePath";
 import { matterBotRoomsActions, newRoomNonce, usePolled } from "../../api/matterBotRooms";
@@ -108,6 +113,7 @@ export function BotRoomScreen() {
   const navigation = useMatterNavigation();
   const { params } = useMatterRoute<MatterRootParamList, "BotRoom">();
   const environmentId = params.environmentId as EnvironmentId;
+  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const roster = useMatterBots();
   const ground = useChatGround().hex;
   const detail = usePolled(
@@ -157,6 +163,41 @@ export function BotRoomScreen() {
         describeBotError(error, gt),
       );
     }
+  });
+  const change = useStableCallback((input: MatterBotRoomControlRequest, name: string) => {
+    if (!canOperate || !room?.controls || room.archivedAt !== null) return;
+    const apply = () =>
+      matterBotRoomsActions.control(environmentId, params.roomId, input).then(
+        () => {
+          tapHaptic();
+          detail.reload();
+        },
+        (error: unknown) => {
+          errorHaptic();
+          detail.reload();
+          void matterBotsActions.refresh();
+          Dialog.alert(
+            input.action === "retry" ? gt`Couldn’t Retry Reply` : gt`Couldn’t Change Member`,
+            isMatterBotsRequestError(error) && error.status === 409
+              ? gt`Check the latest room and bot activity before trying again.`
+              : describeBotError(error, gt),
+          );
+        },
+      );
+    if (input.action === "resume") {
+      void apply();
+      return;
+    }
+    const retry = input.action === "retry";
+    Dialog.confirm({
+      title: retry ? gt`Retry ${{ name }}’s Reply?` : gt`Hold ${{ name }} Here?`,
+      message: retry
+        ? gt`Only this bot gets the message again. It may repeat earlier actions. If the room reaches its limit, the retry waits for Continue.`
+        : gt`This bot stops working here and loses its waiting replies. After you resume, it answers new messages only. Other chats stay active.`,
+      cancelText: gt`Cancel`,
+      confirmText: retry ? gt`Retry Reply` : gt`Hold Here`,
+      onConfirm: apply,
+    });
   });
   const openSettings = useStableCallback(() =>
     navigation.navigate("BotRoomSettings", { environmentId, roomId: params.roomId }),
@@ -217,6 +258,17 @@ export function BotRoomScreen() {
             : members.map((bot) => `@${bot.handle}`).join(" ");
   const working = room !== null && !archived && room.inFlight > 0;
   const loaded = room !== null && !archived;
+  const controls = loaded && canOperate && rosterReady ? room.controls : undefined;
+  const memberKey = JSON.stringify(
+    controls
+      ? members.flatMap((bot) => {
+          const held = controls.heldBotIds.includes(bot.id);
+          return held || bot.enabled
+            ? [{ id: bot.id, handle: bot.handle, held, revision: controls.revision }]
+            : [];
+        })
+      : [],
+  );
   // The faces by value: the roster hands new objects on every refresh.
   const facesKey = JSON.stringify(members.map((bot) => ({ id: bot.id, avatar: bot.avatar })));
   const headerTitle = useMemo(() => {
@@ -225,6 +277,12 @@ export function BotRoomScreen() {
   }, [title, subtitle, facesKey, working]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the room’s title, Stop and its menu are native bar items
   useLayoutEffect(() => {
+    const entries = JSON.parse(memberKey) as {
+      id: string;
+      handle: string;
+      held: boolean;
+      revision: number;
+    }[];
     navigation.setOptions({
       headerTitle,
       unstable_headerRightItems: (): NativeStackHeaderItem[] =>
@@ -248,6 +306,30 @@ export function BotRoomScreen() {
                 icon: { type: "sfSymbol" as const, name: "ellipsis" as const },
                 menu: {
                   items: [
+                    ...(entries.length
+                      ? [
+                          {
+                            type: "submenu" as const,
+                            label: gt`Members`,
+                            icon: { type: "sfSymbol" as const, name: "person.2" as const },
+                            items: entries.map(({ id, handle, held, revision }) => ({
+                              type: "action" as const,
+                              label: held
+                                ? gt`Resume @${{ handle }} Here`
+                                : gt`Hold @${{ handle }} Here`,
+                              icon: {
+                                type: "sfSymbol" as const,
+                                name: held ? ("play" as const) : ("pause" as const),
+                              },
+                              onPress: () =>
+                                change(
+                                  { action: held ? "resume" : "hold", botId: id, revision },
+                                  `@${handle}`,
+                                ),
+                            })),
+                          },
+                        ]
+                      : []),
                     {
                       type: "action" as const,
                       label: gt`Room Settings`,
@@ -266,7 +348,7 @@ export function BotRoomScreen() {
               },
             ],
     });
-  }, [navigation, gt, headerTitle, loaded, busy, act, openSettings, archive]);
+  }, [navigation, gt, headerTitle, loaded, busy, act, openSettings, archive, memberKey, change]);
 
   if (detail.value === null) {
     return (
@@ -288,6 +370,22 @@ export function BotRoomScreen() {
   }
   return (
     <RoomPage
+      key={`${environmentId}:${params.roomId}`}
+      onRetry={
+        controls
+          ? (delivery, name) =>
+              change(
+                {
+                  action: "retry",
+                  revision: controls.revision,
+                  botId: delivery.botId,
+                  deliveryId: delivery.id,
+                  confirm: true,
+                },
+                name,
+              )
+          : undefined
+      }
       environmentId={environmentId}
       detail={detail.value}
       members={members}
@@ -362,6 +460,7 @@ const ROOM_SCROLL_VIEW = RoomScrollView as NonNullable<
 function RoomPage(props: {
   readonly environmentId: EnvironmentId;
   readonly detail: MatterBotRoomDetail;
+  readonly onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
   readonly members: ReadonlyArray<Bot>;
   readonly retired: number;
   readonly rosterReady: boolean;
@@ -500,6 +599,7 @@ function RoomPage(props: {
         <View style={[column, styles.log]}>
           <RoomLog
             detail={detail}
+            onRetry={props.onRetry}
             messages={messages}
             members={props.members}
             machineBots={props.machineBots}
@@ -533,6 +633,7 @@ function RoomPage(props: {
           {/* Stays mounted while archived, so a draft is still there after Restore. */}
           <View pointerEvents="box-none" style={archived ? styles.gone : null}>
             <RoomComposer
+              heldBotIds={room.controls?.heldBotIds ?? []}
               members={props.members}
               retired={props.retired}
               ready={props.rosterReady}
@@ -606,6 +707,7 @@ function ComposerEdge() {
 
 function RoomLog(props: {
   readonly detail: MatterBotRoomDetail;
+  readonly onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
   readonly messages: ReadonlyArray<MatterBotRoomMessage>;
   readonly members: ReadonlyArray<Bot>;
   readonly machineBots: ReadonlyArray<Bot>;
@@ -693,7 +795,7 @@ function RoomLog(props: {
     <>
       {messages.map((message, index) => {
         const grouped = continuesRun(messages[index - 1], message);
-        const missed = botsOf(unanswered.filter((delivery) => delivery.messageId === message.id));
+        const missed = unanswered.filter((delivery) => delivery.messageId === message.id);
         return (
           <Fragment key={message.id}>
             {message.speaker === "user" ? (
@@ -717,10 +819,21 @@ function RoomLog(props: {
                 onPreview={props.onPreview}
               />
             )}
-            {missed.map((botId) => {
-              const bot = botFor(botId);
+            {missed.map((delivery) => {
+              const bot = botFor(delivery.botId);
               return bot ? (
-                <MissedNote key={`missed:${botId}`} bot={bot} onOpen={() => openChatOf(bot)} />
+                <View key={delivery.id} style={styles.missedRow}>
+                  <MissedNote bot={bot} onOpen={() => openChatOf(bot)} />
+                  {props.onRetry && bot.enabled && canRetryRoomDelivery(room, delivery) ? (
+                    <MButton
+                      title={gt`Retry`}
+                      variant="tinted"
+                      size="small"
+                      accessibilityHint={gt`Retry ${{ name: bot.name }}’s reply`}
+                      onPress={() => props.onRetry?.(delivery, bot.name)}
+                    />
+                  ) : null}
+                </View>
               ) : null;
             })}
           </Fragment>
@@ -1012,7 +1125,14 @@ const styles = StyleSheet.create({
   meta: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   name: { flexShrink: 1 },
   handed: { paddingTop: 2 },
+  missedRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   missed: {
+    flexShrink: 1,
     minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: 16,

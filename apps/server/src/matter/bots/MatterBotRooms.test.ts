@@ -39,6 +39,7 @@ const projectId = ProjectId.make("project");
 function harness(bots: readonly MatterBot[] = roster) {
   const sends: Threads.ThreadManagementSendInput[] = [];
   const interrupts: string[] = [];
+  const projections = new Map<string, OrchestrationV2Run>();
   const answers = new Map<string, string>();
   let replays = false;
   const runs = new Map<string, Threads.ThreadManagementSendInput>();
@@ -55,6 +56,9 @@ function harness(bots: readonly MatterBot[] = roster) {
           run: { id, threadId: input.threadId },
         } as unknown as Threads.ThreadManagementSendResult;
       }),
+    hasReceipt: (id) => Effect.succeed(runs.has(`run:${id}`)),
+    getThreadRecords: (id) =>
+      Effect.succeed({ runs: [...projections.values()].filter((r) => r.threadId === id) } as never),
     getProjectThreadRecords: (_target, _fields, filter) =>
       Effect.succeed({
         turnItems: [
@@ -78,13 +82,15 @@ function harness(bots: readonly MatterBot[] = roster) {
   ): OrchestrationV2Run => {
     answers.set(runId, text);
     const send = runs.get(runId);
-    return {
+    const result = {
       id: runId as RunId,
       threadId: send?.threadId ?? ThreadId.make("thread"),
       userMessageId: send?.messageId ?? "other",
       status: "completed",
       ...patch,
     } as OrchestrationV2Run;
+    projections.set(runId, result);
+    return result;
   };
   const make = Rooms.makeRooms({
     all: Effect.sync(() => bots),
@@ -378,6 +384,206 @@ it.effect("a send keeps held replies its composer never warned about", () =>
   }).pipe(Effect.provide(db)),
 );
 
+it.effect(
+  "holds one room member across restarts, cancels its turns and never broadcasts a held mention",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      const room = yield* rooms.create({ memberIds: [A, B, C], maxMessages: 2 });
+      const other = yield* rooms.create({ memberIds: [A, B] });
+      yield* rooms.send(other.id, "@ana elsewhere", nonce());
+      yield* rooms.dispatchPending();
+      const elsewhere = h.runFor(A);
+      yield* rooms.send(room.id, "all", nonce());
+      yield* rooms.dispatchPending();
+      const cancelled = h.runFor(A);
+      const answering = h.runFor(B);
+      const hold = { action: "hold", botId: A, revision: 0 } as const;
+      yield* rooms.control(room.id, hold);
+      // Crash after fencing another queued turn, before saving its run id or interrupting it.
+      const sql = yield* SqlClient.SqlClient;
+      const pending = yield* rooms.send(other.id, "@ben queue this", nonce());
+      yield* rooms.dispatchPending();
+      const queued = h.runFor(B);
+      h.finished(queued, "", { status: "queued" });
+      yield* sql`UPDATE matter_bot_room_deliveries SET state='cancelling',run_id=NULL WHERE message_id=${pending.id}`;
+      const after = yield* h.make;
+      yield* after.dispatchPending();
+      yield* after.dispatchPending();
+      expect((yield* after.detail(room.id)).room).toMatchObject({
+        controls: { revision: 1, heldBotIds: [A] },
+        held: 1,
+        inFlight: 1,
+        used: 2,
+      });
+      expect(h.interrupts).toEqual([cancelled, queued]);
+      expect(yield* refused(after.send(room.id, "all", nonce(), [A, B, C]))).toBe("conflict");
+      expect(yield* refused(after.send(room.id, "@ana only", nonce(), [B, C]))).toBe("conflict");
+      expect(yield* refused(after.post(room.id, A, "@ben hello"))).toBe("forbidden");
+      yield* after.onRunFinished(h.finished(elsewhere, "other room"));
+      expect((yield* after.detail(other.id)).messages.at(-1)?.text).toBe("other room");
+      const held = yield* after.control(room.id, { ...hold, botId: C, revision: 1 });
+      expect(held).toMatchObject({ state: "running", held: 0, used: 2 });
+      yield* after.continue(room.id);
+      yield* after.onRunFinished(h.finished(answering, "hi @ana"));
+      expect((yield* after.detail(room.id)).messages.at(-1)?.recipients).toEqual([]);
+      expect((yield* after.send(room.id, "anyone?", nonce(), [B])).recipients).toEqual([B]);
+      yield* after.dispatchPending();
+      yield* after.control(room.id, { action: "resume", botId: A, revision: 2 });
+      expect(yield* refused(after.control(room.id, hold))).toBe("conflict");
+      yield* after.onRunFinished(h.finished(cancelled, "late @ben"));
+      yield* after.dispatchPending();
+      expect(h.sends).toHaveLength(5);
+      expect((yield* after.detail(room.id)).messages.map((m) => m.text)).toEqual([
+        "all",
+        "hi @ana",
+        "anyone?",
+      ]);
+      expect((yield* after.send(room.id, "@ana now", nonce(), [A])).recipients).toEqual([A]);
+      yield* after.dispatchPending();
+      yield* after.control(room.id, { action: "resume", botId: C, revision: 3 });
+      yield* after.send(room.id, "@cy fresh", nonce());
+      yield* after.dispatchPending();
+      expect(h.sends.at(-1)?.text).not.toContain("the user: all");
+    }).pipe(Effect.provide(db)),
+);
+
+it.effect(
+  "retries one failed delivery once, charging the cap and fencing both the old run and new handoffs",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      const room = yield* rooms.create({ memberIds: [A, B], maxMessages: 2 });
+      const asked = yield* rooms.send(room.id, "please review", nonce());
+      yield* rooms.dispatchPending();
+      const first = h.runFor(A);
+      yield* rooms.onRunFinished(h.finished(first, "", { status: "failed" }));
+      const failed = (yield* rooms.detail(room.id)).deliveries.find((d) => d.botId === A)!;
+      const retry = {
+        action: "retry",
+        revision: 0,
+        deliveryId: failed.id,
+        botId: A,
+        confirm: true,
+      } as const;
+      expect(yield* refused(rooms.control(room.id, { ...retry, botId: B }))).toBe("conflict");
+      yield* rooms.onRunFinished(h.finished(h.runFor(B), "looks good"));
+      expect(yield* rooms.control(room.id, retry)).toMatchObject({
+        state: "paused",
+        used: 2,
+        held: 1,
+      });
+      const after = yield* h.make;
+      yield* after.control(room.id, retry);
+      yield* after.dispatchPending();
+      expect(h.sends).toHaveLength(2);
+      expect(yield* refused(after.send(room.id, "new", nonce(), [A, B], []))).toBe(
+        "replies_waiting",
+      );
+      yield* after.continue(room.id);
+      yield* after.dispatchPending();
+      const second = h.runFor(A);
+      expect(second).not.toBe(first);
+      expect(h.sends[2]?.text).toContain("please review");
+      expect(h.sends[2]?.refuseWhileRequestPending).toEqual({ clearedRemoteTaskIds: [] });
+      yield* after.onRunFinished(h.finished(first, "late"));
+      yield* after.onRunFinished(h.finished(second, "reviewed @ben"));
+      yield* after.control(room.id, retry);
+      yield* after.dispatchPending();
+      const detail = yield* after.detail(room.id);
+      expect(h.sends).toHaveLength(3);
+      expect(detail.messages.map((m) => m.text)).toEqual([
+        "please review",
+        "looks good",
+        "reviewed @ben",
+      ]);
+      expect(detail.messages.at(-1)).toMatchObject({ parentId: asked.id, recipients: [] });
+      expect(detail.room).toMatchObject({ used: 1, inFlight: 0 });
+    }).pipe(Effect.provide(db)),
+);
+
+it.effect("refuses duplicate work if a provider has already continued a failed reply", () =>
+  Effect.gen(function* () {
+    const h = harness();
+    const rooms = yield* h.make;
+    const room = yield* rooms.create({ memberIds: [A, B] });
+    yield* rooms.send(room.id, "@ana check", nonce());
+    yield* rooms.dispatchPending();
+    const failed = h.finished(h.runFor(A), "", { status: "failed" });
+    yield* rooms.onRunFinished(failed);
+    const [delivery] = (yield* rooms.detail(room.id)).deliveries;
+    const retry = {
+      action: "retry",
+      botId: A,
+      revision: 0,
+      deliveryId: delivery!.id,
+      confirm: true,
+    } as const;
+    const continued = h.finished("continued", "done", {
+      threadId: failed.threadId,
+      usageLimitContinuationOfRunId: failed.id,
+    });
+    expect(yield* refused(rooms.control(room.id, retry))).toBe("conflict");
+    yield* rooms.onRunFinished(continued);
+    expect(yield* refused(rooms.control(room.id, retry))).toBe("conflict");
+    expect((yield* rooms.detail(room.id)).messages.at(-1)?.text).toBe("done");
+    expect(h.sends).toHaveLength(1);
+  }).pipe(Effect.provide(db)),
+);
+
+it.effect("a lost dispatch acknowledgement cannot start a second run, even after reconnect", () =>
+  Effect.gen(function* () {
+    const bots = [...roster];
+    const h = harness(bots);
+    const rooms = yield* h.make;
+    const room = yield* rooms.create({ memberIds: [A, B] });
+    yield* rooms.send(room.id, "@ana check", nonce());
+    yield* rooms.dispatchPending();
+    const [delivery] = (yield* rooms.detail(room.id)).deliveries;
+    const retry = {
+      action: "retry",
+      botId: A,
+      revision: 0,
+      deliveryId: delivery!.id,
+      confirm: true,
+    } as const;
+    const sql = yield* SqlClient.SqlClient;
+    // The send committed but the post-send projection read failed.
+    yield* sql`UPDATE matter_bot_room_deliveries SET state='failed',run_id=NULL WHERE id=${delivery!.id}`;
+    const after = yield* h.make;
+    expect(yield* refused(after.control(room.id, retry))).toBe("conflict");
+    yield* after.onRunFinished(h.finished(h.runFor(A), "", { status: "failed" }));
+    bots[0] = { ...bots[0]!, enabled: false };
+    expect(yield* refused(after.control(room.id, retry))).toBe("conflict");
+    bots[0] = roster[0]!;
+    yield* after.control(room.id, { action: "hold", botId: A, revision: 0 });
+    expect(yield* refused(after.control(room.id, { ...retry, revision: 1 }))).toBe("conflict");
+    yield* after.control(room.id, { action: "resume", botId: A, revision: 1 });
+    expect(yield* refused(after.control(room.id, retry))).toBe("conflict");
+    yield* Effect.all(
+      [
+        after.control(room.id, { ...retry, revision: 2 }),
+        after.control(room.id, { ...retry, revision: 2 }),
+      ],
+      { concurrency: 2 },
+    );
+    yield* after.dispatchPending();
+    expect(h.sends).toHaveLength(2);
+    const detail = yield* after.detail(room.id);
+    expect(detail.room).toMatchObject({ used: 2, inFlight: 1 });
+    expect(detail.deliveries[0]!.id).not.toBe(delivery!.id);
+    expect(detail.deliveries[0]!.messageId).toBe(delivery!.messageId);
+    yield* after.stop(room.id);
+    expect(
+      yield* refused(
+        after.control(room.id, { ...retry, revision: 3, deliveryId: detail.deliveries[0]!.id }),
+      ),
+    ).toBe("conflict");
+  }).pipe(Effect.provide(db)),
+);
+
 it.effect("Stop all cancels, interrupts and fences answers that arrive afterwards", () =>
   Effect.gen(function* () {
     const h = harness();
@@ -469,7 +675,7 @@ it.effect("keeps a missed reply on its message after later messages, until the b
     yield* rooms.dispatchPending();
     yield* rooms.onRunFinished(h.finished(h.runFor(B), "Looked, all good"));
     let detail = yield* rooms.detail(room.id);
-    const missed = detail.deliveries.filter((d) => d.state === "interrupted");
+    const missed = detail.deliveries.filter((d) => d.state === "failed");
     expect(missed.map((d) => [d.botId, d.messageId])).toEqual([[A, asked.id]]);
     expect(missed[0]!.threadId).toBe(`matter-bot-${A}`);
     expect(missed[0]!.runId).toBe(h.runFor(A));
@@ -480,7 +686,7 @@ it.effect("keeps a missed reply on its message after later messages, until the b
     const posted = yield* rooms.post(room.id, A, "Sorry, late: it's the cache");
     expect(posted.parentId).toBe(asked.id);
     detail = yield* rooms.detail(room.id);
-    expect(detail.deliveries.filter((d) => d.state === "interrupted")).toEqual([]);
+    expect(detail.deliveries.filter((d) => d.state === "failed")).toEqual([]);
   }).pipe(Effect.provide(db)),
 );
 
@@ -532,9 +738,7 @@ it.effect("an archived room is listed apart, opens read-only and comes back with
     expect(detail.room).toMatchObject({ state: "stopped", inFlight: 0 });
     expect(detail.messages.map((m) => m.text)).toEqual(["@ana first", "both of you"]);
     // The answer Ana missed before the archive stays on its message.
-    expect(detail.deliveries.map((d) => [d.messageId, d.state])).toEqual([
-      [asked.id, "interrupted"],
-    ]);
+    expect(detail.deliveries.map((d) => [d.messageId, d.state])).toEqual([[asked.id, "failed"]]);
     expect(
       yield* Effect.all([
         refused(rooms.send(room.id, "anyone?", nonce())),

@@ -8,6 +8,7 @@ import {
   ThreadId,
   type MatterBot,
   type MatterBotRoom,
+  type MatterBotRoomControlRequest,
   type MatterBotRoomCreateRequest,
   type MatterBotRoomDelivery,
   type MatterBotRoomDetail,
@@ -16,6 +17,7 @@ import {
   type MatterBotRoomUpdateRequest,
   type OrchestrationV2Run,
 } from "@t3tools/contracts";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
@@ -44,6 +46,8 @@ interface RoomRow {
   readonly id: string;
   readonly title: string;
   readonly member_ids: string;
+  readonly held_bot_ids: string | null;
+  readonly revision: number | null;
   readonly state: MatterBotRoomState;
   readonly max_messages: number;
   readonly max_rounds: number;
@@ -116,10 +120,15 @@ const toDelivery = (row: DeliveryRow): MatterBotRoomDelivery => ({
   threadId: row.thread_id,
   runId: row.run_id,
 });
+const controlsOf = (row: RoomRow) => ({
+  heldBotIds: parseIds(row.held_bot_ids ?? "[]"),
+  revision: row.revision ?? 0,
+});
 const toRoom = (row: RoomViewRow): MatterBotRoom => ({
   id: row.id,
   title: row.title,
   memberIds: parseIds(row.member_ids),
+  controls: controlsOf(row),
   state: row.state,
   maxMessages: row.max_messages,
   maxRounds: row.max_rounds,
@@ -138,19 +147,20 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
   const threads = yield* Threads.ThreadManagementService;
   // Room decisions are serialized; sends to bot threads happen outside the lock and are fenced.
   const lock = yield* Semaphore.make(1);
+  const attempts = yield* KeyedLock.make<string>();
   const now = DateTime.now.pipe(Effect.map(DateTime.formatIso));
   const tx = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     sql.withTransaction(effect).pipe(Effect.mapError((e) => (isBotError(e) ? e : storage(e))));
 
   /** Open rooms, or the archived ones; with an id, that room either way. */
   const viewRows = (id?: string, archived = false) =>
-    sql<RoomViewRow>`SELECT r.*,
+    sql<RoomViewRow>`SELECT r.*, c.held_bot_ids, c.revision,
       (SELECT COUNT(*) FROM matter_bot_room_deliveries d WHERE d.room_id=r.id AND d.state IN ('pending','dispatched')) AS in_flight,
       (SELECT COUNT(*) FROM matter_bot_room_deliveries d WHERE d.room_id=r.id AND d.state='held') AS held,
       (SELECT MAX(seq) FROM matter_bot_room_messages m WHERE m.room_id=r.id) AS last_seq,
       (SELECT created_at FROM matter_bot_room_messages m WHERE m.room_id=r.id ORDER BY seq DESC LIMIT 1) AS last_at,
       (SELECT text FROM matter_bot_room_messages m WHERE m.room_id=r.id ORDER BY seq DESC LIMIT 1) AS last_text
-      FROM matter_bot_rooms r WHERE CASE WHEN ${id ?? null} IS NULL
+      FROM matter_bot_rooms r LEFT JOIN matter_bot_room_controls c ON c.room_id=r.id WHERE CASE WHEN ${id ?? null} IS NULL
         THEN (r.archived_at IS NOT NULL)=${archived ? 1 : 0} ELSE r.id=${id ?? null} END`;
   /** An archived room is found only where it may be read: its page, which offers Restore. */
   const view = (id: string, archived = false) =>
@@ -163,15 +173,24 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       ),
     );
   const roomRow = Effect.fn(function* (id: string) {
-    const [row] = yield* sql<RoomRow>`SELECT * FROM matter_bot_rooms WHERE id=${id}`;
+    const [row] = yield* sql<RoomRow>`SELECT r.*, c.held_bot_ids, c.revision FROM matter_bot_rooms r
+      LEFT JOIN matter_bot_room_controls c ON c.room_id=r.id WHERE r.id=${id}`;
     if (!row || row.archived_at) return yield* new MatterBotError({ reason: "not_found" });
     return row;
   });
-  /** Live, enabled members in the room's order. */
-  const membersOf = Effect.fn(function* (room: Pick<RoomRow, "member_ids">) {
+  const saveControls = (id: string, heldBotIds: readonly string[]) =>
+    sql`INSERT INTO matter_bot_room_controls(room_id,revision,held_bot_ids)
+      VALUES (${id},1,${encodeIds(heldBotIds)})
+      ON CONFLICT(room_id) DO UPDATE SET revision=revision+1, held_bot_ids=excluded.held_bot_ids`;
+
+  /** Held handles stay known for routing, even when their bot is also paused globally. */
+  const membersOf = Effect.fn(function* (room: RoomRow) {
+    const { heldBotIds } = controlsOf(room);
     const all = yield* bots.all;
     return parseIds(room.member_ids).flatMap((id) => {
-      const bot = all.find((b) => b.id === id && !b.archivedAt && b.enabled);
+      const bot = all.find(
+        (b) => b.id === id && !b.archivedAt && (b.enabled || heldBotIds.includes(id)),
+      );
       return bot ? [bot] : [];
     });
   });
@@ -229,22 +248,74 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     yield* sql`UPDATE matter_bot_rooms SET used=${used}, state=CASE WHEN ${held ? 1 : 0}=1 THEN 'paused' ELSE state END WHERE id=${room.id}`;
   });
 
-  const interrupt = Effect.fn("MatterBotRooms.interrupt")(
-    function* (row: Pick<DeliveryRow, "id" | "thread_id" | "run_id">) {
-      if (!row.thread_id || !row.run_id) return;
-      const threadId = ThreadId.make(row.thread_id);
-      const shell = yield* threads.getThreadShell(threadId);
-      if (!shell) return;
-      yield* threads.interruptThread({
-        projectId: shell.projectId,
-        threadId,
-        runId: RunId.make(row.run_id),
-        commandId: CommandId.make(`matter-room-stop:${row.id}`),
-        reason: "The room was stopped.",
-      });
-    },
-    Effect.ignoreCause({ log: true }),
-  );
+  const interrupt = Effect.fn("MatterBotRooms.interrupt")(function* (
+    row: Pick<DeliveryRow, "id" | "thread_id" | "run_id">,
+  ) {
+    if (!row.thread_id) return;
+    const threadId = ThreadId.make(row.thread_id);
+    const shell = yield* threads.getThreadShell(threadId);
+    if (!shell) return;
+    // On restart a queued run may have committed before its id was saved in the room.
+    const runId =
+      row.run_id ??
+      (yield* threads.getThreadRecords(threadId, ["runs"], {
+        runForMessageId: MessageId.make(`${ROOM_COMMAND_PREFIX}${row.id}`),
+      })).runs.find((run) => run.userMessageId === `${ROOM_COMMAND_PREFIX}${row.id}`)?.id;
+    if (!runId) return;
+    yield* threads.interruptThread({
+      projectId: shell.projectId,
+      threadId,
+      runId: RunId.make(runId),
+      commandId: CommandId.make(`matter-room-stop:${row.id}`),
+      followRestart: true,
+      reason: "The room delivery was cancelled.",
+    });
+  });
+
+  // "cancelling" is private to the outbox. It fences late replies before interrupting and
+  // survives a crash between the two. An in-progress send records its run before we look it up.
+  const finishStops = Effect.fn("MatterBotRooms.finishStops")(function* (roomId?: string) {
+    const rows = yield* sql<{ id: string }>`SELECT id FROM matter_bot_room_deliveries
+      WHERE state='cancelling' AND (${roomId ?? null} IS NULL OR room_id=${roomId ?? null})`.pipe(
+      Effect.mapError(storage),
+    );
+    for (const { id } of rows) {
+      yield* attempts
+        .withLock(
+          id,
+          Effect.gen(function* () {
+            const [row] = yield* sql<
+              Pick<DeliveryRow, "id" | "thread_id" | "run_id">
+            >`SELECT id,thread_id,run_id
+          FROM matter_bot_room_deliveries WHERE id=${id} AND state='cancelling'`;
+            if (!row) return;
+            yield* interrupt(row);
+            yield* sql`UPDATE matter_bot_room_deliveries SET state='cancelled' WHERE id=${id} AND state='cancelling'`;
+          }),
+        )
+        .pipe(Effect.ignoreCause({ log: true }));
+    }
+  });
+
+  const cancelMembers = Effect.fn(function* (id: string, botIds: readonly string[]) {
+    if (!botIds.length) return;
+    yield* sql`UPDATE matter_bot_room_deliveries
+      SET state=CASE WHEN thread_id IS NULL THEN 'cancelled' ELSE 'cancelling' END
+      WHERE room_id=${id} AND bot_id IN ${sql.in(botIds)} AND state IN ('pending','held','dispatched','interrupted')`;
+    yield* sql`UPDATE matter_bot_rooms SET state='running' WHERE id=${id} AND state='paused'
+      AND NOT EXISTS (SELECT 1 FROM matter_bot_room_deliveries WHERE room_id=${id} AND state='held')`;
+    // A cancelled, never-sent ask must not hitch a ride on the first turn after Resume.
+    for (const botId of botIds) {
+      yield* sql`INSERT INTO matter_bot_room_seen(room_id,bot_id,seq)
+        SELECT ${id},${botId},COALESCE(MAX(seq),0) FROM matter_bot_room_messages WHERE room_id=${id}
+        ON CONFLICT(room_id,bot_id) DO UPDATE SET seq=MAX(seq,excluded.seq)`;
+    }
+  });
+
+  const isRetry = Effect.fn(function* (id: string) {
+    const [retry] = yield* sql`SELECT 1 FROM matter_bot_room_retries WHERE replacement_id=${id}`;
+    return Boolean(retry);
+  });
 
   const sendDelivery = Effect.fn("MatterBotRooms.sendDelivery")(function* (delivery: DeliveryRow) {
     const room = yield* roomRow(delivery.room_id);
@@ -252,14 +323,17 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       yield* sql<MessageRow>`SELECT * FROM matter_bot_room_messages WHERE id=${delivery.message_id}`;
     const members = yield* membersOf(room);
     const bot = members.find((m) => m.id === delivery.bot_id);
-    if (!message || !bot) return yield* new MatterBotError({ reason: "not_found" });
+    if (!message || !bot || controlsOf(room).heldBotIds.includes(bot.id))
+      return yield* new MatterBotError({ reason: "not_found" });
     const threadId = yield* bots.ensureMainThread(bot.id);
     const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
     if (!shell) return yield* new MatterBotError({ reason: "not_found" });
     const [seen] = yield* sql<{
       seq: number;
     }>`SELECT seq FROM matter_bot_room_seen WHERE room_id=${room.id} AND bot_id=${bot.id}`;
-    const since = seen?.seq ?? 0;
+    const retry = yield* isRetry(delivery.id);
+    // A retry brings the original ask and its ancestors, never an unrelated unsent backlog.
+    const since = retry ? message.seq - 1 : (seen?.seq ?? 0);
     // Only what this bot was sent, and the threads under it: never a turn addressed to others.
     // What came since its last turn and the messages those answer decide that, so the read
     // stays that small however long the room has run.
@@ -291,6 +365,10 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       WHERE id IN ${sql.in(ids.slice(-30))} ORDER BY seq`;
     const all = yield* bots.all;
     const commandId = CommandId.make(`${ROOM_COMMAND_PREFIX}${delivery.id}`);
+    // A hold or Stop may have cancelled this row while the thread was opening.
+    const [pending] = yield* sql<{ id: string }>`UPDATE matter_bot_room_deliveries
+      SET thread_id=${threadId} WHERE id=${delivery.id} AND state='pending' RETURNING id`;
+    if (!pending) return;
     const sent = yield* threads
       .sendToThread({
         threadId,
@@ -312,51 +390,53 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
         }),
         attachments: [],
         mode: "queue",
+        ...(retry ? { refuseWhileRequestPending: { clearedRemoteTaskIds: [] } } : {}),
         createdBy: "system",
         creationSource: "server",
       })
       .pipe(Effect.mapError(threadError));
-    const confirmed = yield* tx(
+    yield* tx(
       Effect.gen(function* () {
-        const rows = yield* sql<{ id: string }>`UPDATE matter_bot_room_deliveries
-          SET state='dispatched', thread_id=${threadId}, run_id=${sent.run.id}
-          WHERE id=${delivery.id} AND state='pending' RETURNING id`;
+        yield* sql`UPDATE matter_bot_room_deliveries
+          SET state=CASE WHEN state='pending' THEN 'dispatched' ELSE state END,
+              thread_id=${threadId}, run_id=${sent.run.id}
+          WHERE id=${delivery.id} AND state IN ('pending','cancelling')`;
         yield* sql`INSERT INTO matter_bot_room_seen(room_id,bot_id,seq) VALUES (${room.id},${bot.id},${message.seq})
           ON CONFLICT(room_id,bot_id) DO UPDATE SET seq=MAX(seq,excluded.seq)`;
-        if (rows.length) return "dispatched" as const;
-        const [current] =
-          yield* sql<DeliveryRow>`SELECT * FROM matter_bot_room_deliveries WHERE id=${delivery.id}`;
-        return current?.state ?? "cancelled";
       }),
     );
-    // Stop all won the race with this send: the turn it just queued must not run.
-    if (confirmed === "cancelled")
-      yield* interrupt({ id: delivery.id, thread_id: threadId, run_id: sent.run.id });
   });
   /** Sends every recorded, unsent delivery. A replay reuses the command id, so it starts no second turn. */
-  const dispatchPending = Effect.fn("MatterBotRooms.dispatchPending")(function* (roomId?: string) {
-    const pending = (yield* sql<DeliveryRow>`SELECT * FROM matter_bot_room_deliveries
-      WHERE state='pending' ORDER BY created_at, id`.pipe(Effect.mapError(storage))).filter(
-      (d) => roomId === undefined || d.room_id === roomId,
-    );
+  const dispatchPending = Effect.fn("MatterBotRooms.dispatchPending")(function* (
+    roomId?: string,
+    retryOf?: string,
+  ) {
+    if (roomId === undefined) yield* finishStops();
+    const pending = yield* sql<DeliveryRow>`SELECT * FROM matter_bot_room_deliveries
+      WHERE state='pending' AND (${roomId ?? null} IS NULL OR room_id=${roomId ?? null})
+      AND (${retryOf ?? null} IS NULL OR id=(SELECT replacement_id FROM matter_bot_room_retries WHERE delivery_id=${retryOf ?? null}))
+      ORDER BY created_at, id`.pipe(Effect.mapError(storage));
     for (const delivery of pending) {
-      yield* sendDelivery(delivery).pipe(
-        Effect.catch((error) =>
-          Effect.logWarning("Matter room delivery failed", {
-            delivery: delivery.id,
-            reason: isBotError(error) ? error.reason : String(error),
-          }).pipe(
-            Effect.andThen(
-              sql`UPDATE matter_bot_room_deliveries SET state='failed' WHERE id=${delivery.id} AND state='pending'`,
+      yield* attempts.withLock(
+        delivery.id,
+        sendDelivery(delivery).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("Matter room delivery failed", {
+              delivery: delivery.id,
+              reason: isBotError(error) ? error.reason : String(error),
+            }).pipe(
+              Effect.andThen(
+                sql`UPDATE matter_bot_room_deliveries SET state='failed' WHERE id=${delivery.id} AND state='pending'`,
+              ),
+              Effect.ignore,
             ),
-            Effect.ignore,
           ),
         ),
       );
     }
   });
-  const dispatchLater = (roomId: string) =>
-    dispatchPending(roomId).pipe(
+  const dispatchLater = (roomId: string, retryOf?: string) =>
+    dispatchPending(roomId, retryOf).pipe(
       Effect.ignoreCause({ log: true }),
       Effect.forkDetach,
       Effect.asVoid,
@@ -412,12 +492,114 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
           const members = patch.memberIds
             ? encodeIds((yield* validMembers(patch.memberIds)).map((m) => m.id))
             : room.member_ids;
+          if (members !== room.member_ids) {
+            const ids = parseIds(members);
+            yield* cancelMembers(
+              id,
+              parseIds(room.member_ids).filter((botId) => !ids.includes(botId)),
+            );
+            yield* saveControls(
+              id,
+              controlsOf(room).heldBotIds.filter((botId) => ids.includes(botId)),
+            );
+          }
           yield* sql`UPDATE matter_bot_rooms SET title=${patch.title?.trim() || room.title},
             member_ids=${members}, max_messages=${patch.maxMessages ?? room.max_messages},
             max_rounds=${patch.maxRounds ?? room.max_rounds} WHERE id=${id}`;
         }),
       ),
     );
+    if (patch.memberIds) yield* finishStops(id);
+    return yield* view(id);
+  });
+
+  const retry = Effect.fn("MatterBotRooms.retry")(function* (
+    room: RoomRow,
+    input: Extract<MatterBotRoomControlRequest, { action: "retry" }>,
+  ) {
+    const { botId, deliveryId } = input;
+    const [receipt] = yield* sql`SELECT 1 FROM matter_bot_room_retries
+      WHERE delivery_id=${deliveryId} AND room_id=${room.id} AND bot_id=${botId}`;
+    if (receipt) return;
+    const { revision, heldBotIds } = controlsOf(room);
+    const [failed] = yield* sql<DeliveryRow & { depth: number }>`SELECT d.*, m.depth
+      FROM matter_bot_room_deliveries d JOIN matter_bot_room_messages m ON m.id=d.message_id
+      WHERE d.room_id=${room.id} AND d.bot_id=${botId} AND d.id=${deliveryId} AND d.state='failed'`;
+    if (
+      !failed ||
+      !input.confirm ||
+      revision !== input.revision ||
+      room.state === "stopped" ||
+      heldBotIds.includes(botId) ||
+      !(yield* membersOf(room)).some((m) => m.id === botId)
+    )
+      return yield* new MatterBotError({ reason: "conflict" });
+    // A send can fail after committing. Only a known failure or an unaccepted command is safe.
+    if (
+      !failed.run_id &&
+      (yield* threads.hasReceipt(CommandId.make(`${ROOM_COMMAND_PREFIX}${deliveryId}`)))
+    )
+      return yield* new MatterBotError({ reason: "conflict" });
+    if (failed.thread_id && failed.run_id) {
+      const { runs } = yield* threads
+        .getThreadRecords(ThreadId.make(failed.thread_id), ["runs"])
+        .pipe(Effect.mapError(threadError));
+      if (
+        !runs.some((run) => run.id === failed.run_id && run.status === "failed") ||
+        runs.some(
+          (run) =>
+            run.restartContinuationOfRunId === failed.run_id ||
+            run.manualContinuationOfRunId === failed.run_id ||
+            run.usageLimitContinuationOfRunId === failed.run_id,
+        )
+      )
+        return yield* new MatterBotError({ reason: "conflict" });
+    }
+    const ready = withinCaps(
+      {
+        used: room.used,
+        roundBase: room.round_base,
+        maxMessages: room.max_messages,
+        maxRounds: room.max_rounds,
+      },
+      failed.depth,
+    );
+    const replacement = yield* randomUuidV4;
+    // Keep the unique message/recipient slot, but fence the old command and all its late events.
+    yield* sql`INSERT INTO matter_bot_room_retries(delivery_id,room_id,bot_id,replacement_id)
+      VALUES (${deliveryId},${room.id},${botId},${replacement})`;
+    yield* sql`UPDATE matter_bot_room_deliveries SET id=${replacement}, state=${ready ? "pending" : "held"},
+      thread_id=NULL, run_id=NULL, created_at=${yield* now} WHERE id=${deliveryId}`;
+    yield* sql`UPDATE matter_bot_rooms SET used=used+${ready ? 1 : 0},
+      state=${ready ? room.state : "paused"} WHERE id=${room.id}`;
+  });
+
+  const control = Effect.fn("MatterBotRooms.control")(function* (
+    id: string,
+    input: MatterBotRoomControlRequest,
+  ) {
+    yield* lock.withPermit(
+      tx(
+        Effect.gen(function* () {
+          const room = yield* roomRow(id);
+          const { botId } = input;
+          if (!parseIds(room.member_ids).includes(botId))
+            return yield* new MatterBotError({ reason: "not_found" });
+          if (input.action === "retry") return yield* retry(room, input);
+          const { heldBotIds, revision } = controlsOf(room);
+          const hold = input.action === "hold";
+          if (heldBotIds.includes(botId) === hold) return;
+          if (revision !== input.revision) return yield* new MatterBotError({ reason: "conflict" });
+          yield* saveControls(
+            id,
+            hold ? [...heldBotIds, botId] : heldBotIds.filter((b) => b !== botId),
+          );
+          if (hold) yield* cancelMembers(id, [botId]);
+        }),
+      ),
+    );
+    if (input.action === "hold") yield* finishStops(id);
+    if (input.action === "retry") yield* dispatchLater(id, input.deliveryId);
     return yield* view(id);
   });
 
@@ -442,7 +624,12 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
             return existing;
           }
           const room = yield* roomRow(id);
-          const recipients = recipientsFor("user", text, yield* membersOf(room));
+          const recipients = recipientsFor(
+            "user",
+            text,
+            yield* membersOf(room),
+            controlsOf(room).heldBotIds,
+          );
           // A bot paused or retired since the composer was drawn must not change who hears this unseen.
           if (
             recipients.length === 0 ||
@@ -492,8 +679,12 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     const [parent] = input.delivery
       ? yield* sql<MessageRow>`SELECT * FROM matter_bot_room_messages WHERE id=${input.delivery.message_id}`
       : yield* sql<MessageRow>`SELECT * FROM matter_bot_room_messages WHERE room_id=${room.id} ORDER BY seq DESC LIMIT 1`;
-    const routed = room.state !== "stopped";
-    const recipients = routed ? recipientsFor(input.botId, input.text, yield* membersOf(room)) : [];
+    // Mentions in a targeted retry must not wake other recipients.
+    const routed =
+      room.state !== "stopped" && !(input.delivery && (yield* isRetry(input.delivery.id)));
+    const recipients = routed
+      ? recipientsFor(input.botId, input.text, yield* membersOf(room), controlsOf(room).heldBotIds)
+      : [];
     const row = yield* insertMessage({
       roomId: room.id,
       speaker: input.botId,
@@ -545,16 +736,25 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       Effect.gen(function* () {
         const [delivery] = yield* sql<DeliveryRow>`SELECT * FROM matter_bot_room_deliveries
           WHERE (id=${byMessage} OR run_id IN ${sql.in(ancestors)})
-          AND state IN ('pending','dispatched','interrupted') LIMIT 1`.pipe(
+          AND state IN ('pending','dispatched','interrupted','failed') LIMIT 1`.pipe(
           Effect.mapError(storage),
         );
-        if (!delivery) return null;
+        if (!delivery || (delivery.thread_id && delivery.thread_id !== run.threadId)) return null;
+        if (delivery.state === "failed" && delivery.run_id === run.id) return null;
+        const room = yield* roomRow(delivery.room_id).pipe(
+          Effect.mapError((e) => (isBotError(e) ? e : storage(e))),
+        );
+        if (
+          !parseIds(room.member_ids).includes(delivery.bot_id) ||
+          controlsOf(room).heldBotIds.includes(delivery.bot_id)
+        )
+          return null;
         const adopt = (state: DeliveryRow["state"]) =>
           sql`UPDATE matter_bot_room_deliveries SET state=${state}, thread_id=${run.threadId}, run_id=${run.id} WHERE id=${delivery.id}`.pipe(
             Effect.mapError(storage),
           );
         if (run.status !== "completed") {
-          yield* adopt("interrupted");
+          yield* adopt(run.status === "failed" ? "failed" : "interrupted");
           return null;
         }
         const text = yield* runText(run);
@@ -565,7 +765,6 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
         return yield* tx(
           Effect.gen(function* () {
             yield* adopt("dispatched");
-            const room = yield* roomRow(delivery.room_id);
             yield* speak({
               room,
               botId: delivery.bot_id,
@@ -624,28 +823,28 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     archive = false,
     force = true,
   ) {
-    const cancelled = yield* lock.withPermit(
+    yield* lock.withPermit(
       tx(
         Effect.gen(function* () {
-          yield* roomRow(id);
+          const room = yield* roomRow(id);
+          yield* saveControls(id, controlsOf(room).heldBotIds);
           if (archive && !force) {
             const [owed] = yield* sql<{ n: number }>`SELECT COUNT(*) AS n
               FROM matter_bot_room_deliveries
               WHERE room_id=${id} AND state IN ('pending','held','dispatched')`;
             if ((owed?.n ?? 0) > 0) return yield* new MatterBotError({ reason: "conflict" });
           }
-          const rows =
-            yield* sql<DeliveryRow>`UPDATE matter_bot_room_deliveries SET state='cancelled'
+          yield* sql`UPDATE matter_bot_room_deliveries
+            SET state=CASE WHEN thread_id IS NULL THEN 'cancelled' ELSE 'cancelling' END
             WHERE room_id=${id} AND (state IN ('pending','held','dispatched')
-              OR (state='interrupted' AND ${archive ? 0 : 1}=1)) RETURNING *`;
+              OR (state IN ('interrupted','failed') AND ${archive ? 0 : 1}=1))`;
           yield* sql`UPDATE matter_bot_rooms SET state='stopped' WHERE id=${id}`;
           if (archive)
             yield* sql`UPDATE matter_bot_rooms SET archived_at=${yield* now} WHERE id=${id}`;
-          return rows;
         }),
       ),
     );
-    yield* Effect.forEach(cancelled, interrupt, { discard: true });
+    yield* finishStops(id);
     return archive ? null : yield* view(id);
   });
 
@@ -686,10 +885,13 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       tx(
         Effect.gen(function* () {
           const room = yield* roomRow(id);
-          if (!parseIds(room.member_ids).includes(botId))
+          if (
+            !parseIds(room.member_ids).includes(botId) ||
+            controlsOf(room).heldBotIds.includes(botId)
+          )
             return yield* new MatterBotError({ reason: "forbidden" });
           const [delivery] = yield* sql<DeliveryRow>`SELECT * FROM matter_bot_room_deliveries
-            WHERE room_id=${id} AND bot_id=${botId} AND state IN ('dispatched','interrupted')
+            WHERE room_id=${id} AND bot_id=${botId} AND state IN ('dispatched','interrupted','failed')
             ORDER BY state='dispatched' DESC, created_at DESC LIMIT 1`;
           return yield* speak({
             room,
@@ -713,6 +915,7 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     create,
     update,
     send,
+    control,
     continue: cont,
     stop: (id: string) => stop(id),
     archive: (id: string, force = false) => stop(id, true, force).pipe(Effect.asVoid),

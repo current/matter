@@ -150,7 +150,7 @@ export function roomAudienceNames(
   return { names, former };
 }
 
-export type RoomAvailability = "active" | "paused" | "retired";
+export type RoomAvailability = "active" | "held" | "paused" | "retired";
 
 type RosterBot = Pick<MatterBot, "id" | "enabled" | "archivedAt">;
 
@@ -162,11 +162,18 @@ export function roomRoster<B extends RosterBot>(
   memberIds: readonly string[],
   bots: readonly B[],
   retired: readonly B[],
+  heldBotIds: readonly string[] = [],
 ): { id: string; bot: B | null; availability: RoomAvailability }[] {
   return memberIds.map((id) => {
     const bot = bots.find((b) => b.id === id) ?? retired.find((b) => b.id === id) ?? null;
     const availability: RoomAvailability =
-      !bot || bot.archivedAt ? "retired" : bot.enabled ? "active" : "paused";
+      !bot || bot.archivedAt
+        ? "retired"
+        : heldBotIds.includes(id)
+          ? "held"
+          : bot.enabled
+            ? "active"
+            : "paused";
     return { id, bot, availability };
   });
 }

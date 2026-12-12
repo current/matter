@@ -82,6 +82,17 @@ describe("room mentions", () => {
       unknown: [],
       everyone: false,
     });
+    expect(roomDraftRouting("@critic look", room, 0, ["c"])).toMatchObject({
+      recipientIds: [],
+      nobody: true,
+      everyone: false,
+    });
+    expect(roomDraftRouting("@all", room, 0, ["c"])).toMatchObject({
+      recipientIds: ["a", "b"],
+      nobody: false,
+      everyone: false,
+      readers: 1,
+    });
     // A typo reaches everyone unless the composer holds it back.
     expect(roomDraftRouting("@crtiic look", room, 0)).toMatchObject({
       recipientIds: ["a", "b", "c"],

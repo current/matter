@@ -58,21 +58,24 @@ export function roomDraftRouting<Bot extends RoomMember>(
   members: ReadonlyArray<Bot>,
   /** Members the machine no longer lists. */
   retired: number,
+  heldBotIds: readonly string[] = [],
 ) {
-  const active = members.filter((bot) => bot.enabled);
-  const paused = members.filter((bot) => !bot.enabled);
-  const ids = matterBotRoomRecipients("user", text, active);
+  const onHold = members.filter((bot) => heldBotIds.includes(bot.id));
+  const active = members.filter((bot) => bot.enabled && !heldBotIds.includes(bot.id));
+  const paused = members.filter((bot) => !bot.enabled && !heldBotIds.includes(bot.id));
+  const ids = matterBotRoomRecipients("user", text, [...active, ...onHold], heldBotIds);
   return {
     active,
+    onHold,
     paused,
     recipientIds: ids,
     recipients: active.filter((bot) => ids.includes(bot.id)),
     /** Handles the draft mentions that match no active member, lowercased. */
     unknown: matterBotRoomMentions(text, active).unknown,
     /** True only while every member can receive; otherwise the names say who does. */
-    everyone: ids.length >= active.length && paused.length === 0 && retired === 0,
+    everyone: ids.length === members.length && retired === 0,
     /** No member can receive a send. */
-    nobody: active.length === 0 && (paused.length > 0 || retired > 0),
+    nobody: ids.length === 0 && (members.length > 0 || retired > 0),
     /**
      * Active members the draft is not sent to. They are not woken, but any bot in a room can
      * read all of it (`matter_room_read`), so the To line says so.
