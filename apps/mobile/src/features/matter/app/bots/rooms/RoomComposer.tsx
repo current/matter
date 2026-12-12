@@ -594,7 +594,13 @@ export function RoomComposer({
                 color="secondaryInk"
                 variant="footnote"
               >
-                {extractReplyExcerpt(quote.text)}
+                <MText weight="600" variant="footnote">
+                  {quote.speaker === "user"
+                    ? gt`You`
+                    : (props.members.find((bot) => bot.id === quote.speaker)?.name ??
+                      gt`Former member`)}
+                </MText>{" "}
+                · {extractReplyExcerpt(quote.text)}
               </MText>
               <Pressable
                 accessibilityRole="button"

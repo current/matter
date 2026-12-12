@@ -3,6 +3,8 @@ import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { useGT } from "gt-react";
 import { FileTextIcon, ImageIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { useState } from "react";
+import { useAssetUrlState } from "../../../assets/assetUrls";
+import { AttachmentImage } from "../../media/AttachmentImage";
 import { composerFileNeedsReattach } from "../../../composerDraftStore";
 import {
   retryAttachmentUpload,
@@ -16,6 +18,47 @@ import { Dialog, DialogPopup, DialogTitle } from "../../ui/dialog";
 import { removeRoomUpload, type RoomUpload } from "./matterRoomUploads";
 
 type RoomFile = MatterBotRoomAttachments[number] | RoomUpload;
+
+function RoomImage({
+  file,
+  environmentId,
+  open,
+}: {
+  file: Extract<MatterBotRoomAttachments[number], { type: "image" }>;
+  environmentId: EnvironmentId;
+  open: () => void;
+}) {
+  const preview = useAssetUrlState(environmentId, {
+    _tag: "attachment",
+    attachmentId: file.id,
+    fileName: file.name,
+    mimeType: file.mimeType,
+    disposition: "inline",
+  });
+  const [unavailable, setUnavailable] = useState<string | null>(null);
+  if (preview._tag !== "Success" || preview.url === unavailable) {
+    return <RoomFileChip attachment={file} open={open} />;
+  }
+  return (
+    <button
+      type="button"
+      aria-label={file.name}
+      onClick={open}
+      className="block min-w-0 max-w-68 overflow-hidden rounded-lg bg-background/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
+      <AttachmentImage
+        src={preview.url}
+        name={file.name}
+        mimeType={file.mimeType}
+        alt={file.name}
+        loading="lazy"
+        decoding="async"
+        onError={() => setUnavailable(preview.url)}
+        className="block max-h-48 w-auto max-w-full object-contain"
+      />
+    </button>
+  );
+}
 
 function RoomFileChip({
   attachment,
@@ -57,7 +100,7 @@ function RoomFileChip({
         }
       >
         {draft?.type === "image" && draft.previewUrl ? (
-          <img alt="" className="size-8 rounded object-cover" src={draft.previewUrl} />
+          <img alt="" className="size-8 rounded object-contain" src={draft.previewUrl} />
         ) : (
           <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         )}
@@ -139,15 +182,24 @@ export function MatterBotRoomFiles({
             : "mt-1.5 flex min-w-0 flex-wrap gap-1.5"
         }
       >
-        {files.map((item) => (
-          <RoomFileChip
-            key={item.id}
-            attachment={item}
-            draftTarget={draftTarget}
-            locked={locked}
-            open={() => setActive(item.id)}
-          />
-        ))}
+        {files.map((item) =>
+          item.type === "image" && !("file" in item) ? (
+            <RoomImage
+              key={item.id}
+              file={item}
+              environmentId={environmentId}
+              open={() => setActive(item.id)}
+            />
+          ) : (
+            <RoomFileChip
+              key={item.id}
+              attachment={item}
+              draftTarget={draftTarget}
+              locked={locked}
+              open={() => setActive(item.id)}
+            />
+          ),
+        )}
       </div>
       {file ? (
         <Dialog

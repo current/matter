@@ -515,6 +515,7 @@ export function MatterBotRoomPage({
               config={config}
               environmentId={environmentId}
               room={detail.room}
+              messages={detail.messages}
               input={composerInput}
               acceptsContext={detail.acceptsContext === true}
               held={held}
@@ -1252,6 +1253,7 @@ function RoomComposer({
   config,
   environmentId,
   room,
+  messages,
   held,
   heldIds,
   answering,
@@ -1273,6 +1275,7 @@ function RoomComposer({
   /** The host the room is on: its unsent message is kept per room and host. */
   environmentId: EnvironmentId;
   room: MatterBotRoom;
+  messages: MatterBotRoomDetail["messages"];
   held: readonly string[];
   /** The held deliveries behind `held`: a send while paused says it replaces these. */
   heldIds: readonly string[];
@@ -1300,6 +1303,13 @@ function RoomComposer({
   const { prompt: text, images, files, replyTo } = useComposerThreadDraft(draftRef);
   const attachments = [...images, ...files];
   const replyId = replyTo?.citation.messageId;
+  const speaker = replyId && messages.find((message) => message.id === replyId)?.speaker;
+  const author =
+    speaker === "user"
+      ? gt`You`
+      : speaker
+        ? (allBots.find((bot) => bot.id === speaker)?.name ?? gt`Former member`)
+        : null;
   const withContext = Boolean(replyId || attachments.length);
   const canInclude = !withContext || acceptsContext;
   const [preparing, setPreparing] = useState(false);
@@ -1677,6 +1687,11 @@ function RoomComposer({
                 <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                   <ReplyIcon className="size-3.5 shrink-0" aria-hidden />
                   <span className="min-w-0 flex-1 truncate">
+                    {author && (
+                      <>
+                        <span className="font-medium text-foreground">{author}</span> ·{" "}
+                      </>
+                    )}
                     {extractReplyExcerpt(replyTo.citation.text)}
                   </span>
                   <Button
