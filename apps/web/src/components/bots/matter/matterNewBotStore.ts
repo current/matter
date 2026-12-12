@@ -1,10 +1,11 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useSyncExternalStore } from "react";
 
-let open = false;
+let open: { hostId?: EnvironmentId } | null = null;
 const listeners = new Set<() => void>();
 
-export function setMatterNewBotOpen(next: boolean) {
-  open = next;
+export function setMatterNewBotOpen(next: boolean, hostId?: EnvironmentId) {
+  open = next ? (hostId ? { hostId } : {}) : null;
   for (const listener of listeners) listener();
 }
 
@@ -20,6 +21,6 @@ export function useMatterNewBotOpen() {
       return () => listeners.delete(listener);
     },
     () => open,
-    () => false,
+    () => null,
   );
 }

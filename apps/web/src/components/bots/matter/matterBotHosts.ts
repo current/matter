@@ -1,0 +1,262 @@
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
+import { sessionDeniesScope } from "@t3tools/client-runtime/state/session";
+import {
+  AuthOrchestrationReadScope,
+  BotListResponse,
+  type AddonListResponse,
+  type BotIdentity,
+  type EnvironmentId,
+} from "@t3tools/contracts";
+import { linkOptions } from "@tanstack/react-router";
+import * as Equal from "effect/Equal";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { Atom } from "effect/reactivity";
+import { useContext } from "react";
+
+import { MatterApiError, matterApiConfigFor, matterApiRequest } from "../../../addons/matterApi";
+import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
+import { environmentCatalog } from "../../../connection/catalog";
+import { useLiveRefresh } from "../../../hooks/useLiveRefresh";
+import { useConnectedEnvironmentIds, usePrimaryEnvironmentId } from "../../../state/environments";
+import { environmentPresentations, environmentSummaries } from "../../../state/presentation";
+import { primaryEnvironmentIdAtom } from "../../../state/primaryEnvironment";
+import { environmentSession, sessionHasScope } from "../../../state/session";
+import type { BotsState } from "../botsStore";
+import { useMatterBotsRevision } from "./matterBotsApi";
+import { openMatterNewBot, setMatterNewBotOpen } from "./matterNewBotStore";
+
+interface HostRoster {
+  readonly status: "checking" | "enabled" | "disabled" | "disconnected" | "unavailable";
+  readonly bots: readonly BotIdentity[];
+}
+
+const remoteAccess = Atom.family((id: EnvironmentId) =>
+  Atom.make((get) => {
+    const host = get(environmentPresentations.presentationAtom(id));
+    if (
+      !host?.entry.enabled ||
+      host.connection.phase === "unsupported" ||
+      host.connection.phase === "error" ||
+      host.connection.awaitingApproval ||
+      get(primaryEnvironmentIdAtom) === id
+    ) {
+      return "unavailable";
+    }
+    if (host.connection.phase !== "connected") return "disconnected";
+    const session = get(environmentSession.sessionStateAtom(id));
+    if (sessionDeniesScope(session, AuthOrchestrationReadScope)) return "unavailable";
+    if (!sessionHasScope(session, AuthOrchestrationReadScope)) return "checking";
+    const prepared = Option.getOrNull(get(environmentSession.preparedConnectionValueAtom(id)));
+    if (!prepared) return "checking";
+    if (prepared.environmentId !== id || !prepared.httpBaseUrl.trim()) return "unavailable";
+    return prepared;
+  }),
+);
+
+const isApiError = Schema.is(MatterApiError);
+const decodeRoster = Schema.decodeUnknownSync(BotListResponse);
+
+// Each host owns its request and last answer. Replacing the connection or revision invalidates
+// both reads, including a response whose body had already arrived when the request was aborted.
+export function createRemoteBotRoster(accessAtom: ReturnType<typeof remoteAccess>) {
+  return Atom.make((get): HostRoster => {
+    const access = get(accessAtom);
+    const previous = Option.getOrNull(get.self<HostRoster>());
+    const cached = previous?.bots ?? [];
+    if (typeof access === "string") {
+      return { status: access, bots: access === "unavailable" ? [] : cached };
+    }
+    const controller = new AbortController();
+    get.addFinalizer(() => controller.abort());
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
+    const read = async () => {
+      const { addons } = await matterApiRequest<AddonListResponse>(
+        matterApiConfigFor(access),
+        "/api/mattr/addons",
+        { signal },
+      );
+      if (signal.aborted) return;
+      if (!addons.some((entry) => entry.manifest.id === "matter-bots" && entry.state.enabled)) {
+        get.setSelf({ status: "disabled", bots: [] });
+        return;
+      }
+      get.setSelf({ status: "enabled", bots: cached });
+      // Only the native provider's public identities, never other providers, prompts or drafts.
+      const result = await matterApiRequest<unknown>(
+        matterApiConfigFor(access),
+        "/api/mattr/bots/bots?providerId=matter",
+        { signal },
+      );
+      if (signal.aborted) return;
+      const bots = decodeRoster(result).bots.filter(
+        (bot) => bot.providerId === "matter" && bot.accountScopeId === access.environmentId,
+      );
+      get.setSelf({ status: "enabled", bots });
+    };
+    void read().catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      if (isApiError(error) && (error.status === 401 || error.status === 403)) {
+        get.setSelf({ status: "unavailable", bots: [] });
+      } else if (
+        isApiError(error) &&
+        (error.status === 404 || error.code === "provider_disabled")
+      ) {
+        get.setSelf({ status: "disabled", bots: [] });
+      } else if (Option.getOrNull(get.self<HostRoster>())?.status === "checking") {
+        get.setSelf({ status: "unavailable", bots: cached });
+      }
+    });
+    return previous?.status === "enabled" || previous?.status === "disabled"
+      ? previous
+      : { status: "checking", bots: cached };
+  }).pipe(Atom.withEquality(Equal.equals));
+}
+
+const remoteRoster = Atom.family((id: EnvironmentId) => createRemoteBotRoster(remoteAccess(id)));
+
+const remoteHosts = Atom.family((revision: number) =>
+  Atom.make((get) => {
+    const primary = get(primaryEnvironmentIdAtom);
+    const hosts = get(environmentSummaries.environmentsAtom).filter(
+      (host) => host.isEnabled && host.environmentId !== primary,
+    );
+    return hosts.map((host) => {
+      const { environmentId, environmentLabel } = host;
+      const roster = get(revisionedQuery(remoteRoster(environmentId), String(revision)));
+      const sameName = hosts.some(
+        (other) => other !== host && other.environmentLabel === environmentLabel,
+      );
+      const label = sameName
+        ? `${environmentLabel} · ${environmentId.slice(0, 8)}`
+        : environmentLabel;
+      return { environmentId, label, ...roster };
+    });
+  }),
+);
+
+function useMatterBotHosts() {
+  const primaryId = usePrimaryEnvironmentId();
+  const primaryEnabled = useIsAddonEnabled("matter-bots") && primaryId !== null;
+  const connected = useConnectedEnvironmentIds();
+  const remotes = useAtomValue(remoteHosts(useMatterBotsRevision()));
+  const ids = [
+    ...(primaryEnabled && connected.includes(primaryId) ? [primaryId] : []),
+    ...remotes.filter((host) => host.status === "enabled").map((host) => host.environmentId),
+  ];
+  return { primaryId, primaryEnabled, ids, remotes };
+}
+
+/** Connected computers with the add-on on, primary first. */
+export function useMatterBotHostIds() {
+  return useMatterBotHosts().ids;
+}
+
+export function useMatterBotHost(environmentId: EnvironmentId | null | undefined) {
+  const { primaryId, primaryEnabled, remotes } = useMatterBotHosts();
+  const ready = useAtomValue(environmentCatalog.catalogValueAtom, (catalog) => catalog.isReady);
+  if (!ready) return { environmentId, label: null, status: "checking" as const };
+  if (environmentId === undefined || (environmentId !== null && environmentId === primaryId)) {
+    return {
+      environmentId: primaryId,
+      label: null,
+      status: primaryEnabled ? "enabled" : "disabled",
+    } as const;
+  }
+  return (
+    remotes.find((host) => host.environmentId === environmentId) ?? {
+      environmentId,
+      label: null,
+      status: "unavailable" as const,
+    }
+  );
+}
+
+export interface NativeCrewBot extends BotIdentity {
+  readonly environmentId: EnvironmentId;
+  readonly hostLabel: string | null;
+  readonly disconnected: boolean;
+}
+
+function useHostRefresh(ids: readonly EnvironmentId[], key: string, intervalMs: number | null) {
+  const registry = useContext(RegistryContext);
+  useLiveRefresh(
+    () => {
+      for (const id of ids) registry.refresh(remoteRoster(id));
+    },
+    { enabled: ids.length > 0, key, intervalMs },
+  );
+}
+
+export function useMatterBotRoster(state: BotsState) {
+  const { primaryId, primaryEnabled, ids, remotes } = useMatterBotHosts();
+  useHostRefresh(
+    remotes
+      .filter((host) => host.status === "enabled" || host.status === "unavailable")
+      .map((host) => host.environmentId),
+    "matter-remote-bots",
+    30_000,
+  );
+  // A host can enable its add-on elsewhere. Recheck the registry on return, without polling it.
+  useHostRefresh(
+    remotes.filter((host) => host.status === "disabled").map((host) => host.environmentId),
+    "matter-remote-addons",
+    null,
+  );
+  const primaryBots =
+    primaryEnabled &&
+    primaryId &&
+    state.providers.some(
+      (provider) => provider.providerId === "matter" && provider.status.kind === "connected",
+    )
+      ? (state.botsByProvider["matter"] ?? [])
+          .filter((bot) => bot.providerId === "matter" && bot.accountScopeId === primaryId)
+          .map((bot) => ({
+            ...bot,
+            environmentId: primaryId,
+            hostLabel: null,
+            disconnected: false,
+          }))
+      : [];
+  const bots: NativeCrewBot[] = [
+    ...primaryBots,
+    ...remotes.flatMap((host) =>
+      host.bots.map((bot) => ({
+        ...bot,
+        ...(host.status !== "enabled"
+          ? {
+              status: "offline" as const,
+              unreadCount: 0,
+              metadata: {
+                avatar: bot.metadata["avatar"],
+                handle: bot.metadata["handle"],
+                activity: "offline",
+              },
+            }
+          : {}),
+        environmentId: host.environmentId,
+        hostLabel: host.label,
+        disconnected: host.status !== "enabled",
+      })),
+    ),
+  ];
+  const first = ids[0];
+  const openNewBot = !first
+    ? null
+    : first === primaryId
+      ? openMatterNewBot
+      : () => setMatterNewBotOpen(true, first);
+  return { bots, primaryBots, primaryEnabled, openNewBot };
+}
+
+export function matterBotLink(
+  bot: Pick<NativeCrewBot, "environmentId" | "remoteBotId">,
+  computer = false,
+) {
+  return linkOptions({
+    to: "/bots/matter/$botId",
+    params: { botId: bot.remoteBotId },
+    search: { environmentId: bot.environmentId, ...(computer ? { tab: "computer" as const } : {}) },
+  });
+}

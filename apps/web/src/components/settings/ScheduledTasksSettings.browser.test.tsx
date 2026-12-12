@@ -19,7 +19,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { act, render } from "../../../test/render";
-import { ScheduledTasksSettings } from "./ScheduledTasksSettings";
+import { ScheduledTaskEditorDialog, ScheduledTasksSettings } from "./ScheduledTasksSettings";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 
 const environmentId = EnvironmentId.make("laptop");
@@ -250,6 +250,64 @@ async function fillTitleAndPrompt() {
 }
 
 describe("ScheduledTasksSettings", () => {
+  it.each(["blockers", "morning", "gmail"] as const)(
+    "keeps the bot starter %s bound to its project and thread",
+    async (trigger) => {
+      setupEffortTask();
+      const bot = {
+        id: "project-lead",
+        threadId: ThreadId.make("older-thread"),
+        projectId,
+        starter: {
+          trigger,
+          email: "work@example.test",
+          title: "Project review",
+          prompt: "Check the active project",
+        },
+      };
+      await using _screen = await render(
+        <ScheduledTaskEditorDialog
+          task={null}
+          initialEnvironmentId={environmentId}
+          bot={bot}
+          onClose={() => {}}
+        />,
+      );
+      await expect
+        .element(page.getByRole("textbox", { name: "Name" }))
+        .toHaveValue(bot.starter.title);
+      expect(state.upsert).not.toHaveBeenCalled();
+      await page.getByRole("button", { name: "Create routine" }).click();
+      await vi.waitFor(() =>
+        expect(state.upsert).toHaveBeenCalledWith(expect.anything(), {
+          environmentId,
+          input: expect.objectContaining({
+            projectId,
+            threadId: bot.threadId,
+            botId: bot.id,
+            prompt: bot.starter.prompt,
+            schedule: expect.objectContaining(
+              trigger === "blockers"
+                ? { type: "webhook" }
+                : trigger === "morning"
+                  ? { type: "fixed_time", timeOfDay: "09:00" }
+                  : { type: "interval", everyMs: 3600000 },
+            ),
+            matterTrigger:
+              trigger === "blockers"
+                ? {
+                    type: "event",
+                    projectId,
+                    events: ["thread.failed", "thread.needs_input", "pull_request.changed"],
+                  }
+                : trigger === "gmail"
+                  ? { type: "gmail", email: bot.starter.email }
+                  : null,
+          }),
+        }),
+      );
+    },
+  );
   it("only deletes a scheduled task after confirmation, including after cancelling", async () => {
     setup();
     await using screen = await render(

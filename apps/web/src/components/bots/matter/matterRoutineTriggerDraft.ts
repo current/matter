@@ -9,11 +9,20 @@ import {
 import { msg, type Msg } from "gt-react";
 
 /** How a bot routine starts: the upstream schedule, a watched page or a Matter event. */
-export type MatterTriggerKind = "schedule" | "watch" | "event";
+export type MatterTriggerKind = "schedule" | "watch" | "event" | "gmail";
+
+export type BotRoutineStarter = {
+  readonly title: string;
+  readonly prompt: string;
+} & (
+  | { readonly trigger: "morning" | "blockers" | "crew" }
+  | { readonly trigger: "gmail"; readonly email: string }
+);
 export type MatterWatchExtractKind = "page" | "selector" | "json";
 
 export interface MatterTriggerDraft {
   readonly kind: MatterTriggerKind;
+  readonly gmail: string;
   readonly url: string;
   readonly extractKind: MatterWatchExtractKind;
   readonly selector: string;
@@ -66,7 +75,15 @@ export const MATTER_EVENT_LABELS: ReadonlyArray<{
 export function matterTriggerDraft(task: ScheduledTask | null): MatterTriggerDraft {
   const trigger = task?.matterTrigger;
   return {
-    kind: trigger?.type === "watch" ? "watch" : trigger?.type === "event" ? "event" : "schedule",
+    gmail: trigger?.type === "gmail" ? trigger.email : "",
+    kind:
+      trigger?.type === "gmail"
+        ? "gmail"
+        : trigger?.type === "watch"
+          ? "watch"
+          : trigger?.type === "event"
+            ? "event"
+            : "schedule",
     url: trigger?.type === "watch" ? trigger.url : "",
     extractKind: trigger?.type === "watch" ? trigger.extract.kind : "page",
     selector:
@@ -102,6 +119,8 @@ export function matterTriggerError(
   intervalMinutes: string,
   hasStoredBearer: boolean,
 ): string | Msg | null {
+  if (draft.kind === "gmail" && !(Number(intervalMinutes) >= MATTER_WATCH_MIN_INTERVAL_MS / 60_000))
+    return msg`A watch checks at most every 15 minutes.`;
   if (draft.kind === "watch") {
     if (!/^https?:\/\/[^\s/]+/i.test(draft.url.trim()))
       return msg`Enter the http or https address to watch.`;
@@ -124,6 +143,7 @@ export function matterTriggerFromDraft(
   scheduleType: string,
   botProjectId: ProjectId,
 ): MatterRoutineTriggerInput | null {
+  if (draft.kind === "gmail") return { type: "gmail", email: draft.gmail };
   if (draft.kind === "watch") {
     return {
       type: "watch",

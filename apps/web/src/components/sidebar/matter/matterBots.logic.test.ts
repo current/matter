@@ -1,7 +1,21 @@
-import type { BotIdentity, BotPendingRequest } from "@t3tools/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import {
+  BearerConnectionTarget,
+  type PreparedConnection,
+} from "@t3tools/client-runtime/connection";
+import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
+import { EnvironmentId, type BotIdentity, type BotPendingRequest } from "@t3tools/contracts";
+import { Atom, AtomRegistry } from "effect/reactivity";
+import { describe, expect, it, vi } from "vite-plus/test";
 
-import { botNeedsAttention, hostDotTone, rankCrew, shortHostLabel } from "./matterBots.logic";
+import * as api from "../../../addons/matterApi";
+import { createRemoteBotRoster, matterBotLink } from "../../bots/matter/matterBotHosts";
+import {
+  botKey,
+  botNeedsAttention,
+  hostDotTone,
+  rankCrew,
+  shortHostLabel,
+} from "./matterBots.logic";
 
 const bot = (overrides: Partial<BotIdentity> & Pick<BotIdentity, "remoteBotId">): BotIdentity => ({
   providerId: "grok-bot",
@@ -44,6 +58,84 @@ describe("botNeedsAttention", () => {
       true,
     );
   });
+});
+
+it("keeps same-id bots, links and requests separate across hosts", () => {
+  const local = bot({ providerId: "matter", accountScopeId: "local", remoteBotId: "a" });
+  const environmentId = EnvironmentId.make("remote");
+  const remote = { ...local, accountScopeId: environmentId, environmentId };
+  expect(botKey(local)).not.toBe(botKey(remote));
+  expect(
+    botNeedsAttention(remote, [{ ...request("a"), providerId: "matter", accountScopeId: "local" }]),
+  ).toBe(false);
+  expect(matterBotLink(remote, true)).toMatchObject({
+    params: { botId: "a" },
+    search: { environmentId, tab: "computer" },
+  });
+});
+
+it("keeps the latest remote roster through a late reload and disconnect, clearing it on disable", async () => {
+  const environmentId = EnvironmentId.make("remote");
+  const connection: PreparedConnection = {
+    environmentId,
+    label: "Remote",
+    httpBaseUrl: "https://remote.example.test",
+    socketUrl: "wss://remote.example.test/ws",
+    httpAuthorization: null,
+    target: new BearerConnectionTarget({
+      environmentId,
+      label: "Remote",
+      connectionId: environmentId,
+    }),
+  };
+  const access = Atom.make<PreparedConnection | "disconnected">(connection);
+  const registry = AtomRegistry.make();
+  const roster = createRemoteBotRoster(access);
+  const native = bot({ providerId: "matter", accountScopeId: environmentId, remoteBotId: "a" });
+  const started = Promise.withResolvers<void>();
+  const stale = Promise.withResolvers<{ bots: BotIdentity[] }>();
+  const loaded = Promise.withResolvers<void>();
+  const disabled = Promise.withResolvers<void>();
+  let enabled = true;
+  let lists = 0;
+  using _request = vi.spyOn(api, "matterApiRequest").mockImplementation((config, path) => {
+    if (config.baseUrl !== connection.httpBaseUrl) throw new Error("Wrong host");
+    if (path === "/api/mattr/addons") {
+      return Promise.resolve({ addons: [{ manifest: { id: "matter-bots" }, state: { enabled } }] });
+    }
+    if (++lists === 1) {
+      started.resolve();
+      return stale.promise;
+    }
+    return Promise.resolve({
+      bots: [native, { ...native, accountScopeId: "local" }, bot({ remoteBotId: "other" })],
+    });
+  });
+  try {
+    registry.mount(revisionedQuery(roster, "before create"));
+    await started.promise;
+    registry.subscribe(
+      revisionedQuery(roster, "after create"),
+      (value) => {
+        if (value.bots.length > 0) loaded.resolve();
+        if (value.status === "disabled") disabled.resolve();
+      },
+      { immediate: true },
+    );
+    await loaded.promise;
+    stale.resolve({ bots: [] });
+    await stale.promise;
+    expect(registry.get(roster)).toEqual({ status: "enabled", bots: [native] });
+    registry.set(access, "disconnected");
+    expect(registry.get(roster)).toEqual({ status: "disconnected", bots: [native] });
+    enabled = false;
+    registry.set(access, connection);
+    await disabled.promise;
+    expect(registry.get(roster)).toEqual({ status: "disabled", bots: [] });
+    expect(lists).toBe(2);
+  } finally {
+    registry.dispose();
+  }
 });
 
 describe("rankCrew", () => {

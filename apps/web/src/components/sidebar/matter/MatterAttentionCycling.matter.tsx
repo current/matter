@@ -11,7 +11,9 @@ import { useEffect, useEffectEvent } from "react";
 import { isCommandPaletteOpen } from "../../../commandPaletteBus";
 import { m } from "../../../i18n/messages";
 import { registerCommands } from "../../../shortcuts/dispatcher";
+import { usePrimaryEnvironmentId } from "../../../state/environments";
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../../CommandPalette.logic";
+import { matterBotLink, type NativeCrewBot } from "../../bots/matter/matterBotHosts";
 import { toastManager } from "../../ui/toast";
 import { indexChildrenByParent, parentsWithNeedsChild } from "./matterFinalSidebar.logic";
 import { useMatterTimelineSort } from "./matterSidebarStore";
@@ -20,25 +22,31 @@ import { type MatterSidebarModel, useMatterSidebarModel } from "./useMatterSideb
 // Module state: the palette entry runs the mounted cycler without mounting its own model.
 let cycleAttention: (() => void) | null = null;
 
+type WaitingComputer = Pick<NativeCrewBot, "environmentId" | "remoteBotId">;
+
 /** Opens the next chat in the Timeline's Needs you order, then unseen finished chats. */
 export function openNextAttentionThread(
   model: Pick<MatterSidebarModel, "items" | "children" | "activeThreadKey" | "actions">,
   sort: Parameters<typeof matterAttentionQueue>[1]["sort"],
   computers?: {
-    ids: string[];
+    bots: readonly WaitingComputer[];
     activePath: string;
+    environmentId: string | null;
     computerTab: boolean;
-    open: (id: string) => void;
+    open: (bot: WaitingComputer) => void;
   },
 ): void {
   const needsChildParents = parentsWithNeedsChild(indexChildrenByParent(model.children));
   const routes = new Map(
-    computers?.ids.map((id) => ["/bots/matter/" + encodeURIComponent(id), id]),
+    computers?.bots.map((bot) => [
+      JSON.stringify([bot.environmentId, "/bots/matter/" + encodeURIComponent(bot.remoteBotId)]),
+      bot,
+    ]),
   );
-  const active =
-    computers?.computerTab && routes.has(computers.activePath)
-      ? computers.activePath
-      : model.activeThreadKey;
+  const current = computers?.computerTab
+    ? JSON.stringify([computers.environmentId, computers.activePath])
+    : null;
+  const active = current && routes.has(current) ? current : model.activeThreadKey;
   const queue = [
     ...routes.keys(),
     ...matterAttentionQueue(model.items, { needsChildParents, sort }),
@@ -63,26 +71,21 @@ export function openNextAttentionThread(
 export function MatterAttentionCycling() {
   const model = useMatterSidebarModel();
   const [sort] = useMatterTimelineSort();
-  const { bots } = useCrewBots();
+  const { native } = useCrewBots();
+  const primaryId = usePrimaryEnvironmentId();
   const navigate = useNavigate();
   const location = useLocation({
-    select: ({ pathname, searchStr }) => ({
+    select: ({ pathname, search }) => ({
       activePath: pathname,
-      computerTab: new URLSearchParams(searchStr).get("tab") === "computer",
+      environmentId: search.environmentId === undefined ? primaryId : search.environmentId,
+      computerTab: search.tab === "computer",
     }),
   });
   const cycle = useEffectEvent(() =>
     openNextAttentionThread(model, sort, {
-      ids: bots
-        .filter((bot) => bot.providerId === "matter" && bot.metadata["signInSite"])
-        .map((bot) => bot.remoteBotId),
+      bots: native.bots.filter((bot) => bot.metadata["signInSite"]),
       ...location,
-      open: (botId) =>
-        void navigate({
-          to: "/bots/matter/$botId",
-          params: { botId },
-          search: { tab: "computer" },
-        }),
+      open: (bot) => void navigate(matterBotLink(bot, true)),
     }),
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the global shortcut with the keyboard dispatcher

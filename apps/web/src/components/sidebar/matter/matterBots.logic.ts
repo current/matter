@@ -1,7 +1,9 @@
 import type { BotIdentity, BotPendingRequest } from "@t3tools/contracts";
 
-export function botKey(bot: Pick<BotIdentity, "providerId" | "remoteBotId">): string {
-  return `${bot.providerId}:${bot.remoteBotId}`;
+export function botKey(
+  bot: Pick<BotIdentity, "providerId" | "accountScopeId" | "remoteBotId">,
+): string {
+  return JSON.stringify([bot.providerId, bot.accountScopeId, bot.remoteBotId]);
 }
 
 /**
@@ -15,7 +17,10 @@ export function botNeedsAttention(
   if (bot.status === "waiting_for_user" || bot.status === "waiting_for_approval") return true;
   if (
     pending.some(
-      (request) => request.providerId === bot.providerId && request.botId === bot.remoteBotId,
+      (request) =>
+        request.providerId === bot.providerId &&
+        request.accountScopeId === bot.accountScopeId &&
+        request.botId === bot.remoteBotId,
     )
   ) {
     return true;
@@ -32,7 +37,7 @@ function crewRank(bot: BotIdentity): number {
 }
 
 /** Working, failing and unread Bots first; the rest keep their provider order. */
-export function rankCrew(bots: ReadonlyArray<BotIdentity>): ReadonlyArray<BotIdentity> {
+export function rankCrew<T extends BotIdentity>(bots: ReadonlyArray<T>): ReadonlyArray<T> {
   return bots
     .map((bot, index) => ({ bot, index }))
     .toSorted((a, b) => crewRank(a.bot) - crewRank(b.bot) || a.index - b.index)

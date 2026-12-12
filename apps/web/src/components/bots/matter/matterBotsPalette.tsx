@@ -2,47 +2,55 @@ import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { BotIcon, UsersIcon } from "lucide-react";
 
-import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../../CommandPalette.logic";
+import { botKey } from "../../sidebar/matter/matterBots.logic";
 import { useBotsState } from "../botsStore";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
 import { openMatterNewRoom } from "./MatterBotRoomSettings";
-import { openMatterNewBot } from "./matterNewBotStore";
+import { matterBotLink, useMatterBotRoster } from "./matterBotHosts";
 
 /** "New bot" and "Message <bot>" for each Matter Bot, while the add-on is on. */
 export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
   const gt = useGT();
   const navigate = useNavigate();
-  const enabled = useIsAddonEnabled("matter-bots");
-  const bots = useBotsState().botsByProvider["matter"] ?? [];
-  if (!enabled) return [];
-  return [
-    {
+  const { bots, primaryBots, openNewBot } = useMatterBotRoster(useBotsState());
+  const items: CommandPaletteActionItem[] = [];
+  if (openNewBot) {
+    items.push({
       kind: "action",
       value: "action:matter-bot-new",
       searchTerms: ["bot", "new bot", "teammate", "agent", "hatch", "crew"],
       title: gt`New bot`,
       icon: <BotIcon className={ITEM_ICON_CLASS} />,
-      run: async () => openMatterNewBot(),
-    },
-    ...(bots.length >= 2
-      ? [
-          {
-            kind: "action" as const,
-            value: "action:matter-room-new",
-            searchTerms: ["room", "group", "group chat", "bots", "crew", "together"],
-            title: gt`New room`,
-            icon: <UsersIcon className={ITEM_ICON_CLASS} />,
-            run: async () => openMatterNewRoom(),
-          },
-        ]
-      : []),
-    ...bots.map((bot): CommandPaletteActionItem => ({
+      run: async () => openNewBot(),
+    });
+  }
+  if (primaryBots.length >= 2) {
+    items.push({
       kind: "action",
-      value: `action:matter-bot-message:${bot.remoteBotId}`,
-      searchTerms: ["bot", "message", "chat", bot.name, String(bot.metadata["handle"] ?? "")],
+      value: "action:matter-room-new",
+      searchTerms: ["room", "group", "group chat", "bots", "crew", "together"],
+      title: gt`New room`,
+      icon: <UsersIcon className={ITEM_ICON_CLASS} />,
+      run: async () => openMatterNewRoom(),
+    });
+  }
+  for (const bot of bots) {
+    items.push({
+      kind: "action",
+      value: `action:matter-bot-message:${botKey(bot)}`,
+      searchTerms: [
+        "bot",
+        "message",
+        "chat",
+        bot.name,
+        String(bot.metadata["handle"] ?? ""),
+        bot.hostLabel ?? "",
+        bot.environmentId,
+      ],
       title: gt`Message ${{ name: bot.name }}`,
+      description: bot.disconnected ? [bot.hostLabel, gt`Disconnected`].join(" · ") : bot.hostLabel,
       icon: (
         <MatterBotAvatar
           avatar={matterBotIdentityFace(bot).avatar}
@@ -53,8 +61,9 @@ export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
         />
       ),
       run: async () => {
-        await navigate({ to: "/bots/matter/$botId", params: { botId: bot.remoteBotId } });
+        await navigate(matterBotLink(bot));
       },
-    })),
-  ];
+    });
+  }
+  return items;
 }

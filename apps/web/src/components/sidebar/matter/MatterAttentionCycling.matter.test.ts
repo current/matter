@@ -85,22 +85,41 @@ describe("openNextAttentionThread", () => {
   it("cycles between waiting computers and chats, including from the last computer", () => {
     const state = model([asking], null);
     const open = vi.fn();
-    const computers = { ids: ["scout", "hatch"], activePath: "/home", computerTab: true, open };
+    const scout = { environmentId, remoteBotId: "scout" };
+    const remote = { ...scout, environmentId: EnvironmentId.make("remote") };
+    const computers = {
+      bots: [scout, remote],
+      environmentId,
+      activePath: "/home",
+      computerTab: true,
+      open,
+    };
     openNextAttentionThread(state, "updated", computers);
-    expect(open).toHaveBeenLastCalledWith("scout");
+    expect(open).toHaveBeenLastCalledWith(scout);
     openNextAttentionThread(state, "updated", { ...computers, activePath: "/bots/matter/scout" });
-    expect(open).toHaveBeenLastCalledWith("hatch");
-    openNextAttentionThread(state, "updated", { ...computers, activePath: "/bots/matter/hatch" });
+    expect(open).toHaveBeenLastCalledWith(remote);
+    openNextAttentionThread(state, "updated", {
+      ...computers,
+      environmentId: remote.environmentId,
+      activePath: "/bots/matter/scout",
+    });
     expect(state.openThread).toHaveBeenCalledWith(asking);
     openNextAttentionThread({ ...state, activeThreadKey: asking.key }, "updated", computers);
-    expect(open).toHaveBeenLastCalledWith("scout");
+    expect(open).toHaveBeenLastCalledWith(scout);
   });
 
   it("opens a waiting computer from the same bot's chat", () => {
     const open = vi.fn();
-    const location = { ids: ["scout"], activePath: "/bots/matter/scout", computerTab: false, open };
+    const scout = { environmentId, remoteBotId: "scout" };
+    const location = {
+      bots: [scout],
+      environmentId,
+      activePath: "/bots/matter/scout",
+      computerTab: false,
+      open,
+    };
     openNextAttentionThread(model([], null), "updated", location);
-    expect(open).toHaveBeenCalledWith("scout");
+    expect(open).toHaveBeenCalledWith(scout);
   });
 
   it("says so when nothing waits", () => {

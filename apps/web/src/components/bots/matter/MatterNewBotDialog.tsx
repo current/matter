@@ -1,9 +1,15 @@
-import type { EnvironmentId, ModelSelection, ProjectId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  type ModelSelection,
+  type ProjectId,
+} from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
+import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 
-import { useMatterApiConfig } from "../../../addons/matterApi";
+import { MatterApiError, useMatterApiConfig } from "../../../addons/matterApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { randomUUID } from "../../../lib/utils";
 import {
@@ -12,6 +18,9 @@ import {
   usePrimaryEnvironmentId,
 } from "../../../state/environments";
 import { useProjects } from "../../../state/entities";
+import { readEnvironmentScope, useEnvironmentScope } from "../../../state/session";
+import { MatterSegmented } from "../../matter/kit/MatterSegmented";
+import { MatterBotAddComputer } from "./MatterBotAddComputer";
 import { Button } from "../../ui/button";
 import {
   Dialog,
@@ -26,28 +35,60 @@ import {
 import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
+import { Switch } from "../../ui/switch";
 import { Textarea } from "../../ui/textarea";
 import { toastManager } from "../../ui/toast";
 import { MatterBotAvatarPicker, randomMatterBotAvatar } from "./MatterBotAvatarPicker";
+import { MatterBotStarters } from "./MatterBotFirstMessage";
 import { MatterBotModelField, useMatterBotModelChoices } from "./MatterBotModelField";
-import { bumpMatterBots, matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
+import {
+  useMatterBotsQuery,
+  isMatterBotRouteMissing,
+  bumpMatterBots,
+  matterBotErrorMessage,
+  matterBotsApi,
+} from "./matterBotsApi";
+import {
+  defaultBotInstructions,
+  newBotScope,
+  prepareBotFirstDraft,
+  type BotRole,
+} from "./matterNewBot";
 import { setMatterNewBotOpen, useMatterNewBotOpen } from "./matterNewBotStore";
+
+const isApiError = Schema.is(MatterApiError);
 
 /** Mounted once in the chat layout; renders nothing while the add-on is off or the sheet is shut. */
 export function MatterNewBotHost() {
   const enabled = useIsAddonEnabled("matter-bots");
   const isOpen = useMatterNewBotOpen();
-  if (!enabled) return null;
+  const connected = useConnectedEnvironmentIds();
+  const primary = usePrimaryEnvironmentId();
+  if (!enabled && !connected.some((id) => id !== primary)) return null;
   return (
-    <Dialog open={isOpen} onOpenChange={setMatterNewBotOpen}>
+    <Dialog open={!!isOpen} onOpenChange={(next) => setMatterNewBotOpen(next)}>
       <DialogPopup className="max-w-lg" data-matter-new-bot="">
-        {isOpen ? <NewBotForm onDone={() => setMatterNewBotOpen(false)} /> : null}
+        {isOpen ? (
+          <NewBotForm
+            initialHost={
+              isOpen.hostId ??
+              (enabled ? primary : (connected.find((id) => id !== primary) ?? null))
+            }
+            onDone={() => setMatterNewBotOpen(false)}
+          />
+        ) : null}
       </DialogPopup>
     </Dialog>
   );
 }
 
-function NewBotForm({ onDone }: { onDone: () => void }) {
+function NewBotForm({
+  onDone,
+  initialHost,
+}: {
+  onDone: () => void;
+  initialHost: EnvironmentId | null;
+}) {
   const gt = useGT();
   const navigate = useNavigate();
   const primaryId = usePrimaryEnvironmentId();
@@ -55,37 +96,93 @@ function NewBotForm({ onDone }: { onDone: () => void }) {
   const { environments } = useEnvironments();
   const hosts = environments.filter((env) => connected.includes(env.environmentId));
   const [hostId, setHostId] = useState<EnvironmentId | null>(
-    primaryId ?? hosts[0]?.environmentId ?? null,
+    initialHost ?? hosts[0]?.environmentId ?? null,
   );
   const [name, setName] = useState("");
-  const [role, setRole] = useState("");
+  const [role, setRole] = useState<BotRole>("assistant");
+  const [instructions, setInstructions] = useState(defaultBotInstructions);
+  const [starter, setStarter] = useState("");
+  const [delegate, setDelegate] = useState(false);
   const [avatar, setAvatar] = useState(randomMatterBotAvatar);
   const [projectId, setProjectId] = useState<ProjectId | null>(null);
   const [model, setModel] = useState<ModelSelection | null>(null);
   const [saving, setSaving] = useState(false);
   const [identity] = useState(() => randomUUID());
   const config = useMatterApiConfig(hostId);
+  const canOperate = useEnvironmentScope(hostId, AuthOrchestrationOperateScope);
+  const host = hosts.find((env) => env.environmentId === hostId);
+
+  const [retry, setRetry] = useState(0);
+  const [browser, setBrowser] = useState(false);
+  const status = useMatterBotsQuery(
+    config && host && canOperate ? JSON.stringify([host.environmentId, retry]) : null,
+    (signal) => (config ? matterBotsApi.hostStatus(config, signal) : Promise.resolve(null)),
+  );
+  const info =
+    host && config && canOperate && !status.loading && !status.error ? status.data : null;
+  const platform = host?.serverConfig?.environment;
+  const hostNote =
+    platform?.alwaysOn === true
+      ? gt`Usually online. Routines run here even when you close Matter.`
+      : platform?.capabilities.serverSelfUpdate === "boot-service"
+        ? gt`Matter starts at boot. Routines run while this computer is online.`
+        : gt`Routines pause when this computer sleeps. Choose a server for overnight work.`;
   const projects = useProjects().filter(
-    (project) => project.environmentId === hostId && project.archivedAt == null,
+    (project) =>
+      project.environmentId === hostId && !project.isScratch && project.archivedAt == null,
+  );
+  const scope = newBotScope(
+    role,
+    projectId,
+    projects,
+    delegate,
+    browser && info?.desktop === "installed",
   );
   const choices = useMatterBotModelChoices(hostId ?? ("" as EnvironmentId), projectId);
   const selection = model ?? choices.fallback;
-  const canSave =
-    !saving && config !== null && name.trim() !== "" && role.trim() !== "" && selection !== null;
+  const available = choices.entries.some(
+    (entry) =>
+      entry.instanceId === selection?.instanceId &&
+      entry.enabled &&
+      entry.installed &&
+      entry.isAvailable &&
+      entry.snapshot.auth.status !== "unauthenticated",
+  );
+  const rolePrompt = instructions[role].trim();
+  let issue: string | null = null;
+  if (!host || !config) issue = gt`Connect to a computer to create a bot.`;
+  else if (!canOperate) issue = gt`Read-only`;
+  else if (status.loading) issue = gt`Checking computer…`;
+  else if (info?.writable === false)
+    issue = gt`Matter can’t save bots on this computer. Check its storage permissions.`;
+  else if (
+    status.error &&
+    (!isMatterBotRouteMissing(status.error) ||
+      (isApiError(status.error) && status.error.code === "disabled"))
+  )
+    issue = gt`This computer is unavailable.`;
+  else if (!scope) {
+    issue = projects.length ? gt`Choose a project` : gt`No project is available on this machine.`;
+  } else if (!available) {
+    issue = gt`Choose an available model or connect a provider in Settings.`;
+  }
+  const canSave = !saving && issue === null && name.trim() !== "" && rolePrompt !== "";
 
   const save = async () => {
-    if (!canSave || !config || !selection || !hostId) return;
+    if (!canSave || !config || !selection || !hostId || !scope) return;
+    if (!readEnvironmentScope(hostId, AuthOrchestrationOperateScope)) return;
     setSaving(true);
     try {
       const bot = await matterBotsApi.create(config, {
         name: name.trim(),
-        rolePrompt: role.trim(),
+        rolePrompt,
         avatar,
         providerInstanceId: selection.instanceId,
         model: selection.model,
         ...(selection.options ? { options: selection.options } : {}),
-        projectId,
+        ...scope,
       });
+      prepareBotFirstDraft(hostId, bot, starter);
       bumpMatterBots();
       onDone();
       void navigate({
@@ -103,8 +200,13 @@ function NewBotForm({ onDone }: { onDone: () => void }) {
     }
   };
 
-  const hostLabel = hosts.find((env) => env.environmentId === hostId)?.label ?? gt`This computer`;
-  const projectLabel = projects.find((p) => p.id === projectId)?.title ?? gt`No project`;
+  const projectLabel =
+    projects.find((p) => p.id === projectId)?.title ??
+    (role === "lead" && projects.length === 0
+      ? gt`No project is available on this machine.`
+      : role === "lead" || projectId
+        ? gt`Choose a project`
+        : gt`No project`);
   return (
     <form
       className="flex min-h-0 flex-col"
@@ -118,13 +220,11 @@ function NewBotForm({ onDone }: { onDone: () => void }) {
           <T>New bot</T>
         </DialogTitle>
         <DialogDescription>
-          <T>
-            A teammate with its own chat, memory and routines, running on one of your computers.
-          </T>
+          <T>Give your bot a name and a role. Its project is fixed once you create it.</T>
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
-        <div className="flex flex-col gap-4">
+        <fieldset className="flex min-w-0 flex-col gap-4" disabled={saving}>
           <MatterBotAvatarPicker value={avatar} identity={identity} onChange={setAvatar} />
           <div data-mns-form="" className="flex flex-col gap-3">
             <div className="grid gap-1.5">
@@ -135,75 +235,120 @@ function NewBotForm({ onDone }: { onDone: () => void }) {
                 id="matter-bot-name"
                 value={name}
                 autoFocus
+                required
                 maxLength={128}
                 placeholder={gt`Scout`}
                 onChange={(event) => setName(event.target.value)}
               />
             </div>
-            <div className="grid gap-1.5" data-mns-form-stacked="">
-              <Label htmlFor="matter-bot-role">
+            <div className="grid gap-1.5">
+              <Label>
                 <T>Role</T>
               </Label>
+              <MatterSegmented<BotRole>
+                label={gt`Role`}
+                value={role}
+                options={[
+                  { value: "assistant", label: gt`Assistant` },
+                  { value: "lead", label: gt`Project lead` },
+                ]}
+                onChange={(next) => {
+                  if (next === role) return;
+                  setRole(next);
+                  setStarter("");
+                  setDelegate(false);
+                }}
+              />
+            </div>
+            <div className="grid gap-1.5" data-mns-form-stacked="">
+              <Label htmlFor="matter-bot-role">{gt`Instructions`}</Label>
               {/* The bezelled field ends on the row's hairline, not the group's edge. */}
               <div className="pe-2">
                 <Textarea
                   id="matter-bot-role"
-                  value={role}
+                  value={instructions[role]}
+                  required
                   maxLength={8000}
-                  className="min-h-20"
-                  placeholder={gt`Watches CI and triages failing builds. Asks before pushing anything.`}
-                  onChange={(event) => setRole(event.target.value)}
+                  rows={2}
+                  onChange={(event) =>
+                    setInstructions({ ...instructions, [role]: event.target.value })
+                  }
                 />
               </div>
             </div>
-            {hosts.length > 1 ? (
-              <div className="grid gap-1.5">
+            <div className="grid gap-1.5">
+              <div className="flex items-center justify-between gap-2">
                 <Label>
                   <T>Runs on</T>
                 </Label>
+                <MatterBotAddComputer />
+              </div>
+              <Select
+                value={host?.environmentId ?? null}
+                disabled={hosts.length === 0}
+                onValueChange={(value) => {
+                  if (!value || value === hostId) return;
+                  setHostId(value);
+                  setBrowser(false);
+                  setProjectId(null);
+                  setModel(null);
+                  setDelegate(false);
+                }}
+              >
+                <SelectTrigger size="sm" aria-label={gt`Runs on`}>
+                  <SelectValue>{host?.label ?? gt`Disconnected`}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup alignItemWithTrigger={false}>
+                  {hosts.map((env) => (
+                    <SelectItem key={env.environmentId} value={env.environmentId}>
+                      {env.label}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+              {host ? <p className="text-sm text-muted-foreground">{hostNote}</p> : null}
+              {status.error && !status.loading && canOperate && config ? (
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm text-muted-foreground">{gt`Check that Matter Bots is enabled and up to date on this computer.`}</p>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => setRetry((n) => n + 1)}
+                  >{gt`Retry`}</Button>
+                </div>
+              ) : null}
+            </div>
+            {projects.length > 0 || role === "lead" || projectId !== null ? (
+              <div className="grid gap-1.5">
+                <Label>
+                  <T>Project</T>
+                </Label>
                 <Select
-                  value={hostId}
+                  value={projectId ?? ""}
+                  disabled={projects.length === 0 && role === "lead"}
                   onValueChange={(value) => {
-                    setHostId(value as EnvironmentId);
-                    setProjectId(null);
-                    setModel(null);
+                    setProjectId(value ? (value as ProjectId) : null);
+                    setDelegate(false);
                   }}
                 >
-                  <SelectTrigger size="sm" aria-label={gt`Runs on`}>
-                    <SelectValue>{hostLabel}</SelectValue>
+                  <SelectTrigger size="sm" aria-label={gt`Project`}>
+                    <SelectValue>{projectLabel}</SelectValue>
                   </SelectTrigger>
                   <SelectPopup alignItemWithTrigger={false}>
-                    {hosts.map((env) => (
-                      <SelectItem key={env.environmentId} value={env.environmentId}>
-                        {env.label}
+                    {role === "assistant" ? (
+                      <SelectItem value="">{gt`No project`}</SelectItem>
+                    ) : null}
+                    {projects.map((project) => (
+                      <SelectItem key={project.id} value={project.id}>
+                        {project.title}
                       </SelectItem>
                     ))}
                   </SelectPopup>
                 </Select>
               </div>
             ) : null}
-            <div className="grid gap-1.5">
-              <Label>
-                <T>Project</T>
-              </Label>
-              <Select
-                value={projectId ?? ""}
-                onValueChange={(value) => setProjectId(value ? (value as ProjectId) : null)}
-              >
-                <SelectTrigger size="sm" aria-label={gt`Project`}>
-                  <SelectValue>{projectLabel}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup alignItemWithTrigger={false}>
-                  <SelectItem value="">{gt`No project`}</SelectItem>
-                  {projects.map((project) => (
-                    <SelectItem key={project.id} value={project.id}>
-                      {project.title}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            </div>
-            {hostId ? (
+            {hostId && choices.entries.length > 0 ? (
               <div className="grid gap-1.5">
                 <Label>
                   <T>Model</T>
@@ -217,11 +362,64 @@ function NewBotForm({ onDone }: { onDone: () => void }) {
                 />
               </div>
             ) : null}
+            {info?.desktop === "installed" ? (
+              <div data-mns-form-check="" className="flex items-center justify-between gap-4">
+                <div className="min-w-0 space-y-1">
+                  <Label htmlFor="matter-bot-browser">{gt({
+                    context: "bot permission",
+                  })`Use the browser`}</Label>
+                  <p
+                    className="text-sm text-muted-foreground"
+                    id="matter-browser-note"
+                  >{gt`Give this bot a browser on the selected computer. You can watch or take control.`}</p>
+                </div>
+                <Switch
+                  id="matter-bot-browser"
+                  aria-describedby="matter-browser-note"
+                  disabled={saving}
+                  checked={browser}
+                  onCheckedChange={setBrowser}
+                />
+              </div>
+            ) : info?.desktop === "incomplete" ? (
+              <p className="text-sm text-muted-foreground">{gt`Browser setup is incomplete on this server. Other bot tools are still available.`}</p>
+            ) : null}
+            {role === "lead" ? (
+              <div data-mns-form-check="" className="flex items-center justify-between gap-4">
+                <div className="min-w-0 space-y-1">
+                  <Label htmlFor="matter-bot-delegate">
+                    {gt({ context: "bot permission" })`Delegate work`}
+                  </Label>
+                  <p id="matter-bot-delegate-note" className="text-sm text-muted-foreground">
+                    {gt`Start subagents and delegated tasks on other accounts.`}
+                  </p>
+                </div>
+                <Switch
+                  id="matter-bot-delegate"
+                  aria-describedby="matter-bot-delegate-note"
+                  disabled={!scope || !canOperate || saving}
+                  checked={delegate}
+                  onCheckedChange={setDelegate}
+                />
+              </div>
+            ) : null}
+            <div className="grid gap-1.5">
+              <Label>
+                <T>First message (optional)</T>
+              </Label>
+              <MatterBotStarters role={role} value={starter} onChange={setStarter} />
+            </div>
+            <p data-mns-form-note="" role="status" className="text-sm text-muted-foreground">
+              {issue ?? gt`Pick a draft to edit in chat, or write your own.`}
+            </p>
           </div>
-        </div>
+        </fieldset>
       </DialogPanel>
       <DialogFooter>
-        <DialogClose data-mns-cancel="" render={<Button type="button" variant="outline" />}>
+        <DialogClose
+          data-mns-cancel=""
+          render={<Button type="button" variant="outline" disabled={saving} />}
+        >
           <T>Cancel</T>
         </DialogClose>
         <Button type="submit" disabled={!canSave}>
