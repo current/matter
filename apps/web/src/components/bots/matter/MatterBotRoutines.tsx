@@ -9,18 +9,23 @@ import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
+import { useClientSettings } from "../../../hooks/useSettings";
 import { useQuietThreadShell } from "../../../state/entities";
 import { useEnvironmentQuery } from "../../../state/query";
 import { serverEnvironment } from "../../../state/server";
+import { useEnvironmentShellStatus } from "../../../state/shell";
 import { threadFamilies } from "../../../state/threads";
+import { formatDateTimeTimestamp } from "../../../timestampFormat";
 import { WorkspacePageContainer } from "../../WorkspacePageContainer";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { SettingsScopeProvider } from "../../settings/SettingsScopeContext";
 import { ScheduledTaskEditorDialog, ScheduledTaskRow } from "../../settings/ScheduledTasksSettings";
 import { Button } from "../../ui/button";
+import { botWatchOutcome } from "./botWatchOutcome";
 import { gmailAccess, matterBotGmailApi } from "./matterBotGmailApi";
 import { useMatterBotsQuery, useMatterBotsRevision } from "./matterBotsApi";
 import type { BotRoutineStarter } from "./matterRoutineTriggerDraft";
+import { useOpenWatchChat } from "./useOpenWatchChat";
 
 const NO_SCOPE = {};
 const ignoreScope = () => {};
@@ -60,9 +65,11 @@ function BotRoutineList({
   mainThreadId: ThreadId | null;
 }) {
   const gt = useGT();
+  const messages = useMessages();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const tasksQuery = useEnvironmentQuery(
     serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
-    useMessages(),
+    messages,
   );
   const shell = useQuietThreadShell(
     mainThreadId ? { environmentId, threadId: mainThreadId } : null,
@@ -74,6 +81,8 @@ function BotRoutineList({
       : null,
   );
   const thread = shell ?? family.data?.threads.find((row) => row.id === mainThreadId);
+  const live = useEnvironmentShellStatus(environmentId) === "live";
+  const watchChat = useOpenWatchChat(environmentId, bot, live && !family.error ? thread : null);
   const [editing, setEditing] = useState<ScheduledTask | Starter | "new" | null>(null);
   const config = useMatterApiConfig(environmentId);
   const revision = useMatterBotsRevision();
@@ -163,15 +172,49 @@ function BotRoutineList({
                 description={gt`A routine sends ${{ name: bot.name }} a prompt on a schedule, in its own chat, like a standing check-in.`}
               />
             ) : (
-              routines.map((task) => (
-                <ScheduledTaskRow
-                  key={task.id}
-                  environmentId={environmentId}
-                  task={task}
-                  timeZone={tasksQuery.data?.timeZone}
-                  onEdit={() => setEditing(task)}
-                />
-              ))
+              routines.map((task) => {
+                const watch = botWatchOutcome(
+                  task,
+                  (at) => formatDateTimeTimestamp(at, timestampFormat),
+                  messages,
+                );
+                const openProblem = watchChat(task, watch);
+                // The generic row's scheduler badge would conflate a dispatch with a reply.
+                const row = (
+                  <ScheduledTaskRow
+                    key={task.id}
+                    environmentId={environmentId}
+                    task={watch ? { ...task, lastRunStatus: "never", lastRunError: null } : task}
+                    timeZone={tasksQuery.data?.timeZone}
+                    onEdit={() => setEditing(task)}
+                  />
+                );
+                if (!watch) return row;
+                return (
+                  <div key={task.id}>
+                    {row}
+                    <div className="flex flex-wrap items-center gap-2 px-3 pb-3 text-xs text-muted-foreground sm:px-4">
+                      <span className="min-w-0 flex-1 basis-52 wrap-anywhere">
+                        <span className={watch.failed ? "text-destructive" : "text-foreground"}>
+                          {watch.label}
+                        </span>
+                        {watch.details ? ` · ${watch.details}` : null}
+                      </span>
+                      {openProblem ? (
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          data-mns-push=""
+                          aria-label={gt`Open chat for the last problem with ${{ title: task.title }}`}
+                          onClick={openProblem}
+                        >{gt`Open chat`}</Button>
+                      ) : watch.problem ? (
+                        <span>{family.isPending ? gt`Checking chat…` : gt`Chat unavailable`}</span>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })
             )}
           </SettingsSection>
           {canAdd && suggestions.length > 0 && routines !== null && !tasksQuery.error ? (

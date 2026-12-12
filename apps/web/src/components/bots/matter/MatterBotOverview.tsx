@@ -32,7 +32,9 @@ import { Button } from "../../ui/button";
 import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
 import type { MatterBotTab } from "./MatterBotPage";
 import { useMatterRoutineLabel } from "./MatterRoutineTriggerFields";
+import { botWatchOutcome } from "./botWatchOutcome";
 import { bumpMatterBots, matterBotErrorMessage } from "./matterBotsApi";
+import { useOpenWatchChat } from "./useOpenWatchChat";
 
 export function MatterBotOverview({
   host,
@@ -72,6 +74,11 @@ export function MatterBotOverview({
   const threadStatus = useThreadStatus(ref);
   const thread = threadStatus === "live" ? detail?.projection : undefined;
   const chatError = useThreadError(ref);
+  const watchChat = useOpenWatchChat(
+    host?.environmentId ?? null,
+    bot,
+    threadStatus === "deleted" || chatError ? null : chat,
+  );
   const tasks = useEnvironmentQuery(
     host && online && bot
       ? serverEnvironment.scheduledTasksLive({ environmentId: host.environmentId, input: {} })
@@ -87,8 +94,12 @@ export function MatterBotOverview({
     .toSorted((a, b) => nextTime(a) - nextTime(b))
     .slice(0, 3);
   const recent = routines
-    ?.filter((task) => task.lastRunStatus !== "never")
-    .toSorted((a, b) => (b.lastRunAt ?? "").localeCompare(a.lastRunAt ?? ""))
+    ?.filter((task) => task.lastRunStatus !== "never" || task.matterWatch?.checkedAt)
+    .toSorted((a, b) =>
+      (b.matterWatch?.checkedAt ?? b.lastRunAt ?? "").localeCompare(
+        a.matterWatch?.checkedAt ?? a.lastRunAt ?? "",
+      ),
+    )
     .slice(0, 3);
   const openRoutines = () => onTab("routines");
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
@@ -213,9 +224,19 @@ export function MatterBotOverview({
         ) : null}
 
         {recent?.length ? (
-          <SettingsSection title={gt`Recent runs`}>
+          <SettingsSection
+            title={
+              recent.some((task) => task.matterWatch) ? gt`Recent runs and checks` : gt`Recent runs`
+            }
+          >
             {recent.map((task) => {
-              const outcome = lastOutcome(task, thread, gt, messages);
+              const watch = botWatchOutcome(
+                task,
+                (at) => formatDateTimeTimestamp(at, timestampFormat),
+                messages,
+              );
+              const openProblem = watchChat(task, watch);
+              const outcome = watch ?? lastOutcome(task, thread, gt, messages);
               const time =
                 task.lastRunAt && formatDateTimeTimestamp(task.lastRunAt, timestampFormat);
               return (
@@ -225,8 +246,11 @@ export function MatterBotOverview({
                   title={task.title}
                   status={outcome.label}
                   tone={outcome.failed ? "danger" : "neutral"}
-                  detail={[time, task.lastRunError].filter(Boolean).join(" · ")}
-                  onClick={openRoutines}
+                  detail={watch?.details ?? [time, task.lastRunError].filter(Boolean).join(" · ")}
+                  action={
+                    openProblem ? gt`Open chat` : watch?.problem ? gt`View routine` : undefined
+                  }
+                  onClick={openProblem ?? openRoutines}
                 />
               );
             })}
@@ -378,7 +402,7 @@ function OverviewRow({
   detail?: string | null | undefined;
   status?: string | undefined;
   tone?: "success" | "danger" | "warning" | "neutral" | undefined;
-  action?: string;
+  action?: string | undefined;
   onClick: () => void;
 }) {
   return (
