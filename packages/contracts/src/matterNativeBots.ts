@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 import {
   EnvironmentId,
+  IsoDateTime,
   MessageId,
   PositiveInt,
   ProjectId,
@@ -99,8 +100,34 @@ export const MatterBot = Schema.Struct({
   ),
 });
 export type MatterBot = typeof MatterBot.Type;
-/** The one chat created for this bot on its host. */
+/** The main chat for deliveries, routines and room activity on the owning host. */
 export const matterBotMainThreadId = (id: string) => ThreadId.make(`matter-bot-${id}`);
+
+export const matterBotTopicThreadId = (clientNonce: string) =>
+  ThreadId.make(`matter-topic-${clientNonce}`);
+
+export const MatterBotTopicCreateRequest = Schema.Struct({
+  environmentId: EnvironmentId,
+  clientNonce: Schema.String.check(Schema.isUUID()),
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(100)),
+});
+export type MatterBotTopicCreateRequest = typeof MatterBotTopicCreateRequest.Type;
+
+export const MatterBotTopic = Schema.Struct({
+  threadId: ThreadId,
+  title: Schema.String,
+  updatedAt: IsoDateTime,
+  archived: Schema.Boolean,
+  activity: MatterBotActivity,
+});
+export type MatterBotTopic = typeof MatterBotTopic.Type;
+
+export const MatterBotTopics = Schema.Struct({
+  environmentId: EnvironmentId,
+  mainThreadId: Schema.NullOr(ThreadId),
+  topics: Schema.Array(MatterBotTopic),
+});
+export type MatterBotTopics = typeof MatterBotTopics.Type;
 
 export const MatterBotCreateRequest = Schema.Struct({
   ...editable,
@@ -251,6 +278,7 @@ export const MatterBotWithActivity = Schema.Struct({
   ...MatterBot.fields,
   activity: MatterBotActivity,
   signInSite: Schema.optionalKey(Schema.String),
+  topicsSupported: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterBotWithActivity = typeof MatterBotWithActivity.Type;
 export const MatterBotMessageResult = Schema.Struct({
