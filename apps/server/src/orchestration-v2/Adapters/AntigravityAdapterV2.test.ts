@@ -449,9 +449,9 @@ describe("AntigravityAdapterV2 profile MCP wait", () => {
 });
 
 describe("AntigravityAdapterV2 profile MCP servers", () => {
-  it.effect(
-    "leaves out of every session a server the profile's mcp_config.json already loads",
-    () =>
+  it.effect.each([false, true])(
+    "deduplicates profile MCP servers only for ordinary sessions (botScoped=%s)",
+    (botScoped) =>
       Effect.gen(function* () {
         const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
         const fileSystem = yield* FileSystem.FileSystem;
@@ -461,9 +461,10 @@ describe("AntigravityAdapterV2 profile MCP servers", () => {
         );
         const logs = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-ag-profile-mcp-" });
         const requestLog = path.join(logs, "requests.ndjson");
-        const t3 = { name: "t3-code", command: "t3", args: [], env: [] };
-        const echoes = { name: "echoes", command: "node", args: ["echoes.mjs"], env: [] };
-        const other = { name: "other", command: "node", args: ["other.mjs"], env: [] };
+        const stdio = { type: "stdio" as const, env: [] };
+        const t3 = { ...stdio, name: "t3-code", command: "t3", args: [] };
+        const echoes = { ...stdio, name: "echoes", command: "node", args: ["echoes.mjs"] };
+        const other = { ...stdio, name: "other", command: "node", args: ["other.mjs"] };
         const runtime = yield* makeAntigravityAcpRuntime({
           cwd: logs,
           childProcessSpawner,
@@ -474,10 +475,12 @@ describe("AntigravityAdapterV2 profile MCP servers", () => {
             env: { T3_ACP_ANTIGRAVITY: "1", T3_ACP_REQUEST_LOG_PATH: requestLog },
           },
           mcpServers: [t3, echoes, other],
+          botScoped,
           profileMcpNames: ["echoes"],
         });
         yield* runtime.start();
         yield* runtime.newSession({ mcpServers: [t3, echoes, other] });
+        yield* runtime.newSession({ botScoped: true, mcpServers: [t3, echoes] });
         const sessionNews = (yield* fileSystem.readFileString(requestLog))
           .trim()
           .split("\n")
@@ -485,16 +488,14 @@ describe("AntigravityAdapterV2 profile MCP servers", () => {
             (line) =>
               JSON.parse(line) as {
                 method?: string;
-                params?: { mcpServers?: ReadonlyArray<{ name: string }> };
+                params?: { mcpServers?: ReadonlyArray<EffectAcpSchema.McpServer> };
               },
           )
           .filter((request) => request.method === "session/new")
-          .map((request) => request.params?.mcpServers?.map((server) => server.name));
+          .map((request) => request.params?.mcpServers);
         // agy keeps both copies of a same-named server and renames the second `echoes_<hash>`.
-        assert.deepEqual(sessionNews, [
-          ["t3-code", "other"],
-          ["t3-code", "other"],
-        ]);
+        const expected = botScoped ? [t3, echoes, other] : [t3, other];
+        assert.deepEqual(sessionNews, [expected, expected, [t3, echoes]]);
       }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 });

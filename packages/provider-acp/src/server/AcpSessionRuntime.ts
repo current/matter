@@ -108,7 +108,7 @@ export interface AcpSpawnInput {
 const spawnExtendsEnv = (spawn: AcpSpawnInput): boolean =>
   spawn.extendEnv ?? spawn.env === undefined;
 
-export interface AcpSessionRuntimeOptions {
+export interface AcpSessionRuntimeOptions extends AcpSessionActivationOptions {
   readonly spawn: AcpSpawnInput;
   readonly cwd: string;
   readonly resumeSessionId?: string;
@@ -140,7 +140,6 @@ export interface AcpSessionRuntimeOptions {
   readonly authMethodId?: string;
   /** Authenticate before opening: Antigravity selects its credential source from the method. */
   readonly authenticateEagerly?: boolean;
-  readonly mcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
   /** Sent on every session/new, load, resume and fork; omitting them clears an agent's stored roots. */
   readonly additionalDirectories?: ReadonlyArray<string>;
   /** The thread's other folders, sent the same way when the agent advertises the capability. */
@@ -148,6 +147,7 @@ export interface AcpSessionRuntimeOptions {
   /** Session `_meta`, chosen from the negotiated agent before each session setup or activation. */
   readonly sessionMeta?: (
     initializeResult: EffectAcpSchema.InitializeResponse,
+    activationOptions?: AcpSessionActivationOptions,
   ) => EffectAcpSchema.NewSessionRequest["_meta"] | undefined;
   readonly transformStdout?: EffectAcpClient.AcpClientOptions["transformStdout"];
   readonly transformSessionUpdate?: (
@@ -160,8 +160,6 @@ export interface AcpSessionRuntimeOptions {
   readonly onInitialized?: (
     result: EffectAcpSchema.InitializeResponse,
   ) => Effect.Effect<void, never>;
-  readonly acpMcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
-  readonly httpMcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
   /** Only for dedicated first-party flavors whose agent takes HTTP MCP servers without advertising them. */
   readonly acceptsUnadvertisedHttpMcp?: boolean;
   readonly requestLogger?: (event: AcpSessionRequestLogEvent) => Effect.Effect<void, never>;
@@ -1125,6 +1123,8 @@ export interface AcpSessionRuntimeStartResult {
 }
 
 export interface AcpSessionActivationOptions {
+  /** The host resolved this thread's MCP grants. Never opt it into extra profile servers. */
+  readonly botScoped?: boolean;
   readonly mcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
   readonly acpMcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
   readonly httpMcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
@@ -2424,8 +2424,11 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
       : selected.filter((server) => !("type" in server) || server.type !== "http");
   };
 
-  const sessionSetupFields = (initializeResult: EffectAcpSchema.InitializeResponse) => {
-    const meta = options.sessionMeta?.(initializeResult);
+  const sessionSetupFields = (
+    initializeResult: EffectAcpSchema.InitializeResponse,
+    activationOptions?: AcpSessionActivationOptions,
+  ) => {
+    const meta = options.sessionMeta?.(initializeResult, activationOptions);
     const additionalDirectories = [
       ...(options.additionalDirectories ?? []),
       ...(initializeResult.agentCapabilities?.sessionCapabilities?.additionalDirectories == null
@@ -2755,7 +2758,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
         Effect.flatMap((started) => {
           const requestPayload = {
             cwd: options.cwd,
-            ...sessionSetupFields(started.initializeResult),
+            ...sessionSetupFields(started.initializeResult, activationOptions),
             mcpServers: sessionMcpServers(started.initializeResult, activationOptions),
           } satisfies EffectAcpSchema.NewSessionRequest;
           return runLoggedRequest(
@@ -2772,7 +2775,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
           const requestPayload = {
             sessionId,
             cwd: options.cwd,
-            ...sessionSetupFields(started.initializeResult),
+            ...sessionSetupFields(started.initializeResult, activationOptions),
             mcpServers: sessionMcpServers(started.initializeResult, activationOptions),
           } satisfies EffectAcpSchema.LoadSessionRequest;
           return runLoadSessionWithReplayIdle(requestPayload, started.initializeResult);
@@ -2787,7 +2790,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
           const requestPayload = {
             sessionId,
             cwd: options.cwd,
-            ...sessionSetupFields(started.initializeResult),
+            ...sessionSetupFields(started.initializeResult, activationOptions),
             mcpServers: sessionMcpServers(started.initializeResult, activationOptions),
           } satisfies EffectAcpSchema.ResumeSessionRequest;
           return runLoggedRequest(
@@ -2805,7 +2808,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
           const requestPayload = {
             sessionId,
             cwd: options.cwd,
-            ...sessionSetupFields(started.initializeResult),
+            ...sessionSetupFields(started.initializeResult, activationOptions),
             mcpServers: sessionMcpServers(started.initializeResult, activationOptions),
             ...(meta === undefined ? {} : { _meta: meta }),
           } satisfies EffectAcpSchema.ForkSessionRequest;

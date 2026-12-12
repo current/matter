@@ -2,11 +2,14 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, it } from "@effect/vitest";
 import {
+  EnvironmentId,
+  McpServerName,
   MessageId,
   NodeId,
   ProjectId,
   ProviderInstanceId,
   ProviderSessionId,
+  type ResolvedMcpServer,
   RunAttemptId,
   RunId,
   type RuntimeMode,
@@ -157,6 +160,7 @@ const openFxSession = Effect.fn("openFxSession")(function* (input: {
   readonly modeOptions?: ReadonlyArray<{ readonly id: string; readonly value: string }>;
   /** Loads this fx session instead of creating one. */
   readonly loadSessionId?: string;
+  readonly botServers?: ReadonlyArray<ResolvedMcpServer>;
   /** Then starts a turn on this model. */
   readonly turnModel?: string;
 }) {
@@ -201,6 +205,21 @@ const openFxSession = Effect.fn("openFxSession")(function* (input: {
     }),
   });
   const threadId = ThreadId.make(`thread-fx-${input.scenario}`);
+  const providerSessionId = ProviderSessionId.make(`provider-session-fx-${input.scenario}`);
+  if (input.botServers !== undefined) {
+    const sessions = yield* McpProviderSessions.McpProviderSessions;
+    yield* sessions.set({
+      environmentId: EnvironmentId.make("test"),
+      threadId,
+      providerSessionId,
+      providerInstanceId: instanceId,
+      endpoint: "http://127.0.0.1:3773/mcp",
+      authorizationHeader: "Bearer fixture",
+      browserToolsAvailable: false,
+      botScoped: true,
+      tools: { servers: input.botServers, disabledSkills: [], fingerprint: "fixture" },
+    });
+  }
   // The thread's effort matches the session's, so no effort write is scripted.
   const selectionOn = (model: string) => ({
     instanceId,
@@ -216,7 +235,7 @@ const openFxSession = Effect.fn("openFxSession")(function* (input: {
   const capabilities = yield* Effect.gen(function* () {
     const session = yield* adapter.openSession({
       threadId,
-      providerSessionId: ProviderSessionId.make(`provider-session-fx-${input.scenario}`),
+      providerSessionId,
       modelSelection,
       runtimePolicy,
       ...(input.loadSessionId === undefined ? {} : { initialNativeThreadId: input.loadSessionId }),
@@ -277,6 +296,35 @@ const openFxSession = Effect.fn("openFxSession")(function* (input: {
 });
 
 describe("FxAdapterV2", () => {
+  it.effect.each(["session/new", "session/load"])(
+    "keeps only the host MCP grants on a bot's %s without opting into the fx profile",
+    (method) => {
+      const load = method === "session/load";
+      const notes = { command: "/fixture/notes", args: ["read"], env: [] };
+      return openFxSession({
+        scenario: load ? "bot-load" : "bot-new",
+        runtimeMode: "approval-required",
+        ...(load ? { loadSessionId: SESSION_ID } : {}),
+        botServers: load
+          ? [{ name: McpServerName.make("notes"), transport: { type: "stdio", ...notes } }]
+          : [],
+        frames: [
+          ...initialize,
+          outbound(method, {
+            cwd: "<workspace>",
+            ...(load ? { sessionId: SESSION_ID } : {}),
+            mcpServers: [
+              { name: "t3-code", command: "<any>", args: "<any>", env: "<any>" },
+              ...(load ? [{ name: "notes", ...notes }] : []),
+            ],
+          }),
+          answer(method, fxSession({ model: FX_DEFAULT_MODEL, modes: FX_MAIN_MODES })),
+          ...setConfig("mode", "ask", fxConfig({ model: FX_DEFAULT_MODEL, modes: FX_MAIN_MODES })),
+        ],
+      }).pipe(Effect.provide(testLayer));
+    },
+  );
+
   it.effect("runs Auto as `code` on 0.0.13, and Auto and Full access as fx names them later", () =>
     Effect.forEach(
       [

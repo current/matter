@@ -223,7 +223,11 @@ function makeFxAcpAdapterFlavor(options: FxAdapterV2Options): AcpAdapterV2Flavor
     runtimeHarness: "fx",
     capabilities: FxProviderCapabilitiesV2,
     makeRuntime: (input) =>
-      makeRuntime({ ...input, sessionMeta: () => FX_SESSION_META }).pipe(
+      makeRuntime({
+        ...input,
+        sessionMeta: (_, activation) =>
+          input.botScoped || activation?.botScoped ? undefined : FX_SESSION_META,
+      }).pipe(
         Effect.map(withFxSessionMode),
         Effect.tap((runtime) => Effect.sync(() => runtimeCwds.set(runtime, input.cwd))),
       ),

@@ -290,13 +290,11 @@ const ACP_PROMPT_ACTIVITY_UPDATES: ReadonlySet<string> = new Set([
   "compaction_summary_chunk",
 ]);
 
-export interface AcpAdapterV2RuntimeInput {
+export interface AcpAdapterV2RuntimeInput extends AcpSessionRuntime.AcpSessionActivationOptions {
   readonly cwd: string;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
   readonly extraRoots?: ReadonlyArray<string>;
   readonly mcpServers: ReadonlyArray<EffectAcpSchema.McpServer>;
-  readonly acpMcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
-  readonly httpMcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
   readonly hasDeviceTools?: boolean;
   readonly processEnvironment?: NodeJS.ProcessEnv;
   readonly resumeSessionId?: string;
@@ -1260,6 +1258,7 @@ function negotiatedCapabilities(
 }
 
 interface AcpMcpContext {
+  readonly botScoped?: boolean;
   readonly servers: ReadonlyArray<EffectAcpSchema.McpServer>;
   readonly acpServers: ReadonlyArray<EffectAcpSchema.McpServer>;
   readonly httpServers: ReadonlyArray<EffectAcpSchema.McpServer>;
@@ -1387,6 +1386,7 @@ export function acpMcpContext(
   ];
   // codex-acp 1.2.0 and pi-acp drop injected HTTP servers, so HTTP is opt-in per flavor.
   return {
+    ...(session.botScoped ? { botScoped: true } : {}),
     servers: [
       {
         name: "t3-code",
@@ -1442,6 +1442,7 @@ export function acpMcpContext(
 
 function acpMcpActivation(context: AcpMcpContext) {
   return {
+    ...(context.botScoped ? { botScoped: true } : {}),
     mcpServers: context.servers,
     acpMcpServers: context.acpServers,
     httpMcpServers: context.httpServers,
@@ -4007,9 +4008,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             ...(input.runtimePolicy.workspace === undefined
               ? {}
               : { extraRoots: input.runtimePolicy.workspace.extraRoots }),
-            mcpServers: mcpContext.servers,
-            acpMcpServers: mcpContext.acpServers,
-            httpMcpServers: mcpContext.httpServers,
+            ...acpMcpActivation(mcpContext),
             hasDeviceTools: mcpContext.hasDeviceTools,
             ...(mcpContext.processEnvironment === undefined
               ? {}

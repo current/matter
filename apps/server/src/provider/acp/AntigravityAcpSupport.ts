@@ -136,6 +136,9 @@ export const makeAntigravityAcpRuntime = Effect.fn("makeAntigravityAcpRuntime")(
   const withoutProfileMcp = <Options extends AcpSessionRuntime.AcpSessionActivationOptions>(
     options: Options,
   ): Options => {
+    // agy loads profile and plugin servers independently. A matching name cannot stand in
+    // for the exact server granted by the host, even if agy renames the session copy.
+    if (input.botScoped || options.botScoped) return options;
     const filter = (servers: ReadonlyArray<EffectAcpSchema.McpServer> | undefined) =>
       servers?.filter((server) => !("name" in server && profileMcpNames.has(String(server.name))));
     return {
