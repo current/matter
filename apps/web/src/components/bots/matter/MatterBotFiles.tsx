@@ -32,7 +32,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "..
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-group";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { Spinner } from "../../ui/spinner";
-import { matterBotFiles, type MatterBotFile } from "./matterBotFiles";
+import { matterBotFiles, type MatterBotFile } from "./matterBotFiles.logic";
 
 type FilesProps = { threadRef: ScopedThreadRef };
 

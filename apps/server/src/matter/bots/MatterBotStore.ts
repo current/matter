@@ -88,7 +88,7 @@ export const make = Effect.gen(function* () {
 
   const hostStatus = Effect.fn("MatterBotStore.hostStatus")(
     function* (): Effect.fn.Return<MatterBotHostStatus> {
-      const linux = (yield* HostProcess.Platform) === "linux";
+      const platform = yield* HostProcess.Platform;
       const writable = yield* Effect.promise(async () => {
         try {
           const path = await directory(root).then(
@@ -104,7 +104,13 @@ export const make = Effect.gen(function* () {
           return false;
         }
       });
-      if (!linux) return { writable, desktop: "unsupported" };
+      if (platform !== "linux") {
+        const arch = yield* HostProcess.Architecture;
+        const portable =
+          (platform === "darwin" || platform === "win32") &&
+          (arch === "x64" || arch === "arm64" || (platform === "win32" && arch === "ia32"));
+        return { writable, desktop: "unsupported", ...(portable ? { browserOnly: true } : {}) };
+      }
       const installed = yield* Effect.promise(() =>
         Promise.all([
           ...["python3", "Xvfb", "openbox", "x11vnc", "websockify"].map((command) =>

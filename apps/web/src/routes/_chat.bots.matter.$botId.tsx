@@ -19,6 +19,7 @@ interface MatterBotSearch {
 const TABS = new Set([
   "overview",
   "computer",
+  "files",
   "memory",
   "email",
   "routines",

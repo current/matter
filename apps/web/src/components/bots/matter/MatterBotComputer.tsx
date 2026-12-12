@@ -4,24 +4,37 @@ import {
   type MatterBot,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { MoonIcon, MonitorIcon, MonitorOffIcon, MonitorPlayIcon } from "lucide-react";
+import { requestConfirmDialog } from "../../../confirmDialog";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 import { useMatterBotHostIds } from "./matterBotHosts";
 import { useEnvironments } from "../../../state/environments";
-import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "../../ui/empty";
+import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyDescription } from "../../ui/empty";
 import { setMatterNewBotOpen } from "./matterNewBotStore";
 import { MatterBotAddComputer } from "./MatterBotAddComputer";
 import { Button } from "../../ui/button";
 import { Select, SelectTrigger, SelectValue, SelectPopup, SelectItem } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
-import { matterBotsApi, useMatterBotsQuery, matterBotErrorMessage } from "./matterBotsApi";
+import {
+  matterBotsApi,
+  isMatterBotConflict,
+  useMatterBotsQuery,
+  matterBotErrorMessage,
+} from "./matterBotsApi";
 
-type ComputerProps = { config: MatterApiConfig; bot: MatterBot };
-export function MatterBotComputer({ config, bot }: ComputerProps) {
+type ComputerProps = {
+  config: MatterApiConfig;
+  bot: MatterBot;
+  controls?: ReactNode;
+  onSettings?: () => void;
+};
+export function MatterBotComputer({ config, bot, controls, onSettings }: ComputerProps) {
   const gt = useGT();
   const [revision, retry] = useState(0);
-  const status = useMatterBotsQuery(JSON.stringify([config.baseUrl, bot.id, revision]), (signal) =>
-    matterBotsApi.hostStatus(config, signal),
+  const status = useMatterBotsQuery(
+    bot.grants.browser ? JSON.stringify([config.baseUrl, bot.id, revision]) : null,
+    (signal) => matterBotsApi.hostStatus(config, signal),
   );
   const botHosts = useMatterBotHostIds();
   const { environments } = useEnvironments();
@@ -29,73 +42,116 @@ export function MatterBotComputer({ config, bot }: ComputerProps) {
     (env) =>
       env.serverConfig?.environment.platform.os === "linux" && botHosts.includes(env.environmentId),
   );
+  const header = (
+    <div className="flex min-h-11 shrink-0 items-center gap-1 border-b px-3">
+      <h2 className="mr-auto text-sm font-medium">{gt`Computer`}</h2>
+      {controls}
+    </div>
+  );
+  if (!bot.grants.browser)
+    return (
+      <>
+        {header}
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <MonitorIcon />
+            </EmptyMedia>
+            <EmptyTitle>{gt`Give ${{ name: bot.name }} a browser`}</EmptyTitle>
+            <EmptyDescription>{gt`Turn on “Use the browser” in Bot Settings to watch, sign in and take control.`}</EmptyDescription>
+          </EmptyHeader>
+          <Button variant="outline" size="sm" onClick={onSettings}>{gt`Bot Settings`}</Button>
+        </Empty>
+      </>
+    );
   if (status.loading)
     return (
-      <div
-        className="grid flex-1 place-items-center"
-        role="status"
-        aria-label={gt`Checking computer…`}
-      >
-        <Spinner />
-      </div>
+      <>
+        {header}
+        <div
+          className="grid flex-1 place-items-center"
+          role="status"
+          aria-label={gt`Checking computer…`}
+        >
+          <Spinner />
+        </div>
+      </>
     );
-  const unsupported = status.data?.desktop === "unsupported";
+  const unsupported = status.data?.desktop === "unsupported" && !status.data.browserOnly;
   if (!status.error && (unsupported || status.data?.desktop === "incomplete")) {
     return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{gt`Set up a bot computer`}</EmptyTitle>
-          <EmptyDescription>
-            {unsupported
-              ? gt`The live browser needs a Linux server. Create a separate bot there to work while this computer sleeps.`
-              : gt`Browser setup is incomplete on this server. Other bot tools are still available.`}
-          </EmptyDescription>
-        </EmptyHeader>
-        {unsupported ? (
-          servers.length ? (
-            servers.map((env) => (
-              <Button
-                key={env.environmentId}
-                variant="outline"
-                size="sm"
-                onClick={() => setMatterNewBotOpen(true, env.environmentId)}
-              >{gt`New bot on ${{ name: env.label }}`}</Button>
-            ))
+      <>
+        {header}
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{gt`Set up a bot computer`}</EmptyTitle>
+            <EmptyDescription>
+              {unsupported
+                ? gt`Update Matter on this computer or choose a Linux server to run a bot while this computer sleeps.`
+                : gt`Browser setup is incomplete on this server. Other bot tools are still available.`}
+            </EmptyDescription>
+          </EmptyHeader>
+          {unsupported ? (
+            servers.length ? (
+              servers.map((env) => (
+                <Button
+                  key={env.environmentId}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setMatterNewBotOpen(true, env.environmentId)}
+                >{gt`New bot on ${{ name: env.label }}`}</Button>
+              ))
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">{gt`Connect a Linux server in Settings, then enable Matter Bots there.`}</p>
+                <MatterBotAddComputer />
+              </>
+            )
           ) : (
-            <>
-              <p className="text-sm text-muted-foreground">{gt`Connect a Linux server in Settings, then enable Matter Bots there.`}</p>
-              <MatterBotAddComputer />
-            </>
-          )
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => retry((n) => n + 1)}
-          >{gt`Retry`}</Button>
-        )}
-      </Empty>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => retry((n) => n + 1)}
+            >{gt`Retry`}</Button>
+          )}
+        </Empty>
+      </>
     );
   }
   return (
-    <ComputerSession key={JSON.stringify([config.baseUrl, bot.id])} config={config} bot={bot} />
+    <ComputerSession
+      key={JSON.stringify([config.baseUrl, bot.id])}
+      config={config}
+      bot={bot}
+      controls={controls}
+    />
   );
 }
 
-function ComputerSession({ config, bot }: ComputerProps) {
+type Action =
+  | { take: boolean }
+  | { egress: string | null }
+  | { awake: boolean }
+  | { recoverControl: string };
+const BACKOFF = [1000, 3000, 9000];
+
+function ComputerSession({ config, bot, controls }: ComputerProps) {
   const gt = useGT();
   const [revision, refresh] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lostUrl, setLostUrl] = useState<string | null>(null);
+  const [readyUrl, setReadyUrl] = useState<string | null>(null);
+  const attempts = useRef(0);
   const frame = useRef<HTMLIFrameElement>(null);
   const path = "/api/mattr/native-bots/" + encodeURIComponent(bot.id) + "/computer";
-  const connection = useMatterBotsQuery(config.baseUrl + path + revision, async () => {
-    const state = await matterApiRequest<MatterBotComputerState>(config, path);
+  const connection = useMatterBotsQuery(config.baseUrl + path + revision, async (signal) => {
+    const state = await matterApiRequest<MatterBotComputerState>(config, path, { signal });
+    if (state.awake === false) return { state, url: null };
     const { ticket } = await matterApiRequest<{ ticket: string }>(
       config,
       "/api/auth/websocket-ticket/media",
-      { method: "POST" },
+      { method: "POST", signal },
     );
     return {
       state,
@@ -106,105 +162,288 @@ function ComputerSession({ config, bot }: ComputerProps) {
         state.controller === "you",
         gt`Keyboard`,
         gt`Return`,
+        undefined,
+        {
+          back: gt`Back`,
+          forward: gt`Forward`,
+          reload: gt`Reload`,
+          site: gt`Web address`,
+          tabs: gt`Tabs`,
+          new: gt`New tab`,
+          close: gt`Close tab`,
+          problem: gt`Could not complete the action.`,
+        },
       ),
     };
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The remote viewer reports when its socket closes.
+  const state = connection.data?.state;
+  const asleep = state?.awake === false;
+  const url = connection.loading || connection.error ? null : connection.data?.url;
+  const lost = !connection.loading && Boolean(connection.error || (url && lostUrl === url));
+  const starting = Boolean(url && state?.mode && readyUrl !== url && !lost);
+  const reconnect = () => {
+    attempts.current = 0;
+    setLostUrl(null);
+    setError(null);
+    refresh((n) => n + 1);
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The remote viewer reports the actual stream state separately from iframe load.
   useEffect(() => {
     const receive = (event: MessageEvent) => {
+      const viewer = frame.current;
       if (
-        event.source === frame.current?.contentWindow &&
-        event.data === "matter-computer-disconnected"
+        !viewer ||
+        event.source !== viewer.contentWindow ||
+        event.origin !== new URL(viewer.src).origin
       )
-        setLostUrl(frame.current?.src ?? null);
+        return;
+      if (event.data === "matter-computer-disconnected") setLostUrl(viewer.src);
+      if (event.data === "matter-computer-connected") {
+        attempts.current = 0;
+        setReadyUrl(viewer.src);
+      }
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
   }, []);
-  const reconnect = () => {
-    setLostUrl(null);
-    setError(null);
-    refresh((value) => value + 1);
-  };
-  const state = connection.data?.state;
-  const checkOwner = useEffectEvent(async () => {
-    if (!state || pending || document.hidden) return;
-    const latest = await matterApiRequest<MatterBotComputerState>(config, path).catch(() => null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A stream ticket can only be used once. Refresh the viewer without replaying input.
+  useEffect(() => {
+    if (!lost || pending) return;
+    const delay = BACKOFF[attempts.current];
+    const retry = () => {
+      if (document.hidden) return;
+      attempts.current += 1;
+      refresh((n) => n + 1);
+    };
+    const timer = delay !== undefined ? setTimeout(retry, delay) : undefined;
+    const resume = () => {
+      attempts.current = 0;
+      retry();
+    };
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [lost, pending]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Missing viewer scripts can fail before the socket emits an event.
+  useEffect(() => {
+    if (!starting || !url) return;
+    const timer = setTimeout(() => setLostUrl(url), 40_000);
+    return () => clearTimeout(timer);
+  }, [starting, url]);
+  const checkOwner = useEffectEvent(async (signal: AbortSignal, generation: number) => {
     if (
-      latest &&
-      (latest.controller !== state.controller ||
-        latest.egress !== state.egress ||
-        latest.site !== state.site)
+      !state ||
+      !connection.data ||
+      generation !== revision ||
+      lost ||
+      connection.loading ||
+      document.hidden
+    )
+      return;
+    const latest = await matterApiRequest<MatterBotComputerState>(config, path, { signal }).catch(
+      () => null,
+    );
+    if (signal.aborted || !latest) return;
+    if (
+      latest.controller !== state.controller ||
+      latest.egress !== state.egress ||
+      latest.awake !== state.awake
     )
       reconnect();
+    else if (
+      latest.site !== state.site ||
+      latest.recoverControl !== state.recoverControl ||
+      latest.viewers !== state.viewers
+    ) {
+      connection.setData({ ...connection.data, state: latest });
+    }
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A second device can change the control lease while this viewer is open.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A second device can wake the computer or change ownership.
   useEffect(() => {
-    const timer = setInterval(() => void checkOwner(), 5_000);
-    return () => clearInterval(timer);
-  }, []);
-  const change = async (body: { take: boolean } | { egress: string | null }) => {
+    if (pending) return;
+    const controller = new AbortController();
+    let refreshing = false;
+    const check = () => {
+      if (refreshing) return;
+      refreshing = true;
+      void checkOwner(controller.signal, revision).finally(() => {
+        refreshing = false;
+      });
+    };
+    const timer = setInterval(check, asleep ? 12_000 : 5000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [revision, pending, asleep]);
+  const change = async (body: Action) => {
+    if ("recoverControl" in body) {
+      const question = gt`Take control on this device? The other device disconnected. Your bot will stay paused until you give control back.`;
+      if (!(
+        (await requestConfirmDialog(question, { confirmLabel: gt`Take control` })) ??
+        window.confirm(question)
+      ))
+        return;
+    }
     setPending(true);
+    setError(null);
     try {
       await matterApiRequest(config, path, { method: "POST", body });
       reconnect();
     } catch (cause) {
-      setError(matterBotErrorMessage(cause));
+      setError(
+        isMatterBotConflict(cause)
+          ? gt`Control changed on another device. Check who’s connected and try again.`
+          : "awake" in body && body.awake
+            ? gt`The computer didn’t start. Check the host and try again.`
+            : matterBotErrorMessage(cause),
+      );
+      refresh((n) => n + 1);
+    } finally {
+      setPending(false);
     }
-    setPending(false);
   };
+  const seat = state?.controller;
+  const canSleep = state?.awake && seat === "bot" && !state.site && (state.viewers ?? 0) <= 1;
+  const canTake = seat === "bot" && !asleep && !lost && !!url;
+  const label = lost
+    ? gt`Computer disconnected`
+    : pending || connection.loading || starting
+      ? gt`Connecting…`
+      : asleep
+        ? gt`Computer asleep`
+        : seat === "you"
+          ? gt`You’re in control`
+          : seat === "another-device"
+            ? gt`Watching · Another device is in control`
+            : gt`${{ name: bot.name }} is in control`;
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div aria-live="polite" className="min-w-0 text-sm">
-          {state?.controller === "you"
-            ? gt`You’re in control`
-            : state?.controller === "another-device"
-              ? gt`Watching · Another device is in control`
-              : state
-                ? gt`${{ name: bot.name }} is in control`
-                : gt`Connecting…`}
-          {state?.site && (
-            <p className="text-muted-foreground">{gt`Sign in needed on ${{ site: state.site }}`}</p>
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+      <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b px-3 py-1.5">
+        <div
+          aria-live="polite"
+          className="mr-auto flex min-w-0 items-center gap-2 text-sm font-medium"
+        >
+          {pending || starting ? (
+            <Spinner />
+          ) : lost ? (
+            <MonitorOffIcon className="size-4 text-muted-foreground" />
+          ) : (
+            <MonitorIcon className="size-4 text-muted-foreground" />
           )}
+          <span>{label}</span>
         </div>
-        {state && state.controller !== "another-device" && (
+        {state && (seat === "you" || canTake) && (
           <Button
             size="sm"
-            disabled={pending}
-            onClick={() => void change({ take: state?.controller === "bot" })}
+            variant={seat === "you" ? "default" : "outline"}
+            disabled={pending || connection.loading}
+            onClick={() => void change({ take: seat === "bot" })}
           >
-            {state.controller === "bot" ? gt`Take control` : gt`Give back`}
+            {seat === "bot" ? gt`Take control` : gt`Give back`}
           </Button>
         )}
+        {state?.recoverControl && seat === "another-device" && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending || connection.loading}
+            onClick={() => void change({ recoverControl: state.recoverControl! })}
+          >{gt`Take control here`}</Button>
+        )}
+        {canSleep && (
+          <Button
+            size="icon-sm"
+            variant="ghost-muted"
+            aria-label={gt`Sleep computer`}
+            title={gt`Sleep computer`}
+            disabled={pending || connection.loading}
+            onClick={() => void change({ awake: false })}
+          >
+            <MoonIcon />
+          </Button>
+        )}
+        {controls}
       </div>
+      {state?.site && (
+        <p
+          role="status"
+          className="wrap-anywhere border-b bg-muted/40 px-4 py-2 text-sm"
+        >{gt`Sign in needed on ${{ site: state.site }}`}</p>
+      )}
       {error && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="wrap-anywhere px-4 pt-3 text-sm text-destructive">
           {error}
         </p>
       )}
-      {connection.error ||
-      (!connection.loading && lostUrl !== null && lostUrl === connection.data?.url) ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3">
-          <p>{gt`Computer disconnected`}</p>
-          <Button variant="outline" size="sm" onClick={reconnect}>{gt`Reconnect`}</Button>
+      {pending || connection.loading ? (
+        <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Connecting…`}>
+          <Spinner />
         </div>
-      ) : connection.data && !connection.loading ? (
-        <iframe
-          className="min-h-64 w-full flex-1 rounded-lg border"
-          key={connection.data.url}
-          ref={frame}
-          title={gt`${{ name: bot.name }}’s computer`}
-          src={connection.data.url}
-          referrerPolicy="no-referrer"
-        />
+      ) : lost ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <MonitorOffIcon />
+            </EmptyMedia>
+            <EmptyTitle>{gt`Computer disconnected`}</EmptyTitle>
+            <EmptyDescription>{gt`Reconnect to see what’s running. Any work on the host may still be active.`}</EmptyDescription>
+          </EmptyHeader>
+          <Button variant="outline" size="sm" onClick={reconnect}>{gt`Reconnect`}</Button>
+        </Empty>
+      ) : asleep ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <MonitorPlayIcon />
+            </EmptyMedia>
+            <EmptyTitle>{gt`${{ name: bot.name }}’s computer`}</EmptyTitle>
+            <EmptyDescription>
+              {state?.mode === "browser"
+                ? gt`Open a separate browser for this bot. Matter sets it up on first use.`
+                : gt`Wake this computer to watch the bot work or take control. Its browser profile stays on the host.`}
+            </EmptyDescription>
+          </EmptyHeader>
+          <Button
+            size="sm"
+            onClick={() => void change({ awake: true })}
+          >{gt`Wake computer`}</Button>
+        </Empty>
+      ) : url ? (
+        <div className="relative flex min-h-64 w-full flex-1 bg-muted/30">
+          <iframe
+            className="w-full flex-1 border-0"
+            key={url}
+            ref={frame}
+            title={gt`${{ name: bot.name }}’s computer`}
+            src={url}
+            // oxlint-disable-next-line react/iframe-missing-sandbox -- The host serves Matter's viewer modules and receives their socket origin. Remote content is pixels on a canvas.
+            sandbox="allow-scripts allow-same-origin allow-forms"
+            referrerPolicy="no-referrer"
+          />
+          {starting && (
+            <div
+              className="absolute inset-0 grid place-items-center bg-background"
+              role="status"
+              aria-label={gt`Connecting…`}
+            >
+              <Spinner />
+            </div>
+          )}
+        </div>
       ) : (
         <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Connecting…`}>
           <Spinner />
         </div>
       )}
       {state && (state.peers.length > 0 || state.egress) && (
-        <details className="text-muted-foreground text-xs">
+        <details className="border-t px-4 py-3 text-muted-foreground text-xs">
           <summary className="w-fit cursor-pointer">
             {gt`Route traffic through`} ·{" "}
             {state.peers.find((p) => p.environmentId === state.egress)?.label ??

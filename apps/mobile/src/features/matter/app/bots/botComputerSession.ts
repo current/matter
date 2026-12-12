@@ -1,12 +1,12 @@
 import type { MatterBotComputerState } from "@t3tools/contracts";
 
-export type ComputerState = MatterBotComputerState & {
-  readonly awake?: boolean;
-  readonly mode?: "browser" | "desktop";
-  readonly viewers?: number;
-};
+export type ComputerState = MatterBotComputerState;
 
-type Change = { take: boolean } | { awake: boolean } | { egress: string | null };
+type Change =
+  | { take: boolean }
+  | { awake: boolean }
+  | { egress: string | null }
+  | { recoverControl: string };
 
 export interface ComputerView {
   readonly state: ComputerState | null;

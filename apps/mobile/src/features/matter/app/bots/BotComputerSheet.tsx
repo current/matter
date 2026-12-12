@@ -83,6 +83,16 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
           gt`Keyboard`,
           gt`Return`,
           { fit: gt`Fit`, actual: gt`Actual size`, pan: gt`Pan` },
+          {
+            back: gt`Back`,
+            forward: gt`Forward`,
+            reload: gt`Reload`,
+            site: gt`Web address`,
+            tabs: gt`Tabs`,
+            new: gt`New tab`,
+            close: gt`Close tab`,
+            problem: gt`Could not complete the action.`,
+          },
         );
       },
       onChangeError: (change, error) => {
@@ -133,6 +143,22 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
       onPress: reconnect,
     },
   ];
+  const recovery = state?.recoverControl;
+  if (recovery && state?.controller === "another-device" && operate) {
+    menu.push({
+      id: "recover",
+      title: gt`Take Control Here`,
+      icon: "rectangle.on.rectangle",
+      disabled: busy,
+      onPress: () =>
+        Dialog.confirm({
+          title: gt`Take Control on This Device?`,
+          message: gt`The other device disconnected. Your bot will stay paused until you give control back.`,
+          confirmText: gt`Take Control`,
+          onConfirm: () => void session.change({ recoverControl: recovery }),
+        }),
+    });
+  }
   if (state && (state.peers.length > 0 || state.egress)) {
     menu.push({
       id: "route",

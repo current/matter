@@ -1466,7 +1466,10 @@ const make = Effect.gen(function* () {
         .pages()
         .find((candidate) => ![...tabs.values()].some((tab) => tab.page === candidate));
     const page = adopted?.page ?? desktop?.page ?? restored ?? (await context.newPage());
-    if (computer) await page.bringToFront();
+    if (computer) {
+      await page.bringToFront();
+      if ("surface" in computer) computer.surface.focus(page);
+    }
     if (!desktop) opened.push(() => page.close());
     const cdp = await context.newCDPSession(page);
     page.setDefaultTimeout(NAVIGATION_TIMEOUT_MS);
@@ -3247,6 +3250,9 @@ const make = Effect.gen(function* () {
       }
     }
     const tab = await requireTab(request);
+    if (tab.computerId && !READ_OPERATIONS.has(request.operation)) {
+      computers?.focus(tab.computerId, tab.page);
+    }
     // Closing must unblock an action waiting on a dialog, without queueing behind it.
     if (request.operation === "close") {
       if (tab.control.agentId === null)

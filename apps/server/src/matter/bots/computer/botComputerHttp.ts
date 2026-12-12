@@ -1,4 +1,8 @@
-import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
+import {
+  AuthAccessWriteScope,
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -15,10 +19,14 @@ import {
 } from "../../../bots/matterHttp.ts";
 import { proxyWebSocket } from "../../../device/DeviceHubProxy.ts";
 import { BotComputer } from "./BotComputer.ts";
+import { streamBotBrowser } from "./botBrowserStream.ts";
+import { browserChrome, browserScript } from "./botBrowserViewer.ts";
 
 const base = "/api/mattr/native-bots/:id/computer";
 const assetBase = "/api/mattr/bot-computer-view";
-const view = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><style>
+export const computerViewerHtml = (
+  portable: boolean,
+) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><style>
 :root{color-scheme:light dark;font:15px -apple-system,system-ui,sans-serif;--bar:light-dark(#f2f2f7,#1c1c1e);--track:light-dark(#e3e3e8,#38383a);--selected:light-dark(white,#636366);--ink:light-dark(#161618,#f4f4f6);--rule:light-dark(#d1d1d6,#48484a)}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bar);color:var(--ink)}
 body{display:flex;flex-direction:column}#screen{min-height:0;flex:1;position:relative;overflow:hidden;background:#141414}#pan-surface{position:absolute;inset:0;touch-action:none;cursor:grab}
@@ -27,19 +35,19 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 #zoom,#typing{display:flex;align-items:center}#zoom{position:relative;isolation:isolate}#zoom:before{content:"";position:absolute;inset:6px 0;background:var(--track);border-radius:9px;z-index:-2}
 #zoom button{font-size:14px;position:relative;padding:0 14px}#zoom button[aria-pressed=true]{font-weight:600}#zoom button[aria-pressed=true]:before{content:"";position:absolute;inset:8px 2px;background:var(--selected);border-radius:7px;box-shadow:0 1px 3px #0002;z-index:-1}
 #pan[aria-pressed=true],#keyboard[aria-expanded=true]{color:light-dark(#0055bb,#88bbff)}button:disabled{opacity:.35}svg{vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#typing{flex:1;min-width:0;gap:6px}#keys{min-width:0;flex:1;border:1px solid var(--rule);background:var(--selected);border-radius:8px;padding:6px 10px;font-size:16px}
-</style></head><body><div id="screen"></div><div id="tools" hidden>
+</style></head><body>${portable ? browserChrome : ""}<div id="screen"></div><div id="tools" hidden>
 <div id="zoom" hidden><button id="fit"></button><button id="actual"></button></div>
 <button id="pan" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/></svg></button>
 <form id="typing" hidden><input id="keys" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"><button id="enter" type="submit"></button></form>
 <button id="keyboard" hidden aria-expanded="false"><svg aria-hidden="true" width="24" height="22" viewBox="0 0 26 24"><rect x="1.5" y="5" width="23" height="14" rx="3"/><path d="M5 9h1m3 0h1m3 0h1m3 0h1m3 0h.1M5 12h1m3 0h1m3 0h1m3 0h1m3 0h.1M8 15h10"/></svg></button>
 </div><script type="module">
-import RFB from "./core/rfb.js";
+${portable ? browserScript : 'import RFB from "./core/rfb.js";'}
 const params = new URLSearchParams(location.hash.slice(1));
 history.replaceState(null,"",location.pathname);
 const url=new URL("/api/mattr/native-bots/"+encodeURIComponent(params.get("bot"))+"/computer/stream",location.href);
 url.protocol=location.protocol==="https:"?"wss:":"ws:";
 url.searchParams.set("wsTicket",params.get("ticket"));
-const screen=new RFB(document.getElementById("screen"),url.href);
+const screen=new ${portable ? "BrowserView" : "RFB"}(document.getElementById("screen"),url.href);
 screen.scaleViewport=true;
 screen.viewOnly=params.get("input")!=="1";
 const tools=document.getElementById("tools"), zoom=document.getElementById("zoom"), pan=document.getElementById("pan");
@@ -126,34 +134,39 @@ if(!screen.viewOnly && (mobile || matchMedia("(pointer: coarse)").matches)){
     if(!event.isComposing && keys.value){sendText(keys.value);keys.value=""}
   });
 }
+screen.addEventListener("connect",()=>{parent.postMessage("matter-computer-connected","*");window.ReactNativeWebView?.postMessage("connected")});
 screen.addEventListener("disconnect",()=>{parent.postMessage("matter-computer-disconnected","*");window.ReactNativeWebView?.postMessage("disconnected")});
 </script></body></html>`;
 
-const assets = HttpRouter.add(
-  "GET",
-  `${assetBase}/*`,
-  Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    const path = request.url.split("?")[0]!.slice(assetBase.length + 1);
-    if (path === "viewer")
-      return HttpServerResponse.text(view, {
-        contentType: "text/html",
-        headers: {
-          "referrer-policy": "no-referrer",
-          "content-security-policy":
-            "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self' ws: wss:",
-        },
-      });
-    if (!/^(core|vendor)\/(?:[\w-]+\/)*[\w.-]+\.js$/.test(path))
-      return HttpServerResponse.empty({ status: 404 });
-    const fs = yield* FileSystem.FileSystem;
-    return yield* fs.readFileString("/usr/share/novnc/" + path).pipe(
-      Effect.map((js) => HttpServerResponse.text(js, { contentType: "text/javascript" })),
-      Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 404 })),
-    );
-  }),
-);
+const assets = (portable: boolean) =>
+  HttpRouter.add(
+    "GET",
+    `${assetBase}/*`,
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const path = request.url.split("?")[0]!.slice(assetBase.length + 1);
+      if (path === "viewer")
+        return HttpServerResponse.text(computerViewerHtml(portable), {
+          contentType: "text/html",
+          headers: {
+            "referrer-policy": "no-referrer",
+            "cache-control": "no-store",
+            "content-security-policy":
+              "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self' ws: wss:",
+          },
+        });
+      if (!/^(core|vendor)\/(?:[\w-]+\/)*[\w.-]+\.js$/.test(path))
+        return HttpServerResponse.empty({ status: 404 });
+      const fs = yield* FileSystem.FileSystem;
+      return yield* fs.readFileString("/usr/share/novnc/" + path).pipe(
+        Effect.map((js) => HttpServerResponse.text(js, { contentType: "text/javascript" })),
+        Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 404 })),
+      );
+    }),
+  );
 const controlBody = Schema.Union([
+  Schema.Struct({ recoverControl: Schema.NonEmptyString }),
+  Schema.Struct({ awake: Schema.Boolean }),
   Schema.Struct({ take: Schema.Boolean }),
   Schema.Struct({ egress: Schema.NullOr(Schema.NonEmptyString) }),
 ]);
@@ -161,7 +174,7 @@ export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const computer = yield* BotComputer;
     return Layer.mergeAll(
-      assets,
+      assets(computer.mode === "browser"),
       ...(["GET", "POST"] as const).map((method) =>
         HttpRouter.add(
           method,
@@ -175,12 +188,26 @@ export const layer = Layer.unwrap(
             if (method === "POST") {
               const input = yield* readJson(Schema.decodeUnknownEffect(controlBody));
               if (!input) return INVALID_REQUEST;
-              if ("take" in input) yield* computer.changeControl(id, auth.sessionId, input.take);
+              if ("recoverControl" in input) {
+                if (!auth.scopes.includes(AuthAccessWriteScope))
+                  return json({ error: "forbidden" }, 403);
+                yield* computer.changeControl(id, auth.sessionId, true, input.recoverControl);
+              } else if ("awake" in input) yield* computer.power(id, auth.sessionId, input.awake);
+              else if ("take" in input)
+                yield* computer.changeControl(id, auth.sessionId, input.take);
               else yield* computer.setEgress(id, input.egress, auth.sessionId);
             }
             const { controller, site, egress } = yield* computer.state(id);
             return json({
               botName: bot.name,
+              ...computer.status(id),
+              recoverControl:
+                controller &&
+                controller !== auth.sessionId &&
+                auth.scopes.includes(AuthAccessWriteScope) &&
+                auth.scopes.includes(AuthOrchestrationOperateScope)
+                  ? yield* computer.recovery(id, controller)
+                  : undefined,
               controller:
                 controller === null
                   ? "bot"
@@ -197,13 +224,15 @@ export const layer = Layer.unwrap(
                 Effect.succeed(
                   json(
                     { error: e.reason },
-                    e.reason === "conflict"
-                      ? 409
-                      : e.reason === "forbidden"
-                        ? 403
-                        : e.reason === "storage"
-                          ? 500
-                          : 404,
+                    e.reason === "thread"
+                      ? 503
+                      : e.reason === "conflict"
+                        ? 409
+                        : e.reason === "forbidden"
+                          ? 403
+                          : e.reason === "storage"
+                            ? 500
+                            : 404,
                   ),
                 ),
             }),
@@ -222,7 +251,10 @@ export const layer = Layer.unwrap(
           const id = (yield* HttpRouter.params).id ?? "";
           const sessions = yield* SessionStore;
           const viewer = yield* computer.attach(id, session.sessionId, true);
-          return yield* proxyWebSocket(request, viewer.url).pipe(
+          const stream = viewer.surface
+            ? streamBotBrowser(request, viewer.surface, viewer.control)
+            : proxyWebSocket(request, viewer.url);
+          return yield* stream.pipe(
             Effect.raceFirst(
               Effect.raceFirst(
                 viewer.stopped,

@@ -1,7 +1,9 @@
 // @effect-diagnostics nodeBuiltinImport:off -- In-memory pipes stand in for the Linux display helper.
 import * as NodeEvents from "node:events";
 import * as NodeStream from "node:stream";
+import type { BrowserContext, Page } from "playwright-core";
 import { expect, it, vi } from "vite-plus/test";
+import { botBrowser } from "./BotBrowser.ts";
 import { launchBotDesktop } from "./BotDesktop.ts";
 
 const { spawn, persistent } = vi.hoisted(() => ({ spawn: vi.fn(), persistent: vi.fn() }));
@@ -101,4 +103,32 @@ it("bounds a silent helper startup and shuts it down without launching Chromium"
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("drops a stale key after a popup and releases the old page’s pointer on handoff", async () => {
+  const page = () =>
+    Object.assign(new NodeEvents.EventEmitter(), {
+      url: () => "https://example.test/review",
+      isClosed: () => false,
+      mouse: { move: vi.fn(), down: vi.fn(), up: vi.fn(async () => {}) },
+      keyboard: { insertText: vi.fn() },
+    });
+  const main = page();
+  const popup = page();
+  const context = Object.assign(new NodeEvents.EventEmitter(), { pages: () => [main] });
+  const surface = botBrowser(context as unknown as BrowserContext);
+  const { input, release } = surface.controls();
+  const active = () => JSON.parse(surface.snapshot().header).active as number;
+  const first = active();
+  await input({ type: "point", id: first, x: 43, y: 200, button: "down" });
+  context.emit("page", popup);
+  await input({ type: "text", id: first, value: "Field notes" });
+  expect(popup.keyboard.insertText).not.toHaveBeenCalled();
+  expect(main.mouse.up).toHaveBeenCalledOnce();
+  await input({ type: "point", id: active(), x: 43, y: 200, button: "down" });
+  surface.focus(main as unknown as Page);
+  await release();
+  await release();
+  expect(popup.mouse.up).toHaveBeenCalledOnce();
+  expect(active()).toBe(first);
 });

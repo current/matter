@@ -229,11 +229,16 @@ export type MatterBotMessageResult = typeof MatterBotMessageResult.Type;
 export const MatterBotHostStatus = Schema.Struct({
   writable: Schema.Boolean,
   desktop: Schema.Literals(["unsupported", "incomplete", "installed"]),
+  browserOnly: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterBotHostStatus = typeof MatterBotHostStatus.Type;
 
 export const MatterBotComputerState = Schema.Struct({
   botName: Schema.optional(Schema.String),
+  awake: Schema.optionalKey(Schema.Boolean),
+  recoverControl: Schema.optionalKey(Schema.String),
+  viewers: Schema.optionalKey(Schema.Number),
+  mode: Schema.optionalKey(Schema.Literals(["desktop", "browser"])),
   egress: Schema.NullOr(Schema.String),
   peers: Schema.Array(Schema.Struct({ environmentId: Schema.String, label: Schema.String })),
   controller: Schema.Literals(["bot", "you", "another-device"]),
@@ -249,6 +254,16 @@ export function matterBotComputerViewerUrl(
   keyboard: string,
   enter: string,
   touch?: { readonly fit: string; readonly actual: string; readonly pan: string },
+  labels?: {
+    readonly back: string;
+    readonly forward: string;
+    readonly reload: string;
+    readonly site: string;
+    readonly tabs: string;
+    readonly new: string;
+    readonly close: string;
+    readonly problem: string;
+  },
 ) {
   const viewer = new URL("/api/mattr/bot-computer-view/viewer", origin);
   viewer.hash = new URLSearchParams({
@@ -258,6 +273,7 @@ export function matterBotComputerViewerUrl(
     keyboard,
     enter,
     ...touch,
+    ...labels,
   }).toString();
   return viewer.href;
 }

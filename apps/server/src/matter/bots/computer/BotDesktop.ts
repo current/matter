@@ -6,6 +6,7 @@ import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
 import type { BrowserContext, Frame, LaunchOptions, Page } from "playwright-core";
+import { botBrowser, botViewport, type BotBrowser } from "./BotBrowser.ts";
 
 const require = NodeModule.createRequire(import.meta.url);
 const install = "/opt/matter-bot-chrome";
@@ -24,7 +25,7 @@ async function within<T>(work: Promise<T>, timeout: number, message: string) {
   }
 }
 
-async function focusSignIn(context: BrowserContext, hostname: string) {
+async function focusSignIn(context: BrowserContext, hostname: string, surface?: BotBrowser) {
   // Chromium can restore tabs after launch resolves. A sign-in can also live in an iframe.
   const restored = Promise.withResolvers<Page>();
   const inspect = (frame: Frame) => {
@@ -40,7 +41,10 @@ async function focusSignIn(context: BrowserContext, hostname: string) {
   try {
     for (const page of context.pages()) inspectPage(page);
     await within(
-      restored.promise.then((page) => page.bringToFront()),
+      restored.promise.then(async (page) => {
+        await page.bringToFront();
+        surface?.focus(page);
+      }),
       2_000,
       "No restored sign-in tab.",
     ).catch(() => undefined);
@@ -135,4 +139,38 @@ export async function launchBotDesktop(
     throw error;
   }
 }
-export type BotDesktop = Awaited<ReturnType<typeof launchBotDesktop>>;
+export async function launchBotBrowser(
+  directory: string,
+  executablePath: string,
+  proxy?: LaunchOptions["proxy"],
+  signInHost?: string | null,
+) {
+  const { chromium } = require("playwright-core") as typeof import("playwright-core");
+  await NodeFSP.mkdir(directory, { mode: 0o700, recursive: true });
+  const context = await chromium.launchPersistentContext(directory, {
+    executablePath,
+    headless: true,
+    chromiumSandbox: true,
+    viewport: botViewport,
+    timeout: 30_000,
+    args: [
+      "--restore-last-session",
+      "--hide-crash-restore-bubble",
+      ...(proxy
+        ? ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--disable-quic"]
+        : []),
+    ],
+    ...(proxy ? { proxy } : {}),
+  });
+  const close = () => within(context.close(), 10_000, "The bot browser did not close.");
+  try {
+    const surface = botBrowser(context);
+    if (signInHost) await focusSignIn(context, signInHost, surface);
+    if (context.isClosed()) throw new Error("The bot browser stopped during startup.");
+    return { context, surface, close };
+  } catch (error) {
+    await close().catch(() => undefined);
+    throw error;
+  }
+}
+export type BotDesktop = Awaited<ReturnType<typeof launchBotDesktop | typeof launchBotBrowser>>;

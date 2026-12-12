@@ -2805,6 +2805,9 @@ function botComputerPreview() {
     grants: { browser: true, delegate: false, createBots: false, messageBots: false },
   };
   const computers = Layer.mock(BotComputer)({
+    mode: "desktop",
+    status: () => ({ mode: "desktop", awake: true, viewers: 0 }),
+    focus: () => {},
     forThread: () => Effect.succeed(bot),
     allowed: () => Effect.succeed(bot),
     run: (_bot, action) => action,

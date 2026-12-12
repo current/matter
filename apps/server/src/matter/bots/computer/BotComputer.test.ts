@@ -86,7 +86,10 @@ const setup = Effect.gen(function* () {
           Layer.mock(SessionStore)({
             cookieName: "test-session",
             legacyCookieName: undefined,
-            listActive: () => Effect.succeed(active ? [session] : []),
+            listActive: () =>
+              Effect.succeed(
+                active ? [session, { ...session, sessionId: AuthSessionId.make("second") }] : [],
+              ),
           }),
         ),
       ),
@@ -355,13 +358,58 @@ it.effect("retires a disconnected desktop and keeps sweeping after a close failu
   }),
 );
 
+it.effect(
+  "protects a second viewer and a sign-in from sleep, and invalidates stale control recovery",
+  () =>
+    Effect.gen(function* () {
+      const { start, withBrowser } = yield* setup;
+      const bot = yield* withBrowser("River");
+      const live = desktop();
+      using _launch = vi.spyOn(Desktop, "launchBotDesktop").mockResolvedValue(live);
+      const computer = yield* start;
+      expect(computer.status(bot.id)).toMatchObject({ awake: false, viewers: 0 });
+      yield* computer.power(bot.id, owner, true);
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* computer.attach(bot.id, "second", true);
+          expect(computer.status(bot.id)).toMatchObject({ awake: true, viewers: 1 });
+          expect((yield* Effect.flip(computer.power(bot.id, owner, false))).reason).toBe(
+            "conflict",
+          );
+        }),
+      );
+      yield* computer.run(bot, computer.signIn(bot.id, "example.org"));
+      yield* computer.changeControl(bot.id, owner, true);
+      expect(yield* computer.recovery(bot.id, owner)).toBeUndefined();
+      yield* TestClock.adjust("31 seconds");
+      const stale = yield* computer.recovery(bot.id, owner);
+      expect(stale).toBeTruthy();
+      yield* Effect.scoped(computer.attach(bot.id, owner, true));
+      expect(
+        (yield* Effect.flip(computer.changeControl(bot.id, "second", true, stale))).reason,
+      ).toBe("conflict");
+      yield* TestClock.adjust("31 seconds");
+      const current = yield* computer.recovery(bot.id, owner);
+      expect(current).not.toBe(stale);
+      yield* computer.changeControl(bot.id, "second", true, current);
+      expect(yield* computer.state(bot.id)).toMatchObject({
+        controller: "second",
+        site: "example.org",
+      });
+      expect((yield* Effect.flip(computer.power(bot.id, "second", false))).reason).toBe("conflict");
+      yield* computer.changeControl(bot.id, "second", false);
+      yield* computer.power(bot.id, "second", false);
+      expect(live.close).toHaveBeenCalledOnce();
+      expect(computer.status(bot.id).awake).toBe(false);
+    }),
+);
 it.effect("refuses a viewer when the browser grant is removed during launch", () =>
   Effect.gen(function* () {
     const { start, withBrowser, store } = yield* setup;
     const bot = yield* withBrowser("Scout");
     const host = desktop();
     const launching = Promise.withResolvers<void>();
-    const finish = Promise.withResolvers<Desktop.BotDesktop>();
+    const finish = Promise.withResolvers<ReturnType<typeof desktop>>();
     using _launch = vi.spyOn(Desktop, "launchBotDesktop").mockImplementation(() => {
       launching.resolve();
       return finish.promise;

@@ -6,7 +6,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
-import { matterBotFiles } from "./matterBotFiles";
+import { matterBotFiles } from "./matterBotFiles.logic";
 
 const threadId = ThreadId.make("bot");
 const other = ThreadId.make("parent");

@@ -34,6 +34,8 @@ import { ArtifactOwnerContext } from "./MatterArtifactRoutine";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
 import { MatterBotComputer } from "./MatterBotComputer";
+import { MatterBotWorkspace } from "./MatterBotWorkspace";
+import { MatterBotFiles } from "./MatterBotFiles";
 import { MatterBotEmail } from "./MatterBotEmail";
 import { MatterBotFirstMessage } from "./MatterBotFirstMessage";
 import { MatterBotCalls } from "./MatterBotCalls";
@@ -56,6 +58,7 @@ export type MatterBotTab =
   | "chat"
   | "overview"
   | "computer"
+  | "files"
   | "memory"
   | "email"
   | "routines"
@@ -67,6 +70,7 @@ const TABS: ReadonlyArray<{ id: MatterBotTab; label: string | Msg }> = [
   { id: "chat", label: msg({ context: "bot page tab" })`Chat` },
   { id: "overview", label: msg({ context: "bot page tab" })`Overview` },
   { id: "computer", label: msg({ context: "bot page tab" })`Computer` },
+  { id: "files", label: msg({ context: "bot page tab" })`Files` },
   { id: "memory", label: msg({ context: "bot page tab" })`Memory` },
   { id: "email", label: msg({ context: "bot page tab" })`Email` },
   { id: "routines", label: msg({ context: "bot page tab" })`Routines` },
@@ -141,12 +145,14 @@ export function MatterBotPage({
   const visibleTabs = TABS.filter(
     (entry) =>
       (bot || entry.id === "chat" || entry.id === "overview" || entry.id === "health") &&
-      (entry.id !== "computer" || (bot?.enabled && bot.grants.browser)) &&
+      (entry.id !== "computer" || (bot?.enabled && canEdit)) &&
+      (entry.id !== "files" || (canRead && !!mainThreadId)) &&
       (entry.id !== "email" || emailOn) &&
       (entry.id !== "calls" || showCalls),
   );
   const shownTab =
-    (tab === "computer" && (!bot?.enabled || !bot.grants.browser)) ||
+    (tab === "computer" && (!bot?.enabled || !canEdit)) ||
+    (tab === "files" && (!mainThreadId || !canRead)) ||
     (tab === "email" && !emailOn) ||
     (tab === "calls" && !showCalls)
       ? "chat"
@@ -197,7 +203,7 @@ export function MatterBotPage({
     <>
       <div
         data-matter-bot-tabs=""
-        className="mk-seg @max-[62rem]/bot-toolbar:hidden!"
+        className="mk-seg @max-[71rem]/bot-toolbar:hidden!"
         role="radiogroup"
         aria-label={gt`Bot view`}
       >
@@ -213,7 +219,7 @@ export function MatterBotPage({
           </button>
         ))}
       </div>
-      <div data-matter-bot-tab-picker="" className="@max-[62rem]/bot-toolbar:block!">
+      <div data-matter-bot-tab-picker="" className="@max-[71rem]/bot-toolbar:block!">
         <Select
           value={shownTab}
           onValueChange={(value) => {
@@ -288,8 +294,6 @@ export function MatterBotPage({
         <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
           <Spinner />
         </div>
-      ) : shownTab === "computer" ? (
-        <MatterBotComputer config={config} bot={bot} />
       ) : shownTab === "memory" ? (
         <MatterBotMemory key={memoryFile} initialFile={memoryFile} config={config} bot={bot} />
       ) : shownTab === "email" ? (
@@ -301,38 +305,71 @@ export function MatterBotPage({
       ) : shownTab === "settings" ? (
         <MatterBotSettings config={config} environmentId={hostId} bot={bot} />
       ) : (
-        <ArtifactOwnerContext
-          value={
-            mainThreadId && canEdit && !paused && !unavailable && bot
-              ? {
-                  threadRef: { environmentId: hostId, threadId: mainThreadId },
-                  projectId:
-                    mainShell && (!bot.projectId || bot.projectId === mainShell.projectId)
-                      ? mainShell.projectId
-                      : null,
-                  returnToChat: () => setArtifactsOpen(false),
-                }
-              : null
+        <MatterBotWorkspace
+          key={JSON.stringify([hostId, botId])}
+          title={shownTab === "files" ? gt`Files` : gt`Computer`}
+          onClose={() => setTab("chat")}
+          renderPanel={
+            shownTab === "computer"
+              ? (controls) => (
+                  <MatterBotComputer
+                    controls={controls}
+                    config={config}
+                    bot={bot}
+                    onSettings={() => setTab("settings")}
+                  />
+                )
+              : shownTab === "files" && mainThreadId
+                ? (controls) => (
+                    <>
+                      <div className="flex min-h-11 shrink-0 items-center gap-1 border-b px-3">
+                        <h2 className="mr-auto text-sm font-medium">{gt`Files`}</h2>
+                        {controls}
+                      </div>
+                      <MatterBotFiles
+                        threadRef={{ environmentId: hostId, threadId: mainThreadId }}
+                      />
+                    </>
+                  )
+                : null
           }
         >
-          <MatterBotArtifacts
-            key={JSON.stringify([hostId, botId])}
-            config={config}
-            botId={botId}
-            canEdit={canEdit}
-            unavailable={unavailable || !canRead}
-            paused={paused}
-            latestRun={mainShell?.latestRun}
-            open={artifactsOpen && canRead}
-            onOpenChange={setArtifactsOpen}
+          <ArtifactOwnerContext
+            value={
+              mainThreadId && canEdit && !paused && !unavailable && bot
+                ? {
+                    threadRef: { environmentId: hostId, threadId: mainThreadId },
+                    projectId:
+                      mainShell && (!bot.projectId || bot.projectId === mainShell.projectId)
+                        ? mainShell.projectId
+                        : null,
+                    returnToChat: () => setArtifactsOpen(false),
+                  }
+                : null
+            }
           >
-            {mainThreadId ? (
-              <MatterBotChat threadRef={{ environmentId: hostId, threadId: mainThreadId }} />
-            ) : (
-              <MatterBotFirstMessage config={config} bot={bot} activity={activity} />
-            )}
-          </MatterBotArtifacts>
-        </ArtifactOwnerContext>
+            <MatterBotArtifacts
+              key={JSON.stringify([hostId, botId])}
+              config={config}
+              botId={botId}
+              canEdit={canEdit}
+              unavailable={unavailable || !canRead}
+              paused={paused}
+              latestRun={mainShell?.latestRun}
+              open={shownTab === "chat" && artifactsOpen && canRead}
+              onOpenChange={(open) => {
+                if (open && shownTab !== "chat") setTab("chat");
+                setArtifactsOpen(open);
+              }}
+            >
+              {mainThreadId ? (
+                <MatterBotChat threadRef={{ environmentId: hostId, threadId: mainThreadId }} />
+              ) : (
+                <MatterBotFirstMessage config={config} bot={bot} activity={activity} />
+              )}
+            </MatterBotArtifacts>
+          </ArtifactOwnerContext>
+        </MatterBotWorkspace>
       )}
     </MatterInsetPage>
   );

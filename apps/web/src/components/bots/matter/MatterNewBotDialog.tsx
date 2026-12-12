@@ -137,7 +137,7 @@ function NewBotForm({
     projectId,
     projects,
     delegate,
-    browser && info?.desktop === "installed",
+    browser && (info?.desktop === "installed" || info?.browserOnly === true),
   );
   const choices = useMatterBotModelChoices(hostId ?? ("" as EnvironmentId), projectId);
   const selection = model ?? choices.fallback;
@@ -367,7 +367,7 @@ function NewBotForm({
                 />
               </div>
             ) : null}
-            {info?.desktop === "installed" ? (
+            {info?.desktop === "installed" || info?.browserOnly ? (
               <div data-mns-form-check="" className="flex items-center justify-between gap-4">
                 <div className="min-w-0 space-y-1">
                   <Label htmlFor="matter-bot-browser">{gt({

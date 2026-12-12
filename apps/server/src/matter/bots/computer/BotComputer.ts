@@ -1,17 +1,22 @@
 // @effect-diagnostics nodeBuiltinImport:off -- The desktop runs beside the host's browser profiles.
 import * as NodePath from "node:path";
+import * as NodeCrypto from "node:crypto";
 import { EnvironmentId, type MatterBot, ThreadId } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import * as SqlClient from "effect/sql/SqlClient";
+import type { Page } from "playwright-core";
 import { ServerConfig } from "../../../config.ts";
+import { PreviewBrowser } from "../../../preview/PreviewBrowser.ts";
 import { BrowserControlInterrupted } from "../../../preview/SessionControl.ts";
 import { MatterBotService } from "../MatterBotService.ts";
 import { MatterBotError } from "../MatterBotStore.ts";
@@ -19,10 +24,11 @@ import { PeerLinks } from "../../../peer/PeerLinks.ts";
 import { BOT_EGRESS_PATH, openEgressProxy } from "./egress.ts";
 import { botProfileDirectory } from "./profile.ts";
 import { signInSite } from "./login.ts";
-import { launchBotDesktop, type BotDesktop } from "./BotDesktop.ts";
+import { launchBotBrowser, launchBotDesktop, type BotDesktop } from "./BotDesktop.ts";
 
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
 interface Viewer {
+  readonly session: string;
   readonly controller: string | null;
   readonly stop: Deferred.Deferred<void>;
   readonly done: Deferred.Deferred<void>;
@@ -36,7 +42,9 @@ interface RunningDesktop {
 }
 
 const connected = (host: BotDesktop) =>
-  !host.context.isClosed() && host.context.browser()?.isConnected();
+  !host.context.isClosed() &&
+  host.context.browser()?.isConnected() &&
+  (!("surface" in host) || !host.surface.snapshot().closed);
 
 const make = Effect.gen(function* () {
   const bots = yield* MatterBotService;
@@ -44,6 +52,11 @@ const make = Effect.gen(function* () {
   const peers = yield* PeerLinks;
   const http = yield* HttpClient.HttpClient;
   const config = yield* ServerConfig;
+  const platform = yield* HostProcess.Platform;
+  const portable =
+    platform === "darwin" || platform === "win32"
+      ? Option.getOrUndefined(yield* Effect.serviceOption(PreviewBrowser))
+      : undefined;
   let closing = false;
   const active = new Map<string, RunningDesktop>();
   // ServerBrowser can open a tab from inside an action. Launch and teardown need their own lock.
@@ -120,6 +133,11 @@ const make = Effect.gen(function* () {
         : null;
       if (peer && peer.link.access !== "full-access")
         return yield* new MatterBotError({ reason: "forbidden" });
+      const executable = portable
+        ? yield* portable.executable.pipe(
+            Effect.mapError((cause) => new MatterBotError({ reason: "thread", cause })),
+          )
+        : undefined;
       const opened = yield* Effect.tryPromise({
         try: async () => {
           const directory = await botProfileDirectory(root, id);
@@ -129,7 +147,9 @@ const make = Effect.gen(function* () {
             proxy = null;
           };
           try {
-            const host = await launchBotDesktop(directory, proxy?.options, site);
+            const host = executable
+              ? await launchBotBrowser(directory, executable, proxy?.options, site)
+              : await launchBotDesktop(directory, proxy?.options, site);
             if (!proxy) return host;
             host.context.once("close", closeProxy);
             return { ...host, close: () => host.close().finally(closeProxy) };
@@ -160,20 +180,92 @@ const make = Effect.gen(function* () {
     (effect, id) => locksFor(id).desktop.withPermit(effect),
   );
   const desktop = (bot: MatterBot) => open(bot.id, false).pipe(Effect.map((live) => live.desktop));
+  const mode = portable ? ("browser" as const) : ("desktop" as const);
+  const status = (id: string) => {
+    const live = active.get(id);
+    return {
+      mode,
+      awake: Boolean(live && connected(live.desktop)),
+      viewers: live?.viewers.size ?? 0,
+    };
+  };
+  const focus = (id: string, page: Page) => {
+    const host = active.get(id)?.desktop;
+    if (host && "surface" in host) host.surface.focus(page);
+  };
+  const power = Effect.fn("BotComputer.power")(function* (
+    id: string,
+    session: string,
+    awake: boolean,
+  ) {
+    return yield* locked(id)(
+      awake
+        ? open(id, true).pipe(Effect.asVoid)
+        : locksFor(id).desktop.withPermit(
+            Effect.gen(function* () {
+              yield* allowed(id);
+              const hold = yield* state(id);
+              const live = active.get(id);
+              if (
+                hold.controller ||
+                hold.site ||
+                (live && [...live.viewers].some((viewer) => viewer.session !== session))
+              )
+                return yield* new MatterBotError({ reason: "conflict" });
+              yield* retire(id);
+            }),
+          ),
+    );
+  });
+  const disconnected = new Map<string, { session: string; since: number; generation: string }>();
+  const recovery = Effect.fn("BotComputer.recovery")(function* (
+    id: string,
+    controller: string | null,
+  ) {
+    if (
+      !controller ||
+      [...(active.get(id)?.viewers ?? [])].some((viewer) => viewer.controller === controller)
+    ) {
+      disconnected.delete(id);
+      return;
+    }
+    const now = yield* Clock.currentTimeMillis;
+    const held = disconnected.get(id);
+    if (!held || held.session !== controller) {
+      disconnected.set(id, {
+        session: controller,
+        since: now,
+        generation: NodeCrypto.randomUUID(),
+      });
+      return;
+    }
+    // Allow a device that lost its connection or is refreshing a ticket to reattach first.
+    if (now - held.since >= 30_000) return held.generation;
+  });
   const changeControl = Effect.fn("BotComputer.changeControl")(function* (
     id: string,
     session: string,
     take: boolean,
+    recover?: string,
   ) {
     return yield* locked(id)(
       Effect.gen(function* () {
         yield* allowed(id);
         const current = yield* state(id);
-        if (current.controller !== null && current.controller !== session)
+        if (recover !== undefined) {
+          if (
+            !take ||
+            !current.controller ||
+            current.controller === session ||
+            (yield* recovery(id, current.controller)) !== recover
+          )
+            return yield* new MatterBotError({ reason: "conflict" });
+        } else if (current.controller !== null && current.controller !== session)
           return yield* new MatterBotError({ reason: "conflict" });
         if ((take && current.controller === session) || (!take && current.controller === null))
           return;
         yield* haltViews(id);
+        disconnected.delete(id);
         yield* sql`INSERT INTO matter_bot_computers(bot_id,controller) VALUES(${id},${take ? session : null})
         ON CONFLICT(bot_id) DO UPDATE SET controller=excluded.controller, site=CASE WHEN excluded.controller IS NULL THEN NULL ELSE site END`.pipe(
           Effect.mapError(storage),
@@ -246,6 +338,7 @@ const make = Effect.gen(function* () {
         const live = yield* open(id, true);
         const { controller } = yield* state(id);
         const lease: Viewer = {
+          session,
           controller: canOperate && controller === session ? session : null,
           stop: yield* Deferred.make<void>(),
           done: yield* Deferred.make<void>(),
@@ -254,6 +347,7 @@ const make = Effect.gen(function* () {
           Effect.gen(function* () {
             if (closing || active.get(id) !== live)
               return yield* new MatterBotError({ reason: "thread" });
+            if (lease.controller) disconnected.delete(id);
             live.viewers.add(lease);
           }),
           () =>
@@ -263,10 +357,10 @@ const make = Effect.gen(function* () {
               yield* Deferred.succeed(lease.done, undefined);
             }),
         );
-        return {
-          url: lease.controller ? live.desktop.control : live.desktop.watch,
-          stopped: Deferred.await(lease.stop),
-        };
+        const stopped = Deferred.await(lease.stop);
+        return "surface" in live.desktop
+          ? { surface: live.desktop.surface, control: lease.controller !== null, stopped }
+          : { url: lease.controller ? live.desktop.control : live.desktop.watch, stopped };
       }),
     );
   });
@@ -348,7 +442,9 @@ const make = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     if (
       !connected(live.desktop) ||
-      (!live.viewers.size && now - live.lastUse > 5 * 60_000) ||
+      (!live.viewers.size &&
+        now - live.lastUse > 5 * 60_000 &&
+        (now - live.lastUse > 30 * 60_000 || !(yield* state(id)).site)) ||
       !(yield* Effect.isSuccess(allowed(id))) ||
       !(yield* routeAvailable(live.egress))
     )
@@ -379,6 +475,11 @@ const make = Effect.gen(function* () {
   ).pipe(Effect.repeat(Schedule.spaced("5 seconds")), Effect.forkScoped);
   return {
     state,
+    mode,
+    status,
+    recovery,
+    power,
+    focus,
     setEgress,
     ownsProfile: bots.ownsBrowserProfile,
     peers: Effect.gen(function* () {
