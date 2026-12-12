@@ -5,6 +5,7 @@ import {
   type MatterBotMemoryFile,
   type MatterBotRecallHit,
   type MatterBotHealth,
+  MatterBotHostStatus,
   type MatterBotMessageResult,
   type MatterBotUpdateRequest,
   type MatterBotWithActivity,
@@ -21,6 +22,10 @@ const BASE = "/api/mattr/native-bots";
 const path = (id: string, suffix = "") => `${BASE}/${encodeURIComponent(id)}${suffix}`;
 
 export const matterBotsApi = {
+  hostStatus: (config: MatterApiConfig, signal: AbortSignal) =>
+    matterApiRequest<unknown>(config, BASE + "/host/status", { signal }).then(
+      Schema.decodeUnknownSync(MatterBotHostStatus),
+    ),
   list: (config: MatterApiConfig) =>
     matterApiRequest<{ bots: MatterBotWithActivity[] }>(config, BASE).then((r) => r.bots),
   /** Retired bots. A server from before this read answers with the active ones. */

@@ -93,6 +93,9 @@ export const layer = Layer.unwrap(
           return json({ bots: yield* archived ? bots.retired() : bots.list() });
         }),
       ),
+      route("GET", "/host/status", () =>
+        store.hostStatus().pipe(Effect.map((status) => json(status))),
+      ),
       route("GET", "/health", () =>
         bots.fleetHealth().pipe(Effect.map((health) => json({ health }))),
       ),

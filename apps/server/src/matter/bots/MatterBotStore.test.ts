@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off -- This fixture places a real symlink outside the memory boundary.
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -39,6 +40,9 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const store = yield* Store.MatterBotStore;
+      expect(
+        yield* store.hostStatus().pipe(Effect.provideService(HostProcess.Platform, "darwin")),
+      ).toEqual({ writable: true, desktop: "unsupported" });
       const bot = yield* store.create(scout, "user");
       expect((yield* store.readMemory(bot.id, "IDENTITY.md")).content).toContain(scout.rolePrompt);
       const { file } = yield* store.readMemory(bot.id, "MEMORY.md");

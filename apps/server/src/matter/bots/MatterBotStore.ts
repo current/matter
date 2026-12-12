@@ -6,9 +6,11 @@ import {
   MatterBot,
   MatterBotVoiceRefusalRequest,
   type MatterBotCreateRequest,
+  type MatterBotHostStatus,
   type MatterBotMemoryWriteRequest,
   type MatterBotUpdateRequest,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -83,6 +85,42 @@ export const make = Effect.gen(function* () {
     if (!(await NodeFSP.lstat(dir)).isDirectory())
       throw new MatterBotError({ reason: "invalid_path" });
   }
+
+  const hostStatus = Effect.fn("MatterBotStore.hostStatus")(
+    function* (): Effect.fn.Return<MatterBotHostStatus> {
+      const linux = (yield* HostProcess.Platform) === "linux";
+      const writable = yield* Effect.promise(async () => {
+        try {
+          const path = await directory(root).then(
+            () => root,
+            (error: unknown) => {
+              if (missing(error)) return NodePath.dirname(root);
+              throw error;
+            },
+          );
+          await NodeFSP.access(path, NodeFSP.constants.W_OK | NodeFSP.constants.X_OK);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+      if (!linux) return { writable, desktop: "unsupported" };
+      const installed = yield* Effect.promise(() =>
+        Promise.all([
+          ...["python3", "Xvfb", "openbox", "x11vnc", "websockify"].map((command) =>
+            NodeFSP.access("/usr/bin/" + command, NodeFSP.constants.X_OK),
+          ),
+          NodeFSP.access("/opt/matter-bot-chrome/chrome", NodeFSP.constants.X_OK),
+          NodeFSP.access("/opt/matter-bot-chrome/display.py", NodeFSP.constants.R_OK),
+          NodeFSP.access("/usr/share/novnc/core/rfb.js", NodeFSP.constants.R_OK),
+        ]).then(
+          () => true,
+          () => false,
+        ),
+      );
+      return { writable, desktop: installed ? "installed" : "incomplete" };
+    },
+  );
   async function load() {
     if (cache !== undefined) return cache;
     let raw: string;
@@ -293,6 +331,7 @@ export const make = Effect.gen(function* () {
       ),
   );
   return {
+    hostStatus,
     list,
     get,
     create,
