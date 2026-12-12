@@ -13,7 +13,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as Store from "../MatterBotStore.ts";
 import { MatterBotGmailError, type GmailMessage, type GmailRequest } from "./gmailTypes.ts";
-import { GmailSources, withSignal, type GmailSource } from "./gmailSources.ts";
+import { GmailSources, type GmailSource } from "./gmailSources.ts";
 import { callGmail, discoverGmail } from "./gmailConnector.ts";
 
 export { MatterBotGmailError };
@@ -117,9 +117,9 @@ export const make = Effect.gen(function* () {
   });
   const profiles = Effect.fn("MatterBotGmail.profiles")(
     function* (source: GmailSource) {
-      const client = yield* source.open();
+      const use = yield* source.open();
       return yield* Effect.tryPromise({
-        try: (signal) => discoverGmail(withSignal(client, signal)),
+        try: (signal) => use(signal, discoverGmail),
         catch: asGmailError,
       });
     },
@@ -233,14 +233,15 @@ export const make = Effect.gen(function* () {
     const bot = yield* botFor(botId);
     const source = (yield* sources.list(bot)).find((s) => s.source === bound.source);
     if (!source) return yield* error("sign_in");
-    const client = yield* source.open(bot).pipe(
+    const use = yield* source.open(bot).pipe(
       Effect.timeoutOrElse({
         duration: "25 seconds",
         orElse: () => Effect.fail(error("unavailable")),
       }),
     );
     const result = yield* Effect.tryPromise({
-      try: (signal) => callGmail(withSignal(client, signal), request, bound.link_id ?? undefined),
+      try: (signal) =>
+        use(signal, (client) => callGmail(client, request, bound.link_id ?? undefined)),
       catch: asGmailError,
     }).pipe(
       Effect.timeoutOrElse({

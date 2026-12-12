@@ -42,27 +42,29 @@ function source(address: string, owner?: string) {
     connector: "Gmail MCP",
     ...(owner ? { botId: owner } : {}),
     open: () =>
-      Effect.succeed({
-        tools: [
-          tool("get_profile"),
-          tool("read_email_thread", "thread_id"),
-          tool("search_emails", "query", "max_results", "next_page_token"),
-          ...(owner
-            ? []
-            : [
-                tool("create_draft", "to", "subject", "body"),
-                tool("send_email", "to", "subject", "body"),
-              ]),
-        ],
-        call: async (name) => {
-          calls.push(name);
-          if (name === "gmail_get_profile")
-            return { structuredContent: { email_address: data.email } };
-          if (name === "gmail_search_emails")
-            return { structuredContent: { emails: [], next_page_token: null } };
-          throw new Error("unexpected call");
-        },
-      }),
+      Effect.succeed((_signal, operation) =>
+        operation({
+          tools: [
+            tool("get_profile"),
+            tool("read_email_thread", "thread_id"),
+            tool("search_emails", "query", "max_results", "next_page_token"),
+            ...(owner
+              ? []
+              : [
+                  tool("create_draft", "to", "subject", "body"),
+                  tool("send_email", "to", "subject", "body"),
+                ]),
+          ],
+          call: async (name) => {
+            calls.push(name);
+            if (name === "gmail_get_profile")
+              return { structuredContent: { email_address: data.email } };
+            if (name === "gmail_search_emails")
+              return { structuredContent: { emails: [], next_page_token: null } };
+            throw new Error("unexpected call");
+          },
+        }),
+      ),
   };
   return { connector, data, calls };
 }
@@ -181,7 +183,7 @@ it.effect.each([
   { driver: "codex", server: "codex_apps" },
   { driver: "claudeAgent", server: "claude.ai Gmail" },
 ] as const)(
-  "routes Gmail only through the owning botx27s live $driver session",
+  "routes Gmail only through the owning bot's live $driver session",
   ({ driver, server }) =>
     Effect.gen(function* () {
       const id = "609aba6a-07fe-4cff-bca4-25e42592f059";
@@ -266,12 +268,14 @@ it.effect.each([
       expect(entry?.botId).toBe(id);
       if (!entry) throw new Error("missing connector");
       expect((yield* Effect.flip(entry.open({ ...bot, id: "other" }))).reason).toBe("forbidden");
-      const client = yield* entry.open(bot);
-      expect(yield* Effect.promise(() => discoverGmail(client))).toEqual([
+      const use = yield* entry.open(bot);
+      expect(yield* Effect.promise((signal) => use(signal, discoverGmail))).toEqual([
         { email, mode: claude ? "draft" : "read" },
       ]);
-      yield* Effect.promise(() =>
-        callGmail(client, { op: "search", email, query: "in:inbox", offset: 0 }, undefined),
+      yield* Effect.promise((signal) =>
+        use(signal, (client) =>
+          callGmail(client, { op: "search", email, query: "in:inbox", offset: 0 }, undefined),
+        ),
       );
       expect(calls).toEqual([
         [server, "gmail_get_profile", {}],
@@ -286,4 +290,69 @@ it.effect.each([
       live = false;
       expect(yield* registry.list(bot)).toEqual([]);
     }),
+);
+
+it.effect("runs a host-only inbox check in the same stdio process that verified the account", () =>
+  Effect.gen(function* () {
+    const tools = [
+      tool("get_profile"),
+      tool("search_emails", "query"),
+      tool("read_email_thread", "thread_id"),
+    ];
+    const script = `
+      let verified = false;
+      require("node:readline").createInterface({input:process.stdin}).on("line",line=>{
+        const {id, method, params}=JSON.parse(line);
+        if (id===undefined) return;
+        let result={};
+        if(method==="tools/list") result={tools:${JSON.stringify(tools)}};
+        if(method==="tools/call"){
+          if(params.name==="gmail_get_profile"){
+            verified=true;
+            result={structuredContent:{email:"one@example.test"}};
+          } else if(verified && params.name==="gmail_search_emails" && params.arguments.query==="in:inbox"){
+            result={structuredContent:{emails:[]}};
+          } else result={isError:true};
+        }
+        console.log(JSON.stringify({jsonrpc:"2.0",id,result}));
+      });`;
+    const transport = {
+      type: "stdio",
+      command: process.execPath,
+      args: ["-e", script],
+      env: [],
+    } as const;
+    const registry = yield* makeSources.pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          ServerSettingsService.layerTest({
+            mcpServers: {
+              "gmail-work": { enabled: true, transport },
+              "gmail-old": { enabled: false, transport },
+              notes: { enabled: true, transport },
+            },
+          }),
+          Layer.mock(Store.MatterBotStore)({ list: () => Effect.succeed([]) }),
+          Layer.mock(MatterBotConnections)({
+            sessionRules: makeBotSessionStamps(),
+            list: () => Effect.succeed([]),
+          }),
+          Layer.mock(ProjectionStoreV2)({}),
+          Layer.mock(ProviderSessionManagerV2)({ get: () => Effect.succeedNone }),
+        ),
+      ),
+    );
+    const sources = yield* registry.list();
+    expect(sources.map((entry) => entry.connector)).toEqual(["gmail-work"]);
+    const mail = yield* makeService(sources);
+    const { accounts } = yield* mail.discover;
+    expect(accounts).toMatchObject([{ email, connector: "gmail-work", maxMode: "read" }]);
+    yield* mail.connect(email, accounts[0]!.source);
+    yield* mail.access({ email, botId, mode: "read" });
+    expect(yield* mail.search(botId, { email, query: "in:inbox" })).toEqual({
+      email,
+      results: [],
+      nextOffset: null,
+    });
+  }).pipe(Effect.provide(database)),
 );
