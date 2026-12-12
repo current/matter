@@ -37,6 +37,7 @@ import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Folders from "../../project/ManagedProjectFolders.ts";
+import * as DocumentText from "../../provider/DocumentText.ts";
 import type { LinkedRequests } from "../../peer/RemoteDelegation.ts";
 import { requestWaitingIn, type PendingRequest } from "../requestWaiting.ts";
 import * as Bots from "./MatterBotService.ts";
@@ -70,7 +71,10 @@ it.effect("only a host operator can restore the specific retirement shown in fle
     }).pipe(Effect.provide(Layer.mock(Threads.ThreadManagementService)({})));
     const { handler, dispose } = HttpRouter.toWebHandler(
       Http.layer.pipe(
-        Layer.provide([
+        Layer.provideMerge([
+          Layer.mock(DocumentText.DocumentText)({}),
+          NodeServices.layer,
+          Layer.succeed(Store.MatterBotStore, store),
           Layer.mock(Bots.MatterBotService)({
             enabled: Effect.succeed(true),
             requireEnabled: Effect.void,
