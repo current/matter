@@ -282,15 +282,17 @@ describe("provider session config", () => {
       ...params,
       mcpSession: { ...mcpSession, botScoped: true },
     });
-    assert.deepStrictEqual(config.mcp_servers, {
+    assert.deepInclude(config.mcp_servers, {
       personal: { enabled: false },
       workspace: { enabled: false },
       "private.dotted": { enabled: false },
+      granted: { command: "node", args: ["granted.mjs"], env: { T3CODE_THREAD_ID: BOT_THREAD } },
     });
-    assert.isUndefined(config["mcp_servers.personal.env.T3CODE_THREAD_ID"]);
-    assert.isDefined(config["mcp_servers.granted"]);
-    assert.isDefined(config["mcp_servers.t3-code"]);
-    assert.isDefined(config["mcp_servers.t3-code-direct"]);
+    assert.containsAllKeys(config.mcp_servers, ["t3-code", "t3-code-direct"]);
+    assert.deepStrictEqual(
+      Object.keys(config).filter((key) => key.startsWith("mcp_servers.")),
+      [],
+    );
     const chat = CodexAdapterV2.codexThreadRuntimeParams(params);
     assert.isUndefined(chat.config.mcp_servers);
     assert.strictEqual(chat.config["mcp_servers.personal.env.T3CODE_THREAD_ID"], BOT_THREAD);

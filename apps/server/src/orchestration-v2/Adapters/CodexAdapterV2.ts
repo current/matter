@@ -1794,27 +1794,48 @@ export function codexThreadRuntimeParams(input: {
           http_headers: { Authorization: mcpSession.authorizationHeader },
         };
   const tools = mcpSession?.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
-  // Config overrides merge with the account and workspace. A bot must explicitly turn off
-  // inherited servers, including dotted names that a flattened override could not address.
-  const allowed = mcpSession?.botScoped
-    ? new Set([
-        CODEX_T3_MCP_SERVER,
-        CODEX_T3_DIRECT_MCP_SERVER,
-        ...tools.servers.map((server) => server.name),
-      ])
-    : undefined;
-  const disabled =
-    allowed === undefined
-      ? []
-      : (input.configuredMcpServers?.all ?? []).filter((name) => !allowed.has(name));
+  const servers: Record<string, Schema.Json> =
+    t3Server === undefined
+      ? {}
+      : {
+          ...codexUserMcpServers(tools.servers, mcpSession?.botScoped ? input.threadId : null),
+          [CODEX_T3_MCP_SERVER]: {
+            ...t3Server,
+            disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
+          },
+          // Code Mode runs a blocking wait or delegate wait as a nested call, and the model
+          // keeps polling it. A second, direct-only registration makes it a plain tool call.
+          [CODEX_T3_DIRECT_MCP_SERVER]: {
+            ...t3Server,
+            http_headers: {
+              ...t3Server.http_headers,
+              [McpProviderSession.MCP_DIRECT_TOOLS_HEADER]: "1",
+            },
+            enabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
+            omit_tools_from: ["code_mode", "deferred"],
+          },
+        };
+  // Codex applies its override map in no defined order. Mixing mcp_servers with
+  // mcp_servers.<name> can drop a granted server or both Matter tool registrations.
+  const mcpConfig = mcpSession?.botScoped
+    ? {
+        mcp_servers: {
+          ...Object.fromEntries(
+            (input.configuredMcpServers?.all ?? [])
+              .filter((name) => !Object.hasOwn(servers, name))
+              .map((name) => [name, { enabled: false }]),
+          ),
+          ...servers,
+        },
+      }
+    : Object.fromEntries(
+        Object.entries(servers).map(([name, value]) => [`mcp_servers.${name}`, value]),
+      );
   return {
     ...(input.runtimePolicy?.cwd == null ? {} : { cwd: input.runtimePolicy.cwd }),
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
     config: {
       ...CODEX_THREAD_CONFIG,
-      ...(disabled.length === 0
-        ? {}
-        : { mcp_servers: Object.fromEntries(disabled.map((name) => [name, { enabled: false }])) }),
       ...(input.reasoningEffort === undefined
         ? {}
         : { model_reasoning_effort: input.reasoningEffort }),
@@ -1826,35 +1847,14 @@ export function codexThreadRuntimeParams(input: {
             // Codex starts the user's stdio MCP servers per thread, outside the shell policy.
             ...Object.fromEntries(
               (input.configuredMcpServers?.stdio ?? [])
-                .filter((name) => !allowed || allowed.has(name))
+                .filter(() => !mcpSession?.botScoped)
                 .map((name) => [
                   `mcp_servers.${name}.env.${PortScanner.AGENT_THREAD_ENV}`,
                   input.threadId,
                 ]),
             ),
           }),
-      ...(t3Server === undefined
-        ? {}
-        : {
-            // Override only T3's servers so launch-argument MCP servers survive;
-            // the user's servers go in the same way, one key each.
-            ...codexUserMcpServers(tools.servers),
-            [`mcp_servers.${CODEX_T3_MCP_SERVER}`]: {
-              ...t3Server,
-              disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
-            },
-            // Code Mode runs a blocking wait or delegate wait as a nested call, and the model
-            // keeps polling it. A second, direct-only registration makes it a plain tool call.
-            [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}`]: {
-              ...t3Server,
-              http_headers: {
-                ...t3Server.http_headers,
-                [McpProviderSession.MCP_DIRECT_TOOLS_HEADER]: "1",
-              },
-              enabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
-              omit_tools_from: ["code_mode", "deferred"],
-            },
-          }),
+      ...mcpConfig,
       // Thread config is Codex's session-flags layer, which its skill rules
       // read alongside the user's config.toml; a later name rule wins.
       ...(tools.disabledSkills.length === 0
@@ -1888,18 +1888,21 @@ function codexToolModeConfig(
   };
 }
 
-/** The user's MCP servers as `mcp_servers.<name>` keys, which leave other servers alone. */
 function codexUserMcpServers(
   servers: ReadonlyArray<ResolvedMcpServer>,
+  threadId: ThreadId | null,
 ): Record<string, Schema.Json> {
   return Object.fromEntries(
     servers.map((server) => [
-      `mcp_servers.${server.name}`,
+      server.name,
       server.transport.type === "stdio"
         ? {
             command: server.transport.command,
             args: [...server.transport.args],
-            env: mcpServerVariableRecord(server.transport.env),
+            env: {
+              ...mcpServerVariableRecord(server.transport.env),
+              ...(threadId === null ? {} : { [PortScanner.AGENT_THREAD_ENV]: threadId }),
+            },
             ...codexToolModeConfig(server.toolModes),
           }
         : {
