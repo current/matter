@@ -94,6 +94,9 @@ export const MatterBot = Schema.Struct({
   archivedAt: Schema.NullOr(Schema.String),
 });
 export type MatterBot = typeof MatterBot.Type;
+/** The one chat created for this bot on its host. */
+export const matterBotMainThreadId = (id: string) => ThreadId.make(`matter-bot-${id}`);
+
 export const MatterBotCreateRequest = Schema.Struct({
   ...editable,
   handle: Schema.optionalKey(editable.handle),

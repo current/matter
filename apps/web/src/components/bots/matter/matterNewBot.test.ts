@@ -1,9 +1,15 @@
 import { botRoles, newBotProjects, newBotScope } from "@t3tools/client-runtime/matter/bot-presets";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, matterBotMainThreadId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
 import { readComposerDraftPrompt, useComposerDraftStore } from "../../../composerDraftStore";
-import { botFirstDraftRef, prepareBotFirstDraft } from "./matterNewBot";
+import { useSidebarPendingFileDropStore } from "../../../sidebarPendingFileDropStore";
+import {
+  botFirstDraftRef,
+  continueBotFirstDraft,
+  prepareBotFirstDraft,
+  setBotFirstFiles,
+} from "./matterNewBot";
 
 it("grants delegation only to an opted-in lead with a project on the selected host", () => {
   const id = ProjectId.make("project");
@@ -60,4 +66,39 @@ it("keeps first drafts scoped to the bot and host and never overwrites a user's 
   expect(readComposerDraftPrompt(botFirstDraftRef(local, waiting))).toBe("");
   expect(readComposerDraftPrompt(botFirstDraftRef(remote, { ...waiting, id: "other" }))).toBe("");
   expect(readComposerDraftPrompt(botFirstDraftRef(remote, waiting))).toBe("Still a draft");
+});
+
+it("hands a new bot's selections only to its own composer, retaining them across a refused handoff", () => {
+  const environmentId = EnvironmentId.make("host");
+  const otherHost = EnvironmentId.make("another-host");
+  const bot = { id: "new", mainThreadId: matterBotMainThreadId("new") };
+  const target = { environmentId, threadId: bot.mainThreadId };
+  const otherChat = { environmentId, threadId: matterBotMainThreadId("other") };
+  const photo = { id: "photo", file: new File(["image"], "scan.jpg", { type: "image/jpeg" }) };
+  const notes = { id: "notes", file: new File(["text"], "notes.txt", { type: "text/plain" }) };
+  const drops = useSidebarPendingFileDropStore.getState();
+
+  prepareBotFirstDraft(otherHost, bot, "", [photo, notes]);
+  expect(drops.consumePendingFileDrop(target)).toBeNull();
+  const remote = { ...target, environmentId: otherHost };
+  expect(drops.consumePendingFileDrop(remote)).toBeNull();
+  expect(continueBotFirstDraft(otherHost, bot.id, remote)).toBe(true);
+  expect(drops.consumePendingFileDrop(remote)).toEqual([photo.file, notes.file]);
+
+  const waiting = { ...bot, mainThreadId: null };
+  prepareBotFirstDraft(environmentId, waiting, "Review this", [photo, notes]);
+  setBotFirstFiles(environmentId, bot.id, [notes]);
+  expect(continueBotFirstDraft(environmentId, bot.id, otherChat)).toBe(false);
+  expect(
+    continueBotFirstDraft(environmentId, bot.id, { ...target, environmentId: otherHost }),
+  ).toBe(false);
+  expect(drops.consumePendingFileDrop(otherChat)).toBeNull();
+  expect(drops.consumePendingFileDrop(target)).toBeNull();
+  expect(readComposerDraftPrompt(botFirstDraftRef(environmentId, waiting))).toBe("Review this");
+
+  expect(continueBotFirstDraft(environmentId, bot.id, target)).toBe(true);
+  expect(continueBotFirstDraft(environmentId, bot.id, target)).toBe(false);
+  expect(drops.consumePendingFileDrop(target)).toEqual([notes.file]);
+  expect(readComposerDraftPrompt(target)).toBe("Review this");
+  expect(readComposerDraftPrompt(botFirstDraftRef(environmentId, waiting))).toBe("");
 });

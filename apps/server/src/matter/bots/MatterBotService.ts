@@ -8,7 +8,8 @@ import * as DateTime from "effect/DateTime";
 import {
   CommandId,
   MessageId,
-  ThreadId,
+  matterBotMainThreadId,
+  type ThreadId,
   type MatterBot,
   type MatterBotActivity,
   type MatterBotForgetRequest,
@@ -90,7 +91,7 @@ function activityOf(
 }
 export { UPKEEP_TOOLS };
 const threadError = (cause: unknown) => new MatterBotError({ reason: "thread", cause });
-export const mainThreadIdFor = (id: string) => ThreadId.make(`matter-bot-${id}`);
+export const mainThreadIdFor = matterBotMainThreadId;
 const modelFor = (bot: MatterBot) => ({
   instanceId: bot.providerInstanceId,
   model: bot.model,
@@ -207,6 +208,11 @@ const make = Effect.gen(function* () {
   });
   const ensureMainThread = Effect.fn("MatterBotService.ensureMainThread")(function* (id: string) {
     return (yield* mainThreadTarget(yield* get(id))).threadId;
+  });
+  const prepareChat = Effect.fn("MatterBotService.prepareChat")(function* (id: string) {
+    const bot = yield* get(id);
+    if (!bot.enabled) return yield* new MatterBotError({ reason: "disabled" });
+    return (yield* mainThreadTarget(bot)).threadId;
   });
   const create = Effect.fn("MatterBotService.create")(function* (
     input: MatterBotCreateRequest,
@@ -627,6 +633,7 @@ const make = Effect.gen(function* () {
     ownsBrowserProfile: (profile: string) =>
       store.list().pipe(Effect.map((bots) => bots.some((bot) => profile === "bot-" + bot.handle))),
     ensureMainThread,
+    prepareChat,
     message,
     voiceWaiting,
     voiceWaitingAfter,

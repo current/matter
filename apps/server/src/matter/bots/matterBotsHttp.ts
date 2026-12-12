@@ -123,6 +123,9 @@ export const layer = Layer.unwrap(
         }),
       ),
       route("DELETE", "/:id", (id) => bots.archive(id).pipe(Effect.as(json({ ok: true })))),
+      route("POST", "/:id/chat", (id) =>
+        bots.prepareChat(id).pipe(Effect.map((threadId) => json({ environmentId, threadId }))),
+      ),
       route("POST", "/:id/message", (id) =>
         Effect.gen(function* () {
           const input = yield* body(MatterBotMessageRequest);

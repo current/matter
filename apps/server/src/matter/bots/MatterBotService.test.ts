@@ -98,7 +98,7 @@ it.effect(
             }),
         }),
       );
-      const services = Bots.layer.pipe(
+      const services = Layer.merge(Bots.layer, Store.layer).pipe(
         Layer.provideMerge(deps),
         Layer.provide(noEvents),
         Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-thread-" })),
@@ -119,6 +119,11 @@ it.effect(
         yield* (yield* Addons.AddonConfigService).setEnabled({ id: "matter-bots", enabled: true });
         const bot = yield* bots.create(input);
         expect(yield* bots.ensureMainThread(bot.id)).toBe(bot.mainThreadId);
+        expect(yield* bots.prepareChat(bot.id)).toBe(bot.mainThreadId);
+        expect(sent).toEqual([]);
+        yield* bots.update(bot.id, { enabled: false });
+        expect((yield* Effect.flip(bots.prepareChat(bot.id))).reason).toBe("disabled");
+        yield* bots.update(bot.id, { enabled: true });
         expect(launched).toHaveLength(1);
         expect(launched[0]).toMatchObject({
           projectId,
@@ -168,6 +173,7 @@ it.effect(
           modelSelection: { instanceId: input.providerInstanceId, model: "lead-model" },
         });
         chatProject = projectId;
+        expect((yield* Effect.flip(bots.prepareChat(lead.id))).reason).toBe("thread");
         expect((yield* Effect.flip(bots.ensureMainThread(lead.id))).reason).toBe("thread");
         expect((yield* Effect.flip(bots.message(lead.id, "continue", "user"))).reason).toBe(
           "thread",
@@ -176,6 +182,14 @@ it.effect(
         chatProject = release;
         expect(yield* bots.ensureMainThread(lead.id)).toBe(lead.mainThreadId);
         expect(launched).toHaveLength(2);
+
+        const legacy = yield* (yield* Store.MatterBotStore).create(input, "user");
+        expect(legacy.mainThreadId).toBeNull();
+        const thread = yield* bots.prepareChat(legacy.id);
+        expect(thread).toBe(Bots.mainThreadIdFor(legacy.id));
+        expect(yield* bots.prepareChat(legacy.id)).toBe(thread);
+        expect(launched).toHaveLength(3);
+        expect(sent).toHaveLength(4);
       }).pipe(Effect.provide(services));
     }),
 );

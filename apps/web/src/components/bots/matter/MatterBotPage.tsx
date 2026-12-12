@@ -10,7 +10,7 @@ import {
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
@@ -38,6 +38,7 @@ import { MatterBotWorkspace } from "./MatterBotWorkspace";
 import { MatterBotFiles } from "./MatterBotFiles";
 import { MatterBotEmail } from "./MatterBotEmail";
 import { MatterBotFirstMessage } from "./MatterBotFirstMessage";
+import { continueBotFirstDraft } from "./matterNewBot";
 import { MatterBotCalls } from "./MatterBotCalls";
 import { MatterBotFleetHealth } from "./MatterBotFleetHealth";
 import { MatterBotMemory } from "./MatterBotMemory";
@@ -157,6 +158,23 @@ export function MatterBotPage({
     (tab === "calls" && !showCalls)
       ? "chat"
       : tab;
+  const chatReady = !!mainShell && (!bot?.projectId || bot.projectId === mainShell.projectId);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bot stream can publish the chat before the request returns, or after its reply was lost
+  useLayoutEffect(() => {
+    if (
+      !chatReady ||
+      shownTab !== "chat" ||
+      !hostId ||
+      !mainThreadId ||
+      bot?.id !== botId ||
+      !canEdit ||
+      paused ||
+      unavailable
+    )
+      return;
+    continueBotFirstDraft(hostId, botId, { environmentId: hostId, threadId: mainThreadId });
+  }, [chatReady, shownTab, hostId, mainThreadId, bot?.id, botId, canEdit, paused, unavailable]);
+
   const setTab = (next: MatterBotTab) =>
     void navigate({
       to: "/bots/matter/$botId",
@@ -365,7 +383,12 @@ export function MatterBotPage({
               {mainThreadId ? (
                 <MatterBotChat threadRef={{ environmentId: hostId, threadId: mainThreadId }} />
               ) : (
-                <MatterBotFirstMessage config={config} bot={bot} activity={activity} />
+                <MatterBotFirstMessage
+                  config={config}
+                  bot={bot}
+                  activity={activity}
+                  onPrepared={(threadId) => query.setData({ ...bot, mainThreadId: threadId })}
+                />
               )}
             </MatterBotArtifacts>
           </ArtifactOwnerContext>

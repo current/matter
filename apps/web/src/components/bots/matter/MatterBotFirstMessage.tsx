@@ -5,6 +5,9 @@ import {
 } from "@t3tools/client-runtime/matter/bot-presets";
 import {
   AuthOrchestrationOperateScope,
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  matterBotMainThreadId,
+  type ThreadId,
   type EnvironmentId,
   type MatterBotActivity,
   type MatterBotWithActivity,
@@ -24,6 +27,7 @@ import {
   MapIcon,
   PencilLineIcon,
   SearchIcon,
+  XIcon,
 } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -35,15 +39,29 @@ import {
   useComposerThreadDraft,
 } from "../../../composerDraftStore";
 import { useEnvironmentSettings } from "../../../hooks/useSettings";
+import { randomUUID } from "../../../lib/utils";
 import { usePrimaryEnvironmentId } from "../../../state/environments";
 import { readEnvironmentScope, useEnvironmentScope } from "../../../state/session";
 import { Button } from "../../ui/button";
+import { ComposerAttachButton, ComposerAttachInput } from "../../chat/ComposerAttachmentStrip";
+import { classifyComposerAttachmentFile } from "../../chat/composerAttachmentFiles";
+import { ComposerImageThumbnail } from "../../chat/ComposerImageThumbnail";
 import { ComposerSurface, composerMainSurfaceClassName } from "../../chat/ComposerSurface";
 import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
 import { MatterBotAvatar } from "./MatterBotAvatar";
-import { bumpMatterBots, matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
-import { botFirstDraftRef } from "./matterNewBot";
+import {
+  bumpMatterBots,
+  isMatterBotRouteMissing,
+  matterBotErrorMessage,
+  matterBotsApi,
+} from "./matterBotsApi";
+import {
+  type BotFirstFile,
+  botFirstDraftRef,
+  setBotFirstFiles,
+  useBotFirstFiles,
+} from "./matterNewBot";
 
 const starters = {
   assistant: [
@@ -160,15 +178,77 @@ export function MatterBotStarters({
   );
 }
 
+export function BotFirstAttachments({
+  files,
+  onChange,
+}: {
+  files: BotFirstFile[];
+  onChange: (files: BotFirstFile[]) => void;
+}) {
+  const gt = useGT();
+  const picker = useRef<HTMLInputElement>(null);
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <ComposerAttachInput
+        ref={picker}
+        onPickFiles={(picked) => {
+          const next = [...files, ...picked.map((file) => ({ id: randomUUID(), file }))];
+          if (next.length > PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
+            toastManager.add({
+              type: "error",
+              title: gt`You can attach up to ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} files per message.`,
+            });
+            return;
+          }
+          onChange(next);
+        }}
+      />
+      <ComposerAttachButton onOpenPicker={() => picker.current?.click()} />
+      {files.map(({ id, file }) => (
+        <div
+          key={id}
+          // oxlint-disable-next-line shadcn/no-unknown-classes -- mk-chip comes from the Matter kit stylesheet
+          className="mk-chip flex min-w-0 max-w-full items-center gap-1.5"
+        >
+          {classifyComposerAttachmentFile(file) === "image" ? (
+            <span className="size-5 shrink-0 overflow-hidden rounded">
+              <ComposerImageThumbnail
+                file={file}
+                alt=""
+                className="size-full object-cover"
+                fallback={<FileTextIcon aria-hidden />}
+              />
+            </span>
+          ) : (
+            <FileTextIcon className="size-4 shrink-0" aria-hidden />
+          )}
+          <span className="truncate">{file.name}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={gt`Remove ${{ name: file.name }}`}
+            onClick={() => onChange(files.filter((item) => item.id !== id))}
+          >
+            <XIcon aria-hidden />
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** A bot whose main chat hasn't started yet: the first message starts it. */
 export function MatterBotFirstMessage({
   config,
   bot,
   activity,
+  onPrepared,
 }: {
   config: MatterApiConfig;
   bot: MatterBotWithActivity;
   activity: MatterBotActivity;
+  onPrepared: (threadId: ThreadId) => void;
 }) {
   const gt = useGT();
   const primaryId = usePrimaryEnvironmentId();
@@ -206,7 +286,12 @@ export function MatterBotFirstMessage({
             {gt`Open settings`}
           </Button>
         ) : hostId ? (
-          <FirstMessageForm config={config} bot={bot} environmentId={hostId} />
+          <FirstMessageForm
+            config={config}
+            bot={bot}
+            environmentId={hostId}
+            onPrepared={onPrepared}
+          />
         ) : null}
       </div>
     </div>
@@ -217,10 +302,12 @@ function FirstMessageForm({
   config,
   bot,
   environmentId,
+  onPrepared,
 }: {
   config: MatterApiConfig;
   bot: MatterBotWithActivity;
   environmentId: EnvironmentId;
+  onPrepared: (threadId: ThreadId) => void;
 }) {
   const gt = useGT();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -229,25 +316,44 @@ function FirstMessageForm({
   )?.value;
   const draftRef = botFirstDraftRef(environmentId, bot);
   const text = useComposerThreadDraft(draftRef).prompt;
+  const files = useBotFirstFiles(environmentId, bot.id);
+  const hasFiles = files.length > 0;
   const setText = (value: string) => useComposerDraftStore.getState().setPrompt(draftRef, value);
   const [sending, setSending] = useState(false);
   const needsModifier = composerRequiresModifier(
     useEnvironmentSettings(environmentId, (settings) => settings.sendShortcut),
     text,
   );
-  const canSend = !sending && text.trim() !== "";
+  const canSend = !sending && (hasFiles || text.trim() !== "");
   const send = async () => {
     if (!canSend || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
     setSending(true);
     try {
-      await matterBotsApi.message(config, bot.id, text.trim());
-      if (readComposerDraftPrompt(draftRef) === text) setText("");
+      if (hasFiles) {
+        const target = await matterBotsApi.prepareChat(config, bot.id);
+        if (
+          !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
+          target.environmentId !== environmentId ||
+          target.threadId !== matterBotMainThreadId(bot.id)
+        ) {
+          toastManager.add({ type: "error", title: gt`Could not open the chat` });
+          setSending(false);
+          return;
+        }
+        onPrepared(target.threadId);
+      } else {
+        await matterBotsApi.message(config, bot.id, text.trim());
+        if (readComposerDraftPrompt(draftRef) === text) setText("");
+      }
       bumpMatterBots();
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: gt`Could not send the message`,
-        description: matterBotErrorMessage(error),
+        title: hasFiles ? gt`Could not open the chat` : gt`Could not send the message`,
+        description:
+          hasFiles && isMatterBotRouteMissing(error)
+            ? gt`Check that this bot is active and its computer is running the latest version of Matter.`
+            : matterBotErrorMessage(error),
       });
       setSending(false);
     }
@@ -265,6 +371,12 @@ function FirstMessageForm({
           <div data-chat-composer-main-surface="true" className={composerMainSurfaceClassName()}>
             <div data-chat-composer-surface="true" className="rounded-2xl">
               <div data-chat-composer-body="true" className="px-4 pt-3.5 pb-2">
+                <fieldset disabled={sending} className="mb-1 min-w-0">
+                  <BotFirstAttachments
+                    files={files}
+                    onChange={(next) => setBotFirstFiles(environmentId, bot.id, next)}
+                  />
+                </fieldset>
                 <textarea
                   rows={2}
                   className="field-sizing-content block max-h-52 min-h-[2lh] w-full resize-none bg-transparent text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-sm"
@@ -304,15 +416,26 @@ function FirstMessageForm({
                     />
                   ) : null}
                 </div>
-                <button
-                  type="submit"
-                  aria-label={sending ? gt`Sending…` : gt`Send`}
-                  aria-busy={sending || undefined}
-                  disabled={!canSend}
-                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs enabled:cursor-pointer hover:bg-message-action-hover disabled:opacity-64 sm:size-8"
-                >
-                  {sending ? <Spinner size="sm" /> : <ArrowUpIcon className="size-4" aria-hidden />}
-                </button>
+                {hasFiles ? (
+                  <Button type="submit" disabled={sending}>
+                    {sending ? <Spinner size="sm" /> : null}
+                    {gt`Continue in chat`}
+                  </Button>
+                ) : (
+                  <button
+                    type="submit"
+                    aria-label={sending ? gt`Sending…` : gt`Send`}
+                    aria-busy={sending || undefined}
+                    disabled={!canSend}
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs enabled:cursor-pointer hover:bg-message-action-hover disabled:opacity-64 sm:size-8"
+                  >
+                    {sending ? (
+                      <Spinner size="sm" />
+                    ) : (
+                      <ArrowUpIcon className="size-4" aria-hidden />
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           </div>

@@ -1,7 +1,7 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { MatterBotHostStatus } from "@t3tools/contracts";
+import { MatterBotHostStatus, ScopedThreadRef } from "@t3tools/contracts";
 import type {
   AddonListResponse,
   EnvironmentId,
@@ -261,6 +261,10 @@ export const matterBotsActions = {
     replaceBot(environmentId, bot);
     return bot;
   },
+  prepareChat: (environmentId: EnvironmentId, id: string) =>
+    send<unknown>(environmentId, { method: "POST", path: botPath(id) + "/chat" }).then(
+      Schema.decodeUnknownSync(ScopedThreadRef),
+    ),
   update: async (environmentId: EnvironmentId, id: string, patch: MatterBotUpdateRequest) => {
     const { bot } = await send<{ bot: MatterBot }>(environmentId, {
       method: "PATCH",

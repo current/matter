@@ -1,5 +1,6 @@
 import {
   MatterBotVoiceRefusal,
+  ScopedThreadRef,
   type MatterBotVoiceWait,
   type MatterBotCreateRequest,
   type MatterBotMemoryFile,
@@ -49,6 +50,10 @@ export const matterBotsApi = {
     ),
   archive: (config: MatterApiConfig, id: string) =>
     matterApiRequest<{ ok: true }>(config, path(id), { method: "DELETE" }),
+  prepareChat: (config: MatterApiConfig, id: string) =>
+    matterApiRequest<unknown>(config, path(id, "/chat"), { method: "POST" }).then(
+      Schema.decodeUnknownSync(ScopedThreadRef),
+    ),
   /** `voice` marks spoken words (Talk), which the bot's host refuses while a request waits. */
   message: (config: MatterApiConfig, id: string, text: string, source?: "voice") =>
     matterApiRequest<MatterBotMessageResult>(config, path(id, "/message"), {

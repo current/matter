@@ -45,7 +45,7 @@ import { Switch } from "../../ui/switch";
 import { Textarea } from "../../ui/textarea";
 import { toastManager } from "../../ui/toast";
 import { MatterBotAvatarPicker, randomMatterBotAvatar } from "./MatterBotAvatarPicker";
-import { MatterBotStarters } from "./MatterBotFirstMessage";
+import { BotFirstAttachments, MatterBotStarters } from "./MatterBotFirstMessage";
 import { MatterBotModelField, useMatterBotModelChoices } from "./MatterBotModelField";
 import {
   useMatterBotsQuery,
@@ -54,7 +54,7 @@ import {
   matterBotErrorMessage,
   matterBotsApi,
 } from "./matterBotsApi";
-import { prepareBotFirstDraft } from "./matterNewBot";
+import { prepareBotFirstDraft, type BotFirstFile } from "./matterNewBot";
 import { setMatterNewBotOpen, useMatterNewBotOpen } from "./matterNewBotStore";
 
 const isApiError = Schema.is(MatterApiError);
@@ -106,6 +106,7 @@ function NewBotForm({
   const [instructions, setInstructions] = useState(defaultBotInstructions);
   const [starters, setStarters] = useState<Partial<Record<BotRole, string>>>({});
   const starter = starters[role] ?? "";
+  const [files, setFiles] = useState<BotFirstFile[]>([]);
   const [delegate, setDelegate] = useState(false);
   const [avatar, setAvatar] = useState(randomMatterBotAvatar);
   const [projectId, setProjectId] = useState<ProjectId | null>(null);
@@ -182,7 +183,7 @@ function NewBotForm({
         ...(selection.options ? { options: selection.options } : {}),
         ...scope,
       });
-      prepareBotFirstDraft(hostId, bot, starter);
+      prepareBotFirstDraft(hostId, bot, starter, files);
       bumpMatterBots();
       onDone();
       void navigate({
@@ -288,6 +289,7 @@ function NewBotForm({
                 onValueChange={(value) => {
                   if (!value || value === hostId) return;
                   setHostId(value);
+                  setFiles([]);
                   setBrowser(false);
                   setProjectId(null);
                   setModel(null);
@@ -412,14 +414,22 @@ function NewBotForm({
               <Label>
                 <T>First message (optional)</T>
               </Label>
-              <MatterBotStarters
-                role={role}
-                value={starter}
-                onChange={(prompt) => setStarters({ ...starters, [role]: prompt })}
-              />
+              <div className="grid min-w-0 gap-1.5">
+                <MatterBotStarters
+                  role={role}
+                  value={starter}
+                  onChange={(prompt) => setStarters({ ...starters, [role]: prompt })}
+                />
+                {hostId && canOperate ? (
+                  <BotFirstAttachments key={hostId} files={files} onChange={setFiles} />
+                ) : null}
+              </div>
             </div>
             <p data-mns-form-note="" role="status" className="text-sm text-muted-foreground">
-              {issue ?? gt`Pick a draft to edit in chat, or write your own.`}
+              {issue ??
+                (files.length
+                  ? gt`Review your attachments in chat before sending.`
+                  : gt`Pick a draft to edit in chat, or write your own.`)}
             </p>
           </div>
         </fieldset>
