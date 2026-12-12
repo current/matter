@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./matter/readme/matter-mark-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="./matter/readme/matter-mark-light.svg" />
-    <img src="./matter/readme/matter-mark-dark.svg" width="44" height="50" alt="Matter" />
+    <img src="./matter/readme/matter-mark-dark.svg" width="46" height="50" alt="Matter" />
   </picture>
 </p>
 

@@ -14,6 +14,9 @@
     android:roundIcon="@mipmap/ic_launcher_round"
     android:theme="@style/NitroUITheme"
     android:usesCleartextTraffic="true">
+    <meta-data
+      android:name="com.google.firebase.messaging.default_notification_icon"
+      android:resource="@drawable/agent_activity_mark" />
     <activity
       android:name=".MainActivity"
       android:enableOnBackInvokedCallback="true"

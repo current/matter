@@ -1,7 +1,17 @@
 {
-  "fill": {
-    "solid": "display-p3:0.00000,0.00000,0.00000,1.00000"
-  },
+  "fill-specializations": [
+    {
+      "value": {
+        "automatic-gradient": "srgb:0.96,0.97,0.99,1.0"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": ["srgb:0.105,0.105,0.110,1.0", "srgb:0.012,0.012,0.015,1.0"]
+      }
+    }
+  ],
   "groups": [
     {
       "layers": [
@@ -26,21 +36,35 @@
     {
       "layers": [
         {
-          "image-name": "text.svg",
-          "name": "Text",
+          "image-name-specializations": [
+            {
+              "value": "light.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "dark.svg"
+            },
+            {
+              "appearance": "tinted",
+              "value": "dark.svg"
+            }
+          ],
+          "name": "Matter",
+          "glass": true,
           "position": {
-            "scale": 8.5,
-            "translation-in-points": [0, -40]
+            "scale": 1,
+            "translation-in-points": [0, 0]
           }
         }
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.5
+        "opacity": 0.48
       },
+      "specular": true,
       "translucency": {
-        "enabled": true,
-        "value": 0.5
+        "enabled": false,
+        "value": 0
       }
     }
   ],

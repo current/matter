@@ -455,6 +455,10 @@
       "types": "./src/usageLimits.ts",
       "import": "./src/usageLimits.ts"
     },
+    "./matterMark": {
+      "types": "./src/matterMark.ts",
+      "import": "./src/matterMark.ts"
+    },
     "./matterUsagePace": {
       "types": "./src/matterUsagePace.ts",
       "import": "./src/matterUsagePace.ts"

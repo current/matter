@@ -33,7 +33,7 @@ class T3FirebaseMessagingService : FirebaseMessagingService() {
 
     val title = message.notification?.title
       ?: message.data["title"]
-      ?: "T3 Code"
+      ?: "Matter"
     val text = message.notification?.body
       ?: message.data["message"]
       ?: message.data["subtitle"]
@@ -74,7 +74,7 @@ class T3FirebaseMessagingService : FirebaseMessagingService() {
       )
     }
     val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-      .setSmallIcon(applicationInfo.icon)
+      .setSmallIcon(T3AgentNotifications.smallIconRes(this))
       .setContentTitle(title)
       .setContentText(text)
       .setStyle(NotificationCompat.BigTextStyle().bigText(text))
