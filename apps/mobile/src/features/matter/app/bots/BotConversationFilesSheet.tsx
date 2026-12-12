@@ -3,8 +3,10 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import {
   AuthFilesystemReadScope,
+  AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   EnvironmentId,
+  matterBotMainThreadId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
@@ -23,16 +25,25 @@ import {
   readEnvironmentScope,
   useEnvironmentScope,
   useEnvironmentScopeDenied,
+  useEnvironmentSessionId,
 } from "../../../../state/session";
 import { environmentThreadDetails, threadEnvironment } from "../../../../state/threads";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useQuietThreadStructure } from "../../../../state/use-thread-detail";
-import { useMachineBot } from "../api/matterBots";
+import { botDocuments } from "../api/matterBotDocuments";
+import {
+  botComputerOrigin,
+  isMatterBotsRequestError,
+  useMachineBot,
+  type MachineBot,
+} from "../api/matterBots";
+import { TabletopMenu } from "../navigation/TabletopDeck";
 import {
   useMatterNavigation,
   useMatterRoute,
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
+import { successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection, type MRowProps } from "../ui/MList";
@@ -55,12 +66,13 @@ export function BotConversationFilesSheet() {
   const { environmentId, botId } = route.params;
   const entry = useMachineBot(environmentId, botId);
   const threadId = entry?.bot.mainThreadId;
+  const session = useEnvironmentSessionId(EnvironmentId.make(environmentId));
   return (
     <FilesSheet
-      key={JSON.stringify([environmentId, botId, threadId])}
+      key={JSON.stringify([environmentId, botId, threadId, session])}
       environmentId={EnvironmentId.make(environmentId)}
       threadId={threadId}
-      name={entry?.bot.name}
+      entry={entry}
     />
   );
 }
@@ -68,11 +80,11 @@ export function BotConversationFilesSheet() {
 function FilesSheet({
   environmentId,
   threadId,
-  name,
+  entry,
 }: {
   environmentId: EnvironmentId;
   threadId: ScopedThreadRef["threadId"] | null | undefined;
-  name: string | undefined;
+  entry: MachineBot | null;
 }) {
   const gt = useGT();
   const navigation = useMatterNavigation();
@@ -138,9 +150,14 @@ function FilesSheet({
     });
   }, [available, filter, gt, navigation, tint]);
 
-  if (available) {
+  if (available && entry) {
     return (
-      <ThreadFiles thread={{ environmentId, threadId }} name={name} query={query} filter={filter} />
+      <ThreadFiles
+        thread={{ environmentId, threadId }}
+        entry={entry}
+        query={query}
+        filter={filter}
+      />
     );
   }
   return (
@@ -186,12 +203,12 @@ function FilesSheet({
 
 function ThreadFiles({
   thread,
-  name,
+  entry,
   query,
   filter,
 }: {
   thread: ScopedThreadRef;
-  name: string | undefined;
+  entry: MachineBot;
   query: string;
   filter: Filter;
 }) {
@@ -218,7 +235,11 @@ function ThreadFiles({
     projection?.checkpointScopes ?? [],
   );
   const canReadFiles = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
-  const { share, sharing } = useFileShare(status === "deleted" ? [] : files);
+  const operate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const { transfer, pending } = useFileActions(
+    entry,
+    status === "deleted" || !projection ? [] : files,
+  );
   const [limit, setLimit] = useState(50);
   const [load, setLoad] = useState<"idle" | "loading" | "failed">("idle");
   const loadEarlier = useAtomCommand(threadEnvironment.loadEarlierHistory, {
@@ -311,10 +332,10 @@ function ThreadFiles({
           description={gt`Try another name or file source.`}
         />
       ) : (
-        <MSection header={name} iconInset captionInk={MatterColors.secondaryInk}>
+        <MSection header={entry.bot.name} iconInset captionInk={MatterColors.secondaryInk}>
           {matches.slice(0, limit).map((file) => {
             const locked = file.resource._tag === "media-file" && !canReadFiles;
-            const onShare = () => void share(file);
+            const onShare = () => void transfer(file, "share");
             const details = [
               sources[file.source],
               file.sizeBytes > 0 ? formatAttachmentSize(file.sizeBytes, messages, locale) : null,
@@ -334,21 +355,41 @@ function ThreadFiles({
                 }
                 subtitleLines={3}
                 detailColor="secondaryInk"
-                disabled={locked || sharing !== null}
+                disabled={locked || pending !== null}
                 accessory={
-                  sharing === file.key ? (
+                  pending === file.key ? (
                     "spinner"
+                  ) : !locked && operate && !pending ? (
+                    <TabletopMenu
+                      icon="ellipsis.circle"
+                      label={gt`Actions for ${{ name: file.name }}`}
+                      title={file.name}
+                      items={[
+                        {
+                          id: "share",
+                          title: gt`Share`,
+                          icon: "square.and.arrow.up",
+                          onPress: onShare,
+                        },
+                        {
+                          id: "copy",
+                          title: gt`Copy to Computer`,
+                          icon: "desktopcomputer",
+                          onPress: () => void transfer(file, "copy"),
+                        },
+                      ]}
+                    />
                   ) : (
                     <Pressable
                       accessible={false}
                       hitSlop={12}
-                      disabled={locked || sharing !== null}
                       onPress={onShare}
+                      disabled={locked || pending !== null}
                     >
                       <MSymbol
                         name={locked ? "lock" : "square.and.arrow.up"}
                         size={18 * scale}
-                        tintColor={locked ? MatterColors.secondaryLabel : tint}
+                        tintColor={locked || pending ? MatterColors.secondaryLabel : tint}
                       />
                     </Pressable>
                   )
@@ -411,41 +452,130 @@ async function shareCopy(file: BotConversationFile, signal: AbortSignal, allowed
   }
 }
 
-function useFileShare(files: readonly BotConversationFile[]) {
-  const gt = useGT();
-  const navigation = useMatterNavigation();
-  const listed = useStableCallback((file: BotConversationFile) =>
-    files.some((entry) => entry.key === file.key),
-  );
-  const pending = useRef<AbortController | null>(null);
-  const [sharing, setSharing] = useState<string | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel downloads when the sheet or its owning conversation goes away
-  useLayoutEffect(() => () => pending.current?.abort(), []);
-  const share = async (file: BotConversationFile) => {
-    if (pending.current) return;
-    const { environmentId, resource } = file;
-    const controller = new AbortController();
-    pending.current = controller;
-    const { signal } = controller;
-    const allowed = () =>
-      !signal.aborted &&
-      navigation.isFocused() &&
-      listed(file) &&
-      readEnvironmentScope(environmentId, AuthOrchestrationReadScope) &&
-      (resource._tag === "attachment" ||
-        readEnvironmentScope(environmentId, AuthFilesystemReadScope));
-    setSharing(file.key);
-    try {
-      await shareCopy(file, signal, allowed);
-    } catch {
-      if (allowed())
-        Dialog.alert(
-          gt`Couldn’t Share File`,
-          gt`Check your connection and make sure the file still exists.`,
+async function copyToComputer(
+  entry: MachineBot,
+  file: BotConversationFile,
+  signal: AbortSignal,
+  visible: () => boolean,
+  allowed: () => boolean,
+  gt: ReturnType<typeof useGT>,
+) {
+  const { bot, machineLabel, environmentId } = entry;
+  const title = gt`Couldn’t Copy File`;
+  const unavailable = gt`Check that the bot is running and has browser and desktop app access on this machine.`;
+  try {
+    if (!allowed()) return Dialog.alert(title, unavailable);
+    const origin = botComputerOrigin(environmentId);
+    const source = file.resource._tag === "media-file" ? file.resource.path : file.name;
+    const confirmed = await new Promise<boolean>((resolve) => {
+      Dialog.confirm({
+        title: gt`Copy to Computer?`,
+        message: gt`Copy “${{ source }}” to ${{ bot: bot.name }}’s Documents folder on ${{ machine: machineLabel }}? Existing files won’t be replaced.`,
+        confirmText: gt`Copy`,
+        onConfirm: () => resolve(true),
+        onCancel: () => resolve(false),
+      });
+    });
+    if (!confirmed || !visible()) return;
+    const result = await botDocuments.copyFromChat(
+      environmentId,
+      bot.id,
+      file,
+      signal,
+      () => allowed() && botComputerOrigin(environmentId) === origin,
+    );
+    if (!visible()) return;
+    switch (result) {
+      case "uploaded":
+        successHaptic();
+        return Dialog.alert(
+          gt`Copied to Computer`,
+          gt`Find “${{ name: file.name }}” in Computer → Documents on ${{ machine: machineLabel }}.`,
+        );
+      case "unconfirmed":
+        return Dialog.alert(
+          gt`Check Documents`,
+          gt`Your connection or access changed. Look in Computer → Documents on ${{ machine: machineLabel }} before trying again.`,
+        );
+      case "controlled":
+        return Dialog.alert(title, gt`Have the other device give back control, then try again.`);
+      case "unavailable":
+        return Dialog.alert(title, unavailable);
+      case "changed":
+        return Dialog.alert(
+          title,
+          gt`The file or your access changed. Reopen Files and try again.`,
+        );
+      case "large":
+        return Dialog.alert(title, gt`Choose a file that’s 8 MB or smaller.`);
+      case "unsupported":
+        return Dialog.alert(
+          title,
+          gt`Choose a document, spreadsheet, presentation, text file or image with a valid filename.`,
         );
     }
-    pending.current = null;
-    if (!signal.aborted) setSharing(null);
+  } catch (error) {
+    if (!visible()) return;
+    const status = isMatterBotsRequestError(error) ? error.status : null;
+    Dialog.alert(
+      title,
+      status === 409
+        ? gt`That file name is taken or control of the computer changed. Check who’s in control or rename the file.`
+        : status === 413
+          ? gt`Files must be 8 MB or smaller and fit in the computer’s available storage.`
+          : status === 401 || status === 403
+            ? unavailable
+            : gt`Check your connection and look in Computer → Documents before trying again.`,
+    );
+  }
+}
+
+function useFileActions(entry: MachineBot, files: readonly BotConversationFile[]) {
+  const gt = useGT();
+  const navigation = useMatterNavigation();
+  const { bot, environmentId } = entry;
+  const listed = useStableCallback((file: BotConversationFile) =>
+    files.some((item) => item.key === file.key && item.name === file.name && item.at === file.at),
+  );
+  const granted = useStableCallback(
+    () =>
+      bot.mainThreadId === matterBotMainThreadId(bot.id) &&
+      bot.enabled &&
+      bot.grants.browser &&
+      bot.grants.desktopApps === true &&
+      readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
+  );
+  const active = useRef<AbortController | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel pending native dialogs and downloads when the owning conversation goes away
+  useLayoutEffect(() => () => active.current?.abort(), []);
+
+  const transfer = async (file: BotConversationFile, action: "share" | "copy") => {
+    if (active.current || !navigation.isFocused()) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const { signal } = controller;
+    const visible = () => !signal.aborted && navigation.isFocused();
+    const allowed = () =>
+      visible() &&
+      listed(file) &&
+      readEnvironmentScope(environmentId, AuthOrchestrationReadScope) &&
+      (file.resource._tag === "attachment" ||
+        readEnvironmentScope(environmentId, AuthFilesystemReadScope));
+    setPending(file.key);
+    if (action === "share") {
+      await shareCopy(file, signal, allowed).catch(() => {
+        if (allowed())
+          Dialog.alert(
+            gt`Couldn’t Share File`,
+            gt`Check your connection and make sure the file still exists.`,
+          );
+      });
+    } else {
+      await copyToComputer(entry, file, signal, visible, () => allowed() && granted(), gt);
+    }
+    active.current = null;
+    if (!signal.aborted) setPending(null);
   };
-  return { share, sharing };
+  return { transfer, pending };
 }

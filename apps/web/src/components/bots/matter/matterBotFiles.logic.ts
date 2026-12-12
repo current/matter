@@ -25,6 +25,7 @@ import { markdownTree } from "../../../markdown/wordsHast";
 type HostFile = Extract<AssetResource, { _tag: "media-file" }>;
 
 export type MatterBotFile = {
+  threadId: ScopedThreadRef["threadId"];
   key: string;
   name: string;
   at: string;
@@ -123,6 +124,7 @@ export function matterBotFiles(
     const mimeType = hostPreviewMimeTypeFromExtension(extension);
     const previous = files.get(key);
     files.set(key, {
+      threadId,
       key,
       at: DateTime.formatIso(item.completedAt ?? item.updatedAt),
       name,
@@ -152,6 +154,7 @@ export function matterBotFiles(
       if (attachment.type !== "image" && attachment.type !== "file") continue;
       const key = "attachment:" + attachment.id;
       files.set(key, {
+        threadId,
         key,
         at: DateTime.formatIso(item.completedAt ?? item.updatedAt),
         name: attachment.name,

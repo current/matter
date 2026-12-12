@@ -1,10 +1,20 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  MATTER_DESKTOP_FILE_BYTES,
+  matterBotMainThreadId,
+} from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { MATTER_DESKTOP_FILE_BYTES } from "@t3tools/contracts";
+import { abortComposerDraftOperations } from "../../../../state/composerDraftOperations";
+import type { BotConversationFile } from "../bots/botConversationFiles";
+import { addBotDocumentToDraft } from "../bots/botDocumentDraft";
 import { botDocuments } from "./matterBotDocuments";
 
 const native = vi.hoisted(() => ({
+  authorize: vi.fn(),
+  download: vi.fn(),
+  copy: vi.fn(),
+  append: vi.fn(),
   pick: vi.fn(),
   read: vi.fn(),
   write: vi.fn(),
@@ -13,6 +23,13 @@ const native = vi.hoisted(() => ({
   send: vi.fn(),
 }));
 
+vi.mock("../../../../state/assets", () => ({ refreshAssetUrl: native.authorize }));
+vi.mock("../../../../state/queued-run-edit", () => ({ getQueuedRunEdit: () => null }));
+vi.mock("../../../../state/use-composer-drafts", () => ({
+  getComposerDraftSnapshot: () => ({ text: "keep this", attachments: [] }),
+  waitForComposerDraftsLoaded: async () => {},
+  appendComposerDraftAttachments: native.append,
+}));
 vi.mock("./matterBots", () => ({ matterBotsRequest: native.send }));
 vi.mock("../../../../lib/uuid", () => ({ uuidv4: () => "unique" }));
 vi.mock("expo-document-picker", () => ({ getDocumentAsync: native.pick }));
@@ -30,6 +47,8 @@ vi.mock("expo-file-system", () => {
     }
   }
   class File {
+    static downloadFileAsync = native.download;
+    readonly copy = native.copy;
     readonly uri: string;
     readonly exists = true;
     readonly size = 1;
@@ -42,7 +61,12 @@ vi.mock("expo-file-system", () => {
       native.remove(this.uri);
     }
   }
-  return { Directory, File, Paths: { cache: { uri: "file:///cache" } } };
+  return {
+    Directory,
+    FileMode: {},
+    File,
+    Paths: { cache: { uri: "file:///cache" }, document: { uri: "file:///documents" } },
+  };
 });
 
 const host = EnvironmentId.make("selected");
@@ -53,7 +77,144 @@ const picked = {
   uri: "file:///cache/DocumentPicker/00000000-0000-4000-8000-000000000000.pdf",
 };
 
+const computer = { desktopApps: true, controller: "bot", egress: null, peers: [], site: null };
+const source: BotConversationFile = {
+  key: "attachment:upload",
+  name: file.name,
+  location: "",
+  sizeBytes: 1,
+  at: 1,
+  mimeType: "application/pdf",
+  source: "upload",
+  environmentId: host,
+  resource: {
+    _tag: "attachment",
+    attachmentId: "upload",
+    fileName: file.name,
+    mimeType: "application/pdf",
+    disposition: "attachment",
+  },
+};
+
 describe("bot computer documents", () => {
+  it("rejects cross-machine, oversized and invalid chat files before fetching any bytes", async () => {
+    vi.clearAllMocks();
+    const copy = (changes: Partial<BotConversationFile>) =>
+      botDocuments.copyFromChat(
+        host,
+        bot,
+        { ...source, ...changes },
+        new AbortController().signal,
+        () => true,
+      );
+    await expect(copy({ environmentId: EnvironmentId.make("other") })).resolves.toBe("changed");
+    await expect(copy({ sizeBytes: MATTER_DESKTOP_FILE_BYTES + 1 })).resolves.toBe("large");
+    await expect(copy({ name: "../report.pdf" })).resolves.toBe("unsupported");
+    await expect(copy({ name: "券".repeat(80) + ".txt" })).resolves.toBe("unsupported");
+    expect(native.send).not.toHaveBeenCalled();
+    native.send
+      .mockResolvedValueOnce({ ...computer, desktopApps: false })
+      .mockResolvedValueOnce({ ...computer, controller: "another-device" });
+    await expect(copy({})).resolves.toBe("unavailable");
+    await expect(copy({})).resolves.toBe("controlled");
+    expect(native.authorize).not.toHaveBeenCalled();
+  });
+
+  it("drops a late chat copy when access changes, and only accepts the selected host’s receipt", async () => {
+    vi.clearAllMocks();
+    let allowed = true;
+    const { signal } = new AbortController();
+    const copy = () => botDocuments.copyFromChat(host, bot, source, signal, () => allowed);
+    native.send.mockResolvedValueOnce(computer);
+    native.authorize.mockResolvedValueOnce("signed");
+    native.read.mockImplementationOnce(async () => {
+      allowed = false;
+      return "YQ==";
+    });
+    await expect(copy()).resolves.toBe("changed");
+    expect(native.send).toHaveBeenCalledTimes(1);
+    expect(native.remove).toHaveBeenCalledWith("file:///cache/matter-document-unique");
+    allowed = true;
+    native.send
+      .mockResolvedValueOnce(computer)
+      .mockResolvedValueOnce({ name: "wrong.pdf", bytes: 1 });
+    native.authorize.mockResolvedValueOnce("signed");
+    native.read.mockResolvedValueOnce("YQ==");
+    await expect(copy()).rejects.toThrow("Invalid upload receipt");
+    native.send
+      .mockResolvedValueOnce(computer)
+      .mockResolvedValueOnce({ name: file.name, bytes: 1 });
+    native.authorize.mockResolvedValueOnce("signed");
+    native.read.mockResolvedValueOnce("YQ==");
+    await expect(copy()).resolves.toBe("uploaded");
+    expect(native.authorize).toHaveBeenLastCalledWith(host, source.resource, signal);
+    expect(native.send).toHaveBeenLastCalledWith(
+      host,
+      expect.objectContaining({
+        path: "/api/mattr/native-bots/my%2Fbot/computer/documents/upload",
+        body: { name: file.name, data: "YQ==" },
+      }),
+    );
+  });
+
+  it("stops unknown-size workspace files at the desktop limit before encoding them", async () => {
+    vi.clearAllMocks();
+    native.send.mockResolvedValueOnce(computer);
+    native.authorize.mockResolvedValueOnce("signed");
+    native.download.mockImplementationOnce(async (_url, _file, options) => {
+      options.onProgress({ bytesWritten: MATTER_DESKTOP_FILE_BYTES + 1, totalBytes: -1 });
+      if (options.signal.aborted) throw new Error("cancelled");
+    });
+    await expect(
+      botDocuments.copyFromChat(
+        host,
+        bot,
+        {
+          ...source,
+          sizeBytes: 0,
+          source: "linked",
+          resource: {
+            _tag: "media-file",
+            hostOnly: true,
+            path: "/reports/report.pdf",
+            threadId: matterBotMainThreadId(bot),
+            disposition: "attachment",
+          },
+        },
+        new AbortController().signal,
+        () => true,
+      ),
+    ).resolves.toBe("large");
+    expect(native.read).not.toHaveBeenCalled();
+    expect(native.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("appends at the end of the scoped draft and drops a copy if the draft was discarded", async () => {
+    vi.clearAllMocks();
+    const key = "selected:matter-bot-my/bot";
+    const add = () =>
+      addBotDocumentToDraft(host, bot, file, 1024, new AbortController().signal, () => true);
+    const reply = { name: file.name, data: "YQ==" };
+    native.send.mockResolvedValueOnce(reply).mockResolvedValueOnce(reply);
+    native.copy.mockImplementationOnce(async () => abortComposerDraftOperations(key));
+    await expect(add()).resolves.toBe("cancelled");
+    expect(native.append).not.toHaveBeenCalled();
+    const fileUri = "file:///documents/t3-composer-attachments/unique-report.pdf";
+    expect(native.remove).toHaveBeenCalledWith(fileUri);
+    native.append.mockReturnValueOnce(0);
+    await expect(add()).resolves.toBe("added");
+    expect(native.append).toHaveBeenCalledExactlyOnceWith(
+      key,
+      [expect.objectContaining({ fileUri, name: file.name })],
+      expect.objectContaining({ insertion: { text: "keep this", start: 9, end: 9 } }),
+    );
+    expect(native.share).not.toHaveBeenCalled();
+    expect(native.send.mock.calls.map(([, request]) => request.path)).toEqual([
+      "/api/mattr/native-bots/my%2Fbot/computer/documents/download",
+      "/api/mattr/native-bots/my%2Fbot/computer/documents/download",
+    ]);
+  });
+
   it("sends the selected file once and drops the picker copy when its name is taken", async () => {
     vi.clearAllMocks();
     native.pick.mockResolvedValueOnce({ canceled: false, assets: [picked] });

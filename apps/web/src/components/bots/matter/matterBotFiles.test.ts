@@ -1,11 +1,23 @@
 import {
   EnvironmentId,
+  MATTER_DESKTOP_FILE_BYTES,
+  ProjectId,
+  matterBotMainThreadId,
   ThreadId,
   TurnItemId,
   type OrchestrationV2ProjectedTurnItem,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
+import { useComposerDraftStore } from "../../../composerDraftStore";
+import { attachDocumentToDraft } from "./matterDocumentDraft";
+import {
+  copyDocument,
+  documentBytes,
+  documentSource,
+  ownsBotDocuments,
+  readDocumentSource,
+} from "./matterBotDocuments.logic";
 import { matterBotFiles } from "./matterBotFiles.logic";
 
 const threadId = ThreadId.make("bot");
@@ -128,4 +140,148 @@ it("keeps uploads and replies distinct from same-named workspace files, retiring
     { name: "report.pdf", source: "attachment", asset: { attachmentId: "reply" } },
     { name: "report.pdf", source: "upload", asset: { attachmentId: "upload" } },
   ]);
+});
+
+it("only offers Documents for the enabled bot's own project and main chat with both grants", () => {
+  const id = "editor";
+  const projectId = ProjectId.make("expected");
+  const mainThreadId = matterBotMainThreadId(id);
+  const target = { ...ref, threadId: mainThreadId };
+  const grants = {
+    delegate: false,
+    createBots: false,
+    browser: true,
+    desktopApps: true,
+    messageBots: false,
+  };
+  const bot = { id, mainThreadId, projectId, enabled: true, archivedAt: null, grants };
+  expect(ownsBotDocuments(bot, id, target, projectId)).toBe(true);
+  expect(ownsBotDocuments(bot, id, target, ProjectId.make("moved"))).toBe(false);
+  for (const change of [
+    { id: "another" },
+    { enabled: false },
+    { archivedAt: "2026-12-12" },
+    { mainThreadId: other },
+    { grants: { ...grants, browser: false } },
+    { grants: { ...grants, desktopApps: false } },
+  ])
+    expect(ownsBotDocuments({ ...bot, ...change }, id, target, projectId)).toBe(false);
+});
+
+it("keeps Documents reads pinned to the chat and host and never upgrades filesystem access", () => {
+  const files = matterBotFiles(
+    ref,
+    [
+      row(1, { type: "user_message", attachments: [upload] }),
+      row(2, { type: "assistant_message", text: "[file](/tmp/report.pdf)" }),
+    ],
+    "/repo",
+    [],
+  );
+  const hostFile = files[0]!;
+  const attachment = files[1]!;
+  expect(documentSource(hostFile, ref, true)).toMatchObject({
+    hostOnly: true,
+    disposition: "attachment",
+    threadId,
+  });
+  expect(documentSource(hostFile, ref, false)).toBeNull();
+  expect(documentSource(attachment, ref, false)).toMatchObject({
+    attachmentId: "upload",
+    disposition: "attachment",
+  });
+  for (const file of files) {
+    expect(
+      documentSource(file, { ...ref, environmentId: EnvironmentId.make("local") }, true),
+    ).toBeNull();
+    expect(documentSource(file, { ...ref, threadId: other }, true)).toBeNull();
+    expect(
+      documentSource({ ...file, sizeBytes: MATTER_DESKTOP_FILE_BYTES + 1 }, ref, true),
+    ).toBeNull();
+    for (const name of ["../bad.pdf", "open.sh", "界".repeat(80) + ".txt"]) {
+      expect(documentSource({ ...file, name }, ref, true)).toBeNull();
+    }
+  }
+});
+
+it("bounds unknown-size streams and checks the selected document before staging bytes", async () => {
+  const bytes = new Uint8Array([0, 127, 128, 255]);
+  const file = { name: "scan.pdf", bytes: bytes.length, updatedAt: "2026-12-12" };
+  const transfer = {
+    name: file.name,
+    ...(await readDocumentSource(new Response(bytes), file.bytes)),
+  };
+  expect(documentBytes(file, transfer)).toEqual(bytes);
+  expect(() => documentBytes(file, { ...transfer, name: "other.pdf" })).toThrow();
+  expect(() => documentBytes({ ...file, bytes: 3 }, transfer)).toThrow();
+  await expect(readDocumentSource(new Response(bytes), 5)).rejects.toThrow();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array(MATTER_DESKTOP_FILE_BYTES));
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
+  await expect(readDocumentSource(new Response(body))).rejects.toThrow(RangeError);
+});
+
+it("appends only to this host's draft, keeping text and refusing a same-name replacement", async () => {
+  const target = { ...ref, threadId: matterBotMainThreadId("draft") };
+  const local = { ...target, environmentId: EnvironmentId.make("local") };
+  const store = useComposerDraftStore.getState();
+  store.setPrompt(target, "Still editing");
+  const original = new Uint8Array([65, 66]);
+  expect(attachDocumentToDraft(target, "notes.txt", original, 1)).toBe("limit");
+  expect(attachDocumentToDraft(target, "notes.txt", original, 2)).toBe("added");
+  expect(attachDocumentToDraft(target, "notes.txt", new Uint8Array([1, 2]), 2)).toBe("duplicate");
+  const draft = store.getComposerDraft(target);
+  expect(draft?.prompt).toBe("Still editing");
+  expect(draft?.files).toHaveLength(1);
+  expect(await draft?.files[0]?.file?.text()).toBe("AB");
+  expect(store.getComposerDraft(local)).toBeNull();
+  store.clearComposerContent(target);
+});
+
+it("copies only the selected bytes on the same host, rechecks access and never retries a conflict", async () => {
+  const file = matterBotFiles(
+    ref,
+    [row(1, { type: "assistant_message", text: "[plan](/tmp/plan.txt)" })],
+    "/repo",
+    [],
+  )[0]!;
+  const baseUrl = "https://host.example";
+  const path = "/api/mattr/native-bots/editor/computer";
+  const signal = new AbortController().signal;
+  const source = baseUrl + "/asset";
+  let allowed = false;
+  const target = {
+    config: { baseUrl, headers: {} },
+    path,
+    thread: ref,
+    validate: async (_signal: AbortSignal, filesystem = false) => allowed && filesystem,
+  };
+  const copy = (url = source) => copyDocument(target, file, true, async () => url, signal);
+  const documents = new Map<string, string>();
+  let uploads = 0;
+  using fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (url === source) return new Response(new Uint8Array([0, 255, 128]));
+    expect(url).toBe(baseUrl + path + "/documents/upload");
+    expect(init?.method).toBe("POST");
+    uploads++;
+    const body = JSON.parse(String(init?.body)) as { name: string; data: string };
+    if (documents.has(body.name)) return Response.json({ error: "conflict" }, { status: 409 });
+    documents.set(body.name, body.data);
+    return Response.json({ name: body.name, bytes: 3 }, { status: 201 });
+  });
+  expect(await copy("https://another.example/asset")).toBe("source");
+  expect(fetch).not.toHaveBeenCalled();
+  expect(await copy()).toBe("access");
+  expect(uploads).toBe(0);
+  allowed = true;
+  expect(await copy()).toBe("copied");
+  expect(documents.get("plan.txt")).toBe("AP+A");
+  documents.set("plan.txt", "edited");
+  await expect(copy()).rejects.toMatchObject({ status: 409 });
+  expect(uploads).toBe(2);
+  expect(documents.get("plan.txt")).toBe("edited");
 });

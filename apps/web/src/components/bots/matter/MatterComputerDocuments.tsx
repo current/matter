@@ -1,17 +1,17 @@
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import {
   MATTER_DESKTOP_FILE_BYTES,
-  MatterDesktopFilename,
   MatterDesktopDocuments,
-  MatterDesktopTransfer,
+  type MatterDesktopFile,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react";
-import { DownloadIcon, FolderIcon, RefreshCwIcon, UploadIcon } from "lucide-react";
+import { DownloadIcon, FolderIcon, PaperclipIcon, RefreshCwIcon, UploadIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { MatterApiError, matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 import { useRenderedAppearance } from "../../../hooks/useTheme";
 import { useFormattingLocale } from "../../../i18n/I18nProvider";
+import { readEnvironment } from "../../../state/environments";
 import { PierreEntryIcon } from "../../chat/PierreEntryIcon";
 import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { Button } from "../../ui/button";
@@ -26,21 +26,14 @@ import {
 } from "../../ui/dialog";
 import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyDescription } from "../../ui/empty";
 import { Spinner } from "../../ui/spinner";
+import { toastManager } from "../../ui/toast";
+import { attachDocumentToDraft } from "./matterDocumentDraft";
+import { documentBytes, validDocumentName } from "./matterBotDocuments.logic";
+import { useBotDocuments } from "./useBotDocuments";
 import { useMatterBotsQuery } from "./matterBotsApi";
 
 const decodeFiles = Schema.decodeUnknownSync(MatterDesktopDocuments);
-const decodeFile = Schema.decodeUnknownSync(MatterDesktopTransfer);
-const valid = Schema.is(MatterDesktopFilename);
 const apiFailure = Schema.is(MatterApiError);
-
-function downloadDocument(name: string, payload: unknown) {
-  const file = decodeFile(payload);
-  if (file.name !== name) throw new Error("File changed");
-  const binary = atob(file.data);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  downloadBlob(new Blob([bytes], { type: "application/octet-stream" }), name);
-}
 
 function fileContent(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -90,6 +83,7 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
   const locale = useFormattingLocale();
   const messages = useMessages();
   const theme = useRenderedAppearance();
+  const target = useBotDocuments({ config, path });
   const [revision, reload] = useState(0);
   const [error, showError] = useState("");
   const [pending, setPending] = useState<string | null>(null);
@@ -102,22 +96,26 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
     reload((n) => n + 1);
     showError("");
   };
-  const transfer = async (item: File | string) => {
-    if (locked.current) return;
-    const uploading = typeof item !== "string";
-    const name = uploading ? item.name : item;
-    if (!valid(name) || new TextEncoder().encode(name).length > 240) {
+  const transfer = async (item: File | MatterDesktopFile, attach = false) => {
+    if (locked.current || (attach && !target)) return;
+    const uploading = "size" in item;
+    const { name } = item;
+    if (!validDocumentName(name)) {
       showError(
         gt`Choose a document, spreadsheet, presentation, text file or image with a short filename.`,
       );
       return;
     }
-    if (uploading && (!allowUpload || item.size > MATTER_DESKTOP_FILE_BYTES)) {
+    if (
+      uploading
+        ? !allowUpload || item.size > MATTER_DESKTOP_FILE_BYTES
+        : item.bytes > MATTER_DESKTOP_FILE_BYTES
+    ) {
       showError(gt`Choose a file up to 8 MB.`);
       return;
     }
     locked.current = true;
-    setPending(uploading ? "" : name);
+    setPending(uploading ? "" : attach ? "draft/" + name : name);
     showError("");
     try {
       if (uploading) {
@@ -125,10 +123,34 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
         await matterApiRequest(config, path + "/upload", { method: "POST", body: { name, data } });
         refresh();
       } else {
-        downloadDocument(
-          name,
-          await matterApiRequest(config, path + "/download", { method: "POST", body: { name } }),
+        const signal = attach ? target?.begin() : undefined;
+        const bytes = documentBytes(
+          item,
+          await matterApiRequest(config, path + "/download", {
+            method: "POST",
+            body: { name },
+            ...(signal ? { signal } : {}),
+          }),
         );
+        if (!attach) {
+          downloadBlob(new Blob([bytes], { type: "application/octet-stream" }), name);
+        } else if (target && signal && (await target.validate(signal))) {
+          const limit = readEnvironment(target.thread.environmentId)?.serverConfig?.environment
+            .capabilities.fileAttachments?.maxUploadBytes;
+          const result = attachDocumentToDraft(target.thread, name, bytes, limit);
+          if (result === "added") {
+            toastManager.add({ type: "success", title: gt`Added ${{ name }} to the chat draft` });
+            onClose();
+          } else {
+            showError(
+              result === "duplicate"
+                ? gt`A file with this name is already in the draft.`
+                : gt`This file doesn’t fit in the draft. Check the attachment limits.`,
+            );
+          }
+        } else {
+          showError(gt`Check this bot’s chat and your access on the host.`);
+        }
       }
     } catch (cause) {
       const status = apiFailure(cause) ? cause.status : 0;
@@ -183,15 +205,29 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
                   {file.bytes > MATTER_DESKTOP_FILE_BYTES ? (
                     <span className="text-xs text-muted-foreground">{gt`Over 8 MB`}</span>
                   ) : (
-                    <Button
-                      variant="ghost-muted"
-                      size="icon-sm"
-                      aria-label={gt`Download ${{ name: file.name }}`}
-                      disabled={pending !== null}
-                      onClick={() => void transfer(file.name)}
-                    >
-                      {pending === file.name ? <Spinner /> : <DownloadIcon />}
-                    </Button>
+                    <>
+                      {target && file.bytes > 0 && (
+                        <Button
+                          variant="ghost-muted"
+                          size="icon-sm"
+                          aria-label={gt`Attach ${{ name: file.name }} to chat draft`}
+                          title={gt`Attach to chat draft`}
+                          disabled={pending !== null || list.loading}
+                          onClick={() => void transfer(file, true)}
+                        >
+                          {pending === "draft/" + file.name ? <Spinner /> : <PaperclipIcon />}
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost-muted"
+                        size="icon-sm"
+                        aria-label={gt`Download ${{ name: file.name }}`}
+                        disabled={pending !== null}
+                        onClick={() => void transfer(file)}
+                      >
+                        {pending === file.name ? <Spinner /> : <DownloadIcon />}
+                      </Button>
+                    </>
                   )}
                 </li>
               ))}

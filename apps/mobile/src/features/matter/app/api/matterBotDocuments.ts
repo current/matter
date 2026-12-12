@@ -1,5 +1,7 @@
 import {
   type EnvironmentId,
+  MatterBotComputerState,
+  matterBotMainThreadId,
   type MatterDesktopFile,
   MatterDesktopFilename,
   MatterDesktopDocuments,
@@ -15,14 +17,20 @@ import { estimateBase64ByteSize } from "../../../../lib/base64";
 import { removeDocumentPickerCacheFiles } from "../../../../lib/composerImages";
 import { beginForegroundHandoff } from "../../../../lib/foreground-handoff";
 import { uuidv4 } from "../../../../lib/uuid";
+import { refreshAssetUrl } from "../../../../state/assets";
+import type { BotConversationFile } from "../bots/botConversationFiles";
 import { matterBotsRequest } from "./matterBots";
 
-const isFilename = Schema.is(MatterDesktopFilename);
+const validName = Schema.is(MatterDesktopFilename);
+const isFilename = (name: string) =>
+  validName(name) && new TextEncoder().encode(name).length <= 240;
+const isComputer = Schema.is(MatterBotComputerState);
 const isList = Schema.is(MatterDesktopDocuments);
 const isTransfer = Schema.is(MatterDesktopTransfer);
 const isReceipt = Schema.is(Schema.Struct({ name: MatterDesktopFilename, bytes: Schema.Int }));
-const path = (botId: string) =>
-  `/api/mattr/native-bots/${encodeURIComponent(botId)}/computer/documents`;
+const computerPath = (botId: string) =>
+  `/api/mattr/native-bots/${encodeURIComponent(botId)}/computer`;
+const path = (botId: string) => computerPath(botId) + "/documents";
 const transferTimeout = 90_000;
 
 async function pick() {
@@ -56,6 +64,29 @@ async function pick() {
   }
 }
 
+async function uploadFile(
+  host: EnvironmentId,
+  botId: string,
+  name: string,
+  file: File,
+  allowed: () => boolean,
+) {
+  const bytes = file.size;
+  if (bytes > MATTER_DESKTOP_FILE_BYTES) return "large" as const;
+  const data = await file.base64();
+  if (!allowed()) return "changed" as const;
+  if (estimateBase64ByteSize(data) !== bytes) throw new Error("Incomplete document");
+  const reply = await matterBotsRequest<unknown>(host, {
+    method: "POST",
+    path: path(botId) + "/upload",
+    timeoutMs: transferTimeout,
+    body: { name, data },
+  });
+  if (!isReceipt(reply) || reply.name !== name || reply.bytes !== bytes)
+    throw new Error("Invalid upload receipt");
+  return "uploaded" as const;
+}
+
 export const botDocuments = {
   async list(host: EnvironmentId, botId: string) {
     const reply = await matterBotsRequest<unknown>(host, { method: "GET", path: path(botId) });
@@ -77,38 +108,82 @@ export const botDocuments = {
       if (!asset || signal.aborted) return;
       const { name } = asset;
       if (!isFilename(name)) return "unsupported" as const;
-      const file = new File(asset.uri);
-      const bytes = file.size;
-      if (bytes > MATTER_DESKTOP_FILE_BYTES || (asset.size ?? 0) > MATTER_DESKTOP_FILE_BYTES)
-        return "large" as const;
-      const data = await file.base64();
-      if (signal.aborted) return;
-      if (estimateBase64ByteSize(data) !== bytes) throw new Error("Incomplete document");
-      const reply = await matterBotsRequest<unknown>(host, {
-        method: "POST",
-        path: path(botId) + "/upload",
-        timeoutMs: transferTimeout,
-        body: { name, data },
-      });
-      if (!isReceipt(reply) || reply.name !== name || reply.bytes !== bytes)
-        throw new Error("Invalid upload receipt");
-      return "uploaded" as const;
+      if ((asset.size ?? 0) > MATTER_DESKTOP_FILE_BYTES) return "large" as const;
+      return await uploadFile(host, botId, name, new File(asset.uri), () => !signal.aborted);
     } finally {
       await removeDocumentPickerCacheFiles(result.assets.map((asset) => asset.uri));
     }
   },
 
-  async download(
+  async copyFromChat(
+    host: EnvironmentId,
+    botId: string,
+    source: BotConversationFile,
+    signal: AbortSignal,
+    stillAllowed: () => boolean,
+  ) {
+    const allowed = () => !signal.aborted && source.environmentId === host && stillAllowed();
+    if (!allowed()) return "changed" as const;
+    if (
+      source.resource._tag === "media-file" &&
+      (!source.resource.hostOnly || source.resource.threadId !== matterBotMainThreadId(botId))
+    )
+      return "changed" as const;
+    if (!isFilename(source.name)) return "unsupported" as const;
+    if (source.sizeBytes > MATTER_DESKTOP_FILE_BYTES) return "large" as const;
+    const state = await matterBotsRequest<unknown>(host, {
+      method: "GET",
+      path: computerPath(botId),
+    });
+    if (!allowed()) return "changed" as const;
+    if (!isComputer(state) || !state.desktopApps) return "unavailable" as const;
+    if (state.controller === "another-device") return "controlled" as const;
+    const url = await refreshAssetUrl(host, source.resource, signal);
+    if (!url || !allowed()) return "changed" as const;
+
+    // Workspace links carry no byte count. Stop a large download before reading it as base64.
+    const directory = new Directory(Paths.cache, `matter-document-${uuidv4()}`);
+    directory.create();
+    const download = new AbortController();
+    const cancel = () => download.abort();
+    signal.addEventListener("abort", cancel);
+    try {
+      const file = new File(directory, "source");
+      try {
+        await File.downloadFileAsync(url, file, {
+          signal: download.signal,
+          onProgress: ({ totalBytes, bytesWritten }) => {
+            if (Math.max(totalBytes, bytesWritten) > MATTER_DESKTOP_FILE_BYTES) cancel();
+          },
+        });
+      } catch (error) {
+        if (!download.signal.aborted) throw error;
+      }
+      if (!allowed()) return "changed" as const;
+      if (download.signal.aborted || file.size > MATTER_DESKTOP_FILE_BYTES) return "large" as const;
+      if (!file.exists || (source.resource._tag === "attachment" && source.sizeBytes !== file.size))
+        return "changed" as const;
+      const result = await uploadFile(host, botId, source.name, file, allowed);
+      if (result === "uploaded" && !allowed()) return "unconfirmed" as const;
+      return result;
+    } finally {
+      signal.removeEventListener("abort", cancel);
+      if (directory.exists) directory.delete();
+    }
+  },
+
+  async download<T = void>(
     host: EnvironmentId,
     botId: string,
     document: MatterDesktopFile,
     signal: AbortSignal,
+    attach?: (file: File) => Promise<T>,
   ) {
     const { name, bytes } = document;
     if (signal.aborted) return;
     if (!isFilename(name) || bytes < 0 || bytes > MATTER_DESKTOP_FILE_BYTES)
       throw new Error("Invalid document");
-    if (!(await Sharing.isAvailableAsync())) return "unavailable" as const;
+    if (!attach && !(await Sharing.isAvailableAsync())) return "unavailable" as const;
     if (signal.aborted) return;
     const reply = await matterBotsRequest<unknown>(host, {
       method: "POST",
@@ -133,6 +208,7 @@ export const botDocuments = {
       await file.write(reply.data, { encoding: "base64" });
       if (signal.aborted) return;
       if (file.size !== bytes) throw new Error("Incomplete download");
+      if (attach) return await attach(file);
       const endHandoff = beginForegroundHandoff();
       try {
         await Sharing.shareAsync(file.uri, { dialogTitle: name });

@@ -4,7 +4,7 @@ import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments"
 import { AuthOrchestrationReadScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { useGT, useMessages } from "gt-react";
-import { ChevronRightIcon, FilesIcon, SearchIcon, XIcon } from "lucide-react";
+import { ChevronRightIcon, FilesIcon, FolderInputIcon, SearchIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { useClientSettings } from "../../../hooks/useSettings";
@@ -32,6 +32,9 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "..
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-group";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { Spinner } from "../../ui/spinner";
+import { MatterCopyToDocuments } from "./MatterCopyToDocuments";
+import { documentSource } from "./matterBotDocuments.logic";
+import { useBotDocuments, type BotDocuments } from "./useBotDocuments";
 import { matterBotFiles, type MatterBotFile } from "./matterBotFiles.logic";
 
 type FilesProps = { threadRef: ScopedThreadRef };
@@ -61,6 +64,7 @@ function ThreadFiles({ threadRef }: FilesProps) {
   );
   const cwd = projection?.thread.worktreePath ?? project?.workspaceRoot;
   const access = useFilesystemReadAccess(environmentId, messages);
+  const documents = useBotDocuments(threadRef);
   const history = useThreadHistory(threadRef);
   const loadEarlier = useAtomCommand(threadEnvironment.loadEarlierHistory, {
     reportFailure: false,
@@ -144,6 +148,7 @@ function ThreadFiles({ threadRef }: FilesProps) {
       <FileList
         files={files}
         sources={sources}
+        documents={documents}
         canReadFiles={access.canReadFiles}
         onOpen={select}
         hasEarlier={hasEarlier}
@@ -194,12 +199,14 @@ type Filter = "all" | "bot" | "uploads";
 function FileList({
   files,
   sources,
+  documents,
   canReadFiles,
   onOpen,
   hasEarlier,
 }: {
   files: readonly MatterBotFile[];
   sources: Record<MatterBotFile["source"], string>;
+  documents: BotDocuments | null;
   canReadFiles: boolean;
   onOpen: (file: MatterBotFile) => void;
   hasEarlier: boolean;
@@ -209,6 +216,13 @@ function FileList({
   const theme = useRenderedAppearance();
   const locale = useFormattingLocale();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const [copyKey, setCopyKey] = useState<string | null>(null);
+  const copyFile = copyKey ? files.find((file) => file.key === copyKey) : null;
+  if (
+    copyKey &&
+    (!copyFile || !documents || !documentSource(copyFile, documents.thread, canReadFiles))
+  )
+    setCopyKey(null);
   const [limit, setLimit] = useState(50);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -297,6 +311,23 @@ function FileList({
           ) : null}
         </div>
       ) : null}
+      {documents?.busy && (
+        <div className="flex items-center justify-between gap-2 px-4 py-2">
+          <p
+            role="status"
+            className="text-xs text-muted-foreground"
+          >{gt`Another device has control. Copying to Documents is paused.`}</p>
+          <Button variant="outline" size="sm" onClick={documents.refresh}>{gt`Refresh`}</Button>
+        </div>
+      )}
+      {copyFile && documents && (
+        <MatterCopyToDocuments
+          target={documents}
+          file={copyFile}
+          canReadFiles={canReadFiles}
+          onClose={() => setCopyKey(null)}
+        />
+      )}
       {matches.length === 0 ? (
         <Empty role="status">
           <EmptyHeader>
@@ -309,7 +340,7 @@ function FileList({
           className="min-h-0 flex-1 divide-y divide-(--mk-line) overflow-y-auto px-2 py-1"
         >
           {matches.slice(0, limit).map((entry) => (
-            <li key={entry.key}>
+            <li key={entry.key} className="flex min-w-0 items-center gap-1">
               <SharedTooltipTrigger
                 variant="path"
                 label={entry.location || entry.name}
@@ -362,6 +393,20 @@ function FileList({
                 </time>
                 <ChevronRightIcon aria-hidden className="hidden size-3.5 @sm:block" />
               </SharedTooltipTrigger>
+              {documents &&
+                !documents.busy &&
+                documentSource(entry, documents.thread, canReadFiles) && (
+                  <Button
+                    size="icon-sm"
+                    variant="ghost-muted"
+                    aria-haspopup="dialog"
+                    aria-label={gt`Copy ${{ name: entry.name }} to Documents`}
+                    title={gt`Copy to Documents`}
+                    onClick={() => setCopyKey(entry.key)}
+                  >
+                    <FolderInputIcon aria-hidden />
+                  </Button>
+                )}
             </li>
           ))}
           {matches.length > limit && (
