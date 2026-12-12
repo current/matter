@@ -16,7 +16,11 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import { renderWebhookPrompt, type WebhookRequest } from "../../scheduledTasks/webhookTemplate.ts";
 import { constantTimeEquals } from "../../scheduledTasks/webhookVerification.ts";
-import { makeGmailWatch, renderGmailPrompt } from "./gmail/matterRoutineGmail.ts";
+import {
+  gmailWatchAccessHint,
+  makeGmailWatch,
+  renderGmailPrompt,
+} from "./gmail/matterRoutineGmail.ts";
 import { watchTarget } from "./MatterBotDatabase.ts";
 import { extractWatchValue } from "./matterRoutineExtract.ts";
 import { MatterRoutineWatchFetch } from "./matterRoutineWatchFetch.ts";
@@ -197,8 +201,7 @@ export const makeRoutineTriggers = Effect.gen(function* () {
       const query = yield* decodeGmailQuery(filter === undefined ? "" : filter).pipe(
         Effect.mapError(() => "Invalid Gmail watch filter."),
       );
-      if (!(yield* gmail.granted(botId, email)))
-        return yield* Effect.fail("This bot needs read access to the selected Gmail account.");
+      if (!(yield* gmail.granted(botId, email))) return yield* Effect.fail(gmailWatchAccessHint);
       return { trigger: { type: "gmail", email, ...(query && { query }) }, secret: null };
     }
     if (requested.type !== "webhook") return { trigger: requested, secret: null };

@@ -6426,6 +6426,108 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
+  it.effect(
+    "pins Claude Gmail calls to a unique live cloud connector and current permissions",
+    () =>
+      Effect.gen(function* () {
+        const server = "claude.ai Gmail 1234abcd";
+        const config = {
+          type: "claudeai-proxy",
+          id: "work",
+          url: "https://gmailmcp.googleapis.com/mcp/v1",
+        } as const;
+        const gmail = {
+          name: server,
+          status: "connected",
+          source: "claudeai",
+          scope: "claudeai",
+          config,
+          tools: [
+            { name: "search_threads", annotations: { readOnly: true } },
+            { name: "get_thread", annotations: { readOnly: true } },
+            { name: "send_message" },
+            { name: "unrelated" },
+          ],
+        } satisfies ClaudeSdk.McpServerStatus;
+        const legacy = {
+          ...gmail,
+          name: "claude.ai Gmail",
+          config: { ...config, id: "home" },
+          tools: [
+            "gmail_get_profile",
+            "gmail_search_messages",
+            "gmail_read_thread",
+            "gmail_create_draft",
+            "gmail_send_message",
+          ].map((name, i) => ({ name, annotations: { readOnly: i < 3 } })),
+        };
+        let statuses: ClaudeSdk.McpServerStatus[] = [gmail, legacy];
+        let rules: ReadonlyArray<ClaudeAdapterV2.ClaudePermissionRule> = [];
+        const { harness, mcpRequests } = yield* runClaudeMcpAppToolTurn(MCP_APP_CAPABILITIES, {
+          mcpServerStatus: Effect.sync(() => statuses),
+          listPermissionRules: Effect.sync(() => rules),
+        });
+        const apps = harness.runtime.mcpApps!;
+        const providerThread = harness.providerThread;
+        const list = apps.listClaudeGmailConnectors!({ providerThread });
+        const call = apps.callTool({
+          providerThread,
+          server,
+          expectedClaudeGmailConnectorId: "work",
+          tool: "search_threads",
+          arguments: {},
+        });
+        assert.deepEqual(yield* list, [
+          { id: "work", server, tools: ["search_threads", "get_thread", "send_message"] },
+          {
+            id: "home",
+            server: legacy.name,
+            tools: [
+              "gmail_get_profile",
+              "gmail_search_messages",
+              "gmail_read_thread",
+              "gmail_create_draft",
+            ],
+          },
+        ]);
+        yield* call;
+        for (const invalid of [
+          [],
+          [{ ...gmail, name: "claude.ai Gmail cafebabe" }],
+          [{ ...gmail, config: { ...config, id: "replacement" } }],
+          [{ ...gmail, config: { ...config, url: config.url + "?extra=1" } }],
+          [{ ...gmail, source: "project" }],
+          [{ ...gmail, tools: [{ name: "search_threads" }, gmail.tools[1]!] }],
+          [{ ...gmail, tools: [...gmail.tools, { name: "search.threads" }] }],
+          [gmail, { ...gmail, name: legacy.name }],
+          [gmail, { ...gmail, config: legacy.config }],
+          [gmail, { ...PROBE_SERVER_STATUS, name: "claude_ai_Gmail_1234abcd" }],
+        ]) {
+          statuses = invalid;
+          assert.isTrue(Exit.isFailure(yield* Effect.exit(call)));
+        }
+        statuses = [gmail];
+        for (const behavior of ["ask", "deny"] as const) {
+          rules = [{ behavior, rule: "mcp__*" }];
+          assert.deepEqual(yield* list, []);
+          assert.isTrue(Exit.isFailure(yield* Effect.exit(call)));
+        }
+        assert.deepEqual(mcpRequests, [
+          { tool: "mcp__claude_ai_Gmail_1234abcd__search_threads", arguments: {} },
+        ]);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
+  );
+
   it.effect("keeps a plain MCP tool row when reading its ui:// resource times out", () =>
     Effect.gen(function* () {
       const reading = yield* Deferred.make<void>();

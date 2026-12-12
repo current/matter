@@ -167,19 +167,58 @@ export const make = Effect.gen(function* () {
       botId: bot.id,
       open: Effect.fn("Gmail.agentConnector")(function* (target?: MatterBot) {
         if (target && target.id !== bot.id) return yield* denied();
+        const run = Effect.runPromiseWith(yield* Effect.context<never>());
+        const caller =
+          (signal: AbortSignal, name: string, id?: string): GmailMcpClient["call"] =>
+          (tool, args) => {
+            signal.throwIfAborted();
+            return run(
+              apps.callTool({
+                providerThread: active,
+                server: name,
+                tool,
+                arguments: args,
+                ...(id === undefined ? {} : { expectedClaudeGmailConnectorId: id }),
+              }),
+              { signal },
+            );
+          };
+        if (!codex && apps.listClaudeGmailConnectors) {
+          const connectors = yield* apps
+            .listClaudeGmailConnectors({ providerThread: active })
+            .pipe(Effect.mapError(unavailable));
+          const use: UseClient = (signal, operation) =>
+            operation({
+              claude: connectors.map(({ id, server, tools }) => {
+                const call = caller(signal, server, id);
+                if (tools.includes("gmail_get_profile")) {
+                  return {
+                    id,
+                    legacy: {
+                      tools: tools.map((name) =>
+                        claudeGmailTool({ name, inputSchema: { type: "object" } }),
+                      ),
+                      call,
+                    },
+                  };
+                }
+                return {
+                  id,
+                  draft: tools.includes("create_draft"),
+                  send: tools.includes("send_message"),
+                  call,
+                };
+              }),
+            });
+          return use;
+        }
         const tools = yield* apps
           .listTools({ providerThread: active, server })
           .pipe(Effect.mapError(unavailable));
-        const run = Effect.runPromiseWith(yield* Effect.context<never>());
         const use: UseClient = (signal, operation) =>
           operation({
             tools: codex ? tools : tools.map(claudeGmailTool),
-            call: (tool, args) => {
-              signal.throwIfAborted();
-              return run(apps.callTool({ providerThread: active, server, tool, arguments: args }), {
-                signal,
-              });
-            },
+            call: caller(signal, server),
           });
         return use;
       }),

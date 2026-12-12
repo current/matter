@@ -736,12 +736,24 @@ export interface ProviderAdapterV2McpCallToolResult {
 }
 
 export interface ProviderAdapterV2McpApps {
+  /** Only verified cloud Gmail connectors in the thread's live Claude session. */
+  readonly listClaudeGmailConnectors?: (input: {
+    readonly providerThread: OrchestrationV2ProviderThread;
+  }) => Effect.Effect<
+    ReadonlyArray<{
+      readonly id: string;
+      readonly server: string;
+      readonly tools: ReadonlyArray<string>;
+    }>,
+    ProviderAdapterV2Error
+  >;
   readonly listTools: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
     readonly server: string;
   }) => Effect.Effect<ReadonlyArray<ProviderAdapterV2McpTool>, ProviderAdapterV2Error>;
   readonly callTool: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
+    readonly expectedClaudeGmailConnectorId?: string;
     readonly server: string;
     readonly tool: string;
     readonly arguments: Record<string, unknown>;

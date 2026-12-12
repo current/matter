@@ -4,6 +4,7 @@ import {
   confineClaudeUpkeepQuery,
   UPKEEP_REFUSAL,
 } from "../../matter/bots/claudeUpkeepGuard.ts";
+import { claudeGmailConnectors } from "../../matter/bots/gmail/claudeGmailConnectors.ts";
 import { botCompactCommand, nativeBotNotes } from "../../matter/bots/matterBotProviderContext.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
@@ -10155,7 +10156,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         // Servers can connect after capture, and a forged app reference can name a colliding server.
         const mcpAppServerStatuses = Effect.fn("ClaudeAdapterV2.mcpAppServerStatuses")(function* (
           providerThread: OrchestrationV2ProviderThread,
-          server: string,
+          server?: string,
         ) {
           const liveQuery = yield* mcpAppQuery(providerThread);
           const statuses = yield* liveQuery.query.mcpServerStatus.pipe(
@@ -10168,7 +10169,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 }),
             ),
           );
-          if (claudeMcpServerPrefixOverlaps(statuses, server)) {
+          if (server !== undefined && claudeMcpServerPrefixOverlaps(statuses, server)) {
             return yield* new ProviderAdapter.ProviderAdapterProtocolError({
               driver: CLAUDE_PROVIDER,
               detail: "Another MCP server's tool names overlap this app's server.",
@@ -16677,6 +16678,19 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             }),
           steerTurn,
           mcpApps: {
+            listClaudeGmailConnectors: Effect.fn("ClaudeAdapterV2.listClaudeGmailConnectors")(
+              function* ({ providerThread }) {
+                const { liveQuery, statuses } = yield* mcpAppServerStatuses(providerThread);
+                const connectors = claudeGmailConnectors(statuses);
+                if (!connectors.length) return [];
+                const rules = yield* liveQuery.query.listPermissionRules.pipe(
+                  Effect.orElseSucceed(() => null),
+                );
+                return rules && !claudeRulesMayCoverMcpTools(rules, ["ask", "deny"])
+                  ? connectors
+                  : [];
+              },
+            ),
             listTools: Effect.fn("ClaudeAdapterV2.listMcpTools")(function* ({
               providerThread,
               server,
@@ -16693,6 +16707,21 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 call.providerThread,
                 call.server,
               );
+              const connectorId = call.expectedClaudeGmailConnectorId;
+              if (
+                connectorId !== undefined &&
+                !claudeGmailConnectors(statuses).some(
+                  (connector) =>
+                    connector.id === connectorId &&
+                    connector.server === call.server &&
+                    connector.tools.includes(call.tool),
+                )
+              ) {
+                return yield* new ProviderAdapter.ProviderAdapterProtocolError({
+                  driver: CLAUDE_PROVIDER,
+                  detail: "The selected Claude Gmail connector or tool is no longer available.",
+                });
+              }
               const tool = claudeMcpToolName(call.server, call.tool);
               const sameName = (
                 statuses.find((status) => status.name === call.server)?.tools ?? []
@@ -16715,10 +16744,15 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     }),
                 ),
               );
-              if (claudeRulesMayCoverMcpTools(rules, ["deny"])) {
+              if (
+                claudeRulesMayCoverMcpTools(
+                  rules,
+                  connectorId === undefined ? ["deny"] : ["ask", "deny"],
+                )
+              ) {
                 return yield* new ProviderAdapter.ProviderAdapterProtocolError({
                   driver: CLAUDE_PROVIDER,
-                  detail: `A Claude deny rule may cover ${tool}, so it was not called.`,
+                  detail: `A Claude permission rule may cover ${tool}, so it was not called.`,
                 });
               }
               return claudeMcpCallToolResult(

@@ -6,7 +6,8 @@ import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 import { MatterBotGmailError, type GmailMessage, type GmailRequest } from "./gmailTypes.ts";
 
 import type { ClaudeInbox } from "./claudeMail.ts";
-export type GmailClient = GmailMcpClient | { readonly claude: ReadonlyArray<ClaudeInbox> };
+type ClaudeAccount = ClaudeInbox | { readonly id: string; readonly legacy: GmailMcpClient };
+export type GmailClient = GmailMcpClient | { readonly claude: ReadonlyArray<ClaudeAccount> };
 export interface GmailMcpClient {
   readonly tools: ReadonlyArray<{
     readonly name: string;
@@ -214,19 +215,31 @@ function composeField(tool: Tool) {
   return body;
 }
 
+async function discoverClaude(inbox: ClaudeAccount): Promise<Account> {
+  if ("legacy" in inbox) {
+    const profiles = await discoverGmail(inbox.legacy);
+    const [profile] = profiles;
+    if (!profile || profiles.length !== 1 || profile.linkId !== undefined) fail("sign_in");
+    return { ...profile, linkId: inbox.id };
+  }
+  return {
+    email: await claudeAddress(inbox),
+    linkId: inbox.id,
+    mode: inbox.send ? "send" : inbox.draft ? "draft" : "read",
+  };
+}
+
 export async function discoverGmail(client: GmailClient): Promise<ReadonlyArray<Account>> {
   if ("claude" in client) {
-    const accounts: Account[] = [];
+    const verified = new Map<string, Account | undefined>();
     for (const inbox of client.claude) {
-      // Claude can advertise signed-out accounts as connected. Keep usable siblings.
-      const email = await claudeAddress(inbox).catch(() => undefined);
-      if (email)
-        accounts.push({
-          email,
-          linkId: inbox.id,
-          mode: inbox.send ? "send" : inbox.draft ? "draft" : "read",
-        });
+      if (client.claude.filter((c) => c.id === inbox.id).length !== 1) continue;
+      // A signed-out sibling must not hide a usable inbox. Connect selects by
+      // source and email, so two connectors claiming one address are ambiguous.
+      const account = await discoverClaude(inbox).catch(() => undefined);
+      if (account) verified.set(account.email, verified.has(account.email) ? undefined : account);
     }
+    const accounts = [...verified.values()].filter(Predicate.isNotUndefined);
     if (client.claude.length && !accounts.length) fail("sign_in");
     return accounts;
   }
@@ -493,8 +506,9 @@ export async function callGmail(
   if ("claude" in client) {
     const matches = client.claude.filter((c) => c.id === linkId);
     const inbox = matches[0];
-    if (!inbox || matches.length !== 1 || (await claudeAddress(inbox)) !== request.email)
-      fail("sign_in");
+    if (!inbox || matches.length !== 1) fail("sign_in");
+    if ("legacy" in inbox) return callGmail(inbox.legacy, request, undefined);
+    if ((await claudeAddress(inbox)) !== request.email) fail("sign_in");
     if (request.op === "search") return searchClaude(inbox, request);
     return callGmail(claudeTools(inbox, request.email), request, undefined);
   }

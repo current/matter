@@ -195,6 +195,60 @@ it.effect(
     }).pipe(Effect.provide(database)),
 );
 
+const sessionSources = Effect.fnUntraced(function* (
+  driver: "codex" | "claudeAgent",
+  getApps: () => ProviderAdapterV2McpApps | undefined,
+) {
+  const id = "609aba6a-07fe-4cff-bca4-25e42592f059";
+  const mainThreadId = ThreadId.make("matter-bot-" + id);
+  const bot = {
+    id,
+    mainThreadId,
+    name: "Rex",
+    enabled: true,
+    providerInstanceId: driver,
+    projectId: null,
+  } as MatterBot;
+
+  const registry = yield* makeSources.pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        ServerSettingsService.layerTest(),
+        Layer.mock(Store.MatterBotStore)({ list: () => Effect.succeed([bot]) }),
+        Layer.mock(MatterBotConnections)({
+          sessionRules: makeBotSessionStamps(),
+          list: () => Effect.succeed([]),
+        }),
+        Layer.mock(ProjectionStoreV2)({
+          getThreadRecords: () =>
+            Effect.succeed({
+              thread: { providerInstanceId: driver, activeProviderThreadId: "active" },
+              providerThreads: [
+                {
+                  id: "active",
+                  driver,
+                  providerSessionId: "session",
+                  providerInstanceId: driver,
+                  appThreadId: mainThreadId,
+                },
+              ],
+            } as never),
+        }),
+        Layer.mock(ProviderSessionManagerV2)({
+          get: () =>
+            Effect.sync(() => {
+              const mcpApps = getApps();
+              return mcpApps
+                ? Option.some({ mcpApps } as ProviderAdapterV2SessionRuntime)
+                : Option.none();
+            }),
+        }),
+      ),
+    ),
+  );
+  return { registry, bot };
+});
+
 it.effect.each([
   { driver: "codex", server: "codex_apps" },
   { driver: "claudeAgent", server: "claude.ai Gmail" },
@@ -202,16 +256,6 @@ it.effect.each([
   "routes Gmail only through the owning bot's live $driver session",
   ({ driver, server }) =>
     Effect.gen(function* () {
-      const id = "609aba6a-07fe-4cff-bca4-25e42592f059";
-      const mainThreadId = ThreadId.make("matter-bot-" + id);
-      const bot = {
-        id,
-        mainThreadId,
-        name: "Rex",
-        enabled: true,
-        providerInstanceId: driver,
-        projectId: null,
-      } as MatterBot;
       const calls: unknown[] = [];
       const claude = driver === "claudeAgent";
       const mcpApps: ProviderAdapterV2McpApps = {
@@ -245,43 +289,9 @@ it.effect.each([
         readResource: () => Effect.succeed({ contents: [] }),
       };
       let live = true;
-      const registry = yield* makeSources.pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            ServerSettingsService.layerTest(),
-            Layer.mock(Store.MatterBotStore)({ list: () => Effect.succeed([bot]) }),
-            Layer.mock(MatterBotConnections)({
-              sessionRules: makeBotSessionStamps(),
-              list: () => Effect.succeed([]),
-            }),
-            Layer.mock(ProjectionStoreV2)({
-              getThreadRecords: () =>
-                Effect.succeed({
-                  thread: { providerInstanceId: driver, activeProviderThreadId: "active" },
-                  providerThreads: [
-                    {
-                      id: "active",
-                      driver,
-                      providerSessionId: "session",
-                      providerInstanceId: driver,
-                      appThreadId: mainThreadId,
-                    },
-                  ],
-                } as never),
-            }),
-            Layer.mock(ProviderSessionManagerV2)({
-              get: () =>
-                Effect.succeed(
-                  live
-                    ? Option.some({ mcpApps } as ProviderAdapterV2SessionRuntime)
-                    : Option.none(),
-                ),
-            }),
-          ),
-        ),
-      );
+      const { registry, bot } = yield* sessionSources(driver, () => (live ? mcpApps : undefined));
       const [entry] = yield* registry.list();
-      expect(entry?.botId).toBe(id);
+      expect(entry?.botId).toBe(bot.id);
       if (!entry) throw new Error("missing connector");
       expect((yield* Effect.flip(entry.open({ ...bot, id: "other" }))).reason).toBe("forbidden");
       const use = yield* entry.open(bot);
@@ -306,6 +316,106 @@ it.effect.each([
       live = false;
       expect(yield* registry.list(bot)).toEqual([]);
     }),
+);
+
+it.effect("discovers both Claude Gmail tool sets and uses only the selected live connector", () =>
+  Effect.gen(function* () {
+    const legacy = {
+      server: "claude.ai Gmail",
+      id: "home",
+      tools: [
+        "gmail_get_profile",
+        "gmail_read_thread",
+        "gmail_search_messages",
+        "gmail_create_draft",
+      ],
+    };
+    const work = {
+      server: "claude.ai Gmail 1234abcd",
+      id: "work",
+      tools: ["search_threads", "get_thread", "send_message"],
+    };
+    let connectors = [legacy, work];
+    let owner = email;
+    let lists = 0;
+    const calls: unknown[] = [];
+    const { registry, bot } = yield* sessionSources("claudeAgent", () => ({
+      listTools: () => Effect.die("never fall back to an unverified server"),
+      readResource: () => Effect.die("unexpected resource"),
+      listClaudeGmailConnectors: () =>
+        Effect.sync(() => {
+          lists++;
+          return connectors;
+        }),
+      callTool: ({ server, tool, arguments: args, expectedClaudeGmailConnectorId: id }) =>
+        Effect.sync(() => {
+          calls.push([id, server, tool]);
+          const structuredContent =
+            tool === "gmail_get_profile"
+              ? { email: other }
+              : tool === "gmail_search_messages"
+                ? { messages: [] }
+                : tool === "search_threads"
+                  ? { threads: [{ id: "check" }] }
+                  : tool === "get_thread"
+                    ? {
+                        id: args.threadId,
+                        viewUrl: "https://mail.google.com/mail/?authuser=" + owner,
+                        messages: [],
+                      }
+                    : { error: "uncertain" };
+          return { content: [], structuredContent };
+        }),
+    }));
+    const [entry] = yield* registry.list();
+    if (!entry) throw new Error("missing connector");
+    expect(lists).toBe(0);
+    const use = yield* entry.open(bot);
+    const discover = Effect.promise((signal) => use(signal, discoverGmail));
+    expect(yield* discover).toEqual([
+      { email: other, linkId: "home", mode: "draft" },
+      { email, linkId: "work", mode: "send" },
+    ]);
+    const legacyProfile = ["home", legacy.server, "gmail_get_profile"];
+    const check = (server: string) => [
+      ["work", server, "search_threads"],
+      ["work", server, "get_thread"],
+    ];
+    expect(calls.splice(0)).toEqual([legacyProfile, ...check(work.server)]);
+    yield* Effect.promise((signal) =>
+      use(signal, (client) =>
+        callGmail(client, { op: "search", email: other, query: "in:inbox", offset: 0 }, "home"),
+      ),
+    );
+    expect(calls.splice(0)).toEqual([
+      legacyProfile,
+      ["home", legacy.server, "gmail_search_messages"],
+    ]);
+    owner = other;
+    yield* Effect.promise((signal) =>
+      expect(use(signal, discoverGmail)).rejects.toMatchObject({ reason: "sign_in" }),
+    );
+    calls.length = 0;
+    const expectSendFailure = (reason: "sign_in" | "delivery_unknown") =>
+      Effect.gen(function* () {
+        const current = yield* entry.open(bot);
+        yield* Effect.promise((signal) =>
+          expect(
+            current(signal, (client) => callGmail(client, { op: "send", ...message }, "work")),
+          ).rejects.toMatchObject({ reason }),
+        );
+      });
+    yield* expectSendFailure("sign_in");
+    expect(calls.splice(0)).toEqual(check(work.server));
+    owner = email;
+    const renamed = "claude.ai Gmail cabba9e0";
+    connectors = [{ ...work, server: renamed }, legacy];
+    yield* expectSendFailure("delivery_unknown");
+    expect(calls.splice(0)).toEqual([...check(renamed), ["work", renamed, "send_message"]]);
+    connectors = [{ ...work, id: "replacement" }, legacy];
+    yield* expectSendFailure("sign_in");
+    expect(calls).toEqual([]);
+  }),
 );
 
 it.effect("runs a host-only inbox check in the same stdio process that verified the account", () =>

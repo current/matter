@@ -18,7 +18,7 @@ const encode = Schema.encodeSync(cursor);
 const MAX_PAGES = 10;
 const BATCH_SIZE = 20;
 const incomplete = "The Gmail check was incomplete. The next check will retry.";
-const noAccess =
+export const gmailWatchAccessHint =
   "Give this bot read access to a Gmail account connected on its computer. Chat-only connections cannot check mail on a schedule.";
 
 export const gmailBaseline = (savedAt: string) => encode({ after: Date.parse(savedAt), seen: {} });
@@ -77,7 +77,7 @@ export const makeGmailWatch = Effect.gen(function* () {
       now: number,
       current: Effect.Effect<boolean>,
     ): Effect.fn.Return<GmailCheck> {
-      if (!gmail || !(yield* granted(botId, email))) return { error: noAccess };
+      if (!gmail || !(yield* granted(botId, email))) return { error: gmailWatchAccessHint };
       const saved = decode(previous);
       if (Option.isNone(saved))
         return { error: "Save this inbox watch again to start checking Gmail." };
@@ -100,7 +100,7 @@ export const makeGmailWatch = Effect.gen(function* () {
             case "forbidden":
             case "disabled":
             case "not_found":
-              return { error: noAccess };
+              return { error: gmailWatchAccessHint };
             case "sign_in":
               return {
                 error: "Reconnect Gmail on the computer that runs this bot.",
@@ -124,7 +124,7 @@ export const makeGmailWatch = Effect.gen(function* () {
         offset = nextOffset;
       }
 
-      if (!(yield* granted(botId, email))) return { error: noAccess };
+      if (!(yield* granted(botId, email))) return { error: gmailWatchAccessHint };
       // Overlap one minimum interval for late indexing. Read flags, labels and subject edits
       // never start a turn, but a newer reply in a thread we have already seen does.
       const cutoff = Math.max(after, now - MATTER_WATCH_MIN_INTERVAL_MS);

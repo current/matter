@@ -1,12 +1,12 @@
-import { query, type McpServerStatus, type Query } from "@anthropic-ai/claude-agent-sdk";
-import { claudeMcpToolName, claudeMcpToolNamePart } from "@t3tools/shared/mcpApp";
+import { query, type Query } from "@anthropic-ai/claude-agent-sdk";
+import { claudeMcpToolName } from "@t3tools/shared/mcpApp";
 import * as Effect from "effect/Effect";
 import {
-  claudeMcpServerPrefixOverlaps,
   claudeRulesMayCoverMcpTools,
   decodeClaudePermissionRules,
   sendClaudeControlRequest,
 } from "../../../orchestration-v2/Adapters/ClaudeMcpControl.ts";
+import { claudeGmailConnectors } from "./claudeGmailConnectors.ts";
 import { MatterBotGmailError } from "./gmailTypes.ts";
 
 export interface ClaudeInbox {
@@ -19,32 +19,6 @@ export interface ClaudeInbox {
   ) => Promise<unknown>;
 }
 const unavailable = () => new MatterBotGmailError({ reason: "sign_in" });
-function connected(status: McpServerStatus) {
-  const { config } = status;
-  return status.status === "connected" &&
-    status.scope === "claudeai" &&
-    status.source === "claudeai" &&
-    config?.type === "claudeai-proxy" &&
-    config.url === "https://gmailmcp.googleapis.com/mcp/v1" &&
-    /^claude\.ai Gmail(?: [0-9a-f]{8})?$/.test(status.name) &&
-    config.id
-    ? config.id
-    : undefined;
-}
-
-function resolveTool(statuses: McpServerStatus[], id: string, name: string) {
-  const matches = statuses.filter((s) => connected(s) === id);
-  const [server] = matches;
-  if (!server || matches.length !== 1 || claudeMcpServerPrefixOverlaps(statuses, server.name))
-    return;
-  const tools = server.tools?.filter((t) => claudeMcpToolNamePart(t.name) === name);
-  const tool = tools?.[0];
-  if (!tool || tools.length !== 1 || tool.name !== name) return;
-  const read = name === "get_thread" || name === "search_threads";
-  if (read && tool.annotations?.readOnly !== true) return;
-  return claudeMcpToolName(server.name, name);
-}
-
 async function inboxes(runtime: Query, signal: AbortSignal) {
   await runtime.initializationResult();
   let servers = await runtime.mcpServerStatus();
@@ -57,30 +31,26 @@ async function inboxes(runtime: Query, signal: AbortSignal) {
     servers = await runtime.mcpServerStatus();
   }
   const inboxes: ClaudeInbox[] = [];
-  for (const server of servers) {
-    const id = connected(server);
-    if (
-      !id ||
-      !resolveTool(servers, id, "search_threads") ||
-      !resolveTool(servers, id, "get_thread")
-    )
-      continue;
+  for (const { id, tools } of claudeGmailConnectors(servers)) {
+    if (!tools.includes("search_threads")) continue;
     inboxes.push({
       id,
-      draft: !!resolveTool(servers, id, "create_draft"),
-      send: !!resolveTool(servers, id, "send_message"),
+      draft: tools.includes("create_draft"),
+      send: tools.includes("send_message"),
       async call(name, args) {
         signal.throwIfAborted();
         const rules = await sendClaudeControlRequest(runtime, { subtype: "list_permission_rules" });
         const { state } = await Effect.runPromise(decodeClaudePermissionRules(rules), { signal });
         if (state.errors?.length || claudeRulesMayCoverMcpTools(state.rules, ["ask", "deny"]))
           throw new MatterBotGmailError({ reason: "forbidden" });
-        const tool = resolveTool(await runtime.mcpServerStatus(), id, name);
-        if (!tool) throw unavailable();
+        const current = claudeGmailConnectors(await runtime.mcpServerStatus()).find(
+          (c) => c.id === id,
+        );
+        if (!current?.tools.includes(name)) throw unavailable();
         signal.throwIfAborted();
         return sendClaudeControlRequest(runtime, {
           subtype: "mcp_call",
-          tool,
+          tool: claudeMcpToolName(current.server, name),
           arguments: args,
           result_not_for_model: true,
         });
