@@ -29,6 +29,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import {
+  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -435,6 +436,7 @@ function HostRoom({
       ) : (
         <>
           <RoomTranscript
+            config={config}
             detail={detail}
             onRetry={
               editable && !changing
@@ -685,6 +687,7 @@ function RoomMembers({
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
 function RoomTranscript({
+  config,
   detail,
   onRetry,
   pending,
@@ -694,6 +697,7 @@ function RoomTranscript({
   retired,
   pagerRef,
 }: {
+  config: MatterApiConfig;
   detail: MatterBotRoomDetail;
   onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
   pending: MatterBotRoomMessage[];
@@ -713,6 +717,40 @@ function RoomTranscript({
   /** How many messages there were when the reader left the end; null while they are at it. */
   const [leftAt, setLeftAt] = useState<number | null>(null);
   const messages = [...detail.messages, ...pending];
+  const [firstUnread] = useState(detail.room.read?.firstUnreadSeq);
+  const acknowledged = useRef(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only acknowledge replies at the visible end of the active window.
+  useEffect(() => {
+    const { id, read, lastSeq } = detail.room;
+    if (!read?.unreadCount || leftAt !== null || detail.messages.at(-1)?.seq !== lastSeq) return;
+    const acknowledge = () => {
+      const el = scroller.current;
+      if (
+        !el ||
+        !stick.current ||
+        acknowledged.current >= lastSeq ||
+        !document.hasFocus() ||
+        document.visibilityState !== "visible" ||
+        !el.clientHeight ||
+        el.scrollHeight - el.scrollTop - el.clientHeight >= 48
+      )
+        return;
+      acknowledged.current = lastSeq;
+      void matterBotRoomsApi.markRead(config, id, lastSeq).then(
+        () => bumpMatterBotRooms(),
+        () => {
+          if (acknowledged.current === lastSeq) acknowledged.current = 0;
+        },
+      );
+    };
+    acknowledge();
+    window.addEventListener("focus", acknowledge);
+    document.addEventListener("visibilitychange", acknowledge);
+    return () => {
+      window.removeEventListener("focus", acknowledge);
+      document.removeEventListener("visibilitychange", acknowledge);
+    };
+  }, [config, detail, leftAt]);
   const answering = uniqueBots(
     detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched"),
   );
@@ -763,6 +801,16 @@ function RoomTranscript({
     stick.current = true;
     el.scrollTop = el.scrollHeight;
   }, [sent]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Position a long unread section at its first reply before the reader reaches the end.
+  useLayoutEffect(() => {
+    if (firstUnread == null) return;
+    const el = scroller.current;
+    const marker = el?.querySelector("[data-matter-unread]");
+    if (!el || !marker || marker.getBoundingClientRect().top >= el.getBoundingClientRect().top)
+      return;
+    stick.current = false;
+    el.scrollTop += marker.getBoundingClientRect().top - el.getBoundingClientRect().top - 12;
+  }, [firstUnread]);
   const measured = useRef({ log: 0, viewport: 0 });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a resize observer: a narrower window or a taller composer moves the end of the log, and a reader who was there stays there
   useEffect(() => {
@@ -895,28 +943,39 @@ function RoomTranscript({
                 {missed}
               </li>
             ) : (
-              <BotMessage
-                key={message.id}
-                message={message}
-                bot={botFor(message.speaker)}
-                former={formerFor(message.speaker)}
-                grouped={grouped}
-                flash={flash === message.id}
-                handedTo={message.recipients.length > 0 ? audience(message.recipients) : null}
-                source={
-                  source
-                    ? {
-                        author:
-                          source.speaker === "user"
-                            ? gt`You`
-                            : (nameOf(source.speaker) ?? gt`Former member`),
-                        excerpt: extractReplyExcerpt(source.text),
-                        onReveal: (byKeyboard: boolean) => reveal(source.id, byKeyboard),
-                      }
-                    : null
-                }
-                missed={missed}
-              />
+              <Fragment key={message.id}>
+                {message.seq === firstUnread ? (
+                  <li
+                    className="flex items-center gap-2 text-muted-foreground text-xs font-medium"
+                    data-matter-unread=""
+                  >
+                    <span className="h-px flex-1 bg-border" />
+                    <T>New replies</T>
+                    <span className="h-px flex-1 bg-border" />
+                  </li>
+                ) : null}
+                <BotMessage
+                  message={message}
+                  bot={botFor(message.speaker)}
+                  former={formerFor(message.speaker)}
+                  grouped={grouped && message.seq !== firstUnread}
+                  flash={flash === message.id}
+                  handedTo={message.recipients.length > 0 ? audience(message.recipients) : null}
+                  source={
+                    source
+                      ? {
+                          author:
+                            source.speaker === "user"
+                              ? gt`You`
+                              : (nameOf(source.speaker) ?? gt`Former member`),
+                          excerpt: extractReplyExcerpt(source.text),
+                          onReveal: (byKeyboard: boolean) => reveal(source.id, byKeyboard),
+                        }
+                      : null
+                  }
+                  missed={missed}
+                />
+              </Fragment>
             );
           })}
           {answering.map((botId) => {

@@ -30,6 +30,16 @@ const MaxRounds = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10 })
 export const MatterBotRoomState = Schema.Literals(["running", "paused", "stopped"]);
 export type MatterBotRoomState = typeof MatterBotRoomState.Type;
 
+export const MatterBotRoomReadRequest = Schema.Struct({
+  throughSeq: Schema.Int.check(Schema.isGreaterThan(0)),
+});
+export const MatterBotRoomReadState = Schema.Struct({
+  throughSeq: Schema.Int,
+  unreadCount: Schema.Int,
+  firstUnreadSeq: Schema.NullOr(Schema.Int),
+});
+export type MatterBotRoomReadState = typeof MatterBotRoomReadState.Type;
+
 export const MatterBotRoom = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
   title: Schema.String,
@@ -52,6 +62,8 @@ export const MatterBotRoom = Schema.Struct({
   /** Deliveries a cap is holding until Continue. */
   held: Schema.Int,
   lastSeq: Schema.Int,
+  /** Present only in the authenticated reader's list and transcript. */
+  read: Schema.optionalKey(MatterBotRoomReadState),
   lastMessageAt: Schema.NullOr(Schema.String),
   lastMessagePreview: Schema.NullOr(Schema.String),
   createdAt: Schema.String,

@@ -97,6 +97,7 @@ function CrewRoomRow({
     .flatMap((id) => bots.filter((bot) => bot.remoteBotId === id))
     .slice(0, 2);
   const age = compactAge(room.lastMessageAt, nowMs);
+  const count = room.read?.unreadCount ?? 0;
   const status =
     room.inFlight > 0 ? (
       // The state is a word, as on a working chat; the colour and the age only back it up.
@@ -137,6 +138,9 @@ function CrewRoomRow({
           })}
         </span>
         <span className="mfs-t">{room.title}</span>
+        {count > 0 ? (
+          <span className="mfs-st" data-tone="running">{gt`${{ count }} new`}</span>
+        ) : null}
         {status}
       </Link>
     </li>

@@ -8,6 +8,7 @@ import {
   MatterBotForgetRequest,
   MatterBotRoomControlRequest,
   MatterBotRoomCreateRequest,
+  MatterBotRoomReadRequest,
   MatterBotRoomSendRequest,
   MatterBotRoomUpdateRequest,
 } from "@t3tools/contracts";
@@ -50,6 +51,7 @@ export const layer = Layer.unwrap(
       suffix: string,
       handler: (
         id: string,
+        viewer: string,
       ) => Effect.Effect<HttpServerResponse.HttpServerResponse, Store.MatterBotError, R>,
     ) =>
       HttpRouter.add(
@@ -57,11 +59,13 @@ export const layer = Layer.unwrap(
         suffix.startsWith("/rooms") ? `${roomsBase}${suffix.slice(6)}` : `${base}${suffix}`,
         Effect.gen(function* () {
           if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
-          yield* authenticate(
-            method === "GET" ? AuthOrchestrationReadScope : AuthOrchestrationOperateScope,
+          const session = yield* authenticate(
+            method === "GET" || suffix === "/rooms/:id/read"
+              ? AuthOrchestrationReadScope
+              : AuthOrchestrationOperateScope,
           );
           const { id } = yield* HttpRouter.params;
-          return yield* handler(id ?? "").pipe(
+          return yield* handler(id ?? "", session.sessionId).pipe(
             Effect.catchTags({
               MatterBotError: (e) =>
                 Effect.succeed(
@@ -186,10 +190,10 @@ export const layer = Layer.unwrap(
           return input ? json({ file: yield* store.writeMemory(id, input) }) : INVALID_REQUEST;
         }),
       ),
-      route("GET", "/rooms", () =>
+      route("GET", "/rooms", (_, viewer) =>
         Effect.gen(function* () {
           const archived = (yield* readQuery).get("archived") === "1";
-          return json({ rooms: yield* archived ? rooms.listArchived() : rooms.list() });
+          return json({ rooms: yield* archived ? rooms.listArchived() : rooms.list(viewer) });
         }),
       ),
       route("POST", "/rooms", () =>
@@ -198,12 +202,20 @@ export const layer = Layer.unwrap(
           return input ? json({ room: yield* rooms.create(input) }, 201) : INVALID_REQUEST;
         }),
       ),
-      route("GET", "/rooms/:id", (id) =>
+      route("GET", "/rooms/:id", (id, viewer) =>
         Effect.gen(function* () {
           const after = Number((yield* readQuery).get("after") ?? 0);
           return json(
-            yield* rooms.detail(id, Number.isSafeInteger(after) && after > 0 ? after : 0),
+            yield* rooms.detail(id, Number.isSafeInteger(after) && after > 0 ? after : 0, viewer),
           );
+        }),
+      ),
+      route("POST", "/rooms/:id/read", (id, viewer) =>
+        Effect.gen(function* () {
+          const input = yield* body(MatterBotRoomReadRequest);
+          return input
+            ? json({ room: yield* rooms.markRead(id, viewer, input.throughSeq) })
+            : INVALID_REQUEST;
         }),
       ),
       route("PATCH", "/rooms/:id", (id) =>

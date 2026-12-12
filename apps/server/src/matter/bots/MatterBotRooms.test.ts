@@ -192,6 +192,40 @@ it.effect(
     }).pipe(Effect.provide(db)),
 );
 
+it.effect(
+  "keeps human room reads per session, separate from deliveries and resistant to late acknowledgements",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      const { id } = yield* rooms.create({ memberIds: [A, B] });
+      yield* rooms.send(id, "@ana a question", nonce());
+      yield* rooms.dispatchPending();
+      yield* rooms.onRunFinished(h.finished(h.runFor(A), "first"));
+      yield* rooms.post(id, B, "second");
+      expect((yield* rooms.detail(id, 0, "viewer")).room.read).toEqual({
+        throughSeq: 0,
+        unreadCount: 2,
+        firstUnreadSeq: 2,
+      });
+      expect((yield* rooms.markRead(id, "viewer", 2)).read).toEqual({
+        throughSeq: 2,
+        unreadCount: 1,
+        firstUnreadSeq: 3,
+      });
+      expect((yield* rooms.markRead(id, "viewer", 1)).read?.throughSeq).toBe(2);
+      expect(yield* Effect.flip(rooms.markRead(id, "viewer", 4))).toMatchObject({
+        reason: "invalid_request",
+      });
+      const reopened = yield* h.make;
+      expect((yield* reopened.list("viewer"))[0]?.read?.unreadCount).toBe(1);
+      expect((yield* reopened.list("another"))[0]?.read?.unreadCount).toBe(2);
+      expect((yield* reopened.list())[0]?.read).toBeUndefined();
+      expect((yield* reopened.markRead(id, "viewer", 3)).read?.unreadCount).toBe(0);
+      expect(h.sends).toHaveLength(1);
+    }).pipe(Effect.provide(db)),
+);
+
 it.effect("records each recipient before sending and posts each answer once", () =>
   Effect.gen(function* () {
     const h = harness();

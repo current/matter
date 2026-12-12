@@ -63,7 +63,8 @@ export function RoomRow(props: {
   // The preview is the message's markdown; the row shows its words without code and bold marks.
   const preview = room.lastMessagePreview?.replace(/\*\*|`/g, "");
   const lineTwo = state ?? preview ?? props.members.map((bot) => bot.name).join(", ");
-  const when = time(room.lastMessageAt);
+  const count = room.read?.unreadCount ?? 0;
+  const when = count ? gt`${{ count }} new` : time(room.lastMessageAt);
   const label = [room.title, state ?? preview, when, props.machine].filter(Boolean).join(", ");
   const imageColor = dark ? "#FFFFFF" : "#000000";
   const menu = [
@@ -117,7 +118,11 @@ export function RoomRow(props: {
         />
         <View style={styles.text} onLayout={onTextLayout}>
           <View style={styles.titleLine}>
-            <MText weight="600" numberOfLines={stacked ? 3 : 1} style={styles.title}>
+            <MText
+              weight={count ? "700" : "600"}
+              numberOfLines={stacked ? 3 : 1}
+              style={styles.title}
+            >
               {room.title}
             </MText>
             {when && !stacked ? (

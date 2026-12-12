@@ -21,6 +21,11 @@ export const matterBotRoomsApi = {
     matterApiRequest<{ rooms: MatterBotRoom[] }>(config, `${BASE}?archived=1`).then((r) => r.rooms),
   detail: (config: MatterApiConfig, id: string, after = 0) =>
     matterApiRequest<MatterBotRoomDetail>(config, path(id, after > 0 ? `?after=${after}` : "")),
+  markRead: (config: MatterApiConfig, id: string, throughSeq: number) =>
+    matterApiRequest<{ room: MatterBotRoom }>(config, path(id, "/read"), {
+      method: "POST",
+      body: { throughSeq },
+    }),
   create: (config: MatterApiConfig, input: MatterBotRoomCreateRequest) =>
     matterApiRequest<{ room: MatterBotRoom }>(config, BASE, { method: "POST", body: input }).then(
       (r) => r.room,

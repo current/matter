@@ -85,6 +85,23 @@ function replaceRoom(environmentId: EnvironmentId, room: MatterBotRoom) {
 
 export const matterBotRoomsActions = {
   refresh,
+  markRead: async (environmentId: EnvironmentId, id: string, throughSeq: number) => {
+    const { room } = await matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {
+      method: "POST",
+      path: roomPath(id, "/read"),
+      body: { throughSeq },
+    });
+    const current = state.rooms.find(
+      (entry) => entry.environmentId === environmentId && entry.room.id === id,
+    )?.room;
+    if (
+      current &&
+      room.read &&
+      current.lastSeq === room.lastSeq &&
+      (current.read?.throughSeq ?? 0) < room.read.throughSeq
+    )
+      replaceRoom(environmentId, { ...current, read: room.read });
+  },
   /** The room and its log; the list's row follows what the room page reads. */
   detail: async (environmentId: EnvironmentId, id: string) => {
     const detail = await matterBotsRequest<MatterBotRoomDetail>(environmentId, {

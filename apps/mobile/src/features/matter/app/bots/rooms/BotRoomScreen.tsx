@@ -1,3 +1,4 @@
+import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
   AuthOrchestrationOperateScope,
@@ -23,6 +24,7 @@ import {
 } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Pressable,
   StyleSheet,
   useColorScheme,
@@ -483,6 +485,28 @@ function RoomPage(props: {
   const room = detail.room;
   const list = useRef<KeyboardChatScrollViewRef>(null);
   const pinned = useRef(true);
+  const [atEnd, setAtEnd] = useState(true);
+  const focused = useIsFocused();
+  const acknowledged = useRef(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Background refresh and reading older replies must not clear unread state.
+  useEffect(() => {
+    const { id, read, lastSeq } = room;
+    if (!focused || !atEnd || !read?.unreadCount || detail.messages.at(-1)?.seq !== lastSeq) return;
+    const acknowledge = () => {
+      if (!pinned.current || acknowledged.current >= lastSeq || AppState.currentState !== "active")
+        return;
+      acknowledged.current = lastSeq;
+      void matterBotRoomsActions.markRead(environmentId, id, lastSeq).catch(() => {
+        if (acknowledged.current === lastSeq) acknowledged.current = 0;
+      });
+    };
+    const frame = requestAnimationFrame(acknowledge);
+    const listener = AppState.addEventListener("change", acknowledge);
+    return () => {
+      cancelAnimationFrame(frame);
+      listener.remove();
+    };
+  }, [focused, atEnd, room, environmentId, detail.messages]);
   const [composerHeight, setComposerHeight] = useState(64);
   const [sent, setSent] = useState<ReadonlyArray<MatterBotRoomMessage>>([]);
   const [sending, setSending] = useState(false);
@@ -592,7 +616,11 @@ function RoomPage(props: {
             (contentInset?.bottom ?? 0) -
             contentOffset.y -
             layoutMeasurement.height;
-          pinned.current = fromEnd < 64;
+          const next = fromEnd < 64;
+          if (pinned.current !== next) {
+            pinned.current = next;
+            setAtEnd(next);
+          }
         }}
         scrollEventThrottle={32}
       >
@@ -775,6 +803,7 @@ function RoomLog(props: {
     openLinked({ environmentId: props.environmentId, threadId: bot.mainThreadId });
   };
 
+  const [firstUnread] = useState(room.read?.firstUnreadSeq);
   if (messages.length === 0 && answering.length === 0) {
     return (
       <View style={styles.empty}>
@@ -797,10 +826,18 @@ function RoomLog(props: {
   return (
     <>
       {messages.map((message, index) => {
-        const grouped = continuesRun(messages[index - 1], message);
+        const grouped = message.seq !== firstUnread && continuesRun(messages[index - 1], message);
         const missed = unanswered.filter((delivery) => delivery.messageId === message.id);
         return (
           <Fragment key={message.id}>
+            {message.seq === firstUnread ? (
+              <MText
+                style={styles.center}
+                variant="footnote"
+                weight="600"
+                color="secondaryLabel"
+              >{gt`New replies`}</MText>
+            ) : null}
             {message.speaker === "user" ? (
               <UserMessage
                 message={message}

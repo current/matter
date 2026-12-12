@@ -59,6 +59,9 @@ interface RoomRow {
   readonly archived_at: string | null;
 }
 interface RoomViewRow extends RoomRow {
+  readonly read_seq: number | null;
+  readonly unread_count: number;
+  readonly first_unread: number | null;
   readonly in_flight: number;
   readonly held: number;
   readonly last_seq: number | null;
@@ -139,6 +142,15 @@ const toRoom = (row: RoomViewRow): MatterBotRoom => ({
   inFlight: row.in_flight,
   held: row.held,
   lastSeq: row.last_seq ?? 0,
+  ...(row.read_seq !== null
+    ? {
+        read: {
+          throughSeq: row.read_seq,
+          unreadCount: row.unread_count,
+          firstUnreadSeq: row.first_unread,
+        },
+      }
+    : {}),
   lastMessageAt: row.last_at,
   lastMessagePreview: row.last_text === null ? null : row.last_text.slice(0, 160),
   createdAt: row.created_at,
@@ -156,19 +168,25 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     sql.withTransaction(effect).pipe(Effect.mapError((e) => (isBotError(e) ? e : storage(e))));
 
   /** Open rooms, or the archived ones; with an id, that room either way. */
-  const viewRows = (id?: string, archived = false) =>
+  const viewRows = (id?: string, archived = false, viewer?: string) =>
     sql<RoomViewRow>`SELECT r.*, c.held_bot_ids, c.revision, p.responder,
+      CASE WHEN ${viewer ?? null} IS NOT NULL THEN COALESCE(v.seq,0) END AS read_seq,
+      CASE WHEN ${viewer ?? null} IS NOT NULL THEN
+        (SELECT COUNT(*) FROM matter_bot_room_messages m WHERE m.room_id=r.id AND m.seq>COALESCE(v.seq,0) AND m.speaker!='user') ELSE 0 END AS unread_count,
+      CASE WHEN ${viewer ?? null} IS NOT NULL THEN
+        (SELECT MIN(seq) FROM matter_bot_room_messages m WHERE m.room_id=r.id AND m.seq>COALESCE(v.seq,0) AND m.speaker!='user') END AS first_unread,
       (SELECT COUNT(*) FROM matter_bot_room_deliveries d WHERE d.room_id=r.id AND d.state IN ('pending','dispatched')) AS in_flight,
       (SELECT COUNT(*) FROM matter_bot_room_deliveries d WHERE d.room_id=r.id AND d.state='held') AS held,
       (SELECT MAX(seq) FROM matter_bot_room_messages m WHERE m.room_id=r.id) AS last_seq,
       (SELECT created_at FROM matter_bot_room_messages m WHERE m.room_id=r.id ORDER BY seq DESC LIMIT 1) AS last_at,
       (SELECT text FROM matter_bot_room_messages m WHERE m.room_id=r.id ORDER BY seq DESC LIMIT 1) AS last_text
       FROM matter_bot_rooms r LEFT JOIN matter_bot_room_controls c ON c.room_id=r.id
+      LEFT JOIN matter_bot_room_readers v ON v.room_id=r.id AND v.viewer=${viewer ?? null}
       LEFT JOIN matter_bot_room_routing p ON p.room_id=r.id WHERE CASE WHEN ${id ?? null} IS NULL
         THEN (r.archived_at IS NOT NULL)=${archived ? 1 : 0} ELSE r.id=${id ?? null} END`;
   /** An archived room is found only where it may be read: its page, which offers Restore. */
-  const view = (id: string, archived = false) =>
-    viewRows(id).pipe(
+  const view = (id: string, archived = false, viewer?: string) =>
+    viewRows(id, archived, viewer).pipe(
       Effect.mapError(storage),
       Effect.flatMap(([row]) =>
         row && (archived || row.archived_at === null)
@@ -458,8 +476,8 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       Effect.asVoid,
     );
 
-  const list = Effect.fn("MatterBotRooms.list")(function* () {
-    const rows = yield* viewRows().pipe(Effect.mapError(storage));
+  const list = Effect.fn("MatterBotRooms.list")(function* (viewer?: string) {
+    const rows = yield* viewRows(undefined, false, viewer).pipe(Effect.mapError(storage));
     return rows
       .map(toRoom)
       .sort((a, b) =>
@@ -471,8 +489,12 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     return rows.map(toRoom).sort((a, b) => (b.archivedAt ?? "").localeCompare(a.archivedAt ?? ""));
   });
   /** An archived room still opens, read-only: every write goes through `roomRow`, which refuses it. */
-  const detail = Effect.fn("MatterBotRooms.detail")(function* (id: string, after = 0) {
-    const room = yield* view(id, true);
+  const detail = Effect.fn("MatterBotRooms.detail")(function* (
+    id: string,
+    after = 0,
+    viewer?: string,
+  ) {
+    const room = yield* view(id, true, viewer);
     const messages = yield* sql<MessageRow>`SELECT * FROM matter_bot_room_messages
       WHERE room_id=${id} AND seq>${after} ORDER BY seq`.pipe(Effect.mapError(storage));
     const deliveries = yield* sql<DeliveryRow>`SELECT * FROM matter_bot_room_deliveries
@@ -485,6 +507,20 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       deliveries: deliveries.map(toDelivery),
       checksRecipients: true,
     } satisfies MatterBotRoomDetail;
+  });
+  const markRead = Effect.fn("MatterBotRooms.markRead")(function* (
+    id: string,
+    viewer: string,
+    throughSeq: number,
+  ) {
+    const room = yield* view(id, true);
+    if (!Number.isSafeInteger(throughSeq) || throughSeq < 1 || throughSeq > room.lastSeq)
+      return yield* new MatterBotError({ reason: "invalid_request" });
+    yield* sql`INSERT INTO matter_bot_room_readers(room_id,viewer,seq) VALUES(${id},${viewer},${throughSeq})
+      ON CONFLICT(room_id,viewer) DO UPDATE SET seq=MAX(seq,excluded.seq)`.pipe(
+      Effect.mapError(storage),
+    );
+    return yield* view(id, true, viewer);
   });
   const create = Effect.fn("MatterBotRooms.create")(function* (input: MatterBotRoomCreateRequest) {
     const members = yield* validMembers(input.memberIds);
@@ -941,6 +977,7 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     list,
     listArchived,
     detail,
+    markRead,
     create,
     update,
     send,
