@@ -1,4 +1,8 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import {
+  MATTER_DESKTOP_FILE_BYTES,
+  type MatterDesktopFile,
+  type EnvironmentId,
+} from "@t3tools/contracts";
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
@@ -9,11 +13,7 @@ import * as Dialog from "../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { usePreparedConnection } from "../../../../state/session";
-import {
-  botDocuments,
-  MATTER_DESKTOP_FILE_BYTES,
-  type MatterDesktopFile,
-} from "../api/matterBotDocuments";
+import { botDocuments } from "../api/matterBotDocuments";
 import { isMatterBotsRequestError, isMatterBotsUnreachable } from "../api/matterBots";
 import { successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";

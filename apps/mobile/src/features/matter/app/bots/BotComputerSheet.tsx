@@ -21,6 +21,7 @@ import {
   matterBotsRequest,
   useMachineBot,
 } from "../api/matterBots";
+import { BotComputerDocuments } from "./BotComputerDocuments";
 import { HeaderDisc } from "../home/HeaderDisc";
 import {
   useMatterNavigation,
@@ -64,6 +65,7 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
   const path = "/api/mattr/native-bots/" + encodeURIComponent(botId) + "/computer";
+  const [showDocuments, setShowDocuments] = useState(false);
   const [view, setView] = useState(initialComputerView);
   const [session] = useState(() =>
     createBotComputerSession({
@@ -127,7 +129,8 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
   const busy = pending !== null || phase === "offline";
   const mine = state?.controller === "you";
   const botInControl = state?.controller === "bot";
-  const typing = keyboard > 0 && mine && live;
+  const documents = showDocuments && state?.desktopApps === true && operate;
+  const typing = !documents && keyboard > 0 && mine && live;
   const control =
     mine || (botInControl && (live || (pending && "take" in pending))) ? (
       <MButton
@@ -149,13 +152,27 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
     },
   ];
   if (state?.desktopApps) {
+    if (operate)
+      menu.unshift({
+        id: "documents",
+        title: documents ? gt`Back to Computer` : gt`Documents`,
+        icon: documents ? "chevron.backward" : "folder",
+        disabled: pending !== null,
+        onPress: () => {
+          Keyboard.dismiss();
+          setShowDocuments(!documents);
+        },
+      });
     menu.unshift({
       id: "surface",
       title: view.apps ? gt`Show Browser` : gt`Show Desktop Apps`,
       icon: view.apps ? "globe" : "rectangle.on.rectangle",
       disabled: busy,
       subtitle: view.apps ? undefined : gt`Offline apps · Save files in Documents`,
-      onPress: () => void session.showApps(!view.apps),
+      onPress: () => {
+        setShowDocuments(false);
+        void session.showApps(!view.apps);
+      },
     });
   }
   const recovery = state?.recoverControl;
@@ -261,7 +278,7 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
         )}
       </View>
       {stack && !typing && control && <View style={styles.stacked}>{control}</View>}
-      {state?.site && !typing && (
+      {state?.site && !typing && !documents && (
         <View style={[styles.signIn, { paddingHorizontal: margin }]}>
           <MSymbol name="key" size={15} color="secondaryInk" />
           <MText variant="subheadline" numberOfLines={2} style={styles.shrink}>
@@ -269,8 +286,20 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
           </MText>
         </View>
       )}
+      {documents ? (
+        <BotComputerDocuments
+          host={host}
+          botId={botId}
+          allowUpload={!busy && state.controller !== "another-device"}
+          onClose={() => setShowDocuments(false)}
+        />
+      ) : null}
       {url ? (
-        <View style={styles.viewer} pointerEvents={live ? "auto" : "none"}>
+        <View
+          style={[styles.viewer, documents && styles.hidden]}
+          accessibilityElementsHidden={documents}
+          pointerEvents={live && !documents ? "auto" : "none"}
+        >
           <WebView
             key={url}
             source={{ uri: url }}
@@ -288,7 +317,7 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
           />
           {!live && <ActivityIndicator style={styles.loading} accessibilityLabel={status} />}
         </View>
-      ) : phase === "sleeping" || failed || phase === "offline" ? (
+      ) : documents ? null : phase === "sleeping" || failed || phase === "offline" ? (
         <NativeScrollView contentContainerStyle={styles.center}>
           {phase === "sleeping" ? (
             <MEmptyState
@@ -436,6 +465,7 @@ function useKeyboardInset() {
 const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: MatterColors.groupedBackground },
   viewer: { flex: 1 },
+  hidden: { display: "none" },
   loading: { ...StyleSheet.absoluteFill, backgroundColor: MatterColors.groupedBackground },
   bar: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 16, paddingBottom: 10 },
   typing: { paddingTop: 10, paddingBottom: 2 },

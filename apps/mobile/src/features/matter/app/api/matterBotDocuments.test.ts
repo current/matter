@@ -1,7 +1,8 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { botDocuments, MATTER_DESKTOP_FILE_BYTES } from "./matterBotDocuments";
+import { MATTER_DESKTOP_FILE_BYTES } from "@t3tools/contracts";
+import { botDocuments } from "./matterBotDocuments";
 
 const native = vi.hoisted(() => ({
   pick: vi.fn(),

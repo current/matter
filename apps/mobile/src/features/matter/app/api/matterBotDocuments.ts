@@ -1,4 +1,11 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type MatterDesktopFile,
+  MatterDesktopFilename,
+  MatterDesktopDocuments,
+  MatterDesktopTransfer,
+  MATTER_DESKTOP_FILE_BYTES,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { getDocumentAsync } from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
@@ -9,28 +16,6 @@ import { removeDocumentPickerCacheFiles } from "../../../../lib/composerImages";
 import { beginForegroundHandoff } from "../../../../lib/foreground-handoff";
 import { uuidv4 } from "../../../../lib/uuid";
 import { matterBotsRequest } from "./matterBots";
-
-export const MATTER_DESKTOP_FILE_BYTES = 8 * 1024 * 1024;
-const MatterDesktopFilename = Schema.String.check(
-  Schema.isMaxLength(160),
-  Schema.isPattern(
-    /^[^./\\:\p{C}\s][^/\\:\p{C}]*\.(?:txt|md|json|pdf|rtf|csv|tsv|odt|ods|odp|docx|xlsx|pptx|png|jpe?g|webp|gif)$/iu,
-  ),
-);
-const MatterDesktopFile = Schema.Struct({
-  name: MatterDesktopFilename,
-  bytes: Schema.Int,
-  updatedAt: Schema.String,
-});
-export type MatterDesktopFile = typeof MatterDesktopFile.Type;
-const MatterDesktopDocuments = Schema.Struct({
-  files: Schema.Array(MatterDesktopFile),
-  truncated: Schema.Boolean,
-});
-const MatterDesktopTransfer = Schema.Struct({
-  name: MatterDesktopFilename,
-  data: Schema.String.check(Schema.isMaxLength(4 * Math.ceil(MATTER_DESKTOP_FILE_BYTES / 3))),
-});
 
 const isFilename = Schema.is(MatterDesktopFilename);
 const isList = Schema.is(MatterDesktopDocuments);
