@@ -4,6 +4,7 @@ import {
   EnvironmentId,
   MessageId,
   NodeId,
+  RunId,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
@@ -14,7 +15,11 @@ import {
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 
-import { botConversationFiles } from "./botConversationFiles";
+import {
+  botArtifactReferences,
+  botConversationArtifacts,
+  botConversationFiles,
+} from "./botConversationFiles";
 
 const threadId = ThreadId.make("main");
 const other = ThreadId.make("other");
@@ -199,5 +204,59 @@ it("tracks completed edits and root checkpoints without reviving removed or unre
     ["report.pdf", "created"],
     ["new.ts", "changed"],
     ["src/source.ts", "changed"],
+  ]);
+});
+
+it("links only the saved versions evidenced by this chat’s own completed replies", () => {
+  const first = RunId.make("first");
+  const second = RunId.make("second");
+  const active = RunId.make("active");
+  const streaming = RunId.make("streaming");
+  const foreign = RunId.make("foreign");
+  const { replies } = botConversationFiles(
+    thread,
+    [
+      row({ ...reply, runId: first, messageId: MessageId.make("progress") }),
+      row({ ...reply, runId: first, messageId: MessageId.make("final") }),
+      row({ ...reply, runId: second, messageId: MessageId.make("updated") }),
+      row({ ...reply, runId: second, text: " " }),
+      row({ ...reply, runId: active }),
+      row({ ...reply, runId: streaming }),
+      row({ ...reply, runId: streaming, streaming: true }),
+      { ...row({ ...reply, runId: foreign }), visibility: "inherited" },
+      { ...row({ ...reply, runId: foreign }), sourceThreadId: other },
+      row({ ...reply, runId: foreign, threadId: other }),
+    ],
+    undefined,
+    [],
+    active,
+  );
+  const artifact = {
+    id: "saved",
+    botId: "bot",
+    kind: "react",
+    title: "Private current title",
+    version: 8,
+    createdAt: "",
+    updatedAt: "",
+    turns: [first, second, active, streaming, foreign].map((runId, index) => ({
+      runId,
+      version: index + 1,
+      title: "Title " + runId,
+      excerpt: "Private excerpt",
+    })),
+  } as const;
+  const references = botArtifactReferences("bot", [
+    artifact,
+    { ...artifact, id: "unrelated", botId: "other" },
+    { ...artifact, id: "unlinked", turns: [] },
+  ]);
+  expect(JSON.stringify(references)).not.toContain("Private");
+  const revisions = botConversationArtifacts(replies, references);
+  expect(
+    revisions.map(({ key, name, version, messageId }) => [key, name, version, messageId]),
+  ).toEqual([
+    ["artifact:saved:1", "Title first", 1, "final"],
+    ["artifact:saved:2", "Title second", 2, "updated"],
   ]);
 });

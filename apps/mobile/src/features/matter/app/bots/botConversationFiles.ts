@@ -1,6 +1,8 @@
 import type {
   AssetResource,
   ChatAttachment,
+  MatterBotArtifact,
+  MessageId,
   OrchestrationV2CheckpointScope,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2TurnItem,
@@ -36,6 +38,34 @@ export interface BotConversationFile {
   environmentId: ScopedThreadRef["environmentId"];
   threadId: ScopedThreadRef["threadId"];
   resource: Extract<AssetResource, { _tag: "attachment" | "media-file" }>;
+}
+
+type Reply = { messageId: MessageId; at: number };
+
+// The list is bot-wide. Keep only turn references, never the current title or document excerpt.
+export function botArtifactReferences(botId: string, artifacts: readonly MatterBotArtifact[]) {
+  return artifacts.flatMap((artifact) => {
+    if (artifact.botId !== botId) return [];
+    return (artifact.turns ?? []).map(({ runId, version, title }) => ({
+      id: artifact.id,
+      kind: artifact.kind,
+      runId,
+      version,
+      name: title,
+      source: "artifact" as const,
+      key: `artifact:${artifact.id}:${version}`,
+    }));
+  });
+}
+
+export function botConversationArtifacts(
+  replies: ReadonlyMap<string, Reply>,
+  references: ReturnType<typeof botArtifactReferences>,
+) {
+  return references.flatMap(({ runId, ...revision }) => {
+    const reply = replies.get(runId);
+    return reply ? [{ ...revision, ...reply }] : [];
+  });
 }
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkKeepWindowsPaths);
@@ -95,8 +125,10 @@ export function botConversationFiles(
   rows: readonly OrchestrationV2ProjectedTurnItem[],
   cwd: string | undefined,
   scopes: readonly OrchestrationV2CheckpointScope[],
+  activeRunId?: string | null,
 ) {
   const files = new Map<string, BotConversationFile>();
+  const replies = new Map<string, Reply>();
   const roots = new Map(
     scopes
       .filter((scope) => scope.threadId === threadId && scope.kind === "root_run")
@@ -176,7 +208,23 @@ export function botConversationFiles(
     else if (item.type === "user_input_request" && item.questionAnswer) {
       for (const uploads of Object.values(item.questionAnswer.attachmentsByQuestionId))
         attach(item, uploads);
-    } else if (item.type === "assistant_message" && !item.streaming) {
+    } else if (item.type === "assistant_message") {
+      // Like the chat's artifact card, target the last visible reply, never a progress update.
+      if (
+        item.runId &&
+        item.runId !== activeRunId &&
+        (item.text.trim() || item.attachments?.length)
+      ) {
+        if (!item.streaming && item.status === "completed") {
+          replies.set(item.runId, {
+            messageId: item.messageId,
+            at: DateTime.toEpochMillis(item.completedAt ?? item.updatedAt),
+          });
+        } else {
+          replies.delete(item.runId);
+        }
+      }
+      if (item.streaming) continue;
       attach(item, item.attachments ?? []);
       for (const path of linkedPaths(item)) record(item, path, "linked");
     } else if (
@@ -204,5 +252,5 @@ export function botConversationFiles(
       }
     }
   }
-  return { files: [...files.values()].sort((a, b) => b.at - a.at), workAnchorId };
+  return { files: [...files.values()], replies, workAnchorId };
 }

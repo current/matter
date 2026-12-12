@@ -1,6 +1,9 @@
 import type {
   AssetResource,
   ChatAttachment,
+  MatterBotArtifact,
+  MatterBotArtifactTurn,
+  MessageId,
   OrchestrationV2CheckpointScope,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2TurnItem,
@@ -38,6 +41,63 @@ export type MatterBotFile = {
     | { resource: HostFile }
   );
 };
+
+export type MatterBotArtifactFile = {
+  source: "artifact";
+  key: string;
+  name: string;
+  at: string;
+  artifact: MatterBotArtifact;
+  version: number;
+  messageId: MessageId;
+};
+
+export function matterBotArtifactFiles(
+  { threadId }: ScopedThreadRef,
+  botId: string,
+  rows: readonly OrchestrationV2ProjectedTurnItem[],
+  cards:
+    | ReadonlyMap<string, readonly { item: MatterBotArtifact; turn: MatterBotArtifactTurn }[]>
+    | undefined,
+): MatterBotArtifactFile[] {
+  if (!cards?.size) return [];
+  const entries = new Map<string, MatterBotArtifactFile>();
+  // Turn cards sit on the last reply in the run, excluding asynchronous updates.
+  for (const { item, visibility, sourceThreadId } of rows) {
+    if (
+      visibility !== "local" ||
+      sourceThreadId !== threadId ||
+      item.threadId !== threadId ||
+      item.type !== "assistant_message" ||
+      item.parentItemId !== null ||
+      item.delivery === "async" ||
+      item.status !== "completed" ||
+      item.streaming ||
+      !item.runId
+    )
+      continue;
+    for (const { item: artifact, turn } of cards.get(item.runId) ?? []) {
+      if (
+        artifact.botId !== botId ||
+        turn.runId !== item.runId ||
+        turn.version < 1 ||
+        turn.version > artifact.version
+      )
+        continue;
+      const key = "artifact:" + artifact.id + ":" + turn.version;
+      entries.set(key, {
+        source: "artifact",
+        key,
+        name: turn.title,
+        at: DateTime.formatIso(item.completedAt ?? item.updatedAt),
+        artifact,
+        version: turn.version,
+        messageId: item.messageId,
+      });
+    }
+  }
+  return [...entries.values()];
+}
 
 // Completed messages keep their identity while other items stream.
 const links = new WeakMap<OrchestrationV2TurnItem, string[]>();

@@ -1,11 +1,25 @@
 /* oxlint-disable shadcn/no-unknown-classes -- mk-row comes from matter/kit.css. */
 import { scopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import { AuthOrchestrationReadScope, type ScopedThreadRef } from "@t3tools/contracts";
+import {
+  AuthOrchestrationReadScope,
+  type MessageId,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { useGT, useMessages } from "gt-react";
-import { ChevronRightIcon, FilesIcon, FolderInputIcon, SearchIcon, XIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import {
+  AppWindowIcon,
+  ChevronRightIcon,
+  CodeXmlIcon,
+  FilesIcon,
+  FileTextIcon,
+  FolderInputIcon,
+  MessageSquareIcon,
+  SearchIcon,
+  XIcon,
+} from "lucide-react";
+import { use, useRef, useState } from "react";
 
 import { useClientSettings } from "../../../hooks/useSettings";
 import { useRenderedAppearance } from "../../../hooks/useTheme";
@@ -30,20 +44,32 @@ import { Button } from "../../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../../ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../../ui/empty";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-group";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { Spinner } from "../../ui/spinner";
+import { ArtifactChatContext } from "./MatterArtifactTurnCards";
 import { MatterCopyToDocuments } from "./MatterCopyToDocuments";
 import { documentSource } from "./matterBotDocuments.logic";
 import { useBotDocuments, type BotDocuments } from "./useBotDocuments";
-import { matterBotFiles, type MatterBotFile } from "./matterBotFiles.logic";
+import {
+  matterBotArtifactFiles,
+  matterBotFiles,
+  type MatterBotArtifactFile,
+  type MatterBotFile,
+} from "./matterBotFiles.logic";
 
-type FilesProps = { threadRef: ScopedThreadRef };
+type FilesProps = {
+  threadRef: ScopedThreadRef;
+  botId: string;
+  onReveal: (messageId: MessageId) => void;
+};
 
-export function MatterBotFiles({ threadRef }: FilesProps) {
+export function MatterBotFiles(props: FilesProps) {
+  const { threadRef } = props;
   const gt = useGT();
   const canRead = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationReadScope);
   return canRead ? (
-    <ThreadFiles key={scopedThreadKey(threadRef)} threadRef={threadRef} />
+    <ThreadFiles key={scopedThreadKey(threadRef)} {...props} />
   ) : (
     <Empty role="status">
       <EmptyTitle>{gt`Chat status unavailable`}</EmptyTitle>
@@ -51,7 +77,7 @@ export function MatterBotFiles({ threadRef }: FilesProps) {
   );
 }
 
-function ThreadFiles({ threadRef }: FilesProps) {
+function ThreadFiles({ threadRef, botId, onReveal }: FilesProps) {
   const gt = useGT();
   const messages = useMessages();
   const { environmentId, threadId } = threadRef;
@@ -96,6 +122,8 @@ function ThreadFiles({ threadRef }: FilesProps) {
     });
     setLoad(result._tag === "Failure" || result.value._tag === "error" ? "failed" : "idle");
   };
+  const artifacts = use(ArtifactChatContext);
+  const revisions = matterBotArtifactFiles(threadRef, botId, rows, artifacts?.cards);
   const files = matterBotFiles(threadRef, rows, cwd, projection?.checkpointScopes ?? []);
   // Keep the signed preview stable while new timeline items arrive.
   const [file, select] = useState<MatterBotFile | null>(null);
@@ -147,6 +175,8 @@ function ThreadFiles({ threadRef }: FilesProps) {
       ) : null}
       <FileList
         files={files}
+        revisions={revisions}
+        onReveal={onReveal}
         sources={sources}
         documents={documents}
         canReadFiles={access.canReadFiles}
@@ -194,10 +224,18 @@ function ThreadFiles({ threadRef }: FilesProps) {
   );
 }
 
-type Filter = "all" | "bot" | "uploads";
+type Filter = "all" | "bot" | "uploads" | MatterBotArtifactFile["artifact"]["kind"];
+const icons = {
+  doc: <FileTextIcon className="size-5" />,
+  html: <CodeXmlIcon className="size-5" />,
+  react: <AppWindowIcon className="size-5" />,
+};
+const formats = { doc: "md markdown", html: "html", react: "react jsx" };
 
 function FileList({
   files,
+  revisions,
+  onReveal,
   sources,
   documents,
   canReadFiles,
@@ -205,6 +243,8 @@ function FileList({
   hasEarlier,
 }: {
   files: readonly MatterBotFile[];
+  revisions: readonly MatterBotArtifactFile[];
+  onReveal: FilesProps["onReveal"];
   sources: Record<MatterBotFile["source"], string>;
   documents: BotDocuments | null;
   canReadFiles: boolean;
@@ -213,6 +253,7 @@ function FileList({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const artifacts = use(ArtifactChatContext);
   const theme = useRenderedAppearance();
   const locale = useFormattingLocale();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
@@ -231,21 +272,36 @@ function FileList({
     setQuery("");
     field.current?.focus();
   };
+  const entries = revisions.length
+    ? [...files, ...revisions].sort((a, b) => b.at.localeCompare(a.at))
+    : files;
   const mixed =
-    files.some((file) => file.source === "upload") &&
-    files.some((file) => file.source !== "upload");
+    entries.some((file) => file.source === "upload") &&
+    entries.some((file) => file.source !== "upload");
+  const labels = { doc: gt`Document`, html: gt`HTML page`, react: gt`React app` };
+  const options: { value: Filter; label: string }[] = [{ value: "all", label: gt`All` }];
+  if (mixed)
+    options.push({ value: "bot", label: gt`Bot` }, { value: "uploads", label: gt`Uploads` });
+  for (const kind of ["doc", "html", "react"] as const) {
+    if (revisions.some((entry) => entry.artifact.kind === kind))
+      options.push({ value: kind, label: labels[kind] });
+  }
+  const active = options.some((option) => option.value === filter) ? filter : "all";
   const terms = query.trim().normalize("NFC").toLocaleLowerCase(locale).match(/\S+/g);
-  const matches = files.filter((file) => {
-    if (mixed && filter !== "all" && (filter === "uploads") !== (file.source === "upload"))
+  const matches = entries.filter((file) => {
+    if (active === "bot" || active === "uploads") {
+      if ((active === "uploads") !== (file.source === "upload")) return false;
+    } else if (active !== "all" && (file.source !== "artifact" || file.artifact.kind !== active))
       return false;
     if (!terms) return true;
-    const text = [file.name, file.location, sources[file.source]]
-      .join(" ")
-      .normalize("NFC")
-      .toLocaleLowerCase(locale);
+    const fields =
+      file.source === "artifact"
+        ? [file.name, labels[file.artifact.kind], formats[file.artifact.kind], "v" + file.version]
+        : [file.name, file.location, sources[file.source]];
+    const text = fields.join(" ").normalize("NFC").toLocaleLowerCase(locale);
     return terms.every((word) => text.includes(word));
   });
-  if (files.length === 0) {
+  if (entries.length === 0) {
     return (
       <Empty role="status">
         <EmptyHeader>
@@ -260,7 +316,7 @@ function FileList({
   }
   return (
     <>
-      {files.length > 1 || query ? (
+      {entries.length > 1 || revisions.length || query ? (
         <div className="flex flex-wrap items-center gap-2 px-4 pt-3 pb-2">
           <div className="min-w-0 flex-[1_1_12rem]">
             <InputGroup>
@@ -271,7 +327,7 @@ function FileList({
                 ref={field}
                 type="search"
                 size="sm"
-                placeholder={gt`Search files`}
+                placeholder={revisions.length ? gt`Search by title or type` : gt`Search files`}
                 aria-label={gt`Search files`}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -297,15 +353,28 @@ function FileList({
               ) : null}
             </InputGroup>
           </div>
-          {mixed ? (
+          {revisions.length ? (
+            <Select
+              items={options}
+              value={active}
+              onValueChange={(value) => value && setFilter(value)}
+            >
+              <SelectTrigger size="compact" variant="ghost" aria-label={gt`File type`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectPopup align="end">
+                {options.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          ) : mixed ? (
             <MatterSegmented<Filter>
               label={gt`File source`}
-              value={filter}
-              options={[
-                { value: "all", label: gt`All` },
-                { value: "bot", label: gt`Bot` },
-                { value: "uploads", label: gt`Uploads` },
-              ]}
+              value={active}
+              options={options}
               onChange={setFilter}
             />
           ) : null}
@@ -339,76 +408,110 @@ function FileList({
           aria-label={gt`Files`}
           className="min-h-0 flex-1 divide-y divide-(--mk-line) overflow-y-auto px-2 py-1"
         >
-          {matches.slice(0, limit).map((entry) => (
-            <li key={entry.key} className="flex min-w-0 items-center gap-1">
-              <SharedTooltipTrigger
-                variant="path"
-                label={entry.location || entry.name}
-                render={
-                  <button
-                    type="button"
-                    className="mk-row flex w-full min-w-0 items-center gap-2 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
-                    aria-haspopup="dialog"
-                    disabled={!canReadFiles && "resource" in entry.asset}
-                    onClick={() => onOpen(entry)}
-                  />
-                }
-              >
-                <span aria-hidden className="grid size-7 shrink-0 place-items-center">
-                  <PierreEntryIcon
-                    pathValue={entry.name}
-                    kind="file"
-                    mimeType={entry.mimeType}
-                    theme={theme}
-                    className="size-5"
-                  />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-2">
-                  <bdi className="truncate text-sm font-medium">{entry.name}</bdi>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {sources[entry.source]}
-                    {entry.sizeBytes > 0
-                      ? " · " + formatAttachmentSize(entry.sizeBytes, messages, locale)
-                      : null}
-                    {entry.location && entry.location !== entry.name ? (
-                      <>
-                        {" "}
-                        · <bdi>{entry.location}</bdi>
-                      </>
-                    ) : null}
-                  </span>
-                </span>
-                <time
-                  dateTime={entry.at}
-                  aria-label={formatDateTimeTimestamp(entry.at, timestampFormat)}
-                  className="max-w-1/3 text-end text-xs text-muted-foreground tabular-nums"
+          {matches.slice(0, limit).map((entry) => {
+            const revision = entry.source === "artifact";
+            return (
+              <li key={entry.key} className="flex min-w-0 items-center gap-1">
+                <SharedTooltipTrigger
+                  variant="path"
+                  label={revision ? entry.name : entry.location || entry.name}
+                  render={
+                    <button
+                      type="button"
+                      className="mk-row flex w-full min-w-0 items-center gap-2 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                      aria-haspopup={revision ? undefined : "dialog"}
+                      disabled={
+                        revision
+                          ? !artifacts || artifacts.editing
+                          : !canReadFiles && "resource" in entry.asset
+                      }
+                      onClick={() =>
+                        revision ? artifacts?.onOpen(entry.artifact, entry.version) : onOpen(entry)
+                      }
+                    />
+                  }
                 >
-                  {formatDayAwareTimestamp(
-                    entry.at,
-                    timestampFormat,
-                    undefined,
-                    undefined,
-                    messages,
-                  )}
-                </time>
-                <ChevronRightIcon aria-hidden className="hidden size-3.5 @sm:block" />
-              </SharedTooltipTrigger>
-              {documents &&
-                !documents.busy &&
-                documentSource(entry, documents.thread, canReadFiles) && (
+                  <span aria-hidden className="grid size-7 shrink-0 place-items-center">
+                    {revision ? (
+                      icons[entry.artifact.kind]
+                    ) : (
+                      <PierreEntryIcon
+                        pathValue={entry.name}
+                        kind="file"
+                        mimeType={entry.mimeType}
+                        theme={theme}
+                        className="size-5"
+                      />
+                    )}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-2">
+                    <bdi className="truncate text-sm font-medium">{entry.name}</bdi>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {revision ? (
+                        <>
+                          {labels[entry.artifact.kind]} ·{" "}
+                          {gt`Version ${{ version: entry.version }}`}
+                        </>
+                      ) : (
+                        <>
+                          {sources[entry.source]}
+                          {entry.sizeBytes > 0
+                            ? " · " + formatAttachmentSize(entry.sizeBytes, messages, locale)
+                            : null}
+                          {entry.location && entry.location !== entry.name ? (
+                            <>
+                              {" "}
+                              · <bdi>{entry.location}</bdi>
+                            </>
+                          ) : null}
+                        </>
+                      )}
+                    </span>
+                  </span>
+                  <time
+                    dateTime={entry.at}
+                    aria-label={formatDateTimeTimestamp(entry.at, timestampFormat)}
+                    className="max-w-1/3 text-end text-xs text-muted-foreground tabular-nums"
+                  >
+                    {formatDayAwareTimestamp(
+                      entry.at,
+                      timestampFormat,
+                      undefined,
+                      undefined,
+                      messages,
+                    )}
+                  </time>
+                  <ChevronRightIcon aria-hidden className="hidden size-3.5 @sm:block" />
+                </SharedTooltipTrigger>
+                {revision ? (
                   <Button
                     size="icon-sm"
                     variant="ghost-muted"
-                    aria-haspopup="dialog"
-                    aria-label={gt`Copy ${{ name: entry.name }} to Documents`}
-                    title={gt`Copy to Documents`}
-                    onClick={() => setCopyKey(entry.key)}
+                    aria-label={gt`Jump to message: ${{ text: entry.name }}`}
+                    title={gt`Jump to message`}
+                    onClick={() => onReveal(entry.messageId)}
                   >
-                    <FolderInputIcon aria-hidden />
+                    <MessageSquareIcon aria-hidden />
                   </Button>
+                ) : (
+                  documents &&
+                  !documents.busy &&
+                  documentSource(entry, documents.thread, canReadFiles) && (
+                    <Button
+                      size="icon-sm"
+                      variant="ghost-muted"
+                      aria-haspopup="dialog"
+                      aria-label={gt`Copy ${{ name: entry.name }} to Documents`}
+                      title={gt`Copy to Documents`}
+                      onClick={() => setCopyKey(entry.key)}
+                    >
+                      <FolderInputIcon aria-hidden />
+                    </Button>
+                  )
                 )}
-            </li>
-          ))}
+              </li>
+            );
+          })}
           {matches.length > limit && (
             <li className="flex justify-center py-2">
               <Button

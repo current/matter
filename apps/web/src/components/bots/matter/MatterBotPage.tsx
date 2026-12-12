@@ -8,12 +8,13 @@ import {
   type EnvironmentId,
   type MatterBotActivity,
   type MatterBotWithActivity,
+  type MessageId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { matterApiConfigFor, type MatterApiConfig } from "../../../addons/matterApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
@@ -24,6 +25,7 @@ import { useEnvironmentScope, usePreparedConnection } from "../../../state/sessi
 import { useEnvironmentShellStatus } from "../../../state/shell";
 import ChatView from "../../ChatView";
 import { BackgroundThreadContext } from "../../chat/backgroundThread";
+import { requestMatterMessageReveal } from "../../chat/matterMessageReply.matter";
 import { MatterInsetPage } from "../../MatterInsetPage";
 import { MatterContentUnavailableGlyph } from "../../matter/nativeMac/MatterContentUnavailableGlyph";
 import { Button } from "../../ui/button";
@@ -246,6 +248,20 @@ export function MatterBotPage({
     setArtifactsOpen(false);
     show("chat", id);
   };
+  const pendingReveal = useRef<(ScopedThreadRef & { messageId: MessageId }) | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the timeline cannot scroll until closing Files makes it visible in a narrow or expanded workspace
+  useLayoutEffect(() => {
+    const target = pendingReveal.current;
+    if (!target || shownTab === "files") return;
+    pendingReveal.current = null;
+    if (
+      shownTab === "chat" &&
+      threadRef &&
+      target.environmentId === threadRef.environmentId &&
+      target.threadId === threadRef.threadId
+    )
+      requestMatterMessageReveal(target);
+  }, [shownTab, threadRef]);
   const name = bot?.name ?? gt`Bot`;
   const selectedTitle = chats.selected ? chats.shell?.title || chats.selected.title : null;
   const talk = useMatterBotTalk(
@@ -431,60 +447,67 @@ export function MatterBotPage({
       ) : shownTab === "settings" ? (
         <MatterBotSettings config={config} environmentId={hostId} bot={bot} />
       ) : (
-        <MatterBotWorkspace
-          key={JSON.stringify([hostId, botId])}
-          title={shownTab === "files" ? gt`Files` : gt`Computer`}
-          onClose={() => setTab("chat")}
-          renderPanel={
-            shownTab === "computer"
-              ? (controls) => (
-                  <BotComputerChatContext value={shellLive && !paused ? threadRef : null}>
-                    <MatterBotComputer
-                      controls={controls}
-                      config={config}
-                      bot={bot}
-                      onSettings={() => setTab("settings")}
-                    />
-                  </BotComputerChatContext>
-                )
-              : shownTab === "files" && threadRef
-                ? (controls) => (
-                    <>
-                      <div className="flex min-h-11 shrink-0 items-center gap-1 border-b px-3">
-                        <h2 className="mr-auto text-sm font-medium">{gt`Files`}</h2>
-                        {controls}
-                      </div>
-                      <MatterBotFiles threadRef={threadRef} />
-                    </>
-                  )
-                : null
+        <ArtifactOwnerContext
+          value={
+            threadRef && canEdit && shellLive && !paused && !unavailable
+              ? {
+                  threadRef,
+                  // Artifact feedback follows the open chat. Scheduling belongs to Main.
+                  projectId: topic === undefined && mainShell ? mainShell.projectId : null,
+                  returnToChat: () => setArtifactsOpen(false),
+                }
+              : null
           }
         >
-          <ArtifactOwnerContext
-            value={
-              threadRef && canEdit && shellLive && !paused && !unavailable
-                ? {
-                    threadRef,
-                    // Artifact feedback follows the open chat. Scheduling belongs to Main.
-                    projectId: topic === undefined && mainShell ? mainShell.projectId : null,
-                    returnToChat: () => setArtifactsOpen(false),
-                  }
-                : null
-            }
+          <MatterBotArtifacts
+            key={JSON.stringify([hostId, botId])}
+            config={config}
+            botId={botId}
+            canEdit={canEdit}
+            unavailable={unavailable || !canRead}
+            paused={paused}
+            latestRun={chats.shell?.latestRun}
+            open={shownTab === "chat" && artifactsOpen && canRead}
+            onOpenChange={(open) => {
+              if (open && shownTab !== "chat") setTab("chat");
+              setArtifactsOpen(open);
+            }}
           >
-            <MatterBotArtifacts
+            <MatterBotWorkspace
               key={JSON.stringify([hostId, botId])}
-              config={config}
-              botId={botId}
-              canEdit={canEdit}
-              unavailable={unavailable || !canRead}
-              paused={paused}
-              latestRun={chats.shell?.latestRun}
-              open={shownTab === "chat" && artifactsOpen && canRead}
-              onOpenChange={(open) => {
-                if (open && shownTab !== "chat") setTab("chat");
-                setArtifactsOpen(open);
-              }}
+              title={shownTab === "files" ? gt`Files` : gt`Computer`}
+              onClose={() => setTab("chat")}
+              renderPanel={
+                shownTab === "computer"
+                  ? (controls) => (
+                      <BotComputerChatContext value={shellLive && !paused ? threadRef : null}>
+                        <MatterBotComputer
+                          controls={controls}
+                          config={config}
+                          bot={bot}
+                          onSettings={() => setTab("settings")}
+                        />
+                      </BotComputerChatContext>
+                    )
+                  : shownTab === "files" && threadRef
+                    ? (controls) => (
+                        <>
+                          <div className="flex min-h-11 shrink-0 items-center gap-1 border-b px-3">
+                            <h2 className="mr-auto text-sm font-medium">{gt`Files`}</h2>
+                            {controls}
+                          </div>
+                          <MatterBotFiles
+                            threadRef={threadRef}
+                            botId={bot.id}
+                            onReveal={(messageId) => {
+                              pendingReveal.current = { ...threadRef, messageId };
+                              selectChat(topic);
+                            }}
+                          />
+                        </>
+                      )
+                    : null
+              }
             >
               {threadRef && shellLive ? (
                 <MatterBotChat key={scopedThreadKey(threadRef)} threadRef={threadRef} />
@@ -518,9 +541,9 @@ export function MatterBotPage({
                   onPrepared={(threadId) => query.setData({ ...bot, mainThreadId: threadId })}
                 />
               )}
-            </MatterBotArtifacts>
-          </ArtifactOwnerContext>
-        </MatterBotWorkspace>
+            </MatterBotWorkspace>
+          </MatterBotArtifacts>
+        </ArtifactOwnerContext>
       )}
     </MatterInsetPage>
   );

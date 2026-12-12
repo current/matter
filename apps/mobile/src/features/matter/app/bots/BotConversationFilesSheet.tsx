@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import {
@@ -16,9 +17,14 @@ import { ActivityIndicator, Pressable, View } from "react-native";
 import * as Dialog from "../../../../components/ui/Dialog";
 import { useFormattingLocale } from "../../../../i18n/formattingLocale";
 import { downloadAttachmentForPreview } from "../../../../lib/attachmentDownload";
+import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { refreshAssetUrl } from "../../../../state/assets";
-import { useEnvironmentServerConfig, useProject } from "../../../../state/entities";
+import {
+  useEnvironmentServerConfig,
+  useProject,
+  useQuietThreadShell,
+} from "../../../../state/entities";
 import { useEnvironmentPresentation } from "../../../../state/presentation";
 import {
   environmentSession,
@@ -30,6 +36,8 @@ import {
 import { environmentThreadDetails, threadEnvironment } from "../../../../state/threads";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useQuietThreadStructure } from "../../../../state/use-thread-detail";
+import { requestThreadMessageJump } from "../../../threads/threadMessageJump";
+import { botArtifacts, isArtifactsUnavailable } from "../api/matterBotArtifacts";
 import { botDocuments } from "../api/matterBotDocuments";
 import {
   botComputerOrigin,
@@ -44,6 +52,7 @@ import {
   useMatterRoute,
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
+import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -58,10 +67,17 @@ import {
   useMatterTint,
   usePageMargins,
 } from "../ui/tokens";
-import { botConversationFiles, type BotConversationFile } from "./botConversationFiles";
+import { artifactIcons } from "./artifactIcons";
+import {
+  botArtifactReferences,
+  botConversationArtifacts,
+  botConversationFiles,
+  type BotConversationFile,
+} from "./botConversationFiles";
 import { pickBotDraftFiles } from "./botDocumentDraft";
+import { useBotRequest } from "./useBotRequest";
 
-type Filter = "all" | "bot" | "uploads";
+type Filter = "all" | "bot" | "uploads" | "artifacts";
 
 export function BotConversationFilesSheet() {
   const route = useMatterRoute<MatterRootParamList, "BotConversationFiles">();
@@ -138,14 +154,16 @@ function FilesSheet({
                 },
                 tintColor: filter === "all" ? undefined : tint,
                 menu: {
-                  items: (["all", "bot", "uploads"] as const).map((source) => ({
+                  items: (
+                    [
+                      ["all", gt`All Files`],
+                      ["bot", gt`From Bot`],
+                      ["uploads", gt`Uploads`],
+                      ["artifacts", gt`Artifacts`],
+                    ] as const
+                  ).map(([source, label]) => ({
                     type: "action",
-                    label:
-                      source === "all"
-                        ? gt`All Files`
-                        : source === "bot"
-                          ? gt`From Bot`
-                          : gt`Uploads`,
+                    label,
                     state: filter === source ? "on" : "off",
                     onPress: () => setFilter(source),
                   })),
@@ -227,7 +245,9 @@ function ThreadFiles({
   const { environmentId, threadId } = thread;
   const structure = useQuietThreadStructure(thread);
   const projection =
-    structure?.projection.thread.id === threadId ? structure.projection : undefined;
+    structure?.environmentId === environmentId && structure.projection.thread.id === threadId
+      ? structure.projection
+      : undefined;
   const rows = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(thread));
   const history = useAtomValue(environmentThreadDetails.historyAtom(thread));
   const status = useAtomValue(environmentThreadDetails.statusAtom(thread));
@@ -236,11 +256,23 @@ function ThreadFiles({
     projection ? { environmentId, projectId: projection.thread.projectId } : null,
   );
   const cwd = projection?.thread.worktreePath ?? project?.workspaceRoot;
-  const { files, workAnchorId } = botConversationFiles(
+  const shell = useQuietThreadShell(thread);
+  const { files, replies, workAnchorId } = botConversationFiles(
     thread,
     rows,
     cwd,
     projection?.checkpointScopes ?? [],
+    shell?.runtime?.activeRunId,
+  );
+  const focused = useIsFocused();
+  const navigation = useMatterNavigation();
+  const openChat = useOpenChat();
+  const owner = { environmentId, threadId, botId: entry.bot.id };
+  const hasReplies = replies.size > 0 && !!projection && status !== "deleted";
+  const references = useBotRequest(
+    async () => botArtifactReferences(owner.botId, await botArtifacts.list(owner)),
+    focused && hasReplies,
+    JSON.stringify([environmentId, owner.botId, threadId, shell?.latestRun?.completedAt]),
   );
   const canReadFiles = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
   const operate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
@@ -306,14 +338,23 @@ function ThreadFiles({
     changed: gt`Workspace change`,
     linked: gt`Linked by bot`,
   };
+  const kinds = { doc: gt`Document`, html: gt`HTML Page`, react: gt`React App` };
+  const artifacts = botConversationArtifacts(replies, references.value ?? []).map((artifact) => ({
+    ...artifact,
+    detail: [kinds[artifact.kind], gt`Version ${{ version: artifact.version }}`].join(" · "),
+  }));
+  const entries = [...files, ...artifacts].sort((a, b) => b.at - a.at);
   const terms = query.normalize("NFC").toLocaleLowerCase(locale).match(/\S+/g);
-  const matches = files.filter((file) => {
-    if (filter !== "all" && (filter === "uploads") !== (file.source === "upload")) return false;
+  const matches = entries.filter((file) => {
+    if (filter === "artifacts" && file.source !== "artifact") return false;
+    if (filter === "uploads" && file.source !== "upload") return false;
+    if (filter === "bot" && file.source === "upload") return false;
     if (!terms) return true;
-    const text = [file.name, file.location, sources[file.source]]
-      .join(" ")
-      .normalize("NFC")
-      .toLocaleLowerCase(locale);
+    const fields =
+      file.source === "artifact"
+        ? [file.name, gt`Artifacts`, file.detail]
+        : [file.name, file.location, sources[file.source]];
+    const text = fields.join(" ").normalize("NFC").toLocaleLowerCase(locale);
     return terms.every((word) => text.includes(word));
   });
   const formatter = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
@@ -321,11 +362,20 @@ function ThreadFiles({
     ? gt`Couldn’t sync messages.`
     : status !== "live"
       ? gt`Syncing messages…`
-      : !canReadFiles && matches.some((file) => file.resource._tag === "media-file")
+      : !canReadFiles &&
+          matches.some((file) => file.source !== "artifact" && file.resource._tag === "media-file")
         ? gt`This device doesn’t have permission to read files on the bot’s machine.`
         : null;
 
-  const canAdd = uploadLimit !== undefined && !terms && filter !== "bot";
+  const canAdd = uploadLimit !== undefined && !terms && (filter === "all" || filter === "uploads");
+  const unavailable =
+    isArtifactsUnavailable(references.error) ||
+    (isMatterBotsRequestError(references.error) && [404, 405].includes(references.error.status));
+  const missingArtifacts =
+    hasReplies &&
+    references.value === null &&
+    filter !== "uploads" &&
+    (!unavailable || filter === "artifacts");
   return (
     <MGroupedScreen keyboard>
       {canAdd ? (
@@ -348,7 +398,33 @@ function ThreadFiles({
           {notice}
         </MText>
       ) : null}
-      {files.length === 0 ? (
+      {missingArtifacts && references.error !== null ? (
+        <MSection>
+          <MRow
+            title={unavailable ? gt`Artifacts Unavailable` : gt`Couldn’t Load Artifacts`}
+            subtitle={
+              unavailable ? gt`Update Matter on the bot’s computer to use artifacts.` : null
+            }
+            accessory={
+              unavailable ? (
+                "none"
+              ) : (
+                <MButton
+                  title={gt`Try Again`}
+                  size="small"
+                  variant="tinted"
+                  onPress={references.reload}
+                />
+              )
+            }
+          />
+        </MSection>
+      ) : null}
+      {matches.length === 0 && missingArtifacts ? (
+        references.error === null ? (
+          <ActivityIndicator style={{ marginTop: 24 }} />
+        ) : null
+      ) : entries.length === 0 ? (
         <MEmptyState
           page={!hasEarlier && !canAdd && !notice}
           symbol="doc.on.doc"
@@ -368,6 +444,60 @@ function ThreadFiles({
           captionInk={MatterColors.secondaryInk}
         >
           {matches.slice(0, limit).map((file) => {
+            if (file.source === "artifact") {
+              const { id, kind, version, messageId } = file;
+              const allowed = () =>
+                pending === null &&
+                navigation.isFocused() &&
+                readEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+              return (
+                <MRow
+                  key={file.key}
+                  title={file.name}
+                  icon={artifactIcons[kind]}
+                  subtitle={[file.detail, formatter.format(file.at)].join(" · ")}
+                  detailColor="secondaryInk"
+                  disabled={pending !== null}
+                  accessibilityHint={gt`Opens this saved version of the artifact.`}
+                  onPress={() => {
+                    if (!allowed()) return;
+                    navigation.push("BotArtifacts", {
+                      ...owner,
+                      screen: "Artifact",
+                      initial: false,
+                      params: { owner, id, kind, version },
+                    });
+                  }}
+                  accessory={
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={[gt`Go to Message`, file.name, file.detail].join(", ")}
+                      disabled={pending !== null}
+                      accessibilityState={{ disabled: pending !== null }}
+                      hitSlop={13}
+                      onPress={() => {
+                        if (!allowed()) return;
+                        requestThreadMessageJump(
+                          scopedThreadKey(environmentId, threadId),
+                          messageId,
+                        );
+                        navigation.goBack();
+                        if (params.threadId === undefined) {
+                          preloadChat(thread);
+                          openChat(thread);
+                        }
+                      }}
+                    >
+                      <MSymbol
+                        name="bubble.left"
+                        size={18 * scale}
+                        tintColor={pending ? MatterColors.secondaryLabel : tint}
+                      />
+                    </Pressable>
+                  }
+                />
+              );
+            }
             const locked = file.resource._tag === "media-file" && !canReadFiles;
             const onShare = () => void transfer(file, "share");
             const details = [

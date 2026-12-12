@@ -1,7 +1,9 @@
 import {
   EnvironmentId,
   MATTER_DESKTOP_FILE_BYTES,
+  MessageId,
   ProjectId,
+  RunId,
   matterBotMainThreadId,
   matterBotTopicThreadId,
   ThreadId,
@@ -21,7 +23,8 @@ import {
   ownsBotDocuments,
   readDocumentSource,
 } from "./matterBotDocuments.logic";
-import { matterBotFiles } from "./matterBotFiles.logic";
+import { artifactCardsByRun } from "./MatterArtifactTurnCards";
+import { matterBotArtifactFiles, matterBotFiles } from "./matterBotFiles.logic";
 
 const threadId = ThreadId.make("bot");
 const other = ThreadId.make("parent");
@@ -105,6 +108,59 @@ it("accepts only the bot's own visible files and pins remote media to its host",
       name: "export.csv",
       asset: { resource: { path: "/mnt/data/export.csv", threadId, hostOnly: true } },
     },
+  ]);
+});
+
+it("matches each saved revision to its own local reply, excluding inherited runs and other bots", () => {
+  const artifact = {
+    id: "241ed42c-58b8-4491-91d1-de832eea057e",
+    botId: "scout",
+    kind: "react",
+    title: "Renamed in another chat",
+    version: 3,
+    createdAt: "2026-12-11T09:00:00Z",
+    updatedAt: "2026-12-12T09:00:00Z",
+    turns: [
+      { runId: "one", version: 1, title: "Map", excerpt: "" },
+      { runId: "two", version: 2, title: "Trail map", excerpt: "" },
+      { runId: "other", version: 3, title: "Renamed in another chat", excerpt: "" },
+    ],
+  } as const;
+  const cards = artifactCardsByRun([artifact, { ...artifact, botId: "another", id: "unrelated" }]);
+  const reply = (
+    i: number,
+    runId: string,
+    extra: Partial<
+      Extract<OrchestrationV2ProjectedTurnItem["item"], { type: "assistant_message" }>
+    > = {},
+  ) =>
+    row(i, {
+      type: "assistant_message",
+      parentItemId: null,
+      streaming: false,
+      messageId: MessageId.make("reply-" + i),
+      runId: RunId.make(runId),
+      ...extra,
+    });
+  const entries = matterBotArtifactFiles(
+    ref,
+    artifact.botId,
+    [
+      reply(1, "one"),
+      reply(2, "one"),
+      reply(3, "two"),
+      { ...reply(4, "other"), visibility: "inherited" },
+      { ...reply(5, "other"), sourceThreadId: other },
+      reply(6, "other", { threadId: other }),
+      reply(7, "two", { delivery: "async" }),
+      reply(8, "two", { parentItemId: TurnItemId.make("child") }),
+      reply(9, "two", { streaming: true }),
+    ],
+    cards,
+  );
+  expect(entries).toMatchObject([
+    { name: "Map", version: 1, messageId: "reply-2", artifact },
+    { name: "Trail map", version: 2, messageId: "reply-3", artifact },
   ]);
 });
 
