@@ -28652,7 +28652,6 @@
   "ef622af216382a17": "Tylko nowe e-maile uruchamiają rutynę. Jeśli odbierzesz temu botowi dostęp do Gmaila, przestanie sprawdzać skrzynkę odbiorczą.",
   "2dbc608f5305252c": "Rutyny działają, gdy ten komputer nie jest uśpiony i aplikacja Matter jest uruchomiona.",
   "86a29449cab3b0bc": "Rutyny mogą nadal działać. Połącz się ponownie, aby sprawdzić ich stan.",
-  "67a08542f13ef721": "Dodaj projekt na tym komputerze lub wybierz opcję Asystent.",
   "748e2296c6636b6b": "minut (minimum 15)",
   "7d0b0cdbeb780d62": [
     "Rozłączyć konto ",
@@ -28689,5 +28688,24 @@
   "835ffa0f5c1c1167": "Czytanie poczty i zapisywanie szkiców w Gmailu.",
   "1cb63fe1a6520f14": ["Wybierz, co bot ", ["name"], " może robić na każdym koncie Gmail."],
   "1e3a5e9b4be2a588": "Brak kont Gmail dla tego bota",
-  "1c998b3f756f4bdd": "Wybierz connector Gmaila z sesji tego bota lub z serwera MCP Gmaila."
+  "1c998b3f756f4bdd": "Wybierz connector Gmaila z sesji tego bota lub z serwera MCP Gmaila.",
+  "b84738fac288b8b6": "Asystent sortowania poczty",
+  "84199764cdbd6a72": "Trener nauki",
+  "36affe4c14bb9f6c": "Badacz",
+  "636fdb497709f809": "Zmieniono ustawienia monitorowania skrzynki odbiorczej. Otwórz je ponownie, aby edytować ich aktualną wersję.",
+  "b34e6aac8df81a21": "Uporządkuj moją skrzynkę odbiorczą",
+  "9261863a1fd3bf5e": "Znajdź terminy",
+  "f0ba591b1044afd2": "Przepytaj mnie",
+  "e7ad2a34cff989d4": "Zaplanuj powtórkę materiału",
+  "437d446abaef6c23": "Znajdź źródła",
+  "ee18c6bd6bdd5da5": "Porównaj źródła",
+  "bcfd44f8bbbbc3bd": "Dodaj projekt na tym komputerze lub wybierz inną rolę.",
+  "1a95cd06dcead304": "Filtr Gmaila",
+  "f83f0c0965978304": "Wszystkie nowe wiadomości w skrzynce odbiorczej",
+  "3b02bddb431ddeff": [
+    "Użyj nawiasów klamrowych, aby znaleźć wiadomości zawierające co najmniej jedno ze słów kluczowych, np. ",
+    ["example"],
+    ". Pozostaw to pole puste, aby uwzględnić wszystkie nowe wiadomości w skrzynce odbiorczej."
+  ],
+  "e421e3394eaa56ed": "Wpisz słowa kluczowe lub filtry, np. from:example.com (maksymalnie 256 znaków)."
 }

@@ -769,6 +769,7 @@ function TaskForm(props: {
         <MatterRoutineTriggerSections
           task={tasks.data ? (live ?? draft.task) : draft.task}
           draft={props.trigger}
+          supportsGmailQuery={config?.environment.capabilities.matterGmailWatchQuery === true}
           onChange={props.setTrigger}
           onKind={setTriggerKind}
           intervalMinutes={draft.schedule.intervalMinutes}

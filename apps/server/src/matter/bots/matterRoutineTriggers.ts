@@ -186,10 +186,20 @@ export const makeRoutineTriggers = Effect.gen(function* () {
       const botId = input.botId === undefined ? existing?.botId : input.botId;
       if (!botId || (kept && botId !== existing?.botId))
         return yield* Effect.fail("Choose a Gmail account for this bot.");
-      const query = yield* decodeGmailQuery(
-        requested.query === undefined ? "" : requested.query,
-      ).pipe(Effect.mapError(() => "Invalid Gmail watch filter."));
       const email = requested.email.trim().toLowerCase();
+      // Older editors resend the account without a filter. Only an explicit empty filter clears it.
+      const previous = existing?.matterTrigger;
+      let filter = requested.query;
+      if (filter === undefined && previous?.type === "gmail" && previous.query) {
+        if (previous.email !== email || existing?.botId !== botId)
+          return yield* Effect.fail(
+            "Review the Gmail filter before changing this watch’s account.",
+          );
+        filter = previous.query;
+      }
+      const query = yield* decodeGmailQuery(filter === undefined ? "" : filter).pipe(
+        Effect.mapError(() => "Invalid Gmail watch filter."),
+      );
       if (!(yield* gmail.granted(botId, email)))
         return yield* Effect.fail("This bot needs read access to the selected Gmail account.");
       return { trigger: { type: "gmail", email, ...(query && { query }) }, secret: null };

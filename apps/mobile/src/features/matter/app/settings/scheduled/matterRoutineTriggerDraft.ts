@@ -1,4 +1,5 @@
 import {
+  isMatterRoutineGmailQuery,
   MATTER_WATCH_DEFAULT_INTERVAL_MS,
   MATTER_WATCH_MIN_INTERVAL_MS,
   type MatterRoutineEventType,
@@ -21,6 +22,7 @@ export type MatterWatchExtractKind = "page" | "selector" | "json";
 export interface MatterTriggerDraft {
   readonly kind: MatterTriggerKind;
   readonly gmail: string;
+  readonly gmailQuery: string | undefined;
   readonly url: string;
   readonly extractKind: MatterWatchExtractKind;
   readonly selector: string;
@@ -55,6 +57,7 @@ export function matterTriggerDraft(
   return {
     kind: trigger && trigger.type !== "webhook" ? trigger.type : "schedule",
     gmail: trigger?.type === "gmail" ? trigger.email : "",
+    gmailQuery: trigger?.type === "gmail" ? trigger.query : undefined,
     url: trigger?.type === "watch" ? trigger.url : "",
     extractKind: trigger?.type === "watch" ? trigger.extract.kind : "page",
     selector:
@@ -81,7 +84,8 @@ export function sameMatterTriggerDraft(a: MatterTriggerDraft, b: MatterTriggerDr
   return signature(a) === signature(b);
 }
 
-type RoutineBinding = Pick<ScheduledTask, "botId" | "matterTrigger">;
+type RoutineBinding = Pick<ScheduledTask, "botId" | "matterTrigger"> &
+  Partial<Pick<ScheduledTask, "threadId" | "projectId">>;
 
 /** A stale save must neither clear a new Gmail watch nor send the old account to a different bot. */
 export function gmailBindingChanged(opened: RoutineBinding, live: RoutineBinding): boolean {
@@ -92,6 +96,9 @@ export function gmailBindingChanged(opened: RoutineBinding, live: RoutineBinding
     before?.type !== "gmail" ||
     after?.type !== "gmail" ||
     before.email !== after.email ||
+    before.query !== after.query ||
+    opened.projectId !== live.projectId ||
+    opened.threadId !== live.threadId ||
     opened.botId !== live.botId
   );
 }
@@ -127,6 +134,12 @@ export function matterTriggerError(
 ) {
   if (
     draft.kind === "gmail" &&
+    draft.gmailQuery &&
+    !isMatterRoutineGmailQuery(draft.gmailQuery.trim())
+  )
+    return msg`Enter up to 256 characters using keywords or filters like from:example.com.`;
+  if (
+    draft.kind === "gmail" &&
     (scheduleMode !== "interval" || !validWatchInterval(intervalMinutes))
   )
     return msg("Gmail checks must be at least 15 minutes apart.");
@@ -155,7 +168,10 @@ export function matterTriggerFromDraft(
   scheduleMode: string,
   projectId: ProjectId,
 ): MatterRoutineTriggerInput | null {
-  if (draft.kind === "gmail") return { type: "gmail", email: draft.gmail };
+  if (draft.kind === "gmail") {
+    const query = draft.gmailQuery?.trim();
+    return { type: "gmail", email: draft.gmail, ...(query !== undefined ? { query } : {}) };
+  }
   if (draft.kind === "watch") {
     return {
       type: "watch",

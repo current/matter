@@ -150,6 +150,7 @@ export function MatterWatchFields({
   onChange,
   intervalMinutes,
   onIntervalChange,
+  supportsGmailQuery,
   watch,
   Relative,
 }: {
@@ -157,6 +158,7 @@ export function MatterWatchFields({
   onChange: Change;
   intervalMinutes: string;
   onIntervalChange: (value: string) => void;
+  supportsGmailQuery: boolean;
   watch: MatterRoutineWatchState | undefined;
   Relative: ComponentType<{ value: string }>;
 }) {
@@ -164,9 +166,28 @@ export function MatterWatchFields({
   return (
     <div className="space-y-4">
       {draft.kind === "gmail" ? (
-        <TriggerField label={gt`Gmail`} htmlFor="matter-gmail-account">
-          <Input id="matter-gmail-account" readOnly value={draft.gmail} />
-        </TriggerField>
+        <>
+          {supportsGmailQuery || draft.gmailQuery ? (
+            <TriggerField label={gt`Gmail filter`} htmlFor="matter-gmail-query">
+              <Input
+                id="matter-gmail-query"
+                aria-describedby="matter-gmail-hint"
+                value={draft.gmailQuery ?? ""}
+                placeholder={gt`All new inbox mail`}
+                maxLength={256}
+                disabled={!supportsGmailQuery}
+                onChange={(event) => {
+                  const gmailQuery = event.target.value;
+                  onChange((current) => ({ ...current, gmailQuery }));
+                }}
+              />
+              <p
+                id="matter-gmail-hint"
+                className="text-xs text-muted-foreground"
+              >{gt`Use braces to match any keyword, like ${{ example: "{tuition exams}" }}. Leave blank for all new inbox mail.`}</p>
+            </TriggerField>
+          ) : null}
+        </>
       ) : (
         <>
           <TriggerField label={gt`Page or API address`} htmlFor="matter-watch-url">
@@ -264,7 +285,9 @@ export function MatterWatchFields({
         <WatchStatus watch={watch} Relative={Relative} />
       ) : null}
       {draft.kind === "gmail" ? (
-        <p className="text-xs text-muted-foreground">{gt`Only new mail starts a run. Removing this bot’s Gmail access stops inbox checks.`}</p>
+        supportsGmailQuery ? null : (
+          <p className="text-xs text-muted-foreground">{gt`Only new mail starts a run. Removing this bot’s Gmail access stops inbox checks.`}</p>
+        )
       ) : (
         <p className="text-xs text-muted-foreground">
           {gt`Matter fetches the address without a browser, asks the server for changes only, and waits longer after errors. Use ${{ old: "{{watch.old}}" }}, ${{ next: "{{watch.new}}" }} and ${{ url: "{{watch.url}}" }} to place the values yourself.`}
@@ -436,8 +459,10 @@ export function useMatterRoutineLabel(task: ScheduledTask): string | null {
   const gt = useGT();
   const messages = useMessages();
   const trigger = task.matterTrigger;
-  if (trigger?.type === "gmail" && task.schedule.type === "interval")
-    return gt`Watches ${{ host: trigger.email }} every ${{ minutes: Math.round(task.schedule.everyMs / 60_000) }} min`;
+  if (trigger?.type === "gmail" && task.schedule.type === "interval") {
+    const summary = gt`Watches ${{ host: trigger.email }} every ${{ minutes: Math.round(task.schedule.everyMs / 60_000) }} min`;
+    return trigger.query ? summary + " · " + trigger.query : summary;
+  }
   if (trigger?.type === "watch") {
     const minutes =
       task.schedule.type === "interval" ? Math.round(task.schedule.everyMs / 60_000) : null;

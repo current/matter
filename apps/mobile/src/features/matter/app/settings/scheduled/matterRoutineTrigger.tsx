@@ -55,9 +55,10 @@ export function describeMatterTrigger(
   const trigger = task.matterTrigger;
   if (trigger?.type === "gmail" && task.schedule.type === "interval") {
     const minutes = Math.round(task.schedule.everyMs / 60_000);
-    return resolve(
+    const summary = resolve(
       msg`Checks Gmail for new mail every ${{ minutes }} min · ${{ email: trigger.email }}`,
     );
+    return trigger.query ? summary + " · " + trigger.query : summary;
   }
   if (trigger?.type === "watch") {
     const host = hostOf(trigger.url);
@@ -104,6 +105,7 @@ export function MatterRoutineTriggerSections(props: {
   readonly task: ScheduledTask | null;
   readonly draft: MatterTriggerDraft;
   readonly onChange: Change;
+  readonly supportsGmailQuery: boolean;
   readonly onKind: (kind: MatterTriggerKind) => void;
   readonly intervalMinutes: string;
   readonly onIntervalChange: (minutes: string) => void;
@@ -114,9 +116,33 @@ export function MatterRoutineTriggerSections(props: {
   const { draft, onChange, disabled } = props;
   if (draft.kind === "gmail") {
     return (
-      <MSection header={gt`Starts`}>
+      <MSection
+        header={gt`Starts`}
+        footer={
+          props.supportsGmailQuery ? (
+            <Footer>{gt`Use braces to match any keyword, like ${{ example: "{tuition exams}" }}. Leave blank for all new inbox mail.`}</Footer>
+          ) : undefined
+        }
+      >
         <MRow title={gt`New Mail in Gmail`} subtitle={draft.gmail} detailColor="secondaryInk" />
-        <CheckIntervalRow {...props} />
+        {props.supportsGmailQuery || draft.gmailQuery ? (
+          <FieldRow
+            stacked
+            multiline
+            title={gt`Gmail filter`}
+            value={draft.gmailQuery ?? ""}
+            placeholder={gt`All new inbox mail`}
+            error={validWatchInterval(props.intervalMinutes) ? props.error : null}
+            showsError
+            disabled={disabled || !props.supportsGmailQuery}
+            autoCapitalize="none"
+            onChangeText={(gmailQuery) => onChange((current) => ({ ...current, gmailQuery }))}
+          />
+        ) : null}
+        <CheckIntervalRow
+          {...props}
+          error={validWatchInterval(props.intervalMinutes) ? null : props.error}
+        />
       </MSection>
     );
   }

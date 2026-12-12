@@ -414,6 +414,8 @@ describe("Gmail routines", () => {
           yield* Effect.flip(tasks.upsert(filteredWatch(query)));
         const saved = yield* tasks.upsert(filteredWatch("  " + projectQuery + "  "));
         expect(saved.task.matterTrigger).toEqual(filteredWatch(projectQuery).matterTrigger);
+        const legacy = yield* tasks.upsert({ ...inboxWatch, title: "Renamed on an older client" });
+        expect(legacy.task.matterTrigger).toEqual(saved.task.matterTrigger);
         state.results = [{ ...hit("unrelated", "12:01"), subject: "Payroll" }];
         yield* pollInbox(h);
         expect(calls[0]?.query).toBe(
@@ -536,10 +538,16 @@ describe("Gmail routines", () => {
           yield* Effect.flip(tasks.runNow({ id }));
           expect(calls).toHaveLength(2);
           state.grants = [inbox, otherInbox];
+          yield* Effect.flip(
+            tasks.upsert({
+              ...inboxWatch,
+              matterTrigger: { type: "gmail", email: otherInbox },
+            }),
+          );
           state.duringSearch = tasks
             .upsert({
               ...inboxWatch,
-              matterTrigger: { type: "gmail", email: otherInbox },
+              matterTrigger: { type: "gmail", email: otherInbox, query: "" },
             })
             .pipe(Effect.orDie, Effect.asVoid);
           yield* tasks.runNow({ id }).pipe(Effect.flip);
