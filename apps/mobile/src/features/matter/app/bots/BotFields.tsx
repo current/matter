@@ -1,3 +1,4 @@
+import { botRoles, type BotRole } from "@t3tools/client-runtime/matter/bot-presets";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type {
   EnvironmentId,
@@ -5,17 +6,13 @@ import type {
   ProjectId,
   ProviderInstanceId,
 } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 
 import { buildModelOptions } from "../../../../lib/modelOptions";
-import {
-  useEnvironmentServerConfig,
-  useProjects,
-  useServerConfigs,
-} from "../../../../state/entities";
+import { useEnvironmentServerConfig, useProjects } from "../../../../state/entities";
 import { selectionHaptic } from "../ui/haptics";
-import { MSection, useMatterRowTextEdge } from "../ui/MList";
+import { MSection, MSwitchRow, useMatterRowTextEdge } from "../ui/MList";
 import { MatterColors, useMatterTint } from "../ui/tokens";
 import type { MChoice } from "../settings/kit/MSettingsRows";
 import { TaskMenuRow } from "../tasks/TaskMenuRow";
@@ -32,7 +29,6 @@ export type MascotAvatar = Extract<MatterBotAvatarValue, { kind: "mascot" }>;
 /** The fields a bot is drafted with, in the new bot sheet and its settings. */
 export interface BotDraft {
   readonly name: string;
-  readonly rolePrompt: string;
   readonly avatar: MatterBotAvatarValue;
   readonly providerInstanceId: ProviderInstanceId | null;
   readonly model: string | null;
@@ -44,12 +40,14 @@ export function BotNameRoleSection(props: {
   readonly name: string;
   readonly rolePrompt: string;
   readonly autoFocus?: boolean;
+  readonly preset?: { readonly value: BotRole; readonly onSelect: (role: BotRole) => void };
   readonly onNameChange: (value: string) => void;
   readonly onRoleChange: (value: string) => void;
   readonly onNameBlur?: () => void;
   readonly onRoleBlur?: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const tint = useMatterTint();
   const { fontScale } = useWindowDimensions();
   return (
@@ -71,12 +69,27 @@ export function BotNameRoleSection(props: {
           style={[styles.input, { minHeight: 30 * fontScale }]}
         />
       </TextRow>
+      {props.preset ? (
+        <TaskMenuRow
+          title={gt`Role`}
+          icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
+          choices={botRoles.map(({ value, label }) => ({ value, label: m(label) }))}
+          selected={props.preset.value}
+          onSelect={props.preset.onSelect}
+        />
+      ) : null}
       <TextRow>
         <TextInput
-          accessibilityLabel={gt({ context: "a bot's standing instructions" })`Role`}
+          accessibilityLabel={
+            props.preset ? gt`Instructions` : gt({ context: "a bot's standing instructions" })`Role`
+          }
           multiline
           maxLength={8000}
-          placeholder={gt`Role, such as “Reviews every pull request and keeps the changelog”`}
+          placeholder={
+            props.preset
+              ? gt`Instructions`
+              : gt`Role, such as “Reviews every pull request and keeps the changelog”`
+          }
           placeholderTextColor={MatterColors.placeholder}
           selectionColor={tint}
           value={props.rolePrompt}
@@ -215,13 +228,18 @@ export function BotPlacementSection(props: {
     readonly environmentId: EnvironmentId;
     readonly label: string;
   }>;
+  readonly newBotProjects?: readonly { readonly id: ProjectId; readonly title: string }[];
+  readonly lead?: {
+    readonly delegate: boolean;
+    readonly disabled: boolean;
+    readonly onDelegateChange: (value: boolean) => void;
+  } | null;
   readonly onMachine?: (environmentId: EnvironmentId) => void;
   readonly onChange: (patch: Partial<BotDraft>) => void;
 }) {
   const gt = useGT();
   const config = useEnvironmentServerConfig(props.environmentId);
   const projects = useProjects();
-  const serverConfigs = useServerConfigs();
   const models = buildModelOptions(config, null, undefined, props.draft.projectId).filter(
     (option) =>
       (!option.isHidden && !option.isLegacy && !option.isUnavailable) ||
@@ -239,31 +257,51 @@ export function BotPlacementSection(props: {
     label: option.label,
     description: option.providerLabel,
   }));
-  const candidates = projects.filter(
-    (project) =>
-      project.environmentId === props.environmentId &&
-      (project.id === props.draft.projectId ||
-        (!project.archivedAt &&
-          !isScratchProject(
-            project,
-            serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot,
-          ))),
-  );
-  const projectChoices: MChoice<string>[] = [
-    { value: "none", label: gt({ context: "no project for a bot" })`None` },
-    ...candidates.map((project) => ({ value: project.id, label: project.title })),
-  ];
+  const candidates =
+    props.newBotProjects ??
+    projects.filter(
+      (project) =>
+        project.environmentId === props.environmentId &&
+        (project.id === props.draft.projectId ||
+          (!project.archivedAt && !isScratchProject(project, config?.scratchWorkspaceRoot))),
+    );
+  const projectChoices: MChoice<string>[] = candidates.map((project) => ({
+    value: project.id,
+    label: project.title,
+  }));
+  const selectedProject = candidates.find((project) => project.id === props.draft.projectId);
+  if (!props.lead) {
+    projectChoices.unshift({ value: "none", label: gt({ context: "no project for a bot" })`None` });
+  }
+  const needsProject = !selectedProject && (!!props.lead || props.draft.projectId !== null);
+  if (needsProject) {
+    projectChoices.unshift({ value: "", label: gt`Choose a project` });
+  }
   const machines = props.machines ?? [];
+  const disconnected =
+    props.machines && !machines.some((machine) => machine.environmentId === props.environmentId);
   return (
-    <MSection footer={gt`A bot works in its project’s folder, or in a scratch folder without one.`}>
-      {machines.length > 1 && props.onMachine ? (
+    <MSection
+      footer={
+        props.lead
+          ? candidates.length === 0
+            ? gt`Add a project on this computer or choose another role.`
+            : gt`A project lead needs a project on this machine.`
+          : gt`A bot works in its project’s folder, or in a scratch folder without one.`
+      }
+    >
+      {(machines.length > 1 || disconnected) && props.onMachine ? (
         <TaskMenuRow
           title={gt`Machine`}
           icon={{ name: "desktopcomputer", tile: MatterColors.gray }}
-          choices={machines.map((machine) => ({
-            value: machine.environmentId,
-            label: machine.label,
-          }))}
+          choices={[
+            ...(disconnected ? [{ value: props.environmentId, label: gt`Disconnected` }] : []),
+            ...machines.map((machine) => ({
+              value: machine.environmentId,
+              label: machine.label,
+            })),
+          ]}
+          disabled={machines.length === 0}
           selected={props.environmentId}
           onSelect={(value) => props.onMachine?.(value)}
         />
@@ -293,11 +331,24 @@ export function BotPlacementSection(props: {
         title={gt`Project`}
         icon={{ name: "folder.fill", tile: MatterColors.blue }}
         choices={projectChoices}
-        selected={props.draft.projectId ?? "none"}
-        onSelect={(value) =>
-          props.onChange({ projectId: value === "none" ? null : (value as ProjectId) })
-        }
+        selected={selectedProject?.id ?? (needsProject ? "" : "none")}
+        disabled={!!props.lead && candidates.length === 0}
+        onSelect={(value) => {
+          if (value) props.onChange({ projectId: value === "none" ? null : (value as ProjectId) });
+        }}
       />
+      {props.lead ? (
+        <MSwitchRow
+          title={gt({ context: "bot permission" })`Delegate work`}
+          subtitle={gt`Start subagents and delegated tasks on other accounts.`}
+          icon={{ name: "person.2.fill", tile: MatterColors.indigo }}
+          value={props.lead.delegate}
+          disabled={props.lead.disabled}
+          onValueChange={(value) => {
+            if (props.lead && !props.lead.disabled) props.lead.onDelegateChange(value);
+          }}
+        />
+      ) : null}
     </MSection>
   );
 }
