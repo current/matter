@@ -1,23 +1,7 @@
-import type {
-  MatterRoutineWatchState,
-  MessageId,
-  ScheduledTask,
-  ThreadId,
-} from "@t3tools/contracts";
+import { botWatchProgress } from "@t3tools/client-runtime/matter/bot-watch";
+import type { ScheduledTask } from "@t3tools/contracts";
 import { msg } from "gt-react";
 import type { MessageResolver } from "../../../i18n/messages";
-
-type WatchTurn = {
-  readonly startedAt: string;
-  readonly threadId: ThreadId;
-  readonly messageId: MessageId;
-  readonly status: keyof typeof labels;
-};
-
-type WatchState = MatterRoutineWatchState & {
-  readonly lastTurn?: WatchTurn;
-  readonly lastProblem?: WatchTurn;
-};
 
 const labels = {
   dispatching: msg("Sending to chat"),
@@ -41,16 +25,19 @@ export function botWatchOutcome(
   format: (at: string) => string,
   m: MessageResolver,
 ) {
-  const watch: WatchState | undefined = task.matterWatch;
-  if (!watch) return null;
-  const turn = watch.lastTurn ?? watch.lastProblem;
-  const failed = turn
-    ? !["dispatching", "accepted", "completed"].includes(turn.status)
-    : task.lastRunStatus === "failed";
-  const problem = failed ? turn : watch.lastProblem;
-  const earlier = problem && problem.messageId !== turn?.messageId ? problem : null;
-  // Quiet checks advance checkedAt alone. A turn error can also appear in watch.error.
-  const checkFailed = watch.failures > 0;
+  const progress = botWatchProgress(task);
+  if (!progress) return null;
+  const {
+    turn,
+    failed,
+    problem,
+    earlier,
+    checkAt,
+    checkFailed,
+    runAt: at,
+    showCheck,
+    checkError,
+  } = progress;
   const run = turn
     ? m(labels[turn.status])
     : failed
@@ -58,8 +45,6 @@ export function botWatchOutcome(
       : task.lastRunStatus === "running"
         ? m(msg("Running"))
         : null;
-  const at = turn?.startedAt ?? task.lastRunAt;
-  const checkAt = watch.checkedAt;
   const label = checkFailed
     ? m(msg("Check failed"))
     : (run ?? (checkAt ? m(msg("Checked")) : m(msg("Not checked yet"))));
@@ -74,12 +59,9 @@ export function botWatchOutcome(
       ),
     !checkFailed &&
       checkAt &&
-      (!run
-        ? format(checkAt)
-        : at &&
-          Date.parse(checkAt) > Date.parse(at) &&
-          m(msg`Check succeeded · ${{ date: format(checkAt) }}`)),
-    checkFailed && watch.error,
+      showCheck &&
+      (!run ? format(checkAt) : m(msg`Check succeeded · ${{ date: format(checkAt) }}`)),
+    checkError,
   ]
     .filter(Boolean)
     .join(" · ");

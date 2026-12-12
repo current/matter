@@ -38,6 +38,12 @@ it("keeps the failed message as the target after a newer reply and a quiet check
   expect(outcome?.summary).toContain("Check succeeded");
 });
 
+it("shows a check failure even before any check has succeeded", () => {
+  const matterWatch = { ...check, failures: 1, checkedAt: null, error: "Page unavailable" };
+  const summary = botWatchSummary({ ...task, matterWatch }, mFallback);
+  expect(summary?.summary).toBe("Check failed · Page unavailable");
+});
+
 it("never treats a dispatch or an old host's successful check as a completed reply", () => {
   const lastTurn = { ...problem, status: "accepted" } as const;
   const matterWatch = { ...check, lastTurn };

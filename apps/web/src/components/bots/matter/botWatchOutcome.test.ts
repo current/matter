@@ -25,6 +25,16 @@ const task = {
 } as const;
 const format = (at: string) => at.slice(0, 10);
 
+it("shows rejected dispatches without linking to a nonexistent message", () => {
+  const lastTurn = { ...problem, status: "dispatch_failed" } as const;
+  const matterWatch = { ...check, lastTurn, lastProblem: lastTurn };
+  expect(botWatchOutcome({ ...task, matterWatch }, format, mFallback)).toMatchObject({
+    label: "Couldn’t start task",
+    failed: true,
+    problem: undefined,
+  });
+});
+
 it("keeps the failed message as the target after a newer reply and a quiet check", () => {
   const lastTurn = {
     ...problem,
