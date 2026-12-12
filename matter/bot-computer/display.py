@@ -76,9 +76,10 @@ def main():
             for mode in ["watch", "control"]:
                 path = root / mode
                 # View-only is enforced by the VNC server, even with a modified viewer.
+                # x11vnc 0.9.17 can still bind TCP6 with -no6 unless its port is zero too.
                 args = ["/usr/bin/x11vnc", "-display", env["DISPLAY"], "-auth", env["XAUTHORITY"],
-                        "-unixsock", str(path), "-rfbport", "0", "-no6", "-forever", "-shared",
-                        "-noremote", "-nosel", "-nopw"]
+                        "-unixsock", str(path), "-rfbport", "0", "-rfbportv6", "0", "-no6",
+                        "-forever", "-shared", "-noremote", "-nosel", "-nopw"]
                 if mode == "watch":
                     args.append("-viewonly")
                 children.append(stack.enter_context(child(args, env=env)))
