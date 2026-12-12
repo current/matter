@@ -379,6 +379,43 @@ describe("bot watch outcomes", () => {
       Effect.map((result) => (result._tag === "Some" ? result.value : undefined)),
     );
 
+  it.effect("preserves a page change when the bot is paused during the fetch", () =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      const { state, layer } = gmailFixture();
+      let pause = false;
+      const fetch = ({ etag }: { etag: string | null }) =>
+        Effect.sync((): WatchResponse => {
+          if (pause) state.enabled = false;
+          if (etag === "after") return { status: "not_modified" };
+          const body = etag === null ? "before" : "after";
+          return { status: "ok", contentType: "text/plain", body, etag: body, lastModified: null };
+        });
+      yield* Effect.gen(function* () {
+        const tasks = yield* Tasks.ScheduledTaskService;
+        yield* tasks.upsert(watch);
+        yield* pollInbox(h);
+        pause = true;
+        yield* pollInbox(h);
+        expect(yield* Ref.get(h.prompts)).toEqual([]);
+        expect((yield* tasks.list()).tasks[0]?.matterWatch).toMatchObject({
+          preview: "before",
+          failures: 1,
+        });
+        state.enabled = true;
+        pause = false;
+        yield* pollInbox(h);
+        const prompts = yield* Ref.get(h.prompts);
+        expect(prompts).toHaveLength(1);
+        expect(prompts[0]).toContain(">before<");
+        expect(prompts[0]).toContain(">after<");
+      }).pipe(
+        Effect.provide(h.layer.pipe(Layer.provide(layer))),
+        Effect.provideService(MatterRoutineWatchFetch, fetch),
+      );
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+  );
+
   it.effect(
     "recovers both accepted turns after restart and keeps the older failure beside the newer success",
     () =>

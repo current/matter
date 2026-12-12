@@ -1236,8 +1236,23 @@ export const layer = Layer.effect(
             return { task: active, threadId: null, dispatchFailed: false };
           }
         }
+        const checkDestination = Effect.gen(function* () {
+          const current = yield* botRoutines.check(active, DateTime.toEpochMillis(yield* localNow));
+          if (current.park) return current.park.reason;
+          return current.modelSelection?.instanceId === botModelSelection?.instanceId &&
+            current.modelSelection?.model === botModelSelection?.model
+            ? null
+            : "The bot's account or model changed during the check.";
+        }).pipe(Effect.orElseSucceed(() => "Could not verify the watch's destination."));
         const watch = yield* routineTriggers
-          .beforeRun(active, trigger, DateTime.toEpochMillis(startedAt), commandId, messageId)
+          .beforeRun(
+            active,
+            trigger,
+            DateTime.toEpochMillis(startedAt),
+            commandId,
+            messageId,
+            checkDestination,
+          )
           .pipe(
             Effect.mapError((cause) =>
               taskError("Could not check the watch.", { taskId: active.id, cause }),

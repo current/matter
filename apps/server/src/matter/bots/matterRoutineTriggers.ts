@@ -232,6 +232,7 @@ export const makeRoutineTriggers = Effect.gen(function* () {
     now: number,
     commandId: string,
     messageId: string,
+    checkDestination: Effect.Effect<string | null>,
   ): Effect.fn.Return<WatchDecision, SqlError.SqlError> {
     const watch = task.matterTrigger;
     if (watch?.type !== "watch" && watch?.type !== "gmail") return { kind: "none" };
@@ -311,15 +312,24 @@ export const makeRoutineTriggers = Effect.gen(function* () {
         same ? row.last_modified : null,
       );
     }
+    const changed =
+      "value" in check &&
+      (watch.type === "gmail"
+        ? check.observedChange
+        : previous !== null && check.value !== previous);
+    const prompt = "prompt" in check && (changed || trigger === "manual") ? check.prompt : null;
+    // A slow fetch can outlive the bot's binding or account. Keep the old cursor and
+    // validators so a change we couldn't dispatch is still visible on the next check.
+    if (prompt && task.botId) {
+      const blocked = yield* checkDestination;
+      if (blocked) check = { error: blocked };
+    }
     const error = "error" in check ? check.error : null;
     const value = "value" in check ? check.value : seen;
     const failures = error === null ? 0 : (same ? row.failures : 0) + 1;
     const etag = "value" in check ? check.etag : same ? row.etag : null;
     const lastModified = "value" in check ? check.lastModified : same ? row.last_modified : null;
     const observedChange = "value" in check && check.observedChange;
-    const changed =
-      watch.type === "gmail" ? observedChange : previous !== null && value !== previous;
-    const prompt = "prompt" in check && (changed || trigger === "manual") ? check.prompt : null;
     const recorded = yield* sql.withTransaction(
       Effect.gen(function* () {
         if (!(yield* current)) return false;
@@ -330,7 +340,7 @@ export const makeRoutineTriggers = Effect.gen(function* () {
             changed_at=CASE WHEN excluded.changed_at IS NOT NULL THEN excluded.changed_at
               WHEN matter_routine_watch.target=excluded.target THEN matter_routine_watch.changed_at ELSE NULL END,
             failures=excluded.failures, error=excluded.error`;
-        if (task.botId && task.threadId && prompt) {
+        if (error === null && task.botId && task.threadId && prompt) {
           yield* sql`INSERT INTO matter_routine_watch_turns
             (task_id,bot_id,project_id,thread_id,task_updated_at,started_at,command_id,message_id,status)
             VALUES(${task.id},${task.botId},${task.projectId},${task.threadId},${task.updatedAt},${checkedAt},
