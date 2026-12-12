@@ -6,14 +6,18 @@ import {
   type MatterBotWithActivity,
   type ModelSelection,
   type ProjectId,
+  type ScheduledTask,
 } from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
+import { readLocalStorageValue, writeLocalStorageValue } from "../../../hooks/useLocalStorage";
+import { appAtomRegistry } from "../../../rpc/atomRegistry";
 import { useProjects } from "../../../state/entities";
-import { useEnvironments, usePrimaryEnvironmentId } from "../../../state/environments";
+import { useEnvironments } from "../../../state/environments";
 import { useEnvironmentQuery } from "../../../state/query";
 import { serverEnvironment } from "../../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../../state/session";
@@ -32,12 +36,19 @@ import {
 import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
-import { toastManager } from "../../ui/toast";
+import { matterBotConnectionsApi } from "./matterBotConnectionsApi";
 import { MatterBotAddComputer } from "./MatterBotAddComputer";
 import { useMatterBotHostIds } from "./matterBotHosts";
 import { MatterBotModelField, useMatterBotModelChoices } from "./MatterBotModelField";
-import { bumpMatterBots, isMatterBotConflict } from "./matterBotsApi";
-import { canMoveBot, moveMatterBot, portableRoutines } from "./matterBotTransfer.logic";
+import { bumpMatterBots, isMatterBotConflict, useMatterBotsQuery } from "./matterBotsApi";
+import {
+  canMoveBot,
+  moveMatterBot,
+  routineOmission,
+  transferInventory,
+  TransferCheckpoint,
+  type TransferStep,
+} from "./matterBotTransfer.logic";
 
 interface Source {
   environmentId: EnvironmentId;
@@ -48,6 +59,14 @@ interface Source {
 export function MatterBotTransfer({ disabled, ...source }: Source & { disabled: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const storageKey = `mattr:bot-move:${source.environmentId}:${source.bot.id}`;
+  const [partial, setPartial] = useState(() =>
+    readLocalStorageValue(storageKey, null, TransferCheckpoint),
+  );
+  function remember(checkpoint: TransferCheckpoint | null) {
+    setPartial(checkpoint);
+    writeLocalStorageValue(storageKey, checkpoint, null, TransferCheckpoint);
+  }
   const allowed = useEnvironmentScope(source.environmentId, AuthOrchestrationOperateScope);
   return (
     <>
@@ -57,7 +76,7 @@ export function MatterBotTransfer({ disabled, ...source }: Source & { disabled: 
         disabled={disabled || !allowed}
         onClick={() => setOpen(true)}
       >
-        <T>Move to another computer…</T>
+        {partial ? <T>Continue move…</T> : <T>Move to another computer…</T>}
       </Button>
       <Dialog
         open={open}
@@ -67,7 +86,14 @@ export function MatterBotTransfer({ disabled, ...source }: Source & { disabled: 
       >
         <DialogPopup className="max-w-lg" data-matter-new-bot="">
           {open && (
-            <MoveForm {...source} busy={busy} setBusy={setBusy} close={() => setOpen(false)} />
+            <MoveForm
+              {...source}
+              partial={partial}
+              remember={remember}
+              busy={busy}
+              setBusy={setBusy}
+              close={() => setOpen(false)}
+            />
           )}
         </DialogPopup>
       </Dialog>
@@ -79,28 +105,33 @@ function MoveForm({
   environmentId,
   config,
   bot,
+  partial,
+  remember,
   busy,
   setBusy,
   close,
 }: Source & {
+  partial: TransferCheckpoint | null;
+  remember: (checkpoint: TransferCheckpoint | null) => void;
   busy: boolean;
   setBusy: (busy: boolean) => void;
   close: () => void;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const primary = usePrimaryEnvironmentId();
   const ids = useMatterBotHostIds();
   const { environments } = useEnvironments();
   const hosts = environments.filter(
     (host) => host.environmentId !== environmentId && ids.includes(host.environmentId),
   );
-  const [selected, setSelected] = useState<EnvironmentId | null>(hosts[0]?.environmentId ?? null);
+  const [selected, setSelected] = useState<EnvironmentId | null>(
+    partial?.destinationId ?? hosts[0]?.environmentId ?? null,
+  );
   const host = hosts.find((entry) => entry.environmentId === selected);
   const remote = useMatterApiConfig(selected);
   const allowed = useEnvironmentScope(selected, AuthOrchestrationOperateScope);
-  const [projectId, setProject] = useState<ProjectId | null>(null);
-  const [model, setModel] = useState<ModelSelection | null>(null);
+  const [projectId, setProject] = useState<ProjectId | null>(partial?.projectId ?? null);
+  const [model, setModel] = useState<ModelSelection | null>(partial?.selection ?? null);
   const projects = useProjects();
   const scratch = host?.serverConfig?.scratchWorkspaceRoot;
   const available = newBotProjects(projects, selected, scratch);
@@ -119,43 +150,89 @@ function MoveForm({
       p.isAvailable &&
       p.snapshot.auth.status !== "unauthenticated",
   );
-  const query = useEnvironmentQuery(
-    serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
-    useMessages(),
-  );
+  const sourceTasks = serverEnvironment.scheduledTasksLive({ environmentId, input: {} });
+  const targetTasks =
+    selected && host
+      ? serverEnvironment.scheduledTasksLive({ environmentId: selected, input: {} })
+      : null;
+  const query = useEnvironmentQuery(sourceTasks, useMessages());
+  const targetQuery = useEnvironmentQuery(targetTasks, useMessages());
   const all = query.data?.tasks.filter((task) => task.botId === bot.id) ?? [];
-  const routines = projectId || scratchId ? portableRoutines(all, bot) : [];
+  const [revision, refresh] = useState(0);
+  const inventory = useMatterBotsQuery(`${bot.id}:${revision}`, (signal) =>
+    transferInventory(config, bot.id, signal),
+  );
+  const connections = useMatterBotsQuery(`${bot.id}:${revision}`, async () =>
+    (await matterBotConnectionsApi.state(config, bot.id)).connections.map(
+      (connection) => connection.server,
+    ),
+  );
+  const destinationServers =
+    host?.serverConfig?.settings &&
+    resolveProjectSettings(host.serverConfig.settings, projectId).settings.mcpServers;
+  const missing =
+    destinationServers && connections.data?.filter((name) => !destinationServers[name]?.enabled);
+  const plan = all.map<RoutineReviewItem>((task) => ({
+    title: task.title,
+    id: task.id,
+    enabled: task.enabled,
+    omitted: routineOmission(task, bot, !!(projectId || scratchId), inventory.data?.artifacts),
+  }));
+  const [result, setResult] = useState<{
+    id: string;
+    computer: string;
+    plan: typeof plan;
+    files: number;
+    artifacts: number;
+  } | null>(null);
   const upsert = useAtomCommand(serverEnvironment.upsertScheduledTask, {
     label: "move bot routine",
   });
-  const [handle, setHandle] = useState(bot.handle);
+  const [handle, setHandle] = useState(partial?.handle ?? bot.handle);
+  const [forgetting, setForgetting] = useState(false);
   const [changeHandle, setChangeHandle] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [partial, setPartial] = useState<string | null>(null);
+
   const locked = useRef(false);
   let issue: string | null = null;
   if (!canMoveBot(bot) || all.some((task) => task.lastRunStatus === "running"))
     issue = gt`Wait for this bot to finish its work before moving it.`;
-  else if (!host || !remote) issue = gt`Connect another computer with Matter Bots enabled.`;
+  else if (!host || !remote)
+    issue = partial
+      ? gt`Reconnect the destination computer to retry this move.`
+      : gt`Connect another computer with Matter Bots enabled.`;
   else if (!allowed) issue = gt`Read-only`;
   else if (bot.projectId && !project)
     issue = gt`Choose the matching project on the other computer.`;
   else if (!hasModel) issue = gt`Choose an available model or connect a provider in Settings.`;
   else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(handle))
     issue = gt`Use lowercase letters, numbers and single hyphens.`;
-  else if (query.error) issue = gt`Could not load routines`;
-  else if (!query.data) issue = gt`Loading…`;
+  else if (inventory.error && !inventory.loading)
+    issue = gt`Could not check memory and artifacts. Reconnect or update Matter on the original computer.`;
+  else if (query.error || targetQuery.error) issue = gt`Could not load routines`;
+  else if (inventory.loading || !inventory.data || !query.data || !targetQuery.data)
+    issue = gt`Loading…`;
   function show(id: string) {
     if (!selected) return;
     close();
     void navigate({
       to: "/bots/matter/$botId",
       params: { botId: id },
-      search: { ...(selected === primary ? {} : { environmentId: selected }), tab: "settings" },
+      search: { environmentId: selected, tab: "settings" },
     });
   }
   async function move() {
-    if (!selected || !host || !remote || !selection || locked.current || issue || partial) return;
+    if (
+      !selected ||
+      !host ||
+      !remote ||
+      !selection ||
+      locked.current ||
+      issue ||
+      !inventory.data ||
+      !targetTasks
+    )
+      return;
     if (
       ![environmentId, selected].every((id) =>
         readEnvironmentScope(id, AuthOrchestrationOperateScope),
@@ -165,7 +242,8 @@ function MoveForm({
     locked.current = true;
     setBusy(true);
     setFailure(null);
-    let staged = false;
+    let staged = !!partial;
+    let step: TransferStep = "profile";
     try {
       const id = await moveMatterBot({
         source: { id: environmentId, config },
@@ -174,46 +252,148 @@ function MoveForm({
         handle,
         selection,
         projectId,
-        routines,
+        routines: all,
         scratchId,
-        onStaged(id) {
+        reviewed: inventory.data,
+        ...(partial ? { resume: partial } : {}),
+        onStaged() {
           staged = true;
-          setPartial(id);
+        },
+        onCheckpoint: remember,
+        readRoutines() {
+          const current = appAtomRegistry.get(sourceTasks);
+          if (current._tag !== "Success") throw new Error("Routines unavailable");
+          return current.value.tasks.filter((task) => task.botId === bot.id);
+        },
+        readDestinationRoutines() {
+          const current = appAtomRegistry.get(targetTasks);
+          if (current._tag !== "Success") throw new Error("Routines unavailable");
+          return current.value.tasks;
+        },
+        onStep(next) {
+          step = next;
         },
         async saveRoutine(input) {
-          const result = await upsert({ environmentId: selected, input });
-          if (result._tag === "Failure") throw new Error("Routine save failed");
+          const saved = await upsert({ environmentId: selected, input });
+          if (saved._tag === "Failure") throw new Error("Routine save failed");
+          return saved.value.task;
         },
       });
-      toastManager.add({
-        type: "success",
-        title: gt`Moved to ${{ computer: host.label }}`,
-        description: gt`Review permissions and routines before resuming the bot.`,
+      remember(null);
+      setResult({
+        id,
+        computer: host.label,
+        plan,
+        files: inventory.data.files.length,
+        artifacts: inventory.data.artifacts.length,
       });
-      show(id);
     } catch (error) {
-      if (!staged && isMatterBotConflict(error)) setChangeHandle(true);
-      setFailure(
-        staged
-          ? gt`The copy may be incomplete. Check both computers before resuming either bot.`
-          : isMatterBotConflict(error)
-            ? gt`This handle is already in use on that computer.`
-            : gt`Could not confirm the move. Check both computers before trying again.`,
-      );
+      if (staged) {
+        const failures: Record<TransferStep, string> = {
+          profile: gt`Check that the original is idle and the copy is still paused with its original settings.`,
+          memory: gt`Memory could not be copied. Check both bots for changed files before retrying.`,
+          artifacts: gt`Could not verify the artifact library. Check for edits and make sure both computers support artifacts.`,
+          routines: gt`Check for changed routines on both computers. Keep the copy and its routines off.`,
+          verify: gt`The copy could not be verified. Check for changes on both computers before retrying.`,
+          pause: gt`The original may already be paused. Check both bots and retry to verify the latest files.`,
+        };
+        setFailure(failures[step]);
+      } else if (isMatterBotConflict(error)) {
+        setChangeHandle(true);
+        setFailure(
+          gt`This handle is in use. Check for a previous copy before choosing another handle.`,
+        );
+      } else {
+        setFailure(gt`Could not confirm the move. Check both computers before trying again.`);
+      }
+      refresh((value) => value + 1);
     }
     locked.current = false;
     setBusy(false);
     bumpMatterBots();
+  }
+  if (result) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>{gt`Moved to ${{ computer: result.computer }}`}</DialogTitle>
+          <DialogDescription>
+            <T>
+              Both bots are paused. Keep the original paused to avoid running the same work twice.
+            </T>
+          </DialogDescription>
+        </DialogHeader>
+        <DialogPanel>
+          <div data-mns-form="" className="flex flex-col gap-3 text-sm">
+            <div>
+              <Label>
+                <T>Verified</T>
+              </Label>
+              <span className="py-1.5 sm:ps-3">{gt`Profile, memory files (${{ files: result.files }}), latest artifacts (${{ artifacts: result.artifacts }})`}</span>
+            </div>
+            <div>
+              <Label>
+                <T>Connections</T>
+              </Label>
+              <div className="py-1.5 sm:ps-3 [overflow-wrap:anywhere]">
+                {!connections.error && connections.data?.length
+                  ? gt`Set up ${{ servers: connections.data.join(", ") }} in Settings → Tools on ${{ computer: result.computer }}. Then grant access under Connections in the new bot’s Settings.`
+                  : !connections.error && connections.data
+                    ? gt`The original bot had no MCP connections.`
+                    : gt`Check the original bot’s Connections and grant access again in Settings.`}
+                <p>
+                  <T>
+                    Reconnect mail and any Slack, Telegram, Discord or iMessage channels you used.
+                    Review browser sign-ins and permissions.
+                  </T>
+                </p>
+              </div>
+            </div>
+            {result.plan.length > 0 && (
+              <div>
+                <Label>
+                  <T>Routines</T>
+                </Label>
+                <div className="py-1.5 sm:ps-3">
+                  <T>
+                    Review local times in Routines. Recreate skipped schedules as needed and enable
+                    only the ones you want.
+                  </T>
+                  <RoutineReview plan={result.plan} complete />
+                </div>
+              </div>
+            )}
+            <div>
+              <Label>
+                <T>Start</T>
+              </Label>
+              <span className="py-1.5 sm:ps-3">
+                <T>In the new bot’s Settings, turn on Active under Limits when you’re ready.</T>
+              </span>
+            </div>
+          </div>
+        </DialogPanel>
+        <DialogFooter>
+          <DialogClose data-mns-cancel="" render={<Button variant="outline" />}>
+            <T>Done</T>
+          </DialogClose>
+          <Button onClick={() => show(result.id)}>
+            <T>Open bot Settings</T>
+          </Button>
+        </DialogFooter>
+      </>
+    );
   }
   return (
     <>
       <DialogHeader>
         <DialogTitle>{gt`Move ${{ name: bot.name }}`}</DialogTitle>
         <DialogDescription>
-          <T>
-            Matter copies the profile, memory and latest artifacts, then pauses the original. Review
-            the new bot before resuming it.
-          </T>
+          {busy
+            ? gt`Checking the copy on ${{ computer: host?.label ?? selected }}. Neither bot will start automatically.`
+            : partial
+              ? gt`Keep @${{ handle }} paused. Retry checks the existing copy before pausing the original.`
+              : gt`Matter copies the name, role, voice choice, daily limit, memory and latest artifacts. It checks the paused copy before pausing the original.`}
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
@@ -308,45 +488,160 @@ function MoveForm({
               />
             </div>
           )}
+          {host && inventory.data && !inventory.loading && !inventory.error && (
+            <div className="grid gap-1.5">
+              <Label>
+                <T>Content</T>
+              </Label>
+              <span className="sm:ps-3 text-sm text-muted-foreground">{gt`Memory files (${{ files: inventory.data.files.length }}), artifacts (${{ artifacts: inventory.data.artifacts.length }})`}</span>
+            </div>
+          )}
           {host && all.length > 0 && (
             <div className="grid gap-1.5">
               <Label>
                 <T>Routines</T>
               </Label>
-              <span className="sm:ps-3 text-sm text-muted-foreground">{gt`${{ count: routines.length }} of ${{ total: all.length }} will move paused`}</span>
+              <div className="sm:ps-3 text-sm">
+                <RoutineReview plan={plan} complete={false} />
+              </div>
             </div>
           )}
         </fieldset>
         <div className="mt-3 space-y-2 text-sm text-muted-foreground">
           <p>
             <T>
-              Chats, project files, accounts and permissions stay here. Only recurring schedules
-              without triggers move.
+              Chats, rooms, project files, attachments, older revisions, share links and run history
+              stay here, along with sign-ins, sessions, channels and permissions. Check copied text
+              for secrets before moving.
             </T>
           </p>
-          {failure ? (
+          {bot.avatar.kind === "image" && (
+            <p>
+              <T>The copy uses a mascot instead of your custom image.</T>
+            </p>
+          )}
+          {!!connections.error && (
+            <p>
+              <T>
+                Could not list connections. Check the original bot’s Settings for tools to
+                reconnect.
+              </T>
+            </p>
+          )}
+          {!connections.error && !!connections.data?.length && (
+            <p className="[overflow-wrap:anywhere]">{gt`Reconnect on arrival · ${{ servers: connections.data.join(", ") }}`}</p>
+          )}
+          {!connections.error && !!missing?.length && (
+            <p className="[overflow-wrap:anywhere]">{gt`Missing or off under Settings → Tools · ${{ servers: missing.join(", ") }}`}</p>
+          )}
+          {partial && !busy && forgetting && (
+            <p role="alert">
+              <T>
+                Forgetting the link ends recovery on this device. Both bots and their files will
+                stay where they are.
+              </T>
+            </p>
+          )}
+          {partial && !busy && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!forgetting && !host}
+                onClick={() => (forgetting ? setForgetting(false) : show(partial.targetId))}
+              >
+                {forgetting ? gt`Keep link` : gt`Review copy`}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (!forgetting) return setForgetting(true);
+                  remember(null);
+                  close();
+                }}
+              >
+                {forgetting ? gt`Forget link` : gt`Forget recovery link…`}
+              </Button>
+            </div>
+          )}
+          {failure && (
             <p role="alert" className="text-destructive">
               {failure}
             </p>
-          ) : issue ? (
-            <p role="status">{issue}</p>
-          ) : null}
+          )}
+          {issue ? <p role="status">{issue}</p> : null}
         </div>
       </DialogPanel>
       <DialogFooter>
         <DialogClose data-mns-cancel="" render={<Button variant="outline" disabled={busy} />}>
-          <T>Cancel</T>
+          {partial ? gt`Close` : gt`Cancel`}
         </DialogClose>
-        {partial && !busy ? (
-          <Button disabled={!host} onClick={() => show(partial)}>
-            <T>Review copy</T>
+        {inventory.error || query.error || targetQuery.error ? (
+          <Button
+            disabled={busy || inventory.loading}
+            onClick={() => {
+              refresh((value) => value + 1);
+              query.refresh();
+              targetQuery.refresh();
+            }}
+          >
+            <T>Check again</T>
           </Button>
         ) : (
-          <Button disabled={busy || !!issue} onClick={() => void move()}>
-            {busy ? gt`Moving…` : gt`Move bot`}
+          <Button disabled={busy || !!issue || forgetting} onClick={() => void move()}>
+            {busy ? gt`Moving…` : partial ? gt`Retry move` : gt`Move bot`}
           </Button>
         )}
       </DialogFooter>
     </>
+  );
+}
+
+type RoutineReviewItem = Pick<ScheduledTask, "id" | "enabled" | "title"> & {
+  omitted: ReturnType<typeof routineOmission>;
+};
+
+function RoutineReview({
+  plan,
+  complete,
+}: {
+  plan: readonly RoutineReviewItem[];
+  complete: boolean;
+}) {
+  const gt = useGT();
+  const reasons: Record<NonNullable<RoutineReviewItem["omitted"]>, string> = {
+    chat: gt`Different chat`,
+    project: gt`Different project`,
+    policy: gt`Blocked by policy`,
+    gmail: gt`Gmail trigger`,
+    watch: gt`Website watch`,
+    event: gt`Event trigger`,
+    webhook: gt`Webhook`,
+    once: gt`One-time schedule`,
+    interval: gt`Interval under one minute`,
+    workspace: gt`No destination workspace`,
+    artifact: gt`Missing artifact`,
+  };
+  const count = plan.filter((task) => !task.omitted).length;
+  return (
+    <details open={count < plan.length} className="py-1 [overflow-wrap:anywhere]">
+      <summary className="cursor-pointer">
+        {complete
+          ? gt`${{ count }} of ${{ total: plan.length }} copied paused`
+          : gt`${{ count }} of ${{ total: plan.length }} will move paused`}
+      </summary>
+      <ul className="mt-1 space-y-1 text-muted-foreground">
+        {plan.map((task) => (
+          <li key={task.id}>
+            {task.omitted
+              ? gt`${{ title: task.title }} · Skipped · ${{ reason: reasons[task.omitted] }}`
+              : task.enabled
+                ? gt`${{ title: task.title }} · Previously on`
+                : gt`${{ title: task.title }} · Previously off`}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

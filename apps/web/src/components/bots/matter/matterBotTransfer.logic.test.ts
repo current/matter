@@ -4,11 +4,13 @@ import {
   ProjectId,
   ProviderInstanceId,
   type ScheduledTask,
+  type ScheduledTaskUpsertInput,
   ThreadId,
 } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
-import { moveMatterBot } from "./matterBotTransfer.logic";
+import { readLocalStorageValue, writeLocalStorageValue } from "../../../hooks/useLocalStorage";
+import { moveMatterBot, TransferCheckpoint } from "./matterBotTransfer.logic";
 
 const bot: MatterBotWithActivity = {
   id: "source",
@@ -47,6 +49,8 @@ const item = {
   content: "text",
 };
 const regular = {
+  id: "daily",
+  enabled: true,
   threadId: bot.mainThreadId,
   botId: bot.id,
   projectId: bot.projectId,
@@ -54,17 +58,46 @@ const regular = {
   title: "Brief",
   prompt: "Update Matter artifact doc. Brief me",
 };
-function hosts(fault?: "disconnect" | "busy" | "changed" | "collision" | "removed") {
+function hosts(
+  fault?:
+    | "disconnect"
+    | "busy"
+    | "changed"
+    | "collision"
+    | "removed"
+    | "missing"
+    | "legacy"
+    | "lost-artifact"
+    | "lost-routine"
+    | "lost-pause"
+    | "late-journal"
+    | "edited"
+    | "resumed"
+    | "active-routine",
+) {
   let enabled = true;
   let created: MatterBotWithActivity | undefined;
   let written = false;
+  let journal = false;
+  const entry = { path: "journal/2026-12-12.md", sha256: "new entry" };
   let report = false;
-  const saveRoutine = vi.fn(async () => {});
+  let checkpoint: TransferCheckpoint | undefined;
+  let posts = 0;
+  let artifactPosts = 0;
+  let memoryWrites = 0;
+  const saved = new Map<string, ScheduledTask>();
+  const saveRoutine = vi.fn(async (input: ScheduledTaskUpsertInput) => {
+    const stored = { ...input, lastRunStatus: "never" } as ScheduledTask;
+    saved.set(input.id!, stored);
+    if (fault === "lost-routine") throw new Error("lost reply");
+    return stored;
+  });
   const move = () =>
     moveMatterBot({
       source,
       destination,
-      bot,
+      bot: enabled ? bot : { ...bot, enabled, activity: "offline" },
+      ...(checkpoint ? { resume: checkpoint } : {}),
       handle: bot.handle,
       projectId: ProjectId.make("remote"),
       selection: { instanceId: ProviderInstanceId.make("remote"), model: "remote" },
@@ -72,32 +105,61 @@ function hosts(fault?: "disconnect" | "busy" | "changed" | "collision" | "remove
         regular,
         { ...regular, matterTrigger: { type: "gmail", email: "school@example.org" } },
         { ...regular, schedule: { type: "webhook" } },
+        { ...regular, schedule: { type: "once", runAt: "2026-12-30T00:00:00Z" } },
+        { ...regular, threadId: "another" },
+        { ...regular, projectId: "another" },
+        { ...regular, prompt: "Update Matter artifact deleted. Brief me" },
       ] as ScheduledTask[],
       scratchId: null,
       onStaged: () => {},
+      onCheckpoint: (next) => {
+        checkpoint = next;
+      },
+      readDestinationRoutines: () =>
+        [...saved.values()].map((task) =>
+          fault === "active-routine" ? { ...task, enabled: true } : task,
+        ),
       saveRoutine,
     });
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
-    const { origin, pathname, search } = new URL(String(url));
+    const { origin, pathname, search, searchParams } = new URL(String(url));
     const remote = origin === destination.config.baseUrl;
     const body = init?.body ? JSON.parse(String(init.body)) : null;
     if (pathname.endsWith("/memory")) {
-      if (search) return Response.json({ file, content: "Remember" });
+      if (!remote && searchParams.get("path") === entry.path)
+        return Response.json({ file: entry, content: "Later" });
+      if (remote && body?.path === entry.path) {
+        expect(body).toEqual({ path: entry.path, expectedSha256: null, content: "Later" });
+        journal = true;
+        return Response.json({ file: entry });
+      }
+      if (search)
+        return Response.json({
+          file,
+          content: remote ? (fault === "edited" ? "my changes" : "# Memory\n") : "Remember",
+        });
       if (remote && body) {
+        memoryWrites++;
         if (fault === "disconnect") throw new Error("disconnected");
         expect(body).toEqual({ path: file.path, expectedSha256: "initial", content: "Remember" });
         written = true;
         return Response.json({ file });
       }
-      const sha256 =
-        remote && !written
-          ? "initial"
-          : !remote && written && fault === "changed"
-            ? "new"
-            : file.sha256;
-      return Response.json({ files: [{ ...file, sha256 }] });
+      const sha256 = remote
+        ? fault === "edited"
+          ? "my hash"
+          : written
+            ? file.sha256
+            : "initial"
+        : written && fault === "changed"
+          ? "new"
+          : file.sha256;
+      const hasJournal = remote ? journal : !enabled && fault === "late-journal";
+      return Response.json({ files: [{ ...file, sha256 }, ...(hasJournal ? [entry] : [])] });
     }
     if (pathname.endsWith("/artifacts")) {
+      if (!remote && fault === "missing") return new Response(null, { status: 404 });
+      if (!remote && fault === "legacy") return Response.json({ bot });
       if (!remote) return Response.json({ artifacts: [item] });
       if (!body)
         return Response.json({
@@ -108,6 +170,8 @@ function hosts(fault?: "disconnect" | "busy" | "changed" | "collision" | "remove
         });
       expect(body).toEqual({ kind: item.kind, title: item.title, content: item.content });
       report = true;
+      artifactPosts++;
+      if (fault === "lost-artifact") throw new Error("lost reply");
       return Response.json({ artifact: { id: "copy" } });
     }
     if (pathname.endsWith("/doc")) return Response.json({ artifact: item });
@@ -116,21 +180,39 @@ function hosts(fault?: "disconnect" | "busy" | "changed" | "collision" | "remove
     if (remote) {
       if (body) {
         if (fault === "collision") return Response.json({ error: "conflict" }, { status: 409 });
+        posts++;
         expect(init?.method).toBe("POST");
         created = { ...body, id: "target", mainThreadId: "other", activity: "offline" };
       }
-      return Response.json({ bot: created });
+      return Response.json({
+        bot: fault === "resumed" ? { ...created, enabled: true, activity: "idle" } : created,
+      });
     }
     if (body) {
       expect(written && report).toBe(true);
       expect(body).toEqual({ enabled: false });
       enabled = false;
+      if (fault === "lost-pause") throw new Error("lost reply");
     }
     return Response.json({
-      bot: { ...bot, enabled, activity: fault === "busy" && written ? "working" : "idle" },
+      bot: {
+        ...bot,
+        enabled,
+        activity: !enabled ? "offline" : fault === "busy" && written ? "working" : "idle",
+      },
     });
   });
-  return { fetch, move, saveRoutine, state: () => ({ enabled, created }) };
+  return {
+    fetch,
+    move,
+    saveRoutine,
+    saved,
+    retry: (next?: typeof fault) => {
+      fault = next;
+      return move();
+    },
+    state: () => ({ enabled, created, posts, artifactPosts, memoryWrites, checkpoint, journal }),
+  };
 }
 
 it("copies private work with fresh bot and project bindings, no permissions or live schedules", async () => {
@@ -154,7 +236,7 @@ it("copies private work with fresh bot and project bindings, no permissions or l
   );
 });
 
-it.each(["disconnect", "busy", "changed", "collision", "removed"] as const)(
+it.each(["disconnect", "busy", "changed", "collision", "removed", "missing", "legacy"] as const)(
   "does not pause the source or start a copy on %s",
   async (fault) => {
     const h = hosts(fault);
@@ -164,3 +246,74 @@ it.each(["disconnect", "busy", "changed", "collision", "removed"] as const)(
     expect(h.state().created?.enabled).not.toBe(true);
   },
 );
+
+it.each(["disconnect", "lost-artifact", "lost-routine", "lost-pause"] as const)(
+  "rechecks the same staged bot after %s without duplicating artifacts or schedules",
+  async (fault) => {
+    const h = hosts(fault);
+    using _fetch = h.fetch;
+    await expect(h.move()).rejects.toThrow();
+    expect(h.state().enabled).toBe(fault !== "lost-pause");
+    expect(h.state().checkpoint?.targetId).toBe("target");
+    await expect(h.retry()).resolves.toBe("target");
+    expect(h.state()).toMatchObject({
+      enabled: false,
+      posts: 1,
+      artifactPosts: 1,
+      created: { enabled: false },
+    });
+    expect(h.saved.size).toBe(1);
+    expect(h.saveRoutine).toHaveBeenCalledTimes(1);
+    expect([...h.saved.values()][0]).toMatchObject({
+      enabled: false,
+      prompt: "Update Matter artifact copy. Brief me",
+    });
+  },
+);
+
+it.each(["edited", "resumed"] as const)("leaves a %s target alone on retry", async (fault) => {
+  const h = hosts("disconnect");
+  using _fetch = h.fetch;
+  await expect(h.move()).rejects.toThrow();
+  await expect(h.retry(fault)).rejects.toThrow();
+  expect(h.state()).toMatchObject({ enabled: true, posts: 1, memoryWrites: 1, artifactPosts: 0 });
+});
+
+it("withholds completion when the journal changes as the original pauses", async () => {
+  const h = hosts("late-journal");
+  using _fetch = h.fetch;
+  await expect(h.move()).rejects.toThrow();
+  expect(h.state()).toMatchObject({
+    enabled: false,
+    created: { enabled: false },
+    checkpoint: { targetId: "target" },
+    journal: false,
+  });
+  await expect(h.retry("late-journal")).resolves.toBe("target");
+  expect(h.state()).toMatchObject({ journal: true, posts: 1, artifactPosts: 1, enabled: false });
+  expect(h.saveRoutine).toHaveBeenCalledTimes(1);
+});
+
+it("can reopen a checkpoint without retaining content, grants or connection details", async () => {
+  const h = hosts("lost-routine");
+  using _fetch = h.fetch;
+  await expect(h.move()).rejects.toThrow();
+  const checkpoint = h.state().checkpoint!;
+  const key = "move-test";
+  writeLocalStorageValue(key, checkpoint, null, TransferCheckpoint);
+  const saved = readLocalStorageValue(key, null, TransferCheckpoint);
+  writeLocalStorageValue(key, null, null, TransferCheckpoint);
+  expect(saved).toEqual(checkpoint);
+  expect(JSON.stringify(saved)).not.toMatch(
+    /headers|https|grants|Remember|Watch this|Brief|Report|school/,
+  );
+});
+
+it("refuses to replace a routine someone enabled on the staged bot", async () => {
+  const h = hosts("lost-routine");
+  using _fetch = h.fetch;
+  await expect(h.move()).rejects.toThrow();
+  await expect(h.retry("active-routine")).rejects.toThrow();
+  expect(h.state().enabled).toBe(true);
+  expect(h.saveRoutine).toHaveBeenCalledTimes(1);
+});
