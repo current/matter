@@ -38,9 +38,8 @@ export const make = Effect.gen(function* () {
     const { event } = stored;
     if (event.type !== "run.updated") return;
     const run = event.payload;
-    // Spoken words held and then taken back, or steered into the turn that goes, were never a
-    // turn of their own: not journaled, and not counted toward memory upkeep.
-    if (run.status === "cancelled" && run.voiceHold === true) return;
+    // Removed or promoted queue entries, including held speech, never ran a turn of their own.
+    if (run.status === "cancelled" && (run.startedAt === null || run.voiceHold === true)) return;
     const bot = yield* bots.botForThread(event.threadId);
     if (
       !bot?.enabled ||

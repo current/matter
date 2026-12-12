@@ -1,5 +1,9 @@
 import { SessionStore } from "../../auth/SessionStore.ts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
+import {
+  backgroundWorkHoldsCompletion,
+  backgroundWorkNeedsUserAction,
+} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import {
   CommandId,
@@ -35,7 +39,7 @@ import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import type { RemoteDelegation } from "../../peer/RemoteDelegation.ts";
 import { requestNudges } from "../../peer/requestNudges.ts";
-import { ownedThreadIds, requestWaitingIn } from "../requestWaiting.ts";
+import { ownedThreadIds, requestWaitingIn, type PendingRequest } from "../requestWaiting.ts";
 import * as Store from "./MatterBotStore.ts";
 import * as Database from "./MatterBotDatabase.ts";
 import * as Rooms from "./MatterBotRooms.ts";
@@ -47,20 +51,41 @@ export function ownerOf(bots: readonly MatterBot[], threadId: ThreadId, rootId?:
 }
 function activityOf(
   bot: MatterBot,
-  family: readonly OrchestrationV2ThreadShell[],
+  chats: readonly OrchestrationV2ThreadShell[],
+  requests: readonly PendingRequest[] | undefined,
 ): MatterBotActivity {
   if (!bot.enabled) return "offline";
-  if (family.some((t) => t.pendingRuntimeRequest !== null || t.hasActionableProposedPlan))
+  if (!bot.mainThreadId) return "idle";
+  if (
+    chats.some(
+      (t) =>
+        t.hasActionableProposedPlan ||
+        backgroundWorkNeedsUserAction(t.pendingBackgroundTasks ?? []),
+    ) ||
+    (requests && requestWaitingIn(bot.mainThreadId, chats, { requests }))
+  )
     return "needs-you";
   if (
-    family.some(
-      (t) => ["starting", "running", "preparing"].includes(t.status) && !t.blockedOnThreadWait,
+    chats.some(
+      (t) =>
+        ["starting", "running", "preparing"].includes(t.activityRunStatus ?? t.status) &&
+        !t.blockedOnThreadWait,
     )
   )
     return "working";
-  if (family.some((t) => t.status === "waiting" || t.status === "queued" || t.blockedOnThreadWait))
+  if (
+    chats.some(
+      (t) =>
+        (t.activityRunStatus ?? t.status) === "waiting" ||
+        t.status === "queued" ||
+        t.blockedOnThreadWait,
+    )
+  )
     return "waiting";
-  if (family.find((t) => t.id === bot.mainThreadId)?.status === "failed") return "failed";
+  if (chats.find((t) => t.id === bot.mainThreadId)?.status === "failed") return "failed";
+  // A finished worker stays in the parent's pending tasks until its result is handed back.
+  if (chats.some((t) => backgroundWorkHoldsCompletion(t.pendingBackgroundTasks ?? [])))
+    return "waiting";
   return "idle";
 }
 export { UPKEEP_TOOLS };
@@ -106,6 +131,17 @@ const make = Effect.gen(function* () {
       bot.mainThreadId && bot.enabled
         ? yield* Effect.flatten(threads.readShellSnapshot({ familyOf: bot.mainThreadId }))
         : null;
+    const family = snapshot?.threads ?? [];
+    const owned = bot.mainThreadId && ownedThreadIds(bot.mainThreadId, family);
+    const chats = family.filter((t) => owned?.has(t.id));
+    // A worker's summary can name an old run's card while its next run is already going.
+    const asking = chats.filter((t) => t.pendingRuntimeRequest !== null);
+    const requests =
+      asking.length === 0
+        ? undefined
+        : yield* threads
+            .readPendingRequests(asking.map((t) => t.id))
+            .pipe(Effect.orElseSucceed(() => []));
     const [computer] =
       bot.enabled && bot.grants.browser
         ? yield* sql<{
@@ -117,7 +153,7 @@ const make = Effect.gen(function* () {
     return {
       ...bot,
       ...(computer ? { signInSite: computer.site } : {}),
-      activity: computer ? ("needs-you" as const) : activityOf(bot, snapshot?.threads ?? []),
+      activity: computer ? ("needs-you" as const) : activityOf(bot, chats, requests),
     };
   }, Effect.mapError(threadError));
   const list = Effect.fn("MatterBotService.list")(function* () {
@@ -129,7 +165,7 @@ const make = Effect.gen(function* () {
     yield* requireEnabled;
     return (yield* store.list(true)).filter((bot) => bot.archivedAt !== null);
   });
-  const ensureMainThread = Effect.fn("MatterBotService.ensureMainThread")(function* (id: string) {
+  const launchMainThread = Effect.fn("MatterBotService.launchMainThread")(function* (id: string) {
     const bot = yield* get(id);
     if (bot.mainThreadId) return bot.mainThreadId;
     const projectId =
@@ -154,13 +190,27 @@ const make = Effect.gen(function* () {
     yield* store.update(id, { mainThreadId: threadId });
     return threadId;
   }, mainLock.withPermit);
+  const mainThreadTarget = Effect.fn("MatterBotService.mainThreadTarget")(function* (
+    bot: MatterBot,
+  ) {
+    const threadId = bot.mainThreadId ?? (yield* launchMainThread(bot.id));
+    const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
+    if (!shell) return yield* new MatterBotError({ reason: "not_found" });
+    // A workspace move can change the chat independently of the bot's fixed project.
+    if (bot.projectId !== null && shell.projectId !== bot.projectId)
+      return yield* new MatterBotError({ reason: "thread" });
+    return { threadId, projectId: shell.projectId };
+  });
+  const ensureMainThread = Effect.fn("MatterBotService.ensureMainThread")(function* (id: string) {
+    return (yield* mainThreadTarget(yield* get(id))).threadId;
+  });
   const create = Effect.fn("MatterBotService.create")(function* (
     input: MatterBotCreateRequest,
     by: MatterBot["createdBy"] = "user",
   ) {
     yield* requireEnabled;
     const bot = yield* store.create(input, by);
-    yield* ensureMainThread(bot.id).pipe(
+    yield* launchMainThread(bot.id).pipe(
       Effect.tapError(() => store.remove(bot.id).pipe(Effect.ignore)),
     );
     return yield* get(bot.id);
@@ -373,9 +423,7 @@ const make = Effect.gen(function* () {
     // approval for. No other sender may name a message so.
     if (from !== "upkeep" && nonce?.startsWith("upkeep:"))
       return yield* new MatterBotError({ reason: "invalid_request" });
-    const threadId = yield* ensureMainThread(id);
-    const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
-    if (!shell) return yield* new MatterBotError({ reason: "not_found" });
+    const { threadId, projectId } = yield* mainThreadTarget(bot);
     // Voice never decides a request, and words sent past one would queue behind it or steer the
     // run that asked. The client checks too, but only this host sees a request the moment it is
     // raised, and those of the bot's subagents, here and in linked environments.
@@ -402,7 +450,7 @@ const make = Effect.gen(function* () {
               },
             }),
         threadId,
-        projectId: shell.projectId,
+        projectId,
         modelSelection: modelFor(bot),
         commandId,
         messageId: MessageId.make(commandId),
