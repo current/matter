@@ -42,6 +42,9 @@ it("opens a self-contained DOCX with valid XML, native lists, styled paragraphs 
     '<w:numId w:val="1"/>',
   ]);
   expect(body).toMatch(/Courier New.*?  let a = 1 &lt; 2;.*?<w:br\/>.*?<w:tab\/>.*?return a;/);
+  expect(body).toMatch(
+    /<w:tblCellMar>.*?<w:left w:w="108".*?<w:right w:w="108".*?<\/w:tblCellMar>/s,
+  );
   expect(body).toMatch(/<w:tbl>.*?<w:tc>.*?Montréal.*?\$5.*?<\/w:tbl>/s);
 });
 
