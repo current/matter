@@ -1,204 +1,396 @@
+import { useIsFocused } from "@react-navigation/native";
 import {
+  AuthOrchestrationOperateScope,
   EnvironmentId,
   matterBotComputerViewerUrl,
-  type MatterBotComputerState,
 } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
-import { useEffect, useEffectEvent, useState } from "react";
-import { ActivityIndicator, AppState, Keyboard, Dimensions, Pressable, View } from "react-native";
+import * as Network from "expo-network";
+import { useGT, useLocale } from "gt-react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, AppState, Dimensions, Keyboard, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
-import { matterBotsRequest, botComputerOrigin, useMachineBot } from "../api/matterBots";
-import { useMatterRoute, type MatterRootParamList } from "../navigation/matterRoutes";
-import { TaskMenuRow } from "../tasks/TaskMenuRow";
+
+import type { AppBarMenuItem } from "../../../../components/ui/AppBar.types";
+import * as Dialog from "../../../../components/ui/Dialog";
+import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
+import { useEnvironmentScope } from "../../../../state/session";
+import {
+  botComputerOrigin,
+  isMatterBotsRequestError,
+  matterBotsRequest,
+  useMachineBot,
+} from "../api/matterBots";
+import { HeaderDisc } from "../home/HeaderDisc";
+import {
+  useMatterNavigation,
+  useMatterRoute,
+  type MatterRootParamList,
+} from "../navigation/matterRoutes";
+import { TabletopCapsule, TabletopMenu } from "../navigation/TabletopDeck";
+import { MButton } from "../ui/MButton";
+import { MEmptyState } from "../ui/MEmptyState";
+import { MStatusDot } from "../ui/MStatusDot";
+import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MRow, MSection } from "../ui/MList";
-import { MatterColors, useMatterTint } from "../ui/tokens";
-import { useBotRequest } from "./useBotRequest";
+import { MatterColors, useAccessibilityTextSize, useLayoutMargin } from "../ui/tokens";
+import {
+  createBotComputerSession,
+  initialComputerView,
+  type ComputerState,
+  type ComputerView,
+} from "./botComputerSession";
 import { describeBotError } from "./botErrors";
 
 export function BotComputerSheet() {
-  const gt = useGT();
-  const tint = useMatterTint();
   const { params } = useMatterRoute<MatterRootParamList, "BotComputer">();
-  const host = EnvironmentId.make(params.environmentId);
-  const bot = useMachineBot(host, params.botId)?.bot;
-  const [keyboardInset, setKeyboardInset] = useState(0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep the streamed desktop and its controls above the iOS keyboard in a sheet.
+  const locale = useLocale();
+  return (
+    <Computer
+      key={JSON.stringify([params.environmentId, params.botId, locale])}
+      host={EnvironmentId.make(params.environmentId)}
+      botId={params.botId}
+    />
+  );
+}
+
+function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botId: string }) {
+  const gt = useGT();
+  const navigation = useMatterNavigation();
+  const bot = useMachineBot(host, botId)?.bot;
+  const operate = useEnvironmentScope(host, AuthOrchestrationOperateScope);
+  const margin = useLayoutMargin();
+  const stack = useAccessibilityTextSize();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardInset();
+  const path = "/api/mattr/native-bots/" + encodeURIComponent(botId) + "/computer";
+  const [view, setView] = useState(initialComputerView);
+  const [session] = useState(() =>
+    createBotComputerSession({
+      publish: setView,
+      read: () => matterBotsRequest<ComputerState>(host, { method: "GET", path }),
+      change: (body) => matterBotsRequest<ComputerState>(host, { method: "POST", path, body }),
+      viewer: async (input) => {
+        const { ticket } = await matterBotsRequest<{ ticket: string }>(host, {
+          method: "POST",
+          path: "/api/auth/websocket-ticket/media",
+        });
+        return matterBotComputerViewerUrl(
+          botComputerOrigin(host),
+          botId,
+          ticket,
+          input,
+          gt`Keyboard`,
+          gt`Return`,
+          { fit: gt`Fit`, actual: gt`Actual size`, pan: gt`Pan` },
+        );
+      },
+      onChangeError: (change, error) => {
+        if (
+          "awake" in change &&
+          !change.awake &&
+          isMatterBotsRequestError(error) &&
+          error.status === 409
+        ) {
+          Dialog.alert(
+            gt`Computer in Use`,
+            gt`Finish signing in, give back control, and close any other viewers before putting the computer to sleep.`,
+          );
+        } else {
+          Dialog.alert(gt`Couldn’t Update Computer`, describeBotError(error, gt));
+        }
+      },
+    }),
+  );
+  const reconnect = useViewerLifecycle(session);
+
+  const { state, url, phase, pending } = view;
+  const name = bot?.name ?? state?.botName ?? gt`Bot`;
+  const title = state?.mode === "browser" ? gt`${{ name }}’s Browser` : gt`${{ name }}’s Computer`;
+  const status = computerStatus(view, gt);
+  const live = phase === "connected";
+  const busy = pending !== null || phase === "offline";
+  const mine = state?.controller === "you";
+  const botInControl = state?.controller === "bot";
+  const typing = keyboard > 0 && mine && live;
+  const control =
+    mine || (botInControl && (live || (pending && "take" in pending))) ? (
+      <MButton
+        title={mine ? gt`Give back` : gt`Take control`}
+        variant="tinted"
+        size="small"
+        disabled={busy || !operate}
+        loading={pending !== null && "take" in pending}
+        onPress={() => void session.change({ take: !mine })}
+      />
+    ) : null;
+  const menu: AppBarMenuItem[] = [
+    {
+      id: "retry",
+      title: phase === "sleeping" ? gt`Refresh` : gt`Reconnect`,
+      icon: "arrow.clockwise",
+      disabled: pending !== null,
+      onPress: reconnect,
+    },
+  ];
+  if (state && (state.peers.length > 0 || state.egress)) {
+    menu.push({
+      id: "route",
+      title: gt`Route via`,
+      icon: "network",
+      items: [{ environmentId: null, label: gt`Bot host` }, ...state.peers].map((peer) => ({
+        id: "route:" + (peer.environmentId ?? ""),
+        title: peer.label,
+        selected: peer.environmentId === state.egress,
+        disabled: busy || !operate || state.controller === "another-device",
+        onPress: () => {
+          if (peer.environmentId !== state.egress)
+            void session.change({ egress: peer.environmentId });
+        },
+      })),
+    });
+  }
+  if (state?.awake) {
+    const others = (state.viewers ?? 0) > (live ? 1 : 0);
+    menu.push({
+      id: "sleep",
+      title: gt`Sleep Computer`,
+      icon: "moon",
+      disabled: busy || !operate || !botInControl || !!state.site || others,
+      subtitle: state.site
+        ? gt`Finish signing in first`
+        : !botInControl
+          ? gt`Give back control first`
+          : others
+            ? gt`Another viewer is connected`
+            : undefined,
+      onPress: () => void session.change({ awake: false }),
+    });
+  }
+  const failed = phase === "unavailable" || phase === "disconnected";
+  return (
+    <View style={[styles.sheet, { paddingBottom: typing ? keyboard : insets.bottom }]}>
+      <View style={[styles.bar, { paddingHorizontal: margin }, typing && styles.typing]}>
+        {!typing && (
+          <HeaderDisc label={gt`Close`} onPress={() => navigation.goBack()}>
+            <MSymbol name="xmark" size={17} weight="semibold" />
+          </HeaderDisc>
+        )}
+        <View accessible accessibilityRole="header" style={styles.heading}>
+          {!typing && (
+            <MText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.35}>
+              {title}
+            </MText>
+          )}
+          <View style={styles.status}>
+            <MStatusDot tone={live ? "running" : failed ? "failed" : "offline"} />
+            <MText
+              variant="footnote"
+              color="secondaryInk"
+              numberOfLines={2}
+              maxFontSizeMultiplier={1.4}
+              style={styles.shrink}
+            >
+              {status}
+            </MText>
+          </View>
+        </View>
+        {(!stack || typing) && control && <View style={styles.action}>{control}</View>}
+        {!typing && (
+          <TabletopCapsule>
+            <TabletopMenu
+              icon="ellipsis"
+              label={gt`Computer Options`}
+              title={state?.mode === "browser" ? gt`Private Browser` : title}
+              items={menu}
+            />
+          </TabletopCapsule>
+        )}
+      </View>
+      {stack && !typing && control && <View style={styles.stacked}>{control}</View>}
+      {state?.site && !typing && (
+        <View style={[styles.signIn, { paddingHorizontal: margin }]}>
+          <MSymbol name="key" size={15} color="secondaryInk" />
+          <MText variant="subheadline" numberOfLines={2} style={styles.shrink}>
+            {gt`Sign in needed on ${{ site: state.site }}`}
+          </MText>
+        </View>
+      )}
+      {url ? (
+        <View style={styles.viewer} pointerEvents={live ? "auto" : "none"}>
+          <WebView
+            key={url}
+            source={{ uri: url }}
+            originWhitelist={["*"]}
+            onShouldStartLoadWithRequest={(req) =>
+              req.url === "about:blank" || req.url.split("#")[0] === url.split("#")[0]
+            }
+            onLoad={() => session.viewerEvent(url, "loaded")}
+            onMessage={(event) => session.viewerEvent(url, event.nativeEvent.data)}
+            onHttpError={() => session.viewerEvent(url, "disconnected")}
+            onError={() => session.viewerEvent(url, "disconnected")}
+            onContentProcessDidTerminate={() => session.viewerEvent(url, "disconnected")}
+            onRenderProcessGone={() => session.viewerEvent(url, "disconnected")}
+            scrollEnabled={false}
+          />
+          {!live && <ActivityIndicator style={styles.loading} accessibilityLabel={status} />}
+        </View>
+      ) : phase === "sleeping" || failed || phase === "offline" ? (
+        <NativeScrollView contentContainerStyle={styles.center}>
+          {phase === "sleeping" ? (
+            <MEmptyState
+              symbol="moon.zzz"
+              title={gt`Computer Asleep`}
+              description={
+                state?.mode === "browser"
+                  ? gt`Wake the computer to open ${{ name }}’s private browser.`
+                  : gt`Wake the computer to see ${{ name }}’s desktop.`
+              }
+            >
+              <MButton
+                title={gt`Wake Up`}
+                size="small"
+                disabled={!operate}
+                onPress={() => void session.change({ awake: true })}
+              />
+            </MEmptyState>
+          ) : phase === "offline" ? (
+            <MEmptyState
+              symbol="wifi.slash"
+              title={gt`You’re Offline`}
+              description={gt`The viewer will reconnect when the network returns.`}
+            >
+              <MButton title={gt`Try Again`} variant="tinted" size="small" onPress={reconnect} />
+            </MEmptyState>
+          ) : (
+            <MEmptyState
+              symbol={phase === "disconnected" ? "display" : "exclamationmark.triangle"}
+              title={phase === "disconnected" ? gt`Viewer Disconnected` : gt`Computer Unavailable`}
+              description={
+                view.error
+                  ? describeBotError(view.error, gt)
+                  : mine
+                    ? gt`You can reconnect or give control back to ${{ name }}.`
+                    : gt`Reconnect to see the screen again.`
+              }
+            >
+              <MButton title={gt`Reconnect`} variant="tinted" size="small" onPress={reconnect} />
+            </MEmptyState>
+          )}
+        </NativeScrollView>
+      ) : (
+        <View style={styles.center}>
+          <ActivityIndicator accessibilityLabel={status} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+function computerStatus(view: ComputerView, gt: ReturnType<typeof useGT>) {
+  const { pending, state } = view;
+  if (pending && "awake" in pending) return pending.awake ? gt`Waking up…` : gt`Going to sleep…`;
+  if (pending && "take" in pending)
+    return pending.take ? gt`Taking control…` : gt`Giving back control…`;
+  switch (view.phase) {
+    case "connected":
+      return state?.controller === "you"
+        ? gt`You’re in control`
+        : state?.controller === "another-device"
+          ? gt`Another device is in control`
+          : gt`Watching`;
+    case "sleeping":
+      return gt`Asleep`;
+    case "reconnecting":
+      return gt`Reconnecting…`;
+    case "connecting":
+      return gt`Connecting…`;
+    case "offline":
+      return gt`Offline`;
+    case "disconnected":
+      return gt`Viewer disconnected`;
+    case "unavailable":
+      return gt`Unavailable`;
+  }
+}
+
+function useViewerLifecycle(session: ReturnType<typeof createBotComputerSession>) {
+  const focused = useIsFocused();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A viewer's socket belongs to one foreground visit and network path.
+  useEffect(() => {
+    if (!focused) return;
+    let foreground = AppState.currentState === "active";
+    let network: Network.NetworkState | undefined;
+    let visit = 0;
+    const sync = (next: Network.NetworkState) => {
+      if (!foreground) return;
+      const previous = network;
+      network = next;
+      if (previous && previous.isConnected === next.isConnected && previous.type === next.type)
+        return;
+      if (next.isConnected === false) session.pause();
+      else void session.resume();
+    };
+    const checkNetwork = () => {
+      visit += 1;
+      const current = visit;
+      network = undefined;
+      void Network.getNetworkStateAsync()
+        .catch(() => ({}))
+        .then((initial) => {
+          if (current === visit && !network) sync(initial);
+        });
+    };
+    const app = AppState.addEventListener("change", (state) => {
+      if (state === "inactive") return;
+      const active = state === "active";
+      if (foreground === active) return;
+      foreground = active;
+      if (active) checkNetwork();
+      else session.pause();
+    });
+    const path = Network.addNetworkStateListener(sync);
+    if (foreground) checkNetwork();
+    return () => {
+      foreground = false;
+      app.remove();
+      path.remove();
+      session.pause();
+    };
+  }, [focused, session]);
+  return () => {
+    if (focused && AppState.currentState === "active") void session.resume();
+  };
+}
+
+function useKeyboardInset() {
+  const [inset, setInset] = useState(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep the viewer's typing controls above the sheet keyboard.
   useEffect(() => {
     const change = Keyboard.addListener("keyboardWillChangeFrame", (event) => {
       Keyboard.scheduleLayoutAnimation(event);
-      setKeyboardInset(Math.max(0, Dimensions.get("screen").height - event.endCoordinates.screenY));
+      setInset(Math.max(0, Dimensions.get("screen").height - event.endCoordinates.screenY));
     });
-    const hide = Keyboard.addListener("keyboardWillHide", () => setKeyboardInset(0));
+    const hide = Keyboard.addListener("keyboardWillHide", () => setInset(0));
     return () => {
       change.remove();
       hide.remove();
     };
   }, []);
-  const path = "/api/mattr/native-bots/" + encodeURIComponent(params.botId) + "/computer";
-  const [pending, setPending] = useState(false);
-  const [lost, setLost] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [revision, refresh] = useState(0);
-  const view = useBotRequest(
-    async () => {
-      const state = await matterBotsRequest<MatterBotComputerState>(host, { method: "GET", path });
-      const { ticket } = await matterBotsRequest<{ ticket: string }>(host, {
-        method: "POST",
-        path: "/api/auth/websocket-ticket/media",
-      });
-      return {
-        state,
-        url: matterBotComputerViewerUrl(
-          botComputerOrigin(host),
-          params.botId,
-          ticket,
-          state.controller === "you",
-          gt`Keyboard`,
-          gt`Return`,
-          { fit: gt`Fit`, actual: gt`Actual size`, pan: gt`Pan` },
-        ),
-      };
-    },
-    true,
-    host + path + revision,
-  );
-  const reconnect = () => {
-    setLost(false);
-    setError(null);
-    refresh((value) => value + 1);
-  };
-  const state = view.value?.state;
-  const checkOwner = useEffectEvent(async () => {
-    if (!state || pending || AppState.currentState !== "active") return;
-    const latest = await matterBotsRequest<MatterBotComputerState>(host, {
-      method: "GET",
-      path,
-    }).catch(() => null);
-    if (
-      latest &&
-      (latest.controller !== state.controller ||
-        latest.egress !== state.egress ||
-        latest.site !== state.site)
-    )
-      reconnect();
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A second device can change the control lease while this viewer is open.
-  useEffect(() => {
-    const timer = setInterval(() => void checkOwner(), 5_000);
-    return () => clearInterval(timer);
-  }, []);
-  const change = async (body: { take: boolean } | { egress: string | null }) => {
-    setPending(true);
-    try {
-      await matterBotsRequest(host, { method: "POST", path, body });
-      reconnect();
-    } catch (cause) {
-      setError(cause);
-    }
-    setPending(false);
-  };
-  return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: MatterColors.groupedBackground,
-        paddingBottom: keyboardInset,
-      }}
-    >
-      {keyboardInset > 0 && state?.controller === "you" && (
-        <MText
-          variant="footnote"
-          color="secondaryLabel"
-          align="center"
-          style={{ paddingTop: 14, paddingBottom: 4 }}
-        >
-          {gt`You’re in control`}
-        </MText>
-      )}
-      <View style={keyboardInset > 0 ? { display: "none" } : undefined}>
-        <View style={{ paddingTop: 22, paddingBottom: 12, alignItems: "center" }}>
-          <MText variant="headline" accessibilityRole="header">{gt`Computer`}</MText>
-        </View>
-        <MSection>
-          {state && (
-            <MRow
-              title={
-                state.controller === "you"
-                  ? gt`You’re in control`
-                  : state.controller === "another-device"
-                    ? gt`Another device is in control`
-                    : gt`${{ name: bot?.name ?? state.botName ?? gt`Bot` }} is in control`
-              }
-              {...(state.site ? { subtitle: gt`Sign in needed on ${{ site: state.site }}` } : {})}
-              accessory={
-                state.controller === "another-device" ? (
-                  <MText variant="subheadline" color="secondaryLabel">{gt`Watching`}</MText>
-                ) : (
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={pending}
-                    style={({ pressed }) => ({
-                      minHeight: 44,
-                      justifyContent: "center",
-                      paddingHorizontal: 6,
-                      opacity: pressed || pending ? 0.5 : 1,
-                    })}
-                    onPress={() => void change({ take: state.controller === "bot" })}
-                  >
-                    <MText variant="subheadline" weight="600" style={{ color: tint }}>
-                      {state.controller === "bot" ? gt`Take control` : gt`Give back`}
-                    </MText>
-                  </Pressable>
-                )
-              }
-            />
-          )}
-          {lost || view.error || error ? (
-            <MRow
-              action
-              title={gt`Reconnect`}
-              subtitle={error ? describeBotError(error, gt) : gt`Computer disconnected`}
-              onPress={reconnect}
-            />
-          ) : null}
-        </MSection>
-      </View>
-      {view.value && !lost ? (
-        <WebView
-          key={view.value.url}
-          source={{ uri: view.value.url }}
-          originWhitelist={["*"]}
-          onShouldStartLoadWithRequest={(req) =>
-            req.url === "about:blank" || req.url.split("#")[0] === view.value?.url.split("#")[0]
-          }
-          onMessage={(event) => {
-            if (event.nativeEvent.data === "disconnected") setLost(true);
-          }}
-          onHttpError={() => setLost(true)}
-          onError={() => setLost(true)}
-          onContentProcessDidTerminate={() => setLost(true)}
-          onRenderProcessGone={() => setLost(true)}
-          scrollEnabled={false}
-        />
-      ) : !view.error && !lost ? (
-        <ActivityIndicator />
-      ) : null}
-      {keyboardInset === 0 && state && (state.peers.length > 0 || state.egress) ? (
-        <MSection>
-          <TaskMenuRow
-            title={gt`Route via`}
-            icon={{ name: "network", tile: MatterColors.secondaryLabel }}
-            disabled={pending || state.controller === "another-device"}
-            choices={[
-              { value: "", label: gt`Bot host` },
-              ...state.peers.map((p) => ({ value: p.environmentId, label: p.label })),
-            ]}
-            selected={state.egress ?? ""}
-            onSelect={(value) => void change({ egress: value || null })}
-          />
-        </MSection>
-      ) : null}
-    </View>
-  );
+  return inset;
 }
+
+const styles = StyleSheet.create({
+  sheet: { flex: 1, backgroundColor: MatterColors.groupedBackground },
+  viewer: { flex: 1 },
+  loading: { ...StyleSheet.absoluteFill, backgroundColor: MatterColors.groupedBackground },
+  bar: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 16, paddingBottom: 10 },
+  typing: { paddingTop: 10, paddingBottom: 2 },
+  heading: { flex: 1, minWidth: 0 },
+  status: { flexDirection: "row", alignItems: "center", gap: 6 },
+  action: { maxWidth: "42%" },
+  stacked: { alignItems: "center", paddingBottom: 12 },
+  signIn: { flexDirection: "row", alignItems: "center", gap: 7, paddingBottom: 10 },
+  shrink: { flexShrink: 1 },
+  center: { flexGrow: 1, justifyContent: "center", paddingVertical: 24 },
+});
