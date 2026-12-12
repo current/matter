@@ -1,0 +1,204 @@
+import type {
+  AssetResource,
+  ChatAttachment,
+  OrchestrationV2CheckpointScope,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2TurnItem,
+  ScopedThreadRef,
+} from "@t3tools/contracts";
+import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
+import { resolveMarkdownLinkPath } from "@t3tools/shared/fileLinks";
+import { parseMarkdownFileLink } from "@t3tools/shared/markdownLinks";
+import {
+  fileDisplayName,
+  isHostPath,
+  isNetworkPath,
+  isWindowsDrivePath,
+  normalizeFileMetadataPath,
+  workspaceRelativeFilePath,
+} from "@t3tools/shared/path";
+import * as DateTime from "effect/DateTime";
+import type { Nodes } from "hast";
+import { renderCodexInlineDirectivesAsMarkdown } from "../../../markdown/markdownText";
+import { markdownTree } from "../../../markdown/wordsHast";
+
+type HostFile = Extract<AssetResource, { _tag: "media-file" }>;
+
+export type MatterBotFile = {
+  key: string;
+  name: string;
+  at: string;
+  mimeType: string;
+  sizeBytes: number;
+  location: string;
+  source: "upload" | "attachment" | "linked" | "created" | "changed";
+  asset: { environmentId: ScopedThreadRef["environmentId"] } & (
+    | { attachmentId: string }
+    | { resource: HostFile }
+  );
+};
+
+// Completed messages keep their identity while other items stream.
+const links = new WeakMap<OrchestrationV2TurnItem, string[]>();
+
+function replyPaths(item: Extract<OrchestrationV2TurnItem, { type: "assistant_message" }>) {
+  const cached = links.get(item);
+  if (cached) return cached;
+  const paths: string[] = [];
+  if (item.text.includes("[")) {
+    const tree = markdownTree(renderCodexInlineDirectivesAsMarkdown(item.text), { skipHtml: true });
+    const pending: Nodes[] = [tree];
+    while (pending.length) {
+      const node = pending.pop()!;
+      if (node.type === "element") {
+        const href =
+          node.tagName === "a"
+            ? node.properties.href
+            : node.tagName === "img"
+              ? node.properties.src
+              : null;
+        if (typeof href === "string" && !/^file:(?!\/)/i.test(href)) {
+          const link = parseMarkdownFileLink(href);
+          if (link) paths.push(link.path);
+        }
+      }
+      if ("children" in node) {
+        for (let i = node.children.length - 1; i >= 0; i--) pending.push(node.children[i]!);
+      }
+    }
+  }
+  links.set(item, paths);
+  return paths;
+}
+
+function hostFilePath(raw: string, root: string | undefined) {
+  if (
+    !raw ||
+    raw !== raw.trim() ||
+    /[\p{Cc}\p{Bidi_Control}]/u.test(raw) ||
+    isNetworkPath(raw) ||
+    raw.includes("://") ||
+    /[\\/]$/.test(raw) ||
+    /(^|[\\/])\.\.([\\/]|$)/.test(raw) ||
+    (!isWindowsDrivePath(raw) && /^[a-z][\w+.-]*:/i.test(raw)) ||
+    /(^|[\\/])\.$/.test(raw)
+  )
+    return null;
+  const path = isHostPath(raw) ? raw : root && resolveMarkdownLinkPath(raw, root);
+  return path && isHostPath(path) && !isNetworkPath(path) && path.length <= 1024 ? path : null;
+}
+
+export function matterBotFiles(
+  { environmentId, threadId }: ScopedThreadRef,
+  rows: readonly OrchestrationV2ProjectedTurnItem[],
+  cwd: string | undefined,
+  scopes: readonly OrchestrationV2CheckpointScope[],
+): MatterBotFile[] {
+  const files = new Map<string, MatterBotFile>();
+  const roots = new Map(
+    scopes
+      .filter((scope) => scope.threadId === threadId && scope.kind === "root_run")
+      .map((scope) => [scope.id, scope.cwd]),
+  );
+
+  const record = (
+    item: OrchestrationV2TurnItem,
+    raw: string,
+    source: "created" | "changed" | "linked" | "deleted",
+    root = cwd,
+  ) => {
+    const path = hostFilePath(raw, root);
+    if (!path) return;
+    const key = "path:" + normalizeFileMetadataPath(path);
+    if (source === "deleted") {
+      files.delete(key);
+      return;
+    }
+    const relative = workspaceRelativeFilePath(path, cwd);
+    // Explicit links can name a host export outside the project. Tool edits must belong to it.
+    if (source !== "linked" && (!relative || /(^|[\\/])(\.|node_modules[\\/])/.test(relative)))
+      return;
+    const name = fileDisplayName(path);
+    const extension = name.slice(name.lastIndexOf("."));
+    const mimeType = hostPreviewMimeTypeFromExtension(extension);
+    const previous = files.get(key);
+    files.set(key, {
+      key,
+      at: DateTime.formatIso(item.completedAt ?? item.updatedAt),
+      name,
+      location: relative ?? path,
+      sizeBytes: 0,
+      mimeType: mimeType ?? "application/octet-stream",
+      source:
+        previous?.source === "created" || (source === "linked" && previous)
+          ? previous.source
+          : source,
+      asset: {
+        environmentId,
+        resource: {
+          _tag: "media-file",
+          threadId,
+          path,
+          // A missing file on a remote bot must never fall back to this Mac.
+          hostOnly: true,
+          ...(mimeType ? {} : { disposition: "attachment" as const }),
+        },
+      },
+    });
+  };
+
+  const attach = (item: OrchestrationV2TurnItem, attachments: readonly ChatAttachment[]) => {
+    for (const attachment of attachments) {
+      if (attachment.type !== "image" && attachment.type !== "file") continue;
+      const key = "attachment:" + attachment.id;
+      files.set(key, {
+        key,
+        at: DateTime.formatIso(item.completedAt ?? item.updatedAt),
+        name: attachment.name,
+        sizeBytes: attachment.sizeBytes,
+        mimeType: attachment.mimeType,
+        source: item.type === "assistant_message" ? "attachment" : "upload",
+        location: "",
+        asset: { environmentId, attachmentId: attachment.id },
+      });
+    }
+  };
+
+  for (const { item, visibility, sourceThreadId } of rows) {
+    if (visibility !== "local" || sourceThreadId !== threadId || item.threadId !== threadId)
+      continue;
+    if (item.type === "assistant_message" && !item.streaming) {
+      attach(item, item.attachments ?? []);
+      for (const path of replyPaths(item)) record(item, path, "linked");
+    } else if (item.type === "user_message") {
+      attach(item, item.attachments);
+    } else if (item.type === "user_input_request" && item.questionAnswer) {
+      for (const uploads of Object.values(item.questionAnswer.attachmentsByQuestionId))
+        attach(item, uploads);
+    } else if (
+      item.type === "file_change" &&
+      item.status === "completed" &&
+      !item.toolNonExecutionKind
+    ) {
+      if (!item.changes?.length && !item.fileName.endsWith(" result"))
+        record(item, item.fileName, "changed");
+      for (const { operation, path, oldPath } of item.changes ?? []) {
+        if (oldPath) record(item, oldPath, "deleted");
+        if (operation === "delete" || operation === "remove") record(item, path, "deleted");
+        else if (operation === "add" || operation === "create") record(item, path, "created");
+        else if (["write", "modify", "move", "update", "rename", "edit"].includes(operation))
+          record(item, path, "changed");
+      }
+    } else if (item.type === "checkpoint" && item.status === "completed") {
+      const root = roots.get(item.scopeId);
+      if (!root) continue;
+      for (const file of item.files) {
+        // A numstat summary also calls deletions "modified".
+        if (file.kind === "deleted") record(item, file.path, "deleted", root);
+        else if (file.kind === "added" || file.additions > 0)
+          record(item, file.path, "changed", root);
+      }
+    }
+  }
+  return [...files.values()].sort((a, b) => b.at.localeCompare(a.at));
+}

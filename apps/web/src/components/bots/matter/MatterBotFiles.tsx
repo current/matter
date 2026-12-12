@@ -1,0 +1,380 @@
+/* oxlint-disable shadcn/no-unknown-classes -- mk-row comes from matter/kit.css. */
+import { scopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+import { AuthOrchestrationReadScope, type ScopedThreadRef } from "@t3tools/contracts";
+import { filePreviewKind } from "@t3tools/shared/filePreview";
+import { useGT, useMessages } from "gt-react";
+import { ChevronRightIcon, FilesIcon, SearchIcon, XIcon } from "lucide-react";
+import { useRef, useState } from "react";
+
+import { useClientSettings } from "../../../hooks/useSettings";
+import { useRenderedAppearance } from "../../../hooks/useTheme";
+import { useFormattingLocale } from "../../../i18n/I18nProvider";
+import {
+  useProject,
+  useQuietThreadProjection,
+  useThreadError,
+  useThreadHistory,
+  useThreadStatus,
+  useTimelineVisibleTurnItems,
+} from "../../../state/entities";
+import { useFilesystemReadAccess } from "../../../state/filesystem";
+import { useEnvironmentScope } from "../../../state/session";
+import { threadEnvironment } from "../../../state/threads";
+import { useAtomCommand } from "../../../state/use-atom-command";
+import { formatDayAwareTimestamp, formatDateTimeTimestamp } from "../../../timestampFormat";
+import { PierreEntryIcon } from "../../chat/PierreEntryIcon";
+import { AttachmentFilePreview } from "../../files/AttachmentFilePreview";
+import { MatterSegmented } from "../../matter/kit/MatterSegmented";
+import { Button } from "../../ui/button";
+import { Dialog, DialogPopup, DialogTitle } from "../../ui/dialog";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../../ui/empty";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-group";
+import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
+import { Spinner } from "../../ui/spinner";
+import { matterBotFiles, type MatterBotFile } from "./matterBotFiles";
+
+type FilesProps = { threadRef: ScopedThreadRef };
+
+export function MatterBotFiles({ threadRef }: FilesProps) {
+  const gt = useGT();
+  const canRead = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationReadScope);
+  return canRead ? (
+    <ThreadFiles key={scopedThreadKey(threadRef)} threadRef={threadRef} />
+  ) : (
+    <Empty role="status">
+      <EmptyTitle>{gt`Chat status unavailable`}</EmptyTitle>
+    </Empty>
+  );
+}
+
+function ThreadFiles({ threadRef }: FilesProps) {
+  const gt = useGT();
+  const messages = useMessages();
+  const { environmentId, threadId } = threadRef;
+  const projection = useQuietThreadProjection(threadRef)?.projection;
+  const rows = useTimelineVisibleTurnItems(threadRef);
+  const status = useThreadStatus(threadRef);
+  const error = useThreadError(threadRef);
+  const project = useProject(
+    projection ? scopeProjectRef(environmentId, projection.thread.projectId) : null,
+  );
+  const cwd = projection?.thread.worktreePath ?? project?.workspaceRoot;
+  const access = useFilesystemReadAccess(environmentId, messages);
+  const history = useThreadHistory(threadRef);
+  const loadEarlier = useAtomCommand(threadEnvironment.loadEarlierHistory, {
+    reportFailure: false,
+  });
+  const gap = history.gaps?.at(-1);
+  const fold = rows.findLast(
+    ({ item, visibility, sourceThreadId }) =>
+      visibility === "local" &&
+      sourceThreadId === threadId &&
+      item.threadId === threadId &&
+      item.deferredWork,
+  );
+  const hasEarlier = history.hasMoreHistory || !!gap || !!fold;
+  const [load, setLoad] = useState<"idle" | "loading" | "failed">("idle");
+  const loading = load === "loading" || history.loading;
+  const failed = load === "failed" || !!history.error;
+  const loadMore = async () => {
+    setLoad("loading");
+    const result = await loadEarlier({
+      environmentId,
+      input: {
+        threadId,
+        ...(gap
+          ? { gapSeamItemId: gap.seamItemId }
+          : !history.hasMoreHistory && fold
+            ? { workAnchorId: fold.sourceItemId }
+            : {}),
+      },
+    });
+    setLoad(result._tag === "Failure" || result.value._tag === "error" ? "failed" : "idle");
+  };
+  const files = matterBotFiles(threadRef, rows, cwd, projection?.checkpointScopes ?? []);
+  // Keep the signed preview stable while new timeline items arrive.
+  const [file, select] = useState<MatterBotFile | null>(null);
+  if (file && !files.some((entry) => entry.key === file.key)) select(null);
+  const hasHostFiles = files.some((entry) => "resource" in entry.asset);
+  const kind = file && filePreviewKind(file);
+  const sources = {
+    upload: gt`Uploaded file`,
+    attachment: gt`From bot`,
+    created: gt`Created by bot`,
+    changed: gt`Workspace change`,
+    linked: gt`Linked by bot`,
+  };
+  if (status === "deleted" || (!projection && error)) {
+    return (
+      <Empty role="status">
+        <EmptyHeader>
+          <EmptyTitle>
+            {status === "deleted"
+              ? gt`This bot's chat is no longer there.`
+              : gt`Could not sync messages`}
+          </EmptyTitle>
+          {error && <EmptyDescription>{error}</EmptyDescription>}
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+  if (!projection) {
+    return (
+      <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading files…`}>
+        <Spinner />
+      </div>
+    );
+  }
+  return (
+    <div
+      data-matter-bot-files=""
+      className="@container mx-auto flex min-h-0 w-full min-w-0 max-w-3xl flex-1 flex-col overflow-y-auto"
+    >
+      {status !== "live" || error ? (
+        <p role="status" className="px-4 pt-2 text-xs text-muted-foreground">
+          {error ? gt`Could not sync messages` : gt`Syncing messages...`}
+        </p>
+      ) : null}
+      {hasHostFiles && !access.canReadFiles && !access.isPending ? (
+        <p role="status" className="px-4 pt-2 text-xs text-muted-foreground">
+          {access.error ?? gt`This connection cannot read host files.`}
+        </p>
+      ) : null}
+      <FileList
+        files={files}
+        sources={sources}
+        canReadFiles={access.canReadFiles}
+        onOpen={select}
+        hasEarlier={hasEarlier}
+      />
+      {hasEarlier ? (
+        <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-3">
+          {failed && (
+            <span role="status" className="text-xs text-muted-foreground">
+              {gt`Could not load earlier activity.`}
+            </span>
+          )}
+          <Button size="sm" variant="outline" disabled={loading} onClick={loadMore}>
+            {loading ? gt`Loading…` : failed ? gt`Retry` : gt`Load earlier activity`}
+          </Button>
+        </div>
+      ) : null}
+      {file && (access.canReadFiles || "attachmentId" in file.asset) ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) select(null);
+          }}
+        >
+          <DialogPopup
+            className="h-[min(85vh,52rem)] max-w-4xl overflow-hidden"
+            showCloseButton={false}
+          >
+            <DialogTitle className="sr-only">{file.name}</DialogTitle>
+            <AttachmentFilePreview
+              key={file.key}
+              name={file.name}
+              sizeBytes={file.sizeBytes}
+              mimeType={file.mimeType}
+              origin={sources[file.source]}
+              asset={file.asset}
+              sourceOnly={kind === "markdown" || kind === "html"}
+              onClose={() => select(null)}
+            />
+          </DialogPopup>
+        </Dialog>
+      ) : null}
+    </div>
+  );
+}
+
+type Filter = "all" | "bot" | "uploads";
+
+function FileList({
+  files,
+  sources,
+  canReadFiles,
+  onOpen,
+  hasEarlier,
+}: {
+  files: readonly MatterBotFile[];
+  sources: Record<MatterBotFile["source"], string>;
+  canReadFiles: boolean;
+  onOpen: (file: MatterBotFile) => void;
+  hasEarlier: boolean;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const theme = useRenderedAppearance();
+  const locale = useFormattingLocale();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const [limit, setLimit] = useState(50);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const clear = () => {
+    setQuery("");
+    field.current?.focus();
+  };
+  const mixed =
+    files.some((file) => file.source === "upload") &&
+    files.some((file) => file.source !== "upload");
+  const terms = query.trim().normalize("NFC").toLocaleLowerCase(locale).match(/\S+/g);
+  const matches = files.filter((file) => {
+    if (mixed && filter !== "all" && (filter === "uploads") !== (file.source === "upload"))
+      return false;
+    if (!terms) return true;
+    const text = [file.name, file.location, sources[file.source]]
+      .join(" ")
+      .normalize("NFC")
+      .toLocaleLowerCase(locale);
+    return terms.every((word) => text.includes(word));
+  });
+  if (files.length === 0) {
+    return (
+      <Empty role="status">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <FilesIcon />
+          </EmptyMedia>
+          <EmptyTitle>{hasEarlier ? gt`No files in recent messages` : gt`No files yet`}</EmptyTitle>
+          <EmptyDescription>{gt`Files you upload and files the bot shares or edits appear here.`}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+  return (
+    <>
+      {files.length > 1 || query ? (
+        <div className="flex flex-wrap items-center gap-2 px-4 pt-3 pb-2">
+          <div className="min-w-0 flex-[1_1_12rem]">
+            <InputGroup>
+              <InputGroupAddon>
+                <SearchIcon aria-hidden />
+              </InputGroupAddon>
+              <InputGroupInput
+                ref={field}
+                type="search"
+                size="sm"
+                placeholder={gt`Search files`}
+                aria-label={gt`Search files`}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && query) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    clear();
+                  }
+                }}
+              />
+              {query ? (
+                <InputGroupAddon align="inline-end">
+                  <Button
+                    size="icon-xs"
+                    variant="ghost-muted"
+                    aria-label={gt`Clear search`}
+                    onClick={clear}
+                  >
+                    <XIcon />
+                  </Button>
+                </InputGroupAddon>
+              ) : null}
+            </InputGroup>
+          </div>
+          {mixed ? (
+            <MatterSegmented<Filter>
+              label={gt`File source`}
+              value={filter}
+              options={[
+                { value: "all", label: gt`All` },
+                { value: "bot", label: gt`Bot` },
+                { value: "uploads", label: gt`Uploads` },
+              ]}
+              onChange={setFilter}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {matches.length === 0 ? (
+        <Empty role="status">
+          <EmptyHeader>
+            <EmptyTitle>{gt`No matching files.`}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <ul
+          aria-label={gt`Files`}
+          className="min-h-0 flex-1 divide-y divide-(--mk-line) overflow-y-auto px-2 py-1"
+        >
+          {matches.slice(0, limit).map((entry) => (
+            <li key={entry.key}>
+              <SharedTooltipTrigger
+                variant="path"
+                label={entry.location || entry.name}
+                render={
+                  <button
+                    type="button"
+                    className="mk-row flex w-full min-w-0 items-center gap-2 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                    aria-haspopup="dialog"
+                    disabled={!canReadFiles && "resource" in entry.asset}
+                    onClick={() => onOpen(entry)}
+                  />
+                }
+              >
+                <span aria-hidden className="grid size-7 shrink-0 place-items-center">
+                  <PierreEntryIcon
+                    pathValue={entry.name}
+                    kind="file"
+                    mimeType={entry.mimeType}
+                    theme={theme}
+                    className="size-5"
+                  />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-2">
+                  <bdi className="truncate text-sm font-medium">{entry.name}</bdi>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {sources[entry.source]}
+                    {entry.sizeBytes > 0
+                      ? " · " + formatAttachmentSize(entry.sizeBytes, messages, locale)
+                      : null}
+                    {entry.location && entry.location !== entry.name ? (
+                      <>
+                        {" "}
+                        · <bdi>{entry.location}</bdi>
+                      </>
+                    ) : null}
+                  </span>
+                </span>
+                <time
+                  dateTime={entry.at}
+                  aria-label={formatDateTimeTimestamp(entry.at, timestampFormat)}
+                  className="max-w-1/3 text-end text-xs text-muted-foreground tabular-nums"
+                >
+                  {formatDayAwareTimestamp(
+                    entry.at,
+                    timestampFormat,
+                    undefined,
+                    undefined,
+                    messages,
+                  )}
+                </time>
+                <ChevronRightIcon aria-hidden className="hidden size-3.5 @sm:block" />
+              </SharedTooltipTrigger>
+            </li>
+          ))}
+          {matches.length > limit && (
+            <li className="flex justify-center py-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setLimit(limit + 50)}
+              >{gt`Show more`}</Button>
+            </li>
+          )}
+        </ul>
+      )}
+    </>
+  );
+}
