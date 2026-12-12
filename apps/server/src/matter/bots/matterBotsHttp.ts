@@ -3,6 +3,8 @@ import {
   AuthOrchestrationReadScope,
   MatterBotCreateRequest,
   MatterBotUpdateRequest,
+  MatterBotRestoreRequest,
+  type MatterBotFleetHealthResponse,
   MatterBotMessageRequest,
   MatterBotMemoryWriteRequest,
   MatterBotForgetRequest,
@@ -52,7 +54,7 @@ export const layer = Layer.unwrap(
       suffix: string,
       handler: (
         id: string,
-        viewer: string,
+        caller: { viewer: string; canOperate: boolean },
       ) => Effect.Effect<HttpServerResponse.HttpServerResponse, Store.MatterBotError, R>,
     ) =>
       HttpRouter.add(
@@ -66,7 +68,10 @@ export const layer = Layer.unwrap(
               : AuthOrchestrationOperateScope,
           );
           const { id } = yield* HttpRouter.params;
-          return yield* handler(id ?? "", session.sessionId).pipe(
+          return yield* handler(id ?? "", {
+            viewer: session.sessionId,
+            canOperate: session.scopes.includes(AuthOrchestrationOperateScope),
+          }).pipe(
             Effect.catchTags({
               MatterBotError: (e) =>
                 Effect.succeed(
@@ -102,8 +107,18 @@ export const layer = Layer.unwrap(
       route("GET", "/host/status", () =>
         store.hostStatus().pipe(Effect.map((status) => json({ ...status, roomRouting: true }))),
       ),
-      route("GET", "/health", () =>
-        bots.fleetHealth().pipe(Effect.map((health) => json({ health }))),
+      route("GET", "/health", (_, { canOperate }) =>
+        Effect.gen(function* () {
+          const health = yield* bots.fleetHealth();
+          if (!canOperate) return json({ health });
+          const retired = (yield* bots.retired()).flatMap(({ id, name, handle, archivedAt }) =>
+            archivedAt ? [{ id, name, handle, archivedAt }] : [],
+          );
+          return json({
+            health,
+            restore: { environmentId, bots: retired },
+          } satisfies MatterBotFleetHealthResponse);
+        }),
       ),
       route("POST", "", () =>
         Effect.gen(function* () {
@@ -125,6 +140,17 @@ export const layer = Layer.unwrap(
       route("DELETE", "/:id", (id) => bots.archive(id).pipe(Effect.as(json({ ok: true })))),
       route("POST", "/:id/chat", (id) =>
         bots.prepareChat(id).pipe(Effect.map((threadId) => json({ environmentId, threadId }))),
+      ),
+      route("POST", "/:id/restore", (id) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(
+            Schema.decodeUnknownEffect(MatterBotRestoreRequest, { onExcessProperty: "error" }),
+          );
+          if (!input) return INVALID_REQUEST;
+          if (input.environmentId !== environmentId) return json({ error: "conflict" }, 409);
+          yield* bots.restore(id, input.expectedArchivedAt);
+          return json({ ok: true });
+        }),
       ),
       route("POST", "/:id/message", (id) =>
         Effect.gen(function* () {
@@ -194,7 +220,7 @@ export const layer = Layer.unwrap(
           return input ? json({ file: yield* store.writeMemory(id, input) }) : INVALID_REQUEST;
         }),
       ),
-      route("GET", "/rooms", (_, viewer) =>
+      route("GET", "/rooms", (_, { viewer }) =>
         Effect.gen(function* () {
           const archived = (yield* readQuery).get("archived") === "1";
           return json({ rooms: yield* archived ? rooms.listArchived() : rooms.list(viewer) });
@@ -206,7 +232,7 @@ export const layer = Layer.unwrap(
           return input ? json({ room: yield* rooms.create(input) }, 201) : INVALID_REQUEST;
         }),
       ),
-      route("GET", "/rooms/:id", (id, viewer) =>
+      route("GET", "/rooms/:id", (id, { viewer }) =>
         Effect.gen(function* () {
           const after = Number((yield* readQuery).get("after") ?? 0);
           return json(
@@ -214,7 +240,7 @@ export const layer = Layer.unwrap(
           );
         }),
       ),
-      route("POST", "/rooms/:id/read", (id, viewer) =>
+      route("POST", "/rooms/:id/read", (id, { viewer }) =>
         Effect.gen(function* () {
           const input = yield* body(MatterBotRoomReadRequest);
           return input

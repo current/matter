@@ -287,13 +287,17 @@ export const make = Effect.gen(function* () {
   const update = Effect.fn("MatterBotStore.update")(
     (
       id: string,
-      patch: MatterBotUpdateRequest & Partial<Pick<MatterBot, "mainThreadId" | "archivedAt">>,
+      patch: MatterBotUpdateRequest &
+        Partial<Pick<MatterBot, "mainThreadId">> & { archivedAt?: string },
+      expected?: Pick<MatterBot, "lastRestore">,
     ) =>
       lock.withPermit(
         disk(async () => {
           const bot = await find(id);
           const bots = await load();
           if (bots.some((b) => b.id !== id && b.handle === patch.handle))
+            throw new MatterBotError({ reason: "conflict" });
+          if (expected && expected.lastRestore?.archivedAt !== bot.lastRestore?.archivedAt)
             throw new MatterBotError({ reason: "conflict" });
           const { expectedGrants, ...change } = patch;
           if (
@@ -307,10 +311,38 @@ export const make = Effect.gen(function* () {
           const next = { ...bot, ...change };
           if (!next.grants.browser && next.grants.desktopApps)
             next.grants = { ...next.grants, desktopApps: false };
+          if (patch.enabled && bot.lastRestore?.awaitingResume)
+            next.lastRestore = { ...bot.lastRestore, awaitingResume: false };
+          const previous = bot.lastRestore?.archivedAt;
+          // Two retirements can share a clock tick, or the host clock can move backwards.
+          if (patch.archivedAt && previous && patch.archivedAt <= previous)
+            next.archivedAt = new Date(Date.parse(previous) + 1).toISOString();
           await save(bots.map((b) => (b.id === id ? next : b)));
           return next;
         }),
       ),
+  );
+  const restore = Effect.fn("MatterBotStore.restore")((id: string, expectedArchivedAt: string) =>
+    lock.withPermit(
+      disk(async () => {
+        const bots = await load();
+        const bot = bots.find((entry) => entry.id === id);
+        if (!bot) throw new MatterBotError({ reason: "not_found" });
+        if (
+          !bot.archivedAt ||
+          bot.archivedAt !== expectedArchivedAt ||
+          bots.some((other) => other !== bot && (other.id === id || other.handle === bot.handle))
+        )
+          throw new MatterBotError({ reason: "conflict" });
+        const next = {
+          ...bot,
+          enabled: false,
+          archivedAt: null,
+          lastRestore: { archivedAt: bot.archivedAt, awaitingResume: true },
+        };
+        await save(bots.map((entry) => (entry === bot ? next : entry)));
+      }),
+    ),
   );
   const remove = Effect.fn("MatterBotStore.remove")((id: string) =>
     lock.withPermit(
@@ -382,6 +414,7 @@ export const make = Effect.gen(function* () {
     get,
     create,
     update,
+    restore,
     remove,
     listMemory,
     memoryVersions,

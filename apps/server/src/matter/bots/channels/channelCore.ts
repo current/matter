@@ -480,7 +480,7 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
       function* (botId: string, inbound: ChannelInbound) {
         if (inbound.senderIsBot || !inbound.text.trim()) return false;
         const bot = yield* store.get(botId).pipe(Effect.option, Effect.map(Option.getOrUndefined));
-        if (!bot || bot.archivedAt !== null) return false;
+        if (!bot?.enabled || bot.archivedAt !== null) return false;
         const row = yield* settingsRow(botId);
         const allowed = parseAllowlist(row);
         if (
@@ -621,6 +621,11 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
           yield* sql`UPDATE ${eventsTable} SET state='replied' WHERE event_id=${row.event_id}`;
           return false;
         }
+        const bot = yield* store.get(row.bot_id).pipe(Effect.orElseSucceed(() => null));
+        if (!bot?.enabled) {
+          yield* sql`UPDATE ${eventsTable} SET state='dropped' WHERE event_id=${row.event_id}`;
+          return false;
+        }
         const secret = (yield* readSecrets)[row.bot_id];
         if (!secret) {
           yield* sql`UPDATE ${eventsTable} SET state='reply_failed' WHERE event_id=${row.event_id}`;
@@ -668,7 +673,8 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
       text: string,
     ) {
       yield* requireEnabled;
-      yield* store.get(botId).pipe(Effect.mapError(botError));
+      const bot = yield* store.get(botId).pipe(Effect.mapError(botError));
+      if (!bot.enabled) return yield* new MatterBotChannelError({ reason: "disabled" });
       const secret = (yield* readSecrets)[botId];
       if (!secret) return yield* new MatterBotChannelError({ reason: "unconfigured" });
       const known =
@@ -703,6 +709,11 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
       Effect.gen(function* () {
         let failures = 0;
         while (true) {
+          const bot = yield* store.get(plan.botId).pipe(Effect.orElseSucceed(() => null));
+          if (!bot?.enabled) {
+            signatures.delete(plan.botId);
+            return;
+          }
           yield* Ref.update(links, (current) => ({
             ...current,
             [plan.botId]: {
@@ -748,6 +759,7 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
       const settings = new Map(rows.map((row) => [row.bot_id, row]));
       return new Map(
         live.flatMap((bot) => {
+          if (!bot.enabled) return [];
           const secret = secrets[bot.id];
           return secret
             ? [

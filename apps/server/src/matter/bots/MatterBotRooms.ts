@@ -947,6 +947,14 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
           yield* adopt(run.status === "failed" ? "failed" : "interrupted");
           return null;
         }
+        if (
+          !(yield* bots.all).some(
+            (bot) => bot.id === delivery.bot_id && bot.enabled && !bot.archivedAt,
+          )
+        ) {
+          yield* adopt("cancelled");
+          return null;
+        }
         const text = yield* runText(run);
         if (isPass(text)) {
           yield* adopt("passed");

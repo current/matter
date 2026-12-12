@@ -858,10 +858,13 @@ it.effect("a send is refused when it would reach other bots than the composer sh
     expect((yield* rooms.detail(room.id)).messages).toEqual([]);
     const sent = yield* rooms.send(room.id, "status?", nonce(), [C, A]);
     expect(sent.recipients).toEqual([A, C]);
+    yield* rooms.dispatchPending();
     // With every member paused or retired nobody would hear it, so nothing is saved.
     bots[0] = { ...bots[0]!, enabled: false };
     bots[2] = { ...bots[2]!, archivedAt: "2026-01-01T00:00:00.000Z" };
     expect(yield* refused(rooms.send(room.id, "anyone?", nonce()))).toBe("conflict");
+    bots[2] = { ...bots[2]!, archivedAt: null, enabled: false };
+    yield* rooms.onRunFinished(h.finished(h.runFor(C), "@ana late reply"));
     expect((yield* rooms.detail(room.id)).messages).toHaveLength(1);
   }).pipe(Effect.provide(db)),
 );

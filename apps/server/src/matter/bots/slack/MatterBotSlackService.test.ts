@@ -296,6 +296,28 @@ it.live(
       ).toBe(true);
       expect((yield* Queue.take(slack.posts)).markdown_text).toBe("Second try worked.");
 
+      yield* service.receive("Ev-late", mention("<@UAPP> check", { ts: "350.1" }) as never, "UAPP");
+      yield* service.drain();
+      const late = yield* Queue.take(h.sends);
+      const previous = h.state.roster;
+      h.state.roster = previous.map((b) => ({
+        ...b,
+        enabled: false,
+        lastRestore: { archivedAt: "2026-12-01T01:00:00Z", awaitingResume: true },
+      }));
+      expect(yield* service.onRunFinished(h.finished("late", late.messageId, "Late reply"))).toBe(
+        false,
+      );
+      expect(
+        yield* service.receive(
+          "Ev-restored",
+          mention("<@UAPP> hello", { ts: "360.1" }) as never,
+          "UAPP",
+        ),
+      ).toBe(false);
+      expect(yield* Queue.size(slack.posts)).toBe(0);
+      h.state.roster = previous;
+
       // A retired bot's waiting message is dropped, not delivered.
       h.state.roster = h.state.roster.map((b) => ({ ...b, enabled: false }));
       yield* service.receive("Ev3", mention("<@UAPP> later", { ts: "400.1" }) as never, "UAPP");

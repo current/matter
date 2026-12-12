@@ -1,7 +1,11 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { MatterBotHostStatus, ScopedThreadRef } from "@t3tools/contracts";
+import {
+  MatterBotFleetHealthResponse,
+  MatterBotHostStatus,
+  ScopedThreadRef,
+} from "@t3tools/contracts";
 import type {
   AddonListResponse,
   EnvironmentId,
@@ -12,7 +16,7 @@ import type {
   MatterBotEmailStatus,
   MatterBotMemoryFile,
   MatterBotRecallHit,
-  MatterBotHealth,
+  MatterBotRestoreRequest,
   MatterBotMemoryWriteRequest,
   MatterBotUpdateRequest,
   MatterBotWithActivity,
@@ -275,9 +279,15 @@ export const matterBotsActions = {
     return bot;
   },
   health: (env: EnvironmentId) =>
-    send<{ health: MatterBotHealth[] }>(env, { method: "GET", path: BOTS_PATH + "/health" }).then(
-      (r) => r.health,
+    send<unknown>(env, { method: "GET", path: BOTS_PATH + "/health" }).then(
+      Schema.decodeUnknownSync(MatterBotFleetHealthResponse),
     ),
+  restore: (id: string, input: MatterBotRestoreRequest) =>
+    send<{ ok: true }>(input.environmentId, {
+      method: "POST",
+      path: botPath(id) + "/restore",
+      body: input,
+    }),
   recall: (env: EnvironmentId, id: string, query: string) =>
     send<{ hits: MatterBotRecallHit[] }>(env, {
       method: "GET",

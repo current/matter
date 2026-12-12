@@ -10,6 +10,7 @@ import {
   ProviderInstanceId,
   ProviderSessionId,
   ThreadId,
+  type MatterBot,
   type MatterBotConnection,
   type ResolvedMcpServer,
 } from "@t3tools/contracts";
@@ -43,6 +44,7 @@ import {
   rulesKey,
 } from "./botSessionRules.ts";
 import * as Connections from "./MatterBotConnections.ts";
+import { MatterBotStore } from "../MatterBotStore.ts";
 import { withConnectorSession, isMcpProbeError, probeMcpTools } from "./probeMcpTools.ts";
 
 const listConnectorTools = (transport: ResolvedMcpServer["transport"]) =>
@@ -285,14 +287,41 @@ describe("provider session config", () => {
 describe("MatterBotConnections", () => {
   const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "matter-bot-connections-"));
   afterAll(() => NodeFS.rmSync(dir, { recursive: true, force: true }));
+  const withBot = (enabled: boolean) =>
+    Connections.layerWithStore.pipe(
+      Layer.provide(
+        Layer.mock(MatterBotStore)({
+          get: () => Effect.succeed({ enabled } as MatterBot),
+        }),
+      ),
+    );
   const database = () =>
-    Connections.layer.pipe(
+    withBot(true).pipe(
       Layer.provide(NodeSqliteClient.layer({ filename: NodePath.join(dir, "state.sqlite") })),
       Layer.fresh,
     );
   const userTools = agentTools([stdio("github"), stdio("notes")], ["skill-off"]);
-  const memory = Connections.layer.pipe(
+  const memory = withBot(true).pipe(
     Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
+  );
+
+  it.effect("keeps saved connections out of a paused bot’s sessions", () =>
+    Effect.gen(function* () {
+      const connections = yield* Connections.MatterBotConnections;
+      yield* connections.save(BOT, notes);
+      const result = yield* connections.restrict({
+        threadId: BOT_THREAD,
+        rootThreadId: BOT_THREAD,
+        driver: "codex",
+        tools: userTools,
+      });
+      assert.deepStrictEqual(result.servers, []);
+      assert.deepStrictEqual(yield* connections.list(BOT), [notes]);
+    }).pipe(
+      Effect.provide(
+        withBot(false).pipe(Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+      ),
+    ),
   );
 
   it.effect("withholds servers if stored Off rules cannot be decoded", () =>

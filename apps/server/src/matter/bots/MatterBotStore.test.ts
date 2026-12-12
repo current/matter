@@ -107,6 +107,60 @@ it.effect(
     }).pipe(Effect.provide(deps)),
 );
 
+it.effect("restores one retirement once, preserving memory and identity across restart", () =>
+  Effect.gen(function* () {
+    const store = yield* Store.MatterBotStore;
+    const grants = { delegate: true, createBots: false, browser: true, messageBots: false };
+    const created = yield* store.create({ ...scout, grants }, "user");
+    const bot = yield* store.update(created.id, { mainThreadId: ThreadId.make("main") });
+    const memory = yield* store.readMemory(bot.id, "MEMORY.md");
+    yield* store.writeMemory(bot.id, {
+      path: memory.file.path,
+      expectedSha256: memory.file.sha256,
+      content: "remember this",
+    });
+    const archivedAt = "2026-12-01T01:00:00.000Z";
+    yield* store.update(bot.id, { enabled: false, archivedAt });
+    expect(
+      (yield* Effect.flip(store.create({ ...scout, handle: bot.handle }, "user"))).reason,
+    ).toBe("conflict");
+    const namesake = yield* store.create(scout, "user");
+    expect(namesake.handle).not.toBe(bot.handle);
+    const reloaded = yield* Store.make;
+    const attempts = yield* Effect.all(
+      [
+        Effect.result(reloaded.restore(bot.id, archivedAt)),
+        Effect.result(reloaded.restore(bot.id, archivedAt)),
+      ],
+      { concurrency: "unbounded" },
+    );
+    expect(attempts.map((r) => (r._tag === "Failure" ? r.failure.reason : "ok")).sort()).toEqual([
+      "conflict",
+      "ok",
+    ]);
+    const reopened = yield* Store.make;
+    expect(yield* reopened.get(bot.id)).toEqual({
+      ...bot,
+      enabled: false,
+      lastRestore: { archivedAt, awaitingResume: true },
+    });
+    expect(yield* reopened.get(namesake.id)).toEqual(namesake);
+    expect((yield* reopened.readMemory(bot.id, "MEMORY.md")).content).toBe("remember this");
+    expect((yield* Effect.flip(reopened.update(bot.id, { enabled: true }, bot))).reason).toBe(
+      "conflict",
+    );
+    yield* reopened.update(bot.id, { enabled: true });
+    const paused = yield* reopened.update(bot.id, { enabled: false });
+    expect(paused.lastRestore).toEqual({ archivedAt, awaitingResume: false });
+    const again = yield* reopened.update(bot.id, { enabled: false, archivedAt });
+    expect(again.archivedAt).not.toBe(archivedAt);
+    expect((yield* Effect.flip(reopened.restore(bot.id, archivedAt))).reason).toBe("conflict");
+    expect(yield* reopened.list()).toEqual([namesake]);
+    yield* reopened.restore(bot.id, again.archivedAt!);
+    expect((yield* reopened.get(bot.id)).enabled).toBe(false);
+  }).pipe(Effect.provide(deps)),
+);
+
 it.effect(
   "supplies bounded bot memory on start, resume and compact for descendants, and never reads bot files while off",
   () =>

@@ -36,8 +36,15 @@ const make = Effect.gen(function* () {
     return state.updatedAt;
   });
 
-  const status = Effect.fn("MatterBotArtifactShares.status")(function* (botId: string, id: string) {
+  // A previously public snapshot stays revoked even when its owner returns to the roster.
+  const shareStamp = Effect.fnUntraced(function* (botId: string) {
     const stamp = yield* addonStamp;
+    const { lastRestore } = yield* bots.get(botId);
+    return lastRestore ? `${stamp ?? ""}/${lastRestore.archivedAt}` : stamp;
+  });
+
+  const status = Effect.fn("MatterBotArtifactShares.status")(function* (botId: string, id: string) {
+    const stamp = yield* shareStamp(botId);
     const now = DateTime.formatIso(yield* DateTime.now);
     const [row] = yield* sql<Share | { version: null; expiresAt: null }>`
       SELECT s.version, s.expires_at AS expiresAt FROM matter_bot_artifacts a
@@ -50,7 +57,7 @@ const make = Effect.gen(function* () {
 
   const create = Effect.fn("MatterBotArtifactShares.create")(
     function* (botId: string, id: string, expectedVersion: number) {
-      const stamp = yield* addonStamp;
+      const stamp = yield* shareStamp(botId);
       const [head] = yield* sql<{ version: number }>`SELECT version FROM matter_bot_artifacts
         WHERE bot_id=${botId} AND id=${id}`;
       if (!head) return yield* new MatterBotError({ reason: "not_found" });
@@ -81,19 +88,16 @@ const make = Effect.gen(function* () {
   );
 
   const resolve = Effect.fn("MatterBotArtifactShares.resolve")(function* (token: string) {
-    const stamp = yield* addonStamp;
     const tokenHash = yield* hash(token);
     const now = DateTime.formatIso(yield* DateTime.now);
-    const [row] = yield* sql<Revision>`
-      SELECT a.bot_id AS botId, a.kind, v.title, v.content, v.version
+    const [row] = yield* sql<Revision & { stamp: string | null }>`
+      SELECT a.bot_id AS botId, a.kind, v.title, v.content, v.version, s.addon_stamp AS stamp
       FROM matter_bot_artifact_shares s JOIN matter_bot_artifacts a ON a.id=s.artifact_id
       JOIN matter_bot_artifact_versions v ON v.artifact_id=s.artifact_id AND v.version=s.version
-      WHERE s.token_hash=${tokenHash} AND s.expires_at>${now} AND s.addon_stamp IS ${stamp}`.pipe(
-      Effect.mapError(storage),
-    );
-    if (!row) return yield* new MatterBotError({ reason: "not_found" });
-    yield* bots.get(row.botId);
-    const { botId: _, ...revision } = row;
+      WHERE s.token_hash=${tokenHash} AND s.expires_at>${now}`.pipe(Effect.mapError(storage));
+    if (!row || row.stamp !== (yield* shareStamp(row.botId)))
+      return yield* new MatterBotError({ reason: "not_found" });
+    const { botId: _, stamp: _stamp, ...revision } = row;
     return revision;
   });
 

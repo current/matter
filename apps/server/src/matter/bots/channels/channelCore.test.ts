@@ -33,6 +33,7 @@ const BOT = "11111111-1111-4111-8111-111111111111";
 const bot = (grants: MatterBot["grants"]) =>
   ({
     id: BOT,
+    mainThreadId: ThreadId.make(`main-${BOT}`),
     handle: "scout",
     name: "Scout",
     enabled: true,
@@ -51,6 +52,7 @@ const baseHarness = Effect.fn("channelHarness")(function* <A, E>(
   apiLayer: Layer.Layer<A, E, never>,
   rosterBot: MatterBot,
 ) {
+  const state = { bot: rosterBot };
   const answers = new Map<string, string>();
   const sends = yield* Queue.unbounded<Send>();
   const deps = Layer.mergeAll(
@@ -65,8 +67,8 @@ const baseHarness = Effect.fn("channelHarness")(function* <A, E>(
         }).pipe(Effect.as({ threadId: ThreadId.make(`main-${id}`), delivery: "queued" as const })),
     }),
     Layer.mock(Store.MatterBotStore)({
-      get: () => Effect.succeed(rosterBot),
-      list: () => Effect.succeed([rosterBot]),
+      get: () => Effect.sync(() => state.bot),
+      list: () => Effect.sync(() => [state.bot]),
     }),
     Layer.mock(Addons.AddonConfigService)({
       manifests: [],
@@ -96,7 +98,7 @@ const baseHarness = Effect.fn("channelHarness")(function* <A, E>(
       status: "completed",
     } as OrchestrationV2Run;
   };
-  return { sends, finished, deps };
+  return { sends, finished, deps, state };
 });
 
 const testLayer = Layer.mergeAll(
@@ -224,6 +226,25 @@ it.live(
       expect(proactive.text).toBe("A proactive note.");
       const unknown = yield* service.postAs(BOT, "-404", "No").pipe(Effect.flip);
       expect(unknown).toMatchObject({ reason: "not_found" });
+
+      h.state.bot = {
+        ...h.state.bot,
+        enabled: false,
+        lastRestore: { archivedAt: "2026-12-01T01:00:00Z", awaitingResume: true },
+      };
+      yield* service.sync();
+      expect(yield* service.receive(BOT, { ...stranger, senderId: "new-stranger" })).toBe(false);
+      expect(yield* service.receive(BOT, { ...inbound, eventId: "new", messageId: "12" })).toBe(
+        false,
+      );
+      expect((yield* Effect.flip(service.postAs(BOT, "-100", "Late post"))).reason).toBe(
+        "disabled",
+      );
+      expect(
+        yield* service.onRunFinished(h.finished("late", webhookDelivery.messageId, "Late answer")),
+      ).toBe(false);
+      expect(yield* Queue.size(fake.posts)).toBe(0);
+      expect(yield* Queue.size(h.sends)).toBe(0);
       yield* fake.close;
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
 );

@@ -293,11 +293,11 @@ export const make = Effect.gen(function* () {
       .toSorted((a, b) => a.name.localeCompare(b.name));
   });
 
-  /** Bots that may answer, oldest first: not retired. A paused bot's messages wait for it. */
+  /** Keep ordinary paused queues, but never reclaim a listener or default DM on restore. */
   const routable = store.list().pipe(
     Effect.map((all) =>
       all
-        .filter((b) => b.archivedAt === null)
+        .filter((b) => b.archivedAt === null && !b.lastRestore?.awaitingResume)
         .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt)),
     ),
     Effect.mapError(botError),
@@ -514,8 +514,12 @@ export const make = Effect.gen(function* () {
         yield* sql`UPDATE matter_bot_slack_events SET state='replied' WHERE event_id=${row.event_id}`;
         return false;
       }
+      const bot = yield* store.get(row.bot_id).pipe(Effect.orElseSucceed(() => null));
+      if (!bot?.enabled) {
+        yield* sql`UPDATE matter_bot_slack_events SET state='dropped' WHERE event_id=${row.event_id}`;
+        return false;
+      }
       const token = yield* requireBotToken;
-      const bot = yield* store.get(row.bot_id).pipe(Effect.mapError(botError));
       const sent = yield* post(token, bot, row.channel, text, row.reply_thread_ts).pipe(
         Effect.tapError(() =>
           sql`UPDATE matter_bot_slack_events SET state=${row.state} WHERE event_id=${row.event_id}`.pipe(
@@ -540,6 +544,7 @@ export const make = Effect.gen(function* () {
     yield* requireEnabled;
     const token = yield* requireBotToken;
     const bot = yield* store.get(botId).pipe(Effect.mapError(botError));
+    if (!bot.enabled) return yield* new MatterBotSlackError({ reason: "disabled" });
     const channel = yield* resolveChannel(token, target);
     const sent = yield* post(token, bot, channel, text, threadTs ?? null);
     if (!sent)

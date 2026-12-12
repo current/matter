@@ -5,7 +5,8 @@ import {
   type MatterBotCreateRequest,
   type MatterBotMemoryFile,
   type MatterBotRecallHit,
-  type MatterBotHealth,
+  MatterBotFleetHealthResponse,
+  type MatterBotRestoreRequest,
   MatterBotHostStatus,
   type MatterBotMessageResult,
   type MatterBotUpdateRequest,
@@ -74,7 +75,11 @@ export const matterBotsApi = {
       signal ? { signal } : {},
     ),
   health: (config: MatterApiConfig) =>
-    matterApiRequest<{ health: MatterBotHealth[] }>(config, BASE + "/health").then((r) => r.health),
+    matterApiRequest<unknown>(config, BASE + "/health").then(
+      Schema.decodeUnknownSync(MatterBotFleetHealthResponse),
+    ),
+  restore: (config: MatterApiConfig, id: string, input: MatterBotRestoreRequest) =>
+    matterApiRequest<{ ok: true }>(config, path(id, "/restore"), { method: "POST", body: input }),
   recall: (config: MatterApiConfig, id: string, query: string) =>
     matterApiRequest<{ hits: MatterBotRecallHit[] }>(
       config,

@@ -16,7 +16,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { agentTools } from "../../../mcp/resolveAgentTools.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
-import { MatterBotError } from "../MatterBotStore.ts";
+import { MatterBotError, MatterBotStore, layer as storeLayer } from "../MatterBotStore.ts";
 import {
   botIdForThread,
   mergeListedTools,
@@ -55,6 +55,7 @@ const toConnection = Effect.fnUntraced(function* (row: Row) {
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const store = yield* MatterBotStore;
   // Fork state outside upstream's migrations, created idempotently.
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_connections (bot_id TEXT NOT NULL, server TEXT NOT NULL, tools_json TEXT NOT NULL, list_error TEXT, updated_at TEXT NOT NULL, PRIMARY KEY(bot_id,server))`;
   const columns = yield* sql<{ name: string }>`PRAGMA table_info(matter_bot_connections)`;
@@ -102,14 +103,18 @@ export const make = Effect.gen(function* () {
     const botId = botIdForThread(input.threadId, input.rootThreadId);
     if (botId === null) return input.tools;
     const perTool = supportsPerToolModes(input.driver);
-    const connections = yield* list(botId).pipe(
-      Effect.tapError(() =>
-        Effect.logWarning("Could not read a bot's connections; withholding its MCP servers.", {
-          botId,
-        }),
-      ),
-      Effect.orElseSucceed(() => []),
-    );
+    // Sessions open before turn context checks whether the bot can run.
+    const bot = yield* store.get(botId).pipe(Effect.orElseSucceed(() => null));
+    const connections = !bot?.enabled
+      ? []
+      : yield* list(botId).pipe(
+          Effect.tapError(() =>
+            Effect.logWarning("Could not read a bot's connections; withholding its MCP servers.", {
+              botId,
+            }),
+          ),
+          Effect.orElseSucceed(() => []),
+        );
     // Only the servers that reach the session: one that is off in Settings gives it nothing,
     // whatever its rules say.
     sessionRules.reading(
@@ -231,4 +236,5 @@ export class MatterBotConnections extends Context.Service<
   Effect.Success<typeof make>
 >()("t3/matter/bots/connections/MatterBotConnections") {}
 
-export const layer = Layer.effect(MatterBotConnections, make);
+export const layerWithStore = Layer.effect(MatterBotConnections, make);
+export const layer = layerWithStore.pipe(Layer.provide(storeLayer));

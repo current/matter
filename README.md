@@ -78,6 +78,7 @@ every optional integration is **off by default** in settings → add-ons. disabl
 
 ### fork extras
 
+- **retired bots** — restore a bot from its host’s fleet health. it returns paused with its chat, memory, artifacts and settings intact. review access before resuming.
 - **account fallback with exclusions** — automatically switches to another account with usage left when one runs out, with per-account exclusions (`fallbackExcludedInstanceIds`).
 - **multi-provider delegation** — when you ask for subagents or parallel work, agents spread the children across every signed-in subscription, favoring whichever has the most usage left; on by default, with a delegation pool you can trim in settings → threads.
 - **redesigned composer** — the prompt card sits in a shelf with the project, workspace and branch underneath; permissions on the left, a red send circle on the right.

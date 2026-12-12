@@ -3,6 +3,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  AuthSessionId,
   EnvironmentId,
   NodeId,
   ProjectId,
@@ -17,6 +18,13 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as Auth from "../../auth/EnvironmentAuth.ts";
+import { ServerEnvironmentIdentity } from "../../environment/ServerEnvironment.ts";
+import { RemoteDelegation } from "../../peer/RemoteDelegation.ts";
+import { ScheduledTaskService } from "../../scheduledTasks/ScheduledTaskService.ts";
+import * as Http from "./matterBotsHttp.ts";
+import * as Rooms from "./MatterBotRooms.ts";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -39,6 +47,111 @@ const noEvents = Layer.mock(EventSink.EventSinkV2)({
   latestSequence: () => Effect.succeed(0),
   stream: () => Stream.never,
 });
+
+it.effect("only a host operator can restore the specific retirement shown in fleet health", () =>
+  Effect.gen(function* () {
+    const store = yield* Store.MatterBotStore;
+    const bot = yield* store.create(
+      {
+        name: "Scout",
+        rolePrompt: "Review releases",
+        avatar: { kind: "mascot", shape: 2, color: "cyan" },
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        model: "test",
+      },
+      "user",
+    );
+    const environmentId = EnvironmentId.make("host");
+    const archivedAt = "2026-12-01T01:00:00.000Z";
+    const retired = yield* store.update(bot.id, { enabled: false, archivedAt });
+    const rooms = yield* Rooms.makeRooms({
+      all: store.list(true),
+      ensureMainThread: () => Effect.die("unexpected thread launch"),
+    }).pipe(Effect.provide(Layer.mock(Threads.ThreadManagementService)({})));
+    const { handler, dispose } = HttpRouter.toWebHandler(
+      Http.layer.pipe(
+        Layer.provide([
+          Layer.mock(Bots.MatterBotService)({
+            enabled: Effect.succeed(true),
+            requireEnabled: Effect.void,
+            rooms: Effect.succeed(rooms),
+            fleetHealth: () => Effect.succeed([]),
+            retired: () => Effect.succeed([retired]),
+            restore: store.restore,
+          }),
+          Layer.mock(ServerEnvironmentIdentity)({
+            getEnvironmentId: Effect.succeed(environmentId),
+          }),
+          Layer.mock(RemoteDelegation)({}),
+          Layer.mock(ScheduledTaskService)({}),
+          Layer.succeed(Config.ServerConfig, yield* Config.ServerConfig),
+        ]),
+        Layer.provideMerge(
+          Layer.mock(Auth.EnvironmentAuth)({
+            authenticateHttpRequest: ({ headers }) =>
+              !headers.authorization
+                ? Effect.fail(new Auth.ServerAuthMissingCredentialError())
+                : Effect.succeed({
+                    sessionId: AuthSessionId.make("test"),
+                    subject: "test",
+                    method: "bearer-access-token" as const,
+                    scopes:
+                      headers.authorization === "reader"
+                        ? ["orchestration:read"]
+                        : ["orchestration:read", "orchestration:operate"],
+                  }),
+          }),
+        ),
+      ),
+      { disableLogger: true },
+    );
+    yield* Effect.addFinalizer(() => Effect.promise(dispose));
+    const request = (authorization: string, body?: unknown) =>
+      Effect.promise(() =>
+        handler(
+          new Request(
+            "http://localhost/api/mattr/native-bots/" + (body ? bot.id + "/restore" : "health"),
+            {
+              method: body ? "POST" : "GET",
+              headers: { authorization, "content-type": "application/json" },
+              ...(body ? { body: JSON.stringify(body) } : {}),
+            },
+          ),
+        ),
+      );
+    const reader = yield* request("reader");
+    expect(yield* Effect.promise(() => reader.json())).toEqual({ health: [] });
+    const operator = yield* request("operator");
+    expect(yield* Effect.promise(() => operator.json())).toEqual({
+      health: [],
+      restore: {
+        environmentId,
+        bots: [{ id: bot.id, name: bot.name, handle: bot.handle, archivedAt }],
+      },
+    });
+    const body = { environmentId, expectedArchivedAt: archivedAt };
+    expect((yield* request("", body)).status).toBe(401);
+    expect((yield* request("reader", body)).status).toBe(403);
+    expect((yield* request("operator", { environmentId })).status).toBe(400);
+    expect((yield* request("operator", { ...body, enabled: true })).status).toBe(400);
+    expect((yield* request("operator", { ...body, environmentId: "other" })).status).toBe(409);
+    expect((yield* request("operator", { ...body, expectedArchivedAt: "older" })).status).toBe(409);
+    expect(yield* store.list()).toEqual([]);
+    expect((yield* request("operator", body)).status).toBe(200);
+    expect((yield* request("operator", body)).status).toBe(409);
+    expect((yield* store.get(bot.id)).enabled).toBe(false);
+  }).pipe(
+    Effect.provide(
+      Layer.merge(
+        NodeSqliteClient.layer({ filename: ":memory:" }),
+        Store.layer.pipe(
+          Layer.provideMerge(Config.layerTest(process.cwd(), { prefix: "matter-bot-restore-" })),
+          Layer.provide(NodeServices.layer),
+        ),
+      ),
+    ),
+  ),
+);
 
 it.effect(
   "creates one canonical thread, resolves its descendants and reuses the same message receipt on retry",
@@ -161,6 +274,20 @@ it.effect(
         expect((yield* Effect.flip(bots.message(bot.id, "hi", "user"))).reason).toBe("not_found");
         expect(yield* bots.list()).toEqual([]);
         expect((yield* bots.retired()).map((retired) => retired.name)).toEqual([bot.name]);
+
+        const retired = (yield* bots.retired())[0]!;
+        expect((yield* Effect.flip(bots.archive(bot.id))).reason).toBe("not_found");
+        yield* bots.restore(bot.id, retired.archivedAt!);
+        expect(yield* bots.retired()).toEqual([]);
+        expect((yield* bots.list())[0]).toMatchObject({
+          id: bot.id,
+          enabled: false,
+          activity: "offline",
+          mainThreadId: bot.mainThreadId,
+        });
+        expect((yield* Effect.flip(bots.message(bot.id, "hi", "user"))).reason).toBe("disabled");
+        expect(sent).toHaveLength(3);
+        expect(launched).toHaveLength(1);
 
         // A workspace move can change the chat's project independently of the bot's binding.
         const release = ProjectId.make("release");

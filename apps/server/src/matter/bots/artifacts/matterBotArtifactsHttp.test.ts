@@ -33,14 +33,15 @@ const auth = Layer.mock(Auth.EnvironmentAuth)({
                 : ["orchestration:operate"],
         }),
 });
-const bots = Layer.mock(Bots.MatterBotService)({
-  get: (id) =>
-    id === "off" || id === "retired"
-      ? Effect.fail(new MatterBotError({ reason: id === "off" ? "disabled" : "not_found" }))
-      : Effect.succeed({ id, enabled: id !== "paused" } as MatterBot),
-});
-const decode = Schema.decodeUnknownSync(Schema.Struct({ artifact: MatterBotArtifactDetail }));
 const setup = Effect.gen(function* () {
+  const lifecycle: { lastRestore?: MatterBot["lastRestore"] } = {};
+  const bots = Layer.mock(Bots.MatterBotService)({
+    get: (id) =>
+      id === "off" || id === "retired"
+        ? Effect.fail(new MatterBotError({ reason: id === "off" ? "disabled" : "not_found" }))
+        : Effect.succeed({ id, enabled: id !== "paused", ...lifecycle } as MatterBot),
+  });
+
   const sql = yield* SqlClient.SqlClient;
   const addon = { enabled: true, updatedAt: "2026-12-01T00:00:00Z" };
   const addons = Layer.mock(Addons.AddonConfigService)({
@@ -73,9 +74,10 @@ const setup = Effect.gen(function* () {
     );
   const open = (path: string) =>
     Effect.promise(() => handler(new Request(`http://localhost${path}`)));
-  return { sql, request, open, addon };
+  return { sql, request, open, addon, lifecycle };
 });
 
+const decode = Schema.decodeUnknownSync(Schema.Struct({ artifact: MatterBotArtifactDetail }));
 const base = "scout/artifacts";
 const first = { kind: "html", title: "Report", content: "  <script>throw 1</script>\n" };
 const edit = { title: "Report revised", content: "Revision 2", expectedVersion: 1 };
@@ -301,7 +303,7 @@ it.effect(
 
 it.effect("revokes on replacement, explicit removal, add-on disablement and seven-day expiry", () =>
   Effect.gen(function* () {
-    const { request, open, addon } = yield* setup;
+    const { request, open, addon, lifecycle } = yield* setup;
     const created = yield* request("POST", base, first);
     const { artifact } = decode(yield* Effect.promise(() => created.json()));
     const share = `${base}/${artifact.id}/share`;
@@ -323,6 +325,11 @@ it.effect("revokes on replacement, explicit removal, add-on disablement and seve
     addon.enabled = true;
     addon.updatedAt = "2026-12-02T00:00:00Z";
     expect((yield* open(disabled.path)).status).toBe(404);
+    const beforeRestore = yield* publish();
+    lifecycle.lastRestore = { archivedAt: "2026-12-03T00:00:00Z", awaitingResume: true };
+    expect((yield* open(beforeRestore.path)).status).toBe(404);
+    const restored = yield* request("GET", share, undefined, "writer");
+    expect(yield* Effect.promise(() => restored.json())).toEqual({ share: null });
     const expiring = yield* publish();
     yield* TestClock.adjust("167 hours");
     expect((yield* open(expiring.path)).status).toBe(200);

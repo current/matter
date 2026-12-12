@@ -1,4 +1,4 @@
-import { ScheduledTaskId } from "@t3tools/contracts";
+import { ScheduledTaskId, type MatterRetiredBot } from "@t3tools/contracts";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { toastManager } from "../../ui/toast";
 import { environmentCatalog } from "../../../connection/catalog";
@@ -12,6 +12,7 @@ import { WorkspacePageContainer } from "../../WorkspacePageContainer";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
 import {
+  isMatterBotConflict,
   matterBotsApi,
   bumpMatterBots,
   matterBotErrorMessage,
@@ -53,8 +54,42 @@ function HostHealth({ host, reload }: { host: EnvironmentPresentation; reload: n
     config && online ? `${environmentId}:${reload}:${revision}` : null,
     () => matterBotsApi.health(config!),
   );
+  const health = result.data?.health;
+  const [showRetired, setShowRetired] = useState(false);
+  const [restoring, setRestoring] = useState<string | null>(null);
   const reachable = online && config !== null;
   const fresh = reachable && !result.loading && !result.error;
+  const retired =
+    fresh && result.data?.restore?.environmentId === environmentId
+      ? result.data.restore.bots
+      : undefined;
+  const restore = async (bot: MatterRetiredBot) => {
+    if (!config || restoring !== null) return;
+    const text = gt`Restore ${{ name: bot.name }} (@${{ handle: bot.handle }}) on ${{ host: host.label }}? It will stay paused. Its chat, memory, artifacts and settings are kept. Review permissions, connections and routines before you resume it manually.`;
+    if (!(
+      (await requestConfirmDialog(text, { confirmLabel: gt`Restore paused` })) ??
+      window.confirm(text)
+    ))
+      return;
+    setRestoring(bot.id);
+    try {
+      await matterBotsApi.restore(config, bot.id, {
+        environmentId,
+        expectedArchivedAt: bot.archivedAt,
+      });
+      toastManager.add({ type: "success", title: gt`${{ name: bot.name }} restored and paused` });
+    } catch (error) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not restore bot`,
+        description: isMatterBotConflict(error)
+          ? gt`The bot changed or its handle is taken. Check the refreshed list.`
+          : matterBotErrorMessage(error),
+      });
+    }
+    setRestoring(null);
+    bumpMatterBots();
+  };
   const raiseCap = async (id: string, name: string, cap: number) => {
     if (!config) return;
     const text = gt`Raise the daily cap for ${{ name }} from ${{ cap }} to ${{ next: cap + 1 }} turns?`;
@@ -98,14 +133,48 @@ function HostHealth({ host, reload }: { host: EnvironmentPresentation; reload: n
             )
           }
         />
-        {!fresh && result.data?.length ? (
-          <SettingsRow title={gt`Showing last known values`} />
+        {!fresh && health?.length ? <SettingsRow title={gt`Showing last known values`} /> : null}
+        {fresh && health?.length === 0 ? (
+          <SettingsRow title={gt`No bots in Crew on this host`} />
         ) : null}
-        {fresh && result.data?.length === 0 ? (
-          <SettingsRow title={gt`No bots on this host`} />
-        ) : null}
+        {retired && retired.length > 0 && (
+          <>
+            <SettingsRow
+              title={gt`Retired bots (${{ count: retired.length }})`}
+              control={
+                <Button
+                  size="xs"
+                  variant="outline"
+                  aria-expanded={showRetired}
+                  onClick={() => setShowRetired(!showRetired)}
+                >
+                  {showRetired ? gt`Hide` : gt`Show`}
+                </Button>
+              }
+            />
+            {showRetired &&
+              retired.map((bot) => (
+                <SettingsRow
+                  key={bot.id}
+                  title={bot.name}
+                  description={gt`@${{ handle: bot.handle }} · Retired ${{ date: new Date(bot.archivedAt).toLocaleDateString() }}`}
+                  control={
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={restoring !== null}
+                      aria-label={gt`Restore @${{ handle: bot.handle }}`}
+                      onClick={() => void restore(bot)}
+                    >
+                      {restoring === bot.id ? gt`Restoring…` : gt`Restore…`}
+                    </Button>
+                  }
+                />
+              ))}
+          </>
+        )}
       </SettingsSection>
-      {result.data?.map((bot) => (
+      {health?.map((bot) => (
         <SettingsSection key={bot.botId} title={bot.name}>
           <SettingsRow
             title={gt`Last run`}
@@ -131,12 +200,12 @@ function HostHealth({ host, reload }: { host: EnvironmentPresentation; reload: n
           ))}
         </SettingsSection>
       ))}
-      {fresh && Boolean(result.data?.length) && result.data && (
+      {fresh && Boolean(health?.length) && health && (
         <SettingsSection title={gt`Suggestions`}>
-          {!result.data.some((b) => b.suggestions.length) && (
+          {!health.some((b) => b.suggestions.length) && (
             <SettingsRow title={gt`No changes suggested`} />
           )}
-          {result.data.flatMap((b) =>
+          {health.flatMap((b) =>
             b.suggestions.map((s) => (
               <SettingsRow
                 key={b.botId + (s.kind === "cap" ? "cap" : s.id)}

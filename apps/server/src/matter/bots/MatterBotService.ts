@@ -249,7 +249,7 @@ const make = Effect.gen(function* () {
         })
         .pipe(Effect.mapError(threadError));
     }
-    return yield* store.update(id, patch);
+    return yield* store.update(id, patch, bot);
   });
   const archive = Effect.fn("MatterBotService.archive")(function* (id: string) {
     yield* requireEnabled;
@@ -257,6 +257,13 @@ const make = Effect.gen(function* () {
       enabled: false,
       archivedAt: DateTime.formatIso(yield* DateTime.now),
     });
+  });
+  const restore = Effect.fn("MatterBotService.restore")(function* (
+    id: string,
+    expectedArchivedAt: string,
+  ) {
+    yield* requireEnabled;
+    yield* store.restore(id, expectedArchivedAt);
   });
   /** A commit the chat's own check refused, as Talk's refusal; any other failure as it is. */
   const refusedAtCommit = (cause: unknown) => {
@@ -628,6 +635,7 @@ const make = Effect.gen(function* () {
     create,
     update,
     archive,
+    restore,
     botForThread,
     ownerForThread,
     ownsBrowserProfile: (profile: string) =>

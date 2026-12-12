@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import {
+  EnvironmentId,
   MessageId,
   PositiveInt,
   ProjectId,
@@ -92,6 +93,10 @@ export const MatterBot = Schema.Struct({
   createdAt: Schema.String,
   createdBy: Schema.Union([Schema.Literal("user"), ScopedThreadRef]),
   archivedAt: Schema.NullOr(Schema.String),
+  /** Keep old share links invalid and distinguish a restore from an ordinary pause. */
+  lastRestore: Schema.optionalKey(
+    Schema.Struct({ archivedAt: Schema.String, awaitingResume: Schema.Boolean }),
+  ),
 });
 export type MatterBot = typeof MatterBot.Type;
 /** The one chat created for this bot on its host. */
@@ -124,6 +129,11 @@ export const MatterBotUpdateRequest = Schema.Struct({
   voice: Schema.optionalKey(MatterBotVoice),
 });
 export type MatterBotUpdateRequest = typeof MatterBotUpdateRequest.Type;
+export const MatterBotRestoreRequest = Schema.Struct({
+  environmentId: EnvironmentId,
+  expectedArchivedAt: TrimmedNonEmptyString,
+});
+export type MatterBotRestoreRequest = typeof MatterBotRestoreRequest.Type;
 export const MatterBotMemoryFile = Schema.Struct({
   path: Schema.String,
   sha256: Schema.String,
@@ -219,6 +229,24 @@ export const MatterBotHealth = Schema.Struct({
   ),
 });
 export type MatterBotHealth = typeof MatterBotHealth.Type;
+export const MatterRetiredBot = Schema.Struct({
+  id: MatterBot.fields.id,
+  name: editable.name,
+  handle: editable.handle,
+  archivedAt: TrimmedNonEmptyString,
+});
+export type MatterRetiredBot = typeof MatterRetiredBot.Type;
+export const MatterBotFleetHealthResponse = Schema.Struct({
+  health: Schema.Array(MatterBotHealth),
+  /** Only present for operators on hosts that support restoring paused bots. */
+  restore: Schema.optionalKey(
+    Schema.Struct({
+      environmentId: EnvironmentId,
+      bots: Schema.Array(MatterRetiredBot),
+    }),
+  ),
+});
+export type MatterBotFleetHealthResponse = typeof MatterBotFleetHealthResponse.Type;
 export const MatterBotWithActivity = Schema.Struct({
   ...MatterBot.fields,
   activity: MatterBotActivity,

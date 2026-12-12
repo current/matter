@@ -7,6 +7,7 @@ import {
   EnvironmentId,
   MessageId,
   type ModelSelection,
+  type MatterBot,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ProviderCapabilities,
@@ -50,6 +51,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as McpGateway from "../mcp/McpGateway.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as McpClientOAuth from "../mcp/McpClientOAuth.ts";
+import { MatterBotStore } from "../matter/bots/MatterBotStore.ts";
 import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -5345,7 +5347,14 @@ it.effect(
         updatedAt: "2026-12-06T00:00:00.000Z",
       };
       const transport = { type: "http" as const, url: "https://executor.invalid/mcp", headers: [] };
-      const botConnections = MatterBotConnections.layer.pipe(Layer.provide(layerTestDatabase));
+      const botConnections = MatterBotConnections.layerWithStore.pipe(
+        Layer.provide(layerTestDatabase),
+        Layer.provide(
+          Layer.mock(MatterBotStore)({
+            get: () => Effect.succeed({ enabled: true } as MatterBot),
+          }),
+        ),
+      );
       const gateway = McpGateway.layer.pipe(
         Layer.provide(
           Layer.mock(McpClientOAuth.McpClientOAuth)({

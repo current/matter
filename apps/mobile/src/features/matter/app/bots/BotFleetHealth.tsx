@@ -1,9 +1,13 @@
-import type { EnvironmentId, MatterBotHealth } from "@t3tools/contracts";
+import type { EnvironmentId, MatterBotHealth, MatterRetiredBot } from "@t3tools/contracts";
 import { ScheduledTaskId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import * as Dialog from "../../../../components/ui/Dialog";
-import { matterBotsActions, isMatterBotsUnreachable } from "../api/matterBots";
+import {
+  matterBotsActions,
+  isMatterBotsRequestError,
+  isMatterBotsUnreachable,
+} from "../api/matterBots";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { MatterColors } from "../ui/tokens";
 import { MRow, MSection } from "../ui/MList";
@@ -27,6 +31,8 @@ export function BotFleetHealth({
     expanded,
     `${environmentId}:${generation}:${expanded}`,
   );
+  const retired =
+    health.value?.restore?.environmentId === environmentId ? health.value.restore.bots : undefined;
   return (
     <>
       <MSection captionInk={MatterColors.secondaryInk} header={gt`Fleet health`}>
@@ -38,14 +44,22 @@ export function BotFleetHealth({
           onPress={() => setExpanded(!expanded)}
         />
       </MSection>
+      {expanded && retired && retired.length > 0 && (
+        <RetiredBots
+          environmentId={environmentId}
+          label={label}
+          bots={retired}
+          reload={health.reload}
+        />
+      )}
       {expanded &&
         (health.value ? (
-          health.value.length === 0 ? (
+          health.value.health.length === 0 ? (
             <MSection>
-              <MRow title={gt`No bots on this host`} />
+              <MRow title={gt`No bots in Crew on this host`} />
             </MSection>
           ) : (
-            health.value.map((bot) => (
+            health.value.health.map((bot) => (
               <HealthRows
                 key={bot.botId}
                 bot={bot}
@@ -69,6 +83,79 @@ export function BotFleetHealth({
             />
           </MSection>
         ))}
+    </>
+  );
+}
+
+function RetiredBots({
+  environmentId,
+  label,
+  bots,
+  reload,
+}: {
+  environmentId: EnvironmentId;
+  label: string;
+  bots: readonly MatterRetiredBot[];
+  reload: () => void;
+}) {
+  const gt = useGT();
+  const [expanded, setExpanded] = useState(false);
+  const [selected, setSelected] = useState<MatterRetiredBot | null>(null);
+  const [restoring, setRestoring] = useState<string | null>(null);
+  const restore = async (bot: MatterRetiredBot) => {
+    setSelected(null);
+    setRestoring(bot.id);
+    try {
+      await matterBotsActions.restore(bot.id, {
+        environmentId,
+        expectedArchivedAt: bot.archivedAt,
+      });
+      void matterBotsActions.refresh();
+      Dialog.alert(
+        gt`Bot Restored`,
+        gt`${{ name: bot.name }} is paused. Review access before resuming.`,
+      );
+    } catch (error) {
+      Dialog.alert(
+        gt`Couldn’t Restore Bot`,
+        isMatterBotsRequestError(error) && error.status === 409
+          ? gt`The bot changed or its handle is taken. Check the refreshed list.`
+          : describeBotError(error, gt),
+      );
+    }
+    setRestoring(null);
+    reload();
+  };
+  return (
+    <>
+      <MSection>
+        <MRow
+          title={gt`Retired Bots (${{ count: bots.length }})`}
+          value={expanded ? gt`Hide` : gt`Show`}
+          onPress={() => setExpanded(!expanded)}
+        />
+        {expanded &&
+          bots.map((bot) => (
+            <MRow
+              key={bot.id}
+              title={bot.name}
+              subtitle={gt`@${{ handle: bot.handle }} · Retired ${{ date: new Date(bot.archivedAt).toLocaleDateString() }}`}
+              value={restoring === bot.id ? gt`Restoring…` : gt`Restore…`}
+              disabled={restoring !== null}
+              accessory="none"
+              onPress={() => setSelected(bot)}
+            />
+          ))}
+      </MSection>
+      {selected && (
+        <BotActionConfirmation
+          title={gt`Restore ${{ name: selected.name }}?`}
+          message={gt`@${{ handle: selected.handle }} will stay paused on ${{ host: label }}. Its chat, memory, artifacts and settings are kept. Review permissions, connections and routines before you resume it manually.`}
+          confirmText={gt`Restore Paused`}
+          onCancel={() => setSelected(null)}
+          onConfirm={() => void restore(selected)}
+        />
+      )}
     </>
   );
 }
