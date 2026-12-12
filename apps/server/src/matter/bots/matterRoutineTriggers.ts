@@ -155,7 +155,6 @@ export const makeRoutineTriggers = Effect.gen(function* () {
     input: Pick<ScheduledTaskUpsertInput, "matterTrigger" | "botId">,
     existing: Pick<ScheduledTask, "matterTrigger" | "botId"> | null,
     schedule: ScheduledTask["schedule"],
-    storedSecret: boolean,
   ): Effect.fn.Return<
     { trigger: MatterRoutineTrigger | undefined; secret: string | null | undefined },
     string
@@ -168,10 +167,8 @@ export const makeRoutineTriggers = Effect.gen(function* () {
       ? schedule.type === "interval"
       : schedule.type === "webhook" &&
         (requested.type === "webhook" || schedule.signature === null);
-    // Legacy edits can drop an incompatible trigger, but a Gmail check must never silently
-    // turn into an unconditional model run.
+    // Editors without trigger controls omit the field. Only an explicit null removes it.
     if (!fits) {
-      if (kept && requested.type !== "gmail") return { trigger: undefined, secret: null };
       return yield* Effect.fail(
         isWatch
           ? "A watch runs on an interval schedule."
@@ -205,6 +202,8 @@ export const makeRoutineTriggers = Effect.gen(function* () {
       return { trigger: { type: "gmail", email, ...(query && { query }) }, secret: null };
     }
     if (requested.type !== "webhook") return { trigger: requested, secret: null };
+    const storedSecret =
+      existing?.matterTrigger?.type === "webhook" && existing.matterTrigger.hasBearerSecret;
     const provided = "bearerSecret" in requested ? requested.bearerSecret : undefined;
     if (requested.bearer && provided === undefined && !storedSecret)
       return yield* Effect.fail("A bearer token check needs a token.");

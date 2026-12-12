@@ -1838,6 +1838,10 @@ export const layer = Layer.effect(
           : input.schedule.type === "once"
             ? { type: "once", runAt: iso(DateTime.makeUnsafe(input.schedule.runAt)) }
             : input.schedule;
+      // Reject incompatible routine edits before consuming a one-use signing secret.
+      const matter = yield* routineTriggers
+        .resolve(input, existingTask, schedule)
+        .pipe(Effect.mapError((reason) => taskError(reason, { taskId: id })));
       const webhook =
         input.schedule.type === "webhook"
           ? yield* Effect.gen(function* () {
@@ -1878,21 +1882,6 @@ export const layer = Layer.effect(
         input.projectId,
         input.workspaceStrategy,
       );
-      const matter = yield* routineTriggers
-        .resolve(
-          input,
-          existingTask,
-          schedule,
-          existingTask?.matterTrigger?.type === "webhook" &&
-            existingTask.matterTrigger.hasBearerSecret,
-        )
-        .pipe(
-          Effect.mapError((reason) =>
-            typeof reason === "string"
-              ? taskError(reason, { taskId: id })
-              : taskError("Could not save the routine trigger.", { taskId: id, cause: reason }),
-          ),
-        );
       const scheduleUnchanged =
         existingTask !== null &&
         existingTask.enabled === input.enabled &&

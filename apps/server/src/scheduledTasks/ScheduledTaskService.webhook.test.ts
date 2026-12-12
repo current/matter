@@ -530,11 +530,28 @@ it.effect("a signature can take the user's secret by ref, which works only once"
         type: "webhook",
         signature: { header: "x-hub-signature-256", encoding: "hex", prefix: "sha256=", secretRef },
       });
-      const { task } = yield* service.upsert(
+      const event = yield* service.upsert(
         yield* webhookTaskInput({
-          schedule: githubSchedule("secret-ref:00000000000000000000000000000001"),
+          matterTrigger: { type: "event", events: ["thread.failed"], projectId: "project-webhook" },
         }),
       );
+      const edit = yield* webhookTaskInput({
+        requireExisting: true,
+        schedule: githubSchedule("secret-ref:00000000000000000000000000000001"),
+      });
+      // A generic editor cannot turn an internal event into an external webhook or spend the ref.
+      const refused = yield* Effect.flip(service.upsert(edit));
+      assert.include(refused.message, "without a signature");
+      assert.deepEqual((yield* service.list()).tasks, [event.task]);
+      const { task } = yield* service.upsert({
+        ...edit,
+        matterTrigger: {
+          type: "webhook",
+          bearer: false,
+          replayProtection: true,
+          passPayload: true,
+        },
+      });
       assert.isTrue(task.webhook!.hasSecret);
       const signed = yield* service.triggerWebhook(
         requestFor(task, {

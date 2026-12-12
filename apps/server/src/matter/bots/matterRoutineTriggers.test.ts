@@ -1,6 +1,7 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect's Crypto has no createHmac.
 import * as NodeCrypto from "node:crypto";
 import * as PlatformCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Clock from "effect/Clock";
 import { describe, expect, it } from "@effect/vitest";
 import {
@@ -14,7 +15,9 @@ import {
   type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
@@ -355,7 +358,7 @@ describe("Gmail routines", () => {
             ...inboxWatch,
             matterTrigger: { type: "gmail", email: inbox.toUpperCase(), query: "   " },
           });
-          const { matterTrigger, ...legacyEdit } = inboxWatch;
+          const { matterTrigger, botId, ...legacyEdit } = inboxWatch;
           yield* Effect.flip(
             tasks.upsert({ ...legacyEdit, schedule: { type: "webhook", signature: null } }),
           );
@@ -379,6 +382,7 @@ describe("Gmail routines", () => {
           });
           state.results = [{ ...hit("a", "12:11"), isUnread: false }];
           const { task } = yield* tasks.upsert({ ...legacyEdit, title: "Renamed" });
+          expect(task.botId).toBe(botId);
           expect(task.matterTrigger).toEqual(matterTrigger);
           yield* TestClock.adjust("5 minutes");
           expect((yield* tasks.runNow({ id })).task.nextRunAt).toBe(task.nextRunAt);
@@ -602,11 +606,16 @@ describe("Gmail routines", () => {
 
 describe("watch routines", () => {
   it.effect(
-    "retries a change missed before dispatch across restart, but never a delivered turn",
+    "retries a missed watch change after a legacy edit and restart, but never a delivered turn",
     () =>
       Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "routine-edit-" });
+        const database = Sqlite.layerFromPath(path.join(directory, "statev2.sqlite"));
         const id = ScheduledTaskId.make("routine:retry");
+        const edit = { ...base, id, requireExisting: true, title: "Price alerts" };
+        const fixed = { type: "fixed_time", timeOfDay: "09:00" } as const;
         const fetch = (request: { etag: string | null }) => {
           if (request.etag === "new") return Effect.succeed({ status: "not_modified" } as const);
           const value = request.etag === null ? "old" : "new";
@@ -632,13 +641,27 @@ describe("watch routines", () => {
           yield* poll(first);
           yield* Ref.set(first.rejectLaunch, true);
           yield* poll(first);
-          expect((yield* service.list()).tasks[0]?.lastRunStatus).toBe("failed");
-        }).pipe(Effect.provide(first.layer), Effect.provideService(MatterRoutineWatchFetch, fetch));
+          const [failed] = (yield* service.list()).tasks;
+          expect(failed?.lastRunStatus).toBe("failed");
+          yield* Effect.flip(service.upsert({ ...edit, schedule: fixed }));
+          expect((yield* service.list()).tasks).toEqual([failed]);
+          yield* service.upsert({ ...edit, schedule: failed!.schedule });
+        }).pipe(
+          Effect.provide(first.layer.pipe(Layer.provide(database))),
+          Effect.provideService(MatterRoutineWatchFetch, fetch),
+        );
 
         const second = yield* harness;
         yield* Effect.gen(function* () {
           const service = yield* Tasks.ScheduledTaskService;
-          const changedAt = (yield* service.list()).tasks[0]?.matterWatch?.changedAt;
+          const sql = yield* SqlClient.SqlClient;
+          const [saved] = (yield* service.list()).tasks;
+          expect(saved).toMatchObject({
+            title: edit.title,
+            matterTrigger: { type: "watch" },
+            matterWatch: { preview: "new" },
+          });
+          const changedAt = saved?.matterWatch?.changedAt;
           yield* poll(second);
           expect((yield* service.list()).tasks[0]?.matterWatch?.changedAt).toBe(changedAt);
           const [prompt] = yield* Ref.get(second.prompts);
@@ -652,11 +675,15 @@ describe("watch routines", () => {
           yield* sql`UPDATE scheduled_tasks SET last_run_status='failed' WHERE task_id=${id}`;
           yield* poll(second);
           expect(yield* Ref.get(second.prompts)).toHaveLength(1);
+          const { task } = yield* service.upsert({ ...edit, schedule: fixed, matterTrigger: null });
+          expect(task.schedule).toEqual(fixed);
+          expect(task.matterTrigger).toBeUndefined();
+          expect(task.matterWatch).toBeUndefined();
         }).pipe(
-          Effect.provide(second.layer),
+          Effect.provide(second.layer.pipe(Layer.provideMerge(database))),
           Effect.provideService(MatterRoutineWatchFetch, fetch),
         );
-      }).pipe(Effect.provide(Layer.provideMerge(Database.layer, Sqlite.layerMemory))),
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.live("record a baseline, run only on a change, back off on errors and survive a restart", () =>
@@ -903,6 +930,14 @@ describe("webhook and event routines", () => {
       const second = yield* harness;
       yield* Effect.gen(function* () {
         const service = yield* Tasks.ScheduledTaskService;
+        const [saved] = (yield* service.list()).tasks;
+        const edit = { ...base, id, requireExisting: true, prompt: input.prompt };
+        yield* Effect.flip(
+          service.upsert({ ...edit, schedule: { type: "interval", everyMs: 3_600_000 } }),
+        );
+        const { task } = yield* service.upsert({ ...edit, schedule: saved!.schedule });
+        expect(task.matterTrigger).toEqual(saved?.matterTrigger);
+        expect(task.webhook).toEqual(saved?.webhook);
         expect(yield* send(service, token, body, good)).toMatchObject({ outcome: "duplicate" });
         const next = JSON.stringify({ id: 2, action: "closed" });
         expect(
@@ -935,8 +970,17 @@ describe("webhook and event routines", () => {
           id,
           prompt: "A thread finished.",
           schedule: { type: "webhook", signature: null },
-          matterTrigger: { type: "event", events: ["thread.completed"], projectId: null },
+          matterTrigger: { type: "event", events: ["thread.completed"], projectId },
         });
+        const { task: edited } = yield* service.upsert({
+          ...base,
+          id,
+          requireExisting: true,
+          prompt: task.prompt,
+          schedule: task.schedule,
+          title: "Completed threads",
+        });
+        expect(edited.matterTrigger).toEqual(task.matterTrigger);
         const token = task.webhook!.path.split("/").at(-1)!;
         const bodyText = JSON.stringify({ event: "thread.completed", thread: { title: "Fix CI" } });
         const request = {
