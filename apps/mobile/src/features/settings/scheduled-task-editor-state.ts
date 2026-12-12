@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ScheduledTask, ThreadId } from "@t3tools/contracts";
 import type { NavigationState, PartialState } from "@react-navigation/native";
 import { Atom } from "effect/reactivity";
 
@@ -11,6 +11,13 @@ export type ScheduledTaskEditor = {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
   readonly draft: ScheduledTaskDraft;
+  /** The original bot binding and trigger for a suggested routine, before it has a task ID. */
+  readonly routine?: Pick<ScheduledTask, "title" | "prompt" | "matterTrigger"> & {
+    readonly botId: string;
+    readonly threadId: ThreadId;
+    readonly projectId: ProjectId;
+    readonly botProjectId: ProjectId | null;
+  };
 };
 
 type ScheduledTaskEditorSession = {

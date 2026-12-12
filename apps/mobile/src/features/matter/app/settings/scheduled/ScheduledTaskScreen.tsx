@@ -14,6 +14,8 @@ import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-
 import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import {
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  AuthSettingsWriteScope,
   clampManagedRuntimeMode,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
   resolveEnvironmentMachineKind,
@@ -53,7 +55,8 @@ import { useEnvironmentServerConfig } from "../../../../../state/entities";
 import { useEnvironmentQuery } from "../../../../../state/query";
 import { usePaginatedBranches } from "../../../../../state/queries";
 import { serverEnvironment } from "../../../../../state/server";
-import { readEnvironmentScope } from "../../../../../state/session";
+import { readEnvironmentScope, useEnvironmentScope } from "../../../../../state/session";
+import { useEnvironmentShellReadiness, useShellRemovedThread } from "../../../../../state/shell";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
 import {
   useScheduledTaskDestinationLabel,
@@ -63,6 +66,7 @@ import {
 import {
   discardScheduledTaskEditor,
   markScheduledTaskEditorSaved,
+  type ScheduledTaskEditor,
 } from "../../../../settings/scheduled-task-editor-state";
 import {
   DEFAULT_SCHEDULE,
@@ -78,6 +82,8 @@ import {
 } from "../../../../settings/settings-environment-filter";
 import { resolveNewTaskBranchLabel } from "../../../../threads/new-task-context-presentation";
 import { useVoiceInputController } from "../../../../voice-input/useVoiceInputController";
+import { useMatterBots } from "../../api/matterBots";
+import { routineAlreadyExists, routineChat } from "../../bots/botRoutineStarters";
 import { useMatterNavigation, useMatterRoute } from "../../navigation/matterRoutes";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MEmptyState } from "../../ui/MEmptyState";
@@ -167,7 +173,8 @@ export function ScheduledTaskScreen() {
     readonly ownerKey: string | null;
     readonly draft: MatterTriggerDraft;
   } | null>(null);
-  const originalTrigger = matterTriggerDraft(editor?.draft.task ?? null);
+  const routine = editor && "routine" in editor ? editor.routine : undefined;
+  const originalTrigger = matterTriggerDraft(editor?.draft.task ?? routine ?? null);
   const triggerDraft = trigger?.ownerKey === ownerKey ? trigger.draft : originalTrigger;
   const triggerChanged = !sameMatterTriggerDraft(triggerDraft, originalTrigger);
   const dirty = hasChanges || triggerChanged || saving;
@@ -304,6 +311,7 @@ export function ScheduledTaskScreen() {
       }
       availableTargets={availableTargets}
       draft={editor.draft}
+      routine={routine}
       readDraft={() => {
         const current = readEditor();
         return current?.environmentId === editor.environmentId ? current.draft : null;
@@ -390,6 +398,7 @@ function TaskForm(props: {
   readonly environmentLabel: string;
   readonly availableTargets: readonly SettingsTarget[];
   readonly draft: ScheduledTaskDraft;
+  readonly routine: ScheduledTaskEditor["routine"];
   readonly readDraft: () => ScheduledTaskDraft | null;
   readonly saving: boolean;
   readonly setSaving: (saving: boolean) => void;
@@ -512,17 +521,58 @@ function TaskForm(props: {
     config?.environment.capabilities.oneTimeSchedules === true ||
     draft.task?.schedule.type === "once";
   const live = liveTask(draft.task?.id);
-  const isGmail = draft.task?.matterTrigger?.type === "gmail";
+  const { routine } = props;
+  const isBotRoutine =
+    !!routine || draft.task?.botId != null || draft.task?.matterTrigger?.type === "gmail";
+  const roster = useMatterBots();
+  const bot = routine
+    ? roster.bots.find(
+        (entry) => entry.environmentId === environmentId && entry.bot.id === routine.botId,
+      )?.bot
+    : null;
+  const targetId = routine ? environmentId : null;
+  const { synced } = useEnvironmentShellReadiness(targetId);
+  const removed = useShellRemovedThread(targetId, routine?.threadId ?? null);
+  const canRead = useEnvironmentScope(targetId, AuthOrchestrationReadScope);
+  const canSeeAccounts = useEnvironmentScope(targetId, AuthSettingsWriteScope);
+  const duplicate =
+    routine &&
+    tasks.data &&
+    (routineAlreadyExists(routine, routine.botId, tasks.data.tasks) ||
+      (draft.title !== routine.title &&
+        tasks.data.tasks.some(
+          (task) =>
+            task.botId === routine.botId &&
+            task.title.trim().toLowerCase() === draft.title.trim().toLowerCase(),
+        )));
+  const unavailable =
+    routine &&
+    (!synced ||
+      !canRead ||
+      removed ||
+      !tasks.successResult ||
+      roster.failedIds.includes(environmentId) ||
+      config?.environment.capabilities.scheduledTaskThreadModes !== true ||
+      (routine.matterTrigger?.type === "gmail" &&
+        (!canSeeAccounts || config.environment.capabilities.matterGmailWatchQuery !== true)) ||
+      !bot ||
+      bot.projectId !== routine.botProjectId ||
+      !routineChat(bot, boundThread) ||
+      boundThread?.id !== routine.threadId ||
+      boundThread.projectId !== routine.projectId ||
+      !projects.some((project) => project.id === routine.projectId && project.archivedAt == null));
   const bindingChanged =
     draft.task !== null && live !== undefined && gmailBindingChanged(draft.task, live);
   const offersThreadModes =
-    !isGmail && config?.environment.capabilities.scheduledTaskThreadModes === true;
+    !isBotRoutine && config?.environment.capabilities.scheduledTaskThreadModes === true;
   const editable = !saving && !dictationPending && !environmentUnavailable;
   const saveDisabled =
     !canOperate ||
     saving ||
     dictationPending ||
     taskMissing ||
+    !!duplicate ||
+    !!unavailable ||
     bindingChanged ||
     environmentUnavailable ||
     automaticBaseRefLoading ||
@@ -532,13 +582,14 @@ function TaskForm(props: {
 
   const setSchedule = (update: (schedule: ScheduleDraft) => ScheduleDraft) =>
     setDraft((current) => ({ ...current, schedule: update(current.schedule) }));
-  const isBotRoutine = draft.task?.botId != null;
   const storedBearer =
     live?.matterTrigger?.type === "webhook" && live.matterTrigger.hasBearerSecret;
   const triggerKind = isBotRoutine ? props.trigger.kind : "schedule";
   // The schedule as it was before a watch or event took it over, so tapping back to Schedule
   // after looking at the other kinds restores it.
-  const scheduleBeforeTrigger = useRef<ScheduleDraft | null>(null);
+  const scheduleBeforeTrigger = useRef<ScheduleDraft | null>(
+    routine?.matterTrigger?.type === "event" ? DEFAULT_SCHEDULE : null,
+  );
   const setTriggerKind = (kind: MatterTriggerKind) => {
     props.setTrigger((current) => ({ ...current, kind }));
     if (kind === "schedule") {
@@ -628,6 +679,12 @@ function TaskForm(props: {
     const current = props.readDraft();
     if (
       !current ||
+      (routine &&
+        (current.task !== null ||
+          current.threadId !== routine.threadId ||
+          current.projectId !== routine.projectId ||
+          current.workspace !== "root" ||
+          current.threadMode !== "continue")) ||
       !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
       submissionPending.current ||
       saveDisabled
@@ -662,7 +719,8 @@ function TaskForm(props: {
       ...(current.threadId === null && current.task?.threadId != null
         ? { unbindThread: true }
         : {}),
-      ...(offersThreadModes ? { threadMode: current.threadMode } : {}),
+      ...(routine ? { botId: routine.botId } : {}),
+      ...(offersThreadModes || routine ? { threadMode: current.threadMode } : {}),
       workspaceStrategy:
         current.workspace === "root"
           ? { type: "root" }
@@ -708,7 +766,9 @@ function TaskForm(props: {
     ? draft.task.botId != null
       ? gt`Edit Routine`
       : gt`Edit Scheduled Task`
-    : gt`New Scheduled Task`;
+    : routine
+      ? gt`New Routine`
+      : gt`New Scheduled Task`;
   const tintFill = useMatterTintFill();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel and Save are native bar items, set through the navigator's options
   useLayoutEffect(() => {
@@ -721,7 +781,7 @@ function TaskForm(props: {
       unstable_headerRightItems: () => [
         {
           type: "button",
-          label: draft.task ? gt`Save` : gt`Add`,
+          label: draft.task || routine ? gt`Save` : gt`Add`,
           // A disabled done-style item still reads as enabled in dark, so it stays plain until valid.
           variant: saveDisabled ? "plain" : "done",
           tintColor: saveDisabled ? undefined : tintFill,
@@ -730,7 +790,7 @@ function TaskForm(props: {
         },
       ],
     });
-  }, [navigation, gt, title, draft.task, saveDisabled, tintFill]);
+  }, [navigation, gt, title, draft.task, routine, saveDisabled, tintFill]);
 
   const selectedProject = projects.find((project) => project.id === draft.projectId);
   const modelLabel =
@@ -929,8 +989,22 @@ function TaskForm(props: {
           accessibilityElementsHidden={saving}
           importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
         >
-          {taskMissing || bindingChanged || environmentUnavailable || !canOperate ? (
+          {taskMissing ||
+          bindingChanged ||
+          environmentUnavailable ||
+          !canOperate ||
+          duplicate ||
+          unavailable ? (
             <MSection>
+              {duplicate ? (
+                <MNoteRow symbol="exclamationmark.triangle.fill" tone="orange">
+                  {gt`This routine already exists. Open it from Routines to make changes.`}
+                </MNoteRow>
+              ) : unavailable && canOperate && !environmentUnavailable ? (
+                <MNoteRow symbol="exclamationmark.triangle.fill" tone="orange">
+                  {gt`This suggestion is unavailable. Reopen Routines to check the bot and its chat.`}
+                </MNoteRow>
+              ) : null}
               {bindingChanged ? (
                 <MNoteRow symbol="exclamationmark.triangle.fill" tone="orange">
                   {gt`This routine changed on another device. Reopen it before saving.`}
@@ -971,7 +1045,15 @@ function TaskForm(props: {
           </MSection>
 
           {isBotRoutine ? starts : null}
-          {isBotRoutine ? <MSection>{enabledRow}</MSection> : null}
+          {isBotRoutine ? (
+            <MSection
+              footer={
+                routine && !draft.enabled ? gt`Save now to keep this routine paused.` : undefined
+              }
+            >
+              {enabledRow}
+            </MSection>
+          ) : null}
 
           <MSection
             footer={
@@ -982,7 +1064,7 @@ function TaskForm(props: {
               </Footer>
             }
           >
-            {draft.task || props.availableTargets.length < 2 || !editable ? (
+            {draft.task || routine || props.availableTargets.length < 2 || !editable ? (
               <MRow title={gt`Runs On`} value={props.environmentLabel} />
             ) : (
               <MMenuRow
@@ -1005,7 +1087,7 @@ function TaskForm(props: {
             <MRow
               title={gt`Project`}
               value={selectedProject?.title ?? (projects.length ? gt`Choose` : gt`None Available`)}
-              {...(!isGmail && {
+              {...(!isBotRoutine && {
                 disabled: !editable || projects.length === 0,
                 onPress: () => navigation.navigate("ScheduledTaskProject"),
               })}
@@ -1019,50 +1101,52 @@ function TaskForm(props: {
             />
           </MSection>
 
-          <MSection header={gt`Workspace`} footer={<Footer error={errors.workspace} />}>
-            <MMenuRow
-              title={gt`Run In`}
-              choices={[
-                { value: "worktree" as const, label: gt`New Worktree` },
-                { value: "root" as const, label: gt`Project Checkout` },
-                { value: "existing_worktree" as const, label: gt`Specific Checkout` },
-              ]}
-              selected={draft.workspace}
-              disabled={saving}
-              onSelect={(workspace) => setDraft((current) => ({ ...current, workspace }))}
-            />
-            {draft.workspace === "worktree" ? (
-              <MRow
-                title={gt`Base Branch`}
-                value={resolveNewTaskBranchLabel(
-                  {
-                    branchName: automaticBaseRefLoading ? null : worktreeBaseRef,
-                    startFromOrigin: draft.startFromOrigin,
-                    workspaceMode: "worktree",
-                  },
-                  m,
-                )}
-                disabled={!draft.projectId || !editable}
-                onPress={() => navigation.navigate("ScheduledTaskBranch")}
-              />
-            ) : null}
-            {draft.workspace === "existing_worktree" ? (
-              <FieldRow
-                stacked
-                title={gt`Checkout Path`}
-                value={draft.checkoutPath}
-                placeholder="/Users/me/project-feature"
+          {!isBotRoutine ? (
+            <MSection header={gt`Workspace`} footer={<Footer error={errors.workspace} />}>
+              <MMenuRow
+                title={gt`Run In`}
+                choices={[
+                  { value: "worktree" as const, label: gt`New Worktree` },
+                  { value: "root" as const, label: gt`Project Checkout` },
+                  { value: "existing_worktree" as const, label: gt`Specific Checkout` },
+                ]}
+                selected={draft.workspace}
                 disabled={saving}
-                error={errors.workspace}
-                onChangeText={(checkoutPath) =>
-                  props.setEnvironmentDraft((current) => ({
-                    ...current,
-                    checkoutPath: resolvePastedPath(current.checkoutPath, checkoutPath),
-                  }))
-                }
+                onSelect={(workspace) => setDraft((current) => ({ ...current, workspace }))}
               />
-            ) : null}
-          </MSection>
+              {draft.workspace === "worktree" ? (
+                <MRow
+                  title={gt`Base Branch`}
+                  value={resolveNewTaskBranchLabel(
+                    {
+                      branchName: automaticBaseRefLoading ? null : worktreeBaseRef,
+                      startFromOrigin: draft.startFromOrigin,
+                      workspaceMode: "worktree",
+                    },
+                    m,
+                  )}
+                  disabled={!draft.projectId || !editable}
+                  onPress={() => navigation.navigate("ScheduledTaskBranch")}
+                />
+              ) : null}
+              {draft.workspace === "existing_worktree" ? (
+                <FieldRow
+                  stacked
+                  title={gt`Checkout Path`}
+                  value={draft.checkoutPath}
+                  placeholder="/Users/me/project-feature"
+                  disabled={saving}
+                  error={errors.workspace}
+                  onChangeText={(checkoutPath) =>
+                    props.setEnvironmentDraft((current) => ({
+                      ...current,
+                      checkoutPath: resolvePastedPath(current.checkoutPath, checkoutPath),
+                    }))
+                  }
+                />
+              ) : null}
+            </MSection>
+          ) : null}
 
           <MSection
             header={offersThreadModes ? gt`Runs Go To` : gt`Destination`}
@@ -1094,7 +1178,7 @@ function TaskForm(props: {
                     ? gt`Started by the First Run`
                     : destinationLabel
                 }
-                {...(!isGmail && {
+                {...(!isBotRoutine && {
                   disabled: !draft.projectId || !editable,
                   onPress: () => navigation.navigate("ScheduledTaskThread"),
                 })}
