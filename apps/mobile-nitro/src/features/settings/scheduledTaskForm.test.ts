@@ -1,8 +1,20 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  ProjectId,
+  ProviderInstanceId,
+  ScheduledTaskId,
+  ThreadId,
+  type ScheduledTask,
+} from "@t3tools/contracts";
 import { mFallback } from "gt-i18n";
 
-import { routineBindingChanged, routineScheduleError } from "./ScheduledTaskRoutine.ts";
+import { editDraft } from "./scheduledTaskDraft.ts";
+import {
+  routineBindingChanged,
+  routineContext,
+  routineScheduleError,
+  routineTriggerLines,
+} from "./ScheduledTaskRoutine.ts";
 import {
   DEFAULT_SCHEDULE,
   describeSchedule,
@@ -151,6 +163,94 @@ describe("routine edits without trigger controls", () => {
     replayProtection: true,
     passPayload: false,
   } as const;
+  const timer: ScheduledTask = {
+    id: ScheduledTaskId.make("watch"),
+    title: "Watch",
+    prompt: "Tell me what changed",
+    botId: "lead",
+    threadId: ThreadId.make("main"),
+    threadMode: "continue",
+    projectId: ProjectId.make("project"),
+    schedule: interval,
+    enabled: true,
+    modelSelection: { instanceId: ProviderInstanceId.make("work"), model: "custom" },
+    workspaceStrategy: { type: "root" },
+    runtimeMode: "approval-required",
+    interactionMode: "plan",
+    createdBy: "user",
+    creationSource: "web",
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    nextRunAt: null,
+    lastRunAt: null,
+    lastRunStatus: "never",
+    lastRunError: null,
+    runCount: 0,
+  };
+
+  it("distinguishes watch checks and inbox events from unconditional runs and public webhooks", () => {
+    const page = {
+      ...watch,
+      url: "https://example.test:8443/prices?item=1",
+      extract: { kind: "json", path: "item.price" },
+    } as const;
+    const mail = {
+      ...event,
+      events: ["email.received"],
+      fromContains: "billing",
+      subjectContains: "payment",
+    } as const;
+    const describe = (matterTrigger: NonNullable<ScheduledTask["matterTrigger"]>) =>
+      describeSchedule(
+        {
+          matterTrigger,
+          schedule: matterTrigger.type === "event" ? webhook : interval,
+          nextRunAt: null,
+        },
+        undefined,
+        mFallback,
+        "en",
+      );
+    expect(describe(page)).toBe("Watches example.test:8443 every 15 min");
+    expect(describe(gmail)).toContain(gmail.email);
+    expect(describe(mail)).toBe("An email arrives");
+    expect(routineTriggerLines(page, mFallback, undefined)).toContain("JSON Path · item.price");
+    expect(routineTriggerLines(gmail, mFallback, undefined)).toContain("Gmail filter · invoices");
+    expect(
+      routineTriggerLines(
+        { ...mail, events: ["email.received", "bot.message"], projectId: ProjectId.make("other") },
+        mFallback,
+        "Inbox project",
+      ),
+    ).toEqual([
+      "A bot gets a message from another bot",
+      "Project · Inbox project",
+      "An email arrives",
+      "From Contains · billing",
+      "Subject Contains · payment",
+    ]);
+  });
+
+  it("keeps compatible schedules and leaves the stored trigger and binding alone on rename", () => {
+    for (const routine of [
+      { ...timer, matterTrigger: gmail },
+      { ...timer, matterTrigger: watch },
+      { ...timer, schedule: webhook, matterTrigger: event },
+      { ...timer, schedule: signed, matterTrigger: guarded },
+    ]) {
+      const draft = { ...editDraft(routine), title: "Renamed" };
+      const schedule = scheduleFromDraft(draft.schedule);
+      expect(schedule).toMatchObject(routine.schedule);
+      expect(routineScheduleError(routine.matterTrigger, schedule)).toBeNull();
+      expect(routineContext(routine)).toEqual({
+        projectId: timer.projectId,
+        modelSelection: timer.modelSelection,
+        workspaceStrategy: timer.workspaceStrategy,
+        runtimeMode: timer.runtimeMode,
+        interactionMode: timer.interactionMode,
+      });
+    }
+  });
 
   it("keeps watches on intervals of at least 15 minutes and events on unsigned webhooks", () => {
     for (const trigger of [watch, gmail]) {
@@ -168,15 +268,36 @@ describe("routine edits without trigger controls", () => {
   });
 
   it("rejects stale ownership and filter changes even when the timer still fits", () => {
-    const timer = {
-      botId: "lead",
-      threadId: ThreadId.make("main"),
-      projectId: ProjectId.make("project"),
-      schedule: interval,
-    };
     const opened = { ...timer, matterTrigger: gmail };
-    expect(routineBindingChanged(opened, { ...opened, matterTrigger: { ...gmail } })).toBe(false);
+    expect(
+      routineBindingChanged(opened, { ...opened, runCount: 1, matterTrigger: { ...gmail } }),
+    ).toBe(false);
     expect(routineBindingChanged(opened, { ...opened, botId: "new" })).toBe(true);
+    expect(routineBindingChanged(opened, { ...opened, enabled: false })).toBe(true);
+    expect(routineBindingChanged(opened, { ...opened, runtimeMode: "auto" })).toBe(true);
+    expect(
+      routineBindingChanged(opened, {
+        ...opened,
+        modelSelection: { ...timer.modelSelection, instanceId: ProviderInstanceId.make("other") },
+      }),
+    ).toBe(true);
+    expect(
+      routineBindingChanged(opened, {
+        ...opened,
+        matterTrigger: { ...gmail, email: "other@example.test" },
+      }),
+    ).toBe(true);
+    const mail = {
+      ...timer,
+      schedule: webhook,
+      matterTrigger: { ...event, events: ["email.received"], subjectContains: "payment" },
+    } as const;
+    expect(
+      routineBindingChanged(mail, {
+        ...mail,
+        matterTrigger: { ...mail.matterTrigger, subjectContains: "receipt" },
+      }),
+    ).toBe(true);
     expect(
       routineBindingChanged(opened, { ...opened, matterTrigger: { ...gmail, query: "bills" } }),
     ).toBe(true);

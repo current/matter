@@ -15,7 +15,9 @@ import type {
 import { resolveSettingsScope, type SettingsScopeSearch } from "./settingsScope";
 import {
   matchesScheduledTaskScope,
+  replacesRoutineTrigger,
   routineBindingChanged,
+  routineScheduleMatchesTrigger,
   routineScheduleFromDraft,
   routineTriggerDraft,
   routineTriggerToSave,
@@ -257,10 +259,17 @@ describe("global routine edits", () => {
   } as const;
 
   it("keeps the owner, watched target, filters and event project on a title edit", () => {
-    for (const task of [event, watch, gmail]) {
+    const dormantMail = {
+      ...event,
+      matterTrigger: { ...event.matterTrigger, events: ["thread.failed"] },
+    } as const;
+    for (const task of [event, dormantMail, watch, gmail]) {
       expect(scheduledTaskBot(task)).toEqual(bot);
       const draft = { ...taskToDraft(task), title: "Renamed" };
       const matter = routineTriggerDraft(task);
+      expect(routineScheduleMatchesTrigger(task)).toBe(true);
+      expect(replacesRoutineTrigger(task, matter, draft.scheduleMode)).toBe(false);
+      expect(replacesRoutineTrigger(task, routineTriggerDraft(null), "fixed")).toBe(true);
       const schedule = routineScheduleFromDraft(draft, matter, task);
       expect(schedule).toEqual(task.schedule);
       expect(routineTriggerToSave(task, matter, schedule!, bot.projectId)).toEqual(
@@ -273,7 +282,10 @@ describe("global routine edits", () => {
 
   it("keeps signing and bearer secrets write-only and doesn't opt legacy hooks into payload forwarding", () => {
     const signature = { header: "x-signature", encoding: "hex", prefix: "" } as const;
-    const plain = { ...routine, schedule: { type: "webhook", signature } } as const;
+    const plain = {
+      ...routine,
+      schedule: { type: "webhook", signature, filters: [{ path: "body.release", op: "exists" }] },
+    } as const;
     const options = {
       type: "webhook",
       bearer: true,
@@ -285,6 +297,16 @@ describe("global routine edits", () => {
     const matter = routineTriggerDraft(guarded);
     const schedule = routineScheduleFromDraft(draft, matter, guarded)!;
     expect(schedule.type === "webhook" && schedule.signature).toEqual(signature);
+    expect(schedule).not.toHaveProperty("filters");
+    expect(routineScheduleMatchesTrigger({ ...event, schedule: plain.schedule })).toBe(false);
+    expect(routineScheduleMatchesTrigger({ ...guarded, schedule: watch.schedule })).toBe(false);
+    for (const task of [plain, guarded]) {
+      expect(replacesRoutineTrigger(task, matter, "webhook")).toBe(false);
+      expect(replacesRoutineTrigger(task, routineTriggerDraft(event), "webhook")).toBe(true);
+      expect(replacesRoutineTrigger(task, matter, "interval")).toBe(true);
+    }
+    expect(replacesRoutineTrigger({ ...plain, botId: null }, matter, "interval")).toBe(false);
+    expect(replacesRoutineTrigger(null, matter, "interval")).toBe(false);
     expect(routineTriggerToSave(guarded, matter, schedule, bot.projectId)).toEqual(options);
     expect(
       routineTriggerToSave(plain, routineTriggerDraft(plain), schedule, bot.projectId),

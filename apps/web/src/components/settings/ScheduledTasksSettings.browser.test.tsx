@@ -313,6 +313,50 @@ describe("ScheduledTasksSettings", () => {
       );
     },
   );
+  it("keeps a page watch on its host when a schedule conversion is cancelled", async () => {
+    setupEffortTask();
+    const watch = {
+      ...task,
+      botId: "project-lead",
+      schedule: { type: "interval", everyMs: 900_000 },
+      matterTrigger: {
+        type: "watch",
+        url: "https://example.test/prices",
+        extract: { kind: "selector", selector: ".price" },
+      },
+    } as const;
+    state.tasks = [watch];
+    await using _screen = await render(
+      <>
+        <ScheduledTasksSettings environmentId={environmentId} taskId={watch.id} />
+        <ConfirmDialogHost />
+      </>,
+    );
+    await expect.element(page.getByLabelText("Selector", { exact: false })).toHaveValue(".price");
+    expect(document.getElementById("scheduled-task-interval")).toBeNull();
+    await page.getByText("On a schedule", { exact: true }).click();
+    await page.getByRole("button", { name: "Save routine" }).click();
+    await expect.element(page.getByRole("alertdialog")).toBeVisible();
+    expect(state.upsert).not.toHaveBeenCalled();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+    await page.getByText("When a page changes", { exact: true }).click();
+    await userEvent.fill(page.getByRole("textbox", { name: "Name" }), "Watch prices");
+    await page.getByRole("button", { name: "Save routine" }).click();
+    await vi.waitFor(() =>
+      expect(state.upsert).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+        environmentId,
+        input: expect.objectContaining({
+          title: "Watch prices",
+          botId: watch.botId,
+          projectId,
+          threadId: watch.threadId,
+          schedule: watch.schedule,
+          matterTrigger: watch.matterTrigger,
+        }),
+      }),
+    );
+  });
+
   it("keeps the bot and mailbox pinned when editing a Gmail filter from Scheduled tasks", async () => {
     const modelSelection = setupEffortTask();
     const watch = {

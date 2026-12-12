@@ -15,6 +15,7 @@ import {
 import { msg, part, plural, select } from "gt-i18n";
 
 import type { MessageResolver } from "../../i18n/messages.ts";
+import { describeRoutineTrigger } from "./ScheduledTaskRoutine.ts";
 
 /** apps/mobile's scheduledTaskDraft ScheduleDraft: every mode's fields, so switching modes keeps them. */
 export type ScheduleDraft = {
@@ -224,11 +225,13 @@ export function nextWholeHour(now: number): string {
 }
 
 export function describeSchedule(
-  task: Pick<ScheduledTask, "schedule" | "nextRunAt">,
+  task: Pick<ScheduledTask, "schedule" | "nextRunAt" | "matterTrigger">,
   timeZone: string | undefined,
   resolve: MessageResolver,
   locale: string,
 ): string {
+  const trigger = describeRoutineTrigger(task, resolve);
+  if (trigger !== null) return trigger;
   if (task.schedule.type === "webhook") return resolve(msg("On webhook"));
   if (task.schedule.type === "once") {
     const runAt = new Date(task.schedule.runAt);

@@ -89,6 +89,7 @@ import {
 } from "./scheduledTaskForm.ts";
 import {
   routineBindingChanged,
+  routineContext,
   routineScheduleError,
   routineTriggerLines,
 } from "./ScheduledTaskRoutine.ts";
@@ -145,6 +146,18 @@ function taskSummary(
 ): string {
   const schedule = describeSchedule(task, timeZone, resolve, locale);
   if (!task.enabled) return resolve(msg`${{ schedule }} · Paused`);
+  if (
+    task.nextRunAt &&
+    (task.matterTrigger?.type === "watch" || task.matterTrigger?.type === "gmail")
+  ) {
+    const time = new Date(task.nextRunAt).toLocaleString([], {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    return resolve(msg`${{ schedule }} · Next check ${{ time }}`);
+  }
   return task.nextRunAt
     ? resolve(
         msg`${{ schedule }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, resolve) }}`,
@@ -228,7 +241,7 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
             <Text fontSize={17} color={theme.foreground} numberOfLines={1} iosRenderer="label">
               {task.title}
             </Text>
-            <Text fontSize={14} color={theme.secondary} numberOfLines={2}>
+            <Text fontSize={14} color={theme.secondary} numberOfLines={task.matterTrigger ? 3 : 2}>
               {taskSummary(task, data?.timeZone, props.now, m, locale)}
             </Text>
             {task.blockedByPolicy ? (
@@ -474,7 +487,9 @@ function ScheduledTaskEditor(props: {
   }, [props.initialEnvironmentId, openedTask, sessionKey]);
 
   const activeSession = session !== null && session.key === sessionKey ? session : null;
-  const environmentId = activeSession?.environmentId ?? props.initialEnvironmentId;
+  const environmentId = openedTask
+    ? props.initialEnvironmentId
+    : (activeSession?.environmentId ?? props.initialEnvironmentId);
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const fallbackProject = defaultProjectForEnvironment(allProjects, environmentId);
   const draft: ScheduledTaskDraft =
@@ -526,7 +541,9 @@ function ScheduledTaskEditor(props: {
   const boundThread = useScheduledTaskThread(environmentId, draft.threadId);
   // Bound runs use the thread's current model, so the locked row shows that one.
   const shownSelection =
-    draft.threadId === null ? draft.modelSelection : (boundThread?.modelSelection ?? null);
+    draft.threadId === null
+      ? draft.modelSelection
+      : (boundThread?.modelSelection ?? routine?.modelSelection ?? null);
   const modelOptions = buildModelOptions(config, shownSelection, draft.projectId);
   const modelLabel =
     findModelOption(config, modelOptions, shownSelection)?.label ??
@@ -538,8 +555,9 @@ function ScheduledTaskEditor(props: {
       managedRuntimeModeDenial(config?.managedPolicy, choice.mode) === undefined ||
       choice.mode === draft.runtimeMode,
   );
-  const effectiveRuntimeMode =
-    clampManagedRuntimeMode(config?.managedPolicy, draft.runtimeMode) ?? draft.runtimeMode;
+  const effectiveRuntimeMode = routine
+    ? (boundThread?.runtimeMode ?? routine.runtimeMode)
+    : (clampManagedRuntimeMode(config?.managedPolicy, draft.runtimeMode) ?? draft.runtimeMode);
   const runtimeModeLabel =
     RUNTIME_MODE_CHOICES.find((choice) => choice.mode === effectiveRuntimeMode)?.label ??
     effectiveRuntimeMode;
@@ -586,7 +604,9 @@ function ScheduledTaskEditor(props: {
     const currentSession = readScheduledTaskEditorSession();
     const currentDraft = currentSession?.key === sessionKey ? currentSession.draft : draft;
     const currentEnvId =
-      currentSession?.key === sessionKey ? currentSession.environmentId : environmentId;
+      !openedTask && currentSession?.key === sessionKey
+        ? currentSession.environmentId
+        : environmentId;
     if (
       !canOperate ||
       submissionPending.current ||
@@ -676,7 +696,9 @@ function ScheduledTaskEditor(props: {
     if (!projects.some((project) => project.id === currentDraft.projectId)) {
       void showAlert(
         m(msg("Project unavailable")),
-        m(msg("Choose a project in this environment.")),
+        routine
+          ? m(msg("This project is no longer available."))
+          : m(msg("Choose a project in this environment.")),
       );
       return;
     }
@@ -686,30 +708,34 @@ function ScheduledTaskEditor(props: {
       prompt: currentDraft.prompt.trim(),
       enabled: currentDraft.enabled,
       schedule: planned,
-      projectId: routine?.projectId ?? ProjectId.make(currentDraft.projectId),
-      modelSelection:
-        routine?.modelSelection ??
-        withImplicitFastModeSelection(currentDraft.modelSelection, config?.providers ?? []),
-      threadId: routine ? routine.threadId : currentDraft.threadId,
-      ...(!routine && currentDraft.threadId === null && task?.threadId != null
-        ? { unbindThread: true }
-        : {}),
-      ...(!routine && offersThreadModes ? { threadMode: currentDraft.threadMode } : {}),
-      workspaceStrategy: routine
-        ? routine.workspaceStrategy
-        : currentDraft.workspace === "root"
-          ? { type: "root" }
-          : currentDraft.workspace === "existing_worktree"
-            ? { type: "existing_worktree", worktreePath: currentDraft.checkoutPath.trim() }
-            : {
-                type: "worktree",
-                baseRef: worktreeBaseRef,
-                startFromOrigin: currentDraft.startFromOrigin,
-              },
-      runtimeMode:
-        clampManagedRuntimeMode(config?.managedPolicy, currentDraft.runtimeMode) ??
-        currentDraft.runtimeMode,
-      interactionMode: task?.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
+      ...(routine
+        ? routineContext(routine)
+        : {
+            projectId: ProjectId.make(currentDraft.projectId),
+            modelSelection: withImplicitFastModeSelection(
+              currentDraft.modelSelection,
+              config?.providers ?? [],
+            ),
+            threadId: currentDraft.threadId,
+            ...(currentDraft.threadId === null && task?.threadId != null
+              ? { unbindThread: true }
+              : {}),
+            ...(offersThreadModes ? { threadMode: currentDraft.threadMode } : {}),
+            workspaceStrategy:
+              currentDraft.workspace === "root"
+                ? { type: "root" }
+                : currentDraft.workspace === "existing_worktree"
+                  ? { type: "existing_worktree", worktreePath: currentDraft.checkoutPath.trim() }
+                  : {
+                      type: "worktree",
+                      baseRef: worktreeBaseRef,
+                      startFromOrigin: currentDraft.startFromOrigin,
+                    },
+            runtimeMode:
+              clampManagedRuntimeMode(config?.managedPolicy, currentDraft.runtimeMode) ??
+              currentDraft.runtimeMode,
+            interactionMode: task?.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
+          }),
       creationSource: task?.creationSource ?? "mobile",
     };
     submissionPending.current = true;
@@ -747,14 +773,15 @@ function ScheduledTaskEditor(props: {
   ];
   const runAt = new Date(draft.schedule.runAt);
   const intervalValid = parseIntervalMinutes(draft.schedule.intervalMinutes) >= 1;
+  const watchInterval =
+    (trigger?.type === "watch" || trigger?.type === "gmail") && draft.schedule.mode === "interval";
   const triggerError = trigger
     ? routineScheduleError(
         trigger,
-        draft.schedule.mode === "interval"
-          ? scheduleFromDraft(draft.schedule)
-          : openedTask.schedule,
+        watchInterval ? scheduleFromDraft(draft.schedule) : openedTask.schedule,
       )
     : null;
+  const hideScheduleFields = trigger?.type === "event" || (triggerError !== null && !watchInterval);
   const destinationFooter =
     draft.threadMode === "new_thread"
       ? m(msg("Each run starts a new thread."))
@@ -799,6 +826,7 @@ function ScheduledTaskEditor(props: {
             label={m(msg("Runs on"))}
             value={environmentLabel}
             chevron="down"
+            locked={task !== null}
             disabled={task !== null || saving || targets.length <= 1}
             menu={
               task !== null || targets.length <= 1 ? undefined : (
@@ -842,6 +870,7 @@ function ScheduledTaskEditor(props: {
           label={m(msg("Project"))}
           value={
             selectedProject?.title ??
+            routine?.projectId ??
             (projects.length > 0 ? m(msg("Choose project")) : m(msg("No projects available")))
           }
           chevron="down"
@@ -930,6 +959,9 @@ function ScheduledTaskEditor(props: {
         />
       </GroupedSection>
       <GroupedSection title={m(msg("Destination"))} footer={destinationFooter}>
+        {routine?.botId ? (
+          <ValueRow key="bot" label={m(msg("Bot"))} value={routine.botId} chevron="right" locked />
+        ) : null}
         {offersThreadModes ? (
           <ValueRow
             key="thread-mode"
@@ -1110,7 +1142,7 @@ function ScheduledTaskEditor(props: {
         ) : null}
         {trigger && webhookDenial && draft.schedule.mode === "webhook" && draft.enabled ? (
           <Caption key="webhook-denied">{webhookDenial}</Caption>
-        ) : trigger?.type === "event" ? null : draft.schedule.mode === "fixed_time" ? (
+        ) : hideScheduleFields ? null : draft.schedule.mode === "fixed_time" ? (
           <>
             <FormField
               key="time"

@@ -347,6 +347,25 @@ export function routineBindingChanged(opened: ScheduledTask, live: ScheduledTask
   );
 }
 
+export function routineScheduleMatchesTrigger({ matterTrigger, schedule }: ScheduledTask) {
+  if (!matterTrigger) return true;
+  if (matterTrigger.type === "watch" || matterTrigger.type === "gmail")
+    return schedule.type === "interval";
+  return schedule.type === "webhook" && (matterTrigger.type === "webhook" || !schedule.signature);
+}
+
+export function replacesRoutineTrigger(
+  task: ScheduledTask | null,
+  draft: MatterTriggerDraft,
+  scheduleMode: ScheduleMode,
+) {
+  if (!task?.botId) return false;
+  const original =
+    task.matterTrigger?.type ?? (task.schedule.type === "webhook" ? "webhook" : null);
+  const next = draft.kind === "schedule" ? scheduleMode : draft.kind;
+  return original !== null && original !== next;
+}
+
 export function routineTriggerDraft(task: ScheduledTask | null) {
   const draft = matterTriggerDraft(task);
   // Legacy webhooks without options don't forward payloads or reject replays.
@@ -363,13 +382,18 @@ export function routineTriggerToSave(
 ) {
   const original = task?.matterTrigger;
   const trigger = matterTriggerFromDraft(matter, schedule.type, projectId);
-  if (
-    trigger?.type === "event" &&
-    original?.type === "event" &&
-    original.projectId &&
-    matter.projectOnly
-  ) {
-    return { ...trigger, projectId: original.projectId };
+  if (trigger?.type === "event" && original?.type === "event") {
+    // Older definitions can have mail filters even when the mail event is off.
+    const keepMailFilters =
+      !original.events.includes("email.received") && !matter.events.has("email.received");
+    return {
+      ...trigger,
+      ...(original.projectId && matter.projectOnly ? { projectId: original.projectId } : {}),
+      ...(keepMailFilters && original.fromContains ? { fromContains: original.fromContains } : {}),
+      ...(keepMailFilters && original.subjectContains
+        ? { subjectContains: original.subjectContains }
+        : {}),
+    };
   }
   if (
     trigger?.type === "webhook" &&

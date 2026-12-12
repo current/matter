@@ -60,6 +60,7 @@ import { getCustomModelOptionsByInstance, selectsPlanAgent } from "../../modelSe
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { usePrimaryCloudLinkState } from "../../cloud/cloudLinkState";
 import { requestConfirmDialog } from "../../confirmDialog";
+import { useStableCallback } from "../../hooks/useStableCallback";
 import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
@@ -99,7 +100,9 @@ import {
   WEBHOOK_SIGNATURE_DEFAULTS,
   changeDraftProject,
   moveDraftToThread,
+  replacesRoutineTrigger,
   routineBindingChanged,
+  routineScheduleMatchesTrigger,
   routineScheduleFromDraft,
   routineTriggerDraft,
   routineTriggerToSave,
@@ -1236,12 +1239,16 @@ function WebhookEndpointField({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2">
-        <Input
-          readOnly
-          aria-label={gt`Webhook URL`}
-          value={url}
-          onFocus={(event) => event.currentTarget.select()}
-        />
+        {task.botId ? (
+          <span className="min-w-0 flex-1 text-sm">{gt`Webhook URL`}</span>
+        ) : (
+          <Input
+            readOnly
+            aria-label={gt`Webhook URL`}
+            value={url}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        )}
         <Button
           size="sm"
           variant="outline"
@@ -1500,6 +1507,16 @@ type ScheduledTaskBot = {
   readonly starter?: BotRoutineStarter;
 };
 
+function ScheduleGroup({ hidden, children }: { hidden?: boolean; children: ReactNode }) {
+  // An internal event uses a webhook schedule, but must never mount its public URL controls.
+  if (hidden) return null;
+  return (
+    <div data-mns-form-block="" data-mns-schedule="" className="space-y-3">
+      {children}
+    </div>
+  );
+}
+
 function ScheduledTaskEditorForm({
   initialEnvironmentId,
   task,
@@ -1626,13 +1643,15 @@ function ScheduledTaskEditorForm({
             bot.threadId !== task.threadId ||
             bot.projectId !== task.projectId)
         ? gt`This routine needs its original bot and chat. Open it from the bot’s Routines page.`
-        : connected &&
-            matter.kind === "gmail" &&
-            !supportsGmailQuery &&
-            (matter.gmailQuery ||
-              (task?.matterTrigger?.type === "gmail" && task.matterTrigger.query))
-          ? gt`Update this environment to save a filtered Gmail watch.`
-          : null;
+        : task && !routineScheduleMatchesTrigger(task)
+          ? gt`This routine’s schedule doesn’t match its trigger. Saving could remove its filters or signature.`
+          : connected &&
+              matter.kind === "gmail" &&
+              !supportsGmailQuery &&
+              (matter.gmailQuery ||
+                (task?.matterTrigger?.type === "gmail" && task.matterTrigger.query))
+            ? gt`Update this environment to save a filtered Gmail watch.`
+            : null;
   const eventProject = task?.matterTrigger?.type === "event" ? task.matterTrigger.projectId : null;
   const lockedEventProject = eventProject && eventProject !== bot?.projectId ? eventProject : null;
   const usesWebhook =
@@ -1699,19 +1718,20 @@ function ScheduledTaskEditorForm({
     );
   };
 
+  const canSave =
+    canOperate &&
+    !saving &&
+    !editingTaskMissing &&
+    routineError === null &&
+    connected &&
+    tasksQuery.data !== null &&
+    !automaticBaseRefLoading &&
+    !webhookBlocked;
+  const canSubmit = useStableCallback(
+    () => canSave && readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
+  );
   const submit = async () => {
-    if (
-      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
-      submissionPending.current ||
-      saving ||
-      editingTaskMissing ||
-      routineError !== null ||
-      webhookBlocked ||
-      !connected ||
-      tasksQuery.data === null ||
-      automaticBaseRefLoading
-    )
-      return;
+    if (submissionPending.current || !canSubmit()) return;
     const selection = bot && task ? task.modelSelection : activeSelection;
     if (
       !draft.title.trim() ||
@@ -1813,6 +1833,18 @@ function ScheduledTaskEditorForm({
     };
     // Lock before React renders, and keep successful creates locked until the form closes.
     submissionPending.current = true;
+    if (replacesRoutineTrigger(task, matter, draft.scheduleMode)) {
+      const message = gt`Replace this routine’s trigger? Saving removes the current trigger and its filters or signing requirements.`;
+      const confirmed =
+        (await requestConfirmDialog(message, {
+          variant: "destructive",
+          confirmLabel: gt`Replace trigger`,
+        })) ?? window.confirm(message);
+      if (!confirmed || !canSubmit()) {
+        submissionPending.current = false;
+        return;
+      }
+    }
     setSaving(true);
     const result = await upsertTask({ environmentId, input });
     setSaving(false);
@@ -2151,7 +2183,7 @@ function ScheduledTaskEditorForm({
           ) : null}
 
           {isRoutine ? (
-            <div data-mns-form-block="" data-mns-schedule="" className="space-y-3">
+            <ScheduleGroup>
               {matter.kind !== "gmail" && (
                 <MatterRoutineTriggerKindPicker
                   value={matter.kind}
@@ -2216,15 +2248,9 @@ function ScheduledTaskEditorForm({
                   <MatterEventFields draft={matter} onChange={setMatter} />
                 )
               ) : null}
-            </div>
+            </ScheduleGroup>
           ) : null}
-          {/* A watch or event routine sets its own schedule above. */}
-          <div
-            data-mns-form-block=""
-            data-mns-schedule=""
-            className="space-y-3"
-            hidden={matter.kind !== "schedule" || (isRoutine && !bot)}
-          >
+          <ScheduleGroup hidden={matter.kind !== "schedule" || (isRoutine && !bot)}>
             {task?.schedule.type === "interval" &&
             task.schedule.everyMs < MIN_SCHEDULED_TASK_INTERVAL_MS ? (
               <p className="text-sm text-muted-foreground" role="status">
@@ -2305,7 +2331,12 @@ function ScheduledTaskEditorForm({
             webhookDenial !== undefined &&
             draft.enabled ? null : draft.scheduleMode === "webhook" ? (
               <div className="space-y-4">
-                <WebhookEndpointField environmentId={environmentId} task={liveTask} />
+                {routineError === null && (!isRoutine || canOperate) ? (
+                  <WebhookEndpointField
+                    environmentId={environmentId}
+                    task={liveTask?.matterTrigger?.type === "event" ? null : liveTask}
+                  />
+                ) : null}
                 <p className="text-xs text-muted-foreground">
                   {gt`Each request runs the prompt. Use ${{ bodyPath: "{{body.path}}" }}, ${{ headerName: "{{headers.name}}" }}, ${{ queryName: "{{query.name}}" }}, ${{ body: "{{body}}" }} or ${{ request: "{{request}}" }} in the prompt; only what it names reaches the agent.`}
                 </p>
@@ -2586,7 +2617,7 @@ function ScheduledTaskEditorForm({
                 </span>
               </div>
             )}
-          </div>
+          </ScheduleGroup>
 
           <div data-mns-form-check="" className="flex items-center justify-between gap-4">
             <div className="min-w-0 space-y-1">
@@ -2614,20 +2645,7 @@ function ScheduledTaskEditorForm({
         >
           <T>Cancel</T>
         </DialogClose>
-        <Button
-          size="sm"
-          disabled={
-            !canOperate ||
-            saving ||
-            editingTaskMissing ||
-            routineError !== null ||
-            !connected ||
-            !tasksQuery.data ||
-            automaticBaseRefLoading ||
-            webhookBlocked
-          }
-          onClick={() => void submit()}
-        >
+        <Button size="sm" disabled={!canSave} onClick={() => void submit()}>
           {bot
             ? draft.editingId
               ? gt`Save routine`
