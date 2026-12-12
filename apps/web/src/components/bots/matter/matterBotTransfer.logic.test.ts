@@ -67,19 +67,29 @@ function hosts(
     | "removed"
     | "missing"
     | "legacy"
+    | "invalid-count"
     | "lost-artifact"
+    | "lost-version"
+    | "different-version"
     | "lost-routine"
     | "lost-pause"
     | "late-journal"
     | "edited"
     | "resumed"
     | "active-routine",
+  includeHistory = false,
 ) {
   let enabled = true;
   let created: MatterBotWithActivity | undefined;
   let written = false;
   let journal = false;
   const entry = { path: "journal/2026-12-12.md", sha256: "new entry" };
+  const originals = [
+    { ...item, title: "First report", content: "week one", version: 1 },
+    { ...item, title: "Second report", content: "week two", version: 2 },
+    item,
+  ];
+  const revisions: Array<typeof item> = [];
   let report = false;
   let checkpoint: TransferCheckpoint | undefined;
   let posts = 0;
@@ -111,6 +121,7 @@ function hosts(
         { ...regular, prompt: "Update Matter artifact deleted. Brief me" },
       ] as ScheduledTask[],
       scratchId: null,
+      includeHistory,
       onStaged: () => {},
       onCheckpoint: (next) => {
         checkpoint = next;
@@ -160,23 +171,48 @@ function hosts(
     if (pathname.endsWith("/artifacts")) {
       if (!remote && fault === "missing") return new Response(null, { status: 404 });
       if (!remote && fault === "legacy") return Response.json({ bot });
+      if (!remote && fault === "invalid-count")
+        return Response.json({ artifacts: [{ ...item, version: Number.MAX_SAFE_INTEGER }] });
       if (!remote) return Response.json({ artifacts: [item] });
       if (!body)
         return Response.json({
-          artifacts:
-            report && fault !== "removed"
-              ? [{ ...item, botId: "target", id: "copy", version: 1 }]
-              : [],
+          artifacts: report && fault !== "removed" ? [revisions.at(-1)] : [],
         });
-      expect(body).toEqual({ kind: item.kind, title: item.title, content: item.content });
+      const first = includeHistory ? originals[0]! : item;
+      expect(body).toEqual({ kind: first.kind, title: first.title, content: first.content });
+      revisions.push({ ...first, botId: "target", id: "copy", version: 1 });
       report = true;
       artifactPosts++;
       if (fault === "lost-artifact") throw new Error("lost reply");
       return Response.json({ artifact: { id: "copy" } });
     }
-    if (pathname.endsWith("/doc")) return Response.json({ artifact: item });
-    if (pathname.endsWith("/copy"))
-      return Response.json({ artifact: { ...item, botId: "target", id: "copy", version: 1 } });
+    if (pathname.endsWith("/doc")) {
+      const revision = Number(searchParams.get("version"));
+      return Response.json({ artifact: originals[revision - 1] });
+    }
+    if (pathname.endsWith("/copy")) {
+      if (body) {
+        expect(init?.method).toBe("PUT");
+        expect(body.expectedVersion).toEqual(revisions.length);
+        const next = {
+          ...revisions.at(-1)!,
+          version: revisions.length + 1,
+          title: body.title,
+          content: body.content,
+        };
+        revisions.push(next);
+        if (fault === "lost-version") throw new Error("response lost after saving");
+        return Response.json({ artifact: next });
+      }
+      const version = Number(searchParams.get("version") ?? revisions.length);
+      const record = revisions[version - 1];
+      return Response.json({
+        artifact:
+          fault === "different-version" && version === 2
+            ? { ...record, content: "changed" }
+            : record,
+      });
+    }
     if (remote) {
       if (body) {
         if (fault === "collision") return Response.json({ error: "conflict" }, { status: 409 });
@@ -207,6 +243,7 @@ function hosts(
     move,
     saveRoutine,
     saved,
+    revisions,
     retry: (next?: typeof fault) => {
       fault = next;
       return move();
@@ -224,6 +261,7 @@ it("copies private work with fresh bot and project bindings, no permissions or l
     created: { enabled: false, usageCap: 5, projectId: "remote", model: "remote" },
   });
   expect(Object.values(h.state().created!.grants).some(Boolean)).toBe(false);
+  expect(h.revisions.map((revision) => revision.content)).toEqual(["text"]);
   expect(h.saveRoutine).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
       botId: "target",
@@ -236,16 +274,41 @@ it("copies private work with fresh bot and project bindings, no permissions or l
   );
 });
 
-it.each(["disconnect", "busy", "changed", "collision", "removed", "missing", "legacy"] as const)(
-  "does not pause the source or start a copy on %s",
-  async (fault) => {
-    const h = hosts(fault);
-    using _fetch = h.fetch;
-    await expect(h.move()).rejects.toThrow();
-    expect(h.state().enabled).toBe(true);
-    expect(h.state().created?.enabled).not.toBe(true);
-  },
-);
+it.each([
+  "disconnect",
+  "busy",
+  "changed",
+  "collision",
+  "removed",
+  "missing",
+  "legacy",
+  "invalid-count",
+] as const)("does not pause the source or start a copy on %s", async (fault) => {
+  const h = hosts(fault);
+  using _fetch = h.fetch;
+  await expect(h.move()).rejects.toThrow();
+  expect(h.state().enabled).toBe(true);
+  expect(h.state().created?.enabled).not.toBe(true);
+});
+
+it("resumes opted-in history after a lost revision response without repeating a write", async () => {
+  const h = hosts("lost-version", true);
+  using _fetch = h.fetch;
+  await expect(h.move()).rejects.toThrow();
+  expect(h.state().enabled).toBe(true);
+  expect(h.revisions.length).toBe(2);
+  expect(h.state().checkpoint?.history).toEqual([{ id: "doc", version: 3 }]);
+  await expect(h.retry("different-version")).rejects.toThrow();
+  expect(h.state().enabled).toBe(true);
+  expect(h.revisions.length).toBe(2);
+  await expect(h.retry()).resolves.toBe("target");
+  expect(h.revisions.map(({ version, title, content }) => [version, title, content])).toEqual([
+    [1, "First report", "week one"],
+    [2, "Second report", "week two"],
+    [3, "Report", "text"],
+  ]);
+  expect(h.state()).toMatchObject({ posts: 1, artifactPosts: 1, enabled: false });
+});
 
 it.each(["disconnect", "lost-artifact", "lost-routine", "lost-pause"] as const)(
   "rechecks the same staged bot after %s without duplicating artifacts or schedules",

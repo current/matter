@@ -1,6 +1,9 @@
 import * as Schema from "effect/Schema";
 import { PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
+export const MATTER_BOT_MAX_ARTIFACTS = 128;
+export const MATTER_BOT_MAX_ARTIFACT_VERSIONS = 1024;
+
 const title = TrimmedNonEmptyString.check(Schema.isMaxLength(160));
 const kind = Schema.Literals(["doc", "html", "react"]);
 const content = Schema.String.check(Schema.isMaxLength(262144));

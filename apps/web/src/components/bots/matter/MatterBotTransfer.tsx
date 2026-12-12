@@ -11,7 +11,7 @@ import {
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
 import { readLocalStorageValue, writeLocalStorageValue } from "../../../hooks/useLocalStorage";
@@ -34,6 +34,7 @@ import {
   DialogTitle,
 } from "../../ui/dialog";
 import { Input } from "../../ui/input";
+import { Switch } from "../../ui/switch";
 import { Label } from "../../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { matterBotConnectionsApi } from "./matterBotConnectionsApi";
@@ -134,6 +135,7 @@ function MoveForm({
   const [model, setModel] = useState<ModelSelection | null>(partial?.selection ?? null);
   const projects = useProjects();
   const scratch = host?.serverConfig?.scratchWorkspaceRoot;
+  const needsProject = !!bot.projectId || !scratch || projectId !== null;
   const available = newBotProjects(projects, selected, scratch);
   const project = available.find((row) => row.id === projectId);
   const scratchId =
@@ -162,6 +164,10 @@ function MoveForm({
   const inventory = useMatterBotsQuery(`${bot.id}:${revision}`, (signal) =>
     transferInventory(config, bot.id, signal),
   );
+  const earlierVersions =
+    inventory.data?.artifacts.reduce((count, item) => count + item.version - 1, 0) ?? 0;
+  const [includeHistory, setIncludeHistory] = useState(!!partial?.history);
+  const [progress, setProgress] = useState<{ copied: number; total: number } | null>(null);
   const connections = useMatterBotsQuery(`${bot.id}:${revision}`, async () =>
     (await matterBotConnectionsApi.state(config, bot.id)).connections.map(
       (connection) => connection.server,
@@ -184,13 +190,23 @@ function MoveForm({
     plan: typeof plan;
     files: number;
     artifacts: number;
+    versions: number;
   } | null>(null);
   const upsert = useAtomCommand(serverEnvironment.upsertScheduledTask, {
     label: "move bot routine",
   });
   const [handle, setHandle] = useState(partial?.handle ?? bot.handle);
   const [forgetting, setForgetting] = useState(false);
-  const [changeHandle, setChangeHandle] = useState(false);
+  const [conflict, setConflict] = useState<string | null>(null);
+  const handleInput = useRef<HTMLInputElement>(null);
+  const handleTaken = conflict === handle;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- select the conflicting handle once the modal re-enables its input.
+  useLayoutEffect(() => {
+    if (!busy && conflict !== null && handleInput.current?.value === conflict) {
+      handleInput.current.focus();
+      handleInput.current.select();
+    }
+  }, [busy, conflict]);
   const [failure, setFailure] = useState<string | null>(null);
 
   const locked = useRef(false);
@@ -202,8 +218,13 @@ function MoveForm({
       ? gt`Reconnect the destination computer to retry this move.`
       : gt`Connect another computer with Matter Bots enabled.`;
   else if (!allowed) issue = gt`Read-only`;
-  else if (bot.projectId && !project)
-    issue = gt`Choose the matching project on the other computer.`;
+  else if (needsProject && !project)
+    issue =
+      available.length === 0
+        ? gt`Add a project on this computer before creating a bot.`
+        : bot.projectId
+          ? gt`Choose the matching project on the other computer.`
+          : gt`Choose a project on this computer for the new bot.`;
   else if (!hasModel) issue = gt`Choose an available model or connect a provider in Settings.`;
   else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(handle))
     issue = gt`Use lowercase letters, numbers and single hyphens.`;
@@ -228,6 +249,7 @@ function MoveForm({
       !remote ||
       !selection ||
       locked.current ||
+      handleTaken ||
       issue ||
       !inventory.data ||
       !targetTasks
@@ -241,6 +263,7 @@ function MoveForm({
       return;
     locked.current = true;
     setBusy(true);
+    setProgress(null);
     setFailure(null);
     let staged = !!partial;
     let step: TransferStep = "profile";
@@ -255,6 +278,10 @@ function MoveForm({
         routines: all,
         scratchId,
         reviewed: inventory.data,
+        includeHistory,
+        onRevision(copied, total) {
+          setProgress({ copied, total });
+        },
         ...(partial ? { resume: partial } : {}),
         onStaged() {
           staged = true;
@@ -272,6 +299,7 @@ function MoveForm({
         },
         onStep(next) {
           step = next;
+          if (next !== "artifacts") setProgress(null);
         },
         async saveRoutine(input) {
           const saved = await upsert({ environmentId: selected, input });
@@ -286,6 +314,7 @@ function MoveForm({
         plan,
         files: inventory.data.files.length,
         artifacts: inventory.data.artifacts.length,
+        versions: inventory.data.artifacts.length + earlierVersions,
       });
     } catch (error) {
       if (staged) {
@@ -299,10 +328,7 @@ function MoveForm({
         };
         setFailure(failures[step]);
       } else if (isMatterBotConflict(error)) {
-        setChangeHandle(true);
-        setFailure(
-          gt`This handle is in use. Check for a previous copy before choosing another handle.`,
-        );
+        setConflict(handle);
       } else {
         setFailure(gt`Could not confirm the move. Check both computers before trying again.`);
       }
@@ -318,9 +344,7 @@ function MoveForm({
         <DialogHeader>
           <DialogTitle>{gt`Moved to ${{ computer: result.computer }}`}</DialogTitle>
           <DialogDescription>
-            <T>
-              Both bots are paused. Keep the original paused to avoid running the same work twice.
-            </T>
+            {gt`Both bots are paused. Review @${{ handle }} in Settings, then turn on Active under Limits. Keep the original paused.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -329,7 +353,11 @@ function MoveForm({
               <Label>
                 <T>Verified</T>
               </Label>
-              <span className="py-1.5 sm:ps-3">{gt`Profile, memory files (${{ files: result.files }}), latest artifacts (${{ artifacts: result.artifacts }})`}</span>
+              <span className="py-1.5 sm:ps-3">
+                {includeHistory
+                  ? gt`Profile, memory files (${{ files: result.files }}), artifact versions (${{ count: result.versions }})`
+                  : gt`Profile, memory files (${{ files: result.files }}), latest artifacts (${{ artifacts: result.artifacts }})`}
+              </span>
             </div>
             <div>
               <Label>
@@ -363,14 +391,6 @@ function MoveForm({
                 </div>
               </div>
             )}
-            <div>
-              <Label>
-                <T>Start</T>
-              </Label>
-              <span className="py-1.5 sm:ps-3">
-                <T>In the new bot’s Settings, turn on Active under Limits when you’re ready.</T>
-              </span>
-            </div>
           </div>
         </DialogPanel>
         <DialogFooter>
@@ -389,11 +409,13 @@ function MoveForm({
       <DialogHeader>
         <DialogTitle>{gt`Move ${{ name: bot.name }}`}</DialogTitle>
         <DialogDescription>
-          {busy
-            ? gt`Checking the copy on ${{ computer: host?.label ?? selected }}. Neither bot will start automatically.`
-            : partial
-              ? gt`Keep @${{ handle }} paused. Retry checks the existing copy before pausing the original.`
-              : gt`Matter copies the name, role, voice choice, daily limit, memory and latest artifacts. It checks the paused copy before pausing the original.`}
+          {busy && progress
+            ? gt`Verified ${{ copied: progress.copied }} of ${{ total: progress.total }} artifact versions.`
+            : busy
+              ? gt`Checking the copy on ${{ computer: host?.label ?? selected }}. Neither bot will start automatically.`
+              : partial
+                ? gt`Keep @${{ handle }} paused. Retry checks the existing copy before pausing the original.`
+                : gt`Matter copies the profile, voice choice, daily limit, memory and artifacts. It verifies the paused copy before pausing the original.`}
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
@@ -412,7 +434,7 @@ function MoveForm({
               onValueChange={(id) => {
                 if (!id || id === selected) return;
                 setSelected(id);
-                setChangeHandle(false);
+                setConflict(null);
                 setHandle(bot.handle);
                 setProject(null);
                 setModel(null);
@@ -432,23 +454,38 @@ function MoveForm({
             </Select>
           </div>
           {!host && <MatterBotAddComputer />}
-          {host && changeHandle && (
+          {host && conflict !== null && (
             <div className="grid gap-1.5">
               <Label htmlFor="matter-bot-move-handle">
                 <T>Handle</T>
               </Label>
-              <Input
-                id="matter-bot-move-handle"
-                maxLength={64}
-                value={handle}
-                onChange={(event) => {
-                  setHandle(event.target.value);
-                  setFailure(null);
-                }}
-              />
+              <div className="min-w-0 space-y-1.5 sm:ps-3">
+                <Input
+                  ref={handleInput}
+                  id="matter-bot-move-handle"
+                  aria-invalid={handleTaken}
+                  aria-describedby={handleTaken ? "move-handle-error" : undefined}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={64}
+                  value={handle}
+                  onChange={(event) => {
+                    setHandle(event.target.value);
+                    setFailure(null);
+                  }}
+                />
+                {handleTaken && (
+                  <p id="move-handle-error" role="alert" className="text-destructive text-xs">
+                    <T>
+                      This handle is in use. Check for a previous copy before choosing another
+                      handle.
+                    </T>
+                  </p>
+                )}
+              </div>
             </div>
           )}
-          {host && bot.projectId && (
+          {host && needsProject && (
             <div className="grid gap-1.5">
               <Label>
                 <T>Project</T>
@@ -496,6 +533,25 @@ function MoveForm({
               <span className="sm:ps-3 text-sm text-muted-foreground">{gt`Memory files (${{ files: inventory.data.files.length }}), artifacts (${{ artifacts: inventory.data.artifacts.length }})`}</span>
             </div>
           )}
+          {host && earlierVersions > 0 && (
+            <div className="grid gap-1.5">
+              <Label htmlFor="matter-move-history">
+                <T>Version history</T>
+              </Label>
+              <div className="flex items-center justify-between gap-3 sm:ps-3">
+                <span id="matter-history-summary" className="text-sm text-muted-foreground">
+                  {gt`Include earlier artifact versions (${{ count: earlierVersions }}). Copies get new dates.`}
+                </span>
+                <Switch
+                  id="matter-move-history"
+                  aria-describedby="matter-history-summary"
+                  checked={includeHistory}
+                  onCheckedChange={setIncludeHistory}
+                  disabled={busy || !!partial}
+                />
+              </div>
+            </div>
+          )}
           {host && all.length > 0 && (
             <div className="grid gap-1.5">
               <Label>
@@ -510,9 +566,9 @@ function MoveForm({
         <div className="mt-3 space-y-2 text-sm text-muted-foreground">
           <p>
             <T>
-              Chats, rooms, project files, attachments, older revisions, share links and run history
-              stay here, along with sign-ins, sessions, channels and permissions. Check copied text
-              for secrets before moving.
+              Chats, rooms, project files, attachments, share links and run history stay here, along
+              with sign-ins, sessions, channels and permissions. Check copied text for secrets
+              before moving.
             </T>
           </p>
           {bot.avatar.kind === "image" && (
@@ -589,7 +645,10 @@ function MoveForm({
             <T>Check again</T>
           </Button>
         ) : (
-          <Button disabled={busy || !!issue || forgetting} onClick={() => void move()}>
+          <Button
+            disabled={busy || handleTaken || !!issue || forgetting}
+            onClick={() => void move()}
+          >
             {busy ? gt`Moving…` : partial ? gt`Retry move` : gt`Move bot`}
           </Button>
         )}

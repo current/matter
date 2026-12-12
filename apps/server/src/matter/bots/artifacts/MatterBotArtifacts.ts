@@ -1,9 +1,11 @@
-import type {
-  MatterBotArtifact,
-  MatterBotArtifactCreateRequest,
-  MatterBotArtifactDetail,
-  MatterBotArtifactTurn,
-  MatterBotArtifactUpdateRequest,
+import {
+  MATTER_BOT_MAX_ARTIFACTS,
+  MATTER_BOT_MAX_ARTIFACT_VERSIONS,
+  type MatterBotArtifact,
+  type MatterBotArtifactCreateRequest,
+  type MatterBotArtifactDetail,
+  type MatterBotArtifactTurn,
+  type MatterBotArtifactUpdateRequest,
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Context from "effect/Context";
@@ -14,8 +16,6 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Database from "../MatterBotDatabase.ts";
 import { MatterBotError } from "../MatterBotStore.ts";
 
-const maxArtifacts = 128;
-const maxVersions = 1024;
 const maxContentBytes = 256 * 1024;
 const maxHistoryBytes = 64 * 1024 * 1024;
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
@@ -122,8 +122,8 @@ const make = Effect.gen(function* () {
       const [usage] = yield* sql<{ count: number; bytes: number }>`
         SELECT COUNT(*) AS count, SUM(history_bytes) AS bytes FROM matter_bot_artifacts WHERE bot_id=${botId}`;
       if (
-        head.version > maxVersions ||
-        usage!.count > maxArtifacts ||
+        head.version > MATTER_BOT_MAX_ARTIFACT_VERSIONS ||
+        usage!.count > MATTER_BOT_MAX_ARTIFACTS ||
         usage!.bytes > maxHistoryBytes
       ) {
         return yield* new MatterBotError({ reason: "limit" });

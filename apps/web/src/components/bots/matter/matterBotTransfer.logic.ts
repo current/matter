@@ -1,5 +1,7 @@
 import {
   EnvironmentId,
+  MATTER_BOT_MAX_ARTIFACTS,
+  MATTER_BOT_MAX_ARTIFACT_VERSIONS,
   type MatterBot,
   type MatterBotArtifact,
   type MatterBotMemoryFile,
@@ -66,6 +68,9 @@ export const TransferCheckpoint = Schema.Struct({
   projectId: Schema.NullOr(ProjectId),
   selection: ModelSelection,
   memory: Schema.Array(Schema.Struct({ path: Schema.String, sha256: Schema.String })),
+  history: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ id: Schema.String, version: Schema.Number })),
+  ),
   artifacts: Schema.Array(Schema.Struct({ sourceId: Schema.String, copyId: Schema.String })),
 });
 export type TransferCheckpoint = typeof TransferCheckpoint.Type;
@@ -84,10 +89,15 @@ async function library(config: MatterApiConfig, id: string, signal: AbortSignal)
   // A missing route or an older host returning the bot itself cannot prove an empty library.
   check(
     items !== null &&
+      items.length <= MATTER_BOT_MAX_ARTIFACTS &&
       new Set(items.map((item) => item.id)).size === items.length &&
       items.every(
         (item) =>
-          item.botId === id && !!item.id && Number.isSafeInteger(item.version) && item.version > 0,
+          item.botId === id &&
+          !!item.id &&
+          Number.isSafeInteger(item.version) &&
+          item.version > 0 &&
+          item.version <= MATTER_BOT_MAX_ARTIFACT_VERSIONS,
       ),
   );
   return items;
@@ -172,6 +182,67 @@ async function copyMemory(
   }
 }
 
+// Keep only one revision in memory. A lost write response is recovered by verifying the
+// saved prefix against the original before asking the destination for the next version.
+async function copyArtifact(
+  from: MatterApiConfig,
+  to: MatterApiConfig,
+  targetId: string,
+  item: MatterBotArtifact,
+  history: boolean,
+  initial: MatterBotArtifact | undefined,
+  signal: AbortSignal,
+  onCreated: (copyId: string) => void,
+  onRevision: () => void,
+) {
+  const versions = history ? item.version : 1;
+  let copyId = initial?.id;
+  if (initial) check(initial.kind === item.kind && initial.version <= versions);
+  for (let version = 1; version <= versions; version++) {
+    const sourceVersion = history ? version : item.version;
+    const original = await matterBotArtifactsApi.read(
+      from,
+      item.botId,
+      item.id,
+      signal,
+      sourceVersion,
+    );
+    check(
+      original.botId === item.botId &&
+        original.id === item.id &&
+        original.version === sourceVersion &&
+        original.kind === item.kind &&
+        (sourceVersion !== item.version || original.title === item.title) &&
+        typeof original.title === "string" &&
+        typeof original.content === "string",
+    );
+    const { title, content, kind } = original;
+    if (!copyId) {
+      check(version === 1);
+      copyId = (await matterBotArtifactsApi.create(to, targetId, { title, kind, content })).id;
+      check(!!copyId);
+    } else if (version > (initial?.version ?? 0)) {
+      await matterBotArtifactsApi.update(
+        to,
+        targetId,
+        { ...item, botId: targetId, id: copyId, version: version - 1 },
+        { title, content },
+      );
+    }
+    const saved = await matterBotArtifactsApi.read(to, targetId, copyId, signal, version);
+    check(
+      saved.botId === targetId &&
+        saved.id === copyId &&
+        saved.version === version &&
+        saved.content === content &&
+        saved.title === title &&
+        saved.kind === kind,
+    );
+    if (version === 1) onCreated(copyId);
+    onRevision();
+  }
+}
+
 export type TransferStep = "profile" | "memory" | "artifacts" | "routines" | "verify" | "pause";
 
 // Never resume either side automatically. After an interrupted write the two hosts may
@@ -193,6 +264,8 @@ export async function moveMatterBot({
   readRoutines,
   readDestinationRoutines,
   onStep,
+  includeHistory = false,
+  onRevision,
 }: {
   source: Computer;
   destination: Computer;
@@ -210,6 +283,8 @@ export async function moveMatterBot({
   readRoutines?: () => readonly ScheduledTask[];
   readDestinationRoutines?: () => readonly ScheduledTask[];
   onStep?: (step: TransferStep) => void;
+  includeHistory?: boolean;
+  onRevision?: (copied: number, total: number) => void;
 }) {
   const from = source.config;
   const to = destination.config;
@@ -224,7 +299,7 @@ export async function moveMatterBot({
   check(
     source.id !== destination.id &&
       from.baseUrl !== to.baseUrl &&
-      (bot.projectId === null) === (projectId === null),
+      (bot.projectId === null || projectId !== null),
   );
   if (resume)
     check(
@@ -238,6 +313,11 @@ export async function moveMatterBot({
   const inventory = await transferInventory(from, bot.id, signal);
   check(!reviewed || sameInventory(reviewed, inventory));
   const { files, artifacts } = inventory;
+  const history = artifacts.map(({ id, version }) => ({ id, version }));
+  if (resume) {
+    check(includeHistory === !!resume.history);
+    if (resume.history) check(Equal.equals(resume.history, history));
+  }
   const scheduleProject = projectId ?? scratchId;
   const scheduled = scheduleProject ? portableRoutines(routines, bot, artifacts) : [];
   const profile = {
@@ -277,6 +357,7 @@ export async function moveMatterBot({
       handle,
       selection,
       memory,
+      ...(includeHistory ? { history } : {}),
       artifacts: Array.from(artifactIds, ([sourceId, copyId]) => ({ sourceId, copyId })),
     });
   if (!resume) {
@@ -304,9 +385,10 @@ export async function moveMatterBot({
   verifyProfile(target);
   onStep?.("artifacts");
   const initial = await transferInventory(to, target.id, signal);
-  check(initial.artifacts.every((item) => item.version === 1));
+  const initialById = new Map(initial.artifacts.map((item) => [item.id, item]));
   const known = new Set(artifactIds.values());
   const unmatched = initial.artifacts.filter((item) => !known.has(item.id));
+  check(unmatched.every((item) => item.version === 1));
   // Writes are sequential, so only one artifact can have committed without its ID reaching us.
   check(
     unmatched.length <= (resume ? 1 : 0) &&
@@ -318,42 +400,34 @@ export async function moveMatterBot({
   await copyMemory(from, to, bot, target, files, initial.files, resume);
   if (resume) remember();
   onStep?.("artifacts");
+  const copied = new Map<string, number>();
+  const total = artifacts.reduce((sum, item) => sum + (includeHistory ? item.version : 1), 0);
+  let verified = 0;
   for (const item of artifacts) {
-    const original = await matterBotArtifactsApi.read(from, bot.id, item.id, signal, item.version);
-    check(
-      original.botId === bot.id &&
-        original.id === item.id &&
-        original.version === item.version &&
-        original.kind === item.kind &&
-        original.title === item.title &&
-        typeof original.content === "string",
-    );
     const existing = artifactIds.get(item.id);
-    const copyId =
-      existing ??
-      unmatched.pop()?.id ??
-      (
-        await matterBotArtifactsApi.create(to, target.id, {
-          title: original.title,
-          kind: original.kind,
-          content: original.content,
-        })
-      ).id;
-    const saved = await matterBotArtifactsApi.read(to, target.id, copyId, signal);
-    check(
-      saved.botId === target.id &&
-        saved.id === copyId &&
-        saved.version === 1 &&
-        saved.content === original.content &&
-        saved.title === original.title &&
-        saved.kind === original.kind,
+    const prior = existing ? initialById.get(existing) : unmatched.pop();
+    check(!existing || !!prior);
+    await copyArtifact(
+      from,
+      to,
+      target.id,
+      item,
+      includeHistory,
+      prior,
+      signal,
+      (copyId) => {
+        copied.set(copyId, includeHistory ? item.version : 1);
+        if (!existing) {
+          artifactIds.set(item.id, copyId);
+          remember();
+        }
+      },
+      () => {
+        verified++;
+        if (includeHistory) onRevision?.(verified, total);
+      },
     );
-    if (!existing) {
-      artifactIds.set(item.id, copyId);
-      remember();
-    }
   }
-  const copied = new Set(artifactIds.values());
   check(
     !unmatched.length && copied.size === artifacts.length && artifactIds.size === artifacts.length,
   );
@@ -414,7 +488,7 @@ export async function moveMatterBot({
         sameFiles(files, stored.files) &&
         sameInventory(inventory, latest) &&
         stored.artifacts.length === copied.size &&
-        stored.artifacts.every((item) => item.version === 1 && copied.has(item.id)),
+        stored.artifacts.every((item) => item.version === copied.get(item.id)),
     );
   };
   await verifyTransfer();
