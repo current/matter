@@ -626,14 +626,22 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
               parseIds(room.member_ids).filter((botId) => !ids.includes(botId)),
             );
           }
-          if (members !== room.member_ids || routingChanged)
+          const title = patch.title?.trim() || room.title;
+          const maxMessages = patch.maxMessages ?? room.max_messages;
+          const maxRounds = patch.maxRounds ?? room.max_rounds;
+          if (
+            members !== room.member_ids ||
+            routingChanged ||
+            title !== room.title ||
+            maxMessages !== room.max_messages ||
+            maxRounds !== room.max_rounds
+          )
             yield* saveControls(
               id,
               heldBotIds.filter((botId) => ids.includes(botId)),
             );
-          yield* sql`UPDATE matter_bot_rooms SET title=${patch.title?.trim() || room.title},
-            member_ids=${members}, max_messages=${patch.maxMessages ?? room.max_messages},
-            max_rounds=${patch.maxRounds ?? room.max_rounds} WHERE id=${id}`;
+          yield* sql`UPDATE matter_bot_rooms SET title=${title},
+            member_ids=${members}, max_messages=${maxMessages}, max_rounds=${maxRounds} WHERE id=${id}`;
         }),
       ),
     );

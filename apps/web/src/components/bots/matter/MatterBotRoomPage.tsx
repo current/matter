@@ -643,7 +643,7 @@ export function MatterBotRoomPage({
               room={detail.room}
               bots={bots.data}
               onClose={() => setSettingsOpen(false)}
-              onSaved={reload}
+              onRefresh={reload}
             />
           ) : null}
         </>

@@ -154,7 +154,11 @@ export function BotRoutinesSheet() {
           description={
             routines.error ? describeBotError(routines.error, gt) : gt`This bot is unavailable.`
           }
-        />
+        >
+          {routines.error && connected ? (
+            <MButton title={gt`Try Again`} size="small" variant="tinted" onPress={reload} />
+          ) : null}
+        </MEmptyState>
       </MGroupedScreen>
     );
   }

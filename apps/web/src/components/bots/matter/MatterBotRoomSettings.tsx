@@ -36,7 +36,12 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { toastManager } from "../../ui/toast";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { bumpMatterBotRooms, matterBotRoomsApi } from "./matterBotRoomsApi";
-import { matterBotErrorMessage, matterBotsApi, useMatterBotsQuery } from "./matterBotsApi";
+import {
+  isMatterBotConflict,
+  matterBotErrorMessage,
+  matterBotsApi,
+  useMatterBotsQuery,
+} from "./matterBotsApi";
 
 let open: EnvironmentId | null = null;
 const listeners = new Set<() => void>();
@@ -293,6 +298,9 @@ function MemberPicker({
                   <MatterBotAvatar avatar={bot.avatar} identity={bot.id} size={18} still />
                   <span className="truncate">{bot.name}</span>
                   <span className="truncate text-muted-foreground">{`@${bot.handle}`}</span>
+                  {!bot.enabled ? (
+                    <span className="shrink-0 text-muted-foreground text-xs">{gt`Paused`}</span>
+                  ) : null}
                 </label>
               </li>
             );
@@ -326,7 +334,10 @@ function ResponderPicker({
     { value: "mentions", label: gt`Mentions only` },
     ...bots
       .filter((b) => members.includes(b.id))
-      .map((b) => ({ value: b.id, label: "@" + b.handle })),
+      .map((b) => ({
+        value: b.id,
+        label: b.enabled ? "@" + b.handle : `@${b.handle} · ${gt`Paused`}`,
+      })),
   ];
   return (
     <div className="grid gap-1.5">
@@ -421,18 +432,19 @@ export function MatterBotRoomSettingsDialog({
   room,
   bots,
   onClose,
-  onSaved,
+  onRefresh,
 }: {
   config: MatterApiConfig;
   room: MatterBotRoom;
   bots: readonly MatterBotWithActivity[];
   onClose: () => void;
-  onSaved: () => void;
+  onRefresh: () => void;
 }) {
   const gt = useGT();
   const [title, setTitle] = useState(room.title);
   const [responder, setResponder] = useState(room.defaultResponder ?? "everyone");
-  const [revision] = useState(room.controls?.revision);
+  const [revision, setRevision] = useState(room.controls?.revision);
+  const changed = revision !== room.controls?.revision;
   // A retired bot has no row to untick and the server refuses it, so it leaves on save.
   const choices = bots.filter((b) => !b.archivedAt && (b.enabled || room.memberIds.includes(b.id)));
   const [members, setMembers] = useState<string[]>(
@@ -444,7 +456,15 @@ export function MatterBotRoomSettingsDialog({
     maxRounds: room.maxRounds,
   });
   const [saving, setSaving] = useState(false);
+  const reload = () => {
+    setTitle(room.title);
+    setResponder(room.defaultResponder ?? "everyone");
+    setMembers(room.memberIds.filter((id) => choices.some((b) => b.id === id)));
+    setLimits({ maxMessages: room.maxMessages, maxRounds: room.maxRounds });
+    setRevision(room.controls?.revision);
+  };
   const canSave =
+    !changed &&
     !saving &&
     title.trim() !== "" &&
     members.length >= MATTER_BOT_ROOM_MIN_MEMBERS &&
@@ -464,9 +484,10 @@ export function MatterBotRoomSettingsDialog({
           : {}),
         ...limits,
       });
-      onSaved();
+      onRefresh();
       onClose();
     } catch (error) {
+      if (isMatterBotConflict(error)) onRefresh();
       toastManager.add({
         type: "error",
         title: gt`Could not save the room`,
@@ -521,13 +542,28 @@ export function MatterBotRoomSettingsDialog({
               <LimitFields value={limits} onChange={setLimits} />
             </div>
           </DialogPanel>
+          {changed ? (
+            <p
+              role="status"
+              className="px-5 pb-2 text-sm text-muted-foreground"
+            >{gt`Room settings changed. Reload to discard your edits and see the latest settings.`}</p>
+          ) : null}
           <DialogFooter>
             <DialogClose data-mns-cancel="" render={<Button type="button" variant="outline" />}>
               <T>Cancel</T>
             </DialogClose>
-            <Button type="submit" disabled={!canSave}>
-              {saving ? gt`Saving…` : gt`Save`}
-            </Button>
+            {changed ? (
+              <Button
+                type="button"
+                key="reload"
+                onClick={reload}
+                disabled={saving}
+              >{gt`Reload`}</Button>
+            ) : (
+              <Button type="submit" disabled={!canSave}>
+                {saving ? gt`Saving…` : gt`Save`}
+              </Button>
+            )}
           </DialogFooter>
         </form>
       </DialogPopup>

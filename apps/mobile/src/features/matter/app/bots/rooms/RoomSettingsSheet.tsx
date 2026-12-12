@@ -8,13 +8,14 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import * as Dialog from "../../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { matterBotRoomsActions } from "../../api/matterBotRooms";
-import { useMatterBots } from "../../api/matterBots";
+import { isMatterBotsRequestError, useMatterBots } from "../../api/matterBots";
 import {
   useMatterNavigation,
   useMatterRoute,
   type MatterRootParamList,
 } from "../../navigation/matterRoutes";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
+import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
@@ -33,6 +34,18 @@ export function RoomSettingsSheet() {
     true,
     `${params.environmentId}:${params.roomId}`,
   );
+  const navigation = useMatterNavigation();
+  const waiting = room.value === null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the native bar still needs a way out before the form can load
+  useLayoutEffect(() => {
+    if (!waiting) return;
+    navigation.setOptions({
+      unstable_headerLeftItems: (): NativeStackHeaderItem[] => [
+        { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
+      ],
+      unstable_headerRightItems: () => [],
+    });
+  }, [navigation, gt, waiting]);
   if (room.value === null) {
     return (
       <MGroupedScreen>
@@ -41,7 +54,9 @@ export function RoomSettingsSheet() {
             symbol="exclamationmark.triangle"
             title={gt`Couldn’t Load the Room`}
             description={describeBotError(room.error, gt)}
-          />
+          >
+            <MButton title={gt`Try Again`} size="small" variant="tinted" onPress={room.reload} />
+          </MEmptyState>
         ) : (
           <View style={styles.loading}>
             <ActivityIndicator color={MatterColors.secondaryLabel} />
@@ -50,12 +65,20 @@ export function RoomSettingsSheet() {
       </MGroupedScreen>
     );
   }
-  return <RoomSettingsForm environmentId={environmentId} room={room.value} />;
+  return (
+    <RoomSettingsForm
+      key={room.value.controls?.revision}
+      environmentId={environmentId}
+      room={room.value}
+      onReload={room.reload}
+    />
+  );
 }
 
 function RoomSettingsForm(props: {
   readonly environmentId: EnvironmentId;
   readonly room: MatterBotRoom;
+  readonly onReload: () => void;
 }) {
   const gt = useGT();
   const navigation = useMatterNavigation();
@@ -112,6 +135,17 @@ function RoomSettingsForm(props: {
         (error: unknown) => {
           setSaving(false);
           errorHaptic();
+          if (isMatterBotsRequestError(error) && error.status === 409) {
+            Dialog.confirm({
+              title: gt`Couldn’t Save the Room`,
+              message: gt`Room settings changed. Reload to discard your edits and see the latest settings.`,
+              cancelText: gt`Keep Editing`,
+              confirmText: gt`Reload`,
+              destructive: true,
+              onConfirm: props.onReload,
+            });
+            return;
+          }
           Dialog.alert(gt`Couldn’t Save the Room`, describeBotError(error, gt));
         },
       );

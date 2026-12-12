@@ -44,6 +44,7 @@ export function RoomFields(props: {
 }) {
   const gt = useGT();
   const { draft, onChange, disabled } = props;
+  const responder = matterBotRoomDefault(draft.defaultResponder, draft.memberIds);
   const full = draft.memberIds.length >= MATTER_BOT_ROOM_MAX_MEMBERS;
   const chosen = props.bots.filter((bot) => draft.memberIds.includes(bot.id));
   return (
@@ -52,7 +53,11 @@ export function RoomFields(props: {
         header={gt`Choose 2 to 6 Bots`}
         // Who can read a message decides what gets typed: the footer reads at 4.5:1.
         footer={
-          <Footer>{gt`All active bots get a message without an @mention; @handle asks one bot, and bots hand work to each other the same way. Every bot in the room can read the whole conversation, whoever a message is sent to.`}</Footer>
+          <Footer>
+            {props.routing && responder !== "everyone"
+              ? gt`Use @handle to ask one bot or @all to ask everyone. All members can read the conversation.`
+              : gt`All active bots get a message without an @mention; @handle asks one bot, and bots hand work to each other the same way. Every bot in the room can read the whole conversation, whoever a message is sent to.`}
+          </Footer>
         }
       >
         {props.bots.map((bot) => {
@@ -87,7 +92,7 @@ export function RoomFields(props: {
       {props.routing ? (
         <MSection
           footer={
-            matterBotRoomDefault(draft.defaultResponder, draft.memberIds) === "mentions"
+            responder === "mentions"
               ? gt`Mention a bot or type @all to send a message.`
               : gt`Use @mentions to choose other responders for a message.`
           }
@@ -97,9 +102,12 @@ export function RoomFields(props: {
             choices={[
               { value: "everyone", label: gt`Everyone` },
               { value: "mentions", label: gt`Mentions only` },
-              ...chosen.map((bot) => ({ value: bot.id, label: "@" + bot.handle })),
+              ...chosen.map((bot) => ({
+                value: bot.id,
+                label: bot.enabled ? "@" + bot.handle : `@${bot.handle} · ${gt`Paused`}`,
+              })),
             ]}
-            selected={matterBotRoomDefault(draft.defaultResponder, draft.memberIds)}
+            selected={responder}
             disabled={disabled}
             onSelect={(defaultResponder) => onChange({ defaultResponder })}
           />
@@ -140,10 +148,12 @@ function MemberRow(props: {
   const dark = useColorScheme() === "dark";
   const onTextLayout = useMatterRowTextEdge();
   const { bot } = props;
+  const gt = useGT();
+  const detail = bot.enabled ? `@${bot.handle}` : `@${bot.handle} · ${gt`Paused`}`;
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityLabel={`${bot.name}, @${bot.handle}`}
+      accessibilityLabel={`${bot.name}, ${detail}`}
       accessibilityState={{ checked: props.checked, disabled: props.disabled }}
       disabled={props.disabled}
       onPress={() => {
@@ -167,7 +177,7 @@ function MemberRow(props: {
           {bot.name}
         </MText>
         <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
-          {`@${bot.handle}`}
+          {detail}
         </MText>
       </View>
       <View style={styles.check}>

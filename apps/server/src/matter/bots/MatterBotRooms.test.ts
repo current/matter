@@ -160,6 +160,31 @@ it("routes mentions, lets everyone answer an unaddressed message and drops passe
   expect(parseMatterBotRoomDelivery(quoted)?.latest).toBe("@ben: @cy can you check this?");
 });
 
+it.effect("rejects stale room settings after a title or limit edit from another client", () =>
+  Effect.gen(function* () {
+    const h = harness();
+    const mac = yield* h.make;
+    const phone = yield* h.make;
+    const { id } = yield* mac.create({ title: "Review", memberIds: [A, B], maxRounds: 3 });
+    const limits = yield* phone.update(id, { maxRounds: 2, expectedRevision: 0 });
+    expect(limits.controls?.revision).toBe(1);
+    expect(
+      yield* Effect.flip(mac.update(id, { title: "Daily", maxRounds: 3, expectedRevision: 0 })),
+    ).toMatchObject({ reason: "conflict" });
+    const name = yield* mac.update(id, { title: "Daily", expectedRevision: 1 });
+    expect(name.controls?.revision).toBe(2);
+    expect(
+      yield* Effect.flip(phone.update(id, { title: "Review", expectedRevision: 1 })),
+    ).toMatchObject({ reason: "conflict" });
+    const unchanged = yield* phone.update(id, {
+      title: " Daily ",
+      maxRounds: 2,
+      expectedRevision: 2,
+    });
+    expect(unchanged).toMatchObject({ title: "Daily", maxRounds: 2, controls: { revision: 2 } });
+  }).pipe(Effect.provide(db)),
+);
+
 it.effect(
   "keeps explicit room routing across restarts and never widens a missing lead into a broadcast",
   () =>
