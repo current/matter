@@ -1,11 +1,26 @@
+import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import type { MatterBotUpdateRequest } from "@t3tools/contracts";
+import { toServerClock } from "@t3tools/client-runtime/clock";
+import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  type MatterBotUpdateRequest,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import * as Dialog from "../../../../components/ui/Dialog";
+import { useNowMinuteMs } from "../../../../lib/clock";
 import { useStableCallback } from "../../../../lib/useStableCallback";
-import { matterBotsActions, useMachineBot, useMatterBots } from "../api/matterBots";
+import { useQuietThreadShell } from "../../../../state/entities";
+import { useEnvironmentPresentation } from "../../../../state/presentation";
+import { useEnvironmentScope, useEnvironmentSessionId } from "../../../../state/session";
+import {
+  matterBotsActions,
+  useMachineBot,
+  useMatterBots,
+  type MachineBot,
+} from "../api/matterBots";
 import {
   useMatterNavigation,
   useMatterRoute,
@@ -23,6 +38,8 @@ import {
   type MascotAvatar,
 } from "./BotFields";
 import { describeBotError } from "./botErrors";
+import { parseTurnCap, turnCapDay, turnCapState } from "./botTurnCap";
+import { useBotRequest } from "./useBotRequest";
 
 /**
  * A bot's settings, as a contact's details edit in place: each change saves as it is made, and
@@ -71,6 +88,10 @@ function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof 
   const gt = useGT();
   const navigation = useMatterNavigation();
   const { environmentId, bot } = props.entry;
+  const { presentation } = useEnvironmentPresentation(environmentId);
+  const connected = presentation?.connection.phase === "connected";
+  const canEditLimits =
+    useEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && connected;
   const [name, setName] = useState(bot.name);
   const [role, setRole] = useState(bot.rolePrompt);
   // What the fields started from: only text changed here is sent, so closing the sheet never
@@ -174,9 +195,130 @@ function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof 
           title={gt({ context: "a bot is switched on" })`Active`}
           icon={{ name: "power", tile: MatterColors.green }}
           value={bot.enabled}
+          disabled={!canEditLimits}
           onValueChange={(enabled) => void save({ enabled })}
         />
       </MSection>
+      <BotTurnCap
+        entry={props.entry}
+        connected={connected}
+        canEdit={canEditLimits}
+        onCommit={(usageCap) => save({ usageCap })}
+      />
     </MGroupedScreen>
+  );
+}
+
+function BotTurnCap({
+  entry: { environmentId, bot },
+  connected,
+  canEdit,
+  onCommit,
+}: {
+  entry: MachineBot;
+  connected: boolean;
+  canEdit: boolean;
+  onCommit: (cap: number | null) => Promise<unknown>;
+}) {
+  const gt = useGT();
+  const focused = useIsFocused();
+  const session = useEnvironmentSessionId(environmentId);
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const available = focused && connected && canRead;
+  const day = turnCapDay(toServerClock(environmentId, useNowMinuteMs(focused)));
+  const run = useQuietThreadShell(
+    bot.mainThreadId ? { environmentId, threadId: bot.mainThreadId } : null,
+  )?.latestRun;
+  const [refresh, setRefresh] = useState(0);
+  const result = useBotRequest(
+    () => matterBotsActions.health(environmentId),
+    available,
+    JSON.stringify([
+      session,
+      day,
+      bot.usageCap,
+      bot.enabled,
+      run?.startedAt,
+      run?.completedAt,
+      refresh,
+    ]),
+  );
+  const { cap, used, left, changed, paused, waiting } = turnCapState(
+    bot,
+    available ? result.value?.health : undefined,
+  );
+  const [saving, setSaving] = useState(false);
+  const edit = () =>
+    Dialog.prompt({
+      title: gt`Daily turn cap`,
+      message: gt`Enter a whole number greater than zero, or leave empty for no limit.`,
+      initialValue: String(cap ?? ""),
+      confirmText: gt`Save`,
+      onConfirm: (value) => {
+        const next = parseTurnCap(value);
+        if (next === undefined) {
+          Dialog.alert(
+            gt`Cap unchanged`,
+            gt`Enter a whole number greater than zero, or leave empty for no limit.`,
+          );
+        } else if (next !== cap) {
+          setSaving(true);
+          void onCommit(next).then(() => setSaving(false));
+        }
+      },
+    });
+  const loading = available && !result.value && !result.error;
+  const progress = loading
+    ? gt`Checking usage…`
+    : changed
+      ? gt`The saved cap changed. Refresh to see the new limit.`
+      : used === null
+        ? gt`Turn count unavailable`
+        : cap === null || left === null
+          ? gt`${{ count: used }} · No cap`
+          : gt`${{ count: used }} of ${{ cap }} · ${{ left }} left`;
+  const reason =
+    left === 0
+      ? paused
+        ? gt`Paused and at the cap. Turn on Active and either set the cap above today’s count or wait for the reset.`
+        : gt`Cap reached. To start new turns, set the cap above today’s count, clear it or wait for the reset.`
+      : paused
+        ? gt`Paused. Turn on Active to resume.`
+        : null;
+  return (
+    <MSection
+      captionInk={MatterColors.secondaryInk}
+      footer={gt`Each run in the main chat or a child chat counts once when it starts. This includes routines, memory upkeep and runs that later fail. The count resets at 00:00 UTC.`}
+    >
+      <MRow
+        title={gt`Daily turn cap`}
+        value={cap === null ? gt`No limit` : String(cap)}
+        detailColor="secondaryInk"
+        disabled={!canEdit || changed || saving}
+        accessory={saving ? "spinner" : "chevron"}
+        onPress={edit}
+      />
+      <MRow
+        title={gt`Turns today (UTC)`}
+        subtitle={[
+          progress,
+          reason,
+          waiting && gt`Waiting routines keep their retry times. See Fleet health for details.`,
+        ]
+          .filter(Boolean)
+          .join("\n")}
+        detailColor="secondaryInk"
+        value={available && !loading ? gt`Refresh` : null}
+        accessory={loading ? "spinner" : "none"}
+        onPress={
+          available && !loading
+            ? () => {
+                setRefresh((value) => value + 1);
+                if (changed) void matterBotsActions.refresh();
+              }
+            : undefined
+        }
+      />
+    </MSection>
   );
 }

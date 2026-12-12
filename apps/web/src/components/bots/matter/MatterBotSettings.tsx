@@ -1,9 +1,12 @@
-import type {
-  AddonId,
-  AddonListResponse,
-  EnvironmentId,
-  MatterBotUpdateRequest,
-  MatterBotWithActivity,
+import { toServerClock } from "@t3tools/client-runtime/clock";
+import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  type AddonId,
+  type AddonListResponse,
+  type EnvironmentId,
+  type MatterBotUpdateRequest,
+  type MatterBotWithActivity,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { visibleBotGrants } from "@t3tools/shared/matterBotGrantsCopy";
@@ -12,8 +15,10 @@ import { useState } from "react";
 
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
-import { useProjects } from "../../../state/entities";
+import { useNowMinute } from "../../../hooks/useNowMinute";
+import { useProjects, useQuietThreadShell } from "../../../state/entities";
 import { useEnvironment } from "../../../state/environments";
+import { useEnvironmentScope, useEnvironmentSessionId } from "../../../state/session";
 import { WorkspacePageContainer } from "../../WorkspacePageContainer";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
@@ -21,6 +26,7 @@ import { Input } from "../../ui/input";
 import { Switch } from "../../ui/switch";
 import { Textarea } from "../../ui/textarea";
 import { toastManager } from "../../ui/toast";
+import { parseTurnCap, turnCapDay, turnCapState } from "./botTurnCap";
 import { MatterBotAvatarPicker } from "./MatterBotAvatarPicker";
 import { MatterBotConnections } from "./MatterBotConnections";
 import { MatterBotGmailSection } from "./MatterBotGmail";
@@ -62,6 +68,9 @@ export function MatterBotSettings({
   const telegramOn = hostAddonOn("matter-telegram");
   const discordOn = hostAddonOn("matter-discord");
   const host = useEnvironment(environmentId);
+  const connected = host?.connection.phase === "connected";
+  const canEditLimits =
+    useEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && connected;
   const computer = useMatterBotsQuery(
     host?.serverConfig?.environment.platform.os === "linux"
       ? `computer:${environmentId}:${addonsReload}`
@@ -279,18 +288,20 @@ export function MatterBotSettings({
               control={
                 <Switch
                   checked={bot.enabled}
-                  disabled={saving}
+                  disabled={saving || !canEditLimits}
                   aria-label={gt`Active`}
                   onCheckedChange={(enabled) => void patch({ enabled })}
                 />
               }
             />
-            <SettingsRow
-              title={gt`Runs per day`}
-              description={gt`Leave empty for no limit.`}
-              control={
-                <CapField value={bot.usageCap} onCommit={(usageCap) => patch({ usageCap })} />
-              }
+            <TurnCapRows
+              key={JSON.stringify([environmentId, bot.id])}
+              environmentId={environmentId}
+              config={config}
+              bot={bot}
+              connected={connected}
+              disabled={saving || !canEditLimits}
+              onCommit={(usageCap) => patch({ usageCap })}
             />
           </SettingsSection>
 
@@ -389,39 +400,134 @@ function RoleField({
   );
 }
 
-function CapField({
-  value,
+function TurnCapRows({
+  config,
+  environmentId,
+  bot,
+  connected,
+  disabled,
   onCommit,
 }: {
-  value: number | null;
+  config: MatterApiConfig;
+  environmentId: EnvironmentId;
+  bot: MatterBotWithActivity;
+  connected: boolean;
+  disabled: boolean;
   onCommit: (value: number | null) => Promise<boolean>;
 }) {
   const gt = useGT();
+  const session = useEnvironmentSessionId(environmentId);
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const minute = useNowMinute();
+  const day = turnCapDay(toServerClock(environmentId, Date.parse(minute + ":00Z")));
+  const run = useQuietThreadShell(
+    bot.mainThreadId ? { environmentId, threadId: bot.mainThreadId } : null,
+  )?.latestRun;
+  const [refresh, setRefresh] = useState(0);
+  const available = connected && canRead;
+  const result = useMatterBotsQuery(
+    available
+      ? JSON.stringify([
+          session,
+          day,
+          bot.usageCap,
+          bot.enabled,
+          run?.startedAt,
+          run?.completedAt,
+          refresh,
+        ])
+      : null,
+    () => matterBotsApi.health(config),
+  );
+  const { cap, used, left, changed, paused, waiting } = turnCapState(
+    bot,
+    available && !result.loading && !result.error ? result.data?.health : undefined,
+  );
   const [draft, setDraft] = useState<string | null>(null);
+  const parsed = draft === null ? cap : parseTurnCap(draft);
   const commit = async () => {
-    if (draft === null) return;
-    const parsed = draft.trim() === "" ? null : Number.parseInt(draft, 10);
-    if (parsed !== null && (!Number.isSafeInteger(parsed) || parsed < 1)) {
-      setDraft(null);
-      return;
-    }
-    if (parsed !== value) await onCommit(parsed);
+    if (draft === null || parsed === undefined || disabled || changed) return;
+    if (parsed !== cap) await onCommit(parsed);
     setDraft(null);
   };
+  const progress = result.loading
+    ? gt`Checking usage…`
+    : changed
+      ? gt`The saved cap changed. Refresh to see the new limit.`
+      : used === null
+        ? gt`Turn count unavailable`
+        : cap === null || left === null
+          ? gt`${{ count: used }} · No cap`
+          : gt`${{ count: used }} of ${{ cap }} · ${{ left }} left`;
+  const reason =
+    left === 0
+      ? paused
+        ? gt`Paused and at the cap. Turn on Active and either set the cap above today’s count or wait for the reset.`
+        : gt`Cap reached. To start new turns, set the cap above today’s count, clear it or wait for the reset.`
+      : paused
+        ? gt`Paused. Turn on Active to resume.`
+        : null;
   return (
-    <Input
-      size="sm"
-      type="number"
-      min={1}
-      className="w-24"
-      placeholder={gt`No limit`}
-      value={draft ?? (value === null ? "" : String(value))}
-      aria-label={gt`Runs per day`}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => void commit()}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
-      }}
-    />
+    <>
+      <SettingsRow
+        title={gt`Daily turn cap`}
+        description={gt`Leave empty for no limit. The count resets at 00:00 UTC.`}
+        status={
+          parsed === undefined ? (
+            <span
+              role="alert"
+              className="text-destructive"
+            >{gt`Enter a whole number greater than zero. The saved cap hasn’t changed.`}</span>
+          ) : null
+        }
+        control={
+          <Input
+            size="sm"
+            inputMode="numeric"
+            className="w-24"
+            placeholder={gt`No limit`}
+            value={draft ?? String(cap ?? "")}
+            disabled={disabled || changed}
+            aria-invalid={parsed === undefined}
+            aria-label={gt`Daily turn cap`}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={() => void commit()}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "Escape" && draft !== null) {
+                event.stopPropagation();
+                setDraft(null);
+              }
+            }}
+          />
+        }
+      />
+      <SettingsRow
+        title={
+          <span
+            className="tabular-nums"
+            role="status"
+          >{gt`Turns today (UTC) · ${{ progress }}`}</span>
+        }
+        description={gt`Each run in the main chat or a child chat counts once when it starts. This includes routines, memory upkeep and runs that later fail.`}
+        status={[
+          reason,
+          waiting && gt`Waiting routines keep their retry times. See Health for details.`,
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        control={
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={!available || result.loading}
+            onClick={() => {
+              setRefresh((value) => value + 1);
+              if (changed) bumpMatterBots();
+            }}
+          >{gt`Refresh`}</Button>
+        }
+      />
+    </>
   );
 }
