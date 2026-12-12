@@ -1,10 +1,14 @@
 import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
+import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/models";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
+  matterBotMainThreadId,
   ThreadId,
   type EnvironmentId,
   type MatterBot,
+  type MatterBotRoomDelivery,
   type MatterBotRoomMessage,
+  type OrchestrationV2PendingRuntimeRequestSummary,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 
@@ -17,6 +21,83 @@ export function matterBotRoomDraftRef(
   roomId: string,
 ): ScopedThreadRef {
   return scopeThreadRef(environmentId, ThreadId.make(`matter-room:${roomId}`));
+}
+
+export function roomDeliveryThread(
+  environmentId: EnvironmentId,
+  bot: Pick<MatterBot, "id" | "mainThreadId">,
+  delivery: MatterBotRoomDelivery,
+): ScopedThreadRef | null {
+  return delivery.state === "dispatched" &&
+    delivery.runId &&
+    delivery.botId === bot.id &&
+    bot.mainThreadId === matterBotMainThreadId(bot.id) &&
+    delivery.threadId === bot.mainThreadId
+    ? scopeThreadRef(environmentId, bot.mainThreadId)
+    : null;
+}
+
+// Main also serves other rooms and direct messages. Its summary has no run id, and
+// activeRunId can be null while a run is waiting. Only the live request's own item ties it to a reply.
+export function roomDeliveryDecision(
+  ref: ScopedThreadRef,
+  delivery: MatterBotRoomDelivery,
+  summary: OrchestrationV2PendingRuntimeRequestSummary,
+  detail: EnvironmentThreadStructure,
+) {
+  const { projection } = detail;
+  if (
+    detail.environmentId !== ref.environmentId ||
+    projection.thread.id !== ref.threadId ||
+    projection.thread.archivedAt !== null ||
+    projection.thread.deletedAt !== null ||
+    delivery.threadId !== ref.threadId ||
+    !delivery.runId ||
+    summary.blocking === false ||
+    summary.userOnly
+  )
+    return null;
+  const run = projection.runs.findLast((entry) => entry.id === delivery.runId);
+  if (
+    !run ||
+    run.threadId !== ref.threadId ||
+    run.completedAt !== null ||
+    run.userMessageId !== `matter-room:${delivery.id}` ||
+    (run.status !== "running" && run.status !== "waiting" && run.status !== "starting")
+  )
+    return null;
+  const request = projection.runtimeRequests.find((entry) => entry.id === summary.id);
+  if (
+    !request ||
+    request.kind !== summary.kind ||
+    request.status !== "pending" ||
+    request.resolvedAt !== null ||
+    request.responseCapability.type !== "live"
+  )
+    return null;
+  const item = projection.turnItems.findLast(
+    (entry) =>
+      (entry.type === "approval_request" || entry.type === "user_input_request") &&
+      entry.requestId === request.id,
+  );
+  if (
+    item?.status !== "waiting" ||
+    item.completedAt !== null ||
+    item.threadId !== ref.threadId ||
+    item.runId !== run.id ||
+    item.nodeId !== request.nodeId
+  )
+    return null;
+  if (item.type === "approval_request" && item.requestKind === request.kind) return "approval";
+  if (
+    item.type === "user_input_request" &&
+    request.kind === "user_input" &&
+    item.questions.length > 0 &&
+    item.responseMode !== "message" &&
+    !item.questionAnswer
+  )
+    return "question";
+  return null;
 }
 
 const MENTION_AT_CARET = /(?:^|\s)@([a-z0-9-]*)$/i;

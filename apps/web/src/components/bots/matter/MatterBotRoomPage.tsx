@@ -1,6 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` and `mk-*` classes come from the fork stylesheets matter/bots.css and matter/kit.css, which load outside Tailwind. */
 import {
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   canRetryRoomDelivery,
   matterBotRoomMentions,
   matterBotRoomRecipients,
@@ -80,7 +81,16 @@ import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
 import { WorkspaceBreadcrumbText } from "../../WorkspaceBreadcrumb";
+import {
+  useQuietThreadProjection,
+  useQuietThreadShell,
+  useThreadError,
+  useThreadStatus,
+} from "../../../state/entities";
+import { useEnvironment } from "../../../state/environments";
 import { useEnvironmentScope } from "../../../state/session";
+import { useEnvironmentShellStatus } from "../../../state/shell";
+import { buildThreadRouteParams } from "../../../threadRoutes";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../../chat/ComposerBannerStack";
 import {
   buildUserMessageReplyRecord,
@@ -94,6 +104,7 @@ import {
 import { ScrollToEndButton } from "../../chat/TimelineOverlays";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { MatterBotAvatar } from "./MatterBotAvatar";
+import { botChatBelongsTo } from "./matterBotTopics.logic";
 import { MatterBotRoomPins, MatterBotRoomSearch, scrollToRoomPost } from "./MatterBotRoomSearch";
 import { useBotPins } from "./useBotPins";
 import { MatterBotRoomFiles } from "./MatterBotRoomFiles";
@@ -109,6 +120,8 @@ import {
   completeRoomMention,
   matterBotRoomDraftRef,
   roomAudienceNames,
+  roomDeliveryDecision,
+  roomDeliveryThread,
   roomMentionDismissalAfter,
   roomMentionQuery,
   roomMessageAudience,
@@ -141,7 +154,7 @@ function MatterBotRoomFaces({
   size,
   still = false,
 }: {
-  bots: readonly Pick<Bot, "id" | "avatar" | "activity">[];
+  bots: readonly Pick<Bot, "id" | "avatar">[];
   size: number;
   still?: boolean;
 }) {
@@ -149,13 +162,7 @@ function MatterBotRoomFaces({
     <span className="mbr-faces" style={{ ["--mbr-face" as string]: `${size}px` }}>
       {bots.slice(0, 3).map((bot) => (
         <span key={bot.id} className="mbr-face">
-          <MatterBotAvatar
-            avatar={bot.avatar}
-            identity={bot.id}
-            activity={bot.activity}
-            size={size}
-            still={still}
-          />
+          <MatterBotAvatar avatar={bot.avatar} identity={bot.id} size={size} still={still} />
         </span>
       ))}
     </span>
@@ -521,6 +528,7 @@ export function MatterBotRoomPage({
             environmentId={environmentId}
             config={config}
             detail={detail}
+            current={room.error === null && bots.error === null}
             onReply={detail.acceptsContext && canOperate && !archived ? reply : undefined}
             onRetry={
               editable && !changing
@@ -813,6 +821,7 @@ function RoomTranscript({
   environmentId,
   config,
   detail,
+  current,
   onReply,
   onRetry,
   messages,
@@ -830,6 +839,7 @@ function RoomTranscript({
   findRoom: RefObject<RoomFind | null>;
   searchInput: RefObject<HTMLInputElement | null>;
   detail: MatterBotRoomDetail;
+  current: boolean;
   onReply: ((message: MatterBotRoomMessage) => void) | undefined;
   onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
   messages: readonly MatterBotRoomMessage[];
@@ -945,9 +955,13 @@ function RoomTranscript({
       document.removeEventListener("visibilitychange", acknowledge);
     };
   }, [config, detail, leftAt, search, pinsOpen]);
-  const answering = uniqueBots(
-    detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched"),
-  );
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const connected = useEnvironment(environmentId)?.connection.phase === "connected";
+  const live = useEnvironmentShellStatus(environmentId) === "live";
+  const answering =
+    detail.room.archivedAt || detail.room.state === "stopped"
+      ? []
+      : detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched");
   const unanswered = detail.deliveries.filter(
     (d) => d.state === "interrupted" || d.state === "failed",
   );
@@ -974,6 +988,28 @@ function RoomTranscript({
     return target;
   });
   useImperativeHandle(findRoom, () => ({ open: openSearch, close: closeSearch, reveal }));
+  const quoteFor = (parent: MatterBotRoomMessage | null | undefined) => {
+    if (!parent) return null;
+    const author =
+      parent.speaker === "user" ? gt`You` : (nameOf(parent.speaker) ?? gt`Former member`);
+    const excerpt = extractReplyExcerpt(parent.text);
+    return (
+      <button
+        type="button"
+        className="mbr-quote"
+        data-matter-reply-header=""
+        onClick={(event) => reveal(parent.id, event.detail === 0)}
+        aria-label={gt`Go to the message this answers, from ${{ author }}: ${{ excerpt }}`}
+      >
+        <ReplyIcon aria-hidden data-matter-reply-header-icon="" />
+        <span data-matter-reply-header-author="">{author}</span>
+        <span aria-hidden data-matter-reply-header-sep="">
+          ·
+        </span>
+        <span data-matter-reply-header-excerpt="">{excerpt}</span>
+      </button>
+    );
+  };
   // The bot's chat scrolls to the room's message that started the turn (its id is the delivery's command id).
   const revealTurn = (delivery: MatterBotRoomDelivery) => {
     if (!environmentId || !delivery.threadId) return;
@@ -1142,38 +1178,7 @@ function RoomTranscript({
                   </span>
                 ) : null;
               });
-            const parent = roomReplySource(messages, index);
-            const source = parent
-              ? {
-                  author:
-                    parent.speaker === "user"
-                      ? gt`You`
-                      : (nameOf(parent.speaker) ?? gt`Former member`),
-                  excerpt: extractReplyExcerpt(parent.text),
-                  onReveal: (byKeyboard: boolean) => reveal(parent.id, byKeyboard),
-                }
-              : null;
-            const quote = (
-              <>
-                {" "}
-                {source ? (
-                  <button
-                    type="button"
-                    className="mbr-quote"
-                    data-matter-reply-header=""
-                    onClick={(event) => source.onReveal(event.detail === 0)}
-                    aria-label={gt`Go to the message this answers, from ${{ author: source.author }}: ${{ excerpt: source.excerpt }}`}
-                  >
-                    <ReplyIcon aria-hidden data-matter-reply-header-icon="" />
-                    <span data-matter-reply-header-author="">{source.author}</span>
-                    <span aria-hidden data-matter-reply-header-sep="">
-                      ·
-                    </span>
-                    <span data-matter-reply-header-excerpt="">{source.excerpt}</span>
-                  </button>
-                ) : null}
-              </>
-            );
+            const quote = quoteFor(roomReplySource(messages, index));
             const pinned = pinnedIds.has(message.id);
             const pinLabel = pinned ? gt`Unpin message` : gt`Pin message on this device`;
             const actions = (
@@ -1283,49 +1288,28 @@ function RoomTranscript({
               </Fragment>
             );
           })}
-          {answering.map((botId) => {
-            const bot = botFor(botId);
-            if (!bot) return null;
-            // A bot stopped on an approval or a question isn't typing: its turn waits in its chat.
-            const blocked = bot.activity === "needs-you";
-            return (
-              <li key={`typing:${botId}`} className="mbr-msg" data-typing="">
-                <span className="mbr-av">
-                  <MatterBotAvatar
-                    avatar={bot.avatar}
-                    identity={bot.id}
-                    activity={blocked ? "needs-you" : "working"}
-                    size={26}
-                  />
-                </span>
-                <div className="mbr-body">
-                  <span className="mbr-who" aria-hidden={!blocked}>
-                    {bot.name}
-                  </span>
-                  {blocked ? (
-                    <span className="mbr-to" data-missed="" data-matter-room-needs-you="">
-                      {gt`Needs you before it can answer.`}{" "}
-                      <Link
-                        to="/bots/matter/$botId"
-                        params={{ botId: bot.id }}
-                        search={{ environmentId }}
-                      >
-                        {gt`Open ${{ name: bot.name }}'s chat`}
-                      </Link>
-                    </span>
-                  ) : (
-                    <>
-                      <span className="sr-only">{gt`${{ name: bot.name }} is answering`}</span>
-                      <span className="mbr-dots" aria-hidden>
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                    </>
-                  )}
-                </div>
-              </li>
-            );
+          {answering.map((delivery) => {
+            const bot = members.find((member) => member.id === delivery.botId);
+            return bot ? (
+              <RoomDelivery
+                key={delivery.id}
+                environmentId={environmentId}
+                bot={bot}
+                delivery={delivery}
+                current={
+                  current &&
+                  canRead &&
+                  connected &&
+                  live &&
+                  !detail.room.controls?.heldBotIds.includes(bot.id)
+                }
+                quote={
+                  delivery.messageId === last
+                    ? null
+                    : quoteFor(messages.find((message) => message.id === delivery.messageId))
+                }
+              />
+            ) : null;
           })}
         </ol>
       </div>
@@ -1348,6 +1332,108 @@ function RoomTranscript({
         />
       )}
     </div>
+  );
+}
+
+function RoomDelivery({
+  environmentId,
+  bot,
+  delivery,
+  current,
+  quote,
+}: {
+  environmentId: EnvironmentId;
+  bot: Bot;
+  delivery: MatterBotRoomDelivery;
+  current: boolean;
+  quote: ReactNode;
+}) {
+  const gt = useGT();
+  const ref =
+    current && bot.enabled && !bot.archivedAt
+      ? roomDeliveryThread(environmentId, bot, delivery)
+      : null;
+  const shell = useQuietThreadShell(ref);
+  const chat =
+    ref && shell?.id === ref.threadId && botChatBelongsTo(shell, ref, bot.projectId)
+      ? shell.source
+      : null;
+  const pending = chat?.pendingRuntimeRequest;
+  // Only mount chat detail for a possible decision. All deliveries to Main share that stream.
+  const candidate =
+    chat &&
+    pending &&
+    pending.blocking !== false &&
+    !pending.userOnly &&
+    pending.kind !== "auth_refresh" &&
+    pending.kind !== "dynamic_tool_call" &&
+    (chat.activeRunId === delivery.runId ||
+      (!chat.activeRunId && (chat.activityRunStatus ?? chat.status) === "waiting"))
+      ? ref
+      : null;
+  const detail = useQuietThreadProjection(candidate);
+  const status = useThreadStatus(candidate);
+  const error = useThreadError(candidate);
+  const decision =
+    candidate &&
+    pending &&
+    status === "live" &&
+    !error &&
+    detail &&
+    detail.projection.thread.projectId === chat?.projectId
+      ? roomDeliveryDecision(candidate, delivery, pending, detail)
+      : null;
+  const typing = !!chat && !pending && chat.activeRunId === delivery.runId;
+  return (
+    <li className="mbr-msg" data-typing={typing ? "" : undefined}>
+      <span className="mbr-av">
+        <MatterBotAvatar
+          avatar={bot.avatar}
+          identity={bot.id}
+          activity={decision ? "needs-you" : typing ? "working" : "waiting"}
+          size={26}
+        />
+      </span>
+      <div className="mbr-body">
+        <div className="mbr-meta flex-wrap">
+          <span className="mbr-who wrap-anywhere" aria-hidden={typing}>
+            {bot.name}
+          </span>
+          {decision && candidate ? (
+            <span
+              className="mbr-to flex flex-wrap items-center gap-2"
+              data-missed=""
+              data-matter-room-needs-you=""
+            >
+              <span className="mk-pill" data-dot="" data-tone="warning">
+                {decision === "approval" ? gt`Needs approval` : gt`Needs your input`}
+              </span>
+              <Link
+                to="/$environmentId/$threadId"
+                params={buildThreadRouteParams(candidate)}
+                aria-description={gt`Needs you before it can answer.`}
+                aria-label={gt`Open ${{ name: bot.name }}'s chat`}
+              >
+                {gt`Open chat`}
+              </Link>
+            </span>
+          ) : typing ? null : (
+            <span className="mbr-to">{gt({ context: "bot state" })`Waiting`}</span>
+          )}
+        </div>
+        {quote}
+        {typing ? (
+          <>
+            <span className="sr-only">{gt`${{ name: bot.name }} is answering`}</span>
+            <span className="mbr-dots" aria-hidden>
+              <i />
+              <i />
+              <i />
+            </span>
+          </>
+        ) : null}
+      </div>
+    </li>
   );
 }
 
