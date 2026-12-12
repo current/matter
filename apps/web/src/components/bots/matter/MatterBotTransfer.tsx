@@ -1,3 +1,4 @@
+import * as Schema from "effect/Schema";
 import { newBotProjects } from "@t3tools/client-runtime/matter/bot-presets";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import {
@@ -52,6 +53,8 @@ import {
   TransferCheckpoint,
   type TransferStep,
 } from "./matterBotTransfer.logic";
+
+const isDocumentMoveError = Schema.is(DocumentMoveError);
 
 interface Source {
   environmentId: EnvironmentId;
@@ -369,7 +372,7 @@ function MoveForm({
         documents: documents.files.length,
       });
     } catch (error) {
-      if (error instanceof DocumentMoveError) {
+      if (isDocumentMoveError(error)) {
         setFailure(documentMoveFailure(gt, error, step));
       } else if (staged) {
         const failures: Record<TransferStep, string> = {

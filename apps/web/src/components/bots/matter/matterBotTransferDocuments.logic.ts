@@ -35,13 +35,16 @@ const isApiError = Schema.is(MatterApiError);
 const isAvailable = Schema.is(Schema.Struct({ available: Schema.Boolean }));
 const decodeList = Schema.decodeUnknownSync(MatterDesktopDocuments);
 
-export class DocumentMoveError extends Error {
-  constructor(
-    readonly reason: "source" | "destination" | "conflict" | "limit",
-    readonly file = "",
-  ) {
-    super("Could not verify Documents");
-  }
+export class DocumentMoveError extends Schema.TaggedError<DocumentMoveError>()(
+  "DocumentMoveError",
+  {
+    reason: Schema.Literals(["source", "destination", "conflict", "limit"]),
+    file: Schema.String,
+  },
+) {}
+
+function moveError(reason: DocumentMoveError["reason"], file = "") {
+  return new DocumentMoveError({ reason, file });
 }
 
 function deadline(signal?: AbortSignal) {
@@ -53,7 +56,7 @@ export async function canReceiveDocuments(config: MatterApiConfig, signal?: Abor
   const result = await matterApiRequest(config, base + "/computer/document-transfer", {
     signal: deadline(signal),
   });
-  if (!isAvailable(result)) throw new DocumentMoveError("destination");
+  if (!isAvailable(result)) throw moveError("destination");
   return result.available;
 }
 
@@ -80,16 +83,16 @@ async function download(
     body: { name },
     signal: deadline(),
   }).catch(() => {
-    throw new DocumentMoveError(side, name);
+    throw moveError(side, name);
   });
-  if (!isTransfer(result) || result.name !== name) throw new DocumentMoveError(side, name);
+  if (!isTransfer(result) || result.name !== name) throw moveError(side, name);
   const decoded = Base64.decode(result.data);
   if (
     Result.isFailure(decoded) ||
     decoded.success.length !== bytes ||
     bytes > MATTER_DESKTOP_FILE_BYTES
   )
-    throw new DocumentMoveError(side === "source" ? side : "conflict", name);
+    throw moveError(side === "source" ? side : "conflict", name);
   const digest = bytesToHex(sha256(decoded.success));
   return { data: result.data, digest };
 }
@@ -111,13 +114,12 @@ export async function checkMoveDocuments(
     !validSelection(selected) ||
     new Set(selected.map((file) => file.name)).size !== selected.length
   )
-    throw new DocumentMoveError("source");
+    throw moveError("source");
   if (selected.reduce((sum, file) => sum + file.bytes, 0) > documentsLimit)
-    throw new DocumentMoveError("limit");
-  if (!(await canReceiveDocuments(to).catch(() => false)))
-    throw new DocumentMoveError("destination");
+    throw moveError("limit");
+  if (!(await canReceiveDocuments(to).catch(() => false))) throw moveError("destination");
   const list = await listMoveDocuments(from, bot.id).catch(() => {
-    throw new DocumentMoveError("source");
+    throw moveError("source");
   });
   const sizes = new Map(list.files.map((file) => [file.name, file.bytes]));
   for (const file of selected) {
@@ -125,7 +127,7 @@ export async function checkMoveDocuments(
       sizes.get(file.name) !== file.bytes ||
       (await download(from, bot.id, file, "source")).digest !== file.sha256
     )
-      throw new DocumentMoveError("source", file.name);
+      throw moveError("source", file.name);
   }
 }
 
@@ -141,34 +143,33 @@ export async function transferDocuments(
   progress?: (verified: number, total: number) => void,
 ) {
   const list = await listMoveDocuments(to, targetId).catch(() => {
-    throw new DocumentMoveError("destination");
+    throw moveError("destination");
   });
-  if (list.truncated) throw new DocumentMoveError("limit");
+  if (list.truncated) throw moveError("limit");
   const existing = new Map(list.files.map((file) => [file.name, file.bytes]));
   let verified = 0;
   progress?.(verified, selected.length);
   for (const file of selected) {
     const { name } = file;
-    if (existing.has(name) && existing.get(name) !== file.bytes)
-      throw new DocumentMoveError("conflict", name);
+    if (existing.has(name) && existing.get(name) !== file.bytes) throw moveError("conflict", name);
     const original = await download(from, botId, file, "source");
-    if (original.digest !== file.sha256) throw new DocumentMoveError("source", name);
+    if (original.digest !== file.sha256) throw moveError("source", name);
     if (!existing.has(name)) {
-      if (mode === "verify") throw new DocumentMoveError("destination", name);
+      if (mode === "verify") throw moveError("destination", name);
       await matterApiRequest(to, path(targetId) + "/upload", {
         method: "POST",
         body: { name, data: original.data },
         signal: deadline(),
       }).catch((error: unknown) => {
         const status = isApiError(error) ? error.status : 0;
-        throw new DocumentMoveError(
+        throw moveError(
           status === 409 ? "conflict" : status === 413 ? "limit" : "destination",
           name,
         );
       });
     }
     const saved = await download(to, targetId, file, "destination");
-    if (saved.digest !== file.sha256) throw new DocumentMoveError("conflict", name);
+    if (saved.digest !== file.sha256) throw moveError("conflict", name);
     progress?.(++verified, selected.length);
   }
 }
