@@ -28,6 +28,7 @@ import {
   PauseIcon,
   PlayIcon,
   ReplyIcon,
+  SearchIcon,
   SquareIcon,
   UsersIcon,
   XIcon,
@@ -35,7 +36,9 @@ import {
 import {
   Fragment,
   useEffect,
+  useEffectEvent,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -55,6 +58,7 @@ import { composerRequiresModifier } from "../../../composer-logic";
 import { useEnvironmentSettings } from "../../../hooks/useSettings";
 import { observeResize } from "../../../lib/observeResize";
 import { isMacPlatform, randomUUID } from "../../../lib/utils";
+import { registerCommands } from "../../../shortcuts/dispatcher";
 import ChatMarkdown from "../../ChatMarkdown";
 import { MatterInsetPage } from "../../MatterInsetPage";
 import { MatterContentUnavailableGlyph } from "../../matter/nativeMac/MatterContentUnavailableGlyph";
@@ -88,6 +92,7 @@ import {
 import { ScrollToEndButton } from "../../chat/TimelineOverlays";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { MatterBotAvatar } from "./MatterBotAvatar";
+import { MatterBotRoomSearch } from "./MatterBotRoomSearch";
 import { MatterBotRoomFiles } from "./MatterBotRoomFiles";
 import { addRoomFiles, clearSentRoomContext, uploadedRoomFiles } from "./matterRoomUploads";
 import { MatterBotRoomSettingsDialog } from "./MatterBotRoomSettings";
@@ -120,6 +125,7 @@ import {
 type Bot = MatterBotWithActivity;
 /** Pages the transcript from the composer with Page Up and Page Down, as chat does. */
 type RoomPager = ReturnType<typeof createPageScrollController>;
+type RoomFind = { open: () => void; close: () => void };
 
 /** Stacked faces of a room's members, first member on top. */
 function MatterBotRoomFaces({
@@ -253,6 +259,8 @@ export function MatterBotRoomPage({
   };
   const editable = controls !== undefined && canOperate && !archived;
   const composerInput = useRef<HTMLTextAreaElement>(null);
+  const findRoom = useRef<RoomFind>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const reply = (message: MatterBotRoomMessage) => {
     const draftRef = matterBotRoomDraftRef(environmentId, roomId);
     const record = buildUserMessageReplyRecord({
@@ -262,6 +270,7 @@ export function MatterBotRoomPage({
       rawText: message.text,
     });
     if (!record) return;
+    findRoom.current?.close();
     const store = useComposerDraftStore.getState();
     store.setReplyTo(draftRef, {
       ...record,
@@ -392,60 +401,69 @@ export function MatterBotRoomPage({
       ) : null}
     </div>
   );
-  const actions =
-    !detail || archived || !canOperate ? null : (
-      <div className="flex items-center gap-1.5">
-        <Popover>
-          <PopoverTrigger
-            openOnHover
-            render={<Button size="xs" variant="ghost-muted" data-matter-room-budget="" />}
-          >
-            <span className="max-sm:sr-only">
-              <T>Bot turns used</T>
-            </span>
-            <span className="text-foreground tabular-nums">{`${detail.room.used}/${detail.room.maxMessages}`}</span>
-          </PopoverTrigger>
-          <PopoverPopup side="bottom" align="end" className="max-w-76">
-            <div className="grid gap-2">
-              <PopoverTitle>
-                <T>Bot turn limits</T>
-              </PopoverTitle>
-              <p>
-                {gt`Each bot asked to answer uses a turn, even before it replies. Your next message or Continue starts the count again.`}
-              </p>
-              <p className="text-muted-foreground">
-                {gt`When a bot is asked to answer past Replies per send (${{ replies: detail.room.maxMessages }}) or Rounds per send (${{ rounds: detail.room.maxRounds }}), its reply waits and the room pauses.`}
-              </p>
-              <Button
-                size="xs"
-                variant="outline"
-                className="justify-self-start"
-                onClick={() => setSettingsOpen(true)}
-              >
-                <T>Change limits…</T>
-              </Button>
-            </div>
-          </PopoverPopup>
-        </Popover>
-        <Menu>
-          <MenuTrigger
-            render={<Button size="icon-xs" variant="ghost" aria-label={gt`Room options`} />}
-          >
-            <EllipsisIcon />
-          </MenuTrigger>
-          <MenuPopup align="end">
-            <MenuItem onClick={() => setSettingsOpen(true)}>{gt`Room settings…`}</MenuItem>
-            <MenuSeparator />
-            <MenuItem
-              variant="destructive"
-              onClick={() => (owed ? setConfirmArchive(true) : void archive())}
+  const actions = !detail ? null : archived || !canOperate ? (
+    <Button
+      size="icon-xs"
+      variant="ghost"
+      aria-label={gt`Search room`}
+      onClick={() => findRoom.current?.open()}
+    >
+      <SearchIcon />
+    </Button>
+  ) : (
+    <div className="flex items-center gap-1.5">
+      <Popover>
+        <PopoverTrigger
+          openOnHover
+          render={<Button size="xs" variant="ghost-muted" data-matter-room-budget="" />}
+        >
+          <span className="max-sm:sr-only">
+            <T>Bot turns used</T>
+          </span>
+          <span className="text-foreground tabular-nums">{`${detail.room.used}/${detail.room.maxMessages}`}</span>
+        </PopoverTrigger>
+        <PopoverPopup side="bottom" align="end" className="max-w-76">
+          <div className="grid gap-2">
+            <PopoverTitle>
+              <T>Bot turn limits</T>
+            </PopoverTitle>
+            <p>
+              {gt`Each bot asked to answer uses a turn, even before it replies. Your next message or Continue starts the count again.`}
+            </p>
+            <p className="text-muted-foreground">
+              {gt`When a bot is asked to answer past Replies per send (${{ replies: detail.room.maxMessages }}) or Rounds per send (${{ rounds: detail.room.maxRounds }}), its reply waits and the room pauses.`}
+            </p>
+            <Button
+              size="xs"
+              variant="outline"
+              className="justify-self-start"
+              onClick={() => setSettingsOpen(true)}
             >
-              {owed ? gt`Archive room…` : gt`Archive room`}
-            </MenuItem>
-          </MenuPopup>
-        </Menu>
-      </div>
-    );
+              <T>Change limits…</T>
+            </Button>
+          </div>
+        </PopoverPopup>
+      </Popover>
+      <Menu>
+        <MenuTrigger
+          render={<Button size="icon-xs" variant="ghost" aria-label={gt`Room options`} />}
+        >
+          <EllipsisIcon />
+        </MenuTrigger>
+        <MenuPopup align="end" finalFocus={() => searchInput.current ?? true}>
+          <MenuItem onClick={() => findRoom.current?.open()}>{gt`Search room`}</MenuItem>
+          <MenuItem onClick={() => setSettingsOpen(true)}>{gt`Room settings…`}</MenuItem>
+          <MenuSeparator />
+          <MenuItem
+            variant="destructive"
+            onClick={() => (owed ? setConfirmArchive(true) : void archive())}
+          >
+            {owed ? gt`Archive room…` : gt`Archive room`}
+          </MenuItem>
+        </MenuPopup>
+      </Menu>
+    </div>
+  );
 
   return (
     <MatterInsetPage label={title} breadcrumb={breadcrumb} actions={actions}>
@@ -464,6 +482,8 @@ export function MatterBotRoomPage({
       ) : (
         <>
           <RoomTranscript
+            findRoom={findRoom}
+            searchInput={searchInput}
             environmentId={environmentId}
             config={config}
             detail={detail}
@@ -532,6 +552,7 @@ export function MatterBotRoomPage({
               retired={retired}
               onOpenSettings={() => setSettingsOpen(true)}
               onSent={(message) => {
+                findRoom.current?.close();
                 setOptimistic((list) => [...list, message]);
                 reload();
               }}
@@ -750,6 +771,8 @@ function RoomMembers({
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
 function RoomTranscript({
+  findRoom,
+  searchInput,
   environmentId,
   config,
   detail,
@@ -764,6 +787,8 @@ function RoomTranscript({
 }: {
   environmentId: EnvironmentId;
   config: MatterApiConfig;
+  findRoom: RefObject<RoomFind | null>;
+  searchInput: RefObject<HTMLInputElement | null>;
   detail: MatterBotRoomDetail;
   onReply: ((message: MatterBotRoomMessage) => void) | undefined;
   onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
@@ -784,12 +809,67 @@ function RoomTranscript({
   /** How many messages there were when the reader left the end; null while they are at it. */
   const [leftAt, setLeftAt] = useState<number | null>(null);
   const messages = [...detail.messages, ...pending];
+  const [search, setSearch] = useState<{ top: number; count: number } | null>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+  const openSearch = () => {
+    if (search) {
+      searchInput.current?.focus();
+      searchInput.current?.select();
+      return;
+    }
+    const el = scroller.current;
+    if (!el) return;
+    stick.current = false;
+    previousFocus.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSearch({ top: el.scrollTop, count: messages.length });
+  };
+  const openFromShortcut = useEffectEvent(openSearch);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the inset room owns chat's Find key while its surface is focused
+  useEffect(
+    () =>
+      registerCommands(
+        {
+          "chat.find": (event) => {
+            const page = scroller.current?.closest("[data-matter-inset-page]");
+            if (!page?.contains(document.activeElement) && document.activeElement !== document.body)
+              return false;
+            event.preventDefault();
+            event.stopPropagation();
+            openFromShortcut();
+          },
+        },
+        { capture: true },
+      ),
+    [],
+  );
+  const closeSearch = () => {
+    const el = scroller.current;
+    if (!search || !el) return;
+    el.scrollTop = search.top;
+    stick.current =
+      leftAt === null &&
+      (search.count === messages.length || el.scrollHeight - el.clientHeight - search.top < 48);
+    if (!stick.current && leftAt === null) setLeftAt(search.count);
+    setSearch(null);
+    const previous = previousFocus.current;
+    previousFocus.current = null;
+    if (el.parentElement?.contains(document.activeElement)) {
+      const target =
+        previous?.isConnected && previous !== document.body
+          ? previous
+          : el.closest<HTMLElement>("[data-app-modal]");
+      target?.focus({ preventScroll: true });
+    }
+  };
+  useImperativeHandle(findRoom, () => ({ open: openSearch, close: closeSearch }));
   const [firstUnread] = useState(detail.room.read?.firstUnreadSeq);
   const acknowledged = useRef(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only acknowledge replies at the visible end of the active window.
   useEffect(() => {
     const { id, read, lastSeq } = detail.room;
-    if (!read?.unreadCount || leftAt !== null || detail.messages.at(-1)?.seq !== lastSeq) return;
+    if (search || !read?.unreadCount || leftAt !== null || detail.messages.at(-1)?.seq !== lastSeq)
+      return;
     const acknowledge = () => {
       const el = scroller.current;
       if (
@@ -817,7 +897,7 @@ function RoomTranscript({
       window.removeEventListener("focus", acknowledge);
       document.removeEventListener("visibilitychange", acknowledge);
     };
-  }, [config, detail, leftAt]);
+  }, [config, detail, leftAt, search]);
   const answering = uniqueBots(
     detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched"),
   );
@@ -912,11 +992,38 @@ function RoomTranscript({
   };
   const arrived = leftAt === null ? 0 : messages.length - leftAt;
   return (
-    <div className="mbr-transcript" data-away={leftAt === null ? undefined : ""}>
+    <div
+      className="mbr-transcript"
+      data-away={leftAt === null || search ? undefined : ""}
+      onKeyDown={(event) => {
+        if (
+          search &&
+          event.key === "Escape" &&
+          !event.defaultPrevented &&
+          !event.nativeEvent.isComposing &&
+          event.currentTarget.contains(event.target as Node)
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeSearch();
+        }
+      }}
+    >
+      {search ? (
+        <MatterBotRoomSearch
+          input={searchInput}
+          scroller={scroller}
+          messages={messages}
+          bots={[...allBots, ...retired]}
+          partial={detail.messages.length < detail.room.lastSeq}
+          onClose={closeSearch}
+        />
+      ) : null}
       <div
         ref={scroller}
-        className="mbr-scroll"
+        className="mbr-scroll [&_[data-room-match]]:rounded-lg [&_[data-room-match]]:bg-primary/10 [&_[data-room-match]]:ring-2 [&_[data-room-match]]:ring-ring/60 [&_[data-room-match]]:ring-inset"
         onScroll={(event) => {
+          if (search) return;
           const el = event.currentTarget;
           // A reflow can scroll the log by itself; that is not the reader leaving the end.
           if (logResized(measured, el) && stick.current) {
@@ -1134,7 +1241,7 @@ function RoomTranscript({
         </ol>
       </div>
       {/* Chat's own button: a quote jump or reading back leaves newer replies below the fold. */}
-      {leftAt === null ? null : (
+      {leftAt === null || search ? null : (
         <ScrollToEndButton
           bottom={4}
           summary={

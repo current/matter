@@ -296,3 +296,38 @@ export function continuesRun(
     Date.parse(message.createdAt) - Date.parse(previous.createdAt) < 5 * 60_000
   );
 }
+
+/** Keep the selected post through a refresh, even when another hit arrives or older rows load. */
+export function roomSearch(
+  messages: readonly Pick<MatterBotRoomMessage, "id" | "text" | "speaker" | "attachments">[],
+  query: string,
+  selected: string | null,
+  author: (speaker: string) => string,
+) {
+  const needle = query.trim().toLowerCase();
+  const includes = (value: string) => value.toLowerCase().includes(needle);
+  const matches = needle
+    ? messages.filter(
+        (post) =>
+          includes(post.text) ||
+          includes(author(post.speaker)) ||
+          post.attachments?.some((file) => includes(file.name)),
+      )
+    : [];
+  const count = matches.length;
+  const index = matches.findIndex((post) => post.id === selected);
+  const active = index < 0 ? count - 1 : index;
+  const post = matches[active];
+  const file = post?.attachments?.find((attachment) => includes(attachment.name));
+  const offset = post?.text.toLowerCase().indexOf(needle) ?? -1;
+  const excerpt =
+    offset < 0 ? null : post?.text.slice(Math.max(0, offset - 12), offset + needle.length + 48);
+  return {
+    count,
+    active,
+    post,
+    hint: file?.name ?? excerpt ?? (post ? author(post.speaker) : null),
+    previous: matches[active > 0 ? active - 1 : count - 1]?.id ?? null,
+    next: matches[active + 1 === count ? 0 : active + 1]?.id ?? null,
+  };
+}

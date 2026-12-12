@@ -12,6 +12,7 @@ import {
   roomDraftRouting,
   roomMessageAudience,
   roomSendGate,
+  roomSearch,
   roomSendNonce,
   roomStackHeights,
 } from "./roomText";
@@ -322,5 +323,49 @@ describe("sending from the room's field", () => {
         room: 120,
       }),
     ).toEqual({ scrolls: false, mentionHeight: 112, fixHeight: 60 });
+  });
+});
+
+describe("room search", () => {
+  it("keeps the exact hit as history grows on either side and steps between matching posts only", () => {
+    const posts = [
+      { id: "a", text: "Outline", speaker: "retired" },
+      { id: "b", text: "Copy ready", speaker: "user" },
+      {
+        id: "c",
+        text: "Update",
+        speaker: "user",
+        attachments: [
+          {
+            type: "file" as const,
+            id: "file-1",
+            name: "Copy.pdf",
+            sizeBytes: 42,
+            mimeType: "application/pdf",
+          },
+        ],
+      },
+      { id: "d", text: "Looks good", speaker: "user" },
+      { id: "e", text: "Copy approved", speaker: "retired" },
+    ];
+    const author = (speaker: string) => (speaker === "retired" ? "Editor @copy" : "You");
+    const initial = roomSearch(posts.slice(1, 3), " COPY ", null, author);
+    expect(initial.post?.id).toBe("c");
+    expect(initial.hint).toBe("Copy.pdf");
+    const refreshed = roomSearch(posts, "copy", initial.post!.id, author);
+    expect(refreshed).toMatchObject({
+      count: 4,
+      active: 2,
+      previous: "b",
+      next: "e",
+      post: { id: "c" },
+    });
+    expect(roomSearch(posts, "copy", refreshed.next, author).next).toBe("a");
+    expect(roomSearch(posts, "@copy", "a", author).previous).toBe("e");
+    expect(roomSearch(posts, "missing", "a", author)).toMatchObject({
+      count: 0,
+      next: null,
+      previous: null,
+    });
   });
 });

@@ -11,6 +11,7 @@ import {
   roomMessageAudience,
   roomReplySource,
   roomRoster,
+  roomSearchMatches,
   roomSends,
 } from "./matterBotRoomView";
 
@@ -263,5 +264,38 @@ describe("roomRoster", () => {
     expect(roomRoster(["gone"], [bot("a")], [])).toEqual([
       { id: "gone", bot: null, availability: "retired" },
     ]);
+  });
+});
+
+describe("room search", () => {
+  it("finds a post once across its text, author, and files without matching routing or quoted text", () => {
+    const posts = [
+      { id: "a", text: "Draft [v2]", speaker: "user", recipients: ["bot-id"] },
+      { id: "b", text: "Review ready", speaker: "bot-id", parentId: "a" },
+      {
+        id: "c",
+        text: "See attached",
+        speaker: "user",
+        attachments: [
+          {
+            type: "file" as const,
+            id: "file-1",
+            name: "Review [v2].pdf",
+            sizeBytes: 42,
+            mimeType: "application/pdf",
+          },
+        ],
+      },
+    ];
+    const find = (query: string) =>
+      roomSearchMatches(posts, query, (id) => (id === "user" ? "You" : "Review Bot @scout")).map(
+        (post) => post.id,
+      );
+    expect(find("  [V2] ")).toEqual(["a", "c"]);
+    expect(find("review")).toEqual(["b", "c"]);
+    expect(find("@SCOUT")).toEqual(["b"]);
+    expect(find("you")).toEqual(["a", "c"]);
+    expect(find("bot-id")).toEqual([]);
+    expect(find("  ")).toEqual([]);
   });
 });

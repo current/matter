@@ -182,3 +182,20 @@ export function roomRoster<B extends RosterBot>(
     return { id, bot, availability };
   });
 }
+
+/** One hit per post, in transcript order. Never include routing, quotes or internal speaker ids. */
+export function roomSearchMatches(
+  messages: readonly Pick<MatterBotRoomMessage, "id" | "text" | "speaker" | "attachments">[],
+  query: string,
+  author: (speaker: string) => string,
+) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [];
+  const includes = (value: string) => value.toLowerCase().includes(needle);
+  return messages.filter(
+    (post) =>
+      includes(post.text) ||
+      includes(author(post.speaker)) ||
+      post.attachments?.some((file) => includes(file.name)),
+  );
+}

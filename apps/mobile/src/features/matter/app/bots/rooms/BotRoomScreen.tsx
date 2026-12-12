@@ -17,11 +17,13 @@ import { useGT } from "gt-react-native";
 import {
   Fragment,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ComponentPropsWithRef,
+  type Ref,
 } from "react";
 import {
   ActivityIndicator,
@@ -104,6 +106,7 @@ import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../..
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { describeBotError } from "../botErrors";
 import { RoomComposer, type RoomReplyHandle } from "./RoomComposer";
+import { RoomSearch } from "./RoomSearch";
 import { RoomFaces } from "./RoomFaces";
 import { useRoomTime } from "./RoomRow";
 import {
@@ -112,6 +115,7 @@ import {
   roomAudienceNames,
   roomMessageAudience,
   roomSendNonce,
+  roomSearch,
 } from "./roomText";
 
 type Bot = MatterBotWithActivity;
@@ -260,6 +264,8 @@ export function BotRoomScreen() {
       .finally(() => setRestoring(false));
   });
 
+  const findRoom = useRef<() => void>(null);
+  const available = room !== null;
   const state = room?.state ?? null;
   // An archived room is read-only until Restore: no Stop, settings or Archive in its bar.
   const archived = room !== null && room.archivedAt !== null;
@@ -310,11 +316,18 @@ export function BotRoomScreen() {
       held: boolean;
       revision: number;
     }[];
+    const find = {
+      label: gt`Search Room`,
+      icon: { type: "sfSymbol" as const, name: "magnifyingglass" as const },
+      onPress: () => findRoom.current?.(),
+    };
     navigation.setOptions({
       headerTitle,
       unstable_headerRightItems: (): NativeStackHeaderItem[] =>
         !loaded
-          ? []
+          ? available
+            ? [{ type: "button", ...find }]
+            : []
           : [
               // A paused room's Continue sits under the note that explains it.
               ...(busy
@@ -333,6 +346,7 @@ export function BotRoomScreen() {
                 icon: { type: "sfSymbol" as const, name: "ellipsis" as const },
                 menu: {
                   items: [
+                    { type: "action" as const, ...find },
                     ...(computers.length
                       ? [
                           {
@@ -394,6 +408,7 @@ export function BotRoomScreen() {
     navigation,
     gt,
     headerTitle,
+    available,
     loaded,
     busy,
     act,
@@ -425,6 +440,7 @@ export function BotRoomScreen() {
   }
   return (
     <RoomPage
+      findRoom={findRoom}
       key={`${environmentId}:${params.roomId}`}
       onRetry={
         controls
@@ -513,6 +529,7 @@ const ROOM_SCROLL_VIEW = RoomScrollView as NonNullable<
 >;
 
 function RoomPage(props: {
+  readonly findRoom: Ref<() => void>;
   readonly environmentId: EnvironmentId;
   readonly detail: MatterBotRoomDetail;
   readonly onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
@@ -539,12 +556,27 @@ function RoomPage(props: {
   const list = useRef<KeyboardChatScrollViewRef>(null);
   const pinned = useRef(true);
   const [atEnd, setAtEnd] = useState(true);
+  const readingOffset = useRef(0);
+  const [search, setSearch] = useState<{
+    query: string;
+    selected: string | null;
+  } | null>(null);
+  const [composerHeight, setComposerHeight] = useState(64);
+  const [searchHeight, setSearchHeight] = useState(92);
+  const dockHeight = search ? searchHeight : composerHeight;
   const focused = useIsFocused();
   const acknowledged = useRef(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Background refresh and reading older replies must not clear unread state.
   useEffect(() => {
     const { id, read, lastSeq } = room;
-    if (!focused || !atEnd || !read?.unreadCount || detail.messages.at(-1)?.seq !== lastSeq) return;
+    if (
+      search ||
+      !focused ||
+      !atEnd ||
+      !read?.unreadCount ||
+      detail.messages.at(-1)?.seq !== lastSeq
+    )
+      return;
     const acknowledge = () => {
       if (!pinned.current || acknowledged.current >= lastSeq || AppState.currentState !== "active")
         return;
@@ -559,8 +591,7 @@ function RoomPage(props: {
       cancelAnimationFrame(frame);
       listener.remove();
     };
-  }, [focused, atEnd, room, environmentId, detail.messages]);
-  const [composerHeight, setComposerHeight] = useState(64);
+  }, [focused, atEnd, room, environmentId, detail.messages, search]);
   const [sent, setSent] = useState<ReadonlyArray<MatterBotRoomMessage>>([]);
   const [sending, setSending] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
@@ -583,6 +614,59 @@ function RoomPage(props: {
     ...detail.messages,
     ...sent.filter((message) => !detail.messages.some((known) => known.id === message.id)),
   ];
+
+  // Retired bots are read only when the transcript names someone the machine no longer lists.
+  const named = messages.flatMap((message) => [message.speaker, ...message.recipients]);
+  const unlisted = [
+    ...new Set(
+      named.filter((id) => id !== "user" && !props.machineBots.some((bot) => bot.id === id)),
+    ),
+  ]
+    .sort()
+    .join();
+  const [retired, setRetired] = useState<ReadonlyArray<MatterBot>>([]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the machine's retired bots over HTTP once the transcript names one
+  useEffect(() => {
+    if (!unlisted) return;
+    let live = true;
+    matterBotsActions.retired(props.environmentId).then(
+      (bots) => {
+        if (live) setRetired(bots);
+      },
+      // An older machine, or none in reach: such a member stays "a former member".
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [unlisted, props.environmentId]);
+
+  useImperativeHandle(props.findRoom, () => () => {
+    if (search) return;
+    pinned.current = false;
+    setSearch({ query: "", selected: null });
+  });
+  const result = roomSearch(messages, search?.query ?? "", search?.selected ?? null, (speaker) => {
+    if (speaker === "user") return gt`You`;
+    const bot =
+      props.machineBots.find((entry) => entry.id === speaker) ??
+      retired.find((entry) => entry.id === speaker);
+    return bot ? `${bot.name} @${bot.handle}` : gt`Former member`;
+  });
+  const matchId = result.post?.id ?? null;
+  if (search && matchId !== search.selected) setSearch({ ...search, selected: matchId });
+  const closeSearch = () => {
+    if (!search) return;
+    pinned.current = atEnd;
+    setSearch(null);
+    if (atEnd) list.current?.scrollToEnd({ animated: false });
+    else list.current?.scrollTo({ y: readingOffset.current, animated: false });
+  };
+  const revealMatch = useStableCallback((id: string, y: number) => {
+    if (matchId !== id) return;
+    // Row coordinates are relative to the log, which already starts below the navigation bar.
+    list.current?.scrollTo({ y: Math.max(0, y - 56), animated: false });
+  });
 
   const send = useStableCallback(
     (
@@ -648,8 +732,8 @@ function RoomPage(props: {
   const tail = `${messages.at(-1)?.id ?? ""}:${room.inFlight}`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to its end when the log grows
   useEffect(() => {
-    if (tail && pinned.current) list.current?.scrollToEnd({ animated: true });
-  }, [tail]);
+    if (tail && !search && pinned.current) list.current?.scrollToEnd({ animated: true });
+  }, [tail, search]);
 
   const dockBottom = Math.max(insets.bottom, 12);
   // The room between the bar and the card, less the keyboard: the composer's lists keep to it.
@@ -663,7 +747,7 @@ function RoomPage(props: {
         ScrollViewComponent={ROOM_SCROLL_VIEW}
         style={styles.flex}
         contentInsetAdjustmentBehavior="never"
-        scrollIndicatorInsets={{ top: barInset, bottom: composerHeight + dockBottom }}
+        scrollIndicatorInsets={{ top: barInset, bottom: dockHeight + dockBottom }}
         // The empty room keeps its welcome in place; a log lifts with the keyboard.
         keyboardLiftBehavior={messages.length === 0 ? "never" : "whenAtEnd"}
         keyboardDismissMode="interactive"
@@ -672,14 +756,16 @@ function RoomPage(props: {
         contentContainerStyle={{
           paddingHorizontal: margin,
           paddingTop: barInset + 12,
-          paddingBottom: composerHeight + dockBottom + 12,
+          paddingBottom: dockHeight + dockBottom + 12,
           flexGrow: 1,
         }}
         onContentSizeChange={() => {
-          if (pinned.current) list.current?.scrollToEnd({ animated: false });
+          if (!search && pinned.current) list.current?.scrollToEnd({ animated: false });
         }}
         onScroll={(event) => {
           const { contentOffset, contentSize, layoutMeasurement, contentInset } = event.nativeEvent;
+          if (search) return;
+          readingOffset.current = Math.max(0, contentOffset.y);
           const fromEnd =
             contentSize.height +
             (contentInset?.bottom ?? 0) -
@@ -695,9 +781,15 @@ function RoomPage(props: {
       >
         <View style={[column, styles.log]}>
           <RoomLog
+            matchId={matchId}
+            onMatchLayout={revealMatch}
+            retired={retired}
             onReply={
               detail.acceptsContext && !readOnly && !archived && !sending
-                ? (message) => composer.current?.replyTo(message)
+                ? (message) => {
+                    closeSearch();
+                    composer.current?.replyTo(message);
+                  }
                 : undefined
             }
             detail={detail}
@@ -723,7 +815,20 @@ function RoomPage(props: {
           pointerEvents="box-none"
           style={[column, { paddingHorizontal: margin - 4, paddingBottom: dockBottom }]}
         >
-          {readOnly ? (
+          {search ? (
+            <View onLayout={(event) => setSearchHeight(Math.ceil(event.nativeEvent.layout.height))}>
+              <RoomSearch
+                query={search.query}
+                result={result}
+                partial={detail.messages.length < room.lastSeq}
+                hasMessages={messages.length > 0}
+                onQuery={(query) => setSearch({ ...search, query, selected: null })}
+                onSelect={(selected) => setSearch({ ...search, selected })}
+                onStart={() => list.current?.scrollTo({ y: 0, animated: false })}
+                onClose={closeSearch}
+              />
+            </View>
+          ) : readOnly ? (
             <View
               onLayout={(event) => setComposerHeight(Math.round(event.nativeEvent.layout.height))}
             >
@@ -740,8 +845,11 @@ function RoomPage(props: {
               }
             />
           ) : null}
-          {/* Stays mounted while archived, so a draft is still there after Restore. */}
-          <View pointerEvents="box-none" style={archived || readOnly ? styles.gone : null}>
+          {/* Keep drafts and attachments while searching or waiting for Restore. */}
+          <View
+            pointerEvents="box-none"
+            style={archived || readOnly || search ? styles.gone : null}
+          >
             <RoomComposer
               ref={composer}
               acceptsContext={detail.acceptsContext === true}
@@ -759,7 +867,7 @@ function RoomPage(props: {
               maxStack={maxStack}
               onSend={send}
               onLayout={(event: LayoutChangeEvent) => {
-                if (!archived && !readOnly)
+                if (!archived && !readOnly && !search)
                   setComposerHeight(Math.round(event.nativeEvent.layout.height));
               }}
             />
@@ -820,6 +928,9 @@ function ComposerEdge() {
 }
 
 function RoomLog(props: {
+  readonly matchId: string | null;
+  readonly onMatchLayout: (id: string, y: number) => void;
+  readonly retired: readonly MatterBot[];
   readonly onReply: ((message: MatterBotRoomMessage) => void) | undefined;
   readonly detail: MatterBotRoomDetail;
   readonly onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
@@ -848,28 +959,7 @@ function RoomLog(props: {
   const unanswered = detail.deliveries.filter(
     (delivery) => delivery.state === "interrupted" || delivery.state === "failed",
   );
-  // Retired bots are read only when the transcript names someone the machine no longer lists.
-  const named = messages.flatMap((message) => [message.speaker, ...message.recipients]);
-  const unlisted = [...new Set(named.filter((id) => id !== "user" && botFor(id) === undefined))]
-    .sort()
-    .join();
-  const [retired, setRetired] = useState<ReadonlyArray<MatterBot>>([]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the machine's retired bots over HTTP once the transcript names one
-  useEffect(() => {
-    if (!unlisted) return;
-    let live = true;
-    matterBotsActions.retired(props.environmentId).then(
-      (bots) => {
-        if (live) setRetired(bots);
-      },
-      // An older machine, or none in reach: such a member stays "a former member".
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [unlisted, props.environmentId]);
-  const formerFor = (id: string) => retired.find((bot) => bot.id === id);
+  const formerFor = (id: string) => props.retired.find((bot) => bot.id === id);
   /** Saved bot ids as handles; one who can no longer be named is "a former member", as on web. */
   const handles = (ids: ReadonlyArray<string>) => {
     const { names, former } = roomAudienceNames(ids, (id) => {
@@ -915,7 +1005,9 @@ function RoomLog(props: {
   return (
     <>
       {messages.map((message, index) => {
-        const grouped = message.seq !== firstUnread && continuesRun(messages[index - 1], message);
+        const matched = props.matchId === message.id;
+        const grouped =
+          !matched && message.seq !== firstUnread && continuesRun(messages[index - 1], message);
         const missed = unanswered.filter((delivery) => delivery.messageId === message.id);
         const parent = message.parentId ? byId.get(message.parentId) : undefined;
         const quoted =
@@ -967,8 +1059,14 @@ function RoomLog(props: {
                 color="secondaryLabel"
               >{gt`New replies`}</MText>
             ) : null}
+            {matched ? (
+              <View
+                onLayout={(event) => props.onMatchLayout(message.id, event.nativeEvent.layout.y)}
+              />
+            ) : null}
             {message.speaker === "user" ? (
               <UserMessage
+                matched={matched}
                 reply={reply}
                 menu={menu}
                 quote={quote}
@@ -984,6 +1082,7 @@ function RoomLog(props: {
               />
             ) : (
               <BotMessage
+                matched={matched}
                 menu={menu}
                 quote={quote}
                 message={message}
@@ -1066,6 +1165,7 @@ function RoomQuote({ quote }: { readonly quote: ShownQuote }) {
 }
 
 function UserMessage(props: {
+  readonly matched: boolean;
   readonly menu: readonly ChatMessageMenuItem[];
   readonly reply: ChatMessageMenuItem | null;
   readonly quote: ShownQuote;
@@ -1095,7 +1195,7 @@ function UserMessage(props: {
       <RoomQuote quote={props.quote} />
       <ChatMessageMenu items={props.menu} style={styles.userMenu}>
         <View
-          style={styles.bubble}
+          style={[styles.bubble, props.matched && styles.match]}
           accessible
           accessibilityLabel={props.message.text}
           {...chatMenuAccessibilityActions(props.menu)}
@@ -1113,6 +1213,7 @@ function UserMessage(props: {
 }
 
 function BotMessage(props: {
+  readonly matched: boolean;
   readonly menu: readonly ChatMessageMenuItem[];
   readonly quote: ShownQuote;
   readonly message: MatterBotRoomMessage;
@@ -1153,7 +1254,7 @@ function BotMessage(props: {
           </Pressable>
         ) : null}
       </View>
-      <View style={styles.botBody}>
+      <View style={[styles.botBody, props.matched && styles.match]}>
         {props.grouped ? null : (
           <View style={styles.meta}>
             <MText variant="subheadline" weight="600" numberOfLines={1} style={styles.name}>
@@ -1332,6 +1433,7 @@ const styles = StyleSheet.create({
     paddingVertical: 48,
   },
   center: { textAlign: "center" },
+  match: { outlineWidth: 2, outlineColor: MatterColors.blue, outlineOffset: 3 },
   userRow: { alignItems: "flex-end", gap: 4 },
   quote: {
     maxWidth: "82%",
