@@ -455,6 +455,14 @@
       "types": "./src/usageLimits.ts",
       "import": "./src/usageLimits.ts"
     },
+    "./matterArtifactDocument": {
+      "types": "./src/matterArtifactDocument.ts",
+      "import": "./src/matterArtifactDocument.ts"
+    },
+    "./matterArtifactJsx": {
+      "types": "./src/matterArtifactJsx.ts",
+      "import": "./src/matterArtifactJsx.ts"
+    },
     "./matterMark": {
       "types": "./src/matterMark.ts",
       "import": "./src/matterMark.ts"
@@ -822,6 +830,7 @@
     "@noble/hashes": "catalog:",
     "@t3tools/contracts": "workspace:*",
     "effect": "catalog:",
+    "entities": "8.1.0",
     "ffi-rs": "1.3.2",
     "get-east-asian-width": "^1.6.0",
     "gt-i18n": "2.0.0-samsara.15",
@@ -831,6 +840,7 @@
     "micromark-extension-directive": "catalog:",
     "micromark-util-character": "catalog:",
     "micromark-util-decode-string": "catalog:",
+    "parse5": "8.0.1",
     "property-information": "^7.2.0",
     "rehype-raw": "catalog:",
     "rehype-sanitize": "catalog:",

@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import { AuthSessionId, MatterBotArtifactDetail, type MatterBot } from "@t3tools/contracts";
+import { artifactControls } from "@t3tools/shared/matterArtifactJsx";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -8,6 +9,7 @@ import * as Schema from "effect/Schema";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
+import { defaultTreeAdapter as tree, parse, type DefaultTreeAdapterTypes } from "parse5";
 import * as Auth from "../../../auth/EnvironmentAuth.ts";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as Sqlite from "../../../persistence/Sqlite.ts";
@@ -204,6 +206,8 @@ it.effect("only an operator with delegation and read access can publish a saved 
     expect(page.status).toBe(200);
     const html = yield* Effect.promise(() => page.text());
     expect(html).toContain("&lt;script&gt;throw 1&lt;/script&gt;");
+    expect(html).toContain("Preview unavailable");
+    expect(html).not.toContain("data-preview=");
     expect(html).not.toContain(edit.content);
     expect(html).not.toContain(token);
     expect(html).not.toContain(artifact.id);
@@ -219,11 +223,80 @@ it.effect("only an operator with delegation and read access can publish a saved 
     const replaced = yield* request("POST", share, { expectedVersion: 2 }, "manager");
     const next = decodeLink(yield* Effect.promise(() => replaced.json()));
     expect((yield* open(link.path)).status).toBe(404);
-    expect((yield* open(next.path)).status).toBe(200);
+    const revised = yield* open(next.path);
+    expect(revised.status).toBe(200);
+    const revisedHtml = yield* Effect.promise(() => revised.text());
+    expect(revisedHtml).toContain('data-sandbox=""');
+    expect(revisedHtml).toContain("script-src 'none'");
+    expect(revisedHtml).not.toContain("throw 1");
     yield* request("DELETE", `${path}?version=2`);
     expect((yield* open(next.path)).status).toBe(404);
     expect(yield* sql`SELECT * FROM matter_bot_artifact_shares`).toEqual([]);
   }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
+
+function elements(node: DefaultTreeAdapterTypes.ParentNode): DefaultTreeAdapterTypes.Element[] {
+  return node.childNodes.flatMap((child) =>
+    tree.isElementNode(child) ? [child, ...elements(child)] : [],
+  );
+}
+
+it.effect(
+  "keeps shared JSX inert until opt-in and authorizes only the fixed controls in srcdoc",
+  () =>
+    Effect.gen(function* () {
+      const { request, open } = yield* setup;
+      const content = `export default function Counter() {
+        const [count, setCount] = useState(3);
+        return <main>
+          <button style={{color:"teal"}} onClick={() => setCount(n => n + 1)}>{count}</button>
+          <script>untrusted()</script><iframe src="https://example.invalid"></iframe>
+          <div style="&lt;/style&gt;&lt;script&gt;untrusted()&lt;/script&gt;"></div>
+          <a href="https://example.invalid">Other</a>
+        </main>;
+      }`;
+      const created = yield* request("POST", base, { kind: "react", title: "Counter", content });
+      const { artifact } = decode(yield* Effect.promise(() => created.json()));
+      const path = `${base}/${artifact.id}`;
+      const issued = yield* request("POST", `${path}/share`, { expectedVersion: 1 }, "manager");
+      const link = decodeLink(yield* Effect.promise(() => issued.json()));
+      expect((yield* request("PUT", path, edit)).status).toBe(200);
+      const page = yield* open(link.path);
+      const html = yield* Effect.promise(() => page.text());
+      expect(html).not.toContain(edit.content);
+      expect(html).toContain(
+        `data:text/plain;charset=utf-8;base64,${Buffer.from(content).toString("base64")}`,
+      );
+      const policy = page.headers.get("content-security-policy")!;
+      expect(policy).toContain("default-src 'none'");
+      expect(policy).toContain("sandbox allow-scripts allow-downloads;");
+      expect(policy).not.toMatch(/allow-same-origin|unsafe-|data:|blob:|https?:/);
+      const outer = elements(parse(html));
+      expect(outer.some((node) => node.tagName === "iframe")).toBe(false);
+      const stage = outer.find((node) => node.attrs.some((attr) => attr.name === "data-preview"))!;
+      expect(stage.attrs).toContainEqual({ name: "data-sandbox", value: "allow-scripts" });
+      const frame = stage.attrs.find((attr) => attr.name === "data-preview")!.value;
+      expect(frame).toContain('data-read="count"');
+      expect(frame).toContain("color:teal");
+      expect(frame).not.toMatch(/example\.invalid|<iframe|unsafe-|onClick|setCount/);
+      const inner = elements(parse(frame));
+      const text = (node: DefaultTreeAdapterTypes.Element) =>
+        node.childNodes.map((child) => (tree.isTextNode(child) ? child.value : "")).join("");
+      expect(inner.filter((node) => node.tagName === "script").map(text)).toEqual([
+        artifactControls,
+      ]);
+      for (const tag of ["script", "style"]) {
+        const hashes = [];
+        for (const node of [...outer, ...inner]) {
+          if (node.tagName !== tag) continue;
+          const bytes = new TextEncoder().encode(text(node));
+          const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes));
+          hashes.push(`'sha256-${Buffer.from(digest).toString("base64")}'`);
+        }
+        expect(policy.split(`${tag}-src `)[1]!.split(";")[0]).toBe(hashes.join(" "));
+        expect(frame).toContain(`${tag}-src ${hashes.at(-1)}`);
+      }
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
 );
 
 it.effect("revokes on replacement, explicit removal, add-on disablement and seven-day expiry", () =>
