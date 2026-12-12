@@ -104,9 +104,10 @@ import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../../ui/tokens";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
+import { setBotPinned, useBotPins } from "../botPins";
 import { describeBotError } from "../botErrors";
 import { RoomComposer, type RoomReplyHandle } from "./RoomComposer";
-import { RoomSearch } from "./RoomSearch";
+import { RoomPinsSheet, RoomSearch } from "./RoomSearch";
 import { RoomFaces } from "./RoomFaces";
 import { useRoomTime } from "./RoomRow";
 import {
@@ -114,11 +115,13 @@ import {
   continuesRun,
   roomAudienceNames,
   roomMessageAudience,
+  roomPostPins,
   roomSendNonce,
   roomSearch,
 } from "./roomText";
 
 type Bot = MatterBotWithActivity;
+type RoomFind = (mode: "search" | "pins") => void;
 
 const AVATAR = 28;
 const FAST_MS = 1_500;
@@ -137,8 +140,11 @@ export function BotRoomScreen() {
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const roster = useMatterBots();
   const ground = useChatGround().hex;
+  const scope = JSON.stringify([environmentId, params.roomId]);
+  const postPins = roomPostPins(environmentId, params.roomId, useBotPins());
+  const hasPins = postPins.ids.size > 0;
   const detail = usePolled(
-    `${params.environmentId}:${params.roomId}`,
+    scope,
     () => matterBotRoomsActions.detail(environmentId, params.roomId),
     (value) => (value !== null && value.room.inFlight > 0 ? FAST_MS : SLOW_MS),
   );
@@ -264,7 +270,7 @@ export function BotRoomScreen() {
       .finally(() => setRestoring(false));
   });
 
-  const findRoom = useRef<() => void>(null);
+  const findRoom = useRef<RoomFind>(null);
   const available = room !== null;
   const state = room?.state ?? null;
   // An archived room is read-only until Restore: no Stop, settings or Archive in its bar.
@@ -319,14 +325,22 @@ export function BotRoomScreen() {
     const find = {
       label: gt`Search Room`,
       icon: { type: "sfSymbol" as const, name: "magnifyingglass" as const },
-      onPress: () => findRoom.current?.(),
+      onPress: () => findRoom.current?.("search"),
+    };
+    const pins = {
+      label: gt`Pinned Messages`,
+      icon: { type: "sfSymbol" as const, name: "pin.fill" as const },
+      onPress: () => findRoom.current?.("pins"),
     };
     navigation.setOptions({
       headerTitle,
       unstable_headerRightItems: (): NativeStackHeaderItem[] =>
         !loaded
           ? available
-            ? [{ type: "button", ...find }]
+            ? [
+                ...(hasPins ? [{ type: "button" as const, ...pins }] : []),
+                { type: "button", ...find },
+              ]
             : []
           : [
               // A paused room's Continue sits under the note that explains it.
@@ -347,6 +361,7 @@ export function BotRoomScreen() {
                 menu: {
                   items: [
                     { type: "action" as const, ...find },
+                    { type: "action" as const, ...pins },
                     ...(computers.length
                       ? [
                           {
@@ -408,6 +423,7 @@ export function BotRoomScreen() {
     navigation,
     gt,
     headerTitle,
+    hasPins,
     available,
     loaded,
     busy,
@@ -441,7 +457,8 @@ export function BotRoomScreen() {
   return (
     <RoomPage
       findRoom={findRoom}
-      key={`${environmentId}:${params.roomId}`}
+      key={scope}
+      postPins={postPins}
       onRetry={
         controls
           ? (delivery, name) =>
@@ -529,7 +546,8 @@ const ROOM_SCROLL_VIEW = RoomScrollView as NonNullable<
 >;
 
 function RoomPage(props: {
-  readonly findRoom: Ref<() => void>;
+  readonly findRoom: Ref<RoomFind>;
+  readonly postPins: ReturnType<typeof roomPostPins>;
   readonly environmentId: EnvironmentId;
   readonly detail: MatterBotRoomDetail;
   readonly onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
@@ -554,7 +572,10 @@ function RoomPage(props: {
   const { detail, environmentId } = props;
   const room = detail.room;
   const list = useRef<KeyboardChatScrollViewRef>(null);
-  const pinned = useRef(true);
+  const followingEnd = useRef(true);
+  // A jump can leave the end while the sheet slides away. Wait for dismissal before marking read.
+  const [pinSheet, setPinSheet] = useState<"open" | "closing" | null>(null);
+  const [pinJump, setPinJump] = useState<string | null>(null);
   const [atEnd, setAtEnd] = useState(true);
   const readingOffset = useRef(0);
   const [search, setSearch] = useState<{
@@ -571,6 +592,7 @@ function RoomPage(props: {
     const { id, read, lastSeq } = room;
     if (
       search ||
+      pinSheet ||
       !focused ||
       !atEnd ||
       !read?.unreadCount ||
@@ -578,7 +600,11 @@ function RoomPage(props: {
     )
       return;
     const acknowledge = () => {
-      if (!pinned.current || acknowledged.current >= lastSeq || AppState.currentState !== "active")
+      if (
+        !followingEnd.current ||
+        acknowledged.current >= lastSeq ||
+        AppState.currentState !== "active"
+      )
         return;
       acknowledged.current = lastSeq;
       void matterBotRoomsActions.markRead(environmentId, id, lastSeq).catch(() => {
@@ -591,7 +617,7 @@ function RoomPage(props: {
       cancelAnimationFrame(frame);
       listener.remove();
     };
-  }, [focused, atEnd, room, environmentId, detail.messages, search]);
+  }, [focused, atEnd, room, environmentId, detail.messages, search, pinSheet]);
   const [sent, setSent] = useState<ReadonlyArray<MatterBotRoomMessage>>([]);
   const [sending, setSending] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
@@ -641,29 +667,36 @@ function RoomPage(props: {
     };
   }, [unlisted, props.environmentId]);
 
-  useImperativeHandle(props.findRoom, () => () => {
+  useImperativeHandle(props.findRoom, () => (mode) => {
+    setPinJump(null);
+    if (mode === "pins") {
+      setPinSheet("open");
+      return;
+    }
     if (search) return;
-    pinned.current = false;
+    followingEnd.current = false;
     setSearch({ query: "", selected: null });
   });
-  const result = roomSearch(messages, search?.query ?? "", search?.selected ?? null, (speaker) => {
+  const author = (speaker: string) => {
     if (speaker === "user") return gt`You`;
     const bot =
       props.machineBots.find((entry) => entry.id === speaker) ??
       retired.find((entry) => entry.id === speaker);
     return bot ? `${bot.name} @${bot.handle}` : gt`Former member`;
-  });
+  };
+  const result = roomSearch(messages, search?.query ?? "", search?.selected ?? null, author);
   const matchId = result.post?.id ?? null;
   if (search && matchId !== search.selected) setSearch({ ...search, selected: matchId });
   const closeSearch = () => {
     if (!search) return;
-    pinned.current = atEnd;
+    setPinJump(null);
+    followingEnd.current = atEnd;
     setSearch(null);
     if (atEnd) list.current?.scrollToEnd({ animated: false });
     else list.current?.scrollTo({ y: readingOffset.current, animated: false });
   };
   const revealMatch = useStableCallback((id: string, y: number) => {
-    if (matchId !== id) return;
+    if ((pinJump ?? matchId) !== id) return;
     // Row coordinates are relative to the log, which already starts below the navigation bar.
     list.current?.scrollTo({ y: Math.max(0, y - 56), animated: false });
   });
@@ -691,7 +724,8 @@ function RoomPage(props: {
         .then(
           (message) => {
             attempt.sent(unsent);
-            pinned.current = true;
+            setPinJump(null);
+            followingEnd.current = true;
             setSending(false);
             setSent((current) => [...current, message]);
             props.onChanged();
@@ -732,7 +766,7 @@ function RoomPage(props: {
   const tail = `${messages.at(-1)?.id ?? ""}:${room.inFlight}`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to its end when the log grows
   useEffect(() => {
-    if (tail && !search && pinned.current) list.current?.scrollToEnd({ animated: true });
+    if (tail && !search && followingEnd.current) list.current?.scrollToEnd({ animated: true });
   }, [tail, search]);
 
   const dockBottom = Math.max(insets.bottom, 12);
@@ -760,7 +794,7 @@ function RoomPage(props: {
           flexGrow: 1,
         }}
         onContentSizeChange={() => {
-          if (!search && pinned.current) list.current?.scrollToEnd({ animated: false });
+          if (!search && followingEnd.current) list.current?.scrollToEnd({ animated: false });
         }}
         onScroll={(event) => {
           const { contentOffset, contentSize, layoutMeasurement, contentInset } = event.nativeEvent;
@@ -772,15 +806,18 @@ function RoomPage(props: {
             contentOffset.y -
             layoutMeasurement.height;
           const next = fromEnd < 64;
-          if (pinned.current !== next) {
-            pinned.current = next;
+          if (followingEnd.current !== next) {
+            followingEnd.current = next;
             setAtEnd(next);
           }
         }}
+        onScrollBeginDrag={() => setPinJump(null)}
         scrollEventThrottle={32}
       >
         <View style={[column, styles.log]}>
           <RoomLog
+            postPins={props.postPins}
+            pinJump={pinJump}
             matchId={matchId}
             matchAttachmentId={result.attachmentId}
             onMatchLayout={revealMatch}
@@ -823,9 +860,18 @@ function RoomPage(props: {
                 result={result}
                 partial={detail.messages.length < room.lastSeq}
                 hasMessages={messages.length > 0}
-                onQuery={(query) => setSearch({ ...search, query, selected: null })}
-                onSelect={(selected) => setSearch({ ...search, selected })}
-                onStart={() => list.current?.scrollTo({ y: 0, animated: false })}
+                onQuery={(query) => {
+                  setPinJump(null);
+                  setSearch({ query, selected: null });
+                }}
+                onSelect={(selected) => {
+                  setPinJump(null);
+                  setSearch({ ...search, selected });
+                }}
+                onStart={() => {
+                  setPinJump(null);
+                  list.current?.scrollTo({ y: 0, animated: false });
+                }}
                 onClose={closeSearch}
               />
             </View>
@@ -875,6 +921,19 @@ function RoomPage(props: {
           </View>
         </View>
       </KeyboardStickyView>
+      <RoomPinsSheet
+        visible={pinSheet === "open"}
+        pins={props.postPins}
+        messages={messages}
+        author={author}
+        onClose={() => setPinSheet("closing")}
+        onDismiss={() => setPinSheet(null)}
+        onSelect={(id) => {
+          setPinSheet("closing");
+          setPinJump(id);
+        }}
+        onUnpin={(id) => void setBotPinned(props.postPins.key(id), false)}
+      />
       <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
     </View>
   );
@@ -929,6 +988,8 @@ function ComposerEdge() {
 }
 
 function RoomLog(props: {
+  readonly postPins: ReturnType<typeof roomPostPins>;
+  readonly pinJump: string | null;
   readonly matchId: string | null;
   readonly matchAttachmentId: string | null;
   readonly onMatchLayout: (id: string, y: number) => void;
@@ -998,7 +1059,7 @@ function RoomLog(props: {
           {room.archivedAt !== null
             ? gt`Nothing was said here before the room was archived.`
             : room.defaultResponder && room.defaultResponder !== "everyone"
-              ? gt`Use @handle to ask one bot or @all to ask everyone. All members can read the conversation.`
+              ? gt`Use @handle to ask one bot or @all to ask all active bots. All members can read the conversation.`
               : gt`All active bots get a message without an @mention. Use @handle to ask one bot; bots hand work to each other the same way.`}
         </MText>
       </View>
@@ -1008,6 +1069,8 @@ function RoomLog(props: {
     <>
       {messages.map((message, index) => {
         const matched = props.matchId === message.id;
+        const jumped = props.pinJump === message.id;
+        const pinned = props.postPins.ids.has(message.id);
         const grouped =
           !matched && message.seq !== firstUnread && continuesRun(messages[index - 1], message);
         const missed = unanswered.filter((delivery) => delivery.messageId === message.id);
@@ -1028,6 +1091,15 @@ function RoomLog(props: {
           : null;
         const menu: ChatMessageMenuItem[] = [
           ...(reply ? [reply] : []),
+          {
+            id: pinned ? "unpin" : "pin",
+            title: pinned ? gt`Unpin Message` : gt`Pin Message on This Device`,
+            symbol: pinned ? "pin.slash" : "pin",
+            onPress: () => {
+              tapHaptic();
+              void setBotPinned(props.postPins.key(message.id), !pinned);
+            },
+          },
           {
             id: "copy",
             title: gt`Copy`,
@@ -1066,9 +1138,14 @@ function RoomLog(props: {
                 onLayout={(event) => props.onMatchLayout(message.id, event.nativeEvent.layout.y)}
               />
             ) : null}
+            {jumped ? (
+              <View
+                onLayout={(event) => props.onMatchLayout(message.id, event.nativeEvent.layout.y)}
+              />
+            ) : null}
             {message.speaker === "user" ? (
               <UserMessage
-                matched={matched && !props.matchAttachmentId}
+                matched={jumped || (matched && !props.matchAttachmentId)}
                 matchAttachmentId={matched ? props.matchAttachmentId : null}
                 reply={reply}
                 menu={menu}
@@ -1085,7 +1162,7 @@ function RoomLog(props: {
               />
             ) : (
               <BotMessage
-                matched={matched}
+                matched={jumped || matched}
                 menu={menu}
                 quote={quote}
                 message={message}

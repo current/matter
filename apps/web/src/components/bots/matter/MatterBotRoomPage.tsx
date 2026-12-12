@@ -26,6 +26,7 @@ import {
   MonitorIcon,
   PaperclipIcon,
   PauseIcon,
+  PinIcon,
   PlayIcon,
   ReplyIcon,
   SearchIcon,
@@ -55,6 +56,7 @@ import {
   useComposerThreadDraft,
 } from "../../../composerDraftStore";
 import { composerRequiresModifier } from "../../../composer-logic";
+import { useStableCallback } from "../../../hooks/useStableCallback";
 import { useEnvironmentSettings } from "../../../hooks/useSettings";
 import { observeResize } from "../../../lib/observeResize";
 import { isMacPlatform, randomUUID } from "../../../lib/utils";
@@ -92,7 +94,8 @@ import {
 import { ScrollToEndButton } from "../../chat/TimelineOverlays";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { MatterBotAvatar } from "./MatterBotAvatar";
-import { MatterBotRoomSearch } from "./MatterBotRoomSearch";
+import { MatterBotRoomPins, MatterBotRoomSearch, scrollToRoomPost } from "./MatterBotRoomSearch";
+import { useBotPins } from "./useBotPins";
 import { MatterBotRoomFiles } from "./MatterBotRoomFiles";
 import { addRoomFiles, clearSentRoomContext, uploadedRoomFiles } from "./matterRoomUploads";
 import { MatterBotRoomSettingsDialog } from "./MatterBotRoomSettings";
@@ -109,6 +112,7 @@ import {
   roomMentionDismissalAfter,
   roomMentionQuery,
   roomMessageAudience,
+  roomPostPins,
   roomReplySource,
   roomRoster,
   roomSends,
@@ -125,7 +129,11 @@ import {
 type Bot = MatterBotWithActivity;
 /** Pages the transcript from the composer with Page Up and Page Down, as chat does. */
 type RoomPager = ReturnType<typeof createPageScrollController>;
-type RoomFind = { open: () => void; close: () => void };
+type RoomFind = {
+  open: () => void;
+  close: () => void;
+  reveal: (id: string, byKeyboard: boolean) => HTMLElement | undefined;
+};
 
 /** Stacked faces of a room's members, first member on top. */
 function MatterBotRoomFaces({
@@ -200,6 +208,13 @@ export function MatterBotRoomPage({
     refresh,
   );
   const detail = room.data;
+  const { pins, setPinned } = useBotPins();
+  const postPins = roomPostPins(environmentId, roomId, pins);
+  const [pinsOpen, setPinsOpen] = useState(false);
+  const messages = [
+    ...(detail?.messages ?? []),
+    ...optimistic.filter((o) => !detail?.messages.some((m) => m.id === o.id)),
+  ];
   const memberIds = detail?.room.memberIds ?? [];
   // A retired bot leaves the bot list; the transcript still names it, so read those when one shows up.
   const gone =
@@ -401,7 +416,7 @@ export function MatterBotRoomPage({
       ) : null}
     </div>
   );
-  const actions = !detail ? null : archived || !canOperate ? (
+  const roomActions = !detail ? null : archived || !canOperate ? (
     <Button
       size="icon-xs"
       variant="ghost"
@@ -465,6 +480,25 @@ export function MatterBotRoomPage({
     </div>
   );
 
+  const actions =
+    detail && (postPins.ids.size > 0 || pinsOpen) ? (
+      <div className="flex items-center gap-1.5">
+        <MatterBotRoomPins
+          open={pinsOpen}
+          searchInput={searchInput}
+          onOpenChange={setPinsOpen}
+          pins={postPins}
+          messages={messages}
+          bots={[...(bots.data ?? []), ...(retiredBots.data ?? [])]}
+          onReveal={(id, keyboard) => findRoom.current?.reveal(id, keyboard)}
+          onUnpin={(id) => setPinned(postPins.key(id), false)}
+        />
+        {roomActions}
+      </div>
+    ) : (
+      roomActions
+    );
+
   return (
     <MatterInsetPage label={title} breadcrumb={breadcrumb} actions={actions}>
       {!config || !environmentId ? (
@@ -503,7 +537,10 @@ export function MatterBotRoomPage({
                     })
                 : undefined
             }
-            pending={optimistic.filter((o) => !detail.messages.some((m) => m.id === o.id))}
+            messages={messages}
+            pinnedIds={postPins.ids}
+            pinsOpen={pinsOpen}
+            onPin={(id, pinned) => setPinned(postPins.key(id), pinned)}
             sent={optimistic.at(-1)?.id ?? null}
             members={members}
             allBots={bots.data ?? []}
@@ -778,7 +815,10 @@ function RoomTranscript({
   detail,
   onReply,
   onRetry,
-  pending,
+  messages,
+  pinnedIds,
+  pinsOpen,
+  onPin,
   sent,
   members,
   allBots,
@@ -792,7 +832,10 @@ function RoomTranscript({
   detail: MatterBotRoomDetail;
   onReply: ((message: MatterBotRoomMessage) => void) | undefined;
   onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
-  pending: MatterBotRoomMessage[];
+  messages: readonly MatterBotRoomMessage[];
+  pinnedIds: ReadonlySet<string>;
+  pinsOpen: boolean;
+  onPin: (id: string, pinned: boolean) => void;
   /** The last message sent from this window, or null before the first. */
   sent: string | null;
   members: Bot[];
@@ -804,11 +847,10 @@ function RoomTranscript({
   const gt = useGT();
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
-  /** The message a reply's quote just scrolled to; it flashes once. */
+  /** A quote or pin jump flashes the source once. */
   const [flash, setFlash] = useState<string | null>(null);
   /** How many messages there were when the reader left the end; null while they are at it. */
   const [leftAt, setLeftAt] = useState<number | null>(null);
-  const messages = [...detail.messages, ...pending];
   const [search, setSearch] = useState<{ top: number; count: number } | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const openSearch = () => {
@@ -862,13 +904,18 @@ function RoomTranscript({
       target?.focus({ preventScroll: true });
     }
   };
-  useImperativeHandle(findRoom, () => ({ open: openSearch, close: closeSearch }));
   const [firstUnread] = useState(detail.room.read?.firstUnreadSeq);
   const acknowledged = useRef(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only acknowledge replies at the visible end of the active window.
   useEffect(() => {
     const { id, read, lastSeq } = detail.room;
-    if (search || !read?.unreadCount || leftAt !== null || detail.messages.at(-1)?.seq !== lastSeq)
+    if (
+      search ||
+      pinsOpen ||
+      !read?.unreadCount ||
+      leftAt !== null ||
+      detail.messages.at(-1)?.seq !== lastSeq
+    )
       return;
     const acknowledge = () => {
       const el = scroller.current;
@@ -897,7 +944,7 @@ function RoomTranscript({
       window.removeEventListener("focus", acknowledge);
       document.removeEventListener("visibilitychange", acknowledge);
     };
-  }, [config, detail, leftAt, search]);
+  }, [config, detail, leftAt, search, pinsOpen]);
   const answering = uniqueBots(
     detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched"),
   );
@@ -914,16 +961,19 @@ function RoomTranscript({
     else if (former > 1) names.push(gt`${{ count: former }} former members`);
     return names.join(", ");
   };
-  const reveal = (id: string, byKeyboard: boolean) => {
-    const target = document.getElementById(`mbr-${id}`);
-    if (!target) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reveal = useStableCallback((id: string, byKeyboard: boolean) => {
+    const log = scroller.current;
+    const target = log?.ownerDocument.getElementById(`mbr-${id}`);
+    if (!log || !target || !log.contains(target)) return;
+    const still = pinsOpen || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // Focus goes with the jump, so Tab and a screen reader continue from the source.
     target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: "center", behavior: still ? "instant" : "smooth" });
+    scrollToRoomPost(log, target, still ? "instant" : "smooth");
     // A keyboard jump wears the focus ring for as long as it stays; only a pointer jump flashes.
     if (!byKeyboard) setFlash(id);
-  };
+    return target;
+  });
+  useImperativeHandle(findRoom, () => ({ open: openSearch, close: closeSearch, reveal }));
   // The bot's chat scrolls to the room's message that started the turn (its id is the delivery's command id).
   const revealTurn = (delivery: MatterBotRoomDelivery) => {
     if (!environmentId || !delivery.threadId) return;
@@ -1051,7 +1101,7 @@ function RoomTranscript({
               <p className="mbr-empty-title">{detail.room.title}</p>
               <p className="mbr-empty-text">
                 {detail.room.defaultResponder && detail.room.defaultResponder !== "everyone"
-                  ? gt`Use @handle to ask one bot or @all to ask everyone. All members can read the conversation.`
+                  ? gt`Use @handle to ask one bot or @all to ask all active bots. All members can read the conversation.`
                   : gt`All active bots get a message without an @mention. Use @handle to ask one bot; bots hand work to each other the same way.`}
               </p>
             </li>
@@ -1124,21 +1174,59 @@ function RoomTranscript({
                 ) : null}
               </>
             );
-            const replyAction = onReply ? (
-              <SharedTooltipTrigger
-                label={gt`Reply`}
-                render={
-                  <button
-                    type="button"
-                    className="mbr-reply-action"
-                    aria-label={gt`Reply`}
-                    onClick={() => onReply(message)}
-                  />
+            const pinned = pinnedIds.has(message.id);
+            const pinLabel = pinned ? gt`Unpin message` : gt`Pin message on this device`;
+            const actions = (
+              <div
+                className={
+                  message.speaker === "user"
+                    ? "absolute end-full top-1 flex pe-1"
+                    : "absolute end-0 top-0 flex"
                 }
               >
-                <ReplyIcon className="size-3.5" aria-hidden />
-              </SharedTooltipTrigger>
-            ) : null;
+                <span
+                  className={
+                    pinned
+                      ? "flex"
+                      : "flex pointer-fine:opacity-0 group-hover/post:opacity-100 group-focus-within/post:opacity-100"
+                  }
+                >
+                  <SharedTooltipTrigger
+                    label={pinLabel}
+                    render={
+                      <Button
+                        size="icon-xs"
+                        variant="ghost-muted"
+                        aria-label={pinLabel}
+                        onClick={() => onPin(message.id, !pinned)}
+                      />
+                    }
+                  >
+                    <PinIcon
+                      className={pinned ? "fill-current text-(--mk-accent)" : undefined}
+                      aria-hidden
+                    />
+                  </SharedTooltipTrigger>
+                </span>
+                {onReply ? (
+                  <span className="flex pointer-fine:opacity-0 group-hover/post:opacity-100 group-focus-within/post:opacity-100">
+                    <SharedTooltipTrigger
+                      label={gt`Reply`}
+                      render={
+                        <Button
+                          size="icon-xs"
+                          variant="ghost-muted"
+                          aria-label={gt`Reply`}
+                          onClick={() => onReply(message)}
+                        />
+                      }
+                    >
+                      <ReplyIcon aria-hidden />
+                    </SharedTooltipTrigger>
+                  </span>
+                ) : null}
+              </div>
+            );
             const sentTo =
               message.speaker === "user"
                 ? roomMessageAudience(message.recipients, detail.room.memberIds)
@@ -1146,7 +1234,7 @@ function RoomTranscript({
             return message.speaker === "user" ? (
               <li
                 key={message.id}
-                className="mbr-msg"
+                className="mbr-msg group/post"
                 data-user=""
                 data-grouped={grouped || undefined}
                 id={`mbr-${message.id}`}
@@ -1155,7 +1243,7 @@ function RoomTranscript({
               >
                 <span className="sr-only">{gt`You`}</span>
                 <div className="mbr-bubble">
-                  {replyAction}
+                  {actions}
                   {quote}
                   <ChatMarkdown text={message.text} cwd={undefined} />
                   {message.attachments?.length ? (
@@ -1188,7 +1276,8 @@ function RoomTranscript({
                   flash={flash === message.id}
                   handedTo={message.recipients.length > 0 ? audience(message.recipients) : null}
                   quote={quote}
-                  replyAction={replyAction}
+                  actions={actions}
+                  canReply={!!onReply}
                   missed={missed}
                 />
               </Fragment>
@@ -1271,7 +1360,8 @@ function BotMessage({
   flash,
   handedTo,
   quote,
-  replyAction,
+  actions,
+  canReply,
   missed,
 }: {
   environmentId: EnvironmentId;
@@ -1284,7 +1374,8 @@ function BotMessage({
   /** The members this message was handed to, by name. */
   handedTo: string | null;
   quote: ReactNode;
-  replyAction: ReactNode;
+  actions: ReactNode;
+  canReply: boolean;
   missed: ReactNode;
 }) {
   const gt = useGT();
@@ -1292,7 +1383,7 @@ function BotMessage({
   const name = face?.name ?? gt`Former member`;
   return (
     <li
-      className="mbr-msg"
+      className="mbr-msg group/post"
       data-grouped={grouped || undefined}
       id={`mbr-${message.id}`}
       tabIndex={-1}
@@ -1303,8 +1394,8 @@ function BotMessage({
           <MatterBotAvatar avatar={face.avatar} identity={face.id} size={26} still />
         ) : null}
       </span>
-      <div className="mbr-body">
-        {replyAction}
+      <div className={canReply ? "mbr-body pe-16 sm:pe-14" : "mbr-body pe-8"}>
+        {actions}
         {grouped ? <span className="sr-only">{name}</span> : null}
         {grouped ? null : (
           <div className="mbr-meta">

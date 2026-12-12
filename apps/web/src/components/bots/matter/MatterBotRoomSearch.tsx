@@ -1,13 +1,21 @@
+import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type { MatterBot, MatterBotRoomMessage } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
+import { ChevronDownIcon, ChevronUpIcon, PinIcon, PinOffIcon, XIcon } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import { stepThreadFindIndex } from "../../chat/threadFind";
 import { MatterFindGlyphHook } from "../../matter/nativeMac/MatterFindGlyph";
 import { Button } from "../../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-group";
-import { roomSearchMatches } from "./matterBotRoomView";
+import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
+import { type roomPostPins, roomSearchMatches } from "./matterBotRoomView";
+
+export function scrollToRoomPost(log: HTMLElement, row: HTMLElement, behavior: ScrollBehavior) {
+  const rect = row.getBoundingClientRect();
+  const lead = Math.max(12, (log.clientHeight - rect.height) / 2);
+  log.scrollBy({ top: rect.top - log.getBoundingClientRect().top - lead, behavior });
+}
 
 export function MatterBotRoomSearch({
   input,
@@ -63,9 +71,7 @@ export function MatterBotRoomSearch({
     const row = document.getElementById(`mbr-${id}`);
     if (!log || !row || !log.contains(row)) return;
     row.setAttribute("data-room-match", "");
-    const rect = row.getBoundingClientRect();
-    const lead = Math.max(12, (log.clientHeight - rect.height) / 2);
-    log.scrollBy({ top: rect.top - log.getBoundingClientRect().top - lead });
+    scrollToRoomPost(log, row, "instant");
     return () => row.removeAttribute("data-room-match");
   }, [id, scroller]);
 
@@ -150,5 +156,122 @@ export function MatterBotRoomSearch({
         ) : null}
       </div>
     </div>
+  );
+}
+
+interface RoomPinList {
+  pins: ReturnType<typeof roomPostPins>;
+  messages: readonly MatterBotRoomMessage[];
+  bots: readonly MatterBot[];
+  onUnpin: (id: string) => void;
+}
+
+export function MatterBotRoomPins(
+  props: RoomPinList & {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    onReveal: (id: string, keyboard: boolean) => HTMLElement | undefined;
+    searchInput: RefObject<HTMLInputElement | null>;
+  },
+) {
+  const gt = useGT();
+  const target = useRef<HTMLElement | undefined>(undefined);
+  const label = gt`Pinned messages on this device`;
+  return (
+    <Popover
+      open={props.open}
+      onOpenChange={(open) => {
+        if (open) target.current = undefined;
+        props.onOpenChange(open);
+      }}
+    >
+      <PopoverTrigger
+        render={<Button size="xs" variant="ghost-muted" title={label} aria-label={label} />}
+      >
+        <PinIcon aria-hidden className="fill-current" />
+        {props.pins.ids.size}
+      </PopoverTrigger>
+      <PopoverPopup
+        align="end"
+        width="md"
+        padding="compact"
+        finalFocus={() => target.current ?? props.searchInput.current ?? true}
+      >
+        <PopoverTitle className="mx-1 my-2">{label}</PopoverTitle>
+        {!props.pins.ids.size ? (
+          <p
+            role="status"
+            className="px-1 py-2 text-sm text-muted-foreground"
+          >{gt`No pinned messages`}</p>
+        ) : null}
+        <RoomPinRows
+          {...props}
+          onSelect={(id, keyboard) => {
+            target.current = props.onReveal(id, keyboard);
+            props.onOpenChange(false);
+          }}
+        />
+      </PopoverPopup>
+    </Popover>
+  );
+}
+
+function RoomPinRows(
+  props: RoomPinList & {
+    onSelect: (id: string, keyboard: boolean) => void;
+  },
+) {
+  const gt = useGT();
+  return (
+    <ul className="max-h-[50dvh] overflow-y-auto overscroll-contain">
+      {props.pins.rows(props.messages).map(({ id, post }) => {
+        const author =
+          post?.speaker === "user"
+            ? gt`You`
+            : (props.bots.find((bot) => bot.id === post?.speaker)?.name ?? gt`Former member`);
+        const excerpt = post
+          ? extractReplyExcerpt(post.text.slice(0, 512)) ||
+            post.attachments?.[0]?.name ||
+            post.text.slice(0, 120)
+          : gt`Message unavailable`;
+        return (
+          <li key={id} className="flex items-center gap-1">
+            {post ? (
+              <button
+                type="button"
+                className="min-w-0 flex-1 rounded-md px-1 py-2 text-start text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                onClick={(event) => props.onSelect(id, event.detail === 0)}
+              >
+                <span className="flex items-baseline gap-2">
+                  <span className="min-w-0 truncate font-medium">{author}</span>
+                  <time
+                    dateTime={post.createdAt}
+                    className="shrink-0 text-xs text-muted-foreground"
+                  >
+                    {new Date(post.createdAt).toLocaleString([], {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    })}
+                  </time>
+                </span>
+                <span className="line-clamp-2 wrap-anywhere text-muted-foreground">{excerpt}</span>
+              </button>
+            ) : (
+              <span className="flex-1 px-1 py-2 text-sm text-muted-foreground">{excerpt}</span>
+            )}
+            <Button
+              size="icon-sm"
+              variant="ghost-muted"
+              aria-label={gt`Unpin message`}
+              aria-description={excerpt}
+              title={gt`Unpin message`}
+              onClick={() => props.onUnpin(id)}
+            >
+              <PinOffIcon aria-hidden />
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

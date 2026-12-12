@@ -1,12 +1,18 @@
+import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
+import type { MatterBotRoomMessage } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
 
+import { NativeScrollView } from "../../../../../native/NativeScrollViewMarker";
+import { selectionHaptic } from "../../ui/haptics";
+import { MRow, MSection } from "../../ui/MList";
 import { GlassLayer } from "../../ui/GlassMaterial";
 import { MButton } from "../../ui/MButton";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, useMatterTint } from "../../ui/tokens";
-import type { roomSearch } from "./roomText";
+import { MatterColors, useLayoutMargin, useMatterTint } from "../../ui/tokens";
+import { useRoomTime } from "./RoomRow";
+import type { roomPostPins, roomSearch } from "./roomText";
 
 export function RoomSearch(props: {
   readonly query: string;
@@ -105,7 +111,100 @@ export function RoomSearch(props: {
   );
 }
 
+export function RoomPinsSheet(props: {
+  readonly visible: boolean;
+  readonly pins: ReturnType<typeof roomPostPins>;
+  readonly messages: readonly MatterBotRoomMessage[];
+  readonly author: (speaker: string) => string;
+  readonly onClose: () => void;
+  readonly onDismiss: () => void;
+  readonly onSelect: (id: string) => void;
+  readonly onUnpin: (id: string) => void;
+}) {
+  const gt = useGT();
+  const margin = useLayoutMargin();
+  return (
+    <Modal
+      visible={props.visible}
+      presentationStyle="pageSheet"
+      animationType="slide"
+      onRequestClose={props.onClose}
+      onDismiss={props.onDismiss}
+    >
+      <View style={styles.sheet} onAccessibilityEscape={props.onClose}>
+        <View
+          style={[styles.row, { paddingLeft: margin, paddingRight: margin - 10, minHeight: 56 }]}
+        >
+          <MText accessibilityRole="header" variant="headline" style={styles.status}>
+            {gt`Pinned Messages`}
+          </MText>
+          <MButton title={gt`Done`} size="small" variant="plain" onPress={props.onClose} />
+        </View>
+        <NativeScrollView contentContainerStyle={styles.content}>
+          <RoomPinRows {...props} />
+        </NativeScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+function RoomPinRows(props: Parameters<typeof RoomPinsSheet>[0]) {
+  const gt = useGT();
+  const time = useRoomTime();
+  const tint = useMatterTint();
+  return (
+    <MSection
+      footer={
+        props.pins.ids.size
+          ? gt`Pinned on this device only.`
+          : gt`Touch and hold a message to pin it on this device.`
+      }
+      captionInk={MatterColors.secondaryInk}
+    >
+      {props.pins.rows(props.messages).map(({ id, post }) => {
+        const title = post ? props.author(post.speaker) : gt`Message unavailable`;
+        const excerpt = post
+          ? extractReplyExcerpt(post.text.slice(0, 512)) ||
+            post.attachments?.[0]?.name ||
+            post.text.slice(0, 120)
+          : null;
+        return (
+          <MRow
+            key={id}
+            title={title}
+            value={post ? time(post.createdAt) : null}
+            subtitle={excerpt}
+            subtitleLines={2}
+            detailColor="secondaryInk"
+            {...(post
+              ? { onPress: () => props.onSelect(id), accessibilityHint: gt`Go to message` }
+              : {})}
+            accessory={
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  post ? gt`Unpin message from ${{ author: title }}` : gt`Unpin unavailable message`
+                }
+                hitSlop={12}
+                style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+                onPress={() => {
+                  selectionHaptic();
+                  props.onUnpin(id);
+                }}
+              >
+                <MSymbol name="pin.slash" size={20} tintColor={tint} />
+              </Pressable>
+            }
+          />
+        );
+      })}
+    </MSection>
+  );
+}
+
 const styles = StyleSheet.create({
+  sheet: { flex: 1, backgroundColor: MatterColors.groupedBackground },
+  content: { paddingBottom: 40 },
   card: { paddingLeft: 16, paddingRight: 6, paddingVertical: 2 },
   row: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: 6 },
   status: { flex: 1 },

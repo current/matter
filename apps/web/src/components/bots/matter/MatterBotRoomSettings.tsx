@@ -372,7 +372,7 @@ function ResponderPicker({
         </SelectPopup>
       </Select>
       <p className="text-muted-foreground text-xs">
-        {gt`Use @handle to ask one bot or @all to ask everyone. All members can read the conversation.`}
+        {gt`Use @handle to ask one bot or @all to ask all active bots. All members can read the conversation.`}
       </p>
     </div>
   );

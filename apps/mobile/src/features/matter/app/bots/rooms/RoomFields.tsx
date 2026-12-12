@@ -55,7 +55,7 @@ export function RoomFields(props: {
         footer={
           <Footer>
             {props.routing && responder !== "everyone"
-              ? gt`Use @handle to ask one bot or @all to ask everyone. All members can read the conversation.`
+              ? gt`Use @handle to ask one bot or @all to ask all active bots. All members can read the conversation.`
               : gt`All active bots get a message without an @mention; @handle asks one bot, and bots hand work to each other the same way. Every bot in the room can read the whole conversation, whoever a message is sent to.`}
           </Footer>
         }

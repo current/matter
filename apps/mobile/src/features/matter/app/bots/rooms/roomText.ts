@@ -1,3 +1,4 @@
+import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import {
   matterBotRoomMentions,
   matterBotRoomRecipients,
@@ -330,5 +331,27 @@ export function roomSearch(
     hint: file?.name ?? excerpt ?? (post ? author(post.speaker) : null),
     previous: matches[active > 0 ? active - 1 : count - 1]?.id ?? null,
     next: matches[active + 1 === count ? 0 : active + 1]?.id ?? null,
+  };
+}
+
+// Share the device's pin store with Crew. Only the scoped ids survive a room refresh.
+export function roomPostPins(environmentId: string, roomId: string, pins: readonly string[]) {
+  const prefix = `room-post:${botPinKey(environmentId, roomId)}:`;
+  const ids = new Set(
+    pins
+      .filter((pin) => pin.startsWith(prefix))
+      .map((pin) => pin.slice(prefix.length))
+      .reverse(),
+  );
+  return {
+    ids,
+    key: (id: string) => prefix + id,
+    rows<M extends Pick<MatterBotRoomMessage, "id" | "roomId">>(messages: readonly M[]) {
+      const loaded = new Map<string, M>();
+      for (const post of messages) {
+        if (post.roomId === roomId && ids.has(post.id)) loaded.set(post.id, post);
+      }
+      return [...ids].map((id) => ({ id, post: loaded.get(id) }));
+    },
   };
 }

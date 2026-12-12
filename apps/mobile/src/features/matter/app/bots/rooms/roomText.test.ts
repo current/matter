@@ -1,3 +1,4 @@
+import { botPinKey, withBotPin } from "@t3tools/client-runtime/matter/bot-pins";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -11,6 +12,7 @@ import {
   roomAudienceNames,
   roomDraftRouting,
   roomMessageAudience,
+  roomPostPins,
   roomSendGate,
   roomSearch,
   roomSendNonce,
@@ -370,4 +372,22 @@ describe("room search", () => {
       previous: null,
     });
   });
+});
+
+it("keeps room post pins local to the exact host and room, even when the post is missing", () => {
+  const other = [
+    botPinKey("a:b", "c"),
+    roomPostPins("a", "b:c", []).key("post"),
+    roomPostPins("a:b", "c2", []).key("post"),
+  ];
+  const scoped = (pins: readonly string[]) => roomPostPins("a:b", "c", pins);
+  const saved = withBotPin(other, scoped(other).key("post"), true);
+  expect([...scoped(other).ids]).toEqual([]);
+  const post = { roomId: "c", id: "post", text: "private" };
+  expect(scoped(saved).rows([{ ...post, roomId: "c2" }])).toEqual([
+    { id: "post", post: undefined },
+  ]);
+  expect(scoped(saved).rows([post])).toEqual([{ id: "post", post }]);
+  expect(saved).toEqual([...other, 'room-post:["a:b","c"]:post']);
+  expect(withBotPin(saved, scoped(saved).key("post"), false)).toEqual(other);
 });
