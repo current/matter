@@ -326,6 +326,7 @@ export function roomSearch(
     count,
     active,
     post,
+    attachmentId: file?.id ?? null,
     hint: file?.name ?? excerpt ?? (post ? author(post.speaker) : null),
     previous: matches[active > 0 ? active - 1 : count - 1]?.id ?? null,
     next: matches[active + 1 === count ? 0 : active + 1]?.id ?? null,

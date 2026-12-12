@@ -1021,7 +1021,7 @@ function RoomTranscript({
       ) : null}
       <div
         ref={scroller}
-        className="mbr-scroll [&_[data-room-match]]:rounded-lg [&_[data-room-match]]:bg-primary/10 [&_[data-room-match]]:ring-2 [&_[data-room-match]]:ring-ring/60 [&_[data-room-match]]:ring-inset"
+        className="mbr-scroll"
         onScroll={(event) => {
           if (search) return;
           const el = event.currentTarget;

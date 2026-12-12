@@ -46,6 +46,7 @@ function isImage(attachment: ChatAttachment): boolean {
 export function ChatAttachments(props: {
   readonly environmentId: EnvironmentId;
   readonly attachments: ReadonlyArray<ChatAttachment>;
+  readonly highlightedId?: string | null;
   /** The widest the images may draw; a lone image fills it. */
   readonly width: number;
   readonly align: "leading" | "trailing";
@@ -81,6 +82,7 @@ export function ChatAttachments(props: {
           {images.map((image, index) => (
             <ChatAttachmentImage
               key={image.id}
+              highlighted={image.id === props.highlightedId}
               environmentId={props.environmentId}
               item={gallery[index]!}
               name={image.name}
@@ -94,6 +96,7 @@ export function ChatAttachments(props: {
       {files.map((file) => (
         <ChatAttachmentFile
           key={file.id}
+          highlighted={file.id === props.highlightedId}
           environmentId={props.environmentId}
           attachment={file}
           width={props.width}
@@ -106,6 +109,7 @@ export function ChatAttachments(props: {
 }
 
 function ChatAttachmentImage(props: {
+  readonly highlighted: boolean;
   readonly environmentId: EnvironmentId;
   readonly item: FilePreviewItem;
   readonly name: string;
@@ -131,7 +135,12 @@ function ChatAttachmentImage(props: {
           selectionHaptic();
           props.onPress({ ...props.item, sourceIdentifier: identifier });
         }}
-        style={({ pressed }) => [styles.thumb, props.size, { opacity: pressed ? 0.8 : 1 }]}
+        style={({ pressed }) => [
+          styles.thumb,
+          props.size,
+          props.highlighted && styles.highlight,
+          { opacity: pressed ? 0.8 : 1 },
+        ]}
       >
         {uri === null || resource === null ? (
           <View style={styles.thumbLoading}>
@@ -163,6 +172,7 @@ function ChatAttachmentImage(props: {
 }
 
 function ChatAttachmentFile(props: {
+  readonly highlighted: boolean;
   readonly environmentId: EnvironmentId;
   readonly attachment: ChatAttachment;
   readonly width: number;
@@ -210,6 +220,7 @@ function ChatAttachmentFile(props: {
         }}
         style={({ pressed }) => [
           styles.file,
+          props.highlighted && styles.highlight,
           { maxWidth: props.width, opacity: pressed ? 0.7 : 1 },
         ]}
       >
@@ -253,6 +264,7 @@ function useAttachmentMenu(
 }
 
 const styles = StyleSheet.create({
+  highlight: { outlineWidth: 2, outlineColor: MatterColors.blue, outlineOffset: 2 },
   stack: { gap: 6 },
   leading: { alignItems: "flex-start" },
   trailing: { alignItems: "flex-end" },

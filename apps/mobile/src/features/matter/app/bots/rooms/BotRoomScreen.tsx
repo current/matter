@@ -782,6 +782,7 @@ function RoomPage(props: {
         <View style={[column, styles.log]}>
           <RoomLog
             matchId={matchId}
+            matchAttachmentId={result.attachmentId}
             onMatchLayout={revealMatch}
             retired={retired}
             onReply={
@@ -929,6 +930,7 @@ function ComposerEdge() {
 
 function RoomLog(props: {
   readonly matchId: string | null;
+  readonly matchAttachmentId: string | null;
   readonly onMatchLayout: (id: string, y: number) => void;
   readonly retired: readonly MatterBot[];
   readonly onReply: ((message: MatterBotRoomMessage) => void) | undefined;
@@ -1066,7 +1068,8 @@ function RoomLog(props: {
             ) : null}
             {message.speaker === "user" ? (
               <UserMessage
-                matched={matched}
+                matched={matched && !props.matchAttachmentId}
+                matchAttachmentId={matched ? props.matchAttachmentId : null}
                 reply={reply}
                 menu={menu}
                 quote={quote}
@@ -1165,6 +1168,7 @@ function RoomQuote({ quote }: { readonly quote: ShownQuote }) {
 }
 
 function UserMessage(props: {
+  readonly matchAttachmentId: string | null;
   readonly matched: boolean;
   readonly menu: readonly ChatMessageMenuItem[];
   readonly reply: ChatMessageMenuItem | null;
@@ -1186,6 +1190,7 @@ function UserMessage(props: {
         <ChatAttachments
           environmentId={props.environmentId}
           attachments={props.message.attachments}
+          highlightedId={props.matchAttachmentId}
           align="trailing"
           width={props.width}
           reply={props.reply}
@@ -1193,7 +1198,13 @@ function UserMessage(props: {
         />
       ) : null}
       <RoomQuote quote={props.quote} />
-      <ChatMessageMenu items={props.menu} style={styles.userMenu}>
+      <ChatMessageMenu
+        items={props.menu}
+        style={[
+          styles.userMenu,
+          props.message.attachments?.length && !props.quote ? styles.afterFiles : null,
+        ]}
+      >
         <View
           style={[styles.bubble, props.matched && styles.match]}
           accessible
@@ -1443,6 +1454,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   userMenu: { maxWidth: "82%" },
+  afterFiles: { marginTop: 4 },
   botMenu: { width: "100%" },
   bubble: {
     backgroundColor: BUBBLE_COLOR,

@@ -567,11 +567,11 @@ a.mbr-who:hover {
   outline: none;
 }
 
-.mbr-msg:focus-visible .mbr-bubble {
+.mbr-msg:is(:focus-visible, [data-room-match]) .mbr-bubble {
   box-shadow: 0 0 0 2px var(--ring);
 }
 
-.mbr-msg:focus-visible .mbr-body {
+.mbr-msg:is(:focus-visible, [data-room-match]) .mbr-body {
   border-radius: 6px;
   outline: 2px solid var(--ring);
   outline-offset: 5px;

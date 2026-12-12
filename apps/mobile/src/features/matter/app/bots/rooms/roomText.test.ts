@@ -352,6 +352,8 @@ describe("room search", () => {
     const initial = roomSearch(posts.slice(1, 3), " COPY ", null, author);
     expect(initial.post?.id).toBe("c");
     expect(initial.hint).toBe("Copy.pdf");
+    expect(initial.attachmentId).toBe("file-1");
+    expect(roomSearch(posts, "Update", "c", author).attachmentId).toBeNull();
     const refreshed = roomSearch(posts, "copy", initial.post!.id, author);
     expect(refreshed).toMatchObject({
       count: 4,
