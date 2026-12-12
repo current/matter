@@ -15,11 +15,13 @@ import * as Store from "../MatterBotStore.ts";
 import { makeAsideGmail, MatterBotGmailError, type GmailMessage } from "./asideGmail.ts";
 
 export { MatterBotGmailError };
+const threadIdPattern = /^thread-[a-z]:[a-zA-Z0-9_-]{1,128}$/;
+const threadId = Schema.String.check(Schema.isPattern(threadIdPattern));
 const searchResult = Schema.Struct({
   email: Schema.String,
   results: Schema.Array(
     Schema.Struct({
-      threadId: Schema.String,
+      threadId,
       subject: Schema.String,
       timestamp: Schema.String,
       isUnread: Schema.Boolean,
@@ -29,11 +31,11 @@ const searchResult = Schema.Struct({
 });
 const threadResult = Schema.Struct({
   email: Schema.String,
-  threadId: Schema.String,
+  threadId,
   subject: Schema.String,
   messages: Schema.Array(
     Schema.Struct({
-      messageId: Schema.String,
+      messageId: Schema.NonEmptyString,
       from: Schema.String,
       to: Schema.Array(Schema.String),
       timestamp: Schema.String,
@@ -45,15 +47,15 @@ const error = (reason: MatterBotGmailError["reason"]) => new MatterBotGmailError
 const storage = () => error("storage");
 const normalize = (email: string) => email.trim().toLowerCase();
 const levels = { read: 1, draft: 2, send: 3 } as const;
-const threadIdPattern = /^thread-[a-z]:[a-zA-Z0-9_-]{1,128}$/;
 const validMessage = (m: GmailMessage) =>
   /^[^\s<>,;@"\\]+@[^\s<>,;@"\\]+\.[^\s<>,;@"\\]+$/.test(m.to) &&
   m.to.length <= 320 &&
-  !/[\r\n\0]/.test(m.to + m.subject) &&
+  !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(m.to + m.subject) &&
+  m.subject.trim().length > 0 &&
   m.subject.length <= 998 &&
   m.text.trim().length > 0 &&
   m.text.length <= 100000 &&
-  !m.text.includes("\0") &&
+  /^(?:[^\p{Cc}]|\n)+$/u.test(m.text) &&
   (m.replyToThreadId === undefined || threadIdPattern.test(m.replyToThreadId));
 
 export const make = Effect.gen(function* () {
@@ -140,18 +142,19 @@ export const make = Effect.gen(function* () {
     const rows = yield* sql<{
       email: string;
       mode: MatterBotGmailMode;
-    }>`SELECT email,mode FROM matter_gmail_grants WHERE bot_id=${botId} ORDER BY email`.pipe(
-      Effect.mapError(storage),
-    );
+    }>`SELECT email,mode FROM matter_gmail_grants JOIN matter_gmail_accounts USING(email)
+        WHERE bot_id=${botId} ORDER BY email`.pipe(Effect.mapError(storage));
     return { accounts: rows };
   });
   const authorize = Effect.fn("MatterBotGmail.authorize")(function* (
     botId: string,
     address: string | undefined,
-    mode: MatterBotGmailMode,
+    operation: MatterBotGmailMode | "search",
   ) {
     const list = (yield* accounts(botId)).accounts;
-    if (address === undefined && list.length > 1) return yield* error("invalid_request");
+    if (address === undefined && (operation !== "search" || list.length > 1))
+      return yield* error("invalid_request");
+    const mode = operation === "search" ? "read" : operation;
     const allowed =
       address === undefined ? list[0] : list.find((row) => row.email === normalize(address));
     if (!allowed || !(levels[allowed.mode] >= levels[mode])) return yield* error("forbidden");
@@ -161,10 +164,11 @@ export const make = Effect.gen(function* () {
     botId: string,
     input: { readonly email?: string; readonly query: string; readonly offset?: number },
   ) {
-    const email = yield* authorize(botId, input.email, "read");
+    const email = yield* authorize(botId, input.email, "search");
     const offset = input.offset ?? 0;
     if (
       !input.query.trim() ||
+      /[\p{Cc}\p{Zl}\p{Zp}]/u.test(input.query) ||
       input.query.length > 2048 ||
       !Number.isSafeInteger(offset) ||
       offset < 0
@@ -186,6 +190,7 @@ export const make = Effect.gen(function* () {
     yield* authorize(botId, email, "read");
     if (result.email !== email || result.threadId !== input.threadId)
       return yield* error("unavailable");
+    if (result.messages.length === 0) return yield* error("not_found");
     return result;
   });
   const compose = <S extends "draft" | "sent">(op: "draft" | "send", status: S) =>

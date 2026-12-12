@@ -1219,11 +1219,16 @@ export const layer = Layer.effect(
           .beforeRun(active, trigger, DateTime.toEpochMillis(startedAt))
           .pipe(
             Effect.mapError((cause) =>
-              taskError("Could not check the watched page.", { taskId: active.id, cause }),
+              taskError("Could not check the watch.", { taskId: active.id, cause }),
             ),
           );
         if (watch.kind === "fail") return yield* taskError(watch.message, { taskId: active.id });
+        if (watch.kind === "stale") return { task: active, threadId: null, dispatchFailed: false };
         if (watch.kind === "skip") {
+          if (trigger === "manual") {
+            yield* notifyChanged;
+            return { task: yield* loadTask(active.id), threadId: null, dispatchFailed: false };
+          }
           const next =
             watch.delayMs === null
               ? nextRunAt(active, startedAt)
@@ -1348,11 +1353,13 @@ export const layer = Layer.effect(
                 ),
               )
             : yield* Effect.exit(
-                // The stored selection only seeds fresh threads. A bound run
-                // follows the thread's current provider, so it passes none.
-                sendBound(ThreadId.make(active.threadId), active.projectId, 2).pipe(
-                  Effect.as(ThreadId.make(active.threadId)),
-                ),
+                // A bot's grants and routine inputs belong to the project we checked above.
+                // Never follow a move and deliver them to a different workspace.
+                sendBound(
+                  ThreadId.make(active.threadId),
+                  active.projectId,
+                  active.botId ? 0 : 2,
+                ).pipe(Effect.as(ThreadId.make(active.threadId))),
               );
 
         const runSucceeded = result._tag === "Success";
@@ -1411,6 +1418,8 @@ export const layer = Layer.effect(
               if (counted.length > 0) written = yield* completion;
             }
           }
+          if (written && active.matterTrigger?.type === "gmail")
+            yield* routineTriggers.finishGmail(active.id, commandId, runSucceeded);
           // A row recreated mid-run is not this run's, so report what is stored.
           return { recorded: written ? completed : current, written };
         });

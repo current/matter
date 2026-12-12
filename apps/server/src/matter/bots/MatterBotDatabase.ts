@@ -1,5 +1,10 @@
 import { createRecallTables } from "./matterBotRecall.ts";
-import type { ScheduledTask } from "@t3tools/contracts";
+import { gmailBaseline } from "./gmail/matterRoutineGmail.ts";
+import type {
+  MatterRoutineGmailTrigger,
+  MatterRoutineWatchTrigger,
+  ScheduledTask,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -20,7 +25,7 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_routines (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, bot_id TEXT NOT NULL)`;
         // Routine triggers layered on a scheduled task's own schedule.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_triggers (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, trigger_json TEXT NOT NULL, secret TEXT)`;
-        // `target` is the URL and extract the value came from; a new target starts a new baseline.
+        // A new page, extraction rule, bot or Gmail account starts a new baseline.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_watch (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, target TEXT NOT NULL, value TEXT, etag TEXT, last_modified TEXT, checked_at TEXT, changed_at TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_webhook_replays (task_id TEXT NOT NULL, fingerprint TEXT NOT NULL, seen_at TEXT NOT NULL, PRIMARY KEY(task_id,fingerprint))`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_events (id INTEGER PRIMARY KEY CHECK(id=1), cursor INTEGER NOT NULL)`;
@@ -76,10 +81,19 @@ export const decodeRoutineColumns = (row: RoutineColumns) => {
         }
       : {}),
     ...(watch && trigger?.type === "watch" ? { matterWatch: watch } : {}),
+    ...(watch && trigger?.type === "gmail" ? { matterWatch: { ...watch, preview: null } } : {}),
   };
 };
 
 const encodeTrigger = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+export const watchTarget = (
+  trigger: MatterRoutineWatchTrigger | MatterRoutineGmailTrigger,
+  botId: ScheduledTask["botId"],
+) =>
+  trigger.type === "gmail"
+    ? encodeTrigger({ botId, email: trigger.email })
+    : encodeTrigger({ url: trigger.url, extract: trigger.extract });
 
 /** `secret` undefined keeps the stored one. */
 export const saveRoutineBinding = Effect.fn("MatterBotDatabase.saveRoutineBinding")(function* (
@@ -103,6 +117,15 @@ export const saveRoutineBinding = Effect.fn("MatterBotDatabase.saveRoutineBindin
   yield* sql`INSERT INTO matter_routine_triggers(task_id,trigger_json,secret) VALUES(${task.id},${json},${secret ?? null})
       ON CONFLICT(task_id) DO UPDATE SET trigger_json=excluded.trigger_json,
         secret=CASE WHEN ${secret === undefined ? 1 : 0}=1 THEN matter_routine_triggers.secret ELSE excluded.secret END`;
-  if (trigger.type !== "watch")
+  if (trigger.type === "watch" || trigger.type === "gmail") {
+    const target = watchTarget(trigger, task.botId);
+    yield* sql`DELETE FROM matter_routine_watch WHERE task_id=${task.id} AND target<>${target}`;
+    if (trigger.type === "gmail") {
+      // Start at save time, without reading mail or losing arrivals before the first poll.
+      yield* sql`INSERT OR IGNORE INTO matter_routine_watch(task_id,target,value)
+        VALUES(${task.id},${target},${gmailBaseline(task.updatedAt)})`;
+    }
+  } else {
     yield* sql`DELETE FROM matter_routine_watch WHERE task_id=${task.id}`;
+  }
 });

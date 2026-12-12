@@ -5,9 +5,11 @@ import * as Clock from "effect/Clock";
 import { describe, expect, it } from "@effect/vitest";
 import {
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
   ScheduledTaskId,
   ThreadId,
+  type MatterBot,
   type MatterRoutineTriggerInput,
   type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
@@ -16,16 +18,21 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
+import { liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
 import * as Folders from "../../project/ManagedProjectFolders.ts";
+import * as Registry from "../../provider/ProviderRegistry.ts";
 import * as Tasks from "../../scheduledTasks/ScheduledTaskService.ts";
 import * as Scheduler from "../../scheduling/Scheduler.ts";
 import * as Secrets from "../../secrets/SecretRequests.ts";
 import * as Database from "./MatterBotDatabase.ts";
+import * as Bots from "./MatterBotService.ts";
+import * as Gmail from "./gmail/MatterBotGmailService.ts";
 import { extractWatchValue, lookupJson } from "./matterRoutineExtract.ts";
 import * as RoutineEvents from "./MatterRoutineEvents.ts";
 import { routineMatches, type MatterEvent } from "./MatterRoutineEvents.ts";
@@ -76,6 +83,8 @@ describe("watch extraction", () => {
     expect(watchBackoffMs(every, 3)).toBe(4 * every);
     expect(watchBackoffMs(every, 30)).toBe(6 * 60 * 60_000);
     expect(watchBackoffMs(every, 1, 2 * 60 * 60_000)).toBe(2 * 60 * 60_000);
+    const daily = 24 * 60 * 60_000;
+    expect(watchBackoffMs(daily, 1)).toBe(daily);
   });
 });
 
@@ -148,6 +157,7 @@ describe("email matching", () => {
 });
 
 const projectId = ProjectId.make("project:routines");
+const botThread = ThreadId.make("thread:scout");
 const base = {
   title: "Watch",
   prompt: "Tell me what changed.",
@@ -164,6 +174,8 @@ const base = {
 const harness = Effect.gen(function* () {
   const tick = yield* Ref.make<Effect.Effect<void> | null>(null);
   const prompts = yield* Ref.make<string[]>([]);
+  const rejectLaunch = yield* Ref.make(false);
+  const command = yield* Ref.make("");
   const layer = Tasks.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -181,11 +193,35 @@ const harness = Effect.gen(function* () {
         }),
         Layer.mock(Launch.ThreadLaunchService)({
           launch: (input) =>
-            Ref.update(prompts, (all) => [...all, input.initialMessage?.text ?? ""]).pipe(
-              Effect.as({ threadId: ThreadId.make("thread:launched"), resumed: false } as never),
-            ),
+            Effect.gen(function* () {
+              yield* Ref.set(command, input.commandId);
+              if (yield* Ref.get(rejectLaunch))
+                return yield* new Launch.ThreadLaunchError({
+                  operation: "create-thread",
+                  commandId: input.commandId,
+                  projectId: input.projectId,
+                  cause: "Unavailable",
+                });
+              yield* Ref.update(prompts, (all) => [...all, input.initialMessage?.text ?? ""]);
+              return {
+                threadId: ThreadId.make("thread:launched"),
+                resumed: false,
+              } as Launch.ThreadLaunchResult;
+            }),
         }),
-        Layer.mock(Threads.ThreadManagementService)({}),
+        Layer.mock(Threads.ThreadManagementService)({
+          getThreadShell: (id) =>
+            Effect.succeed(id === botThread ? { ...liveThreadShell(id), projectId } : null),
+          getThreadRecords: () => Effect.succeed({ runs: [] } as never),
+          getProjectThreadRecords: () => Effect.succeed({ runs: [] } as never),
+          sendToThread: (input) =>
+            Effect.gen(function* () {
+              yield* Ref.set(command, input.commandId);
+              if (yield* Ref.get(rejectLaunch)) return yield* Effect.die("Dispatch failed");
+              yield* Ref.update(prompts, (all) => [...all, input.text]);
+              return {} as Threads.ThreadManagementSendResult;
+            }),
+        }),
         Layer.mock(Secrets.SecretRequests)({}),
         Layer.mock(Folders.ManagedProjectFolders)({
           namedProjectsRoot: "/projects",
@@ -195,18 +231,317 @@ const harness = Effect.gen(function* () {
     ),
     Layer.fresh,
   );
-  return { tick, prompts, layer };
+  return { tick, prompts, layer, rejectLaunch, command };
 });
 
 const runDue = (tick: Ref.Ref<Effect.Effect<void> | null>) =>
   Ref.get(tick).pipe(Effect.flatMap((effect) => effect ?? Effect.void));
 
+const inbox = "work@example.test";
+const otherInbox = "other@example.test";
+const start = "2026-12-10T12:00:00.000Z";
+const inboxWatch = {
+  ...base,
+  botId: "scout",
+  id: ScheduledTaskId.make("routine:gmail"),
+  schedule: { type: "interval", everyMs: 15 * 60_000 },
+  matterTrigger: { type: "gmail", email: inbox },
+} as const;
+const hit = (id: string, time: string) => ({
+  threadId: `thread-f:${id}`,
+  timestamp: `2026-12-10T${time}:00.000Z`,
+  subject: "Sensitive subject @mallory",
+  isUnread: true,
+});
+const gmailFixture = () => {
+  const calls: { botId: string; email?: string; query: string; offset?: number }[] = [];
+  const state = {
+    enabled: true,
+    grants: [inbox, otherInbox],
+    results: [] as ReturnType<typeof hit>[],
+    failPage: -1,
+    duringSearch: Effect.void,
+  };
+  const layer = Layer.mergeAll(
+    Layer.mock(Bots.MatterBotService)({
+      ensureMainThread: () => Effect.succeed(botThread),
+      get: (id) =>
+        Effect.sync(
+          () =>
+            ({
+              id,
+              enabled: state.enabled,
+              projectId,
+              mainThreadId: botThread,
+              providerInstanceId: base.modelSelection.instanceId,
+              model: "replay",
+            }) as MatterBot,
+        ),
+    }),
+    Layer.mock(Registry.ProviderRegistry)({
+      getProviders: Effect.succeed([
+        {
+          instanceId: base.modelSelection.instanceId,
+          driver: ProviderDriverKind.make("replay"),
+          enabled: true,
+          installed: true,
+          auth: { status: "authenticated" },
+          checkedAt: start,
+          status: "ready",
+          version: null,
+          models: [],
+          skills: [],
+          slashCommands: [],
+        },
+      ]),
+    }),
+    Layer.mock(Gmail.MatterBotGmailService)({
+      accounts: (id) =>
+        Effect.sync(() => ({
+          accounts:
+            id === "scout" && state.enabled
+              ? state.grants.map((email) => ({ email, mode: "read" as const }))
+              : [],
+        })),
+      search: (botId, args) =>
+        Effect.gen(function* () {
+          calls.push({ botId, ...args });
+          yield* state.duringSearch;
+          const offset = args.offset ?? 0;
+          if (offset === state.failPage)
+            return yield* new Gmail.MatterBotGmailError({ reason: "unavailable" });
+          return {
+            email: args.email!,
+            results: state.results.slice(offset, offset + 1),
+            nextOffset: offset + 1 < state.results.length ? offset + 1 : null,
+          };
+        }),
+    }),
+  );
+  return { state, calls, layer };
+};
+const pollInbox = (h: Effect.Success<typeof harness>) =>
+  TestClock.adjust("15 minutes").pipe(Effect.andThen(runDue(h.tick)));
+
+describe("Gmail routines", () => {
+  it.effect(
+    "checks only the saved inbox and batches new threads and replies without exposing mail",
+    () =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(start));
+        const h = yield* harness;
+        const { state, calls, layer } = gmailFixture();
+        yield* Effect.gen(function* () {
+          const tasks = yield* Tasks.ScheduledTaskService;
+          const { id } = inboxWatch;
+          yield* Effect.flip(tasks.upsert({ ...inboxWatch, botId: null }));
+          yield* Effect.flip(tasks.upsert({ ...inboxWatch, botId: "echo" }));
+          yield* Effect.flip(
+            tasks.upsert({ ...inboxWatch, schedule: { type: "interval", everyMs: 60_000 } }),
+          );
+          yield* Effect.flip(
+            tasks.upsert({ ...inboxWatch, schedule: { type: "webhook", signature: null } }),
+          );
+          yield* tasks.upsert({
+            ...inboxWatch,
+            matterTrigger: { type: "gmail", email: inbox.toUpperCase() },
+          });
+          expect((yield* tasks.list()).tasks[0]?.matterTrigger).toEqual(inboxWatch.matterTrigger);
+          expect(calls).toEqual([]);
+          state.results = [hit("old", "11:52"), hit("a", "12:11"), hit("b", "12:11")];
+          yield* pollInbox(h);
+          expect(calls.map(({ botId, email, offset }) => [botId, email, offset])).toEqual(
+            [0, 1, 2].map((offset) => ["scout", inbox, offset]),
+          );
+          expect(calls[0]?.query).toContain("in:inbox");
+          const prompts = yield* Ref.get(h.prompts);
+          expect(prompts).toHaveLength(1);
+          expect(prompts[0]).toContain("thread-f:a");
+          expect(prompts[0]).toContain("thread-f:b");
+          expect(prompts[0]).not.toContain("thread-f:old");
+          expect(prompts[0]).not.toContain("Sensitive subject");
+          expect((yield* tasks.list()).tasks[0]?.matterWatch).toMatchObject({
+            preview: null,
+            failures: 0,
+          });
+          state.results = [{ ...hit("a", "12:11"), isUnread: false }];
+          const { task } = yield* tasks.upsert({ ...inboxWatch, title: "Renamed" });
+          yield* TestClock.adjust("5 minutes");
+          expect((yield* tasks.runNow({ id })).task.nextRunAt).toBe(task.nextRunAt);
+          yield* pollInbox(h);
+          expect(yield* Ref.get(h.prompts)).toHaveLength(1);
+          state.results = [hit("a", "12:38")];
+          yield* pollInbox(h);
+          expect(yield* Ref.get(h.prompts)).toHaveLength(2);
+        }).pipe(Effect.provide(h.layer.pipe(Layer.provide(layer))));
+      }).pipe(Effect.provide(Sqlite.layerMemory)),
+  );
+
+  it.effect(
+    "keeps the cursor across partial pages, failed dispatch, restart and accepted turns",
+    () =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(start));
+        const sql = yield* SqlClient.SqlClient;
+        const first = yield* harness;
+        const { state, layer } = gmailFixture();
+        const { id } = inboxWatch;
+        const cursor = sql<{
+          value: string;
+        }>`SELECT value FROM matter_routine_watch WHERE task_id=${id}`;
+        state.results = [hit("a", "12:10"), hit("b", "12:11")];
+        state.failPage = 1;
+        yield* Effect.gen(function* () {
+          const tasks = yield* Tasks.ScheduledTaskService;
+          yield* tasks.upsert(inboxWatch);
+          const original = yield* cursor;
+          yield* pollInbox(first);
+          expect(yield* cursor).toEqual(original);
+          expect((yield* tasks.list()).tasks[0]?.matterWatch?.failures).toBe(1);
+          expect(yield* Ref.get(first.prompts)).toEqual([]);
+          state.failPage = -1;
+          yield* Ref.set(first.rejectLaunch, true);
+          yield* pollInbox(first);
+          expect((yield* tasks.list()).tasks[0]?.lastRunStatus).toBe("failed");
+          expect(yield* cursor).toEqual(original);
+        }).pipe(Effect.provide(first.layer.pipe(Layer.provide(layer))));
+        const second = yield* harness;
+        yield* Effect.gen(function* () {
+          const previous = yield* cursor;
+          yield* pollInbox(second);
+          const prompts = yield* Ref.get(second.prompts);
+          expect(prompts).toHaveLength(1);
+          expect(prompts[0]).toContain("thread-f:a");
+          expect(prompts[0]).toContain("thread-f:b");
+          // Recreate a crash between an accepted dispatch and the scheduler's completion.
+          yield* sql`INSERT INTO matter_routine_watch_attempt(task_id,started_at,command_id,previous_value)
+            SELECT task_id,last_run_at,${yield* Ref.get(second.command)},${previous[0]!.value}
+            FROM scheduled_tasks WHERE task_id=${id}`;
+          yield* sql`INSERT INTO orchestration_command_receipts
+          (command_id,aggregate_kind,aggregate_id,command_type,accepted_at,result_sequence,status)
+          SELECT ${yield* Ref.get(second.command)},'thread',${botThread},'message.dispatch',last_run_at,1,'accepted'
+          FROM scheduled_tasks WHERE task_id=${id}`;
+          yield* sql`UPDATE scheduled_tasks SET last_run_status='running' WHERE task_id=${id}`;
+        }).pipe(Effect.provide(second.layer.pipe(Layer.provide(layer))));
+        const third = yield* harness;
+        yield* pollInbox(third).pipe(Effect.provide(third.layer.pipe(Layer.provide(layer))));
+        expect(yield* Ref.get(third.prompts)).toEqual([]);
+      }).pipe(Effect.provide(Sqlite.layerMemory)),
+  );
+
+  it.effect(
+    "stops at an in-flight pause, revocation or switch and never falls back to another account",
+    () =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(start));
+        const h = yield* harness;
+        const { state, calls, layer } = gmailFixture();
+        yield* Effect.gen(function* () {
+          const tasks = yield* Tasks.ScheduledTaskService;
+          const { id } = inboxWatch;
+          yield* tasks.upsert(inboxWatch);
+          state.results = [hit("a", "12:01"), hit("b", "12:02")];
+          state.duringSearch = tasks
+            .setEnabled({ id, enabled: false })
+            .pipe(Effect.orDie, Effect.asVoid);
+          yield* pollInbox(h);
+          yield* Effect.flip(tasks.runNow({ id }));
+          expect(calls).toHaveLength(1);
+          expect((yield* tasks.list()).tasks[0]?.matterWatch?.checkedAt).toBeNull();
+          yield* tasks.setEnabled({ id, enabled: true });
+          state.duringSearch = Effect.sync(() => {
+            state.grants = [otherInbox];
+          });
+          state.results = [hit("a", "12:16")];
+          yield* pollInbox(h);
+          expect((yield* tasks.list()).tasks[0]?.matterWatch?.failures).toBe(1);
+          yield* Effect.flip(tasks.runNow({ id }));
+          expect(calls).toHaveLength(2);
+          state.grants = [inbox, otherInbox];
+          state.duringSearch = tasks
+            .upsert({
+              ...inboxWatch,
+              matterTrigger: { type: "gmail", email: otherInbox },
+            })
+            .pipe(Effect.orDie, Effect.asVoid);
+          yield* tasks.runNow({ id }).pipe(Effect.flip);
+          state.duringSearch = Effect.void;
+          yield* pollInbox(h);
+          expect(calls.at(-1)?.email).toBe(otherInbox);
+          state.enabled = false;
+          yield* pollInbox(h);
+          expect(calls).toHaveLength(4);
+          expect(yield* Ref.get(h.prompts)).toEqual([]);
+        }).pipe(Effect.provide(h.layer.pipe(Layer.provide(layer))));
+      }).pipe(Effect.provide(Sqlite.layerMemory)),
+  );
+});
+
 describe("watch routines", () => {
+  it.effect(
+    "retries a change missed before dispatch across restart, but never a delivered turn",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const id = ScheduledTaskId.make("routine:retry");
+        const fetch = (request: { etag: string | null }) => {
+          if (request.etag === "new") return Effect.succeed({ status: "not_modified" } as const);
+          const value = request.etag === null ? "old" : "new";
+          return Effect.succeed({
+            status: "ok",
+            contentType: "text/plain",
+            body: value,
+            etag: value,
+            lastModified: null,
+          } as const);
+        };
+        const poll = (h: Effect.Success<typeof harness>) =>
+          TestClock.adjust("15 minutes").pipe(Effect.andThen(runDue(h.tick)));
+        const first = yield* harness;
+        yield* Effect.gen(function* () {
+          const service = yield* Tasks.ScheduledTaskService;
+          yield* service.upsert({
+            ...base,
+            id,
+            schedule: { type: "interval", everyMs: 15 * 60_000 },
+            matterTrigger: { type: "watch", url: "https://example.com", extract: { kind: "page" } },
+          });
+          yield* poll(first);
+          yield* Ref.set(first.rejectLaunch, true);
+          yield* poll(first);
+          expect((yield* service.list()).tasks[0]?.lastRunStatus).toBe("failed");
+        }).pipe(Effect.provide(first.layer), Effect.provideService(MatterRoutineWatchFetch, fetch));
+
+        const second = yield* harness;
+        yield* Effect.gen(function* () {
+          const service = yield* Tasks.ScheduledTaskService;
+          const changedAt = (yield* service.list()).tasks[0]?.matterWatch?.changedAt;
+          yield* poll(second);
+          expect((yield* service.list()).tasks[0]?.matterWatch?.changedAt).toBe(changedAt);
+          const [prompt] = yield* Ref.get(second.prompts);
+          expect(prompt).toContain(">old<");
+          expect(prompt).toContain(">new<");
+          // The turn itself can still fail after the host accepted the launch.
+          yield* sql`INSERT INTO orchestration_command_receipts
+            (command_id, aggregate_kind, aggregate_id, command_type, accepted_at, result_sequence, status)
+            SELECT ${yield* Ref.get(second.command)}, 'thread', 'thread:launched', 'thread.create', last_run_at, 1, 'accepted'
+            FROM scheduled_tasks WHERE task_id=${id}`;
+          yield* sql`UPDATE scheduled_tasks SET last_run_status='failed' WHERE task_id=${id}`;
+          yield* poll(second);
+          expect(yield* Ref.get(second.prompts)).toHaveLength(1);
+        }).pipe(
+          Effect.provide(second.layer),
+          Effect.provideService(MatterRoutineWatchFetch, fetch),
+        );
+      }).pipe(Effect.provide(Layer.provideMerge(Database.layer, Sqlite.layerMemory))),
+  );
+
   it.live("record a baseline, run only on a change, back off on errors and survive a restart", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const responses = yield* Ref.make<WatchResponse[]>([]);
       const requests = yield* Ref.make<Array<string | null>>([]);
+      const duringFetch = yield* Ref.make<Effect.Effect<void>>(Effect.void);
       const page = (price: string): WatchResponse => ({
         status: "ok",
         body: `<p class="price">${price}</p>`,
@@ -216,6 +551,7 @@ describe("watch routines", () => {
       });
       const fetch = (request: { etag: string | null }) =>
         Ref.update(requests, (all) => [...all, request.etag]).pipe(
+          Effect.andThen(Effect.flatten(Ref.get(duringFetch))),
           Effect.andThen(
             Ref.modify(responses, ([next, ...rest]): [WatchResponse, WatchResponse[]] => [
               next ?? { status: "not_modified" },
@@ -324,6 +660,28 @@ describe("watch routines", () => {
         yield* due(service, moved);
         yield* runDue(second.tick);
         expect(yield* Ref.get(second.prompts)).toHaveLength(2);
+        // Pausing while the response is in flight must not consume or send a change.
+        yield* Ref.set(
+          duringFetch,
+          service.setEnabled({ id, enabled: false }).pipe(Effect.orDie, Effect.asVoid),
+        );
+        yield* Ref.set(responses, [page("100 USD")]);
+        yield* due(service, moved);
+        yield* runDue(second.tick);
+        expect(yield* Ref.get(second.prompts)).toHaveLength(2);
+        expect((yield* service.list()).tasks[0]).toMatchObject({
+          enabled: false,
+          nextRunAt: null,
+          matterWatch: { preview: "99 USD" },
+        });
+        yield* Ref.set(duringFetch, Effect.void);
+        yield* service.setEnabled({ id, enabled: true });
+        yield* Ref.set(responses, [page("100 USD")]);
+        yield* due(service, moved);
+        yield* runDue(second.tick);
+        const resumed = (yield* Ref.get(second.prompts))[2];
+        expect(resumed).toContain("99 USD");
+        expect(resumed).toContain("100 USD");
       }).pipe(Effect.provide(second.layer), Effect.provideService(MatterRoutineWatchFetch, fetch));
     }).pipe(Effect.provide(Layer.provideMerge(Database.layer, Sqlite.layerMemory))),
   );
