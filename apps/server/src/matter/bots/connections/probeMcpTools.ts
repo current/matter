@@ -325,28 +325,32 @@ export function probeMcpTools(
   return withClient(transport, (rpc) => listAll(rpc, toListed), undefined, timeoutMs);
 }
 
-export function listConnectorTools(
+interface ConnectorSession {
+  readonly listTools: () => Promise<
+    ReadonlyArray<{ name: string; inputSchema: unknown; annotations?: unknown }>
+  >;
+  readonly callTool: (name: string, args: Record<string, unknown>) => Promise<unknown>;
+}
+
+// Keep discovery, account verification and the action on a single short-lived client.
+// A lost response may follow a successful write, so never reconnect and replay.
+export function withConnectorSession<A>(
   transport: McpServerTransport,
+  run: (session: ConnectorSession) => Promise<A>,
   signal?: AbortSignal,
-): Promise<ReadonlyArray<{ name: string; inputSchema: unknown; annotations?: unknown }>> {
+): Promise<A> {
   return withClient(
     transport,
     (rpc) =>
-      listAll(rpc, (name, tool) => ({
-        name,
-        inputSchema: tool.inputSchema,
-        ...(tool.annotations === undefined ? {} : { annotations: tool.annotations }),
-      })),
+      run({
+        listTools: () =>
+          listAll(rpc, (name, tool) => ({
+            name,
+            inputSchema: tool.inputSchema,
+            ...(tool.annotations === undefined ? {} : { annotations: tool.annotations }),
+          })),
+        callTool: (name, args) => rpc("tools/call", { name, arguments: args }),
+      }),
     signal,
   );
-}
-
-/** Trusted adapters choose the tool. A lost reply can mean a completed write, so never retry. */
-export function callConnectorTool(
-  transport: McpServerTransport,
-  name: string,
-  args: Record<string, unknown>,
-  signal?: AbortSignal,
-): Promise<unknown> {
-  return withClient(transport, (rpc) => rpc("tools/call", { name, arguments: args }), signal);
 }

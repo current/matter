@@ -36,12 +36,16 @@ import {
   rulesKey,
 } from "./botSessionRules.ts";
 import * as Connections from "./MatterBotConnections.ts";
-import {
-  callConnectorTool,
-  isMcpProbeError,
-  listConnectorTools,
-  probeMcpTools,
-} from "./probeMcpTools.ts";
+import { withConnectorSession, isMcpProbeError, probeMcpTools } from "./probeMcpTools.ts";
+
+const listConnectorTools = (transport: ResolvedMcpServer["transport"]) =>
+  withConnectorSession(transport, (s) => s.listTools());
+const callConnectorTool = (
+  transport: ResolvedMcpServer["transport"],
+  name: string,
+  args: Record<string, unknown>,
+  signal?: AbortSignal,
+) => withConnectorSession(transport, (s) => s.callTool(name, args), signal);
 
 const BOT = "0b7e3c1a-2f4d-4c8e-9a1b-3d5e7f901234";
 const BOT_THREAD = ThreadId.make(`matter-bot-${BOT}`);
@@ -596,6 +600,22 @@ describe("probeMcpTools", () => {
         ),
       )
       .mockResolvedValueOnce(new Response(null, { status: 202 }));
+
+  it("retains the same HTTP session through profile verification and the action", async () => {
+    using requests = mockHttp()
+      .mockResolvedValueOnce(Response.json({ id: 2, result: { tools: [] } }))
+      .mockResolvedValueOnce(Response.json({ id: 3, result: { content: [] } }))
+      .mockResolvedValueOnce(Response.json({ id: 4, result: { content: [] } }));
+    await withConnectorSession(http, async (session) => {
+      await session.listTools();
+      await session.callTool("get_profile", {});
+      await session.callTool("search_emails", { query: "in:inbox" });
+    });
+    assert.deepStrictEqual(
+      requests.mock.calls.map(([, init]) => new Headers(init?.headers).get("mcp-session-id")),
+      [null, "test", "test", "test", "test", "test"],
+    );
+  });
 
   it("returns an SSE tool error as data, cancels the open stream and closes the session", async () => {
     const result = {

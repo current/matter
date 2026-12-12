@@ -13,31 +13,19 @@ import { ServerSettingsService } from "../../../serverSettings.ts";
 import { MatterBotStore } from "../MatterBotStore.ts";
 import { MatterBotConnections } from "../connections/MatterBotConnections.ts";
 import { botIdForThread, toolModeFor } from "../connections/botConnectionPolicy.ts";
-import { callConnectorTool, listConnectorTools } from "../connections/probeMcpTools.ts";
+import { withConnectorSession } from "../connections/probeMcpTools.ts";
 import type { GmailMcpClient } from "./gmailConnector.ts";
 import { MatterBotGmailError } from "./gmailTypes.ts";
 
-interface ConnectorClient extends GmailMcpClient {
-  readonly call: (
-    tool: string,
-    args: Record<string, unknown>,
-    signal?: AbortSignal,
-  ) => Promise<unknown>;
-}
-export function withSignal(client: ConnectorClient, signal: AbortSignal): GmailMcpClient {
-  return {
-    tools: client.tools,
-    call: (name, args) => {
-      signal.throwIfAborted();
-      return client.call(name, args, signal);
-    },
-  };
-}
+type UseClient = <A>(
+  signal: AbortSignal,
+  operation: (client: GmailMcpClient) => Promise<A>,
+) => Promise<A>;
 export interface GmailSource {
   readonly source: string;
   readonly connector: string;
   readonly botId?: string;
-  readonly open: (bot?: MatterBot) => Effect.Effect<ConnectorClient, MatterBotGmailError>;
+  readonly open: (bot?: MatterBot) => Effect.Effect<UseClient, MatterBotGmailError>;
 }
 const unavailable = () => new MatterBotGmailError({ reason: "unavailable" });
 const denied = () => new MatterBotGmailError({ reason: "forbidden" });
@@ -114,19 +102,29 @@ export const make = Effect.gen(function* () {
             };
           else if (transport.oauth) return yield* new MatterBotGmailError({ reason: "sign_in" });
         }
-        const tools = yield* Effect.tryPromise({
-          try: (signal) => listConnectorTools(transport, signal),
-          catch: unavailable,
-        });
-        const client: ConnectorClient = {
-          tools,
-          call: async (tool, args, signal) => {
-            // Gmail grants don't override restrictions on an existing raw MCP connection.
-            if (rule && toolModeFor(rule, tool) !== "allow") throw denied();
-            return callConnectorTool(transport, tool, args, signal);
-          },
+        const use: UseClient = async (signal, operation) => {
+          const result = await withConnectorSession(
+            transport,
+            async (session) => {
+              const tools = await session.listTools();
+              // Keep application errors (especially uncertain sends) distinct from transport errors.
+              return operation({
+                tools,
+                call: async (tool, args) => {
+                  if (rule && toolModeFor(rule, tool) !== "allow") throw denied();
+                  return session.callTool(tool, args);
+                },
+              }).then(
+                (value) => ({ ok: true as const, value }),
+                (error: unknown) => ({ ok: false as const, error }),
+              );
+            },
+            signal,
+          );
+          if (!result.ok) throw result.error;
+          return result.value;
         };
-        return client;
+        return use;
       }),
     };
   };
@@ -165,15 +163,17 @@ export const make = Effect.gen(function* () {
           .listTools({ providerThread: active, server })
           .pipe(Effect.mapError(unavailable));
         const run = Effect.runPromiseWith(yield* Effect.context<never>());
-        const client: ConnectorClient = {
-          tools: codex ? tools : tools.map(claudeGmailTool),
-          call: (tool, args, signal) =>
-            run(
-              apps.callTool({ providerThread: active, server, tool, arguments: args }),
-              signal ? { signal } : undefined,
-            ),
-        };
-        return client;
+        const use: UseClient = (signal, operation) =>
+          operation({
+            tools: codex ? tools : tools.map(claudeGmailTool),
+            call: (tool, args) => {
+              signal.throwIfAborted();
+              return run(apps.callTool({ providerThread: active, server, tool, arguments: args }), {
+                signal,
+              });
+            },
+          });
+        return use;
       }),
     } satisfies GmailSource;
   });
