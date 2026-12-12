@@ -1,18 +1,19 @@
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   MATTER_DESKTOP_FILE_BYTES,
   MatterDesktopFilename,
   MatterDesktopTransfer,
   matterBotMainThreadId,
   type AssetResource,
-  type MatterBot,
+  type MatterBotWithActivity,
   type MatterDesktopFile,
-  type ProjectId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import * as Base64 from "effect/encoding/Base64";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { matterApiRequest } from "../../../addons/matterApi";
+import { botChatBelongsTo } from "./matterBotTopics.logic";
 import type { BotDocuments } from "./useBotDocuments";
 import type { MatterBotFile } from "./matterBotFiles.logic";
 
@@ -23,21 +24,39 @@ export function validDocumentName(name: string) {
   return validName(name) && new TextEncoder().encode(name).length <= 240;
 }
 
+export function botDocumentThread(
+  main: ScopedThreadRef | null,
+  topic: string | undefined,
+  selected: ScopedThreadRef | null,
+) {
+  if (!main || !selected || selected.environmentId !== main.environmentId) return null;
+  if (topic === undefined) return selected.threadId === main.threadId ? selected : null;
+  return selected.threadId === topic && topic.startsWith("matter-topic-") ? selected : null;
+}
+
 export function ownsBotDocuments(
-  bot: Pick<MatterBot, "id" | "mainThreadId" | "enabled" | "archivedAt" | "grants" | "projectId">,
+  bot: Pick<
+    MatterBotWithActivity,
+    "id" | "mainThreadId" | "enabled" | "archivedAt" | "grants" | "projectId" | "topicsSupported"
+  >,
   botId: string,
   thread: ScopedThreadRef,
-  projectId: ProjectId,
+  shell: EnvironmentThreadShell | null,
+  mainShell: EnvironmentThreadShell | null,
 ) {
+  const main = { environmentId: thread.environmentId, threadId: matterBotMainThreadId(botId) };
   return (
     bot.id === botId &&
     bot.enabled &&
     bot.archivedAt === null &&
     bot.grants.browser &&
     bot.grants.desktopApps === true &&
-    bot.mainThreadId === thread.threadId &&
-    thread.threadId === matterBotMainThreadId(botId) &&
-    (bot.projectId === null || bot.projectId === projectId)
+    bot.mainThreadId === main.threadId &&
+    mainShell?.id === main.threadId &&
+    botChatBelongsTo(mainShell, main, bot.projectId) &&
+    shell?.id === thread.threadId &&
+    (thread.threadId === main.threadId || bot.topicsSupported === true) &&
+    botChatBelongsTo(shell, main, mainShell.projectId)
   );
 }
 

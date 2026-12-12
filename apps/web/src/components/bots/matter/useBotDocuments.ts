@@ -4,13 +4,12 @@ import {
   AuthOrchestrationReadScope,
   MatterBotComputerState,
   matterBotMainThreadId,
-  type MatterBot,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { useParams, useSearch } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 
 import {
   matterApiConfigFor,
@@ -35,10 +34,12 @@ import {
   useEnvironmentSessionId,
   usePreparedConnection,
 } from "../../../state/session";
-import { ownsBotDocuments } from "./matterBotDocuments.logic";
-import { useMatterBotsQuery, useMatterBotsRevision } from "./matterBotsApi";
+import { botDocumentThread, ownsBotDocuments } from "./matterBotDocuments.logic";
+import { matterBotsApi, useMatterBotsQuery, useMatterBotsRevision } from "./matterBotsApi";
 
 const decodeComputer = Schema.decodeUnknownSync(MatterBotComputerState);
+
+export const BotComputerChatContext = createContext<ScopedThreadRef | null>(null);
 
 export function useBotDocuments(
   panel: ScopedThreadRef | { config: MatterApiConfig; path: string },
@@ -56,21 +57,21 @@ export function useBotDocuments(
   const sessionId = useEnvironmentSessionId(environmentId);
   const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const threadId = matterBotMainThreadId(botId);
-  const thread = environmentId ? { environmentId, threadId } : null;
+  const main = environmentId ? { environmentId, threadId: matterBotMainThreadId(botId) } : null;
+  const computerChat = useContext(BotComputerChatContext);
+  const fromFiles = "threadId" in panel;
+  const thread = botDocumentThread(main, search.topic, fromFiles ? panel : computerChat);
+  const mainShell = useQuietThreadShell(main);
   const shell = useQuietThreadShell(thread);
   const status = useThreadStatus(thread);
   const error = useThreadError(thread);
   const revision = useMatterBotsRevision();
   const [attempt, retry] = useState(0);
-  const botPath = "/api/mattr/native-bots/" + encodeURIComponent(botId);
-  const path = botPath + "/computer";
-  const fromFiles = "threadId" in panel;
-  const matches = fromFiles
-    ? panel.threadId === threadId && panel.environmentId === environmentId
-    : panel.config === config && panel.path === path + "/documents";
+  const path = "/api/mattr/native-bots/" + encodeURIComponent(botId) + "/computer";
   const ready =
-    matches &&
+    (fromFiles || (panel.config === config && panel.path === path + "/documents")) &&
+    thread &&
+    mainShell &&
     canRead &&
     canOperate &&
     sessionId &&
@@ -86,6 +87,8 @@ export function useBotDocuments(
           environmentId,
           config.baseUrl,
           botId,
+          thread.threadId,
+          shell.projectId,
           sessionId,
           revision,
           fromFiles,
@@ -94,8 +97,8 @@ export function useBotDocuments(
       : null,
     async (signal) => {
       if (!config) return null;
-      const { bot } = await matterApiRequest<{ bot: MatterBot }>(config, botPath, { signal });
-      if (!thread || !shell || !ownsBotDocuments(bot, botId, thread, shell.projectId)) return null;
+      const bot = await matterBotsApi.get(config, botId, signal);
+      if (!thread || !ownsBotDocuments(bot, botId, thread, shell, mainShell)) return null;
       if (fromFiles) {
         const state = decodeComputer(await matterApiRequest(config, path, { signal }));
         if (state.mode !== "desktop" || !state.desktopApps) return null;
@@ -104,7 +107,14 @@ export function useBotDocuments(
       return { bot, busy: false };
     },
   );
-  const available = ready && !access.loading && !access.error && access.data;
+  const available =
+    ready &&
+    !access.loading &&
+    !access.error &&
+    access.data &&
+    ownsBotDocuments(access.data.bot, botId, thread, shell, mainShell)
+      ? access.data
+      : null;
   const active = useRef<AbortController | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel pending document reads when the view, connection or grant changes
   useLayoutEffect(() => {
@@ -113,15 +123,7 @@ export function useBotDocuments(
     active.current = owner;
     return () => owner.abort();
   }, [available, prepared]);
-  if (
-    !available ||
-    !thread ||
-    !config ||
-    !shell ||
-    !host ||
-    !ownsBotDocuments(available.bot, botId, thread, shell.projectId)
-  )
-    return null;
+  if (!available || !thread || !main || !config || !shell || !host) return null;
 
   const begin = () => {
     return AbortSignal.any([
@@ -130,15 +132,13 @@ export function useBotDocuments(
     ]);
   };
   const validate = async (signal: AbortSignal, needsFilesystem = false) => {
-    const { bot } = await matterApiRequest<{ bot: MatterBot }>(config, botPath, { signal });
+    const bot = await matterBotsApi.get(config, botId, signal);
     signal.throwIfAborted();
     const current = readThreadShell(thread);
     const id = thread.environmentId;
     return (
-      !!current &&
-      !current.archivedAt &&
-      current.projectId === shell.projectId &&
-      ownsBotDocuments(bot, botId, thread, current.projectId) &&
+      current?.projectId === shell.projectId &&
+      ownsBotDocuments(bot, botId, thread, current, readThreadShell(main)) &&
       readPreparedConnection(id) === prepared &&
       readEnvironment(id)?.connection.phase === "connected" &&
       readEnvironmentScope(id, AuthOrchestrationReadScope) &&

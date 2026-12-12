@@ -40,6 +40,7 @@ import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
 import { MatterBotChats, useBotChats } from "./MatterBotChats";
 import { botTopicActivity } from "./matterBotTopics.logic";
 import { MatterBotComputer } from "./MatterBotComputer";
+import { BotComputerChatContext } from "./useBotDocuments";
 import { MatterBotWorkspace } from "./MatterBotWorkspace";
 import { MatterBotFiles } from "./MatterBotFiles";
 import { MatterBotEmail } from "./MatterBotEmail";
@@ -437,12 +438,14 @@ export function MatterBotPage({
           renderPanel={
             shownTab === "computer"
               ? (controls) => (
-                  <MatterBotComputer
-                    controls={controls}
-                    config={config}
-                    bot={bot}
-                    onSettings={() => setTab("settings")}
-                  />
+                  <BotComputerChatContext value={shellLive && !paused ? threadRef : null}>
+                    <MatterBotComputer
+                      controls={controls}
+                      config={config}
+                      bot={bot}
+                      onSettings={() => setTab("settings")}
+                    />
+                  </BotComputerChatContext>
                 )
               : shownTab === "files" && threadRef
                 ? (controls) => (

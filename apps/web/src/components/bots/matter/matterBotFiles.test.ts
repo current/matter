@@ -3,6 +3,7 @@ import {
   MATTER_DESKTOP_FILE_BYTES,
   ProjectId,
   matterBotMainThreadId,
+  matterBotTopicThreadId,
   ThreadId,
   TurnItemId,
   type OrchestrationV2ProjectedTurnItem,
@@ -10,8 +11,10 @@ import {
 import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 import { useComposerDraftStore } from "../../../composerDraftStore";
+import { makeThreadFixture } from "../../../test-fixtures";
 import { attachDocumentToDraft } from "./matterDocumentDraft";
 import {
+  botDocumentThread,
   copyDocument,
   documentBytes,
   documentSource,
@@ -142,7 +145,7 @@ it("keeps uploads and replies distinct from same-named workspace files, retiring
   ]);
 });
 
-it("only offers Documents for the enabled bot's own project and main chat with both grants", () => {
+it("only offers Documents for the enabled bot's own project and direct chats with both grants", () => {
   const id = "editor";
   const projectId = ProjectId.make("expected");
   const mainThreadId = matterBotMainThreadId(id);
@@ -155,17 +158,39 @@ it("only offers Documents for the enabled bot's own project and main chat with b
     messageBots: false,
   };
   const bot = { id, mainThreadId, projectId, enabled: true, archivedAt: null, grants };
-  expect(ownsBotDocuments(bot, id, target, projectId)).toBe(true);
-  expect(ownsBotDocuments(bot, id, target, ProjectId.make("moved"))).toBe(false);
+  const main = makeThreadFixture({ environmentId: ref.environmentId, id: mainThreadId, projectId });
+  expect(botDocumentThread(target, undefined, target)).toEqual(target);
+  expect(ownsBotDocuments(bot, id, target, main, main)).toBe(true);
+  const topic = { ...ref, threadId: matterBotTopicThreadId("review") };
+  const chat = makeThreadFixture({
+    environmentId: ref.environmentId,
+    id: topic.threadId,
+    projectId,
+    lineage: main.lineage,
+  });
+  const owner = { ...bot, topicsSupported: true };
+  expect(ownsBotDocuments(owner, id, topic, chat, main)).toBe(true);
+  expect(ownsBotDocuments(bot, id, topic, chat, main)).toBe(false);
+  expect(ownsBotDocuments(owner, id, topic, chat, null)).toBe(false);
+  expect(ownsBotDocuments(owner, id, topic, main, main)).toBe(false);
+  const moved = { ...chat, projectId: ProjectId.make("moved") };
+  expect(ownsBotDocuments({ ...owner, projectId: null }, id, topic, moved, main)).toBe(false);
+  const unrelated = makeThreadFixture({
+    environmentId: ref.environmentId,
+    id: topic.threadId,
+    projectId,
+  });
+  expect(ownsBotDocuments(owner, id, topic, unrelated, main)).toBe(false);
   for (const change of [
     { id: "another" },
+    { projectId: ProjectId.make("moved") },
     { enabled: false },
     { archivedAt: "2026-12-12" },
     { mainThreadId: other },
     { grants: { ...grants, browser: false } },
     { grants: { ...grants, desktopApps: false } },
   ])
-    expect(ownsBotDocuments({ ...bot, ...change }, id, target, projectId)).toBe(false);
+    expect(ownsBotDocuments({ ...owner, ...change }, id, topic, chat, main)).toBe(false);
 });
 
 it("keeps Documents reads pinned to the chat and host and never upgrades filesystem access", () => {
@@ -225,21 +250,31 @@ it("bounds unknown-size streams and checks the selected document before staging 
   await expect(readDocumentSource(new Response(body))).rejects.toThrow(RangeError);
 });
 
-it("appends only to this host's draft, keeping text and refusing a same-name replacement", async () => {
-  const target = { ...ref, threadId: matterBotMainThreadId("draft") };
-  const local = { ...target, environmentId: EnvironmentId.make("local") };
+it("appends only to the selected host and topic draft, preserving text and earlier attachments", async () => {
+  const main = { ...ref, threadId: matterBotMainThreadId("draft") };
+  const topic = { ...ref, threadId: matterBotTopicThreadId("review") };
+  const local = { ...topic, environmentId: EnvironmentId.make("local") };
+  const target = botDocumentThread(main, topic.threadId, topic)!;
+  expect(target).toEqual(topic);
+  expect(botDocumentThread(main, topic.threadId, null)).toBeNull();
+  expect(botDocumentThread(main, topic.threadId, main)).toBeNull();
+  expect(botDocumentThread(main, topic.threadId, local)).toBeNull();
+  expect(botDocumentThread(main, matterBotTopicThreadId("new"), topic)).toBeNull();
+  expect(botDocumentThread(main, undefined, topic)).toBeNull();
   const store = useComposerDraftStore.getState();
-  store.setPrompt(target, "Still editing");
+  store.setPrompt(topic, "Still editing");
   const original = new Uint8Array([65, 66]);
+  expect(attachDocumentToDraft(topic, "existing.txt", original, 2)).toBe("added");
   expect(attachDocumentToDraft(target, "notes.txt", original, 1)).toBe("limit");
   expect(attachDocumentToDraft(target, "notes.txt", original, 2)).toBe("added");
   expect(attachDocumentToDraft(target, "notes.txt", new Uint8Array([1, 2]), 2)).toBe("duplicate");
-  const draft = store.getComposerDraft(target);
+  const draft = store.getComposerDraft(topic);
   expect(draft?.prompt).toBe("Still editing");
-  expect(draft?.files).toHaveLength(1);
-  expect(await draft?.files[0]?.file?.text()).toBe("AB");
+  expect(draft?.files.map((file) => file.name)).toEqual(["existing.txt", "notes.txt"]);
+  expect(await draft?.files[1]?.file?.text()).toBe("AB");
+  expect(store.getComposerDraft(main)).toBeNull();
   expect(store.getComposerDraft(local)).toBeNull();
-  store.clearComposerContent(target);
+  store.clearComposerContent(topic);
 });
 
 it("copies only the selected bytes on the same host, rechecks access and never retries a conflict", async () => {
