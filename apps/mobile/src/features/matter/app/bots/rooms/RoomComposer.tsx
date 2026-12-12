@@ -53,6 +53,7 @@ export function RoomComposer(props: {
   /** Members the machine no longer lists. */
   readonly retired: number;
   readonly heldBotIds: readonly string[];
+  readonly defaultResponder: string;
   /** False until the bots are read: who a send reaches isn't known before that. */
   readonly ready: boolean;
   /** The last read of the bots failed; the room keeps trying. */
@@ -101,7 +102,13 @@ export function RoomComposer(props: {
     setRows((current) => (current[row] === height ? current : { ...current, [row]: height }));
   };
   const body = text.trim();
-  const routing = roomDraftRouting(body, props.members, props.retired, props.heldBotIds);
+  const routing = roomDraftRouting(
+    body,
+    props.members,
+    props.retired,
+    props.heldBotIds,
+    props.defaultResponder,
+  );
   const { active, paused, onHold, unknown, nobody } = routing;
   // "Everyone" is only true while every member can receive.
   const skips = onHold.length > 0 || paused.length > 0 || props.retired > 0;
@@ -123,26 +130,29 @@ export function RoomComposer(props: {
   ]
     .filter((note) => note !== null)
     .join(" · ");
+  const needsMention = nobody && active.length > 0 && props.defaultResponder !== "everyone";
   const to = !props.ready
     ? props.unreachable
       ? gt`Can’t read this room’s bots. Trying again…`
       : gt`Reading this room’s bots…`
-    : nobody
-      ? onHold.length > 0
-        ? gt`No recipients. Resume a bot in Members or change the mention.`
-        : props.retired === 0
-          ? gt`No one to send to: every bot is paused`
-          : paused.length === 0
-            ? gt`No one to send to: every bot was retired`
-            : gt`No one to send to: every bot is paused or retired`
-      : routing.everyone
-        ? gt`To: Everyone`
-        : routing.unaddressed === 0 && skipped
-          ? `${gt`To: ${{ names }}`} · ${skipped}`
-          : routing.unaddressed === 0
-            ? gt`To: ${{ names }}`
-            : // Addressing one bot wakes only that one; it does not hide the message from the rest.
-              `${gt`To: ${{ names }}`} · ${routing.readers === 1 ? gt`the other bot can read it` : gt`the other bots can read it`}`;
+    : needsMention
+      ? gt`Mention a bot or type @all to send a message.`
+      : nobody
+        ? onHold.length > 0
+          ? gt`No recipients. Resume a bot in Members or change the mention.`
+          : props.retired === 0
+            ? gt`No one to send to: every bot is paused`
+            : paused.length === 0
+              ? gt`No one to send to: every bot was retired`
+              : gt`No one to send to: every bot is paused or retired`
+        : routing.everyone
+          ? gt`To: Everyone`
+          : routing.unaddressed === 0 && skipped
+            ? `${gt`To: ${{ names }}`} · ${skipped}`
+            : routing.unaddressed === 0
+              ? gt`To: ${{ names }}`
+              : // Addressing one bot wakes only that one; it does not hide the message from the rest.
+                `${gt`To: ${{ names }}`} · ${routing.readers === 1 ? gt`the other bot can read it` : gt`the other bots can read it`}`;
   // A send while the room is paused drops the replies waiting for Continue: say so first, as web does.
   const replaces = props.waiting !== null && body.length > 0 && !nobody;
   // The handle at the caret is still being typed while the list above offers its endings; any
@@ -512,7 +522,7 @@ export function RoomComposer(props: {
             style={[
               styles.to,
               // Label, not secondary: this is the line read before sending.
-              { color: nobody ? MatterColors.orange : MatterColors.label },
+              { color: nobody && !needsMention ? MatterColors.orange : MatterColors.label },
             ]}
           >
             {replaces ? `${to} · ${gt`replaces the waiting replies`}` : to}

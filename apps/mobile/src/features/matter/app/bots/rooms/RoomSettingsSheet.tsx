@@ -1,6 +1,6 @@
 import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import type { EnvironmentId, MatterBotRoom } from "@t3tools/contracts";
+import { type EnvironmentId, type MatterBotRoom, matterBotRoomDefault } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -71,6 +71,7 @@ function RoomSettingsForm(props: {
     .map((entry) => entry.bot);
   const initial: RoomDraft = {
     title: room.title,
+    defaultResponder: room.defaultResponder ?? "everyone",
     memberIds: room.memberIds,
     maxMessages: room.maxMessages,
     maxRounds: room.maxRounds,
@@ -80,6 +81,7 @@ function RoomSettingsForm(props: {
   const done = useRef(false);
   const dirty =
     draft.title !== initial.title ||
+    draft.defaultResponder !== initial.defaultResponder ||
     draft.maxMessages !== initial.maxMessages ||
     draft.maxRounds !== initial.maxRounds ||
     [...draft.memberIds].sort().join() !== [...initial.memberIds].sort().join();
@@ -92,6 +94,12 @@ function RoomSettingsForm(props: {
       .update(environmentId, room.id, {
         title: draft.title.trim(),
         memberIds: [...draft.memberIds],
+        ...(room.defaultResponder !== undefined
+          ? {
+              defaultResponder: matterBotRoomDefault(draft.defaultResponder, draft.memberIds),
+              ...(room.controls ? { expectedRevision: room.controls.revision } : {}),
+            }
+          : {}),
         maxMessages: draft.maxMessages,
         maxRounds: draft.maxRounds,
       })
@@ -177,6 +185,7 @@ function RoomSettingsForm(props: {
     <MGroupedScreen keyboard>
       <RoomFields
         draft={draft}
+        routing={room.defaultResponder !== undefined}
         bots={bots}
         disabled={saving}
         onChange={(next) => setDraft((current) => ({ ...current, ...next }))}

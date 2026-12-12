@@ -829,10 +829,9 @@ function RoomTranscript({
               {members.length ? <MatterBotRoomFaces bots={members} size={44} /> : null}
               <p className="mbr-empty-title">{detail.room.title}</p>
               <p className="mbr-empty-text">
-                <T>
-                  All active bots get a message without an @mention. Use @handle to ask one bot;
-                  bots hand work to each other the same way.
-                </T>
+                {detail.room.defaultResponder && detail.room.defaultResponder !== "everyone"
+                  ? gt`Use @handle to ask one bot or @all to ask everyone. All members can read the conversation.`
+                  : gt`All active bots get a message without an @mention. Use @handle to ask one bot; bots hand work to each other the same way.`}
               </p>
             </li>
           ) : null}
@@ -1181,11 +1180,17 @@ function RoomComposer({
     body,
     [...members, ...onHold],
     room.controls?.heldBotIds,
+    room.defaultResponder,
   );
   const { unknown } = matterBotRoomMentions(body, members);
   const pausedNames = pausedBots.map((bot) => bot.name).join(", ");
   /** No member can receive a send; false while the bots are still loading. */
-  const nobody = recipients.length === 0 && skipped;
+  const needsMention =
+    members.length > 0 &&
+    recipients.length === 0 &&
+    room.defaultResponder !== undefined &&
+    room.defaultResponder !== "everyone";
+  const nobody = recipients.length === 0 && (skipped || needsMention);
   const warned = unknown.length > 0 && warnedFor === body && !nobody;
   const toAll = recipients.length >= members.length;
   // "Everyone" is only true while every member can receive; otherwise the names say who does.
@@ -1332,7 +1337,7 @@ function RoomComposer({
     </Button>
   );
   const notices: ComposerBannerStackItem[] = [];
-  if (nobody && onHold.length === 0) {
+  if (nobody && !needsMention && onHold.length === 0) {
     notices.push({
       id: "nobody",
       variant: "warning",
@@ -1476,7 +1481,7 @@ function RoomComposer({
                 ? gt`Message the room`
                 : paused
                   ? gt`A new message replaces the waiting replies`
-                  : skipped
+                  : skipped || (room.defaultResponder && room.defaultResponder !== "everyone")
                     ? gt`Message the room`
                     : gt`Message everyone, or @mention a bot`
             }
@@ -1510,24 +1515,26 @@ function RoomComposer({
           <span
             id={`${listId}-to`}
             className="mbr-recipients"
-            data-warning={unknown.length > 0 || nobody || replaces || undefined}
+            data-warning={unknown.length > 0 || (nobody && !needsMention) || replaces || undefined}
             data-nobody={nobody || undefined}
             aria-live="polite"
             data-idle={(body === "" && !nobody) || undefined}
           >
-            {nobody
-              ? onHold.length > 0
-                ? gt`No recipients. Resume a bot in Members or change the mention.`
-                : retired === 0
-                  ? gt`No one to send to: every bot is paused`
-                  : pausedBots.length === 0
-                    ? gt`No one to send to: every bot was retired`
-                    : gt`No one to send to: every bot is paused or retired`
-              : toEveryone
-                ? gt`To: everyone`
-                : toAll
-                  ? `${gt`To: ${{ names: toNames }}`} · ${skippedNote}`
-                  : gt`To: ${{ names: toNames }}`}
+            {needsMention
+              ? gt`Mention a bot or type @all to send a message.`
+              : nobody
+                ? onHold.length > 0
+                  ? gt`No recipients. Resume a bot in Members or change the mention.`
+                  : retired === 0
+                    ? gt`No one to send to: every bot is paused`
+                    : pausedBots.length === 0
+                      ? gt`No one to send to: every bot was retired`
+                      : gt`No one to send to: every bot is paused or retired`
+                : toEveryone
+                  ? gt`To: everyone`
+                  : toAll
+                    ? `${gt`To: ${{ names: toNames }}`} · ${skippedNote}`
+                    : gt`To: ${{ names: toNames }}`}
             {replaces ? ` · ${gt`replaces the waiting replies`}` : null}
           </span>
           <button

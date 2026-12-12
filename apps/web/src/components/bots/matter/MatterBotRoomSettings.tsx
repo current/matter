@@ -4,6 +4,7 @@ import {
   MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
   MATTER_BOT_ROOM_MAX_MEMBERS,
   MATTER_BOT_ROOM_MIN_MEMBERS,
+  matterBotRoomDefault,
   type MatterBotRoom,
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
@@ -27,6 +28,7 @@ import {
 } from "../../ui/dialog";
 import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { toastManager } from "../../ui/toast";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { bumpMatterBotRooms, matterBotRoomsApi } from "./matterBotRoomsApi";
@@ -74,6 +76,10 @@ function NewRoomForm({ onDone }: { onDone: () => void }) {
   const bots = useMatterBotsQuery(config ? "new-room" : null, () => matterBotsApi.list(config!));
   const [title, setTitle] = useState("");
   const [members, setMembers] = useState<string[]>([]);
+  const routing = useMatterBotsQuery(config ? "room-features" : null, (signal) =>
+    matterBotsApi.hostStatus(config!, signal),
+  );
+  const [responder, setResponder] = useState("everyone");
   const [limits, setLimits] = useState({
     maxMessages: MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES,
     maxRounds: MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
@@ -92,6 +98,9 @@ function NewRoomForm({ onDone }: { onDone: () => void }) {
       const room = await matterBotRoomsApi.create(config, {
         memberIds: members,
         ...(title.trim() ? { title: title.trim() } : {}),
+        ...(routing.data?.roomRouting
+          ? { defaultResponder: matterBotRoomDefault(responder, members) }
+          : {}),
         ...limits,
       });
       bumpMatterBotRooms();
@@ -149,6 +158,14 @@ function NewRoomForm({ onDone }: { onDone: () => void }) {
               onChange={(event) => setTitle(event.target.value)}
             />
           </div>
+          {routing.data?.roomRouting ? (
+            <ResponderPicker
+              value={responder}
+              members={members}
+              bots={available}
+              onChange={setResponder}
+            />
+          ) : null}
           <LimitFields value={limits} onChange={setLimits} />
         </div>
       </DialogPanel>
@@ -224,6 +241,58 @@ function MemberPicker({
   );
 }
 
+function ResponderPicker({
+  value,
+  members,
+  bots,
+  onChange,
+}: {
+  value: string;
+  members: readonly string[];
+  bots: readonly MatterBotWithActivity[];
+  onChange: (value: string) => void;
+}) {
+  const gt = useGT();
+  const selected = matterBotRoomDefault(value, members);
+  const items = [
+    { value: "everyone", label: gt`Everyone` },
+    { value: "mentions", label: gt`Mentions only` },
+    ...bots
+      .filter((b) => members.includes(b.id))
+      .map((b) => ({ value: b.id, label: "@" + b.handle })),
+  ];
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor="matter-room-responder">
+        <T>Who replies by default</T>
+      </Label>
+      <Select<string>
+        items={items}
+        value={selected}
+        onValueChange={(next) => {
+          if (next) onChange(next);
+        }}
+      >
+        <SelectTrigger id="matter-room-responder" size="sm">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectPopup alignItemWithTrigger={false}>
+          {items.map((item) => (
+            <SelectItem value={item.value} key={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectPopup>
+      </Select>
+      <p className="text-muted-foreground text-xs">
+        {selected === "mentions"
+          ? gt`Mention a bot or type @all to send a message.`
+          : gt`Use @mentions to choose other responders for a message.`}
+      </p>
+    </div>
+  );
+}
+
 function LimitFields({
   value,
   onChange,
@@ -295,6 +364,8 @@ export function MatterBotRoomSettingsDialog({
 }) {
   const gt = useGT();
   const [title, setTitle] = useState(room.title);
+  const [responder, setResponder] = useState(room.defaultResponder ?? "everyone");
+  const [revision] = useState(room.controls?.revision);
   // A retired bot has no row to untick and the server refuses it, so it leaves on save.
   const choices = bots.filter((b) => !b.archivedAt && (b.enabled || room.memberIds.includes(b.id)));
   const [members, setMembers] = useState<string[]>(
@@ -318,6 +389,12 @@ export function MatterBotRoomSettingsDialog({
       await matterBotRoomsApi.update(config, room.id, {
         title: title.trim(),
         memberIds: members,
+        ...(room.defaultResponder !== undefined
+          ? {
+              defaultResponder: matterBotRoomDefault(responder, members),
+              ...(revision !== undefined ? { expectedRevision: revision } : {}),
+            }
+          : {}),
         ...limits,
       });
       onSaved();
@@ -366,6 +443,14 @@ export function MatterBotRoomSettingsDialog({
                 onChange={setMembers}
                 note={retired ? gt`Retired bots leave this room when you save.` : undefined}
               />
+              {room.defaultResponder !== undefined ? (
+                <ResponderPicker
+                  value={responder}
+                  members={members}
+                  bots={choices}
+                  onChange={setResponder}
+                />
+              ) : null}
               <LimitFields value={limits} onChange={setLimits} />
             </div>
           </DialogPanel>

@@ -231,6 +231,7 @@ export const MatterBotMessageResult = Schema.Struct({
 export type MatterBotMessageResult = typeof MatterBotMessageResult.Type;
 
 export const MatterBotHostStatus = Schema.Struct({
+  roomRouting: Schema.optionalKey(Schema.Literal(true)),
   writable: Schema.Boolean,
   desktop: Schema.Literals(["unsupported", "incomplete", "installed"]),
   browserOnly: Schema.optionalKey(Schema.Boolean),

@@ -59,11 +59,18 @@ export function roomDraftRouting<Bot extends RoomMember>(
   /** Members the machine no longer lists. */
   retired: number,
   heldBotIds: readonly string[] = [],
+  defaultResponder?: string,
 ) {
   const onHold = members.filter((bot) => heldBotIds.includes(bot.id));
   const active = members.filter((bot) => bot.enabled && !heldBotIds.includes(bot.id));
   const paused = members.filter((bot) => !bot.enabled && !heldBotIds.includes(bot.id));
-  const ids = matterBotRoomRecipients("user", text, [...active, ...onHold], heldBotIds);
+  const ids = matterBotRoomRecipients(
+    "user",
+    text,
+    [...active, ...onHold],
+    heldBotIds,
+    defaultResponder,
+  );
   return {
     active,
     onHold,

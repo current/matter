@@ -4,11 +4,13 @@ import {
   MATTER_BOT_ROOM_MAX_MEMBERS,
   MATTER_BOT_ROOM_MIN_MEMBERS,
   type MatterBotWithActivity,
+  matterBotRoomDefault,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { PlatformColor, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 
 import { selectionHaptic } from "../../ui/haptics";
+import { MMenuRow } from "../../settings/kit/MSettingsRows";
 import { MSection, useMatterRowTextEdge } from "../../ui/MList";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
@@ -19,6 +21,7 @@ import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 export interface RoomDraft {
   readonly title: string;
   readonly memberIds: ReadonlyArray<string>;
+  readonly defaultResponder?: string;
   readonly maxMessages: number;
   readonly maxRounds: number;
 }
@@ -34,6 +37,7 @@ export function roomDraftReady(draft: RoomDraft, requireTitle: boolean): boolean
 /** Name, members and limits of a room, as the New Room and Room Settings sheets edit them. */
 export function RoomFields(props: {
   readonly draft: RoomDraft;
+  readonly routing?: boolean;
   readonly bots: ReadonlyArray<MatterBotWithActivity>;
   readonly onChange: (next: Partial<RoomDraft>) => void;
   readonly disabled: boolean;
@@ -80,6 +84,27 @@ export function RoomFields(props: {
           onChangeText={(title) => onChange({ title })}
         />
       </MSection>
+      {props.routing ? (
+        <MSection
+          footer={
+            matterBotRoomDefault(draft.defaultResponder, draft.memberIds) === "mentions"
+              ? gt`Mention a bot or type @all to send a message.`
+              : gt`Use @mentions to choose other responders for a message.`
+          }
+        >
+          <MMenuRow
+            title={gt`Who replies by default`}
+            choices={[
+              { value: "everyone", label: gt`Everyone` },
+              { value: "mentions", label: gt`Mentions only` },
+              ...chosen.map((bot) => ({ value: bot.id, label: "@" + bot.handle })),
+            ]}
+            selected={matterBotRoomDefault(draft.defaultResponder, draft.memberIds)}
+            disabled={disabled}
+            onSelect={(defaultResponder) => onChange({ defaultResponder })}
+          />
+        </MSection>
+      ) : null}
       <MSection
         header={gt`Limits`}
         footer={gt`After one of your messages, the room pauses at either limit until you tap Continue.`}

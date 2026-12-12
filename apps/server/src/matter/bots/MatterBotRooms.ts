@@ -3,6 +3,7 @@ import {
   CommandId,
   MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES,
   MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
+  matterBotRoomDefault,
   MessageId,
   RunId,
   ThreadId,
@@ -46,6 +47,7 @@ interface RoomRow {
   readonly id: string;
   readonly title: string;
   readonly member_ids: string;
+  readonly responder: string | null;
   readonly held_bot_ids: string | null;
   readonly revision: number | null;
   readonly state: MatterBotRoomState;
@@ -128,6 +130,7 @@ const toRoom = (row: RoomViewRow): MatterBotRoom => ({
   id: row.id,
   title: row.title,
   memberIds: parseIds(row.member_ids),
+  defaultResponder: matterBotRoomDefault(row.responder ?? undefined, parseIds(row.member_ids)),
   controls: controlsOf(row),
   state: row.state,
   maxMessages: row.max_messages,
@@ -154,13 +157,14 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
 
   /** Open rooms, or the archived ones; with an id, that room either way. */
   const viewRows = (id?: string, archived = false) =>
-    sql<RoomViewRow>`SELECT r.*, c.held_bot_ids, c.revision,
+    sql<RoomViewRow>`SELECT r.*, c.held_bot_ids, c.revision, p.responder,
       (SELECT COUNT(*) FROM matter_bot_room_deliveries d WHERE d.room_id=r.id AND d.state IN ('pending','dispatched')) AS in_flight,
       (SELECT COUNT(*) FROM matter_bot_room_deliveries d WHERE d.room_id=r.id AND d.state='held') AS held,
       (SELECT MAX(seq) FROM matter_bot_room_messages m WHERE m.room_id=r.id) AS last_seq,
       (SELECT created_at FROM matter_bot_room_messages m WHERE m.room_id=r.id ORDER BY seq DESC LIMIT 1) AS last_at,
       (SELECT text FROM matter_bot_room_messages m WHERE m.room_id=r.id ORDER BY seq DESC LIMIT 1) AS last_text
-      FROM matter_bot_rooms r LEFT JOIN matter_bot_room_controls c ON c.room_id=r.id WHERE CASE WHEN ${id ?? null} IS NULL
+      FROM matter_bot_rooms r LEFT JOIN matter_bot_room_controls c ON c.room_id=r.id
+      LEFT JOIN matter_bot_room_routing p ON p.room_id=r.id WHERE CASE WHEN ${id ?? null} IS NULL
         THEN (r.archived_at IS NOT NULL)=${archived ? 1 : 0} ELSE r.id=${id ?? null} END`;
   /** An archived room is found only where it may be read: its page, which offers Restore. */
   const view = (id: string, archived = false) =>
@@ -173,10 +177,22 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       ),
     );
   const roomRow = Effect.fn(function* (id: string) {
-    const [row] = yield* sql<RoomRow>`SELECT r.*, c.held_bot_ids, c.revision FROM matter_bot_rooms r
-      LEFT JOIN matter_bot_room_controls c ON c.room_id=r.id WHERE r.id=${id}`;
+    const [row] =
+      yield* sql<RoomRow>`SELECT r.*, c.held_bot_ids, c.revision, p.responder FROM matter_bot_rooms r
+      LEFT JOIN matter_bot_room_controls c ON c.room_id=r.id
+      LEFT JOIN matter_bot_room_routing p ON p.room_id=r.id WHERE r.id=${id}`;
     if (!row || row.archived_at) return yield* new MatterBotError({ reason: "not_found" });
     return row;
+  });
+  const saveResponder = Effect.fn(function* (
+    id: string,
+    responder: string,
+    ids: readonly string[],
+  ) {
+    if (matterBotRoomDefault(responder, ids) !== responder)
+      return yield* new MatterBotError({ reason: "invalid_request" });
+    yield* sql`INSERT INTO matter_bot_room_routing(room_id,responder) VALUES(${id},${responder})
+      ON CONFLICT(room_id) DO UPDATE SET responder=excluded.responder`;
   });
   const saveControls = (id: string, heldBotIds: readonly string[]) =>
     sql`INSERT INTO matter_bot_room_controls(room_id,revision,held_bot_ids)
@@ -474,10 +490,14 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     const members = yield* validMembers(input.memberIds);
     const id = yield* randomUuidV4;
     const title = input.title?.trim() || members.map((m) => m.name).join(", ");
-    yield* sql`INSERT INTO matter_bot_rooms(id,title,member_ids,state,max_messages,max_rounds,created_at)
+    yield* tx(
+      Effect.gen(function* () {
+        if (input.defaultResponder)
+          yield* saveResponder(id, input.defaultResponder, input.memberIds);
+        yield* sql`INSERT INTO matter_bot_rooms(id,title,member_ids,state,max_messages,max_rounds,created_at)
       VALUES (${id},${title.slice(0, 128)},${encodeIds(members.map((m) => m.id))},'running',
-      ${input.maxMessages ?? MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES},${input.maxRounds ?? MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS},${yield* now})`.pipe(
-      Effect.mapError(storage),
+      ${input.maxMessages ?? MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES},${input.maxRounds ?? MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS},${yield* now})`;
+      }),
     );
     return yield* view(id);
   });
@@ -492,17 +512,25 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
           const members = patch.memberIds
             ? encodeIds((yield* validMembers(patch.memberIds)).map((m) => m.id))
             : room.member_ids;
+          const { revision, heldBotIds } = controlsOf(room);
+          if (patch.expectedRevision !== undefined && patch.expectedRevision !== revision)
+            return yield* new MatterBotError({ reason: "conflict" });
+          const ids = parseIds(members);
+          const responder =
+            patch.defaultResponder ?? matterBotRoomDefault(room.responder ?? undefined, ids);
+          const routingChanged = responder !== (room.responder ?? "everyone");
+          if (routingChanged) yield* saveResponder(id, responder, ids);
           if (members !== room.member_ids) {
-            const ids = parseIds(members);
             yield* cancelMembers(
               id,
               parseIds(room.member_ids).filter((botId) => !ids.includes(botId)),
             );
+          }
+          if (members !== room.member_ids || routingChanged)
             yield* saveControls(
               id,
-              controlsOf(room).heldBotIds.filter((botId) => ids.includes(botId)),
+              heldBotIds.filter((botId) => ids.includes(botId)),
             );
-          }
           yield* sql`UPDATE matter_bot_rooms SET title=${patch.title?.trim() || room.title},
             member_ids=${members}, max_messages=${patch.maxMessages ?? room.max_messages},
             max_rounds=${patch.maxRounds ?? room.max_rounds} WHERE id=${id}`;
@@ -629,6 +657,7 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
             text,
             yield* membersOf(room),
             controlsOf(room).heldBotIds,
+            room.responder ?? undefined,
           );
           // A bot paused or retired since the composer was drawn must not change who hears this unseen.
           if (

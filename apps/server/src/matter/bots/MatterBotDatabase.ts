@@ -32,6 +32,7 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_pull_requests (pr_key TEXT PRIMARY KEY NOT NULL, state TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_computers (bot_id TEXT PRIMARY KEY, controller TEXT, site TEXT, egress_environment TEXT)`;
         // Rooms: one transcript per room; a delivery records its recipient before it is sent.
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_routing (room_id TEXT PRIMARY KEY, responder TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_rooms (id TEXT PRIMARY KEY, title TEXT NOT NULL, member_ids TEXT NOT NULL, state TEXT NOT NULL, max_messages INTEGER NOT NULL, max_rounds INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, round_base INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, archived_at TEXT)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_controls (room_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, held_bot_ids TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_retries (delivery_id TEXT PRIMARY KEY, room_id TEXT NOT NULL, bot_id TEXT NOT NULL, replacement_id TEXT NOT NULL UNIQUE)`;

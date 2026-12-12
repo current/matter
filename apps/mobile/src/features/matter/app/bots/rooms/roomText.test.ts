@@ -77,6 +77,10 @@ describe("room mentions", () => {
       everyone: true,
       nobody: false,
     });
+    expect(roomDraftRouting("ship it", room, 0, [], "mentions").nobody).toBe(true);
+    expect(roomDraftRouting("ship it", room, 0, [], "a").recipientIds).toEqual(["a"]);
+    expect(roomDraftRouting("@all", room, 0, [], "a").everyone).toBe(true);
+    expect(roomDraftRouting("ship it", room, 0, ["a"], "a").recipientIds).toEqual([]);
     expect(roomDraftRouting("@critic look", room, 0)).toMatchObject({
       recipientIds: ["c"],
       unknown: [],

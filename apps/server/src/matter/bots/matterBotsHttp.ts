@@ -95,7 +95,7 @@ export const layer = Layer.unwrap(
         }),
       ),
       route("GET", "/host/status", () =>
-        store.hostStatus().pipe(Effect.map((status) => json(status))),
+        store.hostStatus().pipe(Effect.map((status) => json({ ...status, roomRouting: true }))),
       ),
       route("GET", "/health", () =>
         bots.fleetHealth().pipe(Effect.map((health) => json({ health }))),

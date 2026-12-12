@@ -11,6 +11,12 @@ export const MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES = 10;
 export const MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS = 3;
 
 const BotId = Schema.String.check(Schema.isUUID());
+/** For human messages without mentions. A bot id means only that member can answer by default. */
+const DefaultResponder = Schema.Union([
+  Schema.Literal("everyone"),
+  Schema.Literal("mentions"),
+  BotId,
+]);
 const MemberIds = Schema.Array(BotId).check(
   Schema.isMinLength(MATTER_BOT_ROOM_MIN_MEMBERS),
   Schema.isMaxLength(MATTER_BOT_ROOM_MAX_MEMBERS),
@@ -28,6 +34,7 @@ export const MatterBotRoom = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
   title: Schema.String,
   memberIds: Schema.Array(BotId),
+  defaultResponder: Schema.optionalKey(DefaultResponder),
   /** Present on hosts with member holds and targeted retries. Holds never replay missed work. */
   controls: Schema.optionalKey(
     Schema.Struct({
@@ -103,6 +110,7 @@ export const MatterBotRoomDetail = Schema.Struct({
 export type MatterBotRoomDetail = typeof MatterBotRoomDetail.Type;
 
 export const MatterBotRoomCreateRequest = Schema.Struct({
+  defaultResponder: Schema.optionalKey(DefaultResponder),
   title: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
   memberIds: MemberIds,
   maxMessages: Schema.optionalKey(MaxMessages),
@@ -111,6 +119,8 @@ export const MatterBotRoomCreateRequest = Schema.Struct({
 export type MatterBotRoomCreateRequest = typeof MatterBotRoomCreateRequest.Type;
 
 export const MatterBotRoomUpdateRequest = Schema.Struct({
+  defaultResponder: Schema.optionalKey(DefaultResponder),
+  expectedRevision: Schema.optionalKey(Schema.Int),
   title: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
   memberIds: Schema.optionalKey(MemberIds),
   maxMessages: Schema.optionalKey(MaxMessages),
@@ -185,8 +195,7 @@ export function matterBotRoomMentions(text: string, members: readonly MatterBotR
 }
 
 /**
- * The user's message reaches the members it mentions, or everyone when it mentions none, so
- * the bots decide who answers. A bot's message wakes only the members it mentions: a reply
+ * Mentions override the room's default. A bot's message wakes only the members it mentions: a reply
  * that mentions nobody ends that branch of the conversation.
  */
 export function matterBotRoomRecipients(
@@ -194,12 +203,24 @@ export function matterBotRoomRecipients(
   text: string,
   members: readonly MatterBotRoomMember[],
   heldBotIds: readonly string[] = [],
+  defaultResponder = "everyone",
 ): string[] {
   const { all, ids } = matterBotRoomMentions(text, members);
   // Resolve mentions before excluding held members. A private @held ask must never become a broadcast.
-  const recipients =
-    all || (speaker === "user" && ids.length === 0) ? members.map((m) => m.id) : ids;
+  let recipients = ids;
+  if (all) recipients = members.map((m) => m.id);
+  else if (speaker === "user" && ids.length === 0) {
+    recipients = members
+      .filter((m) => defaultResponder === "everyone" || m.id === defaultResponder)
+      .map((m) => m.id);
+  }
   return recipients.filter((id) => id !== speaker && !heldBotIds.includes(id));
+}
+
+/** Removing the selected lead narrows routing, never silently broadcasts to the remaining members. */
+export function matterBotRoomDefault(responder: string | undefined, memberIds: readonly string[]) {
+  if (!responder || responder === "everyone") return "everyone";
+  return memberIds.includes(responder) ? responder : "mentions";
 }
 
 /** How `deliveryText` opens each message: `[#seq] the user: `, `[#seq] @handle: `. */

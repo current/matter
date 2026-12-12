@@ -153,6 +153,45 @@ it("routes mentions, lets everyone answer an unaddressed message and drops passe
   expect(parseMatterBotRoomDelivery(quoted)?.latest).toBe("@ben: @cy can you check this?");
 });
 
+it.effect(
+  "keeps explicit room routing across restarts and never widens a missing lead into a broadcast",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      const input = { memberIds: [A, B] };
+      expect(yield* Effect.flip(rooms.create({ ...input, defaultResponder: C }))).toMatchObject({
+        reason: "invalid_request",
+      });
+      expect(yield* rooms.list()).toHaveLength(0);
+      const { id } = yield* rooms.create({ ...input, defaultResponder: A });
+      const fresh = yield* h.make;
+      expect((yield* fresh.detail(id)).room.defaultResponder).toBe(A);
+      expect(yield* Effect.flip(fresh.send(id, "check", nonce(), [A, B]))).toMatchObject({
+        reason: "conflict",
+      });
+      expect((yield* fresh.send(id, "check", nonce(), [A])).recipients).toEqual([A]);
+      expect((yield* fresh.send(id, "@ben check", nonce())).recipients).toEqual([B]);
+      yield* fresh.control(id, { action: "hold", botId: A, revision: 0 });
+      expect(yield* Effect.flip(fresh.send(id, "check", nonce()))).toMatchObject({
+        reason: "conflict",
+      });
+      expect(
+        yield* Effect.flip(fresh.update(id, { defaultResponder: "everyone", expectedRevision: 0 })),
+      ).toMatchObject({ reason: "conflict" });
+      const next = yield* fresh.update(id, { memberIds: [B, C], expectedRevision: 1 });
+      expect(next.defaultResponder).toBe("mentions");
+      expect(yield* Effect.flip(fresh.send(id, "check", nonce()))).toMatchObject({
+        reason: "conflict",
+      });
+      expect((yield* fresh.send(id, "@all check", nonce())).recipients).toEqual([B, C]);
+      expect((yield* fresh.update(id, { defaultResponder: "everyone" })).defaultResponder).toBe(
+        "everyone",
+      );
+      expect((yield* fresh.send(id, "check", nonce())).recipients).toEqual([B, C]);
+    }).pipe(Effect.provide(db)),
+);
+
 it.effect("records each recipient before sending and posts each answer once", () =>
   Effect.gen(function* () {
     const h = harness();

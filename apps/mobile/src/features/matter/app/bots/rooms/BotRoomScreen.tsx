@@ -634,6 +634,7 @@ function RoomPage(props: {
           <View pointerEvents="box-none" style={archived ? styles.gone : null}>
             <RoomComposer
               heldBotIds={room.controls?.heldBotIds ?? []}
+              defaultResponder={room.defaultResponder ?? "everyone"}
               members={props.members}
               retired={props.retired}
               ready={props.rosterReady}
@@ -786,7 +787,9 @@ function RoomLog(props: {
         <MText variant="subheadline" color="secondaryInk" style={styles.center}>
           {room.archivedAt !== null
             ? gt`Nothing was said here before the room was archived.`
-            : gt`All active bots get a message without an @mention. Use @handle to ask one bot; bots hand work to each other the same way.`}
+            : room.defaultResponder && room.defaultResponder !== "everyone"
+              ? gt`Use @handle to ask one bot or @all to ask everyone. All members can read the conversation.`
+              : gt`All active bots get a message without an @mention. Use @handle to ask one bot; bots hand work to each other the same way.`}
         </MText>
       </View>
     );

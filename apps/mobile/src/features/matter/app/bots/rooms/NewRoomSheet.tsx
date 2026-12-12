@@ -4,6 +4,7 @@ import {
   MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES,
   MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
   type EnvironmentId,
+  matterBotRoomDefault,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -11,7 +12,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import * as Dialog from "../../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { matterBotRoomsActions } from "../../api/matterBotRooms";
-import { useMatterBots } from "../../api/matterBots";
+import { useBotRequest } from "../useBotRequest";
+import { useMatterBots, matterBotsActions } from "../../api/matterBots";
 import {
   useMatterNavigation,
   useMatterRoute,
@@ -48,6 +50,11 @@ export function NewRoomSheet() {
     machines.find((entry) => entry.environmentId === picked)?.environmentId ??
     machines[0]?.environmentId ??
     null;
+  const host = useBotRequest(
+    () => matterBotsActions.hostStatus(machine!),
+    machine !== null,
+    machine ?? "",
+  );
   const bots = machine === null ? [] : enabledOn(machine).map((entry) => entry.bot);
   const [draft, setDraft] = useState<RoomDraft>({
     title: "",
@@ -67,6 +74,9 @@ export function NewRoomSheet() {
     matterBotRoomsActions
       .create(machine, {
         memberIds: [...draft.memberIds],
+        ...(host.value?.roomRouting
+          ? { defaultResponder: matterBotRoomDefault(draft.defaultResponder, draft.memberIds) }
+          : {}),
         maxMessages: draft.maxMessages,
         maxRounds: draft.maxRounds,
         ...(title ? { title } : {}),
@@ -144,13 +154,14 @@ export function NewRoomSheet() {
             disabled={saving}
             onSelect={(next) => {
               setPicked(next);
-              setDraft((current) => ({ ...current, memberIds: [] }));
+              setDraft((current) => ({ ...current, memberIds: [], defaultResponder: "everyone" }));
             }}
           />
         </MSection>
       ) : null}
       <RoomFields
         draft={draft}
+        routing={host.value?.roomRouting === true}
         bots={bots}
         disabled={saving}
         onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
