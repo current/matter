@@ -11,6 +11,7 @@ import {
   PlusIcon,
   RadioIcon,
   SettingsIcon,
+  UnplugIcon,
 } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
@@ -290,7 +291,10 @@ function CrewBotRow({
       ? need
       : m(BOT_ACTIVITY_LABELS[bot.status]);
   const status = native?.disconnected ? (
-    <span className="mfs-a">{activity}</span>
+    <span className="mfs-a mfs-st">
+      <UnplugIcon aria-hidden size={13} absoluteStrokeWidth strokeWidth={1.5} />
+      {activity}
+    </span>
   ) : needsYou ? (
     <span className="mfs-need">{need}</span>
   ) : bot.status === "working" ? (
