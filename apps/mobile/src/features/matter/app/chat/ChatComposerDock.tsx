@@ -36,7 +36,6 @@ import { PendingUserInputCard } from "../../../threads/PendingUserInputCard";
 import { useThreadTurnSubagents } from "../../../threads/ThreadAgentsSheet";
 import { ThreadGuestShareBar } from "../../../threads/ThreadGuestShareBar";
 import { ThreadHandoffCard } from "../../../threads/ThreadHandoffCard";
-import { ThreadSideChatsRow } from "../../../threads/ThreadSideChatsRow";
 import { UsageLimitRecoveryCard } from "../../../threads/UsageLimitRecoveryCard";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { useComposerRestPadding } from "../composer/ComposerCard";
@@ -210,7 +209,6 @@ export function ChatComposerDock(props: {
             environmentId={thread.environmentId}
           />
           <ThreadGuestShareBar threadRef={thread} canOperateThread={canOperateThread} />
-          <ThreadSideChatsRow environmentId={thread.environmentId} threadId={thread.threadId} />
           <MatterMergeSettlePrompt
             thread={shell}
             serverConfig={serverConfig}
@@ -257,18 +255,20 @@ export function ChatComposerDock(props: {
             </Animated.View>
           ) : null}
           <LiveCallLane thread={thread} />
-          <ChatWorkPill
-            environmentId={thread.environmentId}
-            threadId={thread.threadId}
-            subagents={turnSubagents?.subagents ?? []}
-            backgroundTasks={shell.pendingBackgroundTasks}
-            providers={serverConfig?.providers}
-            stop={{
-              enabled: canOperateThread,
-              pending: stopPending,
-              run: () => void stopBackgroundWork(),
-            }}
-          />
+          <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
+            <ChatWorkPill
+              environmentId={thread.environmentId}
+              threadId={thread.threadId}
+              subagents={turnSubagents?.subagents ?? []}
+              backgroundTasks={shell.pendingBackgroundTasks}
+              providers={serverConfig?.providers}
+              stop={{
+                enabled: canOperateThread,
+                pending: stopPending,
+                run: () => void stopBackgroundWork(),
+              }}
+            />
+          </View>
           <View
             style={pad > 0 ? styles.grow : null}
             onLayout={(event) => {
