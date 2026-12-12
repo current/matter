@@ -1,3 +1,4 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
@@ -10,19 +11,20 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as Config from "../../../config.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Tasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Access from "../../McpToolAccess.ts";
-import { liveThreadsLayer } from "../../McpToolAccess.testkit.ts";
+import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import * as Handlers from "./handlers.ts";
 import { MatterBotsToolkit } from "./tools.ts";
 
 const decodeCreate = Schema.decodeEffect(MatterBotCreateRequest);
 it.effect(
-  "only a bot-owned caller reads its memory and Hatch requires both its grant and a human approval",
+  "only a bot-owned caller reads and writes its memory and Hatch still requires a grant and human approval",
   () =>
     Effect.gen(function* () {
       const id = ThreadId.make("caller");
@@ -48,15 +50,15 @@ it.effect(
       let owner: MatterBot | null = null,
         enabled = true;
       const layers = Layer.mergeAll(
-        liveThreadsLayer,
-        Layer.succeed(Invocation.McpInvocationContext, scope),
-        Layer.mock(Store.MatterBotStore)({
-          readMemory: (botId, path) =>
-            Effect.succeed({
-              file: { path, bytes: 2, updatedAt: "today", sha256: "hash" },
-              content: botId,
-            }),
+        Layer.mock(Threads.ThreadManagementService)({
+          getThreadShell: (threadId) =>
+            Effect.succeed(liveThreadShell(threadId, { runtimeMode: "approval-required" })),
         }),
+        Layer.succeed(Invocation.McpInvocationContext, scope),
+        Store.layer.pipe(
+          Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-mcp-" })),
+          Layer.provide(NodeServices.layer),
+        ),
         Layer.mock(Tasks.ScheduledTaskService)({
           upsert: () => Effect.die("A routine was saved without approval."),
         }),
@@ -73,6 +75,9 @@ it.effect(
       );
       yield* Effect.gen(function* () {
         const toolkit = yield* MatterBotsToolkit;
+        const store = yield* Store.MatterBotStore;
+        const bot = yield* store.create(input, "user");
+        const { file } = yield* store.readMemory(bot.id, "MEMORY.md");
         const deps = yield* Effect.context<
           | Store.MatterBotStore
           | Service.MatterBotService
@@ -86,6 +91,18 @@ it.effect(
           Effect.map((parts) => parts.at(-1)?.result),
           Effect.provide(deps),
         );
+        const write = toolkit
+          .handle("matter_bot_memory_write", {
+            path: "MEMORY.md",
+            expectedSha256: file.sha256,
+            content: "ok",
+          })
+          .pipe(
+            Stream.unwrap,
+            Stream.runCollect,
+            Effect.map((parts) => parts.at(-1)?.result),
+            Effect.provide(deps),
+          );
         const search = toolkit.handle("matter_bot_memory_search", { query: "release" }).pipe(
           Stream.unwrap,
           Stream.runCollect,
@@ -94,14 +111,15 @@ it.effect(
         );
         expect(yield* search).toMatchObject({ code: "capability_denied" });
         expect(yield* read).toMatchObject({ code: "capability_denied" });
-        owner = {
-          ...input,
-          id: "own",
-          enabled: true,
-          grants: { createBots: false, delegate: false, messageBots: false, browser: false },
-        } as MatterBot;
-        expect(yield* read).toMatchObject({ content: "own" });
-        expect(yield* search).toMatchObject({ hits: [{ snippet: "own" }] });
+        expect(yield* write).toMatchObject({ code: "capability_denied" });
+        owner = bot;
+        expect(yield* write).toMatchObject({ path: file.path, bytes: 2 });
+        expect(yield* read).toMatchObject({ content: "ok" });
+        expect(yield* write).toMatchObject({
+          code: "invalid_request",
+          message: "Matter Bot: conflict.",
+        });
+        expect(yield* search).toMatchObject({ hits: [{ snippet: bot.id }] });
         const hatch = toolkit.handle("matter_bot_create", input).pipe(
           Stream.unwrap,
           Stream.runCollect,
@@ -141,6 +159,7 @@ it.effect(
         });
         enabled = false;
         expect(yield* read).toMatchObject({ code: "provider_unavailable" });
+        expect(yield* write).toMatchObject({ code: "provider_unavailable" });
       }).pipe(
         Effect.provide(Access.HandlersLayer.layer(Handlers.layer).pipe(Layer.provideMerge(layers))),
       );

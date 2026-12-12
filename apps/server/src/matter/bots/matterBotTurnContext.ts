@@ -26,7 +26,7 @@ export const makeTurnContext = Effect.gen(function* () {
   return Effect.fn("MatterBot.turnContext")(function* (
     thread: Pick<OrchestrationV2AppThread, "id" | "lineage">,
     runId: RunId,
-    messageId?: MessageId,
+    upkeepMessageId?: MessageId,
     incoming?: { readonly id: string; readonly text: string },
   ) {
     if (!addons || !store || !(yield* addons.isEnabled("matter-bots"))) return [];
@@ -46,9 +46,10 @@ export const makeTurnContext = Effect.gen(function* () {
     const paths = yield* store.listMemory(bot.id);
     let journal = paths.filter((p) => p.startsWith("journal/")).at(-1);
     const upkeepPrefix = `matter-bot:${bot.id}:upkeep:`;
-    const upkeepSource = messageId?.startsWith(upkeepPrefix)
-      ? messageId.slice(upkeepPrefix.length)
-      : undefined;
+    const upkeepSource =
+      thread.id === bot.mainThreadId && upkeepMessageId?.startsWith(upkeepPrefix)
+        ? upkeepMessageId.slice(upkeepPrefix.length)
+        : undefined;
     if (upkeepSource !== undefined && sql) {
       // A queued upkeep can start after the next UTC day's journal already exists.
       const [source] = yield* sql<{ stamp: string }>`
@@ -60,8 +61,31 @@ export const makeTurnContext = Effect.gen(function* () {
     const identity = (yield* store.readMemory(bot.id, "IDENTITY.md")).content;
     const memory = (yield* store.readMemory(bot.id, "MEMORY.md")).content;
     const recent = journal ? (yield* store.readMemory(bot.id, journal)).content : "";
+    const key = `matter_bot_${bot.id}`;
+    const role = clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 3000);
+    const files = clip(paths.filter((p) => /^(topics|playbooks)\//.test(p)).join("\n"), 1150);
+    if (upkeepSource !== undefined) {
+      // Codex truncates each note at 4,000 bytes. A long MEMORY.md used to hide the journal path.
+      return [
+        {
+          key: `${key}_upkeep`,
+          text: [
+            "For this unattended upkeep use only the host's matter_bot_memory_read and matter_bot_memory_write. If unavailable or denied, report what was skipped. Never use workspace files or shell commands.",
+            "Read MEMORY.md and any topic you edit in full. Pass that file's file.sha256 as expectedSha256, or null only to create a new topics/<name>.md. On conflict read again and merge.",
+            ...(journal
+              ? [`Read the journal for this upkeep with matter_bot_memory_read: ${journal}`]
+              : []),
+            files,
+            clip(recent, 1750, true),
+          ].join("\n"),
+        },
+        { key, text: `<matter_bot>\n${role}\n</matter_bot>` },
+        { key: `${key}_identity`, text: clip(identity, 1800) },
+        { key: `${key}_memory`, text: clip(memory, 3500) },
+      ];
+    }
     const hits =
-      sql && incoming && upkeepSource === undefined
+      sql && incoming
         ? yield* searchRecall(sql, store, bot, incoming.text, undefined, incoming.id).pipe(
             Effect.tapError(() =>
               Effect.logWarning("Could not retrieve relevant bot memory", { botId: bot.id }),
@@ -71,18 +95,11 @@ export const makeTurnContext = Effect.gen(function* () {
         : [];
     const text = [
       "<matter_bot>",
-      clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 3000),
+      role,
       clip(identity, 1800),
       clip(memory, hits.length ? 2900 : 4400),
-      clip(paths.filter((p) => /^(topics|playbooks)\//.test(p)).join("\n"), 1150),
-      ...(journal
-        ? [
-            upkeepSource !== undefined
-              ? `Read the journal for this upkeep with matter_bot_memory_read: ${journal}`
-              : journal,
-            clip(recent, 1750, true),
-          ]
-        : []),
+      files,
+      ...(journal ? [journal, clip(recent, 1750, true)] : []),
       ...(hits.length
         ? [
             clip(
@@ -97,7 +114,7 @@ export const makeTurnContext = Effect.gen(function* () {
         : []),
       "</matter_bot>",
     ].join("\n");
-    return [{ key: `matter_bot_${bot.id}`, text }];
+    return [{ key, text }];
   });
 });
 

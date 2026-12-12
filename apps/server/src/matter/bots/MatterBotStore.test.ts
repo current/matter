@@ -7,6 +7,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import { expect, it } from "@effect/vitest";
 import {
+  MATTER_BOT_UPKEEP_PROMPT,
   ProviderInstanceId,
   ThreadId,
   RunId,
@@ -19,6 +20,7 @@ import * as Layer from "effect/Layer";
 
 import * as Config from "../../config.ts";
 import * as Addons from "../../bots/AddonConfigService.ts";
+import { CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES } from "../../provider/CodexDeveloperInstructions.ts";
 import * as Database from "./MatterBotDatabase.ts";
 import * as Store from "./MatterBotStore.ts";
 import { botCompactCommand, nativeBotNotes } from "./matterBotProviderContext.ts";
@@ -138,14 +140,29 @@ it.effect(
       yield* sql`INSERT INTO orchestration_v2_projection_runs VALUES ('source', '2026-12-06T23:59:00.000Z', '2026-12-06T23:59:59.000Z')`;
       yield* store.appendJournal(bot.id, "2026-12-07", "run:2", "After midnight");
       const upkeepId = MessageId.make(`matter-bot:${bot.id}:upkeep:source`);
-      const queued = yield* context(thread, runId, upkeepId, {
+      const main = {
+        id: root,
+        lineage: { rootThreadId: root, parentThreadId: null, relationshipToParent: null },
+      };
+      const queued = yield* context(main, runId, upkeepId, {
         id: upkeepId,
-        text: "After midnight",
+        text: MATTER_BOT_UPKEEP_PROMPT,
       });
-      expect(queued[0]?.text).toContain(
-        "Read the journal for this upkeep with matter_bot_memory_read: journal/2026-12-06.md",
-      );
-      expect(queued[0]?.text).not.toContain("After midnight");
+      const notes = queued.map((entry) => entry.text);
+      for (const text of notes) {
+        expect(Buffer.byteLength(text)).toBeLessThanOrEqual(
+          CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES,
+        );
+      }
+      expect(Buffer.byteLength(notes.join("\n"))).toBeLessThanOrEqual(12288);
+      const journal = notes.find((text) => text.includes("journal/2026-12-06.md"));
+      expect(journal).toContain("matter_bot_memory_read");
+      expect(journal).toContain("matter_bot_memory_write");
+      expect(journal).toContain("expectedSha256");
+      expect(notes.join("\n")).not.toContain("After midnight");
+      const child = yield* context(thread, runId, upkeepId);
+      expect(child[0]?.text).toContain("After midnight");
+      expect(child[0]?.text).not.toContain("matter_bot_memory_write");
       const seen: string[][] = [];
       const injected: string[] = [];
       const record = (input: Pick<ProviderAdapter.ProviderAdapterV2TurnInput, "appContext">) =>

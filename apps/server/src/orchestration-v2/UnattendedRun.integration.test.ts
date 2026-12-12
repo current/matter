@@ -361,6 +361,9 @@ it.live("words sent to a chat during its upkeep wait for a turn of their own", (
       // Once upkeep ends, the words start the chat's own turn, in its own mode.
       const next = yield* turnRunning();
       yield* endTurn(turns[0]!);
+      // The harness has no background effect worker to pick up the promoted message.
+      yield* orchestrator.resumeQueuedRuns;
+      yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
       yield* Fiber.join(next);
       assert.equal(turns[1]?.turn.runtimePolicy.runtimeMode, "full-access");
       assert.isUndefined(turns[1]?.turn.runtimePolicy.unattended);
