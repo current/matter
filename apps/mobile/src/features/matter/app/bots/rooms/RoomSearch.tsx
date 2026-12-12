@@ -1,8 +1,10 @@
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type { MatterBotRoomMessage } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
+import { useState } from "react";
 import { Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
 
+import { useNativeLayoutMetrics } from "../../../../../native/native-layout-metrics";
 import { NativeScrollView } from "../../../../../native/NativeScrollViewMarker";
 import { selectionHaptic } from "../../ui/haptics";
 import { MRow, MSection } from "../../ui/MList";
@@ -123,6 +125,14 @@ export function RoomPinsSheet(props: {
 }) {
   const gt = useGT();
   const margin = useLayoutMargin();
+  const layout = useNativeLayoutMetrics();
+  const [width, setWidth] = useState<number>();
+  // A page sheet can be narrower than the window and extend under the Duo's bar.
+  const gutter = width && layout ? Math.max(0, (layout.width - width) / 2) : 0;
+  const paddingLeft =
+    layout?.verticalBarEdge === "left" ? Math.max(0, layout.safeArea.left - gutter) : 0;
+  const paddingRight =
+    layout?.verticalBarEdge === "right" ? Math.max(0, layout.safeArea.right - gutter) : 0;
   return (
     <Modal
       visible={props.visible}
@@ -131,7 +141,11 @@ export function RoomPinsSheet(props: {
       onRequestClose={props.onClose}
       onDismiss={props.onDismiss}
     >
-      <View style={styles.sheet} onAccessibilityEscape={props.onClose}>
+      <View
+        style={[styles.sheet, { paddingLeft, paddingRight }]}
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        onAccessibilityEscape={props.onClose}
+      >
         <View
           style={[styles.row, { paddingLeft: margin, paddingRight: margin - 10, minHeight: 56 }]}
         >
