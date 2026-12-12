@@ -10,11 +10,13 @@ const cursor = Schema.fromJsonString(
   Schema.Struct({
     after: Schema.Int,
     seen: Schema.Record(Schema.String, Schema.Int),
+    pending: Schema.optionalKey(Schema.Record(Schema.String, Schema.Int)),
   }),
 );
 const decode = Schema.decodeUnknownOption(cursor);
 const encode = Schema.encodeSync(cursor);
 const MAX_PAGES = 10;
+const BATCH_SIZE = 20;
 const incomplete = "The Gmail check was incomplete. The next check will retry.";
 const noAccess = "This bot needs read access to the selected Gmail account.";
 
@@ -22,6 +24,17 @@ export const gmailBaseline = (savedAt: string) => encode({ after: Date.parse(sav
 
 type Arrivals = ReadonlyArray<readonly [string, number]>;
 type GmailCheck = { error: string } | { value: string; arrivals: Arrivals };
+
+// Keep overflow in the same checkpoint as the dispatch receipt. A rejected
+// dispatch rolls back the batch and its remainder together.
+function nextBatch(after: number, seen: Record<string, number>, threads: Arrivals): GmailCheck {
+  const arrivals = threads.slice(0, BATCH_SIZE);
+  const pending = threads.slice(BATCH_SIZE);
+  return {
+    arrivals,
+    value: encode({ after, seen, ...(pending.length && { pending: Object.fromEntries(pending) }) }),
+  };
+}
 
 export function renderGmailPrompt(
   prompt: string,
@@ -32,13 +45,13 @@ export function renderGmailPrompt(
   const bodyText = JSON.stringify({
     email,
     threadCount: arrivals.length,
-    threads: arrivals.slice(0, 20).map(([threadId, at]) => ({
+    threads: arrivals.map(([threadId, at]) => ({
       threadId,
       timestamp: DateTime.formatIso(DateTime.makeUnsafe(at)),
     })),
   });
   const data = renderWebhookPrompt(
-    "Gmail inbox arrivals (up to 20 threads shown)\n{{body}}",
+    `Gmail inbox arrivals (up to ${BATCH_SIZE} threads shown)\n{{body}}`,
     { method: "GET", path: "", query: "", headers: {}, bodyText },
     frameId,
   );
@@ -67,8 +80,9 @@ export const makeGmailWatch = Effect.gen(function* () {
       const saved = decode(previous);
       if (Option.isNone(saved))
         return { error: "Save this inbox watch again to start checking Gmail." };
-      const { after, seen } = saved.value;
+      const { after, seen, pending } = saved.value;
       if (now <= after) return { value: encode(saved.value), arrivals: [] };
+      if (pending) return nextBatch(after, seen, Object.entries(pending));
       // Gmail bounds are whole seconds. Freeze the upper bound across pages and trim both edges locally.
       const bounds = `in:inbox -from:me after:${Math.floor(after / 1000) - 1} before:${Math.floor(now / 1000) + 1}`;
       const query = filter ? `${bounds} ${filter}` : bounds;
@@ -114,7 +128,7 @@ export const makeGmailWatch = Effect.gen(function* () {
       const recent = Object.fromEntries(
         [...Object.entries(seen), ...arrivals].filter(([, at]) => at > cutoff),
       );
-      return { value: encode({ after: cutoff, seen: recent }), arrivals: [...arrivals] };
+      return nextBatch(cutoff, recent, [...arrivals]);
     },
     Effect.timeoutOrElse({
       duration: "60 seconds",

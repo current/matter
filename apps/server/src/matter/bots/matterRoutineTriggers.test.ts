@@ -267,6 +267,7 @@ const gmailFixture = (
     grants: [inbox, otherInbox],
     results: [] as ReturnType<typeof hit>[],
     failPage: -1,
+    pageSize: 1,
     duringSearch: Effect.void,
   };
   const layer = Layer.mergeAll(
@@ -320,8 +321,8 @@ const gmailFixture = (
           const results = state.results.filter((mail) => matches(args.query, mail));
           return {
             email: args.email!,
-            results: results.slice(offset, offset + 1),
-            nextOffset: offset + 1 < results.length ? offset + 1 : null,
+            results: results.slice(offset, offset + state.pageSize),
+            nextOffset: offset + state.pageSize < results.length ? offset + state.pageSize : null,
           };
         }),
     }),
@@ -388,6 +389,42 @@ describe("Gmail routines", () => {
           expect(yield* Ref.get(h.prompts)).toHaveLength(2);
         }).pipe(Effect.provide(h.layer.pipe(Layer.provide(layer))));
       }).pipe(Effect.provide(Sqlite.layerMemory)),
+  );
+
+  it.effect("delivers overflow after a restart without replaying the first Gmail batch", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(start));
+      const { state, layer } = gmailFixture();
+      state.pageSize = 10;
+      state.results = Array.from({ length: 23 }, (_, i) => hit(String(100 + i), "12:11"));
+      const first = yield* harness;
+      yield* Effect.gen(function* () {
+        const tasks = yield* Tasks.ScheduledTaskService;
+        yield* tasks.upsert(filteredWatch(projectQuery));
+        yield* pollInbox(first);
+      }).pipe(Effect.provide(first.layer.pipe(Layer.provide(layer))));
+      const sent = yield* Ref.get(first.prompts);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.match(/thread-f:\d+/g)).toHaveLength(20);
+      const second = yield* harness;
+      yield* Effect.gen(function* () {
+        state.grants = [otherInbox];
+        yield* pollInbox(second);
+        expect(yield* Ref.get(second.prompts)).toEqual([]);
+        state.grants = [inbox];
+        yield* pollInbox(second);
+        yield* pollInbox(second);
+        const rest = yield* Ref.get(second.prompts);
+        expect(rest).toHaveLength(1);
+        expect(
+          [...sent, ...rest]
+            .join("")
+            .match(/thread-f:\d+/g)
+            ?.sort(),
+        ).toEqual(state.results.map((hit) => hit.threadId));
+        expect(rest[0]).not.toContain("Sensitive subject");
+      }).pipe(Effect.provide(second.layer.pipe(Layer.provide(layer))));
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
   );
 
   it.effect("narrows each check to the saved Gmail query and rebaselines edits at save time", () =>
