@@ -1,5 +1,12 @@
 import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import {
+  botRoles,
+  defaultBotInstructions,
+  newBotProjects,
+  newBotScope,
+  type BotRole,
+} from "@t3tools/client-runtime/matter/bot-presets";
 import { ThreadId, type EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -8,6 +15,7 @@ import { useKeyboardState } from "react-native-keyboard-controller";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../lib/useStableCallback";
+import { useEnvironmentServerConfig, useProjects } from "../../../../state/entities";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { matterBotsActions, useMatterBots } from "../api/matterBots";
 import { useMatterNavigation } from "../navigation/matterRoutes";
@@ -48,9 +56,11 @@ export function NewBotSheet() {
   const machine = environmentId ?? roster.machines[0]?.environmentId ?? null;
   const fallbackModel = useDefaultBotModel(machine);
   const [identity] = useState(() => `new-${Math.random().toString(36).slice(2)}`);
+  const [role, setRole] = useState<BotRole>("assistant");
+  const [instructions, setInstructions] = useState(defaultBotInstructions);
+  const [delegate, setDelegate] = useState(false);
   const [draft, setDraft] = useState<BotDraft>(() => ({
     name: "",
-    rolePrompt: "",
     avatar: startingAvatar(),
     providerInstanceId: null,
     model: null,
@@ -64,22 +74,33 @@ export function NewBotSheet() {
       ? { providerInstanceId: draft.providerInstanceId, model: draft.model }
       : fallbackModel;
   const name = draft.name.trim();
-  const role = draft.rolePrompt.trim();
+  const rolePrompt = instructions[role].trim();
+  const config = useEnvironmentServerConfig(machine);
+  const projects = newBotProjects(useProjects(), machine, config?.scratchWorkspaceRoot);
+  const scope = newBotScope(role, draft.projectId, projects, delegate);
+  const connected = roster.machines.some((host) => host.environmentId === machine);
   const canAdd =
-    name.length > 0 && role.length > 0 && model !== null && machine !== null && !saving;
-  const dirty = name.length > 0 || role.length > 0;
+    name.length > 0 &&
+    rolePrompt.length > 0 &&
+    model !== null &&
+    connected &&
+    scope !== null &&
+    !saving;
+  const dirty =
+    name.length > 0 ||
+    botRoles.some(({ value }) => instructions[value] !== defaultBotInstructions[value]);
 
   const add = useStableCallback(() => {
-    if (!canAdd || machine === null || model === null) return;
+    if (!canAdd || machine === null || model === null || !scope) return;
     setSaving(true);
     matterBotsActions
       .create(machine, {
         name,
-        rolePrompt: role,
+        rolePrompt,
         avatar: draft.avatar,
         providerInstanceId: model.providerInstanceId,
         model: model.model,
-        projectId: draft.projectId,
+        ...scope,
       })
       .then(
         (bot) => {
@@ -152,9 +173,17 @@ export function NewBotSheet() {
       <BotNameRoleSection
         autoFocus
         name={draft.name}
-        rolePrompt={draft.rolePrompt}
+        preset={{
+          value: role,
+          onSelect: (next) => {
+            if (next === role) return;
+            setRole(next);
+            setDelegate(false);
+          },
+        }}
+        rolePrompt={instructions[role]}
         onNameChange={(value) => patch({ name: value })}
-        onRoleChange={(value) => patch({ rolePrompt: value })}
+        onRoleChange={(value) => setInstructions((current) => ({ ...current, [role]: value }))}
       />
       <BotAvatarSection
         identity={identity}
@@ -165,12 +194,28 @@ export function NewBotSheet() {
         environmentId={machine}
         draft={{ ...draft, ...model }}
         machines={roster.machines}
+        newBotProjects={projects}
+        lead={
+          role === "lead"
+            ? {
+                delegate: scope?.grants.delegate ?? false,
+                disabled: !scope || !connected || saving,
+                onDelegateChange: setDelegate,
+              }
+            : null
+        }
         onMachine={(next) => {
+          if (next === machine) return;
           setEnvironmentId(next);
+          setDelegate(false);
           // Models and projects belong to the machine.
           patch({ providerInstanceId: null, model: null, projectId: null });
         }}
-        onChange={patch}
+        onChange={(next) => {
+          if (next.projectId !== undefined && next.projectId !== draft.projectId)
+            setDelegate(false);
+          patch(next);
+        }}
       />
       <View style={{ height: keyboardHeight }} />
     </MGroupedScreen>

@@ -1,4 +1,11 @@
 import {
+  botRoles,
+  defaultBotInstructions,
+  newBotProjects,
+  newBotScope,
+  type BotRole,
+} from "@t3tools/client-runtime/matter/bot-presets";
+import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
   type ModelSelection,
@@ -6,7 +13,7 @@ import {
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { MatterApiError, useMatterApiConfig } from "../../../addons/matterApi";
@@ -19,7 +26,6 @@ import {
 } from "../../../state/environments";
 import { useProjects } from "../../../state/entities";
 import { readEnvironmentScope, useEnvironmentScope } from "../../../state/session";
-import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { MatterBotAddComputer } from "./MatterBotAddComputer";
 import { Button } from "../../ui/button";
 import {
@@ -48,12 +54,7 @@ import {
   matterBotErrorMessage,
   matterBotsApi,
 } from "./matterBotsApi";
-import {
-  defaultBotInstructions,
-  newBotScope,
-  prepareBotFirstDraft,
-  type BotRole,
-} from "./matterNewBot";
+import { prepareBotFirstDraft } from "./matterNewBot";
 import { setMatterNewBotOpen, useMatterNewBotOpen } from "./matterNewBotStore";
 
 const isApiError = Schema.is(MatterApiError);
@@ -90,6 +91,8 @@ function NewBotForm({
   initialHost: EnvironmentId | null;
 }) {
   const gt = useGT();
+  const m = useMessages();
+  const roles = botRoles.map(({ value, label }) => ({ value, label: m(label) }));
   const navigate = useNavigate();
   const primaryId = usePrimaryEnvironmentId();
   const connected = useConnectedEnvironmentIds();
@@ -101,7 +104,8 @@ function NewBotForm({
   const [name, setName] = useState("");
   const [role, setRole] = useState<BotRole>("assistant");
   const [instructions, setInstructions] = useState(defaultBotInstructions);
-  const [starter, setStarter] = useState("");
+  const [starters, setStarters] = useState<Partial<Record<BotRole, string>>>({});
+  const starter = starters[role] ?? "";
   const [delegate, setDelegate] = useState(false);
   const [avatar, setAvatar] = useState(randomMatterBotAvatar);
   const [projectId, setProjectId] = useState<ProjectId | null>(null);
@@ -127,10 +131,7 @@ function NewBotForm({
       : platform?.capabilities.serverSelfUpdate === "boot-service"
         ? gt`Matter starts at boot. Routines run while this computer is online.`
         : gt`Routines pause when this computer sleeps. Choose a server for overnight work.`;
-  const projects = useProjects().filter(
-    (project) =>
-      project.environmentId === hostId && !project.isScratch && project.archivedAt == null,
-  );
+  const projects = newBotProjects(useProjects(), hostId, host?.serverConfig?.scratchWorkspaceRoot);
   const scope = newBotScope(
     role,
     projectId,
@@ -240,20 +241,26 @@ function NewBotForm({
               <Label>
                 <T>Role</T>
               </Label>
-              <MatterSegmented<BotRole>
-                label={gt`Role`}
+              <Select<BotRole>
                 value={role}
-                options={[
-                  { value: "assistant", label: gt`Assistant` },
-                  { value: "lead", label: gt`Project lead` },
-                ]}
-                onChange={(next) => {
-                  if (next === role) return;
+                items={roles}
+                onValueChange={(next) => {
+                  if (!next || next === role) return;
                   setRole(next);
-                  setStarter("");
                   setDelegate(false);
                 }}
-              />
+              >
+                <SelectTrigger size="sm" aria-label={gt`Role`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectPopup alignItemWithTrigger={false}>
+                  {roles.map(({ value, label }) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
             </div>
             <div className="grid gap-1.5" data-mns-form-stacked="">
               <Label htmlFor="matter-bot-role">{gt`Instructions`}</Label>
@@ -321,7 +328,7 @@ function NewBotForm({
                 </Label>
                 {projects.length === 0 && role === "lead" ? (
                   <p role="status" className="pe-2 text-sm text-muted-foreground">
-                    <T>Add a project on this computer or choose Assistant.</T>
+                    <T>Add a project on this computer or choose another role.</T>
                   </p>
                 ) : (
                   <Select
@@ -335,9 +342,7 @@ function NewBotForm({
                       <SelectValue>{projectLabel}</SelectValue>
                     </SelectTrigger>
                     <SelectPopup alignItemWithTrigger={false}>
-                      {role === "assistant" ? (
-                        <SelectItem value="">{gt`No project`}</SelectItem>
-                      ) : null}
+                      {role !== "lead" ? <SelectItem value="">{gt`No project`}</SelectItem> : null}
                       {projects.map((project) => (
                         <SelectItem key={project.id} value={project.id}>
                           {project.title}
@@ -398,7 +403,7 @@ function NewBotForm({
                   id="matter-bot-delegate"
                   aria-describedby="matter-bot-delegate-note"
                   disabled={!scope || !canOperate || saving}
-                  checked={delegate}
+                  checked={scope?.grants.delegate ?? false}
                   onCheckedChange={setDelegate}
                 />
               </div>
@@ -407,7 +412,11 @@ function NewBotForm({
               <Label>
                 <T>First message (optional)</T>
               </Label>
-              <MatterBotStarters role={role} value={starter} onChange={setStarter} />
+              <MatterBotStarters
+                role={role}
+                value={starter}
+                onChange={(prompt) => setStarters({ ...starters, [role]: prompt })}
+              />
             </div>
             <p data-mns-form-note="" role="status" className="text-sm text-muted-foreground">
               {issue ?? gt`Pick a draft to edit in chat, or write your own.`}

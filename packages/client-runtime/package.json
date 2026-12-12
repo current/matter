@@ -252,6 +252,10 @@
       "types": "./src/matter/bot-avatar/index.ts",
       "default": "./src/matter/bot-avatar/index.ts"
     },
+    "./matter/bot-presets": {
+      "types": "./src/matter/botPresets.ts",
+      "default": "./src/matter/botPresets.ts"
+    },
     "./matter/timeline-feed": {
       "types": "./src/matter/timelineFeed.ts",
       "default": "./src/matter/timelineFeed.ts"
