@@ -17,6 +17,8 @@ import { useEnvironmentScope, useEnvironmentSessionId } from "../../../../state/
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import {
   botConnections,
+  filterServers,
+  filterTools,
   serverAccess,
   type ConnectionOwner,
   type ConnectionChange,
@@ -28,12 +30,17 @@ import {
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
 import { pageOptions } from "../navigation/matterScreenOptions";
-import { MMenuRow, MTextFieldRow, type MChoice } from "../settings/kit/MSettingsRows";
+import {
+  MMenuRow,
+  MSegmentedRow,
+  MTextFieldRow,
+  type MChoice,
+} from "../settings/kit/MSettingsRows";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { BotConnectionsStatus, useConnectionResource } from "./BotConnectionsResource";
 import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
-import { BotGmailSection, useBotGmail } from "./BotGmailSection";
+import { BotConnectionsGmail, useBotGmail } from "./BotConnectionsGmail";
 
 type ConnectionPages = { Connections: undefined; Server: { server: string } };
 const Stack = createV5StackNavigator<ConnectionPages>();
@@ -75,6 +82,7 @@ export function BotConnectionsSheet() {
         id,
         bot.id,
         bot.projectId,
+        bot.mainThreadId,
         bot.providerInstanceId,
         bot.enabled,
         session,
@@ -103,7 +111,7 @@ function ConnectionStack({
   const owner: ConnectionOwner = { environmentId, botId: bot.id };
   const mcp = useConnectionResource(() => botConnections.read(owner));
   const state = mcp.value;
-  const gmail = useBotGmail(owner, settings);
+  const gmail = useBotGmail(owner, settings, !bot.enabled);
   const reload = () => {
     mcp.reload();
     gmail.reload();
@@ -132,6 +140,7 @@ function ConnectionStack({
         >
           {({ navigation: stack }) => (
             <MGroupedScreen
+              keyboard
               refreshControl={
                 <RefreshControl
                   refreshing={mcp.refreshing || gmail.refreshing}
@@ -172,13 +181,9 @@ function ConnectionStack({
                   />
                 ) : null}
               </MSection>
-              {state ? (
-                <ServerList state={state} open={(server) => stack.push("Server", { server })} />
-              ) : (
-                unavailable
-              )}
               {settings ? (
-                <BotGmailSection
+                <BotConnectionsGmail
+                  host={machineLabel}
                   gmail={gmail}
                   owner={owner}
                   name={bot.name}
@@ -191,6 +196,11 @@ function ConnectionStack({
                     subtitle={gt`To view Gmail accounts, this device needs permission to change settings on the bot’s machine.`}
                   />
                 </MSection>
+              )}
+              {state ? (
+                <ServerList state={state} open={(server) => stack.push("Server", { server })} />
+              ) : (
+                unavailable
               )}
             </MGroupedScreen>
           )}
@@ -258,46 +268,61 @@ function ServerList({
   readonly open: (server: string) => void;
 }) {
   const gt = useGT();
-  const connected = new Set(state.connections.map((item) => item.server));
-  const other = state.servers.filter((server) => !connected.has(server.name));
+  const [query, setQuery] = useState("");
+  const { attached, other, searchable } = filterServers(state, query);
   return (
     <>
-      <MSection header={gt`Attached MCP Servers`}>
-        {state.connections.length === 0 ? (
-          <MRow
-            title={gt`No MCP Servers Attached`}
-            subtitle={
-              other.length === 0 ? gt`Configure servers in Settings → Tools on this machine.` : null
-            }
+      {searchable ? (
+        <MSection header={gt`MCP Servers`}>
+          <MTextFieldRow
+            value={query}
+            onChangeText={setQuery}
+            placeholder={gt`Search Servers and Tools`}
+            accessibilityLabel={gt`Search Servers and Tools`}
           />
-        ) : null}
-        {state.connections.map((connection) => {
-          const server = connection.server;
-          const access = serverAccess(state, connection);
-          const issue =
-            connection.listError !== null &&
-            access !== "missing" &&
-            access !== "disabled" &&
-            access !== "sign_in";
-          return (
+          {!attached.length && !other.length ? <MRow title={gt`No Matching Servers`} /> : null}
+        </MSection>
+      ) : null}
+      {attached.length || !searchable || !query.trim() ? (
+        <MSection header={gt`Attached MCP Servers`}>
+          {state.connections.length === 0 ? (
             <MRow
-              key={server}
-              title={server}
-              subtitle={[
-                accessText(gt, state, connection),
-                issue
-                  ? connection.listErrorKind === "sign_in"
-                    ? gt`Sign in to list tools`
-                    : gt`Couldn’t refresh tools`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join("\n")}
-              onPress={() => open(server)}
+              title={gt`No MCP Servers Attached`}
+              subtitle={
+                other.length === 0
+                  ? gt`Configure servers in Settings → Tools on this machine.`
+                  : null
+              }
             />
-          );
-        })}
-      </MSection>
+          ) : null}
+          {attached.map((connection) => {
+            const server = connection.server;
+            const access = serverAccess(state, connection);
+            const issue =
+              connection.listError !== null &&
+              access !== "missing" &&
+              access !== "disabled" &&
+              access !== "sign_in";
+            return (
+              <MRow
+                key={server}
+                title={server}
+                subtitle={[
+                  accessText(gt, state, connection),
+                  issue
+                    ? connection.listErrorKind === "sign_in"
+                      ? gt`Sign in to list tools`
+                      : gt`Couldn’t refresh tools`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join("\n")}
+                onPress={() => open(server)}
+              />
+            );
+          })}
+        </MSection>
+      ) : null}
       {other.length > 0 ? (
         <MSection header={gt`Other MCP Servers`}>
           {other.map(({ name, enabled }) =>
@@ -350,6 +375,7 @@ function ServerDetail({
   const gt = useGT();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(TOOL_PAGE_SIZE);
+  const [filter, setFilter] = useState<MatterBotToolMode | "all">("all");
   const connection = state.connections.find((item) => item.server === server);
   const enabled = state.servers.find((item) => item.name === server)?.enabled;
   const unlisted = state.unlistedToolsAsk
@@ -382,11 +408,12 @@ function ServerDetail({
         : gt`Saved for models with per-tool rules.`,
     },
   ];
-  const search = connection && connection.tools.length > 8 ? query.toLowerCase().trim() : "";
-  const tools =
-    connection?.tools.filter(
-      (tool) => !search || `${tool.name} ${tool.title ?? ""}`.toLowerCase().includes(search),
-    ) ?? [];
+  const searchable = connection && connection.tools.length >= 8;
+  const tools = !connection
+    ? []
+    : searchable
+      ? filterTools(connection.tools, query, filter)
+      : connection.tools;
   return (
     <>
       <MSection
@@ -462,7 +489,7 @@ function ServerDetail({
       </MSection>
       {connection && connection.tools.length > 0 ? (
         <MSection header={access === "rules" ? gt`Tool Permissions` : gt`Saved Rules`}>
-          {connection.tools.length > 8 ? (
+          {searchable ? (
             <MTextFieldRow
               value={query}
               onChangeText={(text) => {
@@ -471,6 +498,16 @@ function ServerDetail({
               }}
               placeholder={gt`Search Tools`}
               accessibilityLabel={gt`Search Tools`}
+            />
+          ) : null}
+          {searchable ? (
+            <MSegmentedRow
+              choices={[{ value: "all", label: gt`All` }, ...choices]}
+              selected={filter}
+              onSelect={(mode) => {
+                setFilter(mode);
+                setLimit(TOOL_PAGE_SIZE);
+              }}
             />
           ) : null}
           {tools.length === 0 ? <MRow title={gt`No Matching Tools`} /> : null}

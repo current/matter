@@ -5,7 +5,13 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { botConnections, botGmail, serverAccess } from "./matterBotConnections";
+import {
+  botConnections,
+  botGmail,
+  filterServers,
+  filterTools,
+  serverAccess,
+} from "./matterBotConnections";
 import { matterBotsRequest } from "./matterBots";
 
 vi.mock("./matterBots", () => ({ matterBotsRequest: vi.fn() }));
@@ -158,5 +164,142 @@ describe("bot connections on a paired host", () => {
       path: "/api/mattr/bot-gmail/access",
       body: { email: shared.email, botId: owner.botId, mode: "send" },
     });
+  });
+
+  it("filters host bindings and keeps distinct sources for one address without borrowing other sessions", async () => {
+    const send = vi.mocked(matterBotsRequest).mockReset();
+    const host = {
+      email: "work@example.com",
+      source: "desktop",
+      connector: "Claude Code",
+      maxMode: "draft",
+    };
+    const session = { ...host, botId: owner.botId, source: "session", connector: "Codex · Worker" };
+    const duplicate = { ...host, source: "mcp", connector: "gmail-work" };
+    const state = {
+      mcp: true,
+      accounts: [
+        { email: host.email, grants: [{ botId: owner.botId, mode: "send" }] },
+        { email: "BOUND@example.com", botId: "other", connector: "Codex · Other", grants: [] },
+      ],
+    };
+    const discovery = {
+      incomplete: true,
+      accounts: [
+        { ...host, email: "bound@example.com" },
+        { ...session, botId: "other", email: "hidden@example.com" },
+        host,
+        duplicate,
+        session,
+        { ...duplicate, email: "WORK@example.com" },
+      ],
+    };
+    send.mockResolvedValueOnce(state).mockResolvedValueOnce(discovery);
+    expect(await botGmail.discover(owner, false)).toEqual({
+      choices: [host, session],
+      incomplete: true,
+      ambiguous: true,
+      alreadyBound: true,
+    });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith(
+      owner.environmentId,
+      expect.objectContaining({
+        method: "POST",
+        path: "/api/mattr/bot-gmail/discover",
+        body: {},
+      }),
+    );
+    send.mockResolvedValueOnce(state).mockResolvedValueOnce(discovery);
+    expect((await botGmail.discover(owner, true)).choices).toEqual([host]);
+  });
+
+  it("binds only the confirmed source, starts Off and rejects another session or migrated grants", async () => {
+    const send = vi.mocked(matterBotsRequest).mockReset();
+    const candidate = {
+      email: "work@example.com",
+      source: "source-id",
+      connector: "Codex · Worker",
+      botId: owner.botId,
+      maxMode: "send",
+    } as const;
+    const { source, ...account } = candidate;
+    await expect(botGmail.connect(owner, { ...candidate, botId: "other" })).rejects.toMatchObject({
+      _tag: "UnsupportedConnections",
+    });
+    expect(send).not.toHaveBeenCalled();
+    send.mockResolvedValueOnce({ mcp: true, accounts: [{ ...account, grants: [] }] });
+    expect(await botGmail.connect(owner, candidate)).toMatchObject([
+      { email: account.email, mode: "off", sessionOnly: true },
+    ]);
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      owner.environmentId,
+      expect.objectContaining({
+        method: "POST",
+        path: "/api/mattr/bot-gmail/connect",
+        body: { email: account.email, source },
+      }),
+    );
+    send.mockResolvedValueOnce({
+      mcp: true,
+      accounts: [{ ...account, grants: [{ botId: "other", mode: "read" }] }],
+    });
+    await expect(botGmail.connect(owner, candidate)).rejects.toThrow(
+      "Gmail connection not confirmed",
+    );
+    send.mockResolvedValueOnce({
+      mcp: true,
+      accounts: [{ ...account, connector: "gmail-work", grants: [] }],
+    });
+    await expect(botGmail.connect(owner, candidate)).rejects.toThrow(
+      "Gmail connection not confirmed",
+    );
+  });
+
+  it("does not report a clamped or inactive grant as an exact permission change", async () => {
+    const send = vi.mocked(matterBotsRequest).mockReset();
+    const email = "shared@example.com";
+    const grants = [{ botId: owner.botId, mode: "send" }];
+    send.mockResolvedValueOnce({
+      mcp: true,
+      accounts: [{ email, connector: "gmail", maxMode: "read", grants }],
+    });
+    await expect(botGmail.setAccess(owner, email, "read")).rejects.toThrow(
+      "Gmail access not confirmed",
+    );
+    send.mockResolvedValueOnce({ mcp: true, accounts: [{ email, grants }] });
+    await expect(botGmail.setAccess(owner, email, "off")).rejects.toThrow(
+      "Gmail access not confirmed",
+    );
+    send.mockResolvedValueOnce({
+      mcp: true,
+      accounts: [{ email, connector: "gmail", grants: [{ botId: "other", mode: "send" }] }],
+    });
+    expect(await botGmail.setAccess(owner, email, "off")).toMatchObject([{ email, mode: "off" }]);
+    expect(send).toHaveBeenLastCalledWith(owner.environmentId, {
+      method: "POST",
+      path: "/api/mattr/bot-gmail/access",
+      body: { email, botId: owner.botId, mode: "off" },
+    });
+  });
+
+  it("finds blocked tools by rule and title and keeps removed servers findable", () => {
+    const blocked = {
+      name: "drop_file",
+      mode: "off",
+      readOnly: false,
+      title: "Remove Document",
+    } as const;
+    const missing = { ...connection, server: "files", tools: [...connection.tools, blocked] };
+    const servers = Array.from({ length: 7 }, (_, index) => ({
+      name: "server-" + index,
+      enabled: true,
+      summary: "hosted",
+    }));
+    const list = { ...state, servers, connections: [missing] };
+    expect(filterServers(list, "FILES remove").attached).toEqual([missing]);
+    expect(filterServers(list, "hosted server-3").other).toEqual([servers[3]]);
+    expect(filterTools(missing.tools, "document drop", "off")).toEqual([blocked]);
+    expect(filterTools(missing.tools, "document", "allow")).toEqual([]);
   });
 });

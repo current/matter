@@ -1,9 +1,12 @@
 import {
   type EnvironmentId,
   type MatterBotConnection,
+  type MatterBotConnectionTool,
   MatterBotConnectionSaved,
   MatterBotConnectionsState,
   type MatterBotGmailAccess,
+  MatterBotGmailConnect,
+  MatterBotGmailDiscovery,
   MatterBotGmailState,
   McpServerName,
   type MatterBotToolMode,
@@ -28,6 +31,8 @@ const isRemoved = Schema.is(
   }),
 );
 const isGmail = Schema.is(MatterBotGmailState);
+const isDiscovery = Schema.is(MatterBotGmailDiscovery);
+const isConnect = Schema.is(MatterBotGmailConnect);
 const path = (owner: ConnectionOwner) =>
   `/api/mattr/native-bots/${encodeURIComponent(owner.botId)}/connections`;
 const gmailPath = "/api/mattr/bot-gmail";
@@ -46,6 +51,44 @@ export function serverAccess(state: MatterBotConnectionsState, connection: Matte
   if (state.perTool) return "rules";
   if (connection.listErrorKind === "sign_in") return "sign_in";
   return connection.tools.some((tool) => tool.mode === "off") ? "blocked" : "whole";
+}
+
+function matchesQuery(query: string) {
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return (value: string) => {
+    const text = value.toLowerCase();
+    return terms.every((term) => text.includes(term));
+  };
+}
+
+const toolText = (tool: MatterBotConnectionTool) => `${tool.name} ${tool.title ?? ""}`;
+
+export function filterServers(state: MatterBotConnectionsState, query: string) {
+  const servers = new Map(state.servers.map((server) => [server.name, server]));
+  const connected = new Set(state.connections.map((item) => item.server));
+  const available = state.servers.filter((server) => !connected.has(server.name));
+  const searchable = state.connections.length + available.length >= 8;
+  if (!searchable || !query.trim())
+    return { searchable, attached: state.connections, other: available };
+  const matches = matchesQuery(query);
+  const attached = state.connections.filter((item) =>
+    matches(
+      [item.server, servers.get(item.server)?.summary, ...item.tools.map(toolText)].join(" "),
+    ),
+  );
+  const other = available.filter((server) => matches(`${server.name} ${server.summary}`));
+  return { searchable, attached, other };
+}
+
+export function filterTools(
+  tools: readonly MatterBotConnectionTool[],
+  query: string,
+  filter: MatterBotToolMode | "all",
+) {
+  const matches = matchesQuery(query);
+  return tools.filter(
+    (tool) => (filter === "all" || filter === tool.mode) && matches(toolText(tool)),
+  );
 }
 
 function withConnections(
@@ -124,8 +167,14 @@ export const botConnections = {
 export type GmailMode = MatterBotGmailAccess["mode"];
 const levels: readonly GmailMode[] = ["off", "read", "draft", "send"];
 
-function accountsForBot(reply: unknown, botId: string) {
+function gmailState(reply: unknown) {
   if (!isGmail(reply)) throw new UnsupportedConnections();
+  const addresses = new Set(reply.accounts.map((account) => account.email.toLowerCase()));
+  if (addresses.size !== reply.accounts.length) throw new UnsupportedConnections();
+  return reply;
+}
+
+function accountsForBot(reply: MatterBotGmailState, botId: string) {
   return reply.accounts
     .filter((account) => account.botId === undefined || account.botId === botId)
     .map((account) => {
@@ -136,19 +185,104 @@ function accountsForBot(reply: unknown, botId: string) {
         email: account.email,
         connector: account.connector,
         sessionOnly: account.botId !== undefined,
+        maxMode: max,
         modes,
         mode: modes.includes(granted) ? granted : max,
       };
     });
 }
 
-export const botGmail = {
-  async read(owner: ConnectionOwner) {
-    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+async function readGmail(owner: ConnectionOwner) {
+  return gmailState(
+    await matterBotsRequest<unknown>(owner.environmentId, {
       method: "GET",
       path: gmailPath,
-    });
-    return accountsForBot(reply, owner.botId);
+    }),
+  );
+}
+
+type GmailCandidate = MatterBotGmailDiscovery["accounts"][number];
+
+function gmailChoices(
+  state: MatterBotGmailState,
+  result: MatterBotGmailDiscovery,
+  botId: string | null,
+) {
+  // Even a session hidden from this bot owns its address across the whole host.
+  const bound = new Set(
+    state.accounts
+      .filter((account) => account.connector)
+      .map((account) => account.email.toLowerCase()),
+  );
+  const seen = new Map<string, GmailCandidate | null>();
+  let alreadyBound = false;
+  let ambiguous = false;
+  for (const account of result.accounts) {
+    if (account.botId !== undefined && account.botId !== botId) continue;
+    const email = account.email.toLowerCase();
+    if (bound.has(email)) {
+      alreadyBound = true;
+      continue;
+    }
+    const key = JSON.stringify([email, account.source]);
+    if (seen.has(key)) {
+      ambiguous = true;
+      seen.set(key, null);
+    } else {
+      seen.set(key, account);
+    }
+  }
+  return {
+    choices: [...seen.values()].filter((account) => account !== null),
+    alreadyBound,
+    ambiguous,
+    incomplete: result.incomplete,
+  };
+}
+
+export const botGmail = {
+  async read(owner: ConnectionOwner) {
+    return accountsForBot(await readGmail(owner), owner.botId);
+  },
+
+  async discover(owner: ConnectionOwner, paused: boolean) {
+    // Recheck bindings on an explicit search, including accounts owned by other bots.
+    const [state, result] = await Promise.all([
+      readGmail(owner),
+      matterBotsRequest<unknown>(owner.environmentId, {
+        method: "POST",
+        path: gmailPath + "/discover",
+        body: {},
+        // The host checks four sources at a time, allowing 25 seconds per batch.
+        timeoutMs: 90_000,
+      }),
+    ]);
+    if (!isDiscovery(result)) throw new UnsupportedConnections();
+    return gmailChoices(state, result, paused ? null : owner.botId);
+  },
+
+  async connect(owner: ConnectionOwner, candidate: GmailCandidate) {
+    const { email, source, connector, botId } = candidate;
+    const body = { email, source };
+    if (!isConnect(body) || !connector || (botId !== undefined && botId !== owner.botId))
+      throw new UnsupportedConnections();
+    const state = gmailState(
+      await matterBotsRequest<unknown>(owner.environmentId, {
+        method: "POST",
+        path: gmailPath + "/connect",
+        body,
+        timeoutMs: 35_000,
+      }),
+    );
+    const account = state.accounts.find((item) => item.email.toLowerCase() === email.toLowerCase());
+    if (
+      !account ||
+      account.connector !== connector ||
+      account.botId !== botId ||
+      account.grants.length > 0
+    )
+      throw new Error("Gmail connection not confirmed");
+    return accountsForBot(state, owner.botId);
   },
 
   async setAccess(owner: ConnectionOwner, email: string, mode: GmailMode) {
@@ -157,8 +291,16 @@ export const botGmail = {
       path: gmailPath + "/access",
       body: { email, botId: owner.botId, mode } satisfies MatterBotGmailAccess,
     });
-    const accounts = accountsForBot(reply, owner.botId);
-    if (!accounts.some((account) => account.email === email && account.mode === mode)) {
+    const state = gmailState(reply);
+    const accounts = accountsForBot(state, owner.botId);
+    const stored = state.accounts.find((item) => item.email.toLowerCase() === email.toLowerCase());
+    const grant = stored?.grants.find((item) => item.botId === owner.botId);
+    if (
+      (grant?.mode ?? "off") !== mode ||
+      !accounts.some(
+        (account) => account.email === stored?.email && account.connector && account.mode === mode,
+      )
+    ) {
       throw new Error("Gmail access not confirmed");
     }
     return accounts;
