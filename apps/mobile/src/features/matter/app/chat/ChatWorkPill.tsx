@@ -28,13 +28,21 @@ import {
   View,
   type ColorValue,
 } from "react-native";
-import Animated, { LinearTransition, ReduceMotion } from "react-native-reanimated";
+import Animated, {
+  LinearTransition,
+  ReduceMotion,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 
 import { ProviderIcon } from "../../../../components/ProviderIcon";
+import { useSideChats } from "../../../../state/entities";
 import { useEnvironmentQuery } from "../../../../state/query";
 import { previewEnvironment } from "../../../../state/preview";
 import { serverEnvironment } from "../../../../state/server";
 import { openSettings } from "../../../settings/settings-navigation";
+import { ThreadSideChatButtons } from "../../../threads/ThreadSideChatsRow";
 import { useVisibleSecondClock } from "../../../threads/use-visible-second-clock";
 import { ComposerFold } from "../composer/ComposerFold";
 import { COMPOSER_SPRING } from "../composer/composerMotion";
@@ -45,6 +53,7 @@ import { tapHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace, useLayoutMargin } from "../ui/tokens";
+import { useChatGround } from "./chatColors";
 
 // A step under the header discs' 44pt, so it reads as part of the composer, not the bar; its
 // segments keep 44pt targets through their slop.
@@ -80,6 +89,8 @@ export function ChatWorkPill(props: {
 }) {
   const gt = useGT();
   const margin = useLayoutMargin();
+  const sideChats = useSideChats({ environmentId: props.environmentId, threadId: props.threadId });
+  const hasSideChats = sideChats.length > 0;
   const serversQuery = useEnvironmentQuery(
     previewEnvironment.discoveredServers({ environmentId: props.environmentId, input: {} }),
   );
@@ -119,16 +130,82 @@ export function ChatWorkPill(props: {
   if (current !== null && (shown === null || pillKey(current) !== pillKey(shown))) {
     setShown(current);
   }
+  if (hasSideChats && current === null && shown !== null) setShown(null);
   const content = current ?? shown;
+  const work = content === null ? null : <PillCapsule {...props} content={content} />;
 
   return (
-    <ComposerFold open={active} anchor="bottom">
-      {content === null ? null : (
+    <ComposerFold open={active || hasSideChats} anchor="bottom">
+      {hasSideChats ? (
+        <SideChatLane key={props.threadId} margin={margin}>
+          {work}
+          <ThreadSideChatButtons
+            environmentId={props.environmentId}
+            sideChats={sideChats}
+            renderPill={renderSideChatPill}
+          />
+        </SideChatLane>
+      ) : work === null ? null : (
         <View style={[styles.lane, { paddingHorizontal: margin }]} pointerEvents="box-none">
-          <PillCapsule {...props} content={content} />
+          {work}
         </View>
       )}
     </ComposerFold>
+  );
+}
+
+function SideChatLane(props: { readonly margin: number; readonly children: ReactNode }) {
+  const ground = useChatGround().rgb;
+  const width = useSharedValue(0);
+  const content = useSharedValue(0);
+  const offset = useSharedValue(0);
+  const scroll = useAnimatedScrollHandler((event) => {
+    offset.set(event.contentOffset.x);
+  });
+  const left = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, offset.get() / 16)) }));
+  const right = useAnimatedStyle(() => ({
+    opacity: Math.min(1, Math.max(0, (content.get() - width.get() - offset.get()) / 16)),
+  }));
+  const fade = {
+    experimental_backgroundImage: `linear-gradient(to right, rgb(${ground}), rgba(${ground}, 0))`,
+  };
+  return (
+    <View style={{ marginHorizontal: props.margin - 6 }}>
+      <Animated.ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.pills}
+        onLayout={(event) => width.set(event.nativeEvent.layout.width)}
+        onContentSizeChange={(size) => content.set(size)}
+        onScroll={scroll}
+        scrollEventThrottle={16}
+      >
+        {props.children}
+      </Animated.ScrollView>
+      <Animated.View pointerEvents="none" style={[styles.edge, { left: 0 }, fade, left]} />
+      <Animated.View pointerEvents="none" style={[styles.edge, styles.rightEdge, fade, right]} />
+    </View>
+  );
+}
+
+function renderSideChatPill(title: string, indicator: ReactNode) {
+  return (
+    <GlassControl radius={PILL_HEIGHT / 2}>
+      <View style={styles.sideChat}>
+        <Glyph name="bubble.left.and.bubble.right" size={15} />
+        {indicator}
+        <MText
+          variant="subheadline"
+          weight="500"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.6}
+          style={styles.title}
+        >
+          {title}
+        </MText>
+      </View>
+    </GlassControl>
   );
 }
 
@@ -320,10 +397,19 @@ function Segment(props: {
   );
 }
 
-function Glyph(props: { readonly name: SFSymbol; readonly color?: ColorValue }) {
+function Glyph(props: {
+  readonly name: SFSymbol;
+  readonly color?: ColorValue;
+  readonly size?: number;
+}) {
   const quietInk = useComposerQuietInk();
   return (
-    <MSymbol name={props.name} size={13} weight="medium" tintColor={props.color ?? quietInk} />
+    <MSymbol
+      name={props.name}
+      size={props.size ?? 13}
+      weight="medium"
+      tintColor={props.color ?? quietInk}
+    />
   );
 }
 
@@ -391,6 +477,18 @@ function AgentStack(props: {
 
 const styles = StyleSheet.create({
   lane: { flexDirection: "row", paddingBottom: 8 },
+  edge: { position: "absolute", top: 0, bottom: 4, width: 24 },
+  rightEdge: { right: 0, transform: [{ scaleX: -1 }] },
+  pills: { alignItems: "center", gap: 8, paddingHorizontal: 6, paddingBottom: 4 },
+  sideChat: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: PILL_HEIGHT,
+    maxWidth: 210,
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  title: { flexShrink: 1 },
   row: { flexDirection: "row", alignItems: "center", minHeight: PILL_HEIGHT, paddingHorizontal: 4 },
   segmentSlot: { flexDirection: "row", alignItems: "center" },
   segment: {
