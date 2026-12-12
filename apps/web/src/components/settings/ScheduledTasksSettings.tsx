@@ -123,6 +123,7 @@ import {
   useMatterRoutineLabel,
 } from "../bots/matter/MatterRoutineTriggerFields";
 import {
+  type BotRoutineStarter,
   matterTriggerDraft,
   matterTriggerError,
   matterTriggerFromDraft,
@@ -812,6 +813,7 @@ export function ScheduledTaskRow({
   const [busy, setBusy] = useState(false);
   const [deliveriesOpen, setDeliveriesOpen] = useState(false);
   const isWebhook = task.schedule.type === "webhook";
+  const isGmail = task.matterTrigger?.type === "gmail";
   const matterLabel = useMatterRoutineLabel(task);
   const toggle = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
     label: "scheduled task enabled",
@@ -922,10 +924,10 @@ export function ScheduledTaskRow({
                   <InboxIcon />
                   <T>Deliveries</T>
                 </MenuItem>
-              ) : (
+              ) : isGmail && !task.enabled ? null : (
                 <MenuItem onClick={() => void act("run")}>
                   <PlayIcon />
-                  <T>Run now</T>
+                  {isGmail ? gt`Check now` : <T>Run now</T>}
                 </MenuItem>
               )}
               <MenuSeparator />
@@ -1489,6 +1491,7 @@ type ScheduledTaskBot = {
   readonly id: string;
   readonly threadId: ThreadId;
   readonly projectId: ProjectId;
+  readonly starter?: BotRoutineStarter;
 };
 
 function ScheduledTaskEditorForm({
@@ -1544,6 +1547,7 @@ function ScheduledTaskEditorForm({
     "webhookTasks",
     messages,
   );
+  const starter = task === null ? bot?.starter : undefined;
   const [draft, setDraft] = useState<DraftState>(() =>
     task
       ? taskToDraft(task)
@@ -1553,13 +1557,38 @@ function ScheduledTaskEditorForm({
             projectId: bot.projectId,
             threadId: bot.threadId,
             threadMode: "continue",
+            // A bot continues its own thread. It has no worktree picker or base branch to load.
+            workspaceMode: "root",
+            title: starter?.title ?? "",
+            timeOfDay: starter?.trigger === "crew" ? "16:00" : EMPTY_DRAFT.timeOfDay,
+            prompt: starter?.prompt ?? "",
+            scheduleMode:
+              starter?.trigger === "blockers"
+                ? "webhook"
+                : starter?.trigger === "gmail"
+                  ? "interval"
+                  : "fixed",
+            intervalMinutes: starter?.trigger === "gmail" ? "60" : EMPTY_DRAFT.intervalMinutes,
           }
         : {
             ...EMPTY_DRAFT,
             projectId: defaultScheduledTaskProjectId(scopedProjects, scope),
           },
   );
-  const [matter, setMatter] = useState(() => matterTriggerDraft(task));
+  const [matter, setMatter] = useState(() => {
+    const trigger = matterTriggerDraft(task);
+    if (starter?.trigger === "gmail")
+      return { ...trigger, kind: "gmail" as const, gmail: starter.email };
+    if (starter?.trigger === "blockers") {
+      return {
+        ...trigger,
+        kind: "event" as const,
+        projectOnly: true,
+        events: new Set(["thread.failed", "thread.needs_input", "pull_request.changed"] as const),
+      };
+    }
+    return trigger;
+  });
   // Pinned first. The chosen project stays listed after it is archived.
   const projects = scopedProjects
     .filter(
@@ -1777,7 +1806,7 @@ function ScheduledTaskEditorForm({
         </DialogTitle>
         <DialogDescription>
           {bot ? (
-            <T>Send the bot a prompt on a schedule. Each run continues its chat.</T>
+            <T>Choose when the bot runs. Each run continues its chat.</T>
           ) : (
             <T>
               Run a prompt automatically on an interval, at a fixed time, once at a set date, or
@@ -2061,24 +2090,26 @@ function ScheduledTaskEditorForm({
 
           {bot ? (
             <div data-mns-form-block="" data-mns-schedule="" className="space-y-3">
-              <MatterRoutineTriggerKindPicker
-                value={matter.kind}
-                onChange={(kind) => {
-                  setMatter((current) => ({ ...current, kind }));
-                  setDraft((current) =>
-                    kind === "watch"
-                      ? {
-                          ...current,
-                          scheduleMode: "interval",
-                          intervalMinutes: watchIntervalMinutes(current.intervalMinutes),
-                        }
-                      : kind === "event"
-                        ? { ...current, scheduleMode: "webhook", signatureEnabled: false }
-                        : current,
-                  );
-                }}
-              />
-              {matter.kind === "watch" ? (
+              {matter.kind !== "gmail" && (
+                <MatterRoutineTriggerKindPicker
+                  value={matter.kind}
+                  onChange={(kind) => {
+                    setMatter((current) => ({ ...current, kind }));
+                    setDraft((current) =>
+                      kind === "watch"
+                        ? {
+                            ...current,
+                            scheduleMode: "interval",
+                            intervalMinutes: watchIntervalMinutes(current.intervalMinutes),
+                          }
+                        : kind === "event"
+                          ? { ...current, scheduleMode: "webhook", signatureEnabled: false }
+                          : current,
+                    );
+                  }}
+                />
+              )}
+              {matter.kind === "watch" || matter.kind === "gmail" ? (
                 <MatterWatchFields
                   draft={matter}
                   onChange={setMatter}

@@ -18,11 +18,15 @@ import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { setVoiceModeOpen } from "../../../island/voiceAssistantStore";
 import { useDesktopUpdateState } from "../../../state/desktopUpdate";
-import { usePrimaryEnvironment } from "../../../state/environments";
+import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
 import { BotAvatar } from "../../bots/BotAvatarRenderer";
 import { BOT_ACTIVITY_LABELS } from "../../bots/botActivity";
 import { retainBotsSync, useBotsState } from "../../bots/botsStore";
-import { openMatterNewBot } from "../../bots/matter/matterNewBotStore";
+import {
+  matterBotLink,
+  type NativeCrewBot,
+  useMatterBotRoster,
+} from "../../bots/matter/matterBotHosts";
 import { ProviderInstanceIcon, providerTextColor } from "../../chat/ProviderInstanceIcon";
 import {
   getDesktopUpdateDownloadedVersion,
@@ -228,21 +232,25 @@ export function useCrewBots() {
   const enabled = providers.length > 0;
   const config = useMatterApiConfig();
   const state = useBotsState();
+  const native = useMatterBotRoster(state);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- holds the Bots event stream open while the rail shows Bots
   useEffect(() => {
     if (!enabled || config === null) return;
     return retainBotsSync(config);
   }, [enabled, config]);
-  const bots = enabled
-    ? state.providers.flatMap((provider) =>
-        provider.status.kind === "connected"
-          ? (state.botsByProvider[provider.providerId] ?? [])
-          : [],
-      )
-    : [];
+  const bots: (BotIdentity | NativeCrewBot)[] = [
+    ...native.bots,
+    ...state.providers.flatMap((provider) =>
+      provider.providerId !== "matter" &&
+      providers.includes(provider.addonId) &&
+      provider.status.kind === "connected"
+        ? (state.botsByProvider[provider.providerId] ?? [])
+        : [],
+    ),
+  ];
   const needs = bots.filter((bot) => botNeedsAttention(bot, state.pending));
   const rest = rankCrew(bots.filter((bot) => !botNeedsAttention(bot, state.pending)));
-  return { bots: [...needs, ...rest], needsCount: needs.length, pending: state.pending };
+  return { bots: [...needs, ...rest], needsCount: needs.length, native };
 }
 
 function botActivityAt(bot: BotIdentity): string | null {
@@ -255,20 +263,35 @@ function CrewBotRow({
   needsYou,
   nowMs,
 }: {
-  bot: BotIdentity;
+  bot: BotIdentity | NativeCrewBot;
   needsYou: boolean;
   nowMs: number;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const pathname = useLocation({ select: (location) => location.pathname });
+  const primaryId = usePrimaryEnvironmentId();
+  const native = bot.providerId === "matter" && "environmentId" in bot ? bot : null;
   const href = `/bots/${encodeURIComponent(bot.providerId)}/${encodeURIComponent(bot.remoteBotId)}`;
-  const active = pathname === href;
+  const active = useLocation({
+    select: ({ pathname, search }) =>
+      pathname === href &&
+      (!native ||
+        (search.environmentId === undefined ? primaryId : search.environmentId) ===
+          native.environmentId),
+  });
+  const hostLabel = native?.hostLabel;
   const unread = bot.unreadCount > 0;
   const age = compactAge(botActivityAt(bot), nowMs);
   const site = typeof bot.metadata["signInSite"] === "string" ? bot.metadata["signInSite"] : null;
   const need = site ? gt`Sign in needed on ${{ site }}` : gt`Needs you`;
-  const status = needsYou ? (
+  const activity = native?.disconnected
+    ? gt`Disconnected`
+    : needsYou
+      ? need
+      : m(BOT_ACTIVITY_LABELS[bot.status]);
+  const status = native?.disconnected ? (
+    <span className="mfs-a">{activity}</span>
+  ) : needsYou ? (
     <span className="mfs-need">{need}</span>
   ) : bot.status === "working" ? (
     <span className="mfs-st" data-tone="running" data-bot-working="">
@@ -285,36 +308,31 @@ function CrewBotRow({
   return (
     <li>
       <Link
-        {...(bot.providerId === "matter"
-          ? linkOptions({
-              to: "/bots/matter/$botId",
-              params: { botId: bot.remoteBotId },
-              ...(site ? { search: { tab: "computer" as const } } : {}),
-            })
+        {...(native
+          ? matterBotLink(native, !!site)
           : linkOptions({
               to: "/bots/$providerId/$botId",
               params: { providerId: bot.providerId, botId: bot.remoteBotId },
             }))}
         aria-current={active ? "page" : undefined}
-        aria-label={`${bot.name}, ${needsYou ? need : m(BOT_ACTIVITY_LABELS[bot.status])}`}
+        aria-label={[bot.name, hostLabel, activity].filter(Boolean).join(", ")}
         data-unread={unread || needsYou ? "" : undefined}
         className="mfs-row"
-        style={site ? { height: "auto", minHeight: 40 } : undefined}
+        style={site || hostLabel ? { height: "auto", minHeight: 40 } : undefined}
       >
         <span className="mfs-av">
           <BotAvatar bot={bot} size={18} activity={bot.status} still />
         </span>
-        {site ? (
+        {site || hostLabel ? (
           <span className="min-w-0 flex-1 py-1 leading-tight">
             <span className="block truncate">{bot.name}</span>
-            <span className="mfs-need block truncate">{need}</span>
+            {hostLabel ? <span className="mfs-a block truncate">{hostLabel}</span> : null}
+            {site ? <span className="mfs-need block truncate">{need}</span> : null}
           </span>
         ) : (
-          <>
-            <span className="mfs-t">{bot.name}</span>
-            {status}
-          </>
+          <span className="mfs-t">{bot.name}</span>
         )}
+        {site ? null : status}
       </Link>
     </li>
   );
@@ -332,8 +350,9 @@ export function MatterCrew({
   const cloudEnabled = useIsAddonEnabled("claude-cloud");
   const cloud = useClaudeCloudCrewSessions(cloudEnabled);
   const aside = useAsideCrewSessions(useIsAddonEnabled("aside"));
-  const matterBotsOn = useIsAddonEnabled("matter-bots");
-  if (crew.bots.length === 0 && cloud === null && aside === null && !matterBotsOn) return null;
+  const { primaryEnabled, primaryBots, openNewBot } = crew.native;
+  if (crew.bots.length === 0 && cloud === null && aside === null && !primaryEnabled && !openNewBot)
+    return null;
   return (
     <section className="mfs-crew" aria-label={gt`Crew`}>
       <h3 className="mfs-lab">{gt`Crew`}</h3>
@@ -346,7 +365,7 @@ export function MatterCrew({
             nowMs={nowMs}
           />
         ))}
-        {matterBotsOn ? (
+        {primaryEnabled ? (
           <li>
             <Link to="/bots/matter/health" className="mfs-row">
               <span className="mfs-av">
@@ -356,14 +375,14 @@ export function MatterCrew({
             </Link>
           </li>
         ) : null}
-        {matterBotsOn ? <MatterCrewRooms bots={crew.bots} nowMs={nowMs} /> : null}
-        {matterBotsOn ? (
+        {primaryEnabled ? <MatterCrewRooms bots={primaryBots} nowMs={nowMs} /> : null}
+        {openNewBot ? (
           <li>
             <button
               type="button"
               className="mfs-row"
               data-matter-new-bot-row=""
-              onClick={openMatterNewBot}
+              onClick={openNewBot}
             >
               <span className="mfs-av">
                 <PlusIcon aria-hidden className="size-3.5" />

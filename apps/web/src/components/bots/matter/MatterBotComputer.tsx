@@ -6,12 +6,83 @@ import {
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
+import { useMatterBotHostIds } from "./matterBotHosts";
+import { useEnvironments } from "../../../state/environments";
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "../../ui/empty";
+import { setMatterNewBotOpen } from "./matterNewBotStore";
+import { MatterBotAddComputer } from "./MatterBotAddComputer";
 import { Button } from "../../ui/button";
 import { Select, SelectTrigger, SelectValue, SelectPopup, SelectItem } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
-import { useMatterBotsQuery, matterBotErrorMessage } from "./matterBotsApi";
+import { matterBotsApi, useMatterBotsQuery, matterBotErrorMessage } from "./matterBotsApi";
 
-export function MatterBotComputer({ config, bot }: { config: MatterApiConfig; bot: MatterBot }) {
+type ComputerProps = { config: MatterApiConfig; bot: MatterBot };
+export function MatterBotComputer({ config, bot }: ComputerProps) {
+  const gt = useGT();
+  const [revision, retry] = useState(0);
+  const status = useMatterBotsQuery(JSON.stringify([config.baseUrl, bot.id, revision]), (signal) =>
+    matterBotsApi.hostStatus(config, signal),
+  );
+  const botHosts = useMatterBotHostIds();
+  const { environments } = useEnvironments();
+  const servers = environments.filter(
+    (env) =>
+      env.serverConfig?.environment.platform.os === "linux" && botHosts.includes(env.environmentId),
+  );
+  if (status.loading)
+    return (
+      <div
+        className="grid flex-1 place-items-center"
+        role="status"
+        aria-label={gt`Checking computer…`}
+      >
+        <Spinner />
+      </div>
+    );
+  const unsupported = status.data?.desktop === "unsupported";
+  if (!status.error && (unsupported || status.data?.desktop === "incomplete")) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{gt`Set up a bot computer`}</EmptyTitle>
+          <EmptyDescription>
+            {unsupported
+              ? gt`The live browser needs a Linux server. Create a separate bot there to work while this computer sleeps.`
+              : gt`Browser setup is incomplete on this server. Other bot tools are still available.`}
+          </EmptyDescription>
+        </EmptyHeader>
+        {unsupported ? (
+          servers.length ? (
+            servers.map((env) => (
+              <Button
+                key={env.environmentId}
+                variant="outline"
+                size="sm"
+                onClick={() => setMatterNewBotOpen(true, env.environmentId)}
+              >{gt`New bot on ${{ name: env.label }}`}</Button>
+            ))
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">{gt`Connect a Linux server in Settings, then enable Matter Bots there.`}</p>
+              <MatterBotAddComputer />
+            </>
+          )
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => retry((n) => n + 1)}
+          >{gt`Retry`}</Button>
+        )}
+      </Empty>
+    );
+  }
+  return (
+    <ComputerSession key={JSON.stringify([config.baseUrl, bot.id])} config={config} bot={bot} />
+  );
+}
+
+function ComputerSession({ config, bot }: ComputerProps) {
   const gt = useGT();
   const [revision, refresh] = useState(0);
   const [pending, setPending] = useState(false);

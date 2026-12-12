@@ -133,7 +133,11 @@ function WatchStatus({
           </>
         ) : null}
       </p>
-      {watch.error ? <p className="text-destructive">{watch.error}</p> : null}
+      {watch.error ? (
+        <p role="alert" className="text-destructive-foreground">
+          {watch.error}
+        </p>
+      ) : null}
       {watch.preview ? (
         <p className="line-clamp-3 whitespace-pre-wrap font-mono text-2xs">{watch.preview}</p>
       ) : null}
@@ -159,73 +163,85 @@ export function MatterWatchFields({
   const gt = useGT();
   return (
     <div className="space-y-4">
-      <TriggerField label={gt`Page or API address`} htmlFor="matter-watch-url">
-        <Input
-          id="matter-watch-url"
-          type="url"
-          inputMode="url"
-          autoComplete="off"
-          placeholder="https://example.com/status"
-          value={draft.url}
-          onChange={(event) => onChange((current) => ({ ...current, url: event.target.value }))}
-        />
-      </TriggerField>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Label>
-          <T>Compare</T>
-        </Label>
-        <ToggleGroup
-          aria-label={gt`What to compare`}
-          variant="outline"
-          size="sm"
-          value={[draft.extractKind]}
-          onValueChange={(values) => {
-            const kind = values[0] as MatterWatchExtractKind | undefined;
-            if (kind) onChange((current) => ({ ...current, extractKind: kind }));
-          }}
-        >
-          <Toggle value="page">
-            <T>Page text</T>
-          </Toggle>
-          <Toggle value="selector">
-            <T>CSS selector</T>
-          </Toggle>
-          <Toggle value="json">
-            <T>JSON value</T>
-          </Toggle>
-        </ToggleGroup>
-      </div>
-      {draft.extractKind === "selector" ? (
-        <TriggerField
-          label={gt`Selector`}
-          hint={gt`tags, #ids, .classes, [attributes]`}
-          htmlFor="matter-watch-selector"
-        >
-          <Input
-            id="matter-watch-selector"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="#price .amount"
-            value={draft.selector}
-            onChange={(event) =>
-              onChange((current) => ({ ...current, selector: event.target.value }))
-            }
-          />
+      {draft.kind === "gmail" ? (
+        <TriggerField label={gt`Gmail`} htmlFor="matter-gmail-account">
+          <Input id="matter-gmail-account" readOnly value={draft.gmail} />
         </TriggerField>
-      ) : draft.extractKind === "json" ? (
-        <TriggerField label={gt`Path`} hint={gt`[] maps over a list`} htmlFor="matter-watch-path">
-          <Input
-            id="matter-watch-path"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="data.items[].status"
-            value={draft.jsonPath}
-            onChange={(event) =>
-              onChange((current) => ({ ...current, jsonPath: event.target.value }))
-            }
-          />
-        </TriggerField>
-      ) : null}
+      ) : (
+        <>
+          <TriggerField label={gt`Page or API address`} htmlFor="matter-watch-url">
+            <Input
+              id="matter-watch-url"
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              placeholder="https://example.com/status"
+              value={draft.url}
+              onChange={(event) => onChange((current) => ({ ...current, url: event.target.value }))}
+            />
+          </TriggerField>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Label>
+              <T>Compare</T>
+            </Label>
+            <ToggleGroup
+              aria-label={gt`What to compare`}
+              variant="outline"
+              size="sm"
+              value={[draft.extractKind]}
+              onValueChange={(values) => {
+                const kind = values[0] as MatterWatchExtractKind | undefined;
+                if (kind) onChange((current) => ({ ...current, extractKind: kind }));
+              }}
+            >
+              <Toggle value="page">
+                <T>Page text</T>
+              </Toggle>
+              <Toggle value="selector">
+                <T>CSS selector</T>
+              </Toggle>
+              <Toggle value="json">
+                <T>JSON value</T>
+              </Toggle>
+            </ToggleGroup>
+          </div>
+          {draft.extractKind === "selector" ? (
+            <TriggerField
+              label={gt`Selector`}
+              hint={gt`tags, #ids, .classes, [attributes]`}
+              htmlFor="matter-watch-selector"
+            >
+              <Input
+                id="matter-watch-selector"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="#price .amount"
+                value={draft.selector}
+                onChange={(event) =>
+                  onChange((current) => ({ ...current, selector: event.target.value }))
+                }
+              />
+            </TriggerField>
+          ) : draft.extractKind === "json" ? (
+            <TriggerField
+              label={gt`Path`}
+              hint={gt`[] maps over a list`}
+              htmlFor="matter-watch-path"
+            >
+              <Input
+                id="matter-watch-path"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="data.items[].status"
+                value={draft.jsonPath}
+                onChange={(event) =>
+                  onChange((current) => ({ ...current, jsonPath: event.target.value }))
+                }
+              />
+            </TriggerField>
+          ) : null}
+        </>
+      )}
       <div className="flex items-center gap-2">
         <Label htmlFor="matter-watch-interval">
           <T>Check every</T>
@@ -244,10 +260,16 @@ export function MatterWatchFields({
           <T>minutes, 15 at least</T>
         </span>
       </div>
-      <WatchStatus watch={watch} Relative={Relative} />
-      <p className="text-xs text-muted-foreground">
-        {gt`Matter fetches the address without a browser, asks the server for changes only, and waits longer after errors. Use ${{ old: "{{watch.old}}" }}, ${{ next: "{{watch.new}}" }} and ${{ url: "{{watch.url}}" }} to place the values yourself.`}
-      </p>
+      {draft.kind !== "gmail" || watch?.checkedAt ? (
+        <WatchStatus watch={watch} Relative={Relative} />
+      ) : null}
+      {draft.kind === "gmail" ? (
+        <p className="text-xs text-muted-foreground">{gt`Only new mail starts a run. Removing this bot’s Gmail access stops inbox checks.`}</p>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          {gt`Matter fetches the address without a browser, asks the server for changes only, and waits longer after errors. Use ${{ old: "{{watch.old}}" }}, ${{ next: "{{watch.new}}" }} and ${{ url: "{{watch.url}}" }} to place the values yourself.`}
+        </p>
+      )}
     </div>
   );
 }
@@ -414,6 +436,8 @@ export function useMatterRoutineLabel(task: ScheduledTask): string | null {
   const gt = useGT();
   const messages = useMessages();
   const trigger = task.matterTrigger;
+  if (trigger?.type === "gmail" && task.schedule.type === "interval")
+    return gt`Watches ${{ host: trigger.email }} every ${{ minutes: Math.round(task.schedule.everyMs / 60_000) }} min`;
   if (trigger?.type === "watch") {
     const minutes =
       task.schedule.type === "interval" ? Math.round(task.schedule.everyMs / 60_000) : null;

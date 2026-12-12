@@ -35,6 +35,7 @@ import { MatterBotCalls } from "./MatterBotCalls";
 import { MatterBotFleetHealth } from "./MatterBotFleetHealth";
 import { MatterBotMemory } from "./MatterBotMemory";
 import { useMatterBotModelLabel } from "./MatterBotModelField";
+import { MatterBotOverview } from "./MatterBotOverview";
 import { MatterBotRoutines } from "./MatterBotRoutines";
 import { MatterBotSettings } from "./MatterBotSettings";
 import { MatterBotTalkButton, useMatterBotTalk } from "./MatterBotTalk";
@@ -48,6 +49,7 @@ import {
 
 export type MatterBotTab =
   | "chat"
+  | "overview"
   | "computer"
   | "memory"
   | "email"
@@ -58,6 +60,7 @@ export type MatterBotTab =
 
 const TABS: ReadonlyArray<{ id: MatterBotTab; label: string | Msg }> = [
   { id: "chat", label: msg({ context: "bot page tab" })`Chat` },
+  { id: "overview", label: msg({ context: "bot page tab" })`Overview` },
   { id: "computer", label: msg({ context: "bot page tab" })`Computer` },
   { id: "memory", label: msg({ context: "bot page tab" })`Memory` },
   { id: "email", label: msg({ context: "bot page tab" })`Email` },
@@ -100,10 +103,13 @@ export function MatterBotPage({
   const navigate = useNavigate();
   const primaryId = usePrimaryEnvironmentId();
   const hostId = environmentId ?? primaryId;
+  const host = useEnvironment(hostId);
   const config = useMatterApiConfig(hostId);
   const revision = useMatterBotsRevision();
-  const query = useMatterBotsQuery(config && hostId ? `${hostId}:${botId}:${revision}` : null, () =>
-    matterBotsApi.get(config!, botId),
+  const connected = host?.connection.phase === "connected" && config !== null;
+  const query = useMatterBotsQuery(
+    config && hostId && connected ? `${hostId}:${botId}:${revision}` : null,
+    () => matterBotsApi.get(config!, botId),
   );
   const live = useLiveBot(hostId === primaryId ? config : null, botId);
   const bot = query.data;
@@ -111,17 +117,22 @@ export function MatterBotPage({
   const mainShell = useQuietThreadShell(
     hostId && mainThreadId ? { environmentId: hostId, threadId: mainThreadId } : null,
   );
+  const signInSite = live ? live.signInSite : bot?.signInSite;
+  const unavailable = !connected || !!query.error;
+  const paused = bot?.enabled === false || live?.activity === "offline";
   const activity =
-    bot?.signInSite || live?.activity === "needs-you"
-      ? "needs-you"
-      : botChatActivity(mainShell, live?.activity ?? bot?.activity ?? "idle");
-  const host = useEnvironment(hostId);
+    unavailable || paused
+      ? "offline"
+      : signInSite || live?.activity === "needs-you"
+        ? "needs-you"
+        : botChatActivity(mainShell, live?.activity ?? bot?.activity ?? "idle");
   const modelLabel = useMatterBotModelLabel(hostId, bot);
   const emailOn = useIsAddonEnabled("matter-email");
   // Calls run on the primary environment's server, so only its bots have them.
   const showCalls = useIsAddonEnabled("matter-phone") && hostId === primaryId;
   const visibleTabs = TABS.filter(
     (entry) =>
+      (bot || entry.id === "chat" || entry.id === "overview" || entry.id === "health") &&
       (entry.id !== "computer" || (bot?.enabled && bot.grants.browser)) &&
       (entry.id !== "email" || emailOn) &&
       (entry.id !== "calls" || showCalls),
@@ -164,7 +175,11 @@ export function MatterBotPage({
             data-tone={STATE_TONES[activity]}
             data-matter-bot-state={matterBotAvatarState(activity)}
           >
-            {bot.enabled ? m(STATE_LABELS[activity]) : gt({ context: "bot state" })`Paused`}
+            {unavailable
+              ? gt`Unavailable`
+              : paused
+                ? gt({ context: "bot state" })`Paused`
+                : m(STATE_LABELS[activity])}
           </span>
         </>
       ) : null}
@@ -172,7 +187,12 @@ export function MatterBotPage({
   );
   const tabs = (
     <>
-      <div data-matter-bot-tabs="" className="mk-seg" role="radiogroup" aria-label={gt`Bot view`}>
+      <div
+        data-matter-bot-tabs=""
+        className="mk-seg @max-[54rem]/bot-toolbar:hidden!"
+        role="radiogroup"
+        aria-label={gt`Bot view`}
+      >
         {visibleTabs.map((entry) => (
           <button
             key={entry.id}
@@ -185,7 +205,7 @@ export function MatterBotPage({
           </button>
         ))}
       </div>
-      <div data-matter-bot-tab-picker="">
+      <div data-matter-bot-tab-picker="" className="@max-[54rem]/bot-toolbar:block!">
         <Select
           value={shownTab}
           onValueChange={(value) => {
@@ -221,11 +241,22 @@ export function MatterBotPage({
       ) : null}
       {tabs}
     </>
-  ) : null;
+  ) : (
+    tabs
+  );
 
   return (
     <MatterInsetPage label={name} breadcrumb={breadcrumb} actions={actions}>
-      {shownTab === "health" && hostId ? (
+      {shownTab === "overview" ? (
+        <MatterBotOverview
+          host={host}
+          bot={bot && !unavailable ? { ...bot, enabled: !paused, mainThreadId, activity } : null}
+          signInSite={signInSite}
+          error={query.loading ? null : query.error}
+          shell={mainShell}
+          onTab={setTab}
+        />
+      ) : shownTab === "health" ? (
         <MatterBotFleetHealth />
       ) : !config || !hostId ? (
         <BotPageMessage title={gt`Connecting…`} />
@@ -269,10 +300,12 @@ function useLiveBot(config: ReturnType<typeof useMatterApiConfig>, botId: string
     return retainBotsSync(config);
   }, [config]);
   const identity = config ? findBot(state, "matter", botId) : undefined;
-  if (!identity) return null;
+  if (!identity || state.error) return null;
   const mainThreadId = identity.metadata["mainThreadId"];
+  const signInSite = identity.metadata["signInSite"];
   return {
     activity: matterBotIdentityFace(identity).activity,
+    signInSite: typeof signInSite === "string" ? signInSite : undefined,
     mainThreadId:
       typeof mainThreadId === "string"
         ? (mainThreadId as MatterBotWithActivity["mainThreadId"])
