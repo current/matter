@@ -13,6 +13,7 @@ import {
   roomDraftRouting,
   roomMessageAudience,
   roomPostPins,
+  roomReplySources,
   roomSendGate,
   roomSearch,
   roomSendNonce,
@@ -326,6 +327,37 @@ describe("sending from the room's field", () => {
       }),
     ).toEqual({ scrolls: false, mentionHeight: 112, fixHeight: 60 });
   });
+});
+
+it("keeps late replies linked to the earlier post in this room, even after another late reply", () => {
+  const post = (id: string, speaker: string, parentId: string | null = null) => ({
+    id,
+    roomId: "here",
+    speaker,
+    parentId,
+  });
+  const first = post("first", "user");
+  const direct = post("direct", "scout", first.id);
+  const quotes = roomReplySources("here", [
+    { ...post("elsewhere", "user"), roomId: "other" },
+    first,
+    direct,
+    post("also-direct", "builder", first.id),
+    post("question", "user", "also-direct"),
+    post("late", "scout", first.id),
+    post("later", "builder", first.id),
+    post("hand-off", "builder", direct.id),
+    post("missing", "user", "elsewhere"),
+    post("partial", "scout", "unloaded"),
+  ]);
+  expect(quotes.has("direct")).toBe(false);
+  expect(quotes.has("also-direct")).toBe(false);
+  expect(quotes.get("question")?.id).toBe("also-direct");
+  expect(quotes.get("late")).toBe(first);
+  expect(quotes.get("later")).toBe(first);
+  expect(quotes.get("hand-off")).toBe(direct);
+  expect(quotes.get("missing")).toBeNull();
+  expect(quotes.get("partial")).toBeNull();
 });
 
 describe("room search", () => {

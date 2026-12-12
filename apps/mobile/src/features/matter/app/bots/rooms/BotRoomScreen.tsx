@@ -1,4 +1,3 @@
-import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
@@ -13,6 +12,7 @@ import {
   type MatterBotRoomMessage,
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
+import { imageMimeType } from "@t3tools/shared/image";
 import { useGT } from "gt-react-native";
 import {
   Fragment,
@@ -23,9 +23,12 @@ import {
   useRef,
   useState,
   type ComponentPropsWithRef,
+  type ComponentRef,
+  type ReactElement,
   type Ref,
 } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   AppState,
   Share,
@@ -96,7 +99,7 @@ import {
   type MatterRootParamList,
 } from "../../navigation/matterRoutes";
 import { useOpenLinkedChat } from "../../navigation/useOpenChat";
-import { errorHaptic, successHaptic, tapHaptic } from "../../ui/haptics";
+import { errorHaptic, selectionHaptic, successHaptic, tapHaptic } from "../../ui/haptics";
 import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { GlassLayer } from "../../ui/GlassMaterial";
@@ -107,6 +110,7 @@ import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { setBotPinned, useBotPins } from "../botPins";
 import { describeBotError } from "../botErrors";
 import { RoomComposer, type RoomReplyHandle } from "./RoomComposer";
+import { RoomQuote } from "./RoomQuote";
 import { RoomPinsSheet, RoomSearch } from "./RoomSearch";
 import { RoomFaces } from "./RoomFaces";
 import { useRoomTime } from "./RoomRow";
@@ -116,6 +120,7 @@ import {
   roomAudienceNames,
   roomMessageAudience,
   roomPostPins,
+  roomReplySources,
   roomSendNonce,
   roomSearch,
 } from "./roomText";
@@ -123,7 +128,10 @@ import {
 type Bot = MatterBotWithActivity;
 type RoomFind = (mode: "search" | "pins") => void;
 
+type PostJump = { readonly id: string; readonly revision: number; readonly fromQuote: boolean };
+
 const AVATAR = 28;
+const END_SLOP = 64;
 const FAST_MS = 1_500;
 const SLOW_MS = 6_000;
 
@@ -575,7 +583,7 @@ function RoomPage(props: {
   const followingEnd = useRef(true);
   // A jump can leave the end while the sheet slides away. Wait for dismissal before marking read.
   const [pinSheet, setPinSheet] = useState<"open" | "closing" | null>(null);
-  const [pinJump, setPinJump] = useState<string | null>(null);
+  const [postJump, setPostJump] = useState<PostJump | null>(null);
   const [atEnd, setAtEnd] = useState(true);
   const readingOffset = useRef(0);
   const [search, setSearch] = useState<{
@@ -668,7 +676,7 @@ function RoomPage(props: {
   }, [unlisted, props.environmentId]);
 
   useImperativeHandle(props.findRoom, () => (mode) => {
-    setPinJump(null);
+    setPostJump(null);
     if (mode === "pins") {
       setPinSheet("open");
       return;
@@ -689,16 +697,43 @@ function RoomPage(props: {
   if (search && matchId !== search.selected) setSearch({ ...search, selected: matchId });
   const closeSearch = () => {
     if (!search) return;
-    setPinJump(null);
+    setPostJump(null);
     followingEnd.current = atEnd;
     setSearch(null);
     if (atEnd) list.current?.scrollToEnd({ animated: false });
     else list.current?.scrollTo({ y: readingOffset.current, animated: false });
   };
-  const revealMatch = useStableCallback((id: string, y: number) => {
-    if ((pinJump ?? matchId) !== id) return;
+  const jumpToQuote = useStableCallback((source: MatterBotRoomMessage) => {
+    if (
+      source.roomId !== room.id ||
+      !messages.some((post) => post.roomId === room.id && post.id === source.id)
+    ) {
+      Dialog.alert(gt`Message unavailable`);
+      return;
+    }
+    selectionHaptic();
+    setPostJump((last) => ({
+      id: source.id,
+      revision: (last?.revision ?? 0) + 1,
+      fromQuote: true,
+    }));
+  });
+  const revealed = useRef<PostJump | null>(null);
+  const revealMatch = useStableCallback((id: string, y: number, jump: PostJump | null) => {
+    if (postJump !== jump || (jump?.id ?? matchId) !== id) return false;
+    // Polls and keyboard changes can lay out the same marker again after VoiceOver has moved on.
+    if (jump?.fromQuote && revealed.current === jump) return false;
+    revealed.current = jump;
     // Row coordinates are relative to the log, which already starts below the navigation bar.
-    list.current?.scrollTo({ y: Math.max(0, y - 56), animated: false });
+    const offset = Math.max(0, y - 56);
+    // Don't follow or acknowledge arrivals between the jump and the native scroll event.
+    // A short log already at its end may not emit a scroll event at all.
+    if (!search && readingOffset.current - offset >= END_SLOP) {
+      followingEnd.current = false;
+      setAtEnd(false);
+    }
+    list.current?.scrollTo({ y: offset, animated: false });
+    return true;
   });
 
   const send = useStableCallback(
@@ -724,7 +759,7 @@ function RoomPage(props: {
         .then(
           (message) => {
             attempt.sent(unsent);
-            setPinJump(null);
+            setPostJump(null);
             followingEnd.current = true;
             setSending(false);
             setSent((current) => [...current, message]);
@@ -805,19 +840,20 @@ function RoomPage(props: {
             (contentInset?.bottom ?? 0) -
             contentOffset.y -
             layoutMeasurement.height;
-          const next = fromEnd < 64;
+          const next = fromEnd < END_SLOP;
           if (followingEnd.current !== next) {
             followingEnd.current = next;
             setAtEnd(next);
           }
         }}
-        onScrollBeginDrag={() => setPinJump(null)}
+        onScrollBeginDrag={() => setPostJump(null)}
         scrollEventThrottle={32}
       >
         <View style={[column, styles.log]}>
           <RoomLog
             postPins={props.postPins}
-            pinJump={pinJump}
+            postJump={postJump}
+            onJump={jumpToQuote}
             matchId={matchId}
             matchAttachmentId={result.attachmentId}
             onMatchLayout={revealMatch}
@@ -861,15 +897,15 @@ function RoomPage(props: {
                 partial={detail.messages.length < room.lastSeq}
                 hasMessages={messages.length > 0}
                 onQuery={(query) => {
-                  setPinJump(null);
+                  setPostJump(null);
                   setSearch({ query, selected: null });
                 }}
                 onSelect={(selected) => {
-                  setPinJump(null);
+                  setPostJump(null);
                   setSearch({ ...search, selected });
                 }}
                 onStart={() => {
-                  setPinJump(null);
+                  setPostJump(null);
                   list.current?.scrollTo({ y: 0, animated: false });
                 }}
                 onClose={closeSearch}
@@ -899,6 +935,7 @@ function RoomPage(props: {
           >
             <RoomComposer
               ref={composer}
+              onJump={jumpToQuote}
               acceptsContext={detail.acceptsContext === true}
               heldBotIds={room.controls?.heldBotIds ?? []}
               defaultResponder={room.defaultResponder ?? "everyone"}
@@ -930,7 +967,7 @@ function RoomPage(props: {
         onDismiss={() => setPinSheet(null)}
         onSelect={(id) => {
           setPinSheet("closing");
-          setPinJump(id);
+          setPostJump({ id, revision: 0, fromQuote: false });
         }}
         onUnpin={(id) => void setBotPinned(props.postPins.key(id), false)}
       />
@@ -989,10 +1026,11 @@ function ComposerEdge() {
 
 function RoomLog(props: {
   readonly postPins: ReturnType<typeof roomPostPins>;
-  readonly pinJump: string | null;
+  readonly postJump: PostJump | null;
+  readonly onJump: (source: MatterBotRoomMessage) => void;
   readonly matchId: string | null;
   readonly matchAttachmentId: string | null;
-  readonly onMatchLayout: (id: string, y: number) => void;
+  readonly onMatchLayout: (id: string, y: number, jump: PostJump | null) => boolean;
   readonly retired: readonly MatterBot[];
   readonly onReply: ((message: MatterBotRoomMessage) => void) | undefined;
   readonly detail: MatterBotRoomDetail;
@@ -1010,7 +1048,8 @@ function RoomLog(props: {
   const { detail, messages, machineBots } = props;
   const margin = useLayoutMargin();
   const available = Math.max(96, Math.min(PAGE_COLUMN, useWindowDimensions().width) - 2 * margin);
-  const byId = new Map(messages.map((message) => [message.id, message]));
+  const quotes = roomReplySources(detail.room.id, messages);
+  const quoteTarget = useRef<ComponentRef<typeof View>>(null);
   const room = detail.room;
   const botFor = (id: string) => machineBots.find((bot) => bot.id === id);
   const answering = botsOf(
@@ -1069,18 +1108,16 @@ function RoomLog(props: {
     <>
       {messages.map((message, index) => {
         const matched = props.matchId === message.id;
-        const jumped = props.pinJump === message.id;
+        const jump =
+          props.postJump?.id === message.id && message.roomId === room.id ? props.postJump : null;
+        const jumped = jump !== null;
         const pinned = props.postPins.ids.has(message.id);
         const grouped =
-          !matched && message.seq !== firstUnread && continuesRun(messages[index - 1], message);
+          !matched &&
+          !(jump?.fromQuote && message.speaker !== "user") &&
+          message.seq !== firstUnread &&
+          continuesRun(messages[index - 1], message);
         const missed = unanswered.filter((delivery) => delivery.messageId === message.id);
-        const parent = message.parentId ? byId.get(message.parentId) : undefined;
-        const quoted =
-          parent &&
-          (message.speaker === "user" ||
-            (messages[index - 1]?.id !== parent.id && messages[index - 1]?.parentId !== parent.id))
-            ? parent
-            : null;
         const reply: ChatMessageMenuItem | null = props.onReply
           ? {
               id: "reply",
@@ -1113,16 +1150,27 @@ function RoomLog(props: {
             onPress: () => void Share.share({ message: message.text }).catch(() => undefined),
           },
         ];
-        const quote = quoted
-          ? {
-              text: extractReplyExcerpt(quoted.text),
-              label:
-                quoted.speaker === "user"
-                  ? gt`You`
-                  : ((botFor(quoted.speaker) ?? formerFor(quoted.speaker))?.name ??
-                    gt`Former member`),
-            }
+        const source = quotes.get(message.id);
+        const firstAttachment = jump?.fromQuote
+          ? (message.attachments?.find(
+              (file) => file.type === "image" || imageMimeType(file) !== null,
+            ) ?? message.attachments?.[0])
           : null;
+        const quote =
+          source === undefined ? null : (
+            <RoomQuote
+              source={source}
+              author={
+                !source
+                  ? ""
+                  : source.speaker === "user"
+                    ? gt`You`
+                    : ((botFor(source.speaker) ?? formerFor(source.speaker))?.name ??
+                      gt`Former member`)
+              }
+              onJump={props.onJump}
+            />
+          );
         return (
           <Fragment key={message.id}>
             {message.seq === firstUnread ? (
@@ -1135,21 +1183,32 @@ function RoomLog(props: {
             ) : null}
             {matched ? (
               <View
-                onLayout={(event) => props.onMatchLayout(message.id, event.nativeEvent.layout.y)}
+                onLayout={(event) =>
+                  props.onMatchLayout(message.id, event.nativeEvent.layout.y, null)
+                }
               />
             ) : null}
-            {jumped ? (
+            {jump ? (
               <View
-                onLayout={(event) => props.onMatchLayout(message.id, event.nativeEvent.layout.y)}
+                key={jump.revision}
+                onLayout={(event) => {
+                  if (!props.onMatchLayout(message.id, event.nativeEvent.layout.y, jump)) return;
+                  if (jump.fromQuote && quoteTarget.current) {
+                    AccessibilityInfo.sendAccessibilityEvent(quoteTarget.current, "focus");
+                  }
+                }}
               />
             ) : null}
             {message.speaker === "user" ? (
               <UserMessage
                 matched={jumped || (matched && !props.matchAttachmentId)}
-                matchAttachmentId={matched ? props.matchAttachmentId : null}
+                matchAttachmentId={
+                  (matched ? props.matchAttachmentId : null) ?? firstAttachment?.id ?? null
+                }
                 reply={reply}
                 menu={menu}
                 quote={quote}
+                ref={jump?.fromQuote ? quoteTarget : null}
                 onPreview={props.onPreview}
                 environmentId={props.environmentId}
                 width={Math.min(300, Math.floor(available * 0.82))}
@@ -1165,6 +1224,7 @@ function RoomLog(props: {
                 matched={jumped || matched}
                 menu={menu}
                 quote={quote}
+                ref={jump?.fromQuote ? quoteTarget : null}
                 message={message}
                 bot={botFor(message.speaker)}
                 formerName={formerFor(message.speaker)?.name}
@@ -1228,28 +1288,16 @@ function RoomLog(props: {
   );
 }
 
-type ShownQuote = { readonly label: string; readonly text: string } | null;
-
-function RoomQuote({ quote }: { readonly quote: ShownQuote }) {
-  return quote ? (
-    <View style={styles.quote}>
-      <MSymbol name="arrowshape.turn.up.left" size={13} color="secondaryLabel" />
-      <MText variant="footnote" color="secondaryInk" style={styles.name} numberOfLines={1}>
-        <MText variant="footnote" weight="600" color="secondaryInk">
-          {quote.label}
-        </MText>
-        {` · ${quote.text}`}
-      </MText>
-    </View>
-  ) : null;
-}
-
-function UserMessage(props: {
+function UserMessage({
+  ref,
+  ...props
+}: {
   readonly matchAttachmentId: string | null;
   readonly matched: boolean;
   readonly menu: readonly ChatMessageMenuItem[];
   readonly reply: ChatMessageMenuItem | null;
-  readonly quote: ShownQuote;
+  readonly quote: ReactElement | null;
+  readonly ref: Ref<ComponentRef<typeof View>>;
   readonly environmentId: EnvironmentId;
   readonly onPreview: (source: FilePreviewSource) => void;
   readonly width: number;
@@ -1274,7 +1322,7 @@ function UserMessage(props: {
           onPreview={props.onPreview}
         />
       ) : null}
-      <RoomQuote quote={props.quote} />
+      {props.quote}
       <ChatMessageMenu
         items={props.menu}
         style={[
@@ -1283,6 +1331,7 @@ function UserMessage(props: {
         ]}
       >
         <View
+          ref={ref}
           style={[styles.bubble, props.matched && styles.match]}
           accessible
           accessibilityLabel={props.message.text}
@@ -1300,10 +1349,14 @@ function UserMessage(props: {
   );
 }
 
-function BotMessage(props: {
+function BotMessage({
+  ref,
+  ...props
+}: {
   readonly matched: boolean;
   readonly menu: readonly ChatMessageMenuItem[];
-  readonly quote: ShownQuote;
+  readonly quote: ReactElement | null;
+  readonly ref: Ref<ComponentRef<typeof View>>;
   readonly message: MatterBotRoomMessage;
   readonly bot: Bot | undefined;
   /** The speaker's name when the machine has retired it. */
@@ -1344,7 +1397,7 @@ function BotMessage(props: {
       </View>
       <View style={[styles.botBody, props.matched && styles.match]}>
         {props.grouped ? null : (
-          <View style={styles.meta}>
+          <View ref={ref} accessible style={styles.meta}>
             <MText variant="subheadline" weight="600" numberOfLines={1} style={styles.name}>
               {name}
             </MText>
@@ -1353,7 +1406,7 @@ function BotMessage(props: {
             </MText>
           </View>
         )}
-        <RoomQuote quote={props.quote} />
+        {props.quote}
         <ChatMessageMenu items={props.menu} style={styles.botMenu}>
           <View {...chatMenuAccessibilityActions(props.menu)}>
             {bot && bot.mainThreadId !== null ? (
@@ -1523,13 +1576,6 @@ const styles = StyleSheet.create({
   center: { textAlign: "center" },
   match: { outlineWidth: 2, outlineColor: MatterColors.blue, outlineOffset: 3 },
   userRow: { alignItems: "flex-end", gap: 4 },
-  quote: {
-    maxWidth: "82%",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingVertical: 2,
-  },
   userMenu: { maxWidth: "82%" },
   afterFiles: { marginTop: 4 },
   botMenu: { width: "100%" },

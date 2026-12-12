@@ -298,6 +298,28 @@ export function continuesRun(
   );
 }
 
+/** An explicit reply always quotes. A bot needs the quote only once another conversation
+ * intervenes. A null source keeps a missing message distinct from a reply needing no quote. */
+export function roomReplySources<
+  M extends Pick<MatterBotRoomMessage, "id" | "roomId" | "speaker" | "parentId">,
+>(roomId: string, messages: readonly M[]) {
+  const earlier = new Map<string, M>();
+  const quotes = new Map<string, M | null>();
+  let previous: M | undefined;
+  let adjacent: string | null = null;
+  for (const post of messages) {
+    if (post.roomId !== roomId) continue;
+    const parent = post.parentId;
+    if (parent !== adjacent) adjacent = parent === previous?.id ? parent : null;
+    if (parent && (post.speaker === "user" || parent !== adjacent)) {
+      quotes.set(post.id, earlier.get(parent) ?? null);
+    }
+    earlier.set(post.id, post);
+    previous = post;
+  }
+  return quotes;
+}
+
 /** Keep the selected post through a refresh, even when another hit arrives or older rows load. */
 export function roomSearch(
   messages: readonly Pick<MatterBotRoomMessage, "id" | "text" | "speaker" | "attachments">[],

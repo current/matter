@@ -1,4 +1,3 @@
-import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import {
   MATTER_ROOM_FILE_LIMIT,
   type MatterBotRoomMessage,
@@ -28,6 +27,7 @@ import { MText } from "../../ui/MText";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../../ui/tokens";
 import type { RoomDraftContext } from "../../api/matterBotRooms";
 import { RoomFileButton, RoomFileStrip, useRoomFiles } from "./RoomFiles";
+import { RoomQuote } from "./RoomQuote";
 import { RoomFaces } from "./RoomFaces";
 import {
   completeMention,
@@ -63,6 +63,7 @@ export function RoomComposer({
   ...props
 }: {
   readonly acceptsContext: boolean;
+  readonly onJump: (source: MatterBotRoomMessage) => void;
   readonly ref: Ref<RoomReplyHandle>;
   /** The room's members still on the machine, paused ones included. */
   readonly members: ReadonlyArray<MatterBotWithActivity>;
@@ -587,21 +588,17 @@ export function RoomComposer({
           </MText>
           {quote ? (
             <View style={styles.quote}>
-              <MSymbol name="arrowshape.turn.up.left" size={15} color="secondaryLabel" />
-              <MText
-                numberOfLines={1}
-                style={styles.excerpt}
-                color="secondaryInk"
-                variant="footnote"
-              >
-                <MText weight="600" variant="footnote">
-                  {quote.speaker === "user"
+              <RoomQuote
+                composing
+                source={quote}
+                author={
+                  quote.speaker === "user"
                     ? gt`You`
                     : (props.members.find((bot) => bot.id === quote.speaker)?.name ??
-                      gt`Former member`)}
-                </MText>{" "}
-                · {extractReplyExcerpt(quote.text)}
-              </MText>
+                      gt`Former member`)
+                }
+                onJump={props.onJump}
+              />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={gt`Cancel reply`}
@@ -738,7 +735,6 @@ const styles = StyleSheet.create({
   // The line that addresses the message, as a mail header sits over its body.
   to: { paddingTop: 4, paddingRight: 10 },
   quote: { flexDirection: "row", alignItems: "center", gap: 6 },
-  excerpt: { flex: 1 },
   dismiss: { minWidth: 40, minHeight: 40, alignItems: "center", justifyContent: "center" },
   field: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   // The field sizes itself to its text, from one line to the cap, and back once it is sent. The
