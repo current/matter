@@ -6,6 +6,7 @@ import {
   MatterBotMessageRequest,
   MatterBotMemoryWriteRequest,
   MatterBotForgetRequest,
+  MatterBotRoomContextRequest,
   MatterBotRoomControlRequest,
   MatterBotRoomCreateRequest,
   MatterBotRoomReadRequest,
@@ -244,6 +245,14 @@ export const layer = Layer.unwrap(
                   input.heldIds,
                 ),
               })
+            : INVALID_REQUEST;
+        }),
+      ),
+      route("POST", "/rooms/:id/context", (id) =>
+        Effect.gen(function* () {
+          const input = yield* body(MatterBotRoomContextRequest);
+          return input
+            ? json({ message: yield* rooms.sendWithContext(id, input) })
             : INVALID_REQUEST;
         }),
       ),

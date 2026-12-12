@@ -4,6 +4,7 @@ import {
   canRetryRoomDelivery,
   matterBotRoomMentions,
   matterBotRoomRecipients,
+  MATTER_ROOM_FILE_LIMIT,
   MessageId,
   ThreadId,
   type EnvironmentId,
@@ -23,11 +24,13 @@ import {
   AtSignIcon,
   EllipsisIcon,
   MonitorIcon,
+  PaperclipIcon,
   PauseIcon,
   PlayIcon,
   ReplyIcon,
   SquareIcon,
   UsersIcon,
+  XIcon,
 } from "lucide-react";
 import {
   Fragment,
@@ -39,6 +42,7 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
@@ -66,12 +70,14 @@ import {
 import { Button } from "../../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../../ui/menu";
+import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
 import { WorkspaceBreadcrumbText } from "../../WorkspaceBreadcrumb";
 import { useEnvironmentScope } from "../../../state/session";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../../chat/ComposerBannerStack";
 import {
+  buildUserMessageReplyRecord,
   extractReplyExcerpt,
   requestMatterMessageReveal,
 } from "../../chat/matterMessageReply.matter";
@@ -82,6 +88,8 @@ import {
 import { ScrollToEndButton } from "../../chat/TimelineOverlays";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { MatterBotAvatar } from "./MatterBotAvatar";
+import { MatterBotRoomFiles } from "./MatterBotRoomFiles";
+import { addRoomFiles, clearSentRoomContext, uploadedRoomFiles } from "./matterRoomUploads";
 import { MatterBotRoomSettingsDialog } from "./MatterBotRoomSettings";
 import {
   bumpMatterBotRooms,
@@ -244,6 +252,31 @@ export function MatterBotRoomPage({
     reload();
   };
   const editable = controls !== undefined && canOperate && !archived;
+  const composerInput = useRef<HTMLTextAreaElement>(null);
+  const reply = (message: MatterBotRoomMessage) => {
+    const draftRef = matterBotRoomDraftRef(environmentId, roomId);
+    const record = buildUserMessageReplyRecord({
+      threadRef: draftRef,
+      messageId: MessageId.make(message.id),
+      itemId: undefined,
+      rawText: message.text,
+    });
+    if (!record) return;
+    const store = useComposerDraftStore.getState();
+    store.setReplyTo(draftRef, {
+      ...record,
+      role: message.speaker === "user" ? "user" : "assistant",
+    });
+    const draft = readComposerDraftPrompt(draftRef) ?? "";
+    const to = active.find((bot) => bot.id === message.speaker);
+    if (to && !draft.trim()) store.setPrompt(draftRef, `@${to.handle} `);
+    requestAnimationFrame(() => {
+      const field = composerInput.current;
+      if (!field) return;
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    });
+  };
   const act = async (action: "continue" | "stop") => {
     if (!config || !canOperate) return;
     try {
@@ -434,6 +467,7 @@ export function MatterBotRoomPage({
             environmentId={environmentId}
             config={config}
             detail={detail}
+            onReply={detail.acceptsContext && canOperate && !archived ? reply : undefined}
             onRetry={
               editable && !changing
                 ? (delivery, name) =>
@@ -481,6 +515,8 @@ export function MatterBotRoomPage({
               config={config}
               environmentId={environmentId}
               room={detail.room}
+              input={composerInput}
+              acceptsContext={detail.acceptsContext === true}
               held={held}
               heldIds={heldDeliveries.map((d) => d.id)}
               answering={answering}
@@ -716,6 +752,7 @@ function RoomTranscript({
   environmentId,
   config,
   detail,
+  onReply,
   onRetry,
   pending,
   sent,
@@ -727,6 +764,7 @@ function RoomTranscript({
   environmentId: EnvironmentId;
   config: MatterApiConfig;
   detail: MatterBotRoomDetail;
+  onReply: ((message: MatterBotRoomMessage) => void) | undefined;
   onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
   pending: MatterBotRoomMessage[];
   /** The last message sent from this window, or null before the first. */
@@ -946,7 +984,53 @@ function RoomTranscript({
                   </span>
                 ) : null;
               });
-            const source = roomReplySource(messages, index);
+            const parent = roomReplySource(messages, index);
+            const source = parent
+              ? {
+                  author:
+                    parent.speaker === "user"
+                      ? gt`You`
+                      : (nameOf(parent.speaker) ?? gt`Former member`),
+                  excerpt: extractReplyExcerpt(parent.text),
+                  onReveal: (byKeyboard: boolean) => reveal(parent.id, byKeyboard),
+                }
+              : null;
+            const quote = (
+              <>
+                {" "}
+                {source ? (
+                  <button
+                    type="button"
+                    className="mbr-quote"
+                    data-matter-reply-header=""
+                    onClick={(event) => source.onReveal(event.detail === 0)}
+                    aria-label={gt`Go to the message this answers, from ${{ author: source.author }}: ${{ excerpt: source.excerpt }}`}
+                  >
+                    <ReplyIcon aria-hidden data-matter-reply-header-icon="" />
+                    <span data-matter-reply-header-author="">{source.author}</span>
+                    <span aria-hidden data-matter-reply-header-sep="">
+                      ·
+                    </span>
+                    <span data-matter-reply-header-excerpt="">{source.excerpt}</span>
+                  </button>
+                ) : null}
+              </>
+            );
+            const replyAction = onReply ? (
+              <SharedTooltipTrigger
+                label={gt`Reply`}
+                render={
+                  <button
+                    type="button"
+                    className="mbr-reply-action"
+                    aria-label={gt`Reply`}
+                    onClick={() => onReply(message)}
+                  />
+                }
+              >
+                <ReplyIcon className="size-3.5" aria-hidden />
+              </SharedTooltipTrigger>
+            ) : null;
             const sentTo =
               message.speaker === "user"
                 ? roomMessageAudience(message.recipients, detail.room.memberIds)
@@ -963,7 +1047,12 @@ function RoomTranscript({
               >
                 <span className="sr-only">{gt`You`}</span>
                 <div className="mbr-bubble">
+                  {replyAction}
+                  {quote}
                   <ChatMarkdown text={message.text} cwd={undefined} />
+                  {message.attachments?.length ? (
+                    <MatterBotRoomFiles environmentId={environmentId} files={message.attachments} />
+                  ) : null}
                 </div>
                 {sentTo ? (
                   <span className="mbr-to">{gt`to ${{ names: audience(sentTo) }}`}</span>
@@ -990,18 +1079,8 @@ function RoomTranscript({
                   grouped={grouped && message.seq !== firstUnread}
                   flash={flash === message.id}
                   handedTo={message.recipients.length > 0 ? audience(message.recipients) : null}
-                  source={
-                    source
-                      ? {
-                          author:
-                            source.speaker === "user"
-                              ? gt`You`
-                              : (nameOf(source.speaker) ?? gt`Former member`),
-                          excerpt: extractReplyExcerpt(source.text),
-                          onReveal: (byKeyboard: boolean) => reveal(source.id, byKeyboard),
-                        }
-                      : null
-                  }
+                  quote={quote}
+                  replyAction={replyAction}
                   missed={missed}
                 />
               </Fragment>
@@ -1083,7 +1162,8 @@ function BotMessage({
   grouped,
   flash,
   handedTo,
-  source,
+  quote,
+  replyAction,
   missed,
 }: {
   environmentId: EnvironmentId;
@@ -1095,8 +1175,8 @@ function BotMessage({
   flash: boolean;
   /** The members this message was handed to, by name. */
   handedTo: string | null;
-  /** The message this one answers, when others have come between the two. */
-  source: { author: string; excerpt: string; onReveal: (byKeyboard: boolean) => void } | null;
+  quote: ReactNode;
+  replyAction: ReactNode;
   missed: ReactNode;
 }) {
   const gt = useGT();
@@ -1116,6 +1196,7 @@ function BotMessage({
         ) : null}
       </span>
       <div className="mbr-body">
+        {replyAction}
         {grouped ? <span className="sr-only">{name}</span> : null}
         {grouped ? null : (
           <div className="mbr-meta">
@@ -1136,22 +1217,7 @@ function BotMessage({
             <time dateTime={message.createdAt}>{time.format(Date.parse(message.createdAt))}</time>
           </div>
         )}
-        {source ? (
-          <button
-            type="button"
-            className="mbr-quote"
-            data-matter-reply-header=""
-            onClick={(event) => source.onReveal(event.detail === 0)}
-            aria-label={gt`Go to the message this answers, from ${{ author: source.author }}: ${{ excerpt: source.excerpt }}`}
-          >
-            <ReplyIcon aria-hidden data-matter-reply-header-icon="" />
-            <span data-matter-reply-header-author="">{source.author}</span>
-            <span aria-hidden data-matter-reply-header-sep="">
-              ·
-            </span>
-            <span data-matter-reply-header-excerpt="">{source.excerpt}</span>
-          </button>
-        ) : null}
+        {quote}
         <div className="mbr-text">
           <ChatMarkdown text={message.text} cwd={undefined} />
         </div>
@@ -1181,6 +1247,8 @@ function namesOf(ids: readonly string[], bots: readonly Bot[]) {
 }
 
 function RoomComposer({
+  acceptsContext,
+  input,
   config,
   environmentId,
   room,
@@ -1200,6 +1268,8 @@ function RoomComposer({
   onSent,
 }: {
   config: MatterApiConfig;
+  acceptsContext: boolean;
+  input: RefObject<HTMLTextAreaElement | null>;
   /** The host the room is on: its unsent message is kept per room and host. */
   environmentId: EnvironmentId;
   room: MatterBotRoom;
@@ -1227,7 +1297,14 @@ function RoomComposer({
   const listId = useId();
   // The unsent message lives in the chat composer's draft store, so leaving the room keeps it.
   const draftRef = matterBotRoomDraftRef(environmentId, room.id);
-  const text = useComposerThreadDraft(draftRef).prompt;
+  const { prompt: text, images, files, replyTo } = useComposerThreadDraft(draftRef);
+  const attachments = [...images, ...files];
+  const replyId = replyTo?.citation.messageId;
+  const withContext = Boolean(replyId || attachments.length);
+  const canInclude = !withContext || acceptsContext;
+  const [preparing, setPreparing] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
   const setText = (next: string) => useComposerDraftStore.getState().setPrompt(draftRef, next);
   // A send outlives this page: coming back to the room while one is on its way must not offer it again.
   const sendKey = `${environmentId}:${room.id}`;
@@ -1244,7 +1321,27 @@ function RoomComposer({
   const [warnedFor, setWarnedFor] = useState<string | null>(null);
   /** The "not sent" toast of the last try; a send that goes through takes it down. */
   const notSentRef = useRef<ReturnType<typeof toastManager.add> | null>(null);
-  const input = useRef<HTMLTextAreaElement>(null);
+  const attach = async (picked: File[]) => {
+    if (!acceptsContext || !picked.length || roomSends.has(sendKey) || preparing) return;
+    setPreparing(true);
+    const outcome = await addRoomFiles(draftRef, picked).catch(() => "invalid");
+    setPreparing(false);
+    if (outcome !== "added") {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not attach files`,
+        description:
+          outcome === "limit"
+            ? gt`Attach up to ${{ count: MATTER_ROOM_FILE_LIMIT }} files per message.`
+            : outcome === "oversize"
+              ? gt`Files must be 50 MB or smaller.`
+              : outcome === "images"
+                ? gt`Use smaller images or send fewer at once.`
+                : gt`Choose a supported file that isn’t empty.`,
+      });
+    }
+    input.current?.focus();
+  };
   const caretPlaced = useRef(false);
   const query = roomMentionQuery(text, caret, dismissed);
   const skipped = onHold.length > 0 || pausedBots.length > 0 || retired > 0;
@@ -1310,7 +1407,8 @@ function RoomComposer({
     });
   };
   const send = async (confirmed = false) => {
-    if (sending || body === "" || nobody || !ready) return;
+    if (roomSends.has(sendKey) || preparing || !canInclude || body === "" || nobody || !ready)
+      return;
     if (unknown.length > 0 && !confirmed && warnedFor !== body) {
       setWarnedFor(body);
       return;
@@ -1320,41 +1418,60 @@ function RoomComposer({
     roomSends.set(sendKey, true);
     // The same message tried again carries the same nonce, so a send whose answer was lost on
     // the way back is not saved twice.
-    const nonce = roomSends.nonce(sendKey, body, recipients, randomUUID);
+    const nonce = roomSends.nonce(sendKey, body, recipients, randomUUID, [
+      replyId ?? null,
+      ...attachments.map((file) => file.id),
+    ]);
     // Only replies the composer warned about may be replaced; the server keeps any others.
     const replacing = paused ? heldIds : [];
-    const sent = await matterBotRoomsApi
-      .send(config, room.id, body, recipients, replacing, nonce)
-      .then(
-        (message) => message,
-        (error: unknown) => {
-          // Nothing was sent: a cap held replies, or a bot was paused or retired, since this
-          // window last read the room. Reading it again shows the warning before the next try.
-          const waiting = isMatterBotRepliesWaiting(error);
-          const stale = waiting || isMatterBotConflict(error);
-          if (stale) onStale();
-          if (notSentRef.current !== null) toastManager.close(notSentRef.current);
-          notSentRef.current = toastManager.add({
-            type: "error",
-            title: waiting
-              ? gt`Not sent: replies are waiting`
-              : stale
-                ? gt`Not sent: this room's bots changed`
-                : gt`Could not send the message`,
-            description: waiting
-              ? gt`The room paused with replies waiting. Your message replaces them: send it again, or Continue first.`
-              : stale
-                ? gt`Check who your message reaches now, then send it again.`
-                : matterBotErrorMessage(error),
-          });
-          return null;
-        },
-      );
+    const submit = async () => {
+      if (!withContext)
+        return matterBotRoomsApi.send(config, room.id, body, recipients, replacing, nonce);
+      const uploaded = await uploadedRoomFiles(draftRef, attachments);
+      if (!uploaded) {
+        toastManager.add({
+          type: "error",
+          title: gt`Upload failed`,
+          description: gt`Retry the upload or remove the attachment before sending.`,
+        });
+        return null;
+      }
+      return matterBotRoomsApi.send(config, room.id, body, recipients, replacing, nonce, {
+        attachments: uploaded,
+        ...(replyId ? { replyTo: replyId } : {}),
+      });
+    };
+    const sent = await submit().then(
+      (message) => message,
+      (error: unknown) => {
+        // Nothing was sent: a cap held replies, or a bot was paused or retired, since this
+        // window last read the room. Reading it again shows the warning before the next try.
+        const waiting = isMatterBotRepliesWaiting(error);
+        const stale = waiting || isMatterBotConflict(error);
+        if (stale) onStale();
+        if (notSentRef.current !== null) toastManager.close(notSentRef.current);
+        notSentRef.current = toastManager.add({
+          type: "error",
+          title: waiting
+            ? gt`Not sent: replies are waiting`
+            : stale
+              ? gt`Not sent: this room's bots changed`
+              : gt`Could not send the message`,
+          description: waiting
+            ? gt`The room paused with replies waiting. Your message replaces them: send it again, or Continue first.`
+            : stale
+              ? gt`Check who your message reaches now, then send it again.`
+              : matterBotErrorMessage(error),
+        });
+        return null;
+      },
+    );
     roomSends.set(sendKey, false);
     if (sent) {
       if (notSentRef.current !== null) toastManager.close(notSentRef.current);
       notSentRef.current = null;
       roomSends.sent(sendKey);
+      clearSentRoomContext(draftRef, attachments, replyId);
       // Only the text that was sent is cleared; anything typed since stays.
       if ((readComposerDraftPrompt(draftRef) ?? "").trim() === body) setText("");
       setWarnedFor(null);
@@ -1416,7 +1533,7 @@ function RoomComposer({
       if (!event.repeat) void send();
     }
   };
-  const canSend = !sending && body !== "" && !nobody && ready;
+  const canSend = !sending && !preparing && canInclude && body !== "" && !nobody && ready;
   const active = options.length > 0 ? Math.min(highlight, options.length - 1) : -1;
   const paused = room.state === "paused";
   // While a reply is drafted, the placeholder that warned about it is gone; the line that says
@@ -1522,13 +1639,77 @@ function RoomComposer({
       <form
         className="mbr-composer"
         data-matter-composer=""
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          if (acceptsContext && !sending && !preparing) {
+            event.dataTransfer.dropEffect = "copy";
+            setDragging(true);
+          }
+        }}
+        onDragLeave={(event) => {
+          if (
+            !(event.relatedTarget instanceof Node) ||
+            !event.currentTarget.contains(event.relatedTarget)
+          )
+            setDragging(false);
+        }}
+        onDrop={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          setDragging(false);
+          void attach(Array.from(event.dataTransfer.files));
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           void send();
         }}
       >
         <ComposerBannerStack items={notices} />
-        <div className="mbr-card">
+        <div
+          className="mbr-card"
+          data-context={withContext || undefined}
+          data-dragging={dragging || undefined}
+        >
+          {withContext ? (
+            <div className="flex w-full min-w-0 flex-col gap-1 border-b border-border/60 pb-1">
+              {replyTo ? (
+                <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                  <ReplyIcon className="size-3.5 shrink-0" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">
+                    {extractReplyExcerpt(replyTo.citation.text)}
+                  </span>
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    type="button"
+                    disabled={sending}
+                    aria-label={gt`Cancel reply`}
+                    onClick={() => {
+                      useComposerDraftStore.getState().setReplyTo(draftRef, null);
+                      input.current?.focus();
+                    }}
+                  >
+                    <XIcon />
+                  </Button>
+                </div>
+              ) : null}
+              {attachments.length > 0 ? (
+                <MatterBotRoomFiles
+                  files={attachments}
+                  environmentId={environmentId}
+                  draftTarget={draftRef}
+                  locked={sending}
+                />
+              ) : null}
+              {!canInclude ? (
+                <span
+                  className="text-xs text-destructive"
+                  role="alert"
+                >{gt`Update this computer or remove the reply and attachments to send.`}</span>
+              ) : null}
+            </div>
+          ) : null}
           {options.length > 0 ? (
             <ul id={listId} className="mbr-mentions mk-pop" role="listbox" aria-label={gt`Mention`}>
               {options.map((option, index) => (
@@ -1566,6 +1747,11 @@ function RoomComposer({
             rows={1}
             autoFocus
             aria-label={gt`Message the room`}
+            onPaste={(event) => {
+              if (!event.clipboardData.files.length || !acceptsContext) return;
+              event.preventDefault();
+              void attach(Array.from(event.clipboardData.files));
+            }}
             aria-describedby={`${listId}-to`}
             aria-autocomplete="list"
             aria-haspopup="listbox"
@@ -1607,13 +1793,38 @@ function RoomComposer({
             onKeyDown={onKeyDown}
             onKeyUp={(event) => pagerRef.current?.handleKeyUp(event.key)}
           />
+          {acceptsContext ? (
+            <>
+              <input
+                hidden
+                type="file"
+                multiple
+                ref={picker}
+                onChange={(event) => {
+                  const items = Array.from(event.currentTarget.files ?? []);
+                  event.currentTarget.value = "";
+                  void attach(items);
+                }}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={gt`Attach files`}
+                onClick={() => picker.current?.click()}
+                disabled={preparing || sending || attachments.length >= MATTER_ROOM_FILE_LIMIT}
+              >
+                {preparing ? <Spinner /> : <PaperclipIcon />}
+              </Button>
+            </>
+          ) : null}
           <span
             id={`${listId}-to`}
             className="mbr-recipients"
             data-warning={unknown.length > 0 || (nobody && !needsMention) || replaces || undefined}
             data-nobody={nobody || undefined}
             aria-live="polite"
-            data-idle={(body === "" && !nobody) || undefined}
+            data-idle={(body === "" && !withContext && !nobody) || undefined}
           >
             {needsMention
               ? gt`Mention a bot or type @all to send a message.`

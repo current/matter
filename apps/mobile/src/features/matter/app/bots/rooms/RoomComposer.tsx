@@ -1,6 +1,11 @@
-import type { MatterBotWithActivity } from "@t3tools/contracts";
+import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
+import {
+  MATTER_ROOM_FILE_LIMIT,
+  type MatterBotRoomMessage,
+  type MatterBotWithActivity,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useRef, useState, type ComponentRef } from "react";
+import { useRef, useState, useImperativeHandle, type Ref, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -21,6 +26,8 @@ import { selectionHaptic, tapHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../../ui/tokens";
+import type { RoomDraftContext } from "../../api/matterBotRooms";
+import { RoomFileButton, RoomFileStrip, useRoomFiles } from "./RoomFiles";
 import { RoomFaces } from "./RoomFaces";
 import {
   completeMention,
@@ -35,6 +42,10 @@ import {
   roomStackHeights,
 } from "./roomText";
 
+export interface RoomReplyHandle {
+  replyTo: (message: MatterBotRoomMessage) => void;
+}
+
 const RADIUS = 22;
 const SEND = 32;
 /** One line of the field: its 22 pt line and 5 pt above and below. */
@@ -47,7 +58,12 @@ const MAX_INPUT = 6 * 22;
  * note above the card. The lists and notes above the card share the room over the keyboard, and
  * scroll as one, from the rows nearest the field, where even their shortest form is taller.
  */
-export function RoomComposer(props: {
+export function RoomComposer({
+  ref,
+  ...props
+}: {
+  readonly acceptsContext: boolean;
+  readonly ref: Ref<RoomReplyHandle>;
   /** The room's members still on the machine, paused ones included. */
   readonly members: ReadonlyArray<MatterBotWithActivity>;
   /** Members the machine no longer lists. */
@@ -77,6 +93,7 @@ export function RoomComposer(props: {
     recipientIds: ReadonlyArray<string>,
     heldIds: ReadonlyArray<string>,
     unsent: ReadonlyArray<string>,
+    context?: RoomDraftContext,
   ) => Promise<boolean>;
   readonly onLayout: (event: LayoutChangeEvent) => void;
 }) {
@@ -88,6 +105,10 @@ export function RoomComposer(props: {
   const fixList = useRef<ComponentRef<typeof ScrollView>>(null);
   const stack = useRef<ComponentRef<typeof ScrollView>>(null);
   const [text, setText] = useState("");
+  const uploads = useRoomFiles();
+  const [quote, setQuote] = useState<MatterBotRoomMessage | null>(null);
+  const contextLocked = useRef(false);
+  const contextual = Boolean(quote || uploads.files.length);
   const [caret, setCaret] = useState(0);
   // Set after a completion, so the field's caret follows the inserted handle.
   const [selection, setSelection] = useState<{ start: number; end: number } | undefined>();
@@ -110,6 +131,20 @@ export function RoomComposer(props: {
     props.defaultResponder,
   );
   const { active, paused, onHold, unknown, nobody } = routing;
+  useImperativeHandle(ref, () => ({
+    replyTo(message) {
+      if (!props.acceptsContext || contextLocked.current) return;
+      const author = active.find((bot) => bot.id === message.speaker);
+      if (!text.trim() && author) {
+        const prompt = `@${author.handle} `;
+        setText(prompt);
+        setCaret(prompt.length);
+        setSelection({ start: prompt.length, end: prompt.length });
+      }
+      setQuote(message);
+      requestAnimationFrame(() => input.current?.focus());
+    },
+  }));
   // "Everyone" is only true while every member can receive.
   const skips = onHold.length > 0 || paused.length > 0 || props.retired > 0;
   const options =
@@ -175,7 +210,7 @@ export function RoomComposer(props: {
   const { outdated, held, sendable, ready } = roomSendGate({
     ready: props.ready,
     hostChecks: props.hostChecks,
-    sending: props.sending,
+    sending: props.sending || uploads.picking || (contextual && !props.acceptsContext),
     empty: body.length === 0,
     nobody,
     unknown: unknown.length,
@@ -247,6 +282,7 @@ export function RoomComposer(props: {
     setUnsent(next.unsent);
   });
   const putBack = () => {
+    if (contextLocked.current) return;
     // What is typed now trades places with it: each message keeps its own words and its own bots.
     const next = putBackDraft(text, unsent);
     if (next === null) return;
@@ -257,10 +293,32 @@ export function RoomComposer(props: {
     setSelection(undefined);
     input.current?.focus();
   };
+  const confirmContext = useStableCallback((sentText: string, sent: boolean) => {
+    contextLocked.current = false;
+    uploads.finish(sent);
+    if (!sent) return;
+    setQuote(null);
+    if (text.trim() === sentText) {
+      setText("");
+      setCaret(0);
+    }
+  });
   /** `anyway` sends a draft whose @handle matches nobody, to the bots the card names. */
   const send = (anyway = false) => {
     if (anyway ? !sendable : !ready) return;
+    if (contextLocked.current) return;
     tapHaptic();
+    if (contextual) {
+      contextLocked.current = true;
+      uploads.start();
+      void props
+        .onSend(body, routing.recipientIds, props.waiting ?? [], unsent, {
+          files: uploads.files,
+          ...(quote ? { replyTo: quote.id } : {}),
+        })
+        .then((sent) => confirmContext(body, sent));
+      return;
+    }
     // Cleared at once, so a follow-up typed while this one sends is never wiped.
     setText("");
     setCaret(0);
@@ -527,7 +585,51 @@ export function RoomComposer(props: {
           >
             {replaces ? `${to} · ${gt`replaces the waiting replies`}` : to}
           </MText>
+          {quote ? (
+            <View style={styles.quote}>
+              <MSymbol name="arrowshape.turn.up.left" size={15} color="secondaryLabel" />
+              <MText
+                numberOfLines={1}
+                style={styles.excerpt}
+                color="secondaryInk"
+                variant="footnote"
+              >
+                {extractReplyExcerpt(quote.text)}
+              </MText>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Cancel reply`}
+                disabled={props.sending}
+                onPress={() => setQuote(null)}
+                style={styles.dismiss}
+              >
+                <MSymbol name="xmark.circle.fill" size={18} color="secondaryLabel" />
+              </Pressable>
+            </View>
+          ) : null}
+          {uploads.files.length ? (
+            <RoomFileStrip
+              files={uploads.files}
+              locked={props.sending || uploads.picking}
+              onRemove={uploads.remove}
+            />
+          ) : null}
+          {contextual && !props.acceptsContext ? (
+            <MText
+              variant="footnote"
+              color="secondaryInk"
+            >{gt`Update this computer or remove the reply and attachments to send.`}</MText>
+          ) : null}
           <View style={styles.field}>
+            {props.acceptsContext ? (
+              <RoomFileButton
+                disabled={
+                  props.sending || uploads.picking || uploads.files.length >= MATTER_ROOM_FILE_LIMIT
+                }
+                picking={uploads.picking}
+                onPick={(id) => void uploads.pick(id)}
+              />
+            ) : null}
             <TextInput
               ref={input}
               value={text}
@@ -629,6 +731,9 @@ const styles = StyleSheet.create({
   card: { paddingLeft: 16, paddingRight: 6, paddingVertical: 6, minHeight: RADIUS * 2 },
   // The line that addresses the message, as a mail header sits over its body.
   to: { paddingTop: 4, paddingRight: 10 },
+  quote: { flexDirection: "row", alignItems: "center", gap: 6 },
+  excerpt: { flex: 1 },
+  dismiss: { minWidth: 40, minHeight: 40, alignItems: "center", justifyContent: "center" },
   field: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   // The field sizes itself to its text, from one line to the cap, and back once it is sent. The
   // space over it is a margin and the cap a whole number of lines, so a long draft scrolled to

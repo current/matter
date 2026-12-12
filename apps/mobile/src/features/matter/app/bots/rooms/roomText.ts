@@ -187,8 +187,9 @@ export function roomSendNonce(
   text: string,
   recipientIds: ReadonlyArray<string>,
   make: () => string,
+  context: readonly (string | null)[] = [],
 ) {
-  const key = `${[...recipientIds].sort().join()}\n${text}`;
+  const key = `${JSON.stringify([[...recipientIds].sort(), context])}\n${text}`;
   const nonce = nonces.get(key) ?? make();
   nonces.set(key, nonce);
   return {

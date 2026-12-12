@@ -81,8 +81,14 @@ export const roomSends = {
    * The nonce for a send: the last one again while the same text goes to the same bots, so the
    * server recognises a retry of a send whose answer never came back.
    */
-  nonce(key: string, text: string, recipients: readonly string[], fresh: () => string) {
-    const message = JSON.stringify([text, recipients]);
+  nonce(
+    key: string,
+    text: string,
+    recipients: readonly string[],
+    fresh: () => string,
+    context: readonly (string | null)[] = [],
+  ) {
+    const message = JSON.stringify([text, recipients, context]);
     const last = sendAttempts.get(key);
     if (last?.message === message) return last.nonce;
     const nonce = fresh();
@@ -105,13 +111,12 @@ type RoomReply = Pick<MatterBotRoomMessage, "id" | "speaker" | "parentId">;
 
 /**
  * The message a bot's reply answers, when the transcript no longer makes that plain: something
- * other than another answer to the same message sits between the two. Null when the reply
- * follows its source, or when the source is older than the messages loaded.
+ * other than another answer to the same message sits between the two. An explicit quote by a person always shows the source when loaded.
  */
 export function roomReplySource<M extends RoomReply>(messages: readonly M[], index: number) {
   const reply = messages[index];
-  if (!reply || reply.speaker === "user" || !reply.parentId) return null;
-  let apart = false;
+  if (!reply?.parentId) return null;
+  let apart = reply.speaker === "user";
   for (let i = index - 1; i >= 0; i -= 1) {
     const message = messages[i]!;
     if (message.id === reply.parentId) return apart ? message : null;

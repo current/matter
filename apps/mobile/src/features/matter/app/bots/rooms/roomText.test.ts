@@ -247,6 +247,11 @@ describe("sending from the room's field", () => {
     let made = 0;
     const make = () => `nonce-${++made}`;
     // The answer to the first try is lost, so its nonce stays.
+    const withFile = (id: string) =>
+      roomSendNonce(nonces, "see this", ["s"], make, ["answer", id]).nonce;
+    const first = withFile("upload");
+    expect(withFile("upload")).toBe(first);
+    expect(withFile("other")).not.toBe(first);
     const lost = roomSendNonce(nonces, "ship it", ["s", "b"], make);
     // Another message is sent, and goes through, meanwhile.
     const other = roomSendNonce(nonces, "who owns the changelog?", ["b"], make);

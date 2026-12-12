@@ -1,3 +1,4 @@
+import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
@@ -25,6 +26,7 @@ import {
 import {
   ActivityIndicator,
   AppState,
+  Share,
   Pressable,
   StyleSheet,
   useColorScheme,
@@ -68,7 +70,20 @@ import { useProject, useQuietThreadShell } from "../../../../../state/entities";
 import { useEnvironmentScope } from "../../../../../state/session";
 import { startOpeningEnvironmentThread } from "../../../../../state/threads";
 import { resolveFileLinkPath } from "../../../../files/filePath";
-import { matterBotRoomsActions, newRoomNonce, usePolled } from "../../api/matterBotRooms";
+import {
+  ChatMessageMenu,
+  chatMenuAccessibilityActions,
+  type ChatMessageMenuItem,
+} from "../../chat/ChatMessageMenu";
+import { ChatAttachments } from "../../chat/ChatAttachments";
+import { copyTextWithHaptic } from "../../../../../lib/copyTextWithHaptic";
+import {
+  matterBotRoomsActions,
+  newRoomNonce,
+  usePolled,
+  isRoomUploadError,
+  type RoomDraftContext,
+} from "../../api/matterBotRooms";
 import { isMatterBotsRequestError, matterBotsActions, useMatterBots } from "../../api/matterBots";
 import { BUBBLE_COLOR, useChatGround } from "../../chat/chatColors";
 import { ChatHeaderEdge } from "../../chat/ChatHeaderEdge";
@@ -88,7 +103,7 @@ import { MText } from "../../ui/MText";
 import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../../ui/tokens";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { describeBotError } from "../botErrors";
-import { RoomComposer } from "./RoomComposer";
+import { RoomComposer, type RoomReplyHandle } from "./RoomComposer";
 import { RoomFaces } from "./RoomFaces";
 import { useRoomTime } from "./RoomRow";
 import {
@@ -552,6 +567,7 @@ function RoomPage(props: {
   // One nonce per text and audience until it goes through: the same message tried again can't
   // post twice, even after another was sent meanwhile. One sent to other bots is a new message,
   // and so is one typed again after its first try was given up.
+  const composer = useRef<RoomReplyHandle>(null);
   const nonces = useRef(new Map<string, string>());
   const archived = room.archivedAt !== null;
   const readOnly = props.onContinue === undefined;
@@ -574,12 +590,20 @@ function RoomPage(props: {
       recipientIds: ReadonlyArray<string>,
       heldIds: ReadonlyArray<string>,
       unsent: ReadonlyArray<string>,
+      context?: RoomDraftContext,
     ) => {
-      if (readOnly || archived || sending) return Promise.resolve(false);
-      const attempt = roomSendNonce(nonces.current, text, recipientIds, newRoomNonce);
+      if (readOnly || archived || sending || (context && !detail.acceptsContext))
+        return Promise.resolve(false);
+      const attempt = roomSendNonce(
+        nonces.current,
+        text,
+        recipientIds,
+        newRoomNonce,
+        context ? [context.replyTo ?? null, ...context.files.map((file) => file.id)] : [],
+      );
       setSending(true);
       return matterBotRoomsActions
-        .send(environmentId, room.id, text, recipientIds, heldIds, attempt.nonce)
+        .send(environmentId, room.id, text, recipientIds, heldIds, attempt.nonce, context)
         .then(
           (message) => {
             attempt.sent(unsent);
@@ -595,7 +619,12 @@ function RoomPage(props: {
             // Nothing was sent: a cap held replies, a bot was paused or retired, or the room was
             // archived, since it was last read. The page reads again, so the field says who a
             // send reaches and what it replaces before the next try.
-            if (isMatterBotsRequestError(error) && error.status === 409) {
+            if (isRoomUploadError(error)) {
+              Dialog.alert(
+                gt`Upload Failed`,
+                gt`Check the connection or remove the attachment and try again.`,
+              );
+            } else if (isMatterBotsRequestError(error) && error.status === 409) {
               void matterBotsActions.refresh();
               props.onChanged();
               if (error.code === "replies_waiting")
@@ -666,6 +695,11 @@ function RoomPage(props: {
       >
         <View style={[column, styles.log]}>
           <RoomLog
+            onReply={
+              detail.acceptsContext && !readOnly && !archived && !sending
+                ? (message) => composer.current?.replyTo(message)
+                : undefined
+            }
             detail={detail}
             onRetry={props.onRetry}
             messages={messages}
@@ -709,6 +743,8 @@ function RoomPage(props: {
           {/* Stays mounted while archived, so a draft is still there after Restore. */}
           <View pointerEvents="box-none" style={archived || readOnly ? styles.gone : null}>
             <RoomComposer
+              ref={composer}
+              acceptsContext={detail.acceptsContext === true}
               heldBotIds={room.controls?.heldBotIds ?? []}
               defaultResponder={room.defaultResponder ?? "everyone"}
               members={props.members}
@@ -784,6 +820,7 @@ function ComposerEdge() {
 }
 
 function RoomLog(props: {
+  readonly onReply: ((message: MatterBotRoomMessage) => void) | undefined;
   readonly detail: MatterBotRoomDetail;
   readonly onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
   readonly messages: ReadonlyArray<MatterBotRoomMessage>;
@@ -797,6 +834,9 @@ function RoomLog(props: {
   const dark = useColorScheme() === "dark";
   const openLinked = useOpenLinkedChat();
   const { detail, messages, machineBots } = props;
+  const margin = useLayoutMargin();
+  const available = Math.max(96, Math.min(PAGE_COLUMN, useWindowDimensions().width) - 2 * margin);
+  const byId = new Map(messages.map((message) => [message.id, message]));
   const room = detail.room;
   const botFor = (id: string) => machineBots.find((bot) => bot.id === id);
   const answering = botsOf(
@@ -877,6 +917,46 @@ function RoomLog(props: {
       {messages.map((message, index) => {
         const grouped = message.seq !== firstUnread && continuesRun(messages[index - 1], message);
         const missed = unanswered.filter((delivery) => delivery.messageId === message.id);
+        const parent = message.parentId ? byId.get(message.parentId) : undefined;
+        const quoted =
+          parent &&
+          (message.speaker === "user" ||
+            (messages[index - 1]?.id !== parent.id && messages[index - 1]?.parentId !== parent.id))
+            ? parent
+            : null;
+        const reply: ChatMessageMenuItem | null = props.onReply
+          ? {
+              id: "reply",
+              title: gt`Reply`,
+              symbol: "arrowshape.turn.up.left",
+              onPress: () => props.onReply?.(message),
+            }
+          : null;
+        const menu: ChatMessageMenuItem[] = [
+          ...(reply ? [reply] : []),
+          {
+            id: "copy",
+            title: gt`Copy`,
+            symbol: "doc.on.doc",
+            onPress: () => copyTextWithHaptic(message.text),
+          },
+          {
+            id: "share",
+            title: gt`Share`,
+            symbol: "square.and.arrow.up",
+            onPress: () => void Share.share({ message: message.text }).catch(() => undefined),
+          },
+        ];
+        const quote = quoted
+          ? {
+              text: extractReplyExcerpt(quoted.text),
+              label:
+                quoted.speaker === "user"
+                  ? gt`You`
+                  : ((botFor(quoted.speaker) ?? formerFor(quoted.speaker))?.name ??
+                    gt`Former member`),
+            }
+          : null;
         return (
           <Fragment key={message.id}>
             {message.seq === firstUnread ? (
@@ -889,6 +969,12 @@ function RoomLog(props: {
             ) : null}
             {message.speaker === "user" ? (
               <UserMessage
+                reply={reply}
+                menu={menu}
+                quote={quote}
+                onPreview={props.onPreview}
+                environmentId={props.environmentId}
+                width={Math.min(300, Math.floor(available * 0.82))}
                 message={message}
                 grouped={grouped}
                 // From its saved recipients, so a member replaced since never rewrites it.
@@ -898,6 +984,8 @@ function RoomLog(props: {
               />
             ) : (
               <BotMessage
+                menu={menu}
+                quote={quote}
                 message={message}
                 bot={botFor(message.speaker)}
                 formerName={formerFor(message.speaker)?.name}
@@ -961,7 +1049,29 @@ function RoomLog(props: {
   );
 }
 
+type ShownQuote = { readonly label: string; readonly text: string } | null;
+
+function RoomQuote({ quote }: { readonly quote: ShownQuote }) {
+  return quote ? (
+    <View style={styles.quote}>
+      <MSymbol name="arrowshape.turn.up.left" size={13} color="secondaryLabel" />
+      <MText variant="footnote" color="secondaryInk" style={styles.name} numberOfLines={1}>
+        <MText variant="footnote" weight="600" color="secondaryInk">
+          {quote.label}
+        </MText>
+        {` · ${quote.text}`}
+      </MText>
+    </View>
+  ) : null;
+}
+
 function UserMessage(props: {
+  readonly menu: readonly ChatMessageMenuItem[];
+  readonly reply: ChatMessageMenuItem | null;
+  readonly quote: ShownQuote;
+  readonly environmentId: EnvironmentId;
+  readonly onPreview: (source: FilePreviewSource) => void;
+  readonly width: number;
   readonly message: MatterBotRoomMessage;
   readonly grouped: boolean;
   readonly to: string | null;
@@ -972,11 +1082,27 @@ function UserMessage(props: {
       entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
       style={[styles.userRow, { paddingTop: props.grouped ? 3 : 14 }]}
     >
-      <View style={styles.bubble}>
-        <MText selectable style={styles.bubbleText}>
-          {props.message.text}
-        </MText>
-      </View>
+      {props.message.attachments?.length ? (
+        <ChatAttachments
+          environmentId={props.environmentId}
+          attachments={props.message.attachments}
+          align="trailing"
+          width={props.width}
+          reply={props.reply}
+          onPreview={props.onPreview}
+        />
+      ) : null}
+      <RoomQuote quote={props.quote} />
+      <ChatMessageMenu items={props.menu} style={styles.userMenu}>
+        <View
+          style={styles.bubble}
+          accessible
+          accessibilityLabel={props.message.text}
+          {...chatMenuAccessibilityActions(props.menu)}
+        >
+          <MText style={styles.bubbleText}>{props.message.text}</MText>
+        </View>
+      </ChatMessageMenu>
       {props.to ? (
         <MText variant="caption1" color="secondaryInk" style={styles.caption}>
           {gt`to ${{ names: props.to }}`}
@@ -987,6 +1113,8 @@ function UserMessage(props: {
 }
 
 function BotMessage(props: {
+  readonly menu: readonly ChatMessageMenuItem[];
+  readonly quote: ShownQuote;
   readonly message: MatterBotRoomMessage;
   readonly bot: Bot | undefined;
   /** The speaker's name when the machine has retired it. */
@@ -1036,18 +1164,23 @@ function BotMessage(props: {
             </MText>
           </View>
         )}
-        {bot && bot.mainThreadId !== null ? (
-          <BotMarkdown
-            markdown={props.message.text}
-            bot={bot}
-            threadId={bot.mainThreadId}
-            environmentId={props.environmentId}
-            onOpenChat={props.onOpenChat}
-            onPreview={props.onPreview}
-          />
-        ) : (
-          <PlainBotMarkdown markdown={props.message.text} />
-        )}
+        <RoomQuote quote={props.quote} />
+        <ChatMessageMenu items={props.menu} style={styles.botMenu}>
+          <View {...chatMenuAccessibilityActions(props.menu)}>
+            {bot && bot.mainThreadId !== null ? (
+              <BotMarkdown
+                markdown={props.message.text}
+                bot={bot}
+                threadId={bot.mainThreadId}
+                environmentId={props.environmentId}
+                onOpenChat={props.onOpenChat}
+                onPreview={props.onPreview}
+              />
+            ) : (
+              <PlainBotMarkdown markdown={props.message.text} />
+            )}
+          </View>
+        </ChatMessageMenu>
         {props.handedTo ? (
           <MText variant="caption1" color="secondaryInk" style={styles.handed}>
             {gt`Handed to ${{ names: props.handedTo }}`}
@@ -1200,8 +1333,16 @@ const styles = StyleSheet.create({
   },
   center: { textAlign: "center" },
   userRow: { alignItems: "flex-end", gap: 4 },
-  bubble: {
+  quote: {
     maxWidth: "82%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 2,
+  },
+  userMenu: { maxWidth: "82%" },
+  botMenu: { width: "100%" },
+  bubble: {
     backgroundColor: BUBBLE_COLOR,
     borderRadius: 20,
     borderCurve: "continuous",

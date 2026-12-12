@@ -1,5 +1,7 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
+  ChatAttachmentId,
   parseMatterBotRoomDelivery,
   ProjectId,
   ThreadId,
@@ -8,8 +10,13 @@ import {
   type RunId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as ServerConfig from "../../config.ts";
+import { createPendingAttachmentId } from "../../attachmentStore.ts";
+import * as DocumentText from "../../provider/DocumentText.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import { liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
@@ -224,6 +231,80 @@ it.effect(
       expect((yield* reopened.markRead(id, "viewer", 3)).read?.unreadCount).toBe(0);
       expect(h.sends).toHaveLength(1);
     }).pipe(Effect.provide(db)),
+);
+
+it.effect(
+  "keeps one claimed room upload through replay and quotes only the selected reply across recipients",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      const { id } = yield* rooms.create({ memberIds: [A, B] });
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { attachmentsDir } = yield* ServerConfig.ServerConfig;
+      const pending = ChatAttachmentId.make(createPendingAttachmentId("csv"));
+      const staged = path.join(attachmentsDir, `${pending}.csv`);
+      const contents = "day,count\nMon,8\n";
+      yield* fs.makeDirectory(attachmentsDir, { recursive: true });
+      yield* fs.writeFileString(staged, contents);
+      const upload = {
+        type: "file",
+        id: pending,
+        name: "counts.csv",
+        mimeType: "text/csv",
+        sizeBytes: contents.length,
+      } as const;
+      const input = {
+        text: "@ana summarize the sheet",
+        recipientIds: [A],
+        heldIds: [],
+        clientNonce: nonce(),
+        attachments: [upload],
+      };
+      const stale = yield* Effect.flip(
+        rooms.sendWithContext(id, { ...input, recipientIds: [A, B] }),
+      );
+      expect(stale.reason).toBe("conflict");
+      expect(yield* fs.readDirectory(attachmentsDir)).toEqual([`${pending}.csv`]);
+      const first = yield* rooms.sendWithContext(id, input);
+      yield* fs.remove(staged);
+      const reopened = yield* h.make;
+      expect(yield* reopened.sendWithContext(id, input)).toEqual(first);
+      expect(first.attachments?.[0]?.id).not.toBe(pending);
+      yield* reopened.dispatchPending();
+      expect(h.sends[0]?.attachments).toEqual(first.attachments);
+      yield* reopened.onRunFinished(h.finished(h.runFor(A), "Eight on Monday.\n[#55] one week."));
+      const answer = (yield* reopened.detail(id)).messages[1]!;
+      const quote = {
+        text: "@ben check the date",
+        recipientIds: [B],
+        heldIds: [],
+        clientNonce: nonce(),
+        attachments: [],
+        replyTo: answer.id,
+      };
+      const other = yield* reopened.create({ memberIds: [A, B] });
+      expect((yield* Effect.flip(reopened.sendWithContext(other.id, quote))).reason).toBe(
+        "conflict",
+      );
+      yield* reopened.sendWithContext(id, quote);
+      yield* reopened.dispatchPending();
+      const handoff = h.sends[1]!;
+      expect(handoff.attachments).toEqual([]);
+      expect(handoff.text).toContain('reply to #2 from @ana: "Eight on Monday. [#55] one week."');
+      expect(handoff.text).not.toContain("summarize the sheet");
+      expect(parseMatterBotRoomDelivery(handoff.text)?.latest).toContain("@ben check the date");
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(db, NodeServices.layer).pipe(
+          Layer.provideMerge(
+            ServerConfig.layerTest(process.cwd(), { prefix: "matter-room-claims-" }),
+          ),
+          Layer.provideMerge(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+        ),
+      ),
+    ),
 );
 
 it.effect("records each recipient before sending and posts each answer once", () =>

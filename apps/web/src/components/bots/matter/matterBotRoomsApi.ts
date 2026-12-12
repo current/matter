@@ -1,5 +1,6 @@
 import type {
   MatterBotRoom,
+  MatterBotRoomContextRequest,
   MatterBotRoomControlRequest,
   MatterBotRoomCreateRequest,
   MatterBotRoomDetail,
@@ -55,11 +56,16 @@ export const matterBotRoomsApi = {
     recipientIds: readonly string[],
     heldIds: readonly string[],
     clientNonce = randomUUID(),
+    context?: Pick<MatterBotRoomContextRequest, "replyTo" | "attachments">,
   ) =>
-    matterApiRequest<{ message: MatterBotRoomMessage }>(config, path(id, "/messages"), {
-      method: "POST",
-      body: { text, clientNonce, recipientIds, heldIds },
-    }).then((r) => r.message),
+    matterApiRequest<{ message: MatterBotRoomMessage }>(
+      config,
+      path(id, context ? "/context" : "/messages"),
+      {
+        method: "POST",
+        body: { text, clientNonce, recipientIds, heldIds, ...context },
+      },
+    ).then((r) => r.message),
   control: (config: MatterApiConfig, id: string, input: MatterBotRoomControlRequest) =>
     matterApiRequest<{ room: MatterBotRoom }>(config, path(id, "/controls"), {
       method: "POST",

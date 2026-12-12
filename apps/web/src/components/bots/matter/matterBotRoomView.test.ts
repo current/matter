@@ -114,6 +114,17 @@ describe("roomSends.nonce", () => {
     expect(roomSends.nonce("env-mac:room-9", "ship it", ["a", "b"], fresh)).toBe(first);
   });
 
+  it("retries only the same quoted message and file selection", () => {
+    const nextFor = (quote: string | null, file: string) =>
+      roomSends.nonce("env:context", "check", ["a"], fresh, [quote, file]);
+    const first = nextFor("answer", "file");
+    expect(nextFor("answer", "file")).toBe(first);
+    expect(nextFor("answer", "other")).not.toBe(first);
+    const changed = nextFor("answer", "other");
+    expect(nextFor(null, "other")).not.toBe(changed);
+    roomSends.sent("env:context");
+  });
+
   it("takes a new one for other words, other bots, another room, or after it was saved", () => {
     const first = roomSends.nonce("env-mac:room-9", "ship it", ["a", "b"], fresh);
     expect(roomSends.nonce("env-mac:room-8", "ship it", ["a", "b"], fresh)).not.toBe(first);
@@ -144,6 +155,12 @@ describe("completeRoomMention", () => {
 });
 
 describe("roomReplySource", () => {
+  it("shows an explicit human reply even directly below the source", () => {
+    expect(roomReplySource([message("a1", "scout"), message("q2", "user", "a1")], 1)?.id).toBe(
+      "a1",
+    );
+  });
+
   it("needs no quote when the reply follows its source", () => {
     const messages = [message("q1", "user"), message("a1", "scout", "q1")];
     expect(roomReplySource(messages, 1)).toBeNull();

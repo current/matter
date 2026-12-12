@@ -490,6 +490,44 @@ a.mbr-who:hover {
   line-height: 1.5;
 }
 
+.mbr-bubble,
+.mbr-body {
+  position: relative;
+}
+
+.mbr-body:has(.mbr-reply-action) {
+  padding-inline-end: 30px;
+}
+
+.mbr-reply-action {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+}
+
+.mbr-bubble .mbr-reply-action {
+  top: 50%;
+  inset-inline-end: calc(100% + 5px);
+  transform: translateY(-50%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mbr-msg:not(:hover, :focus-within) .mbr-reply-action {
+    opacity: 0;
+  }
+}
+
+.mbr-reply-action:is(:hover, :focus-visible) {
+  background: var(--mk-fill-hover);
+  color: var(--foreground);
+}
+
 .mbr-msg[data-user][data-grouped] .mbr-bubble {
   border-top-right-radius: 5px;
 }
@@ -686,6 +724,11 @@ a.mbr-who:hover {
 }
 
 /* Focus in the field rings the card, in the focus ring's colour, in every theme. */
+.mbr-card[data-context] {
+  flex-wrap: wrap;
+}
+
+.mbr-card[data-dragging],
 .mbr-card:has(textarea:focus-visible) {
   border-color: var(--ring);
   outline: 2px solid color-mix(in srgb, var(--ring) 45%, transparent);

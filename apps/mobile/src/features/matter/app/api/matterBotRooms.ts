@@ -1,3 +1,6 @@
+import { MatterBotRoomAttachments } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import * as Effect from "effect/Effect";
 import type {
   EnvironmentId,
   MatterBotRoom,
@@ -10,6 +13,12 @@ import type {
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
+import {
+  prepareTurnAttachments,
+  releasePendingAttachmentUploads,
+  uploadComposerAttachment,
+} from "../../../../lib/attachmentUpload";
+import type { DraftComposerAttachment } from "../../../../lib/composerImages";
 import { uuidv4 } from "../../../../lib/uuid";
 import { matterBotsRequest } from "./matterBots";
 
@@ -81,6 +90,52 @@ function replaceRoom(environmentId: EnvironmentId, room: MatterBotRoom) {
     ...state,
     rooms: room.archivedAt === null ? [...others, { environmentId, room }] : others,
   });
+}
+
+export interface RoomDraftContext {
+  readonly replyTo?: string;
+  readonly files: readonly DraftComposerAttachment[];
+}
+const isRoomAttachments = Schema.is(MatterBotRoomAttachments);
+
+class RoomUploadError extends Schema.TaggedError<
+  RoomUploadError,
+  { readonly brand: unique symbol }
+>()("RoomUploadError", {}) {}
+
+export const isRoomUploadError = Schema.is(RoomUploadError);
+
+async function withRoomUploads<A>(
+  environmentId: EnvironmentId,
+  files: readonly DraftComposerAttachment[],
+  send: (uploads: MatterBotRoomAttachments) => Promise<A>,
+) {
+  if (!files.length) return send([]);
+  const pending: string[] = [];
+  try {
+    const prepared = await Effect.runPromise(
+      prepareTurnAttachments({
+        environmentId,
+        attachments: files,
+        supportsImageUploads: true,
+        uploadAttachment: (attachment) =>
+          uploadComposerAttachment(environmentId, attachment).pipe(
+            Effect.tap((id) =>
+              Effect.sync(() => {
+                pending.push(id);
+              }),
+            ),
+          ),
+      }),
+    ).catch(() => null);
+    if (prepared?.status !== "ready" || !isRoomAttachments(prepared.attachments))
+      throw new RoomUploadError();
+    return await send(prepared.attachments);
+  } finally {
+    // The room now owns a copy. A retry uses the draft's local bytes and the same nonce.
+    if (pending.length)
+      void releasePendingAttachmentUploads(environmentId, pending).catch(() => undefined);
+  }
 }
 
 export const matterBotRoomsActions = {
@@ -175,12 +230,21 @@ export const matterBotRoomsActions = {
     recipientIds: ReadonlyArray<string>,
     heldIds: ReadonlyArray<string>,
     clientNonce: string,
+    context?: RoomDraftContext,
   ) =>
-    matterBotsRequest<{ message: MatterBotRoomMessage }>(environmentId, {
-      method: "POST",
-      path: roomPath(id, "/messages"),
-      body: { text, clientNonce, recipientIds, heldIds },
-    }).then((reply) => reply.message),
+    withRoomUploads(environmentId, context?.files ?? [], (attachments) =>
+      matterBotsRequest<{ message: MatterBotRoomMessage }>(environmentId, {
+        method: "POST",
+        path: roomPath(id, context ? "/context" : "/messages"),
+        body: {
+          text,
+          clientNonce,
+          recipientIds,
+          heldIds,
+          ...(context ? { attachments, replyTo: context.replyTo } : {}),
+        },
+      }).then((reply) => reply.message),
+    ),
   control: (environmentId: EnvironmentId, id: string, input: MatterBotRoomControlRequest) =>
     matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {
       method: "POST",

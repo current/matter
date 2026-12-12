@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { ChatFileAttachment, ChatImageAttachment } from "./chatAttachment.ts";
 
 /**
  * A room is one conversation between the user and 2–6 native Matter Bots. The server keeps
@@ -71,6 +72,12 @@ export const MatterBotRoom = Schema.Struct({
 });
 export type MatterBotRoom = typeof MatterBotRoom.Type;
 
+export const MATTER_ROOM_FILE_LIMIT = 10;
+export const MatterBotRoomAttachments = Schema.Array(
+  Schema.Union([ChatFileAttachment, ChatImageAttachment]),
+).check(Schema.isMaxLength(MATTER_ROOM_FILE_LIMIT));
+export type MatterBotRoomAttachments = typeof MatterBotRoomAttachments.Type;
+
 export const MatterBotRoomMessage = Schema.Struct({
   id: Schema.String,
   roomId: Schema.String,
@@ -78,7 +85,8 @@ export const MatterBotRoomMessage = Schema.Struct({
   /** `"user"` or the speaking bot's id. */
   speaker: Schema.String,
   text: Schema.String,
-  /** The message this one answers; null for the user's own messages. */
+  attachments: Schema.optionalKey(MatterBotRoomAttachments),
+  /** The message this one answers, if any. */
   parentId: Schema.NullOr(Schema.String),
   /** Bot ids this message was routed to. */
   recipients: Schema.Array(Schema.String),
@@ -118,6 +126,7 @@ export const MatterBotRoomDetail = Schema.Struct({
    * older one leaves this out and routes by its own reading, so a client must not rely on it.
    */
   checksRecipients: Schema.optionalKey(Schema.Literal(true)),
+  acceptsContext: Schema.optionalKey(Schema.Literal(true)),
 });
 export type MatterBotRoomDetail = typeof MatterBotRoomDetail.Type;
 
@@ -180,6 +189,19 @@ export const MatterBotRoomSendRequest = Schema.Struct({
   heldIds: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type MatterBotRoomSendRequest = typeof MatterBotRoomSendRequest.Type;
+
+/** A separate endpoint keeps older hosts from silently dropping files or a reply target. */
+export const MatterBotRoomContextRequest = Schema.Struct({
+  ...MatterBotRoomSendRequest.fields,
+  recipientIds: Schema.Array(BotId).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(MATTER_BOT_ROOM_MAX_MEMBERS),
+  ),
+  heldIds: Schema.Array(Schema.String),
+  replyTo: Schema.optionalKey(Schema.String.check(Schema.isUUID())),
+  attachments: MatterBotRoomAttachments,
+});
+export type MatterBotRoomContextRequest = typeof MatterBotRoomContextRequest.Type;
 
 type MatterBotRoomMember = { readonly id: string; readonly handle: string };
 

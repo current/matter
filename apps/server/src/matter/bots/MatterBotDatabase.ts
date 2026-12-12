@@ -38,6 +38,7 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_controls (room_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, held_bot_ids TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_retries (delivery_id TEXT PRIMARY KEY, room_id TEXT NOT NULL, bot_id TEXT NOT NULL, replacement_id TEXT NOT NULL UNIQUE)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_messages (id TEXT PRIMARY KEY, room_id TEXT NOT NULL, seq INTEGER NOT NULL, speaker TEXT NOT NULL, text TEXT NOT NULL, parent_id TEXT, depth INTEGER NOT NULL, recipients TEXT NOT NULL, source TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, UNIQUE(room_id,seq))`;
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_files (message_id TEXT PRIMARY KEY, files TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_deliveries (id TEXT PRIMARY KEY, room_id TEXT NOT NULL, message_id TEXT NOT NULL, bot_id TEXT NOT NULL, state TEXT NOT NULL, thread_id TEXT, run_id TEXT, created_at TEXT NOT NULL, UNIQUE(message_id,bot_id))`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_room_deliveries_by_state ON matter_bot_room_deliveries(room_id,state)`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_room_deliveries_by_run ON matter_bot_room_deliveries(run_id)`;
