@@ -343,6 +343,7 @@ export function matterBotComputerViewerUrl(
     readonly new: string;
     readonly close: string;
     readonly problem: string;
+    readonly viewportOrigin?: string;
   },
   apps = false,
 ) {

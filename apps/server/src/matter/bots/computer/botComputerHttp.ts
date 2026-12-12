@@ -63,12 +63,15 @@ screen.scaleViewport=true;
 screen.viewOnly=params.get("input")!=="1";
 const tools=document.getElementById("tools"), zoom=document.getElementById("zoom"), pan=document.getElementById("pan");
 const mobile=params.has("actual");
-if (mobile) {
+const viewportOrigin=params.get("viewportOrigin");
+if (mobile || viewportOrigin) {
   const fit=document.getElementById("fit"), actual=document.getElementById("actual");
-  for (const button of [fit,actual]) button.textContent=params.get(button.id);
-  pan.title=params.get("pan");
-  pan.setAttribute("aria-label",pan.title);
-  tools.hidden=zoom.hidden=pan.hidden=false;
+  if(mobile){
+    for (const button of [fit,actual]) button.textContent=params.get(button.id);
+    pan.title=params.get("pan");
+    pan.setAttribute("aria-label",pan.title);
+    tools.hidden=zoom.hidden=pan.hidden=false;
+  }
   const surface=document.getElementById("screen");
   const scroll=surface.querySelector("canvas").parentElement;
   const cover=document.createElement("div");
@@ -110,7 +113,16 @@ if (mobile) {
   fit.onclick=()=>viewport(false,false);
   actual.onclick=()=>viewport(true,screen.viewOnly,true);
   pan.onclick=()=>viewport(true,!moving);
-  viewport(!screen.viewOnly,false,true);
+  viewport(mobile && !screen.viewOnly,false,true);
+  if (!mobile && viewportOrigin && window.parent !== window) {
+    window.addEventListener("message", event=>{
+      if(event.source!==window.parent || event.origin!==viewportOrigin) return;
+      if(event.data==="matter-computer-fit") viewport(false,false);
+      if(event.data==="matter-computer-actual") viewport(true,false,!enlarged);
+      if(event.data==="matter-computer-pan") viewport(true,true,!enlarged);
+    });
+    window.parent.postMessage("matter-computer-viewport",viewportOrigin);
+  }
 }
 const keys=document.getElementById("keys");
 if(!screen.viewOnly && (mobile || matchMedia("(pointer: coarse)").matches)){

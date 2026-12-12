@@ -4,7 +4,17 @@ import {
   type MatterBot,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { MoonIcon, MonitorIcon, MonitorOffIcon, MonitorPlayIcon } from "lucide-react";
+import {
+  FullscreenIcon,
+  HandIcon,
+  MinimizeIcon,
+  MoonIcon,
+  MonitorIcon,
+  MonitorOffIcon,
+  MonitorPlayIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from "lucide-react";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
@@ -155,6 +165,9 @@ function ComputerSession({
   const [readyUrl, setReadyUrl] = useState<string | null>(null);
   const attempts = useRef(0);
   const frame = useRef<HTMLIFrameElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  const [viewport, setViewport] = useState<{ url: string; size: "fit" | "actual" | "pan" }>();
   const path = "/api/mattr/native-bots/" + encodeURIComponent(bot.id) + "/computer";
   const connection = useMatterBotsQuery(
     JSON.stringify([config.baseUrl, path, revision, apps]),
@@ -185,6 +198,7 @@ function ComputerSession({
             new: gt`New tab`,
             close: gt`Close tab`,
             problem: gt`Could not complete the action.`,
+            viewportOrigin: window.location.origin,
           },
           apps && state.desktopApps === true,
         ),
@@ -214,6 +228,7 @@ function ComputerSession({
       )
         return;
       if (event.data === "matter-computer-disconnected") setLostUrl(viewer.src);
+      if (event.data === "matter-computer-viewport") setViewport({ url: viewer.src, size: "fit" });
       if (event.data === "matter-computer-connected") {
         attempts.current = 0;
         setReadyUrl(viewer.src);
@@ -222,6 +237,26 @@ function ComputerSession({
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
   }, []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Escape and the system window controls can both exit full screen.
+  useEffect(() => {
+    const sync = () => setFull(!!panel.current && document.fullscreenElement === panel.current);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  const toggleFull = async () => {
+    try {
+      if (document.fullscreenElement === panel.current) await document.exitFullscreen();
+      else await panel.current?.requestFullscreen();
+    } catch {
+      setError(gt`Could not complete the action.`);
+    }
+  };
+  const resize = (size: "fit" | "actual" | "pan") => {
+    const viewer = frame.current;
+    if (!viewer || viewer.src !== url) return;
+    viewer.contentWindow?.postMessage("matter-computer-" + size, new URL(viewer.src).origin);
+    setViewport({ url: viewer.src, size });
+  };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A stream ticket can only be used once. Refresh the viewer without replaying input.
   useEffect(() => {
     if (!lost || pending) return;
@@ -337,13 +372,15 @@ function ComputerSession({
             : matterBotErrorMessage(cause),
       );
       refresh((n) => n + 1);
-    } finally {
-      setPending(false);
     }
+    setPending(false);
   };
   const seat = state?.controller;
   const canSleep = state?.awake && seat === "bot" && !state.site && (state.viewers ?? 0) <= 1;
   const canTake = seat === "bot" && !asleep && !lost && !!url;
+  const size = url && viewport?.url === url && !lost && !starting ? viewport.size : undefined;
+  const zoomLabel = size === "fit" ? gt`Zoom to 100%` : gt`Zoom to fit`;
+  const fullLabel = full ? gt`Exit full screen` : gt`Open full screen`;
   const label = lost
     ? gt`Computer disconnected`
     : pending || connection.loading || starting
@@ -356,7 +393,7 @@ function ComputerSession({
             ? gt`Watching · Another device is in control`
             : gt`${{ name: bot.name }} is in control`;
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+    <div ref={panel} className="flex min-h-0 flex-1 flex-col overflow-auto bg-background">
       <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b px-3 py-1.5">
         <div
           aria-live="polite"
@@ -401,32 +438,68 @@ function ComputerSession({
             <MoonIcon />
           </Button>
         )}
-        {controls}
+        {size && size !== "fit" && (
+          <Button
+            size="icon-sm"
+            variant={size === "pan" ? "secondary" : "ghost-muted"}
+            aria-label={gt`Pan`}
+            title={gt`Pan`}
+            aria-pressed={size === "pan"}
+            onClick={() => resize(size === "pan" ? "actual" : "pan")}
+          >
+            <HandIcon />
+          </Button>
+        )}
+        {size && (
+          <Button
+            size="icon-sm"
+            variant="ghost-muted"
+            title={zoomLabel}
+            aria-label={zoomLabel}
+            onClick={() => resize(size === "fit" ? (seat === "you" ? "actual" : "pan") : "fit")}
+          >
+            {size === "fit" ? <ZoomInIcon /> : <ZoomOutIcon />}
+          </Button>
+        )}
+        {(full || (!!url && !lost && document.fullscreenEnabled)) && (
+          <Button
+            size="icon-sm"
+            variant="ghost-muted"
+            title={fullLabel}
+            aria-label={fullLabel}
+            onClick={() => void toggleFull()}
+          >
+            {full ? <MinimizeIcon /> : <FullscreenIcon />}
+          </Button>
+        )}
+        {!full && controls}
       </div>
       {state && (state.desktopApps || supportsApps) && (
         <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-1.5">
           {state.desktopApps ? (
             <>
-              <MatterSegmented<"browser" | "apps">
-                label={gt`Computer view`}
-                value={usingApps ? "apps" : "browser"}
-                onChange={(value) => {
-                  if (pending || usingApps === (value === "apps")) return;
-                  setApps(value === "apps");
-                  reconnect();
-                }}
-                options={[
-                  { value: "browser", label: gt`Browser` },
-                  { value: "apps", label: gt`Desktop apps` },
-                ]}
-              />
+              <fieldset className="min-w-0 disabled:opacity-60" disabled={pending}>
+                <MatterSegmented<"browser" | "apps">
+                  label={gt`Computer view`}
+                  value={usingApps ? "apps" : "browser"}
+                  onChange={(value) => {
+                    if (pending || usingApps === (value === "apps")) return;
+                    setApps(value === "apps");
+                    reconnect();
+                  }}
+                  options={[
+                    { value: "browser", label: gt`Browser` },
+                    { value: "apps", label: gt`Desktop apps` },
+                  ]}
+                />
+              </fieldset>
               <MatterComputerDocuments
                 config={config}
                 path={path}
                 allowUpload={seat !== "another-device"}
               />
               {usingApps ? (
-                <span className="text-xs text-muted-foreground">{gt`Offline · Save to Documents before apps close after an hour of inactivity.`}</span>
+                <span className="text-xs text-muted-foreground">{gt`Save in Documents. Offline apps close after an hour of inactivity.`}</span>
               ) : state.appsOpen ? (
                 <span className="text-xs text-muted-foreground">{gt`Apps running`}</span>
               ) : null}

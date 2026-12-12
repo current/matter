@@ -110,19 +110,20 @@ function Permissions({
     if (pending.current || disabled(key)) return;
     pending.current = true;
     setSaving(true);
-    try {
-      await matterBotsActions.update(environmentId, bot.id, {
+    await matterBotsActions
+      .update(environmentId, bot.id, {
         grants: { ...bot.grants, [key]: value },
         expectedGrants: bot.grants,
+      })
+      .catch(async (error: unknown) => {
+        errorHaptic();
+        Dialog.alert(gt`Couldn’t Save the Bot`, describeBotError(error, gt));
+        await matterBotsActions.refresh();
+      })
+      .finally(() => {
+        pending.current = false;
+        setSaving(false);
       });
-    } catch (error) {
-      errorHaptic();
-      Dialog.alert(gt`Couldn’t Save the Bot`, describeBotError(error, gt));
-      await matterBotsActions.refresh();
-    } finally {
-      pending.current = false;
-      setSaving(false);
-    }
   };
   const group = (computer: boolean) =>
     grants

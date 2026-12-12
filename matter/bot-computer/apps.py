@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import re
 import subprocess
 import time
 
@@ -63,6 +64,27 @@ def guest():
         raise RuntimeError("The workspace must be launched by the display supervisor.")
     (HOME / ".config").mkdir()
     (HOME / ".config/user-dirs.dirs").write_text('XDG_DOCUMENTS_DIR="$HOME/Documents"\n')
+    (HOME / ".config/mimeapps.list").write_text(
+        "[Default Applications]\n"
+        "text/plain=org.xfce.mousepad.desktop;\n"
+        "text/markdown=org.xfce.mousepad.desktop;\n"
+        "text/csv=libreoffice-calc.desktop;\n"
+    )
+    # A new desktop has no previous onboarding state. Keep the first document in focus.
+    bootstrap = Path("/usr/bin/libreoffice").resolve().with_name("bootstraprc")
+    version = re.search(r"^ProductKey=LibreOffice (\d+\.\d+)", bootstrap.read_text(), re.M) if bootstrap.is_file() else None
+    if version:
+        profile = HOME / ".config/libreoffice/4/user"
+        profile.mkdir(parents=True)
+        (profile / "registrymodifications.xcu").write_text(
+            '<oor:items xmlns:oor="http://openoffice.org/2001/registry">'
+            '<item oor:path="/org.openoffice.Setup/Product">'
+            f'<prop oor:name="ooSetupLastVersion" oor:op="fuse"><value>{version[1]}</value></prop>'
+            '</item><item oor:path="/org.openoffice.Office.Common/Misc">'
+            '<prop oor:name="FirstRun" oor:op="fuse"><value>false</value></prop>'
+            '<prop oor:name="ShowTipOfTheDay" oor:op="fuse"><value>false</value></prop>'
+            '</item></oor:items>\n'
+        )
     (HOME / ".config/gtk-3.0").mkdir()
     (HOME / ".config/gtk-3.0/settings.ini").write_text(
         "[Settings]\ngtk-theme-name=Adwaita\ngtk-icon-theme-name=Adwaita\ngtk-font-name=Sans 11\n"

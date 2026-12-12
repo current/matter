@@ -33,6 +33,15 @@ const decodeFile = Schema.decodeUnknownSync(MatterDesktopTransfer);
 const valid = Schema.is(MatterDesktopFilename);
 const apiFailure = Schema.is(MatterApiError);
 
+function downloadDocument(name: string, payload: unknown) {
+  const file = decodeFile(payload);
+  if (file.name !== name) throw new Error("File changed");
+  const binary = atob(file.data);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  downloadBlob(new Blob([bytes], { type: "application/octet-stream" }), name);
+}
+
 function fileContent(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -116,14 +125,10 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
         await matterApiRequest(config, path + "/upload", { method: "POST", body: { name, data } });
         refresh();
       } else {
-        const file = decodeFile(
+        downloadDocument(
+          name,
           await matterApiRequest(config, path + "/download", { method: "POST", body: { name } }),
         );
-        if (file.name !== name) throw new Error("File changed");
-        const binary = atob(file.data);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        downloadBlob(new Blob([bytes], { type: "application/octet-stream" }), name);
       }
     } catch (cause) {
       const status = apiFailure(cause) ? cause.status : 0;
@@ -134,10 +139,9 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
             ? gt`The file or folder is too large. Free up space or choose a smaller file.`
             : gt`Couldn’t transfer the file. Refresh Documents and check the connection.`,
       );
-    } finally {
-      locked.current = false;
-      setPending(null);
     }
+    locked.current = false;
+    setPending(null);
   };
   return (
     <Dialog
