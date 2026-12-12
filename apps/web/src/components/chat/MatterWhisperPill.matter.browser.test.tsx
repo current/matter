@@ -6,7 +6,7 @@ import { EnvironmentId, NodeId, RuntimeRequestId, ThreadId } from "@t3tools/cont
 import { Atom } from "effect/reactivity";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 const state = vi.hoisted(() => ({
   subagents: [] as unknown[],
@@ -332,14 +332,22 @@ describe("MatterWhisperPill", () => {
     ]);
   });
 
-  it("keeps a long command on one line and opens it in full on click", async () => {
+  it("keeps the approval readable on a narrow shelf and opens the full input before deciding", async () => {
     using _styles = withStyles();
-    state.subagents = [agent("a", 2)];
-    const command =
-      "touch /private/tmp/claude-501/-Users-christopher--antimatter-worktrees-t3code-t3-5b6cf38e-2c7865d09b614cc0/scratch/approval-test.txt";
+    const title = "Verify Executor search on Matter Bots with Claude Code";
+    const remoteChild = {
+      environmentId: EnvironmentId.make("remote"),
+      threadId: ThreadId.make("child-a"),
+      label: "Matter Bots",
+    };
+    state.subagents = [
+      agent("a", 5),
+      { ...agent("remote", 2), title, childThreadId: null, remoteChild },
+    ];
+    const command = `mcp__executor__search: {"query":"${"query".repeat(140)}","limit":5}`;
     state.approvalsAtom = Atom.make<ReadonlyArray<ChildThreadApproval>>([
       {
-        thread: { environmentId: ENVIRONMENT, threadId: ThreadId.make("child-a") },
+        thread: remoteChild,
         title: "Child title",
         approval: {
           requestId: RuntimeRequestId.make("approval"),
@@ -351,19 +359,49 @@ describe("MatterWhisperPill", () => {
       },
     ]);
     await using screen = await render(shelf({ contextRow: true }));
-    const line = page.getByRole("listitem", { name: "Approval from Build a" });
-    const preview = line.getByRole("button", { name: command });
+    const line = page.getByRole("listitem", { name: `Approval from ${title}` });
+    const preview = line.getByRole("button", { name: /^mcp__executor__search/ });
     await expect.element(preview).toHaveAttribute("aria-expanded", "false");
-    const button = screen.container.querySelector("[data-matter-live-line-command]")!;
-    // One 16px line, cut with an ellipsis rather than wrapped.
-    expect(button.getBoundingClientRect().height).toBeLessThanOrEqual(16);
-    expect(button.scrollWidth).toBeGreaterThan(button.clientWidth);
-    expect(screen.container.querySelector("[data-matter-live-line-detail]")).toBeNull();
+    const composer = screen.container.querySelector<HTMLElement>("[data-matter-composer]")!;
+    await expect.element(line.getByText("on Matter Bots")).toBeVisible();
+    await expect.element(page.getByText("Build a", { exact: true })).toBeVisible();
+    expect(composer.querySelectorAll("[data-matter-live-line]")).toHaveLength(2);
+    const row = line.element();
+    const input = preview.element();
+    const actions = row.querySelector("[data-matter-live-line-actions]")!;
+    const approve = line.getByRole("button", { name: "Approve", exact: true });
+    const decline = line.getByRole("button", { name: "Decline" });
+    for (const width of [740, 300]) {
+      composer.style.width = `${width}px`;
+      expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+      expect(approve.element().getBoundingClientRect().top).toBe(
+        decline.element().getBoundingClientRect().top,
+      );
+      expect(input.getBoundingClientRect().bottom).toBeLessThan(
+        actions.getBoundingClientRect().top,
+      );
+      expect(actions.getBoundingClientRect().bottom).toBeLessThan(
+        row.getBoundingClientRect().bottom,
+      );
+    }
     await preview.click();
-    await expect.element(preview).toHaveAttribute("aria-expanded", "true");
-    expect(screen.container.querySelector("[data-matter-live-line-detail]")?.textContent).toContain(
-      "approval-test.txt",
-    );
+    const collapse = line.getByRole("button", { name: "Hide details" });
+    await expect.element(collapse).toHaveAttribute("aria-expanded", "true");
+    const detail = row.querySelector("[data-approval-detail]")!;
+    expect(detail.textContent).toBe(command);
+    expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth);
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(detail);
+    await collapse.click();
+    await expect.element(preview).toHaveAttribute("aria-expanded", "false");
+    expect(state.interrupts).toEqual([]);
+    await decline.click();
+    expect(state.interrupts).toMatchObject([
+      {
+        environmentId: remoteChild.environmentId,
+        input: { threadId: remoteChild.threadId, decision: "decline" },
+      },
+    ]);
   });
 
   it("marks a subagent's question as needing you and points to the composer below", async () => {

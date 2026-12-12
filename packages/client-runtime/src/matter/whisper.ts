@@ -1,5 +1,6 @@
 import type {
   OrchestrationV2PendingBackgroundTask,
+  OrchestrationV2RemoteTaskChild,
   OrchestrationV2Subagent,
   ProviderDriverKind,
   ThreadId,
@@ -30,7 +31,7 @@ export interface MatterWhisperRow {
     readonly subagentId: OrchestrationV2Subagent["id"];
   } | null;
   /** A task delegated to a linked environment opens there, not here. */
-  readonly remoteLabel: string | null;
+  readonly remoteChild: OrchestrationV2RemoteTaskChild | null;
 }
 
 export type MatterWhisperSubagent = Pick<
@@ -92,7 +93,7 @@ export function deriveMatterWhisperRows(input: {
       stopTarget: canStopMatterSubagent(agent)
         ? { threadId: agent.threadId, subagentId: agent.id }
         : null,
-      remoteLabel: agent.remoteChild?.label ?? null,
+      remoteChild: agent.remoteChild ?? null,
     });
   }
   for (const task of input.backgroundTasks) {
@@ -118,7 +119,7 @@ export function deriveMatterWhisperRows(input: {
       childThreadId,
       startedAtMs: null,
       stopTarget: null,
-      remoteLabel: null,
+      remoteChild: null,
     });
   }
   return [...rows].sort((left, right) => (right.startedAtMs ?? 0) - (left.startedAtMs ?? 0));

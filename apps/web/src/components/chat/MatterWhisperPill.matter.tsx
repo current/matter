@@ -19,6 +19,7 @@ import {
 import {
   type ChildThreadApproval,
   type ChildThreadUserInput,
+  approvalTextParts,
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
@@ -37,7 +38,7 @@ import {
   MessagesSquareIcon,
   TerminalIcon,
 } from "lucide-react";
-import { useLayoutEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useState, type MouseEvent, type ReactNode } from "react";
 
 import { openSideThread } from "../../lib/sideChatPane";
 import { useThreadDiscoveredPorts } from "../../portDiscoveryState";
@@ -180,7 +181,7 @@ function useOpenLineageRow(
         }),
     });
   };
-  const navigable = row.childThreadId !== null && row.remoteLabel === null;
+  const navigable = row.childThreadId !== null && row.remoteChild === null;
   const triggerProps = navigable ? trigger(open) : {};
   return {
     navigable,
@@ -238,10 +239,10 @@ function LineageRow(props: {
             <TerminalIcon aria-hidden data-matter-lineage-row-glyph />
           )}
           <span data-matter-lineage-row-title>{row.title}</span>
-          {row.remoteLabel !== null ? (
+          {row.remoteChild !== null ? (
             <span data-matter-lineage-row-meta>
               <T>
-                on <Var>{row.remoteLabel}</Var>
+                on <Var>{row.remoteChild.label}</Var>
               </T>
             </span>
           ) : null}
@@ -588,6 +589,48 @@ function LiveAgentGlyph(props: {
   );
 }
 
+function LiveApprovalDetail({ detail }: { readonly detail: string }) {
+  const gt = useGT();
+  const detailId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const { parts, hiddenLength } = approvalTextParts(detail, {
+    length: 512,
+    namedRuns: 32,
+    tailLength: 0,
+    tailNamedRuns: 0,
+  });
+  return (
+    <div data-matter-live-line-detail>
+      <button
+        type="button"
+        data-matter-live-line-command
+        aria-expanded={expanded}
+        aria-controls={detailId}
+        aria-description={expanded ? undefined : gt`Show details`}
+        onClick={() => setExpanded((open) => !open)}
+      >
+        {expanded ? (
+          <>
+            {gt`Hide details`}
+            <ChevronUpIcon aria-hidden data-matter-live-chevron />
+          </>
+        ) : (
+          <>
+            <code>
+              {parts.map((part) => part.text).join("")}
+              {hiddenLength > 0 ? "…" : null}
+            </code>
+            <ChevronDownIcon aria-hidden data-matter-live-chevron />
+          </>
+        )}
+      </button>
+      <div id={detailId} hidden={!expanded}>
+        {expanded ? <ApprovalText text={detail} /> : null}
+      </div>
+    </div>
+  );
+}
+
 /** A child waiting on an approval: its line turns amber and takes the decision inline. */
 function LiveApprovalLine(props: {
   readonly entry: ChildThreadApproval;
@@ -604,7 +647,6 @@ function LiveApprovalLine(props: {
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const verb = useApprovalVerb(approval.requestKind);
-  const [showFullDetail, setShowFullDetail] = useState(false);
   const detail = approval.detail || approval.requestKind;
   const title = props.row?.title ?? entry.title;
   const notes = [
@@ -617,33 +659,55 @@ function LiveApprovalLine(props: {
   return (
     <li
       data-matter-live-line
+      data-kind="approval"
       data-needs=""
       data-request-id={approval.requestId}
       aria-label={gt`Approval from ${{ title }}`}
     >
-      <div data-matter-live-line-main>
+      <div data-matter-live-approval-header>
         <LiveAgentGlyph
           row={props.row}
           providers={props.providers}
           providerEntries={props.providerEntries}
         />
-        <span data-matter-live-line-title>{title}</span>
-        {approval.pushHooks ? (
-          <span data-matter-live-line-ask>{messages(PUSH_HOOKS_APPROVAL_QUESTION)}</span>
-        ) : (
-          <>
-            <span data-matter-live-line-ask>{verb}</span>
-            <button
-              type="button"
-              data-matter-live-line-command
-              aria-expanded={showFullDetail}
-              onClick={() => setShowFullDetail((open) => !open)}
-            >
-              {detail.replace(/\s+/g, " ").trim()}
-            </button>
-          </>
-        )}
-        <span data-matter-live-line-actions>
+        <div>
+          <span data-matter-live-line-title>{title}</span>{" "}
+          <span data-matter-live-line-ask>
+            {approval.pushHooks ? messages(PUSH_HOOKS_APPROVAL_QUESTION) : verb}
+          </span>
+        </div>
+      </div>
+      {approval.pushHooks ? (
+        <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
+      ) : (
+        <LiveApprovalDetail detail={detail} />
+      )}
+      {approval.responseCapability !== "live" || notes.length > 0 || error !== null ? (
+        <div data-matter-live-line-notes>
+          {approval.responseCapability !== "live" ? (
+            <p data-tone="needs">
+              <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
+            </p>
+          ) : null}
+          {notes.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
+          {error !== null ? (
+            <p role="alert" data-tone="error">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      <div data-matter-live-approval-footer>
+        {props.row?.remoteChild ? (
+          <span data-matter-live-host>
+            <T>
+              on <Var>{props.row.remoteChild.label}</Var>
+            </T>
+          </span>
+        ) : null}
+        <div data-matter-live-line-actions>
           <ComposerPendingApprovalActions
             requestId={approval.requestId}
             isResponding={responding}
@@ -670,34 +734,8 @@ function LiveApprovalLine(props: {
               return result;
             }}
           />
-        </span>
+        </div>
       </div>
-      {showFullDetail && !approval.pushHooks ? (
-        <div data-matter-live-line-detail>
-          <ApprovalText text={detail} />
-        </div>
-      ) : null}
-      {approval.pushHooks ||
-      approval.responseCapability !== "live" ||
-      notes.length > 0 ||
-      error !== null ? (
-        <div data-matter-live-line-notes>
-          {approval.pushHooks ? <PushHooksApprovalDetails pushHooks={approval.pushHooks} /> : null}
-          {approval.responseCapability !== "live" ? (
-            <p data-tone="needs">
-              <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
-            </p>
-          ) : null}
-          {notes.map((note) => (
-            <p key={note}>{note}</p>
-          ))}
-          {error !== null ? (
-            <p role="alert" data-tone="error">
-              {error}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
     </li>
   );
 }
@@ -766,10 +804,10 @@ function LiveLine(props: {
             providerEntries={props.providerEntries}
           />
           <span data-matter-live-line-title>{row.title}</span>
-          {row.remoteLabel !== null ? (
+          {row.remoteChild !== null ? (
             <span data-matter-live-line-step>
               <T>
-                on <Var>{row.remoteLabel}</Var>
+                on <Var>{row.remoteChild.label}</Var>
               </T>
             </span>
           ) : row.step !== null ? (
@@ -946,7 +984,28 @@ export function MatterWhisperPill(props: LineageThreadProps) {
     approvals.length +
     new Set(questions.map((entry) => entry.thread.threadId)).size +
     cloudRuns.filter((run) => run.state === "needs_input").length;
-  const othersRunning = Math.max(0, runningCount - needsYouCount);
+  const requested = new Set([
+    ...approvals.map((entry) => scopedThreadKey(entry.thread)),
+    ...questions.map((entry) => scopedThreadKey(entry.thread)),
+  ]);
+  const requestRows = new Map<string, MatterWhisperRow>();
+  const linesWithoutApproval =
+    requested.size === 0
+      ? rows
+      : rows.filter((row) => {
+          const child =
+            row.remoteChild ??
+            (row.childThreadId === null
+              ? null
+              : scopeThreadRef(props.environmentId, row.childThreadId));
+          if (child === null) return true;
+          const key = scopedThreadKey(child);
+          if (!requested.has(key)) return true;
+          requestRows.set(key, row);
+          return false;
+        });
+  const othersRunning =
+    linesWithoutApproval.length + cloudRuns.filter((run) => run.state !== "needs_input").length;
   const serverLabel =
     servers.length > 0
       ? gt`Servers on ports ${{ ports: servers.map((server) => server.port).join(", ") }}`
@@ -1099,20 +1158,6 @@ export function MatterWhisperPill(props: LineageThreadProps) {
     );
   }
 
-  const approvalByChild = new Map(
-    approvals.map((entry) => [`${entry.thread.environmentId}:${entry.thread.threadId}`, entry]),
-  );
-  const rowForApproval = (entry: ChildThreadApproval) =>
-    entry.thread.environmentId === props.environmentId
-      ? (rows.find((row) => row.childThreadId === entry.thread.threadId) ?? null)
-      : null;
-  const askingChildren = new Set(questions.map((entry) => entry.thread.threadId));
-  const linesWithoutApproval = rows.filter(
-    (row) =>
-      row.childThreadId === null ||
-      (!approvalByChild.has(`${props.environmentId}:${row.childThreadId}`) &&
-        !askingChildren.has(row.childThreadId)),
-  );
   const headContent = (
     <>
       <span data-matter-live-count>{labelView}</span>
@@ -1146,16 +1191,22 @@ export function MatterWhisperPill(props: LineageThreadProps) {
                 entry.approval.requestId,
               ])}
               entry={entry}
-              row={rowForApproval(entry)}
-              providers={providers}
-              providerEntries={providerEntries}
+              row={requestRows.get(scopedThreadKey(entry.thread)) ?? null}
+              providers={providersByEnvironment.get(entry.thread.environmentId)}
+              providerEntries={
+                entry.thread.environmentId === props.environmentId
+                  ? providerEntries
+                  : deriveProviderInstanceEntries(
+                      providersByEnvironment.get(entry.thread.environmentId) ?? [],
+                    )
+              }
             />
           ))}
           {questions.map((entry) => (
             <LiveQuestionLine
               key={JSON.stringify([entry.thread.threadId, entry.userInput.requestId])}
               entry={entry}
-              row={rows.find((row) => row.childThreadId === entry.thread.threadId) ?? null}
+              row={requestRows.get(scopedThreadKey(entry.thread)) ?? null}
               providers={providers}
               providerEntries={providerEntries}
             />

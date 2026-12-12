@@ -59,7 +59,7 @@
   }
 }
 
-[data-matter-whisper-pill] :where(button, a) {
+[data-matter-whisper-pill] :where(button:not([data-matter-approval-action]), a) {
   color: inherit;
   font: inherit;
   text-align: start;
@@ -321,7 +321,6 @@
   background-color: var(--mlr-needs-fill);
 }
 
-/* Narrow shelves wrap the command and decision under the title rather than crush them. */
 [data-matter-live-line][data-needs] [data-matter-live-line-main] {
   flex-wrap: wrap;
   row-gap: 0;
@@ -334,48 +333,6 @@
   white-space: nowrap;
 }
 
-/* The command reads as one line; clicking it opens upstream's full, checked view below. */
-[data-matter-live-line-command] {
-  flex: 1 1 120px;
-  min-width: 120px;
-  overflow: hidden;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--mlr-ink);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11.5px;
-  line-height: 16px;
-  text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-[data-matter-live-line-command]:hover,
-[data-matter-live-line-command][aria-expanded="true"] {
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
-  text-underline-offset: 3px;
-}
-
-[data-matter-live-line-command]:focus-visible {
-  border-radius: 4px;
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
-[data-matter-live-line-detail] {
-  padding: 0 10px 8px 32px;
-}
-
-[data-matter-live-line-detail] [data-approval-detail] {
-  max-height: 160px;
-  color: var(--mlr-ink);
-  font-size: 11.5px;
-  line-height: 16px;
-}
-
 [data-matter-live-line-actions] {
   display: inline-flex;
   flex: none;
@@ -384,11 +341,105 @@
   margin-inline-start: auto;
 }
 
+/* Give the request the whole shelf width, including when actions have long provider labels. */
+[data-matter-live-line][data-kind="approval"] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+
+[data-matter-live-approval-header] {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  text-wrap: balance;
+}
+
+[data-matter-live-approval-header] [data-matter-live-line-title],
+[data-matter-live-approval-header] [data-matter-live-line-ask] {
+  white-space: inherit;
+}
+
+[data-matter-live-approval-header] [data-matter-live-line-ask] {
+  margin-inline-start: 2px;
+  color: color-mix(in srgb, var(--mlr-muted), var(--mlr-ink) 40%);
+}
+
+[data-matter-live-line-detail] {
+  border-radius: 6px;
+  background: var(--mc-rest);
+}
+
+[data-matter-live-line-command] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+[data-matter-live-line-command]:hover {
+  background: var(--mlr-hover);
+}
+
+[data-matter-live-line-command] [data-matter-live-chevron] {
+  width: 14px;
+  height: 14px;
+  color: inherit;
+}
+
+[data-matter-live-line-command] code {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+[data-matter-live-line-command] code,
+[data-matter-live-line-detail] [data-approval-detail] {
+  color: var(--mlr-ink);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+[data-matter-live-line-detail] [data-approval-detail] {
+  padding: 0 8px 6px;
+}
+
+[data-matter-live-approval-footer],
+[data-matter-live-approval-footer] [data-matter-live-line-actions] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 100%;
+}
+
+[data-matter-live-host] {
+  margin-inline-end: auto;
+  color: var(--mlr-muted);
+}
+
+[data-matter-live-approval-footer]
+  [data-matter-live-line-actions]
+  [data-matter-approval-action][data-size="sm-multiline"] {
+  max-width: 100%;
+  height: auto;
+  text-align: center;
+}
+
 [data-matter-live-line-notes] {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 0 10px 7px 32px;
   color: var(--mlr-muted);
   font-size: 11.5px;
 }
