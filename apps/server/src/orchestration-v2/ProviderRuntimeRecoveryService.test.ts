@@ -41,9 +41,10 @@ it.effect("expires orphaned runtime requests before command readiness", () => {
     runtimeRequests: [
       {
         id: RuntimeRequestId.make("request_orphaned"),
+        kind: "command",
         nodeId: NodeId.make("node_orphaned"),
         status: "pending",
-        responseCapability: { type: "not_resumable", reason: "old process" },
+        responseCapability: { type: "live", providerSessionId: ProviderSessionId.make("ended") },
       },
       {
         id: RuntimeRequestId.make("request_orphaned_question"),
@@ -56,8 +57,24 @@ it.effect("expires orphaned runtime requests before command readiness", () => {
     providerSessions: [],
     providerThreads: [],
     runs: [],
-    nodes: [],
-    turnItems: [],
+    nodes: [
+      {
+        id: NodeId.make("node_orphaned"),
+        runId: RunId.make("interrupted"),
+        kind: "approval_request",
+        status: "waiting",
+      },
+    ],
+    turnItems: [
+      {
+        id: TurnItemId.make("approval_orphaned"),
+        nodeId: NodeId.make("node_orphaned"),
+        runId: RunId.make("interrupted"),
+        type: "approval_request",
+        requestId: RuntimeRequestId.make("request_orphaned"),
+        status: "waiting",
+      },
+    ],
   } as unknown as OrchestrationV2ThreadProjection;
   const layer = ProviderRuntimeRecovery.layer.pipe(
     Layer.provide(ServerSettings.layerTest()),
@@ -83,6 +100,17 @@ it.effect("expires orphaned runtime requests before command readiness", () => {
     const command = committedInput;
     assert.isNotNull(command);
     if (command === null) return;
+    assert.deepEqual(
+      command.events.flatMap((event) =>
+        event.type === "node.updated" || event.type === "turn-item.updated"
+          ? [[event.payload.id, event.payload.status]]
+          : [],
+      ),
+      [
+        ["approval_orphaned", "cancelled"],
+        ["node_orphaned", "cancelled"],
+      ],
+    );
     assert.deepEqual(
       command.events.flatMap((event) =>
         event.type === "runtime-request.updated"
