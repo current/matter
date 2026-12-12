@@ -10,7 +10,7 @@ import {
   HistoryIcon,
   Trash2Icon,
 } from "lucide-react";
-import { use, useState, type ReactNode } from "react";
+import { lazy, Suspense, use, useState, type ReactNode } from "react";
 import { ArtifactOwnerContext, MatterArtifactRoutine } from "./MatterArtifactRoutine";
 import { MatterArtifactComparison } from "./MatterArtifactComparison";
 import { MatterArtifactFeedback } from "./MatterArtifactFeedback";
@@ -58,6 +58,8 @@ interface EditorProps {
 }
 
 const DOCUMENT_MARKDOWN = { inert: true };
+const MatterBotArtifactTable = lazy(() => import("./MatterBotArtifactTable"));
+type ArtifactView = "preview" | "source" | "table";
 
 function confirmLoss(message: string, confirmLabel: string) {
   return (
@@ -104,7 +106,8 @@ export function MatterBotArtifactEditor({
   const kind = current?.kind ?? ("kind" in selection ? selection.kind : "doc");
   const dirty =
     draft !== null && (title !== (current?.title ?? "") || content !== (current?.content ?? ""));
-  const [mode, setMode] = useState<"preview" | "source">(id ? "preview" : "source");
+  const [mode, setMode] = useState<ArtifactView>(id ? "preview" : "source");
+  const [tableIndex, setTableIndex] = useState(0);
   const [error, setError] = useState<unknown>(null);
   const newer =
     current && items?.find((item) => item.id === current.id && item.version > current.version);
@@ -152,7 +155,7 @@ export function MatterBotArtifactEditor({
       setSaved(artifact);
       setVersion(null);
       setDraft(null);
-      setMode("preview");
+      setMode((view) => (view === "table" ? view : "preview"));
       onSaved();
     } catch (cause) {
       setError(cause);
@@ -314,12 +317,13 @@ export function MatterBotArtifactEditor({
       </div>
       {current || !id ? (
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2">
-          <MatterSegmented<"preview" | "source">
+          <MatterSegmented<ArtifactView>
             label={gt`Artifact view`}
             value={mode}
             options={[
               { value: "preview", label: gt`Preview` },
               { value: "source", label: sourceLabel },
+              ...(kind === "doc" ? [{ value: "table" as const, label: gt`Table` }] : []),
             ]}
             onChange={setMode}
           />
@@ -438,7 +442,7 @@ export function MatterBotArtifactEditor({
               </div>
             </div>
           ) : null}
-          {mode === "source" ? (
+          {mode !== "preview" ? (
             <>
               {!historical && canEdit ? (
                 <div className="px-4 pt-3">
@@ -454,13 +458,26 @@ export function MatterBotArtifactEditor({
                   />
                 </div>
               ) : null}
-              <MatterBotArtifactSource
-                kind={kind}
-                label={sourceLabel}
-                readOnly={!editable}
-                content={content}
-                onChange={(value) => setDraft({ title, content: value })}
-              />
+              {mode === "table" && kind === "doc" ? (
+                <Suspense fallback={<Spinner />}>
+                  <MatterBotArtifactTable
+                    title={title}
+                    content={content}
+                    readOnly={!editable}
+                    selected={tableIndex}
+                    onSelect={setTableIndex}
+                    onChange={(value) => setDraft({ title, content: value })}
+                  />
+                </Suspense>
+              ) : (
+                <MatterBotArtifactSource
+                  kind={kind}
+                  label={sourceLabel}
+                  readOnly={!editable}
+                  content={content}
+                  onChange={(value) => setDraft({ title, content: value })}
+                />
+              )}
             </>
           ) : !content.trim() ? (
             <div className="grid flex-1 place-items-center text-sm text-muted-foreground">
