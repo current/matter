@@ -27,6 +27,17 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_triggers (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, trigger_json TEXT NOT NULL, secret TEXT)`;
         // A new page, extraction rule, bot, Gmail account or query starts a new baseline.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_watch (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, target TEXT NOT NULL, value TEXT, etag TEXT, last_modified TEXT, checked_at TEXT, changed_at TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT)`;
+        // The observation itself lives in the scheduled message. Keep only its identity here.
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_watch_turns (
+          task_id TEXT NOT NULL REFERENCES matter_routine_watch(task_id) ON DELETE CASCADE,
+          bot_id TEXT NOT NULL, project_id TEXT NOT NULL, thread_id TEXT NOT NULL,
+          task_updated_at TEXT NOT NULL, started_at TEXT NOT NULL, command_id TEXT NOT NULL UNIQUE,
+          message_id TEXT PRIMARY KEY, run_id TEXT, status TEXT NOT NULL, settled_at TEXT)`;
+        yield* sql`CREATE INDEX IF NOT EXISTS matter_routine_watch_turns_by_task ON matter_routine_watch_turns(task_id,started_at DESC)`;
+        yield* sql`CREATE INDEX IF NOT EXISTS matter_routine_watch_pending ON matter_routine_watch_turns(status)
+          WHERE settled_at IS NULL`;
+        yield* sql`CREATE INDEX IF NOT EXISTS matter_routine_watch_problems_by_task ON matter_routine_watch_turns(task_id,started_at DESC)
+          WHERE status NOT IN ('dispatching','accepted','completed')`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_webhook_replays (task_id TEXT NOT NULL, fingerprint TEXT NOT NULL, seen_at TEXT NOT NULL, PRIMARY KEY(task_id,fingerprint))`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_events (id INTEGER PRIMARY KEY CHECK(id=1), cursor INTEGER NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_pull_requests (pr_key TEXT PRIMARY KEY NOT NULL, state TEXT NOT NULL)`;
@@ -49,18 +60,31 @@ export const layer = Layer.effectDiscard(
   }),
 );
 
+const watchTurn = (sql: SqlClient.SqlClient, problem: boolean) =>
+  sql`(SELECT json_object('startedAt',t.started_at,'threadId',t.thread_id,'messageId',t.message_id,
+                        'runId',t.run_id,'status',t.status)
+       FROM matter_routine_watch_turns t JOIN matter_bot_routines b USING(task_id,bot_id)
+       WHERE t.task_id=scheduled_tasks.task_id AND t.thread_id=scheduled_tasks.thread_id
+         AND t.project_id=scheduled_tasks.project_id
+         ${problem ? sql`AND t.status NOT IN ('dispatching','accepted','completed')` : sql``}
+       ORDER BY t.started_at DESC,t.rowid DESC LIMIT 1)`;
+
 /** Fork columns for a `scheduled_tasks` select. */
 export const routineColumns = (sql: SqlClient.SqlClient) =>
   sql`(SELECT bot_id FROM matter_bot_routines WHERE task_id = scheduled_tasks.task_id) AS matter_bot_id,
       (SELECT trigger_json FROM matter_routine_triggers WHERE task_id = scheduled_tasks.task_id) AS matter_trigger_json,
       (SELECT secret IS NOT NULL FROM matter_routine_triggers WHERE task_id = scheduled_tasks.task_id) AS matter_trigger_secret,
       (SELECT json_object('checkedAt',checked_at,'changedAt',changed_at,'preview',substr(value,1,280),'failures',failures,'error',error)
-        FROM matter_routine_watch WHERE task_id = scheduled_tasks.task_id) AS matter_watch_json`;
+        FROM matter_routine_watch WHERE task_id = scheduled_tasks.task_id) AS matter_watch_json,
+      ${watchTurn(sql, false)} AS matter_watch_turn,
+      ${watchTurn(sql, true)} AS matter_watch_problem`;
 
 export interface RoutineColumns {
   readonly matter_trigger_json?: string | null;
   readonly matter_trigger_secret?: number | null;
   readonly matter_watch_json?: string | null;
+  readonly matter_watch_turn?: string | null;
+  readonly matter_watch_problem?: string | null;
 }
 
 const parse = (text: string | null | undefined): unknown => {
@@ -75,7 +99,14 @@ const parse = (text: string | null | undefined): unknown => {
 /** Task fields from the fork columns; the task schema validates them. */
 export const decodeRoutineColumns = (row: RoutineColumns) => {
   const trigger = parse(row.matter_trigger_json) as Record<string, unknown> | undefined;
-  const watch = parse(row.matter_watch_json);
+  const state = parse(row.matter_watch_json);
+  const lastTurn = parse(row.matter_watch_turn);
+  const lastProblem = parse(row.matter_watch_problem);
+  const watch = state && {
+    ...state,
+    ...(lastTurn ? { lastTurn } : {}),
+    ...(lastProblem ? { lastProblem } : {}),
+  };
   return {
     ...(trigger
       ? {

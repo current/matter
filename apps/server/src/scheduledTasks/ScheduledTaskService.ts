@@ -1,3 +1,4 @@
+import * as WatchTurns from "../matter/bots/matterWatchTurns.ts";
 import * as MatterBotDatabase from "../matter/bots/MatterBotDatabase.ts";
 import { makeRoutineAccess } from "../matter/bots/matterBotRoutines.ts";
 import * as MatterRoutineTriggers from "../matter/bots/matterRoutineTriggers.ts";
@@ -557,10 +558,10 @@ export const layer = Layer.effect(
       webhookPolicyOrganization === undefined
         ? undefined
         : managedPolicyDeniedMessage(webhookPolicyOrganization, "webhook tasks");
-    const withPolicy = (task: ScheduledTask): ScheduledTask =>
+    const presentTask = (task: ScheduledTask): ScheduledTask =>
       webhookPolicyBlock !== undefined && task.schedule.type === "webhook"
         ? { ...task, blockedByPolicy: webhookPolicyBlock }
-        : task;
+        : WatchTurns.withWatchOutcome(task, task.lastRunError === HELD_OCCURRENCE_ERROR);
     const webhookPermits = yield* Ref.make<ReadonlyMap<ScheduledTaskId, Semaphore.Semaphore>>(
       new Map(),
     );
@@ -587,6 +588,8 @@ export const layer = Layer.effect(
       Effect.andThen(PubSub.publish(changesPubSub, undefined)),
       Effect.asVoid,
     );
+
+    const watchTurns = yield* WatchTurns.make(notifyChanged, RUN_OUTCOME_WAIT_MS);
 
     const selectAllRows = () =>
       sql<ScheduledTaskRow>`
@@ -626,7 +629,7 @@ export const layer = Layer.effect(
       const origin = yield* readWebhookOrigin;
       return yield* Effect.forEach(
         rows,
-        (row) => decodeRow(row, origin).pipe(Effect.map(withPolicy)),
+        (row) => decodeRow(row, origin).pipe(Effect.map(presentTask)),
         { concurrency: 1 },
       );
     });
@@ -662,7 +665,10 @@ export const layer = Layer.effect(
       WHERE task_id = ${id}
     `.pipe(NodeSqliteClient.readOnly);
 
-    const findTask = Effect.fn("ScheduledTaskService.findTask")(function* (id: ScheduledTaskId) {
+    const findTask = Effect.fn("ScheduledTaskService.findTask")(function* (
+      id: ScheduledTaskId,
+      present = true,
+    ) {
       const rows = yield* getRows(id).pipe(
         Effect.mapError((cause) =>
           taskError("Could not load schedule task.", { taskId: id, cause }),
@@ -670,7 +676,8 @@ export const layer = Layer.effect(
       );
       const row = rows[0];
       if (row === undefined) return null;
-      return withPolicy(yield* decodeRow(row, yield* readWebhookOrigin));
+      const task = yield* decodeRow(row, yield* readWebhookOrigin);
+      return present ? presentTask(task) : task;
     });
 
     const findWebhookCredentials = (id: ScheduledTaskId) =>
@@ -901,6 +908,7 @@ export const layer = Layer.effect(
         task: ScheduledTask,
         startedAtIso: string,
         message: string,
+        commandId: CommandId,
         pendingDeliveryId?: string,
       ) {
         const now = yield* localNow;
@@ -919,9 +927,16 @@ export const layer = Layer.effect(
               ) THEN 0 ELSE 1 END
           WHERE task_id = ${task.id} AND last_run_status = 'running'
         `;
+        if (
+          task.botId &&
+          (task.matterTrigger?.type === "gmail" || task.matterTrigger?.type === "watch")
+        ) {
+          const turn = yield* sql.withTransaction(watchTurns.dispatched(commandId, "interrupted"));
+          if (turn) yield* watchTurns.observe(turn);
+        }
         yield* notifyChanged;
       },
-      (effect, task, _startedAtIso, _message, _pendingDeliveryId) =>
+      (effect, task) =>
         effect.pipe(
           Effect.catch((cause) =>
             Effect.logWarning("Could not release stuck schedule task run", {
@@ -1123,9 +1138,15 @@ export const layer = Layer.effect(
       // Read before reserving: nothing between the reservation and its release may fail.
       const startedAt = yield* localNow;
       const startedAtIso = iso(startedAt);
+      const fireKey =
+        webhook === undefined
+          ? directRunFireKey(task.id, startedAt, trigger)
+          : `${task.id}:webhook:${webhook.deliveryId}`;
+      const commandId = CommandId.make(`scheduled-task:${fireKey}`);
+      const messageId = MessageId.make(`scheduled-task-message:${fireKey}`);
       const run = Effect.gen(function* () {
         // Re-read stale poll snapshots so deleted, paused or postponed tasks cannot fire.
-        const active = yield* findTask(task.id);
+        const active = yield* findTask(task.id, false);
         if (active === null) {
           if (webhook !== undefined) {
             return yield* new WebhookDeliverySkipped({
@@ -1216,7 +1237,7 @@ export const layer = Layer.effect(
           }
         }
         const watch = yield* routineTriggers
-          .beforeRun(active, trigger, DateTime.toEpochMillis(startedAt))
+          .beforeRun(active, trigger, DateTime.toEpochMillis(startedAt), commandId, messageId)
           .pipe(
             Effect.mapError((cause) =>
               taskError("Could not check the watch.", { taskId: active.id, cause }),
@@ -1274,12 +1295,6 @@ export const layer = Layer.effect(
 
         yield* notifyChanged;
 
-        const fireKey =
-          webhook === undefined
-            ? directRunFireKey(active.id, startedAt, trigger)
-            : `${active.id}:webhook:${webhook.deliveryId}`;
-        const commandId = CommandId.make(`scheduled-task:${fireKey}`);
-        const messageId = MessageId.make(`scheduled-task-message:${fireKey}`);
         const prompt = webhook?.prompt ?? (watch.kind === "run" ? watch.prompt : active.prompt);
         const threadMode = scheduledTaskThreadMode(active);
 
@@ -1362,11 +1377,16 @@ export const layer = Layer.effect(
                 ).pipe(Effect.as(ThreadId.make(active.threadId))),
               );
 
+        const botWatch = watch.kind === "run" && !!active.botId && !!active.threadId;
         const runSucceeded = result._tag === "Success";
         if (webhook !== undefined && runSucceeded) yield* Ref.set(webhook.dispatched, true);
         const completedAt = yield* localNow;
         const lastRunStatus = runSucceeded ? ("succeeded" as const) : ("failed" as const);
-        const lastRunError = runSucceeded ? null : dispatchErrorMessage(result.cause);
+        const lastRunError = runSucceeded
+          ? null
+          : botWatch
+            ? "Could not dispatch the watch."
+            : dispatchErrorMessage(result.cause);
         const threadId = runSucceeded ? result.value : null;
         const moved = result._tag === "Failure" && threadMovedAway(result.cause);
         // One transaction, so an edit cannot land between reading the schedule and
@@ -1391,7 +1411,7 @@ export const layer = Layer.effect(
             lastRunError,
             runCount: scheduleSource.runCount + 1,
           };
-          if (current === null) return { recorded: completed, written: false };
+          if (current === null) return { recorded: completed, written: false, turn: undefined };
           // startedAtIso in the guard ensures this writes only to the row this
           // run marked as running — a task deleted mid-run and recreated with
           // the same id (idempotent commandId replay) must not be stamped.
@@ -1403,7 +1423,7 @@ export const layer = Layer.effect(
             error: lastRunError,
             startedAtIso,
             disable: movedOff,
-            pendingOutcome: threadId === null ? null : { threadId, messageId },
+            pendingOutcome: threadId === null || botWatch ? null : { threadId, messageId },
           });
           let written = false;
           if (webhook === undefined) written = yield* completion;
@@ -1418,12 +1438,16 @@ export const layer = Layer.effect(
               if (counted.length > 0) written = yield* completion;
             }
           }
+          const turn =
+            written && botWatch
+              ? yield* watchTurns.dispatched(commandId, runSucceeded ? "sent" : "failed")
+              : undefined;
           if (written && active.matterTrigger?.type === "gmail")
             yield* routineTriggers.finishGmail(active.id, commandId, runSucceeded);
           // A row recreated mid-run is not this run's, so report what is stored.
-          return { recorded: written ? completed : current, written };
+          return { recorded: written ? completed : current, written, turn };
         });
-        const { recorded, written } = yield* sql
+        const { recorded, written, turn } = yield* sql
           .withTransaction(record)
           .pipe(
             Effect.mapError((cause) =>
@@ -1438,14 +1462,19 @@ export const layer = Layer.effect(
             ),
           );
         if (written) yield* notifyChanged;
-        if (written && threadId !== null) {
+        if (turn) yield* watchTurns.observe(turn);
+        if (written && !botWatch && threadId !== null) {
           yield* watchRunOutcome(active.id, startedAtIso, threadId, messageId);
         }
         // The stored row can belong to a replacement, so report this dispatch separately.
-        return { task: recorded, threadId, dispatchFailed: !runSucceeded };
+        const reported =
+          botWatch && written && trigger === "manual"
+            ? ((yield* findTask(active.id)) ?? recorded)
+            : recorded;
+        return { task: reported, threadId, dispatchFailed: !runSucceeded };
       }).pipe(
         Effect.onError((cause) =>
-          releaseStuckRun(task, startedAtIso, errorMessage(cause), webhook?.deliveryId),
+          releaseStuckRun(task, startedAtIso, errorMessage(cause), commandId, webhook?.deliveryId),
         ),
       );
 
@@ -1665,6 +1694,7 @@ export const layer = Layer.effect(
       ),
     );
 
+    yield* watchTurns.resume;
     // Resume outcome watches for turns a restart left unfinished.
     yield* sql<{
       task_id: ScheduledTaskId;

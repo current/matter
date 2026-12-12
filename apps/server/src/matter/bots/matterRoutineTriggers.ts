@@ -230,6 +230,8 @@ export const makeRoutineTriggers = Effect.gen(function* () {
     task: ScheduledTask,
     trigger: "scheduled" | "manual" | "webhook",
     now: number,
+    commandId: string,
+    messageId: string,
   ): Effect.fn.Return<WatchDecision, SqlError.SqlError> {
     const watch = task.matterTrigger;
     if (watch?.type !== "watch" && watch?.type !== "gmail") return { kind: "none" };
@@ -317,6 +319,7 @@ export const makeRoutineTriggers = Effect.gen(function* () {
     const observedChange = "value" in check && check.observedChange;
     const changed =
       watch.type === "gmail" ? observedChange : previous !== null && value !== previous;
+    const prompt = "prompt" in check && (changed || trigger === "manual") ? check.prompt : null;
     const recorded = yield* sql.withTransaction(
       Effect.gen(function* () {
         if (!(yield* current)) return false;
@@ -327,11 +330,15 @@ export const makeRoutineTriggers = Effect.gen(function* () {
             changed_at=CASE WHEN excluded.changed_at IS NOT NULL THEN excluded.changed_at
               WHEN matter_routine_watch.target=excluded.target THEN matter_routine_watch.changed_at ELSE NULL END,
             failures=excluded.failures, error=excluded.error`;
+        if (task.botId && task.threadId && prompt) {
+          yield* sql`INSERT INTO matter_routine_watch_turns
+            (task_id,bot_id,project_id,thread_id,task_updated_at,started_at,command_id,message_id,status)
+            VALUES(${task.id},${task.botId},${task.projectId},${task.threadId},${task.updatedAt},${checkedAt},
+              ${commandId},${messageId},'dispatching')`;
+        }
         if (error === null && changed) {
-          // Matches ScheduledTaskService's directRunFireKey for both bound and new threads.
-          const command = `scheduled-task:${task.id}:${now}:${trigger}`;
           yield* sql`INSERT OR REPLACE INTO matter_routine_watch_attempt(task_id,started_at,command_id,previous_value)
-            VALUES(${task.id},${checkedAt},${command},${previous})`;
+            VALUES(${task.id},${checkedAt},${commandId},${previous})`;
         } else if (error === null || !same) {
           yield* sql`DELETE FROM matter_routine_watch_attempt WHERE task_id=${task.id}`;
         }
@@ -346,9 +353,8 @@ export const makeRoutineTriggers = Effect.gen(function* () {
       if (trigger === "manual") return { kind: "fail", message: check.error };
       return { kind: "skip", delayMs: watchBackoffMs(everyMs, failures, check.retryAfterMs) };
     }
-    if (!check.prompt || (!changed && trigger === "scheduled"))
-      return { kind: "skip", delayMs: null };
-    return { kind: "run", prompt: check.prompt(yield* frameId) };
+    if (!prompt) return { kind: "skip", delayMs: null };
+    return { kind: "run", prompt: prompt(yield* frameId) };
   });
 
   // Settle with the scheduler's completion. A crash before then leaves the attempt above

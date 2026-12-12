@@ -1,5 +1,13 @@
 import * as Schema from "effect/Schema";
-import { IsoDateTime, ProjectId, TrimmedNonEmptyString, TrimmedString } from "./baseSchemas.ts";
+import {
+  IsoDateTime,
+  MessageId,
+  ProjectId,
+  RunId,
+  ThreadId,
+  TrimmedNonEmptyString,
+  TrimmedString,
+} from "./baseSchemas.ts";
 import { MatterBotGmailAccount } from "./matterBotGmail.ts";
 
 /** Watches poll other people's servers, so they check no more often than this. */
@@ -127,8 +135,29 @@ export const MatterRoutineTriggerInput = Schema.Union([
 ]);
 export type MatterRoutineTriggerInput = typeof MatterRoutineTriggerInput.Type;
 
+const WatchTurn = Schema.Struct({
+  startedAt: IsoDateTime,
+  threadId: ThreadId,
+  messageId: MessageId,
+  runId: Schema.NullOr(RunId),
+  status: Schema.Literals([
+    "dispatching",
+    "dispatch_failed",
+    "accepted",
+    "completed",
+    "failed",
+    "interrupted",
+    "cancelled",
+    "rolled_back",
+    "stale",
+  ]),
+});
+
 /** What the last check of a watch saw. */
 export const MatterRoutineWatchState = Schema.Struct({
+  /** A later dispatch or quiet check must not hide a previous problem. */
+  lastTurn: Schema.optionalKey(WatchTurn),
+  lastProblem: Schema.optionalKey(WatchTurn),
   checkedAt: Schema.NullOr(IsoDateTime),
   changedAt: Schema.NullOr(IsoDateTime),
   /** The start of the stored value, for display. */
