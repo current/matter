@@ -25,9 +25,12 @@ import {
   TurnItemId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 import * as TestClock from "effect/testing/TestClock";
@@ -58,6 +61,7 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationService from "./ProviderContinuationService.ts";
+import { type CapturedTurn, makeCapturingCodexAdapter } from "./testkit/CapturingCodexAdapter.ts";
 
 const layerPlatformTest = Layer.merge(
   Layer.mergeAll(NodeServices.layer, NodeCrypto.layer),
@@ -172,6 +176,7 @@ const layerContinuationWorkerTest = ProviderContinuationService.layer.pipe(
 const seedParentWithTerminalTask = (input: {
   readonly threadId: ThreadId;
   readonly projectId: ProjectId;
+  readonly workspaceRoot?: string;
   readonly runId: RunId;
   readonly rootNodeId: NodeId;
   readonly taskId: NodeId;
@@ -197,7 +202,7 @@ const seedParentWithTerminalTask = (input: {
       commandId: CommandId.make(`command:seed-project:${input.threadId}`),
       projectId: input.projectId,
       title: "Delegated completion delivery",
-      workspaceRoot: `/workspace/${input.projectId}`,
+      workspaceRoot: input.workspaceRoot ?? `/workspace/${input.projectId}`,
     });
 
     yield* orchestrator.dispatch({
@@ -327,6 +332,95 @@ const seedParentWithTerminalTask = (input: {
       ],
     });
   });
+
+it.effect("a delegated result waits for an attended turn after memory upkeep", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const sink = yield* EventSink.EventSinkV2;
+    const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+    const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+    const finishUpkeep = yield* Deferred.make<void>();
+    const adapter = makeCapturingCodexAdapter(turns, {
+      modelSelection,
+      response: "Done",
+      holdTurn: Deferred.await(finishUpkeep),
+    });
+    using _open = vi
+      .spyOn(orchestrationAdapter, "openSession")
+      .mockImplementation(adapter.openSession);
+    const threadId = ThreadId.make("thread:upkeep");
+    const parentRunId = RunId.make("run:before-upkeep");
+    const taskId = NodeId.make("node:before-upkeep");
+    yield* seedParentWithTerminalTask({
+      threadId,
+      projectId: ProjectId.make("project:upkeep"),
+      workspaceRoot: yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped(),
+      runId: parentRunId,
+      rootNodeId: NodeId.make("node:before-upkeep-root"),
+      parentRunStatus: "completed",
+      taskId,
+      deliveryState: "claimed",
+      deliveryTaskIds: [taskId],
+      completionWake: "always",
+      now: yield* DateTime.now,
+    });
+    const afterSequence = yield* sink.latestSequence();
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("start-upkeep"),
+      threadId,
+      messageId: MessageId.make("message:upkeep"),
+      text: "Update memory",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "system",
+      creationSource: "server",
+      unattended: true,
+    });
+    yield* worker.drain();
+    yield* sink.stream({ afterSequence, eventType: "provider-turn.updated" }).pipe(
+      Stream.filter(
+        ({ event }) => event.type === "provider-turn.updated" && event.payload.status === "running",
+      ),
+      Stream.take(1),
+      Stream.runDrain,
+    );
+    const messageId = MessageId.make(`message:delegated-delivery:${threadId}`);
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("wake-during-upkeep"),
+      threadId,
+      messageId,
+      text: "Delegated task completed",
+      attachments: [],
+      dispatchMode: { type: "queue_after_active" },
+      createdBy: "agent",
+      creationSource: "server",
+      delegatedCompletion: { parentRunId, generation: 1, taskIds: [taskId] },
+    });
+    yield* worker.drain();
+    const pending = yield* orchestrator.getThreadProjection(threadId);
+    yield* Deferred.succeed(finishUpkeep, undefined);
+    assert.equal(pending.subagents[0]?.completionDelivery?.state, "claimed");
+    const wake = pending.runs.find((run) => run.userMessageId === messageId);
+    assert.equal(wake?.status, "queued");
+    assert.isUndefined(wake?.unattended);
+
+    yield* Effect.forkScoped(EffectWorker.runDaemon);
+    yield* sink.stream({ afterSequence, eventType: "subagent.updated" }).pipe(
+      Stream.filter(
+        ({ event }) =>
+          event.type === "subagent.updated" &&
+          event.payload.completionDelivery?.state === "delivered",
+      ),
+      Stream.take(1),
+      Stream.runDrain,
+    );
+    const captured = yield* Ref.get(turns);
+    assert.lengthOf(captured, 2);
+    assert.include(captured[1]!.text, "child finished");
+  }).pipe(Effect.provide(Layer.merge(layerTest, NodeServices.layer))),
+);
 
 it.layer(layerTest)("delegated completion delivery repairs", (it) => {
   it.effect.each([

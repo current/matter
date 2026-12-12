@@ -5,11 +5,13 @@ import {
   type ThreadId,
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -22,6 +24,8 @@ import * as Bots from "./MatterBotService.ts";
 /** A run an event routine started never starts another, so two routines cannot ping-pong. */
 const EVENT_RUN_MARKER = ":webhook:delivery:relay:matter-event:";
 const CURSOR_EVERY = 500;
+const INITIAL_RETRY_MS = 5_000;
+const MAX_RETRY_MS = 60_000;
 
 export interface MatterEvent {
   readonly type: MatterRoutineEventType;
@@ -46,7 +50,7 @@ interface EventRoutine {
 const decodeTrigger = Schema.decodeUnknownOption(Schema.fromJsonString(MatterRoutineEventTrigger));
 const Json = Schema.fromJsonString(Schema.Unknown);
 const toJson = Schema.encodeSync(Json);
-const fromJson = Schema.decodeUnknownSync(Json);
+const fromJson = Schema.decodeUnknownOption(Json);
 
 const contains = (text: string, part: string | undefined) =>
   part === undefined || text.toLowerCase().includes(part.toLowerCase());
@@ -89,22 +93,37 @@ const make = Effect.gen(function* () {
   const bots = Option.getOrUndefined(yield* Effect.serviceOption(Bots.MatterBotService));
   const sql = yield* SqlClient.SqlClient;
 
+  yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_event_pending (
+    task_id TEXT NOT NULL REFERENCES matter_routine_triggers(task_id) ON DELETE CASCADE,
+    event_key TEXT NOT NULL, event_type TEXT NOT NULL, body TEXT NOT NULL,
+    binding TEXT NOT NULL, due_at INTEGER NOT NULL, retry_ms INTEGER NOT NULL DEFAULT 0,
+    busy INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(task_id,event_key))`;
+  yield* sql`CREATE INDEX IF NOT EXISTS matter_routine_event_due ON matter_routine_event_pending(due_at)`;
+  yield* sql`CREATE INDEX IF NOT EXISTS matter_routine_event_busy ON matter_routine_event_pending(task_id) WHERE busy=1`;
+  const wake = yield* Queue.dropping<void>(1);
+
+  // Pin the recipient and trigger across retries without copying credentials into the queue.
+  const binding = sql`json_array(t.created_at, t.project_id, t.thread_id, r.trigger_json,
+    (SELECT bot_id FROM matter_bot_routines WHERE task_id=t.task_id))`;
   const routines = Effect.gen(function* () {
     const rows = yield* sql<{
       task_id: string;
-      webhook_token: string | null;
+      webhook_token: string;
       thread_id: string | null;
       trigger_json: string;
-    }>`SELECT t.task_id, t.webhook_token, t.thread_id, r.trigger_json
+      binding: string;
+    }>`SELECT t.task_id, t.webhook_token, t.thread_id, r.trigger_json, ${binding} AS binding
        FROM scheduled_tasks t JOIN matter_routine_triggers r ON r.task_id = t.task_id
-       WHERE t.enabled = 1 AND json_extract(r.trigger_json, '$.type') = 'event'`;
-    return rows.flatMap((row): EventRoutine[] => {
+       WHERE t.enabled = 1 AND t.webhook_token IS NOT NULL
+         AND json_valid(r.trigger_json) AND json_extract(r.trigger_json, '$.type') = 'event'`;
+    return rows.flatMap((row) => {
       const trigger = decodeTrigger(row.trigger_json);
-      return row.webhook_token !== null && Option.isSome(trigger)
+      return Option.isSome(trigger)
         ? [
             {
               taskId: row.task_id,
               token: row.webhook_token,
+              binding: row.binding,
               threadId: row.thread_id,
               trigger: trigger.value,
             },
@@ -128,6 +147,7 @@ const make = Effect.gen(function* () {
   const pullRequestEvents = Effect.fnUntraced(function* (
     threadId: ThreadId,
     links: ReadonlyArray<ThreadPullRequestLink>,
+    sequence: number,
   ) {
     const found: MatterEvent[] = [];
     for (const link of links) {
@@ -141,12 +161,13 @@ const make = Effect.gen(function* () {
       if (row?.state === text) continue;
       yield* sql`INSERT INTO matter_routine_pull_requests(pr_key,state) VALUES(${key},${text})
         ON CONFLICT(pr_key) DO UPDATE SET state=excluded.state`;
-      // The first state seen is the baseline.
-      if (!row) continue;
+      // The first state seen (or the first after an unreadable snapshot) is the baseline.
+      const previous = row && fromJson(row.state);
+      if (!previous || Option.isNone(previous)) continue;
       const thread = yield* threadInfo(threadId);
       found.push({
         type: "pull_request.changed",
-        key: `pr:${key}:${text}`,
+        key: `pr:${key}:${sequence}`,
         threadId,
         sourceThreadId: null,
         projectId: thread?.projectId ?? null,
@@ -158,7 +179,7 @@ const make = Effect.gen(function* () {
             title: link.snapshot?.title ?? null,
             watched: link.watch !== undefined,
             ...state,
-            previous: fromJson(row.state),
+            previous: previous.value,
           },
           ...(thread ? { thread } : {}),
         },
@@ -237,55 +258,130 @@ const make = Effect.gen(function* () {
           } satisfies MatterEvent,
         ];
       }
-      case "thread.pull-request-link-updated":
-        return yield* pullRequestEvents(event.threadId, [event.payload]);
-      case "thread.pull-request-synced":
-        return yield* pullRequestEvents(event.threadId, event.payload.pullRequests ?? []);
       default:
         return [];
     }
   });
 
-  /** Fires every matching routine; returns how many were busy or failed and can take it later. */
   const deliver = Effect.fn("MatterRoutineEvents.deliver")(function* (
+    taskId: string,
+    token: string,
+    type: MatterRoutineEventType,
+    key: string,
+    bodyText: string,
+  ) {
+    const result = yield* tasks
+      .triggerWebhook({
+        hookId: taskId,
+        token,
+        method: "POST",
+        path: "/matter/events",
+        query: "",
+        headers: { "content-type": "application/json", "x-matter-event": type },
+        body: new TextEncoder().encode(bodyText),
+        bodyText,
+        relayDeliveryId: `matter-event:${taskId}:${key}`,
+        matterEvent: true,
+      })
+      .pipe(Effect.orElseSucceed(() => null));
+    if (result?._tag === "rate_limited") return "busy" as const;
+    if (!result || (result._tag !== "accepted" && result._tag !== "disabled"))
+      yield* Effect.logWarning("Matter routine event was not delivered", {
+        taskId,
+        outcome: result?._tag ?? "error",
+      });
+    return result ? ("done" as const) : ("error" as const);
+  });
+
+  /** Mail has its own durable watcher, which retries when any matching routine is busy. */
+  const emit = Effect.fn("MatterRoutineEvents.emit")(function* (
     event: MatterEvent,
     occurredAt: string,
   ) {
-    const matching = (yield* routines).filter((routine) => routineMatches(routine, event));
     let refused = 0;
-    for (const routine of matching) {
-      const bodyText = toJson({ event: event.type, occurredAt, ...event.payload });
-      const result = yield* tasks
-        .triggerWebhook({
-          hookId: routine.taskId,
-          token: routine.token,
-          method: "POST",
-          path: "/matter/events",
-          query: "",
-          headers: { "content-type": "application/json", "x-matter-event": event.type },
-          body: new TextEncoder().encode(bodyText),
-          bodyText,
-          relayDeliveryId: `matter-event:${routine.taskId}:${event.key}`,
-          matterEvent: true,
-        })
-        .pipe(Effect.orElseSucceed(() => null));
-      if (!result || result._tag === "rate_limited") refused += 1;
-      if (!result || (result._tag !== "accepted" && result._tag !== "disabled"))
-        yield* Effect.logWarning("Matter routine event was not delivered", {
-          taskId: routine.taskId,
-          outcome: result?._tag ?? "error",
-        });
+    for (const routine of yield* routines) {
+      if (!routineMatches(routine, event)) continue;
+      const body = toJson({ event: event.type, occurredAt, ...event.payload });
+      if ((yield* deliver(routine.taskId, routine.token, event.type, event.key, body)) !== "done")
+        refused += 1;
     }
     return refused;
   });
 
-  const RELEVANT = new Set<string>([
-    "run.updated",
-    "runtime-request.updated",
-    "message.updated",
-    "thread.pull-request-link-updated",
-    "thread.pull-request-synced",
-  ]);
+  const advance = (sequence: number) =>
+    sql`UPDATE matter_routine_events SET cursor=${sequence} WHERE id=1 AND cursor<${sequence}`;
+
+  // Checkpoint the recipients and PR baseline together. Webhook admission runs outside the transaction.
+  const enqueue = Effect.fn("MatterRoutineEvents.enqueue")(function* (
+    stored: OrchestrationV2StoredEvent,
+    found: ReadonlyArray<MatterEvent>,
+  ) {
+    let queued = false;
+    if (found.length > 0) {
+      const targets = yield* routines;
+      const occurredAt = DateTime.formatIso(stored.event.occurredAt);
+      const now = yield* Clock.currentTimeMillis;
+      for (const event of found) {
+        const matching = targets.filter((routine) => routineMatches(routine, event));
+        if (matching.length === 0) continue;
+        const body = toJson({ event: event.type, occurredAt, ...event.payload });
+        for (const routine of matching) {
+          yield* sql`INSERT INTO matter_routine_event_pending(task_id,event_key,event_type,body,binding,due_at)
+            VALUES(${routine.taskId},${event.key},${event.type},${body},${routine.binding},${now})
+            ON CONFLICT DO NOTHING`;
+          queued = true;
+        }
+      }
+    }
+    yield* advance(stored.sequence);
+    return queued;
+  });
+
+  const dispatch = Effect.gen(function* () {
+    while (true) {
+      // Only a full or rate-limited task holds its later events. An error on one payload cannot stall the stream.
+      const [row] = yield* sql<{
+        task_id: string;
+        event_key: string;
+        event_type: MatterRoutineEventType;
+        body: string;
+        token: string | null;
+        due_at: number;
+        retry_ms: number;
+      }>`SELECT p.*, CASE WHEN t.enabled=1 AND p.binding=${binding} THEN t.webhook_token END AS token
+          FROM matter_routine_event_pending p
+          LEFT JOIN scheduled_tasks t ON t.task_id=p.task_id
+          LEFT JOIN matter_routine_triggers r ON r.task_id=p.task_id
+          WHERE NOT EXISTS (SELECT 1 FROM matter_routine_event_pending older
+            WHERE older.task_id=p.task_id AND older.busy=1 AND older.rowid<p.rowid)
+          ORDER BY p.due_at, p.rowid LIMIT 1`;
+      if (!row) {
+        yield* Queue.take(wake);
+        continue;
+      }
+      const remaining = row.due_at - (yield* Clock.currentTimeMillis);
+      if (remaining > 0) {
+        yield* Queue.take(wake).pipe(Effect.timeoutOption(remaining));
+        continue;
+      }
+      const outcome =
+        row.token === null
+          ? "done"
+          : yield* deliver(row.task_id, row.token, row.event_type, row.event_key, row.body);
+      if (outcome !== "done") {
+        const delay = Math.min(MAX_RETRY_MS, row.retry_ms * 2 || INITIAL_RETRY_MS);
+        const due = (yield* Clock.currentTimeMillis) + delay;
+        yield* sql`UPDATE matter_routine_event_pending
+          SET due_at=${due}, retry_ms=${delay}, busy=${outcome === "busy" ? 1 : 0}
+          WHERE task_id=${row.task_id} AND event_key=${row.event_key}`;
+      } else {
+        yield* sql`DELETE FROM matter_routine_event_pending
+          WHERE task_id=${row.task_id} AND event_key=${row.event_key}`;
+      }
+    }
+  });
+
+  const RELEVANT = new Set<string>(["run.updated", "runtime-request.updated", "message.updated"]);
 
   const follow = Effect.gen(function* () {
     const [row] = yield* sql<{
@@ -298,7 +394,24 @@ const make = Effect.gen(function* () {
       Stream.runForEach((stored) =>
         Effect.gen(function* () {
           seen += 1;
-          if (RELEVANT.has(stored.event.type)) {
+          const { event } = stored;
+          if (
+            event.type === "thread.pull-request-link-updated" ||
+            event.type === "thread.pull-request-synced"
+          ) {
+            const links =
+              event.type === "thread.pull-request-link-updated"
+                ? [event.payload]
+                : (event.payload.pullRequests ?? []);
+            const queued = yield* sql.withTransaction(
+              pullRequestEvents(event.threadId, links, stored.sequence).pipe(
+                Effect.flatMap((found) => enqueue(stored, found)),
+              ),
+            );
+            if (queued) yield* Queue.offer(wake, undefined);
+            return;
+          }
+          if (RELEVANT.has(event.type)) {
             const found = yield* toEvents(stored).pipe(
               Effect.catchCause((cause) =>
                 Effect.logWarning("Could not read a Matter routine event", { cause }).pipe(
@@ -306,17 +419,21 @@ const make = Effect.gen(function* () {
                 ),
               ),
             );
-            const occurredAt = DateTime.formatIso(stored.event.occurredAt);
-            for (const event of found) yield* deliver(event, occurredAt);
-            if (found.length === 0 && seen % CURSOR_EVERY !== 0) return;
-          } else if (seen % CURSOR_EVERY !== 0) return;
-          yield* sql`UPDATE matter_routine_events SET cursor=${stored.sequence} WHERE id=1 AND cursor<${stored.sequence}`;
+            if (found.length > 0) {
+              if (yield* sql.withTransaction(enqueue(stored, found)))
+                yield* Queue.offer(wake, undefined);
+              return;
+            }
+          }
+          if (seen % CURSOR_EVERY === 0) yield* advance(stored.sequence);
         }),
       ),
     );
   });
 
-  return { emit: deliver, follow: follow.pipe(Effect.retry(Schedule.spaced("5 seconds"))) };
+  yield* dispatch.pipe(Effect.retry(Schedule.spaced("5 seconds")), Effect.forkScoped);
+  yield* follow.pipe(Effect.retry(Schedule.spaced("5 seconds")), Effect.forkScoped);
+  return { emit };
 });
 
 /** Fires the event routines that match an event from outside the orchestration stream. */
@@ -326,10 +443,4 @@ export class MatterRoutineEventBus extends Context.Service<
 >()("t3/matter/bots/MatterRoutineEvents/MatterRoutineEventBus") {}
 
 /** Follows Matter's own events and fires the event routines that match. */
-export const layer = Layer.effect(
-  MatterRoutineEventBus,
-  make.pipe(
-    Effect.tap(({ follow }) => Effect.forkScoped(follow)),
-    Effect.map(({ emit }) => ({ emit })),
-  ),
-);
+export const layer = Layer.effect(MatterRoutineEventBus, make);
