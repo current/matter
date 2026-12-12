@@ -27,6 +27,7 @@ import {
   workEntryIsFoldableTrailingActivity,
   liveActivityToolStatus,
   toolGroupAction,
+  resolveWorkEntryToolIcon,
   resolveWorkEntryToolPresentation,
   summarizeToolGroup,
   toolGroupSummaryKind,
@@ -2750,9 +2751,7 @@ function appendToolGroupRows(
     latestActivity.workEntry.toolIcon ??
     activities.findLast((activity) => activity.workEntry.toolIcon !== undefined)?.workEntry
       .toolIcon;
-  const summaryToolIcon = live
-    ? resolveWorkEntryToolPresentation(latestActivity.workEntry, undefined, resolve)?.icon
-    : undefined;
+  const summaryToolIcon = live ? resolveWorkEntryToolIcon(latestActivity.workEntry) : undefined;
   result.push({
     type: "work-toggle",
     id,
