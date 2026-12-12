@@ -499,7 +499,12 @@ const make = Effect.gen(function* () {
   });
   const signIn = Effect.fn("BotComputer.signIn")(function* (id: string, site: string) {
     // A navigation callback from the previous owner can arrive after Give back.
-    if (closing || active.get(id)?.lastBotAction === null) return;
+    if (
+      closing ||
+      active.get(id)?.lastBotAction === null ||
+      !(yield* Effect.isSuccess(allowed(id)))
+    )
+      return;
     yield* sql`INSERT INTO matter_bot_computers(bot_id,site) VALUES(${id},${site}) ON CONFLICT(bot_id) DO UPDATE SET site=excluded.site WHERE controller IS NULL`.pipe(
       Effect.mapError(storage),
     );

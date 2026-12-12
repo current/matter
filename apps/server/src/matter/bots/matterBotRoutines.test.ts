@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import {
+  matterBotMainThreadId,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -20,9 +21,10 @@ it.effect(
     Effect.gen(function* () {
       const at = Date.parse("2026-12-06T12:00:00Z");
       const reset = "2026-12-06T13:00:00.000Z";
-      const main = ThreadId.make("scout-thread");
+      const id = "11111111-1111-4111-8111-111111111111";
+      const main = matterBotMainThreadId(id);
       const bot = {
-        id: "scout",
+        id,
         projectId: ProjectId.make("original"),
         mainThreadId: main,
         enabled: true,
@@ -49,9 +51,10 @@ it.effect(
           ],
         },
       };
+      let enabled = false;
       const deps = Layer.mergeAll(
         Layer.mock(Service.MatterBotService)({
-          get: () => Effect.succeed(bot),
+          get: () => Effect.sync(() => ({ ...bot, enabled })),
           ensureMainThread: () => Effect.succeed(main),
         }),
         Layer.mock(Registry.ProviderRegistry)({
@@ -63,13 +66,18 @@ it.effect(
       );
       const access = yield* makeRoutineAccess.pipe(Effect.provide(deps));
       const routine = { botId: bot.id, threadId: main, projectId: bot.projectId } as ScheduledTask;
+      const direct = { ...routine, botId: null };
+      expect(yield* access.bind(bot.id)).toBe(main);
+      expect((yield* access.check(routine, at)).park).toBeTruthy();
+      expect((yield* access.check(direct, at)).park).toBeTruthy();
+      enabled = true;
+      expect(yield* access.check(direct, at)).toEqual({ park: null, modelSelection: undefined });
       expect(
         (yield* access.check(
           { ...routine, projectId: ProjectId.make("different") },
           Date.parse(reset),
         )).park,
       ).toBeTruthy();
-      expect(yield* access.bind(bot.id)).toBe(main);
       expect((yield* access.check(routine, at)).park?.until).toBe(reset);
       expect(yield* access.check(routine, Date.parse(reset))).toMatchObject({
         park: null,

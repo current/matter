@@ -3,6 +3,7 @@ import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
+import { botIdForThread } from "./connections/botConnectionPolicy.ts";
 import { turnsOn } from "./matterBotHealth.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
 import * as Option from "effect/Option";
@@ -20,14 +21,16 @@ export const makeRoutineAccess = Effect.gen(function* () {
       .pipe(Effect.mapError(() => "Could not bind the bot's main thread."));
   });
   const check = Effect.fn("MatterBotRoutine.check")(function* (task: ScheduledTask, now: number) {
-    if (!task.botId) return { park: null, modelSelection: undefined };
+    // A regular schedule can target a bot's main chat without a routine binding.
+    const botId = task.botId ?? (task.threadId && botIdForThread(task.threadId, undefined));
+    if (!botId) return { park: null, modelSelection: undefined };
     const fallbackReset = DateTime.formatIso(DateTime.makeUnsafe(now + 3600000));
     const park = (reason: string, until = fallbackReset, usage = false) => ({
       park: { reason, until, usage },
       modelSelection: undefined,
     });
     const bot = bots
-      ? yield* bots.get(task.botId).pipe(
+      ? yield* bots.get(botId).pipe(
           Effect.catchTags({
             MatterBotError: (e) =>
               e.reason === "not_found" || e.reason === "disabled"
@@ -40,6 +43,7 @@ export const makeRoutineAccess = Effect.gen(function* () {
       return park("Matter Bot is unavailable.");
     if (bot.projectId != null && bot.projectId !== task.projectId)
       return park("This routine no longer belongs to its bot's project.");
+    if (!task.botId) return { park: null, modelSelection: undefined };
     if (sql && bot.usageCap != null) {
       const day = DateTime.formatIso(DateTime.makeUnsafe(now)).slice(0, 10);
       const turns = yield* turnsOn(sql, bot.id, day).pipe(

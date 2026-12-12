@@ -435,7 +435,9 @@ export const make = Effect.gen(function* () {
     botId: string,
     draftId: string,
   ) {
-    const { key, row } = yield* context(botId);
+    // Approval can arrive after the bot was paused. Keep the draft available for review.
+    const { bot, key, row } = yield* context(botId);
+    if (!bot.enabled) return yield* new MatterBotEmailError({ reason: "disabled" });
     return yield* api.sendDraft(key, row.inbox_id, draftId);
   });
 

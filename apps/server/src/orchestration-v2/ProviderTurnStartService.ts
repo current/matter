@@ -81,7 +81,11 @@ import {
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { withMatterGoalModeInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
-import { makeTurnContext, withBotContext } from "../matter/bots/matterBotTurnContext.ts";
+import {
+  makeTurnContext,
+  makeTurnPreflight,
+  withBotContext,
+} from "../matter/bots/matterBotTurnContext.ts";
 import { matterDesignTurnContext } from "../matter/design/canvasTurnContext.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -455,6 +459,7 @@ export const layer: Layer.Layer<
     const projects = yield* ProjectService.ProjectService;
     const setupScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
+    const checkBotAvailability = yield* makeTurnPreflight;
     const matterBotTurnContext = yield* makeTurnContext;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
@@ -989,6 +994,16 @@ export const layer: Layer.Layer<
           });
         },
       );
+      const availability = yield* Effect.result(checkBotAvailability(projection.thread));
+      if (availability._tag === "Failure") {
+        yield* settleStartFailure({
+          signal: "matter-bot-unavailable",
+          title: "Matter Bot could not start this turn",
+          message: "This bot is unavailable. Check its status in Crew before trying again.",
+          error: availability.failure,
+        });
+        return;
+      }
       if (
         expandAssistantCitationsForProvider(providerMessage.text).length >
         PROVIDER_SEND_TURN_MAX_INPUT_CHARS

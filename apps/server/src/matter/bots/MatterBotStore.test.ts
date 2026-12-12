@@ -8,6 +8,7 @@ import * as NodePath from "node:path";
 import { expect, it } from "@effect/vitest";
 import {
   MATTER_BOT_UPKEEP_PROMPT,
+  matterBotMainThreadId,
   ProviderInstanceId,
   ThreadId,
   RunId,
@@ -24,7 +25,7 @@ import { CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES } from "../../provider/CodexDe
 import * as Database from "./MatterBotDatabase.ts";
 import * as Store from "./MatterBotStore.ts";
 import { botCompactCommand, nativeBotNotes } from "./matterBotProviderContext.ts";
-import { makeTurnContext, withBotContext } from "./matterBotTurnContext.ts";
+import { makeTurnContext, makeTurnPreflight, withBotContext } from "./matterBotTurnContext.ts";
 
 const deps = Layer.mergeAll(Store.layer, Addons.layer).pipe(
   Layer.provideMerge(Config.layerTest(process.cwd(), { prefix: "matter-bots-test-" })),
@@ -112,7 +113,8 @@ it.effect("restores one retirement once, preserving memory and identity across r
     const store = yield* Store.MatterBotStore;
     const grants = { delegate: true, createBots: false, browser: true, messageBots: false };
     const created = yield* store.create({ ...scout, grants }, "user");
-    const bot = yield* store.update(created.id, { mainThreadId: ThreadId.make("main") });
+    const main = matterBotMainThreadId(created.id);
+    const bot = yield* store.update(created.id, { mainThreadId: main });
     const memory = yield* store.readMemory(bot.id, "MEMORY.md");
     yield* store.writeMemory(bot.id, {
       path: memory.file.path,
@@ -146,10 +148,28 @@ it.effect("restores one retirement once, preserving memory and identity across r
     });
     expect(yield* reopened.get(namesake.id)).toEqual(namesake);
     expect((yield* reopened.readMemory(bot.id, "MEMORY.md")).content).toBe("remember this");
+    const preflight = yield* makeTurnPreflight.pipe(
+      Effect.provideService(Store.MatterBotStore, reopened),
+    );
+    const turn = yield* makeTurnContext.pipe(Effect.provideService(Store.MatterBotStore, reopened));
+    const lineage = { parentThreadId: null, relationshipToParent: null, rootThreadId: main };
+    const ordinary = turn({ id: main, lineage }, RunId.make("ordinary"));
+    const child = preflight({
+      id: ThreadId.make("child"),
+      lineage: { ...lineage, parentThreadId: main, relationshipToParent: "subagent" },
+    });
+    expect((yield* Effect.flip(child)).reason).toBe("disabled");
+    // Opening the full chat while the add-on is off must not turn it into an ordinary agent.
+    expect((yield* Effect.flip(ordinary)).reason).toBe("disabled");
+    yield* (yield* Addons.AddonConfigService).setEnabled({ id: "matter-bots", enabled: true });
+    expect((yield* Effect.flip(ordinary)).reason).toBe("disabled");
+    expect((yield* Effect.flip(child)).reason).toBe("disabled");
     expect((yield* Effect.flip(reopened.update(bot.id, { enabled: true }, bot))).reason).toBe(
       "conflict",
     );
     yield* reopened.update(bot.id, { enabled: true });
+    yield* child;
+    expect((yield* ordinary)[0]?.text).toContain("remember this");
     const paused = yield* reopened.update(bot.id, { enabled: false });
     expect(paused.lastRestore).toEqual({ archivedAt, awaitingResume: false });
     const again = yield* reopened.update(bot.id, { enabled: false, archivedAt });

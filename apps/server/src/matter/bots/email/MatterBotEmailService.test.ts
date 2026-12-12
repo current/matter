@@ -182,6 +182,11 @@ it.effect(
 
       // A paused bot's mail waits for the catch-up after it is turned back on.
       bot = { ...bot, enabled: false };
+      expect((yield* restarted.status(bot.id)).inbox).toEqual(inbox);
+      expect((yield* restarted.readMessage(bot.id, long.message_id)).messageId).toBe(
+        long.message_id,
+      );
+      expect((yield* Effect.flip(restarted.sendDraft(bot.id, "pending"))).reason).toBe("disabled");
       state.messages.push(mail("m4", at(11)));
       expect(yield* restarted.catchUp()).toBe(0);
       bot = { ...bot, enabled: true };

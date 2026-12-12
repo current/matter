@@ -250,6 +250,18 @@ it.effect(
     }),
 );
 
+it.effect("discards a sign-in callback that arrives while its bot is paused", () =>
+  Effect.gen(function* () {
+    const { start, withBrowser, store } = yield* setup;
+    const bot = yield* withBrowser("Scout");
+    const computer = yield* start;
+    yield* store.update(bot.id, { enabled: false });
+    yield* computer.signIn(bot.id, "example.org");
+    yield* store.update(bot.id, { enabled: true });
+    expect((yield* computer.state(bot.id)).site).toBeNull();
+  }),
+);
+
 it.effect("detects a sign-in even on a failed action and leaves it cleared after Give back", () =>
   Effect.gen(function* () {
     const { start, withBrowser } = yield* setup;

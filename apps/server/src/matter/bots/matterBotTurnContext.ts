@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Store from "./MatterBotStore.ts";
+import { botIdForThread } from "./connections/botConnectionPolicy.ts";
 import { searchRecall } from "./matterBotRecall.ts";
 import { ownerOf } from "./MatterBotService.ts";
 
@@ -19,20 +20,44 @@ const clip = (text: string, bytes: number, tail = false) => {
   while (end < buf.length && end > start && (buf[end]! & 0xc0) === 0x80) end--;
   return buf.subarray(start, end).toString();
 };
+type TurnThread = Pick<OrchestrationV2AppThread, "id" | "lineage">;
+
+// This runs before session startup. Check the owner again when composing the prompt,
+// since pausing or moving can finish while the provider opens.
+export const makeTurnPreflight = Effect.gen(function* () {
+  const addons = Option.getOrUndefined(yield* Effect.serviceOption(Addons.AddonConfigService));
+  const store = Option.getOrUndefined(yield* Effect.serviceOption(Store.MatterBotStore));
+  return Effect.fn("MatterBot.turnPreflight")(function* (thread: TurnThread) {
+    const id = botIdForThread(thread.id, thread.lineage.rootThreadId);
+    if (id === null) return;
+    if (!addons || !store || !(yield* addons.isEnabled("matter-bots"))) {
+      return yield* new Store.MatterBotError({ reason: "disabled" });
+    }
+    const bot = yield* store.get(id);
+    if (!bot.enabled || !ownerOf([bot], thread.id, thread.lineage.rootThreadId)) {
+      return yield* new Store.MatterBotError({ reason: "disabled" });
+    }
+  });
+});
+
 export const makeTurnContext = Effect.gen(function* () {
   const addons = Option.getOrUndefined(yield* Effect.serviceOption(Addons.AddonConfigService));
   const store = Option.getOrUndefined(yield* Effect.serviceOption(Store.MatterBotStore));
   const sql = Option.getOrUndefined(yield* Effect.serviceOption(SqlClient.SqlClient));
   return Effect.fn("MatterBot.turnContext")(function* (
-    thread: Pick<OrchestrationV2AppThread, "id" | "lineage">,
+    thread: TurnThread,
     runId: RunId,
     upkeepMessageId?: MessageId,
     incoming?: { readonly id: string; readonly text: string },
   ) {
-    if (!addons || !store || !(yield* addons.isEnabled("matter-bots"))) return [];
-    const bot = ownerOf(yield* store.list(true), thread.id, thread.lineage.rootThreadId);
-    if (!bot) return [];
-    if (!bot.enabled) return yield* new Store.MatterBotError({ reason: "disabled" });
+    const bot =
+      addons && store && (yield* addons.isEnabled("matter-bots"))
+        ? ownerOf(yield* store.list(true), thread.id, thread.lineage.rootThreadId)
+        : null;
+    // A prepared bot chat remains reachable through ordinary thread sends with the add-on off.
+    if (!bot && botIdForThread(thread.id, thread.lineage.rootThreadId) === null) return [];
+    if (!store || !bot?.enabled || bot.archivedAt)
+      return yield* new Store.MatterBotError({ reason: "disabled" });
     if (!sql && bot.usageCap !== null)
       return yield* new Store.MatterBotError({ reason: "storage" });
     if (sql) {
