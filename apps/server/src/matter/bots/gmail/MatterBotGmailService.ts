@@ -50,6 +50,7 @@ const storage = () => error("storage");
 const isGmailError = Schema.is(MatterBotGmailError);
 const asGmailError = (cause: unknown) => (isGmailError(cause) ? cause : error("unavailable"));
 const normalize = (email: string) => email.trim().toLowerCase();
+type GmailContext = "chat" | "watch";
 const levels = { read: 1, draft: 2, send: 3 } as const;
 const validMessage = (m: GmailMessage) =>
   /^[^\s<>,;@"\\]+@[^\s<>,;@"\\]+\.[^\s<>,;@"\\]+$/.test(m.to) &&
@@ -228,11 +229,14 @@ export const make = Effect.gen(function* () {
     botId: string,
     request: GmailRequest,
     schema: Schema.Codec<A, I>,
+    context: GmailContext = "chat",
   ) {
     const bound = yield* binding(request.email, botId);
+    if (context === "watch" && bound.owner !== null) return yield* error("forbidden");
     const bot = yield* botFor(botId);
     const source = (yield* sources.list(bot)).find((s) => s.source === bound.source);
     if (!source) return yield* error("sign_in");
+    if (context === "watch" && source.botId) return yield* error("forbidden");
     const use = yield* source.open(bot).pipe(
       Effect.timeoutOrElse({
         duration: "25 seconds",
@@ -275,14 +279,17 @@ export const make = Effect.gen(function* () {
     }
     return yield* state;
   }, writes.withPermit);
-  const accounts = Effect.fn("MatterBotGmail.accounts")(function* (botId: string) {
+  const accounts = Effect.fn("MatterBotGmail.accounts")(function* (
+    botId: string,
+    context: GmailContext = "chat",
+  ) {
     yield* requireEnabled;
     if (!(yield* botFor(botId)).enabled) return yield* error("forbidden");
     const rows = yield* sql<{
       email: string;
       mode: MatterBotGmailMode;
     }>`SELECT email,mode FROM matter_gmail_grants JOIN matter_gmail_mcp USING(email)
-        WHERE bot_id=${botId} AND (owner IS NULL OR owner=${botId}) ORDER BY email`.pipe(
+        WHERE bot_id=${botId} AND (owner IS NULL OR owner=${context === "chat" ? botId : null}) ORDER BY email`.pipe(
       Effect.mapError(storage),
     );
     return { accounts: rows };
@@ -291,8 +298,9 @@ export const make = Effect.gen(function* () {
     botId: string,
     address: string | undefined,
     operation: MatterBotGmailMode | "search",
+    context: GmailContext = "chat",
   ) {
-    const list = (yield* accounts(botId)).accounts;
+    const list = (yield* accounts(botId, context)).accounts;
     if (address === undefined && (operation !== "search" || list.length > 1))
       return yield* error("invalid_request");
     const mode = operation === "search" ? "read" : operation;
@@ -304,8 +312,9 @@ export const make = Effect.gen(function* () {
   const search = Effect.fn("MatterBotGmail.search")(function* (
     botId: string,
     input: { readonly email?: string; readonly query: string; readonly offset?: number },
+    context: GmailContext = "chat",
   ) {
-    const email = yield* authorize(botId, input.email, "search");
+    const email = yield* authorize(botId, input.email, "search", context);
     const offset = input.offset ?? 0;
     if (
       !input.query.trim() ||
@@ -319,8 +328,9 @@ export const make = Effect.gen(function* () {
       botId,
       { op: "search", email, offset, query: input.query },
       searchResult,
+      context,
     );
-    yield* authorize(botId, email, "read");
+    yield* authorize(botId, email, "read", context);
     if (page.email !== email || (page.nextOffset !== null && page.nextOffset <= offset))
       return yield* error("unavailable");
     return page;

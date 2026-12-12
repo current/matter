@@ -21,8 +21,9 @@ import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { SettingsScopeProvider } from "../../settings/SettingsScopeContext";
 import { ScheduledTaskEditorDialog, ScheduledTaskRow } from "../../settings/ScheduledTasksSettings";
 import { Button } from "../../ui/button";
+import { gmailWatchAccounts } from "./botRoutineStarters";
 import { botWatchOutcome } from "./botWatchOutcome";
-import { gmailAccess, matterBotGmailApi } from "./matterBotGmailApi";
+import { matterBotGmailApi } from "./matterBotGmailApi";
 import { useMatterBotsQuery, useMatterBotsRevision } from "./matterBotsApi";
 import type { BotRoutineStarter } from "./matterRoutineTriggerDraft";
 import { useOpenWatchChat } from "./useOpenWatchChat";
@@ -91,9 +92,7 @@ function BotRoutineList({
     () => (config ? matterBotGmailApi.state(config) : Promise.resolve(null)),
   );
   const accounts =
-    config && !gmail.loading && !gmail.error
-      ? (gmail.data?.accounts.filter((account) => gmailAccess(account, bot.id) !== "off") ?? [])
-      : [];
+    config && !gmail.loading && !gmail.error ? gmailWatchAccounts(gmail.data, bot.id) : [];
   const morningFocus =
     bot.projectId === null
       ? "Focus on commitments I've shared with you, including assignments, exams and study plans when relevant."

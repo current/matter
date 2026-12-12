@@ -21,6 +21,7 @@ import * as Store from "../MatterBotStore.ts";
 import * as Gmail from "./MatterBotGmailService.ts";
 import { make as makeSources, GmailSources, type GmailSource } from "./gmailSources.ts";
 import { MatterBotGmailError } from "./gmailTypes.ts";
+import { makeGmailWatch } from "./matterRoutineGmail.ts";
 
 const database = Sqlite.layerMemory.pipe(Layer.provideMerge(NodeServices.layer));
 const email = "one@example.test";
@@ -97,6 +98,10 @@ it.effect("keeps access per inbox and bot, including when a mailbox is reconnect
     );
     yield* service.access({ email, botId, mode: "read" });
     yield* service.access({ email: other, botId, mode: "send" });
+    const watch = yield* makeGmailWatch.pipe(
+      Effect.provideService(Gmail.MatterBotGmailService, service),
+    );
+    expect(yield* watch.granted(botId, email)).toBe(true);
     expect((yield* Effect.flip(service.search(botId, { query: "in:inbox" }))).reason).toBe(
       "invalid_request",
     );
@@ -139,6 +144,17 @@ it.effect(
         "forbidden",
       );
       yield* service.access({ email, botId, mode: "read" });
+      const watch = yield* makeGmailWatch.pipe(
+        Effect.provideService(Gmail.MatterBotGmailService, service),
+      );
+      expect((yield* service.accounts(botId)).accounts).toEqual([{ email, mode: "read" }]);
+      expect(yield* watch.granted(botId, email)).toBe(false);
+      expect(
+        (yield* Effect.flip(service.search(botId, { email, query: "in:inbox" }, "watch"))).reason,
+      ).toBe("forbidden");
+      expect(
+        yield* watch.check(botId, { type: "gmail", email }, null, 1, Effect.succeed(true)),
+      ).toHaveProperty("error");
       account.data.email = other;
       expect((yield* Effect.flip(service.search(botId, { query: "in:inbox" }))).reason).toBe(
         "sign_in",

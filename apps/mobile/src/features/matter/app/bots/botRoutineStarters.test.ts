@@ -93,14 +93,15 @@ it("limits blocker events to the bound project and respects the host's webhook p
   });
 });
 
-it("only suggests granted inboxes and keeps a renamed watch from duplicating the same account", () => {
+it("only suggests granted host inboxes and keeps a renamed watch from duplicating the same account", () => {
   const email = "school@example.com";
   const watches = routineStarters(
     bot,
     true,
     [
-      { email: "off@example.com", mode: "off" },
-      { email, mode: "read" },
+      { email: "off@example.com", mode: "off", sessionOnly: false },
+      { email: "session@example.com", mode: "send", sessionOnly: true },
+      { email, mode: "read", sessionOnly: false },
     ],
     mFallback,
   ).filter((s) => s.kind === "gmail");

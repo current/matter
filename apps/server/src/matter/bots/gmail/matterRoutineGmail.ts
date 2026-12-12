@@ -18,7 +18,8 @@ const encode = Schema.encodeSync(cursor);
 const MAX_PAGES = 10;
 const BATCH_SIZE = 20;
 const incomplete = "The Gmail check was incomplete. The next check will retry.";
-const noAccess = "This bot needs read access to the selected Gmail account.";
+const noAccess =
+  "Give this bot read access to a Gmail account connected on its computer. Chat-only connections cannot check mail on a schedule.";
 
 export const gmailBaseline = (savedAt: string) => encode({ after: Date.parse(savedAt), seen: {} });
 
@@ -62,7 +63,7 @@ export const makeGmailWatch = Effect.gen(function* () {
   const gmail = Option.getOrUndefined(yield* Effect.serviceOption(Gmail.MatterBotGmailService));
   const granted = Effect.fn("MatterRoutineGmail.granted")(function* (botId: string, email: string) {
     if (!gmail) return false;
-    return yield* gmail.accounts(botId).pipe(
+    return yield* gmail.accounts(botId, "watch").pipe(
       Effect.map(({ accounts }) => accounts.some((account) => account.email === email)),
       Effect.orElseSucceed(() => false),
     );
@@ -91,7 +92,9 @@ export const makeGmailWatch = Effect.gen(function* () {
       for (let page = 0; ; page++) {
         if (page === MAX_PAGES) return { error: incomplete };
         if (!(yield* current)) return { error: "The inbox watch changed during the check." };
-        const result = yield* gmail.search(botId, { email, query, offset }).pipe(Effect.result);
+        const result = yield* gmail
+          .search(botId, { email, query, offset }, "watch")
+          .pipe(Effect.result);
         if (result._tag === "Failure") {
           switch (result.failure.reason) {
             case "forbidden":
@@ -100,7 +103,7 @@ export const makeGmailWatch = Effect.gen(function* () {
               return { error: noAccess };
             case "sign_in":
               return {
-                error: "Reconnect the Gmail MCP connector or reopen the bot’s agent session.",
+                error: "Reconnect Gmail on the computer that runs this bot.",
               };
             default:
               return { error: "Could not check Gmail. The next check will retry." };

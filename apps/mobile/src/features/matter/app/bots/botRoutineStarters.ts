@@ -10,8 +10,9 @@ import { msg, type M } from "gt-react-native";
 import type { useScheduledTaskThread } from "../../../settings/scheduled-task-editor";
 import type { ScheduledTaskEditor } from "../../../settings/scheduled-task-editor-state";
 import { createDraft, DEFAULT_SCHEDULE } from "../../../settings/scheduledTaskDraft";
-import type { GmailMode } from "../api/matterBotConnections";
+import type { botGmail } from "../api/matterBotConnections";
 
+type GmailAccount = Awaited<ReturnType<typeof botGmail.read>>[number];
 type Bot = Pick<MatterBot, "id" | "mainThreadId" | "projectId" | "enabled" | "archivedAt">;
 type Chat = Pick<
   NonNullable<ReturnType<typeof useScheduledTaskThread>>,
@@ -57,7 +58,7 @@ export function routineAlreadyExists(
 export function routineStarters(
   bot: Pick<MatterBot, "projectId" | "rolePrompt">,
   allowEvents: boolean,
-  accounts: readonly { readonly email: string; readonly mode: GmailMode }[],
+  accounts: readonly Pick<GmailAccount, "email" | "mode" | "sessionOnly">[],
   m: M,
 ): Starter[] {
   const project = bot.projectId !== null;
@@ -98,8 +99,8 @@ export function routineStarters(
     prompt:
       "Check the activity of my Matter bots on this computer and your own delegated tasks. Compare with the last check-in. Report only new results, work that has stalled, and decisions I need to make. Rank by urgency, include a link where available and suggest who should take the next step. If you cannot verify progress, say so. Do not open unrelated conversations, contact anyone, launch workers or make changes.",
   });
-  for (const { email, mode } of accounts) {
-    if (mode === "off") continue;
+  for (const { email, mode, sessionOnly } of accounts) {
+    if (sessionOnly || mode === "off") continue;
     starters.push({
       kind: "gmail",
       title: m(msg`Inbox watch · ${{ email }}`),
