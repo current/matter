@@ -222,6 +222,8 @@ it("fails incomplete inbox scans on missing dates, non-advancing tokens and exce
   });
   const invalid = mock(codex(), profile, ok({ emails: [{ ...hit, email_ts: null }] }));
   await expect(callGmail(invalid, search, link)).rejects.toMatchObject({ reason: "unavailable" });
+  const partial = mock(codex(), profile, ok({ emails: [hit], partial: true }));
+  await expect(callGmail(partial, search, link)).rejects.toMatchObject({ reason: "unavailable" });
   const large = mock(codex());
   await expect(callGmail(large, { ...search, offset: 1e9 }, link)).rejects.toMatchObject({
     reason: "invalid_request",
@@ -432,6 +434,8 @@ function claudeAccount(id: string, owner: string) {
     send: true,
     calls,
     owner,
+    matches: [{ id: "mail", subject: "Review" }],
+    replies: [] as { id: string; labelIds: string[] }[],
     async call(name: string, args: Record<string, unknown>) {
       calls.push([name, args]);
       if (name === "search_threads") {
@@ -439,7 +443,7 @@ function claudeAccount(id: string, owner: string) {
         return ok({
           threads: Array.from({ length: Math.min(14, Number(args.pageSize)) }, (_, i) => ({
             id: "t" + i,
-            messages: [{ id: "mail", subject: "Review" }],
+            messages: account.matches,
           })),
         });
       }
@@ -461,6 +465,11 @@ function claudeAccount(id: string, owner: string) {
               labelIds: ["INBOX", "UNREAD"],
               plaintextBody: "the question",
             },
+            ...account.replies.map((reply) => ({
+              ...reply,
+              threadId: args.threadId,
+              date: "2026-11-02T00:00:00Z",
+            })),
           ],
         });
       if (name === "create_draft") return ok({ id: "draft", threadId: "ab12" });
@@ -514,8 +523,15 @@ it("pins Claude mail to the selected account, rechecks the Gmail link and never 
 
 it("pages Claude hits with no cursor and fetches only metadata for an inbox watch", async () => {
   const inbox = claudeAccount("a", email);
+  inbox.replies = [
+    { id: "unrelated", labelIds: ["INBOX"] },
+    { id: "sent", labelIds: ["SENT"] },
+  ];
+  inbox.matches.push({ id: "sent", subject: "Re: Review" });
   const client = { claude: [inbox] };
-  const watch = { ...search, query: "in:inbox -from:me after:1 before:9999999999" };
+  const query =
+    "in:inbox -from:me after:1 before:9999999999 {Cusplight Hitogai cusplight.com hitogai.com}";
+  const watch = { ...search, query };
   expect(await callGmail(client, watch, "a")).toMatchObject({ nextOffset: 10 });
   const next = await callGmail(client, { ...watch, offset: 10 }, "a");
   expect(next).toMatchObject({
@@ -524,11 +540,19 @@ it("pages Claude hits with no cursor and fetches only metadata for an inbox watc
       threadId: "thread-f:t" + i,
       isUnread: true,
       subject: "Review",
+      timestamp: "2026-11-01T00:00:00.000Z",
     })),
   });
+  expect(
+    inbox.calls
+      .filter(([, args]) => args.view === "THREAD_VIEW_MINIMAL")
+      .map(([, args]) => args.query),
+  ).toEqual([query, query]);
   expect(
     inbox.calls
       .filter(([name]) => name === "get_thread")
       .every(([, args]) => args.messageFormat === "METADATA_ONLY"),
   ).toBe(true);
+  inbox.matches.push({ id: "missing", subject: "Re: Review" });
+  await expect(callGmail(client, watch, "a")).rejects.toMatchObject({ reason: "unavailable" });
 });

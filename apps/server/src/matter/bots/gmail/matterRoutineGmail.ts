@@ -1,4 +1,4 @@
-import { MATTER_WATCH_MIN_INTERVAL_MS } from "@t3tools/contracts";
+import { MATTER_WATCH_MIN_INTERVAL_MS, type MatterRoutineGmailTrigger } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -58,7 +58,7 @@ export const makeGmailWatch = Effect.gen(function* () {
   const check = Effect.fn("MatterRoutineGmail.check")(
     function* (
       botId: string,
-      email: string,
+      { email, query: filter }: MatterRoutineGmailTrigger,
       previous: string | null,
       now: number,
       current: Effect.Effect<boolean>,
@@ -70,7 +70,8 @@ export const makeGmailWatch = Effect.gen(function* () {
       const { after, seen } = saved.value;
       if (now <= after) return { value: encode(saved.value), arrivals: [] };
       // Gmail bounds are whole seconds. Freeze the upper bound across pages and trim both edges locally.
-      const query = `in:inbox -from:me after:${Math.floor(after / 1000) - 1} before:${Math.floor(now / 1000) + 1}`;
+      const bounds = `in:inbox -from:me after:${Math.floor(after / 1000) - 1} before:${Math.floor(now / 1000) + 1}`;
+      const query = filter ? `${bounds} ${filter}` : bounds;
       const arrivals = new Map<string, number>();
       let offset = 0;
       for (let page = 0; ; page++) {

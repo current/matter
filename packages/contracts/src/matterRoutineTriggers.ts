@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { IsoDateTime, ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { IsoDateTime, ProjectId, TrimmedNonEmptyString, TrimmedString } from "./baseSchemas.ts";
 import { MatterBotGmailAccount } from "./matterBotGmail.ts";
 
 /** Watches poll other people's servers, so they check no more often than this. */
@@ -34,10 +34,31 @@ export const MatterRoutineWatchTrigger = Schema.Struct({
 });
 export type MatterRoutineWatchTrigger = typeof MatterRoutineWatchTrigger.Type;
 
+// A top-level OR could bypass the inbox and time constraints. Only a complete
+// brace group may express alternatives, and every term must be positive.
+const gmailTerm = /^(?:(?:from|to|cc|subject):)?[a-z0-9][a-z0-9._+-]*(?:@[a-z0-9][a-z0-9.-]*)?$/i;
+export const MatterRoutineGmailQuery = Schema.String.check(
+  Schema.makeFilter((value) => !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value)),
+)
+  .pipe(Schema.decodeTo(TrimmedString))
+  .check(
+    Schema.isMaxLength(256),
+    Schema.makeFilter((query) => {
+      if (!query) return true;
+      const group = query.startsWith("{") && query.endsWith("}");
+      const terms = (group ? query.slice(1, -1).trim() : query).split(/ +/);
+      return (
+        (!group || terms.length > 1) &&
+        terms.every((term) => gmailTerm.test(term) && !/^(?:or|and|around|not)$/i.test(term))
+      );
+    }),
+  );
+
 /** An interval watch for arrivals in one Gmail account granted to this bot. */
 export const MatterRoutineGmailTrigger = Schema.Struct({
   type: Schema.Literal("gmail"),
   email: MatterBotGmailAccount.fields.email,
+  query: Schema.optionalKey(MatterRoutineGmailQuery),
 });
 export type MatterRoutineGmailTrigger = typeof MatterRoutineGmailTrigger.Type;
 
