@@ -21,7 +21,11 @@ import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { ComposerHandleContext } from "../../../composerHandleContext";
 import { useLiveRefresh } from "../../../hooks/useLiveRefresh";
 import { useEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
-import { useEnvironmentScope, usePreparedConnection } from "../../../state/session";
+import {
+  useEnvironmentScope,
+  useEnvironmentSessionId,
+  usePreparedConnection,
+} from "../../../state/session";
 import { useEnvironmentShellStatus } from "../../../state/shell";
 import ChatView from "../../ChatView";
 import { BackgroundThreadContext } from "../../chat/backgroundThread";
@@ -45,6 +49,7 @@ import { MatterBotComputer } from "./MatterBotComputer";
 import { BotComputerChatContext } from "./useBotDocuments";
 import { MatterBotWorkspace } from "./MatterBotWorkspace";
 import { MatterBotFiles } from "./MatterBotFiles";
+import { botArtifactOrigin, type BotArtifactPanel } from "./matterBotFiles.logic";
 import { MatterBotEmail } from "./MatterBotEmail";
 import { MatterBotFirstMessage } from "./MatterBotFirstMessage";
 import { continueBotFirstDraft } from "./matterNewBot";
@@ -133,7 +138,8 @@ export function MatterBotPage({
   const shellLive = useEnvironmentShellStatus(hostId) === "live";
   const [attempt, setAttempt] = useState(0);
   const reload = () => setAttempt((value) => value + 1);
-  const [artifactsOpen, setArtifactsOpen] = useState(false);
+  const sessionId = useEnvironmentSessionId(hostId);
+  const [artifactPanel, setArtifactPanel] = useState<BotArtifactPanel>(null);
   const canRead = useEnvironmentScope(hostId, AuthOrchestrationReadScope);
   const canEdit = useEnvironmentScope(hostId, AuthOrchestrationOperateScope);
   const revision = useMatterBotsRevision();
@@ -214,6 +220,10 @@ export function MatterBotPage({
     (tab === "calls" && !showCalls)
       ? "chat"
       : tab;
+  const filesThread = shownTab === "files" ? threadRef : null;
+  const origin = botArtifactOrigin(artifactPanel, filesThread, sessionId);
+  if (artifactPanel && !origin) setArtifactPanel(null);
+  const fromFiles = origin === "files";
   const chatReady = topic === undefined && chats.mainReady && shellLive;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bot stream can publish the chat before the request returns, or after its reply was lost
   useLayoutEffect(() => {
@@ -245,8 +255,13 @@ export function MatterBotPage({
 
   const setTab = (next: MatterBotTab) => show(next, topic);
   const selectChat = (id: string | undefined) => {
-    setArtifactsOpen(false);
+    // A blocked topic change must leave the Files editor visible until navigation succeeds.
+    if (!fromFiles) setArtifactPanel(null);
     show("chat", id);
+  };
+  const returnToChat = () => {
+    if (shownTab === "chat") setArtifactPanel(null);
+    else setTab("chat");
   };
   const pendingReveal = useRef<(ScopedThreadRef & { messageId: MessageId }) | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the timeline cannot scroll until closing Files makes it visible in a narrow or expanded workspace
@@ -390,7 +405,10 @@ export function MatterBotPage({
       ) : null}
       {tabs}
       {shownTab === "chat" && canRead ? (
-        <MatterBotArtifactsButton open={artifactsOpen} onOpenChange={setArtifactsOpen} />
+        <MatterBotArtifactsButton
+          open={origin === "chat"}
+          onOpenChange={(open) => setArtifactPanel(open ? "chat" : null)}
+        />
       ) : null}
     </>
   ) : (
@@ -454,7 +472,7 @@ export function MatterBotPage({
                   threadRef,
                   // Artifact feedback follows the open chat. Scheduling belongs to Main.
                   projectId: topic === undefined && mainShell ? mainShell.projectId : null,
-                  returnToChat: () => setArtifactsOpen(false),
+                  returnToChat,
                 }
               : null
           }
@@ -467,14 +485,21 @@ export function MatterBotPage({
             unavailable={unavailable || !canRead}
             paused={paused}
             latestRun={chats.shell?.latestRun}
-            open={shownTab === "chat" && artifactsOpen && canRead}
-            onOpenChange={(open) => {
+            open={fromFiles || (shownTab === "chat" && origin === "chat" && canRead)}
+            fromFiles={fromFiles}
+            onReturnToChat={returnToChat}
+            onOpenChange={(open, source) => {
+              if (open && source === "files") {
+                if (filesThread) setArtifactPanel({ ...filesThread, sessionId });
+                return;
+              }
               if (open && shownTab !== "chat") setTab("chat");
-              setArtifactsOpen(open);
+              setArtifactPanel(open ? "chat" : null);
             }}
           >
             <MatterBotWorkspace
               key={JSON.stringify([hostId, botId])}
+              panelHidden={fromFiles}
               title={shownTab === "files" ? gt`Files` : gt`Computer`}
               onClose={() => setTab("chat")}
               renderPanel={

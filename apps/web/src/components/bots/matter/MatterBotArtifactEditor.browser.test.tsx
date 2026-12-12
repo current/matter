@@ -159,3 +159,68 @@ it("keeps link controls off loopback and hides sharing entirely for readers", as
   await button("Copy Markdown").click();
   expect(clipboard).toHaveBeenCalledWith(latest.content);
 });
+
+it("jumps within the rendered document and keeps the outline scoped to each version and draft", async () => {
+  const paragraphs = "A flock crosses the river.\n\n".repeat(80);
+  const content = [
+    "# Field guide",
+    "North **bank**\n---",
+    "> ### Notes",
+    "```md\n# Example\n```",
+    "<h2>Embedded</h2>",
+    "Source[^1]\n\n[^1]: Reference",
+    paragraphs,
+    "## South bank",
+    "### Notes",
+    paragraphs,
+  ].join("\n\n");
+  using fetch = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+    if (String(url).endsWith("/share")) return Response.json({ share: null });
+    return Response.json({
+      artifact: String(url).includes("?version=1")
+        ? { ...latest, version: 1 }
+        : { ...latest, content },
+    });
+  });
+  await using screen = await render(
+    <div role="region" aria-label="Workspace" className="h-[75dvh] overflow-auto">
+      <Fixture />
+    </div>,
+  );
+  const pane = screen.getByRole("article");
+  const outline = button("Document outline");
+  await outline.click();
+  const notes = page.getByRole("menuitem", { name: "Notes" });
+  await expect.element(notes.nth(1)).toHaveAccessibleDescription("South bank");
+  expect(
+    page
+      .getByRole("menuitem")
+      .elements()
+      .map((item) => item.textContent),
+  ).toEqual(["Field guide", "North bank", "Notes", "South bank", "Notes"]);
+  const workspace = screen.getByRole("region", { name: "Workspace" }).element();
+  workspace.scrollTop = 20;
+  await userEvent.keyboard("{End}{Enter}");
+  await expect.element(pane.getByRole("heading", { name: "Notes" }).nth(1)).toHaveFocus();
+  expect(pane.element().scrollTop).toBeGreaterThan(0);
+  expect(workspace.scrollTop).toBe(20);
+  await screen.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Version 1" }).click();
+  await expect.element(pane.getByRole("heading", { name: "The winter transect" })).toBeVisible();
+  await expect.element(outline).not.toBeInTheDocument();
+  await button("Back to current").click();
+  await expect.element(outline).toBeVisible();
+  expect(pane.element().scrollTop).toBe(0);
+  await screen.getByRole("radio", { name: "Markdown" }).click();
+  await expect.element(outline).not.toBeInTheDocument();
+  const body = screen.getByRole("textbox", { name: "Markdown" });
+  const draft = "# Revised\n\n## Route\n\n### New sightings";
+  await body.fill(draft);
+  await screen.getByRole("radio", { name: "Preview" }).click();
+  await outline.click();
+  await page.getByRole("menuitem", { name: "New sightings" }).click();
+  await expect.element(button("Save")).toBeEnabled();
+  await screen.getByRole("radio", { name: "Markdown" }).click();
+  await expect.element(body).toHaveValue(draft);
+  expect(fetch.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+});

@@ -9,7 +9,8 @@ import type {
   OrchestrationV2TurnItem,
   ScopedThreadRef,
 } from "@t3tools/contracts";
-import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
+import { hostPreviewMimeTypeFromExtension, officePreviewKind } from "@t3tools/shared/filePreview";
+import { GENERIC_MIME_TYPES } from "@t3tools/shared/image";
 import { resolveMarkdownLinkPath } from "@t3tools/shared/fileLinks";
 import { parseMarkdownFileLink } from "@t3tools/shared/markdownLinks";
 import {
@@ -51,6 +52,51 @@ export type MatterBotArtifactFile = {
   version: number;
   messageId: MessageId;
 };
+
+export type BotArtifactPanel = "chat" | (ScopedThreadRef & { sessionId: string | null }) | null;
+
+export function botArtifactOrigin(
+  panel: BotArtifactPanel,
+  filesThread: ScopedThreadRef | null,
+  sessionId: string | null,
+) {
+  if (panel === null || panel === "chat") return panel;
+  return panel.environmentId === filesThread?.environmentId &&
+    panel.threadId === filesThread.threadId &&
+    panel.sessionId === sessionId
+    ? "files"
+    : null;
+}
+
+type FileEntry = MatterBotFile | MatterBotArtifactFile;
+export type BotFileType = MatterBotArtifact["kind"] | `file:${string}`;
+export type BotFileSource = "all" | "bot" | "uploads";
+
+export function botFileFormat({ name, mimeType }: Pick<MatterBotFile, "name" | "mimeType">) {
+  const dot = name.lastIndexOf(".");
+  const extension = dot > 0 ? name.slice(dot + 1) : "";
+  if (/^[a-z0-9][a-z0-9+-]{0,15}$/i.test(extension)) return extension.toUpperCase();
+  const mime = mimeType.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+  const office = officePreviewKind({ name, mimeType: mime });
+  if (office) return office.toUpperCase();
+  if (mime === "text/plain") return "TXT";
+  if (mime === "text/markdown") return "MD";
+  if (mime === "image/svg+xml") return "SVG";
+  if (GENERIC_MIME_TYPES.has(mime)) return "";
+  return /^[a-z]+\/([a-z0-9]{1,16})$/.exec(mime)?.[1]?.toUpperCase() ?? "";
+}
+
+export function matchesBotFileFilter(
+  entry: FileEntry,
+  source: BotFileSource,
+  type: BotFileType | "all",
+) {
+  if (source !== "all" && (source === "uploads") !== (entry.source === "upload")) return false;
+  if (type === "all") return true;
+  return entry.source === "artifact"
+    ? type === entry.artifact.kind
+    : type === `file:${botFileFormat(entry)}`;
+}
 
 export function matterBotArtifactFiles(
   { threadId }: ScopedThreadRef,

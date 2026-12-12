@@ -14,6 +14,7 @@ import { lazy, Suspense, use, useState, type ReactNode } from "react";
 import { ArtifactOwnerContext, MatterArtifactRoutine } from "./MatterArtifactRoutine";
 import { MatterArtifactComparison } from "./MatterArtifactComparison";
 import { MatterArtifactFeedback } from "./MatterArtifactFeedback";
+import { MatterArtifactOutline, useArtifactOutline } from "./MatterArtifactOutline";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
@@ -55,6 +56,7 @@ interface EditorProps {
   busy: boolean;
   setBusy: (busy: boolean) => void;
   controls: ReactNode;
+  fromFiles?: boolean;
   onBack: () => void;
   onSaved: () => void;
 }
@@ -83,6 +85,7 @@ export function MatterBotArtifactEditor({
   busy,
   setBusy,
   controls,
+  fromFiles = false,
   onBack,
   onSaved,
 }: EditorProps) {
@@ -234,6 +237,8 @@ export function MatterBotArtifactEditor({
   const heading = title.trim() || (id ? gt`Artifact` : newTitle);
   const owner = use(ArtifactOwnerContext);
   const [scheduling, setScheduling] = useState(false);
+  const preview = visible && mode === "preview" && kind === "doc" && !loading ? content : null;
+  const { article, headings } = useArtifactOutline(preview);
   if (!visible) return null;
   return (
     <div
@@ -256,14 +261,15 @@ export function MatterBotArtifactEditor({
       <div className="flex shrink-0 items-center gap-1 border-b px-3 py-2">
         <Button
           variant="ghost"
-          size="icon-sm"
-          aria-label={gt`Back to artifacts`}
+          size={fromFiles ? "sm" : "icon-sm"}
+          aria-label={fromFiles ? gt`Back to Files` : gt`Back to artifacts`}
           disabled={busy}
           onClick={async () => {
             if (await discard()) onBack();
           }}
         >
           <ChevronLeftIcon />
+          {fromFiles && gt`Files`}
         </Button>
         <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{heading}</h2>
         {dirty ? (
@@ -362,6 +368,7 @@ export function MatterBotArtifactEditor({
             onChange={setMode}
           />
           <div className="ms-auto flex items-center gap-1.5">
+            {headings ? <MatterArtifactOutline article={article} headings={headings} /> : null}
             {current && versions.length > 0 && !dirty ? (
               <Select
                 items={versions}
@@ -521,6 +528,7 @@ export function MatterBotArtifactEditor({
             </div>
           ) : kind === "doc" ? (
             <article
+              ref={article}
               data-matter-artifact-content=""
               className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto px-6 py-5 select-text"
             >

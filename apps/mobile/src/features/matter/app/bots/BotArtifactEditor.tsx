@@ -1,8 +1,18 @@
 import { usePreventRemove } from "@react-navigation/native";
-import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import type {
+  NativeStackHeaderItem,
+  NativeStackHeaderItemMenuAction,
+} from "@react-navigation/native-stack";
 import { AuthOrchestrationOperateScope, type MatterBotArtifactDetail } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { type ComponentRef, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ComponentRef,
+  type ReactNode,
+  type Ref,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ActivityIndicator,
   AppState,
@@ -18,7 +28,6 @@ import {
 import * as Dialog from "../../../../components/ui/Dialog";
 import { writeGeneratedAttachmentFile } from "../../../../lib/attachmentDownload";
 import { useStableCallback } from "../../../../lib/useStableCallback";
-import { SelectableMarkdownText } from "../../../../native/SelectableMarkdownText";
 import { useEnvironmentScope } from "../../../../state/session";
 import { artifactFile, artifactWordName, artifactWordCopy } from "../api/artifactSharing";
 import { botArtifacts } from "../api/matterBotArtifacts";
@@ -33,6 +42,7 @@ import { MGroupedScreen } from "../ui/MScreen";
 import { MText } from "../ui/MText";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
 import { prepareArtifactPreview } from "./artifactPreview";
+import { BotArtifactOutline } from "./BotArtifactOutline";
 import { BotArtifactPreview } from "./BotArtifactPreview";
 import { BotArtifactTable } from "./BotArtifactTable";
 import { exceedsArtifactLimit, tableAttachment } from "./BotArtifactTable.logic";
@@ -131,6 +141,7 @@ function Editor(
   const pending = useRef(false);
   const body = useRef<ComponentRef<typeof TextInput>>(null);
   const editing = draft !== null;
+  const [sections, setSections] = useState<NativeStackHeaderItemMenuAction[]>([]);
   const form = useRef<ComponentRef<typeof ScrollView>>(null);
   const revealCell = useStableCallback(() => {
     const scroll = form.current;
@@ -322,14 +333,9 @@ function Editor(
         },
       });
     } else {
-      if (current && current.version > 1) {
-        items.push({
-          type: "menu",
-          label: gt`Version History`,
-          icon: { type: "sfSymbol", name: "clock.arrow.circlepath" },
-          menu: {
-            title: gt`Version History`,
-            items: Array.from({ length: current.version }, (_, index) => {
+      const history: NativeStackHeaderItemMenuAction[] =
+        current && current.version > 1
+          ? Array.from({ length: current.version }, (_, index) => {
               const number = current.version - index;
               return {
                 type: "action",
@@ -340,8 +346,37 @@ function Editor(
                 state: (version ?? current.version) === number ? "on" : "off",
                 onPress: () => showVersion(index === 0 ? null : number),
               };
-            }),
+            })
+          : [];
+      if (sections.length) {
+        items.push({
+          type: "menu",
+          label: gt`Jump to Section`,
+          accessibilityLabel: history.length
+            ? gt`Sections and Version History`
+            : gt`Jump to Section`,
+          icon: { type: "sfSymbol", name: "list.bullet" },
+          menu: {
+            title: gt`Jump to Section`,
+            items: history.length
+              ? [
+                  {
+                    type: "submenu",
+                    label: gt`Version History`,
+                    icon: { type: "sfSymbol", name: "clock.arrow.circlepath" },
+                    items: history,
+                  },
+                  ...sections,
+                ]
+              : sections,
           },
+        });
+      } else if (history.length) {
+        items.push({
+          type: "menu",
+          label: gt`Version History`,
+          icon: { type: "sfSymbol", name: "clock.arrow.circlepath" },
+          menu: { title: gt`Version History`, items: history },
         });
       }
       if (shown) {
@@ -422,6 +457,7 @@ function Editor(
     operate,
     owner,
     shareCopy,
+    sections,
     showVersion,
     save,
     edit,
@@ -537,13 +573,14 @@ function Editor(
       operate={operate}
       onLatest={() => showVersion(null)}
       tables={tables}
+      scrollRef={form}
     >
       {tableIndex !== null ? null : shown.kind === "doc" ? (
-        <SelectableMarkdownText
+        <BotArtifactOutline
           markdown={shown.content}
           textStyle={markdown}
-          renderImage={({ alt }) => <MText color="secondaryInk">{alt ?? gt`Image`}</MText>}
-          onLinkPress={() => {}}
+          scrollRef={form}
+          onSections={setSections}
         />
       ) : (
         <MText selectable style={code}>
@@ -560,6 +597,7 @@ function SavedRevision(props: {
   readonly operate: boolean;
   readonly onLatest: () => void;
   readonly tables: ReactNode;
+  readonly scrollRef: Ref<ComponentRef<typeof ScrollView>>;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
@@ -586,7 +624,7 @@ function SavedRevision(props: {
 
   const { kind, content } = shown;
   return (
-    <MGroupedScreen>
+    <MGroupedScreen scrollRef={props.scrollRef}>
       <MSection>
         <View style={styles.page}>
           <MText accessibilityRole="header" variant="title2">

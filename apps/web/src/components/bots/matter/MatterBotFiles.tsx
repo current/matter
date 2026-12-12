@@ -52,8 +52,12 @@ import { MatterCopyToDocuments } from "./MatterCopyToDocuments";
 import { documentSource } from "./matterBotDocuments.logic";
 import { useBotDocuments, type BotDocuments } from "./useBotDocuments";
 import {
+  botFileFormat,
+  matchesBotFileFilter,
   matterBotArtifactFiles,
   matterBotFiles,
+  type BotFileSource,
+  type BotFileType,
   type MatterBotArtifactFile,
   type MatterBotFile,
 } from "./matterBotFiles.logic";
@@ -224,7 +228,6 @@ function ThreadFiles({ threadRef, botId, onReveal }: FilesProps) {
   );
 }
 
-type Filter = "all" | "bot" | "uploads" | MatterBotArtifactFile["artifact"]["kind"];
 const icons = {
   doc: <FileTextIcon className="size-5" />,
   html: <CodeXmlIcon className="size-5" />,
@@ -265,7 +268,8 @@ function FileList({
   )
     setCopyKey(null);
   const [limit, setLimit] = useState(50);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [source, setSource] = useState<BotFileSource>("all");
+  const [filter, setFilter] = useState<BotFileType | "all">("all");
   const [query, setQuery] = useState("");
   const field = useRef<HTMLInputElement>(null);
   const clear = () => {
@@ -279,25 +283,27 @@ function FileList({
     entries.some((file) => file.source === "upload") &&
     entries.some((file) => file.source !== "upload");
   const labels = { doc: gt`Document`, html: gt`HTML page`, react: gt`React app` };
-  const options: { value: Filter; label: string }[] = [{ value: "all", label: gt`All` }];
-  if (mixed)
-    options.push({ value: "bot", label: gt`Bot` }, { value: "uploads", label: gt`Uploads` });
+  const types = new Set(files.map(botFileFormat));
+  const options: { value: BotFileType | "all"; label: string }[] = [
+    { value: "all", label: mixed ? gt`All types` : gt`All` },
+  ];
   for (const kind of ["doc", "html", "react"] as const) {
     if (revisions.some((entry) => entry.artifact.kind === kind))
       options.push({ value: kind, label: labels[kind] });
   }
+  const other = gt({ context: "file type" })`Other`;
+  for (const type of [...types].sort()) {
+    options.push({ value: `file:${type}`, label: type || other });
+  }
   const active = options.some((option) => option.value === filter) ? filter : "all";
   const terms = query.trim().normalize("NFC").toLocaleLowerCase(locale).match(/\S+/g);
   const matches = entries.filter((file) => {
-    if (active === "bot" || active === "uploads") {
-      if ((active === "uploads") !== (file.source === "upload")) return false;
-    } else if (active !== "all" && (file.source !== "artifact" || file.artifact.kind !== active))
-      return false;
+    if (!matchesBotFileFilter(file, mixed ? source : "all", active)) return false;
     if (!terms) return true;
     const fields =
       file.source === "artifact"
         ? [file.name, labels[file.artifact.kind], formats[file.artifact.kind], "v" + file.version]
-        : [file.name, file.location, sources[file.source]];
+        : [file.name, file.location, sources[file.source], botFileFormat(file) || other];
     const text = fields.join(" ").normalize("NFC").toLocaleLowerCase(locale);
     return terms.every((word) => text.includes(word));
   });
@@ -353,7 +359,19 @@ function FileList({
               ) : null}
             </InputGroup>
           </div>
-          {revisions.length ? (
+          {mixed && (
+            <MatterSegmented<BotFileSource>
+              label={gt`File source`}
+              value={source}
+              options={[
+                { value: "all", label: gt`All` },
+                { value: "bot", label: gt`Bot` },
+                { value: "uploads", label: gt`Uploads` },
+              ]}
+              onChange={setSource}
+            />
+          )}
+          {types.size > 1 || revisions.length || active !== "all" ? (
             <Select
               items={options}
               value={active}
@@ -370,13 +388,6 @@ function FileList({
                 ))}
               </SelectPopup>
             </Select>
-          ) : mixed ? (
-            <MatterSegmented<Filter>
-              label={gt`File source`}
-              value={active}
-              options={options}
-              onChange={setFilter}
-            />
           ) : null}
         </div>
       ) : null}
@@ -426,7 +437,9 @@ function FileList({
                           : !canReadFiles && "resource" in entry.asset
                       }
                       onClick={() =>
-                        revision ? artifacts?.onOpen(entry.artifact, entry.version) : onOpen(entry)
+                        revision
+                          ? artifacts?.onOpen(entry.artifact, entry.version, "files")
+                          : onOpen(entry)
                       }
                     />
                   }

@@ -15,10 +15,12 @@ const MIN_CHAT = 390;
 export function MatterBotWorkspace({
   title,
   renderPanel,
+  panelHidden = false,
   onClose,
   children,
 }: {
   title: string;
+  panelHidden?: boolean;
   renderPanel: ((controls: ReactNode) => ReactNode) | null;
   onClose: () => void;
   children: ReactNode;
@@ -27,7 +29,7 @@ export function MatterBotWorkspace({
   const [extent, measure] = useState(0);
   const [expanded, expand] = useState(false);
   const panel = useRef<HTMLElement>(null);
-  const open = renderPanel !== null;
+  const open = renderPanel !== null && !panelHidden;
   const wide = extent >= 880;
   const split = open && wide && !expanded;
   const maxWidth = Math.max(MIN_PANEL, extent - MIN_CHAT);
@@ -99,6 +101,7 @@ export function MatterBotWorkspace({
           className={cn(
             "relative flex min-h-0 min-w-0 flex-col bg-background outline-none",
             split ? "w-(--resizable-width) shrink-0 border-s" : "flex-1",
+            panelHidden && "hidden",
           )}
           style={
             split ? ({ [RESIZABLE_WIDTH_PROPERTY]: `${width}px` } as CSSProperties) : undefined

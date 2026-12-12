@@ -24,7 +24,13 @@ import {
   readDocumentSource,
 } from "./matterBotDocuments.logic";
 import { artifactCardsByRun } from "./MatterArtifactTurnCards";
-import { matterBotArtifactFiles, matterBotFiles } from "./matterBotFiles.logic";
+import {
+  botArtifactOrigin,
+  botFileFormat,
+  matchesBotFileFilter,
+  matterBotArtifactFiles,
+  matterBotFiles,
+} from "./matterBotFiles.logic";
 
 const threadId = ThreadId.make("bot");
 const other = ThreadId.make("parent");
@@ -162,6 +168,65 @@ it("matches each saved revision to its own local reply, excluding inherited runs
     { name: "Map", version: 1, messageId: "reply-2", artifact },
     { name: "Trail map", version: 2, messageId: "reply-3", artifact },
   ]);
+  expect(entries.filter((entry) => matchesBotFileFilter(entry, "bot", "react"))).toEqual(entries);
+  expect(entries.filter((entry) => matchesBotFileFilter(entry, "uploads", "all"))).toEqual([]);
+  expect(entries.filter((entry) => matchesBotFileFilter(entry, "all", "file:REACT"))).toEqual([]);
+});
+
+it("returns to Files only within the chat and host session that opened the artifact", () => {
+  const topic = { ...ref, threadId: matterBotTopicThreadId("review") };
+  const panel = { ...topic, sessionId: "original" };
+  expect(botArtifactOrigin(panel, topic, "original")).toBe("files");
+  expect(botArtifactOrigin(panel, ref, "original")).toBeNull();
+  expect(
+    botArtifactOrigin(panel, { ...topic, environmentId: EnvironmentId.make("local") }, "original"),
+  ).toBeNull();
+  expect(botArtifactOrigin(panel, topic, "reconnected")).toBeNull();
+  expect(botArtifactOrigin(panel, null, "original")).toBeNull();
+  expect(botArtifactOrigin("chat", topic, "original")).toBe("chat");
+});
+
+it("filters replies by format independently of source and saved artifact kind", () => {
+  const csv = { ...upload, name: "Wetland log v1.CSV", mimeType: "application/vnd.ms-excel" };
+  const files = matterBotFiles(
+    ref,
+    [
+      row(1, { type: "user_message", attachments: [csv] }),
+      row(2, {
+        type: "assistant_message",
+        text: "",
+        attachments: [
+          { ...csv, id: "reply", name: "Wetland log v1.csv" },
+          {
+            ...upload,
+            id: "docx",
+            name: "Wetland log v1.docx",
+            mimeType: "application/octet-stream",
+          },
+          { ...upload, id: "doc", name: "Wetland log.doc", mimeType: "application/msword" },
+        ],
+      }),
+    ],
+    "/repo",
+    [],
+  );
+  const doc = {
+    name: "Wetland log",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  };
+  expect(new Set(files.map(botFileFormat))).toEqual(new Set(["CSV", "DOCX", "DOC"]));
+  expect(botFileFormat(doc)).toBe("DOCX");
+  expect(botFileFormat({ name: "download", mimeType: "text/csv; charset=utf-8" })).toBe("CSV");
+  expect(files.filter((file) => matchesBotFileFilter(file, "bot", "file:CSV"))).toMatchObject([
+    { source: "attachment", name: "Wetland log v1.csv" },
+  ]);
+  expect(files.filter((file) => matchesBotFileFilter(file, "uploads", "file:CSV"))).toMatchObject([
+    { source: "upload" },
+  ]);
+  expect(files.filter((file) => matchesBotFileFilter(file, "all", "file:DOCX"))).toMatchObject([
+    { name: "Wetland log v1.docx" },
+  ]);
+  expect(files.filter((file) => matchesBotFileFilter(file, "all", "doc"))).toEqual([]);
 });
 
 it("keeps uploads and replies distinct from same-named workspace files, retiring moved and deleted paths", () => {

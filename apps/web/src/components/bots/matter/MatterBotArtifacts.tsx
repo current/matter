@@ -36,7 +36,7 @@ import { isMatterBotRouteMissing, useMatterBotsQuery } from "./matterBotsApi";
 
 interface PanelControl {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onOpenChange: (open: boolean, origin?: "files") => void;
 }
 
 export function MatterBotArtifactsButton({ open, onOpenChange }: PanelControl) {
@@ -71,6 +71,8 @@ const MIN_CHAT_WIDTH = 400;
 const MIN_SPLIT_WIDTH = 880;
 
 interface ArtifactsProps extends PanelControl {
+  fromFiles?: boolean;
+  onReturnToChat?: () => void;
   config: MatterApiConfig;
   botId: string;
   canEdit: boolean;
@@ -101,6 +103,8 @@ function ArtifactWorkspace({
   unavailable = false,
   paused = false,
   latestRun,
+  fromFiles = false,
+  onReturnToChat,
   open,
   onOpenChange,
   children,
@@ -193,8 +197,11 @@ function ArtifactWorkspace({
         variant="ghost-muted"
         size={wide ? "icon-sm" : "sm"}
         aria-label={wide ? gt`Close artifacts` : gt`Back to chat`}
-        title={gt`Back to chat`}
-        onClick={() => onOpenChange(false)}
+        title={wide ? gt`Close artifacts` : gt`Back to chat`}
+        onClick={() => {
+          if (!wide && fromFiles && onReturnToChat) onReturnToChat();
+          else onOpenChange(false);
+        }}
       >
         {wide ? (
           <XIcon />
@@ -252,7 +259,7 @@ function ArtifactWorkspace({
         <ArtifactChatContext
           value={{
             cards: artifactCardsByRun(unavailable || list.error ? undefined : items),
-            onOpen: (item, version) => {
+            onOpen: (item, version, origin) => {
               if (!editing) {
                 setSelection({
                   id: item.id,
@@ -260,7 +267,7 @@ function ArtifactWorkspace({
                   ...(version < item.version ? { version } : {}),
                 });
               }
-              onOpenChange(true);
+              onOpenChange(true, origin);
             },
             editing,
           }}
@@ -365,7 +372,9 @@ function ArtifactWorkspace({
                 canEdit={editable}
                 selection={selection}
                 visible={open}
+                fromFiles={fromFiles}
                 onBack={() => {
+                  if (fromFiles) onOpenChange(false);
                   setSelection(null);
                   setBusy(false);
                   setDraft(null);

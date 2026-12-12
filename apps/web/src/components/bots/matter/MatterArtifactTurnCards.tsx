@@ -26,7 +26,7 @@ export function artifactCardsByRun(items: readonly MatterBotArtifact[] | undefin
 export const ArtifactChatContext = createContext<{
   cards: ReadonlyMap<string, readonly TurnCard[]>;
   editing: boolean;
-  onOpen: (item: MatterBotArtifact, version: number) => void;
+  onOpen: (item: MatterBotArtifact, version: number, origin?: "files") => void;
 } | null>(null);
 
 const icons = { doc: FileTextIcon, html: CodeXmlIcon, react: AppWindowIcon };
