@@ -72,6 +72,7 @@ history.replaceState(null,"",location.pathname);
 const url=new URL("/api/mattr/native-bots/"+encodeURIComponent(params.get("bot"))+"/computer/stream",location.href);
 url.protocol=location.protocol==="https:"?"wss:":"ws:";
 url.searchParams.set("wsTicket",params.get("ticket"));
+if(params.get("input")!=="1")url.searchParams.set("watch","1");
 if(params.get("apps")==="1")url.searchParams.set("apps","1");
 const screen=new ${portable ? "BrowserView" : "RFB"}(document.getElementById("screen"),url.href);
 screen.scaleViewport=true;
@@ -79,9 +80,18 @@ screen.viewOnly=params.get("input")!=="1";
 const tools=document.getElementById("tools"), zoom=document.getElementById("zoom"), pan=document.getElementById("pan");
 const mobile=params.has("actual");
 const trackpad=document.getElementById("trackpad"), guide=document.getElementById("guide");
-const hasPad=mobile && !screen.viewOnly && params.has("trackpad") && ${!portable};
-let connected=false, padActive=false, gesture;
+const gestures=params.get("gestures");
+const hasPad=mobile && !screen.viewOnly && params.has("trackpad") && !!gestures;
+let connected=false, padActive=false, gesture, tappedY=null;
 function cancelGesture(){gesture=null}
+function setPad(active){
+  cancelGesture();
+  screen.cancelTouch?.();
+  padActive=active;
+  tappedY=null;
+  trackpad.setAttribute("aria-pressed",String(active));
+  document.getElementById("pad").hidden=guide.hidden=!active;
+}
 const viewportOrigin=params.get("viewportOrigin");
 if (mobile || viewportOrigin) {
   const fit=document.getElementById("fit"), actual=document.getElementById("actual");
@@ -103,7 +113,6 @@ if (mobile || viewportOrigin) {
   }
   const canvas=scroll.querySelector("canvas");
   new ResizeObserver(center).observe(canvas);
-  let tappedY=null;
   canvas.addEventListener("pointerdown",event=>{
     if(enlarged && !moving) tappedY=event.clientY-canvas.getBoundingClientRect().top;
   },true);
@@ -134,13 +143,6 @@ if (mobile || viewportOrigin) {
     pan.disabled=!full;
     if(recenter){tappedY=null;requestAnimationFrame(center)}
   }
-  function setPad(active){
-    cancelGesture();
-    padActive=active;
-    tappedY=null;
-    trackpad.setAttribute("aria-pressed",String(active));
-    document.getElementById("pad").hidden=guide.hidden=!active;
-  }
   if(hasPad){
     const pad=document.createElement("div"), cursor=document.createElement("div");
     pad.id="pad";
@@ -153,17 +155,18 @@ if (mobile || viewportOrigin) {
     trackpad.querySelector("span").textContent=trackpad.title=params.get("trackpad");
     trackpad.setAttribute("aria-label",trackpad.title);
     reset.setAttribute("aria-label",reset.title=params.get("centerPointer"));
-    guide.querySelector("span").textContent=params.get("gestures");
+    guide.querySelector("span").textContent=gestures;
 
     // Keep the target in framebuffer coordinates across Fit, rotation and the keyboard.
     let x=0, y=0;
     const clamp=(value,max)=>Math.max(0,Math.min(max,value));
+    // noVNC consumes integer MouseEvent coordinates. BrowserView accepts framebuffer pixels.
+    const pixel=screen.trackpadPoint ? value=>value : Math.round;
     function point(){
       const box=canvas.getBoundingClientRect();
-      // MouseEvent rounds to CSS pixels. Paint the exact same point we send.
       return {
-        clientX:Math.round(box.left+x*box.width/canvas.width),
-        clientY:Math.round(box.top+y*box.height/canvas.height)
+        clientX:pixel(box.left+x*box.width/canvas.width),
+        clientY:pixel(box.top+y*box.height/canvas.height)
       };
     }
     positionPointer=(center=false)=>{
@@ -187,6 +190,7 @@ if (mobile || viewportOrigin) {
     }
     reset.onclick=resetPointer;
     trackpad.onclick=()=>{
+      if(!connected || screen.viewOnly)return;
       if(moving) viewport(true,false);
       setPad(!padActive);
       if(padActive) resetPointer();
@@ -197,6 +201,20 @@ if (mobile || viewportOrigin) {
       const [a,b=a]=touches;
       return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2};
     }
+    function sendPoint(button,extra){
+      if(screen.trackpadPoint)return screen.trackpadPoint(button,x,y,extra);
+      if(button==="move")return canvas.dispatchEvent(new MouseEvent("mousemove",point()));
+      if(button==="wheel")return canvas.dispatchEvent(new WheelEvent("wheel",{...point(),deltaX:extra.dx,deltaY:extra.dy}));
+      const right=button==="right";
+      const init={...point(),button:right?2:0,bubbles:true,cancelable:true};
+      // noVNC captures mouseup at the window during a press. Release in the same turn.
+      try {
+        canvas.dispatchEvent(new MouseEvent("mousedown",{...init,buttons:right?2:1}));
+      } finally {
+        if(window.dispatchEvent(new MouseEvent("mouseup",init)))
+          canvas.dispatchEvent(new MouseEvent("mouseup",init));
+      }
+    }
     pad.ontouchstart=event=>{
       event.preventDefault();
       gesture=ready() && event.touches.length<=2
@@ -205,20 +223,17 @@ if (mobile || viewportOrigin) {
     };
     pad.ontouchmove=event=>{
       event.preventDefault();
-      if(!gesture || !ready()) return;
+      if(!gesture || !ready()) return cancelGesture();
       const touch=locationOf(event.touches), dx=touch.x-gesture.x, dy=touch.y-gesture.y;
       if(!gesture.moved && Math.hypot(dx,dy)<4) return;
       gesture.moved=true;
       gesture.x=touch.x;
       gesture.y=touch.y;
-      if(gesture.scroll){
-        canvas.dispatchEvent(new WheelEvent("wheel",{...point(),deltaX:-dx,deltaY:-dy}));
-        return;
-      }
+      if(gesture.scroll)return sendPoint("wheel",{dx:-dx,dy:-dy});
       x=clamp(x+dx,canvas.width-1);
       y=clamp(y+dy,canvas.height-1);
       positionPointer();
-      canvas.dispatchEvent(new MouseEvent("mousemove",point()));
+      sendPoint("move");
     };
     pad.ontouchcancel=cancelGesture;
     pad.ontouchend=event=>{
@@ -228,15 +243,7 @@ if (mobile || viewportOrigin) {
       if(!ready() || !tap || tap.scroll || tap.moved || event.touches.length) return;
       const touch=event.changedTouches[0];
       if(Math.hypot(touch.clientX-tap.x,touch.clientY-tap.y)>=4) return;
-      const right=event.timeStamp-tap.start>=550;
-      const init={...point(),button:right?2:0,bubbles:true,cancelable:true};
-      // noVNC captures mouseup at the window during a press. Release in the same turn.
-      try {
-        canvas.dispatchEvent(new MouseEvent("mousedown",{...init,buttons:right?2:1}));
-      } finally {
-        if(window.dispatchEvent(new MouseEvent("mouseup",init)))
-          canvas.dispatchEvent(new MouseEvent("mouseup",init));
-      }
+      sendPoint(event.timeStamp-tap.start>=550?"right":"tap");
     };
     window.addEventListener("blur",cancelGesture);
     window.addEventListener("pagehide",cancelGesture);
@@ -293,7 +300,12 @@ if(!screen.viewOnly && (mobile || matchMedia("(pointer: coarse)").matches)){
   });
 }
 screen.addEventListener("connect",()=>{connected=true;parent.postMessage("matter-computer-connected","*");window.ReactNativeWebView?.postMessage("connected")});
-screen.addEventListener("disconnect",()=>{connected=false;cancelGesture();parent.postMessage("matter-computer-disconnected","*");window.ReactNativeWebView?.postMessage("disconnected")});
+screen.addEventListener("disconnect",()=>{
+  connected=false;
+  if(padActive)setPad(false);
+  parent.postMessage("matter-computer-disconnected","*");
+  window.ReactNativeWebView?.postMessage("disconnected");
+});
 </script></body></html>`;
 
 const assets = (portable: boolean) =>
@@ -481,8 +493,13 @@ export const layer = Layer.unwrap(
           const session = yield* authenticateMediaRequest(AuthOrchestrationOperateScope);
           const id = (yield* HttpRouter.params).id ?? "";
           const sessions = yield* SessionStore;
-          const apps = new URL(request.url, "http://local").searchParams.get("apps") === "1";
-          const viewer = yield* computer.attach(id, session.sessionId, true, apps);
+          const params = new URL(request.url, "http://local").searchParams;
+          const viewer = yield* computer.attach(
+            id,
+            session.sessionId,
+            params.get("watch") !== "1",
+            params.get("apps") === "1",
+          );
           const stream = viewer.surface
             ? streamBotBrowser(request, viewer.surface, viewer.control)
             : proxyWebSocket(request, viewer.url);

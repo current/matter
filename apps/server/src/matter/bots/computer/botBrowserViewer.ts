@@ -43,7 +43,7 @@ class BrowserView extends EventTarget {
     canvas.width=1280;canvas.height=800;
     canvas.tabIndex=0;
     const ctx=canvas.getContext("2d",{alpha:false});
-    let active, host="", ready=false, painting=0, pointer=null;
+    let active, host="", ready=false, painted=false, painting=0, pointer=null;
     const fit=()=>{
       const factor=this.scaleViewport?Math.min(element.clientWidth/canvas.width,element.clientHeight/canvas.height):1;
       canvas.style.width=canvas.width*factor+"px";
@@ -58,7 +58,11 @@ class BrowserView extends EventTarget {
       if(!this.viewOnly) say({type,id:active,...fields});
     };
     const fail=()=>{problem.hidden=false;problem.textContent="⚠";};
-    socket.addEventListener("close",()=>{this.dispatchEvent(new Event("disconnect"))});
+    socket.addEventListener("close",()=>{
+      painting++;
+      pointer=null;
+      this.dispatchEvent(new Event("disconnect"));
+    });
     socket.addEventListener("message",async event=>{
       if(typeof event.data!=="string"){
         const current=painting;
@@ -69,6 +73,8 @@ class BrowserView extends EventTarget {
           await img.decode();
           if(current===painting){
             ctx.drawImage(img,0,0,canvas.width,canvas.height);
+            if(!painted)cancelGesture();
+            painted=true;
             if(!ready){ready=true;this.dispatchEvent(new Event("connect"));}
           }
         } catch {fail()}
@@ -80,7 +86,9 @@ class BrowserView extends EventTarget {
       if(response.type!=="tabs") return;
       const changed=active!==response.active;
       if(changed){
+        cancelGesture();
         pointer=null;
+        painted=false;
         painting++;
         ctx.clearRect(0,0,canvas.width,canvas.height);
         active=response.active;
@@ -101,15 +109,19 @@ class BrowserView extends EventTarget {
       const item=get(id);
       item.setAttribute("aria-label",item.title=params.get(id)||label);
     }
-    for(const id of ["back","forward","reload","new","close"])get(id).onclick=()=>send(id);
-    tabs.onchange=()=>send("select",{id:Number(tabs.value)});
+    const navigate=(type,fields)=>{
+      cancelGesture();
+      send(type,fields);
+    };
+    for(const id of ["back","forward","reload","new","close"])get(id).onclick=()=>navigate(id);
+    tabs.onchange=()=>navigate("select",{id:Number(tabs.value)});
     site.onfocus=()=>site.select();
     site.onkeydown=event=>{if(event.key==="Escape"){site.value=host;site.blur()}};
     site.form.onsubmit=event=>{
       event.preventDefault();
       const address=site.value.trim();
       if(!address)return;
-      send("go",{address:address.includes("://")?address:"https://"+address});
+      navigate("go",{address:address.includes("://")?address:"https://"+address});
       canvas.focus({preventScroll:true});
     };
     const point=(event,button,extra={})=>{
@@ -119,13 +131,19 @@ class BrowserView extends EventTarget {
       const y=Math.min(799,Math.max(0,(event.clientY-box.top)*800/box.height));
       send("point",{button,x,y,...extra});
     };
+    this.trackpadPoint=(button,x,y,extra)=>{
+      if(!active || !painted || pointer)return;
+      if((button==="tap" || button==="right") && document.activeElement===site)canvas.focus({preventScroll:true});
+      send("point",{button,x,y,...extra});
+    };
+    this.cancelTouch=()=>{if(pointer?.touch)pointer=null};
     canvas.onpointerdown=event=>{
-      if(this.viewOnly || event.button!==0 || pointer)return;
+      if(this.viewOnly || padActive || event.button!==0 || pointer)return;
       event.preventDefault();
       canvas.focus({preventScroll:true});
       canvas.setPointerCapture(event.pointerId);
-      pointer={x:event.clientX,y:event.clientY,moved:false,id:event.pointerId};
-      if(event.pointerType!=="touch")point(event,"down");
+      pointer={x:event.clientX,y:event.clientY,moved:false,id:event.pointerId,touch:event.pointerType==="touch"};
+      if(!pointer.touch)point(event,"down");
     };
     canvas.onpointermove=event=>{
       if(!pointer || pointer.id!==event.pointerId)return;
@@ -143,7 +161,7 @@ class BrowserView extends EventTarget {
       pointer=null;
     };
     canvas.onwheel=event=>{
-      if(this.viewOnly)return;
+      if(this.viewOnly || padActive)return;
       event.preventDefault();
       const scale=event.deltaMode===1?16:event.deltaMode===2?800:1;
       point(event,"wheel",{dx:event.deltaX*scale,dy:event.deltaY*scale});

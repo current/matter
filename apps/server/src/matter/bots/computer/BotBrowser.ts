@@ -208,6 +208,8 @@ export function botBrowser(context: BrowserContext) {
           }
           if (event.button === "up") await release();
           if (event.button === "tap") await page.mouse.click(x, y);
+          if (event.button === "right" && !pressed)
+            await page.mouse.click(x, y, { button: "right" });
           if (event.button === "wheel") {
             const { dx, dy } = event;
             if (
