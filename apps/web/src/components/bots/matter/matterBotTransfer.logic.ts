@@ -19,6 +19,11 @@ import * as Schema from "effect/Schema";
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { matterBotArtifactsApi } from "./matterBotArtifactsApi";
 import { matterBotsApi } from "./matterBotsApi";
+import {
+  checkMoveDocuments,
+  transferDocuments,
+  TransferDocuments,
+} from "./matterBotTransferDocuments.logic";
 
 const artifactMarker = /^Update Matter artifact ([a-zA-Z0-9-]+)\./;
 
@@ -68,6 +73,7 @@ export const TransferCheckpoint = Schema.Struct({
   projectId: Schema.NullOr(ProjectId),
   selection: ModelSelection,
   memory: Schema.Array(Schema.Struct({ path: Schema.String, sha256: Schema.String })),
+  documents: Schema.optionalKey(TransferDocuments),
   history: Schema.optionalKey(
     Schema.Array(Schema.Struct({ id: Schema.String, version: Schema.Number })),
   ),
@@ -243,7 +249,14 @@ async function copyArtifact(
   }
 }
 
-export type TransferStep = "profile" | "memory" | "artifacts" | "routines" | "verify" | "pause";
+export type TransferStep =
+  | "profile"
+  | "memory"
+  | "artifacts"
+  | "documents"
+  | "routines"
+  | "verify"
+  | "pause";
 
 // Never resume either side automatically. After an interrupted write the two hosts may
 // disagree about what committed, and credentials and grants must be reviewed on arrival.
@@ -266,6 +279,8 @@ export async function moveMatterBot({
   onStep,
   includeHistory = false,
   onRevision,
+  documents = resume?.documents ?? [],
+  onDocument,
 }: {
   source: Computer;
   destination: Computer;
@@ -285,6 +300,8 @@ export async function moveMatterBot({
   onStep?: (step: TransferStep) => void;
   includeHistory?: boolean;
   onRevision?: (copied: number, total: number) => void;
+  documents?: TransferDocuments;
+  onDocument?: (verified: number, total: number) => void;
 }) {
   const from = source.config;
   const to = destination.config;
@@ -315,8 +332,14 @@ export async function moveMatterBot({
   const { files, artifacts } = inventory;
   const history = artifacts.map(({ id, version }) => ({ id, version }));
   if (resume) {
+    check(Equal.equals(documents, resume.documents ?? []));
     check(includeHistory === !!resume.history);
     if (resume.history) check(Equal.equals(resume.history, history));
+  }
+  if (documents.length) {
+    onStep?.("documents");
+    await checkMoveDocuments(from, to, bot, documents);
+    await verifySource();
   }
   const scheduleProject = projectId ?? scratchId;
   const scheduled = scheduleProject ? portableRoutines(routines, bot, artifacts) : [];
@@ -357,6 +380,7 @@ export async function moveMatterBot({
       handle,
       selection,
       memory,
+      ...(documents.length ? { documents } : {}),
       ...(includeHistory ? { history } : {}),
       artifacts: Array.from(artifactIds, ([sourceId, copyId]) => ({ sourceId, copyId })),
     });
@@ -431,6 +455,10 @@ export async function moveMatterBot({
   check(
     !unmatched.length && copied.size === artifacts.length && artifactIds.size === artifacts.length,
   );
+  if (documents.length) {
+    onStep?.("documents");
+    await transferDocuments(from, to, bot.id, target.id, documents, "copy", onDocument);
+  }
   onStep?.("routines");
   const planned = scheduled.map((task) => {
     check(
@@ -475,6 +503,8 @@ export async function moveMatterBot({
   }
   onStep?.("verify");
   const verifyTransfer = async () => {
+    if (documents.length)
+      await transferDocuments(from, to, bot.id, target.id, documents, "verify", onDocument);
     const [copy, stored, latest] = await Promise.all([
       matterBotsApi.get(to, target.id),
       transferInventory(to, target.id, signal),

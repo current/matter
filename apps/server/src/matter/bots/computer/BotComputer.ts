@@ -22,6 +22,7 @@ import * as Semaphore from "effect/Semaphore";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { Page } from "playwright-core";
+import type { AuthenticatedSession } from "../../../auth/EnvironmentAuth.ts";
 import { ServerConfig } from "../../../config.ts";
 import { PreviewBrowser } from "../../../preview/PreviewBrowser.ts";
 import { BrowserControlInterrupted } from "../../../preview/SessionControl.ts";
@@ -29,6 +30,7 @@ import { MatterBotService } from "../MatterBotService.ts";
 import { MatterBotError } from "../MatterBotStore.ts";
 import { PeerLinks } from "../../../peer/PeerLinks.ts";
 import { BOT_EGRESS_PATH, openEgressProxy } from "./egress.ts";
+import { makeTransferChecks } from "./documentTransfer.ts";
 import { botProfileDirectory } from "./profile.ts";
 import { signInSite } from "./login.ts";
 import { launchBotBrowser, launchBotDesktop, type BotDesktop } from "./BotDesktop.ts";
@@ -38,6 +40,7 @@ import {
   listDesktopDocuments,
   getDesktopDocument,
   putDesktopDocument,
+  stageDesktopDocument,
 } from "./desktopDocuments.ts";
 
 const isBotError = Schema.is(MatterBotError);
@@ -457,6 +460,50 @@ const make = Effect.gen(function* () {
         );
       }),
     );
+  const documentIO = <A>(operation: () => Promise<A>) =>
+    Effect.tryPromise({
+      try: operation,
+      catch: (cause) => (isBotError(cause) ? cause : storage(cause)),
+    });
+  const transfer = yield* makeTransferChecks;
+  const moveDocuments = Effect.fn("BotComputer.moveDocuments")(
+    function* (
+      auth: AuthenticatedSession,
+      id: string,
+      action:
+        | { type: "list" }
+        | { type: "download"; name: string }
+        | { type: "upload"; file: MatterDesktopTransfer },
+    ) {
+      const check = (expected?: MatterBot) =>
+        transfer.check(auth, id, action.type === "upload", expected).pipe(
+          Effect.filterOrFail(
+            ({ source }) => !closing && (source || !active.has(id)),
+            () => new MatterBotError({ reason: "forbidden" }),
+          ),
+        );
+      const { bot, source } = yield* check();
+      const dir = yield* documentIO(() => desktopDocumentsDirectory(config.stateDir, id, !source));
+      if (action.type === "upload") {
+        const staged = yield* documentIO(() => stageDesktopDocument(dir, action.file));
+        // Recheck after writing the bytes but before making them visible in Documents.
+        const result = yield* Effect.exit(
+          check(bot).pipe(Effect.andThen(documentIO(staged.publish))),
+        );
+        yield* documentIO(staged.discard);
+        const saved = yield* result;
+        yield* check(bot);
+        return saved;
+      }
+      const result = yield* action.type === "list"
+        ? documentIO(() => listDesktopDocuments(dir))
+        : documentIO(() => getDesktopDocument(dir, action.name));
+      yield* check(bot);
+      return result;
+    },
+    Effect.uninterruptible,
+    (effect, _auth, id) => locked(id)(effect),
+  );
   const documents = <A>(
     id: string,
     operation: (dir: string) => Promise<A>,
@@ -470,10 +517,9 @@ const make = Effect.gen(function* () {
           if (controller && controller !== uploadingSession)
             return yield* new MatterBotError({ reason: "conflict" });
         }
-        const result = yield* Effect.tryPromise({
-          try: async () => operation(await desktopDocumentsDirectory(config.stateDir, id)),
-          catch: (cause) => (isBotError(cause) ? cause : storage(cause)),
-        }).pipe(Effect.uninterruptible);
+        const result = yield* documentIO(async () =>
+          operation(await desktopDocumentsDirectory(config.stateDir, id)),
+        ).pipe(Effect.uninterruptible);
         yield* allowedApps(id);
         return result;
       }),
@@ -594,6 +640,8 @@ const make = Effect.gen(function* () {
     signIn,
     desktop,
     desktopAction,
+    documentTransferAvailable: transfer.available,
+    moveDocuments,
     listDocuments: (id: string) => documents(id, listDesktopDocuments),
     downloadDocument: (id: string, name: string) =>
       documents(id, (dir) => getDesktopDocument(dir, name)),

@@ -29,6 +29,7 @@ import {
 import { proxyWebSocket } from "../../../device/DeviceHubProxy.ts";
 import type { MatterBotError } from "../MatterBotStore.ts";
 import { BotComputer } from "./BotComputer.ts";
+import { transferScopes } from "./documentTransfer.ts";
 import { streamBotBrowser } from "./botBrowserStream.ts";
 import { browserChrome, browserScript } from "./botBrowserViewer.ts";
 
@@ -335,6 +336,8 @@ const transferStatus: Partial<Record<MatterBotError["reason"], number>> = {
   storage: 500,
   forbidden: 403,
 };
+const transferError = ({ reason }: MatterBotError) =>
+  Effect.succeed(json({ error: reason }, transferStatus[reason] ?? 404));
 const downloadRequest = Schema.Struct({ name: MatterDesktopFilename });
 const documents = `${base}/documents` as const;
 
@@ -343,36 +346,60 @@ export const layer = Layer.unwrap(
     const computer = yield* BotComputer;
     return Layer.mergeAll(
       assets(computer.mode === "browser"),
-      ...(["list", "upload", "download"] as const).map((operation) =>
-        HttpRouter.add(
-          operation === "list" ? "GET" : "POST",
-          operation === "list" ? documents : `${documents}/${operation}`,
-          Effect.gen(function* () {
-            const auth = yield* authenticate(AuthOrchestrationOperateScope);
-            const id = (yield* HttpRouter.params).id ?? "";
-            if (operation === "list") return json(yield* computer.listDocuments(id));
-            if (operation === "download") {
-              const request = yield* readJson(Schema.decodeUnknownEffect(downloadRequest));
-              return request
-                ? json(yield* computer.downloadDocument(id, request.name))
-                : INVALID_REQUEST;
-            }
-            const upload = yield* readJson(Schema.decodeUnknownEffect(MatterDesktopTransfer));
-            return upload
-              ? json(yield* computer.uploadDocument(id, auth.sessionId, upload), 201)
-              : INVALID_REQUEST;
-          }).pipe(
-            Effect.provideService(
-              HttpIncomingMessage.MaxBodySize,
-              ByteSize.bytes(
-                operation === "upload" ? Math.ceil(MATTER_DESKTOP_FILE_BYTES / 3) * 4 + 4096 : 4096,
+      HttpRouter.add(
+        "GET",
+        "/api/mattr/native-bots/computer/document-transfer",
+        Effect.gen(function* () {
+          const auth = yield* authenticate(...transferScopes);
+          return json(yield* computer.documentTransferAvailable(auth));
+        }).pipe(Effect.catchTags({ MatterBotError: transferError }), catchAuthErrors),
+      ),
+      ...([documents, `${documents}/move`] as const).flatMap((path) =>
+        (["list", "upload", "download"] as const).map((operation) =>
+          HttpRouter.add(
+            operation === "list" ? "GET" : "POST",
+            operation === "list" ? path : `${path}/${operation}`,
+            Effect.gen(function* () {
+              const move = path !== documents;
+              const auth = yield* move
+                ? authenticate(...transferScopes)
+                : authenticate(AuthOrchestrationOperateScope);
+              const id = (yield* HttpRouter.params).id ?? "";
+              if (operation === "list")
+                return json(
+                  yield* move
+                    ? computer.moveDocuments(auth, id, { type: "list" })
+                    : computer.listDocuments(id),
+                );
+              if (operation === "download") {
+                const request = yield* readJson(Schema.decodeUnknownEffect(downloadRequest));
+                if (!request) return INVALID_REQUEST;
+                return json(
+                  yield* move
+                    ? computer.moveDocuments(auth, id, { type: "download", name: request.name })
+                    : computer.downloadDocument(id, request.name),
+                );
+              }
+              const upload = yield* readJson(Schema.decodeUnknownEffect(MatterDesktopTransfer));
+              if (!upload) return INVALID_REQUEST;
+              return json(
+                yield* move
+                  ? computer.moveDocuments(auth, id, { type: "upload", file: upload })
+                  : computer.uploadDocument(id, auth.sessionId, upload),
+                201,
+              );
+            }).pipe(
+              Effect.provideService(
+                HttpIncomingMessage.MaxBodySize,
+                ByteSize.bytes(
+                  operation === "upload"
+                    ? Math.ceil(MATTER_DESKTOP_FILE_BYTES / 3) * 4 + 4096
+                    : 4096,
+                ),
               ),
+              Effect.catchTags({ MatterBotError: transferError }),
+              catchAuthErrors,
             ),
-            Effect.catchTags({
-              MatterBotError: ({ reason }) =>
-                Effect.succeed(json({ error: reason }, transferStatus[reason] ?? 404)),
-            }),
-            catchAuthErrors,
           ),
         ),
       ),

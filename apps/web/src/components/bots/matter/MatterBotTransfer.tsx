@@ -41,6 +41,8 @@ import { matterBotConnectionsApi } from "./matterBotConnectionsApi";
 import { MatterBotAddComputer } from "./MatterBotAddComputer";
 import { useMatterBotHostIds } from "./matterBotHosts";
 import { MatterBotModelField, useMatterBotModelChoices } from "./MatterBotModelField";
+import { MatterBotTransferDocuments, useMoveDocuments } from "./MatterBotTransferDocuments";
+import { DocumentMoveError } from "./matterBotTransferDocuments.logic";
 import { bumpMatterBots, isMatterBotConflict, useMatterBotsQuery } from "./matterBotsApi";
 import {
   canMoveBot,
@@ -58,6 +60,16 @@ interface Source {
 }
 
 export function MatterBotTransfer({ disabled, ...source }: Source & { disabled: boolean }) {
+  return (
+    <TransferDialog
+      key={JSON.stringify([source.environmentId, source.bot.id])}
+      {...source}
+      disabled={disabled}
+    />
+  );
+}
+
+function TransferDialog({ disabled, ...source }: Source & { disabled: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const storageKey = `mattr:bot-move:${source.environmentId}:${source.bot.id}`;
@@ -100,6 +112,25 @@ export function MatterBotTransfer({ disabled, ...source }: Source & { disabled: 
       </Dialog>
     </>
   );
+}
+
+function documentMoveFailure(
+  gt: ReturnType<typeof useGT>,
+  error: DocumentMoveError,
+  step: TransferStep,
+) {
+  const name = error.file;
+  const reasons = {
+    source: name
+      ? gt`Couldn’t verify the original file “${{ name }}”. Check for edits or a lost connection.`
+      : gt`Couldn’t read Documents on the original computer. Check its connection and permissions.`,
+    destination: gt`Couldn’t verify Documents on the destination. Check its connection and Desktop apps setup. Keep any copy paused with permissions off.`,
+    conflict: gt`“${{ name }}” conflicts with the destination. No file was replaced. Check the paused copy before retrying.`,
+    limit: gt`The destination folder is full or the transfer exceeds the limit. Check space on the destination.`,
+  };
+  return step === "pause"
+    ? gt`The original may already be paused. ${{ reason: reasons[error.reason] }}`
+    : reasons[error.reason];
 }
 
 function MoveForm({
@@ -167,7 +198,15 @@ function MoveForm({
   const earlierVersions =
     inventory.data?.artifacts.reduce((count, item) => count + item.version - 1, 0) ?? 0;
   const [includeHistory, setIncludeHistory] = useState(!!partial?.history);
-  const [progress, setProgress] = useState<{ copied: number; total: number } | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const documents = useMoveDocuments(
+    config,
+    bot,
+    environmentId,
+    host ? remote : null,
+    selected,
+    partial ? (partial.documents ?? []) : null,
+  );
   const connections = useMatterBotsQuery(`${bot.id}:${revision}`, async () =>
     (await matterBotConnectionsApi.state(config, bot.id)).connections.map(
       (connection) => connection.server,
@@ -191,6 +230,7 @@ function MoveForm({
     files: number;
     artifacts: number;
     versions: number;
+    documents: number;
   } | null>(null);
   const upsert = useAtomCommand(serverEnvironment.upsertScheduledTask, {
     label: "move bot routine",
@@ -250,6 +290,7 @@ function MoveForm({
       !selection ||
       locked.current ||
       handleTaken ||
+      documents.blocked ||
       issue ||
       !inventory.data ||
       !targetTasks
@@ -279,8 +320,18 @@ function MoveForm({
         scratchId,
         reviewed: inventory.data,
         includeHistory,
+        documents: documents.files,
+        onDocument(copied, total) {
+          setProgress(
+            step === "pause"
+              ? gt`Original paused. Rechecked ${{ copied }} of ${{ total }} files.`
+              : step === "verify"
+                ? gt`Rechecked ${{ copied }} of ${{ total }} files before finishing.`
+                : gt`Verified ${{ copied }} of ${{ total }} files in Documents.`,
+          );
+        },
         onRevision(copied, total) {
-          setProgress({ copied, total });
+          setProgress(gt`Verified ${{ copied }} of ${{ total }} artifact versions.`);
         },
         ...(partial ? { resume: partial } : {}),
         onStaged() {
@@ -315,13 +366,17 @@ function MoveForm({
         files: inventory.data.files.length,
         artifacts: inventory.data.artifacts.length,
         versions: inventory.data.artifacts.length + earlierVersions,
+        documents: documents.files.length,
       });
     } catch (error) {
-      if (staged) {
+      if (error instanceof DocumentMoveError) {
+        setFailure(documentMoveFailure(gt, error, step));
+      } else if (staged) {
         const failures: Record<TransferStep, string> = {
           profile: gt`Check that the original is idle and the copy is still paused with its original settings.`,
           memory: gt`Memory could not be copied. Check both bots for changed files before retrying.`,
           artifacts: gt`Could not verify the artifact library. Check for edits and make sure both computers support artifacts.`,
+          documents: gt`Couldn’t verify Documents. Check both computers before retrying.`,
           routines: gt`Check for changed routines on both computers. Keep the copy and its routines off.`,
           verify: gt`The copy could not be verified. Check for changes on both computers before retrying.`,
           pause: gt`The original may already be paused. Check both bots and retry to verify the latest files.`,
@@ -359,6 +414,16 @@ function MoveForm({
                   : gt`Profile, memory files (${{ files: result.files }}), latest artifacts (${{ artifacts: result.artifacts }})`}
               </span>
             </div>
+            {result.documents > 0 && (
+              <div>
+                <Label>
+                  <T>Documents</T>
+                </Label>
+                <span className="py-1.5 sm:ps-3">
+                  {gt`Verified files (${{ count: result.documents }}). Review Browser and Desktop apps permissions before using them on the new computer.`}
+                </span>
+              </div>
+            )}
             <div>
               <Label>
                 <T>Connections</T>
@@ -410,7 +475,7 @@ function MoveForm({
         <DialogTitle>{gt`Move ${{ name: bot.name }}`}</DialogTitle>
         <DialogDescription>
           {busy && progress
-            ? gt`Verified ${{ copied: progress.copied }} of ${{ total: progress.total }} artifact versions.`
+            ? progress
             : busy
               ? gt`Checking the copy on ${{ computer: host?.label ?? selected }}. Neither bot will start automatically.`
               : partial
@@ -430,9 +495,10 @@ function MoveForm({
             </Label>
             <Select
               value={host?.environmentId ?? null}
-              disabled={!hosts.length || busy || !!partial}
+              disabled={!hosts.length || busy || !!partial || !!documents.checking}
               onValueChange={(id) => {
                 if (!id || id === selected) return;
+                documents.reset();
                 setSelected(id);
                 setConflict(null);
                 setHandle(bot.handle);
@@ -552,6 +618,7 @@ function MoveForm({
               </div>
             </div>
           )}
+          {(host || partial) && <MatterBotTransferDocuments review={documents} busy={busy} />}
           {host && all.length > 0 && (
             <div className="grid gap-1.5">
               <Label>
@@ -567,8 +634,8 @@ function MoveForm({
           <p>
             <T>
               Chats, rooms, project files, attachments, share links and run history stay here, along
-              with sign-ins, sessions, channels and permissions. Check copied text for secrets
-              before moving.
+              with sign-ins, sessions, channels and permissions. Check selected files and text for
+              secrets before moving.
             </T>
           </p>
           {bot.avatar.kind === "image" && (
@@ -646,7 +713,7 @@ function MoveForm({
           </Button>
         ) : (
           <Button
-            disabled={busy || handleTaken || !!issue || forgetting}
+            disabled={busy || handleTaken || !!issue || forgetting || documents.blocked}
             onClick={() => void move()}
           >
             {busy ? gt`Moving…` : partial ? gt`Retry move` : gt`Move bot`}

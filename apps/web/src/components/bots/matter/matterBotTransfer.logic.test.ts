@@ -11,6 +11,11 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { readLocalStorageValue, writeLocalStorageValue } from "../../../hooks/useLocalStorage";
 import { moveMatterBot, TransferCheckpoint } from "./matterBotTransfer.logic";
+import {
+  listMoveDocuments,
+  selectDocument,
+  type TransferDocuments,
+} from "./matterBotTransferDocuments.logic";
 
 const bot: MatterBotWithActivity = {
   id: "source",
@@ -29,7 +34,14 @@ const bot: MatterBotWithActivity = {
   createdBy: "user",
   archivedAt: null,
   usageCap: 5,
-  grants: { email: true, delegate: true, browser: true, messageBots: true, createBots: true },
+  grants: {
+    email: true,
+    delegate: true,
+    browser: true,
+    desktopApps: true,
+    messageBots: true,
+    createBots: true,
+  },
 };
 const source = {
   id: EnvironmentId.make("mac"),
@@ -70,6 +82,13 @@ function hosts(
     | "invalid-count"
     | "lost-artifact"
     | "lost-version"
+    | "lost-upload"
+    | "document-changed"
+    | "document-conflict"
+    | "document-race"
+    | "document-corrupt"
+    | "document-late-edit"
+    | "document-unavailable"
     | "different-version"
     | "lost-routine"
     | "lost-pause"
@@ -102,12 +121,29 @@ function hosts(
     if (fault === "lost-routine") throw new Error("lost reply");
     return stored;
   });
-  const move = () =>
+  const originalsOnDisk = new Map([
+    ["Plan.txt", "abc"],
+    ["Private.txt", "private"],
+    ["Empty.md", ""],
+  ]);
+  const copies = new Map([["Other.txt", "keep"]]);
+  const uploads: string[] = [];
+  const documents = async () => {
+    const list = await listMoveDocuments(source.config, bot.id);
+    const selected = [];
+    for (const file of list.files) {
+      if (file.name !== "Private.txt")
+        selected.push(await selectDocument(source.config, bot.id, file));
+    }
+    return selected;
+  };
+  const move = (selected?: TransferDocuments) =>
     moveMatterBot({
       source,
       destination,
       bot: enabled ? bot : { ...bot, enabled, activity: "offline" },
       ...(checkpoint ? { resume: checkpoint } : {}),
+      ...(selected ? { documents: selected } : {}),
       handle: bot.handle,
       projectId: ProjectId.make("remote"),
       selection: { instanceId: ProviderInstanceId.make("remote"), model: "remote" },
@@ -136,6 +172,49 @@ function hosts(
     const { origin, pathname, search, searchParams } = new URL(String(url));
     const remote = origin === destination.config.baseUrl;
     const body = init?.body ? JSON.parse(String(init.body)) : null;
+    if (pathname.endsWith("/computer/document-transfer")) {
+      expect(remote).toBe(true);
+      return Response.json({ available: fault !== "document-unavailable" });
+    }
+    if (
+      pathname.startsWith(
+        `/api/mattr/native-bots/${remote ? "target" : "source"}/computer/documents/move`,
+      )
+    ) {
+      const disk = remote ? copies : originalsOnDisk;
+      if (remote) {
+        expect(created?.enabled).toBe(false);
+        expect(Object.values(created!.grants).some(Boolean)).toBe(false);
+        if (fault === "document-conflict") copies.set("Plan.txt", "xyz");
+      }
+      if (!body)
+        return Response.json({
+          files: Array.from(disk, ([name, text]) => ({
+            name,
+            bytes: text.length,
+            updatedAt: "2026-12-12",
+          })),
+          truncated: !remote,
+        });
+      const name: string = body.name;
+      if (pathname.endsWith("/download")) {
+        if (!disk.has(name)) return new Response(null, { status: 404 });
+        const changed =
+          name === "Plan.txt" &&
+          (remote
+            ? fault === "document-corrupt"
+            : (!enabled && fault === "document-late-edit") || fault === "document-changed");
+        return Response.json({ name, data: btoa(changed ? "xyz" : disk.get(name)!) });
+      }
+      expect(remote && pathname.endsWith("/upload")).toBe(true);
+      uploads.push(name);
+      if (fault === "document-race") disk.set(name, "xyz");
+      if (disk.has(name)) return new Response(null, { status: 409 });
+      const contents = atob(body.data);
+      disk.set(name, contents);
+      if (fault === "lost-upload") throw new Error("lost reply");
+      return Response.json({ name, bytes: contents.length });
+    }
     if (pathname.endsWith("/memory")) {
       if (!remote && searchParams.get("path") === entry.path)
         return Response.json({ file: entry, content: "Later" });
@@ -241,6 +320,10 @@ function hosts(
   return {
     fetch,
     move,
+    documents,
+    originalsOnDisk,
+    copies,
+    uploads,
     saveRoutine,
     saved,
     revisions,
@@ -256,6 +339,7 @@ it("copies private work with fresh bot and project bindings, no permissions or l
   const h = hosts();
   using _fetch = h.fetch;
   await expect(h.move()).resolves.toBe("target");
+  expect(h.fetch.mock.calls.some(([url]) => String(url).includes("/computer/"))).toBe(false);
   expect(h.state()).toMatchObject({
     enabled: false,
     created: { enabled: false, usageCap: 5, projectId: "remote", model: "remote" },
@@ -379,4 +463,74 @@ it("refuses to replace a routine someone enabled on the staged bot", async () =>
   await expect(h.retry("active-routine")).rejects.toThrow();
   expect(h.state().enabled).toBe(true);
   expect(h.saveRoutine).toHaveBeenCalledTimes(1);
+});
+
+it("recovers a lost Documents upload from saved hashes without overwriting or copying unselected files", async () => {
+  const h = hosts("lost-upload");
+  using _fetch = h.fetch;
+  const selected = await h.documents();
+  expect(selected[0]?.sha256).toBe(
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+  );
+  await expect(h.move(selected)).rejects.toMatchObject({ reason: "destination" });
+  expect(h.state().enabled).toBe(true);
+  const key = "move-documents-test";
+  writeLocalStorageValue(key, h.state().checkpoint!, null, TransferCheckpoint);
+  const saved = readLocalStorageValue(key, null, TransferCheckpoint);
+  writeLocalStorageValue(key, null, null, TransferCheckpoint);
+  expect(saved?.documents).toEqual(selected);
+  expect(JSON.stringify(saved)).not.toMatch(/Private.txt|YWJj|"data"/);
+  await expect(h.move([])).rejects.toThrow();
+  await expect(h.retry("document-changed")).rejects.toMatchObject({ reason: "source" });
+  expect(h.state().enabled).toBe(true);
+  await expect(h.retry()).resolves.toBe("target");
+  expect(h.uploads).toEqual(["Plan.txt", "Empty.md"]);
+  expect(Object.fromEntries(h.copies)).toEqual({
+    "Plan.txt": "abc",
+    "Empty.md": "",
+    "Other.txt": "keep",
+  });
+  expect(h.originalsOnDisk.get("Plan.txt")).toBe("abc");
+  expect(h.state()).toMatchObject({ posts: 1, enabled: false });
+});
+
+it.each([
+  "document-unavailable",
+  "document-conflict",
+  "document-race",
+  "document-corrupt",
+  "document-late-edit",
+] as const)("withholds completion on %s and leaves both copies intact", async (fault) => {
+  const h = hosts(fault);
+  using _fetch = h.fetch;
+  await expect(h.move(await h.documents())).rejects.toMatchObject({
+    reason:
+      fault === "document-unavailable"
+        ? "destination"
+        : fault === "document-late-edit"
+          ? "source"
+          : "conflict",
+  });
+  expect(h.state().enabled).toBe(fault !== "document-late-edit");
+  expect(h.originalsOnDisk.get("Plan.txt")).toBe("abc");
+  if (fault === "document-unavailable") expect(h.state().created).toBeUndefined();
+  if (fault === "document-conflict") {
+    expect(h.uploads).toEqual([]);
+    expect(h.copies.get("Plan.txt")).toBe("xyz");
+  }
+  if (fault === "document-race") {
+    expect(h.uploads).toEqual(["Plan.txt"]);
+    expect(h.copies.get("Plan.txt")).toBe("xyz");
+  }
+});
+
+it("refuses a missing selection or a changed file before creating a paused bot", async () => {
+  const h = hosts();
+  using _fetch = h.fetch;
+  const selected = await h.documents();
+  h.originalsOnDisk.set("Plan.txt", "xyz");
+  await expect(h.move(selected)).rejects.toMatchObject({ reason: "source", file: "Plan.txt" });
+  h.originalsOnDisk.delete("Plan.txt");
+  await expect(h.move(selected)).rejects.toMatchObject({ reason: "source", file: "Plan.txt" });
+  expect(h.state()).toMatchObject({ enabled: true, posts: 0 });
 });

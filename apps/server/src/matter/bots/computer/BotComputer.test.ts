@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   AuthSessionId,
+  matterBotMainThreadId,
   EnvironmentId,
   ProviderInstanceId,
   type AuthClientSession,
@@ -9,6 +10,7 @@ import {
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -16,11 +18,14 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpRouter } from "effect/http";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import type { BrowserContext } from "playwright-core";
 import { vi } from "vite-plus/test";
+import * as Auth from "../../../auth/EnvironmentAuth.ts";
+import { ServerEnvironmentIdentity } from "../../../environment/ServerEnvironment.ts";
+import { runMigrations } from "../../../persistence/Migrations.ts";
 import { SessionStore } from "../../../auth/SessionStore.ts";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as Config from "../../../config.ts";
@@ -32,6 +37,8 @@ import * as Folders from "../../../project/ManagedProjectFolders.ts";
 import * as Bots from "../MatterBotService.ts";
 import * as Store from "../MatterBotStore.ts";
 import * as Computer from "./BotComputer.ts";
+import * as Http from "./botComputerHttp.ts";
+import * as Documents from "./desktopDocuments.ts";
 import * as Desktop from "./BotDesktop.ts";
 import * as Workspace from "./BotWorkspace.ts";
 import * as Egress from "./egress.ts";
@@ -46,7 +53,7 @@ const setup = Effect.gen(function* () {
     subject: "owner",
     method: "bearer-access-token",
     client: { deviceType: "desktop" },
-    scopes: [],
+    scopes: ["orchestration:read", "orchestration:operate", "access:write"],
     issuedAt: now,
     expiresAt: DateTime.add(now, { hours: 1 }),
     lastConnectedAt: null,
@@ -84,6 +91,9 @@ const setup = Effect.gen(function* () {
                 token: "",
                 capabilities: { repositoryIdentity: false },
               }),
+          }),
+          Layer.mock(ServerEnvironmentIdentity)({
+            getEnvironmentId: Effect.succeed(EnvironmentId.make("linux-host")),
           }),
           Layer.mock(SessionStore)({
             cookieName: "test-session",
@@ -123,6 +133,8 @@ const setup = Effect.gen(function* () {
     return yield* store.update(bot.id, { grants: { ...bot.grants, browser: true } });
   });
   return {
+    session,
+    sessions: Context.get(services, SessionStore),
     start: Layer.build(Computer.layer).pipe(
       Effect.provide(services),
       Effect.map(Context.get(Computer.BotComputer)),
@@ -520,6 +532,209 @@ it.effect(
       }
       expect(computer.status(first.id).awake).toBe(false);
     }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+);
+
+const moveSetup = Effect.gen(function* () {
+  const fixture = yield* setup;
+  const { sql, store, session, sessions } = fixture;
+  yield* runMigrations().pipe(Effect.provideService(SqlClient.SqlClient, sql));
+  const computer = yield* fixture.start;
+  const { handler, dispose } = HttpRouter.toWebHandler(
+    Http.layer.pipe(
+      Layer.provideMerge([
+        Layer.succeed(Computer.BotComputer, computer),
+        Layer.succeed(SessionStore, sessions),
+        Layer.succeed(Clock.Clock, yield* Clock.Clock),
+        NodeServices.layer,
+        Layer.mock(Auth.EnvironmentAuth)({
+          authenticateHttpRequest: ({ headers }) =>
+            !headers.authorization
+              ? Effect.fail(new Auth.ServerAuthMissingCredentialError())
+              : Effect.succeed({
+                  ...session,
+                  subject: headers.authorization === "mcp-client" ? "mcp-client" : session.subject,
+                  scopes: session.scopes.filter((scope) => scope !== headers.authorization),
+                }),
+        }),
+      ]),
+    ),
+    { disableLogger: true },
+  );
+  yield* Effect.addFinalizer(() => Effect.promise(dispose));
+  const request = (path: string, body?: unknown, authorization = "operator") =>
+    Effect.promise(async () => {
+      const result = await handler(
+        new Request("http://localhost/api/mattr/native-bots/" + path, {
+          method: body === undefined ? "GET" : "POST",
+          headers: { authorization, "content-type": "application/json" },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }),
+      );
+      return { status: result.status, body: await result.json() };
+    });
+  const prepare = Effect.fnUntraced(function* (name: string) {
+    const bot = yield* fixture.create(name);
+    const id = matterBotMainThreadId(bot.id);
+    yield* sql`INSERT INTO orchestration_v2_projection_threads(thread_id, project_id, title, default_provider, runtime_mode, interaction_mode, created_at, updated_at, payload_json)
+      VALUES(${id}, 'project', ${name}, 'test', 'approval-required', 'default', 'now', 'now',
+        ${JSON.stringify({ id, lineage: { rootThreadId: id } })})`;
+    return yield* store.update(bot.id, { mainThreadId: id, enabled: false });
+  });
+  return { ...fixture, request, prepare, computer };
+});
+
+const capability = "computer/document-transfer";
+const movePath = (id: string) => id + "/computer/documents/move";
+const report = { name: "report.txt", data: "SGVsbG8=" };
+
+it.effect(
+  "moves a paused source into an unused chat without granting desktop access or replacing files",
+  () =>
+    Effect.gen(function* () {
+      const { request, prepare, store, enable, computer, bots } = yield* moveSetup;
+      using _host = vi
+        .spyOn(store, "hostStatus")
+        .mockReturnValue(
+          Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }),
+        );
+      expect((yield* request(capability)).status).toBe(404);
+      yield* enable;
+      expect(yield* request(capability)).toEqual({ status: 200, body: { available: true } });
+      const first = yield* prepare("Source");
+      const source = yield* store.update(first.id, {
+        enabled: true,
+        grants: { ...first.grants, browser: true, desktopApps: true },
+      });
+      const target = yield* prepare("Target");
+      const from = movePath(source.id);
+      const to = movePath(target.id);
+      const name = { name: report.name };
+      const normal = source.id + "/computer/documents";
+      expect((yield* request(normal + "/upload", report, "access:write")).status).toBe(201);
+      expect((yield* request(from)).body).toMatchObject({ files: [{ ...name, bytes: 5 }] });
+      expect((yield* request(from + "/upload", report)).status).toBe(403);
+      yield* store.update(source.id, { enabled: false });
+      expect((yield* request(normal)).status).toBe(403);
+      expect((yield* request(from + "/download", name)).body).toEqual(report);
+      expect((yield* request(to)).body).toEqual({ files: [], truncated: false });
+      expect((yield* request(to + "/upload", report)).status).toBe(201);
+      expect((yield* request(to + "/upload", { ...report, data: "QQ==" })).status).toBe(409);
+      expect((yield* request(to + "/download", name)).body).toEqual(report);
+      expect((yield* request(to)).body).toMatchObject({ files: [{ ...name, bytes: 5 }] });
+      expect((yield* request(target.id + "/computer/documents")).status).toBe(403);
+      expect(yield* store.get(target.id)).toEqual(target);
+      expect(computer.status(target.id).awake).toBe(false);
+      expect(computer.status(source.id).awake).toBe(false);
+      yield* store.update(source.id, { grants: first.grants });
+      expect((yield* request(from + "/download", name)).status).toBe(403);
+      yield* bots.archive(target.id);
+      expect((yield* request(to)).status).toBe(404);
+    }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+);
+
+it.effect(
+  "requires a live operator and a supported host, refusing legacy, used or mismatched destinations",
+  () =>
+    Effect.gen(function* () {
+      const { request, prepare, store, create, enable, sql, session, sessions, revoke } =
+        yield* moveSetup;
+      yield* enable;
+      using host = vi
+        .spyOn(store, "hostStatus")
+        .mockReturnValue(Effect.succeed({ desktop: "incomplete", writable: true }));
+      expect((yield* request(capability)).body).toEqual({ available: false });
+      const target = yield* prepare("Target");
+      const path = movePath(target.id);
+      expect((yield* request(path)).status).toBe(403);
+      host.mockReturnValue(
+        Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }),
+      );
+      for (const scope of ["", ...session.scopes]) {
+        for (const [route, body] of [
+          [capability],
+          [path],
+          [path + "/download", { name: report.name }],
+          [path + "/upload", report],
+        ] as const)
+          expect((yield* request(route, body, scope)).status).toBe(scope ? 403 : 401);
+      }
+      using _mcp = vi
+        .spyOn(sessions, "listActive")
+        .mockReturnValueOnce(Effect.succeed([{ ...session, subject: "mcp-client" }]));
+      expect((yield* request(capability, undefined, "mcp-client")).status).toBe(403);
+      const legacy = yield* create("Legacy");
+      yield* store.update(legacy.id, { enabled: false });
+      expect((yield* request(movePath(legacy.id))).status).toBe(403);
+      yield* store.update(target.id, { grants: { ...target.grants, browser: true } });
+      expect((yield* request(path)).status).toBe(403);
+      yield* store.update(target.id, { grants: target.grants, enabled: true });
+      expect((yield* request(path + "/upload", report)).status).toBe(403);
+      yield* store.update(target.id, {
+        enabled: false,
+        mainThreadId: matterBotMainThreadId(legacy.id),
+      });
+      expect((yield* request(path)).status).toBe(403);
+      yield* store.update(target.id, { mainThreadId: target.mainThreadId });
+      yield* sql`INSERT INTO orchestration_v2_projection_runs(run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
+      VALUES('prior', ${target.mainThreadId}, 1, 'test', 'rolled_back', 'now', '{}')`;
+      expect((yield* request(path + "/upload", report)).status).toBe(403);
+      revoke();
+      expect((yield* request(capability)).status).toBe(403);
+    }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+);
+
+it.effect("does not publish an upload if the target is enabled while staging the file", () =>
+  Effect.gen(function* () {
+    const { request, prepare, store, enable } = yield* moveSetup;
+    using _host = vi
+      .spyOn(store, "hostStatus")
+      .mockReturnValue(Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }));
+    yield* enable;
+    const target = yield* prepare("Stage");
+    const path = movePath(target.id);
+    const stage = Documents.stageDesktopDocument;
+    const written = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    using _stage = vi
+      .spyOn(Documents, "stageDesktopDocument")
+      .mockImplementationOnce(async (...args) => {
+        const staged = await stage(...args);
+        written.resolve();
+        await resume.promise;
+        return staged;
+      });
+    const upload = yield* request(path + "/upload", report).pipe(Effect.forkChild());
+    yield* Effect.promise(() => written.promise);
+    yield* store.update(target.id, { enabled: true });
+    resume.resolve();
+    expect((yield* Fiber.join(upload)).status).toBe(403);
+    yield* store.update(target.id, { enabled: false });
+    expect((yield* request(path)).body).toEqual({ files: [], truncated: false });
+  }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+);
+
+it.effect("withholds a downloaded document if the operator is revoked during the read", () =>
+  Effect.gen(function* () {
+    const { request, prepare, store, enable, revoke } = yield* moveSetup;
+    using _host = vi
+      .spyOn(store, "hostStatus")
+      .mockReturnValue(Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }));
+    yield* enable;
+    const path = movePath((yield* prepare("Stage")).id);
+    expect((yield* request(path + "/upload", report)).status).toBe(201);
+    const read = Documents.getDesktopDocument;
+    using _read = vi
+      .spyOn(Documents, "getDesktopDocument")
+      .mockImplementationOnce(async (...args) => {
+        const result = await read(...args);
+        revoke();
+        return result;
+      });
+    expect(yield* request(path + "/download", { name: report.name })).toEqual({
+      status: 403,
+      body: { error: "forbidden" },
+    });
+  }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
 );
 
 it.effect("refuses a viewer when the browser grant is removed during launch", () =>
