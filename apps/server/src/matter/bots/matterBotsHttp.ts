@@ -4,6 +4,7 @@ import {
   MatterBotCreateRequest,
   MatterBotUpdateRequest,
   MatterBotRestoreRequest,
+  MatterBotTopicCreateRequest,
   type MatterBotFleetHealthResponse,
   MatterBotMessageRequest,
   MatterBotMemoryWriteRequest,
@@ -140,6 +141,19 @@ export const layer = Layer.unwrap(
       route("DELETE", "/:id", (id) => bots.archive(id).pipe(Effect.as(json({ ok: true })))),
       route("POST", "/:id/chat", (id) =>
         bots.prepareChat(id).pipe(Effect.map((threadId) => json({ environmentId, threadId }))),
+      ),
+      route("GET", "/:id/topics", (id) =>
+        bots.topics(id).pipe(Effect.map((result) => json({ environmentId, ...result }))),
+      ),
+      route("POST", "/:id/topics", (id) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(
+            Schema.decodeUnknownEffect(MatterBotTopicCreateRequest, { onExcessProperty: "error" }),
+          );
+          if (!input) return INVALID_REQUEST;
+          if (input.environmentId !== environmentId) return json({ error: "conflict" }, 409);
+          return json({ environmentId, threadId: yield* bots.createTopic(id, input) });
+        }),
       ),
       route("POST", "/:id/restore", (id) =>
         Effect.gen(function* () {

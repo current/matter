@@ -8,7 +8,14 @@ import * as DateTime from "effect/DateTime";
 import {
   CommandId,
   MessageId,
+  isListedThreadLineage,
+  isMatterBotDirectChat,
   matterBotMainThreadId,
+  matterBotTopicThreadId,
+  type MatterBotTopicCreateRequest,
+  type MatterBotTopics,
+  type MatterBotWithActivity,
+  type OrchestrationV2AppThread,
   type ThreadId,
   type MatterBot,
   type MatterBotActivity,
@@ -34,7 +41,10 @@ import * as Queue from "effect/Queue";
 import * as Semaphore from "effect/Semaphore";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Folders from "../../project/ManagedProjectFolders.ts";
-import { dispatchRefusedForRequest } from "../../orchestration-v2/Orchestrator.ts";
+import {
+  dispatchRefusedForRequest,
+  MatterBotTopicLaunch,
+} from "../../orchestration-v2/Orchestrator.ts";
 import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
@@ -50,20 +60,32 @@ import { UPKEEP_TOOLS } from "./claudeUpkeepGuard.ts";
 export function ownerOf(bots: readonly MatterBot[], threadId: ThreadId, rootId?: ThreadId) {
   return bots.find((bot) => bot.mainThreadId === threadId || bot.mainThreadId === rootId) ?? null;
 }
+
+function isTopic(
+  thread: OrchestrationV2ThreadShell | OrchestrationV2AppThread,
+  main: OrchestrationV2ThreadShell,
+) {
+  return (
+    thread.id.startsWith("matter-topic-") &&
+    thread.projectId === main.projectId &&
+    isMatterBotDirectChat(thread, main.id)
+  );
+}
+
+const activityPriority: MatterBotActivity[] = ["needs-you", "working", "waiting", "failed"];
+
 function activityOf(
-  bot: MatterBot,
+  root: OrchestrationV2ThreadShell,
   chats: readonly OrchestrationV2ThreadShell[],
   requests: readonly PendingRequest[] | undefined,
 ): MatterBotActivity {
-  if (!bot.enabled) return "offline";
-  if (!bot.mainThreadId) return "idle";
   if (
     chats.some(
       (t) =>
         t.hasActionableProposedPlan ||
         backgroundWorkNeedsUserAction(t.pendingBackgroundTasks ?? []),
     ) ||
-    (requests && requestWaitingIn(bot.mainThreadId, chats, { requests }))
+    (requests && requestWaitingIn(root.id, chats, { requests }))
   )
     return "needs-you";
   if (
@@ -83,7 +105,7 @@ function activityOf(
     )
   )
     return "waiting";
-  if (chats.find((t) => t.id === bot.mainThreadId)?.status === "failed") return "failed";
+  if (root.status === "failed") return "failed";
   // A finished worker stays in the parent's pending tasks until its result is handed back.
   if (chats.some((t) => backgroundWorkHoldsCompletion(t.pendingBackgroundTasks ?? [])))
     return "waiting";
@@ -131,22 +153,74 @@ const make = Effect.gen(function* () {
   });
   const botForThread = (id: ThreadId) =>
     enabled.pipe(Effect.flatMap((on) => (on ? ownerForThread(id) : Effect.succeed(null))));
-  const withActivity = Effect.fn("MatterBotService.withActivity")(function* (bot: MatterBot) {
-    const snapshot =
-      bot.mainThreadId && bot.enabled
-        ? yield* Effect.flatten(threads.readShellSnapshot({ familyOf: bot.mainThreadId }))
-        : null;
-    const family = snapshot?.threads ?? [];
-    const owned = bot.mainThreadId && ownedThreadIds(bot.mainThreadId, family);
-    const chats = family.filter((t) => owned?.has(t.id));
+  const conversations = Effect.fn("MatterBotService.conversations")(function* (bot: MatterBot) {
+    if (bot.mainThreadId !== mainThreadIdFor(bot.id)) return [];
+    const { threads: family } = yield* Effect.flatten(
+      threads.readShellSnapshot({ familyOf: bot.mainThreadId }),
+    ).pipe(Effect.mapError(threadError));
+    const main = family.find((thread) => thread.id === bot.mainThreadId);
+    if (
+      !main ||
+      !isMatterBotDirectChat(main, main.id) ||
+      (bot.projectId !== null && main.projectId !== bot.projectId)
+    )
+      return [];
+    const roots = [main, ...family.filter((thread) => isTopic(thread, main))];
+    if (!bot.enabled) return roots.map((thread) => ({ thread, activity: "offline" as const }));
+
+    // Traverse only nested work, never a listed fork or its descendants. Index once for all topics.
+    const children = Map.groupBy(
+      family.filter((thread) => !isListedThreadLineage(thread.lineage)),
+      (thread) => thread.lineage.parentThreadId,
+    );
+    const groups = roots.map((thread) => {
+      const chats = [thread];
+      for (const chat of chats) {
+        const nested = children.get(chat.id);
+        if (nested) chats.push(...nested);
+      }
+      return { thread, chats };
+    });
     // A worker's summary can name an old run's card while its next run is already going.
-    const asking = chats.filter((t) => t.pendingRuntimeRequest !== null);
+    const asking = groups.flatMap(({ chats }) =>
+      chats.filter((chat) => chat.pendingRuntimeRequest !== null).map((chat) => chat.id),
+    );
     const requests =
       asking.length === 0
         ? undefined
-        : yield* threads
-            .readPendingRequests(asking.map((t) => t.id))
-            .pipe(Effect.orElseSucceed(() => []));
+        : yield* threads.readPendingRequests(asking).pipe(Effect.orElseSucceed(() => []));
+    const byThread = requests && Map.groupBy(requests, (request) => request.threadId);
+    return groups.map(({ thread, chats }) => ({
+      thread,
+      activity: activityOf(
+        thread,
+        chats,
+        byThread && chats.flatMap((chat) => byThread.get(chat.id) ?? []),
+      ),
+    }));
+  });
+  const topics = Effect.fn("MatterBotService.topics")(function* (id: string) {
+    const bot = yield* get(id);
+    const chats = yield* conversations(bot);
+    return {
+      mainThreadId: chats[0]?.thread.id ?? null,
+      topics: chats
+        .filter(({ thread }) => thread.id !== bot.mainThreadId)
+        .map(({ thread, activity }) => ({
+          threadId: thread.id,
+          title: thread.title,
+          updatedAt: DateTime.formatIso(thread.updatedAt),
+          archived: thread.settledOverride === "settled",
+          activity,
+        }))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    } satisfies Omit<MatterBotTopics, "environmentId">;
+  });
+  const withActivity = Effect.fn("MatterBotService.withActivity")(function* (bot: MatterBot) {
+    const chats = bot.enabled ? yield* conversations(bot) : [];
+    const activity = bot.enabled
+      ? (activityPriority.find((state) => chats.some((chat) => chat.activity === state)) ?? "idle")
+      : "offline";
     const [computer] =
       bot.enabled && bot.grants.browser
         ? yield* sql<{
@@ -158,9 +232,10 @@ const make = Effect.gen(function* () {
     return {
       ...bot,
       ...(computer ? { signInSite: computer.site } : {}),
-      activity: computer ? ("needs-you" as const) : activityOf(bot, chats, requests),
-    };
-  }, Effect.mapError(threadError));
+      topicsSupported: true,
+      activity: computer ? "needs-you" : activity,
+    } satisfies MatterBotWithActivity;
+  });
   const list = Effect.fn("MatterBotService.list")(function* () {
     yield* requireEnabled;
     return yield* Effect.forEach(yield* store.list(), withActivity);
@@ -204,15 +279,56 @@ const make = Effect.gen(function* () {
     // A workspace move can change the chat independently of the bot's fixed project.
     if (bot.projectId !== null && shell.projectId !== bot.projectId)
       return yield* new MatterBotError({ reason: "thread" });
-    return { threadId, projectId: shell.projectId };
+    return shell;
   });
   const ensureMainThread = Effect.fn("MatterBotService.ensureMainThread")(function* (id: string) {
-    return (yield* mainThreadTarget(yield* get(id))).threadId;
+    return (yield* mainThreadTarget(yield* get(id))).id;
   });
   const prepareChat = Effect.fn("MatterBotService.prepareChat")(function* (id: string) {
     const bot = yield* get(id);
     if (!bot.enabled) return yield* new MatterBotError({ reason: "disabled" });
-    return (yield* mainThreadTarget(bot)).threadId;
+    return (yield* mainThreadTarget(bot)).id;
+  });
+  const createTopic = Effect.fn("MatterBotService.createTopic")(function* (
+    id: string,
+    input: Pick<MatterBotTopicCreateRequest, "clientNonce" | "title">,
+  ) {
+    const bot = yield* get(id);
+    if (!bot.enabled) return yield* new MatterBotError({ reason: "disabled" });
+    const main = yield* mainThreadTarget(bot);
+    if (main.id !== mainThreadIdFor(id) || !isMatterBotDirectChat(main, main.id))
+      return yield* new MatterBotError({ reason: "thread" });
+
+    const threadId = matterBotTopicThreadId(input.clientNonce);
+    const existing = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
+    if (existing && (existing.id !== threadId || !isTopic(existing, main)))
+      return yield* new MatterBotError({ reason: "conflict" });
+    // Re-enter launch on retries so the receipt, live project and Main are checked under lock.
+    const result = yield* launch
+      .launch({
+        commandId: CommandId.make(`matter-bot-topic:${id}:${main.projectId}:${input.clientNonce}`),
+        threadId,
+        matterBotTopicOf: main.id,
+        projectId: main.projectId,
+        title: input.title,
+        titleRenamed: true,
+        modelSelection: modelFor(bot),
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        ...(main.toolOverrides === undefined ? {} : { toolOverrides: main.toolOverrides }),
+        workspaceStrategy: { type: "root" },
+        createdBy: "user",
+        creationSource: "server",
+      })
+      .pipe(Effect.provideService(MatterBotTopicLaunch, main.id), Effect.mapError(threadError));
+    if (
+      (existing && !result.resumed) ||
+      result.threadId !== threadId ||
+      result.projection.thread.id !== threadId ||
+      !isTopic(result.projection.thread, main)
+    )
+      return yield* new MatterBotError({ reason: "conflict" });
+    return threadId;
   });
   const create = Effect.fn("MatterBotService.create")(function* (
     input: MatterBotCreateRequest,
@@ -442,7 +558,7 @@ const make = Effect.gen(function* () {
     // approval for. No other sender may name a message so.
     if (from !== "upkeep" && nonce?.startsWith("upkeep:"))
       return yield* new MatterBotError({ reason: "invalid_request" });
-    const { threadId, projectId } = yield* mainThreadTarget(bot);
+    const { id: threadId, projectId } = yield* mainThreadTarget(bot);
     // Voice never decides a request, and words sent past one would queue behind it or steer the
     // run that asked. The client checks too, but only this host sees a request the moment it is
     // raised, and those of the bot's subagents, here and in linked environments.
@@ -642,6 +758,8 @@ const make = Effect.gen(function* () {
       store.list().pipe(Effect.map((bots) => bots.some((bot) => profile === "bot-" + bot.handle))),
     ensureMainThread,
     prepareChat,
+    topics,
+    createTopic,
     message,
     voiceWaiting,
     voiceWaitingAfter,

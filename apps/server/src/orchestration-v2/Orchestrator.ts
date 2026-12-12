@@ -34,6 +34,7 @@ import {
   type GuestMessageId,
   isCompactionCommandMessage,
   isDeliveredProviderTurn,
+  isMatterBotDirectChat,
   isOrchestrationV2WorkActive,
   isProviderNativeSubagentThread,
   MessageId,
@@ -456,6 +457,12 @@ type RunInterruptCommand = Extract<OrchestrationV2Command, { readonly type: "run
 type DispatchCommand =
   | Exclude<OrchestrationV2ServerCommand, { readonly type: "run.interrupt" }>
   | RunInterruptCommand;
+
+// A command's creationSource is client-selectable. Only the host launch scopes this permission.
+export const MatterBotTopicLaunch = Context.Reference<ThreadId | undefined>(
+  "t3/orchestration-v2/MatterBotTopicLaunch",
+  { defaultValue: () => undefined },
+);
 
 export interface OrchestratorV2DispatchResult {
   readonly sequence: number;
@@ -4381,7 +4388,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
 
   const dispatchThreadCreate = Effect.fn("orchestrationV2.dispatch.threadCreate")(function* (
-    command: Extract<OrchestrationV2Command, { readonly type: "thread.create" }>,
+    command: Extract<OrchestrationV2ServerCommand, { readonly type: "thread.create" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
   ) {
     yield* Effect.annotateCurrentSpan({
@@ -4434,7 +4441,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       lineage: {
         parentThreadId: null,
         relationshipToParent: null,
-        rootThreadId: command.threadId,
+        rootThreadId: command.matterBotTopicOf ?? command.threadId,
         ...(command.workflowRun === undefined ? {} : { workflowStep: true }),
       },
       forkedFrom: null,
@@ -18124,6 +18131,29 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ),
     );
 
+    if (command.type === "thread.create" && command.matterBotTopicOf !== undefined) {
+      const mainId = command.matterBotTopicOf;
+      const main = yield* projectionStore.getThreadShell(mainId).pipe(mapDispatchError(command));
+      const project = yield* projects.get(command.projectId).pipe(mapDispatchError(command));
+      if (
+        main === null ||
+        main.id !== mainId ||
+        main.projectId !== command.projectId ||
+        !isMatterBotDirectChat(main, mainId) ||
+        (Option.isNone(existingReceipt) &&
+          !threadToolOverridesEqual(main.toolOverrides, command.toolOverrides)) ||
+        Option.isNone(project) ||
+        project.value.deletedAt !== null ||
+        project.value.archivedAt !== null ||
+        (Option.isSome(existingReceipt) && existingReceipt.value.commandType !== command.type)
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Bot topic no longer matches its Main, project or creation receipt.",
+        });
+      }
+    }
     if (Option.isSome(existingReceipt)) {
       return yield* replayCommandReceipt(command, existingReceipt.value);
     }
@@ -18451,6 +18481,30 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       commandThreadId(command),
       dispatchWithReceiptEffect(command),
     );
+    if (command.type === "thread.create" && command.matterBotTopicOf !== undefined) {
+      const mainId = command.matterBotTopicOf;
+      if (
+        (yield* MatterBotTopicLaunch) !== mainId ||
+        mainId === command.threadId ||
+        command.createdBy !== "user" ||
+        command.creationSource !== "server" ||
+        command.runtimeMode !== "approval-required" ||
+        command.interactionMode !== "default" ||
+        command.initialMessage !== undefined ||
+        command.importedNativeThread !== undefined ||
+        command.linkOrigin !== undefined ||
+        command.delegatedFrom !== undefined ||
+        command.workflowRun !== undefined
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Only a new, empty bot topic can set its Main.",
+        });
+      }
+      // Keep Main in the same project and live through the topic's commit.
+      return yield* threadDispatch.withLock(mainId, dispatch);
+    }
     if (command.type === "thread.create" && command.importedNativeThread !== undefined) {
       // Separate app thread locks cannot serialize the check and write of a shared provider ID.
       return yield* nativeImportLocks.withLock(

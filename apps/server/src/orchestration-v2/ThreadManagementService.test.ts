@@ -6,7 +6,9 @@ import {
   EventId,
   MessageId,
   NodeId,
-  type OrchestrationV2Command,
+  OrchestrationV2Command,
+  OrchestrationV2ThreadLaunchInput,
+  type OrchestrationV2ServerCommand,
   type OrchestrationV2Run,
   type OrchestrationV2ProviderThread,
   ProviderThreadId,
@@ -27,6 +29,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -49,8 +52,11 @@ import {
   WorktreeRecreateError,
 } from "../workspace/restoreMissingWorktree.ts";
 
+const decodeClientCommand = Schema.decodeUnknownSync(OrchestrationV2Command);
+const decodeClientLaunch = Schema.decodeUnknownSync(OrchestrationV2ThreadLaunchInput);
+
 it("stamps authoritative provenance on commands that create threads or messages", () => {
-  const command: OrchestrationV2Command = {
+  const command: OrchestrationV2ServerCommand = {
     type: "thread.create",
     createdBy: "agent",
     creationSource: "mcp",
@@ -66,6 +72,7 @@ it("stamps authoritative provenance on commands that create threads or messages"
     interactionMode: "default",
     branch: null,
     worktreePath: null,
+    matterBotTopicOf: ThreadId.make("matter-bot-2e79bc71-1a9d-4d9f-a061-4207cf656bc7"),
     // A client cannot claim a linked environment's origin, or a parent there.
     linkOrigin: { sessionId: "forged", label: "Somewhere else" },
     delegatedFrom: {
@@ -100,6 +107,11 @@ it("stamps authoritative provenance on commands that create threads or messages"
   expect(stamped).not.toHaveProperty("delegatedFrom");
   expect(stamped).not.toHaveProperty("initialMessage");
   expect(stamped).not.toHaveProperty("workflowRun");
+  expect(stamped).not.toHaveProperty("matterBotTopicOf");
+  expect(decodeClientCommand(command)).not.toHaveProperty("matterBotTopicOf");
+  expect(
+    decodeClientLaunch({ ...command, workspaceStrategy: { type: "root" } }),
+  ).not.toHaveProperty("matterBotTopicOf");
 });
 
 const layerReceiptsTest = CommandReceiptStore.layer.pipe(

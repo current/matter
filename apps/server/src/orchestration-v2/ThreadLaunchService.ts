@@ -4,6 +4,8 @@ import * as TerminalManager from "../terminal/Manager.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CommandId,
+  isMatterBotDirectChat,
+  MatterBotTopicCreateRequest,
   type ChatAttachment,
   type MessageId,
   type ModelSelection,
@@ -75,6 +77,7 @@ import * as TaskFolders from "../workspace/TaskFolders.ts";
 
 // The agent waits for its branch name; a rate-limited provider would hold it for minutes.
 const BRANCH_NAME_TIMEOUT = "20 seconds";
+const isTopicNonce = Schema.is(MatterBotTopicCreateRequest.fields.clientNonce);
 
 export type ThreadLaunchWorkspaceStrategy =
   | { readonly type: "root"; readonly branch?: string | undefined }
@@ -135,6 +138,8 @@ export interface ThreadLaunchInput {
   readonly delegatedFrom?: OrchestrationV2DelegatedFrom;
   /** The workflow run this thread is an agent step of. */
   readonly workflowRun?: OrchestrationV2WorkflowOrigin;
+  /** The bot's canonical Main, supplied only by its host when creating an empty topic. */
+  readonly matterBotTopicOf?: ThreadId;
 }
 
 type PreparationInput = Pick<
@@ -1494,6 +1499,22 @@ const make = Effect.gen(function* () {
 
   const launch: ThreadLaunchService["Service"]["launch"] = Effect.fn("ThreadLaunchService.launch")(
     function* (request) {
+      const mainId = request.matterBotTopicOf;
+      if (
+        mainId !== undefined &&
+        ((yield* Orchestrator.MatterBotTopicLaunch) !== mainId ||
+          !mainId.startsWith("matter-bot-") ||
+          !request.threadId?.startsWith("matter-topic-") ||
+          !isTopicNonce(request.threadId.slice("matter-topic-".length)) ||
+          request.workspaceStrategy.type !== "root" ||
+          request.reuseExistingThread === true)
+      ) {
+        return yield* mapError(
+          request,
+          "create-thread",
+          request.threadId,
+        )("Invalid bot topic launch.");
+      }
       // Scratch has no Git repository. Normalize before folder allocation so
       // durable preparation and retries use the thread's own Scratch folder.
       const input: ThreadLaunchInput =
@@ -1639,6 +1660,7 @@ const make = Effect.gen(function* () {
                   ? {}
                   : { delegatedFrom: input.delegatedFrom }),
                 ...(input.workflowRun === undefined ? {} : { workflowRun: input.workflowRun }),
+                ...(mainId === undefined ? {} : { matterBotTopicOf: mainId }),
                 createdBy: input.createdBy,
                 creationSource: input.creationSource,
                 ...(initialMessage === undefined
@@ -1662,6 +1684,20 @@ const make = Effect.gen(function* () {
           .pipe(Effect.mapError(mapError(input, "resolve-project", threadId)));
         if (committedThread?.projectId !== input.projectId) {
           return yield* mapError(input, "resolve-project", threadId)("Project identity changed.");
+        }
+        // A replay can return an ordinary thread for a topic or vice versa. A workspace
+        // change on an existing empty topic has its own metadata claim, never its create receipt.
+        if (
+          mainId !== undefined
+            ? committedThread.id !== candidateThreadId ||
+              !isMatterBotDirectChat(committedThread, mainId)
+            : claimed.replayed &&
+              threadId.startsWith("matter-topic-") &&
+              committedThread.lineage.rootThreadId !== threadId &&
+              (input.reuseExistingThread !== true ||
+                Option.getOrUndefined(launchReceipt)?.commandType !== "thread.metadata.update")
+        ) {
+          return yield* mapError(input, "create-thread", threadId)("Thread family changed.");
         }
         let runId: RunId | null = null;
         let messageSequence: number | undefined;

@@ -5,6 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   AuthSessionId,
   EnvironmentId,
+  matterBotTopicThreadId,
   NodeId,
   ProjectId,
   ProviderInstanceId,
@@ -32,7 +33,10 @@ import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Config from "../../config.ts";
 import { idleThreadProjection, liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
 import { EventSinkRequestPending } from "../../orchestration-v2/EventSink.ts";
-import { OrchestratorDispatchError } from "../../orchestration-v2/Orchestrator.ts";
+import {
+  MatterBotTopicLaunch,
+  OrchestratorDispatchError,
+} from "../../orchestration-v2/Orchestrator.ts";
 import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
@@ -49,6 +53,55 @@ const noEvents = Layer.mock(EventSink.EventSinkV2)({
   stream: () => Stream.never,
 });
 
+const environmentId = EnvironmentId.make("host");
+const botHttp = Effect.fn("botHttp")(function* (service: Layer.Layer<Bots.MatterBotService>) {
+  const store = yield* Store.MatterBotStore;
+  const { handler, dispose } = HttpRouter.toWebHandler(
+    Http.layer.pipe(
+      Layer.provideMerge([
+        Layer.mock(DocumentText.DocumentText)({}),
+        NodeServices.layer,
+        Layer.succeed(Store.MatterBotStore, store),
+        service,
+        Layer.mock(ServerEnvironmentIdentity)({
+          getEnvironmentId: Effect.succeed(environmentId),
+        }),
+        Layer.mock(RemoteDelegation)({}),
+        Layer.mock(ScheduledTaskService)({}),
+        Layer.succeed(Config.ServerConfig, yield* Config.ServerConfig),
+      ]),
+      Layer.provideMerge(
+        Layer.mock(Auth.EnvironmentAuth)({
+          authenticateHttpRequest: ({ headers }) =>
+            !headers.authorization
+              ? Effect.fail(new Auth.ServerAuthMissingCredentialError())
+              : Effect.succeed({
+                  sessionId: AuthSessionId.make("test"),
+                  subject: "test",
+                  method: "bearer-access-token" as const,
+                  scopes:
+                    headers.authorization === "reader"
+                      ? ["orchestration:read"]
+                      : ["orchestration:read", "orchestration:operate"],
+                }),
+        }),
+      ),
+    ),
+    { disableLogger: true },
+  );
+  yield* Effect.addFinalizer(() => Effect.promise(dispose));
+  return (authorization: string, path: string, body?: unknown) =>
+    Effect.promise(() =>
+      handler(
+        new Request("http://localhost/api/mattr/native-bots/" + path, {
+          method: body ? "POST" : "GET",
+          headers: { authorization, "content-type": "application/json" },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        }),
+      ),
+    );
+});
+
 it.effect("only a host operator can restore the specific retirement shown in fleet health", () =>
   Effect.gen(function* () {
     const store = yield* Store.MatterBotStore;
@@ -62,67 +115,24 @@ it.effect("only a host operator can restore the specific retirement shown in fle
       },
       "user",
     );
-    const environmentId = EnvironmentId.make("host");
     const archivedAt = "2026-12-01T01:00:00.000Z";
     const retired = yield* store.update(bot.id, { enabled: false, archivedAt });
     const rooms = yield* Rooms.makeRooms({
       all: store.list(true),
       ensureMainThread: () => Effect.die("unexpected thread launch"),
     }).pipe(Effect.provide(Layer.mock(Threads.ThreadManagementService)({})));
-    const { handler, dispose } = HttpRouter.toWebHandler(
-      Http.layer.pipe(
-        Layer.provideMerge([
-          Layer.mock(DocumentText.DocumentText)({}),
-          NodeServices.layer,
-          Layer.succeed(Store.MatterBotStore, store),
-          Layer.mock(Bots.MatterBotService)({
-            enabled: Effect.succeed(true),
-            requireEnabled: Effect.void,
-            rooms: Effect.succeed(rooms),
-            fleetHealth: () => Effect.succeed([]),
-            retired: () => Effect.succeed([retired]),
-            restore: store.restore,
-          }),
-          Layer.mock(ServerEnvironmentIdentity)({
-            getEnvironmentId: Effect.succeed(environmentId),
-          }),
-          Layer.mock(RemoteDelegation)({}),
-          Layer.mock(ScheduledTaskService)({}),
-          Layer.succeed(Config.ServerConfig, yield* Config.ServerConfig),
-        ]),
-        Layer.provideMerge(
-          Layer.mock(Auth.EnvironmentAuth)({
-            authenticateHttpRequest: ({ headers }) =>
-              !headers.authorization
-                ? Effect.fail(new Auth.ServerAuthMissingCredentialError())
-                : Effect.succeed({
-                    sessionId: AuthSessionId.make("test"),
-                    subject: "test",
-                    method: "bearer-access-token" as const,
-                    scopes:
-                      headers.authorization === "reader"
-                        ? ["orchestration:read"]
-                        : ["orchestration:read", "orchestration:operate"],
-                  }),
-          }),
-        ),
-      ),
-      { disableLogger: true },
+    const call = yield* botHttp(
+      Layer.mock(Bots.MatterBotService)({
+        enabled: Effect.succeed(true),
+        requireEnabled: Effect.void,
+        rooms: Effect.succeed(rooms),
+        fleetHealth: () => Effect.succeed([]),
+        retired: () => Effect.succeed([retired]),
+        restore: store.restore,
+      }),
     );
-    yield* Effect.addFinalizer(() => Effect.promise(dispose));
     const request = (authorization: string, body?: unknown) =>
-      Effect.promise(() =>
-        handler(
-          new Request(
-            "http://localhost/api/mattr/native-bots/" + (body ? bot.id + "/restore" : "health"),
-            {
-              method: body ? "POST" : "GET",
-              headers: { authorization, "content-type": "application/json" },
-              ...(body ? { body: JSON.stringify(body) } : {}),
-            },
-          ),
-        ),
-      );
+      call(authorization, body ? bot.id + "/restore" : "health", body);
     const reader = yield* request("reader");
     expect(yield* Effect.promise(() => reader.json())).toEqual({ health: [] });
     const operator = yield* request("operator");
@@ -155,6 +165,201 @@ it.effect("only a host operator can restore the specific retirement shown in fle
       ),
     ),
   ),
+);
+
+it.effect("creates fresh topics once on the owning host and keeps their activity separate", () =>
+  Effect.gen(function* () {
+    const projectId = ProjectId.make("scratch");
+    const launches: Launch.ThreadLaunchInput[] = [];
+    const shells = new Map<ThreadId, OrchestrationV2ThreadShell>();
+    let replay: OrchestrationV2ThreadShell | undefined;
+    const services = Layer.merge(Bots.layer, Store.layer).pipe(
+      Layer.provideMerge([
+        Addons.layer,
+        noEvents,
+        Layer.mock(SessionStore)({ cookieName: "test-session", legacyCookieName: undefined }),
+        Layer.mock(Folders.ManagedProjectFolders)({
+          namedProjectsRoot: "/projects",
+          ensureScratchProject: Effect.succeed({ projectId }),
+        }),
+        Layer.mock(Launch.ThreadLaunchService)({
+          launch: (input) =>
+            Effect.gen(function* () {
+              expect(yield* MatterBotTopicLaunch).toBe(input.matterBotTopicOf);
+              const threadId = input.threadId!;
+              const existing = shells.get(threadId);
+              if (existing) {
+                expect(launches.find((launch) => launch.threadId === threadId)?.commandId).toBe(
+                  input.commandId,
+                );
+                return {
+                  threadId,
+                  projection: idleThreadProjection(replay ?? existing),
+                  resumed: true,
+                };
+              }
+              launches.push(input);
+              const shell: OrchestrationV2ThreadShell = {
+                ...liveThreadShell(threadId, { activeRunId: null }),
+                status: "idle",
+                title: input.title,
+                projectId: input.projectId,
+                lineage: {
+                  rootThreadId: input.matterBotTopicOf ?? threadId,
+                  parentThreadId: null,
+                  relationshipToParent: null,
+                },
+              };
+              shells.set(threadId, shell);
+              return { threadId, projection: idleThreadProjection(shell), resumed: false };
+            }),
+        }),
+        Layer.mock(Threads.ThreadManagementService)({
+          getThreadShell: (id) => Effect.succeed(shells.get(id) ?? null),
+          readShellSnapshot: () =>
+            Effect.succeed(
+              Effect.succeed({
+                schemaVersion: 1,
+                snapshotSequence: 1,
+                threads: [...shells.values()],
+                archivedThreads: [],
+              }),
+            ),
+          readPendingRequests: () => Effect.succeed([]),
+        }),
+      ]),
+      Layer.provideMerge(Config.layerTest(process.cwd(), { prefix: "matter-bot-topics-" })),
+      Layer.provide(NodeServices.layer),
+      Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
+    );
+    yield* Effect.gen(function* () {
+      yield* (yield* Addons.AddonConfigService).setEnabled({ id: "matter-bots", enabled: true });
+      const bots = yield* Bots.MatterBotService;
+      const call = yield* botHttp(Layer.succeed(Bots.MatterBotService, bots));
+      const input: MatterBotCreateRequest = {
+        name: "Scout",
+        rolePrompt: "Review releases",
+        avatar: { kind: "mascot", shape: 2, color: "cyan" },
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        model: "test",
+      };
+      const bot = yield* bots.create(input);
+      const mainId = bot.mainThreadId!;
+      const toolOverrides = { skills: { publish: false } };
+      shells.set(mainId, { ...shells.get(mainId)!, toolOverrides, settledOverride: "settled" });
+      const path = bot.id + "/topics";
+      const first = {
+        environmentId,
+        title: "  Releases  ",
+        clientNonce: "bf37ff05-86a0-4141-86b6-1858e516fe22",
+      };
+      const second = {
+        environmentId,
+        title: "Docs",
+        clientNonce: "557dc012-2acc-408e-a99d-1ae8b05db93e",
+      };
+      const releases = matterBotTopicThreadId(first.clientNonce);
+      const docs = matterBotTopicThreadId(second.clientNonce);
+      expect((yield* call("reader", path, first)).status).toBe(403);
+      expect((yield* call("operator", path, { ...first, environmentId: "other" })).status).toBe(
+        409,
+      );
+      expect((yield* call("operator", path, { ...first, projectId })).status).toBe(400);
+      expect(launches).toHaveLength(1);
+      for (const request of [first, first, second]) {
+        const response = yield* call("operator", path, request);
+        expect(yield* Effect.promise(() => response.json())).toEqual({
+          environmentId,
+          threadId: matterBotTopicThreadId(request.clientNonce),
+        });
+      }
+      expect(launches).toHaveLength(3);
+      expect(launches[1]).toMatchObject({
+        threadId: releases,
+        matterBotTopicOf: mainId,
+        projectId,
+        title: "Releases",
+        titleRenamed: true,
+        modelSelection: launches[0]!.modelSelection,
+        runtimeMode: "approval-required",
+        interactionMode: "default",
+        workspaceStrategy: { type: "root" },
+        createdBy: "user",
+        toolOverrides,
+      });
+      expect(launches[1]).not.toHaveProperty("initialMessage");
+      expect(yield* bots.prepareChat(bot.id)).toBe(mainId);
+      expect((yield* bots.botForThread(releases))?.id).toBe(bot.id);
+
+      const worker = familyThread("worker", { parent: releases, asks: "command" });
+      const fork = familyThread("fork", { parent: docs, relationship: "fork", asks: "command" });
+      for (const chat of [worker, fork]) {
+        shells.set(chat.id, {
+          ...chat,
+          projectId,
+          lineage: { ...chat.lineage, rootThreadId: mainId },
+        });
+      }
+      const newer = "2026-01-02T00:00:00.000Z";
+      shells.set(docs, {
+        ...shells.get(docs)!,
+        updatedAt: DateTime.makeUnsafe(newer),
+        settledOverride: "settled",
+      });
+      const response = yield* call("reader", path);
+      expect(yield* Effect.promise(() => response.json())).toEqual({
+        environmentId,
+        mainThreadId: mainId,
+        topics: [
+          { threadId: docs, title: "Docs", updatedAt: newer, archived: true, activity: "idle" },
+          {
+            threadId: releases,
+            title: "Releases",
+            updatedAt: "2026-01-01T00:00:00.000Z",
+            archived: false,
+            activity: "needs-you",
+          },
+        ],
+      });
+      expect(yield* bots.withActivity(bot)).toMatchObject({
+        topicsSupported: true,
+        activity: "needs-you",
+      });
+      shells.set(worker.id, {
+        ...shells.get(worker.id)!,
+        pendingRuntimeRequest: null,
+        activityRunStatus: "running",
+      });
+      expect((yield* bots.withActivity(bot)).activity).toBe("working");
+      shells.delete(worker.id);
+      expect((yield* bots.withActivity(bot)).activity).toBe("idle");
+      yield* bots.update(bot.id, { enabled: false });
+      expect((yield* bots.topics(bot.id)).topics.map((topic) => topic.activity)).toEqual([
+        "offline",
+        "offline",
+      ]);
+      expect((yield* Effect.flip(bots.createTopic(bot.id, first))).reason).toBe("disabled");
+
+      const other = yield* bots.create({ ...input, projectId });
+      expect((yield* Effect.flip(bots.createTopic(other.id, first))).reason).toBe("conflict");
+      yield* bots.update(bot.id, { enabled: true });
+      const moved = ProjectId.make("other");
+      const topic = shells.get(releases)!;
+      // Even a receipt replay after a matching preflight must still point to this bot and project.
+      replay = { ...topic, lineage: { ...topic.lineage, rootThreadId: other.mainThreadId! } };
+      expect((yield* Effect.flip(bots.createTopic(bot.id, first))).reason).toBe("conflict");
+      replay = { ...topic, projectId: moved };
+      expect((yield* Effect.flip(bots.createTopic(bot.id, first))).reason).toBe("conflict");
+      replay = undefined;
+      shells.set(releases, { ...topic, projectId: moved });
+      expect((yield* Effect.flip(bots.createTopic(bot.id, first))).reason).toBe("conflict");
+      expect((yield* bots.topics(bot.id)).topics.map((topic) => topic.threadId)).toEqual([docs]);
+      const otherMain = other.mainThreadId!;
+      shells.set(otherMain, { ...shells.get(otherMain)!, projectId: moved });
+      expect((yield* Effect.flip(bots.createTopic(other.id, second))).reason).toBe("thread");
+      expect(launches).toHaveLength(4);
+    }).pipe(Effect.provide(services));
+  }),
 );
 
 it.effect(
@@ -510,27 +715,31 @@ it.effect("keeps a project lead active until its workers and their result delive
       yield* (yield* Addons.AddonConfigService).setEnabled({ id: "matter-bots", enabled: true });
       const bots = yield* Bots.MatterBotService;
       const store = yield* Store.MatterBotStore;
-      const lead: OrchestrationV2ThreadShell = {
-        ...familyThread(main, { ended: true }),
-        status: "completed",
-        activeRunId: null,
-      };
+      const base = familyThread(main, { ended: true });
       const bot = yield* store.create(
         {
           name: "Scout",
           rolePrompt: "Review releases",
           avatar: { kind: "mascot", shape: 2, color: "cyan" },
-          providerInstanceId: lead.providerInstanceId,
+          providerInstanceId: base.providerInstanceId,
           model: "test",
-          projectId: lead.projectId,
+          projectId: base.projectId,
           grants: { delegate: true, browser: false, messageBots: false, createBots: false },
         },
         "user",
       );
-      yield* store.update(bot.id, { mainThreadId: main });
+      const mainId = Bots.mainThreadIdFor(bot.id);
+      const lead: OrchestrationV2ThreadShell = {
+        ...base,
+        id: mainId,
+        lineage: { ...base.lineage, rootThreadId: mainId },
+        status: "completed",
+        activeRunId: null,
+      };
+      yield* store.update(bot.id, { mainThreadId: mainId });
       const activity = bots.list().pipe(Effect.map(([entry]) => entry?.activity));
       const worker: OrchestrationV2ThreadShell = {
-        ...familyThread("worker", { parent: main, asks: "user_input", ended: true }),
+        ...familyThread("worker", { parent: mainId, asks: "user_input", ended: true }),
         activeRunId: null,
         status: "completed",
       };
@@ -539,7 +748,7 @@ it.effect("keeps a project lead active until its workers and their result delive
         status: "queued",
         activityRunStatus: "running",
       };
-      const fork = familyThread("fork", { parent: main, relationship: "fork", asks: "command" });
+      const fork = familyThread("fork", { parent: mainId, relationship: "fork", asks: "command" });
       family = [lead, nested, worker, fork, familyThread("other", { parent: fork.id })];
       expect(yield* activity).toBe("working");
       family = [lead, worker, { ...nested, activityRunStatus: "waiting", status: "completed" }];

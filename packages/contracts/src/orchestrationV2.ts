@@ -259,6 +259,27 @@ export const isListedThreadLineage = (lineage: OrchestrationV2AppThreadLineage):
   lineage.sideChat !== true &&
   lineage.workflowStep !== true;
 
+/** Main and its independent topics share a root, never a parent or a context transfer. */
+export function isMatterBotDirectChat(
+  thread: OrchestrationV2ThreadShell | OrchestrationV2AppThread,
+  mainThreadId: ThreadId,
+): boolean {
+  return (
+    thread.lineage.rootThreadId === mainThreadId &&
+    thread.lineage.parentThreadId === null &&
+    thread.lineage.relationshipToParent === null &&
+    isListedThreadLineage(thread.lineage) &&
+    thread.forkedFrom === null &&
+    !thread.delegatedFrom &&
+    !thread.workflowRun &&
+    !thread.linkOrigin &&
+    thread.historyOrigin !== "v1_import" &&
+    thread.handoff?.state !== "departed" &&
+    thread.archivedAt === null &&
+    thread.deletedAt === null
+  );
+}
+
 export const OrchestrationV2ContextTransferType = Schema.Literals([
   "fork",
   "provider_handoff",
@@ -4579,7 +4600,13 @@ const OrchestrationV2InternalCommand = Schema.Union([
 ]);
 export type OrchestrationV2InternalCommand = typeof OrchestrationV2InternalCommand.Type;
 
-export type OrchestrationV2ServerCommand = OrchestrationV2Command | OrchestrationV2InternalCommand;
+// A bot topic shares Main's root without a fork. Keep this off both public command schemas.
+export type OrchestrationV2ServerCommand =
+  | Exclude<OrchestrationV2Command, { readonly type: "thread.create" }>
+  | (Extract<OrchestrationV2Command, { readonly type: "thread.create" }> & {
+      readonly matterBotTopicOf?: ThreadId;
+    })
+  | OrchestrationV2InternalCommand;
 
 export const ORCHESTRATION_V2_WS_METHODS = {
   dispatchCommand: "orchestration.dispatchCommand",

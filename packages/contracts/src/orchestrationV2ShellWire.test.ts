@@ -337,7 +337,8 @@ describe("compact shell wire codec", () => {
     expect(emptyArchivedWire.threads).toBeUndefined();
     expect(decodeArchived(emptyArchivedWire)).toEqual(emptyArchived);
 
-    const family = { snapshotSequence: 9, threads: [thread, makeFullThreadShell("thread:child")] };
+    const topic = makeFullThreadShell("thread:topic", { lineage: thread.lineage });
+    const family = { snapshotSequence: 9, threads: [thread, topic] };
     expect(
       decodeFamily(
         JSON.parse(JSON.stringify(encodeFamily({ ...family, compactShell: true, idTable: true }))),

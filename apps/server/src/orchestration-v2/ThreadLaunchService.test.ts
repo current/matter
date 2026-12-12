@@ -19,7 +19,10 @@ import {
   CommandId,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  EventId,
   GitCommandError,
+  matterBotMainThreadId,
+  matterBotTopicThreadId,
   MessageId,
   ProjectId,
   ProviderDriverKind,
@@ -62,6 +65,7 @@ import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { ClaudeProviderCapabilitiesV2 } from "./Adapters/ClaudeAdapterV2.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
+import { MatterBotTopicLaunch } from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -1904,6 +1908,126 @@ it.effect("replays a server-allocated launch", () =>
       assert.equal(harness.runSetup.mock.calls.length, 1);
     }).pipe(Effect.provide(harness.layer));
   }),
+);
+
+it.effect(
+  "creates a blank bot topic once, with independent settlement and no generic launch access",
+  () => {
+    const harness = makeHarness();
+    return Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const projects = yield* ProjectStore.ProjectStoreV2;
+      const mainId = matterBotMainThreadId("99836d71-637d-400f-9794-a7568479742b");
+      const topicId = matterBotTopicThreadId("4554ff46-e611-4c26-8c1c-b96ae4f7fb5c");
+      const topic = {
+        ...launchInput({ command: "command:bot-topic", thread: topicId }),
+        matterBotTopicOf: mainId,
+        creationSource: "server",
+        runtimeMode: "approval-required",
+        titleRenamed: true,
+      } as const;
+      const launchTopic = (input: ThreadLaunch.ThreadLaunchInput = topic) =>
+        launches.launch(input).pipe(Effect.provideService(MatterBotTopicLaunch, mainId));
+      yield* launches.launch({
+        ...launchInput({ command: "command:bot-main", thread: mainId }),
+        creationSource: "server",
+      });
+      // The launcher's project lookup is a stub. The project must exist at dispatch too.
+      yield* launchTopic().pipe(Effect.flip);
+      assert.isNull(yield* threads.getThreadShell(topicId));
+      yield* projects.apply({
+        sequence: 1,
+        eventId: EventId.make("event:topic-project"),
+        aggregateKind: "project",
+        aggregateId: projectId,
+        occurredAt: project.createdAt,
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.created",
+        payload: { ...project, projectId },
+      });
+
+      yield* threads
+        .dispatch({ ...topic, type: "thread.create", branch: null, worktreePath: null })
+        .pipe(Effect.flip);
+      yield* launches.launch(topic).pipe(Effect.flip);
+      yield* launchTopic({ ...topic, createdBy: "agent", creationSource: "mcp" }).pipe(Effect.flip);
+      yield* launchTopic({ ...topic, runtimeMode: "full-access" }).pipe(Effect.flip);
+      yield* launchTopic({ ...topic, toolOverrides: { skills: { extra: true } } }).pipe(
+        Effect.flip,
+      );
+      yield* launchTopic({ ...topic, initialMessage: { text: "Start", attachments: [] } }).pipe(
+        Effect.flip,
+      );
+      const first = yield* launchTopic();
+      assert.isFalse(first.resumed);
+      assert.deepEqual(first.projection.thread.lineage, {
+        rootThreadId: mainId,
+        parentThreadId: null,
+        relationshipToParent: null,
+      });
+      assert.isNull(first.projection.thread.forkedFrom);
+      assert.equal(first.projection.thread.runtimeMode, "approval-required");
+      assert.deepEqual(first.projection.messages, []);
+      assert.deepEqual(first.projection.runs, []);
+      assert.deepEqual(first.projection.contextTransfers, []);
+      assert.deepEqual(first.projection.providerThreads, []);
+      const retry = yield* launchTopic();
+      assert.equal(retry.threadId, topicId);
+      assert.isTrue(retry.resumed);
+
+      // A generic retry of this receipt must not append a first message to the bot's chat.
+      const generic = launchInput({ command: topic.commandId, thread: topicId, message: "Start" });
+      yield* launches.launch(generic).pipe(Effect.flip);
+      yield* launches.launch({ ...generic, reuseExistingThread: true }).pipe(Effect.flip);
+      assert.equal(yield* threads.getMessageCount(topicId), 0);
+
+      // The opposite collision must not adopt an unrelated chat into the family.
+      const ordinary = launchInput({
+        command: "command:ordinary",
+        thread: matterBotTopicThreadId("861781d6-4d8b-4205-bb75-d696f5bbabbb"),
+      });
+      yield* launches.launch(ordinary);
+      yield* launchTopic({
+        ...topic,
+        commandId: ordinary.commandId,
+        threadId: ordinary.threadId,
+      }).pipe(Effect.flip);
+
+      const active = Effect.flatten(
+        threads.readShellSnapshot({ familyOf: mainId, unsettledOnly: true }),
+      ).pipe(Effect.map((snapshot) => snapshot.threads.map((thread) => thread.id)));
+      assert.sameMembers(yield* active, [mainId, topicId]);
+      yield* threads.dispatch({
+        type: "thread.settle",
+        threadId: topicId,
+        commandId: CommandId.make("settle-topic"),
+      });
+      assert.deepEqual(yield* active, [mainId]);
+      const family = yield* Effect.flatten(threads.readShellSnapshot({ familyOf: mainId }));
+      assert.equal(
+        family.threads.find((thread) => thread.id === topicId)?.settledOverride,
+        "settled",
+      );
+      yield* threads.dispatch({
+        type: "thread.unsettle",
+        threadId: topicId,
+        commandId: CommandId.make("restore-topic"),
+        reason: "user",
+      });
+      assert.sameMembers(yield* active, [mainId, topicId]);
+
+      yield* threads.dispatch({
+        type: "thread.archive",
+        threadId: mainId,
+        commandId: CommandId.make("hide-main"),
+      });
+      yield* launchTopic().pipe(Effect.flip);
+    }).pipe(Effect.provide(ProjectStore.layer.pipe(Layer.provideMerge(harness.layer))));
+  },
 );
 
 it.effect("replays an accepted launch after the project disables the instance", () => {
