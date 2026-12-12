@@ -71,7 +71,7 @@ export function openNextAttentionThread(
 export function MatterAttentionCycling() {
   const model = useMatterSidebarModel();
   const [sort] = useMatterTimelineSort();
-  const { native } = useCrewBots();
+  const { native, rows } = useCrewBots();
   const primaryId = usePrimaryEnvironmentId();
   const navigate = useNavigate();
   const location = useLocation({
@@ -83,9 +83,15 @@ export function MatterAttentionCycling() {
   });
   const cycle = useEffectEvent(() =>
     openNextAttentionThread(model, sort, {
-      bots: native.bots.filter((bot) => bot.metadata["signInSite"]),
+      bots: rows.flatMap(({ bot }) =>
+        "environmentId" in bot &&
+        bot.metadata["signInSite"] &&
+        native.writable.has(bot.environmentId)
+          ? [bot]
+          : [],
+      ),
       ...location,
-      open: (bot) => void navigate(matterBotLink(bot, true)),
+      open: (bot) => void navigate(matterBotLink(bot, "computer")),
     }),
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the global shortcut with the keyboard dispatcher

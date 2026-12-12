@@ -252,6 +252,10 @@
       "types": "./src/matter/bot-avatar/index.ts",
       "default": "./src/matter/bot-avatar/index.ts"
     },
+    "./matter/bot-pins": {
+      "types": "./src/matter/botPins.ts",
+      "default": "./src/matter/botPins.ts"
+    },
     "./matter/bot-presets": {
       "types": "./src/matter/botPresets.ts",
       "default": "./src/matter/botPresets.ts"

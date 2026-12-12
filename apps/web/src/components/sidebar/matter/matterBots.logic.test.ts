@@ -2,6 +2,7 @@ import {
   BearerConnectionTarget,
   type PreparedConnection,
 } from "@t3tools/client-runtime/connection";
+import { botPinKey, withBotPin } from "@t3tools/client-runtime/matter/bot-pins";
 import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
 import { EnvironmentId, type BotIdentity, type BotPendingRequest } from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
@@ -13,7 +14,7 @@ import {
   botKey,
   botNeedsAttention,
   hostDotTone,
-  rankCrew,
+  crewRows,
   shortHostLabel,
 } from "./matterBots.logic";
 
@@ -64,11 +65,24 @@ it("keeps same-id bots, links and requests separate across hosts", () => {
   const local = bot({ providerId: "matter", accountScopeId: "local", remoteBotId: "a" });
   const environmentId = EnvironmentId.make("remote");
   const remote = { ...local, accountScopeId: environmentId, environmentId };
-  expect(botKey(local)).not.toBe(botKey(remote));
+  const key = botPinKey(environmentId, "a");
+  expect(botKey(local, "local")).not.toBe(botKey(remote, "local"));
+  const waiting = { ...local, status: "waiting_for_approval" as const };
+  const disconnected = { ...remote, disconnected: true, status: "offline" as const };
+  const pins = withBotPin([key, "removed"], key, true);
+  const ranked = crewRows([waiting, disconnected, disconnected], [], "local", pins);
+  expect(ranked.needsCount).toBe(1);
+  expect(ranked.rows).toMatchObject([
+    { bot: disconnected, pinned: true, needsYou: false },
+    { bot: waiting, pinned: false, needsYou: true },
+  ]);
+  expect(crewRows([waiting, remote], [], "local", withBotPin(pins, key, false)).rows[0]?.bot).toBe(
+    waiting,
+  );
   expect(
     botNeedsAttention(remote, [{ ...request("a"), providerId: "matter", accountScopeId: "local" }]),
   ).toBe(false);
-  expect(matterBotLink(remote, true)).toMatchObject({
+  expect(matterBotLink(remote, "computer")).toMatchObject({
     params: { botId: "a" },
     search: { environmentId, tab: "computer" },
   });
@@ -138,15 +152,20 @@ it("keeps the latest remote roster through a late reload and disconnect, clearin
   }
 });
 
-describe("rankCrew", () => {
+describe("crewRows", () => {
   it("lifts working and unread Bots and keeps the rest in order", () => {
-    const ranked = rankCrew([
-      bot({ remoteBotId: "idle-1" }),
-      bot({ remoteBotId: "unread", unreadCount: 1 }),
-      bot({ remoteBotId: "idle-2" }),
-      bot({ remoteBotId: "working", status: "working" }),
-    ]);
-    expect(ranked.map((entry) => entry.remoteBotId)).toEqual([
+    const ranked = crewRows(
+      [
+        bot({ remoteBotId: "idle-1" }),
+        bot({ remoteBotId: "unread", unreadCount: 1 }),
+        bot({ remoteBotId: "idle-2" }),
+        bot({ remoteBotId: "working", status: "working" }),
+      ],
+      [],
+      "local",
+      [],
+    );
+    expect(ranked.rows.map((entry) => entry.bot.remoteBotId)).toEqual([
       "working",
       "unread",
       "idle-1",

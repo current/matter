@@ -2,6 +2,7 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
 import { sessionDeniesScope } from "@t3tools/client-runtime/state/session";
 import {
+  AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   BotListResponse,
   type AddonListResponse,
@@ -22,7 +23,12 @@ import { useLiveRefresh } from "../../../hooks/useLiveRefresh";
 import { useConnectedEnvironmentIds, usePrimaryEnvironmentId } from "../../../state/environments";
 import { environmentPresentations, environmentSummaries } from "../../../state/presentation";
 import { primaryEnvironmentIdAtom } from "../../../state/primaryEnvironment";
-import { environmentSession, sessionHasScope } from "../../../state/session";
+import {
+  environmentSession,
+  sessionHasScope,
+  useEnvironmentScopeDenied,
+  useEnvironmentsWithScope,
+} from "../../../state/session";
 import type { BotsState } from "../botsStore";
 import { useMatterBotsRevision } from "./matterBotsApi";
 import { openMatterNewBot, setMatterNewBotOpen } from "./matterNewBotStore";
@@ -204,59 +210,78 @@ export function useMatterBotRoster(state: BotsState) {
     "matter-remote-addons",
     null,
   );
+  const denied = useEnvironmentScopeDenied(primaryId, AuthOrchestrationReadScope);
+  const connected = primaryId !== null && ids.includes(primaryId);
+  const writable = useEnvironmentsWithScope(
+    ids.map((environmentId) => ({ environmentId })),
+    AuthOrchestrationOperateScope,
+  );
   const primaryBots =
     primaryEnabled &&
+    !denied &&
     primaryId &&
     state.providers.some(
       (provider) => provider.providerId === "matter" && provider.status.kind === "connected",
     )
       ? (state.botsByProvider["matter"] ?? [])
           .filter((bot) => bot.providerId === "matter" && bot.accountScopeId === primaryId)
-          .map((bot) => ({
-            ...bot,
-            environmentId: primaryId,
-            hostLabel: null,
-            disconnected: false,
-          }))
+          .map((bot) => crewIdentity(bot, primaryId, null, !connected))
       : [];
-  const bots: NativeCrewBot[] = [
+  const bots = [
     ...primaryBots,
     ...remotes.flatMap((host) =>
-      host.bots.map((bot) => ({
-        ...bot,
-        ...(host.status !== "enabled"
-          ? {
-              status: "offline" as const,
-              unreadCount: 0,
-              metadata: {
-                avatar: bot.metadata["avatar"],
-                handle: bot.metadata["handle"],
-                activity: "offline",
-              },
-            }
-          : {}),
-        environmentId: host.environmentId,
-        hostLabel: host.label,
-        disconnected: host.status !== "enabled",
-      })),
+      host.bots.map((bot) =>
+        crewIdentity(bot, host.environmentId, host.label, host.status !== "enabled"),
+      ),
     ),
   ];
-  const first = ids[0];
+  const first = ids.find((id) => writable.has(id) && (id !== primaryId || !denied));
   const openNewBot = !first
     ? null
     : first === primaryId
       ? openMatterNewBot
       : () => setMatterNewBotOpen(true, first);
-  return { bots, primaryBots, primaryEnabled, openNewBot };
+  return {
+    bots,
+    primaryBots,
+    primaryEnabled: primaryEnabled && connected && !denied,
+    openNewBot,
+    writable,
+  };
+}
+
+function crewIdentity(
+  bot: BotIdentity,
+  environmentId: EnvironmentId,
+  hostLabel: string | null,
+  disconnected: boolean,
+): NativeCrewBot {
+  return {
+    ...bot,
+    ...(disconnected
+      ? {
+          status: "offline" as const,
+          unreadCount: 0,
+          metadata: {
+            avatar: bot.metadata["avatar"],
+            handle: bot.metadata["handle"],
+            activity: "offline",
+          },
+        }
+      : {}),
+    environmentId,
+    hostLabel,
+    disconnected,
+  };
 }
 
 export function matterBotLink(
   bot: Pick<NativeCrewBot, "environmentId" | "remoteBotId">,
-  computer = false,
+  tab?: "computer" | "overview" | "memory" | "routines" | "settings",
 ) {
   return linkOptions({
     to: "/bots/matter/$botId",
     params: { botId: bot.remoteBotId },
-    search: { environmentId: bot.environmentId, ...(computer ? { tab: "computer" as const } : {}) },
+    search: { environmentId: bot.environmentId, ...(tab ? { tab } : {}) },
   });
 }

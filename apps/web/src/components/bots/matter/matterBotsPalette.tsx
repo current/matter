@@ -3,18 +3,21 @@ import { useGT } from "gt-react";
 import { BotIcon, UsersIcon } from "lucide-react";
 
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../../CommandPalette.logic";
-import { botKey } from "../../sidebar/matter/matterBots.logic";
+import { crewRows } from "../../sidebar/matter/matterBots.logic";
 import { useBotsState } from "../botsStore";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
 import { openMatterNewRoom } from "./MatterBotRoomSettings";
 import { matterBotLink, useMatterBotRoster } from "./matterBotHosts";
+import { useBotPins } from "./useBotPins";
 
 /** "New bot" and "Message <bot>" for each Matter Bot, while the add-on is on. */
 export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
   const gt = useGT();
   const navigate = useNavigate();
-  const { bots, primaryBots, openNewBot } = useMatterBotRoster(useBotsState());
+  const { pins, setPinned } = useBotPins();
+  const state = useBotsState();
+  const { bots, primaryBots, openNewBot, writable } = useMatterBotRoster(state);
   const items: CommandPaletteActionItem[] = [];
   if (openNewBot) {
     items.push({
@@ -26,7 +29,7 @@ export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
       run: async () => openNewBot(),
     });
   }
-  if (primaryBots.length >= 2) {
+  if (primaryBots.length >= 2 && writable.has(primaryBots[0]!.environmentId)) {
     items.push({
       kind: "action",
       value: "action:matter-room-new",
@@ -36,12 +39,16 @@ export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
       run: async () => openMatterNewRoom(),
     });
   }
-  for (const bot of bots) {
+  const { rows } = crewRows(bots, state.pending, null, pins);
+  for (const { bot, key, pinned, needsYou } of rows) {
+    const status = bot.disconnected ? gt`Disconnected` : needsYou ? gt`Needs you` : null;
     items.push({
       kind: "action",
-      value: `action:matter-bot-message:${botKey(bot)}`,
+      value: `action:matter-bot-message:${key}`,
       searchTerms: [
         "bot",
+        ...(pinned ? [gt`Pinned`] : []),
+        ...(status ? [status] : []),
         "message",
         "chat",
         bot.name,
@@ -50,7 +57,12 @@ export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
         bot.environmentId,
       ],
       title: gt`Message ${{ name: bot.name }}`,
-      description: bot.disconnected ? [bot.hostLabel, gt`Disconnected`].join(" · ") : bot.hostLabel,
+      pin: {
+        name: [bot.name, bot.hostLabel].filter(Boolean).join(", "),
+        pinned,
+        toggle: () => setPinned(key, !pinned),
+      },
+      description: [bot.hostLabel, status].filter(Boolean).join(" · ") || null,
       icon: (
         <MatterBotAvatar
           avatar={matterBotIdentityFace(bot).avatar}

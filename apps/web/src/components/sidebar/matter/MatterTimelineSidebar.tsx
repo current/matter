@@ -1264,7 +1264,7 @@ export function MatterTimelineSidebar({
       </div>
 
       <div ref={observeScrollFade} className="mts-list" onKeyDown={moveRowFocus}>
-        <MatterCrew crew={crew} nowMs={nowMs} />
+        <MatterCrew crew={crew} needsOnly={filter === "needs"} nowMs={nowMs} />
         {needsElsewhere > 0 ? (
           <button
             type="button"
@@ -1323,7 +1323,7 @@ export function MatterTimelineSidebar({
             />
           );
         })}
-        {sections.length === 0 ? (
+        {sections.length === 0 && (filter !== "needs" || crew.needsCount === 0) ? (
           <div className="mlf-empty">
             <p className="mfs-empty">
               {filter === "needs"

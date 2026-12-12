@@ -13,6 +13,7 @@ import {
 import type { BotNeedsYouReason, MachineBot } from "../api/matterBots";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MChevron, useMatterRowTextEdge } from "../ui/MList";
+import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
 import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
@@ -24,6 +25,8 @@ const GUTTER = 12;
 const DOT = 9;
 
 export type BotRowAction =
+  | "pin"
+  | "unpin"
   | "open"
   | "artifacts"
   | "computer"
@@ -71,6 +74,9 @@ export function useBotStateWords(
  */
 export function BotRow(props: {
   readonly entry: MachineBot;
+  readonly pinned: boolean;
+  readonly disconnected: boolean;
+  readonly canEdit: boolean;
   readonly activity: MatterBotActivity;
   readonly reason: BotNeedsYouReason | null;
   /** The machine's name, when the roster spans several. */
@@ -84,33 +90,51 @@ export function BotRow(props: {
   const onTextLayout = useMatterRowTextEdge();
   const { bot } = props.entry;
   const words = useBotStateWords(props.activity, props.reason);
-  const state = bot.signInSite ? gt`Sign in needed on ${{ site: bot.signInSite }}` : words;
+  const state = props.disconnected
+    ? gt`Disconnected`
+    : bot.signInSite
+      ? gt`Sign in needed on ${{ site: bot.signInSite }}`
+      : words;
   const role = roleLine(bot.rolePrompt);
   const lineTwo = state ?? role;
-  const label = [bot.name, state, props.machine].filter(Boolean).join(", ");
+  const label = [bot.name, state, props.machine, props.pinned ? gt`Pinned` : null]
+    .filter(Boolean)
+    .join(", ");
   // UIKit draws these symbols only when tinted, and only with a plain colour.
   const imageColor = dark ? "#FFFFFF" : "#000000";
-  const menu = [
-    ...(bot.enabled && bot.grants.browser
-      ? [{ id: "computer", title: gt`Computer`, image: "display", imageColor }]
-      : []),
-    { id: "artifacts", title: gt`Artifacts`, image: "doc.on.doc", imageColor },
-    { id: "memory", title: gt`Memory`, image: "brain", imageColor },
-    { id: "routines", title: gt`Routines`, image: "calendar.badge.clock", imageColor },
-    // Only bots allowed to place calls; the sheet says when the add-on is off.
-    ...(bot.grants.phoneCalls === true
-      ? [
-          {
-            id: "calls",
-            title: gt({ context: "a bot's phone calls" })`Calls`,
-            image: "phone",
-            imageColor,
-          },
-        ]
-      : []),
-    { id: "settings", title: gt`Bot Settings`, image: "gearshape", imageColor },
+  const menu: { id: BotRowAction; title: string; image: string }[] = [
+    props.pinned
+      ? { id: "unpin", title: gt`Unpin Bot`, image: "pin.slash" }
+      : { id: "pin", title: gt`Pin Bot`, image: "pin" },
   ];
-  const act = (id: string) => props.onAction(props.entry, id as BotRowAction);
+  const computer = props.canEdit && bot.enabled && bot.grants.browser;
+  if (!props.disconnected) {
+    if (computer) {
+      if (bot.signInSite) menu.push({ id: "open", title: gt`Open Chat`, image: "bubble.left" });
+      menu.push({ id: "computer", title: gt`Computer`, image: "display" });
+    }
+    menu.push({ id: "artifacts", title: gt`Artifacts`, image: "doc.on.doc" });
+    if (props.canEdit) {
+      menu.push(
+        { id: "memory", title: gt`Memory`, image: "brain" },
+        { id: "routines", title: gt`Routines`, image: "calendar.badge.clock" },
+      );
+      if (bot.enabled && bot.grants.phoneCalls === true) {
+        menu.push({
+          id: "calls",
+          title: gt({ context: "a bot's phone calls" })`Calls`,
+          image: "phone",
+        });
+      }
+      menu.push({ id: "settings", title: gt`Bot Settings`, image: "gearshape" });
+    }
+  }
+  const open = () => props.onAction(props.entry, computer && bot.signInSite ? "computer" : "open");
+  const act = (id: string) => {
+    if (id === "activate") return open();
+    const action = menu.find((item) => item.id === id);
+    if (action) props.onAction(props.entry, action.id);
+  };
   return (
     <AccessibleMenuView
       accessible
@@ -119,7 +143,7 @@ export function BotRow(props: {
       accessibilityHint={role ?? undefined}
       accessibilityActions={menu.map((item) => ({ name: item.id, label: item.title }))}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
-      actions={menu}
+      actions={menu.map((item) => ({ ...item, imageColor }))}
       title={bot.name}
       themeVariant={dark ? "dark" : "light"}
       shouldOpenOnLongPress
@@ -127,7 +151,7 @@ export function BotRow(props: {
     >
       <Pressable
         accessible={false}
-        onPress={() => props.onAction(props.entry, "open")}
+        onPress={open}
         style={({ pressed }) => [styles.row, pressed ? { backgroundColor: PRESSED } : null]}
       >
         <View style={[styles.gutter, { width: Math.round(GUTTER * Math.min(1.6, scale)) }]}>
@@ -145,7 +169,12 @@ export function BotRow(props: {
               {bot.name}
             </MText>
             {props.machine && !stacked ? (
-              <MText variant="footnote" color="secondaryLabel" numberOfLines={1}>
+              <MText
+                variant="footnote"
+                color="secondaryLabel"
+                numberOfLines={1}
+                style={styles.machine}
+              >
                 {props.machine}
               </MText>
             ) : null}
@@ -161,7 +190,14 @@ export function BotRow(props: {
             </MText>
           ) : null}
         </View>
-        <MChevron />
+        {props.pinned ? (
+          <MSymbol
+            name="pin.fill"
+            size={Math.round(13 * Math.min(1.5, scale))}
+            color="secondaryLabel"
+          />
+        ) : null}
+        {props.disconnected ? null : <MChevron />}
       </Pressable>
     </AccessibleMenuView>
   );
@@ -230,5 +266,6 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: 1 },
   titleLine: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   title: { flex: 1, minWidth: 0 },
+  machine: { maxWidth: "45%" },
   spinner: { alignItems: "center", justifyContent: "center" },
 });

@@ -1,5 +1,11 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import { ThreadId, type MatterBotActivity } from "@t3tools/contracts";
+import { botPinKey, pinnedBotsFirst } from "@t3tools/client-runtime/matter/bot-pins";
+import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  ThreadId,
+  type MatterBotActivity,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -8,7 +14,9 @@ import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { useThreadShells } from "../../../../state/entities";
+import { useEnvironmentsWithScope } from "../../../../state/session";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
+import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import {
   botNeedsYouReason,
   liveBotActivity,
@@ -24,18 +32,17 @@ import {
 } from "../api/matterBotRooms";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
+import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
+import { setBotPinned, useBotPins } from "./botPins";
 import { BotFleetHealth } from "./BotFleetHealth";
 import { BotRow, type BotRowAction } from "./BotRow";
 import { RoomRow, type RoomRowAction } from "./rooms/RoomRow";
 
-/**
- * Every bot on every connected machine with Matter Bots on, as a grouped list: one section, or
- * one per machine when several host bots. A row opens the bot's main chat where chats open here.
- */
+/** One roster across machines. A row opens its bot's main chat where chats open here. */
 export function BotsScreen() {
   const gt = useGT();
   const navigation = useMatterNavigation();
@@ -43,23 +50,68 @@ export function BotsScreen() {
   const openChat = useOpenChat();
   const roster = useMatterBots();
   const shells = useThreadShells();
+  const [query, setQuery] = useState("");
+  const pins = useBotPins();
+  const environments = useWorkspaceEnvironments();
+  const readable = useEnvironmentsWithScope(roster.machines, AuthOrchestrationReadScope);
+  const writable = useEnvironmentsWithScope(roster.machines, AuthOrchestrationOperateScope);
+  const available = new Map(
+    environments
+      .filter(
+        (env) =>
+          env.isEnabled && env.connectionState !== "unsupported" && env.connectionState !== "error",
+      )
+      .map((env) => [env.environmentId, env.connectionState]),
+  );
+  const machines = roster.machines.filter(
+    ({ environmentId: id }) =>
+      available.has(id) && (available.get(id) !== "connected" || readable.has(id)),
+  );
+  const labels = new Map(
+    machines.map(({ environmentId, label }) => [
+      environmentId,
+      machines.some((other) => other.environmentId !== environmentId && other.label === label)
+        ? `${label} · ${environmentId.slice(0, 8)}`
+        : label,
+    ]),
+  );
+  const online = new Set(
+    machines
+      .filter(
+        ({ environmentId: id }) =>
+          available.get(id) === "connected" && !roster.failedIds.includes(id),
+      )
+      .map((machine) => machine.environmentId),
+  );
+  const bots = roster.bots.filter((entry) => labels.has(entry.environmentId));
   const [generation, setGeneration] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   // Rooms live on the machines that host bots; a room needs two bots on one machine.
-  const hosts = [...new Set(roster.bots.map((entry) => entry.environmentId))];
+  const hosts = [...new Set(bots.map((entry) => entry.environmentId))];
   useLoadMatterBotRooms(hosts);
   const rooms = useMatterBotRooms();
   const canRoom = hosts.some(
     (id) =>
-      roster.bots.filter((entry) => entry.environmentId === id && entry.bot.enabled).length >= 2,
+      online.has(id) &&
+      writable.has(id) &&
+      bots.filter((entry) => entry.environmentId === id && entry.bot.enabled).length >= 2,
   );
 
-  const canAdd = roster.machines.length > 0;
+  const canAdd = machines.some(({ environmentId: id }) => online.has(id) && writable.has(id));
   const newBot = useStableCallback(() => root.navigate("NewBot"));
   const newRoom = useStableCallback(() => root.navigate("NewBotRoom"));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- New Bot is a native bar item, set through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({
+      headerSearchBarOptions: {
+        placement: "stacked",
+        placeholder: gt`Search Bots`,
+        hideWhenScrolling: true,
+        allowToolbarIntegration: false,
+        autoCapitalize: "none",
+        onChangeText: (event) => setQuery(event.nativeEvent.text),
+        onCancelButtonPress: () => setQuery(""),
+      },
       unstable_headerRightItems: (): NativeStackHeaderItem[] =>
         !canAdd
           ? []
@@ -121,12 +173,23 @@ export function BotsScreen() {
   });
 
   const onAction = useStableCallback((entry: MachineBot, action: BotRowAction) => {
+    if (action === "pin" || action === "unpin") {
+      void setBotPinned(botPinKey(entry.environmentId, entry.bot.id), action === "pin");
+      return;
+    }
+    if (!online.has(entry.environmentId)) {
+      Dialog.alert(
+        gt`Disconnected`,
+        gt`Reconnect to ${{ machine: entry.machineLabel }} to open this bot.`,
+      );
+      return;
+    }
+    if (action !== "open" && action !== "artifacts" && !writable.has(entry.environmentId)) return;
     const params = { environmentId: entry.environmentId, botId: entry.bot.id };
     switch (action) {
       case "computer":
         return root.navigate("BotComputer", params);
       case "open": {
-        if (entry.bot.signInSite) return root.navigate("BotComputer", params);
         const main = entry.bot.mainThreadId;
         if (main === null) {
           Dialog.alert(
@@ -160,11 +223,22 @@ export function BotsScreen() {
     );
   };
 
-  const several = roster.machines.length > 1;
-  const rows = roster.bots
+  const several = machines.length > 1;
+  const term = query.trim().toLocaleLowerCase();
+  const ranked = bots
+    .filter(
+      ({ bot, machineLabel, environmentId }) =>
+        !term ||
+        [bot.name, `@${bot.handle}`, labels.get(environmentId) ?? machineLabel].some((text) =>
+          text.toLocaleLowerCase().includes(term),
+        ),
+    )
     .map((entry) => ({
+      key: botPinKey(entry.environmentId, entry.bot.id),
       entry,
-      activity: liveBotActivity(entry, shells),
+      activity: online.has(entry.environmentId)
+        ? liveBotActivity(entry, shells)
+        : ("offline" as const),
       reason: botNeedsYouReason(entry, shells),
     }))
     .sort(
@@ -173,45 +247,85 @@ export function BotsScreen() {
         left.entry.bot.name.localeCompare(right.entry.bot.name),
     );
 
+  const rows = pinnedBotsFirst(ranked, pins);
   const empty = (() => {
-    if (!roster.loaded && roster.bots.length === 0) {
+    if (machines.length === 0) {
+      return (
+        <MEmptyState
+          page
+          symbol="person.2"
+          title={gt`No Bots Available`}
+          description={gt`Connect to a machine with Matter Bots turned on.`}
+        />
+      );
+    }
+    if (!roster.loaded && bots.length === 0) {
       return (
         <View accessible accessibilityLabel={gt`Loading Bots…`} style={styles.loading}>
           <ActivityIndicator color={MatterColors.secondaryLabel} />
         </View>
       );
     }
-    if (roster.bots.length === 0) {
+    if (bots.length === 0 && (online.size === 0 || roster.failed.length > 0)) {
+      return (
+        <MEmptyState page symbol="exclamationmark.triangle" title={gt`Couldn’t Load Bots`}>
+          <MButton
+            size="small"
+            variant="tinted"
+            title={gt`Try Again`}
+            loading={refreshing}
+            onPress={refresh}
+          />
+        </MEmptyState>
+      );
+    }
+    if (bots.length === 0) {
       return (
         <MEmptyState
           page
           symbol="person.2"
           title={gt`No Bots Yet`}
-          // The bar's + adds one, as in Contacts.
-          description={gt`A bot is a teammate with its own chat, memory and routines. Add one to get started.`}
+          description={
+            canAdd
+              ? gt`A bot is a teammate with its own chat, memory and routines. Add one to get started.`
+              : undefined
+          }
         />
+      );
+    }
+    if (rows.length === 0) {
+      return (
+        <MEmptyState page symbol="magnifyingglass" title={gt`No Results`} description={query} />
       );
     }
     return null;
   })();
 
   return (
-    <MGroupedScreen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
+    <MGroupedScreen
+      keyboard
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+    >
       {empty ?? (
         <MSection>
-          {rows.map(({ entry, activity, reason }) => (
+          {rows.map(({ key, entry, activity, reason, pinned }) => (
             <BotRow
-              key={`${entry.environmentId}:${entry.bot.id}`}
+              key={key}
+              pinned={pinned}
+              disconnected={!online.has(entry.environmentId)}
+              canEdit={online.has(entry.environmentId) && writable.has(entry.environmentId)}
               entry={entry}
               activity={activity}
               reason={reason}
-              machine={several ? entry.machineLabel : null}
+              machine={several ? (labels.get(entry.environmentId) ?? entry.machineLabel) : null}
               onAction={onAction}
             />
           ))}
         </MSection>
       )}
-      {empty === null && (canRoom || rooms.rooms.length > 0 || rooms.archived.length > 0) ? (
+      {!term &&
+      empty === null &&
+      (canRoom || rooms.rooms.length > 0 || rooms.archived.length > 0) ? (
         <MSection
           header={gt`Rooms`}
           footer={
@@ -256,15 +370,18 @@ export function BotsScreen() {
           ) : null}
         </MSection>
       ) : null}
-      {roster.machines.map((machine) => (
-        <BotFleetHealth
-          key={machine.environmentId}
-          environmentId={machine.environmentId}
-          label={machine.label}
-          generation={generation}
-        />
-      ))}
-      {roster.failed.length > 0 && roster.bots.length > 0 ? (
+      {!term &&
+        machines
+          .filter((machine) => online.has(machine.environmentId))
+          .map((machine) => (
+            <BotFleetHealth
+              key={machine.environmentId}
+              environmentId={machine.environmentId}
+              label={machine.label}
+              generation={generation}
+            />
+          ))}
+      {!term && roster.failed.length > 0 && bots.length > 0 ? (
         <MSection
           footer={gt`Couldn’t reach ${{ machines: roster.failed.join(", ") }}. Bots there show as they last were.`}
         >
@@ -275,7 +392,7 @@ export function BotsScreen() {
   );
 }
 
-/** Bots that need you lead, then those at work, then the rest by name. */
+/** Within each pin group, show bots that need you first. */
 const RANK: Record<MatterBotActivity, number> = {
   "needs-you": 0,
   failed: 1,

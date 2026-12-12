@@ -1,6 +1,6 @@
-/* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` and `mk-*` classes come from the fork stylesheets matter/sidebar.css and matter/kit.css, which load outside Tailwind. */
+/* oxlint-disable shadcn/no-unknown-classes -- the `mts-*`, `mfs-*` and `mk-*` classes come from the fork stylesheets matter/timeline-sidebar.css, matter/sidebar.css and matter/kit.css, which load outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import type { BotIdentity, ProviderDriverKind } from "@t3tools/contracts";
+import type { BotIdentity, ContextMenuItem, ProviderDriverKind } from "@t3tools/contracts";
 import { Link, linkOptions, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import {
@@ -13,11 +13,14 @@ import {
   SettingsIcon,
   UnplugIcon,
 } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type MouseEvent, type ReactNode } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
+import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../../contextMenuSource";
+import { useStableCallback } from "../../../hooks/useStableCallback";
 import { setVoiceModeOpen } from "../../../island/voiceAssistantStore";
+import { readLocalApi } from "../../../localApi";
 import { useDesktopUpdateState } from "../../../state/desktopUpdate";
 import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
 import { BotAvatar } from "../../bots/BotAvatarRenderer";
@@ -28,6 +31,7 @@ import {
   type NativeCrewBot,
   useMatterBotRoster,
 } from "../../bots/matter/matterBotHosts";
+import { useBotPins } from "../../bots/matter/useBotPins";
 import { ProviderInstanceIcon, providerTextColor } from "../../chat/ProviderInstanceIcon";
 import {
   getDesktopUpdateDownloadedVersion,
@@ -38,18 +42,13 @@ import { renderClosingPositioner } from "../../ui/closing-positioner";
 import { SidebarUpdatePill } from "../SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../updateEverythingRun";
 import { useUpdateEverything } from "../useUpdateEverything";
-import {
-  botKey,
-  botNeedsAttention,
-  hostDotTone,
-  rankCrew,
-  shortHostLabel,
-} from "./matterBots.logic";
+import { crewRows, hostDotTone, shortHostLabel } from "./matterBots.logic";
 import { compactAge } from "./matterFinalSidebar.logic";
 import { MatterAsideCrew, useAsideCrewSessions } from "./MatterAsideCrew";
 import { MatterCloudCrew, useClaudeCloudCrewSessions } from "./MatterCloudCrew";
 import { MatterCrewRooms } from "./MatterCrewRooms";
 import { useMatterTimelineSubagents } from "./matterSidebarStore";
+import { PinGlyph } from "./MatterTimelineIcons";
 
 /** A thread's provider as its own colored brand mark. */
 export function MatterProviderMark({ driver }: { driver: ProviderDriverKind | null }) {
@@ -249,9 +248,9 @@ export function useCrewBots() {
         : [],
     ),
   ];
-  const needs = bots.filter((bot) => botNeedsAttention(bot, state.pending));
-  const rest = rankCrew(bots.filter((bot) => !botNeedsAttention(bot, state.pending)));
-  return { bots: [...needs, ...rest], needsCount: needs.length, native };
+  const primaryId = usePrimaryEnvironmentId();
+  const { pins, setPinned } = useBotPins();
+  return { ...crewRows(bots, state.pending, primaryId, pins), native, setPinned };
 }
 
 function botActivityAt(bot: BotIdentity): string | null {
@@ -259,15 +258,21 @@ function botActivityAt(bot: BotIdentity): string | null {
   return typeof value === "string" ? value : null;
 }
 
+type CrewBotAction = "pin" | "unpin" | "chat" | NonNullable<Parameters<typeof matterBotLink>[1]>;
+
 function CrewBotRow({
-  bot,
-  needsYou,
+  row,
+  writable,
+  setPinned,
   nowMs,
 }: {
-  bot: BotIdentity | NativeCrewBot;
-  needsYou: boolean;
+  row: ReturnType<typeof useCrewBots>["rows"][number];
+  writable: ReadonlySet<string>;
+  setPinned: (key: string, pinned: boolean) => void;
   nowMs: number;
 }) {
+  const { bot, needsYou, pinned, key } = row;
+  const navigate = useNavigate();
   const gt = useGT();
   const m = useMessages();
   const primaryId = usePrimaryEnvironmentId();
@@ -284,6 +289,48 @@ function CrewBotRow({
   const unread = bot.unreadCount > 0;
   const age = compactAge(botActivityAt(bot), nowMs);
   const site = typeof bot.metadata["signInSite"] === "string" ? bot.metadata["signInSite"] : null;
+  const canEdit = native !== null && !native.disconnected && writable.has(native.environmentId);
+  // The public roster only confirms browser access when a sign-in is pending.
+  const computer = canEdit && bot.status !== "offline" && !!site;
+  const select = useStableCallback((action: CrewBotAction) => {
+    if (action === "pin" || action === "unpin") return setPinned(key, action === "pin");
+    if (!native || native.disconnected) return;
+    if (action !== "overview" && action !== "chat" && !canEdit) return;
+    if (action === "computer" && !computer) return;
+    void navigate(matterBotLink(native, action === "chat" ? undefined : action));
+  });
+  const showMenu = async (event: MouseEvent) => {
+    const api = readLocalApi();
+    if (!api) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = event.currentTarget;
+    const items: ContextMenuItem<CrewBotAction>[] = [
+      pinned
+        ? { id: "unpin", label: gt`Unpin bot`, icon: "pin-off" }
+        : { id: "pin", label: gt`Pin bot`, icon: "pin" },
+    ];
+    if (native && !native.disconnected) {
+      items.push(
+        { id: "chat", label: gt`Open chat`, icon: "message-square", separatorBefore: true },
+        { id: "overview", label: gt`Overview`, icon: "list-tree" },
+      );
+      if (canEdit) {
+        if (computer) items.push({ id: "computer", label: gt`Computer`, icon: "monitor-up" });
+        items.push(
+          { id: "memory", label: gt`Memory`, icon: "folder" },
+          { id: "routines", label: gt`Routines`, icon: "clock" },
+          { id: "settings", label: gt`Bot settings`, icon: "settings", separatorBefore: true },
+        );
+      }
+    }
+    const action = await api.contextMenu.show(
+      items,
+      { x: event.clientX, y: event.clientY },
+      contextMenuSourceOf(event),
+    );
+    if (action && target.isConnected) select(action);
+  };
   const need = site ? gt`Sign in needed on ${{ site }}` : gt`Needs you`;
   const activity = native?.disconnected
     ? gt`Disconnected`
@@ -313,13 +360,17 @@ function CrewBotRow({
     <li>
       <Link
         {...(native
-          ? matterBotLink(native, !!site)
+          ? matterBotLink(native, computer ? "computer" : undefined)
           : linkOptions({
               to: "/bots/$providerId/$botId",
               params: { providerId: bot.providerId, botId: bot.remoteBotId },
             }))}
         aria-current={active ? "page" : undefined}
-        aria-label={[bot.name, hostLabel, activity].filter(Boolean).join(", ")}
+        aria-label={[bot.name, hostLabel, activity, pinned ? gt`Pinned` : null]
+          .filter(Boolean)
+          .join(", ")}
+        onContextMenu={(event) => void showMenu(event)}
+        onKeyDown={openContextMenuFromKeyboard}
         data-unread={unread || needsYou ? "" : undefined}
         className="mfs-row"
         style={site || hostLabel ? { height: "auto", minHeight: 40 } : undefined}
@@ -336,6 +387,7 @@ function CrewBotRow({
         ) : (
           <span className="mfs-t">{bot.name}</span>
         )}
+        {pinned ? <PinGlyph className="mts-pin" /> : null}
         {site ? null : status}
       </Link>
     </li>
@@ -345,9 +397,11 @@ function CrewBotRow({
 /** Crew: Bots, Claude Cloud and Aside as standing teammates. Absent while no such add-on is on. */
 export function MatterCrew({
   crew,
+  needsOnly,
   nowMs,
 }: {
   crew: ReturnType<typeof useCrewBots>;
+  needsOnly: boolean;
   nowMs: number;
 }) {
   const gt = useGT();
@@ -355,21 +409,27 @@ export function MatterCrew({
   const cloud = useClaudeCloudCrewSessions(cloudEnabled);
   const aside = useAsideCrewSessions(useIsAddonEnabled("aside"));
   const { primaryEnabled, primaryBots, openNewBot } = crew.native;
-  if (crew.bots.length === 0 && cloud === null && aside === null && !primaryEnabled && !openNewBot)
+  const showPrimary = !needsOnly && primaryEnabled;
+  const visible = needsOnly ? crew.rows.filter((row) => row.needsYou) : crew.rows;
+  if (
+    visible.length === 0 &&
+    (needsOnly || (cloud === null && aside === null && !primaryEnabled && !openNewBot))
+  )
     return null;
   return (
     <section className="mfs-crew" aria-label={gt`Crew`}>
       <h3 className="mfs-lab">{gt`Crew`}</h3>
       <ul>
-        {crew.bots.map((bot, index) => (
+        {visible.map((row) => (
           <CrewBotRow
-            key={botKey(bot)}
-            bot={bot}
-            needsYou={index < crew.needsCount}
+            key={row.key}
+            row={row}
+            writable={crew.native.writable}
+            setPinned={crew.setPinned}
             nowMs={nowMs}
           />
         ))}
-        {primaryEnabled ? (
+        {showPrimary ? (
           <li>
             <Link to="/bots/matter/health" className="mfs-row">
               <span className="mfs-av">
@@ -379,8 +439,8 @@ export function MatterCrew({
             </Link>
           </li>
         ) : null}
-        {primaryEnabled ? <MatterCrewRooms bots={primaryBots} nowMs={nowMs} /> : null}
-        {openNewBot ? (
+        {showPrimary ? <MatterCrewRooms bots={primaryBots} nowMs={nowMs} /> : null}
+        {!needsOnly && openNewBot ? (
           <li>
             <button
               type="button"
@@ -395,8 +455,12 @@ export function MatterCrew({
             </button>
           </li>
         ) : null}
-        {cloud !== null ? <MatterCloudCrew sessions={cloud.sessions ?? []} nowMs={nowMs} /> : null}
-        {aside !== null ? <MatterAsideCrew sessions={aside.sessions ?? []} nowMs={nowMs} /> : null}
+        {!needsOnly && cloud !== null ? (
+          <MatterCloudCrew sessions={cloud.sessions ?? []} nowMs={nowMs} />
+        ) : null}
+        {!needsOnly && aside !== null ? (
+          <MatterAsideCrew sessions={aside.sessions ?? []} nowMs={nowMs} />
+        ) : null}
       </ul>
     </section>
   );

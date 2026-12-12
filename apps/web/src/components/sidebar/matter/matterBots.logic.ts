@@ -1,9 +1,13 @@
+import { botPinKey, pinnedBotsFirst } from "@t3tools/client-runtime/matter/bot-pins";
 import type { BotIdentity, BotPendingRequest } from "@t3tools/contracts";
 
 export function botKey(
   bot: Pick<BotIdentity, "providerId" | "accountScopeId" | "remoteBotId">,
+  primaryId: string | null,
 ): string {
-  return JSON.stringify([bot.providerId, bot.accountScopeId, bot.remoteBotId]);
+  return bot.providerId === "matter"
+    ? botPinKey(bot.accountScopeId, bot.remoteBotId)
+    : JSON.stringify([primaryId, bot.providerId, bot.accountScopeId, bot.remoteBotId]);
 }
 
 /**
@@ -36,12 +40,21 @@ function crewRank(bot: BotIdentity): number {
   return 3;
 }
 
-/** Working, failing and unread Bots first; the rest keep their provider order. */
-export function rankCrew<T extends BotIdentity>(bots: ReadonlyArray<T>): ReadonlyArray<T> {
-  return bots
-    .map((bot, index) => ({ bot, index }))
-    .toSorted((a, b) => crewRank(a.bot) - crewRank(b.bot) || a.index - b.index)
-    .map(({ bot }) => bot);
+export function crewRows<T extends BotIdentity & { readonly disconnected?: boolean }>(
+  bots: readonly T[],
+  pending: readonly BotPendingRequest[],
+  primaryId: string | null,
+  pins: readonly string[],
+) {
+  const ranked = bots.map((bot) => ({
+    bot,
+    key: botKey(bot, primaryId),
+    needsYou: !bot.disconnected && botNeedsAttention(bot, pending),
+  }));
+  const rank = (row: (typeof ranked)[number]) => (row.needsYou ? -1 : crewRank(row.bot));
+  ranked.sort((a, b) => rank(a) - rank(b));
+  const rows = pinnedBotsFirst(ranked, pins);
+  return { rows, needsCount: rows.filter((row) => row.needsYou).length };
 }
 
 export { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
