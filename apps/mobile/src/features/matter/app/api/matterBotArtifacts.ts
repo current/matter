@@ -1,5 +1,6 @@
 import {
   type EnvironmentId,
+  type ThreadId,
   MatterBotArtifact,
   MatterBotArtifactDetail,
   type MatterBotArtifactCreateRequest,
@@ -10,7 +11,11 @@ import * as Schema from "effect/Schema";
 import { artifactShareOrigin, artifactShareUrl } from "./artifactSharing";
 import { botComputerOrigin, matterBotsRequest } from "./matterBots";
 
-export type ArtifactOwner = { readonly environmentId: EnvironmentId; readonly botId: string };
+export type ArtifactOwner = {
+  readonly environmentId: EnvironmentId;
+  readonly botId: string;
+  readonly threadId?: ThreadId;
+};
 
 const library = (owner: ArtifactOwner) =>
   `/api/mattr/native-bots/${encodeURIComponent(owner.botId)}/artifacts`;

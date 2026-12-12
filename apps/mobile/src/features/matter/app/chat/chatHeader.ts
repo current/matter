@@ -5,7 +5,12 @@ import type {
 } from "@react-navigation/native-stack";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
-import { EnvironmentId, ThreadId, type OrchestrationV2AppThread } from "@t3tools/contracts";
+import {
+  AuthOrchestrationReadScope,
+  EnvironmentId,
+  ThreadId,
+  type OrchestrationV2AppThread,
+} from "@t3tools/contracts";
 import { Option } from "effect";
 import { useGT, useMessages, plural, part, n } from "gt-react-native";
 import { createContext, createElement, use, useLayoutEffect } from "react";
@@ -16,6 +21,7 @@ import { tryOpenWebLink } from "../../../../lib/openExternalUrl";
 import { useOpenPullRequest } from "../../../../native/useOpenPullRequest";
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { useEnvironmentQuery } from "../../../../state/query";
+import { useEnvironmentScope } from "../../../../state/session";
 import { useEnvironmentThread } from "../../../../state/threads";
 import { useSelectedThreadGitActions } from "../../../../state/use-selected-thread-git-actions";
 import { useSelectedThreadGitState } from "../../../../state/use-selected-thread-git-state";
@@ -33,6 +39,7 @@ import { useMatterRibbonGitMenu } from "../../ribbon/useMatterRibbonGitMenu";
 import { asideModelLabel } from "../aside/asideCopy";
 import { useAsideSession } from "../aside/asideStore";
 import { useBotForChat } from "../api/matterBots";
+import { botChatReadOnly } from "../bots/botTopics";
 import { useBotChatTitle } from "../bots/BotChatTitle";
 import {
   useMatterNavigation,
@@ -181,7 +188,9 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
         },
   );
   // The branch lives in the git menu: a slug under the title reads as a terminal's prompt.
-  const subtitle = project?.title ?? "";
+  const owner = useBotForChat(chat, shell);
+  const topic = owner !== null && owner.bot.mainThreadId !== chat.threadId;
+  const subtitle = topic ? owner.bot.name : (project?.title ?? "");
   const pr = gitStatus?.pr ?? null;
   // The chat's sheets live on the root stack, whichever stack holds the chat.
   const mountedRoutes: ReadonlyArray<string> = root.getState()?.routeNames ?? [];
@@ -193,9 +202,28 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   const showGit = gitMenu !== null && (gitStatus?.isRepo !== false || gitProps.tracksRepositories);
 
   // A bot's chat leads its menu with the bot's own sheets.
-  const bot = useBotForChat(chat);
-  const botParams = bot === null ? null : { environmentId: bot.environmentId, botId: bot.bot.id };
+  const canRead = useEnvironmentScope(owner?.environmentId ?? null, AuthOrchestrationReadScope);
+  const mainThreadId = owner?.bot.mainThreadId;
+  const botParams =
+    owner && canRead ? { environmentId: owner.environmentId, botId: owner.bot.id } : null;
   const more: AppBarMenuItem[] = [
+    ...(canRead && owner?.bot.topicsSupported === true && mainThreadId && has("BotTopics")
+      ? [
+          {
+            id: "bot-topics",
+            title: gt`Conversations`,
+            icon: "bubble.left.and.bubble.right",
+            onPress: () =>
+              root.navigate("BotTopics", {
+                environmentId: owner.environmentId,
+                botId: owner.bot.id,
+                mainThreadId,
+                currentThreadId: chat.threadId,
+                placement,
+              }),
+          },
+        ]
+      : []),
     ...(botParams !== null
       ? [
           {
@@ -206,13 +234,18 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
                 id: "bot-artifacts",
                 title: gt`Artifacts`,
                 icon: "doc.on.doc",
-                onPress: () => root.navigate("BotArtifacts", botParams),
+                onPress: () =>
+                  root.navigate("BotArtifacts", { ...botParams, threadId: target.threadId }),
               },
               {
                 id: "bot-files",
                 title: gt`Files`,
                 icon: "folder",
-                onPress: () => root.navigate("BotConversationFiles", botParams),
+                onPress: () =>
+                  root.navigate("BotConversationFiles", {
+                    ...botParams,
+                    threadId: target.threadId,
+                  }),
               },
               {
                 id: "bot-memory",
@@ -226,18 +259,23 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
                 icon: "calendar.badge.clock",
                 onPress: () => root.navigate("BotRoutines", botParams),
               },
-              ...(bot?.bot.enabled && bot.bot.grants.browser
+              ...(owner?.bot.enabled && owner.bot.grants.browser
                 ? [
                     {
                       id: "bot-computer",
                       title: gt`Computer`,
                       icon: "display",
-                      onPress: () => root.navigate("BotComputer", botParams),
+                      onPress: () =>
+                        root.navigate("BotComputer", {
+                          ...botParams,
+                          threadId: target.threadId,
+                          placement,
+                        }),
                     },
                   ]
                 : []),
               // Only bots allowed to use email; the sheet says when the add-on is off.
-              ...(bot?.bot.grants.email === true
+              ...(owner?.bot.grants.email === true
                 ? [
                     {
                       id: "bot-email",
@@ -247,7 +285,7 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
                     },
                   ]
                 : []),
-              ...(bot?.bot.grants.phoneCalls === true
+              ...(owner?.bot.grants.phoneCalls === true
                 ? [
                     {
                       id: "bot-calls",
@@ -294,7 +332,7 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
           },
         ]
       : []),
-    ...(queued > 0 && has("ThreadQueue")
+    ...(queued > 0 && !botChatReadOnly(chat.threadId, owner) && has("ThreadQueue")
       ? [
           {
             id: "queue",
@@ -312,7 +350,7 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
       ? [
           {
             id: "files",
-            title: gt`Files`,
+            title: botParams ? gt`Workspace` : gt`Files`,
             icon: "folder",
             onPress: () => classic.navigate("ThreadFiles", target),
           },
@@ -477,7 +515,9 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
             contentStyle: { backgroundColor: ground },
           }),
       // A bot's title carries its own second line.
-      ...(botTitle === null ? {} : { headerTitle: botTitle, unstable_headerSubtitle: "" }),
+      ...(botTitle === null
+        ? { headerTitle: undefined }
+        : { headerTitle: botTitle, unstable_headerSubtitle: "" }),
       unstable_headerRightItems: () => items,
     } as NativeStackNavigationOptions;
     if (placement === "page" && setPageBar !== null) setPageBar(chat, options);
@@ -606,7 +646,9 @@ export function useOpeningChatBar(
     } as NativeStackNavigationOptions;
   return {
     ...pageChatBar(shell?.title ?? "", project?.title ?? "", hasDrawer, ground, null),
-    ...(botTitle === null ? {} : { headerTitle: botTitle, unstable_headerSubtitle: "" }),
+    ...(botTitle === null
+      ? { headerTitle: undefined }
+      : { headerTitle: botTitle, unstable_headerSubtitle: "" }),
     unstable_headerRightItems: () =>
       tabletop
         ? []

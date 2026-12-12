@@ -63,7 +63,8 @@ function PlanOverview(props: { readonly item: PlanItem }) {
   const steps = keyedMatterPlanSteps(overview.steps);
   const working = threadRuntimeIsActive(shell?.runtime ?? null);
   const awaitingUser = shell?.hasPendingApprovals === true || shell?.hasPendingUserInput === true;
-  const approvable = status === "active" && !working && !awaitingUser;
+  const approvable =
+    useChatTranscript().canReply && status === "active" && !working && !awaitingUser;
   const caption =
     status === "writing"
       ? gt`Writing plan…`

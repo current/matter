@@ -1,23 +1,38 @@
 import { useIsFocused } from "@react-navigation/native";
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
-import type { MatterBotArtifact, MatterBotArtifactTurn } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  type MatterBotArtifact,
+  type MatterBotArtifactTurn,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { createContext, use, type ReactNode } from "react";
+import { createContext, use, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import * as Dialog from "../../../../components/ui/Dialog";
+import {
+  readEnvironmentScope,
+  useEnvironmentScope,
+  useEnvironmentSessionId,
+} from "../../../../state/session";
 import { botArtifacts, type ArtifactOwner } from "../api/matterBotArtifacts";
-import { useBotForChat } from "../api/matterBots";
+import type { MachineBot } from "../api/matterBots";
 import { useChatGround } from "../chat/chatColors";
-import { useMatterRootNavigation, type ChatParams } from "../navigation/matterRoutes";
-import { tapHaptic } from "../ui/haptics";
+import { useMatterRootNavigation } from "../navigation/matterRoutes";
+import { successHaptic, tapHaptic } from "../ui/haptics";
+import { MButton } from "../ui/MButton";
 import { MChevron, MRowTile } from "../ui/MList";
 import { MText } from "../ui/MText";
 import { artifactIcons } from "./artifactIcons";
+import { addBotArtifactFeedbackToDraft } from "./botDocumentDraft";
 import { useBotRequest } from "./useBotRequest";
 
 type Revision = MatterBotArtifactTurn & Pick<MatterBotArtifact, "id" | "kind">;
 const Revisions = createContext<{
-  owner: ArtifactOwner;
+  owner: ArtifactOwner & ScopedThreadRef;
+  revise: ((revision: Revision) => void) | null;
   byRun: ReadonlyMap<string, readonly Revision[]>;
 } | null>(null);
 
@@ -36,19 +51,69 @@ function indexRevisions(artifacts: readonly MatterBotArtifact[]) {
 // One metadata request per focused bot chat, refreshed when a run finishes. Older hosts
 // omit turn references, so their files stay available through the chat's Artifacts menu.
 export function BotChatArtifacts(props: {
-  chat: ChatParams;
+  thread: ScopedThreadRef;
+  bot: MachineBot | null;
   working: boolean;
   children: ReactNode;
 }) {
-  const bot = useBotForChat(props.chat);
+  const gt = useGT();
+  const { bot, thread } = props;
   const focused = useIsFocused();
-  const owner = bot && { environmentId: bot.environmentId, botId: bot.bot.id };
+  const host = bot?.environmentId ?? null;
+  const session = useEnvironmentSessionId(host);
+  const read = useEnvironmentScope(host, AuthOrchestrationReadScope);
+  const operate = useEnvironmentScope(host, AuthOrchestrationOperateScope);
+  const owner = bot && read && session !== null ? { ...thread, botId: bot.bot.id } : null;
+  const key = JSON.stringify([host, owner?.botId, thread.threadId, session]);
   const list = useBotRequest(
     () => botArtifacts.list(owner!),
     owner !== null && focused && !props.working,
-    JSON.stringify([owner?.environmentId, owner?.botId]),
+    key,
   );
-  const value = owner && list.value ? { owner, byRun: indexRevisions(list.value) } : null;
+  const writable = owner !== null && operate && bot?.bot.enabled === true;
+  const active = useRef<{ key: string; signal: AbortSignal } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A native feedback prompt can outlive its chat, session or permission to write.
+  useLayoutEffect(() => {
+    if (!focused || !writable) return;
+    const controller = new AbortController();
+    active.current = { key, signal: controller.signal };
+    return () => controller.abort();
+  }, [focused, key, writable]);
+  const revise = (revision: Revision) => {
+    const signal = active.current?.key === key ? active.current.signal : null;
+    if (!signal || signal.aborted) return;
+    Dialog.prompt({
+      title: gt`Ask Bot to Revise`,
+      message: [revision.title, gt`Version ${{ version: revision.version }}`].join(" · "),
+      initialValue: "",
+      confirmText: gt`Add to Draft`,
+      onConfirm: async (feedback) => {
+        if (!feedback.trim() || signal.aborted) return;
+        const result = await addBotArtifactFeedbackToDraft(
+          thread,
+          revision,
+          feedback,
+          () =>
+            !signal.aborted &&
+            readEnvironmentScope(thread.environmentId, AuthOrchestrationReadScope) &&
+            readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope),
+        ).catch(() => "cancelled");
+        if (signal.aborted) return;
+        if (result === "added") successHaptic();
+        else
+          Dialog.alert(
+            gt`Couldn’t Add to Chat`,
+            result === "editing"
+              ? gt`Finish editing the queued message before adding feedback.`
+              : gt`The draft or your access changed. Open the chat and try again.`,
+          );
+      },
+    });
+  };
+  const value =
+    owner && list.value
+      ? { owner, byRun: indexRevisions(list.value), revise: writable ? revise : null }
+      : null;
   return <Revisions value={value}>{props.children}</Revisions>;
 }
 
@@ -57,11 +122,45 @@ export function ChatArtifactLinks({ runId }: { runId: string }) {
   const matches = revisions?.byRun.get(runId);
   if (!revisions || !matches) return null;
   return matches.map((revision) => (
-    <ArtifactLink key={revision.id} owner={revisions.owner} revision={revision} />
+    <ArtifactLink
+      key={revision.id}
+      owner={revisions.owner}
+      revision={revision}
+      revise={revisions.revise}
+    />
   ));
 }
 
-function ArtifactLink({ owner, revision }: { owner: ArtifactOwner; revision: Revision }) {
+function ArtifactLink({
+  owner,
+  revision,
+  revise,
+}: {
+  owner: ArtifactOwner;
+  revision: Revision;
+  revise: ((revision: Revision) => void) | null;
+}) {
+  const gt = useGT();
+  return (
+    <View>
+      <ArtifactVersion owner={owner} revision={revision} />
+      {revise ? (
+        <View style={{ alignSelf: "flex-start", marginTop: 6 }}>
+          <MButton
+            variant="plain"
+            size="small"
+            icon="square.and.pencil"
+            title={gt`Ask Bot to Revise`}
+            accessibilityLabel={gt`Ask Bot to Revise ${{ title: revision.title }}`}
+            onPress={() => revise(revision)}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function ArtifactVersion({ owner, revision }: { owner: ArtifactOwner; revision: Revision }) {
   const gt = useGT();
   const root = useMatterRootNavigation();
   const { card } = useChatGround();

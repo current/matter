@@ -100,7 +100,7 @@ const NO_TEXT_ATOM = Atom.make<string | null>(null);
 /** One transcript row. Only a streaming reply re-renders per token; every other row is stable. */
 export function ChatRowView(props: { readonly row: ChatRow }) {
   const { row } = props;
-  const { margin, columnWidth, environmentId } = useChatTranscript();
+  const { margin, columnWidth, environmentId, threadId } = useChatTranscript();
   const frame = { paddingHorizontal: margin };
   const column = { width: columnWidth, alignSelf: "center" as const };
   switch (row.kind) {
@@ -159,7 +159,13 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
         >
           <View style={column}>
             <ChatAssistantRow item={row.item} final={row.final} groups={row.groups} />
-            {row.final && row.item.runId ? <ChatArtifactLinks runId={row.item.runId} /> : null}
+            {row.final &&
+            row.item.runId &&
+            row.entry.visibility === "local" &&
+            row.entry.sourceThreadId === threadId &&
+            row.item.threadId === threadId ? (
+              <ChatArtifactLinks runId={row.item.runId} />
+            ) : null}
           </View>
         </View>
       );

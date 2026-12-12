@@ -1,7 +1,7 @@
 import {
   type EnvironmentId,
   MatterBotComputerState,
-  matterBotMainThreadId,
+  type ScopedThreadRef,
   type MatterDesktopFile,
   MatterDesktopFilename,
   MatterDesktopDocuments,
@@ -116,17 +116,21 @@ export const botDocuments = {
   },
 
   async copyFromChat(
-    host: EnvironmentId,
+    { environmentId: host, threadId }: ScopedThreadRef,
     botId: string,
     source: BotConversationFile,
     signal: AbortSignal,
     stillAllowed: () => boolean,
   ) {
-    const allowed = () => !signal.aborted && source.environmentId === host && stillAllowed();
+    const allowed = () =>
+      !signal.aborted &&
+      source.environmentId === host &&
+      source.threadId === threadId &&
+      stillAllowed();
     if (!allowed()) return "changed" as const;
     if (
       source.resource._tag === "media-file" &&
-      (!source.resource.hostOnly || source.resource.threadId !== matterBotMainThreadId(botId))
+      (!source.resource.hostOnly || source.resource.threadId !== threadId)
     )
       return "changed" as const;
     if (!isFilename(source.name)) return "unsupported" as const;

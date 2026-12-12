@@ -34,6 +34,7 @@ export interface BotConversationFile {
   at: number;
   source: "upload" | "attachment" | "linked" | "created" | "changed";
   environmentId: ScopedThreadRef["environmentId"];
+  threadId: ScopedThreadRef["threadId"];
   resource: Extract<AssetResource, { _tag: "attachment" | "media-file" }>;
 }
 
@@ -126,6 +127,7 @@ export function botConversationFiles(
       key,
       name,
       environmentId,
+      threadId,
       location: relative ?? path,
       at: DateTime.toEpochMillis(item.completedAt ?? item.updatedAt),
       source:
@@ -149,6 +151,7 @@ export function botConversationFiles(
         key,
         name,
         environmentId,
+        threadId,
         mimeType,
         sizeBytes,
         location: "",

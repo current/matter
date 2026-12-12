@@ -13,6 +13,8 @@ import { StyleSheet, View } from "react-native";
 import type { KeyboardChatScrollViewRef } from "react-native-keyboard-controller";
 import { runOnJS, runOnUI, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 
+import { useBotForChat } from "../api/matterBots";
+import { botChatReadOnly } from "../bots/botTopics";
 import { BotChatArtifacts } from "../bots/BotChatArtifacts";
 import { AsideChat } from "../aside/AsideChat";
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
@@ -35,11 +37,13 @@ import {
   type ChatParams,
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
+import { chatKey } from "../navigation/chatPlacement";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { TABLETOP_EDGE_FADE } from "../navigation/TabletopDeck";
 import { useTabletopDeck } from "../navigation/useShellLayout";
 import { useChatGround } from "./chatColors";
 import { useComposerRestPadding } from "../composer/ComposerCard";
+import { BotTopicFamily, BotTopicUndo, PausedBotDock } from "./BotTopicDock";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
 import { ChatDeckBar } from "./ChatDeckBar";
 import { useChatHeader } from "./chatHeader";
@@ -60,7 +64,7 @@ export function ChatScreen() {
   const route = useMatterRoute<MatterRootParamList, "Chat">();
   if (asideSessionIdOfThread(route.params.threadId) !== null)
     return <AsideChat chat={route.params} placement="pushed" />;
-  return <PushedChat chat={route.params} />;
+  return <PushedChat key={chatKey(route.params)} chat={route.params} />;
 }
 
 function PushedChat(props: { readonly chat: ChatParams }) {
@@ -108,6 +112,9 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   const { selectedThreadCwd } = useSelectedThreadWorktree();
   // The selection catches up with a new chat a beat late; the chat's own thread knows its folder.
   const shell = useQuietThreadShell(thread);
+  const owner = useBotForChat(props.chat, shell);
+  const conversations = owner?.bot.topicsSupported === true;
+  const readOnly = botChatReadOnly(thread.threadId, owner);
   const project = useProject(
     shell === null ? null : { environmentId: thread.environmentId, projectId: shell.projectId },
   );
@@ -181,6 +188,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
     <ThreadInspectorNavigationContext value={openLinkedThread}>
       <ChatRevealContext value={end.revealing}>
         <KeepThreadLoaded thread={thread} />
+        {owner || readOnly ? <BotTopicFamily thread={thread} owner={owner} /> : null}
         {/* The ground is a leaf rather than this view's own fill, so the view stays flat: every
           level above a message counts against the 64 XCTest reads. */}
         <View style={styles.screen}>
@@ -189,13 +197,14 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
             style={[StyleSheet.absoluteFill, { backgroundColor: ground }]}
           />
           <BotChatArtifacts
-            chat={props.chat}
+            thread={thread}
+            bot={owner}
             working={threadRuntimeIsActive(shell?.runtime ?? null)}
           >
             <ChatTranscript
               thread={thread}
               workspaceRoot={workspaceRoot}
-              canReply={canReply}
+              canReply={canReply && !readOnly}
               listRef={listRef}
               contentInsetEndAdjustment={contentInsetEndAdjustment}
               openingComposerHeight={openingRoom}
@@ -216,13 +225,29 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
               onJumpToLatest={() => scrollToEnd(true, true)}
             />
           ) : null}
-          <ChatComposerDock
-            thread={thread}
-            contentInsetEndAdjustment={dockHeight}
-            scrollMessageToEnd={scrollMessageToEnd}
-            jumpVisible={farFromEnd}
-            onJumpToLatest={() => scrollToEnd(true, true)}
-          />
+          {readOnly ? (
+            shell && (
+              <PausedBotDock
+                shell={shell}
+                paused={owner?.bot.enabled === false}
+                jumpVisible={deck === 0 && farFromEnd}
+                onJumpToLatest={() => scrollToEnd(true, true)}
+                canOperate={canReply}
+                onHeight={(height) => dockHeight.set(height)}
+              />
+            )
+          ) : (
+            <ChatComposerDock
+              thread={thread}
+              contentInsetEndAdjustment={dockHeight}
+              scrollMessageToEnd={scrollMessageToEnd}
+              jumpVisible={farFromEnd}
+              onJumpToLatest={() => scrollToEnd(true, true)}
+            />
+          )}
+          {conversations && owner.bot.mainThreadId === thread.threadId ? (
+            <BotTopicUndo bottom={openingRoom + 8} />
+          ) : null}
           <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
         </View>
       </ChatRevealContext>

@@ -59,6 +59,7 @@ export type ArtifactStackParams = {
     readonly owner: ArtifactOwner;
     readonly kind: Kind;
     readonly starter?: Pick<MatterBotArtifactCreateRequest, "title" | "content">;
+    readonly openTable?: boolean;
     readonly id?: string;
     readonly version?: number;
   };
@@ -76,17 +77,21 @@ export function BotArtifactsSheet() {
   const { params } = useMatterRoute<MatterRootParamList, "BotArtifacts">();
   return (
     <ShellBarItemsContext value={null}>
-      <Stack.Navigator key={JSON.stringify([params.environmentId, params.botId])}>
+      <Stack.Navigator key={JSON.stringify([params.environmentId, params.botId, params.threadId])}>
         <Stack.Screen
           name="ArtifactLibrary"
-          initialParams={{ environmentId: params.environmentId, botId: params.botId }}
+          initialParams={{
+            environmentId: params.environmentId,
+            botId: params.botId,
+            ...(params.threadId === undefined ? {} : { threadId: params.threadId }),
+          }}
           component={ArtifactLibrary}
           options={pageOptions(gt`Artifacts`)}
         />
         <Stack.Screen
           name="Artifact"
           component={BotArtifactEditor}
-          options={pageOptions(gt`Artifact`)}
+          options={{ ...pageOptions(gt`Artifact`), headerTransparent: false }}
         />
         <Stack.Screen
           name="ArtifactLink"
@@ -122,14 +127,17 @@ function ArtifactLibrary() {
     list.value !== null &&
     entry !== null &&
     !roster.failedIds.includes(owner.environmentId);
-  const create = useStableCallback((kind: Kind, starter?: MatterBotArtifactCreateRequest) => {
-    if (!canAdd || !navigation.isFocused()) return;
-    navigation.push("Artifact", {
-      owner,
-      kind,
-      ...(starter ? { starter: { title: starter.title, content: starter.content } } : {}),
-    });
-  });
+  const create = useStableCallback(
+    (kind: Kind, starter?: ReturnType<typeof matterArtifactStarters>[number]) => {
+      if (!canAdd || !navigation.isFocused()) return;
+      navigation.push("Artifact", {
+        owner,
+        kind,
+        ...(starter?.id === "assignments" ? { openTable: true } : {}),
+        ...(starter ? { starter: { title: starter.title, content: starter.content } } : {}),
+      });
+    },
+  );
   const labels = { doc: gt`Document`, html: gt`HTML Page`, react: gt`React App` };
   const starters = matterArtifactStarters(useMessages());
   const choices = [

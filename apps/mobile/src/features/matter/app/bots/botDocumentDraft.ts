@@ -1,13 +1,14 @@
 import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
 import {
-  matterBotMainThreadId,
-  type EnvironmentId,
+  type MatterBotArtifact,
+  type ScopedThreadRef,
   type MatterDesktopFile,
 } from "@t3tools/contracts";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 
 import {
   createComposerFileAttachment,
+  pickComposerFiles,
   removePersistedComposerAttachmentFile,
 } from "../../../../lib/composerImages";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
@@ -15,13 +16,57 @@ import { startComposerDraftOperation } from "../../../../state/composerDraftOper
 import { getQueuedRunEdit } from "../../../../state/queued-run-edit";
 import {
   appendComposerDraftAttachments,
+  appendComposerDraftText,
   getComposerDraftSnapshot,
   waitForComposerDraftsLoaded,
 } from "../../../../state/use-composer-drafts";
 import { botDocuments } from "../api/matterBotDocuments";
 
+export async function pickBotDraftFiles(
+  thread: ScopedThreadRef,
+  maxBytes: number,
+  stillAllowed: () => boolean,
+) {
+  const key = scopedThreadKey(thread.environmentId, thread.threadId);
+  const operation = startComposerDraftOperation(key);
+  const allowed = () => !operation.signal.aborted && stillAllowed();
+  try {
+    await waitForComposerDraftsLoaded();
+    if (!allowed()) return;
+    if (getQueuedRunEdit(key)) return "editing" as const;
+    const { files, error } = await pickComposerFiles({
+      existingCount: getComposerDraftSnapshot(key).attachments.length,
+      maxBytes,
+      acceptSelection: allowed,
+    });
+    let added = false;
+    try {
+      if (!allowed()) return;
+      if (getQueuedRunEdit(key)) return "editing" as const;
+      if (error) return { error };
+      if (!files.length) return;
+      const { text } = getComposerDraftSnapshot(key);
+      added =
+        appendComposerDraftAttachments(key, files, {
+          insertion: { text, start: text.length, end: text.length },
+          appendReference: true,
+          skipImageReferencesWithoutText: true,
+          allOrNothing: true,
+        }) === 0;
+      return added ? ("added" as const) : ("full" as const);
+    } finally {
+      if (!added)
+        await Promise.all(
+          files.map((file) => file.fileUri && removePersistedComposerAttachmentFile(file.fileUri)),
+        );
+    }
+  } finally {
+    operation.finish();
+  }
+}
+
 export async function addBotDocumentToDraft(
-  host: EnvironmentId,
+  { environmentId: host, threadId }: ScopedThreadRef,
   botId: string,
   document: MatterDesktopFile,
   maxUploadBytes: number,
@@ -30,7 +75,7 @@ export async function addBotDocumentToDraft(
 ) {
   const maxBytes = clampFileAttachmentUploadBytes(maxUploadBytes);
   if (document.bytes <= 0 || document.bytes > maxBytes) return "size" as const;
-  const key = scopedThreadKey(host, matterBotMainThreadId(botId));
+  const key = scopedThreadKey(host, threadId);
   const operation = startComposerDraftOperation(key);
   const allowed = () => !signal.aborted && !operation.signal.aborted && stillAllowed();
   try {
@@ -69,6 +114,31 @@ export async function addBotDocumentToDraft(
         if (!added) await removePersistedComposerAttachmentFile(attachment.fileUri);
       }
     });
+  } finally {
+    operation.finish();
+  }
+}
+
+export async function addBotArtifactFeedbackToDraft(
+  { environmentId, threadId }: ScopedThreadRef,
+  artifact: Pick<MatterBotArtifact, "id" | "version">,
+  feedback: string,
+  stillAllowed: () => boolean,
+) {
+  const key = scopedThreadKey(environmentId, threadId);
+  const operation = startComposerDraftOperation(key);
+  try {
+    await waitForComposerDraftsLoaded();
+    if (operation.signal.aborted || !stillAllowed() || !feedback.trim()) return "cancelled";
+    if (getQueuedRunEdit(key)) return "editing";
+    const request = [
+      `Read Matter artifact ${artifact.id} with matter_bot_artifact_read. If the latest version is not ${artifact.version}, stop and tell me.`,
+      "Apply my feedback to the whole artifact.",
+      `Use matter_bot_artifact_update on the same artifact with expectedVersion ${artifact.version}. Stop on conflict.`,
+      feedback.trim(),
+    ].join("\n\n");
+    appendComposerDraftText(key, getComposerDraftSnapshot(key).text ? "\n\n" + request : request);
+    return "added";
   } finally {
     operation.finish();
   }

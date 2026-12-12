@@ -18,7 +18,7 @@ import { useFormattingLocale } from "../../../../i18n/formattingLocale";
 import { downloadAttachmentForPreview } from "../../../../lib/attachmentDownload";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { refreshAssetUrl } from "../../../../state/assets";
-import { useProject } from "../../../../state/entities";
+import { useEnvironmentServerConfig, useProject } from "../../../../state/entities";
 import { useEnvironmentPresentation } from "../../../../state/presentation";
 import {
   environmentSession,
@@ -34,6 +34,7 @@ import { botDocuments } from "../api/matterBotDocuments";
 import {
   botComputerOrigin,
   isMatterBotsRequestError,
+  useBotConversationTarget,
   useMachineBot,
   type MachineBot,
 } from "../api/matterBots";
@@ -58,6 +59,7 @@ import {
   usePageMargins,
 } from "../ui/tokens";
 import { botConversationFiles, type BotConversationFile } from "./botConversationFiles";
+import { pickBotDraftFiles } from "./botDocumentDraft";
 
 type Filter = "all" | "bot" | "uploads";
 
@@ -65,7 +67,11 @@ export function BotConversationFilesSheet() {
   const route = useMatterRoute<MatterRootParamList, "BotConversationFiles">();
   const { environmentId, botId } = route.params;
   const entry = useMachineBot(environmentId, botId);
-  const threadId = entry?.bot.mainThreadId;
+  const target = useBotConversationTarget(entry, route.params.threadId);
+  const threadId =
+    route.params.threadId === undefined && entry?.bot.mainThreadId === null
+      ? null
+      : target?.threadId;
   const session = useEnvironmentSessionId(EnvironmentId.make(environmentId));
   return (
     <FilesSheet
@@ -219,7 +225,9 @@ function ThreadFiles({
   const scale = useMatterGlyphScale();
   const tint = useMatterTint();
   const { environmentId, threadId } = thread;
-  const projection = useQuietThreadStructure(thread)?.projection;
+  const structure = useQuietThreadStructure(thread);
+  const projection =
+    structure?.projection.thread.id === threadId ? structure.projection : undefined;
   const rows = useAtomValue(environmentThreadDetails.timelineVisibleTurnItemsAtom(thread));
   const history = useAtomValue(environmentThreadDetails.historyAtom(thread));
   const status = useAtomValue(environmentThreadDetails.statusAtom(thread));
@@ -236,9 +244,19 @@ function ThreadFiles({
   );
   const canReadFiles = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
   const operate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const { transfer, pending } = useFileActions(
+  const { params } = useMatterRoute<MatterRootParamList, "BotConversationFiles">();
+  const maxBytes =
+    useEnvironmentServerConfig(environmentId)?.environment.capabilities.fileAttachments
+      ?.maxUploadBytes;
+  const uploadLimit =
+    params.threadId === threadId && operate && entry.bot.enabled && status === "live" && projection
+      ? maxBytes
+      : undefined;
+  const { transfer, pending, pick } = useFileActions(
     entry,
+    thread,
     status === "deleted" || !projection ? [] : files,
+    uploadLimit,
   );
   const [limit, setLimit] = useState(50);
   const [load, setLoad] = useState<"idle" | "loading" | "failed">("idle");
@@ -307,8 +325,20 @@ function ThreadFiles({
         ? gt`This device doesn’t have permission to read files on the bot’s machine.`
         : null;
 
+  const canAdd = uploadLimit !== undefined && !terms && filter !== "bot";
   return (
     <MGroupedScreen keyboard>
+      {canAdd ? (
+        <MSection>
+          <MRow
+            title={gt`Add Files to Draft`}
+            action
+            disabled={pending !== null}
+            accessory={pending === "pick" ? "spinner" : "none"}
+            onPress={() => void pick()}
+          />
+        </MSection>
+      ) : null}
       {notice ? (
         <MText
           variant="footnote"
@@ -320,7 +350,7 @@ function ThreadFiles({
       ) : null}
       {files.length === 0 ? (
         <MEmptyState
-          page={!hasEarlier}
+          page={!hasEarlier && !canAdd && !notice}
           symbol="doc.on.doc"
           title={hasEarlier ? gt`No Files in Recent Messages` : gt`No Files Yet`}
           description={gt`Files you upload and files the bot shares or edits appear here.`}
@@ -332,7 +362,11 @@ function ThreadFiles({
           description={gt`Try another name or file source.`}
         />
       ) : (
-        <MSection header={entry.bot.name} iconInset captionInk={MatterColors.secondaryInk}>
+        <MSection
+          header={threadId === entry.bot.mainThreadId ? entry.bot.name : projection.thread.title}
+          iconInset
+          captionInk={MatterColors.secondaryInk}
+        >
           {matches.slice(0, limit).map((file) => {
             const locked = file.resource._tag === "media-file" && !canReadFiles;
             const onShare = () => void transfer(file, "share");
@@ -359,7 +393,12 @@ function ThreadFiles({
                 accessory={
                   pending === file.key ? (
                     "spinner"
-                  ) : !locked && operate && !pending ? (
+                  ) : !locked &&
+                    operate &&
+                    entry.bot.enabled &&
+                    entry.bot.grants.browser &&
+                    entry.bot.grants.desktopApps === true &&
+                    !pending ? (
                     <TabletopMenu
                       icon="ellipsis.circle"
                       label={gt`Actions for ${{ name: file.name }}`}
@@ -427,6 +466,7 @@ function ThreadFiles({
           />
         </View>
       ) : null}
+      <View style={{ height: 52 }} />
     </MGroupedScreen>
   );
 }
@@ -454,6 +494,7 @@ async function shareCopy(file: BotConversationFile, signal: AbortSignal, allowed
 
 async function copyToComputer(
   entry: MachineBot,
+  thread: ScopedThreadRef,
   file: BotConversationFile,
   signal: AbortSignal,
   visible: () => boolean,
@@ -478,7 +519,7 @@ async function copyToComputer(
     });
     if (!confirmed || !visible()) return;
     const result = await botDocuments.copyFromChat(
-      environmentId,
+      thread,
       bot.id,
       file,
       signal,
@@ -530,12 +571,20 @@ async function copyToComputer(
   }
 }
 
-function useFileActions(entry: MachineBot, files: readonly BotConversationFile[]) {
+function useFileActions(
+  entry: MachineBot,
+  thread: ScopedThreadRef,
+  files: readonly BotConversationFile[],
+  uploadLimit: number | undefined,
+) {
   const gt = useGT();
   const navigation = useMatterNavigation();
   const { bot, environmentId } = entry;
-  const listed = useStableCallback((file: BotConversationFile) =>
-    files.some((item) => item.key === file.key && item.name === file.name && item.at === file.at),
+  const listed = useStableCallback(
+    (file: BotConversationFile) =>
+      file.environmentId === thread.environmentId &&
+      file.threadId === thread.threadId &&
+      files.some((item) => item.key === file.key && item.name === file.name && item.at === file.at),
   );
   const granted = useStableCallback(
     () =>
@@ -550,6 +599,40 @@ function useFileActions(entry: MachineBot, files: readonly BotConversationFile[]
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel pending native dialogs and downloads when the owning conversation goes away
   useLayoutEffect(() => () => active.current?.abort(), []);
 
+  const canPick = useStableCallback(
+    (limit: number) =>
+      navigation.isFocused() &&
+      uploadLimit === limit &&
+      readEnvironmentScope(environmentId, AuthOrchestrationReadScope) &&
+      readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
+  );
+  const pick = async () => {
+    if (active.current || uploadLimit === undefined || !canPick(uploadLimit)) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setPending("pick");
+    const allowed = () => !controller.signal.aborted && canPick(uploadLimit);
+    const result = await pickBotDraftFiles(thread, uploadLimit, allowed).catch(() => ({
+      error: gt`The draft or your access changed. Open the chat and try again.`,
+    }));
+    active.current = null;
+    if (controller.signal.aborted) return;
+    setPending(null);
+    if (!allowed() || !result) return;
+    if (result === "added") {
+      successHaptic();
+      navigation.goBack();
+      return;
+    }
+    Dialog.alert(
+      gt`Couldn’t Attach Files`,
+      result === "editing"
+        ? gt`Finish editing the queued message before adding files to your draft.`
+        : result === "full"
+          ? gt`Remove an attachment or reference from your draft and try again.`
+          : result.error,
+    );
+  };
   const transfer = async (file: BotConversationFile, action: "share" | "copy") => {
     if (active.current || !navigation.isFocused()) return;
     const controller = new AbortController();
@@ -572,10 +655,10 @@ function useFileActions(entry: MachineBot, files: readonly BotConversationFile[]
           );
       });
     } else {
-      await copyToComputer(entry, file, signal, visible, () => allowed() && granted(), gt);
+      await copyToComputer(entry, thread, file, signal, visible, () => allowed() && granted(), gt);
     }
     active.current = null;
     if (!signal.aborted) setPending(null);
   };
-  return { transfer, pending };
+  return { transfer, pending, pick };
 }

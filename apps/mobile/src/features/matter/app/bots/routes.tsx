@@ -1,5 +1,6 @@
 import type { NavigatorScreenParams, ParamListBase } from "@react-navigation/native";
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
+import type { ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { DynamicColorIOS } from "react-native";
 
@@ -28,6 +29,7 @@ import { BotMemorySheet } from "./BotMemorySheet";
 import { BotPermissionsSheet } from "./BotPermissionsSheet";
 import { BotRoutinesSheet } from "./BotRoutinesSheet";
 import { BotSettingsSheet } from "./BotSettingsSheet";
+import { BotTopicsSheet } from "./BotTopicsSheet";
 import { BotsScreen } from "./BotsScreen";
 import { NewBotSheet } from "./NewBotSheet";
 import { ArchivedRoomsSheet } from "./rooms/ArchivedRoomsSheet";
@@ -42,6 +44,11 @@ export type MatterBotsStackParamList = { Bots: undefined };
 /** The sheets a bot opens, on the root stack so the roster and a bot's chat both reach them. */
 export type BotSheetsParamList = {
   NewBot: undefined;
+  BotTopics: BotParams & {
+    readonly mainThreadId: string;
+    readonly currentThreadId?: string;
+    readonly placement?: "pushed" | "page";
+  };
   BotMemory: BotParams;
   BotRoutines: BotParams;
   /** One routine in the task editor, as its own sheet over the Routines sheet. */
@@ -49,7 +56,7 @@ export type BotSheetsParamList = {
   BotSettings: BotParams;
   BotPermissions: BotParams;
   BotConnections: BotParams;
-  BotConversationFiles: BotParams;
+  BotConversationFiles: BotParams & { readonly threadId?: ThreadId };
   BotArtifacts:
     | ArtifactOwner
     | (ArtifactOwner & {
@@ -58,7 +65,7 @@ export type BotSheetsParamList = {
         readonly params: ArtifactStackParams["Artifact"];
       });
   BotEmail: BotParams;
-  BotComputer: BotParams;
+  BotComputer: BotParams & { readonly threadId?: ThreadId; readonly placement?: "pushed" | "page" };
   NewBotRoom: { readonly environmentId?: string } | undefined;
   BotRoom: RoomParams;
   BotRoomSettings: RoomParams;
@@ -131,6 +138,12 @@ export function botSheets<ParamList extends ParamListBase & BotSheetsParamList>(
       name="BotComputer"
       component={BotComputerSheet}
       options={{ ...full(gt`Computer`), headerShown: false }}
+    />,
+    <Stack.Screen
+      key="BotTopics"
+      name="BotTopics"
+      component={BotTopicsSheet}
+      options={full(gt`Conversations`)}
     />,
     <Stack.Screen
       key="BotMemory"

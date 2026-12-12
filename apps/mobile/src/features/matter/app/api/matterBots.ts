@@ -2,8 +2,11 @@ import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
+  matterBotMainThreadId,
   MatterBotFleetHealthResponse,
   MatterBotHostStatus,
+  MatterBotTopics,
+  MatterBotWithActivity,
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import type {
@@ -19,7 +22,6 @@ import type {
   MatterBotRestoreRequest,
   MatterBotMemoryWriteRequest,
   MatterBotUpdateRequest,
-  MatterBotWithActivity,
   ScheduledTask,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -32,8 +34,16 @@ import { fetch as expoFetch } from "expo/fetch";
 import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 
 import { connectionAtomRuntime } from "../../../../connection/runtime";
+import { uuidv4 } from "../../../../lib/uuid";
 import { appAtomRegistry } from "../../../../state/atom-registry";
+import { useQuietThreadShell } from "../../../../state/entities";
 import { environmentSession } from "../../../../state/session";
+import {
+  botConversationTarget,
+  botTopicCreator,
+  checkedBotTopics,
+  isBotTopic,
+} from "../bots/botTopics";
 import { useMachinesJson, type MachineValue } from "./matterHttp";
 
 export const MATTER_BOTS_ADDON_ID = "matter-bots";
@@ -224,6 +234,7 @@ function replaceBot(environmentId: EnvironmentId, bot: MatterBot) {
   )?.bot;
   const next = {
     ...bot,
+    ...(existing?.topicsSupported === true ? { topicsSupported: true } : {}),
     activity: existing?.activity ?? ("idle" as const),
     ...(bot.enabled && bot.grants.browser && existing?.signInSite
       ? { signInSite: existing.signInSite }
@@ -244,8 +255,36 @@ function replaceBot(environmentId: EnvironmentId, bot: MatterBot) {
   });
 }
 
+const createTopic = botTopicCreator(uuidv4);
+const decodeTopics = Schema.decodeUnknownSync(MatterBotTopics);
+const decodeChat = Schema.decodeUnknownSync(ScopedThreadRef);
+const decodeBot = Schema.decodeUnknownSync(MatterBotWithActivity);
+
+// Read this bot only. A local edit or another roster refresh wins over an older response.
+async function refreshBot(environmentId: EnvironmentId, id: string) {
+  const current = state.bots.find(
+    (entry) => entry.environmentId === environmentId && entry.bot.id === id,
+  );
+  if (!current) return;
+  const result = await send<{ bot: unknown }>(environmentId, { method: "GET", path: botPath(id) });
+  const bot = decodeBot(result.bot);
+  if (
+    !state.bots.includes(current) ||
+    bot.id !== id ||
+    bot.mainThreadId !== current.bot.mainThreadId
+  )
+    return;
+  setState({
+    ...state,
+    bots: state.bots
+      .map((entry) => (entry === current ? { ...entry, bot } : entry))
+      .filter((entry) => entry.bot.archivedAt === null),
+  });
+}
+
 export const matterBotsActions = {
   refresh,
+  refreshBot,
   hostStatus: (environmentId: EnvironmentId) =>
     send<unknown>(environmentId, { method: "GET", path: BOTS_PATH + "/host/status" }).then(
       Schema.decodeUnknownSync(MatterBotHostStatus),
@@ -263,11 +302,26 @@ export const matterBotsActions = {
       body: input,
     });
     replaceBot(environmentId, bot);
+    // The creation response lacks the host’s capabilities.
+    void refreshBot(environmentId, bot.id).catch(() => undefined);
     return bot;
   },
   prepareChat: (environmentId: EnvironmentId, id: string) =>
-    send<unknown>(environmentId, { method: "POST", path: botPath(id) + "/chat" }).then(
-      Schema.decodeUnknownSync(ScopedThreadRef),
+    send<unknown>(environmentId, { method: "POST", path: botPath(id) + "/chat" }).then(decodeChat),
+  topics: async (entry: MachineBot) => {
+    const result = await send<unknown>(entry.environmentId, {
+      method: "GET",
+      path: botPath(entry.bot.id) + "/topics",
+    });
+    return checkedBotTopics(entry, decodeTopics(result));
+  },
+  createTopic: (entry: MachineBot, title: string) =>
+    createTopic(entry, title, (body) =>
+      send<unknown>(entry.environmentId, {
+        method: "POST",
+        path: botPath(entry.bot.id) + "/topics",
+        body,
+      }).then(decodeChat),
     ),
   update: async (environmentId: EnvironmentId, id: string, patch: MatterBotUpdateRequest) => {
     const { bot } = await send<{ bot: MatterBot }>(environmentId, {
@@ -398,18 +452,44 @@ export function useMatterBots(): BotsState {
   return useSyncExternalStore(subscribe, () => state);
 }
 
-/** The bot whose main chat this is, if one is. */
+/** Main only unless the caller also handles the bot’s other conversations. */
 export function useBotForChat(
   chat: { readonly environmentId: string; readonly threadId: string } | null,
+  shell?: EnvironmentThreadShell | null,
 ): MachineBot | null {
   const bots = useMatterBots().bots;
+  const main = useQuietThreadShell(
+    shell?.id.startsWith("matter-topic-")
+      ? { environmentId: shell.environmentId, threadId: shell.lineage.rootThreadId }
+      : null,
+  );
   if (chat === null) return null;
   return (
     bots.find(
       (entry) =>
-        entry.environmentId === chat.environmentId && entry.bot.mainThreadId === chat.threadId,
+        entry.environmentId === chat.environmentId &&
+        (entry.bot.mainThreadId === chat.threadId
+          ? entry.bot.mainThreadId === matterBotMainThreadId(entry.bot.id)
+          : shell?.id === chat.threadId &&
+            main?.id === entry.bot.mainThreadId &&
+            botConversationTarget(entry, shell.id, shell, main) !== undefined),
     ) ?? null
   );
+}
+
+export function useBotConversationTarget(
+  entry: MachineBot | null,
+  requested?: ScopedThreadRef["threadId"],
+) {
+  const mainId = entry?.bot.mainThreadId;
+  const topic = entry && requested !== undefined && requested !== mainId;
+  const shell = useQuietThreadShell(
+    topic ? { environmentId: entry.environmentId, threadId: requested } : null,
+  );
+  const main = useQuietThreadShell(
+    topic && mainId ? { environmentId: entry.environmentId, threadId: mainId } : null,
+  );
+  return entry ? botConversationTarget(entry, requested, shell, main) : undefined;
 }
 
 /** The bot named by its machine and id. */
@@ -443,10 +523,21 @@ export function botNeedsYouReason(
   if (own?.hasPendingApprovals) return "approval";
   if (own?.hasPendingUserInput) return "question";
   if (own?.hasActionableProposedPlan) return "plan";
+  const asking = shells.find(
+    (shell) =>
+      isBotTopic(entry, shell) &&
+      (shell.hasPendingApprovals || shell.hasPendingUserInput || shell.hasActionableProposedPlan),
+  );
+  if (asking)
+    return asking.hasPendingApprovals
+      ? "approval"
+      : asking.hasPendingUserInput
+        ? "question"
+        : "plan";
   const child = shells.some(
     (shell) =>
       shell.environmentId === entry.environmentId &&
-      shell.id !== main &&
+      shell.lineage.relationshipToParent === "subagent" &&
       shell.lineage.rootThreadId === main &&
       (shell.hasPendingApprovals || shell.hasPendingUserInput),
   );
@@ -480,7 +571,13 @@ export function liveBotActivity(
     return "working";
   if (family.some((shell) => WAITING.has(status(shell)) || shell.blockedOnThreadWait))
     return "waiting";
-  if (family.find((shell) => shell.id === main)?.latestRun?.status === "failed") return "failed";
+  if (
+    family.some(
+      (shell) =>
+        shell.latestRun?.status === "failed" && (shell.id === main || isBotTopic(entry, shell)),
+    )
+  )
+    return "failed";
   return "idle";
 }
 

@@ -1,8 +1,8 @@
+import { StackActions } from "@react-navigation/native";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   MATTER_DESKTOP_FILE_BYTES,
-  matterBotMainThreadId,
   type MatterDesktopFile,
   type EnvironmentId,
 } from "@t3tools/contracts";
@@ -15,7 +15,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import * as Dialog from "../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
-import { useEnvironmentServerConfig } from "../../../../state/entities";
+import { useEnvironmentServerConfig, useQuietThreadShell } from "../../../../state/entities";
 import {
   readEnvironmentScope,
   useEnvironmentSessionId,
@@ -26,9 +26,14 @@ import {
   botComputerOrigin,
   isMatterBotsRequestError,
   isMatterBotsUnreachable,
+  useBotConversationTarget,
   useMachineBot,
 } from "../api/matterBots";
-import { useMatterNavigation } from "../navigation/matterRoutes";
+import {
+  useMatterNavigation,
+  useMatterRoute,
+  type MatterRootParamList,
+} from "../navigation/matterRoutes";
 import { TabletopMenu } from "../navigation/TabletopDeck";
 import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { successHaptic } from "../ui/haptics";
@@ -55,13 +60,15 @@ type Props = {
 };
 
 export function BotComputerDocuments(props: Props) {
+  const { params } = useMatterRoute<MatterRootParamList, "BotComputer">();
   const connection = usePreparedConnection(props.host);
   const session = useEnvironmentSessionId(props.host);
   const origin = connection._tag === "Some" ? connection.value.httpBaseUrl : null;
   return (
     <DocumentsPane
-      key={JSON.stringify([props.host, props.botId, origin, session])}
+      key={JSON.stringify([props.host, props.botId, params.threadId, origin, session])}
       {...props}
+      params={params}
       origin={origin}
     />
   );
@@ -90,19 +97,26 @@ function DocumentsPane({
   allowUpload,
   onClose,
   origin,
-}: Props & { readonly origin: string | null }) {
+  params,
+}: Props & {
+  readonly origin: string | null;
+  readonly params: MatterRootParamList["BotComputer"];
+}) {
   const connected = origin !== null;
   const entry = useMachineBot(host, botId);
   const navigation = useMatterNavigation();
   const openChat = useOpenChat();
   const maxBytes =
     useEnvironmentServerConfig(host)?.environment.capabilities.fileAttachments?.maxUploadBytes;
-  const threadId = matterBotMainThreadId(botId);
+  const target = useBotConversationTarget(entry, params.threadId);
+  const topic = useQuietThreadShell(
+    target && target.threadId !== entry?.bot.mainThreadId ? target : null,
+  );
   const canAttach = useStableCallback(
     (limit: number) =>
       navigation.isFocused() &&
-      entry?.bot.mainThreadId === threadId &&
-      entry.bot.enabled &&
+      target !== undefined &&
+      entry?.bot.enabled === true &&
       entry.bot.grants.browser &&
       entry.bot.grants.desktopApps === true &&
       maxBytes === limit &&
@@ -134,24 +148,25 @@ function DocumentsPane({
       Dialog.alert(title, gt`This server does not support file attachments.`);
       return;
     }
-    if (!entry || !canAttach(maxBytes)) {
+    if (!entry || !target || !canAttach(maxBytes)) {
       Dialog.alert(
         title,
         gt`Check that the bot’s chat is ready and you still have access on this machine.`,
       );
       return;
     }
+    const bot = topic ? [entry.bot.name, topic.title].join(" · ") : entry.bot.name;
     const confirmed = await new Promise<boolean>((resolve) => {
       Dialog.confirm({
         title: gt`Add to Chat?`,
-        message: gt`Add “${{ name: file.name }}” to your draft with ${{ bot: entry.bot.name }} on ${{ machine: entry.machineLabel }}? You can review it before sending.`,
+        message: gt`Add “${{ name: file.name }}” to your draft with ${{ bot }} on ${{ machine: entry.machineLabel }}? You can review it before sending.`,
         confirmText: gt`Add to Chat`,
         onConfirm: () => resolve(true),
         onCancel: () => resolve(false),
       });
     });
     if (!confirmed || signal.aborted) return;
-    return addBotDocumentToDraft(host, botId, file, maxBytes, signal, () => canAttach(maxBytes));
+    return addBotDocumentToDraft(target, botId, file, maxBytes, signal, () => canAttach(maxBytes));
   };
   const transfer = useStableCallback(async (file?: MatterDesktopFile, toChat = false) => {
     if (active.current || !list.value || (file ? !list.value.files.includes(file) : !allowUpload))
@@ -180,11 +195,14 @@ function DocumentsPane({
     if (signal.aborted) return;
     switch (result) {
       case "added": {
-        const target = { environmentId: host, threadId };
+        if (!target || maxBytes === undefined || !canAttach(maxBytes)) return;
         successHaptic();
-        navigation.goBack();
         preloadChat(target);
-        openChat(target);
+        if (params.placement === "pushed") navigation.dispatch(StackActions.popTo("Chat", target));
+        else {
+          navigation.goBack();
+          openChat(target);
+        }
         break;
       }
       case "cancelled":
@@ -343,12 +361,16 @@ function DocumentsPane({
                                 icon: "square.and.arrow.up",
                                 onPress: () => void transfer(file),
                               },
-                              {
-                                id: "chat",
-                                title: gt`Add to Chat`,
-                                icon: "plus.bubble",
-                                onPress: () => void transfer(file, true),
-                              },
+                              ...(target && entry?.bot.enabled
+                                ? [
+                                    {
+                                      id: "chat",
+                                      title: gt`Add to Chat`,
+                                      icon: "plus.bubble",
+                                      onPress: () => void transfer(file, true),
+                                    },
+                                  ]
+                                : []),
                             ]}
                           />
                         )

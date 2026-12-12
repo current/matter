@@ -3,7 +3,17 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { AuthOrchestrationOperateScope, type MatterBotArtifactDetail } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { type ComponentRef, type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Share, StyleSheet, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  AppState,
+  Keyboard,
+  Platform,
+  type ScrollView,
+  Share,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { writeGeneratedAttachmentFile } from "../../../../lib/attachmentDownload";
@@ -108,15 +118,50 @@ function Editor(
   const [draft, setDraft] = useState<Draft | null>(
     current ? null : (props.starter ?? { title: "", content: "" }),
   );
-  const [tableIndex, setTableIndex] = useState<number | null>(null);
+  const [tableIndex, setTableIndex] = useState<number | null>(
+    props.openTable && !current ? 0 : null,
+  );
   const sharing = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const body = useRef<ComponentRef<typeof TextInput>>(null);
+  const editing = draft !== null;
+  const form = useRef<ComponentRef<typeof ScrollView>>(null);
+  const revealCell = useStableCallback(() => {
+    const scroll = form.current;
+    const frame = scroll?.getNativeScrollRef();
+    const content = scroll?.getInnerViewRef();
+    const input = TextInput.State.currentlyFocusedInput();
+    const keyboard = Keyboard.metrics();
+    if (!scroll || !content || !input || !frame || !keyboard) return;
+    frame.measureInWindow((_x, top, _width, height) => {
+      // iOS sheets report a window origin at the sheet's top, while the keyboard uses the full screen.
+      const inset = Platform.OS === "ios" ? keyboard.height : 0;
+      const bottom = Math.min(top + height - inset, keyboard.screenY) - 12;
+      input.measureInWindow((_left, y, _w, h) => {
+        if (y + h <= bottom) return;
+        input.measureLayout(content, (_cellX, cellY) => {
+          if (form.current === scroll && input === TextInput.State.currentlyFocusedInput()) {
+            scroll.scrollTo({ y: cellY - Math.max(0, bottom - top - h), animated: true });
+          }
+        });
+      });
+    });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Native keyboard insets only reveal the caret of a multiline cell.
+  useLayoutEffect(() => {
+    if (tableIndex === null || !editing) return;
+    const listener = Keyboard.addListener("keyboardDidShow", revealCell);
+    return () => listener.remove();
+  }, [tableIndex, editing, revealCell]);
+  const savedId = current?.id;
   const previous = useBotRequest(
-    () => botArtifacts.read(owner, current!.id, version!),
-    current !== null && version !== null,
-    JSON.stringify([owner.environmentId, owner.botId, current?.id, version]),
+    () =>
+      savedId !== undefined && version !== null
+        ? botArtifacts.read(owner, savedId, version)
+        : Promise.resolve(null),
+    savedId !== undefined && version !== null,
+    JSON.stringify([owner.environmentId, owner.botId, savedId, version]),
   );
   const shown = version === null ? current : previous.value;
   const kind = current?.kind ?? props.kind;
@@ -125,7 +170,6 @@ function Editor(
     (draft.title !== (current?.title ?? "") || draft.content !== (current?.content ?? ""));
   const tooLong = draft !== null && exceedsArtifactLimit(draft.content);
   const canSave = operate && !busy && !!draft?.title.trim() && !tooLong && dirty;
-  const editing = draft !== null;
   const title =
     kind === "doc"
       ? gt`Document`
@@ -397,6 +441,7 @@ function Editor(
           <BotArtifactTable
             content={source.content}
             selected={tableIndex}
+            onFocus={revealCell}
             onSelect={setTableIndex}
             onChange={editing && operate ? updateContent : null}
             disabled={busy || (editing && !operate)}
@@ -418,7 +463,7 @@ function Editor(
     kind !== "doc" ? { fontFamily: markdown.monoFontFamily, fontSize: 15, letterSpacing: 0 } : null;
   if (draft) {
     return (
-      <MGroupedScreen keyboard>
+      <MGroupedScreen keyboard scrollRef={form}>
         <MSection
           captionInk={tooLong ? MatterColors.errorInk : MatterColors.secondaryInk}
           header={
@@ -430,7 +475,7 @@ function Editor(
           }
         >
           <TextInput
-            autoFocus={!current}
+            autoFocus={!current && !props.starter}
             editable={operate && !busy}
             accessibilityLabel={gt`Title`}
             placeholder={gt`Title`}

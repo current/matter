@@ -36,6 +36,7 @@ export function BotArtifactTable(props: {
   content: string;
   selected: number;
   onSelect: (index: number) => void;
+  onFocus: () => void;
   onChange: ((content: string) => void) | null;
   onShare: (table: ArtifactTable, number: number) => void;
   disabled: boolean;
@@ -249,6 +250,7 @@ export function BotArtifactTable(props: {
         active={active}
         onFocus={(cell) => {
           setActive(cell);
+          props.onFocus();
           setError("");
         }}
         onChange={change}
@@ -295,9 +297,8 @@ function TableGrid({
   const scale = useMatterGlyphScale();
   const [viewport, setViewport] = useState(0);
   const { table, offset } = props;
-  const height = Math.ceil(24 * scale) + 22;
   const width = Math.max(
-    Math.round(120 * scale),
+    Math.round(148 * scale),
     Math.floor(viewport / table.divider.cells.length),
   );
   const rows = [
@@ -307,13 +308,21 @@ function TableGrid({
       (_, i) => offset + i + 1,
     ),
   ];
+  const charactersPerLine = Math.max(1, Math.floor((width - 24) / (9 * scale)));
+  const lines = rows.map((row) =>
+    table.rows[row]!.cells.reduce(
+      (count, cell) => Math.max(count, Math.min(3, Math.ceil(cell.length / charactersPerLine))),
+      1,
+    ),
+  );
+  const heights = lines.map((count) => Math.ceil((count * 21 + 3) * scale) + 22);
 
   return (
     <View style={styles.grid}>
       <View style={{ width: 45 * scale }} accessibilityElementsHidden>
         <View style={styles.letter} />
-        {rows.map((row) => (
-          <View key={row} style={[styles.number, { height }]}>
+        {rows.map((row, index) => (
+          <View key={row} style={[styles.number, { height: heights[index] }]}>
             <MText tabular maxFontSizeMultiplier={2} variant="caption1" color="secondaryInk">
               {row + 1}
             </MText>
@@ -328,7 +337,7 @@ function TableGrid({
         keyboardShouldPersistTaps="handled"
         onLayout={(event) => setViewport(event.nativeEvent.layout.width)}
         data={table.divider.cells}
-        extraData={{ ...props, width, height, tint, gt }}
+        extraData={{ ...props, width, heights, tint, gt }}
         getFixedItemSize={() => width}
         drawDistance={width * 2}
         keyExtractor={(_, column) => columnName(column)}
@@ -346,7 +355,7 @@ function TableGrid({
                   {letter}
                 </MText>
               </View>
-              {rows.map((row) => {
+              {rows.map((row, index) => {
                 const address = letter + (row + 1);
                 const label = row === 0 ? gt`Header ${{ address }}` : gt`Cell ${{ address }}`;
                 const value = table.rows[row]!.cells[column]!;
@@ -357,7 +366,7 @@ function TableGrid({
                     key={row}
                     style={[
                       styles.cell,
-                      { height },
+                      { height: heights[index] },
                       row === 0 && styles.header,
                       selected && {
                         borderWidth: 2,
@@ -392,7 +401,7 @@ function TableGrid({
                         accessibilityValue={{ text: value }}
                         variant="callout"
                         tabular
-                        numberOfLines={1}
+                        numberOfLines={lines[index]}
                         maxFontSizeMultiplier={2}
                         style={[styles.value, row === 0 && styles.bold]}
                       >
@@ -451,12 +460,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  cell: { ...rule, justifyContent: "center" },
+  cell: { ...rule, justifyContent: "center", overflow: "hidden" },
   header: { backgroundColor: MatterColors.secondaryFill },
   input: {
     flex: 1,
     paddingHorizontal: 10,
-    paddingVertical: 11,
+    paddingVertical: 8,
     color: MatterColors.label,
     fontSize: 16,
     fontVariant: ["tabular-nums"],

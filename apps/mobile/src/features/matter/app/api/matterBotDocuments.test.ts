@@ -2,12 +2,17 @@ import {
   EnvironmentId,
   MATTER_DESKTOP_FILE_BYTES,
   matterBotMainThreadId,
+  matterBotTopicThreadId,
 } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { abortComposerDraftOperations } from "../../../../state/composerDraftOperations";
 import type { BotConversationFile } from "../bots/botConversationFiles";
-import { addBotDocumentToDraft } from "../bots/botDocumentDraft";
+import {
+  addBotArtifactFeedbackToDraft,
+  addBotDocumentToDraft,
+  pickBotDraftFiles,
+} from "../bots/botDocumentDraft";
 import { botDocuments } from "./matterBotDocuments";
 
 const native = vi.hoisted(() => ({
@@ -15,6 +20,7 @@ const native = vi.hoisted(() => ({
   download: vi.fn(),
   copy: vi.fn(),
   append: vi.fn(),
+  feedback: vi.fn(),
   pick: vi.fn(),
   read: vi.fn(),
   write: vi.fn(),
@@ -29,6 +35,7 @@ vi.mock("../../../../state/use-composer-drafts", () => ({
   getComposerDraftSnapshot: () => ({ text: "keep this", attachments: [] }),
   waitForComposerDraftsLoaded: async () => {},
   appendComposerDraftAttachments: native.append,
+  appendComposerDraftText: native.feedback,
 }));
 vi.mock("./matterBots", () => ({ matterBotsRequest: native.send }));
 vi.mock("../../../../lib/uuid", () => ({ uuidv4: () => "unique" }));
@@ -71,6 +78,8 @@ vi.mock("expo-file-system", () => {
 
 const host = EnvironmentId.make("selected");
 const bot = "my/bot";
+const main = { environmentId: host, threadId: matterBotMainThreadId(bot) };
+const topic = { environmentId: host, threadId: matterBotTopicThreadId("notes") };
 const file = { name: "report.pdf", bytes: 1, updatedAt: "2026-12-01T00:00:00Z" };
 const picked = {
   name: file.name,
@@ -86,7 +95,7 @@ const source: BotConversationFile = {
   at: 1,
   mimeType: "application/pdf",
   source: "upload",
-  environmentId: host,
+  ...main,
   resource: {
     _tag: "attachment",
     attachmentId: "upload",
@@ -101,13 +110,25 @@ describe("bot computer documents", () => {
     vi.clearAllMocks();
     const copy = (changes: Partial<BotConversationFile>) =>
       botDocuments.copyFromChat(
-        host,
+        main,
         bot,
         { ...source, ...changes },
         new AbortController().signal,
         () => true,
       );
     await expect(copy({ environmentId: EnvironmentId.make("other") })).resolves.toBe("changed");
+    await expect(copy({ threadId: topic.threadId })).resolves.toBe("changed");
+    await expect(
+      copy({
+        resource: {
+          _tag: "media-file",
+          hostOnly: true,
+          path: "/report.pdf",
+          threadId: topic.threadId,
+          disposition: "attachment",
+        },
+      }),
+    ).resolves.toBe("changed");
     await expect(copy({ sizeBytes: MATTER_DESKTOP_FILE_BYTES + 1 })).resolves.toBe("large");
     await expect(copy({ name: "../report.pdf" })).resolves.toBe("unsupported");
     await expect(copy({ name: "券".repeat(80) + ".txt" })).resolves.toBe("unsupported");
@@ -124,7 +145,7 @@ describe("bot computer documents", () => {
     vi.clearAllMocks();
     let allowed = true;
     const { signal } = new AbortController();
-    const copy = () => botDocuments.copyFromChat(host, bot, source, signal, () => allowed);
+    const copy = () => botDocuments.copyFromChat(main, bot, source, signal, () => allowed);
     native.send.mockResolvedValueOnce(computer);
     native.authorize.mockResolvedValueOnce("signed");
     native.read.mockImplementationOnce(async () => {
@@ -167,17 +188,18 @@ describe("bot computer documents", () => {
     });
     await expect(
       botDocuments.copyFromChat(
-        host,
+        topic,
         bot,
         {
           ...source,
+          ...topic,
           sizeBytes: 0,
           source: "linked",
           resource: {
             _tag: "media-file",
             hostOnly: true,
             path: "/reports/report.pdf",
-            threadId: matterBotMainThreadId(bot),
+            threadId: topic.threadId,
             disposition: "attachment",
           },
         },
@@ -191,9 +213,9 @@ describe("bot computer documents", () => {
 
   it("appends at the end of the scoped draft and drops a copy if the draft was discarded", async () => {
     vi.clearAllMocks();
-    const key = "selected:matter-bot-my/bot";
+    const key = "selected:matter-topic-notes";
     const add = () =>
-      addBotDocumentToDraft(host, bot, file, 1024, new AbortController().signal, () => true);
+      addBotDocumentToDraft(topic, bot, file, 1024, new AbortController().signal, () => true);
     const reply = { name: file.name, data: "YQ==" };
     native.send.mockResolvedValueOnce(reply).mockResolvedValueOnce(reply);
     native.copy.mockImplementationOnce(async () => abortComposerDraftOperations(key));
@@ -213,6 +235,51 @@ describe("bot computer documents", () => {
       "/api/mattr/native-bots/my%2Fbot/computer/documents/download",
       "/api/mattr/native-bots/my%2Fbot/computer/documents/download",
     ]);
+  });
+
+  it("adds a picker selection only to the opening topic, discarding copies if the bot pauses", async () => {
+    vi.clearAllMocks();
+    const chosen = {
+      canceled: false,
+      assets: [{ ...picked, mimeType: "application/pdf", size: 1 }],
+    };
+    native.pick.mockResolvedValueOnce(chosen).mockResolvedValueOnce(chosen);
+    let enabled = true;
+    const pick = () => pickBotDraftFiles(topic, 1024, () => enabled);
+    native.copy.mockImplementationOnce(async () => {
+      enabled = false;
+    });
+    await expect(pick()).resolves.toBeUndefined();
+    expect(native.append).not.toHaveBeenCalled();
+    expect(native.remove).toHaveBeenCalledWith(
+      "file:///documents/t3-composer-attachments/unique-report.pdf",
+    );
+    enabled = true;
+    native.append.mockReturnValueOnce(0);
+    await expect(pick()).resolves.toBe("added");
+    expect(native.append).toHaveBeenCalledExactlyOnceWith(
+      "selected:matter-topic-notes",
+      [expect.objectContaining({ name: file.name })],
+      expect.objectContaining({ insertion: { text: "keep this", start: 9, end: 9 } }),
+    );
+    expect(native.send).not.toHaveBeenCalled();
+  });
+
+  it("keeps revision feedback in the topic draft and drops late feedback after discard or pause", async () => {
+    vi.clearAllMocks();
+    const artifact = { id: "guide", version: 4 };
+    const key = "selected:matter-topic-notes";
+    const add = (enabled = true) =>
+      addBotArtifactFeedbackToDraft(topic, artifact, "Shorten it.", () => enabled);
+    const discarded = add();
+    abortComposerDraftOperations(key);
+    await expect(discarded).resolves.toBe("cancelled");
+    await expect(add(false)).resolves.toBe("cancelled");
+    await expect(add()).resolves.toBe("added");
+    expect(native.feedback).toHaveBeenCalledExactlyOnceWith(
+      key,
+      expect.stringMatching(/^\n\n.*guide[\s\S]*expectedVersion 4[\s\S]*Shorten it\.$/),
+    );
   });
 
   it("sends the selected file once and drops the picker copy when its name is taken", async () => {
