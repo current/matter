@@ -2,6 +2,7 @@ import type { NativeStackNavigationOptions } from "@react-navigation/native-stac
 import type { NavigatorScreenParams } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 
+import { ShellBarItemsContext } from "../../../../../native/header-shell-items";
 import { createV5StackNavigator } from "../../../../../native/createV5StackNavigator";
 import { pageOptions } from "../../navigation/matterScreenOptions";
 import { MatterColors } from "../../ui/tokens";
@@ -45,33 +46,35 @@ export const SCHEDULED_TASK_SHEET_OPTIONS = {
 export function ScheduledTaskSheet() {
   const gt = useGT();
   return (
-    <TaskSheetStack.Navigator>
-      <TaskSheetStack.Screen
-        name="ScheduledTask"
-        component={ScheduledTaskScreen}
-        options={pageOptions(gt`Scheduled Task`)}
-      />
-      <TaskSheetStack.Screen
-        name="ScheduledTaskProject"
-        component={ScheduledTaskProjectScreen}
-        options={pageOptions(gt`Project`)}
-      />
-      <TaskSheetStack.Screen
-        name="ScheduledTaskModel"
-        component={ScheduledTaskModelScreen}
-        options={pageOptions(gt`Model`)}
-      />
-      <TaskSheetStack.Screen
-        name="ScheduledTaskBranch"
-        component={ScheduledTaskBranchScreen}
-        options={pageOptions(gt`Base Branch`)}
-      />
-      <TaskSheetStack.Screen
-        name="ScheduledTaskThread"
-        component={ScheduledTaskThreadScreen}
-        options={pageOptions(gt`Thread`)}
-      />
-    </TaskSheetStack.Navigator>
+    <ShellBarItemsContext value={null}>
+      <TaskSheetStack.Navigator>
+        <TaskSheetStack.Screen
+          name="ScheduledTask"
+          component={ScheduledTaskScreen}
+          options={pageOptions(gt`Scheduled Task`)}
+        />
+        <TaskSheetStack.Screen
+          name="ScheduledTaskProject"
+          component={ScheduledTaskProjectScreen}
+          options={pageOptions(gt`Project`)}
+        />
+        <TaskSheetStack.Screen
+          name="ScheduledTaskModel"
+          component={ScheduledTaskModelScreen}
+          options={pageOptions(gt`Model`)}
+        />
+        <TaskSheetStack.Screen
+          name="ScheduledTaskBranch"
+          component={ScheduledTaskBranchScreen}
+          options={pageOptions(gt`Base Branch`)}
+        />
+        <TaskSheetStack.Screen
+          name="ScheduledTaskThread"
+          component={ScheduledTaskThreadScreen}
+          options={pageOptions(gt`Thread`)}
+        />
+      </TaskSheetStack.Navigator>
+    </ShellBarItemsContext>
   );
 }
 
@@ -81,7 +84,7 @@ export function scheduledPages(Stack: MatterSettingsStack, gt: ReturnType<typeof
       key="ScheduledTasks"
       name="ScheduledTasks"
       component={ScheduledTasksScreen}
-      options={pageOptions(gt`Scheduled Tasks`)}
+      options={{ ...pageOptions(gt`Scheduled Tasks`), headerBackTitle: gt`Back` }}
     />,
     <Stack.Screen
       key="ScheduledTaskSheet"
