@@ -1,20 +1,22 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mk-*` classes come from the fork stylesheet matter/kit.css, which loads outside Tailwind. */
 import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
-import type {
-  EnvironmentId,
-  MatterBotActivity,
-  MatterBotWithActivity,
-  ScopedThreadRef,
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  type MatterBotActivity,
+  type MatterBotWithActivity,
+  type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { ComposerHandleContext } from "../../../composerHandleContext";
 import { useQuietThreadShell } from "../../../state/entities";
 import { useEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
+import { useEnvironmentScope } from "../../../state/session";
 import { useEnvironmentShellHasSnapshot } from "../../../state/shell";
 import ChatView from "../../ChatView";
 import { BackgroundThreadContext } from "../../chat/backgroundThread";
@@ -26,6 +28,7 @@ import { Spinner } from "../../ui/spinner";
 import { WorkspaceBreadcrumbText } from "../../WorkspaceBreadcrumb";
 import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
 import { findBot, retainBotsSync, useBotsState } from "../botsStore";
+import { MatterBotArtifacts, MatterBotArtifactsButton } from "./MatterBotArtifacts";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
 import { MatterBotComputer } from "./MatterBotComputer";
@@ -105,6 +108,8 @@ export function MatterBotPage({
   const hostId = environmentId ?? primaryId;
   const host = useEnvironment(hostId);
   const config = useMatterApiConfig(hostId);
+  const [artifactsOpen, setArtifactsOpen] = useState(false);
+  const canEdit = useEnvironmentScope(hostId, AuthOrchestrationOperateScope);
   const revision = useMatterBotsRevision();
   const connected = host?.connection.phase === "connected" && config !== null;
   const query = useMatterBotsQuery(
@@ -240,6 +245,9 @@ export function MatterBotPage({
         />
       ) : null}
       {tabs}
+      {shownTab === "chat" ? (
+        <MatterBotArtifactsButton open={artifactsOpen} onOpenChange={setArtifactsOpen} />
+      ) : null}
     </>
   ) : (
     tabs
@@ -282,10 +290,22 @@ export function MatterBotPage({
         <MatterBotCalls config={config} botId={bot.id} />
       ) : shownTab === "settings" ? (
         <MatterBotSettings config={config} environmentId={hostId} bot={bot} />
-      ) : mainThreadId ? (
-        <MatterBotChat threadRef={{ environmentId: hostId, threadId: mainThreadId }} />
       ) : (
-        <MatterBotFirstMessage config={config} bot={bot} activity={activity} />
+        <MatterBotArtifacts
+          key={JSON.stringify([hostId, botId])}
+          config={config}
+          botId={botId}
+          canEdit={canEdit}
+          latestRun={mainShell?.latestRun}
+          open={artifactsOpen}
+          onOpenChange={setArtifactsOpen}
+        >
+          {mainThreadId ? (
+            <MatterBotChat threadRef={{ environmentId: hostId, threadId: mainThreadId }} />
+          ) : (
+            <MatterBotFirstMessage config={config} bot={bot} activity={activity} />
+          )}
+        </MatterBotArtifacts>
       )}
     </MatterInsetPage>
   );

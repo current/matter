@@ -16757,5 +16757,28 @@
   ],
   "1a95cd06dcead304": "Filtre Gmail",
   "f83f0c0965978304": "Tous les nouveaux messages de la boîte de réception",
-  "e421e3394eaa56ed": "Saisissez des mots-clés ou des filtres comme from:example.com (256 caractères maximum)."
+  "e421e3394eaa56ed": "Saisissez des mots-clés ou des filtres comme from:example.com (256 caractères maximum).",
+  "bbb056dfb2f5537f": "Artefacts",
+  "d0a6759ca436f3d5": "Cet artefact n’est plus disponible.",
+  "9bf4cad1fc9656b6": "Code source HTML",
+  "e66272e78bb76f52": "Code source React",
+  "ce03f85d002b4f4c": "Ce bot a atteint sa limite de stockage des artefacts.",
+  "79ed6dd444b2adc5": "Si vous chargez la nouvelle version, vos modifications seront perdues.",
+  "673d1c70cfd52e42": "Enregistrer une copie",
+  "fb79446e546385b3": "Historique des versions",
+  "e0308ee3e37dc6e8": "La taille du contenu doit être inférieure à 256 KB.",
+  "7fa68f24f8d3d17a": [
+    "Si vous enregistrez la version ",
+    ["version"],
+    ", une nouvelle version sera créée."
+  ],
+  "ef327596025a8dba": "Artefact",
+  "ccad64e18533b549": "Nouvel artefact",
+  "bf34a442a28289b1": "Page HTML",
+  "9ce02955adcbb82a": "Application React",
+  "4bda50ddfe551d69": "Artefacts indisponibles",
+  "e301c8e2a506d8a3": "Impossible de charger les artefacts",
+  "fb5fa21a0ebe5ee7": "Mettez à jour Matter sur l’ordinateur du bot pour utiliser les artefacts.",
+  "93feb957211093ce": "Pas encore d’artefacts",
+  "af5abd10c1a78b34": "Les documents, les pages HTML et les applications React enregistrés par ce bot s’affichent ici."
 }

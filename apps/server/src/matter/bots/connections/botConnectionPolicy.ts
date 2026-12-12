@@ -19,9 +19,9 @@ export const supportsPerToolModes = (driver: string | undefined) =>
  */
 export const unlistedToolsAsk = (driver: string | undefined) => driver === "codex";
 
-/** A whole-server driver gets none of a connection with any tool Off. */
+/** A whole-server driver can neither sign in from chat nor enforce an Off rule. */
 export const leftOutWhole = (connection: MatterBotConnection) =>
-  connection.tools.some((tool) => tool.mode === "off");
+  connection.listErrorKind === "sign_in" || connection.tools.some((tool) => tool.mode === "off");
 
 const BOT_MAIN_THREAD = /^matter-bot-([0-9a-f-]{36})$/;
 

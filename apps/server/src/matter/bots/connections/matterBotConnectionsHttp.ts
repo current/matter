@@ -27,10 +27,9 @@ import * as ProviderSessionManager from "../../../orchestration-v2/ProviderSessi
 import * as ServerSettings from "../../../serverSettings.ts";
 import { mainThreadIdFor } from "../MatterBotService.ts";
 import * as Store from "../MatterBotStore.ts";
-import { mergeListedTools, supportsPerToolModes, unlistedToolsAsk } from "./botConnectionPolicy.ts";
-import { makeOlderRulesSessions, rulesKey } from "./botSessionRules.ts";
+import { supportsPerToolModes, unlistedToolsAsk } from "./botConnectionPolicy.ts";
+import { accessKey, makeOlderRulesSessions, rulesKey } from "./botSessionRules.ts";
 import * as Connections from "./MatterBotConnections.ts";
-import { isMcpProbeError, McpProbeError, probeMcpTools } from "./probeMcpTools.ts";
 
 const STATUS = {
   disabled: 404,
@@ -90,13 +89,18 @@ export const layer = Layer.unwrap(
      */
     const rulesChanged = (bot: MatterBot, server: string, connection: MatterBotConnection | null) =>
       // A server that is off or gone gives a session nothing, whatever rules are saved for it.
-      settingsService.getSettings.pipe(
-        Effect.map(
-          (settings) =>
-            resolveProjectSettings(settings, bot.projectId).settings.mcpServers[server]?.enabled ===
-            true,
-        ),
-        Effect.flatMap((reaches) => older.changed(bot.id, server, reaches ? connection : null)),
+      (connection === null
+        ? Effect.succeed(null)
+        : settingsService.getSettings.pipe(
+            Effect.map((settings) =>
+              resolveProjectSettings(settings, bot.projectId).settings.mcpServers[server]?.enabled
+                ? connection
+                : null,
+            ),
+            Effect.orElseSucceed(() => null),
+          )
+      ).pipe(
+        Effect.flatMap((current) => older.changed(bot.id, server, current)),
         Effect.catchCause((cause) =>
           Effect.logWarning("Matter Bot connections: could not reopen sessions", cause).pipe(
             Effect.as(false),
@@ -148,59 +152,13 @@ export const layer = Layer.unwrap(
         connection,
         ...(yield* olderRules(
           bot,
-          rulesKey(before) === rulesKey(connection)
+          rulesKey(before) === rulesKey(connection) &&
+            accessKey(before, false) === accessKey(connection, false)
             ? yield* older.pending(bot.id)
             : yield* rulesChanged(bot, connection.server, connection),
         )),
       } satisfies MatterBotConnectionSaved;
     });
-    /** Lists the server's tools now; a failure keeps the grant and the tools it had. */
-    const listTools = Effect.fn("MatterBotConnectionsHttp.listTools")(function* (
-      bot: MatterBot,
-      server: string,
-    ) {
-      const { servers } = yield* projectServers(bot);
-      const config = servers[server];
-      if (config === undefined) return yield* new Store.MatterBotError({ reason: "not_found" });
-      // Off in MCP settings: no chat would get it, so there is nothing to list.
-      if (!config.enabled) return yield* new Store.MatterBotError({ reason: "conflict" });
-      const listed = yield* Effect.tryPromise({
-        try: () => probeMcpTools(config.transport),
-        catch: (cause) =>
-          isMcpProbeError(cause)
-            ? cause
-            : new McpProbeError({ kind: "failed", message: "Listing failed.", cause }),
-      }).pipe(
-        Effect.map((tools) => ({ tools, error: null })),
-        Effect.catch((error) => Effect.succeed({ tools: null, error })),
-      );
-      const updatedAt = DateTime.formatIso(yield* DateTime.now);
-      let before: MatterBotConnection | undefined;
-      // Merged with what is stored now, so a rule changed while the listing ran is kept.
-      const connection = yield* connections
-        .update(bot.id, server, (current) => {
-          before = current;
-          return {
-            server,
-            tools:
-              listed.tools === null
-                ? (current?.tools ?? [])
-                : mergeListedTools(current?.tools ?? [], listed.tools),
-            listError: listed.error?.message ?? null,
-            ...(listed.error === null ? {} : { listErrorKind: listed.error.kind }),
-            updatedAt,
-          };
-        })
-        .pipe(Effect.mapError(storage));
-      if (connection === null) return yield* new Store.MatterBotError({ reason: "not_found" });
-      return yield* saved(bot, connection, before);
-    });
-    const find = (bot: MatterBot, server: string) =>
-      connections.list(bot.id).pipe(
-        Effect.mapError(storage),
-        Effect.map((all) => all.find((entry) => entry.server === server)),
-      );
-
     const route = <R>(
       method: "GET" | "POST" | "PATCH" | "DELETE",
       path: `/${string}`,
@@ -231,14 +189,16 @@ export const layer = Layer.unwrap(
       route("GET", base, (bot) => state(bot).pipe(Effect.map(json))),
       // Adding lists the tools: read-only ones are allowed, the rest ask.
       route("POST", `${base}/:server`, (bot, server) =>
-        listTools(bot, server).pipe(Effect.map((answer) => json(answer, 201))),
+        connections.discover(bot, server, "add").pipe(
+          Effect.flatMap(({ connection, before }) => saved(bot, connection, before)),
+          Effect.map((answer) => json(answer, 201)),
+        ),
       ),
       route("POST", `${base}/:server/refresh`, (bot, server) =>
-        Effect.gen(function* () {
-          const previous = yield* find(bot, server);
-          if (previous === undefined) return json({ error: "not_found" }, 404);
-          return json(yield* listTools(bot, server));
-        }),
+        connections.discover(bot, server, "refresh").pipe(
+          Effect.flatMap(({ connection, before }) => saved(bot, connection, before)),
+          Effect.map(json),
+        ),
       ),
       route("PATCH", `${base}/:server`, (bot, server) =>
         Effect.gen(function* () {
@@ -262,7 +222,9 @@ export const layer = Layer.unwrap(
                     ...current,
                     tools: current.tools.map((tool) => ({
                       ...tool,
-                      mode: input.tools[tool.name] ?? tool.mode,
+                      mode: Object.hasOwn(input.tools, tool.name)
+                        ? input.tools[tool.name]!
+                        : tool.mode,
                     })),
                     updatedAt,
                   };

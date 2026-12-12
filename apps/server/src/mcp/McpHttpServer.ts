@@ -100,6 +100,7 @@ import {
 } from "./toolkits/matterDesign/tools.ts";
 import { MatterTasksToolkit } from "./toolkits/matterTasks/tools.ts";
 import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
+import * as MatterBotArtifacts from "../matter/bots/artifacts/MatterBotArtifacts.ts";
 import * as MatterBotGrants from "./toolkits/matterBots/grants.ts";
 import * as MatterBotsHandlers from "./toolkits/matterBots/handlers.ts";
 import { MatterBotsToolkit } from "./toolkits/matterBots/tools.ts";
@@ -1758,6 +1759,9 @@ const isToolRegistrationEnabled = (
   return enabledWhen(client?.initializePayload ?? enabledWhenFallbackClient);
 };
 
+const isBotOnlyTool = (name: string) =>
+  name.startsWith("matter_bot_artifact_") || Object.hasOwn(GmailTools.toolkit.tools, name);
+
 const layerToolExposure = Layer.effect(
   McpToolExposure.McpToolExposure,
   Effect.gen(function* () {
@@ -1766,9 +1770,9 @@ const layerToolExposure = Layer.effect(
     return McpToolExposure.make(
       Effect.gen(function* () {
         // Deferred search reads registrations directly, bypassing tools/list visibility.
-        const gmail = Option.isSome(bots) && (yield* GmailHandlers.visible(bots.value));
+        const inBotChat = Option.isSome(bots) && (yield* GmailHandlers.visible(bots.value));
         return server.tools
-          .filter(({ tool }) => gmail || !Object.hasOwn(GmailTools.toolkit.tools, tool.name))
+          .filter(({ tool }) => inBotChat || !isBotOnlyTool(tool.name))
           .map(({ tool, annotations }) => ({
             name: tool.name,
             description: tool.description ?? "",
@@ -2108,11 +2112,18 @@ export const layer = layerMcpTransport(
       Layer.provide(
         McpServer.visibility(
           Effect.gen(function* () {
-            return MatterBotsHandlers.toolVisible(yield* AddonConfigService.AddonConfigService);
+            const enabled = MatterBotsHandlers.toolVisible(
+              yield* AddonConfigService.AddonConfigService,
+            );
+            const inBotChat = GmailHandlers.visible(yield* MatterBotService);
+            return ({ method, target }) =>
+              method === "tools/list" && isBotOnlyTool(target) ? inBotChat : enabled();
           }),
         ).layer,
       ),
-      Layer.provide(Layer.merge(AddonConfigService.layer, MatterBotStore.layer)),
+      Layer.provide(
+        Layer.mergeAll(AddonConfigService.layer, MatterBotStore.layer, MatterBotArtifacts.layer),
+      ),
     ),
     toolkitRegistration(GmailTools.toolkit, GmailHandlers.layer).pipe(
       Layer.provide(

@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import { afterAll, assert, describe, it } from "@effect/vitest";
 import {
   EnvironmentId,
+  ProjectId,
   ProviderInstanceId,
   ProviderSessionId,
   ThreadId,
@@ -13,13 +14,19 @@ import {
   type ResolvedMcpServer,
 } from "@t3tools/contracts";
 import type * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as SqlClient from "effect/sql/SqlClient";
 import { vi } from "vite-plus/test";
+import * as McpClientOAuth from "../../../mcp/McpClientOAuth.ts";
+import * as McpGateway from "../../../mcp/McpGateway.ts";
 import { agentTools } from "../../../mcp/resolveAgentTools.ts";
 import * as ClaudeAdapterV2 from "../../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import * as CodexAdapterV2 from "../../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
 import {
   botIdForThread,
   defaultToolMode,
@@ -131,6 +138,10 @@ describe("tool modes", () => {
     assert.deepStrictEqual(restrictBotServers([stdio("notes")], [notes], false), []);
     const noneOff = { ...notes, tools: notes.tools.filter((tool) => tool.mode !== "off") };
     assert.strictEqual(restrictBotServers([stdio("notes")], [noneOff], false).length, 1);
+    const stale = { ...noneOff, listError: "Sign in", listErrorKind: "sign_in" as const };
+    assert.deepStrictEqual(restrictBotServers([stdio("notes")], [stale], false), []);
+    assert.strictEqual(accessKey(stale, false), null);
+    assert.strictEqual(accessKey(stale, true), accessKey(noneOff, true));
   });
 
   it("only Codex asks before a tool the connection never listed", () => {
@@ -143,6 +154,75 @@ describe("tool modes", () => {
 
 describe("provider session config", () => {
   const restricted = restrictBotServers([stdio("github"), stdio("notes")], [notes], true);
+
+  it.effect("keeps bot rules through gateway routing and direct OAuth client redaction", () =>
+    Effect.gen(function* () {
+      const gateway = yield* McpGateway.McpGateway;
+      const executor: ResolvedMcpServer = {
+        name: "executor",
+        transport: {
+          type: "http",
+          url: "https://executor.invalid/mcp",
+          headers: [],
+          oauth: { clientId: "registered", clientSecret: { value: "private", sensitive: true } },
+        },
+      };
+      const connection: MatterBotConnection = {
+        ...notes,
+        server: executor.name,
+        tools: [
+          { name: "search", readOnly: true, mode: "allow" },
+          { name: "call", readOnly: false, mode: "ask" },
+          { name: "execute", readOnly: false, mode: "off" },
+        ],
+      };
+      const config = session(restrictBotServers([executor, stdio("other")], [connection], true));
+      const route = (tools: McpProviderSession.McpProviderSessionTools) =>
+        gateway.route({ ...config, enabled: true, credentialId: config.providerSessionId, tools });
+      const routed = yield* route(config.tools!);
+      assert.deepStrictEqual(
+        routed.servers.map((s) => s.name),
+        ["executor"],
+      );
+      assert.notInclude(routed.fingerprint, "private");
+      const mcpSession = { ...config, tools: routed };
+      const claude = ClaudeAdapterV2.claudeMcpQueryOverrides({
+        mcpSession,
+        readOnlySandbox: false,
+      });
+      assert.deepStrictEqual(claude.sdkSettings?.permissions, {
+        allow: ["mcp__executor__search"],
+        ask: ["mcp__executor__call"],
+        deny: ["mcp__executor__execute"],
+      });
+      const codex = CodexAdapterV2.codexThreadRuntimeParams({ threadId: BOT_THREAD, mcpSession });
+      assert.deepStrictEqual(codex.config["mcp_servers.executor"], {
+        url: `${config.endpoint}/up/executor`,
+        http_headers: { Authorization: config.authorizationHeader },
+        default_tools_approval_mode: "prompt",
+        disabled_tools: ["execute"],
+        tools: { search: { approval_mode: "approve" }, call: { approval_mode: "prompt" } },
+      });
+      const unlisted = yield* route(agentTools([{ ...executor, toolModes: {} }], []));
+      assert.notStrictEqual(unlisted.fingerprint, routed.fingerprint);
+      assert.deepStrictEqual(unlisted.servers[0]?.toolModes, {});
+      const direct = yield* route(
+        agentTools([{ ...executor, name: "other", toolModes: { call: "off" } }], []),
+      );
+      assert.notInclude(direct.fingerprint, "private");
+      assert.deepStrictEqual(direct.servers[0]?.toolModes, { call: "off" });
+    }).pipe(
+      Effect.provide(
+        McpGateway.layer.pipe(
+          Layer.provide(
+            Layer.mock(McpClientOAuth.McpClientOAuth)({
+              holdsToken: (server) => Effect.succeed(server.name === "executor"),
+            }),
+          ),
+        ),
+      ),
+    ),
+  );
 
   it("Claude: only granted servers, with allow, ask and deny rules", () => {
     const overrides = ClaudeAdapterV2.claudeMcpQueryOverrides({
@@ -211,6 +291,184 @@ describe("MatterBotConnections", () => {
       Layer.fresh,
     );
   const userTools = agentTools([stdio("github"), stdio("notes")], ["skill-off"]);
+  const memory = Connections.layer.pipe(
+    Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
+  );
+
+  it.effect("withholds servers if stored Off rules cannot be decoded", () =>
+    Effect.gen(function* () {
+      const connections = yield* Connections.MatterBotConnections;
+      const sql = yield* SqlClient.SqlClient;
+      yield* connections.save(BOT, notes);
+      yield* sql`UPDATE matter_bot_connections SET tools_json='[' WHERE bot_id=${BOT}`;
+      const result = yield* connections.restrict({
+        threadId: BOT_THREAD,
+        rootThreadId: BOT_THREAD,
+        driver: "acpRegistry",
+        tools: userTools,
+      });
+      assert.deepStrictEqual(result.servers, []);
+      assert.deepStrictEqual(result.disabledSkills, ["skill-off"]);
+    }).pipe(Effect.provide(memory)),
+  );
+
+  const bot = { id: BOT, projectId: ProjectId.make("project-bot") };
+  const host = Layer.mergeAll(
+    memory,
+    ServerSettings.layerTest({
+      mcpGatewayEnabled: true,
+      mcpServers: {
+        executor: {
+          enabled: true,
+          transport: { type: "http", url: "https://other.invalid/mcp", headers: [] },
+        },
+      },
+      projectSettingsOverrides: {
+        [bot.projectId]: {
+          mcpServers: {
+            executor: {
+              enabled: true,
+              transport: {
+                type: "http",
+                url: "https://executor.invalid/${MCP_PATH}",
+                headers: [
+                  { name: "aUtHoRiZaTiOn", value: "configured", sensitive: true },
+                  { name: "X-Team", value: "team", sensitive: false },
+                ],
+              },
+            },
+          },
+        },
+      },
+    }),
+    Layer.succeed(HostProcess.Environment, { MCP_PATH: "mcp" }),
+    Layer.mock(McpClientOAuth.McpClientOAuth)({
+      holdsToken: (server) =>
+        Effect.succeed(
+          server.name === "executor" &&
+            server.transport.type === "http" &&
+            server.transport.url === "https://executor.invalid/mcp",
+        ),
+      accessToken: (_server, refused) => Effect.succeed(refused === "first" ? "second" : "first"),
+    }),
+  );
+
+  it.effect(
+    "lists Executor with the project's host sign-in, preserving rules through a failed refresh",
+    () =>
+      Effect.gen(function* () {
+        const connections = yield* Connections.MatterBotConnections;
+        using requests = vi
+          .spyOn(globalThis, "fetch")
+          .mockRejectedValue(new Error("Unexpected request"))
+          .mockResolvedValueOnce(new Response(null, { status: 401 }))
+          .mockResolvedValueOnce(Response.json({ id: 1, result: {} }))
+          .mockResolvedValueOnce(new Response(null, { status: 202 }))
+          .mockResolvedValueOnce(
+            Response.json({
+              id: 2,
+              result: {
+                tools: [
+                  { name: "search", annotations: { readOnlyHint: true } },
+                  { name: "execute" },
+                  { name: "call" },
+                ],
+              },
+            }),
+          );
+        const { connection } = yield* connections.discover(bot, "executor", "add");
+        assert.deepStrictEqual(
+          connection.tools.map((tool) => [tool.name, tool.mode]),
+          [
+            ["search", "allow"],
+            ["execute", "ask"],
+            ["call", "ask"],
+          ],
+        );
+        assert.deepStrictEqual(
+          requests.mock.calls.map(([url, init]) => {
+            assert.strictEqual(url, "https://executor.invalid/mcp");
+            assert.strictEqual(init?.redirect, "error");
+            const headers = new Headers(init?.headers);
+            assert.strictEqual(headers.get("x-team"), "team");
+            return headers.get("authorization");
+          }),
+          ["Bearer first", "Bearer second", "Bearer second", "Bearer second"],
+        );
+        const blocked = connection.tools.map((tool) =>
+          tool.name === "execute" ? { ...tool, mode: "off" as const } : tool,
+        );
+        yield* connections.save(BOT, { ...connection, tools: blocked });
+        requests
+          .mockResolvedValueOnce(new Response(null, { status: 401 }))
+          .mockResolvedValueOnce(new Response(null, { status: 401 }));
+        const stale = yield* connections.discover(bot, "executor", "refresh");
+        assert.strictEqual(stale.connection.listErrorKind, "sign_in");
+        assert.deepStrictEqual(stale.connection.tools, blocked);
+        assert.strictEqual(requests.mock.calls.length, 6);
+        const stored = yield* connections.list(BOT);
+        assert.notInclude(JSON.stringify(stored), "Bearer");
+        assert.deepStrictEqual(stored, [stale.connection]);
+        requests
+          .mockResolvedValueOnce(Response.json({ id: 1, result: {} }))
+          .mockResolvedValueOnce(new Response(null, { status: 202 }))
+          .mockResolvedValueOnce(
+            Response.json({ id: 2, result: { tools: [{ name: "execute" }] } }),
+          );
+        const refreshed = yield* connections.discover(bot, "executor", "refresh");
+        assert.isNull(refreshed.connection.listError);
+        assert.isUndefined(refreshed.connection.listErrorKind);
+        assert.deepStrictEqual(refreshed.connection.tools, [
+          { name: "execute", readOnly: false, mode: "off" },
+        ]);
+      }).pipe(Effect.provide(host)),
+  );
+
+  it.effect("does not use the host sign-in with Labs off or for a different project endpoint", () =>
+    Effect.gen(function* () {
+      const connections = yield* Connections.MatterBotConnections;
+      const settings = yield* ServerSettings.ServerSettingsService;
+      using requests = vi
+        .spyOn(globalThis, "fetch")
+        .mockRejectedValue(new Error("Unexpected request"))
+        .mockResolvedValueOnce(new Response(null, { status: 401 }))
+        .mockResolvedValueOnce(new Response(null, { status: 401 }));
+      const other = yield* connections.discover(
+        { id: "other", projectId: null },
+        "executor",
+        "add",
+      );
+      assert.strictEqual(other.connection.listErrorKind, "sign_in");
+      yield* settings.updateSettings({ mcpGatewayEnabled: false });
+      const direct = yield* connections.discover(bot, "executor", "add");
+      assert.strictEqual(direct.connection.listErrorKind, "sign_in");
+      assert.deepStrictEqual(
+        requests.mock.calls.map(([, init]) => new Headers(init?.headers).get("authorization")),
+        [null, "configured"],
+      );
+    }).pipe(Effect.provide(host)),
+  );
+
+  it.effect("a refresh that finishes after removal cannot grant the server again", () =>
+    Effect.gen(function* () {
+      const connections = yield* Connections.MatterBotConnections;
+      yield* connections.save(BOT, { ...notes, server: "executor" });
+      const started = Promise.withResolvers<void>();
+      const answer = Promise.withResolvers<Response>();
+      using _requests = vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+        started.resolve();
+        return answer.promise;
+      });
+      const pending = yield* connections
+        .discover(bot, "executor", "refresh")
+        .pipe(Effect.flip, Effect.forkChild);
+      yield* Effect.promise(() => started.promise);
+      yield* connections.remove(BOT, "executor");
+      answer.resolve(new Response(null, { status: 403 }));
+      assert.strictEqual((yield* Fiber.join(pending)).reason, "conflict");
+      assert.deepStrictEqual(yield* connections.list(BOT), []);
+    }).pipe(Effect.provide(host)),
+  );
 
   it.effect(
     "restricts a bot's threads, leaves other threads alone, and persists across restart",
@@ -600,6 +858,15 @@ describe("probeMcpTools", () => {
         ),
       )
       .mockResolvedValueOnce(new Response(null, { status: 202 }));
+
+  it("rejects incomplete listings instead of replacing saved rules with a partial list", async () => {
+    using _requests = mockHttp()
+      .mockResolvedValueOnce(
+        Response.json({ id: 2, result: { tools: [{ name: "search" }], nextCursor: "next" } }),
+      )
+      .mockResolvedValueOnce(Response.json({ id: 3, result: {} }));
+    assert.strictEqual((await failure(probeMcpTools(http)))?.kind, "failed");
+  });
 
   it("retains the same HTTP session through profile verification and the action", async () => {
     using requests = mockHttp()

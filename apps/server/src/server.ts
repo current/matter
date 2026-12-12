@@ -75,6 +75,7 @@ import * as BotComputer from "./matter/bots/computer/BotComputer.ts";
 import * as BotEgressHttp from "./matter/bots/computer/egressHttp.ts";
 import * as BotComputerHttp from "./matter/bots/computer/botComputerHttp.ts";
 import * as MatterBotsHttp from "./matter/bots/matterBotsHttp.ts";
+import * as MatterBotArtifactsHttp from "./matter/bots/artifacts/matterBotArtifactsHttp.ts";
 import * as MatterBotEmailHttp from "./matter/bots/email/matterBotEmailHttp.ts";
 import * as MatterBotGmailHttp from "./matter/bots/gmail/matterBotGmailHttp.ts";
 import * as MatterPhoneHttp from "./matter/phone/phoneHttp.ts";
@@ -997,6 +998,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
     layerMatterAddonsAndBots.pipe(Layer.provide(MatterBotStore.layer)),
     MatterBotsHttp.layer,
+    MatterBotArtifactsHttp.layer,
     BotComputerHttp.layer,
     BotEgressHttp.layer,
     MatterBotEmailHttp.layer,

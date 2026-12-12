@@ -653,20 +653,11 @@ function ConnectionRow({
     });
     switch (connection.listErrorKind) {
       case "sign_in":
-        // Only Claude and Codex sign in from a chat, and that sign-in stays with them: listing
-        // here needs a token in the server's own settings.
-        return perTool
-          ? step(
-              connection.tools.length > 0
-                ? gt`${{ title }} needs sign-in, so Matter can't list its tools again. ${{ name }} can still sign in: message ${{ name }} to use ${{ title }} and choose Sign in on the notice in that chat. To refresh the list here, ask any chat to add an access token to the ${{ title }} MCP server, then try again.`
-                : gt`${{ title }} needs sign-in, so Matter can't list its tools. ${{ name }} can still sign in: message ${{ name }} to use ${{ title }} and choose Sign in on the notice in that chat. To set a rule per tool here, ask any chat to add an access token to the ${{ title }} MCP server, then try again.`,
-              false,
-            )
-          : step(
-              gt`${{ title }} needs sign-in, and ${{ name }}'s model can't sign in from a chat, so ${{ name }} can't use it yet. Ask any chat to add an access token to the ${{ title }} MCP server, then try again.`,
-              false,
-              "",
-            );
+        return step(
+          gt`On the bot’s computer, open Settings → Tools and sign in to ${{ title }}. Then refresh this list.`,
+          false,
+          perTool ? unlisted : "",
+        );
       case "timeout":
         return step(
           gt`${{ title }} didn't answer within 20 seconds. Check that it is running, then try again.`,
@@ -1178,7 +1169,8 @@ function ToolRow({
                 // This button goes away with the retry: the focus moves to the rule being sent.
                 row.current
                   ?.querySelectorAll<HTMLElement>('[data-slot="toggle"]')
-                  [TOOL_MODES.indexOf(failed.mode)]?.focus();
+                  .item(TOOL_MODES.indexOf(failed.mode))
+                  ?.focus();
                 onMode(failed.mode);
               }}
             >

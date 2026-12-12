@@ -2,14 +2,25 @@
 import * as NodeChildProcess from "node:child_process";
 import {
   MatterBotConnectionListFailure,
+  MatterBotConnectionTool,
   mcpServerVariableRecord,
-  type MatterBotConnectionTool,
   type McpServerTransport,
+  type ResolvedMcpServer,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { responsePayloads } from "@t3tools/shared/mcpResponsePayloads";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as McpClientOAuth from "../../../mcp/McpClientOAuth.ts";
+import {
+  environmentReferenceNames,
+  expandEnvironmentReferences,
+} from "../../../mcp/mcpEnvironmentReferences.ts";
+import { parseCredentialDestination } from "../../../mcp/mcpUpstreamDestination.ts";
+import { readLoginShellVariables } from "../../../os-jank.ts";
 
 export type ListedTool = Omit<MatterBotConnectionTool, "mode">;
 
@@ -20,6 +31,12 @@ export class McpProbeError extends Schema.TaggedError<McpProbeError>()("McpProbe
   cause: Schema.optional(Schema.Defect()),
 }) {}
 export const isMcpProbeError = Schema.is(McpProbeError);
+const isToolName = Schema.is(MatterBotConnectionTool.fields.name);
+const needsSignIn = () =>
+  new McpProbeError({
+    kind: "sign_in",
+    message: "The server needs sign-in, so its tools could not be listed.",
+  });
 
 const TIMEOUT_MS = 20_000;
 const MAX_PAGES = 20;
@@ -61,20 +78,24 @@ function toListed(name: string, tool: Record<string, unknown>): ListedTool {
 
 async function listAll<T>(rpc: Rpc, select: (name: string, tool: Record<string, unknown>) => T) {
   const tools = new Map<string, T>();
+  const incomplete = () =>
+    new McpProbeError({ kind: "failed", message: "The server sent an incomplete tool list." });
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
     const result = record(await rpc("tools/list", cursor === undefined ? {} : { cursor }));
-    for (const raw of Array.isArray(result.tools) ? result.tools : []) {
+    if (!Array.isArray(result.tools)) throw incomplete();
+    for (const raw of result.tools) {
       const tool = record(raw);
       const name = tool.name;
-      if (typeof name === "string" && name.trim() !== "" && !tools.has(name)) {
-        tools.set(name, select(name, tool));
-      }
+      if (!isToolName(name)) throw incomplete();
+      if (!tools.has(name)) tools.set(name, select(name, tool));
     }
-    cursor = typeof result.nextCursor === "string" ? result.nextCursor : undefined;
-    if (cursor === undefined) break;
+    if (result.nextCursor == null) return [...tools.values()];
+    if (typeof result.nextCursor !== "string" || result.nextCursor === cursor) throw incomplete();
+    cursor = result.nextCursor;
   }
-  return [...tools.values()];
+  // A partial success would silently drop rules for every tool on the remaining pages.
+  throw incomplete();
 }
 
 function isReply(message: Record<string, unknown>, id: number) {
@@ -102,7 +123,7 @@ function openStdio(
     stopped.reject(
       new McpProbeError({
         kind: "stopped",
-        message: `Its command could not start (${cause.message}).`,
+        message: "Its command could not start.",
         cause,
       }),
     ),
@@ -202,11 +223,7 @@ function openHttp(
       });
     });
     if (!response.ok) await response.body?.cancel().catch(() => undefined);
-    if (response.status === 401)
-      throw new McpProbeError({
-        kind: "sign_in",
-        message: "The server needs sign-in, so its tools could not be listed.",
-      });
+    if (response.status === 401) throw needsSignIn();
     // Signed in or not, the server refuses this: signing in again would change nothing.
     if (response.status === 403)
       throw new McpProbeError({
@@ -308,7 +325,7 @@ async function withClient<T>(
     if (isMcpProbeError(error)) throw error;
     throw new McpProbeError({
       kind: "failed",
-      message: error instanceof Error ? error.message : "Listing failed.",
+      message: "The MCP request failed.",
       cause: error,
     });
   } finally {
@@ -321,9 +338,70 @@ async function withClient<T>(
 export function probeMcpTools(
   transport: McpServerTransport,
   timeoutMs = TIMEOUT_MS,
+  signal?: AbortSignal,
 ): Promise<ListedTool[]> {
-  return withClient(transport, (rpc) => listAll(rpc, toListed), undefined, timeoutMs);
+  return withClient(transport, (rpc) => listAll(rpc, toListed), signal, timeoutMs);
 }
+
+const probe = (transport: McpServerTransport) =>
+  Effect.tryPromise({
+    try: (signal) => probeMcpTools(transport, TIMEOUT_MS, signal),
+    catch: (cause) =>
+      isMcpProbeError(cause)
+        ? cause
+        : new McpProbeError({ kind: "failed", message: "Listing failed.", cause }),
+  });
+
+/** Explicit discovery has no provider session. Use the same expanded address and sign-in as its gateway route. */
+export const discoverConnectionTools = Effect.fn("MatterBotConnections.discoverTools")(function* (
+  configured: ResolvedMcpServer,
+  gatewayEnabled: boolean,
+) {
+  const environment = yield* HostProcess.Environment;
+  const unset = environmentReferenceNames([configured]).filter(
+    (name) => environment[name] === undefined,
+  );
+  const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
+  const shell: Partial<Record<string, string>> =
+    unset.length === 0 || Option.isNone(spawner)
+      ? {}
+      : yield* readLoginShellVariables(unset).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner.value),
+        );
+  const [server] = expandEnvironmentReferences(
+    [configured],
+    (name) => environment[name] ?? shell[name],
+  ).servers;
+  if (!server)
+    return yield* new McpProbeError({
+      kind: "failed",
+      message: "A required environment variable is missing.",
+    });
+  const { transport } = server;
+  if (!gatewayEnabled || transport.type !== "http" || !parseCredentialDestination(transport.url))
+    return yield* probe(transport);
+  const oauth = yield* McpClientOAuth.McpClientOAuth;
+  if (!(yield* oauth.holdsToken(server))) return yield* probe(transport);
+
+  const headers = transport.headers.filter(
+    (header) => header.name.toLowerCase() !== "authorization",
+  );
+  const list = (token: string) =>
+    probe({
+      ...transport,
+      headers: [...headers, { name: "Authorization", value: `Bearer ${token}`, sensitive: true }],
+    });
+  // Finish saving any rotated grant even if the client closes the settings page.
+  const token = yield* oauth.accessToken(server).pipe(Effect.uninterruptible);
+  if (!token) return yield* needsSignIn();
+  const listed = yield* list(token).pipe(Effect.result);
+  if (listed._tag === "Success") return listed.success;
+  if (listed.failure.kind !== "sign_in") return yield* listed.failure;
+  // Only discovery can restart after a 401. Never retry a connector action.
+  const next = yield* oauth.accessToken(server, token).pipe(Effect.uninterruptible);
+  if (!next || next === token) return yield* listed.failure;
+  return yield* list(next);
+});
 
 interface ConnectorSession {
   readonly listTools: () => Promise<

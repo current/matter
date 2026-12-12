@@ -4,6 +4,7 @@ import {
   EnvironmentId,
   ProviderInstanceId,
   ThreadId,
+  MatterBotArtifact,
   MatterBotCreateRequest,
   type MatterBot,
 } from "@t3tools/contracts";
@@ -12,34 +13,36 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Config from "../../../config.ts";
+import * as Artifacts from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as Sqlite from "../../../persistence/Sqlite.ts";
 import * as Tasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Access from "../../McpToolAccess.ts";
-import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
+import { liveThreadShell, liveThreadsLayer } from "../../McpToolAccess.testkit.ts";
 import * as Handlers from "./handlers.ts";
 import { MatterBotsToolkit } from "./tools.ts";
 
 const decodeCreate = Schema.decodeEffect(MatterBotCreateRequest);
+const decodeArtifact = Schema.decodeUnknownEffect(Schema.Struct({ artifact: MatterBotArtifact }));
+const scope = Invocation.McpInvocationContext.of({
+  environmentId: EnvironmentId.make("host"),
+  capabilities: new Set(["orchestration"]),
+  issuedAt: 0,
+  requestNamespace: "test",
+  client: undefined,
+  thread: {
+    threadId: ThreadId.make("caller"),
+    providerSessionId: "session",
+    providerInstanceId: ProviderInstanceId.make("codex"),
+  },
+});
 it.effect(
   "only a bot-owned caller reads and writes its memory and Hatch still requires a grant and human approval",
   () =>
     Effect.gen(function* () {
-      const id = ThreadId.make("caller");
-      const scope = Invocation.McpInvocationContext.of({
-        environmentId: EnvironmentId.make("host"),
-        capabilities: new Set(["orchestration"]),
-        issuedAt: 0,
-        requestNamespace: "test",
-        client: undefined,
-        thread: {
-          threadId: id,
-          providerSessionId: "session",
-          providerInstanceId: ProviderInstanceId.make("codex"),
-        },
-      });
       const input = yield* decodeCreate({
         name: "Scout",
         avatar: { kind: "mascot", shape: 1, color: "cyan" },
@@ -177,5 +180,67 @@ it.effect("removes native tools from discovery as soon as the host disables the 
     expect(yield* visible()).toBe(true);
     enabled = false;
     expect(yield* visible()).toBe(false);
+  }),
+);
+
+it.effect("binds each artifact call to the live owner, including edits after a bot change", () =>
+  Effect.gen(function* () {
+    let owner: MatterBot | null = null;
+    const layer = Access.HandlersLayer.layer(Handlers.layer).pipe(
+      Layer.provideMerge(
+        Layer.mergeAll(
+          Artifacts.layer.pipe(Layer.provide(Sqlite.layerMemory)),
+          liveThreadsLayer,
+          Layer.mock(Store.MatterBotStore)({}),
+          Layer.mock(Service.MatterBotService)({
+            requireEnabled: Effect.void,
+            botForThread: () => Effect.succeed(owner),
+          }),
+          Layer.succeed(Invocation.McpInvocationContext, scope),
+        ),
+      ),
+    );
+    yield* Effect.gen(function* () {
+      const tools = yield* MatterBotsToolkit;
+      const call = (
+        name: Extract<keyof typeof MatterBotsToolkit.tools, `matter_bot_artifact_${string}`>,
+        args: Schema.Json,
+      ) =>
+        tools.handle(name, args).pipe(
+          Stream.unwrap,
+          Stream.runCollect,
+          Effect.map((parts) => parts.at(-1)?.result),
+        );
+      const create = call("matter_bot_artifact_create", {
+        title: "Chart",
+        kind: "react",
+        content: "<Chart />",
+        botId: "other",
+      });
+      expect(yield* create).toMatchObject({ code: "capability_denied" });
+      owner = { id: "scout", enabled: true, archivedAt: null } as MatterBot;
+      const { artifact } = yield* decodeArtifact(yield* create);
+      expect(artifact).toMatchObject({ botId: "scout", version: 1 });
+      const read = call("matter_bot_artifact_read", { artifactId: artifact.id });
+      const update = call("matter_bot_artifact_update", {
+        artifactId: artifact.id,
+        title: "Chart",
+        content: "<Plot />",
+        expectedVersion: 1,
+      });
+      owner = { ...owner, enabled: false };
+      expect(yield* update).toMatchObject({ code: "capability_denied" });
+      owner = { ...owner, enabled: true, id: "other" };
+      expect(yield* call("matter_bot_artifact_list", {})).toEqual({ artifacts: [] });
+      expect(yield* read).toMatchObject({ code: "invalid_request" });
+      expect(yield* update).toMatchObject({ code: "invalid_request" });
+      owner = { ...owner, id: "scout" };
+      expect(yield* update).toMatchObject({ artifact: { id: artifact.id, version: 2 } });
+      expect(yield* update).toMatchObject({ message: "Matter Bot: conflict." });
+      expect(yield* read).toMatchObject({ artifact: { content: "<Plot />" } });
+      expect(
+        yield* call("matter_bot_artifact_read", { artifactId: artifact.id, version: 1 }),
+      ).toMatchObject({ artifact: { content: "<Chart />" } });
+    }).pipe(Effect.provide(layer));
   }),
 );

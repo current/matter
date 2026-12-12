@@ -6,6 +6,7 @@ import { DynamicColorIOS } from "react-native";
 import { SettingsEnvironmentFilterProvider } from "../../../settings/settings-environment-filter";
 
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
+import type { ArtifactOwner } from "../api/matterBotArtifacts";
 import { pageSlideLayout } from "../navigation/PageSlideLayout";
 import {
   pageOptions,
@@ -18,6 +19,7 @@ import {
   ScheduledTaskSheet,
   type ScheduledTaskSheetParamList,
 } from "../settings/scheduled/routes";
+import { BotArtifactsSheet } from "./BotArtifactsSheet";
 import { BotComputerSheet } from "./BotComputerSheet";
 import { BotEmailSheet } from "./BotEmailSheet";
 import { BotMemorySheet } from "./BotMemorySheet";
@@ -42,6 +44,7 @@ export type BotSheetsParamList = {
   /** One routine in the task editor, as its own sheet over the Routines sheet. */
   BotRoutine: NavigatorScreenParams<ScheduledTaskSheetParamList>;
   BotSettings: BotParams;
+  BotArtifacts: ArtifactOwner;
   BotEmail: BotParams;
   BotComputer: BotParams;
   NewBotRoom: { readonly environmentId?: string } | undefined;
@@ -140,6 +143,12 @@ export function botSheets<ParamList extends ParamListBase & BotSheetsParamList>(
       name="BotSettings"
       component={BotSettingsSheet}
       options={full(gt`Bot Settings`)}
+    />,
+    <Stack.Screen
+      key="BotArtifacts"
+      name="BotArtifacts"
+      component={BotArtifactsSheet}
+      options={{ ...full(gt`Artifacts`), headerShown: false }}
     />,
     <Stack.Screen
       key="BotEmail"

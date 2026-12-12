@@ -1,0 +1,29 @@
+import * as Schema from "effect/Schema";
+import { PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+
+const title = TrimmedNonEmptyString.check(Schema.isMaxLength(160));
+const kind = Schema.Literals(["doc", "html", "react"]);
+const content = Schema.String.check(Schema.isMaxLength(262144));
+
+export const MatterBotArtifact = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  botId: Schema.String,
+  title,
+  kind,
+  version: PositiveInt,
+  createdAt: Schema.String,
+  updatedAt: Schema.String,
+});
+export type MatterBotArtifact = typeof MatterBotArtifact.Type;
+
+export const MatterBotArtifactDetail = Schema.Struct({ ...MatterBotArtifact.fields, content });
+export type MatterBotArtifactDetail = typeof MatterBotArtifactDetail.Type;
+
+export const MatterBotArtifactCreateRequest = Schema.Struct({ title, kind, content });
+export type MatterBotArtifactCreateRequest = typeof MatterBotArtifactCreateRequest.Type;
+export const MatterBotArtifactUpdateRequest = Schema.Struct({
+  title,
+  content,
+  expectedVersion: PositiveInt,
+});
+export type MatterBotArtifactUpdateRequest = typeof MatterBotArtifactUpdateRequest.Type;

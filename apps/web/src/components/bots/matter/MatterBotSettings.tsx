@@ -25,6 +25,7 @@ import { MatterBotAvatarPicker } from "./MatterBotAvatarPicker";
 import { MatterBotConnections } from "./MatterBotConnections";
 import { MatterBotGmailSection } from "./MatterBotGmail";
 import { MatterBotModelField } from "./MatterBotModelField";
+import { MatterBotTransfer } from "./MatterBotTransfer";
 import { MatterBotVoiceField } from "./MatterBotVoiceField";
 import { MatterBotIMessageSection } from "./MatterBotIMessageSection";
 import { MatterBotSlackSection } from "./MatterBotSlackSection";
@@ -225,8 +226,15 @@ export function MatterBotSettings({
           <SettingsSection title={gt`Runs on`}>
             <SettingsRow
               title={gt`Computer`}
-              description={gt`Bots live on the computer they were made on.`}
-              control={<span className="text-muted-foreground text-sm">{host?.label}</span>}
+              description={host?.label}
+              control={
+                <MatterBotTransfer
+                  environmentId={environmentId}
+                  config={config}
+                  bot={bot}
+                  disabled={saving}
+                />
+              }
             />
             <SettingsRow
               title={gt`Model`}

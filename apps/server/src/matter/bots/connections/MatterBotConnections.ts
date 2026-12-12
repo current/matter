@@ -1,22 +1,33 @@
 import {
   MatterBotConnectionListFailure,
   MatterBotConnectionTool,
+  type MatterBot,
   type MatterBotConnection,
   type ThreadId,
 } from "@t3tools/contracts";
 import type { McpProviderSessionTools } from "@t3tools/provider-core/server/mcpSession";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { agentTools } from "../../../mcp/resolveAgentTools.ts";
-import { botIdForThread, restrictBotServers, supportsPerToolModes } from "./botConnectionPolicy.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
+import { MatterBotError } from "../MatterBotStore.ts";
+import {
+  botIdForThread,
+  mergeListedTools,
+  restrictBotServers,
+  supportsPerToolModes,
+} from "./botConnectionPolicy.ts";
 import { makeBotSessionStamps } from "./botSessionRules.ts";
+import { discoverConnectionTools } from "./probeMcpTools.ts";
 
 const Tools = Schema.fromJsonString(Schema.Array(MatterBotConnectionTool));
-const decodeTools = Schema.decodeUnknownSync(Tools);
+const decodeTools = Schema.decodeUnknownEffect(Tools);
 const encodeTools = Schema.encodeSync(Tools);
 const isListFailure = Schema.is(MatterBotConnectionListFailure);
 
@@ -28,25 +39,19 @@ interface Row {
   readonly updated_at: string;
 }
 
-const toConnection = (row: Row): MatterBotConnection => {
-  let tools: MatterBotConnection["tools"];
-  try {
-    tools = decodeTools(row.tools_json);
-  } catch {
-    // An unreadable list keeps the grant; every tool then asks first.
-    tools = [];
-  }
+const toConnection = Effect.fnUntraced(function* (row: Row) {
   return {
     server: row.server,
-    tools,
+    // An unreadable rule could be Off. Never turn it into an unrestricted server.
+    tools: yield* decodeTools(row.tools_json),
     listError: row.list_error,
     // A failure stored before kinds were kept reads as the general one.
     ...(row.list_error === null
       ? {}
       : { listErrorKind: isListFailure(row.list_error_kind) ? row.list_error_kind : "failed" }),
     updatedAt: row.updated_at,
-  };
-};
+  } satisfies MatterBotConnection;
+});
 
 export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -57,11 +62,12 @@ export const make = Effect.gen(function* () {
     yield* sql`ALTER TABLE matter_bot_connections ADD COLUMN list_error_kind TEXT`;
 
   const sessionRules = makeBotSessionStamps();
+  const listings = new Map<string, symbol>();
 
   const list = Effect.fn("MatterBotConnections.list")(function* (botId: string) {
     const rows = yield* sql<Row>`SELECT server, tools_json, list_error, list_error_kind, updated_at
       FROM matter_bot_connections WHERE bot_id=${botId} ORDER BY server`;
-    return rows.map(toConnection);
+    return yield* Effect.forEach(rows, toConnection);
   });
   const save = Effect.fn("MatterBotConnections.save")(function* (
     botId: string,
@@ -78,6 +84,7 @@ export const make = Effect.gen(function* () {
     botId: string,
     server: string,
   ) {
+    listings.delete(`${botId}/${server}`);
     yield* sql`DELETE FROM matter_bot_connections WHERE bot_id=${botId} AND server=${server}`;
   });
 
@@ -96,10 +103,9 @@ export const make = Effect.gen(function* () {
     if (botId === null) return input.tools;
     const perTool = supportsPerToolModes(input.driver);
     const connections = yield* list(botId).pipe(
-      Effect.tapError((cause) =>
+      Effect.tapError(() =>
         Effect.logWarning("Could not read a bot's connections; withholding its MCP servers.", {
           botId,
-          cause,
         }),
       ),
       Effect.orElseSucceed(() => []),
@@ -134,7 +140,7 @@ export const make = Effect.gen(function* () {
         const rows =
           yield* sql<Row>`SELECT server, tools_json, list_error, list_error_kind, updated_at
           FROM matter_bot_connections WHERE bot_id=${botId} AND server=${server}`;
-        const next = change(rows[0] === undefined ? undefined : toConnection(rows[0]));
+        const next = change(rows[0] === undefined ? undefined : yield* toConnection(rows[0]));
         if (next === null) return null;
         // Later writes carry later times, so a client can tell which answer is the newer one.
         const previous = rows[0]?.updated_at;
@@ -153,7 +159,71 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  return { list, save, update, remove, restrict, sessionRules };
+  const discover = Effect.fn("MatterBotConnections.discover")(function* (
+    bot: Pick<MatterBot, "id" | "projectId">,
+    server: string,
+    operation: "add" | "refresh",
+  ) {
+    const key = `${bot.id}/${server}`;
+    const request = Symbol();
+    listings.set(key, request);
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        if (listings.get(key) === request) listings.delete(key);
+      }),
+    );
+    const settings = yield* ServerSettings.ServerSettingsService;
+    const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
+    const initial = yield* settings.getSettings.pipe(Effect.mapError(storage));
+    const config = resolveProjectSettings(initial, bot.projectId).settings.mcpServers[server];
+    if (!config) return yield* new MatterBotError({ reason: "not_found" });
+    if (!config.enabled) return yield* new MatterBotError({ reason: "conflict" });
+    if (operation === "refresh") {
+      const saved = yield* list(bot.id).pipe(Effect.mapError(storage));
+      if (!saved.some((entry) => entry.server === server))
+        return yield* new MatterBotError({ reason: "not_found" });
+    }
+    const listed = yield* discoverConnectionTools(
+      { name: server, transport: config.transport },
+      initial.mcpGatewayEnabled,
+    ).pipe(Effect.result);
+    const updatedAt = DateTime.formatIso(yield* DateTime.now);
+    let before: MatterBotConnection | undefined;
+    const connection = yield* settings
+      .withSettingsSnapshot((current) => {
+        const active = resolveProjectSettings(current, bot.projectId).settings.mcpServers[server];
+        if (
+          !Equal.equals(config, active) ||
+          initial.mcpGatewayEnabled !== current.mcpGatewayEnabled
+        )
+          return Effect.succeed(null);
+        return update(bot.id, server, (saved) => {
+          // Removal or a newer listing supersedes this request. A concurrent rule edit survives.
+          if (listings.get(key) !== request || (!saved && operation === "refresh")) return null;
+          before = saved;
+          const previous = saved?.tools ?? [];
+          return listed._tag === "Failure"
+            ? {
+                server,
+                tools: previous,
+                listError: listed.failure.message,
+                listErrorKind: listed.failure.kind,
+                updatedAt,
+              }
+            : {
+                server,
+                tools: mergeListedTools(previous, listed.success),
+                listError: null,
+                updatedAt,
+              };
+        });
+      })
+      .pipe(Effect.mapError(storage));
+    if (connection === null) return yield* new MatterBotError({ reason: "conflict" });
+    return { connection, before };
+  }, Effect.scoped);
+
+  return { list, save, update, remove, restrict, discover, sessionRules };
 });
 
 export class MatterBotConnections extends Context.Service<

@@ -13,7 +13,7 @@ import {
 } from "../navigation/matterRoutes";
 import { errorHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MSection, MSwitchRow } from "../ui/MList";
+import { MRow, MSection, MSwitchRow } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTintFill } from "../ui/tokens";
 import {
@@ -62,7 +62,9 @@ export function BotSettingsSheet() {
       </MGroupedScreen>
     );
   }
-  return <BotSettingsForm key={entry.bot.id} entry={entry} />;
+  return (
+    <BotSettingsForm key={JSON.stringify([entry.environmentId, entry.bot.id])} entry={entry} />
+  );
 }
 
 function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof useMachineBot>> }) {
@@ -112,6 +114,13 @@ function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof 
           else commitText();
         }}
       />
+      <MSection>
+        <MRow
+          title={gt`Artifacts`}
+          icon={{ name: "doc.on.doc.fill", tile: MatterColors.indigo }}
+          onPress={() => navigation.push("BotArtifacts", { environmentId, botId: bot.id })}
+        />
+      </MSection>
       {bot.avatar.kind === "mascot" ? (
         <BotAvatarSection
           identity={bot.id}

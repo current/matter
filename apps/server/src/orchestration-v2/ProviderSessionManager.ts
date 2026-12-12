@@ -65,6 +65,7 @@ import {
 } from "@t3tools/provider-core/server/mcpSession";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
+import { botIdForThread } from "../matter/bots/connections/botConnectionPolicy.ts";
 import * as McpGateway from "../mcp/McpGateway.ts";
 import { agentTools, resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import {
@@ -619,16 +620,47 @@ export const layerWithOptions = (
             Effect.orElseSucceed(() => "off" as const),
           );
       const agentAccessSettings = Effect.fn("ProviderSessionManagerV2.agentAccessSettings")(
-        function* (threadId: ThreadId) {
+        function* (threadId: ThreadId, driver: ProviderDriverKind) {
+          // Resolve tools and bot ownership from the same projection. A failed lineage read
+          // must never turn a helper into an ordinary thread with every host server.
+          const read = yield* projectionStore.getThread(threadId).pipe(Effect.result);
+          const subagent =
+            read._tag === "Success" && read.success.lineage.relationshipToParent === "subagent";
           if (Option.isNone(serverSettings))
             return {
               browser: true,
               device: false,
               tools: EMPTY_MCP_PROVIDER_SESSION_TOOLS,
+              gatewayEnabled: false,
+              subagent,
             };
           return yield* Effect.gen(function* () {
+            if (read._tag === "Failure") return yield* read.failure;
+            const thread = read.success;
             const settings = yield* serverSettings.value.getSettings;
-            const thread = yield* projectionStore.getThread(threadId);
+            const effective = resolveProjectSettings(settings, thread.projectId).settings;
+            const resolved = resolveAgentTools(settings, thread.projectId, thread.toolOverrides);
+            const rootThreadId = thread.lineage.rootThreadId;
+            const bot = botIdForThread(threadId, rootThreadId) !== null;
+            // A bot's thread switches can narrow its project's enabled servers only.
+            const enabled = bot
+              ? agentTools(
+                  resolved.servers.filter((server) => effective.mcpServers[server.name]?.enabled),
+                  resolved.disabledSkills,
+                )
+              : resolved;
+            const userTools = yield* withEnvironmentReferences(threadId, enabled);
+            const tools = !bot
+              ? userTools
+              : Option.isNone(botConnections)
+                ? agentTools([], userTools.disabledSkills)
+                : yield* botConnections.value.restrict({
+                    threadId,
+                    rootThreadId,
+                    driver,
+                    tools: userTools,
+                  });
+            const access = { tools, gatewayEnabled: settings.mcpGatewayEnabled, subagent };
             const entries = Object.values(settings.projectSettingsOverrides);
             const browserOverridden = entries.some(
               (entry) => entry.enableAgentBrowserAccess !== undefined,
@@ -647,21 +679,13 @@ export const layerWithOptions = (
                     settings.enableDeviceSupport &&
                     !deviceOverridden &&
                     settings.enableAgentDeviceAccess,
-                  // Project tool settings are keyed by id, so they apply without the project.
-                  tools: yield* withEnvironmentReferences(
-                    threadId,
-                    resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
-                  ),
+                  ...access,
                 };
             }
-            const effective = resolveProjectSettings(settings, thread.projectId).settings;
             return {
               browser: effective.enableAgentBrowserAccess,
               device: settings.enableDeviceSupport && effective.enableAgentDeviceAccess,
-              tools: yield* withEnvironmentReferences(
-                threadId,
-                resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
-              ),
+              ...access,
             };
           }).pipe(
             Effect.catch((cause) =>
@@ -673,18 +697,18 @@ export const layerWithOptions = (
                 // Servers can be withheld, but skills belong to the provider: every skill still
                 // known to be off stays off.
                 const lastKnown = (yield* mcpSessions.read(threadId))?.tools?.disabledSkills ?? [];
-                const threadOff = yield* projectionStore.getThread(threadId).pipe(
-                  Effect.map((thread) =>
-                    Object.entries(thread.toolOverrides?.skills ?? {}).flatMap(([name, on]) =>
-                      on ? [] : [name],
-                    ),
-                  ),
-                  Effect.orElseSucceed(() => []),
-                );
+                const threadOff =
+                  read._tag === "Failure"
+                    ? []
+                    : Object.entries(read.success.toolOverrides?.skills ?? {}).flatMap(
+                        ([name, on]) => (on ? [] : [name]),
+                      );
                 return {
                   browser: false,
                   device: false,
                   tools: agentTools([], [...lastKnown, ...threadOff]),
+                  gatewayEnabled: false,
+                  subagent,
                 };
               }),
             ),
@@ -798,12 +822,6 @@ export const layerWithOptions = (
       const isMcpCredentialReserved = (threadId: ThreadId, mcpCredentialId: string) =>
         (mcpCredentialReservations.get(mcpReservationKey(threadId, mcpCredentialId)) ?? 0) > 0;
       const mcpGateway = yield* Effect.serviceOption(McpGateway.McpGateway);
-      const mcpGatewayEnabled = Option.isNone(serverSettings)
-        ? Effect.succeed(false)
-        : serverSettings.value.getSettings.pipe(
-            Effect.map((settings) => settings.mcpGatewayEnabled),
-            Effect.orElseSucceed(() => false),
-          );
       /** Labs: points servers T3 signed in to at /mcp/up/<name>; anything else is unchanged. */
       const routeThroughGateway = Effect.fn("ProviderSessionManagerV2.routeThroughGateway")(
         function* (
@@ -815,10 +833,11 @@ export const layerWithOptions = (
             readonly authorizationHeader: string;
           },
           tools: McpProviderSessionTools,
+          enabled: boolean,
         ) {
           if (Option.isNone(mcpGateway)) return tools;
           return yield* mcpGateway.value.route({
-            enabled: yield* mcpGatewayEnabled,
+            enabled,
             providerInstanceId,
             threadId,
             credentialId: credential.providerSessionId,
@@ -840,6 +859,7 @@ export const layerWithOptions = (
       const prepareMcpSession = (
         threadId: ThreadId,
         providerInstanceId: ProviderInstanceId,
+        driver: ProviderDriverKind,
       ): Effect.Effect<PreparedMcpCredential> =>
         options.configureMcp === false
           ? mcpSessions
@@ -852,23 +872,10 @@ export const layerWithOptions = (
                 const {
                   browser: browserToolsAvailable,
                   device: deviceToolsAvailable,
-                  tools: userTools,
-                } = yield* agentAccessSettings(threadId);
-                // Matter Bots: a bot's sessions get only the connections it was granted.
-                const tools = Option.isNone(botConnections)
-                  ? userTools
-                  : yield* botConnections.value.restrict({
-                      threadId,
-                      rootThreadId: yield* projectionStore.getThread(threadId).pipe(
-                        Effect.map((thread) => thread.lineage.rootThreadId),
-                        Effect.orElseSucceed(() => undefined),
-                      ),
-                      driver: yield* registry.get(providerInstanceId).pipe(
-                        Effect.map((adapter) => adapter.driver),
-                        Effect.orElseSucceed(() => undefined),
-                      ),
-                      tools: userTools,
-                    });
+                  tools,
+                  gatewayEnabled,
+                  subagent,
+                } = yield* agentAccessSettings(threadId, driver);
                 const capabilities = new Set<
                   import("../mcp/McpInvocationContext.ts").McpCapability
                 >(["orchestration", "worktree", "pull-requests", "issues"]);
@@ -882,10 +889,6 @@ export const layerWithOptions = (
                 if (Option.getOrElse(backgroundWait, () => false)) {
                   capabilities.add("background-wait");
                 }
-                const subagent = yield* projectionStore.getThread(threadId).pipe(
-                  Effect.map((thread) => thread.lineage.relationshipToParent === "subagent"),
-                  Effect.orElseSucceed(() => false),
-                );
                 const existing = yield* mcpSessions.read(threadId);
                 if (existing !== undefined) {
                   // Reserve before async validation so release cannot revoke between validation and reservation.
@@ -926,6 +929,7 @@ export const layerWithOptions = (
                           providerInstanceId,
                           existing,
                           tools,
+                          gatewayEnabled,
                         ),
                       });
                     }).pipe(
@@ -966,6 +970,7 @@ export const layerWithOptions = (
                     providerInstanceId,
                     credential.config,
                     tools,
+                    gatewayEnabled,
                   ),
                   hasPendingWake: projectionStore
                     .getThreadRecords(threadId, ["runs", "subagents"])
@@ -2289,7 +2294,11 @@ export const layerWithOptions = (
               Effect.uninterruptible,
             );
             if (attached !== undefined) {
-              const prepared = yield* prepareMcpSession(input.threadId, input.providerInstanceId);
+              const prepared = yield* prepareMcpSession(
+                input.threadId,
+                input.providerInstanceId,
+                attached.driver,
+              );
               if (Option.isSome(botConnections)) {
                 botConnections.value.sessionRules.opened(
                   input.threadId,
@@ -3910,6 +3919,7 @@ export const layerWithOptions = (
               const prepared = yield* prepareMcpSession(
                 input.threadId,
                 input.modelSelection.instanceId,
+                adapter.driver,
               );
               if (Option.isSome(botConnections)) {
                 botConnections.value.sessionRules.opened(

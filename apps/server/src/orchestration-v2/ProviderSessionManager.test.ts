@@ -49,7 +49,7 @@ import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as McpGateway from "../mcp/McpGateway.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
-import { makeBotSessionStamps } from "../matter/bots/connections/botSessionRules.ts";
+import * as McpClientOAuth from "../mcp/McpClientOAuth.ts";
 import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -5336,36 +5336,30 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
-      const settings = yield* ServerSettings.ServerSettingsService.pipe(
-        Effect.provide(ServerSettings.layerTest()),
-      );
-      const stamps = makeBotSessionStamps();
-      const notes = {
-        server: "notes",
-        tools: [],
+      const botId = "0b7e3c1a-2f4d-4c8e-9a1b-3d5e7f901234";
+      const botThread = ThreadId.make(`matter-bot-${botId}`);
+      const executor = {
+        server: "executor",
+        tools: [{ name: "execute", readOnly: false, mode: "off" as const }],
         listError: null,
         updatedAt: "2026-12-06T00:00:00.000Z",
       };
-      let granted: Array<typeof notes> = [];
-      const botConnections = Layer.succeed(
-        MatterBotConnections.MatterBotConnections,
-        MatterBotConnections.MatterBotConnections.of({
-          list: () => Effect.succeed([]),
-          save: () => Effect.void,
-          update: () => Effect.succeed(null),
-          remove: () => Effect.void,
-          restrict: (input) =>
-            Effect.sync(() => {
-              stamps.reading("bot", input.threadId, granted);
-              return input.tools;
-            }),
-          sessionRules: stamps,
-        }),
+      const transport = { type: "http" as const, url: "https://executor.invalid/mcp", headers: [] };
+      const botConnections = MatterBotConnections.layer.pipe(Layer.provide(layerTestDatabase));
+      const gateway = McpGateway.layer.pipe(
+        Layer.provide(
+          Layer.mock(McpClientOAuth.McpClientOAuth)({
+            holdsToken: () => Effect.succeed(true),
+          }),
+        ),
       );
       const effect = Effect.gen(function* () {
         const eventSink = yield* EventSink.EventSinkV2;
         const idAllocator = yield* IdAllocator.IdAllocatorV2;
         const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const connections = yield* MatterBotConnections.MatterBotConnections;
+        const sessions = yield* McpProviderSessions.McpProviderSessions;
+        const routing = yield* McpGateway.McpGateway;
         const now = yield* DateTime.now;
         const projectId = yield* idAllocator.allocate.project({
           fixtureName: "provider-session-manager-bot-rules",
@@ -5379,20 +5373,37 @@ it.effect(
           threadId,
         });
         yield* eventSink.write({
-          events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+          events: [
+            yield* makeThreadCreatedEvent({
+              idAllocator,
+              threadId,
+              now,
+              delegatedBy: botThread,
+              toolOverrides: { mcpServers: { disabled: true } },
+            }),
+          ],
         });
         const open = manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
 
+        yield* connections.save(botId, { ...executor, server: "disabled" });
         yield* open;
+        assert.deepStrictEqual((yield* sessions.read(threadId))?.tools?.servers, []);
+        assert.isFalse(yield* routing.routes(threadId, "executor"));
         yield* open;
         assert.equal((yield* Ref.get(state)).openCount, 1);
 
         // The next turn must not start on the rules the session opened with.
-        granted = [notes];
-        stamps.changed("bot", "notes", notes);
+        yield* connections.save(botId, executor);
+        connections.sessionRules.changed(botId, executor.server, executor);
         yield* open;
         assert.equal((yield* Ref.get(state)).openCount, 2);
         assert.equal((yield* Ref.get(state)).closeCount, 1);
+        assert.isTrue(yield* routing.routes(threadId, "executor"));
+        assert.isFalse(yield* routing.routes(threadId, "other"));
+        assert.deepStrictEqual(
+          (yield* sessions.read(threadId))?.tools?.servers.map((s) => [s.name, s.toolModes]),
+          [["executor", { execute: "off" }]],
+        );
         yield* open;
         assert.equal((yield* Ref.get(state)).openCount, 2);
       });
@@ -5402,8 +5413,15 @@ it.effect(
           layerTest({
             state,
             idleTimeoutMs: 1000,
-            serverSettingsLayer: Layer.succeed(ServerSettings.ServerSettingsService, settings),
-          }).pipe(Layer.provide(botConnections)),
+            serverSettingsLayer: ServerSettings.layerTest({
+              mcpGatewayEnabled: true,
+              mcpServers: {
+                executor: { enabled: true, transport },
+                disabled: { enabled: false, transport },
+                other: { enabled: true, transport },
+              },
+            }),
+          }).pipe(Layer.provideMerge(Layer.merge(botConnections, gateway))),
         ),
       );
     }),

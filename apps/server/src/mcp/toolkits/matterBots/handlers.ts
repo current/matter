@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import { CommandId, MatterBotCreateRequest, OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
+import * as Artifacts from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -31,7 +32,7 @@ const caller = Effect.gen(function* () {
   const scope = yield* Invocation.McpInvocationContext;
   const { thread } = yield* Invocation.requireThreadScope(scope, "Matter Bots");
   const bot = yield* service.botForThread(thread.threadId).pipe(Effect.mapError(failure));
-  if (bot && !bot.enabled) return yield* deny("This bot is disabled.");
+  if (bot && (!bot.enabled || bot.archivedAt)) return yield* deny("This bot is disabled.");
   return { service, thread, bot, environmentId: scope.environmentId };
 });
 export const own = caller.pipe(
@@ -153,6 +154,36 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
       return yield* (yield* Store.MatterBotStore)
         .writeMemory(bot.id, input)
         .pipe(Effect.mapError(failure));
+    }),
+  ),
+  matter_bot_artifact_create: Access.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { bot } = yield* own;
+      const artifacts = yield* Artifacts.MatterBotArtifacts;
+      return { artifact: yield* artifacts.write(bot.id, input).pipe(Effect.mapError(failure)) };
+    }),
+  ),
+  matter_bot_artifact_list: Access.readsAsCaller(() =>
+    Effect.gen(function* () {
+      const { bot } = yield* own;
+      const artifacts = yield* Artifacts.MatterBotArtifacts;
+      return { artifacts: yield* artifacts.list(bot.id).pipe(Effect.mapError(failure)) };
+    }),
+  ),
+  matter_bot_artifact_read: Access.readsAsCaller(({ artifactId, version }) =>
+    Effect.gen(function* () {
+      const { bot } = yield* own;
+      const artifacts = yield* Artifacts.MatterBotArtifacts;
+      return {
+        artifact: yield* artifacts.read(bot.id, artifactId, version).pipe(Effect.mapError(failure)),
+      };
+    }),
+  ),
+  matter_bot_artifact_update: Access.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { bot } = yield* own;
+      const artifacts = yield* Artifacts.MatterBotArtifacts;
+      return { artifact: yield* artifacts.write(bot.id, input).pipe(Effect.mapError(failure)) };
     }),
   ),
   matter_bot_create: Access.writes((input) =>

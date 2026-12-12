@@ -114,7 +114,7 @@ const withoutConfiguredSecret = (server: ResolvedMcpServer): ResolvedMcpServer =
     return server;
   }
   const { clientSecret: _secret, ...publicClient } = server.transport.oauth;
-  return { name: server.name, transport: { ...server.transport, oauth: publicClient } };
+  return { ...server, transport: { ...server.transport, oauth: publicClient } };
 };
 
 const make = Effect.gen(function* () {
@@ -172,7 +172,7 @@ const make = Effect.gen(function* () {
       }
       routed.add(server.name);
       servers.push({
-        name: server.name,
+        ...server,
         transport: {
           type: "http",
           url: `${input.endpoint}/up/${server.name}`,
