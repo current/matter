@@ -293,6 +293,17 @@ function entryFor(environmentId: EnvironmentId, sessionId: string): TranscriptEn
 
 const normalize = (text: string) => text.trim().replaceAll(/\s+/g, " ");
 
+// Each write_todos event contains the full plan so far. Keep the last snapshot per turn.
+function visibleRows(rows: ReadonlyArray<AsideTranscriptRow>) {
+  const latest = new Map<AsideTranscriptRow["item"]["runId"], AsideTranscriptRow>();
+  for (const row of rows) {
+    if (row.item.type === "todo_list") latest.set(row.item.runId, row);
+  }
+  return latest.size === 0
+    ? rows
+    : rows.filter((row) => row.item.type !== "todo_list" || latest.get(row.item.runId) === row);
+}
+
 /**
  * Settles each echo whose copy has arrived (a new user message with the same words), then the
  * rows with every settled copy carrying its echo's message id, so the row a send drew stays.
@@ -320,7 +331,7 @@ function settle(entry: TranscriptEntry) {
   }
   const atom = asideEntriesAtom(keyOf(entry.environmentId, entry.sessionId));
   const previous = appAtomRegistry.get(atom);
-  const next = rows.map((row, index) => {
+  const next = visibleRows(rows).map((row, index) => {
     const { item } = row;
     const alias = entry.aliases.get(item.id);
     const shown =

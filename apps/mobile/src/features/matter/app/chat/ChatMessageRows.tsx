@@ -565,6 +565,15 @@ function ChatAssistantRow(props: {
       : null,
   );
   const hasText = text.trim().length > 0;
+  const table = hasText && hasMarkdownTable(text);
+  const tableCard =
+    table &&
+    transcript.externalEntries !== null &&
+    text
+      .trim()
+      .split("\n")
+      .every((line) => line.includes("|"));
+  const { card } = useChatGround();
   const source = chatPreviewSource(text, item.streaming);
   const parsed = chatPreviewRuns(source);
   // A reply that is only an image or a rule has no text to lift; its source stands in.
@@ -588,7 +597,10 @@ function ChatAssistantRow(props: {
           style={{ width: transcript.columnWidth }}
         >
           <View
-            style={{ width: transcript.columnWidth }}
+            style={[
+              { width: transcript.columnWidth },
+              tableCard ? [styles.tableCard, { backgroundColor: card }] : null,
+            ]}
             {...chatMessageAccessibility(stripReplyMarkdownToPlainText(text), [
               ...menu,
               ...(toggleSteps === null
@@ -621,6 +633,7 @@ function ChatAssistantRow(props: {
                 {...(toggleSteps === null ? {} : { onTextPress: toggleSteps })}
               />
             </MatterStreamingMessageScope>
+            {tableCard ? <TableEdgeFades bleed={0} /> : null}
           </View>
         </ChatMessageMenu>
       ) : null}
@@ -636,9 +649,7 @@ function ChatAssistantRow(props: {
           />
         </View>
       ) : null}
-      {hasText && transcript.tableBleed > 0 && hasMarkdownTable(text) ? (
-        <TableEdgeFades bleed={transcript.tableBleed} />
-      ) : null}
+      {table && transcript.tableBleed > 0 ? <TableEdgeFades bleed={transcript.tableBleed} /> : null}
     </View>
   );
 }
@@ -648,11 +659,12 @@ function ChatAssistantRow(props: {
  * toward the page's edges shows which way there is more.
  */
 function TableEdgeFades(props: { readonly bleed: number }) {
-  const page = useChatGround().rgb;
+  const ground = useChatGround();
+  const color = props.bleed > 0 ? ground.hex : ground.card;
   const fade = (side: "left" | "right") => ({
     [side]: -props.bleed,
-    width: props.bleed,
-    experimental_backgroundImage: `linear-gradient(to ${side === "left" ? "right" : "left"}, rgb(${page}), rgba(${page}, 0))`,
+    width: props.bleed || 12,
+    experimental_backgroundImage: `linear-gradient(to ${side === "left" ? "right" : "left"}, ${color}, ${color}00)`,
   });
   return (
     <>
@@ -1027,6 +1039,7 @@ const styles = StyleSheet.create({
   assistantAttachments: { paddingTop: 8 },
   // Invisible: VoiceOver finds it after the reply's own text and links.
   details: { paddingVertical: 4 },
+  tableCard: { borderRadius: 16, overflow: "hidden" },
   tableFade: { position: "absolute", top: 0, bottom: 0 },
   detailsSummary: {
     flexDirection: "row",

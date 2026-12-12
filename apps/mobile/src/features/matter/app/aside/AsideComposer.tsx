@@ -21,11 +21,12 @@ import { postAsideAction } from "./asideApi";
 import { asideErrorMessage } from "./asideCopy";
 import { pollAsideSoon, sendAsideMessage } from "./asideStore";
 
-// As the chat composer: the field starts 4pt into the card and the row tucks under it.
-const CARD_PAD = 4;
-const ROW_TUCK = 6.5;
-const ROW_FOOT = 3;
 const KEYBOARD_GAP = 8;
+
+export function useAsideComposerHeight() {
+  const metrics = useComposerMetrics();
+  return metrics.control + 2 * metrics.edgeInset + useComposerRestPadding();
+}
 
 /**
  * An Aside chat's composer: the chat composer's card with a plain field. An idle chat takes the
@@ -127,7 +128,16 @@ export function AsideComposer(props: {
         </View>
       ) : null}
       <ComposerSurface radius={metrics.radius}>
-        <View style={[styles.editorRow, { paddingHorizontal: metrics.textInset }]}>
+        <View
+          style={[
+            styles.editorRow,
+            {
+              paddingLeft: metrics.textInset,
+              paddingRight: metrics.edgeInset,
+              paddingVertical: metrics.edgeInset,
+            },
+          ]}
+        >
           <TextInput
             multiline
             value={text}
@@ -149,25 +159,6 @@ export function AsideComposer(props: {
               },
             ]}
           />
-        </View>
-        <View
-          style={[
-            styles.controlRow,
-            {
-              minHeight: metrics.target,
-              paddingHorizontal: metrics.edgeInset,
-              marginTop: -ROW_TUCK,
-              paddingBottom: ROW_FOOT,
-            },
-          ]}
-        >
-          <View style={[styles.fill, { paddingLeft: metrics.textInset }]}>
-            {running && hasText ? (
-              <MText variant="footnote" color="secondaryLabel" numberOfLines={2}>
-                {gt`Runs after the current turn. Touch and hold to interrupt instead.`}
-              </MText>
-            ) : null}
-          </View>
           <ComposerCircle
             kind={circle.kind}
             metrics={metrics}
@@ -203,6 +194,13 @@ export function AsideComposer(props: {
               : {})}
           />
         </View>
+        {running && hasText ? (
+          <View style={{ paddingHorizontal: metrics.textInset, paddingBottom: 10 }}>
+            <MText variant="footnote" color="secondaryLabel">
+              {gt`Runs after the current turn. Touch and hold to interrupt instead.`}
+            </MText>
+          </View>
+        ) : null}
       </ComposerSurface>
     </Animated.View>
   );
@@ -267,11 +265,9 @@ function useCardBottomPadding() {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, minWidth: 0 },
   notice: { paddingBottom: 8 },
-  editorRow: { paddingTop: CARD_PAD },
-  field: { padding: 0, textAlignVertical: "top" },
-  controlRow: { flexDirection: "row", alignItems: "center" },
+  editorRow: { flexDirection: "row", alignItems: "flex-end", gap: 6 },
+  field: { flex: 1, minWidth: 0, padding: 0, textAlignVertical: "top" },
   subagentFoot: {
     flexDirection: "row",
     alignItems: "center",
