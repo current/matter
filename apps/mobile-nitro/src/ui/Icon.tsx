@@ -15,6 +15,7 @@ import type { ImageLoader } from "nitro-ui-renderer/hybrids";
 import { sourceControlMarks } from "../features/settings/sourceControlIcons/index.ts";
 import { androidSymbolIcons } from "./icons/androidSymbols.ts";
 import { fileIcons, glyphIcons } from "./icons/index.ts";
+import matterMark from "./matter.svg";
 import { preloadSymbols } from "./uikit.ts";
 
 interface NativeSymbolIconProps extends SharedViewProps {
@@ -142,7 +143,7 @@ function IconView(props: {
   const name = ALIASES[props.name] ?? props.name;
   const customImage: ImageLoader | undefined =
     mark?.image ??
-    glyphIcons[name] ??
+    (name === "t3-code" ? matterMark : glyphIcons[name]) ??
     (Platform.OS === "android" ? androidSymbolIcons[name] : undefined);
   if (customImage === undefined) {
     return (

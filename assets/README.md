@@ -6,7 +6,7 @@ The three Icon Composer projects are the source of truth for full application ic
 - `nightly/app-icon.icon`
 - `prod/app-icon.icon`
 
-Each project uses `text.svg` for the T3 mark and `background.svg` when the background is a vector layer. Additional layers use semantic names that describe their role and placement.
+Each project uses light.svg and dark.svg for the two appearances of the Matter cube. Keep the same silhouette and speech cutout in the monochrome templates and the shared Matter mark. The packaged Mac app uses the Icon Composer project directly for its asset catalog and legacy icon.
 
 Run `vp run icons:export` from the repository root to regenerate the tracked iOS, Linux, Windows, and web assets. The development web exports are also copied to `apps/web/public` for the browser favicon, web app manifest icons, and splash screen. Run `vp run icons:check` to verify that the generated assets and public copies match their sources without changing files.
 
@@ -56,10 +56,8 @@ used directly: their rounded-square silhouette gets framed again and the wordmar
 Android artwork is instead rendered from the same Icon Composer SVG sources by
 `vp run icons:export:android`:
 
-- `apps/mobile/assets/android-icon-foreground.png` and `android-icon-mark.png`: the shared
-  transparent wordmark, sized to stay inside the safe zone for both the adaptive foreground and
+- `apps/mobile/assets/android-icon-foreground.png` and `android-icon-mark.png`: the full-color glyph and its monochrome mask, sized to stay inside the safe zone for both the adaptive foreground and
   Android's monochrome themed icon
-- `apps/mobile/assets/android-icon-background-dev.png` and `-nightly.png`: full-bleed variant
-  artwork (blueprint grid and annotations; night sky and clouds). Production uses a solid color.
+- `apps/mobile/assets/android-icon-background-dev.png` and `-nightly.png`: full-bleed graphite backgrounds. Production uses a solid color.
 
-Rerun the export after changing a layer SVG.
+The same command writes the Nitro launcher foreground and the mobile notification mask. Rerun it after changing a layer SVG.

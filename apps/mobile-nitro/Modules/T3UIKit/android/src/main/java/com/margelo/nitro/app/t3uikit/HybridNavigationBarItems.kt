@@ -347,7 +347,7 @@ private constructor(
       tag = CUSTOM_TITLE_TAG
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER_VERTICAL
-      contentDescription = "T3 Code"
+      contentDescription = "Matter"
     }
     val wordmarkId = context.resources.getIdentifier("ic_t3_wordmark", "drawable", context.packageName)
     if (wordmarkId != 0) {
@@ -356,10 +356,10 @@ private constructor(
         setColorFilter(palette.headerFg)
         scaleType = ImageView.ScaleType.FIT_CENTER
       }
-      row.addView(mark, LinearLayout.LayoutParams(dp(context, 25f), dp(context, 15f)))
+      row.addView(mark, LinearLayout.LayoutParams(dp(context, 20f * 648 / 712), dp(context, 20f)))
     }
-    val codeLabel = TextView(context).apply {
-      text = "Code"
+    val nameLabel = TextView(context).apply {
+      text = "Matter"
       setTextColor(palette.headerMuted)
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
       typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -367,7 +367,7 @@ private constructor(
       maxLines = 1
     }
     row.addView(
-      codeLabel,
+      nameLabel,
       LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT,
         ViewGroup.LayoutParams.WRAP_CONTENT,

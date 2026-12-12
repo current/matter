@@ -378,7 +378,7 @@ object T3AgentNotifications {
     }
   }
 
-  private fun smallIconRes(context: Context): Int {
+  internal fun smallIconRes(context: Context): Int {
     val mark = context.resources.getIdentifier("agent_activity_mark", "drawable", context.packageName)
     return if (mark != 0) mark else context.applicationInfo.icon
   }
