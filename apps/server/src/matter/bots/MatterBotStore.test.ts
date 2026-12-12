@@ -9,6 +9,8 @@ import { expect, it } from "@effect/vitest";
 import {
   MATTER_BOT_UPKEEP_PROMPT,
   matterBotMainThreadId,
+  matterBotTopicThreadId,
+  ProjectId,
   ProviderInstanceId,
   ThreadId,
   RunId,
@@ -112,7 +114,8 @@ it.effect("restores one retirement once, preserving memory and identity across r
   Effect.gen(function* () {
     const store = yield* Store.MatterBotStore;
     const grants = { delegate: true, createBots: false, browser: true, messageBots: false };
-    const created = yield* store.create({ ...scout, grants }, "user");
+    const projectId = ProjectId.make("scout-project");
+    const created = yield* store.create({ ...scout, grants, projectId }, "user");
     const main = matterBotMainThreadId(created.id);
     const bot = yield* store.update(created.id, { mainThreadId: main });
     const memory = yield* store.readMemory(bot.id, "MEMORY.md");
@@ -153,8 +156,9 @@ it.effect("restores one retirement once, preserving memory and identity across r
     );
     const turn = yield* makeTurnContext.pipe(Effect.provideService(Store.MatterBotStore, reopened));
     const lineage = { parentThreadId: null, relationshipToParent: null, rootThreadId: main };
-    const ordinary = turn({ id: main, lineage }, RunId.make("ordinary"));
+    const ordinary = turn({ id: main, lineage, projectId }, RunId.make("ordinary"));
     const child = preflight({
+      projectId,
       id: ThreadId.make("child"),
       lineage: { ...lineage, parentThreadId: main, relationshipToParent: "subagent" },
     });
@@ -170,6 +174,19 @@ it.effect("restores one retirement once, preserving memory and identity across r
     yield* reopened.update(bot.id, { enabled: true });
     yield* child;
     expect((yield* ordinary)[0]?.text).toContain("remember this");
+    const topic = {
+      id: matterBotTopicThreadId("19cb4c20-876a-4bbd-a64f-3c5a679ca9e1"),
+      projectId,
+      lineage,
+    };
+    yield* preflight(topic);
+    const moved = { ...topic, projectId: ProjectId.make("other-project") };
+    expect(yield* Effect.result(preflight(moved))).toMatchObject({
+      _tag: "Failure",
+      failure: { reason: "thread" },
+    });
+    expect((yield* Effect.flip(turn(moved, RunId.make("moved")))).reason).toBe("thread");
+    expect((yield* turn(topic, RunId.make("restored")))[0]?.text).toContain("remember this");
     const paused = yield* reopened.update(bot.id, { enabled: false });
     expect(paused.lastRestore).toEqual({ archivedAt, awaitingResume: false });
     const again = yield* reopened.update(bot.id, { enabled: false, archivedAt });
@@ -190,6 +207,7 @@ it.effect(
       const root = ThreadId.make("scout-thread");
       const thread = {
         id,
+        projectId: ProjectId.make("scout-project"),
         lineage: {
           parentThreadId: ThreadId.make("parent"),
           rootThreadId: root,
@@ -235,6 +253,7 @@ it.effect(
       const upkeepId = MessageId.make(`matter-bot:${bot.id}:upkeep:source`);
       const main = {
         id: root,
+        projectId: thread.projectId,
         lineage: { rootThreadId: root, parentThreadId: null, relationshipToParent: null },
       };
       const queued = yield* context(main, runId, upkeepId, {

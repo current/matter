@@ -209,6 +209,8 @@ export const findBaselineSourceOrdinal = Effect.fn("findBaselineSourceOrdinal")(
   return undefined;
 });
 
+const BOT_PROJECT_MOVED =
+  "This conversation is outside the bot’s assigned project. Return it to that project before trying again.";
 const CUT_TURN_SETTLED = "cut-turn-settled";
 
 /**
@@ -999,7 +1001,10 @@ export const layer: Layer.Layer<
         yield* settleStartFailure({
           signal: "matter-bot-unavailable",
           title: "Matter Bot could not start this turn",
-          message: "This bot is unavailable. Check its status in Crew before trying again.",
+          message:
+            availability.failure.reason === "thread"
+              ? BOT_PROJECT_MOVED
+              : "This bot is unavailable. Check its status in Crew before trying again.",
           error: availability.failure,
         });
         return;
@@ -1431,7 +1436,10 @@ export const layer: Layer.Layer<
         yield* settleStartFailure({
           signal: "matter-bot-unavailable",
           title: "Matter Bot could not start this turn",
-          message: `Matter Bot: ${contextResult.failure.reason}.`,
+          message:
+            contextResult.failure.reason === "thread"
+              ? BOT_PROJECT_MOVED
+              : `Matter Bot: ${contextResult.failure.reason}.`,
           error: contextResult.failure,
         });
         return;

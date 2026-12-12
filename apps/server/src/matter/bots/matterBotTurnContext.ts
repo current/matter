@@ -20,7 +20,7 @@ const clip = (text: string, bytes: number, tail = false) => {
   while (end < buf.length && end > start && (buf[end]! & 0xc0) === 0x80) end--;
   return buf.subarray(start, end).toString();
 };
-type TurnThread = Pick<OrchestrationV2AppThread, "id" | "lineage">;
+type TurnThread = Pick<OrchestrationV2AppThread, "id" | "lineage" | "projectId">;
 
 // This runs before session startup. Check the owner again when composing the prompt,
 // since pausing or moving can finish while the provider opens.
@@ -37,6 +37,8 @@ export const makeTurnPreflight = Effect.gen(function* () {
     if (!bot.enabled || !ownerOf([bot], thread.id, thread.lineage.rootThreadId)) {
       return yield* new Store.MatterBotError({ reason: "disabled" });
     }
+    if (bot.projectId !== null && bot.projectId !== thread.projectId)
+      return yield* new Store.MatterBotError({ reason: "thread" });
   });
 });
 
@@ -58,6 +60,8 @@ export const makeTurnContext = Effect.gen(function* () {
     if (!bot && botIdForThread(thread.id, thread.lineage.rootThreadId) === null) return [];
     if (!store || !bot?.enabled || bot.archivedAt)
       return yield* new Store.MatterBotError({ reason: "disabled" });
+    if (bot.projectId !== null && bot.projectId !== thread.projectId)
+      return yield* new Store.MatterBotError({ reason: "thread" });
     if (!sql && bot.usageCap !== null)
       return yield* new Store.MatterBotError({ reason: "storage" });
     if (sql) {

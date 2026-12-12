@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Layer from "effect/Layer";
@@ -192,6 +192,7 @@ it.effect(
       const context = yield* makeTurnContext;
       const input = {
         id: ThreadId.make("child"),
+        projectId: ProjectId.make("proj"),
         lineage: {
           rootThreadId: ThreadId.make("main"),
           parentThreadId: ThreadId.make("main"),
