@@ -1,4 +1,5 @@
 import { escapeUTF8 } from "entities/escape";
+import { artifactFilter } from "./matterArtifactFilter.ts";
 
 type Binding = { name: string; initial: string };
 type Locals = Map<string, string | number>;
@@ -130,6 +131,7 @@ export function artifactJsx(source: string) {
   if (!start) return null;
   const prefix = source.slice(0, start.index);
   const states = new Map<string, string>();
+  const textStates = new Map<string, string>();
   const setters = new Map<string, Binding>();
   const state =
     /\[\s*(\w{1,64})\s*,\s*(\w{1,64})\s*\]\s*=\s*(?:React\.)?useState(?:<\w+>)?\(\s*(-?\d{1,15}(?:\.\d+)?|true|false|"[^"]{0,256}"|'[^']{0,256}')\s*\)/g;
@@ -137,26 +139,60 @@ export function artifactJsx(source: string) {
     const name = match[1]!;
     const initial = match[3]!.replace(/^["']|["']$/g, "");
     states.set(name, initial);
+    if (/^["']/.test(match[3]!)) textStates.set(name, initial);
     setters.set(match[2]!, { name, initial });
   }
   const lists = new Map<string, string>();
-  for (const match of prefix.matchAll(/\bconst\s+(\w+)\s*=\s*(\[[^\]]*\])/g))
+  for (const match of prefix.matchAll(/\bconst\s+(\w+)\s*=\s*(\[[^\]]*\])(?!\s*\.filter\b)/g))
     lists.set(match[1]!, match[2]!);
+  const filters = new Map<
+    string,
+    { list: string; predicate: string; rendered: boolean; counted: boolean }
+  >();
+  for (const match of prefix.matchAll(
+    /\bconst\s+(\w{1,64})\s*=\s*(\w{1,64})\s*\.filter\(([^{};]{1,512}?)\)\s*(?=;|$|const\b)/g,
+  )) {
+    filters.set(match[1]!, {
+      list: match[2]!,
+      predicate: match[3]!,
+      rendered: false,
+      counted: false,
+    });
+  }
 
   let interactive = false;
   let unsupported = false;
   let markup = "";
   // Charge for input and substitutions so even a list of mostly empty rows has bounded cost.
   let remaining = 524_288;
-  function render(fragment: string, locals: Locals) {
-    remaining -= fragment.length;
+  const parsed = new Map<string, unknown[]>();
+  function listRows(name: string) {
+    const data = lists.get(name) ?? name;
+    remaining -= data.length;
+    if (remaining < 0) return null;
+    const list = parsed.get(name) ?? rows(data);
+    if (list) parsed.set(name, list);
+    return list;
+  }
+  function lengthText(name: string) {
+    const filter = filters.get(name);
+    if (filter) {
+      filter.counted = true;
+      return `<span data-matter-count="${name}">0</span>`;
+    }
+    if (!lists.has(name)) return null;
+    const list = parsed.get(name) ?? listRows(name);
+    return list ? String(list.length) : null;
+  }
+  function render(fragment: string, locals: Locals, attributes = "") {
+    remaining -= fragment.length + attributes.length;
     if (remaining < 0 || /<[A-Z]/.test(fragment)) {
       unsupported = true;
       return;
     }
     const tokens =
       /<style>\s*\{\s*`([^`]*)`\s*\}\s*<\/style>|style\s*=\s*\{\{([^{}]*)\}\}|(?:\b([\w-]{1,64})\s*=\s*)?\{([^{}]*)\}|[{}]/g;
-    markup += fragment.replaceAll(tokens, (_, css, style, attr, body) => {
+    const rendered = fragment.replaceAll(tokens, (_, css, style, attr, body) => {
       if (unsupported) return "";
       if (css !== undefined && !css.includes("${"))
         return `<style>${css.replaceAll("<", "\\3c ")}</style>`;
@@ -166,48 +202,87 @@ export function artifactJsx(source: string) {
       else if (expr && (attr === "onClick" || attr === "onChange")) {
         result = action(attr, expr, setters, locals);
         interactive = true;
+      } else if (!attr && expr?.endsWith(".length") && !locals.has(expr)) {
+        result = lengthText(expr.slice(0, -7));
       } else if (expr) result = read(expr, attr, states, locals);
       remaining -= result?.length ?? 0;
       if (result === null || remaining < 0) unsupported = true;
       return result ?? "";
     });
+    // Insert after tokenization so braces and dollar signs in field values stay inert.
+    markup += attributes ? rendered.replace(/^<\w+/, (tag) => tag + " " + attributes) : rendered;
   }
   const template = source
     .slice(start.index + start[0].length, source.lastIndexOf(">") + 1)
     .replaceAll(/<\/?(?:React\.Fragment)?>/g, "")
     .replaceAll(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "");
   const repeat =
-    /\{\s*(\w+|\[[^\]]*\])\.map\(\s*\(?\s*(\w+)(?:\s*,\s*(\w+))?\s*\)?\s*=>\s*\(?\s*(<[\s\S]*?>)\s*\)?\s*\)\s*\}/g;
+    /\{\s*(\w+|\[[^\]]*\])(?:\s*\.filter\(([^{};]{1,512}?)\))?\s*\.map\(\s*\(?\s*(\w+)(?:\s*,\s*(\w+))?\s*\)?\s*=>\s*\(?\s*(<[\s\S]*?>)\s*\)?\s*\)\s*\}/g;
   let offset = 0;
   for (const match of template.matchAll(repeat)) {
     render(template.slice(offset, match.index), new Map());
-    const data = lists.get(match[1]!) ?? match[1]!;
-    remaining -= data.length;
-    if (remaining < 0 || unsupported) return null;
-    const list = rows(data);
-    if (!list || list.length * match[4]!.length > remaining) return null;
+    const [, name, inline, row, indexName, fragment] = match;
+    if (unsupported || !name || !row || !fragment) return null;
+    const alias = filters.get(name);
+    const predicate = alias?.predicate ?? inline;
+    const filter = predicate ? artifactFilter(predicate, textStates) : null;
+    if (predicate && (!filter || (alias && inline))) return null;
+    const list = listRows(alias?.list ?? name);
+    if (!list || list.length * fragment.length > remaining) return null;
+    let count = "";
+    if (filter) {
+      if (!/^<(?:tr|li|div|p|section|article|label|button|option|span)(?=[\s>])/.test(fragment))
+        return null;
+      interactive = true;
+      // Reusing the same results in a second view must not double the displayed total.
+      if (alias && !alias.rendered) {
+        alias.rendered = true;
+        count = ` data-results="${name}"`;
+      }
+    }
     for (const [index, item] of list.entries()) {
       const locals: Locals = new Map();
-      if (match[3]) locals.set(match[3], index);
-      if (typeof item === "number" || typeof item === "string") locals.set(match[2]!, item);
+      if (indexName && !filter) locals.set(indexName, index);
+      if (typeof item === "number" || typeof item === "string") locals.set(row, item);
       else if (item && typeof item === "object" && !Array.isArray(item)) {
         for (const [key, value] of Object.entries(item)) {
           if (typeof value !== "number" && typeof value !== "string") return null;
-          locals.set(`${match[2]}.${key}`, value);
+          locals.set(`${row}.${key}`, value);
         }
       } else return null;
-      render(match[4]!, locals);
+      const attributes = filter ? filter(row, locals) : "";
+      if (attributes === null) return null;
+      render(fragment, locals, attributes + count);
       if (unsupported) return null;
     }
     offset = match.index + match[0].length;
   }
   render(template.slice(offset), new Map());
+  for (const filter of filters.values()) if (filter.counted && !filter.rendered) return null;
   return unsupported ? null : { markup, interactive };
 }
 
 // The opaque frame receives only this fixed script. Binding names never become selectors or URLs.
 export const artifactControls = `
 const values = new Map();
+let filteredRows = [];
+let totals = [];
+function filterRows() {
+  if (!filteredRows.length) return;
+  const counts = new Map();
+  for (const node of filteredRows) {
+    const { matterFilter, start, mode, field0, field1, all, results } = node.dataset;
+    if (field0 === undefined || start === undefined) continue;
+    const query = (values.get(matterFilter) ?? start).slice(0, 1024);
+    const term = mode === "fold" ? query.toLowerCase() : query;
+    const show = mode === "equal" ? term === all || term === field0
+      : field0.includes(term) || field1?.includes(term);
+    node.toggleAttribute("hidden", !show);
+    if (show && results) counts.set(results, (counts.get(results) ?? 0) + 1);
+  }
+  for (const node of totals)
+    node.textContent = String(counts.get(node.dataset.matterCount) ?? 0);
+}
 function update(name, next) {
   values.set(name, next);
   for (const node of document.querySelectorAll("[data-read]")) {
@@ -223,10 +298,14 @@ function update(name, next) {
     else if (bind === "aria-pressed") node.setAttribute("aria-pressed", value);
     else if (bind === "className") node.setAttribute("class", value);
   }
+  filterRows();
 }
 document.addEventListener("DOMContentLoaded", () => {
   for (const node of document.querySelectorAll("select[data-read],textarea[data-read]"))
     node.value = node.getAttribute("value") ?? "";
+  filteredRows = document.querySelectorAll("[data-matter-filter]");
+  totals = document.querySelectorAll("span[data-matter-count]");
+  filterRows();
 });
 document.addEventListener("input", event => {
   const node = event.target;
