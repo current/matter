@@ -76,7 +76,7 @@ export function MatterNewBotHost() {
   if (!enabled && !connected.some((id) => id !== primary)) return null;
   return (
     <Dialog open={!!isOpen} onOpenChange={(next) => setMatterNewBotOpen(next)}>
-      <DialogPopup className="max-w-lg" data-matter-new-bot="">
+      <DialogPopup className="max-w-2xl" data-matter-new-bot="">
         {isOpen ? (
           <NewBotForm
             initialHost={
