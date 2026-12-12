@@ -10,6 +10,7 @@ interface MatterBotSearch {
   readonly environmentId?: EnvironmentId | undefined;
   readonly invalidHost?: true;
   readonly file?: string;
+  readonly topic?: string | undefined;
   readonly tab?: Exclude<MatterBotTab, "chat"> | undefined;
 }
 
@@ -26,9 +27,13 @@ const TABS = new Set([
 ]);
 
 function matterBotSearch(search: Record<string, unknown>): MatterBotSearch {
-  const { tab, file } = search;
+  const { tab, file, topic } = search;
+  const host = matterBotHostSearch(search);
+  // A topic link must name its computer. An invalid selection never opens Main implicitly.
+  if (topic !== undefined && !host.environmentId) return { invalidHost: true };
   return {
-    ...matterBotHostSearch(search),
+    ...host,
+    ...(topic !== undefined ? { topic: typeof topic === "string" ? topic : "" } : {}),
     ...(tab === "memory" && typeof file === "string" ? { file } : {}),
     ...(typeof tab === "string" && TABS.has(tab) ? { tab: tab as MatterBotSearch["tab"] } : {}),
   };
@@ -36,7 +41,7 @@ function matterBotSearch(search: Record<string, unknown>): MatterBotSearch {
 
 function MatterBotRoute() {
   const { botId } = Route.useParams();
-  const { environmentId, invalidHost, tab, file } = Route.useSearch();
+  const { environmentId, invalidHost, tab, file, topic } = Route.useSearch();
   const host = useMatterBotHost(invalidHost ? null : environmentId);
   const canRecover = host.status === "disconnected" && (tab === "health" || tab === "overview");
   if (host.status !== "enabled" && !canRecover) {
@@ -48,6 +53,7 @@ function MatterBotRoute() {
       botId={botId}
       environmentId={environmentId ?? null}
       memoryFile={file}
+      topic={topic}
       tab={tab ?? "chat"}
     />
   );

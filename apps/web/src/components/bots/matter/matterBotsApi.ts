@@ -1,5 +1,7 @@
 import {
   MatterBotVoiceRefusal,
+  MatterBotTopics,
+  type MatterBotTopicCreateRequest,
   ScopedThreadRef,
   type MatterBotVoiceWait,
   type MatterBotCreateRequest,
@@ -39,8 +41,22 @@ export const matterBotsApi = {
     matterApiRequest<{ bots: MatterBot[] }>(config, `${BASE}?archived=1`).then((r) =>
       r.bots.filter((bot) => bot.archivedAt !== null),
     ),
-  get: (config: MatterApiConfig, id: string) =>
-    matterApiRequest<{ bot: MatterBotWithActivity }>(config, path(id)).then((r) => r.bot),
+  get: (config: MatterApiConfig, id: string, signal?: AbortSignal) =>
+    matterApiRequest<{ bot: MatterBotWithActivity }>(
+      config,
+      path(id),
+      signal ? { signal } : {},
+    ).then((r) => r.bot),
+  topics: (config: MatterApiConfig, id: string, signal: AbortSignal) =>
+    matterApiRequest<unknown>(config, path(id, "/topics"), { signal }).then(
+      Schema.decodeUnknownSync(MatterBotTopics),
+    ),
+  createTopic: (config: MatterApiConfig, id: string, input: MatterBotTopicCreateRequest) =>
+    matterApiRequest<unknown>(config, path(id, "/topics"), {
+      method: "POST",
+      body: input,
+      signal: AbortSignal.timeout(30_000),
+    }).then(Schema.decodeUnknownSync(ScopedThreadRef)),
   create: (config: MatterApiConfig, input: MatterBotCreateRequest) =>
     matterApiRequest<{ bot: MatterBot }>(config, BASE, { method: "POST", body: input }).then(
       (r) => r.bot,

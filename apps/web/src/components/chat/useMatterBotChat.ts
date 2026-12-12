@@ -1,0 +1,111 @@
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { AuthOrchestrationReadScope, MatterBot } from "@t3tools/contracts";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { useGT } from "gt-react";
+import { useEffect, useState } from "react";
+
+import { matterApiConfigFor, type MatterApiConfig } from "../../addons/matterApi";
+import { useLiveRefresh } from "../../hooks/useLiveRefresh";
+import { useEnvironmentScope, usePreparedConnection } from "../../state/session";
+import { subscribeBotEvents } from "../bots/botsStore";
+import { botChatBelongsTo, topicsForBot } from "../bots/matter/matterBotTopics.logic";
+import {
+  matterBotsApi,
+  useMatterBotsQuery,
+  useMatterBotsRevision,
+} from "../bots/matter/matterBotsApi";
+
+const isBotId = Schema.is(MatterBot.fields.id);
+
+export function matterBotChatTarget(thread: EnvironmentThreadShell | null) {
+  const root = thread?.lineage.rootThreadId;
+  if (!thread || !root?.startsWith("matter-bot-")) return null;
+  const botId = root.slice("matter-bot-".length);
+  const main = { environmentId: thread.environmentId, threadId: root };
+  if (!isBotId(botId) || !botChatBelongsTo(thread, main, null)) return null;
+  const topic = thread.id === root ? undefined : thread.id;
+  if (topic !== undefined && !topic.startsWith("matter-topic-")) return null;
+  return { main, botId, topic, projectId: thread.projectId };
+}
+
+type BotChatTarget = NonNullable<ReturnType<typeof matterBotChatTarget>>;
+
+export async function readMatterBotChat(
+  config: MatterApiConfig,
+  target: BotChatTarget,
+  signal: AbortSignal,
+) {
+  const { main, botId, topic, projectId } = target;
+  const link = {
+    to: "/bots/matter/$botId" as const,
+    params: { botId },
+    search: { environmentId: main.environmentId, ...(topic === undefined ? {} : { topic }) },
+  };
+  if (topic !== undefined) {
+    const result = await matterBotsApi.topics(config, botId, signal);
+    const row = topicsForBot(result, main, botId)?.find((entry) => entry.threadId === topic);
+    if (!row) return null;
+    return { link, paused: row.activity === "offline" };
+  }
+  const bot = await matterBotsApi.get(config, botId, signal);
+  if (
+    bot.id !== botId ||
+    bot.mainThreadId !== main.threadId ||
+    bot.archivedAt !== null ||
+    (bot.projectId !== null && bot.projectId !== projectId)
+  )
+    return null;
+  return { link, paused: !bot.enabled || bot.activity === "offline" };
+}
+
+export function useMatterBotChat(thread: EnvironmentThreadShell | null) {
+  const gt = useGT();
+  const target = matterBotChatTarget(thread);
+  const host = target?.main.environmentId ?? null;
+  const canRead = useEnvironmentScope(host, AuthOrchestrationReadScope);
+  const prepared = Option.getOrNull(usePreparedConnection(host));
+  const config =
+    canRead && prepared && prepared.environmentId === host && prepared.httpBaseUrl.trim()
+      ? matterApiConfigFor(prepared)
+      : null;
+  const revision = useMatterBotsRevision();
+  const [refresh, setRefresh] = useState(0);
+  useLiveRefresh(() => setRefresh((value) => value + 1), {
+    enabled: config !== null,
+    intervalMs: 30_000,
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the primary host's Bots stream also reports changes made on another device
+  useEffect(() => {
+    if (!config) return;
+    return subscribeBotEvents((event) => {
+      if (event.type === "bots-changed" && event.providerId === "matter")
+        setRefresh((value) => value + 1);
+    });
+  }, [config]);
+
+  // The query retains the last answer during refresh. Never reuse it for another chat or host.
+  const key = target && config ? JSON.stringify([target, revision]) : null;
+  const query = useMatterBotsQuery(key && JSON.stringify([key, refresh]), async (signal) => {
+    if (!config || !target) return null;
+    const chat = await readMatterBotChat(
+      config,
+      target,
+      AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    );
+    return { key, chat };
+  });
+  if (!target) return { reason: null, link: null, checking: false };
+  const chat = key && !query.error && query.data?.key === key ? query.data.chat : null;
+  if (!chat)
+    return {
+      checking: query.loading,
+      reason: query.loading ? gt`Checking…` : gt`This bot isn't available`,
+      link: null,
+    };
+  return {
+    checking: false,
+    reason: chat.paused ? gt`This bot is paused.` : null,
+    link: chat.link,
+  };
+}

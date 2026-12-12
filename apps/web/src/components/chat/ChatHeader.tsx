@@ -62,7 +62,10 @@ interface ChatHeaderProps {
   activeThreadLinkOrigin?: string | null | undefined;
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
-  parentThreadLink: { threadId: ThreadId; title: string } | null;
+  parentThreadLink:
+    | { threadId: ThreadId; title: string }
+    | { title: string; openBotChat: () => void }
+    | null;
   onOpenThread: (threadId: ThreadId) => void;
   rightPanelOpen: boolean;
   onNewThreadInProject: () => void;
@@ -329,12 +332,22 @@ export const ChatHeader = memo(function ChatHeader({
                 render={
                   <button
                     type="button"
-                    aria-label={gt`Open parent thread: ${{ title: parentThreadLink.title }}`}
-                    onClick={() => onOpenThread(parentThreadLink.threadId)}
+                    aria-label={
+                      "openBotChat" in parentThreadLink
+                        ? gt`Open bot chat`
+                        : gt`Open parent thread: ${{ title: parentThreadLink.title }}`
+                    }
+                    onClick={
+                      "openBotChat" in parentThreadLink
+                        ? parentThreadLink.openBotChat
+                        : () => onOpenThread(parentThreadLink.threadId)
+                    }
                     className="inline-flex min-w-0 max-w-full cursor-pointer items-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   />
                 }
-                label={parentThreadLink.title}
+                label={
+                  "openBotChat" in parentThreadLink ? gt`Open bot chat` : parentThreadLink.title
+                }
               >
                 <WorkspaceBreadcrumbText
                   aria-hidden

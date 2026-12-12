@@ -39,6 +39,8 @@ import { useTimelineRewind } from "./chat/useTimelineRewind";
 import { useThreadLifecycle } from "./chat/useThreadLifecycle";
 import { useRightPanelActions } from "./chat/useRightPanelActions";
 import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useChatTerminalActions";
+import { BotIcon } from "lucide-react";
+import { useMatterBotChat } from "./chat/useMatterBotChat";
 import { useComposerSend } from "./chat/useComposerSend";
 import { useComposerResume } from "./chat/useComposerResume";
 import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
@@ -1074,7 +1076,10 @@ export default function ChatView(props: ChatViewProps) {
     !isServerThread || serverProjection === null
       ? null
       : deriveResumableRunId(serverProjection, serverRuntime);
+  const botChat = useMatterBotChat(serverThread);
+  const botSendBlocked = botChat.reason !== null;
   const canResume =
+    !botSendBlocked &&
     serverProjection !== null &&
     canResumeThread(serverProjection, resumableRunId, hasHeldQueuedRuns);
   const parentSubagentThreadId =
@@ -1196,10 +1201,14 @@ export default function ChatView(props: ChatViewProps) {
           }),
     };
   })();
-  // The header's breadcrumb opens a parent in this environment only.
+  const openBotChat = useStableCallback(() => {
+    if (botChat.link) void navigate(botChat.link);
+  });
   const headerParentThreadLink =
     parentSubagentThreadRef === null
-      ? null
+      ? botChat.link
+        ? { title: gt`Bot`, openBotChat }
+        : null
       : {
           threadId: parentSubagentThreadRef.threadId,
           title: parentSubagentThread?.title ?? gt`Parent thread`,
@@ -2259,6 +2268,7 @@ export default function ChatView(props: ChatViewProps) {
   };
   const insertArtifactTemplateStable = useStableCallback(insertArtifactTemplate);
   const sendAppMessage = async (text: string) => {
+    if (botChat.reason !== null) throw new Error(botChat.reason);
     if (!isServerThread || activeThreadId === null) {
       throw new Error(gt`Messages from apps need a started thread.`);
     }
@@ -2280,7 +2290,7 @@ export default function ChatView(props: ChatViewProps) {
   const sendAppMessageStable = useStableCallback(sendAppMessage);
   // Matter: leaving a running native goal clears it at the provider; read-only or offline only switches.
   const clearNativeGoal = async (nextMode: ProviderInteractionMode) => {
-    if (!serverThread || !canOperateThread) return;
+    if (!serverThread || !canOperateThread || botSendBlocked) return;
     const connected = appAtomRegistry.get(environmentSummaries.connectedEnvironmentIdsAtom);
     if (!connected.includes(environmentId)) return;
     const threadId = serverThread.id;
@@ -2923,7 +2933,7 @@ export default function ChatView(props: ChatViewProps) {
     backgroundWorkNow,
     matterBackgroundWork,
     childInputNow,
-    goalNow,
+    goalNow: threadGoal,
     handleSwitchCheckoutToThread,
     handleSwitchCheckoutToThreadStable,
     isRestoringThreadBranch,
@@ -2972,6 +2982,7 @@ export default function ChatView(props: ChatViewProps) {
     scrollToEnd,
     persistThreadSettingsForNextTurn,
   });
+  const goalNow = botSendBlocked && threadGoal ? { ...threadGoal, actions: null } : threadGoal;
   // The Whisper Pill lists background work, so the timeline's line for it would say it twice.
   const workNow =
     matterThreadRibbon && lifecycleWorkNow === backgroundWorkNow ? null : lifecycleWorkNow;
@@ -3008,6 +3019,7 @@ export default function ChatView(props: ChatViewProps) {
     freshSessionPending,
   );
   const compactThreadUnavailable =
+    botSendBlocked ||
     !canOperateThread ||
     !activeThread ||
     !activeThreadHasCompactableConversation ||
@@ -3068,6 +3080,10 @@ export default function ChatView(props: ChatViewProps) {
     !queuedRunEdit.isEditing;
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
   const composerSendHeld = useComposerSendHeld(composerDraftTargetKey);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- disarm a send waiting on image preparation if the bot pauses
+  useLayoutEffect(() => {
+    if (botSendBlocked && composerSendHeld) cancelHeldComposerSend(composerDraftTargetKey);
+  }, [botSendBlocked, composerSendHeld, composerDraftTargetKey]);
   const cancelHeldSendStable = useStableCallback(() => {
     cancelHeldComposerSend(composerDraftTargetKey);
     focusComposerStable();
@@ -3128,6 +3144,18 @@ export default function ChatView(props: ChatViewProps) {
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
+    const botItems: ComposerBannerStackItem[] =
+      botChat.reason && !botChat.checking
+        ? [
+            {
+              id: "matter-bot-unavailable",
+              group: "environment",
+              variant: "warning",
+              icon: <BotIcon />,
+              title: botChat.reason,
+            },
+          ]
+        : [];
     const fallbackSelection = draftFallback?.selection;
     const defaultSelection =
       draftDefaultModelSelection ??
@@ -3209,6 +3237,7 @@ export default function ChatView(props: ChatViewProps) {
         ...freshSessionItems,
         ...heldSendItems,
         ...systemComposerBannerItems,
+        ...botItems,
         ...handoffItems,
       ];
     }
@@ -3222,6 +3251,7 @@ export default function ChatView(props: ChatViewProps) {
       ...freshSessionItems,
       ...heldSendItems,
       ...systemComposerBannerItems,
+      ...botItems,
       ...handoffItems,
       branchMismatchBannerItem(
         {
@@ -3419,6 +3449,7 @@ export default function ChatView(props: ChatViewProps) {
     activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
   // Side chats do not nest or start from subagents, and older servers would fork a listed thread.
   const sideChatsOffered =
+    !botSendBlocked &&
     !embedded &&
     canOperateThread &&
     activeThread?.lineage.sideChat !== true &&
@@ -3542,6 +3573,7 @@ export default function ChatView(props: ChatViewProps) {
   const { onSend, captureDetachedSend } = useComposerSend({
     environmentId,
     workspaceMissing: missingWorkspace !== null,
+    botSendDisabledReason: botChat.reason,
     routeThreadKey,
     currentRouteThreadKeyRef,
     draftId,
@@ -3756,11 +3788,11 @@ export default function ChatView(props: ChatViewProps) {
           threadId={activeThread.id}
           optimisticMessages={optimisticUserMessages}
           editingRunId={queuedRunEdit.editingRunId}
-          workspaceMissing={missingWorkspace !== null}
-          editBlockedReason={queuedRunEditBlockedReason(
-            { openQuestionCount: pendingUserInputs.length },
-            messages,
-          )}
+          sendDisabled={missingWorkspace !== null || botSendBlocked}
+          editBlockedReason={
+            botChat.reason ??
+            queuedRunEditBlockedReason({ openQuestionCount: pendingUserInputs.length }, messages)
+          }
           onEditQueuedRun={queuedRunEdit.beginEdit}
           onCancelEdit={queuedRunEdit.cancelEdit}
           timestampFormat={timestampFormat}
@@ -4472,6 +4504,7 @@ export default function ChatView(props: ChatViewProps) {
                             {!composerMounted ? null : (
                               <ChatComposer
                                 canOperateThread={canOperateThread}
+                                botSendDisabledReason={botChat.reason}
                                 reportedModelSelection={reportedModelSelection}
                                 multipleModelSelections={multipleModelSelections}
                                 supportsMultipleModels={

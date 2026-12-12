@@ -2,6 +2,8 @@ import { deriveRevertTurnCountByUserMessageId } from "../session-logic";
 import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { rewindFileRestore } from "@t3tools/client-runtime/state/thread-repositories";
 import { rewindToMessage } from "./chat/chatViewSend";
+import { matterBotChatTarget, readMatterBotChat } from "./chat/useMatterBotChat";
+import { matterBotsApi } from "./bots/matter/matterBotsApi";
 import * as session from "../state/session";
 import {
   environmentContextRecord,
@@ -31,6 +33,8 @@ import {
   CheckpointScopeId,
   ContextHandoffId,
   CommandId,
+  matterBotMainThreadId,
+  matterBotTopicThreadId,
   EnvironmentId,
   MessageId,
   ProjectId,
@@ -93,6 +97,43 @@ function makeThread(overrides: Partial<Thread> = {}): Thread {
     ...overrides,
   });
 }
+
+it("keeps a paused topic tied to the exact host and bot when opened as a full thread", async () => {
+  const botId = "19cb4c20-876a-4bbd-a64f-3c5a679ca9e1";
+  const rootThreadId = matterBotMainThreadId(botId);
+  const id = matterBotTopicThreadId("84322cf7-8c57-4d74-96d8-db8699ae1852");
+  const lineage = { rootThreadId, parentThreadId: null, relationshipToParent: null };
+  const target = matterBotChatTarget(makeThread({ id, lineage }));
+  expect(target).not.toBeNull();
+  expect(matterBotChatTarget(makeThread({ id }))).toBeNull();
+  expect(
+    matterBotChatTarget(
+      makeThread({
+        id,
+        lineage: { ...lineage, parentThreadId: rootThreadId, relationshipToParent: "fork" },
+      }),
+    ),
+  ).toBeNull();
+
+  const result = {
+    environmentId,
+    mainThreadId: rootThreadId,
+    topics: [
+      { threadId: id, title: "Review", updatedAt: now, activity: "offline", archived: false },
+    ],
+  } as const;
+  using topics = vi.spyOn(matterBotsApi, "topics").mockResolvedValue(result);
+  const read = () =>
+    readMatterBotChat({ baseUrl: "", headers: {} }, target!, new AbortController().signal);
+  expect(await read()).toEqual({
+    paused: true,
+    link: { to: "/bots/matter/$botId", params: { botId }, search: { environmentId, topic: id } },
+  });
+  topics.mockResolvedValue({ ...result, environmentId: EnvironmentId.make("other") });
+  expect(await read()).toBeNull();
+  topics.mockResolvedValue({ ...result, topics: [] });
+  expect(await read()).toBeNull();
+});
 
 const completedTurn = {
   runId: RunId.make("turn-1"),

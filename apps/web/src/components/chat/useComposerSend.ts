@@ -233,6 +233,7 @@ type TimelineFollow = ReturnType<typeof useTimelineFollow>;
 
 interface ComposerSendInput {
   readonly workspaceMissing?: boolean;
+  readonly botSendDisabledReason: string | null;
   readonly environmentId: EnvironmentId;
   readonly routeThreadKey: string;
   readonly currentRouteThreadKeyRef: { readonly current: string | null };
@@ -457,6 +458,9 @@ export function useComposerSend(input: ComposerSendInput) {
     respondingRequestIdsRef.current = respondingRequestIds;
   }, [pendingApprovals, respondingRequestIds]);
 
+  const currentBotSendBlock = useStableCallback((key: string) =>
+    key === routeThreadKey ? input.botSendDisabledReason : null,
+  );
   const onSend = async (
     e?: { preventDefault: () => void },
     dispatchMode: ComposerDispatchMode = "auto",
@@ -471,6 +475,7 @@ export function useComposerSend(input: ComposerSendInput) {
     },
   ) => {
     e?.preventDefault();
+    if (input.botSendDisabledReason !== null && !directAnnotation) return;
     // What the user pressed send on; uploads below can take a while, and a redirect must not
     // decline approvals for a draft that changed meanwhile.
     let promptAtSend = detachedOverride ? detachedOverride.prompt : promptRef.current;
@@ -530,6 +535,7 @@ export function useComposerSend(input: ComposerSendInput) {
     if (
       !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
       !activeThread ||
+      input.botSendDisabledReason !== null ||
       // Saving a queued edit is fine; steering or restarting with it starts a turn.
       (input.workspaceMissing &&
         (!queuedRunEdit.isEditing || dispatchMode === "steer" || dispatchMode === "restart")) ||
@@ -1358,6 +1364,10 @@ export function useComposerSend(input: ComposerSendInput) {
         return;
       }
     }
+    if (currentBotSendBlock(routeThreadKey) !== null) {
+      sendInFlightRef.current = false;
+      return;
+    }
     // A message sent while approvals are pending redirects the agent. They are declined only
     // here, after everything above has accepted the send, so local commands and rejected
     // drafts leave them alone. After navigating away during an upload, the shown approvals
@@ -1616,9 +1626,10 @@ export function useComposerSend(input: ComposerSendInput) {
 
     const turnAttachmentsResult = await settlePromise(async () => {
       const turnAttachments = await turnAttachmentsPromise;
-      const liveFileBlockReason = readLiveAttachmentCapabilities().fileBlockReason;
-      if (liveFileBlockReason !== null) {
-        throw new Error(liveFileBlockReason);
+      const liveBlockReason =
+        currentBotSendBlock(routeThreadKey) ?? readLiveAttachmentCapabilities().fileBlockReason;
+      if (liveBlockReason !== null) {
+        throw new Error(liveBlockReason);
       }
       return turnAttachments;
     });
