@@ -91,7 +91,8 @@ export function BotRoutinesSheet() {
   const key = JSON.stringify([environmentId, params.botId, session, connected]);
   const routines = useBotRequest(
     async () => {
-      const tasks = await matterBotsActions.routines(entry!.environmentId, params.botId);
+      if (environmentId === null) return null;
+      const tasks = await matterBotsActions.routines(environmentId, params.botId);
       if (!Array.isArray(tasks)) throw new Error("Unsupported bot routines");
       return tasks;
     },
@@ -137,8 +138,11 @@ export function BotRoutinesSheet() {
   const showGmail =
     !!target && canSeeAccounts && config?.environment.capabilities.matterGmailWatchQuery === true;
   const grants = useBotRequest(
-    () => botGmail.read({ environmentId: entry!.environmentId, botId: params.botId }),
-    showGmail,
+    () =>
+      environmentId === null
+        ? Promise.resolve(null)
+        : botGmail.read({ environmentId, botId: params.botId }),
+    showGmail && environmentId !== null,
     JSON.stringify([key, showGmail]),
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refresh the HTTP fallback when the editor closes without a live subscription

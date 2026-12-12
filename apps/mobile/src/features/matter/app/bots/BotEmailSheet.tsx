@@ -46,10 +46,14 @@ export function BotEmailSheet() {
       ],
     });
   }, [navigation, gt, tintFill]);
+  const environmentId = entry?.environmentId ?? null;
   const mail = useBotRequest(
-    () => matterBotsActions.email(entry!.environmentId, params.botId),
-    entry !== null,
-    `${params.environmentId}:${params.botId}`,
+    () =>
+      environmentId === null
+        ? Promise.resolve(null)
+        : matterBotsActions.email(environmentId, params.botId),
+    environmentId !== null,
+    JSON.stringify([environmentId, params.botId]),
   );
   const name = entry?.bot.name ?? "";
   if (mail.error !== null) {
