@@ -154,6 +154,7 @@ export function BotRoomScreen() {
   }, [rosterReady]);
 
   const act = useStableCallback(async (action: "continue" | "stop") => {
+    if (!canOperate) return;
     tapHaptic();
     try {
       await matterBotRoomsActions[action](environmentId, params.roomId);
@@ -227,6 +228,7 @@ export function BotRoomScreen() {
 
   const [restoring, setRestoring] = useState(false);
   const restore = useStableCallback(() => {
+    if (!canOperate) return;
     setRestoring(true);
     matterBotRoomsActions
       .restore(environmentId, params.roomId)
@@ -259,8 +261,15 @@ export function BotRoomScreen() {
             ? gt({ context: "bots in a room are answering" })`Answering…`
             : members.map((bot) => `@${bot.handle}`).join(" ");
   const working = room !== null && !archived && room.inFlight > 0;
-  const loaded = room !== null && !archived;
+  const loaded = room !== null && !archived && canOperate;
   const controls = loaded && canOperate && rosterReady ? room.controls : undefined;
+  const computersKey = JSON.stringify(
+    rosterReady && loaded
+      ? members
+          .filter((bot) => bot.enabled && bot.grants.browser)
+          .map(({ id, name }) => ({ id, name }))
+      : [],
+  );
   const memberKey = JSON.stringify(
     controls
       ? members.flatMap((bot) => {
@@ -279,6 +288,7 @@ export function BotRoomScreen() {
   }, [title, subtitle, facesKey, working]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the room’s title, Stop and its menu are native bar items
   useLayoutEffect(() => {
+    const computers = JSON.parse(computersKey) as { id: string; name: string }[];
     const entries = JSON.parse(memberKey) as {
       id: string;
       handle: string;
@@ -308,6 +318,21 @@ export function BotRoomScreen() {
                 icon: { type: "sfSymbol" as const, name: "ellipsis" as const },
                 menu: {
                   items: [
+                    ...(computers.length
+                      ? [
+                          {
+                            type: "submenu" as const,
+                            label: gt`Computer`,
+                            icon: { type: "sfSymbol" as const, name: "desktopcomputer" as const },
+                            items: computers.map(({ id, name }) => ({
+                              type: "action" as const,
+                              label: name,
+                              onPress: () =>
+                                navigation.navigate("BotComputer", { environmentId, botId: id }),
+                            })),
+                          },
+                        ]
+                      : []),
                     ...(entries.length
                       ? [
                           {
@@ -350,7 +375,20 @@ export function BotRoomScreen() {
               },
             ],
     });
-  }, [navigation, gt, headerTitle, loaded, busy, act, openSettings, archive, memberKey, change]);
+  }, [
+    navigation,
+    gt,
+    headerTitle,
+    loaded,
+    busy,
+    act,
+    openSettings,
+    archive,
+    memberKey,
+    change,
+    computersKey,
+    environmentId,
+  ]);
 
   if (detail.value === null) {
     return (
@@ -398,7 +436,7 @@ export function BotRoomScreen() {
       machineBots={machineBots}
       restoring={restoring}
       onRestore={restore}
-      onContinue={() => void act("continue")}
+      onContinue={canOperate ? () => void act("continue") : undefined}
       onChanged={detail.reload}
     />
   );
@@ -471,7 +509,7 @@ function RoomPage(props: {
   readonly machineBots: ReadonlyArray<Bot>;
   readonly restoring: boolean;
   readonly onRestore: () => void;
-  readonly onContinue: () => void;
+  readonly onContinue: (() => void) | undefined;
   readonly onChanged: () => void;
 }) {
   const gt = useGT();
@@ -516,6 +554,7 @@ function RoomPage(props: {
   // and so is one typed again after its first try was given up.
   const nonces = useRef(new Map<string, string>());
   const archived = room.archivedAt !== null;
+  const readOnly = props.onContinue === undefined;
   // An older machine checks neither who a send reaches nor what it replaces: the composer holds sends to it.
   const hostChecks = detail.checksRecipients === true;
   // A send while the room is paused replaces these waiting replies, and says so first.
@@ -536,6 +575,7 @@ function RoomPage(props: {
       heldIds: ReadonlyArray<string>,
       unsent: ReadonlyArray<string>,
     ) => {
+      if (readOnly || archived || sending) return Promise.resolve(false);
       const attempt = roomSendNonce(nonces.current, text, recipientIds, newRoomNonce);
       setSending(true);
       return matterBotRoomsActions
@@ -649,7 +689,15 @@ function RoomPage(props: {
           pointerEvents="box-none"
           style={[column, { paddingHorizontal: margin - 4, paddingBottom: dockBottom }]}
         >
-          {archived ? (
+          {readOnly ? (
+            <View
+              onLayout={(event) => setComposerHeight(Math.round(event.nativeEvent.layout.height))}
+            >
+              <GlassLayer radius={22} style={styles.archived}>
+                <MText variant="subheadline" color="secondaryInk">{gt`Read only`}</MText>
+              </GlassLayer>
+            </View>
+          ) : archived ? (
             <ArchivedBar
               restoring={props.restoring}
               onRestore={props.onRestore}
@@ -659,7 +707,7 @@ function RoomPage(props: {
             />
           ) : null}
           {/* Stays mounted while archived, so a draft is still there after Restore. */}
-          <View pointerEvents="box-none" style={archived ? styles.gone : null}>
+          <View pointerEvents="box-none" style={archived || readOnly ? styles.gone : null}>
             <RoomComposer
               heldBotIds={room.controls?.heldBotIds ?? []}
               defaultResponder={room.defaultResponder ?? "everyone"}
@@ -675,7 +723,8 @@ function RoomPage(props: {
               maxStack={maxStack}
               onSend={send}
               onLayout={(event: LayoutChangeEvent) => {
-                if (!archived) setComposerHeight(Math.round(event.nativeEvent.layout.height));
+                if (!archived && !readOnly)
+                  setComposerHeight(Math.round(event.nativeEvent.layout.height));
               }}
             />
           </View>
@@ -741,7 +790,7 @@ function RoomLog(props: {
   readonly members: ReadonlyArray<Bot>;
   readonly machineBots: ReadonlyArray<Bot>;
   readonly environmentId: EnvironmentId;
-  readonly onContinue: () => void;
+  readonly onContinue: (() => void) | undefined;
   readonly onPreview: (source: FilePreviewSource) => void;
 }) {
   const gt = useGT();
@@ -886,23 +935,25 @@ function RoomLog(props: {
       {room.archivedAt === null && room.state === "paused" ? (
         <View style={styles.noteBlock}>
           <MText variant="footnote" color="secondaryInk" style={styles.center}>
-            {held.length > 0
+            {props.onContinue && held.length > 0
               ? gt`Paused at the room’s limit. Continue lets ${{ names: handles(held) }} answer.`
               : gt`Paused at the room’s limit.`}
           </MText>
-          <MButton
-            title={gt`Continue`}
-            icon="play.fill"
-            variant="tinted"
-            size="small"
-            onPress={props.onContinue}
-          />
+          {props.onContinue ? (
+            <MButton
+              title={gt`Continue`}
+              icon="play.fill"
+              variant="tinted"
+              size="small"
+              onPress={props.onContinue}
+            />
+          ) : null}
         </View>
       ) : null}
       {room.archivedAt === null && room.state === "stopped" ? (
         <View style={styles.noteBlock}>
           <MText variant="footnote" color="secondaryInk" style={styles.center}>
-            {gt`Stopped. Your next message starts the room again.`}
+            {props.onContinue ? gt`Stopped. Your next message starts the room again.` : gt`Stopped`}
           </MText>
         </View>
       ) : null}

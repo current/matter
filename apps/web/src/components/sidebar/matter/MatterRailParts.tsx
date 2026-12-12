@@ -408,12 +408,12 @@ export function MatterCrew({
   const cloudEnabled = useIsAddonEnabled("claude-cloud");
   const cloud = useClaudeCloudCrewSessions(cloudEnabled);
   const aside = useAsideCrewSessions(useIsAddonEnabled("aside"));
-  const { primaryEnabled, primaryBots, openNewBot } = crew.native;
-  const showPrimary = !needsOnly && primaryEnabled;
+  const { roomHosts, openNewBot } = crew.native;
+  const showFleet = !needsOnly && roomHosts.length > 0;
   const visible = needsOnly ? crew.rows.filter((row) => row.needsYou) : crew.rows;
   if (
     visible.length === 0 &&
-    (needsOnly || (cloud === null && aside === null && !primaryEnabled && !openNewBot))
+    (needsOnly || (cloud === null && aside === null && !showFleet && !openNewBot))
   )
     return null;
   return (
@@ -429,7 +429,7 @@ export function MatterCrew({
             nowMs={nowMs}
           />
         ))}
-        {showPrimary ? (
+        {showFleet ? (
           <li>
             <Link to="/bots/matter/health" className="mfs-row">
               <span className="mfs-av">
@@ -439,7 +439,7 @@ export function MatterCrew({
             </Link>
           </li>
         ) : null}
-        {showPrimary ? <MatterCrewRooms bots={primaryBots} nowMs={nowMs} /> : null}
+        {showFleet ? <MatterCrewRooms hosts={roomHosts} nowMs={nowMs} /> : null}
         {!needsOnly && openNewBot ? (
           <li>
             <button

@@ -1,6 +1,7 @@
 import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
+  AuthOrchestrationOperateScope,
   MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES,
   MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
   type EnvironmentId,
@@ -9,6 +10,8 @@ import {
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { useEnvironmentsWithScope } from "../../../../../state/session";
+import { useWorkspaceEnvironments } from "../../../../../state/workspace";
 import * as Dialog from "../../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { matterBotRoomsActions } from "../../api/matterBotRooms";
@@ -37,25 +40,32 @@ export function NewRoomSheet() {
   const navigation = useMatterNavigation();
   const { params } = useMatterRoute<MatterRootParamList, "NewBotRoom">();
   const roster = useMatterBots();
+  const writable = useEnvironmentsWithScope(roster.machines, AuthOrchestrationOperateScope);
+  const connected = useWorkspaceEnvironments().filter(
+    (host) => host.isEnabled && host.connectionState === "connected",
+  );
   const enabledOn = (environmentId: EnvironmentId) =>
     roster.bots.filter((entry) => entry.environmentId === environmentId && entry.bot.enabled);
   // Only machines with two bots can hold a room.
   const machines = roster.machines.filter(
-    (machine) => enabledOn(machine.environmentId).length >= 2,
+    ({ environmentId }) =>
+      writable.has(environmentId) &&
+      connected.some((host) => host.environmentId === environmentId) &&
+      !roster.failedIds.includes(environmentId) &&
+      enabledOn(environmentId).length >= 2,
   );
   const [picked, setPicked] = useState<EnvironmentId | null>(
-    (params?.environmentId as EnvironmentId | undefined) ?? null,
+    (params?.environmentId as EnvironmentId | undefined) ?? machines[0]?.environmentId ?? null,
   );
-  const machine =
-    machines.find((entry) => entry.environmentId === picked)?.environmentId ??
-    machines[0]?.environmentId ??
-    null;
+  // A device dropping offline must not move a pending room to a different computer.
+  const machine = picked ?? machines[0]?.environmentId ?? null;
+  const available = machine !== null && machines.some((entry) => entry.environmentId === machine);
   const host = useBotRequest(
     () => matterBotsActions.hostStatus(machine!),
-    machine !== null,
+    available,
     machine ?? "",
   );
-  const bots = machine === null ? [] : enabledOn(machine).map((entry) => entry.bot);
+  const bots = !available ? [] : enabledOn(machine).map((entry) => entry.bot);
   const [draft, setDraft] = useState<RoomDraft>({
     title: "",
     memberIds: [],
@@ -64,7 +74,14 @@ export function NewRoomSheet() {
   });
   const [saving, setSaving] = useState(false);
   const saved = useRef(false);
-  const canCreate = machine !== null && !saving && roomDraftReady(draft, false);
+  const canCreate =
+    available &&
+    !saving &&
+    roomDraftReady(draft, false) &&
+    draft.memberIds.every((id) => bots.some((bot) => bot.id === id)) &&
+    (!draft.defaultResponder ||
+      draft.defaultResponder === "everyone" ||
+      host.value?.roomRouting === true);
   const dirty = draft.memberIds.length > 0 || draft.title.trim().length > 0;
 
   const create = useStableCallback(() => {
@@ -145,27 +162,44 @@ export function NewRoomSheet() {
   }
   return (
     <MGroupedScreen keyboard>
-      {machines.length > 1 ? (
+      {machines.length > 1 || !available || roster.machines.length > 1 ? (
         <MSection footer={gt`A room’s bots all live on one machine.`}>
           <MMenuRow
             title={gt`Machine`}
-            choices={machines.map((entry) => ({ value: entry.environmentId, label: entry.label }))}
+            choices={[
+              ...(!available ? [{ value: machine, label: gt`Disconnected` }] : []),
+              ...machines.map((entry) => ({
+                value: entry.environmentId,
+                label: machines.some((other) => other !== entry && other.label === entry.label)
+                  ? `${entry.label} · ${entry.environmentId.slice(0, 8)}`
+                  : entry.label,
+              })),
+            ]}
             selected={machine}
-            disabled={saving}
+            disabled={saving || machines.length === 0}
             onSelect={(next) => {
+              if (next === machine) return;
               setPicked(next);
               setDraft((current) => ({ ...current, memberIds: [], defaultResponder: "everyone" }));
             }}
           />
         </MSection>
       ) : null}
-      <RoomFields
-        draft={draft}
-        routing={host.value?.roomRouting === true}
-        bots={bots}
-        disabled={saving}
-        onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
-      />
+      {!available ? (
+        <MEmptyState
+          symbol="desktopcomputer"
+          title={gt`This computer is unavailable.`}
+          description={gt`A room’s bots all live on one machine.`}
+        />
+      ) : (
+        <RoomFields
+          draft={draft}
+          routing={host.value?.roomRouting === true}
+          bots={bots}
+          disabled={saving}
+          onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
+        />
+      )}
     </MGroupedScreen>
   );
 }

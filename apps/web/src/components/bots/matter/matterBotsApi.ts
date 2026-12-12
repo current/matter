@@ -26,8 +26,12 @@ export const matterBotsApi = {
     matterApiRequest<unknown>(config, BASE + "/host/status", { signal }).then(
       Schema.decodeUnknownSync(MatterBotHostStatus),
     ),
-  list: (config: MatterApiConfig) =>
-    matterApiRequest<{ bots: MatterBotWithActivity[] }>(config, BASE).then((r) => r.bots),
+  list: (config: MatterApiConfig, signal?: AbortSignal) =>
+    matterApiRequest<{ bots: MatterBotWithActivity[] }>(
+      config,
+      BASE,
+      signal ? { signal } : {},
+    ).then((r) => r.bots),
   /** Retired bots. A server from before this read answers with the active ones. */
   retired: (config: MatterApiConfig) =>
     matterApiRequest<{ bots: MatterBot[] }>(config, `${BASE}?archived=1`).then((r) =>

@@ -1,5 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` and `mk-*` classes come from the fork stylesheets matter/bots.css and matter/kit.css, which load outside Tailwind. */
 import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
   MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES,
   MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
   MATTER_BOT_ROOM_MAX_MEMBERS,
@@ -13,7 +15,9 @@ import { T, useGT } from "gt-react";
 import { useState, useSyncExternalStore } from "react";
 
 import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
-import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
+import { useEnvironments, usePrimaryEnvironmentId } from "../../../state/environments";
+import { useEnvironmentsWithScope, readEnvironmentScope } from "../../../state/session";
+import { useMatterBotHostIds } from "./matterBotHosts";
 import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
 import {
@@ -34,15 +38,15 @@ import { MatterBotAvatar } from "./MatterBotAvatar";
 import { bumpMatterBotRooms, matterBotRoomsApi } from "./matterBotRoomsApi";
 import { matterBotErrorMessage, matterBotsApi, useMatterBotsQuery } from "./matterBotsApi";
 
-let open = false;
+let open: EnvironmentId | null = null;
 const listeners = new Set<() => void>();
-function setNewRoomOpen(next: boolean) {
+function setNewRoomOpen(next: EnvironmentId | null) {
   open = next;
   for (const listener of listeners) listener();
 }
 /** Opens the New room sheet from anywhere (palette, Crew). */
-export function openMatterNewRoom() {
-  setNewRoomOpen(true);
+export function openMatterNewRoom(host: EnvironmentId) {
+  setNewRoomOpen(host);
 }
 function useNewRoomOpen() {
   return useSyncExternalStore(
@@ -51,32 +55,54 @@ function useNewRoomOpen() {
       return () => listeners.delete(listener);
     },
     () => open,
-    () => false,
+    () => null,
   );
 }
 
 /** Mounted once in the chat layout beside the New bot sheet. */
 export function MatterNewRoomHost() {
-  const enabled = useIsAddonEnabled("matter-bots");
-  const isOpen = useNewRoomOpen();
-  if (!enabled) return null;
+  const initialHost = useNewRoomOpen();
   return (
-    <Dialog open={isOpen} onOpenChange={setNewRoomOpen}>
+    <Dialog
+      open={initialHost !== null}
+      onOpenChange={(next) => {
+        if (!next) setNewRoomOpen(null);
+      }}
+    >
       <DialogPopup className="max-w-md" data-matter-new-room="">
-        {isOpen ? <NewRoomForm onDone={() => setNewRoomOpen(false)} /> : null}
+        {initialHost ? (
+          <NewRoomForm
+            key={initialHost}
+            initialHost={initialHost}
+            onDone={() => setNewRoomOpen(null)}
+          />
+        ) : null}
       </DialogPopup>
     </Dialog>
   );
 }
 
-function NewRoomForm({ onDone }: { onDone: () => void }) {
+function NewRoomForm({ initialHost, onDone }: { initialHost: EnvironmentId; onDone: () => void }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const config = useMatterApiConfig();
-  const bots = useMatterBotsQuery(config ? "new-room" : null, () => matterBotsApi.list(config!));
+  const [environmentId, setEnvironmentId] = useState(initialHost);
+  const { environments } = useEnvironments();
+  const primaryId = usePrimaryEnvironmentId();
+  const ids = useMatterBotHostIds();
+  const writable = useEnvironmentsWithScope(
+    ids.map((id) => ({ environmentId: id })),
+    AuthOrchestrationOperateScope,
+  );
+  const hosts = environments.filter((host) => writable.has(host.environmentId));
+  const host = hosts.find((item) => item.environmentId === environmentId);
+  const prepared = useMatterApiConfig(environmentId);
+  const config = host ? prepared : null;
+  const bots = useMatterBotsQuery(config ? `new-room:${environmentId}` : null, (signal) =>
+    matterBotsApi.list(config!, signal),
+  );
   const [title, setTitle] = useState("");
   const [members, setMembers] = useState<string[]>([]);
-  const routing = useMatterBotsQuery(config ? "room-features" : null, (signal) =>
+  const routing = useMatterBotsQuery(config ? `room-features:${environmentId}` : null, (signal) =>
     matterBotsApi.hostStatus(config!, signal),
   );
   const [responder, setResponder] = useState("everyone");
@@ -85,27 +111,34 @@ function NewRoomForm({ onDone }: { onDone: () => void }) {
     maxRounds: MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
   });
   const [saving, setSaving] = useState(false);
-  const available = (bots.data ?? []).filter((bot) => bot.enabled);
+  const available =
+    config && !bots.loading && !bots.error ? (bots.data ?? []).filter((bot) => bot.enabled) : [];
+  const canRoute = config && !routing.loading && !routing.error && routing.data?.roomRouting;
   const canSave =
     !saving &&
     config !== null &&
+    members.every((id) => available.some((bot) => bot.id === id)) &&
+    (responder === "everyone" || canRoute === true) &&
     members.length >= MATTER_BOT_ROOM_MIN_MEMBERS &&
     members.length <= MATTER_BOT_ROOM_MAX_MEMBERS;
   const save = async () => {
-    if (!canSave || !config) return;
+    if (!canSave || !config || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
+      return;
     setSaving(true);
     try {
       const room = await matterBotRoomsApi.create(config, {
         memberIds: members,
         ...(title.trim() ? { title: title.trim() } : {}),
-        ...(routing.data?.roomRouting
-          ? { defaultResponder: matterBotRoomDefault(responder, members) }
-          : {}),
+        ...(canRoute ? { defaultResponder: matterBotRoomDefault(responder, members) } : {}),
         ...limits,
       });
       bumpMatterBotRooms();
       onDone();
-      void navigate({ to: "/bots/matter/rooms/$roomId", params: { roomId: room.id } });
+      void navigate({
+        to: "/bots/matter/rooms/$roomId",
+        params: { roomId: room.id },
+        search: { environmentId },
+      });
     } catch (error) {
       toastManager.add({
         type: "error",
@@ -133,12 +166,46 @@ function NewRoomForm({ onDone }: { onDone: () => void }) {
       </DialogHeader>
       <DialogPanel>
         <div data-mns-form="" className="flex flex-col gap-3">
-          <MemberPicker
-            bots={available}
-            loading={bots.loading}
-            value={members}
-            onChange={setMembers}
-          />
+          {hosts.length > 1 || !host || environmentId !== primaryId ? (
+            <div className="grid gap-1.5">
+              <Label>
+                <T>Runs on</T>
+              </Label>
+              <Select
+                value={host?.environmentId ?? null}
+                disabled={saving || !hosts.length}
+                onValueChange={(id) => {
+                  if (!id || id === environmentId) return;
+                  setEnvironmentId(id);
+                  setMembers([]);
+                  setResponder("everyone");
+                }}
+              >
+                <SelectTrigger size="sm" aria-label={gt`Runs on`}>
+                  <SelectValue>{host?.label ?? gt`Disconnected`}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup alignItemWithTrigger={false}>
+                  {hosts.map((item) => (
+                    <SelectItem key={item.environmentId} value={item.environmentId}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            </div>
+          ) : null}
+          {!config || (bots.error && !bots.loading) ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {config ? matterBotErrorMessage(bots.error) : gt`This computer is unavailable.`}
+            </p>
+          ) : (
+            <MemberPicker
+              bots={available}
+              loading={bots.loading}
+              value={members}
+              onChange={setMembers}
+            />
+          )}
           <div className="grid gap-1.5">
             <Label htmlFor="matter-room-title">
               <T>Name</T>
@@ -158,7 +225,7 @@ function NewRoomForm({ onDone }: { onDone: () => void }) {
               onChange={(event) => setTitle(event.target.value)}
             />
           </div>
-          {routing.data?.roomRouting ? (
+          {canRoute ? (
             <ResponderPicker
               value={responder}
               members={members}

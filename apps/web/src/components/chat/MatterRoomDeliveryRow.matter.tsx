@@ -80,6 +80,7 @@ export function MatterRoomDeliveryRow({ row }: { row: Extract<TimelineRow, { kin
           <Link
             to="/bots/matter/rooms/$roomId"
             params={{ roomId: delivery.roomId }}
+            search={{ environmentId: ctx.activeThreadEnvironmentId }}
             className="rounded-sm text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           >
             <T>Open room</T>

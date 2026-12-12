@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { useIsAddonEnabled } from "../addons/useAddonRegistry";
+import { useMatterBotHostIds } from "../components/bots/matter/matterBotHosts";
 import { MatterInsetPage } from "../components/MatterInsetPage";
 import { MatterBotFleetHealth } from "../components/bots/matter/MatterBotFleetHealth";
-import { MatterBotsDisabled } from "./_chat.bots.matter.$botId";
+import { MatterBotsDisabled } from "../components/bots/matter/MatterBotHostUnavailable";
 
 function FleetPage() {
   const gt = useGT();
-  const enabled = useIsAddonEnabled("matter-bots");
+  const enabled = useMatterBotHostIds().length > 0;
   if (!enabled) return <MatterBotsDisabled />;
   return (
     <MatterInsetPage label={gt`Fleet health`} breadcrumb={gt`Crew`}>

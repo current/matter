@@ -22,6 +22,7 @@ import {
   ArrowUpIcon,
   AtSignIcon,
   EllipsisIcon,
+  MonitorIcon,
   PauseIcon,
   PlayIcon,
   ReplyIcon,
@@ -69,7 +70,6 @@ import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
 import { WorkspaceBreadcrumbText } from "../../WorkspaceBreadcrumb";
 import { useEnvironmentScope } from "../../../state/session";
-import { usePrimaryEnvironmentId } from "../../../state/environments";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../../chat/ComposerBannerStack";
 import {
   extractReplyExcerpt,
@@ -151,18 +151,12 @@ function useRoomState(room: MatterBotRoom | undefined) {
   return { label: gt`Idle`, tone: undefined };
 }
 
-/** A group chat between the user and 2–6 Matter Bots on the primary host. */
-export function MatterBotRoomPage({ roomId }: { roomId: string }) {
-  const environmentId = usePrimaryEnvironmentId();
-  return <HostRoom key={environmentId} roomId={roomId} environmentId={environmentId} />;
-}
-
-function HostRoom({
+export function MatterBotRoomPage({
   roomId,
   environmentId,
 }: {
   roomId: string;
-  environmentId: EnvironmentId | null;
+  environmentId: EnvironmentId;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -251,7 +245,7 @@ function HostRoom({
   };
   const editable = controls !== undefined && canOperate && !archived;
   const act = async (action: "continue" | "stop") => {
-    if (!config) return;
+    if (!config || !canOperate) return;
     try {
       await matterBotRoomsApi[action](config, roomId);
       reload();
@@ -265,7 +259,7 @@ function HostRoom({
   };
   const title = detail?.room.title ?? gt`Room`;
   const restore = async () => {
-    if (!config) return false;
+    if (!config || !canOperate) return false;
     try {
       await matterBotRoomsApi.restore(config, roomId);
       reload();
@@ -281,7 +275,7 @@ function HostRoom({
   };
   /** Unforced, the server refuses a room with replies owed, even ones this window hasn't read yet. */
   const archive = async (force = false) => {
-    if (!config) return;
+    if (!config || !canOperate) return;
     try {
       await matterBotRoomsApi.archive(config, roomId, force);
       bumpMatterBotRooms();
@@ -326,6 +320,7 @@ function HostRoom({
             // The open popover adds focus guards beside its trigger; the span keeps them out of the header's gaps.
             <span className="flex shrink-0">
               <RoomMembers
+                environmentId={environmentId}
                 roster={roomRoster<MatterBot>(
                   memberIds,
                   bots.data,
@@ -365,7 +360,7 @@ function HostRoom({
     </div>
   );
   const actions =
-    !detail || archived ? null : (
+    !detail || archived || !canOperate ? null : (
       <div className="flex items-center gap-1.5">
         <Popover>
           <PopoverTrigger
@@ -436,6 +431,7 @@ function HostRoom({
       ) : (
         <>
           <RoomTranscript
+            environmentId={environmentId}
             config={config}
             detail={detail}
             onRetry={
@@ -460,7 +456,15 @@ function HostRoom({
             retired={retiredBots.data ?? []}
             pagerRef={pagerRef}
           />
-          {archived ? (
+          {!canOperate ? (
+            <div className="mbr-composer-wrap">
+              <div className="mbr-archived" role="status">
+                <p>
+                  <T>Read only</T>
+                </p>
+              </div>
+            </div>
+          ) : archived ? (
             <div className="mbr-composer-wrap">
               <div className="mbr-archived" role="status" data-matter-room-archived="">
                 <ArchiveIcon aria-hidden />
@@ -530,7 +534,10 @@ function HostRoom({
               </AlertDialogFooter>
             </AlertDialogPopup>
           </AlertDialog>
-          <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>
+          <AlertDialog
+            open={confirmArchive && canOperate && !archived}
+            onOpenChange={setConfirmArchive}
+          >
             <AlertDialogPopup className="max-w-md" data-matter-room-archive-confirm="">
               <AlertDialogHeader>
                 <AlertDialogTitle>
@@ -572,7 +579,7 @@ function HostRoom({
               </AlertDialogFooter>
             </AlertDialogPopup>
           </AlertDialog>
-          {settingsOpen && bots.data ? (
+          {settingsOpen && canOperate && !archived && bots.data ? (
             <MatterBotRoomSettingsDialog
               config={config}
               room={detail.room}
@@ -596,10 +603,12 @@ const AVAILABILITY_TONE: Record<RoomAvailability, string | undefined> = {
 
 /** Who is in the room and whether a message reaches them, behind one button at every width. */
 function RoomMembers({
+  environmentId,
   roster,
   changing,
   onChange,
 }: {
+  environmentId: EnvironmentId;
   roster: ReturnType<typeof roomRoster<MatterBot>>;
   changing: boolean;
   onChange: ((bot: MatterBot, held: boolean) => void) | undefined;
@@ -654,6 +663,23 @@ function RoomMembers({
               <span className="mk-pill" data-dot="" data-tone={AVAILABILITY_TONE[availability]}>
                 {words[availability]}
               </span>
+              {bot?.grants.browser && availability !== "retired" && availability !== "paused" ? (
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`Open ${{ name: bot.name }}’s computer`}
+                  title={gt`Open ${{ name: bot.name }}’s computer`}
+                  render={
+                    <Link
+                      to="/bots/matter/$botId"
+                      params={{ botId: bot.id }}
+                      search={{ environmentId, tab: "computer" }}
+                    />
+                  }
+                >
+                  <MonitorIcon />
+                </Button>
+              ) : null}
               {onChange && bot && (availability === "active" || availability === "held") ? (
                 <Button
                   size="xs"
@@ -687,6 +713,7 @@ function RoomMembers({
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
 function RoomTranscript({
+  environmentId,
   config,
   detail,
   onRetry,
@@ -697,6 +724,7 @@ function RoomTranscript({
   retired,
   pagerRef,
 }: {
+  environmentId: EnvironmentId;
   config: MatterApiConfig;
   detail: MatterBotRoomDetail;
   onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
@@ -777,7 +805,6 @@ function RoomTranscript({
     // A keyboard jump wears the focus ring for as long as it stays; only a pointer jump flashes.
     if (!byKeyboard) setFlash(id);
   };
-  const environmentId = usePrimaryEnvironmentId();
   // The bot's chat scrolls to the room's message that started the turn (its id is the delivery's command id).
   const revealTurn = (delivery: MatterBotRoomDelivery) => {
     if (!environmentId || !delivery.threadId) return;
@@ -899,6 +926,7 @@ function RoomTranscript({
                     <Link
                       to="/bots/matter/$botId"
                       params={{ botId: bot.id }}
+                      search={{ environmentId }}
                       onClick={() => revealTurn(delivery)}
                     >
                       {delivery.threadId
@@ -955,6 +983,7 @@ function RoomTranscript({
                   </li>
                 ) : null}
                 <BotMessage
+                  environmentId={environmentId}
                   message={message}
                   bot={botFor(message.speaker)}
                   former={formerFor(message.speaker)}
@@ -1000,7 +1029,11 @@ function RoomTranscript({
                   {blocked ? (
                     <span className="mbr-to" data-missed="" data-matter-room-needs-you="">
                       {gt`Needs you before it can answer.`}{" "}
-                      <Link to="/bots/matter/$botId" params={{ botId: bot.id }}>
+                      <Link
+                        to="/bots/matter/$botId"
+                        params={{ botId: bot.id }}
+                        search={{ environmentId }}
+                      >
                         {gt`Open ${{ name: bot.name }}'s chat`}
                       </Link>
                     </span>
@@ -1043,6 +1076,7 @@ function RoomTranscript({
 }
 
 function BotMessage({
+  environmentId,
   message,
   bot,
   former,
@@ -1052,6 +1086,7 @@ function BotMessage({
   source,
   missed,
 }: {
+  environmentId: EnvironmentId;
   message: MatterBotRoomMessage;
   bot: Bot | undefined;
   /** The speaker when it was retired since: it keeps its face and name, with no chat to open. */
@@ -1089,6 +1124,7 @@ function BotMessage({
                 className="mbr-who"
                 to="/bots/matter/$botId"
                 params={{ botId: bot.id }}
+                search={{ environmentId }}
                 title={gt`Open ${{ name: bot.name }}'s chat`}
               >
                 {bot.name}

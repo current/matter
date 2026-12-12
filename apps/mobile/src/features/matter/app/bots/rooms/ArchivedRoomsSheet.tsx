@@ -1,4 +1,6 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { useEnvironmentsWithScope } from "../../../../../state/session";
 import { useGT, useLocale } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 import { Pressable, StyleSheet, useColorScheme } from "react-native";
@@ -35,6 +37,7 @@ export function ArchivedRoomsSheet() {
   const dark = useColorScheme() === "dark";
   const roster = useMatterBots();
   const { archived } = useMatterBotRooms();
+  const writable = useEnvironmentsWithScope(roster.machines, AuthOrchestrationOperateScope);
   const [restoring, setRestoring] = useState<string | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Done is a native bar item
   useLayoutEffect(() => {
@@ -54,6 +57,7 @@ export function ArchivedRoomsSheet() {
   const day = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
   const several = roster.machines.length > 1;
   const restore = (entry: MachineRoom) => {
+    if (restoring !== null || !writable.has(entry.environmentId)) return;
     setRestoring(entry.room.id);
     const last = archived.length === 1;
     matterBotRoomsActions.restore(entry.environmentId, entry.room.id).then(
@@ -132,7 +136,7 @@ export function ArchivedRoomsSheet() {
                     variant="tinted"
                     size="small"
                     loading={restoring === room.id}
-                    disabled={restoring !== null}
+                    disabled={restoring !== null || !writable.has(entry.environmentId)}
                     accessibilityHint={gt`Puts ${{ title: room.title }} back under Rooms`}
                     onPress={() => restore(entry)}
                   />

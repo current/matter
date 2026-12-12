@@ -159,6 +159,17 @@ export function useMatterBotHostIds() {
   return useMatterBotHosts().ids;
 }
 
+/** A missing host means the primary computer. A malformed host must never match it. */
+export function matterBotHostSearch({ environmentId }: Record<string, unknown>): {
+  environmentId?: EnvironmentId | undefined;
+  invalidHost?: true;
+} {
+  if (environmentId === undefined) return {};
+  return typeof environmentId === "string" && environmentId.trim() !== ""
+    ? { environmentId: environmentId as EnvironmentId }
+    : { invalidHost: true };
+}
+
 export function useMatterBotHost(environmentId: EnvironmentId | null | undefined) {
   const { primaryId, primaryEnabled, remotes } = useMatterBotHosts();
   const ready = useAtomValue(environmentCatalog.catalogValueAtom, (catalog) => catalog.isReady);
@@ -241,10 +252,18 @@ export function useMatterBotRoster(state: BotsState) {
     : first === primaryId
       ? openMatterNewBot
       : () => setMatterNewBotOpen(true, first);
+  const roomHosts = ids
+    .filter((id) => id !== primaryId || !denied)
+    .map((id) => ({
+      environmentId: id,
+      primary: id === primaryId,
+      label: remotes.find((host) => host.environmentId === id)?.label ?? null,
+      writable: writable.has(id),
+      bots: bots.filter((bot) => bot.environmentId === id && !bot.disconnected),
+    }));
   return {
     bots,
-    primaryBots,
-    primaryEnabled: primaryEnabled && connected && !denied,
+    roomHosts,
     openNewBot,
     writable,
   };

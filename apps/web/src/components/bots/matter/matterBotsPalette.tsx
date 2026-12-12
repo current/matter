@@ -17,7 +17,7 @@ export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
   const navigate = useNavigate();
   const { pins, setPinned } = useBotPins();
   const state = useBotsState();
-  const { bots, primaryBots, openNewBot, writable } = useMatterBotRoster(state);
+  const { bots, roomHosts, openNewBot } = useMatterBotRoster(state);
   const items: CommandPaletteActionItem[] = [];
   if (openNewBot) {
     items.push({
@@ -29,14 +29,15 @@ export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
       run: async () => openNewBot(),
     });
   }
-  if (primaryBots.length >= 2 && writable.has(primaryBots[0]!.environmentId)) {
+  const roomHost = roomHosts.find((host) => host.writable && host.bots.length >= 2);
+  if (roomHost) {
     items.push({
       kind: "action",
       value: "action:matter-room-new",
       searchTerms: ["room", "group", "group chat", "bots", "crew", "together"],
       title: gt`New room`,
       icon: <UsersIcon className={ITEM_ICON_CLASS} />,
-      run: async () => openMatterNewRoom(),
+      run: async () => openMatterNewRoom(roomHost.environmentId),
     });
   }
   const { rows } = crewRows(bots, state.pending, null, pins);

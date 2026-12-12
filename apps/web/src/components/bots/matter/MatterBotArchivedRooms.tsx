@@ -1,8 +1,8 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` classes come from the fork stylesheet matter/bots.css, which loads outside Tailwind. */
-import type { MatterBotRoom } from "@t3tools/contracts";
+import type { EnvironmentId, MatterBotRoom } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { Button } from "../../ui/button";
@@ -23,26 +23,15 @@ import {
 } from "./matterBotRoomsApi";
 import { matterBotErrorMessage } from "./matterBotsApi";
 
-let open = false;
-const listeners = new Set<() => void>();
-function setOpen(next: boolean) {
-  open = next;
-  for (const listener of listeners) listener();
-}
-/** Opens the Archived rooms sheet from Crew. */
-export function openMatterArchivedRooms() {
-  setOpen(true);
-}
-
 const day = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
 /** Archived rooms, read while Crew is shown so its row can count them. */
-export function useMatterArchivedRooms() {
-  const config = useMatterApiConfig();
+export function useMatterArchivedRooms(environmentId: EnvironmentId) {
+  const config = useMatterApiConfig(environmentId);
   const revision = useMatterBotRoomsRevision();
   // A room write reads again at once and keeps the list shown meanwhile.
   return usePolled(
-    config ? "archived-rooms" : null,
+    config ? `archived-rooms:${environmentId}` : null,
     () => matterBotRoomsApi.archived(config!),
     () => 60_000,
     revision,
@@ -50,18 +39,22 @@ export function useMatterArchivedRooms() {
 }
 
 /** Archived rooms with Restore; a room's name opens it read-only. Mounted by Crew. */
-export function MatterArchivedRoomsSheet({ rooms }: { rooms: readonly MatterBotRoom[] }) {
+export function MatterArchivedRoomsSheet({
+  rooms,
+  environmentId,
+  writable,
+  isOpen,
+  setOpen,
+}: {
+  rooms: readonly MatterBotRoom[];
+  environmentId: EnvironmentId;
+  writable: boolean;
+  isOpen: boolean;
+  setOpen: (open: boolean) => void;
+}) {
   const gt = useGT();
   const navigate = useNavigate();
-  const config = useMatterApiConfig();
-  const isOpen = useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => open,
-    () => false,
-  );
+  const config = useMatterApiConfig(environmentId);
   const [restoring, setRestoring] = useState<string | null>(null);
   // Rooms restored here leave the list at once, ahead of the next read. The archive date is
   // part of the key, so a room archived again later is listed again.
@@ -70,10 +63,14 @@ export function MatterArchivedRoomsSheet({ rooms }: { rooms: readonly MatterBotR
   const shown = rooms.filter((room) => !restored.includes(key(room)));
   const show = (room: MatterBotRoom) => {
     setOpen(false);
-    void navigate({ to: "/bots/matter/rooms/$roomId", params: { roomId: room.id } });
+    void navigate({
+      to: "/bots/matter/rooms/$roomId",
+      params: { roomId: room.id },
+      search: { environmentId },
+    });
   };
   const restore = async (room: MatterBotRoom, row: HTMLElement | null) => {
-    if (!config || restoring) return;
+    if (!writable || !config || restoring) return;
     setRestoring(room.id);
     // Keyboard focus moves to the neighbouring room's Restore before this row goes.
     const next = (
@@ -128,7 +125,7 @@ export function MatterArchivedRoomsSheet({ rooms }: { rooms: readonly MatterBotR
                     size="xs"
                     variant="outline"
                     data-restore=""
-                    disabled={restoring === room.id}
+                    disabled={!writable || restoring !== null}
                     aria-label={gt`Restore ${{ title: room.title }}`}
                     onClick={(event) => void restore(room, event.currentTarget.closest("li"))}
                   >

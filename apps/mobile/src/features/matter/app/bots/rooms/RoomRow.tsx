@@ -42,6 +42,7 @@ export function useRoomTime(): (iso: string | null) => string | null {
  */
 export function RoomRow(props: {
   readonly entry: MachineRoom;
+  readonly writable: boolean;
   readonly members: ReadonlyArray<MatterBotWithActivity>;
   readonly machine: string | null;
   readonly onAction: (entry: MachineRoom, action: RoomRowAction) => void;
@@ -67,15 +68,17 @@ export function RoomRow(props: {
   const when = count ? gt`${{ count }} new` : time(room.lastMessageAt);
   const label = [room.title, state ?? preview, when, props.machine].filter(Boolean).join(", ");
   const imageColor = dark ? "#FFFFFF" : "#000000";
-  const menu = [
-    { id: "settings", title: gt`Room Settings`, image: "gearshape", imageColor },
-    {
-      id: "archive",
-      title: gt`Archive Room`,
-      image: "archivebox",
-      attributes: { destructive: true },
-    },
-  ];
+  const menu = !props.writable
+    ? []
+    : [
+        { id: "settings", title: gt`Room Settings`, image: "gearshape", imageColor },
+        {
+          id: "archive",
+          title: gt`Archive Room`,
+          image: "archivebox",
+          attributes: { destructive: true },
+        },
+      ];
   const act = (id: string) => props.onAction(props.entry, id as RoomRowAction);
   const ground = dark ? "#1C1C1E" : "#FFFFFF";
   return (

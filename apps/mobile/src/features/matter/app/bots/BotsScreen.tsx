@@ -151,6 +151,11 @@ export function BotsScreen() {
   }, [navigation, gt, canAdd, canRoom, newBot, newRoom]);
 
   const onRoomAction = useStableCallback((entry: MachineRoom, action: RoomRowAction) => {
+    if (
+      action !== "open" &&
+      (!online.has(entry.environmentId) || !writable.has(entry.environmentId))
+    )
+      return;
     const params = { environmentId: entry.environmentId, roomId: entry.room.id };
     switch (action) {
       case "open":
@@ -342,6 +347,7 @@ export function BotsScreen() {
             )
             .map((entry) => (
               <RoomRow
+                writable={online.has(entry.environmentId) && writable.has(entry.environmentId)}
                 key={`${entry.environmentId}:${entry.room.id}`}
                 entry={entry}
                 members={entry.room.memberIds.flatMap((id) => {

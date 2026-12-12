@@ -1,13 +1,15 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` and `mbr-*` classes come from the fork stylesheets matter/sidebar.css and matter/bots.css, which load outside Tailwind. */
-import type { BotIdentity, MatterBotRoom } from "@t3tools/contracts";
+import type { BotIdentity, EnvironmentId, MatterBotRoom } from "@t3tools/contracts";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { ArchiveIcon, UsersIcon } from "lucide-react";
 
+import { useState } from "react";
+import { useEnvironments } from "../../../state/environments";
+import type { useMatterBotRoster } from "../../bots/matter/matterBotHosts";
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import {
   MatterArchivedRoomsSheet,
-  openMatterArchivedRooms,
   useMatterArchivedRooms,
 } from "../../bots/matter/MatterBotArchivedRooms";
 import { MatterBotAvatar } from "../../bots/matter/MatterBotAvatar";
@@ -20,38 +22,35 @@ import {
 } from "../../bots/matter/matterBotRoomsApi";
 import { compactAge } from "./matterFinalSidebar.logic";
 
-/** Rooms in the Crew list after the bots, and the row that makes one once two bots exist. */
-export function MatterCrewRooms({ bots, nowMs }: { bots: readonly BotIdentity[]; nowMs: number }) {
+type RoomHosts = ReturnType<typeof useMatterBotRoster>["roomHosts"];
+
+export function MatterCrewRooms({ hosts, nowMs }: { hosts: RoomHosts; nowMs: number }) {
   const gt = useGT();
-  const config = useMatterApiConfig();
-  const revision = useMatterBotRoomsRevision();
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const rooms = usePolled(
-    config ? "crew-rooms" : null,
-    () => matterBotRoomsApi.list(config!),
-    (list) => (list?.some((room) => room.inFlight > 0) ? 3000 : 12000),
-    revision,
-  );
-  const archived = useMatterArchivedRooms().data ?? [];
-  const native = bots.filter((bot) => bot.providerId === "matter");
+  const { environments } = useEnvironments();
+  const first = hosts.find((host) => host.writable && host.bots.length >= 2);
   return (
     <>
-      {(rooms.data ?? []).map((room) => (
-        <CrewRoomRow
-          key={room.id}
-          room={room}
-          bots={native}
+      {hosts.map((host) => (
+        <HostRooms
+          key={host.environmentId}
+          host={host}
+          label={
+            hosts.length > 1 || !host.primary
+              ? (host.label ??
+                environments.find((item) => item.environmentId === host.environmentId)?.label ??
+                gt`This computer`)
+              : null
+          }
           nowMs={nowMs}
-          active={pathname === `/bots/matter/rooms/${room.id}`}
         />
       ))}
-      {native.length >= 2 ? (
+      {first ? (
         <li>
           <button
             type="button"
             className="mfs-row"
             data-matter-new-room-row=""
-            onClick={openMatterNewRoom}
+            onClick={() => openMatterNewRoom(first.environmentId)}
           >
             <span className="mfs-av">
               <UsersIcon aria-hidden className="size-3.5" />
@@ -60,33 +59,95 @@ export function MatterCrewRooms({ bots, nowMs }: { bots: readonly BotIdentity[];
           </button>
         </li>
       ) : null}
+    </>
+  );
+}
+
+function HostRooms({
+  host,
+  label,
+  nowMs,
+}: {
+  host: RoomHosts[number];
+  label: string | null;
+  nowMs: number;
+}) {
+  const gt = useGT();
+  const { environmentId, bots, writable } = host;
+  const [open, setOpen] = useState(false);
+  const config = useMatterApiConfig(environmentId);
+  const revision = useMatterBotRoomsRevision();
+  const selectedHost = useLocation({ select: (location) => location.search.environmentId });
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const rooms = usePolled(
+    config ? `crew-rooms:${environmentId}` : null,
+    () => matterBotRoomsApi.list(config!),
+    (list) => (list?.some((room) => room.inFlight > 0) ? 3000 : 12000),
+    revision,
+  );
+  const archived = useMatterArchivedRooms(environmentId).data ?? [];
+  const selected = selectedHost === undefined ? host.primary : selectedHost === environmentId;
+  return (
+    <>
+      {(rooms.data ?? []).map((room) => (
+        <CrewRoomRow
+          key={room.id}
+          room={room}
+          bots={bots}
+          environmentId={environmentId}
+          label={label}
+          nowMs={nowMs}
+          active={selected && pathname === `/bots/matter/rooms/${room.id}`}
+        />
+      ))}
       {archived.length > 0 ? (
         <li>
           <button
             type="button"
             className="mfs-row"
             data-matter-archived-rooms-row=""
-            onClick={openMatterArchivedRooms}
+            onClick={() => setOpen(true)}
           >
             <span className="mfs-av">
               <ArchiveIcon aria-hidden className="size-3.5" />
             </span>
-            <span className="mfs-t">{gt`Archived rooms`}</span>
+            <RoomLabel title={gt`Archived rooms`} label={label} />
             <span className="mfs-a">{archived.length}</span>
           </button>
         </li>
       ) : null}
-      <MatterArchivedRoomsSheet rooms={archived} />
+      <MatterArchivedRoomsSheet
+        rooms={archived}
+        isOpen={open}
+        setOpen={setOpen}
+        environmentId={environmentId}
+        writable={writable}
+      />
     </>
   );
 }
 
+function RoomLabel({ title, label }: { title: string; label: string | null }) {
+  return label ? (
+    <span className="min-w-0 flex-1 py-1 leading-tight">
+      <span className="block truncate">{title}</span>
+      <span className="mfs-a block truncate">{label}</span>
+    </span>
+  ) : (
+    <span className="mfs-t">{title}</span>
+  );
+}
+
 function CrewRoomRow({
+  environmentId,
+  label,
   room,
   bots,
   nowMs,
   active,
 }: {
+  environmentId: EnvironmentId;
+  label: string | null;
   room: MatterBotRoom;
   bots: readonly BotIdentity[];
   nowMs: number;
@@ -119,6 +180,7 @@ function CrewRoomRow({
       <Link
         to="/bots/matter/rooms/$roomId"
         params={{ roomId: room.id }}
+        search={{ environmentId }}
         aria-current={active ? "page" : undefined}
         className="mfs-row"
         data-matter-room-row=""
@@ -137,7 +199,7 @@ function CrewRoomRow({
             );
           })}
         </span>
-        <span className="mfs-t">{room.title}</span>
+        <RoomLabel title={room.title} label={label} />
         {count > 0 ? (
           <span className="mfs-st" data-tone="running">{gt`${{ count }} new`}</span>
         ) : null}
