@@ -243,13 +243,15 @@ const make = Effect.gen(function* () {
           .botForThread(message.senderThreadId)
           .pipe(Effect.orElseSucceed(() => null));
         if (!sender || sender.id === recipient.id) return [];
+        // A bot without a configured project still receives messages in a project-backed chat.
+        const thread = yield* threadInfo(event.threadId);
         return [
           {
             type: "bot.message",
             key: `message:${message.id}`,
             threadId: event.threadId,
             sourceThreadId: message.senderThreadId,
-            projectId: null,
+            projectId: thread?.projectId ?? null,
             payload: {
               bot: { id: recipient.id, handle: recipient.handle, name: recipient.name },
               from: { id: sender.id, handle: sender.handle, name: sender.name },
