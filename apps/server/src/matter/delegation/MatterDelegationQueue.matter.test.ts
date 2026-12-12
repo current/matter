@@ -4,15 +4,18 @@ import {
   DEFAULT_SERVER_SETTINGS,
   ProviderInstanceId,
   RunId,
+  ThreadId,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
   type ServerSettings as ServerSettingsType,
 } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../../orchestration-v2/ThreadLaunchService.ts";
@@ -29,6 +32,7 @@ import {
 
 const main = ProviderInstanceId.make("claudeAgent");
 const alt = ProviderInstanceId.make("claude-alt");
+const parentThreadId = ThreadId.make("thread:parent");
 
 // delegate_task's child thread id is derived from its command id, as here.
 const child = (name: string) => {
@@ -56,6 +60,7 @@ const setup = (settings: Partial<ServerSettingsType>) =>
     const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
     const settingsChanges = yield* Queue.unbounded<ServerSettingsType>();
     const started = yield* Queue.unbounded<string>();
+    const resume = yield* Deferred.make<void>();
     const stopped = new Set<RunId>();
     const current = { ...DEFAULT_SERVER_SETTINGS, ...settings };
     const layer = MatterDelegationQueue.layer.pipe(
@@ -86,20 +91,28 @@ const setup = (settings: Partial<ServerSettingsType>) =>
                   : Effect.die("unexpected command"),
           }),
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
-            prepareRun: (input) => Queue.offer(started, `prepare:${input.threadId}`),
+            prepareRun: (input) =>
+              Queue.offer(started, `prepare:${input.threadId}`).pipe(
+                Effect.andThen(
+                  input.threadId === child("slow").childThreadId
+                    ? Deferred.await(resume)
+                    : Effect.void,
+                ),
+              ),
           }),
         ),
       ),
     );
-    return { events, settingsChanges, started, stopped, layer, current };
+    return { events, settingsChanges, started, stopped, resume, layer, current };
   });
 
 /** Admits a child the way `delegate_task` does and records the dispatch that follows. */
-const delegate = (name: string, instanceId = main, prepare = false) =>
+const delegate = (name: string, instanceId = main, prepare = false, parent = parentThreadId) =>
   Effect.gen(function* () {
     const { commandId, childThreadId, runId } = child(name);
     const held = yield* matterDelegationAdmit({ commandId, instanceId, replay: false });
     yield* matterDelegationDispatched({
+      parentThreadId: parent,
       commandId,
       held,
       instanceId,
@@ -140,6 +153,74 @@ describe("MatterDelegationQueue", () => {
     }),
   );
 
+  it.effect("rotates parents sharing two slots through a 17-child batch including stops", () =>
+    Effect.gen(function* () {
+      const { events, started, layer } = yield* setup({ mattrDelegationMaxPerAccount: 2 });
+      yield* Effect.gen(function* () {
+        for (let index = 0; index < 17; index++) {
+          const parent = index < 12 ? parentThreadId : ThreadId.make("thread:second");
+          assert.equal(yield* delegate(String(index), main, true, parent), index >= 2);
+        }
+        yield* Queue.offer(events, runUpdated("13", "cancelled"));
+        const active = ["0", "1"];
+        for (const next of [12, 2, 14, 3, 15, 4, 16, 5, 6, 7, 8, 9, 10, 11]) {
+          const ending = active.shift()!;
+          yield* Queue.offer(
+            events,
+            runUpdated(ending, ending === "0" ? "interrupted" : "completed"),
+          );
+          assert.equal(yield* Queue.take(started), startedLabel("prepare", String(next)));
+          active.push(String(next));
+          assert.isTrue(matterDelegationAtCapacity().has(main));
+        }
+        assert.isFalse(isMatterDelegationQueued({ id: child("13").runId }));
+        assert.equal(yield* Queue.size(started), 0);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect(
+    "a blocked worktree start cannot block another account or a replacement after Stop",
+    () =>
+      Effect.gen(function* () {
+        const { events, started, resume, layer } = yield* setup({
+          mattrDelegationMaxPerAccount: 1,
+        });
+        yield* Effect.gen(function* () {
+          yield* delegate("first");
+          yield* delegate("slow", main, true);
+          yield* delegate("replacement");
+          yield* delegate("other", alt);
+          yield* delegate("other-next", alt);
+          yield* Queue.offer(events, runUpdated("first", "completed"));
+          assert.equal(yield* Queue.take(started), startedLabel("prepare", "slow"));
+          yield* Queue.offer(events, runUpdated("other", "completed"));
+          assert.equal(yield* Queue.take(started), startedLabel("release", "other-next"));
+          yield* Queue.offer(events, runUpdated("slow", "interrupted"));
+          assert.equal(yield* Queue.take(started), startedLabel("release", "replacement"));
+          yield* Deferred.succeed(resume, undefined);
+        }).pipe(Effect.provide(layer));
+      }),
+  );
+
+  it.effect("recovers a missed terminal event without expiring a live reservation", () =>
+    Effect.gen(function* () {
+      const { started, stopped, layer } = yield* setup({ mattrDelegationMaxPerAccount: 1 });
+      yield* Effect.gen(function* () {
+        yield* delegate("running");
+        yield* delegate("held");
+        yield* delegate("later");
+        yield* TestClock.adjust("30 seconds");
+        assert.isTrue(isMatterDelegationQueued({ id: child("held").runId }));
+        stopped.add(child("running").runId);
+        yield* TestClock.adjust("30 seconds");
+        assert.isFalse(isMatterDelegationQueued({ id: child("held").runId }));
+        assert.equal(yield* Queue.take(started), startedLabel("release", "held"));
+        assert.isTrue(isMatterDelegationQueued({ id: child("later").runId }));
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("drops a child stopped while it waited", () =>
     Effect.gen(function* () {
       const { events, started, stopped, layer } = yield* setup({
@@ -168,6 +249,29 @@ describe("MatterDelegationQueue", () => {
         assert.isTrue(yield* delegate("waiting"));
         yield* Queue.offer(settingsChanges, { ...current, mattrDelegationMaxPerAccount: 2 });
         assert.equal(yield* Queue.take(started), startedLabel("release", "waiting"));
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("removing the limit starts the whole backlog even if the first checkout is slow", () =>
+    Effect.gen(function* () {
+      const { settingsChanges, started, layer, current, resume } = yield* setup({
+        mattrDelegationMaxPerAccount: 2,
+      });
+      yield* Effect.gen(function* () {
+        yield* delegate("one");
+        yield* delegate("two");
+        const pending = ["slow", ...Array.from({ length: 14 }, (_, i) => String(i))];
+        for (const name of pending) assert.isTrue(yield* delegate(name, main, true));
+        yield* Queue.offer(settingsChanges, { ...current, mattrDelegationMaxPerAccount: 0 });
+        const released = yield* Effect.forEach(pending, () => Queue.take(started));
+        assert.deepEqual(
+          released.toSorted(),
+          pending.map((name) => startedLabel("prepare", name)).toSorted(),
+        );
+        assert.isFalse(yield* delegate("after"));
+        assert.isFalse(matterDelegationAtCapacity().has(main));
+        yield* Deferred.succeed(resume, undefined);
       }).pipe(Effect.provide(layer));
     }),
   );
@@ -226,11 +330,42 @@ describe("MatterDelegationQueue", () => {
         yield* Queue.offer(events, runUpdated("fast", "failed"));
         assert.equal(yield* Queue.take(started), startedLabel("release", "held"));
         yield* matterDelegationDispatched({
+          parentThreadId,
           ...child("fast"),
           held: false,
           instanceId: main,
           prepare: false,
         });
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("keeps a pending hold through a concurrent retry after a slot opens", () =>
+    Effect.gen(function* () {
+      const { started, layer } = yield* setup({ mattrDelegationMaxPerAccount: 1 });
+      yield* Effect.gen(function* () {
+        const first = child("first").commandId;
+        const input = { commandId: child("pending").commandId, instanceId: main, replay: false };
+        assert.isFalse(yield* matterDelegationAdmit({ ...input, commandId: first }));
+        assert.isTrue(yield* matterDelegationAdmit(input));
+        yield* Effect.fail("failed before dispatch").pipe(
+          matterDelegationDispatching(first),
+          Effect.ignore,
+        );
+        // A duplicate started before the first receipt became visible.
+        assert.isTrue(yield* matterDelegationAdmit(input));
+        const dispatched = matterDelegationDispatched({
+          parentThreadId,
+          ...child("pending"),
+          held: true,
+          instanceId: main,
+          prepare: true,
+        });
+        yield* dispatched;
+        yield* dispatched;
+        assert.equal(yield* Queue.take(started), startedLabel("prepare", "pending"));
+        assert.isFalse(isMatterDelegationQueued({ id: child("pending").runId }));
+        assert.isTrue(yield* delegate("next"));
       }).pipe(Effect.provide(layer));
     }),
   );
@@ -241,19 +376,21 @@ describe("MatterDelegationQueue", () => {
       yield* Effect.gen(function* () {
         yield* delegate("running");
         assert.isTrue(yield* delegate("held", main, true));
-        const { commandId, childThreadId, runId } = child("held");
+        const { commandId, runId } = child("held");
         const held = yield* matterDelegationAdmit({ commandId, instanceId: main, replay: true });
         assert.isTrue(held);
-        yield* matterDelegationDispatched({
-          commandId,
+        const replay = matterDelegationDispatched({
+          parentThreadId,
+          ...child("held"),
           held,
           instanceId: main,
-          childThreadId,
-          runId,
           prepare: true,
         });
+        yield* replay;
         yield* Queue.offer(events, runUpdated("running", "completed"));
         assert.equal(yield* Queue.take(started), startedLabel("prepare", "held"));
+        // A second receipt can return after the original has already been promoted.
+        yield* replay;
         assert.isFalse(isMatterDelegationQueued({ id: runId }));
       }).pipe(Effect.provide(layer));
     }),
@@ -265,8 +402,13 @@ describe("MatterDelegationQueue", () => {
       yield* Effect.gen(function* () {
         yield* delegate("running");
         yield* delegate("unreleasable");
+        yield* delegate("next");
         yield* Queue.offer(events, runUpdated("running", "completed"));
-        assert.equal(yield* Queue.take(started), startedLabel("fail", "unreleasable"));
+        const results = [yield* Queue.take(started), yield* Queue.take(started)];
+        assert.sameMembers(results, [
+          startedLabel("fail", "unreleasable"),
+          startedLabel("release", "next"),
+        ]);
       }).pipe(Effect.provide(layer));
     }),
   );

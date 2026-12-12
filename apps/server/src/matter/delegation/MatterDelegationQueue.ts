@@ -8,11 +8,11 @@ import {
 } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schedule from "effect/Schedule";
-import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
@@ -35,6 +35,7 @@ interface Slot {
 
 /** A child whose run waits as `preparing` for a free slot. */
 interface Waiting {
+  readonly parentThreadId: ThreadId;
   readonly commandId: CommandId;
   readonly instanceId: ProviderInstanceId;
   readonly childThreadId: ThreadId;
@@ -56,7 +57,7 @@ const matterDelegationCap = (settings: CapSettings): number =>
 /**
  * Caps how many `delegate_task` children run at once on each account. A child past the cap is
  * created right away (so it shows, wakes its parent and can be stopped) but its run waits as
- * `preparing`; it starts, first in first out per account, when a child there ends. The queue
+ * `preparing`; each account rotates between parents, in order within a parent. The queue
  * lives in memory: a restart cancels held children, as recovery does any run that never started.
  */
 export class MatterDelegationQueue extends Context.Service<
@@ -72,9 +73,10 @@ export const layer = Layer.effect(
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
     const slots = new Map<CommandId, Slot>();
+    const pendingHolds = new Set<CommandId>();
     let waiting: ReadonlyArray<Waiting> = [];
     let cap = Number.POSITIVE_INFINITY;
-    const lock = yield* Semaphore.make(1);
+    const lastParent = new Map<ProviderInstanceId, ThreadId>();
     const scope = yield* Effect.scope;
 
     const running = (instanceId: ProviderInstanceId) => {
@@ -84,16 +86,24 @@ export const layer = Layer.effect(
     };
     const hasFreeSlot = (instanceId: ProviderInstanceId) => running(instanceId) < cap;
 
+    const free = (commandId: CommandId): Effect.Effect<void> => {
+      const slot = slots.get(commandId);
+      if (!slot) return Effect.void;
+      slots.delete(commandId);
+      return drain(slot.instanceId);
+    };
+
     const release = Effect.fn("MatterDelegationQueue.release")(
       function* (entry: Waiting) {
         const { runs } = yield* threads.getThreadRecords(entry.childThreadId, ["runs"], {
           runIds: [entry.runId],
         });
-        // Stopped while it waited: there is nothing left to start.
-        if (runs[0]?.status !== "preparing") {
-          slots.delete(entry.commandId);
-          return;
+        if (slots.get(entry.commandId) !== entry) return;
+        const run = runs[0];
+        if (!run || ThreadManagementService.isTerminalRunStatus(run.status)) {
+          return yield* free(entry.commandId);
         }
+        if (run.status !== "preparing") return;
         if (entry.prepare) {
           yield* threadLaunch.prepareRun({
             commandId: entry.commandId,
@@ -111,53 +121,67 @@ export const layer = Layer.effect(
       },
       (effect, entry) =>
         effect.pipe(
-          Effect.catchCause((cause) =>
-            Effect.sync(() => slots.delete(entry.commandId)).pipe(
-              Effect.andThen(
-                Effect.logWarning("Matter delegation queue could not start a held child", cause),
-              ),
-              // Fail the run rather than leave it waiting for a start that will never come.
-              Effect.andThen(
-                threads.dispatch({
-                  type: "prepared-run.fail",
-                  commandId: CommandId.make(`${entry.commandId}:matter-delegation-fail`),
-                  threadId: entry.childThreadId,
-                  runId: entry.runId,
-                  failure: makeProviderFailure({
-                    cause,
-                    message: "The delegation queue could not start this subagent.",
-                    class: "unknown",
-                    retryable: false,
+          Effect.catchCauseIf(
+            (cause) => !Cause.hasInterruptsOnly(cause),
+            (cause) =>
+              free(entry.commandId).pipe(
+                Effect.andThen(
+                  Effect.logWarning("Matter delegation queue could not start a held child", cause),
+                ),
+                // Fail the run rather than leave it waiting for a start that will never come.
+                Effect.andThen(
+                  threads.dispatch({
+                    type: "prepared-run.fail",
+                    commandId: CommandId.make(`${entry.commandId}:matter-delegation-fail`),
+                    threadId: entry.childThreadId,
+                    runId: entry.runId,
+                    failure: makeProviderFailure({
+                      cause,
+                      message: "The delegation queue could not start this subagent.",
+                      class: "unknown",
+                      retryable: false,
+                    }),
                   }),
-                }),
+                ),
+                Effect.ignoreCause,
               ),
-              Effect.ignoreCause,
-            ),
           ),
         ),
     );
 
-    const drain = lock.withPermits(1)(
-      Effect.gen(function* () {
-        for (const entry of waiting) {
-          if (!hasFreeSlot(entry.instanceId)) continue;
-          waiting = waiting.filter((candidate) => candidate !== entry);
-          slots.set(entry.commandId, {
-            instanceId: entry.instanceId,
-            childThreadId: entry.childThreadId,
-            runId: entry.runId,
-          });
-          yield* release(entry);
+    // Reserve synchronously before forking any I/O. A slow launch must not stall
+    // admissions, terminal events or other starts, even on the same account.
+    const drain = Effect.fn("MatterDelegationQueue.drain")(function* (
+      instanceId: ProviderInstanceId,
+    ) {
+      while (hasFreeSlot(instanceId)) {
+        const previous = lastParent.get(instanceId);
+        const entry =
+          waiting.find(
+            (item) => item.instanceId === instanceId && item.parentThreadId !== previous,
+          ) ?? waiting.find((item) => item.instanceId === instanceId);
+        if (!entry) {
+          if (running(instanceId) === 0) lastParent.delete(instanceId);
+          return;
         }
-      }),
-    );
-
-    // Event handlers never wait on the lock: a release in progress dispatches, which emits events.
-    const drainLater = Effect.forkIn(drain, scope).pipe(Effect.asVoid);
+        // Rotate the previous parent's entire backlog behind its peers, preserving each FIFO.
+        const rotate = (item: Waiting) =>
+          item.instanceId === instanceId && item.parentThreadId === previous;
+        waiting = [
+          ...waiting.filter((item) => item !== entry && !rotate(item)),
+          ...waiting.filter((item) => item !== entry && rotate(item)),
+        ];
+        lastParent.set(instanceId, entry.parentThreadId);
+        slots.set(entry.commandId, entry);
+        yield* Effect.forkIn(release(entry), scope);
+      }
+    });
 
     const onRunUpdated = (threadId: ThreadId, run: Pick<OrchestrationV2Run, "id" | "status">) =>
       Effect.suspend(() => {
-        const held = waiting.find((entry) => entry.runId === run.id);
+        const held = waiting.find(
+          (entry) => entry.childThreadId === threadId && entry.runId === run.id,
+        );
         if (held !== undefined && run.status !== "preparing") {
           // Stopped (task_cancel, Stop) or started some other way: it no longer waits here.
           waiting = waiting.filter((entry) => entry !== held);
@@ -173,8 +197,7 @@ export const layer = Layer.effect(
         if (!ThreadManagementService.isTerminalRunStatus(run.status)) return Effect.void;
         for (const [commandId, slot] of slots) {
           if (slot.childThreadId === threadId && (slot.runId ?? run.id) === run.id) {
-            slots.delete(commandId);
-            return drainLater;
+            return free(commandId);
           }
         }
         return Effect.void;
@@ -183,44 +206,61 @@ export const layer = Layer.effect(
     const applySettings = (settings: CapSettings) =>
       Effect.suspend(() => {
         cap = matterDelegationCap(settings);
-        return drainLater;
+        return Effect.forEach(new Set(waiting.map((entry) => entry.instanceId)), drain, {
+          discard: true,
+        });
+      });
+
+    const abandon = (commandId: CommandId) =>
+      Effect.suspend(() => {
+        pendingHolds.delete(commandId);
+        return slots.get(commandId)?.runId === null ? free(commandId) : Effect.void;
       });
 
     const hooks: MatterDelegationQueueHooks = {
       admit: ({ commandId, instanceId, replay }) =>
-        lock.withPermits(1)(
-          Effect.sync(() => {
-            // A retry of a held delegation stays held; one already counted is not counted twice.
-            if (waiting.some((entry) => entry.commandId === commandId)) return true;
-            if (replay || slots.has(commandId)) return false;
-            const queueAhead = waiting.some((entry) => entry.instanceId === instanceId);
-            if (queueAhead || !hasFreeSlot(instanceId)) return true;
-            slots.set(commandId, {
-              instanceId,
-              childThreadId: IdAllocator.derive.delegatedTaskThread({ commandId }),
-              runId: null,
-            });
-            return false;
-          }),
-        ),
-      abandon: (commandId) =>
-        Effect.suspend(() =>
-          slots.get(commandId)?.runId === null && slots.delete(commandId) ? drain : Effect.void,
-        ),
+        Effect.sync(() => {
+          // Concurrent requests can share a command before either sees its receipt.
+          // Both must dispatch with the same holdStart decision.
+          if (pendingHolds.has(commandId) || waiting.some((entry) => entry.commandId === commandId))
+            return true;
+          if (replay || slots.has(commandId)) return false;
+          const queueAhead = waiting.some((entry) => entry.instanceId === instanceId);
+          if (queueAhead || !hasFreeSlot(instanceId)) {
+            pendingHolds.add(commandId);
+            return true;
+          }
+          slots.set(commandId, {
+            instanceId,
+            childThreadId: IdAllocator.derive.delegatedTaskThread({ commandId }),
+            runId: null,
+          });
+          return false;
+        }),
+      abandon,
       dispatched: (input) =>
         Effect.suspend(() => {
           if (input.childThreadId === null || input.runId === null) {
-            return slots.delete(input.commandId) ? drain : Effect.void;
+            return abandon(input.commandId);
           }
+          pendingHolds.delete(input.commandId);
           if (!input.held) {
             const slot = slots.get(input.commandId);
-            if (slot !== undefined) slot.runId = input.runId;
+            if (slot?.runId === null) {
+              slot.runId = input.runId;
+              lastParent.set(slot.instanceId, input.parentThreadId);
+            }
             return Effect.void;
           }
-          if (waiting.some((entry) => entry.commandId === input.commandId)) return Effect.void;
+          if (
+            slots.has(input.commandId) ||
+            waiting.some((entry) => entry.commandId === input.commandId)
+          )
+            return Effect.void;
           waiting = [
             ...waiting,
             {
+              parentThreadId: input.parentThreadId,
               commandId: input.commandId,
               instanceId: input.instanceId,
               childThreadId: input.childThreadId,
@@ -229,7 +269,7 @@ export const layer = Layer.effect(
             },
           ];
           // A slot may have freed between admission and now.
-          return drain;
+          return drain(input.instanceId);
         }),
       isQueued: (runId) => waiting.some((entry) => entry.runId === runId),
       atCapacity: () => {
@@ -247,6 +287,7 @@ export const layer = Layer.effect(
       () => Effect.sync(() => setMatterDelegationQueueHooks(null)),
     );
 
+    const settingsChanges = yield* settingsService.subscribeChanges;
     cap = matterDelegationCap(
       yield* settingsService.getSettings.pipe(
         Effect.orElseSucceed(() => ({
@@ -255,7 +296,6 @@ export const layer = Layer.effect(
         })),
       ),
     );
-    const settingsChanges = yield* settingsService.subscribeChanges;
     yield* forkParked(Stream.runForEach(settingsChanges, applySettings));
     yield* forkParked(
       Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
@@ -264,10 +304,29 @@ export const layer = Layer.effect(
         Effect.tapCause((cause) =>
           Effect.logWarning("Matter delegation queue lost its run events; resubscribing", cause),
         ),
-        // Without these events no slot ever frees, so a dropped stream is followed again.
         Effect.retry(Schedule.spaced("5 seconds")),
       ),
     );
+
+    // The live stream resumes at its latest event after a disconnect. Recheck
+    // only slots blocking queued work, never reclaim a slot just because it is old.
+    const reconcile = Effect.gen(function* () {
+      if (waiting.length === 0) return;
+      const blocked = new Set(waiting.map((entry) => entry.instanceId));
+      const candidates = [...slots].filter(([, slot]) => blocked.has(slot.instanceId));
+      for (const [commandId, slot] of candidates) {
+        if (slot.runId === null) continue;
+        const result = yield* threads
+          .getThreadRecords(slot.childThreadId, ["runs"], {
+            runIds: [slot.runId],
+          })
+          .pipe(Effect.option);
+        if (result._tag === "None" || slots.get(commandId) !== slot) continue;
+        const run = result.value.runs[0];
+        if (!run || ThreadManagementService.isTerminalRunStatus(run.status)) yield* free(commandId);
+      }
+    });
+    yield* forkParked(Effect.repeat(reconcile, Schedule.spaced("15 seconds")));
 
     return MatterDelegationQueue.of(hooks);
   }),

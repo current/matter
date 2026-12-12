@@ -3376,15 +3376,15 @@ const make = Effect.gen(function* () {
         };
       }
       const parentNodeId = parentRun.rootNodeId;
-      const matterHold = yield* MatterDelegationQueue.matterDelegationAdmit({
-        commandId,
-        instanceId: target.modelSelection.instanceId,
-        replay: isRetryOfAcceptedDelegation,
-      });
       // The command commits the child's preparing run, which only this call
       // prepares, so a caller that goes away must not stop it in between.
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
+          const matterHold = yield* MatterDelegationQueue.matterDelegationAdmit({
+            commandId,
+            instanceId: target.modelSelection.instanceId,
+            replay: isRetryOfAcceptedDelegation,
+          });
           // ThreadManagementService.dispatch is the chokepoint for this command
           // type's own enablement check, using the same command id and its
           // receipt-replay exemption, so no separate assert runs here.
@@ -3411,7 +3411,6 @@ const make = Effect.gen(function* () {
               ...(matterHold ? { holdStart: true as const } : {}),
             })
             .pipe(
-              MatterDelegationQueue.matterDelegationDispatching(commandId),
               Effect.mapError((error) =>
                 error._tag === "ThreadManagementProviderInstanceDisabledError"
                   ? threadManagementFailure(error)
@@ -3439,19 +3438,8 @@ const make = Effect.gen(function* () {
             (stored) =>
               stored.event.type === "run.created" && stored.event.threadId === childThreadId,
           );
-          if (
-            !matterHold &&
-            childThreadId !== null &&
-            childRunEvent?.event.type === "run.created" &&
-            childRunEvent.event.payload.workspacePreparation !== undefined
-          ) {
-            yield* threadLaunch.prepareRun({
-              commandId,
-              threadId: childThreadId,
-              runId: childRunEvent.event.payload.id,
-            });
-          }
           yield* MatterDelegationQueue.matterDelegationDispatched({
+            parentThreadId: scope.thread.threadId,
             commandId,
             held: matterHold,
             instanceId: taskInstanceId,
@@ -3462,6 +3450,19 @@ const make = Effect.gen(function* () {
               childRunEvent?.event.type === "run.created" &&
               childRunEvent.event.payload.workspacePreparation !== undefined,
           });
+          if (
+            !matterHold &&
+            childThreadId !== null &&
+            childRunEvent?.event.type === "run.created" &&
+            childRunEvent.event.payload.waitingForAccount !== true &&
+            childRunEvent.event.payload.workspacePreparation !== undefined
+          ) {
+            yield* threadLaunch.prepareRun({
+              commandId,
+              threadId: childThreadId,
+              runId: childRunEvent.event.payload.id,
+            });
+          }
           // A retry replays the accepted task, whose account can differ from `target`.
           const warning = (yield* agentUsageLimitsVisible)
             ? usageWarning(
@@ -3474,7 +3475,7 @@ const make = Effect.gen(function* () {
             ? awaitTask(scope, taskId, key, input.timeoutMs, restore)
             : restore(readTask(scope, taskId, false, true));
           return warning === undefined ? task : { ...task, usageWarning: warning };
-        }),
+        }).pipe(MatterDelegationQueue.matterDelegationDispatching(commandId)),
       );
     }),
     taskStatus: Effect.fn("OrchestratorMcpService.taskStatus")(function* (callerScope, taskId) {

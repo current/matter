@@ -371,6 +371,7 @@ describe("OrchestratorMcpService Matter delegation", () => {
         assert.deepEqual(yield* Ref.get(dispatchedTo), [
           {
             commandId: (yield* Ref.get(commands))[0]?.commandId,
+            parentThreadId,
             held: true,
             instanceId: claudeMain,
             childThreadId,

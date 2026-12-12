@@ -2,6 +2,7 @@ import type { CommandId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/co
 import * as Effect from "effect/Effect";
 
 export interface MatterDelegationDispatched {
+  readonly parentThreadId: ThreadId;
   readonly commandId: CommandId;
   readonly held: boolean;
   readonly instanceId: ProviderInstanceId;
