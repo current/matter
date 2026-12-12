@@ -1,5 +1,6 @@
 import {
   MATTER_WATCH_MIN_INTERVAL_MS,
+  MatterRoutineGmailQuery,
   type MatterRoutineTrigger,
   type MatterRoutineWatchTrigger,
   type ScheduledTask,
@@ -10,6 +11,7 @@ import * as DateTime from "effect/DateTime";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 import { renderWebhookPrompt, type WebhookRequest } from "../../scheduledTasks/webhookTemplate.ts";
@@ -24,6 +26,7 @@ const WATCH_VALUE_LIMIT = 16 * 1024;
 const MAX_BACKOFF_MS = 6 * 60 * 60_000;
 const REPLAY_WINDOW_MS = 24 * 60 * 60_000;
 const PLACEHOLDER = /\{\{[^{}]*\}\}/;
+const decodeGmailQuery = Schema.decodeUnknownEffect(MatterRoutineGmailQuery);
 
 const iso = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
 
@@ -183,10 +186,13 @@ export const makeRoutineTriggers = Effect.gen(function* () {
       const botId = input.botId === undefined ? existing?.botId : input.botId;
       if (!botId || (kept && botId !== existing?.botId))
         return yield* Effect.fail("Choose a Gmail account for this bot.");
+      const query = yield* decodeGmailQuery(
+        requested.query === undefined ? "" : requested.query,
+      ).pipe(Effect.mapError(() => "Invalid Gmail watch filter."));
       const email = requested.email.trim().toLowerCase();
       if (!(yield* gmail.granted(botId, email)))
         return yield* Effect.fail("This bot needs read access to the selected Gmail account.");
-      return { trigger: { type: "gmail", email }, secret: null };
+      return { trigger: { type: "gmail", email, ...(query && { query }) }, secret: null };
     }
     if (requested.type !== "webhook") return { trigger: requested, secret: null };
     const provided = "bearerSecret" in requested ? requested.bearerSecret : undefined;
@@ -266,7 +272,7 @@ export const makeRoutineTriggers = Effect.gen(function* () {
       if (!task.botId) return { kind: "fail", message: "This Gmail watch has no bot." };
       const inbox = yield* gmail.check(
         task.botId,
-        watch.email,
+        watch,
         previous,
         now,
         current.pipe(Effect.orElseSucceed(() => false)),

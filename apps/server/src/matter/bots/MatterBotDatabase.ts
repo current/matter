@@ -25,7 +25,7 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_routines (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, bot_id TEXT NOT NULL)`;
         // Routine triggers layered on a scheduled task's own schedule.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_triggers (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, trigger_json TEXT NOT NULL, secret TEXT)`;
-        // A new page, extraction rule, bot or Gmail account starts a new baseline.
+        // A new page, extraction rule, bot, Gmail account or query starts a new baseline.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_watch (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, target TEXT NOT NULL, value TEXT, etag TEXT, last_modified TEXT, checked_at TEXT, changed_at TEXT, failures INTEGER NOT NULL DEFAULT 0, error TEXT)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_webhook_replays (task_id TEXT NOT NULL, fingerprint TEXT NOT NULL, seen_at TEXT NOT NULL, PRIMARY KEY(task_id,fingerprint))`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_events (id INTEGER PRIMARY KEY CHECK(id=1), cursor INTEGER NOT NULL)`;
@@ -92,7 +92,7 @@ export const watchTarget = (
   botId: ScheduledTask["botId"],
 ) =>
   trigger.type === "gmail"
-    ? encodeTrigger({ botId, email: trigger.email })
+    ? encodeTrigger({ botId, email: trigger.email, query: trigger.query || undefined })
     : encodeTrigger({ url: trigger.url, extract: trigger.extract });
 
 /** `secret` undefined keeps the stored one. */

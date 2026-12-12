@@ -271,13 +271,13 @@ function timestamp(row: Fields, fallback?: string) {
   return DateTime.formatIso(instant.value);
 }
 
-function summary(row: Fields) {
+function summary(row: Fields, subject = row.subject) {
   const labels = row.labels ?? row.label_ids ?? row.labelIds;
   const read = row.is_read ?? row.isRead;
   if (typeof read !== "boolean" && !Array.isArray(labels)) fail();
   return {
     threadId: "thread-f:" + rawThreadId(row.thread_id ?? row.threadId),
-    subject: string(row.subject).slice(0, 998),
+    subject: string(subject).slice(0, 998),
     timestamp: timestamp(row),
     isUnread:
       typeof read === "boolean" ? !read : Array.isArray(labels) && labels.includes("UNREAD"),
@@ -285,6 +285,17 @@ function summary(row: Fields) {
 }
 
 type CheckedCall = (tool: Tool, args: Fields) => Promise<Fields>;
+
+function checkPage(data: Fields, next?: unknown) {
+  if (
+    data.omittedContent ||
+    data.partial ||
+    data.incomplete ||
+    data.truncated ||
+    (next == null && (data.has_more || data.hasMore))
+  )
+    fail();
+}
 
 async function search(
   call: CheckedCall,
@@ -308,7 +319,8 @@ async function search(
     const data = await call(tool, { ...args });
     const rows = records(data.emails ?? data.messages);
     const next = data.next_page_token ?? data.nextPageToken;
-    if (rows.length > PAGE_SIZE || (next == null && (data.has_more || data.hasMore))) fail();
+    checkPage(data, next);
+    if (rows.length > PAGE_SIZE) fail();
     if (next != null) {
       if (!token || typeof next !== "string" || !next.trim() || seen.has(next) || !rows.length)
         fail();
@@ -316,7 +328,7 @@ async function search(
       args[token] = next;
     }
     if (skip < rows.length || next == null) {
-      const results = rows.slice(skip).map(summary);
+      const results = rows.slice(skip).map((row) => summary(row));
       return { email, results, nextOffset: next == null ? null : offset + results.length };
     }
     skip -= rows.length;
@@ -567,6 +579,7 @@ async function claudeThread(
   const data = result(await inbox.call("get_thread", { threadId: id, messageFormat: format }));
   const url = string(data.viewUrl);
   if (data.id !== id || data.omittedContent || !URL.canParse(url)) fail("sign_in");
+  if (format === "METADATA_ONLY") checkPage(data);
   const link = new URL(url);
   const owner = link.searchParams.getAll("authuser");
   if (
@@ -599,8 +612,35 @@ async function checkedThread(inbox: ClaudeInbox, email: string, id: string, full
 // to prove there is another page. Overlap time boundaries and deduplicate IDs.
 async function searchClaude(inbox: ClaudeInbox, request: Extract<GmailRequest, { op: "search" }>) {
   const { email, query, offset } = request;
+  const watch = /^in:inbox -from:me after:\d+ before:(?<before>\d+)(?: (?<filter>.+))?$/.exec(
+    query,
+  )?.groups;
   if (!Number.isSafeInteger(offset) || offset < 0 || offset >= PAGE_SIZE * MAX_PAGES)
     fail("invalid_request");
+  // Search hits omit dates and labels. A newer reply in the metadata can be
+  // unrelated to the filter, so only use IDs returned by the search itself.
+  const hydrate = async (hit: Fields) => {
+    const messages = await checkedThread(inbox, email, rawThreadId(hit.id));
+    const matches = records(hit.messages);
+    let candidates = messages;
+    if (watch?.filter) {
+      const missing = new Set(matches.map((m) => string(m.id)));
+      if (missing.has("")) fail();
+      candidates = messages.filter((m) => missing.delete(string(m.id)));
+      if (missing.size) fail();
+    }
+    const latest = watch
+      ? candidates.findLast(
+          (m) =>
+            Array.isArray(m.labelIds) &&
+            m.labelIds.includes("INBOX") &&
+            !m.labelIds.includes("SENT") &&
+            !m.labelIds.includes("DRAFT"),
+        )
+      : candidates.at(-1);
+    if (!latest) fail();
+    return summary(latest, matches.find((m) => m.id === latest.id)?.subject);
+  };
   const hits = new Map<string, Fields>();
   const end = offset + 10;
   let params: Fields = { query };
@@ -610,50 +650,41 @@ async function searchClaude(inbox: ClaudeInbox, request: Extract<GmailRequest, {
     const data = result(
       await inbox.call("search_threads", { ...params, pageSize, view: "THREAD_VIEW_MINIMAL" }),
     );
-    if (data.omittedContent) fail();
+    checkPage(data, data.nextPageToken);
     if (
       !Object.keys(data).length ||
       (data.threads == null && String(data.resultCountEstimate) === "0" && !data.nextPageToken)
-    )
+    ) {
+      if (params.pageToken) fail();
       break;
+    }
     const rows = records(data.threads);
+    if (params.pageToken && !rows.length) fail();
     const previous = hits.size;
-    for (const row of rows) hits.set(rawThreadId(row.id), row);
+    for (const row of rows) {
+      if (row.omittedContent) fail();
+      hits.set(rawThreadId(row.id), row);
+    }
     if (hits.size > end) break;
-    if (data.nextPageToken) {
-      if (hits.size === previous || typeof data.nextPageToken !== "string") fail();
+    if (data.nextPageToken != null) {
+      if (hits.size === previous || !string(data.nextPageToken).trim()) fail();
       params.pageToken = data.nextPageToken;
     } else {
       if (rows.length < pageSize) break;
       if (hits.size === previous) fail();
-      const last = await checkedThread(inbox, email, rawThreadId(rows.at(-1)?.id));
-      const seconds = Math.floor(Date.parse(timestamp(last.at(-1)!)) / 1000) + 1;
-      params = { query: query + " before:" + seconds };
+      const last = await hydrate(rows.at(-1)!);
+      const seconds = Math.floor(Date.parse(last.timestamp) / 1000) + 1;
+      params = {
+        query: watch
+          ? query.replace(/before:\d+/, "before:" + Math.min(seconds, Number(watch.before)))
+          : query + " before:" + seconds,
+      };
     }
   }
-  // Search hits in Claude omit dates and labels. Only hydrate the visible
-  // page and never fetch bodies for the background inbox watch.
-  const watch = /^in:inbox -from:me after:\d+ before:\d+$/.test(query);
-  const rows = [...hits].slice(offset, end);
+  const rows = [...hits.values()].slice(offset, end);
   const results: ReturnType<typeof summary>[] = [];
   for (let i = 0; i < rows.length; i += 4) {
-    const batch = await Promise.all(
-      rows.slice(i, i + 4).map(async ([id, hit]) => {
-        const messages = await checkedThread(inbox, email, id);
-        const latest = watch
-          ? messages.findLast(
-              (m) =>
-                Array.isArray(m.labelIds) &&
-                m.labelIds.includes("INBOX") &&
-                !m.labelIds.includes("SENT") &&
-                !m.labelIds.includes("DRAFT"),
-            )
-          : messages.at(-1);
-        if (!latest) fail();
-        const subject = records(hit.messages).find((m) => m.id === latest.id)?.subject;
-        return summary({ ...latest, subject });
-      }),
-    );
+    const batch = await Promise.all(rows.slice(i, i + 4).map(hydrate));
     results.push(...batch);
   }
   return { email, results, nextOffset: hits.size > end ? end : null };

@@ -247,13 +247,20 @@ const inboxWatch = {
   schedule: { type: "interval", everyMs: 15 * 60_000 },
   matterTrigger: { type: "gmail", email: inbox },
 } as const;
+const projectQuery = "{Cusplight Hitogai cusplight.com hitogai.com}";
+const filteredWatch = (query: string) => ({
+  ...inboxWatch,
+  matterTrigger: { ...inboxWatch.matterTrigger, query },
+});
 const hit = (id: string, time: string) => ({
   threadId: `thread-f:${id}`,
   timestamp: `2026-12-10T${time}:00.000Z`,
   subject: "Sensitive subject @mallory",
   isUnread: true,
 });
-const gmailFixture = () => {
+const gmailFixture = (
+  matches: (query: string, mail: ReturnType<typeof hit>) => boolean = () => true,
+) => {
   const calls: { botId: string; email?: string; query: string; offset?: number }[] = [];
   const state = {
     enabled: true,
@@ -310,10 +317,11 @@ const gmailFixture = () => {
           const offset = args.offset ?? 0;
           if (offset === state.failPage)
             return yield* new Gmail.MatterBotGmailError({ reason: "unavailable" });
+          const results = state.results.filter((mail) => matches(args.query, mail));
           return {
             email: args.email!,
-            results: state.results.slice(offset, offset + 1),
-            nextOffset: offset + 1 < state.results.length ? offset + 1 : null,
+            results: results.slice(offset, offset + 1),
+            nextOffset: offset + 1 < results.length ? offset + 1 : null,
           };
         }),
     }),
@@ -344,7 +352,7 @@ describe("Gmail routines", () => {
           );
           yield* tasks.upsert({
             ...inboxWatch,
-            matterTrigger: { type: "gmail", email: inbox.toUpperCase() },
+            matterTrigger: { type: "gmail", email: inbox.toUpperCase(), query: "   " },
           });
           const { matterTrigger, ...legacyEdit } = inboxWatch;
           yield* Effect.flip(
@@ -357,7 +365,7 @@ describe("Gmail routines", () => {
           expect(calls.map(({ botId, email, offset }) => [botId, email, offset])).toEqual(
             [0, 1, 2].map((offset) => ["scout", inbox, offset]),
           );
-          expect(calls[0]?.query).toContain("in:inbox");
+          expect(calls[0]?.query).toBe("in:inbox -from:me after:1796903999 before:1796904901");
           const prompts = yield* Ref.get(h.prompts);
           expect(prompts).toHaveLength(1);
           expect(prompts[0]).toContain("thread-f:a");
@@ -382,6 +390,71 @@ describe("Gmail routines", () => {
       }).pipe(Effect.provide(Sqlite.layerMemory)),
   );
 
+  it.effect("narrows each check to the saved Gmail query and rebaselines edits at save time", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(start));
+      const h = yield* harness;
+      const { state, calls, layer } = gmailFixture((query, mail) => {
+        if (query.endsWith(" " + projectQuery)) return mail.subject.includes("Hitogai");
+        if (query.endsWith(" subject:Payroll")) return mail.subject.includes("Payroll");
+        return true;
+      });
+      yield* Effect.gen(function* () {
+        const tasks = yield* Tasks.ScheduledTaskService;
+        for (const query of [
+          "x".repeat(257),
+          "Hitogai\n",
+          "from:alice OR from:bob",
+          "{Hitogai} OR {Cusplight}",
+          "{Hitogai in:anywhere}",
+          "after:1",
+          "-from:me",
+          "subject:(a b)",
+        ])
+          yield* Effect.flip(tasks.upsert(filteredWatch(query)));
+        const saved = yield* tasks.upsert(filteredWatch("  " + projectQuery + "  "));
+        expect(saved.task.matterTrigger).toEqual(filteredWatch(projectQuery).matterTrigger);
+        state.results = [{ ...hit("unrelated", "12:01"), subject: "Payroll" }];
+        yield* pollInbox(h);
+        expect(calls[0]?.query).toBe(
+          "in:inbox -from:me after:1796903999 before:1796904901 " + projectQuery,
+        );
+        yield* tasks.runNow({ id: inboxWatch.id });
+        expect(yield* Ref.get(h.prompts)).toEqual([]);
+
+        state.results.push(
+          { ...hit("relevant", "12:18"), subject: "Hitogai" },
+          { ...hit("earlier", "12:29"), subject: "Payroll" },
+        );
+        yield* pollInbox(h);
+        const prompts = yield* Ref.get(h.prompts);
+        expect(prompts).toHaveLength(1);
+        expect(prompts[0]).toContain("thread-f:relevant");
+        expect(prompts[0]).not.toContain("thread-f:unrelated");
+        expect(prompts[0]).not.toContain("Hitogai");
+
+        const edited = yield* tasks.upsert(filteredWatch("subject:Payroll"));
+        expect(edited.task.matterWatch?.checkedAt).toBeNull();
+        yield* pollInbox(h);
+        expect(calls.at(-1)?.query).toBe(
+          "in:inbox -from:me after:1796905799 before:1796906701 subject:Payroll",
+        );
+        expect(yield* Ref.get(h.prompts)).toHaveLength(1);
+        state.results.push({ ...hit("new", "12:47"), subject: "Payroll" });
+        yield* pollInbox(h);
+        const updated = yield* Ref.get(h.prompts);
+        expect(updated).toHaveLength(2);
+        expect(updated[1]).toContain("thread-f:new");
+        expect(updated[1]).not.toContain("thread-f:earlier");
+        expect((yield* tasks.upsert(filteredWatch(""))).task.matterTrigger).toEqual(
+          inboxWatch.matterTrigger,
+        );
+        yield* pollInbox(h);
+        expect(yield* Ref.get(h.prompts)).toHaveLength(2);
+      }).pipe(Effect.provide(h.layer.pipe(Layer.provide(layer))));
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+  );
+
   it.effect(
     "keeps the cursor across partial pages, failed dispatch, restart and accepted turns",
     () =>
@@ -398,7 +471,7 @@ describe("Gmail routines", () => {
         state.failPage = 1;
         yield* Effect.gen(function* () {
           const tasks = yield* Tasks.ScheduledTaskService;
-          yield* tasks.upsert(inboxWatch);
+          yield* tasks.upsert(filteredWatch(projectQuery));
           const original = yield* cursor;
           yield* pollInbox(first);
           expect(yield* cursor).toEqual(original);
@@ -444,7 +517,7 @@ describe("Gmail routines", () => {
         yield* Effect.gen(function* () {
           const tasks = yield* Tasks.ScheduledTaskService;
           const { id } = inboxWatch;
-          yield* tasks.upsert(inboxWatch);
+          yield* tasks.upsert(filteredWatch("from:alerts@example.test"));
           state.results = [hit("a", "12:01"), hit("b", "12:02")];
           state.duringSearch = tasks
             .setEnabled({ id, enabled: false })
