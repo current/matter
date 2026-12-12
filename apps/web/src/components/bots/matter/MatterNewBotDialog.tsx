@@ -1,5 +1,5 @@
 import {
-  botRoles,
+  botRoleGroups,
   defaultBotInstructions,
   newBotProjects,
   newBotScope,
@@ -40,7 +40,15 @@ import {
 } from "../../ui/dialog";
 import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
+import {
+  Select,
+  SelectGroup,
+  SelectGroupLabel,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "../../ui/select";
 import { Switch } from "../../ui/switch";
 import { Textarea } from "../../ui/textarea";
 import { toastManager } from "../../ui/toast";
@@ -92,7 +100,10 @@ function NewBotForm({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const roles = botRoles.map(({ value, label }) => ({ value, label: m(label) }));
+  const groups = botRoleGroups.map((group) => ({
+    label: group.label && m(group.label),
+    roles: group.roles.map(({ value, label }) => ({ value, label: m(label) })),
+  }));
   const navigate = useNavigate();
   const primaryId = usePrimaryEnvironmentId();
   const connected = useConnectedEnvironmentIds();
@@ -244,7 +255,7 @@ function NewBotForm({
               </Label>
               <Select<BotRole>
                 value={role}
-                items={roles}
+                items={groups.flatMap((group) => group.roles)}
                 onValueChange={(next) => {
                   if (!next || next === role) return;
                   setRole(next);
@@ -255,10 +266,15 @@ function NewBotForm({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectPopup alignItemWithTrigger={false}>
-                  {roles.map(({ value, label }) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
+                  {groups.map((group) => (
+                    <SelectGroup key={group.roles[0]!.value}>
+                      {group.label ? <SelectGroupLabel>{group.label}</SelectGroupLabel> : null}
+                      {group.roles.map(({ value, label }) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   ))}
                 </SelectPopup>
               </Select>

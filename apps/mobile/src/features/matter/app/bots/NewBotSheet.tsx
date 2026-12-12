@@ -2,6 +2,7 @@ import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
   botRoles,
+  botStarters,
   defaultBotInstructions,
   newBotProjects,
   newBotScope,
@@ -13,13 +14,14 @@ import {
   type EnvironmentId,
   type MatterBot,
 } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 
 import { ComposerAttachmentStrip } from "../../../../components/ComposerAttachmentStrip";
 import * as Dialog from "../../../../components/ui/Dialog";
+import type { DraftComposerAttachment } from "../../../../lib/composerImages";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { useEnvironmentServerConfig, useProjects } from "../../../../state/entities";
@@ -27,19 +29,23 @@ import { readEnvironmentScope, useEnvironmentScope } from "../../../../state/ses
 import { useComposerAttachmentActions } from "../../../../state/use-composer-attachment-actions";
 import {
   appendComposerDraftAttachments,
+  appendComposerDraftText,
   clearComposerDraft,
+  getComposerDraftSnapshot,
   removeComposerDraftAttachment,
   useComposerDraft,
+  waitForComposerDraftsLoaded,
 } from "../../../../state/use-composer-drafts";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { matterBotsActions, useMatterBots } from "../api/matterBots";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
+import { TaskMenuRow } from "../tasks/TaskMenuRow";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
-import { useMatterTintFill } from "../ui/tokens";
+import { MatterColors, useMatterTintFill } from "../ui/tokens";
 import {
   BotAvatarSection,
   BotNameRoleSection,
@@ -49,6 +55,28 @@ import {
   type MascotAvatar,
 } from "./BotFields";
 import { describeBotError } from "./botErrors";
+
+function prepareFirstDraft(
+  key: string,
+  starter: string,
+  attachments: readonly DraftComposerAttachment[],
+) {
+  if (!starter && !attachments.length) return true;
+  const { text, attachments: currentFiles } = getComposerDraftSnapshot(key);
+  const addStarter = starter !== "" && !text && !currentFiles.length;
+  const rejected = appendComposerDraftAttachments(key, attachments, {
+    insertion: { text, start: text.length, end: text.length },
+    appendReference: true,
+    skipImageReferencesWithoutText: !addStarter,
+    allOrNothing: true,
+  });
+  if (rejected) return false;
+  if (addStarter) {
+    // Append after any file references, and only once the whole selection fits.
+    appendComposerDraftText(key, starter);
+  }
+  return true;
+}
 
 /** A face to start from, different for each new sheet. */
 function startingAvatar(): MascotAvatar {
@@ -63,6 +91,7 @@ function startingAvatar(): MascotAvatar {
  */
 export function NewBotSheet() {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useMatterNavigation();
   const openChat = useOpenChat();
   const roster = useMatterBots();
@@ -74,6 +103,8 @@ export function NewBotSheet() {
   const [identity] = useState(() => `new-${Math.random().toString(36).slice(2)}`);
   const [role, setRole] = useState<BotRole>("assistant");
   const [instructions, setInstructions] = useState(defaultBotInstructions);
+  const [starters, setStarters] = useState<Partial<Record<BotRole, string>>>({});
+  const starter = starters[role] ?? "";
   const [delegate, setDelegate] = useState(false);
   const [draft, setDraft] = useState<BotDraft>(() => ({
     name: "",
@@ -163,16 +194,19 @@ export function NewBotSheet() {
     const target = bot.mainThreadId
       ? { environmentId: machine, threadId: bot.mainThreadId }
       : await matterBotsActions.prepareChat(machine, bot.id).catch(() => null);
+    const ready =
+      !(starter || attachments.length) ||
+      (await waitForComposerDraftsLoaded().then(
+        () => true,
+        () => false,
+      ));
     if (
       !target ||
+      !ready ||
       target.environmentId !== machine ||
       target.threadId !== matterBotMainThreadId(bot.id) ||
       !readEnvironmentScope(machine, AuthOrchestrationOperateScope) ||
-      appendComposerDraftAttachments(scopedThreadKey(machine, target.threadId), attachments, {
-        appendReference: true,
-        skipImageReferencesWithoutText: true,
-        allOrNothing: true,
-      }) > 0
+      !prepareFirstDraft(scopedThreadKey(machine, target.threadId), starter, attachments)
     ) {
       setCreated(bot);
       setSaving(false);
@@ -257,7 +291,7 @@ export function NewBotSheet() {
             preset={{
               value: role,
               onSelect: (next) => {
-                if (next === role) return;
+                if (next === role || saving) return;
                 setRole(next);
                 setDelegate(false);
               },
@@ -303,8 +337,19 @@ export function NewBotSheet() {
       )}
       <MSection
         header={gt`First Message`}
-        footer={gt`Review your attachments in chat before sending.`}
+        footer={gt`You can edit your first message and review attachments in chat before sending.`}
       >
+        <TaskMenuRow
+          title={gt({ context: "optional first message for a new bot" })`Draft`}
+          icon={{ name: "text.bubble.fill", tile: MatterColors.blue }}
+          choices={[
+            { value: "", label: gt({ context: "no first message for a bot" })`None` },
+            ...botStarters[role].map(({ label, prompt }) => ({ value: prompt, label: m(label) })),
+          ]}
+          selected={starter}
+          disabled={saving || picking || !canOperate}
+          onSelect={(prompt) => setStarters((current) => ({ ...current, [role]: prompt }))}
+        />
         <MRow
           title={gt`Photo Library`}
           action

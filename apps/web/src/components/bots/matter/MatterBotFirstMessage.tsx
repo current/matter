@@ -1,5 +1,6 @@
 import {
   botRoles,
+  botStarters,
   defaultBotInstructions,
   type BotRole,
 } from "@t3tools/client-runtime/matter/bot-presets";
@@ -13,7 +14,7 @@ import {
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
 import { Link, useSearch } from "@tanstack/react-router";
-import { msg, useGT, useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import {
   ArrowUpIcon,
   BookOpenIcon,
@@ -64,85 +65,17 @@ import {
   useBotFirstFiles,
 } from "./matterNewBot";
 
-const starters = {
-  assistant: [
-    {
-      label: msg("Plan my day"),
-      icon: ListChecksIcon,
-      prompt:
-        "If you don't have calendar access, ask me when I'm free. Ask what's on my plate today, then help me pick three priorities and make a realistic schedule.",
-    },
-    {
-      label: msg("Draft a reply"),
-      icon: PencilLineIcon,
-      prompt:
-        "Ask what tone I want and have me paste the message if you don't have access to it. Draft a short reply here for me to review. Don't send it.",
-    },
-  ],
-  lead: [
-    {
-      label: msg("Map the project"),
-      icon: MapIcon,
-      prompt:
-        "Read the project docs and source you have access to. Give me a short tour of the main parts, the files to start with and how to run the tests. Don't change anything.",
-    },
-    {
-      label: msg("Review changes"),
-      icon: FileTextIcon,
-      prompt:
-        "Review the recent changes in this project. Tell me if you lack access to the history. Summarize what changed, flag risks and suggest what to verify next. Cite files and keep the review read-only.",
-    },
-  ],
-  inbox: [
-    {
-      label: msg("Sort my inbox"),
-      icon: InboxIcon,
-      prompt:
-        "Ask which messages to review. If you don't have inbox access, ask me to paste them here. Group them by what needs a reply today, what can wait and what's just for reference. Leave my inbox unchanged.",
-    },
-    {
-      label: msg("Find deadlines"),
-      icon: ListChecksIcon,
-      prompt:
-        "Ask me for the messages you need access to. List each deadline, who needs what from me and which dates are unclear. Don't send anything or create reminders.",
-    },
-  ],
-  study: [
-    {
-      label: msg("Quiz me"),
-      icon: CircleHelpIcon,
-      prompt:
-        "Ask what I'm studying and have me share any notes you can't access. Ask one question at a time, wait for my answer and give me a hint if I get stuck.",
-    },
-    {
-      label: msg("Plan a review"),
-      icon: BookOpenIcon,
-      prompt:
-        "Ask about my exam date, available study time and topics. If you lack access to the syllabus, ask me for it. Make a study plan here with extra practice on my weakest topics.",
-    },
-  ],
-  research: [
-    {
-      label: msg("Find sources"),
-      icon: SearchIcon,
-      prompt:
-        "Ask for my research question. Find three primary sources, link to each and explain what it establishes. If you lack web access, ask me for sources to review.",
-    },
-    {
-      label: msg("Compare sources"),
-      icon: FilesIcon,
-      prompt:
-        "Ask for the sources I want to compare. Tell me which you can access and ask me to paste any missing text. Cite where they agree, where they disagree and what remains uncertain.",
-    },
-  ],
-  custom: [
-    {
-      label: msg("Check access"),
-      icon: KeyRoundIcon,
-      prompt:
-        "Based on your instructions and available tools, what can you help me with? Tell me what access or information you still need. Don't open files, connect accounts or change anything.",
-    },
-  ],
+const starterIcons = {
+  list: ListChecksIcon,
+  write: PencilLineIcon,
+  map: MapIcon,
+  read: FileTextIcon,
+  inbox: InboxIcon,
+  question: CircleHelpIcon,
+  book: BookOpenIcon,
+  search: SearchIcon,
+  compare: FilesIcon,
+  access: KeyRoundIcon,
 };
 
 export function MatterBotStarters({
@@ -155,11 +88,12 @@ export function MatterBotStarters({
   onChange: (prompt: string) => void;
 }) {
   const m = useMessages();
-  const options = starters[role];
+  const options = botStarters[role];
   if (value && !options.some((option) => option.prompt === value)) return null;
   return (
     <div className="flex flex-wrap gap-2">
-      {options.map(({ icon: Icon, label, prompt }) => {
+      {options.map(({ icon, label, prompt }) => {
+        const Icon = starterIcons[icon];
         const selected = value === prompt;
         return (
           <Button

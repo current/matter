@@ -1,4 +1,5 @@
-import { botRoles, type BotRole } from "@t3tools/client-runtime/matter/bot-presets";
+import type { MenuAction } from "@react-native-menu/menu";
+import { botRoleGroups, botRoles, type BotRole } from "@t3tools/client-runtime/matter/bot-presets";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type {
   EnvironmentId,
@@ -7,13 +8,24 @@ import type {
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
-import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { useState } from "react";
+import {
+  PlatformColor,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  useColorScheme,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import { buildModelOptions } from "../../../../lib/modelOptions";
 import { useEnvironmentServerConfig, useProjects } from "../../../../state/entities";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { selectionHaptic } from "../ui/haptics";
 import { MRow, MSection, MSwitchRow, useMatterRowTextEdge } from "../ui/MList";
-import { MatterColors, useMatterTint } from "../ui/tokens";
+import { MSymbol } from "../ui/MSymbol";
+import { MatterColors, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
 import type { MChoice } from "../settings/kit/MSettingsRows";
 import { TaskMenuRow } from "../tasks/TaskMenuRow";
 import {
@@ -35,19 +47,80 @@ export interface BotDraft {
   readonly projectId: ProjectId | null;
 }
 
+interface BotPreset {
+  readonly value: BotRole;
+  readonly onSelect: (role: BotRole) => void;
+}
+
+function BotRoleMenu({ value, onSelect }: BotPreset) {
+  const gt = useGT();
+  const m = useMessages();
+  const scheme = useColorScheme();
+  const scale = useMatterGlyphScale();
+  const [open, setOpen] = useState(false);
+  const title = gt`Role`;
+  const current = m(botRoles.find((role) => role.value === value)!.label);
+  const actions: MenuAction[] = botRoleGroups.map((group) => ({
+    id: `group:${group.roles[0].value}`,
+    title: group.label === null ? "" : m(group.label),
+    displayInline: group.label === null,
+    subtitle: group.label && group.roles.some((role) => role.value === value) ? current : undefined,
+    subactions: group.roles.map((role): MenuAction => ({
+      id: role.value,
+      title: m(role.label),
+      state: role.value === value ? "on" : "off",
+    })),
+  }));
+  return (
+    <AccessibleMenuView
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityValue={{ text: current }}
+      actions={actions}
+      themeVariant={scheme === "dark" ? "dark" : "light"}
+      shouldOpenOnLongPress={false}
+      isAnchoredToRight
+      onOpenMenu={() => setOpen(true)}
+      onCloseMenu={() => setOpen(false)}
+      onPressAction={({ nativeEvent }) => {
+        const choice = botRoles.find((role) => role.value === nativeEvent.event);
+        if (!choice || choice.value === value) return;
+        selectionHaptic();
+        onSelect(choice.value);
+      }}
+    >
+      <View style={open ? styles.menuOpen : null}>
+        <MRow
+          title={title}
+          icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
+          value={current}
+          accessory={
+            <MSymbol
+              name="chevron.up.chevron.down"
+              size={13 * scale}
+              weight="medium"
+              color="secondaryLabel"
+            />
+          }
+        />
+      </View>
+    </AccessibleMenuView>
+  );
+}
+
 /** Name and role in one card, as Contacts opens a new contact on its name. */
 export function BotNameRoleSection(props: {
   readonly name: string;
   readonly rolePrompt: string;
   readonly autoFocus?: boolean;
-  readonly preset?: { readonly value: BotRole; readonly onSelect: (role: BotRole) => void };
+  readonly preset?: BotPreset;
   readonly onNameChange: (value: string) => void;
   readonly onRoleChange: (value: string) => void;
   readonly onNameBlur?: () => void;
   readonly onRoleBlur?: () => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const tint = useMatterTint();
   const { fontScale } = useWindowDimensions();
   return (
@@ -69,15 +142,7 @@ export function BotNameRoleSection(props: {
           style={[styles.input, { minHeight: 30 * fontScale }]}
         />
       </TextRow>
-      {props.preset ? (
-        <TaskMenuRow
-          title={gt`Role`}
-          icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
-          choices={botRoles.map(({ value, label }) => ({ value, label: m(label) }))}
-          selected={props.preset.value}
-          onSelect={props.preset.onSelect}
-        />
-      ) : null}
+      {props.preset ? <BotRoleMenu {...props.preset} /> : null}
       <TextRow>
         <TextInput
           accessibilityLabel={
@@ -388,6 +453,7 @@ export function useDefaultBotModel(environmentId: EnvironmentId | null) {
 }
 
 const styles = StyleSheet.create({
+  menuOpen: { backgroundColor: PlatformColor("systemGray4") },
   textRow: { paddingHorizontal: 16, paddingVertical: 11 },
   input: { fontSize: 17, letterSpacing: -0.43, padding: 0, color: MatterColors.label },
   preview: { alignItems: "center", paddingTop: 20, paddingBottom: 12 },

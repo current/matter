@@ -1,4 +1,9 @@
-import { botRoles, newBotProjects, newBotScope } from "@t3tools/client-runtime/matter/bot-presets";
+import {
+  botRoles,
+  botStarters,
+  newBotProjects,
+  newBotScope,
+} from "@t3tools/client-runtime/matter/bot-presets";
 import { EnvironmentId, matterBotMainThreadId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
@@ -46,6 +51,10 @@ it("grants delegation only to an opted-in lead with a project on the selected ho
     if (value === "lead") continue;
     expect(newBotScope(value, null, projects, options)).toEqual({ projectId: null, grants: off });
     expect(newBotScope(value, id, projects, optedIn)?.grants).toEqual(off);
+    expect(newBotScope(value, id, projects, { ...optedIn, browser: true })).toEqual({
+      projectId: id,
+      grants: { ...off, browser: true },
+    });
   }
   expect(newBotScope("lead", null, projects, optedIn)).toBeNull();
   expect(newBotScope("lead", id, ineligible, optedIn)).toBeNull();
@@ -63,10 +72,11 @@ it("keeps first drafts scoped to the bot and host and never overwrites a user's 
   const bot = { id: "scout", mainThreadId: threadId };
   const waiting = { ...bot, mainThreadId: null };
   useComposerDraftStore.getState().setPrompt({ environmentId: local, threadId }, "My own text");
-  prepareBotFirstDraft(local, bot, "Don't replace it");
-  prepareBotFirstDraft(remote, bot, "Review my project");
+  const starter = botStarters.writer[0].prompt;
+  prepareBotFirstDraft(local, bot, starter);
+  prepareBotFirstDraft(remote, bot, starter);
   prepareBotFirstDraft(remote, waiting, "Still a draft");
-  expect(readComposerDraftPrompt({ environmentId: remote, threadId })).toBe("Review my project");
+  expect(readComposerDraftPrompt({ environmentId: remote, threadId })).toBe(starter);
   expect(readComposerDraftPrompt({ environmentId: local, threadId })).toBe("My own text");
   expect(readComposerDraftPrompt(botFirstDraftRef(local, waiting))).toBe("");
   expect(readComposerDraftPrompt(botFirstDraftRef(remote, { ...waiting, id: "other" }))).toBe("");
