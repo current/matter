@@ -257,7 +257,7 @@ export function MatterWatchFields({
           onChange={(event) => onIntervalChange(event.target.value)}
         />
         <span className="text-xs text-muted-foreground">
-          <T>minutes, 15 at least</T>
+          <T>minutes (minimum 15)</T>
         </span>
       </div>
       {draft.kind !== "gmail" || watch?.checkedAt ? (
@@ -293,6 +293,15 @@ export function MatterEventFields({
   );
   return (
     <div className="space-y-3">
+      {mailOnly ? null : (
+        <SwitchRow
+          id="matter-event-project"
+          label={<T>Only this bot's project</T>}
+          description={<T>Ignore chats in other projects.</T>}
+          checked={draft.projectOnly}
+          onCheckedChange={(projectOnly) => onChange((current) => ({ ...current, projectOnly }))}
+        />
+      )}
       <div className="space-y-2" role="group">
         {choices.map(({ type, label, hint }) => (
           <label key={type} className="flex cursor-pointer items-start gap-3">
@@ -346,15 +355,6 @@ export function MatterEventFields({
           </TriggerField>
         </div>
       ) : null}
-      {mailOnly ? null : (
-        <SwitchRow
-          id="matter-event-project"
-          label={<T>Only this bot's project</T>}
-          description={<T>Ignore chats in other projects.</T>}
-          checked={draft.projectOnly}
-          onCheckedChange={(projectOnly) => onChange((current) => ({ ...current, projectOnly }))}
-        />
-      )}
       <p className="text-xs text-muted-foreground">
         <T>
           The event's details follow the prompt. A chat's events never fire a routine in that chat,

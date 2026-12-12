@@ -25662,7 +25662,6 @@
   "4329f3b685a95d2d": "CSS seletor",
   "19afd38869ee19f8": "JSON valor",
   "010800e7b2bb4a49": "Verificar cada",
-  "194d022e87b9c965": "15 minutos, pelo menos",
   "c765e426899f6b66": "Somente o projeto deste bot",
   "6e5a73bfc44bd752": "Ignorar chats em outros projetos.",
   "da96047b116debe9": "Os detalhes do evento seguem a ordem. Os eventos de um bate-papo nunca disparam uma rotina nesse bate-papo, e uma execução de um evento iniciado nunca inicia outra rotina de eventos.",
@@ -27019,7 +27018,6 @@
   "627895f28ad56fc1": "Visão geral",
   "ffcfc3d5389fdadb": "Abrir chat",
   "a3d2819013fb5ad6": ["Executado em ", ["host"]],
-  "6620e474c05dc28c": "As rotinas funcionam com esta janela fechada. Elas pausam quando o computador entra em repouso ou o servidor do Matter é interrompido.",
   "86a99c2fdac34df7": "Gerenciar",
   "16271c74d52d1fdc": "Nenhuma rotina ativa",
   "39dbb4270aa709b6": "Execuções recentes",
@@ -27046,5 +27044,9 @@
   "859fc977b1dbf79f": "Permita que este bot use um navegador no computador selecionado. Você pode acompanhar as ações do bot ou assumir o controle.",
   "b18e0ce804297291": "Escolha um rascunho para editar no chat ou escreva o seu.",
   "75252e1ef2685e52": "Dê um nome e uma função ao seu bot. Depois de criar o bot, você não poderá mudar o projeto dele.",
-  "ef622af216382a17": "A rotina só é executada se houver novos e-mails. Se você revogar o acesso deste bot ao Gmail, ele deixará de verificar a caixa de entrada."
+  "ef622af216382a17": "A rotina só é executada se houver novos e-mails. Se você revogar o acesso deste bot ao Gmail, ele deixará de verificar a caixa de entrada.",
+  "2dbc608f5305252c": "As rotinas são executadas enquanto o computador estiver ativo e o Matter estiver em execução.",
+  "86a29449cab3b0bc": "As rotinas podem continuar em execução. Reconecte-se para verificar o status.",
+  "67a08542f13ef721": "Adicione um projeto neste computador ou escolha Assistente.",
+  "748e2296c6636b6b": "minutos (mínimo de 15)"
 }

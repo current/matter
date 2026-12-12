@@ -27277,7 +27277,6 @@
   "4329f3b685a95d2d": "CSS selektor",
   "19afd38869ee19f8": "Wartość JSON",
   "010800e7b2bb4a49": "Sprawdź co",
-  "194d022e87b9c965": "minut, co najmniej 15",
   "c765e426899f6b66": "Tylko projekt tego bota",
   "6e5a73bfc44bd752": "Ignoruj rozmowy w innych projektach.",
   "da96047b116debe9": "Szczegóły wydarzenia podążają za wskazówkami. Wydarzenia czatu nigdy nie uruchamiają rutyny w tym czacie, a run wydarzenie rozpoczęło się nigdy nie rozpoczynają kolejnej rutyny zdarzeń.",
@@ -28648,7 +28647,6 @@
   "627895f28ad56fc1": "Przegląd",
   "ffcfc3d5389fdadb": "Otwórz czat",
   "a3d2819013fb5ad6": ["Działa na ", ["host"]],
-  "6620e474c05dc28c": "Procedury działają też po zamknięciu tego okna. Są wstrzymywane po uśpieniu komputera lub zatrzymaniu jego serwera Matter.",
   "86a99c2fdac34df7": "Zarządzaj",
   "16271c74d52d1fdc": "Brak włączonych procedur",
   "39dbb4270aa709b6": "Ostatnie uruchomienia",
@@ -28675,5 +28673,9 @@
   "859fc977b1dbf79f": "Udostępnij temu botowi przeglądarkę na wybranym komputerze. Możesz obserwować jego działania lub przejąć kontrolę.",
   "b18e0ce804297291": "Wybierz szkic do edycji na czacie lub napisz własny.",
   "75252e1ef2685e52": "Nadaj botowi nazwę i przypisz mu rolę. Po utworzeniu bota nie będzie można zmienić jego projektu.",
-  "ef622af216382a17": "Tylko nowe e-maile uruchamiają rutynę. Jeśli odbierzesz temu botowi dostęp do Gmaila, przestanie sprawdzać skrzynkę odbiorczą."
+  "ef622af216382a17": "Tylko nowe e-maile uruchamiają rutynę. Jeśli odbierzesz temu botowi dostęp do Gmaila, przestanie sprawdzać skrzynkę odbiorczą.",
+  "2dbc608f5305252c": "Procedury działają, gdy ten komputer nie jest uśpiony i aplikacja Matter jest uruchomiona.",
+  "86a29449cab3b0bc": "Procedury mogą nadal działać. Połącz się ponownie, aby sprawdzić ich stan.",
+  "67a08542f13ef721": "Dodaj projekt na tym komputerze lub wybierz opcję Asystent.",
+  "748e2296c6636b6b": "minut (minimum 15)"
 }

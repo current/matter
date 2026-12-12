@@ -25497,7 +25497,6 @@
   "4329f3b685a95d2d": "CSS-selektor",
   "19afd38869ee19f8": "JSON-värde",
   "010800e7b2bb4a49": "Kontrollera var",
-  "194d022e87b9c965": "minuter, minst 15",
   "c765e426899f6b66": "Bara den här bottens projekt",
   "6e5a73bfc44bd752": "Ignorera chattar i andra projekt.",
   "da96047b116debe9": "Händelsens detaljer läggs till efter prompten. En chatts händelser utlöser aldrig en rutin i samma chatt och en körning som startats av en händelse startar aldrig en annan händelserutin.",
@@ -26849,7 +26848,6 @@
   "627895f28ad56fc1": "Översikt",
   "ffcfc3d5389fdadb": "Öppna chatten",
   "a3d2819013fb5ad6": ["Körs på ", ["host"]],
-  "6620e474c05dc28c": "Rutiner körs även när det här fönstret är stängt. De pausas när datorn går i vila eller Matter-servern stannar.",
   "86a99c2fdac34df7": "Hantera",
   "16271c74d52d1fdc": "Inga aktiva rutiner",
   "39dbb4270aa709b6": "Senaste körningar",
@@ -26876,5 +26874,9 @@
   "859fc977b1dbf79f": "Ge den här botten tillgång till en webbläsare på den valda datorn. Du kan följa vad botten gör eller ta över kontrollen.",
   "b18e0ce804297291": "Välj ett utkast att redigera i chatten eller skriv ett eget.",
   "75252e1ef2685e52": "Ge din bott ett namn och en roll. När botten har skapats går det inte att byta projekt.",
-  "ef622af216382a17": "Bara ny e-post startar en körning. Om du tar bort bottens åtkomst till Gmail slutar den att kontrollera inkorgen."
+  "ef622af216382a17": "Bara ny e-post startar en körning. Om du tar bort bottens åtkomst till Gmail slutar den att kontrollera inkorgen.",
+  "2dbc608f5305252c": "Rutiner körs medan datorn är vaken och Matter är igång.",
+  "86a29449cab3b0bc": "Rutinerna kan fortfarande köras. Anslut igen för att kontrollera deras status.",
+  "67a08542f13ef721": "Lägg till ett projekt på den här datorn eller välj Assistent.",
+  "748e2296c6636b6b": "minuter (minst 15)"
 }

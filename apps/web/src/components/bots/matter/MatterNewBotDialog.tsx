@@ -161,12 +161,11 @@ function NewBotForm({
       (isApiError(status.error) && status.error.code === "disabled"))
   )
     issue = gt`This computer is unavailable.`;
-  else if (!scope) {
-    issue = projects.length ? gt`Choose a project` : gt`No project is available on this machine.`;
-  } else if (!available) {
+  else if (!available) {
     issue = gt`Choose an available model or connect a provider in Settings.`;
   }
-  const canSave = !saving && issue === null && name.trim() !== "" && rolePrompt !== "";
+  const canSave =
+    !saving && scope !== null && issue === null && name.trim() !== "" && rolePrompt !== "";
 
   const save = async () => {
     if (!canSave || !config || !selection || !hostId || !scope) return;
@@ -202,11 +201,7 @@ function NewBotForm({
 
   const projectLabel =
     projects.find((p) => p.id === projectId)?.title ??
-    (role === "lead" && projects.length === 0
-      ? gt`No project is available on this machine.`
-      : role === "lead" || projectId
-        ? gt`Choose a project`
-        : gt`No project`);
+    (role === "lead" || projectId ? gt`Choose a project` : gt`No project`);
   return (
     <form
       className="flex min-h-0 flex-col"
@@ -277,12 +272,9 @@ function NewBotForm({
               </div>
             </div>
             <div className="grid gap-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <Label>
-                  <T>Runs on</T>
-                </Label>
-                <MatterBotAddComputer />
-              </div>
+              <Label>
+                <T>Runs on</T>
+              </Label>
               <Select
                 value={host?.environmentId ?? null}
                 disabled={hosts.length === 0}
@@ -307,6 +299,9 @@ function NewBotForm({
                 </SelectPopup>
               </Select>
               {host ? <p className="text-sm text-muted-foreground">{hostNote}</p> : null}
+              <div className="flex">
+                <MatterBotAddComputer />
+              </div>
               {status.error && !status.loading && canOperate && config ? (
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm text-muted-foreground">{gt`Check that Matter Bots is enabled and up to date on this computer.`}</p>
@@ -324,28 +319,33 @@ function NewBotForm({
                 <Label>
                   <T>Project</T>
                 </Label>
-                <Select
-                  value={projectId ?? ""}
-                  disabled={projects.length === 0 && role === "lead"}
-                  onValueChange={(value) => {
-                    setProjectId(value ? (value as ProjectId) : null);
-                    setDelegate(false);
-                  }}
-                >
-                  <SelectTrigger size="sm" aria-label={gt`Project`}>
-                    <SelectValue>{projectLabel}</SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup alignItemWithTrigger={false}>
-                    {role === "assistant" ? (
-                      <SelectItem value="">{gt`No project`}</SelectItem>
-                    ) : null}
-                    {projects.map((project) => (
-                      <SelectItem key={project.id} value={project.id}>
-                        {project.title}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
+                {projects.length === 0 && role === "lead" ? (
+                  <p role="status" className="pe-2 text-sm text-muted-foreground">
+                    <T>Add a project on this computer or choose Assistant.</T>
+                  </p>
+                ) : (
+                  <Select
+                    value={projectId ?? ""}
+                    onValueChange={(value) => {
+                      setProjectId(value ? (value as ProjectId) : null);
+                      setDelegate(false);
+                    }}
+                  >
+                    <SelectTrigger size="sm" aria-label={gt`Project`}>
+                      <SelectValue>{projectLabel}</SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup alignItemWithTrigger={false}>
+                      {role === "assistant" ? (
+                        <SelectItem value="">{gt`No project`}</SelectItem>
+                      ) : null}
+                      {projects.map((project) => (
+                        <SelectItem key={project.id} value={project.id}>
+                          {project.title}
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                )}
               </div>
             ) : null}
             {hostId && choices.entries.length > 0 ? (

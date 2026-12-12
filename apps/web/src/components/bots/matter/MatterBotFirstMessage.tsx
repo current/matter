@@ -6,7 +6,14 @@ import {
 } from "@t3tools/contracts";
 import { Link, useSearch } from "@tanstack/react-router";
 import { msg, useGT, useMessages } from "gt-react";
-import { CheckIcon, FileTextIcon, ListChecksIcon, MapIcon, PencilLineIcon } from "lucide-react";
+import {
+  ArrowUpIcon,
+  CheckIcon,
+  FileTextIcon,
+  ListChecksIcon,
+  MapIcon,
+  PencilLineIcon,
+} from "lucide-react";
 import { useRef, useState } from "react";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
@@ -20,7 +27,8 @@ import { useEnvironmentSettings } from "../../../hooks/useSettings";
 import { usePrimaryEnvironmentId } from "../../../state/environments";
 import { readEnvironmentScope, useEnvironmentScope } from "../../../state/session";
 import { Button } from "../../ui/button";
-import { Textarea } from "../../ui/textarea";
+import { ComposerSurface, composerMainSurfaceClassName } from "../../chat/ComposerSurface";
+import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { bumpMatterBots, matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
@@ -181,52 +189,70 @@ function FirstMessageForm({
   };
   return (
     <form
-      className="flex w-full max-w-lg flex-col gap-3"
+      className="w-full max-w-lg"
       onSubmit={(event) => {
         event.preventDefault();
         void send();
       }}
     >
-      <Textarea
-        ref={field}
-        value={text}
-        autoFocus
-        disabled={sending}
-        maxLength={32000}
-        aria-label={gt`Message ${{ name: bot.name }}`}
-        placeholder={gt`What should ${{ name: bot.name }} work on?`}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (
-            event.key !== "Enter" ||
-            event.nativeEvent.isComposing ||
-            event.keyCode === 229 ||
-            event.shiftKey ||
-            event.altKey ||
-            (needsModifier && !event.metaKey && !event.ctrlKey)
-          )
-            return;
-          event.preventDefault();
-          if (!event.repeat) void send();
-        }}
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        {!sending ? (
-          <MatterBotStarters
-            role={bot.projectId ? "lead" : "assistant"}
-            value={text}
-            onChange={(prompt) => {
-              setText(prompt);
-              field.current?.focus();
-            }}
-          />
-        ) : null}
-        <div className="ms-auto">
-          <Button type="submit" disabled={!canSend}>
-            {sending ? gt`Sending…` : gt`Send`}
-          </Button>
-        </div>
-      </div>
+      <ComposerSurface.Shell data-matter-composer="">
+        <ComposerSurface.Host>
+          <div data-chat-composer-main-surface="true" className={composerMainSurfaceClassName()}>
+            <div data-chat-composer-surface="true" className="rounded-2xl">
+              <div data-chat-composer-body="true" className="px-4 pt-3.5 pb-2">
+                <textarea
+                  rows={2}
+                  className="field-sizing-content block max-h-52 min-h-[2lh] w-full resize-none bg-transparent text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none sm:text-sm"
+                  ref={field}
+                  value={text}
+                  autoFocus
+                  disabled={sending}
+                  maxLength={32000}
+                  aria-label={gt`Message ${{ name: bot.name }}`}
+                  placeholder={gt`What should ${{ name: bot.name }} work on?`}
+                  onChange={(event) => setText(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key !== "Enter" ||
+                      event.nativeEvent.isComposing ||
+                      event.keyCode === 229 ||
+                      event.shiftKey ||
+                      event.altKey ||
+                      (needsModifier && !event.metaKey && !event.ctrlKey)
+                    )
+                      return;
+                    event.preventDefault();
+                    if (!event.repeat) void send();
+                  }}
+                />
+              </div>
+              <div data-chat-composer-footer="true" className="flex items-center gap-2 px-2 pb-2">
+                <div className="min-w-0 flex-1">
+                  {!sending ? (
+                    <MatterBotStarters
+                      role={bot.projectId ? "lead" : "assistant"}
+                      value={text}
+                      onChange={(prompt) => {
+                        setText(prompt);
+                        field.current?.focus();
+                      }}
+                    />
+                  ) : null}
+                </div>
+                <button
+                  type="submit"
+                  aria-label={sending ? gt`Sending…` : gt`Send`}
+                  aria-busy={sending || undefined}
+                  disabled={!canSend}
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs enabled:cursor-pointer hover:bg-message-action-hover disabled:opacity-64 sm:size-8"
+                >
+                  {sending ? <Spinner size="sm" /> : <ArrowUpIcon className="size-4" aria-hidden />}
+                </button>
+              </div>
+            </div>
+          </div>
+        </ComposerSurface.Host>
+      </ComposerSurface.Shell>
     </form>
   );
 }
