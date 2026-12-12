@@ -2,7 +2,7 @@ import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { AuthOrchestrationOperateScope, type MatterBotArtifactDetail } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { type ComponentRef, useLayoutEffect, useRef, useState } from "react";
+import { type ComponentRef, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { ActivityIndicator, Share, StyleSheet, TextInput, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
@@ -22,6 +22,8 @@ import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MText } from "../ui/MText";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
+import { prepareArtifactPreview } from "./artifactPreview";
+import { BotArtifactPreview } from "./BotArtifactPreview";
 import type { ArtifactStackParams } from "./BotArtifactsSheet";
 import { describeBotError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
@@ -110,7 +112,15 @@ function Editor(
   const canSave = operate && !busy && !!draft?.title.trim() && !tooLong && dirty;
   const editing = draft !== null;
   const title =
-    kind === "doc" ? gt`Document` : kind === "html" ? gt`HTML Source` : gt`React Source`;
+    kind === "doc"
+      ? gt`Document`
+      : kind === "html"
+        ? editing
+          ? gt`HTML Source`
+          : gt`HTML Page`
+        : editing
+          ? gt`React Source`
+          : gt`React App`;
 
   const perform = (
     request: () => Promise<MatterBotArtifactDetail>,
@@ -375,7 +385,61 @@ function Editor(
   }
   if (!shown) return <ArtifactPending error={previous.error} retry={previous.reload} />;
   return (
-    <MGroupedScreen key={shown.version}>
+    <SavedRevision
+      key={`${shown.id}:${shown.version}`}
+      shown={shown}
+      latestVersion={version !== null && current ? current.version : null}
+      operate={operate}
+      onLatest={() => setVersion(null)}
+    >
+      {shown.kind === "doc" ? (
+        <SelectableMarkdownText
+          markdown={shown.content}
+          textStyle={markdown}
+          renderImage={({ alt }) => <MText color="secondaryInk">{alt ?? gt`Image`}</MText>}
+          onLinkPress={() => {}}
+        />
+      ) : (
+        <MText selectable style={code}>
+          {shown.content}
+        </MText>
+      )}
+    </SavedRevision>
+  );
+}
+
+function SavedRevision(props: {
+  readonly shown: MatterBotArtifactDetail;
+  readonly latestVersion: number | null;
+  readonly operate: boolean;
+  readonly onLatest: () => void;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  const { shown, latestVersion } = props;
+  const [preview, setPreview] = useState<ReturnType<typeof prepareArtifactPreview> | null>(null);
+  const [showSource, setShowSource] = useState(false);
+  const versionLabel =
+    latestVersion !== null
+      ? gt`Version ${{ version: shown.version }} of ${{ count: latestVersion }}`
+      : gt`Version ${{ version: shown.version }}`;
+  if (preview && typeof preview === "object") {
+    return (
+      <BotArtifactPreview
+        document={preview}
+        versionLabel={versionLabel}
+        onStop={() => {
+          setPreview(null);
+          setShowSource(true);
+        }}
+        onFailure={() => setPreview("failed")}
+      />
+    );
+  }
+
+  const { kind, content } = shown;
+  return (
+    <MGroupedScreen>
       <MSection>
         <View style={styles.page}>
           <MText accessibilityRole="header" variant="title2">
@@ -383,9 +447,7 @@ function Editor(
           </MText>
           <MText variant="footnote" color="secondaryInk">
             {[
-              version !== null && current
-                ? gt`Version ${{ version }} of ${{ count: current.version }}`
-                : gt`Version ${{ version: shown.version }}`,
+              versionLabel,
               new Date(shown.updatedAt).toLocaleString([], {
                 dateStyle: "medium",
                 timeStyle: "short",
@@ -393,34 +455,57 @@ function Editor(
             ].join(" · ")}
           </MText>
         </View>
-        {version !== null && current ? (
+        {latestVersion !== null ? (
           <MRow
             action
             title={gt`Show Latest Version`}
             subtitle={
-              operate
+              props.operate
                 ? gt`You’re viewing an earlier version. Edits will be saved as a new version.`
                 : gt`You’re viewing an earlier version.`
             }
             detailColor="secondaryInk"
             accessory="none"
-            onPress={() => setVersion(null)}
+            onPress={props.onLatest}
           />
         ) : null}
-        <View style={styles.page}>
-          {kind === "doc" ? (
-            <SelectableMarkdownText
-              markdown={shown.content}
-              textStyle={markdown}
-              renderImage={({ alt }) => <MText color="secondaryInk">{alt ?? gt`Image`}</MText>}
-              onLinkPress={() => {}}
+        {kind !== "doc" &&
+          (preview === "unsupported" ? (
+            <MRow
+              title={gt`Preview Unavailable`}
+              subtitle={
+                kind === "react"
+                  ? gt`Offline previews support simple JSX with local data and controls. You can read the source below.`
+                  : gt`This page needs visible HTML that works without scripts or external files. You can read the source below.`
+              }
+              detailColor="secondaryInk"
             />
           ) : (
-            <MText selectable style={code}>
-              {shown.content}
-            </MText>
-          )}
-        </View>
+            <MRow
+              action
+              icon={{ name: "play.fill", tile: MatterColors.blue }}
+              title={preview === "failed" ? gt`Try Again` : gt`Open Offline Preview`}
+              subtitle={
+                preview === "failed"
+                  ? gt`Couldn’t load the preview. You can read the source below.`
+                  : gt`App scripts and network requests are blocked. Changes disappear when you stop.`
+              }
+              detailColor="secondaryInk"
+              accessory="none"
+              onPress={() => setPreview(prepareArtifactPreview(kind, content))}
+            />
+          ))}
+        {kind !== "doc" && preview === null ? (
+          <MRow
+            title={showSource ? gt`Hide Source` : gt`View Source`}
+            icon={{ name: "chevron.left.forwardslash.chevron.right", tile: MatterColors.indigo }}
+            accessory="none"
+            onPress={() => setShowSource((opened) => !opened)}
+          />
+        ) : null}
+        {kind === "doc" || preview !== null || showSource ? (
+          <View style={styles.page}>{props.children}</View>
+        ) : null}
       </MSection>
     </MGroupedScreen>
   );
