@@ -1,12 +1,20 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  matterBotTopicThreadId,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Addons from "../../bots/AddonConfigService.ts";
-import { RunId } from "@t3tools/contracts";
+import { buildCodexTurnStartParams } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES } from "../../provider/CodexDeveloperInstructions.ts";
 import { makeTurnContext } from "./matterBotTurnContext.ts";
 import * as Config from "../../config.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
@@ -20,6 +28,8 @@ const deps = Layer.mergeAll(Database.layer, Store.layer, Addons.layer).pipe(
   Layer.provide(Config.layerTest(process.cwd(), { prefix: "bot-recall-" })),
   Layer.provide(NodeServices.layer),
 );
+const topic = matterBotTopicThreadId("bf37ff05-86a0-4141-86b6-1858e516fe22");
+const otherTopic = matterBotTopicThreadId("557dc012-2acc-408e-a99d-1ae8b05db93e");
 const setup = Effect.gen(function* () {
   const store = yield* Store.MatterBotStore;
   const sql = yield* SqlClient.SqlClient;
@@ -38,6 +48,8 @@ const setup = Effect.gen(function* () {
   for (const [id, root] of [
     ["main", "main"],
     ["child", "main"],
+    [topic, "main"],
+    [otherTopic, "other"],
     ["other", "other"],
   ] as const)
     yield* sql`INSERT INTO orchestration_v2_projection_threads(thread_id,project_id,title,default_provider,runtime_mode,interaction_mode,created_at,updated_at,payload_json)
@@ -176,38 +188,95 @@ it.effect(
 );
 
 it.effect(
-  "selects relevant memory from the incoming message, excludes its echo and counts uncapped turns once",
+  "keeps sourced recall within Codex limits across Main, topics and workers, excludes echoes and counts runs once",
   () =>
     Effect.gen(function* () {
       const { sql, store, bot } = yield* setup;
       yield* store.update(bot.id, { usageCap: null });
       yield* (yield* Addons.AddonConfigService).setEnabled({ id: "matter-bots", enabled: true });
+      // The original single note placed the first recall byte at offset 4,714.
+      for (const [path, content] of [
+        ["IDENTITY.md", "界".repeat(583)],
+        ["MEMORY.md", "🛠".repeat(1000)],
+      ] as const) {
+        const { file } = yield* store.readMemory(bot.id, path);
+        yield* store.writeMemory(bot.id, { path, expectedSha256: file.sha256, content });
+      }
       yield* store.writeMemory(bot.id, {
         path: "playbooks/train.md",
         expectedSha256: null,
         content: "Tuesday solenoid calibration",
       });
       yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,role,streaming,created_at,updated_at,payload_json)
-    VALUES('incoming','main','user',0,'now','now','{"text":"solenoid incoming echo"}')`;
+        VALUES ('incoming',${topic},'user',0,'now','now','{"text":"solenoid incoming echo"}'),
+          ('prior','main','assistant',0,'now','now','{"text":"solenoid from Main"}'),
+          ('earlier',${topic},'assistant',0,'now','now','{"text":"solenoid from topic"}'),
+          ('long','child','assistant',0,'now','now',${JSON.stringify({ text: "solenoid from an older report " + "界".repeat(460) })}),
+          ('private',${otherTopic},'assistant',0,'now','now','{"text":"solenoid from another bot"}')`;
       const context = yield* makeTurnContext;
-      const input = {
+      const main = bot.mainThreadId!;
+      const lineage = { rootThreadId: main, parentThreadId: null, relationshipToParent: null };
+      const worker = {
         id: ThreadId.make("child"),
-        projectId: ProjectId.make("proj"),
         lineage: {
-          rootThreadId: ThreadId.make("main"),
-          parentThreadId: ThreadId.make("main"),
+          rootThreadId: main,
+          parentThreadId: topic,
           relationshipToParent: "subagent" as const,
         },
       };
-      const turn = context(input, RunId.make("run"), undefined, {
-        id: "incoming",
-        text: "solenoid",
-      });
-      const [entry] = yield* turn;
-      expect(entry?.text).toContain("Tuesday solenoid calibration");
-      expect(entry?.text).not.toContain("incoming echo");
-      expect(Buffer.byteLength(entry!.text)).toBeLessThanOrEqual(12288);
-      yield* turn;
-      expect((yield* readHealth(sql, bot)).turns).toBe(1);
+      for (const chat of [{ id: topic, lineage }, { id: main, lineage }, worker]) {
+        const turn = context(
+          { ...chat, projectId: ProjectId.make("proj") },
+          RunId.make(`run:${chat.id}`),
+          undefined,
+          {
+            id: chat.id === topic ? "incoming" : `incoming:${chat.id}`,
+            text: "solenoid",
+          },
+        );
+        const entries = yield* turn;
+        const { additionalContext } = yield* buildCodexTurnStartParams({
+          nativeThreadId: chat.id,
+          codexInput: [{ type: "text", text: "solenoid" }],
+          runtimePolicy: {
+            runtimeMode: "approval-required",
+            interactionMode: "default",
+            cwd: null,
+          },
+          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test" },
+          appContext: entries,
+        });
+        const keys = Object.keys(additionalContext ?? {}).sort();
+        expect(keys).toEqual(entries.map((entry) => entry.key));
+        const notes = keys.map((key) => additionalContext![key]!);
+        for (const note of notes) {
+          expect(note.kind).toBe("untrusted");
+          expect(Buffer.byteLength(note.value)).toBeLessThanOrEqual(
+            CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES,
+          );
+        }
+        const text = notes.map((note) => note.value).join("\n");
+        expect(Buffer.byteLength(text)).toBeLessThanOrEqual(12288);
+        const recall = notes.at(-1)!.value;
+        expect(Buffer.byteLength(recall)).toBeLessThanOrEqual(1500);
+        expect(recall).toContain("quoted source material");
+        expect(recall).not.toContain("<matter_bot>");
+        const hits = recall
+          .split("\n")
+          .slice(1)
+          .map((line) => JSON.parse(line));
+        expect(hits).toEqual(
+          expect.arrayContaining([
+            { source: "playbooks/train.md", excerpt: "Tuesday solenoid calibration" },
+            { source: "message/prior", excerpt: "solenoid from Main" },
+            { source: "message/earlier", excerpt: "solenoid from topic" },
+          ]),
+        );
+        expect(hits).toHaveLength(4);
+        expect(text).not.toContain("solenoid from another bot");
+        if (chat.id === topic) expect(text).not.toContain("incoming echo");
+        yield* turn;
+      }
+      expect((yield* readHealth(sql, bot)).turns).toBe(3);
     }).pipe(Effect.provide(deps)),
 );

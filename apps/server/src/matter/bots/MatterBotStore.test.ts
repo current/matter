@@ -221,7 +221,10 @@ it.effect(
         "matter-bots",
       );
       const store = yield* Store.MatterBotStore;
-      const bot = yield* store.create(scout, "user");
+      const bot = yield* store.create(
+        { ...scout, rolePrompt: "Review ".repeat(500).trim() },
+        "user",
+      );
       yield* store.update(bot.id, { mainThreadId: root });
       const addons = yield* Addons.AddonConfigService;
       yield* addons.setEnabled({ id: "matter-bots", enabled: true });
@@ -236,13 +239,28 @@ it.effect(
         expectedSha256: null,
         content: "host",
       });
-      yield* store.appendJournal(bot.id, "2026-12-06", "run:1", "Latest result");
+      for (let i = 0; i < 10; i++) {
+        yield* store.writeMemory(bot.id, {
+          path: `topics/notes-${i}-${"x".repeat(110)}.md`,
+          expectedSha256: null,
+          content: "archive",
+        });
+      }
+      yield* store.appendJournal(bot.id, "2026-12-06", "run:1", "界".repeat(600) + "Latest result");
       const entries = yield* context(thread, runId);
-      expect(entries[0]?.text).toContain("topics/hosting.md");
-      expect(entries[0]?.text).toContain("journal/2026-12-06.md");
-      expect(entries[0]?.text).toContain("Latest result");
-      expect(Buffer.byteLength(entries[0]!.text)).toBeLessThanOrEqual(12288);
-      expect(entries[0]?.text).not.toContain("�");
+      const guidance = entries.map((entry) => entry.text);
+      for (const text of guidance) {
+        expect(Buffer.byteLength(text)).toBeLessThanOrEqual(
+          CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES,
+        );
+      }
+      const combined = guidance.join("\n");
+      expect(combined).toMatch(
+        /Scout \(@scout\).*# Scout.*🛠.*topics\/hosting\.md.*journal\/2026-12-06\.md.*Latest result/su,
+      );
+      expect(Buffer.byteLength(combined)).toBeLessThanOrEqual(12288);
+      expect(combined).not.toContain("�");
+      expect(combined.match(/🛠/gu)).toHaveLength(1100);
       expect(
         yield* context({ ...thread, lineage: { ...thread.lineage, rootThreadId: id } }, runId),
       ).toEqual([]);
@@ -273,8 +291,9 @@ it.effect(
       expect(journal).toContain("expectedSha256");
       expect(notes.join("\n")).not.toContain("After midnight");
       const child = yield* context(thread, runId, upkeepId);
-      expect(child[0]?.text).toContain("After midnight");
-      expect(child[0]?.text).not.toContain("matter_bot_memory_write");
+      const childText = child.map((entry) => entry.text).join("\n");
+      expect(childText).toContain("After midnight");
+      expect(childText).not.toContain("matter_bot_memory_write");
       const seen: string[][] = [];
       const injected: string[] = [];
       const record = (input: Pick<ProviderAdapter.ProviderAdapterV2TurnInput, "appContext">) =>
@@ -301,12 +320,13 @@ it.effect(
       yield* session.startTurn(input);
       yield* session.resumeTurn!({ ...input, messageId: MessageId.make("resume") });
       yield* session.compactThread!(input);
-      expect(injected).toEqual([entries[0]!.text]);
+      expect(injected).toEqual([combined]);
       expect(botCompactCommand([...entries, ...input.appContext!])).toBe(
-        "/compact " + entries[0]!.text,
+        "/compact " + guidance.join(" "),
       );
       expect(nativeBotNotes(input.appContext)).toEqual([]);
-      expect(seen).toEqual(Array.from({ length: 3 }, () => [entries[0]!.key, "other"]));
+      const expectedKeys = [...entries.map((entry) => entry.key), "other"];
+      expect(seen).toEqual([expectedKeys, expectedKeys, expectedKeys]);
     }).pipe(
       Effect.provide(
         Layer.merge(deps, Database.layer).pipe(

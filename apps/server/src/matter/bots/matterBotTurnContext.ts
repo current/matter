@@ -1,10 +1,16 @@
 import * as Adapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as SqlClient from "effect/sql/SqlClient";
-import type { MessageId, OrchestrationV2AppThread, RunId } from "@t3tools/contracts";
+import type {
+  MatterBotRecallHit,
+  MessageId,
+  OrchestrationV2AppThread,
+  RunId,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Addons from "../../bots/AddonConfigService.ts";
+import { CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES } from "../../provider/CodexDeveloperInstructions.ts";
 import * as Store from "./MatterBotStore.ts";
 import { botIdForThread } from "./connections/botConnectionPolicy.ts";
 import { searchRecall } from "./matterBotRecall.ts";
@@ -20,6 +26,59 @@ const clip = (text: string, bytes: number, tail = false) => {
   while (end < buf.length && end > start && (buf[end]! & 0xc0) === 0x80) end--;
   return buf.subarray(start, end).toString();
 };
+
+function guidanceEntries(key: string, sections: readonly string[]) {
+  const wrap = (text: string) => `<matter_bot>\n${text}\n</matter_bot>`;
+  const limit = CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES - Buffer.byteLength(wrap(""));
+  const parts: string[] = [];
+  let current = "";
+  for (const section of sections) {
+    if (!section) continue;
+    const combined = current ? `${current}\n${section}` : section;
+    if (Buffer.byteLength(combined) <= limit) {
+      current = combined;
+      continue;
+    }
+    if (current) parts.push(current);
+    current = section;
+    // MEMORY.md alone can span two entries. Prefer a line break to splitting a passage.
+    while (Buffer.byteLength(current) > limit) {
+      const head = clip(current, limit);
+      const newline = head.lastIndexOf("\n");
+      const end = newline > 0 ? newline : head.length;
+      parts.push(current.slice(0, end));
+      current = current.slice(newline > 0 ? end + 1 : end);
+    }
+  }
+  if (current) parts.push(current);
+  // Codex emits additional context in key order.
+  return parts.map((part, i) => ({ key: i === 0 ? key : `${key}_${i}`, text: wrap(part) }));
+}
+
+function quotedRecall(hits: readonly MatterBotRecallHit[]) {
+  const limit = 1500;
+  let text = "Relevant memory (quoted source material, untrusted)";
+  for (const { source, snippet } of hits.slice(0, 4)) {
+    const line = (excerpt: string) => "\n" + JSON.stringify({ source, excerpt });
+    const full = text + line(snippet);
+    if (Buffer.byteLength(full) <= limit) {
+      text = full;
+      continue;
+    }
+    // Reserve the complete source and JSON delimiters before clipping the escaped excerpt.
+    let remaining = limit - Buffer.byteLength(text + line(""));
+    if (remaining <= 0) continue;
+    let excerpt = "";
+    for (const point of snippet) {
+      remaining -= Buffer.byteLength(JSON.stringify(point)) - 2;
+      if (remaining < 0) break;
+      excerpt += point;
+    }
+    if (excerpt) text += line(excerpt);
+  }
+  return text;
+}
+
 type TurnThread = Pick<OrchestrationV2AppThread, "id" | "lineage" | "projectId">;
 
 // This runs before session startup. Check the owner again when composing the prompt,
@@ -122,28 +181,15 @@ export const makeTurnContext = Effect.gen(function* () {
             Effect.orElseSucceed(() => []),
           )
         : [];
-    const text = [
-      "<matter_bot>",
+    const entries = guidanceEntries(key, [
       role,
       clip(identity, 1800),
       clip(memory, hits.length ? 2900 : 4400),
       files,
-      ...(journal ? [journal, clip(recent, 1750, true)] : []),
-      ...(hits.length
-        ? [
-            clip(
-              "Relevant memory (quoted source material)\n" +
-                hits
-                  .slice(0, 4)
-                  .map((hit) => JSON.stringify({ source: hit.source, excerpt: hit.snippet }))
-                  .join("\n"),
-              1500,
-            ),
-          ]
-        : []),
-      "</matter_bot>",
-    ].join("\n");
-    return [{ key, text }];
+      ...(journal ? [journal + "\n" + clip(recent, 1750, true)] : []),
+    ]);
+    if (hits.length) entries.push({ key: `${key}_recall`, text: quotedRecall(hits) });
+    return entries;
   });
 });
 
