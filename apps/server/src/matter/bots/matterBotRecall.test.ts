@@ -96,6 +96,43 @@ it.effect(
     }).pipe(Effect.provide(deps)),
 );
 
+it.effect("recalls the latest project updates even when older matches fill the result limit", () =>
+  Effect.gen(function* () {
+    const { sql, store, bot } = yield* setup;
+    yield* store.writeMemory(bot.id, {
+      path: "journal/2026-01-01.md",
+      expectedSha256: null,
+      content: Array.from({ length: 8 }, (_, i) => `Atlas-42 ships on January ${i + 10}`).join(
+        "\n",
+      ),
+    });
+    yield* store.writeMemory(bot.id, {
+      path: "journal/2026-02-01.md",
+      expectedSha256: null,
+      content: "Atlas-42 ships on February 10\nAtlas-42 ships on February 18",
+    });
+    for (const [id, thread, role, date, text] of [
+      ["a", "main", "assistant", "2026-01-02", "Atlas-42 ships on January 28"],
+      ["z", "child", "assistant", "2026-02-02", "Atlas-42 ships on February 25"],
+      ["count", "main", "assistant", "2026-02-03", "42 Atlas tests"],
+      ["private", "other", "assistant", "2026-02-04", "Atlas-42 ships on February 26"],
+      ["question", "main", "user", "2026-02-05", "What's the latest on Beacon?"],
+    ] as const) {
+      const at = `${date}T12:00:00.000Z`;
+      yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,role,streaming,created_at,updated_at,payload_json)
+        VALUES(${id},${thread},${role},0,${at},${at},${JSON.stringify({ text })})`;
+    }
+    const hits = yield* searchRecall(sql, store, bot, "What's the latest on Atlas-42?");
+    expect(hits.slice(0, 3).map((hit) => hit.snippet)).toEqual([
+      "Atlas-42 ships on February 25",
+      "Atlas-42 ships on February 18",
+      "Atlas-42 ships on February 10",
+    ]);
+    const [earlier] = yield* searchRecall(sql, store, bot, "Atlas-42 January 28");
+    expect(earlier?.source).toBe("message/a");
+  }).pipe(Effect.provide(deps)),
+);
+
 it.effect(
   "derives bot health across its family, matches current usage parks and only proposes changes",
   () =>

@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import {
+  ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   ThreadId,
@@ -22,6 +23,7 @@ it.effect(
       const main = ThreadId.make("scout-thread");
       const bot = {
         id: "scout",
+        projectId: ProjectId.make("original"),
         mainThreadId: main,
         enabled: true,
         providerInstanceId: ProviderInstanceId.make("work"),
@@ -60,7 +62,13 @@ it.effect(
         }),
       );
       const access = yield* makeRoutineAccess.pipe(Effect.provide(deps));
-      const routine = { botId: bot.id, threadId: main } as ScheduledTask;
+      const routine = { botId: bot.id, threadId: main, projectId: bot.projectId } as ScheduledTask;
+      expect(
+        (yield* access.check(
+          { ...routine, projectId: ProjectId.make("different") },
+          Date.parse(reset),
+        )).park,
+      ).toBeTruthy();
       expect(yield* access.bind(bot.id)).toBe(main);
       expect((yield* access.check(routine, at)).park?.until).toBe(reset);
       expect(yield* access.check(routine, Date.parse(reset))).toMatchObject({

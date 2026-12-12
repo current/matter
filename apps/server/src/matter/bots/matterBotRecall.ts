@@ -83,7 +83,7 @@ const refresh = Effect.fn("MatterBotRecall.refresh")(function* (
 });
 
 const common = new Set(
-  "a an and are as at be by can do for from how i in is it me my of on or our that the this to we what with you".split(
+  "a about an and are as at be by can did do does for from how i in is it latest me my of on or our that the this to was we were what when where which who why with you".split(
     " ",
   ),
 );
@@ -95,18 +95,27 @@ export const searchRecall = Effect.fn("MatterBotRecall.search")(function* (
   environmentId?: EnvironmentId,
   excludeMessage?: string,
 ) {
-  const words = [
-    ...new Set(
-      query
-        .slice(0, 2000)
-        .toLowerCase()
-        .match(/[\p{L}\p{N}]+/gu) ?? [],
-    ),
-  ]
-    .filter((w) => !common.has(w))
-    .slice(0, 16);
-  if (!words.length) return [];
-  const match = words.map((w) => `"${w}"`).join(" OR ");
+  const tokens =
+    query
+      .slice(0, 2000)
+      .toLowerCase()
+      .replace(/['’]s\b/g, "")
+      .match(/[\p{L}\p{N}]+/gu) ?? [];
+  // FTS5 splits hyphenated names. Scoring adjacent pairs as phrases favors
+  // the intact name while keeping partial matches.
+  const wordLimit = 16;
+  const words = new Set<string>();
+  const pairs = new Set<string>();
+  for (const [i, word] of tokens.entries()) {
+    if (common.has(word)) continue;
+    words.add(word);
+    const previous = tokens[i - 1];
+    if (previous && words.has(previous) && pairs.size < wordLimit - 1)
+      pairs.add(`${previous} ${word}`);
+    if (words.size === wordLimit) break;
+  }
+  if (!words.size) return [];
+  const match = [...words, ...pairs].map((w) => `"${w}"`).join(" OR ");
   return yield* sql
     .withTransaction(
       Effect.gen(function* () {
@@ -122,7 +131,12 @@ export const searchRecall = Effect.fn("MatterBotRecall.search")(function* (
       FROM matter_bot_recall JOIN matter_bot_passages p ON p.id=matter_bot_recall.rowid
       JOIN matter_bot_sources s ON s.id=p.source_id
       WHERE matter_bot_recall MATCH ${match} AND s.bot=${bot.id} AND s.forgotten=0 AND s.source!=${"message/" + (excludeMessage ?? "")}
-      ORDER BY rank,s.source,p.part LIMIT 8`;
+      -- Only chat versions are timestamps. Journals carry the date in their path and append new lines.
+      ORDER BY rank,
+        CASE WHEN s.thread IS NOT NULL THEN s.version
+             WHEN s.source GLOB 'journal/*' THEN substr(s.source,9,10) END DESC NULLS FIRST,
+        s.source, CASE WHEN s.source GLOB 'journal/*' THEN -p.part ELSE p.part END
+      LIMIT 8`;
         return rows.map(({ thread, ...row }): MatterBotRecallHit => ({
           ...row,
           link: thread

@@ -23,7 +23,11 @@ import * as Router from "./MatterBotEventRouter.ts";
 
 const decodeEvent = Schema.decodeSync(OrchestrationV2DomainEventJson);
 const stamp = "2026-12-06T12:00:00.000Z";
-function finished(sequence: number, id: string, heldBack = false): OrchestrationV2StoredEvent {
+function finished(
+  sequence: number,
+  id: string,
+  cancelled?: "voice" | "queued",
+): OrchestrationV2StoredEvent {
   return {
     sequence,
     commandId: null,
@@ -39,13 +43,14 @@ function finished(sequence: number, id: string, heldBack = false): Orchestration
         providerInstanceId: "codex",
         modelSelection: { instanceId: "codex", model: "test" },
         providerThreadId: null,
-        userMessageId: "message-" + id,
+        userMessageId:
+          cancelled === "queued" ? "scheduled-task-message:watch:1:scheduled" : "message-" + id,
         rootNodeId: null,
         activeAttemptId: null,
-        status: heldBack ? "cancelled" : "completed",
-        ...(heldBack ? { queueHeld: true, voiceHold: true } : {}),
+        status: cancelled ? "cancelled" : "completed",
+        ...(cancelled === "voice" ? { queueHeld: true, voiceHold: true } : {}),
         requestedAt: stamp,
-        startedAt: stamp,
+        startedAt: cancelled === "queued" ? null : stamp,
         completedAt: stamp,
         checkpointId: null,
         contextHandoffId: null,
@@ -64,8 +69,9 @@ it.effect(
         finished(12, "one"),
         finished(13, "one"),
         // Spoken words held and taken back: never a turn, so neither journaled nor counted.
-        finished(14, "held", true),
-        finished(15, "two"),
+        finished(14, "held", "voice"),
+        finished(15, "removed", "queued"),
+        finished(16, "two"),
       ];
       const from: number[] = [],
         journal: string[] = [],
@@ -73,7 +79,7 @@ it.effect(
         takenBack: unknown[] = [];
       const deps = Layer.mergeAll(
         Layer.mock(Events.EventSinkV2)({
-          latestSequence: () => Effect.succeed(15),
+          latestSequence: () => Effect.succeed(16),
           stream: (input) => {
             const after = input?.afterSequence ?? 0;
             if (input?.eventType !== "run.updated") return Stream.empty;
@@ -125,7 +131,7 @@ it.effect(
       yield* follow;
       expect(takenBack).toEqual([["thread", "run:stranded", false]]);
       yield* follow;
-      expect(from).toEqual([10, 15]);
+      expect(from).toEqual([10, 16]);
       expect(journal).toHaveLength(2);
       expect(journal[0]).toContain("t3-thread://v2/host/thread");
       expect(sends).toEqual(["upkeep:two"]);

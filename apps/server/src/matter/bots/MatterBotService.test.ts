@@ -30,7 +30,7 @@ import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Folders from "../../project/ManagedProjectFolders.ts";
 import type { LinkedRequests } from "../../peer/RemoteDelegation.ts";
-import { requestWaitingIn } from "../requestWaiting.ts";
+import { requestWaitingIn, type PendingRequest } from "../requestWaiting.ts";
 import * as Bots from "./MatterBotService.ts";
 import * as Store from "./MatterBotStore.ts";
 
@@ -48,6 +48,7 @@ it.effect(
       const sent: Threads.ThreadManagementSendInput[] = [];
       const child = ThreadId.make("child");
       const projectId = ProjectId.make("vm");
+      let chatProject = projectId;
       const deps = Layer.mergeAll(
         Layer.mock(SessionStore)({
           cookieName: "test-session",
@@ -76,7 +77,7 @@ it.effect(
             const shell = liveThreadShell(id);
             return Effect.succeed({
               ...shell,
-              projectId,
+              projectId: chatProject,
               lineage:
                 id === child
                   ? {
@@ -155,6 +156,26 @@ it.effect(
         expect((yield* Effect.flip(bots.message(bot.id, "hi", "user"))).reason).toBe("not_found");
         expect(yield* bots.list()).toEqual([]);
         expect((yield* bots.retired()).map((retired) => retired.name)).toEqual([bot.name]);
+
+        // A workspace move can change the chat's project independently of the bot's binding.
+        const release = ProjectId.make("release");
+        chatProject = release;
+        const lead = yield* bots.create({ ...input, projectId: chatProject, model: "lead-model" });
+        expect(launched[1]?.projectId).toBe(chatProject);
+        yield* bots.message(lead.id, "review", "user");
+        expect(sent.at(-1)).toMatchObject({
+          projectId: chatProject,
+          modelSelection: { instanceId: input.providerInstanceId, model: "lead-model" },
+        });
+        chatProject = projectId;
+        expect((yield* Effect.flip(bots.ensureMainThread(lead.id))).reason).toBe("thread");
+        expect((yield* Effect.flip(bots.message(lead.id, "continue", "user"))).reason).toBe(
+          "thread",
+        );
+        expect(sent).toHaveLength(4);
+        chatProject = release;
+        expect(yield* bots.ensureMainThread(lead.id)).toBe(lead.mainThreadId);
+        expect(launched).toHaveLength(2);
       }).pipe(Effect.provide(services));
     }),
 );
@@ -309,6 +330,116 @@ function familyThread(
       : null,
   };
 }
+
+it.effect("keeps a project lead active until its workers and their result deliveries settle", () =>
+  Effect.gen(function* () {
+    let family: OrchestrationV2ThreadShell[] = [];
+    let requests: PendingRequest[] = [];
+    const services = Layer.merge(Bots.layer, Store.layer).pipe(
+      Layer.provideMerge(
+        Layer.mergeAll(
+          Addons.layer,
+          noEvents,
+          Layer.mock(SessionStore)({ cookieName: "test-session", legacyCookieName: undefined }),
+          Layer.mock(Folders.ManagedProjectFolders)({ namedProjectsRoot: "/projects" }),
+          Layer.mock(Launch.ThreadLaunchService)({}),
+          Layer.mock(Threads.ThreadManagementService)({
+            readShellSnapshot: () =>
+              Effect.succeed(
+                Effect.succeed({
+                  schemaVersion: 1,
+                  snapshotSequence: 1,
+                  threads: family,
+                  archivedThreads: [],
+                }),
+              ),
+            readPendingRequests: () => Effect.succeed(requests),
+          }),
+        ),
+      ),
+      Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-workers-" })),
+      Layer.provide(NodeServices.layer),
+      Layer.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
+    );
+    yield* Effect.gen(function* () {
+      yield* (yield* Addons.AddonConfigService).setEnabled({ id: "matter-bots", enabled: true });
+      const bots = yield* Bots.MatterBotService;
+      const store = yield* Store.MatterBotStore;
+      const lead: OrchestrationV2ThreadShell = {
+        ...familyThread(main, { ended: true }),
+        status: "completed",
+        activeRunId: null,
+      };
+      const bot = yield* store.create(
+        {
+          name: "Scout",
+          rolePrompt: "Review releases",
+          avatar: { kind: "mascot", shape: 2, color: "cyan" },
+          providerInstanceId: lead.providerInstanceId,
+          model: "test",
+          projectId: lead.projectId,
+          grants: { delegate: true, browser: false, messageBots: false, createBots: false },
+        },
+        "user",
+      );
+      yield* store.update(bot.id, { mainThreadId: main });
+      const activity = bots.list().pipe(Effect.map(([entry]) => entry?.activity));
+      const worker: OrchestrationV2ThreadShell = {
+        ...familyThread("worker", { parent: main, asks: "user_input", ended: true }),
+        activeRunId: null,
+        status: "completed",
+      };
+      const nested: OrchestrationV2ThreadShell = {
+        ...familyThread("nested", { parent: worker.id }),
+        status: "queued",
+        activityRunStatus: "running",
+      };
+      const fork = familyThread("fork", { parent: main, relationship: "fork", asks: "command" });
+      family = [lead, nested, worker, fork, familyThread("other", { parent: fork.id })];
+      expect(yield* activity).toBe("working");
+      family = [lead, worker, { ...nested, activityRunStatus: "waiting", status: "completed" }];
+      expect(yield* activity).toBe("waiting");
+      const pending = { taskId: "review", kind: "subagent" as const, childThreadId: worker.id };
+      const awaitingResult = {
+        ...lead,
+        pendingBackgroundTasks: [pending],
+        runningSubagentCount: 0,
+      };
+      family = [awaitingResult, worker];
+      expect(yield* activity).toBe("waiting");
+      family = [{ ...awaitingResult, status: "failed" }, worker];
+      expect(yield* activity).toBe("failed");
+      family = [lead, worker];
+      expect(yield* activity).toBe("idle");
+
+      // A new turn in the same worker must not revive its previous turn's question.
+      const old = worker.pendingRuntimeRequest!;
+      requests = [{ ...old, threadId: worker.id, runLive: false }];
+      family = [lead, { ...worker, status: "running", activityRunStatus: "running" }];
+      expect(yield* activity).toBe("working");
+      requests.push({
+        ...old,
+        id: RuntimeRequestId.make("new"),
+        threadId: worker.id,
+        runLive: true,
+      });
+      expect(yield* activity).toBe("needs-you");
+      requests = [];
+      const command = { kind: "command" as const, taskId: "sign-in" };
+      family = [
+        lead,
+        {
+          ...worker,
+          pendingRuntimeRequest: null,
+          pendingBackgroundTasks: [{ ...command, awaited: true, needsUserAction: true }],
+        },
+      ];
+      expect(yield* activity).toBe("needs-you");
+      family = [{ ...lead, pendingBackgroundTasks: [command] }, fork];
+      expect(yield* activity).toBe("idle");
+    }).pipe(Effect.provide(services));
+  }),
+);
 
 it("finds what a bot waits on you for, in its main chat and the chats it owns", () => {
   const waiting = (...family: OrchestrationV2ThreadShell[]) =>
