@@ -998,7 +998,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
     layerMatterAddonsAndBots.pipe(Layer.provide(MatterBotStore.layer)),
     MatterBotsHttp.layer,
-    MatterBotArtifactsHttp.layer,
+    MatterBotArtifactsHttp.layer.pipe(Layer.provide(AddonConfig.layer)),
     BotComputerHttp.layer,
     BotEgressHttp.layer,
     MatterBotEmailHttp.layer,

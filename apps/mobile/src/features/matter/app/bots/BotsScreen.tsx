@@ -139,6 +139,8 @@ export function BotsScreen() {
         openChat({ environmentId: entry.environmentId, threadId: main });
         return;
       }
+      case "artifacts":
+        return root.navigate("BotArtifacts", params);
       case "memory":
         return root.navigate("BotMemory", params);
       case "routines":

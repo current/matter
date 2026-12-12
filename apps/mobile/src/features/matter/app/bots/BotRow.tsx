@@ -23,7 +23,14 @@ const AVATAR = 40;
 const GUTTER = 12;
 const DOT = 9;
 
-export type BotRowAction = "open" | "computer" | "memory" | "routines" | "calls" | "settings";
+export type BotRowAction =
+  | "open"
+  | "artifacts"
+  | "computer"
+  | "memory"
+  | "routines"
+  | "calls"
+  | "settings";
 
 /** Line two's words for a state that needs saying; null shows the bot's role. */
 export function useBotStateWords(
@@ -87,6 +94,7 @@ export function BotRow(props: {
     ...(bot.enabled && bot.grants.browser
       ? [{ id: "computer", title: gt`Computer`, image: "display", imageColor }]
       : []),
+    { id: "artifacts", title: gt`Artifacts`, image: "doc.on.doc", imageColor },
     { id: "memory", title: gt`Memory`, image: "brain", imageColor },
     { id: "routines", title: gt`Routines`, image: "calendar.badge.clock", imageColor },
     // Only bots allowed to place calls; the sheet says when the add-on is off.

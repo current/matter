@@ -1,12 +1,24 @@
 import type { MatterBotArtifact, MatterBotArtifactDetail } from "@t3tools/contracts";
 import { useBlocker } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { ChevronLeftIcon, DownloadIcon, EllipsisIcon, Trash2Icon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import {
+  ChevronLeftIcon,
+  CalendarClockIcon,
+  CopyPlusIcon,
+  DownloadIcon,
+  EllipsisIcon,
+  HistoryIcon,
+  Trash2Icon,
+} from "lucide-react";
+import { use, useState, type ReactNode } from "react";
+import { ArtifactOwnerContext, MatterArtifactRoutine } from "./MatterArtifactRoutine";
+import { MatterArtifactComparison } from "./MatterArtifactComparison";
+import { MatterArtifactFeedback } from "./MatterArtifactFeedback";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
-import { cn } from "../../../lib/utils";
+import { useClientSettings } from "../../../hooks/useSettings";
+import { formatDateTimeTimestamp } from "../../../timestampFormat";
 import ChatMarkdown from "../../ChatMarkdown";
 import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
@@ -16,6 +28,8 @@ import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../../ui/
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
 import { MatterArtifactPreview } from "./MatterArtifactPreview";
+import { artifactFile, MatterBotArtifactShare } from "./MatterBotArtifactShare";
+import { MatterBotArtifactSource } from "./MatterBotArtifactSource";
 import {
   artifactErrorCode,
   matterBotArtifactsApi,
@@ -24,7 +38,9 @@ import {
 import { isMatterBotConflict, matterBotErrorMessage, useMatterBotsQuery } from "./matterBotsApi";
 
 type Kind = MatterBotArtifact["kind"];
-export type ArtifactSelection = { id: string; updatedAt: string } | { kind: Kind };
+export type ArtifactSelection =
+  | { id: string; updatedAt: string; version?: number }
+  | { kind: Kind };
 interface EditorProps {
   config: MatterApiConfig;
   botId: string;
@@ -42,25 +58,11 @@ interface EditorProps {
 }
 
 const DOCUMENT_MARKDOWN = { inert: true };
-const extension = { doc: "md", html: "html", react: "jsx" };
 
 function confirmLoss(message: string, confirmLabel: string) {
   return (
     requestConfirmDialog(message, { variant: "destructive", confirmLabel }) ??
     window.confirm(message)
-  );
-}
-
-function exportFile(kind: Kind, title: string, content: string) {
-  const name =
-    title
-      .trim()
-      .replace(/[\\/:*?"<>|]/g, "-")
-      .replace(/^\.+/, "") || "artifact";
-  const suffix = "." + extension[kind];
-  downloadBlob(
-    new Blob([content], { type: "text/plain;charset=utf-8" }),
-    name.toLowerCase().endsWith(suffix) ? name : name + suffix,
   );
 }
 
@@ -80,6 +82,7 @@ export function MatterBotArtifactEditor({
   onSaved,
 }: EditorProps) {
   const gt = useGT();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const [id, setId] = useState("id" in selection ? selection.id : null);
   const [reload, setReload] = useState(0);
   const [saved, setSaved] = useState<MatterBotArtifactDetail | null>(null);
@@ -87,12 +90,14 @@ export function MatterBotArtifactEditor({
     matterBotArtifactsApi.read(config, botId, id!, signal),
   );
   const current = saved ?? (read.loading || read.error ? null : read.data);
-  const [version, setVersion] = useState<number | null>(null);
+  const [version, setVersion] = useState<number | null>(
+    "id" in selection ? (selection.version ?? null) : null,
+  );
+  const historical = version !== null && current !== null && version !== current.version;
   const past = useMatterBotsQuery(
-    current && version ? JSON.stringify([current.id, version, reload]) : null,
+    historical ? JSON.stringify([current.id, version, reload]) : null,
     (signal) => matterBotArtifactsApi.read(config, botId, id!, signal, version!),
   );
-  const historical = version !== null;
   const shown = historical ? (past.loading || past.error ? null : past.data) : current;
   const title = draft?.title ?? shown?.title ?? "";
   const content = draft?.content ?? shown?.content ?? "";
@@ -110,8 +115,8 @@ export function MatterBotArtifactEditor({
   const tooLong =
     content.length * 3 > maxBytes && new TextEncoder().encode(content).length > maxBytes;
   const editable = canEdit && !historical && !busy;
-  const canSave =
-    canEdit && !busy && !tooLong && title.trim() !== "" && (dirty || historical || !current);
+  const canWrite = canEdit && !busy && !tooLong && title.trim() !== "";
+  const canSave = canWrite && (dirty || historical || !current);
   const canCopy = dirty || historical;
   const discard = async () =>
     !dirty || (await confirmLoss(gt`Discard your unsaved changes?`, gt`Discard`));
@@ -129,14 +134,18 @@ export function MatterBotArtifactEditor({
     setError(null);
     setReload((n) => n + 1);
   };
-  const save = async (copy = false) => {
-    if (!canSave || ((missing || conflict) && !copy)) return;
+  const save = async (action: "save" | "duplicate" | "recover" = "save") => {
+    if (!canWrite || (action === "save" && (!canSave || missing || conflict))) return;
     setBusy(true);
     setError(null);
-    const input = { title: title.trim(), content };
+    const name = title.trim();
+    const input = {
+      title: action === "duplicate" ? gt`Copy of ${{ title: name }}`.slice(0, 160).trim() : name,
+      content,
+    };
     try {
       const artifact =
-        current && !copy
+        current && action === "save"
           ? await matterBotArtifactsApi.update(config, botId, current, input)
           : await matterBotArtifactsApi.create(config, botId, { ...input, kind });
       setId(artifact.id);
@@ -174,17 +183,25 @@ export function MatterBotArtifactEditor({
     current && current.version > 1
       ? Array.from({ length: current.version }, (_, index) => {
           const number = current.version - index;
-          return { value: number, label: gt`Version ${{ version: number }}` };
+          return {
+            value: number,
+            label:
+              number === current.version && !conflict
+                ? gt`Version ${{ version: number }} · Current`
+                : gt`Version ${{ version: number }}`,
+          };
         })
       : [];
   const newTitle =
     kind === "doc" ? gt`New document` : kind === "html" ? gt`New HTML page` : gt`New React app`;
   const sourceLabel = kind === "doc" ? gt`Markdown` : gt`Source`;
   const heading = title.trim() || (id ? gt`Artifact` : newTitle);
+  const owner = use(ArtifactOwnerContext);
+  const [scheduling, setScheduling] = useState(false);
   if (!visible) return null;
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col"
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
       onKeyDown={(event) => {
         if ((event.ctrlKey || event.metaKey) && event.key === "s") {
           event.preventDefault();
@@ -192,6 +209,14 @@ export function MatterBotArtifactEditor({
         }
       }}
     >
+      {scheduling && owner?.projectId && current && canEdit ? (
+        <MatterArtifactRoutine
+          artifact={current}
+          threadRef={owner.threadRef}
+          projectId={owner.projectId}
+          onClose={() => setScheduling(false)}
+        />
+      ) : null}
       <div className="flex shrink-0 items-center gap-1 border-b px-3 py-2">
         <Button
           variant="ghost"
@@ -206,10 +231,35 @@ export function MatterBotArtifactEditor({
         </Button>
         <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{heading}</h2>
         {dirty ? (
-          <span
-            className="size-1.5 shrink-0 rounded-full bg-(--mk-accent)"
-            role="status"
-            aria-label={gt`Edited`}
+          <span className="text-xs text-muted-foreground" role="status">
+            <T>Edited</T>
+          </span>
+        ) : null}
+        {owner && current && canEdit && !historical && !missing && !busy && !dirty && !conflict ? (
+          <MatterArtifactFeedback
+            threadRef={owner.threadRef}
+            artifact={current}
+            onReturnToChat={owner.returnToChat}
+          />
+        ) : null}
+        {current && shown && canEdit && !missing ? (
+          <MatterBotArtifactShare
+            key={JSON.stringify([botId, current.id, shown.version])}
+            config={config}
+            botId={botId}
+            current={current}
+            source={{ kind, title, content }}
+            disabled={busy}
+            onConflict={setError}
+            blocked={
+              conflict
+                ? gt`Load the latest version to share a link.`
+                : historical
+                  ? gt`Restore this version to share it by link.`
+                  : dirty
+                    ? gt`Save your edits to share them by link.`
+                    : null
+            }
           />
         ) : null}
         {shown || draft ? (
@@ -220,7 +270,27 @@ export function MatterBotArtifactEditor({
               <EllipsisIcon />
             </MenuTrigger>
             <MenuPopup align="end">
-              <MenuItem onClick={() => exportFile(kind, title, content)}>
+              {owner?.projectId && current && canEdit && !historical ? (
+                <MenuItem
+                  disabled={busy || dirty || conflict || missing}
+                  onClick={() => setScheduling(true)}
+                >
+                  <CalendarClockIcon />
+                  <T>Schedule updates…</T>
+                </MenuItem>
+              ) : null}
+              {current && canEdit ? (
+                <MenuItem disabled={!canWrite} onClick={() => void save("duplicate")}>
+                  <CopyPlusIcon />
+                  <T>Duplicate</T>
+                </MenuItem>
+              ) : null}
+              <MenuItem
+                onClick={() => {
+                  const file = artifactFile({ kind, title, content });
+                  downloadBlob(file, file.name);
+                }}
+              >
                 <DownloadIcon />
                 <T>Export</T>
               </MenuItem>
@@ -243,7 +313,7 @@ export function MatterBotArtifactEditor({
         {controls}
       </div>
       {current || !id ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2">
           <MatterSegmented<"preview" | "source">
             label={gt`Artifact view`}
             value={mode}
@@ -254,10 +324,10 @@ export function MatterBotArtifactEditor({
             onChange={setMode}
           />
           <div className="ms-auto flex items-center gap-1.5">
-            {current && versions.length > 0 ? (
+            {current && versions.length > 0 && !dirty ? (
               <Select
                 items={versions}
-                disabled={busy || dirty}
+                disabled={busy}
                 value={version ?? current.version}
                 onValueChange={(value) => {
                   setVersion(value === current.version ? null : value);
@@ -277,7 +347,11 @@ export function MatterBotArtifactEditor({
                 </SelectPopup>
               </Select>
             ) : current && !dirty ? (
-              <span className="text-xs text-muted-foreground">{gt`Version ${{ version: current.version }}`}</span>
+              <span className="text-xs text-muted-foreground">
+                {conflict
+                  ? gt`Version ${{ version: current.version }}`
+                  : gt`Version ${{ version: current.version }} · Current`}
+              </span>
             ) : null}
             {canEdit && !historical && (dirty || !current) ? (
               <Button
@@ -311,7 +385,7 @@ export function MatterBotArtifactEditor({
             </Button>
           ) : null}
           {(conflict || missing) && canCopy && canEdit ? (
-            <Button size="xs" disabled={!canSave} onClick={() => void save(true)}>
+            <Button size="xs" disabled={!canSave} onClick={() => void save("recover")}>
               <T>Save a copy</T>
             </Button>
           ) : null}
@@ -333,17 +407,35 @@ export function MatterBotArtifactEditor({
         </div>
       ) : (
         <>
-          {historical && canEdit ? (
-            <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2 text-xs">
-              <T>Previous version</T>
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={!canSave || conflict || missing}
-                onClick={() => void save()}
-              >
-                <T>Restore as new version</T>
-              </Button>
+          {historical && shown ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2 text-xs">
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <HistoryIcon className="size-3.5" aria-hidden />
+                <time dateTime={shown.updatedAt}>
+                  {formatDateTimeTimestamp(shown.updatedAt, timestampFormat)}
+                </time>
+              </span>
+              <div className="flex flex-wrap items-center gap-1">
+                {current ? <MatterArtifactComparison before={shown} after={current} /> : null}
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => void reloadLatest()}
+                >
+                  <T>Back to current</T>
+                </Button>
+                {canEdit ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={!canSave || conflict || missing}
+                    onClick={() => void save()}
+                  >
+                    <T>Restore as new version</T>
+                  </Button>
+                ) : null}
+              </div>
             </div>
           ) : null}
           {mode === "source" ? (
@@ -362,25 +454,12 @@ export function MatterBotArtifactEditor({
                   />
                 </div>
               ) : null}
-              <textarea
-                aria-label={sourceLabel}
+              <MatterBotArtifactSource
+                kind={kind}
+                label={sourceLabel}
                 readOnly={!editable}
-                spellCheck={kind === "doc"}
-                autoCapitalize="off"
-                autoCorrect="off"
-                className={cn(
-                  "min-h-24 flex-1 resize-none bg-transparent p-4 text-sm leading-relaxed outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring/40",
-                  kind !== "doc" && "font-mono",
-                )}
-                value={content}
-                placeholder={
-                  kind === "doc"
-                    ? gt`Write in Markdown…`
-                    : kind === "html"
-                      ? gt`Enter HTML…`
-                      : gt`Enter React source…`
-                }
-                onChange={(event) => setDraft({ title, content: event.target.value })}
+                content={content}
+                onChange={(value) => setDraft({ title, content: value })}
               />
             </>
           ) : !content.trim() ? (
@@ -388,7 +467,10 @@ export function MatterBotArtifactEditor({
               <T>Nothing to preview</T>
             </div>
           ) : kind === "doc" ? (
-            <article className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto px-6 py-5 select-text">
+            <article
+              data-matter-artifact-content=""
+              className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto px-6 py-5 select-text"
+            >
               <ChatMarkdown
                 text={content}
                 cwd={undefined}

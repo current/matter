@@ -237,6 +237,11 @@ it.effect("binds each artifact call to the live owner, including edits after a b
       owner = { ...owner, id: "scout" };
       expect(yield* update).toMatchObject({ artifact: { id: artifact.id, version: 2 } });
       expect(yield* update).toMatchObject({ message: "Matter Bot: conflict." });
+      const library = yield* Artifacts.MatterBotArtifacts;
+      expect((yield* library.listWithTurns("scout"))[0]?.turns).toEqual([
+        { runId: "run:mcp-test", version: 2, title: "Chart", excerpt: "" },
+      ]);
+      expect(yield* library.listWithTurns("other")).toEqual([]);
       expect(yield* read).toMatchObject({ artifact: { content: "<Plot />" } });
       expect(
         yield* call("matter_bot_artifact_read", { artifactId: artifact.id, version: 1 }),

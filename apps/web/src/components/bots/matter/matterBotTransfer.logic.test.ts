@@ -52,7 +52,7 @@ const regular = {
   projectId: bot.projectId,
   schedule: { type: "interval", everyMs: 900000 },
   title: "Brief",
-  prompt: "Brief me",
+  prompt: "Update Matter artifact doc. Brief me",
 };
 function hosts(fault?: "disconnect" | "busy" | "changed" | "collision" | "removed") {
   let enabled = true;
@@ -149,6 +149,7 @@ it("copies private work with fresh bot and project bindings, no permissions or l
       projectId: "remote",
       enabled: false,
       runtimeMode: "approval-required",
+      prompt: "Update Matter artifact copy. Brief me",
     }),
   );
 });

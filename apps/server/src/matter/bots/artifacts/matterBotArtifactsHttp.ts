@@ -1,4 +1,5 @@
 import {
+  AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   MatterBotArtifactCreateRequest,
@@ -8,7 +9,7 @@ import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpIncomingMessage, HttpRouter, type HttpServerResponse } from "effect/http";
+import { HttpIncomingMessage, HttpRouter, HttpServerResponse } from "effect/http";
 import {
   authenticate,
   catchAuthErrors,
@@ -20,9 +21,13 @@ import {
 import * as Bots from "../MatterBotService.ts";
 import type { MatterBotError } from "../MatterBotStore.ts";
 import * as Artifacts from "./MatterBotArtifacts.ts";
+import * as Shares from "./MatterBotArtifactShares.ts";
+import { readerResponse } from "./artifactReader.ts";
 
 const base = "/api/mattr/native-bots/:id/artifacts";
 const item = `${base}/:artifactId` as const;
+const share = `${item}/share` as const;
+const reader = "/api/mattr/shared-artifact";
 const status: Partial<Record<MatterBotError["reason"], number>> = {
   disabled: 404,
   not_found: 404,
@@ -32,6 +37,9 @@ const status: Partial<Record<MatterBotError["reason"], number>> = {
 };
 const decodeCreate = Schema.decodeUnknownEffect(MatterBotArtifactCreateRequest);
 const decodeUpdate = Schema.decodeUnknownEffect(MatterBotArtifactUpdateRequest);
+const decodeShare = Schema.decodeUnknownEffect(
+  Schema.Struct({ expectedVersion: MatterBotArtifactUpdateRequest.fields.expectedVersion }),
+);
 const readVersion = Effect.map(readQuery, (params) => {
   const values = params.getAll("version");
   if (!values.length) return undefined;
@@ -46,9 +54,11 @@ export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const bots = yield* Bots.MatterBotService;
     const artifacts = yield* Artifacts.MatterBotArtifacts;
+    const shares = yield* Shares.MatterBotArtifactShares;
+    const render = yield* readerResponse;
     const route = <R>(
       method: "GET" | "POST" | "PUT" | "DELETE",
-      path: typeof base | typeof item,
+      path: typeof base | typeof item | typeof share,
       handle: (
         botId: string,
         artifactId: string,
@@ -58,9 +68,19 @@ export const layer = Layer.unwrap(
         method,
         path,
         Effect.gen(function* () {
-          yield* authenticate(
-            method === "GET" ? AuthOrchestrationReadScope : AuthOrchestrationOperateScope,
-          );
+          if (path === share && method === "POST") {
+            yield* authenticate(
+              AuthOrchestrationOperateScope,
+              AuthAccessWriteScope,
+              AuthOrchestrationReadScope,
+            );
+          } else {
+            yield* authenticate(
+              method === "GET" && path !== share
+                ? AuthOrchestrationReadScope
+                : AuthOrchestrationOperateScope,
+            );
+          }
           const { id, artifactId } = yield* HttpRouter.params;
           const bot = yield* bots.get(id!);
           // Pausing stops the agent. Operators still manage its files and stage transfers.
@@ -75,8 +95,38 @@ export const layer = Layer.unwrap(
         ),
       );
     return Layer.mergeAll(
+      HttpRouter.add(
+        "GET",
+        reader,
+        Effect.gen(function* () {
+          // The server redacts the "token" query parameter from traces and omits queries from logs.
+          const params = yield* readQuery;
+          const token = params.get("token");
+          if (params.size !== 1 || !token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return unavailable;
+          const revision = yield* shares.resolve(token);
+          return render(revision);
+        }).pipe(Effect.catchTags({ MatterBotError: () => Effect.succeed(unavailable) })),
+      ),
+      route("GET", share, (botId, id) =>
+        shares.status(botId, id).pipe(Effect.map((share) => json({ share }))),
+      ),
+      route("POST", share, (botId, id) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(decodeShare);
+          if (!input) return INVALID_REQUEST;
+          const { token, version, expiresAt } = yield* shares.create(
+            botId,
+            id,
+            input.expectedVersion,
+          );
+          return json({ path: `${reader}?token=${token}`, version, expiresAt });
+        }),
+      ),
+      route("DELETE", share, (botId, id) =>
+        shares.revoke(botId, id).pipe(Effect.as(json({ ok: true }))),
+      ),
       route("GET", base, (botId) =>
-        artifacts.list(botId).pipe(Effect.map((artifacts) => json({ artifacts }))),
+        artifacts.listWithTurns(botId).pipe(Effect.map((artifacts) => json({ artifacts }))),
       ),
       route("POST", base, (botId) =>
         Effect.gen(function* () {
@@ -111,4 +161,13 @@ export const layer = Layer.unwrap(
       ),
     );
   }),
-).pipe(Layer.provide(Artifacts.layer));
+).pipe(Layer.provide([Artifacts.layer, Shares.layer]));
+
+const unavailable = HttpServerResponse.text("This link is unavailable or has expired.", {
+  status: 404,
+  headers: {
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer",
+    "x-content-type-options": "nosniff",
+  },
+});

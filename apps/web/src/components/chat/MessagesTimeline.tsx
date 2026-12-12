@@ -175,6 +175,7 @@ import {
 } from "./MatterAiStatusIndicator";
 import { useMatterMessageReveal } from "./matterMessageReply.matter";
 import { MatterDesignTurnCards } from "../matterDesign/MatterDesignTurnCards";
+import { MatterArtifactTurnCards } from "../bots/matter/MatterArtifactTurnCards";
 import { useAtomValue } from "@effect/atom-react";
 import { serverEnvironment } from "../../state/server";
 
@@ -2106,6 +2107,10 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
       {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
       <MatterDesignTurnCards row={row} placement="after" />
+      {row.kind === "assistant-meta" ||
+      (row.kind === "message" && row.message.role === "assistant" && row.showAssistantMeta) ? (
+        <MatterArtifactTurnCards runId={row.message.runId} />
+      ) : null}
     </div>
   );
 });

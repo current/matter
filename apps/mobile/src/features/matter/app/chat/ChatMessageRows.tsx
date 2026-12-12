@@ -58,6 +58,7 @@ import { useWorkLane } from "./cards/workLane";
 import { ChatAttachments } from "./ChatAttachments";
 import { ChatFoldBody, afterCommitMount } from "./ChatMotionHeight";
 import { ChatRoomDeliveryRow, isRoomDelivery } from "./ChatRoomDeliveryRow";
+import { ChatArtifactLinks } from "../bots/BotChatArtifacts";
 import { PhoneResultLink } from "../phone/PhoneResultLink";
 import { BUBBLE_COLOR, BUBBLE_HEX, useChatGround } from "./chatColors";
 import { hasMarkdownTable } from "./chatMarkdown";
@@ -158,6 +159,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
         >
           <View style={column}>
             <ChatAssistantRow item={row.item} final={row.final} groups={row.groups} />
+            {row.final && row.item.runId ? <ChatArtifactLinks runId={row.item.runId} /> : null}
           </View>
         </View>
       );

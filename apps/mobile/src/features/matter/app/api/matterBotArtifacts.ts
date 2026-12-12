@@ -7,7 +7,8 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
-import { matterBotsRequest } from "./matterBots";
+import { artifactShareOrigin, artifactShareUrl } from "./artifactSharing";
+import { botComputerOrigin, matterBotsRequest } from "./matterBots";
 
 export type ArtifactOwner = { readonly environmentId: EnvironmentId; readonly botId: string };
 
@@ -16,6 +17,15 @@ const library = (owner: ArtifactOwner) =>
 const item = (owner: ArtifactOwner, id: string) => `${library(owner)}/${encodeURIComponent(id)}`;
 const isList = Schema.is(Schema.Struct({ artifacts: Schema.Array(MatterBotArtifact) }));
 const isDetail = Schema.is(Schema.Struct({ artifact: MatterBotArtifactDetail }));
+
+const sharePath = (owner: ArtifactOwner, id: string) => `${item(owner, id)}/share`;
+const share = Schema.Struct({
+  version: MatterBotArtifact.fields.version,
+  expiresAt: Schema.String.check(Schema.makeFilter((value) => Number.isFinite(Date.parse(value)))),
+});
+const isShareStatus = Schema.is(Schema.Struct({ share: Schema.NullOr(share) }));
+const isCreatedShare = Schema.is(Schema.Struct({ ...share.fields, path: Schema.String }));
+const isRevoked = Schema.is(Schema.Struct({ ok: Schema.Literal(true) }));
 
 class ArtifactsUnavailable extends Schema.TaggedError<ArtifactsUnavailable>()(
   "ArtifactsUnavailable",
@@ -55,6 +65,42 @@ export const botArtifacts = {
       path: item(owner, id) + (version === undefined ? "" : `?version=${version}`),
     });
     return detail(reply, owner, id, version);
+  },
+  async shareStatus(owner: ArtifactOwner, id: string) {
+    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+      method: "GET",
+      path: sharePath(owner, id),
+    });
+    if (!isShareStatus(reply)) throw new ArtifactsUnavailable();
+    const active = reply.share;
+    return { share: active && { version: active.version, expiresAt: active.expiresAt } };
+  },
+  async createShare(
+    owner: ArtifactOwner,
+    id: string,
+    expectedVersion: number,
+    origin: string | null,
+  ) {
+    if (!origin || artifactShareOrigin(botComputerOrigin(owner.environmentId)) !== origin) {
+      throw new Error("Artifact host changed");
+    }
+    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+      method: "POST",
+      path: sharePath(owner, id),
+      body: { expectedVersion },
+    });
+    if (!isCreatedShare(reply) || reply.version !== expectedVersion)
+      throw new ArtifactsUnavailable();
+    const url = artifactShareUrl(origin, reply.path);
+    if (!url) throw new ArtifactsUnavailable();
+    return { url, version: reply.version, expiresAt: reply.expiresAt };
+  },
+  async revokeShare(owner: ArtifactOwner, id: string) {
+    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+      method: "DELETE",
+      path: sharePath(owner, id),
+    });
+    if (!isRevoked(reply)) throw new ArtifactsUnavailable();
   },
   async create(owner: ArtifactOwner, body: MatterBotArtifactCreateRequest) {
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {

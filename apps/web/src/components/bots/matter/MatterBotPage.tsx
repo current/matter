@@ -2,6 +2,7 @@
 import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
 import {
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   type EnvironmentId,
   type MatterBotActivity,
   type MatterBotWithActivity,
@@ -29,6 +30,7 @@ import { WorkspaceBreadcrumbText } from "../../WorkspaceBreadcrumb";
 import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
 import { findBot, retainBotsSync, useBotsState } from "../botsStore";
 import { MatterBotArtifacts, MatterBotArtifactsButton } from "./MatterBotArtifacts";
+import { ArtifactOwnerContext } from "./MatterArtifactRoutine";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
 import { MatterBotComputer } from "./MatterBotComputer";
@@ -109,6 +111,7 @@ export function MatterBotPage({
   const host = useEnvironment(hostId);
   const config = useMatterApiConfig(hostId);
   const [artifactsOpen, setArtifactsOpen] = useState(false);
+  const canRead = useEnvironmentScope(hostId, AuthOrchestrationReadScope);
   const canEdit = useEnvironmentScope(hostId, AuthOrchestrationOperateScope);
   const revision = useMatterBotsRevision();
   const connected = host?.connection.phase === "connected" && config !== null;
@@ -194,7 +197,7 @@ export function MatterBotPage({
     <>
       <div
         data-matter-bot-tabs=""
-        className="mk-seg @max-[54rem]/bot-toolbar:hidden!"
+        className="mk-seg @max-[62rem]/bot-toolbar:hidden!"
         role="radiogroup"
         aria-label={gt`Bot view`}
       >
@@ -210,7 +213,7 @@ export function MatterBotPage({
           </button>
         ))}
       </div>
-      <div data-matter-bot-tab-picker="" className="@max-[54rem]/bot-toolbar:block!">
+      <div data-matter-bot-tab-picker="" className="@max-[62rem]/bot-toolbar:block!">
         <Select
           value={shownTab}
           onValueChange={(value) => {
@@ -245,7 +248,7 @@ export function MatterBotPage({
         />
       ) : null}
       {tabs}
-      {shownTab === "chat" ? (
+      {shownTab === "chat" && canRead ? (
         <MatterBotArtifactsButton open={artifactsOpen} onOpenChange={setArtifactsOpen} />
       ) : null}
     </>
@@ -266,8 +269,15 @@ export function MatterBotPage({
         />
       ) : shownTab === "health" ? (
         <MatterBotFleetHealth />
-      ) : !config || !hostId ? (
-        <BotPageMessage title={gt`Connecting…`} />
+      ) : !config || !hostId || (!bot && !connected) ? (
+        <BotPageMessage
+          title={
+            host && host.connection.phase !== "connecting" && !connected
+              ? gt`Disconnected`
+              : gt`Connecting…`
+          }
+          description={host?.label ?? ""}
+        />
       ) : query.error && !bot ? (
         <BotPageMessage
           warning
@@ -291,21 +301,38 @@ export function MatterBotPage({
       ) : shownTab === "settings" ? (
         <MatterBotSettings config={config} environmentId={hostId} bot={bot} />
       ) : (
-        <MatterBotArtifacts
-          key={JSON.stringify([hostId, botId])}
-          config={config}
-          botId={botId}
-          canEdit={canEdit}
-          latestRun={mainShell?.latestRun}
-          open={artifactsOpen}
-          onOpenChange={setArtifactsOpen}
+        <ArtifactOwnerContext
+          value={
+            mainThreadId && canEdit && !paused && !unavailable && bot
+              ? {
+                  threadRef: { environmentId: hostId, threadId: mainThreadId },
+                  projectId:
+                    mainShell && (!bot.projectId || bot.projectId === mainShell.projectId)
+                      ? mainShell.projectId
+                      : null,
+                  returnToChat: () => setArtifactsOpen(false),
+                }
+              : null
+          }
         >
-          {mainThreadId ? (
-            <MatterBotChat threadRef={{ environmentId: hostId, threadId: mainThreadId }} />
-          ) : (
-            <MatterBotFirstMessage config={config} bot={bot} activity={activity} />
-          )}
-        </MatterBotArtifacts>
+          <MatterBotArtifacts
+            key={JSON.stringify([hostId, botId])}
+            config={config}
+            botId={botId}
+            canEdit={canEdit}
+            unavailable={unavailable || !canRead}
+            paused={paused}
+            latestRun={mainShell?.latestRun}
+            open={artifactsOpen && canRead}
+            onOpenChange={setArtifactsOpen}
+          >
+            {mainThreadId ? (
+              <MatterBotChat threadRef={{ environmentId: hostId, threadId: mainThreadId }} />
+            ) : (
+              <MatterBotFirstMessage config={config} bot={bot} activity={activity} />
+            )}
+          </MatterBotArtifacts>
+        </ArtifactOwnerContext>
       )}
     </MatterInsetPage>
   );

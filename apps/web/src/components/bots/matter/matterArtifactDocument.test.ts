@@ -60,5 +60,59 @@ it("fails closed on unsupported JSX instead of passing expressions through to th
     ),
   ).toBeNull();
   expect(buildArtifactDocument("react", "export default () => <p>{run()}</p>")).toBeNull();
-  expect(buildArtifactDocument("html", '<div id="root"></div><script>run()</script>')).toBeNull();
+  expect(buildArtifactDocument("react", "<main><h1>Sales</h1><LineChart /></main>")).toBeNull();
+  expect(
+    buildArtifactDocument(
+      "html",
+      '<style>body {margin:0}</style><div id="root"></div><script>run()</script>',
+    ),
+  ).toBeNull();
+});
+
+it("renders a local series and range control while keeping row values inert", () => {
+  const page = buildArtifactDocument(
+    "react",
+    `
+    const data = [{label:'Mon', amount:32}, {label:'<img onerror="run()">', amount:58}];
+    export default function Report() {
+      const [target, setTarget] = React.useState(60);
+      const [period, setPeriod] = useState('Week');
+      return <main>
+        {['Week','Month'].map(p => <button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>{p}</button>)}
+        <input type="range" value={target} onChange={e => setTarget(Number(e.target.value))} />
+        <output>{target}</output>
+        <svg viewBox="0 0 80 120">
+          {data.map((row, i) => (
+            <g key={i}>
+              <rect x={i * 40} y={100 - row.amount} width={30} height={row.amount} strokeWidth={2} />
+              <text x={i * 40} y={118} fontSize={12}>{row.label}</text>
+            </g>
+          ))}
+        </svg>
+      </main>;
+    }`,
+  )!;
+  expect(page.sandbox).toBe("allow-scripts");
+  expect(page.srcDoc).toContain('data-input="target"');
+  expect(page.srcDoc).toContain('data-op="=Month"');
+  expect(page.srcDoc).toContain('aria-pressed="true"');
+  expect(page.srcDoc).toContain('<rect x="40" y="42" width="30" height="58" stroke-width="2">');
+  expect(page.srcDoc).toContain('<text x="0" y="118" font-size="12">Mon</text>');
+  expect(page.srcDoc).not.toMatch(/<img|onChange|setTarget|\.map\(/);
+});
+
+it("rejects executable data and limits repeated JSX before building a DOM", () => {
+  expect(
+    buildArtifactDocument(
+      "react",
+      `const data = [run()]; export default () => <div>{data.map(v => <p>{v}</p>)}</div>`,
+    ),
+  ).toBeNull();
+  const data = JSON.stringify(Array.from({ length: 256 }, (_, i) => i));
+  expect(
+    buildArtifactDocument(
+      "react",
+      `<main>{${data}.map(v => <div>${"a".repeat(2200)}{v}</div>)}</main>`,
+    ),
+  ).toBeNull();
 });

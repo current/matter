@@ -1,5 +1,6 @@
 import { useAtomMount } from "@effect/atom-react";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
+import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { NavigationRouteContext } from "@react-navigation/native";
 import {
   AuthOrchestrationOperateScope,
@@ -12,6 +13,7 @@ import { StyleSheet, View } from "react-native";
 import type { KeyboardChatScrollViewRef } from "react-native-keyboard-controller";
 import { runOnJS, runOnUI, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 
+import { BotChatArtifacts } from "../bots/BotChatArtifacts";
 import { AsideChat } from "../aside/AsideChat";
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
@@ -186,20 +188,25 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
             pointerEvents="none"
             style={[StyleSheet.absoluteFill, { backgroundColor: ground }]}
           />
-          <ChatTranscript
-            thread={thread}
-            workspaceRoot={workspaceRoot}
-            canReply={canReply}
-            listRef={listRef}
-            contentInsetEndAdjustment={contentInsetEndAdjustment}
-            openingComposerHeight={openingRoom}
-            keyboardOffset={keyboardOffset}
-            end={end}
-            sendToTop={sendToTop}
-            sendPin={sendPin}
-            onPreview={setPreview}
-            onFarFromEndChange={setFarFromEnd}
-          />
+          <BotChatArtifacts
+            chat={props.chat}
+            working={threadRuntimeIsActive(shell?.runtime ?? null)}
+          >
+            <ChatTranscript
+              thread={thread}
+              workspaceRoot={workspaceRoot}
+              canReply={canReply}
+              listRef={listRef}
+              contentInsetEndAdjustment={contentInsetEndAdjustment}
+              openingComposerHeight={openingRoom}
+              keyboardOffset={keyboardOffset}
+              end={end}
+              sendToTop={sendToTop}
+              sendPin={sendPin}
+              onPreview={setPreview}
+              onFarFromEndChange={setFarFromEnd}
+            />
+          </BotChatArtifacts>
           <ChatHeaderEdge />
           {deck > 0 ? (
             <ChatDeckBar

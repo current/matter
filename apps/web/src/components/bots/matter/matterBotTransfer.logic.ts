@@ -129,6 +129,7 @@ export async function moveMatterBot({
     check(result.sha256 === file.sha256);
   }
   const copiedArtifacts = new Set<string>();
+  const artifactIds = new Map<string, string>();
   for (const item of artifacts ?? []) {
     const original = await matterBotArtifactsApi.read(from, bot.id, item.id, signal, item.version);
     check(
@@ -150,12 +151,19 @@ export async function moveMatterBot({
         saved.kind === original.kind,
     );
     copiedArtifacts.add(saved.id);
+    artifactIds.set(item.id, saved.id);
   }
   for (const task of scheduled) {
     if (!scheduleProject || task.schedule.type === "webhook") continue;
     await saveRoutine({
       title: task.title,
-      prompt: task.prompt,
+      prompt: task.prompt.replace(
+        /^(Update Matter artifact )([a-zA-Z0-9-]+)\./,
+        (original: string, prefix: string, id: string) => {
+          const copyId = artifactIds.get(id);
+          return copyId ? prefix + copyId + "." : original;
+        },
+      ),
       enabled: false,
       schedule: task.schedule,
       botId: target.id,

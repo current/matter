@@ -1,11 +1,15 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import { AuthSessionId, MatterBotArtifactDetail, type MatterBot } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as TestClock from "effect/testing/TestClock";
 import * as Auth from "../../../auth/EnvironmentAuth.ts";
+import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as Sqlite from "../../../persistence/Sqlite.ts";
 import * as Bots from "../MatterBotService.ts";
 import { MatterBotError } from "../MatterBotStore.ts";
@@ -20,7 +24,11 @@ const auth = Layer.mock(Auth.EnvironmentAuth)({
           subject: "test",
           method: "bearer-access-token" as const,
           scopes:
-            headers.authorization === "reader" ? ["orchestration:read"] : ["orchestration:operate"],
+            headers.authorization === "reader"
+              ? ["orchestration:read"]
+              : headers.authorization === "manager"
+                ? ["orchestration:operate", "orchestration:read", "access:write"]
+                : ["orchestration:operate"],
         }),
 });
 const bots = Layer.mock(Bots.MatterBotService)({
@@ -32,9 +40,15 @@ const bots = Layer.mock(Bots.MatterBotService)({
 const decode = Schema.decodeUnknownSync(Schema.Struct({ artifact: MatterBotArtifactDetail }));
 const setup = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const addon = { enabled: true, updatedAt: "2026-12-01T00:00:00Z" };
+  const addons = Layer.mock(Addons.AddonConfigService)({
+    manifests: [],
+    getEnablement: (id) => Effect.sync(() => ({ id, enablementSource: "user" as const, ...addon })),
+  });
   const { handler, dispose } = HttpRouter.toWebHandler(
     Http.layer.pipe(
-      Layer.provide([bots, Layer.succeed(SqlClient.SqlClient, sql)]),
+      Layer.provide([bots, addons, NodeCrypto.layer, Layer.succeed(SqlClient.SqlClient, sql)]),
+      Layer.provideMerge(Layer.succeed(Clock.Clock, yield* Clock.Clock)),
       Layer.provideMerge(auth),
     ),
     { disableLogger: true },
@@ -55,7 +69,9 @@ const setup = Effect.gen(function* () {
         }),
       ),
     );
-  return { sql, request };
+  const open = (path: string) =>
+    Effect.promise(() => handler(new Request(`http://localhost${path}`)));
+  return { sql, request, open, addon };
 });
 
 const base = "scout/artifacts";
@@ -139,5 +155,144 @@ it.effect("enforces user scopes, bot ownership and input bounds without crossing
     expect((yield* request("PUT", path, { ...edit, expectedVersion: 1.5 })).status).toBe(400);
     const current = yield* request("GET", path);
     expect(yield* Effect.promise(() => current.json())).toEqual({ artifact });
+  }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
+
+const decodeLink = Schema.decodeUnknownSync(
+  Schema.Struct({ path: Schema.String, version: Schema.Number, expiresAt: Schema.String }),
+);
+
+it.effect("only an operator with delegation and read access can publish a saved revision", () =>
+  Effect.gen(function* () {
+    const { request, open, sql } = yield* setup;
+    const created = yield* request("POST", base, first);
+    const { artifact } = decode(yield* Effect.promise(() => created.json()));
+    const path = `${base}/${artifact.id}`;
+    const share = `${path}/share`;
+    const input = { expectedVersion: 1 };
+    const status = () =>
+      request("GET", share, undefined, "writer").pipe(
+        Effect.flatMap((res) => Effect.promise(() => res.json())),
+      );
+    expect(yield* status()).toEqual({ share: null });
+    for (const method of ["GET", "POST", "DELETE"]) {
+      expect((yield* request(method, share, undefined, "")).status).toBe(401);
+      expect((yield* request(method, share, undefined, "reader")).status).toBe(403);
+      expect(
+        (yield* request(
+          method,
+          `other/artifacts/${artifact.id}/share`,
+          method === "POST" ? input : undefined,
+          "manager",
+        )).status,
+      ).toBe(404);
+    }
+    expect((yield* request("POST", share, input, "writer")).status).toBe(403);
+    expect((yield* request("POST", share, {}, "manager")).status).toBe(400);
+    const issued = yield* request("POST", share, input, "manager");
+    expect(issued.headers.get("cache-control")).toBe("no-store");
+    const link = decodeLink(yield* Effect.promise(() => issued.json()));
+    expect(link.path).toMatch(/^\/api\/mattr\/shared-artifact\?token=[\w-]{43}$/);
+    const token = link.path.split("=")[1]!;
+    const rows = yield* sql`SELECT * FROM matter_bot_artifact_shares`;
+    expect(rows).toMatchObject([{ token_hash: expect.stringMatching(/^[a-f0-9]{64}$/) }]);
+    expect(JSON.stringify(rows)).not.toContain(token);
+    expect((yield* request("PUT", path, edit)).status).toBe(200);
+    expect((yield* request("POST", share, input, "manager")).status).toBe(409);
+    expect(yield* status()).toEqual({ share: { version: 1, expiresAt: link.expiresAt } });
+    const page = yield* open(link.path);
+    expect(page.status).toBe(200);
+    const html = yield* Effect.promise(() => page.text());
+    expect(html).toContain("&lt;script&gt;throw 1&lt;/script&gt;");
+    expect(html).not.toContain(edit.content);
+    expect(html).not.toContain(token);
+    expect(html).not.toContain(artifact.id);
+    for (const invalid of [
+      link.path + "&version=2",
+      link.path + "&token=" + token,
+      link.path.slice(0, -1) + "%2F",
+      link.path.replace(token, "../history"),
+      link.path.replace(token, "a".repeat(43)),
+    ]) {
+      expect((yield* open(invalid)).status).toBe(404);
+    }
+    const replaced = yield* request("POST", share, { expectedVersion: 2 }, "manager");
+    const next = decodeLink(yield* Effect.promise(() => replaced.json()));
+    expect((yield* open(link.path)).status).toBe(404);
+    expect((yield* open(next.path)).status).toBe(200);
+    yield* request("DELETE", `${path}?version=2`);
+    expect((yield* open(next.path)).status).toBe(404);
+    expect(yield* sql`SELECT * FROM matter_bot_artifact_shares`).toEqual([]);
+  }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
+
+it.effect("revokes on replacement, explicit removal, add-on disablement and seven-day expiry", () =>
+  Effect.gen(function* () {
+    const { request, open, addon } = yield* setup;
+    const created = yield* request("POST", base, first);
+    const { artifact } = decode(yield* Effect.promise(() => created.json()));
+    const share = `${base}/${artifact.id}/share`;
+    const publish = () =>
+      request("POST", share, { expectedVersion: 1 }, "manager").pipe(
+        Effect.flatMap((res) => Effect.promise(() => res.json())),
+        Effect.map(decodeLink),
+      );
+    const original = yield* publish();
+    const replacement = yield* publish();
+    expect((yield* open(original.path)).status).toBe(404);
+    expect((yield* open(replacement.path)).status).toBe(200);
+    const deleted = yield* request("DELETE", share);
+    expect(yield* Effect.promise(() => deleted.json())).toEqual({ ok: true });
+    expect((yield* open(replacement.path)).status).toBe(404);
+    const disabled = yield* publish();
+    addon.enabled = false;
+    expect((yield* open(disabled.path)).status).toBe(404);
+    addon.enabled = true;
+    addon.updatedAt = "2026-12-02T00:00:00Z";
+    expect((yield* open(disabled.path)).status).toBe(404);
+    const expiring = yield* publish();
+    yield* TestClock.adjust("167 hours");
+    expect((yield* open(expiring.path)).status).toBe(200);
+    yield* TestClock.adjust("1 hour");
+    expect((yield* open(expiring.path)).status).toBe(404);
+    const status = yield* request("GET", share, undefined, "writer");
+    expect(yield* Effect.promise(() => status.json())).toEqual({ share: null });
+  }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
+
+it.effect("renders only inert Markdown formatting and preserves the exact download", () =>
+  Effect.gen(function* () {
+    const { request, open } = yield* setup;
+    const content =
+      "## Notes\r\n\r\n**Ready**\n\n| Status |\n|---|\n| ✓ |\n\n![photo](https://example.org/track) [link](javascript:bad)\n\n<script>alert(1)</script>\n";
+    const created = yield* request("POST", base, {
+      kind: "doc",
+      title: "</title><img src=x>",
+      content,
+    });
+    const { artifact } = decode(yield* Effect.promise(() => created.json()));
+    const issued = yield* request(
+      "POST",
+      `${base}/${artifact.id}/share`,
+      { expectedVersion: 1 },
+      "manager",
+    );
+    const link = decodeLink(yield* Effect.promise(() => issued.json()));
+    const page = yield* open(link.path);
+    expect(page.headers.get("cache-control")).toContain("no-store");
+    expect(page.headers.get("referrer-policy")).toBe("no-referrer");
+    const policy = page.headers.get("content-security-policy");
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain("script-src 'sha256-");
+    expect(policy).not.toMatch(/allow-same-origin|unsafe-inline/);
+    const html = yield* Effect.promise(() => page.text());
+    expect(html).toContain("<h3>Notes</h3>");
+    expect(html).toContain("<strong>Ready</strong>");
+    expect(html).toContain("<th>Status</th>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).not.toMatch(/<img|javascript:|example.org|<script>alert/);
+    expect(html).toContain(
+      `data:text/plain;charset=utf-8;base64,${Buffer.from(content).toString("base64")}`,
+    );
   }).pipe(Effect.provide(Sqlite.layerMemory)),
 );

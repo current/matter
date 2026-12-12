@@ -203,6 +203,12 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
             inline: true,
             items: [
               {
+                id: "bot-artifacts",
+                title: gt`Artifacts`,
+                icon: "doc.on.doc",
+                onPress: () => root.navigate("BotArtifacts", botParams),
+              },
+              {
                 id: "bot-memory",
                 title: gt({ context: "a bot's memory files" })`Memory`,
                 icon: "brain",

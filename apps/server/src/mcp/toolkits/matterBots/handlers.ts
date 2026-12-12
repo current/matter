@@ -5,6 +5,7 @@ import { CommandId, MatterBotCreateRequest, OrchestratorMcpFailure } from "@t3to
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import * as Artifacts from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
+import { loadCaller } from "../../threadAccess.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -160,7 +161,12 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
     Effect.gen(function* () {
       const { bot } = yield* own;
       const artifacts = yield* Artifacts.MatterBotArtifacts;
-      return { artifact: yield* artifacts.write(bot.id, input).pipe(Effect.mapError(failure)) };
+      const { caller } = yield* loadCaller();
+      return {
+        artifact: yield* artifacts
+          .write(bot.id, input, caller?.activeRunId)
+          .pipe(Effect.mapError(failure)),
+      };
     }),
   ),
   matter_bot_artifact_list: Access.readsAsCaller(() =>
@@ -183,7 +189,12 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
     Effect.gen(function* () {
       const { bot } = yield* own;
       const artifacts = yield* Artifacts.MatterBotArtifacts;
-      return { artifact: yield* artifacts.write(bot.id, input).pipe(Effect.mapError(failure)) };
+      const { caller } = yield* loadCaller();
+      return {
+        artifact: yield* artifacts
+          .write(bot.id, input, caller?.activeRunId)
+          .pipe(Effect.mapError(failure)),
+      };
     }),
   ),
   matter_bot_create: Access.writes((input) =>

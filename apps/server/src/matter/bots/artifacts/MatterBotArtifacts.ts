@@ -2,6 +2,7 @@ import type {
   MatterBotArtifact,
   MatterBotArtifactCreateRequest,
   MatterBotArtifactDetail,
+  MatterBotArtifactTurn,
   MatterBotArtifactUpdateRequest,
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
@@ -33,6 +34,11 @@ const make = Effect.gen(function* () {
         version INTEGER NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL, updated_at TEXT NOT NULL,
         PRIMARY KEY(artifact_id,version)
       )`;
+      yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_artifact_turns (
+        artifact_id TEXT NOT NULL REFERENCES matter_bot_artifacts(id) ON DELETE CASCADE,
+        run_id TEXT NOT NULL, version INTEGER NOT NULL,
+        PRIMARY KEY(artifact_id,run_id)
+      )`;
     }),
   );
 
@@ -42,6 +48,25 @@ const make = Effect.gen(function* () {
     return yield* sql<MatterBotArtifact>`SELECT ${fields} FROM matter_bot_artifacts a
       JOIN matter_bot_artifact_versions v ON v.artifact_id=a.id AND v.version=a.version
       WHERE a.bot_id=${botId} ORDER BY v.updated_at DESC, a.id`.pipe(Effect.mapError(storage));
+  });
+  const listWithTurns = Effect.fn("MatterBotArtifacts.listWithTurns")(function* (botId: string) {
+    const items = yield* list(botId);
+    if (!items.length) return items;
+    // Bound the transcript metadata independently of the library and revision sizes.
+    const rows = yield* sql<MatterBotArtifactTurn & { id: string }>`
+      SELECT a.id, t.run_id AS runId, t.version, v.title,
+        CASE WHEN a.kind = 'doc' THEN substr(v.content,1,180) ELSE '' END AS excerpt
+      FROM matter_bot_artifacts a
+      JOIN matter_bot_artifact_turns t ON t.artifact_id=a.id
+      JOIN matter_bot_artifact_versions v ON v.artifact_id=a.id AND v.version=t.version
+      WHERE a.bot_id=${botId} ORDER BY t.rowid DESC LIMIT 256`.pipe(Effect.mapError(storage));
+    const byId = new Map<string, MatterBotArtifactTurn[]>();
+    for (const { id, ...turn } of rows) {
+      const entries = byId.get(id) ?? [];
+      entries.push(turn);
+      byId.set(id, entries);
+    }
+    return items.map((item) => (byId.has(item.id) ? { ...item, turns: byId.get(item.id)! } : item));
   });
   const read = Effect.fn("MatterBotArtifacts.read")(function* (
     botId: string,
@@ -70,6 +95,7 @@ const make = Effect.gen(function* () {
       input:
         | MatterBotArtifactCreateRequest
         | (MatterBotArtifactUpdateRequest & { readonly artifactId: string }),
+      runId?: string | null,
     ) {
       const { title, content } = input;
       const contentBytes = Buffer.byteLength(content);
@@ -104,6 +130,11 @@ const make = Effect.gen(function* () {
       }
       yield* sql`INSERT INTO matter_bot_artifact_versions(artifact_id,version,title,content,updated_at)
         VALUES(${id},${head.version},${title},${content},${updatedAt})`;
+      if (runId) {
+        yield* sql`INSERT INTO matter_bot_artifact_turns(artifact_id,run_id,version)
+          VALUES(${id},${runId},${head.version})
+          ON CONFLICT(artifact_id,run_id) DO UPDATE SET version=excluded.version`;
+      }
       return { id, botId, ...head, title, updatedAt };
     },
     sql.withTransaction,
@@ -120,7 +151,7 @@ const make = Effect.gen(function* () {
     Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
   );
 
-  return { list, read, write, remove };
+  return { list, listWithTurns, read, write, remove };
 });
 
 export class MatterBotArtifacts extends Context.Service<

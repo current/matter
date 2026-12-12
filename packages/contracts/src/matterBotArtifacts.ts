@@ -5,6 +5,14 @@ const title = TrimmedNonEmptyString.check(Schema.isMaxLength(160));
 const kind = Schema.Literals(["doc", "html", "react"]);
 const content = Schema.String.check(Schema.isMaxLength(262144));
 
+export const MatterBotArtifactTurn = Schema.Struct({
+  runId: Schema.String,
+  version: PositiveInt,
+  title,
+  excerpt: Schema.String,
+});
+export type MatterBotArtifactTurn = typeof MatterBotArtifactTurn.Type;
+
 export const MatterBotArtifact = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
   botId: Schema.String,
@@ -13,6 +21,7 @@ export const MatterBotArtifact = Schema.Struct({
   version: PositiveInt,
   createdAt: Schema.String,
   updatedAt: Schema.String,
+  turns: Schema.optionalKey(Schema.Array(MatterBotArtifactTurn)),
 });
 export type MatterBotArtifact = typeof MatterBotArtifact.Type;
 

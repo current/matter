@@ -2,8 +2,8 @@ import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { AuthOrchestrationOperateScope, type MatterBotArtifact } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useLayoutEffect } from "react";
-import { ActivityIndicator } from "react-native";
+import { useLayoutEffect, useState } from "react";
+import { ActivityIndicator, View } from "react-native";
 
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { ShellBarItemsContext } from "../../../../native/header-shell-items";
@@ -25,6 +25,8 @@ import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTint } from "../ui/tokens";
+import { artifactIcons } from "./artifactIcons";
+import { BotArtifactLink } from "./BotArtifactLink";
 import { BotArtifactEditor } from "./BotArtifactEditor";
 import { describeBotError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
@@ -32,16 +34,21 @@ import { useBotRequest } from "./useBotRequest";
 type Kind = MatterBotArtifact["kind"];
 export type ArtifactStackParams = {
   ArtifactLibrary: ArtifactOwner;
-  Artifact: { readonly owner: ArtifactOwner; readonly kind: Kind; readonly id?: string };
+  Artifact: {
+    readonly owner: ArtifactOwner;
+    readonly kind: Kind;
+    readonly id?: string;
+    readonly version?: number;
+  };
+  ArtifactLink: {
+    readonly owner: ArtifactOwner;
+    readonly id: string;
+    readonly title: string;
+    readonly version: number;
+  };
 };
 
 const Stack = createV5StackNavigator<ArtifactStackParams>();
-const icons = {
-  doc: { name: "doc.text.fill", tile: MatterColors.blue },
-  html: { name: "globe", tile: MatterColors.orange },
-  react: { name: "chevron.left.forwardslash.chevron.right", tile: MatterColors.indigo },
-} as const;
-
 export function BotArtifactsSheet() {
   const gt = useGT();
   const { params } = useMatterRoute<MatterRootParamList, "BotArtifacts">();
@@ -50,7 +57,7 @@ export function BotArtifactsSheet() {
       <Stack.Navigator key={JSON.stringify([params.environmentId, params.botId])}>
         <Stack.Screen
           name="ArtifactLibrary"
-          initialParams={params}
+          initialParams={{ environmentId: params.environmentId, botId: params.botId }}
           component={ArtifactLibrary}
           options={pageOptions(gt`Artifacts`)}
         />
@@ -58,6 +65,11 @@ export function BotArtifactsSheet() {
           name="Artifact"
           component={BotArtifactEditor}
           options={pageOptions(gt`Artifact`)}
+        />
+        <Stack.Screen
+          name="ArtifactLink"
+          component={BotArtifactLink}
+          options={pageOptions(gt`Read-Only Link`)}
         />
       </Stack.Navigator>
     </ShellBarItemsContext>
@@ -78,45 +90,81 @@ function ArtifactLibrary() {
   const operate = useEnvironmentScope(owner.environmentId, AuthOrchestrationOperateScope);
   const canAdd = operate && list.value !== null && entry != null;
   const tint = useMatterTint();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Kind | "all">("all");
+  const populated = !!list.value?.length;
+  const term = query.trim().toLocaleLowerCase();
+  const visible =
+    list.value?.filter(
+      (file) =>
+        (filter === "all" || file.kind === filter) && file.title.toLocaleLowerCase().includes(term),
+    ) ?? [];
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- UIKit owns the sheet's Done button and creation menu
   useLayoutEffect(() => {
     navigation.setOptions({
       unstable_headerLeftItems: (): NativeStackHeaderItem[] => [
         { type: "button", label: gt`Done`, onPress: () => navigation.getParent()?.goBack() },
       ],
-      unstable_headerRightItems: (): NativeStackHeaderItem[] =>
-        canAdd
-          ? [
-              {
-                type: "menu",
-                label: gt`New Artifact`,
-                icon: { type: "sfSymbol", name: "plus" },
-                tintColor: tint,
-                menu: {
-                  items: (["doc", "html", "react"] as const).map((kind) => ({
-                    type: "action",
-                    label:
-                      kind === "doc"
-                        ? gt`Document`
-                        : kind === "html"
-                          ? gt`HTML Page`
-                          : gt`React App`,
-                    icon: { type: "sfSymbol", name: icons[kind].name },
-                    onPress: () => navigation.push("Artifact", { owner, kind }),
-                  })),
-                },
-              },
-            ]
-          : [],
+      headerSearchBarOptions: {
+        placeholder: gt`Search Artifacts`,
+        hideWhenScrolling: false,
+        autoCapitalize: "none",
+        onChangeText: (event) => setQuery(event.nativeEvent.text),
+        onCancelButtonPress: () => setQuery(""),
+      },
+      unstable_headerRightItems: (): NativeStackHeaderItem[] => {
+        const items: NativeStackHeaderItem[] = [];
+        const label = (kind: Kind) =>
+          kind === "doc" ? gt`Document` : kind === "html" ? gt`HTML Page` : gt`React App`;
+        if (populated) {
+          items.push({
+            type: "menu",
+            label: gt`Filter Artifacts`,
+            icon: {
+              type: "sfSymbol",
+              name:
+                filter === "all"
+                  ? "line.3.horizontal.decrease.circle"
+                  : "line.3.horizontal.decrease.circle.fill",
+            },
+            tintColor: filter === "all" ? undefined : tint,
+            menu: {
+              items: (["all", "doc", "html", "react"] as const).map((kind) => ({
+                type: "action",
+                label: kind === "all" ? gt`All Types` : label(kind),
+                state: filter === kind ? "on" : "off",
+                onPress: () => setFilter(kind),
+              })),
+            },
+          });
+        }
+        if (canAdd) {
+          items.push({
+            type: "menu",
+            label: gt`New Artifact`,
+            icon: { type: "sfSymbol", name: "plus" },
+            tintColor: tint,
+            menu: {
+              items: (["doc", "html", "react"] as const).map((kind) => ({
+                type: "action",
+                label: label(kind),
+                icon: { type: "sfSymbol", name: artifactIcons[kind].name },
+                onPress: () => navigation.push("Artifact", { owner, kind }),
+              })),
+            },
+          });
+        }
+        return items;
+      },
     });
-  }, [navigation, gt, canAdd, tint, owner]);
+  }, [navigation, gt, canAdd, tint, owner, populated, filter]);
 
   const error = list.error;
   const unavailable =
     isArtifactsUnavailable(error) ||
     (isMatterBotsRequestError(error) && (error.status === 405 || error.status === 404));
   return (
-    <MGroupedScreen>
+    <MGroupedScreen keyboard>
       {error !== null ? (
         <MEmptyState
           symbol={unavailable ? "doc.on.doc" : "exclamationmark.triangle"}
@@ -138,23 +186,43 @@ function ArtifactLibrary() {
           title={gt`No Artifacts Yet`}
           description={gt`Documents, HTML pages, and React apps saved by this bot appear here.`}
         />
-      ) : (
-        <MSection header={entry?.bot.name} iconInset captionInk={MatterColors.secondaryInk}>
-          {list.value.map(({ id, kind, title, version, updatedAt }) => (
-            <MRow
-              key={id}
-              title={title}
-              icon={icons[kind]}
-              subtitle={[
-                kind === "doc" ? gt`Document` : kind === "html" ? "HTML" : "React",
-                gt`Version ${{ version }}`,
-                new Date(updatedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
-              ].join(" · ")}
-              detailColor="secondaryInk"
-              onPress={() => navigation.push("Artifact", { owner, kind, id })}
+      ) : visible.length === 0 ? (
+        <MEmptyState
+          symbol="magnifyingglass"
+          title={gt`No Matching Artifacts`}
+          description={gt`Try another title or file type.`}
+        >
+          {filter !== "all" ? (
+            <MButton
+              size="small"
+              variant="tinted"
+              title={gt`Show All Types`}
+              onPress={() => setFilter("all")}
             />
-          ))}
-        </MSection>
+          ) : null}
+        </MEmptyState>
+      ) : (
+        <View style={{ paddingBottom: 52 }}>
+          <MSection header={entry?.bot.name} iconInset captionInk={MatterColors.secondaryInk}>
+            {visible.map(({ id, kind, title, version, updatedAt }) => (
+              <MRow
+                key={id}
+                title={title}
+                icon={artifactIcons[kind]}
+                subtitle={[
+                  kind === "doc" ? gt`Document` : kind === "html" ? "HTML" : "React",
+                  gt`Version ${{ version }}`,
+                  new Date(updatedAt).toLocaleString([], {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  }),
+                ].join(" · ")}
+                detailColor="secondaryInk"
+                onPress={() => navigation.push("Artifact", { owner, kind, id })}
+              />
+            ))}
+          </MSection>
+        </View>
       )}
     </MGroupedScreen>
   );

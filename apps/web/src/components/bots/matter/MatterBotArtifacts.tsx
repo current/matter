@@ -1,31 +1,27 @@
-/* oxlint-disable shadcn/no-unknown-classes -- mk-row comes from matter/kit.css. */
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
-import type { MatterBotArtifact } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import {
-  AppWindowIcon,
-  ChevronRightIcon,
-  CodeXmlIcon,
-  FileTextIcon,
   LibraryBigIcon,
-  LockKeyholeIcon,
   Maximize2Icon,
+  MessageSquareIcon,
   Minimize2Icon,
-  PlusIcon,
+  PencilLineIcon,
   XIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
-import { useFormattingLocale } from "../../../i18n/I18nProvider";
+import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "../../../hooks/useResizableWidth";
+import { observeResize } from "../../../lib/observeResize";
 import { cn } from "../../../lib/utils";
+import { RightPanelResizeHandle } from "../../preview/RightPanelResizeHandle";
 import { Button } from "../../ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../../ui/empty";
-import { Input } from "../../ui/input";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../ui/menu";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../ui/empty";
 import { Spinner } from "../../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
+import { ArtifactChatContext, artifactCardsByRun } from "./MatterArtifactTurnCards";
 import { MatterBotArtifactEditor, type ArtifactSelection } from "./MatterBotArtifactEditor";
+import { ArtifactRow, MatterBotArtifactLibrary, NewArtifactMenu } from "./MatterBotArtifactLibrary";
 import {
   artifactErrorCode,
   matterBotArtifactsApi,
@@ -54,7 +50,7 @@ export function MatterBotArtifactsButton({ open, onOpenChange }: PanelControl) {
         }
       >
         <LibraryBigIcon />
-        <span className="@max-[64rem]/bot-toolbar:hidden">
+        <span className="@max-[30rem]/bot-toolbar:hidden">
           <T>Artifacts</T>
         </span>
       </TooltipTrigger>
@@ -65,118 +61,16 @@ export function MatterBotArtifactsButton({ open, onOpenChange }: PanelControl) {
   );
 }
 
-const icons = { doc: FileTextIcon, html: CodeXmlIcon, react: AppWindowIcon };
-
-function ArtifactRow({
-  item,
-  onOpen,
-  latest = false,
-}: {
-  item: MatterBotArtifact;
-  onOpen: () => void;
-  latest?: boolean;
-}) {
-  const gt = useGT();
-  const locale = useFormattingLocale();
-  const Icon = icons[item.kind];
-  const kind =
-    item.kind === "doc" ? gt`Document` : item.kind === "html" ? gt`HTML page` : gt`React app`;
-  return (
-    <button
-      type="button"
-      className="mk-row flex w-full min-w-0 items-center gap-2 text-start"
-      onClick={onOpen}
-    >
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-(--mk-fill) text-(--mk-accent)">
-        <Icon aria-hidden className="size-4.5" />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col py-2.5">
-        <span className="truncate font-medium">{item.title}</span>
-        <span className="truncate text-xs text-muted-foreground">
-          {latest ? gt`Latest artifact` : kind} · {gt`Version ${{ version: item.version }}`}
-        </span>
-      </span>
-      {!latest ? (
-        <time className="shrink-0 text-xs text-muted-foreground" dateTime={item.updatedAt}>
-          {new Date(item.updatedAt).toLocaleDateString(locale, { month: "short", day: "numeric" })}
-        </time>
-      ) : null}
-      <ChevronRightIcon aria-hidden className="size-3.5" />
-    </button>
-  );
-}
-
-function ArtifactLibrary({
-  items,
-  onSelect,
-}: {
-  items: readonly MatterBotArtifact[];
-  onSelect: (selection: ArtifactSelection) => void;
-}) {
-  const gt = useGT();
-  const [filter, setFilter] = useState("");
-  const matches = items.filter((item) =>
-    item.title.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
-  );
-  return (
-    <>
-      {items.length === 0 ? (
-        <Empty size="compact">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <LibraryBigIcon />
-            </EmptyMedia>
-            <EmptyTitle>
-              <T>No artifacts yet</T>
-            </EmptyTitle>
-            <EmptyDescription>
-              <T>Documents and apps you create with this bot will appear here.</T>
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <>
-          {items.length > 5 || filter ? (
-            <div className="px-4 pt-3">
-              <Input
-                type="search"
-                size="sm"
-                aria-label={gt`Search artifacts`}
-                placeholder={gt`Search artifacts`}
-                value={filter}
-                onChange={(event) => setFilter(event.target.value)}
-              />
-            </div>
-          ) : null}
-          <ul className="min-h-0 flex-1 overflow-y-auto p-2">
-            {matches.map((item) => (
-              <li key={item.id}>
-                <ArtifactRow
-                  item={item}
-                  onOpen={() => onSelect({ id: item.id, updatedAt: item.updatedAt })}
-                />
-              </li>
-            ))}
-            {matches.length === 0 ? (
-              <li className="p-4 text-center text-sm text-muted-foreground">
-                <T>No matching artifacts</T>
-              </li>
-            ) : null}
-          </ul>
-        </>
-      )}
-      <div className="mt-auto flex items-center gap-1.5 border-t px-4 py-3 text-xs text-muted-foreground">
-        <LockKeyholeIcon className="size-3.5" aria-hidden />
-        <T>Private to this bot</T>
-      </div>
-    </>
-  );
-}
+const MIN_ARTIFACT_WIDTH = 424;
+const MIN_CHAT_WIDTH = 400;
+const MIN_SPLIT_WIDTH = 880;
 
 export function MatterBotArtifacts({
   config,
   botId,
   canEdit,
+  unavailable = false,
+  paused = false,
   latestRun,
   open,
   onOpenChange,
@@ -185,6 +79,8 @@ export function MatterBotArtifacts({
   config: MatterApiConfig;
   botId: string;
   canEdit: boolean;
+  unavailable?: boolean;
+  paused?: boolean;
   latestRun: Pick<ThreadRunSummary, "startedAt" | "completedAt"> | null | undefined;
   children: ReactNode;
 }) {
@@ -192,24 +88,47 @@ export function MatterBotArtifacts({
   const [selection, setSelection] = useState<ArtifactSelection | null>(null);
   const [draft, setDraft] = useState<ArtifactDraft | null>(null);
   const [busy, setBusy] = useState(false);
+  const editing = draft !== null || busy;
+  const panel = useRef<HTMLElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [revision, setRevision] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
+  const [rowWidth, setRowWidth] = useState(0);
+  const wide = rowWidth >= MIN_SPLIT_WIDTH;
+  const split = wide && !expanded;
+  const maxWidth = Math.max(MIN_ARTIFACT_WIDTH, rowWidth - MIN_CHAT_WIDTH);
+  const { width, handlers, setWidth } = useResizableWidth({
+    storageKey: "mattr:bot-artifacts:width:v1",
+    defaultWidth: Math.round(rowWidth * 0.55),
+    minWidth: MIN_ARTIFACT_WIDTH,
+    maxWidth,
+    edge: "left",
+  });
   const refresh = () => setRevision((value) => value + 1);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep keyboard navigation and Escape inside the pane after its opener disappears
+  useLayoutEffect(() => {
+    const node = panel.current;
+    if (open && node && !node.contains(node.ownerDocument.activeElement)) {
+      node.focus({ preventScroll: true });
+    }
+  }, [open]);
   const completedAt = latestRun?.completedAt;
   const list = useMatterBotsQuery(
-    open || completedAt ? JSON.stringify([botId, open, completedAt, revision]) : null,
+    !unavailable && (open || completedAt)
+      ? JSON.stringify([botId, open, completedAt, revision])
+      : null,
     (signal) => matterBotArtifactsApi.list(config, botId, signal),
   );
   const items = list.data?.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const latest = items?.[0];
   const showLatest =
     !open &&
-    !draft &&
-    !busy &&
+    !unavailable &&
+    !editing &&
     !list.error &&
     !list.loading &&
     latest &&
+    !latest.turns?.length &&
     completedAt &&
     latestRun.startedAt &&
     dismissed !== latest.updatedAt &&
@@ -219,42 +138,63 @@ export function MatterBotArtifacts({
   const disabled = artifactErrorCode(list.error) === "disabled";
   const unsupported =
     isMatterBotRouteMissing(list.error) || list.error instanceof SyntaxError || !list.error;
+  const editable = canEdit && !unavailable && !list.error;
   const controls = (
     <>
-      <div className="@max-[52rem]/artifacts:hidden">
+      {wide ? (
         <Button
           variant="ghost-muted"
           size="icon-sm"
           aria-label={expandLabel}
+          title={expandLabel}
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
         </Button>
-      </div>
+      ) : null}
       <Button
         variant="ghost-muted"
-        size="icon-sm"
-        aria-label={gt`Close artifacts`}
+        size={wide ? "icon-sm" : "sm"}
+        aria-label={wide ? gt`Close artifacts` : gt`Back to chat`}
+        title={gt`Back to chat`}
         onClick={() => onOpenChange(false)}
       >
-        <XIcon />
+        {wide ? (
+          <XIcon />
+        ) : (
+          <>
+            <MessageSquareIcon />
+            <T>Chat</T>
+          </>
+        )}
       </Button>
     </>
   );
   return (
-    <div className="@container/artifacts flex min-h-0 min-w-0 flex-1">
-      <div
-        className={cn(
-          "flex min-h-0 min-w-0 flex-1 flex-col",
-          open && (expanded ? "hidden" : "@max-[52rem]/artifacts:hidden"),
-        )}
-      >
+    <div
+      className="flex min-h-0 min-w-0 flex-1"
+      ref={(node) => {
+        if (!node || !open) return;
+        const measure = () => setRowWidth(node.clientWidth);
+        measure();
+        return observeResize(node, measure);
+      }}
+    >
+      <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", open && !split && "hidden")}>
+        {!open && !unavailable && draft ? (
+          <div className="mx-auto flex w-full max-w-xl justify-center px-4 pt-3">
+            <Button variant="outline" size="sm" onClick={() => onOpenChange(true)}>
+              <PencilLineIcon />
+              <T>Resume editing</T>
+              <span className="max-w-40 truncate">{draft.title}</span>
+            </Button>
+          </div>
+        ) : null}
         {showLatest ? (
           <div className="mx-auto w-full max-w-xl shrink-0 px-4 pt-3">
             <div className="flex items-center gap-1 rounded-xl border p-1 pe-2">
               <ArtifactRow
                 item={latest}
-                latest
                 onOpen={() => {
                   setSelection({ id: latest.id, updatedAt: latest.updatedAt });
                   setDismissed(latest.updatedAt);
@@ -272,103 +212,166 @@ export function MatterBotArtifacts({
             </div>
           </div>
         ) : null}
-        {children}
+        <ArtifactChatContext
+          value={{
+            cards: artifactCardsByRun(unavailable || list.error ? undefined : items),
+            onOpen: (item, version) => {
+              if (!editing) {
+                setSelection({
+                  id: item.id,
+                  updatedAt: item.updatedAt,
+                  ...(version < item.version ? { version } : {}),
+                });
+              }
+              onOpenChange(true);
+            },
+            editing,
+          }}
+        >
+          {children}
+        </ArtifactChatContext>
       </div>
       {open || selection ? (
         <aside
+          ref={panel}
+          tabIndex={-1}
           aria-label={gt`Artifacts`}
           className={cn(
-            "flex min-h-0 min-w-0 flex-col overflow-auto border-s bg-background",
-            expanded ? "flex-1" : "w-full @[52rem]/artifacts:w-[44%] @[52rem]/artifacts:max-w-2xl",
+            "relative flex min-h-0 min-w-0 shrink-0 flex-col bg-background outline-none",
+            split ? "w-(--resizable-width) border-s" : "flex-1",
             !open && "hidden",
           )}
+          style={
+            split ? ({ [RESIZABLE_WIDTH_PROPERTY]: `${width}px` } as CSSProperties) : undefined
+          }
+          onKeyDown={(event) => {
+            if (
+              event.key === "Escape" &&
+              !event.defaultPrevented &&
+              !event.nativeEvent.isComposing &&
+              event.currentTarget.contains(event.target as Node)
+            ) {
+              event.preventDefault();
+              onOpenChange(false);
+            }
+          }}
         >
-          {!selection ? (
-            <div className="flex shrink-0 items-center gap-1 border-b px-3 py-2">
-              <LibraryBigIcon className="mx-1 size-4 text-muted-foreground" aria-hidden />
-              <span className="flex-1 text-sm font-medium">
-                <T>Artifacts</T>
-              </span>
-              {canEdit && items && !list.error ? (
-                <Menu>
-                  <MenuTrigger
-                    render={<Button variant="outline" size="sm" aria-label={gt`New artifact`} />}
-                  >
-                    <PlusIcon />
-                    <T>New</T>
-                  </MenuTrigger>
-                  <MenuPopup align="end">
-                    <MenuItem onClick={() => setSelection({ kind: "doc" })}>
-                      <FileTextIcon />
-                      <T>Document</T>
-                    </MenuItem>
-                    <MenuItem onClick={() => setSelection({ kind: "html" })}>
-                      <CodeXmlIcon />
-                      <T>HTML page</T>
-                    </MenuItem>
-                    <MenuItem onClick={() => setSelection({ kind: "react" })}>
-                      <AppWindowIcon />
-                      <T>React app</T>
-                    </MenuItem>
-                  </MenuPopup>
-                </Menu>
-              ) : null}
-              {controls}
-            </div>
+          {split && open ? (
+            <RightPanelResizeHandle
+              handlers={handlers}
+              label={gt`Resize artifacts`}
+              tabIndex={0}
+              aria-valuenow={width}
+              aria-valuemin={MIN_ARTIFACT_WIDTH}
+              aria-valuemax={maxWidth}
+              onKeyDown={(event) => {
+                if (event.altKey || event.ctrlKey || event.metaKey) return;
+                const next = {
+                  ArrowLeft: width + 16,
+                  ArrowRight: width - 16,
+                  Home: MIN_ARTIFACT_WIDTH,
+                  End: maxWidth,
+                }[event.key];
+                if (next === undefined) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setWidth(next);
+              }}
+            />
           ) : null}
-          {selection ? (
-            <MatterBotArtifactEditor
-              key={JSON.stringify(selection)}
-              config={config}
-              botId={botId}
-              items={items}
-              busy={busy}
-              setBusy={setBusy}
-              draft={draft}
-              setDraft={setDraft}
-              canEdit={canEdit}
-              selection={selection}
-              visible={open}
-              onBack={() => {
-                setSelection(null);
-                setBusy(false);
-                setDraft(null);
-                refresh();
-              }}
-              controls={controls}
-              onSaved={refresh}
-            />
-          ) : list.loading && !items ? (
-            <div className="grid flex-1 place-items-center">
-              <Spinner />
-            </div>
-          ) : !items || list.error ? (
-            <Empty size="compact">
-              <EmptyHeader>
-                <EmptyTitle>
-                  {unsupported ? gt`Artifacts unavailable` : gt`Couldn’t load artifacts`}
-                </EmptyTitle>
-                {unsupported ? (
-                  <EmptyDescription>
-                    {disabled
-                      ? gt`Turn this bot back on to use artifacts.`
-                      : gt`Update Matter on the bot’s computer to use artifacts.`}
-                  </EmptyDescription>
+          <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+            {!selection ? (
+              <div className="flex shrink-0 items-center gap-1 border-b px-3 py-2">
+                <LibraryBigIcon className="mx-1 size-4 text-muted-foreground" aria-hidden />
+                <span className="min-w-0 truncate text-sm font-medium">
+                  <T>Artifacts</T>
+                </span>
+                {items && !unavailable && !list.error ? (
+                  <span className="ms-1 text-xs tabular-nums text-muted-foreground">
+                    {items.length}
+                  </span>
                 ) : null}
-              </EmptyHeader>
-              <Button size="sm" variant="outline" onClick={refresh}>
-                <T>Retry</T>
-              </Button>
-            </Empty>
-          ) : (
-            <ArtifactLibrary
-              items={items}
-              onSelect={(item) => {
-                if ("updatedAt" in item) setDismissed(item.updatedAt);
-                setSelection(item);
-              }}
-            />
-          )}
+                <div className="flex-1" />
+                {editable && items ? <NewArtifactMenu onSelect={setSelection} /> : null}
+                {controls}
+              </div>
+            ) : null}
+            {unavailable || (selection && list.error) ? (
+              <div role="status" className="border-b bg-muted/40 px-4 py-2 text-xs">
+                {unavailable
+                  ? gt`Disconnected. Reconnect to manage artifacts.`
+                  : gt`Couldn’t refresh artifacts.`}
+                {!unavailable ? (
+                  <Button size="xs" variant="ghost" onClick={refresh}>
+                    <T>Retry</T>
+                  </Button>
+                ) : null}
+              </div>
+            ) : paused && !selection ? (
+              <div className="border-b px-4 py-2 text-xs text-muted-foreground">
+                {canEdit
+                  ? gt`This bot is paused. You can still edit its artifacts.`
+                  : gt`This bot is paused.`}
+              </div>
+            ) : null}
+            {selection ? (
+              <MatterBotArtifactEditor
+                key={JSON.stringify(selection)}
+                config={config}
+                botId={botId}
+                items={items}
+                busy={busy}
+                setBusy={setBusy}
+                draft={draft}
+                setDraft={setDraft}
+                canEdit={editable}
+                selection={selection}
+                visible={open}
+                onBack={() => {
+                  setSelection(null);
+                  setBusy(false);
+                  setDraft(null);
+                  refresh();
+                }}
+                controls={controls}
+                onSaved={refresh}
+              />
+            ) : null}
+            {unavailable ? null : items && !list.error ? (
+              <div className={cn("flex min-h-0 flex-1 flex-col", selection && "hidden")}>
+                <MatterBotArtifactLibrary
+                  config={config}
+                  items={items}
+                  onSelect={(item) => {
+                    if ("updatedAt" in item) setDismissed(item.updatedAt);
+                    setSelection(item);
+                  }}
+                />
+              </div>
+            ) : selection ? null : list.loading ? (
+              <div className="grid flex-1 place-items-center">
+                <Spinner />
+              </div>
+            ) : (
+              <Empty size="compact">
+                <EmptyHeader>
+                  <EmptyTitle>
+                    {unsupported ? gt`Artifacts unavailable` : gt`Couldn’t load artifacts`}
+                  </EmptyTitle>
+                  {unsupported ? (
+                    <EmptyDescription>
+                      {disabled
+                        ? gt`Turn on Matter Bots on this computer to use artifacts.`
+                        : gt`Update Matter on the bot’s computer to use artifacts.`}
+                    </EmptyDescription>
+                  ) : null}
+                </EmptyHeader>
+                <Button size="sm" variant="outline" onClick={refresh}>
+                  <T>Retry</T>
+                </Button>
+              </Empty>
+            )}
+          </div>
         </aside>
       ) : null}
     </div>
