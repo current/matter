@@ -114,7 +114,12 @@ function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof 
           else commitText();
         }}
       />
-      <MSection>
+      <MSection iconInset>
+        <MRow
+          title={gt`Connections`}
+          icon={{ name: "link", tile: MatterColors.blue }}
+          onPress={() => navigation.push("BotConnections", { environmentId, botId: bot.id })}
+        />
         <MRow
           title={gt`Artifacts`}
           icon={{ name: "doc.on.doc.fill", tile: MatterColors.indigo }}

@@ -1,0 +1,527 @@
+import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  AuthSettingsWriteScope,
+  type MatterBotConnection,
+  type MatterBotConnectionsState,
+  type MatterBotToolMode,
+} from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
+import { useState } from "react";
+
+import * as Dialog from "../../../../components/ui/Dialog";
+import { RefreshControl } from "../../../../components/ui/RefreshControl";
+import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
+import { ShellBarItemsContext } from "../../../../native/header-shell-items";
+import { useEnvironmentScope, useEnvironmentSessionId } from "../../../../state/session";
+import { useWorkspaceEnvironments } from "../../../../state/workspace";
+import {
+  botConnections,
+  serverAccess,
+  type ConnectionOwner,
+  type ConnectionChange,
+} from "../api/matterBotConnections";
+import { useMachineBot, type MachineBot } from "../api/matterBots";
+import {
+  useMatterNavigation,
+  useMatterRoute,
+  type MatterRootParamList,
+} from "../navigation/matterRoutes";
+import { pageOptions } from "../navigation/matterScreenOptions";
+import { MMenuRow, MTextFieldRow, type MChoice } from "../settings/kit/MSettingsRows";
+import { MRow, MSection } from "../ui/MList";
+import { MGroupedScreen } from "../ui/MScreen";
+import { BotConnectionsStatus, useConnectionResource } from "./BotConnectionsResource";
+import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
+import { BotGmailSection, useBotGmail } from "./BotGmailSection";
+
+type ConnectionPages = { Connections: undefined; Server: { server: string } };
+const Stack = createV5StackNavigator<ConnectionPages>();
+
+export function BotConnectionsSheet() {
+  const gt = useGT();
+  const { params } = useMatterRoute<MatterRootParamList, "BotConnections">();
+  const entry = useMachineBot(params.environmentId, params.botId);
+  const id = entry?.environmentId ?? null;
+  const connected = useWorkspaceEnvironments().some(
+    (env) => env.environmentId === id && env.connectionState === "connected",
+  );
+  const read = useEnvironmentScope(id, AuthOrchestrationReadScope);
+  const operate = useEnvironmentScope(id, AuthOrchestrationOperateScope);
+  const settings = useEnvironmentScope(id, AuthSettingsWriteScope);
+  const session = useEnvironmentSessionId(id);
+  const navigation = useMatterNavigation();
+  if (!entry || !connected || !read) {
+    return (
+      <MGroupedScreen>
+        <MSection>
+          <MRow
+            title={gt`Connections Unavailable`}
+            subtitle={
+              !entry || !connected
+                ? gt`Check that the bot and its machine are available.`
+                : gt`This device can’t read bots on this machine.`
+            }
+          />
+          <MRow action title={gt`Done`} accessory="none" onPress={() => navigation.goBack()} />
+        </MSection>
+      </MGroupedScreen>
+    );
+  }
+  const { bot } = entry;
+  return (
+    <ConnectionStack
+      key={JSON.stringify([
+        id,
+        bot.id,
+        bot.projectId,
+        bot.providerInstanceId,
+        bot.enabled,
+        session,
+        operate,
+        settings,
+      ])}
+      entry={entry}
+      operate={operate}
+      settings={settings}
+    />
+  );
+}
+
+function ConnectionStack({
+  entry,
+  operate,
+  settings,
+}: {
+  readonly entry: MachineBot;
+  readonly operate: boolean;
+  readonly settings: boolean;
+}) {
+  const gt = useGT();
+  const navigation = useMatterNavigation();
+  const { environmentId, bot, machineLabel } = entry;
+  const owner: ConnectionOwner = { environmentId, botId: bot.id };
+  const mcp = useConnectionResource(() => botConnections.read(owner));
+  const state = mcp.value;
+  const gmail = useBotGmail(owner, settings);
+  const reload = () => {
+    mcp.reload();
+    gmail.reload();
+  };
+  const change = (server: string, action: ConnectionChange) => {
+    if (!state || !operate || mcp.busy) return;
+    void mcp.save(() => botConnections.change(owner, state, server, action));
+  };
+  const unavailable = <BotConnectionsStatus {...mcp} header={gt`MCP Servers`} />;
+  return (
+    <ShellBarItemsContext value={null}>
+      <Stack.Navigator>
+        <Stack.Screen
+          name="Connections"
+          options={{
+            ...pageOptions(gt`Connections`),
+            unstable_headerRightItems: () => [
+              {
+                type: "button",
+                label: gt`Done`,
+                variant: "done",
+                onPress: () => navigation.goBack(),
+              },
+            ],
+          }}
+        >
+          {({ navigation: stack }) => (
+            <MGroupedScreen
+              refreshControl={
+                <RefreshControl
+                  refreshing={mcp.refreshing || gmail.refreshing}
+                  onRefresh={reload}
+                />
+              }
+            >
+              <MSection>
+                <MRow
+                  title={bot.name}
+                  subtitle={machineLabel}
+                  leading={
+                    <MatterBotAvatar
+                      identity={bot.id}
+                      avatar={bot.avatar}
+                      activity={bot.activity}
+                      size={40}
+                      motion="static"
+                    />
+                  }
+                />
+                {!bot.enabled ? (
+                  <MRow
+                    title={gt`Bot Paused`}
+                    subtitle={gt`Resume the bot to grant access or refresh tools.`}
+                  />
+                ) : null}
+                {!operate ? (
+                  <MRow
+                    title={gt`Read-Only MCP Access`}
+                    subtitle={gt`This device can view servers but can’t change them.`}
+                  />
+                ) : null}
+                {state?.sessionOnOlderRules ? (
+                  <MRow
+                    title={gt`Changes Apply to New Sessions`}
+                    subtitle={gt`A running session keeps its previous rules until it finishes. Pull down to check again.`}
+                  />
+                ) : null}
+              </MSection>
+              {state ? (
+                <ServerList state={state} open={(server) => stack.push("Server", { server })} />
+              ) : (
+                unavailable
+              )}
+              {settings ? (
+                <BotGmailSection
+                  gmail={gmail}
+                  owner={owner}
+                  name={bot.name}
+                  paused={!bot.enabled}
+                />
+              ) : (
+                <MSection header={gt`Gmail`}>
+                  <MRow
+                    title={gt`Settings Access Required`}
+                    subtitle={gt`To view Gmail accounts, this device needs permission to change settings on the bot’s machine.`}
+                  />
+                </MSection>
+              )}
+            </MGroupedScreen>
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="Server" options={({ route }) => pageOptions(route.params.server)}>
+          {({ route }) => (
+            <MGroupedScreen
+              keyboard
+              refreshControl={<RefreshControl refreshing={mcp.refreshing} onRefresh={mcp.reload} />}
+            >
+              {state ? (
+                <ServerDetail
+                  state={state}
+                  server={route.params.server}
+                  name={bot.name}
+                  paused={!bot.enabled}
+                  operate={operate}
+                  busy={mcp.busy}
+                  change={(action) => change(route.params.server, action)}
+                />
+              ) : (
+                unavailable
+              )}
+            </MGroupedScreen>
+          )}
+        </Stack.Screen>
+      </Stack.Navigator>
+    </ShellBarItemsContext>
+  );
+}
+
+function accessText(
+  gt: ReturnType<typeof useGT>,
+  state: MatterBotConnectionsState,
+  connection: MatterBotConnection,
+) {
+  const pending = state.serversOnOlderRules?.includes(connection.server);
+  switch (serverAccess(state, connection)) {
+    case "missing":
+      return gt`No longer configured on this machine`;
+    case "disabled":
+      return gt`Turned off in Settings → Tools`;
+    case "sign_in":
+      return gt`Unavailable until you sign in on this machine`;
+    case "blocked":
+      return pending
+        ? gt`Blocked in new sessions by an Off rule`
+        : gt`An Off rule blocks the whole server`;
+    case "whole":
+      return pending ? gt`Whole server granted to new sessions` : gt`Whole server granted`;
+    case "rules": {
+      if (!connection.tools.length) return gt`Access granted · No tools listed`;
+      const counts = { off: 0, ask: 0, allow: 0 };
+      for (const tool of connection.tools) counts[tool.mode]++;
+      return gt`Allow ${{ allow: counts.allow }} · Ask ${{ ask: counts.ask }} · Off ${{ off: counts.off }}`;
+    }
+  }
+}
+
+function ServerList({
+  state,
+  open,
+}: {
+  readonly state: MatterBotConnectionsState;
+  readonly open: (server: string) => void;
+}) {
+  const gt = useGT();
+  const connected = new Set(state.connections.map((item) => item.server));
+  const other = state.servers.filter((server) => !connected.has(server.name));
+  return (
+    <>
+      <MSection header={gt`Attached MCP Servers`}>
+        {state.connections.length === 0 ? (
+          <MRow
+            title={gt`No MCP Servers Attached`}
+            subtitle={
+              other.length === 0 ? gt`Configure servers in Settings → Tools on this machine.` : null
+            }
+          />
+        ) : null}
+        {state.connections.map((connection) => {
+          const server = connection.server;
+          const access = serverAccess(state, connection);
+          const issue =
+            connection.listError !== null &&
+            access !== "missing" &&
+            access !== "disabled" &&
+            access !== "sign_in";
+          return (
+            <MRow
+              key={server}
+              title={server}
+              subtitle={[
+                accessText(gt, state, connection),
+                issue
+                  ? connection.listErrorKind === "sign_in"
+                    ? gt`Sign in to list tools`
+                    : gt`Couldn’t refresh tools`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join("\n")}
+              onPress={() => open(server)}
+            />
+          );
+        })}
+      </MSection>
+      {other.length > 0 ? (
+        <MSection header={gt`Other MCP Servers`}>
+          {other.map(({ name, enabled }) =>
+            enabled ? (
+              <MRow key={name} title={name} onPress={() => open(name)} />
+            ) : (
+              <MRow key={name} title={name} subtitle={gt`Turned off in Settings → Tools`} />
+            ),
+          )}
+        </MSection>
+      ) : null}
+    </>
+  );
+}
+
+function listingFailure(gt: ReturnType<typeof useGT>, connection: MatterBotConnection) {
+  switch (connection.listErrorKind) {
+    case "sign_in":
+      return gt`Sign in under Settings → Tools on the bot’s machine, then refresh tools.`;
+    case "timeout":
+      return gt`The server took too long to respond.`;
+    case "stopped":
+      return gt`The server stopped before it listed its tools.`;
+    case "unreachable":
+      return gt`The bot’s machine couldn’t reach the server.`;
+    default:
+      return gt`Check the server on the bot’s machine, then refresh tools.`;
+  }
+}
+
+const TOOL_PAGE_SIZE = 30;
+
+function ServerDetail({
+  state,
+  server,
+  name,
+  paused,
+  operate,
+  busy,
+  change,
+}: {
+  readonly state: MatterBotConnectionsState;
+  readonly server: string;
+  readonly name: string;
+  readonly paused: boolean;
+  readonly operate: boolean;
+  readonly busy: boolean;
+  readonly change: (action: ConnectionChange) => void;
+}) {
+  const gt = useGT();
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(TOOL_PAGE_SIZE);
+  const connection = state.connections.find((item) => item.server === server);
+  const enabled = state.servers.find((item) => item.name === server)?.enabled;
+  const unlisted = state.unlistedToolsAsk
+    ? gt`Unlisted tools ask first.`
+    : gt`Unlisted tools follow the bot’s approval mode.`;
+  const defaults = state.perTool
+    ? gt`New tools marked read-only run without asking. Other new tools ask first.`
+    : gt`This model can use all tools or none. Off blocks the entire server. Ask and Allow don’t limit access.`;
+  const canList = enabled && operate && !paused;
+  const pending = state.serversOnOlderRules?.includes(server);
+  const access = connection ? serverAccess(state, connection) : null;
+  const choices: readonly MChoice<MatterBotToolMode>[] = [
+    {
+      value: "off",
+      label: gt`Off`,
+      description: state.perTool ? gt`Hide this tool.` : gt`Block the whole server.`,
+    },
+    {
+      value: "ask",
+      label: gt`Ask`,
+      description: state.perTool
+        ? gt`Ask before every use.`
+        : gt`Saved for models with per-tool rules.`,
+    },
+    {
+      value: "allow",
+      label: gt`Allow`,
+      description: state.perTool
+        ? gt`Run without asking.`
+        : gt`Saved for models with per-tool rules.`,
+    },
+  ];
+  const search = connection && connection.tools.length > 8 ? query.toLowerCase().trim() : "";
+  const tools =
+    connection?.tools.filter(
+      (tool) => !search || `${tool.name} ${tool.title ?? ""}`.toLowerCase().includes(search),
+    ) ?? [];
+  return (
+    <>
+      <MSection
+        header={gt`Access for ${{ name }}`}
+        footer={enabled ? [defaults, unlisted].join(" ") : undefined}
+      >
+        <MRow
+          title={connection ? accessText(gt, state, connection) : gt`Not Attached`}
+          accessory={busy ? "spinner" : "none"}
+          subtitle={
+            pending || (state.sessionOnOlderRules && !state.serversOnOlderRules)
+              ? gt`A running session still has older rules. Pull down to check again.`
+              : null
+          }
+        />
+        {paused ? (
+          <MRow
+            title={gt`Bot Paused`}
+            subtitle={gt`Resume the bot to grant access or refresh tools.`}
+          />
+        ) : null}
+        {!operate ? <MRow title={gt`This device can only view these settings.`} /> : null}
+        {enabled && connection && connection.listError !== null ? (
+          <MRow
+            title={
+              connection.tools.length ? gt`Showing the Last Tool List` : gt`Couldn’t List Tools`
+            }
+            subtitle={listingFailure(gt, connection)}
+          />
+        ) : null}
+        {canList ? (
+          <MRow
+            action
+            disabled={busy}
+            accessory="none"
+            title={connection ? gt`Refresh Tools` : gt`Attach Server`}
+            onPress={() => {
+              if (connection && state.perTool) return change({ kind: "refresh" });
+              Dialog.confirm({
+                title: connection
+                  ? gt`Refresh tools for ${{ server }}?`
+                  : gt`Attach ${{ server }} to ${{ name }}?`,
+                message: [
+                  defaults,
+                  unlisted,
+                  connection
+                    ? gt`If a blocked tool disappears, the whole server may become available.`
+                    : gt`Access stays granted even if the server can’t list its tools.`,
+                ].join(" "),
+                confirmText: connection ? gt`Refresh Tools` : gt`Attach Server`,
+                onConfirm: () => change({ kind: connection ? "refresh" : "attach" }),
+              });
+            }}
+          />
+        ) : null}
+        {operate && connection ? (
+          <MRow
+            destructive
+            disabled={busy}
+            accessory="none"
+            title={gt`Detach Server`}
+            onPress={() =>
+              Dialog.confirm({
+                title: gt`Detach ${{ server }} from ${{ name }}?`,
+                message: gt`This removes this bot’s saved tool rules. A running session may keep access until it finishes.`,
+                confirmText: gt`Detach Server`,
+                destructive: true,
+                onConfirm: () => change({ kind: "detach" }),
+              })
+            }
+          />
+        ) : null}
+      </MSection>
+      {connection && connection.tools.length > 0 ? (
+        <MSection header={access === "rules" ? gt`Tool Permissions` : gt`Saved Rules`}>
+          {connection.tools.length > 8 ? (
+            <MTextFieldRow
+              value={query}
+              onChangeText={(text) => {
+                setQuery(text);
+                setLimit(TOOL_PAGE_SIZE);
+              }}
+              placeholder={gt`Search Tools`}
+              accessibilityLabel={gt`Search Tools`}
+            />
+          ) : null}
+          {tools.length === 0 ? <MRow title={gt`No Matching Tools`} /> : null}
+          {tools.slice(0, limit).map((tool) => {
+            const available = paused
+              ? choices.slice(0, choices.findIndex((item) => item.value === tool.mode) + 1)
+              : choices;
+            const title = tool.title || tool.name;
+            const subtitle = tool.title && tool.title !== tool.name ? tool.name : null;
+            if (!operate || !enabled || access === "sign_in" || available.length === 1)
+              return (
+                <MRow
+                  key={tool.name}
+                  title={title}
+                  subtitle={subtitle}
+                  value={choices.find((item) => item.value === tool.mode)?.label}
+                />
+              );
+            return (
+              <MMenuRow
+                key={tool.name}
+                title={title}
+                subtitle={subtitle}
+                selected={tool.mode}
+                choices={available}
+                disabled={busy}
+                onSelect={(mode) => {
+                  if (mode === tool.mode || !available.some((item) => item.value === mode)) return;
+                  const save = () => change({ kind: "rule", tool: tool.name, mode });
+                  if (!state.perTool && tool.mode === "off") {
+                    Dialog.confirm({
+                      title: gt`Remove the block on ${{ tool: tool.name }}?`,
+                      message: gt`If no other tool is Off, this model gets the entire server, even with Ask selected.`,
+                      confirmText: gt`Save Rule`,
+                      onConfirm: save,
+                    });
+                  } else save();
+                }}
+              />
+            );
+          })}
+          {tools.length > limit ? (
+            <MRow
+              title={gt`Show More Tools`}
+              action
+              accessory="none"
+              onPress={() => setLimit((value) => value + TOOL_PAGE_SIZE)}
+            />
+          ) : null}
+        </MSection>
+      ) : null}
+    </>
+  );
+}

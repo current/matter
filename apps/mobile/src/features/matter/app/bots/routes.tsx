@@ -21,6 +21,7 @@ import {
 } from "../settings/scheduled/routes";
 import { BotArtifactsSheet, type ArtifactStackParams } from "./BotArtifactsSheet";
 import { BotComputerSheet } from "./BotComputerSheet";
+import { BotConnectionsSheet } from "./BotConnectionsSheet";
 import { BotEmailSheet } from "./BotEmailSheet";
 import { BotMemorySheet } from "./BotMemorySheet";
 import { BotRoutinesSheet } from "./BotRoutinesSheet";
@@ -44,6 +45,7 @@ export type BotSheetsParamList = {
   /** One routine in the task editor, as its own sheet over the Routines sheet. */
   BotRoutine: NavigatorScreenParams<ScheduledTaskSheetParamList>;
   BotSettings: BotParams;
+  BotConnections: BotParams;
   BotArtifacts:
     | ArtifactOwner
     | (ArtifactOwner & {
@@ -149,6 +151,12 @@ export function botSheets<ParamList extends ParamListBase & BotSheetsParamList>(
       name="BotSettings"
       component={BotSettingsSheet}
       options={full(gt`Bot Settings`)}
+    />,
+    <Stack.Screen
+      key="BotConnections"
+      name="BotConnections"
+      component={BotConnectionsSheet}
+      options={{ ...full(gt`Connections`), headerShown: false }}
     />,
     <Stack.Screen
       key="BotArtifacts"
