@@ -347,7 +347,7 @@ const gmailFixture = (
 const pollInbox = (h: Effect.Success<typeof harness>) =>
   TestClock.adjust("15 minutes").pipe(Effect.andThen(runDue(h.tick)));
 
-describe("bot watch outcomes", () => {
+describe("bot routine outcomes", () => {
   const id = ScheduledTaskId.make("routine:scout");
   const watch = {
     ...base,
@@ -378,6 +378,228 @@ describe("bot watch outcomes", () => {
       Stream.runHead,
       Effect.map((result) => (result._tag === "Some" ? result.value : undefined)),
     );
+
+  const routine = { ...base, id, botId: "scout", schedule: inboxWatch.schedule } as const;
+
+  it.effect(
+    "tracks overlapping timed bot turns through restart and clears evidence on rebinding",
+    () =>
+      Effect.gen(function* () {
+        const first = yield* harness;
+        const scheduled = `scheduled-task-message:${id}:900000:scheduled`;
+        first.turns.set(message(0), { id: "earlier", status: "running" });
+        first.turns.set(scheduled, { id: "later", status: "queued" });
+        yield* Effect.gen(function* () {
+          const tasks = yield* Tasks.ScheduledTaskService;
+          expect((yield* tasks.upsert(routine)).task.matterWatch).toBeUndefined();
+          expect((yield* tasks.runNow({ id })).task).toMatchObject({
+            lastRunStatus: "running",
+            matterWatch: {
+              lastTurn: { status: "accepted", messageId: message(0) },
+              checkedAt: null,
+              preview: null,
+            },
+          });
+          yield* pollInbox(first);
+          expect((yield* tasks.list()).tasks[0]).toMatchObject({
+            lastRunStatus: "running",
+            runCount: 2,
+            matterWatch: { lastTurn: { messageId: scheduled, status: "accepted" } },
+          });
+        }).pipe(Effect.provide(serviceLayer(first)));
+
+        const second = yield* harness;
+        second.turns.set(message(0), { id: "earlier", status: "failed" });
+        second.turns.set(scheduled, { id: "later", status: "completed" });
+        yield* Effect.gen(function* () {
+          const tasks = yield* Tasks.ScheduledTaskService;
+          const task = yield* until(tasks, "failed", "completed");
+          expect(task).toMatchObject({
+            lastRunStatus: "succeeded",
+            runCount: 2,
+            matterWatch: {
+              lastTurn: { messageId: scheduled, runId: "later" },
+              lastProblem: { messageId: message(0), runId: "earlier", threadId: botThread },
+            },
+          });
+          expect(yield* Ref.get(second.prompts)).toEqual([]);
+          expect((yield* tasks.upsert({ ...routine, title: "Renamed" })).task.matterWatch).toEqual(
+            task?.matterWatch,
+          );
+          expect(
+            (yield* tasks.upsert({ ...routine, botId: "echo" })).task.matterWatch,
+          ).toBeUndefined();
+          expect((yield* tasks.upsert(routine)).task.matterWatch).toBeUndefined();
+          yield* Ref.set(second.rejectLaunch, true);
+          expect((yield* tasks.runNow({ id })).task).toMatchObject({
+            lastRunStatus: "failed",
+            matterWatch: { lastProblem: { status: "dispatch_failed", runId: null } },
+          });
+          expect((yield* tasks.upsert(watch)).task.matterWatch).toBeUndefined();
+          expect(
+            (yield* tasks.upsert({ ...routine, matterTrigger: null })).task.matterWatch,
+          ).toBeUndefined();
+        }).pipe(Effect.provide(serviceLayer(second)));
+      }).pipe(Effect.provide(layerReaderDatabase)),
+  );
+
+  it.effect("spends a one-time bot routine only on its own provider completion", () =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      const runAt = "1970-01-01T00:00:01.000Z";
+      h.turns.set(`scheduled-task-message:${id}:1000:scheduled`, { id: "once", status: "failed" });
+      h.turns.set(message(1001), { id: "retry", status: "completed" });
+      yield* Effect.gen(function* () {
+        const tasks = yield* Tasks.ScheduledTaskService;
+        yield* tasks.upsert({ ...routine, schedule: { type: "once", runAt } });
+        yield* TestClock.adjust(1000);
+        yield* runDue(h.tick);
+        expect(yield* until(tasks, "failed")).toMatchObject({
+          lastRunStatus: "failed",
+          nextRunAt: null,
+          matterWatch: { lastProblem: { runId: "once" } },
+        });
+        yield* TestClock.adjust(1);
+        yield* tasks.runNow({ id });
+        yield* tasks.subscribeList().pipe(
+          Stream.filter(({ tasks }) => tasks.length === 0),
+          Stream.runHead,
+        );
+        expect(yield* Ref.get(h.prompts)).toHaveLength(2);
+      }).pipe(Effect.provide(serviceLayer(h)));
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+  );
+
+  it.effect("leaves an ambiguous one-time bot dispatch for review after restart", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const first = yield* harness;
+      const runAt = "1970-01-01T00:00:01.000Z";
+      first.turns.set(`scheduled-task-message:${id}:1000:scheduled`, {
+        id: "uncertain",
+        status: "queued",
+      });
+      yield* Effect.gen(function* () {
+        const tasks = yield* Tasks.ScheduledTaskService;
+        yield* tasks.upsert({ ...routine, schedule: { type: "once", runAt } });
+        yield* TestClock.adjust(1000);
+        yield* runDue(first.tick);
+      }).pipe(Effect.provide(serviceLayer(first)));
+      yield* sql`UPDATE scheduled_tasks SET last_run_status='running',run_count=0,next_run_at=${runAt} WHERE task_id=${id}`;
+      yield* sql`UPDATE matter_routine_watch_turns SET status='dispatching',run_id=NULL`;
+      const second = yield* harness;
+      yield* Effect.gen(function* () {
+        const tasks = yield* Tasks.ScheduledTaskService;
+        yield* runDue(second.tick);
+        expect((yield* tasks.list()).tasks[0]).toMatchObject({
+          lastRunStatus: "failed",
+          nextRunAt: null,
+          runCount: 1,
+          matterWatch: { lastProblem: { status: "stale" } },
+        });
+        expect(yield* Ref.get(second.prompts)).toEqual([]);
+      }).pipe(Effect.provide(serviceLayer(second)));
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+  );
+
+  it.effect("keeps an accepted event delivery claimed when the send throws after commit", () =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      const relayDeliveryId = "matter-event:example:1";
+      const key = `${id}:webhook:delivery:relay:${relayDeliveryId}`;
+      const messageId = `scheduled-task-message:${key}`;
+      h.turns.set(messageId, { id: "delivered", status: "interrupted" });
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const tasks = yield* Tasks.ScheduledTaskService;
+        const { task } = yield* tasks.upsert({
+          ...routine,
+          schedule: { type: "webhook", signature: null },
+          matterTrigger: { type: "event", events: ["thread.completed"], projectId },
+        });
+        yield* sql`INSERT INTO orchestration_command_receipts
+          (command_id,aggregate_kind,aggregate_id,command_type,accepted_at,result_sequence,status)
+          VALUES (${`scheduled-task:${key}`},'thread',${botThread},'message.dispatch',${start},1,'accepted')`;
+        yield* Ref.set(h.rejectLaunch, true);
+        const request = {
+          hookId: id,
+          token: task.webhook!.path.split("/").at(-1)!,
+          method: "POST",
+          path: "/matter/events",
+          query: "",
+          headers: { "content-type": "application/json" },
+          body: new TextEncoder().encode("{}"),
+          bodyText: "{}",
+          matterEvent: true as const,
+          relayDeliveryId,
+        };
+        expect(yield* tasks.triggerWebhook(request)).toMatchObject({ outcome: "accepted" });
+        expect(yield* until(tasks, "interrupted")).toMatchObject({
+          lastRunStatus: "failed",
+          runCount: 1,
+          matterWatch: { lastProblem: { messageId, runId: "delivered" } },
+        });
+        expect(yield* tasks.triggerWebhook(request)).toMatchObject({ outcome: "duplicate" });
+        expect((yield* tasks.listWebhookDeliveries({ id })).deliveries[0]?.outcome).toBe(
+          "accepted",
+        );
+      }).pipe(Effect.provide(serviceLayer(h)));
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+  );
+
+  it.effect("recovers a running webhook window without sending the accepted message again", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const first = yield* harness;
+      const delivery = "delivery:relay:window";
+      const key = `${id}:webhook:${delivery}`;
+      const messageId = `scheduled-task-message:${key}`;
+      first.turns.set(messageId, { id: "original", status: "running" });
+      yield* Effect.gen(function* () {
+        const tasks = yield* Tasks.ScheduledTaskService;
+        const { task } = yield* tasks.upsert({
+          ...routine,
+          schedule: { type: "webhook", signature: null },
+        });
+        yield* tasks.triggerWebhook({
+          hookId: id,
+          token: task.webhook!.path.split("/").at(-1)!,
+          method: "POST",
+          path: "/hook",
+          query: "",
+          headers: {},
+          body: new Uint8Array(),
+          bodyText: "",
+          relayDeliveryId: "window",
+        });
+        yield* tasks.subscribeList().pipe(
+          Stream.filter(({ tasks }) => tasks[0]?.matterWatch?.lastTurn?.status === "accepted"),
+          Stream.runHead,
+        );
+      }).pipe(Effect.provide(serviceLayer(first)));
+      yield* sql`UPDATE scheduled_tasks SET last_run_status='running',run_count=0 WHERE task_id=${id}`;
+      yield* sql`UPDATE matter_routine_watch_turns SET status='dispatching',run_id=NULL`;
+      yield* sql`INSERT INTO scheduled_task_webhook_pending
+        (task_id,delivery_id,state,coalesce_key,due_at,task_json,request_json,delivery_ids_json)
+        VALUES (${id},${delivery},'running','window',0,'{}','{}','[]')`;
+      yield* sql`INSERT INTO orchestration_command_receipts
+        (command_id,aggregate_kind,aggregate_id,command_type,accepted_at,result_sequence,status)
+        VALUES (${`scheduled-task:${key}`},'thread',${botThread},'message.dispatch',${start},1,'accepted')`;
+      const second = yield* harness;
+      second.turns.set(messageId, { id: "original", status: "failed" });
+      yield* Effect.gen(function* () {
+        const tasks = yield* Tasks.ScheduledTaskService;
+        expect(yield* until(tasks, "failed")).toMatchObject({
+          runCount: 1,
+          matterWatch: { lastProblem: { messageId, runId: "original" } },
+        });
+        expect(yield* sql`SELECT state FROM scheduled_task_webhook_pending`).toEqual([
+          { state: "completed" },
+        ]);
+        expect(yield* Ref.get(second.prompts)).toEqual([]);
+      }).pipe(Effect.provide(serviceLayer(second)));
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+  );
 
   it.effect("preserves a page change when the bot is paused during the fetch", () =>
     Effect.gen(function* () {

@@ -345,6 +345,8 @@ function iso(value: DateTime.DateTime): string {
 }
 
 const RUN_OUTCOME_WAIT_MS = 24 * 60 * 60 * 1_000;
+const MISSED_OCCURRENCE_ERROR =
+  "Missed a scheduled run because the server was not running at that time.";
 const HELD_OCCURRENCE_ERROR =
   "A previous occurrence is held in the thread queue. Resume or remove it to run this task again.";
 const UNSUCCESSFUL_RUN_ERRORS = {
@@ -558,10 +560,15 @@ export const layer = Layer.effect(
       webhookPolicyOrganization === undefined
         ? undefined
         : managedPolicyDeniedMessage(webhookPolicyOrganization, "webhook tasks");
-    const presentTask = (task: ScheduledTask): ScheduledTask =>
-      webhookPolicyBlock !== undefined && task.schedule.type === "webhook"
-        ? { ...task, blockedByPolicy: webhookPolicyBlock }
-        : WatchTurns.withWatchOutcome(task, task.lastRunError === HELD_OCCURRENCE_ERROR);
+    const presentTask = (task: ScheduledTask): ScheduledTask => {
+      const presented =
+        task.lastRunError === MISSED_OCCURRENCE_ERROR
+          ? task
+          : WatchTurns.withWatchOutcome(task, task.lastRunError === HELD_OCCURRENCE_ERROR);
+      return webhookPolicyBlock !== undefined && task.schedule.type === "webhook"
+        ? { ...presented, blockedByPolicy: webhookPolicyBlock }
+        : presented;
+    };
     const webhookPermits = yield* Ref.make<ReadonlyMap<ScheduledTaskId, Semaphore.Semaphore>>(
       new Map(),
     );
@@ -909,7 +916,7 @@ export const layer = Layer.effect(
         startedAtIso: string,
         message: string,
         commandId: CommandId,
-        pendingDeliveryId?: string,
+        webhook?: { readonly deliveryId: string; readonly dispatched: Ref.Ref<boolean> },
       ) {
         const now = yield* localNow;
         const reread = yield* Effect.result(findTask(task.id));
@@ -923,16 +930,15 @@ export const layer = Layer.effect(
               updated_at = ${iso(now)},
               run_count = run_count + CASE WHEN EXISTS (
                 SELECT 1 FROM scheduled_task_webhook_pending
-                WHERE delivery_id = ${pendingDeliveryId ?? null} AND state = 'running'
+                WHERE delivery_id = ${webhook?.deliveryId ?? null} AND state = 'running'
               ) THEN 0 ELSE 1 END
           WHERE task_id = ${task.id} AND last_run_status = 'running'
         `;
-        if (
-          task.botId &&
-          (task.matterTrigger?.type === "gmail" || task.matterTrigger?.type === "watch")
-        ) {
+        if (task.botId) {
           const turn = yield* sql.withTransaction(watchTurns.dispatched(commandId, "interrupted"));
-          if (turn) yield* watchTurns.observe(turn);
+          if (webhook && turn && turn.status !== "dispatch_failed")
+            yield* Ref.set(webhook.dispatched, true);
+          if (turn?.status === "accepted") yield* watchTurns.observe(turn);
         }
         yield* notifyChanged;
       },
@@ -1292,19 +1298,34 @@ export const layer = Layer.effect(
           if (reason !== null) return yield* new WebhookDeliverySkipped({ reason });
         }
 
-        if (webhook === undefined) yield* markRunning(active.id, startedAtIso);
+        const botTurn = !!active.botId && !!active.threadId;
+        const reserveTurn = botTurn && watch.kind === "none";
+        if (!reserveTurn && webhook === undefined) yield* markRunning(active.id, startedAtIso);
         else
           yield* sql
             .withTransaction(
               Effect.gen(function* () {
-                yield* markRunning(active.id, startedAtIso, webhook.deliveryId);
+                if (
+                  reserveTurn &&
+                  !(yield* watchTurns.reserve(active, startedAtIso, commandId, messageId))
+                )
+                  return yield* taskError("The routine changed or already ran.", {
+                    taskId: active.id,
+                  });
+                yield* markRunning(active.id, startedAtIso, webhook?.deliveryId);
                 // Recovery must distinguish this delivery from other windows waiting on the same task.
-                yield* sql`UPDATE scheduled_task_webhook_pending SET state = 'running' WHERE delivery_id = ${webhook.deliveryId}`;
+                if (webhook)
+                  yield* sql`UPDATE scheduled_task_webhook_pending SET state = 'running' WHERE delivery_id = ${webhook.deliveryId}`;
               }),
             )
             .pipe(
               Effect.mapError((cause) =>
-                taskError("Could not start webhook run.", { taskId: task.id, cause }),
+                isScheduledTaskError(cause)
+                  ? cause
+                  : taskError(
+                      webhook ? "Could not start webhook run." : "Could not start bot routine.",
+                      { taskId: task.id, cause },
+                    ),
               ),
             );
 
@@ -1392,15 +1413,14 @@ export const layer = Layer.effect(
                 ).pipe(Effect.as(ThreadId.make(active.threadId))),
               );
 
-        const botWatch = watch.kind === "run" && !!active.botId && !!active.threadId;
         const runSucceeded = result._tag === "Success";
         if (webhook !== undefined && runSucceeded) yield* Ref.set(webhook.dispatched, true);
         const completedAt = yield* localNow;
         const lastRunStatus = runSucceeded ? ("succeeded" as const) : ("failed" as const);
         const lastRunError = runSucceeded
           ? null
-          : botWatch
-            ? "Could not dispatch the watch."
+          : botTurn
+            ? "Could not dispatch the routine."
             : dispatchErrorMessage(result.cause);
         const threadId = runSucceeded ? result.value : null;
         const moved = result._tag === "Failure" && threadMovedAway(result.cause);
@@ -1427,6 +1447,13 @@ export const layer = Layer.effect(
             runCount: scheduleSource.runCount + 1,
           };
           if (current === null) return { recorded: completed, written: false, turn: undefined };
+          const turn = botTurn
+            ? yield* watchTurns.dispatched(commandId, runSucceeded ? "sent" : "failed")
+            : undefined;
+          // A send can throw after its receipt committed. Never release that delivery for replay.
+          const dispatched =
+            runSucceeded || turn?.status === "accepted" || turn?.status === "stale";
+          if (webhook && dispatched && !runSucceeded) yield* Ref.set(webhook.dispatched, true);
           // startedAtIso in the guard ensures this writes only to the row this
           // run marked as running — a task deleted mid-run and recreated with
           // the same id (idempotent commandId replay) must not be stamped.
@@ -1438,7 +1465,7 @@ export const layer = Layer.effect(
             error: lastRunError,
             startedAtIso,
             disable: movedOff,
-            pendingOutcome: threadId === null || botWatch ? null : { threadId, messageId },
+            pendingOutcome: threadId === null || botTurn ? null : { threadId, messageId },
           });
           let written = false;
           if (webhook === undefined) written = yield* completion;
@@ -1448,15 +1475,11 @@ export const layer = Layer.effect(
             if (pending.length === 0) written = yield* completion;
             else {
               const counted =
-                yield* sql`UPDATE scheduled_task_webhook_pending SET state = ${runSucceeded ? "completed" : "failed"}
+                yield* sql`UPDATE scheduled_task_webhook_pending SET state = ${dispatched ? "completed" : "failed"}
                 WHERE delivery_id = ${webhook.deliveryId} AND state NOT IN ('completed', 'failed') RETURNING delivery_id`;
               if (counted.length > 0) written = yield* completion;
             }
           }
-          const turn =
-            written && botWatch
-              ? yield* watchTurns.dispatched(commandId, runSucceeded ? "sent" : "failed")
-              : undefined;
           if (written && active.matterTrigger?.type === "gmail")
             yield* routineTriggers.finishGmail(active.id, commandId, runSucceeded);
           // A row recreated mid-run is not this run's, so report what is stored.
@@ -1477,19 +1500,23 @@ export const layer = Layer.effect(
             ),
           );
         if (written) yield* notifyChanged;
-        if (turn) yield* watchTurns.observe(turn);
-        if (written && !botWatch && threadId !== null) {
+        if (turn?.status === "accepted") yield* watchTurns.observe(turn);
+        if (written && !botTurn && threadId !== null) {
           yield* watchRunOutcome(active.id, startedAtIso, threadId, messageId);
         }
         // The stored row can belong to a replacement, so report this dispatch separately.
         const reported =
-          botWatch && written && trigger === "manual"
+          botTurn && written && trigger === "manual"
             ? ((yield* findTask(active.id)) ?? recorded)
             : recorded;
-        return { task: reported, threadId, dispatchFailed: !runSucceeded };
+        return {
+          task: reported,
+          threadId: turn?.status === "accepted" ? turn.thread_id : threadId,
+          dispatchFailed: webhook ? !(yield* Ref.get(webhook.dispatched)) : !runSucceeded,
+        };
       }).pipe(
         Effect.onError((cause) =>
-          releaseStuckRun(task, startedAtIso, errorMessage(cause), commandId, webhook?.deliveryId),
+          releaseStuckRun(task, startedAtIso, errorMessage(cause), commandId, webhook),
         ),
       );
 
@@ -1598,12 +1625,7 @@ export const layer = Layer.effect(
                 ? currentFixedTimeSlot(task.schedule, now)
                 : dueAt;
               return slot === null
-                ? rescheduleMissedRun(
-                    task,
-                    now,
-                    "missed",
-                    "Missed a scheduled run because the server was not running at that time.",
-                  )
+                ? rescheduleMissedRun(task, now, "missed", MISSED_OCCURRENCE_ERROR)
                 : runTask(task, "scheduled", undefined, slot);
             }).pipe(
               Effect.catch((cause) =>
@@ -1653,6 +1675,8 @@ export const layer = Layer.effect(
                     ? Option.some(slot)
                     : Option.none();
               const retry =
+                // A bot turn with an uncertain dispatch must be reviewed, never replayed.
+                task.matterWatch?.lastTurn?.status !== "dispatching" &&
                 Option.isSome(retryAt) &&
                 Option.isSome(startedAt) &&
                 (yield* sql`

@@ -10,9 +10,12 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
+import { routineTarget } from "./MatterBotDatabase.ts";
 
 type Pending = {
   task_id: ScheduledTaskId;
+  bot_id: string;
+  task_updated_at: string;
   project_id: ProjectId;
   thread_id: ThreadId;
   message_id: MessageId;
@@ -23,12 +26,12 @@ type Pending = {
 };
 
 const problems = {
-  dispatch_failed: "The watch could not start a turn.",
-  failed: "The watch turn failed.",
-  interrupted: "The watch turn was interrupted.",
-  cancelled: "The watch turn was cancelled.",
-  rolled_back: "The watch turn was rolled back.",
-  stale: "The watch turn has no confirmed outcome.",
+  dispatch_failed: "The routine could not start a turn.",
+  failed: "The routine turn failed.",
+  interrupted: "The routine turn was interrupted.",
+  cancelled: "The routine turn was cancelled.",
+  rolled_back: "The routine turn was rolled back.",
+  stale: "The routine turn has no confirmed outcome.",
 };
 
 // The scheduler's stored 'running' reserves a dispatch slot. Waiting on a bot must not
@@ -64,6 +67,47 @@ export const make = Effect.fn("MatterWatchTurns.make")(function* (
   const threads = yield* Threads.ThreadManagementService;
   const scope = yield* Effect.scope;
 
+  // Reserve ordinary bot turns in the same transaction that marks the task running.
+  // Page and Gmail watches reserve theirs with the observation instead.
+  const reserve = Effect.fn("MatterWatchTurns.reserve")(function* (
+    task: ScheduledTask,
+    startedAt: string,
+    commandId: string,
+    messageId: string,
+  ) {
+    const target = routineTarget(task);
+    // Moving a thread can change the project without going through saveRoutineBinding.
+    yield* sql`INSERT OR REPLACE INTO matter_routine_watch(task_id,target)
+      SELECT ${task.id},${target} WHERE NOT EXISTS (
+        SELECT 1 FROM matter_routine_watch WHERE task_id=${task.id} AND target=${target}
+      )`;
+    const rows = yield* sql`INSERT INTO matter_routine_watch_turns
+      (task_id,bot_id,project_id,thread_id,task_updated_at,started_at,command_id,message_id,status)
+      SELECT task_id,bot_id,project_id,thread_id,updated_at,${startedAt},${commandId},${messageId},'dispatching'
+      FROM scheduled_tasks JOIN matter_bot_routines USING(task_id) JOIN matter_routine_watch USING(task_id)
+      WHERE task_id=${task.id} AND bot_id=${task.botId ?? null} AND project_id=${task.projectId}
+        AND thread_id=${task.threadId} AND target=${target}
+        AND created_at=${task.createdAt} AND updated_at=${task.updatedAt}
+      ON CONFLICT(message_id) DO UPDATE SET status='dispatching',settled_at=NULL,
+        started_at=excluded.started_at,task_updated_at=excluded.task_updated_at
+        WHERE status='dispatch_failed'
+      RETURNING task_id`;
+    return rows.length > 0;
+  });
+
+  const webhookDelivery = (turn: Pending) => {
+    const prefix = `scheduled-task:${turn.task_id}:webhook:`;
+    if (!turn.command_id.startsWith(`${prefix}delivery:`)) return null;
+    const id = turn.command_id.slice(prefix.length);
+    return turn.message_id === `scheduled-task-message:${turn.task_id}:webhook:${id}` ? id : null;
+  };
+
+  const pendingTurn = (turn: Pending) =>
+    sql`message_id=${turn.message_id} AND task_id=${turn.task_id} AND bot_id=${turn.bot_id}
+      AND thread_id=${turn.thread_id} AND project_id=${turn.project_id}
+      AND started_at=${turn.started_at} AND task_updated_at=${turn.task_updated_at}
+      AND settled_at IS NULL AND status IN ('accepted','stale')`;
+
   const settle = Effect.fn("MatterWatchTurns.settle")(function* (
     turn: Pending,
     status: Threads.ThreadManagementTerminalRunStatus | "stale",
@@ -71,11 +115,21 @@ export const make = Effect.fn("MatterWatchTurns.make")(function* (
     waiting = false,
   ) {
     const now = DateTime.formatIso(yield* DateTime.now);
-    const changed = yield* sql`UPDATE matter_routine_watch_turns
+    const update = sql`UPDATE matter_routine_watch_turns
       SET status=${status},run_id=COALESCE(run_id,${runId}),settled_at=${waiting ? null : now}
-      WHERE message_id=${turn.message_id} AND status IN ('accepted','stale')
-        AND settled_at IS NULL AND thread_id=${turn.thread_id} AND project_id=${turn.project_id}
-      RETURNING task_id`;
+      WHERE ${pendingTurn(turn)} RETURNING task_id`;
+    // Only the current binding's own completed turn can spend a one-time task.
+    const spend = sql`DELETE FROM scheduled_tasks
+      WHERE task_id=${turn.task_id} AND last_run_at=${turn.started_at} AND next_run_at IS NULL
+        AND json_extract(schedule_json,'$.type')='once'
+        AND julianday(last_run_at)>=julianday(json_extract(schedule_json,'$.runAt'))
+        AND thread_id=${turn.thread_id} AND project_id=${turn.project_id}`;
+    const changed =
+      status === "completed" && webhookDelivery(turn) === null
+        ? yield* sql.withTransaction(
+            update.pipe(Effect.tap((rows) => (rows.length ? Effect.asVoid(spend) : Effect.void))),
+          )
+        : yield* update;
     if (changed.length) yield* notify;
     return changed.length > 0;
   });
@@ -85,11 +139,12 @@ export const make = Effect.fn("MatterWatchTurns.make")(function* (
     const key = `${turn.task_id}:${started}`;
     if (
       !Number.isFinite(started) ||
-      !["manual", "scheduled"].some(
-        (trigger) =>
-          turn.message_id === `scheduled-task-message:${key}:${trigger}` &&
-          turn.command_id === `scheduled-task:${key}:${trigger}`,
-      )
+      (webhookDelivery(turn) === null &&
+        !["manual", "scheduled"].some(
+          (trigger) =>
+            turn.message_id === `scheduled-task-message:${key}:${trigger}` &&
+            turn.command_id === `scheduled-task:${key}:${trigger}`,
+        ))
     )
       return yield* settle(turn, "stale", turn.run_id);
     const thread = { threadId: turn.thread_id, projectId: turn.project_id };
@@ -107,8 +162,8 @@ export const make = Effect.fn("MatterWatchTurns.make")(function* (
       return yield* settle(turn, "stale", turn.run_id);
     if (Threads.isTerminalRunStatus(sent.status)) return yield* settle(turn, sent.status, sent.id);
     if (!turn.run_id)
-      yield* sql`UPDATE matter_routine_watch_turns SET run_id=${sent.id} WHERE message_id=${turn.message_id}`;
-    // waitForThread can follow a steer or continuation. Only this watch's own run is evidence.
+      yield* sql`UPDATE matter_routine_watch_turns SET run_id=${sent.id} WHERE ${pendingTurn(turn)} AND run_id IS NULL`;
+    // waitForThread can follow a steer or continuation. Only this routine's own run is evidence.
     const age = DateTime.toEpochMillis(yield* DateTime.now) - started;
     let stale = turn.status === "stale";
     while (true) {
@@ -135,7 +190,7 @@ export const make = Effect.fn("MatterWatchTurns.make")(function* (
     follow(turn).pipe(
       Effect.catch(() => settle(turn, "stale", turn.run_id)),
       Effect.catch(() =>
-        Effect.logWarning("Could not record watch outcome", { taskId: turn.task_id }),
+        Effect.logWarning("Could not record routine outcome", { taskId: turn.task_id }),
       ),
       Effect.forkIn(scope),
       Effect.asVoid,
@@ -176,7 +231,16 @@ export const make = Effect.fn("MatterWatchTurns.make")(function* (
       WHERE command_id=${command}`;
     if (status !== "dispatch_failed")
       yield* sql`DELETE FROM matter_routine_watch_attempt WHERE command_id=${command} AND task_id=${turn.task_id}`;
-    return accepted ? { ...turn, status } : undefined;
+    const delivery = webhookDelivery(turn);
+    if (delivery && result === "interrupted") {
+      // A coalesced delivery left running would otherwise be dispatched again on restart.
+      const counted = yield* sql`UPDATE scheduled_task_webhook_pending
+        SET state=${status === "dispatch_failed" ? "failed" : "completed"}
+        WHERE delivery_id=${delivery} AND task_id=${turn.task_id} AND state='running' RETURNING delivery_id`;
+      if (counted.length)
+        yield* sql`UPDATE scheduled_tasks SET run_count=run_count+1 WHERE task_id=${turn.task_id}`;
+    }
+    return { ...turn, status };
   });
 
   const resume = Effect.gen(function* () {
@@ -215,5 +279,5 @@ export const make = Effect.fn("MatterWatchTurns.make")(function* (
     yield* Effect.forEach(pending, observe, { discard: true });
   });
 
-  return { dispatched, observe, resume };
+  return { reserve, dispatched, observe, resume };
 });

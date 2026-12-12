@@ -116,8 +116,9 @@ export const decodeRoutineColumns = (row: RoutineColumns) => {
               : trigger,
         }
       : {}),
-    ...(watch && trigger?.type === "watch" ? { matterWatch: watch } : {}),
-    ...(watch && trigger?.type === "gmail" ? { matterWatch: { ...watch, preview: null } } : {}),
+    ...(watch && (lastTurn || trigger?.type === "watch" || trigger?.type === "gmail")
+      ? { matterWatch: trigger?.type === "gmail" ? { ...watch, preview: null } : watch }
+      : {}),
   };
 };
 
@@ -130,6 +131,17 @@ export const watchTarget = (
   trigger.type === "gmail"
     ? encodeTrigger({ botId, email: trigger.email, query: trigger.query || undefined })
     : encodeTrigger({ url: trigger.url, extract: trigger.extract });
+
+// Timed and event routines share the turn ledger without recording a check or a value.
+// Its parent owns the history, so changing the destination or trigger drops old evidence.
+export const routineTarget = (task: ScheduledTask) =>
+  encodeTrigger([
+    task.botId,
+    task.projectId,
+    task.threadId,
+    task.schedule.type,
+    task.matterTrigger ?? null,
+  ]);
 
 /** `secret` undefined keeps the stored one. */
 export const saveRoutineBinding = Effect.fn("MatterBotDatabase.saveRoutineBinding")(function* (
@@ -144,16 +156,15 @@ export const saveRoutineBinding = Effect.fn("MatterBotDatabase.saveRoutineBindin
   const trigger = task.matterTrigger;
   if (!trigger) {
     yield* sql`DELETE FROM matter_routine_triggers WHERE task_id=${task.id}`;
-    yield* sql`DELETE FROM matter_routine_watch WHERE task_id=${task.id}`;
-    return;
-  }
-  const stored =
-    trigger.type === "webhook" ? (({ hasBearerSecret: _, ...rest }) => rest)(trigger) : trigger;
-  const json = encodeTrigger(stored);
-  yield* sql`INSERT INTO matter_routine_triggers(task_id,trigger_json,secret) VALUES(${task.id},${json},${secret ?? null})
+  } else {
+    const stored =
+      trigger.type === "webhook" ? (({ hasBearerSecret: _, ...rest }) => rest)(trigger) : trigger;
+    const json = encodeTrigger(stored);
+    yield* sql`INSERT INTO matter_routine_triggers(task_id,trigger_json,secret) VALUES(${task.id},${json},${secret ?? null})
       ON CONFLICT(task_id) DO UPDATE SET trigger_json=excluded.trigger_json,
         secret=CASE WHEN ${secret === undefined ? 1 : 0}=1 THEN matter_routine_triggers.secret ELSE excluded.secret END`;
-  if (trigger.type === "watch" || trigger.type === "gmail") {
+  }
+  if (trigger?.type === "watch" || trigger?.type === "gmail") {
     const target = watchTarget(trigger, task.botId);
     yield* sql`DELETE FROM matter_routine_watch WHERE task_id=${task.id} AND target<>${target}`;
     if (trigger.type === "gmail") {
@@ -161,6 +172,8 @@ export const saveRoutineBinding = Effect.fn("MatterBotDatabase.saveRoutineBindin
       yield* sql`INSERT OR IGNORE INTO matter_routine_watch(task_id,target,value)
         VALUES(${task.id},${target},${gmailBaseline(task.updatedAt)})`;
     }
+  } else if (task.botId) {
+    yield* sql`DELETE FROM matter_routine_watch WHERE task_id=${task.id} AND target<>${routineTarget(task)}`;
   } else {
     yield* sql`DELETE FROM matter_routine_watch WHERE task_id=${task.id}`;
   }

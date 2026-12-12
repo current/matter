@@ -153,7 +153,8 @@ const WatchTurn = Schema.Struct({
   ]),
 });
 
-/** What the last check of a watch saw. */
+/** Bot routine turn evidence and, for page or Gmail watches, the last check.
+ * Other routines have null check fields and zero check failures. */
 export const MatterRoutineWatchState = Schema.Struct({
   /** A later dispatch or quiet check must not hide a previous problem. */
   lastTurn: Schema.optionalKey(WatchTurn),
