@@ -37,15 +37,20 @@ it("grants delegation only to an opted-in lead with a project on the selected ho
   );
   const off = { delegate: false, createBots: false, browser: false, messageBots: false };
 
+  const options = { delegate: false, scratchWorkspaceRoot: "/scratch" };
+  const optedIn = { ...options, delegate: true };
+  const requiresProject = { ...options, scratchWorkspaceRoot: undefined };
   for (const { value } of botRoles) {
+    expect(newBotScope(value, null, projects, requiresProject)).toBeNull();
+    expect(newBotScope(value, id, projects, requiresProject)?.grants).toEqual(off);
     if (value === "lead") continue;
-    expect(newBotScope(value, null, projects, false)).toEqual({ projectId: null, grants: off });
-    expect(newBotScope(value, id, projects, true)?.grants).toEqual(off);
+    expect(newBotScope(value, null, projects, options)).toEqual({ projectId: null, grants: off });
+    expect(newBotScope(value, id, projects, optedIn)?.grants).toEqual(off);
   }
-  expect(newBotScope("lead", null, projects, true)).toBeNull();
-  expect(newBotScope("lead", id, ineligible, true)).toBeNull();
-  expect(newBotScope("lead", id, projects, false)?.grants).toEqual(off);
-  expect(newBotScope("lead", id, projects, true)).toEqual({
+  expect(newBotScope("lead", null, projects, optedIn)).toBeNull();
+  expect(newBotScope("lead", id, ineligible, optedIn)).toBeNull();
+  expect(newBotScope("lead", id, projects, options)?.grants).toEqual(off);
+  expect(newBotScope("lead", id, projects, optedIn)).toEqual({
     projectId: id,
     grants: { ...off, delegate: true },
   });

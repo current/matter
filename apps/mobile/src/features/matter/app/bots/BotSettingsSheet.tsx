@@ -156,6 +156,7 @@ function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof 
       ) : null}
       <BotPlacementSection
         environmentId={environmentId}
+        projectLocked={bot.mainThreadId !== null}
         draft={bot}
         onChange={(patch) =>
           void save({

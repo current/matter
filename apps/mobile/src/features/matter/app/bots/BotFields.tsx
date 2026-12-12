@@ -12,7 +12,7 @@ import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "rea
 import { buildModelOptions } from "../../../../lib/modelOptions";
 import { useEnvironmentServerConfig, useProjects } from "../../../../state/entities";
 import { selectionHaptic } from "../ui/haptics";
-import { MSection, MSwitchRow, useMatterRowTextEdge } from "../ui/MList";
+import { MRow, MSection, MSwitchRow, useMatterRowTextEdge } from "../ui/MList";
 import { MatterColors, useMatterTint } from "../ui/tokens";
 import type { MChoice } from "../settings/kit/MSettingsRows";
 import { TaskMenuRow } from "../tasks/TaskMenuRow";
@@ -228,6 +228,7 @@ export function BotPlacementSection(props: {
     readonly environmentId: EnvironmentId;
     readonly label: string;
   }>;
+  readonly projectLocked?: boolean;
   readonly newBotProjects?: readonly { readonly id: ProjectId; readonly title: string }[];
   readonly lead?: {
     readonly delegate: boolean;
@@ -270,10 +271,11 @@ export function BotPlacementSection(props: {
     label: project.title,
   }));
   const selectedProject = candidates.find((project) => project.id === props.draft.projectId);
-  if (!props.lead) {
+  const requiresProject = !!props.lead || !config?.scratchWorkspaceRoot;
+  if (!requiresProject) {
     projectChoices.unshift({ value: "none", label: gt({ context: "no project for a bot" })`None` });
   }
-  const needsProject = !selectedProject && (!!props.lead || props.draft.projectId !== null);
+  const needsProject = !selectedProject && (requiresProject || props.draft.projectId !== null);
   if (needsProject) {
     projectChoices.unshift({ value: "", label: gt`Choose a project` });
   }
@@ -283,13 +285,17 @@ export function BotPlacementSection(props: {
   return (
     <MSection
       footer={
-        props.lead
-          ? candidates.length === 0
-            ? gt`Add a project on this computer or choose another role.`
-            : needsProject
-              ? gt`A project lead needs a project on this machine.`
-              : undefined
-          : gt`A bot works in its project’s folder, or in a scratch folder without one.`
+        props.projectLocked
+          ? undefined
+          : requiresProject
+            ? candidates.length === 0
+              ? config?.scratchWorkspaceRoot
+                ? gt`Add a project on this computer or choose another role.`
+                : gt`Add a project on this computer before creating a bot.`
+              : needsProject && props.lead
+                ? gt`A project lead needs a project on this machine.`
+                : undefined
+            : gt`A bot works in its project’s folder, or in a scratch folder without one.`
       }
     >
       {(machines.length > 1 || disconnected) && props.onMachine ? (
@@ -329,16 +335,30 @@ export function BotPlacementSection(props: {
             });
         }}
       />
-      <TaskMenuRow
-        title={gt`Project`}
-        icon={{ name: "folder.fill", tile: MatterColors.blue }}
-        choices={projectChoices}
-        selected={selectedProject?.id ?? (needsProject ? "" : "none")}
-        disabled={!!props.lead && candidates.length === 0}
-        onSelect={(value) => {
-          if (value) props.onChange({ projectId: value === "none" ? null : (value as ProjectId) });
-        }}
-      />
+      {props.projectLocked ? (
+        <MRow
+          title={gt`Project`}
+          icon={{ name: "folder.fill", tile: MatterColors.blue }}
+          value={
+            selectedProject?.title ??
+            (props.draft.projectId
+              ? gt`Unavailable`
+              : gt({ context: "no project for a bot" })`None`)
+          }
+        />
+      ) : (
+        <TaskMenuRow
+          title={gt`Project`}
+          icon={{ name: "folder.fill", tile: MatterColors.blue }}
+          choices={projectChoices}
+          selected={selectedProject?.id ?? (needsProject ? "" : "none")}
+          disabled={requiresProject && candidates.length === 0}
+          onSelect={(value) => {
+            if (value)
+              props.onChange({ projectId: value === "none" ? null : (value as ProjectId) });
+          }}
+        />
+      )}
       {props.lead ? (
         <MSwitchRow
           title={gt({ context: "bot permission" })`Delegate work`}

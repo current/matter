@@ -119,7 +119,10 @@ export function NewBotSheet() {
     );
   };
   const projects = newBotProjects(useProjects(), machine, config?.scratchWorkspaceRoot);
-  const scope = newBotScope(role, draft.projectId, projects, delegate);
+  const scope = newBotScope(role, draft.projectId, projects, {
+    scratchWorkspaceRoot: config?.scratchWorkspaceRoot,
+    delegate,
+  });
   const connected = roster.machines.some((host) => host.environmentId === machine);
   const input =
     name && rolePrompt && model && scope

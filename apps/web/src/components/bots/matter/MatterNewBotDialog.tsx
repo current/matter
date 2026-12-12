@@ -132,14 +132,14 @@ function NewBotForm({
       : platform?.capabilities.serverSelfUpdate === "boot-service"
         ? gt`Matter starts at boot. Routines run while this computer is online.`
         : gt`Routines pause when this computer sleeps. Choose a server for overnight work.`;
-  const projects = newBotProjects(useProjects(), hostId, host?.serverConfig?.scratchWorkspaceRoot);
-  const scope = newBotScope(
-    role,
-    projectId,
-    projects,
+  const scratchWorkspaceRoot = host?.serverConfig?.scratchWorkspaceRoot;
+  const requiresProject = role === "lead" || !scratchWorkspaceRoot;
+  const projects = newBotProjects(useProjects(), hostId, scratchWorkspaceRoot);
+  const scope = newBotScope(role, projectId, projects, {
+    scratchWorkspaceRoot,
     delegate,
-    browser && (info?.desktop === "installed" || info?.browserOnly === true),
-  );
+    browser: browser && (info?.desktop === "installed" || info?.browserOnly === true),
+  });
   const choices = useMatterBotModelChoices(hostId ?? ("" as EnvironmentId), projectId);
   const selection = model ?? choices.fallback;
   const available = choices.entries.some(
@@ -203,7 +203,7 @@ function NewBotForm({
 
   const projectLabel =
     projects.find((p) => p.id === projectId)?.title ??
-    (role === "lead" || projectId ? gt`Choose a project` : gt`No project`);
+    (requiresProject || projectId ? gt`Choose a project` : gt`No project`);
   return (
     <form
       className="flex min-h-0 flex-col"
@@ -323,14 +323,16 @@ function NewBotForm({
                 </div>
               ) : null}
             </div>
-            {projects.length > 0 || role === "lead" || projectId !== null ? (
+            {projects.length > 0 || (host && requiresProject) || projectId !== null ? (
               <div className="grid gap-1.5">
                 <Label>
                   <T>Project</T>
                 </Label>
-                {projects.length === 0 && role === "lead" ? (
+                {projects.length === 0 && requiresProject ? (
                   <p role="status" className="pe-2 text-sm text-muted-foreground">
-                    <T>Add a project on this computer or choose another role.</T>
+                    {scratchWorkspaceRoot
+                      ? gt`Add a project on this computer or choose another role.`
+                      : gt`Add a project on this computer before creating a bot.`}
                   </p>
                 ) : (
                   <Select
@@ -344,7 +346,7 @@ function NewBotForm({
                       <SelectValue>{projectLabel}</SelectValue>
                     </SelectTrigger>
                     <SelectPopup alignItemWithTrigger={false}>
-                      {role !== "lead" ? <SelectItem value="">{gt`No project`}</SelectItem> : null}
+                      {!requiresProject ? <SelectItem value="">{gt`No project`}</SelectItem> : null}
                       {projects.map((project) => (
                         <SelectItem key={project.id} value={project.id}>
                           {project.title}

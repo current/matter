@@ -45,19 +45,26 @@ export function newBotScope(
   role: BotRole,
   projectId: ProjectId | null,
   projects: readonly Pick<EnvironmentProject, "id">[],
-  delegate: boolean,
-  browser = false,
+  options: {
+    readonly scratchWorkspaceRoot: string | null | undefined;
+    readonly delegate: boolean;
+    readonly browser?: boolean;
+  },
 ) {
   // A bot's project is fixed once its chat exists. Never silently fall back to a scratch chat.
-  if (projectId === null ? role === "lead" : !projects.some((p) => p.id === projectId)) {
+  if (
+    projectId === null
+      ? role === "lead" || !options.scratchWorkspaceRoot
+      : !projects.some((p) => p.id === projectId)
+  ) {
     return null;
   }
   return {
     projectId,
     grants: {
-      delegate: role === "lead" && delegate,
+      delegate: role === "lead" && options.delegate,
       createBots: false,
-      browser,
+      browser: options.browser ?? false,
       messageBots: false,
     },
   };
