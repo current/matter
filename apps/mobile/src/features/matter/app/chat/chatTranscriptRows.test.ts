@@ -62,7 +62,7 @@ const assistant = (
   second: number,
   streaming = false,
   text = `Answer ${id}`,
-): OrchestrationV2TurnItem => ({
+): Extract<OrchestrationV2TurnItem, { type: "assistant_message" }> => ({
   ...base(id, second),
   type: "assistant_message",
   messageId: MessageId.make(`m-${id}`),
@@ -188,9 +188,21 @@ describe("buildChatRows", () => {
         user("u1", 0),
         assistant("a1", 1),
         command("c1", 2),
-        assistant("a2", 3),
-        user("u2", 4),
-        assistant("a3", 5, true),
+        {
+          ...assistant("file", 3, false, ""),
+          attachments: [
+            {
+              type: "file",
+              id: "report",
+              name: "report.pdf",
+              mimeType: "application/pdf",
+              sizeBytes: 2048,
+            },
+          ],
+        },
+        assistant("a2", 4),
+        user("u2", 5),
+        assistant("a3", 6, true),
       ]),
       [],
       running,
@@ -200,6 +212,7 @@ describe("buildChatRows", () => {
     );
     expect(finals).toEqual([
       ["a1", false],
+      ["file", false],
       ["a2", true],
       ["a3", false],
     ]);

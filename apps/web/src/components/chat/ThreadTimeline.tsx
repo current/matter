@@ -1,5 +1,6 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
-import { type ComponentProps, useLayoutEffect } from "react";
+import { AuthOrchestrationReadScope, type ScopedThreadRef } from "@t3tools/contracts";
+import { filePreviewKind } from "@t3tools/shared/filePreview";
+import { type ComponentProps, useLayoutEffect, useState } from "react";
 import { useIncrementalTimelineEntries } from "../../hooks/useIncrementalTimelineEntries";
 import type { TimelineEntriesInput, TimelineEntry } from "../../session-logic";
 import { useTimelineVisibleTurnItems } from "../../state/entities";
@@ -9,6 +10,10 @@ import {
   resolveThreadSwitchTimeline,
   timelineHasEphemeralPreviewUrls,
 } from "../ChatView.logic";
+import { useEnvironmentScope } from "../../state/session";
+import type { ChatFileAttachment } from "../../types";
+import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
+import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { MessagesTimeline } from "./MessagesTimeline";
 
 /**
@@ -18,6 +23,7 @@ import { MessagesTimeline } from "./MessagesTimeline";
  * assistant text reaches only its own row, through useAssistantMessageText.
  */
 export function ThreadTimeline({
+  embedded,
   threadDetailRef,
   entriesInput,
   draftEntries,
@@ -26,6 +32,7 @@ export function ThreadTimeline({
   detailLoading,
   ...timelineProps
 }: Omit<ComponentProps<typeof MessagesTimeline>, "timelineEntries"> & {
+  embedded: boolean;
   /** Null until the thread's detail may load; see resolveThreadDetailRef. */
   threadDetailRef: ScopedThreadRef | null;
   entriesInput: Omit<TimelineEntriesInput, "visibleTurnItems">;
@@ -59,7 +66,49 @@ export function ThreadTimeline({
     }
     rememberReadyThreadTimeline({ threadKey: activeThreadKey, entries });
   }, [activeThreadKey, detailLoading, entries]);
+  const props = { ...timelineProps, syncing, timelineEntries: displayedEntries };
+  return embedded ? (
+    <EmbeddedTimeline key={props.routeThreadKey} {...props} />
+  ) : (
+    <MessagesTimeline {...props} />
+  );
+}
+
+// Embedded chats have no right panel. Keep the preview mounted if its row scrolls out of view.
+function EmbeddedTimeline(props: ComponentProps<typeof MessagesTimeline>) {
+  const [file, setFile] = useState<ChatFileAttachment | null>(null);
+  const environmentId = props.activeThreadEnvironmentId;
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  if (file && !canRead) setFile(null);
+  const kind = file && filePreviewKind(file);
+  const close = () => setFile(null);
   return (
-    <MessagesTimeline {...timelineProps} syncing={syncing} timelineEntries={displayedEntries} />
+    <>
+      <MessagesTimeline {...props} onFileOpen={setFile} />
+      {file && canRead ? (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open) close();
+          }}
+        >
+          <DialogPopup
+            className="h-[min(85vh,52rem)] max-w-4xl overflow-hidden"
+            showCloseButton={false}
+          >
+            <DialogTitle className="sr-only">{file.name}</DialogTitle>
+            <AttachmentFilePreview
+              key={file.id}
+              name={file.name}
+              sizeBytes={file.sizeBytes}
+              mimeType={file.mimeType}
+              asset={{ environmentId, attachmentId: file.id }}
+              sourceOnly={kind === "markdown" || kind === "html"}
+              onClose={close}
+            />
+          </DialogPopup>
+        </Dialog>
+      ) : null}
+    </>
   );
 }

@@ -782,6 +782,69 @@ describe("deriveMessagesTimelineRows", () => {
     });
   });
 
+  it("keeps an async file-only reply visible through a turn without taking the final answer's controls", () => {
+    const { visibleTurnItems, base, runId, time } = makeStreamingTimelineFixture();
+    const file = {
+      type: "file" as const,
+      id: "report",
+      name: "Report.csv",
+      mimeType: "text/csv",
+      sizeBytes: 80,
+    };
+    const reply = (id: string, second: number, text: string) => {
+      const item = {
+        ...base(id, runId, second),
+        type: "assistant_message" as const,
+        messageId: MessageId.make(id),
+        text,
+        streaming: false,
+      };
+      return { ...visibleTurnItems.at(-1)!, position: second, sourceItemId: item.id, item };
+    };
+    const sent = reply("sent", 7, "");
+    const live = deriveTimelineEntriesFromVisibleTurnItemsWithState({
+      visibleTurnItems: [
+        ...visibleTurnItems.filter(
+          ({ item }) => item.runId === runId && item.type !== "assistant_message",
+        ),
+        { ...sent, item: { ...sent.item, delivery: "async", attachments: [file] } },
+      ],
+      optimisticMessages: [],
+    });
+    const settled = deriveTimelineEntriesFromVisibleTurnItemsWithState(
+      {
+        ...live.input,
+        visibleTurnItems: [
+          ...live.input.visibleTurnItems,
+          reply("blank", 8, ""),
+          reply("answer", 9, "**Done**"),
+        ],
+      },
+      live,
+    );
+    for (const toolCallVisibility of ["showAll", "zen"] as const) {
+      const rows = (isWorking: boolean) =>
+        deriveMessagesTimelineRows({
+          timelineEntries: isWorking ? live.entries : settled.entries,
+          toolCallVisibility,
+          isWorking,
+          runningRunId: isWorking ? runId : null,
+          activeTurnStartedAt: isWorking ? time(5) : null,
+          turnDiffSummaries: [],
+          supportsConversationRollback: false,
+        }).filter((row) => row.kind === "message" && row.message.role === "assistant");
+      const attachmentRow = {
+        message: { id: "sent", text: "", attachments: [file] },
+        showAssistantMeta: false,
+      };
+      expect(rows(true), toolCallVisibility).toMatchObject([attachmentRow]);
+      expect(rows(false)).toMatchObject([
+        attachmentRow,
+        { message: { id: "answer", text: "**Done**" }, showAssistantMeta: true },
+      ]);
+    }
+  });
+
   it("folds each run of a provider-native subagent thread like a normal turn", () => {
     const threadId = ThreadId.make("subagent-child");
     const rootNodeId = NodeId.make("task-root");

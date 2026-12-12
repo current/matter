@@ -66,6 +66,8 @@ import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { promptLinkFor } from "../promptLinks/copyPromptLink";
 import { PierreEntryIcon } from "./PierreEntryIcon";
+import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { formatBytes } from "../../lib/formatBytes";
 import {
   asKnownContextRecord,
@@ -113,16 +115,19 @@ const MEDIA_EDGE_CLASS_NAME =
 const BUBBLE_CHIP_CLASS_NAME =
   "[&_[data-slot=context-chip]]:[--context-chip-message-ink:var(--context-chip-message)]";
 
-function UserFileCard({
+export function MessageFileCard({
   file,
   copyMarkdown,
+  inert = false,
 }: {
   readonly file: ChatFileAttachment;
-  readonly copyMarkdown: string | undefined;
+  readonly copyMarkdown?: string | undefined;
+  readonly inert?: boolean;
 }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
   const m = useMessages();
+  const locale = useFormattingLocale();
   const pastedText = file.source?._tag === "pasted-text";
   const label = userMessageFileLabel(file, m);
   const extension =
@@ -146,7 +151,7 @@ function UserFileCard({
           ) : (
             <>
               {!pastedText && `${extension} · `}
-              {formatBytes(file.sizeBytes)}
+              {formatAttachmentSize(file.sizeBytes, m, locale)}
             </>
           )}
         </span>
@@ -159,12 +164,19 @@ function UserFileCard({
       data-matter-file-card=""
       className="flex w-64 max-w-full items-center gap-1 rounded-2xl bg-message py-2 ps-2 pe-1 text-message-foreground"
     >
-      {file.downloadable === false ? (
+      {inert || file.downloadable === false ? (
         <>
           <div className="flex min-w-0 flex-1 items-center gap-3">{identity}</div>
-          <Button size="icon-xs" variant="ghost-muted" disabled aria-label={gt`Sending attachment`}>
-            <DownloadIcon />
-          </Button>
+          {!inert && (
+            <Button
+              size="icon-xs"
+              variant="ghost-muted"
+              disabled
+              aria-label={gt`Sending attachment`}
+            >
+              <DownloadIcon />
+            </Button>
+          )}
         </>
       ) : (
         <>
@@ -1114,7 +1126,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                 data-matter-file-cards=""
               >
                 {otherUserFiles.map((file) => (
-                  <UserFileCard
+                  <MessageFileCard
                     key={file.id}
                     file={file}
                     copyMarkdown={

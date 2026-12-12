@@ -832,7 +832,7 @@ interface SupersededAttemptFold {
   readonly hiddenEntryIds: ReadonlySet<string>;
 }
 
-// Only an explicit final phase proves a reply cut short by steering was an answer.
+// Steering can cut narration short. Keep explicit answers and files already delivered.
 function retainedAssistantReplyEntryIds(
   timelineEntries: ReadonlyArray<TimelineEntry>,
 ): ReadonlySet<string> {
@@ -842,7 +842,8 @@ function retainedAssistantReplyEntryIds(
     if (
       entry.kind === "message" &&
       entry.projectedItem?.item.type === "assistant_message" &&
-      entry.projectedItem.item.phase === "final_answer"
+      (entry.projectedItem.item.phase === "final_answer" ||
+        (!entry.message.streaming && !!entry.message.attachments?.length))
     )
       replyEntryIds.add(entry.id);
 
