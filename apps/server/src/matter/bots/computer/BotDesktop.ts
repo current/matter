@@ -5,10 +5,50 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
-import type { BrowserContext, LaunchOptions } from "playwright-core";
+import type { BrowserContext, Frame, LaunchOptions, Page } from "playwright-core";
 
 const require = NodeModule.createRequire(import.meta.url);
 const install = "/opt/matter-bot-chrome";
+
+async function within<T>(work: Promise<T>, timeout: number, message: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), timeout);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function focusSignIn(context: BrowserContext, hostname: string) {
+  // Chromium can restore tabs after launch resolves. A sign-in can also live in an iframe.
+  const restored = Promise.withResolvers<Page>();
+  const inspect = (frame: Frame) => {
+    const url = URL.parse(frame.url());
+    if (url?.hostname === hostname && (url.protocol === "https:" || url.protocol === "http:"))
+      restored.resolve(frame.page());
+  };
+  const inspectPage = (page: Page) => {
+    for (const frame of page.frames()) inspect(frame);
+  };
+  context.on("page", inspectPage);
+  context.on("framenavigated", inspect);
+  try {
+    for (const page of context.pages()) inspectPage(page);
+    await within(
+      restored.promise.then((page) => page.bringToFront()),
+      2_000,
+      "No restored sign-in tab.",
+    ).catch(() => undefined);
+  } finally {
+    context.off("page", inspectPage);
+    context.off("framenavigated", inspect);
+  }
+}
 
 export async function launchBotDesktop(
   directory: string,
@@ -22,24 +62,45 @@ export async function launchBotDesktop(
       stdio: ["pipe", "pipe", "ignore"],
     },
   );
-  const exited = NodeEvents.EventEmitter.once(display, "close").catch(() => undefined);
+  let ended = false;
+  const exited = NodeEvents.EventEmitter.once(display, "close")
+    .catch(() => undefined)
+    .then(() => {
+      ended = true;
+    });
   const lines = NodeReadline.createInterface({ input: display.stdout });
   let context: BrowserContext | undefined;
-  const close = async () => {
+  let closing: Promise<void> | undefined;
+  const stopDisplay = () => {
+    if (!display.stdin.writableEnded) display.stdin.end();
+  };
+  const shutdown = async () => {
+    lines.close();
     try {
-      await context?.close();
+      // Let Chromium flush the persistent profile before EOF tears down X and VNC.
+      if (context && !context.isClosed())
+        await within(context.close(), 10_000, "The bot browser did not close.");
     } finally {
-      display.stdin.end();
-      await exited;
+      stopDisplay();
+      // The supervisor gives each of its five child processes three seconds to exit.
+      await within(exited, 20_000, "The Linux desktop helper did not exit.").catch((error) => {
+        display.kill("SIGKILL");
+        throw error;
+      });
     }
   };
+  const close = () => (closing ??= shutdown());
   try {
-    const line = await Promise.race([
-      NodeEvents.EventEmitter.once(lines, "line").then(([value]) => String(value)),
-      exited.then(() => {
-        throw new Error("The Linux desktop helper is unavailable on this host.");
-      }),
-    ]);
+    const line = await within(
+      Promise.race([
+        NodeEvents.EventEmitter.once(lines, "line").then(([value]) => String(value)),
+        exited.then(() => {
+          throw new Error("The Linux desktop helper is unavailable on this host.");
+        }),
+      ]),
+      25_000,
+      "The Linux desktop helper did not start.",
+    );
     lines.close();
     const endpoints: { display: string; authority: string; watch: string; control: string } =
       JSON.parse(line);
@@ -50,6 +111,9 @@ export async function launchBotDesktop(
       headless: false,
       chromiumSandbox: true,
       viewport: null,
+      timeout: 30_000,
+      // Otherwise every restart appends another blank tab to the restored session.
+      ignoreDefaultArgs: ["about:blank"],
       env: { ...process.env, DISPLAY: endpoints.display, XAUTHORITY: endpoints.authority },
       args: [
         "--start-maximized",
@@ -61,25 +125,13 @@ export async function launchBotDesktop(
       ],
       ...(proxy ? { proxy } : {}),
     });
-    if (signInHost) {
-      // Playwright adds a blank startup tab beside Chromium's restored tabs.
-      const restored = await Promise.any(
-        context.pages().map(async (page) => {
-          await page.waitForURL((url) => url.hostname === signInHost, {
-            timeout: 2_000,
-            waitUntil: "commit",
-          });
-          return page;
-        }),
-      ).catch(() => null);
-      if (restored) await restored.bringToFront();
-    }
-    const browser = context;
-    void exited.then(() => browser.close().catch(() => undefined));
-    browser.once("close", () => display.stdin.end());
-    return { context: browser, watch: endpoints.watch, control: endpoints.control, close };
+    context.once("close", stopDisplay);
+    void exited.then(() => close().catch(() => undefined));
+    if (signInHost) await focusSignIn(context, signInHost);
+    if (ended || context.isClosed()) throw new Error("The bot desktop stopped during startup.");
+    return { context, watch: endpoints.watch, control: endpoints.control, close };
   } catch (error) {
-    await close();
+    await close().catch(() => undefined);
     throw error;
   }
 }
