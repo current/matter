@@ -1,5 +1,13 @@
-import type { AddonId, AddonListResponse, MatterBotGrants } from "@t3tools/contracts";
-import { msg, type Msg } from "gt-i18n";
+import {
+  MATTER_BOT_PER_TOOL_DRIVERS,
+  type AddonId,
+  type AddonListResponse,
+  type MatterBotConnectionsState,
+  type MatterBotGmailAccess,
+  type MatterBotGrants,
+  type OrchestrationV2RunStatus,
+} from "@t3tools/contracts";
+import { mFallback, msg, type M, type Msg } from "gt-i18n";
 
 export const matterBotGrants: ReadonlyArray<{
   key: keyof MatterBotGrants;
@@ -78,4 +86,153 @@ export function visibleBotGrants(
       !addon || addons?.addons.some((item) => item.manifest.id === addon && item.state.enabled)
     );
   });
+}
+
+/** The host reports rule support separately. It can't tell us which servers a client loaded. */
+export function botMcpProviderInfo(driver: string | undefined, resolve: M = mFallback) {
+  switch (driver) {
+    case "pi":
+    case "muse":
+      return {
+        savedOnly: true,
+        note: resolve(
+          msg`${{ provider: driver === "pi" ? "Pi" : "Muse Code" }} doesn’t receive host MCP servers. Matter saves your rules for other providers.`,
+        ),
+      };
+    case "grok":
+      return {
+        savedOnly: true,
+        note: resolve(
+          msg`The legacy Grok Build ACP integration is no longer available. Matter keeps your rules for other providers.`,
+        ),
+      };
+    case "antigravity":
+      return {
+        savedOnly: false,
+        note: resolve(
+          msg`Antigravity may also load MCP servers from its own profile and plugins. These rules don’t cover those servers.`,
+        ),
+      };
+    case "acpRegistry":
+    case "kiro":
+    case "fx":
+      return {
+        savedOnly: false,
+        note: resolve(
+          msg`ACP clients without HTTP support can use command servers and signed-in servers routed through Matter’s MCP gateway. They skip other URL servers.`,
+        ),
+      };
+    case "opencode":
+      return {
+        savedOnly: false,
+        note: resolve(
+          msg`OpenCode 1.x needs a server started by Matter to receive host MCP servers. OpenCode 2.x also supports external servers.`,
+        ),
+      };
+    case "cursor":
+    case "claudeAgent":
+    case "codex":
+      return { savedOnly: false, note: null };
+    default:
+      return {
+        savedOnly: false,
+        note: resolve(msg`This provider’s support for host MCP servers is unknown.`),
+      };
+  }
+}
+
+/** Only saved grants are known here. Neither a tool list nor a Gmail binding proves a live login. */
+export function botModelChangePreview(
+  input: {
+    driver: string | undefined;
+    connections: MatterBotConnectionsState | null;
+    gmail: readonly { mode: MatterBotGmailAccess["mode"]; sessionOnly: boolean }[] | null;
+    hasMainChat: boolean;
+    switchingRunStatus?: OrchestrationV2RunStatus | "idle" | undefined;
+  },
+  resolve: M = mFallback,
+) {
+  const { driver, connections, gmail } = input;
+  const status = input.switchingRunStatus;
+  const waiting =
+    status === "preparing" || status === "starting" || status === "running" || status === "waiting";
+  const lines = [
+    input.hasMainChat
+      ? resolve(msg`The main chat and new chats use this model. Other open chats keep theirs.`)
+      : resolve(msg`New chats use this model.`),
+  ];
+  if (waiting) lines.push(resolve(msg`Wait for the main chat’s turn to finish before switching.`));
+  const perTool = MATTER_BOT_PER_TOOL_DRIVERS.some((kind) => kind === driver);
+  const provider = botMcpProviderInfo(driver, resolve);
+  if (!driver) {
+    lines.push(resolve(msg`MCP access is unknown.`));
+  } else if (provider.savedOnly && !connections) {
+    lines.push(resolve(msg`Saved MCP grants are unknown.`));
+  } else if (!connections) {
+    lines.push(
+      perTool
+        ? resolve(msg`MCP uses per-tool rules. Connected servers are unknown.`)
+        : resolve(msg`Matter can share only whole MCP servers. Connected servers are unknown.`),
+    );
+  } else if (connections.connections.length === 0) {
+    lines.push(resolve(msg`This bot has no host MCP grants.`));
+  } else if (!provider.savedOnly) {
+    const enabled = new Set(
+      connections.servers.filter((server) => server.enabled).map((server) => server.name),
+    );
+    const active = connections.connections.filter((connection) => enabled.has(connection.server));
+    const omitted = perTool
+      ? []
+      : active.filter(
+          (connection) =>
+            connection.listErrorKind === "sign_in" ||
+            connection.tools.some((tool) => tool.mode === "off"),
+        );
+    if (active.length === 0) {
+      lines.push(resolve(msg`All connected MCP servers are off or missing.`));
+    } else if (perTool) {
+      lines.push(
+        connections.perTool
+          ? resolve(msg`MCP keeps your per-tool rules.`)
+          : resolve(msg`MCP applies saved rules per tool. Off hides only that tool.`),
+      );
+    } else {
+      lines.push(
+        resolve(
+          msg`Matter can share only whole MCP servers. Individual Allow and Ask rules won’t apply.`,
+        ),
+      );
+      if (omitted.length > 0) {
+        const servers =
+          omitted.length <= 2
+            ? omitted.map((item) => item.server).join(", ")
+            : resolve(
+                msg`${{ first: omitted[0]!.server }} and ${{ count: omitted.length - 1 }} more`,
+              );
+        lines.push(resolve(msg`Off rules or sign-in requirements exclude ${{ servers }}.`));
+      }
+    }
+    if (active.length > omitted.length && connections.unlistedToolsAsk !== (driver === "codex")) {
+      lines.push(
+        driver === "codex"
+          ? resolve(msg`Unlisted tools ask first.`)
+          : resolve(msg`Unlisted tools follow the chat’s approval mode.`),
+      );
+    }
+  }
+  if (driver && provider.note) lines.push(provider.note);
+  const granted = gmail?.filter((account) => account.mode !== "off");
+  if (!granted) {
+    lines.push(resolve(msg`Gmail access is unknown.`));
+  } else if (granted.length === 0) {
+    lines.push(resolve(msg`This bot has no Gmail grants.`));
+  } else {
+    if (granted.some((account) => account.sessionOnly)) {
+      lines.push(resolve(msg`Session-only Gmail needs a live session on the original account.`));
+    }
+    if (granted.some((account) => !account.sessionOnly)) {
+      lines.push(resolve(msg`Gmail permissions on the host stay the same.`));
+    }
+  }
+  return { lines, waiting };
 }

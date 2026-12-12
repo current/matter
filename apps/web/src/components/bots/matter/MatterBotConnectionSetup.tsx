@@ -5,6 +5,7 @@ import {
   type MatterBotConnection,
   type MatterBotConnectionServer,
 } from "@t3tools/contracts";
+import type { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { PlusIcon, SearchIcon } from "lucide-react";
@@ -25,6 +26,7 @@ import {
   DialogTrigger,
 } from "../../ui/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-group";
+import { hostToolsLink, type ConnectionSetup } from "./matterBotConnectionNavigation";
 import { connectionChoices } from "./matterBotConnections.logic";
 
 function useCanSetUpTools(environmentId: EnvironmentId) {
@@ -33,14 +35,16 @@ function useCanSetUpTools(environmentId: EnvironmentId) {
   return canWrite && canManage;
 }
 
-export function HostToolsLink({ environmentId }: { environmentId: EnvironmentId }) {
+export function HostToolsLink({
+  environmentId,
+  setup,
+}: {
+  environmentId: EnvironmentId;
+  setup?: ConnectionSetup;
+}) {
   if (!useCanSetUpTools(environmentId)) return null;
   return (
-    <Button
-      size="xs"
-      variant="outline"
-      render={<Link to="/settings/tools" search={{ machine: environmentId }} hash="mcp-servers" />}
-    >
+    <Button size="xs" variant="outline" render={<Link {...hostToolsLink(environmentId, setup)} />}>
       <T>Open Tools</T>
     </Button>
   );
@@ -53,10 +57,13 @@ export function ConnectionPicker({
   disabled,
   writing,
   onReload,
-  name,
+  setup,
+  open,
+  onOpenChange,
   host,
   servers,
   connections,
+  provider,
   perTool,
   unlistedAsk,
   onAdd,
@@ -67,22 +74,28 @@ export function ConnectionPicker({
   disabled: boolean;
   writing: boolean;
   onReload: () => void;
-  name: string;
+  setup: ConnectionSetup;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   host: EnvironmentPresentation;
   servers: readonly MatterBotConnectionServer[];
   connections: readonly MatterBotConnection[];
+  provider: ReturnType<typeof botMcpProviderInfo>;
   perTool: boolean;
   unlistedAsk: boolean;
   onAdd: (server: string) => void;
 }) {
   const gt = useGT();
+  const { name } = setup;
   const [query, setQuery] = useState("");
   const choices = connectionChoices(servers, connections, query);
   const canWrite = useCanSetUpTools(host.environmentId);
   return (
     <Dialog
-      onOpenChange={(open) => {
-        if (open) setQuery("");
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setQuery("");
+        onOpenChange(next);
       }}
     >
       <DialogTrigger
@@ -96,7 +109,7 @@ export function ConnectionPicker({
         <DialogHeader>
           <DialogTitle>{gt`Connect an app to ${{ name }}`}</DialogTitle>
           <DialogDescription>
-            {gt`Servers available to this bot on ${{ host: host.label }}. Access stays granted even if the tool list fails to load.`}
+            {gt`MCP servers configured on ${{ host: host.label }}. Grants stay saved even if the tool list fails to load.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -120,12 +133,17 @@ export function ConnectionPicker({
                 />
               </InputGroup>
               <p className="text-xs text-muted-foreground">
-                {perTool
-                  ? unlistedAsk
-                    ? gt`By default, tools marked read-only run freely. All others ask first, including unlisted tools.`
-                    : gt`By default, tools marked read-only run freely. Other listed tools ask first. Unlisted tools follow the bot's approval mode.`
-                  : gt`This model gets the entire server. Allow and Ask have no effect. Turning one tool Off blocks the whole server.`}
+                {provider.savedOnly
+                  ? provider.note
+                  : perTool
+                    ? unlistedAsk
+                      ? gt`By default, tools marked read-only run freely. All others ask first, including unlisted tools.`
+                      : gt`By default, tools marked read-only run freely. Other listed tools ask first. Unlisted tools follow the bot's approval mode.`
+                    : gt`This provider can use only whole servers. Turning one tool Off blocks the server. Allow and Ask don’t apply.`}
               </p>
+              {!provider.savedOnly && provider.note ? (
+                <p className="text-xs text-muted-foreground">{provider.note}</p>
+              ) : null}
               {choices.length ? (
                 <ul className="max-h-64 divide-y overflow-y-auto overscroll-contain">
                   {choices.map(({ server, granted }) => (
@@ -181,7 +199,7 @@ export function ConnectionPicker({
           <Button size="xs" variant="outline" disabled={disabled || writing} onClick={onReload}>
             <T>Check again</T>
           </Button>
-          <HostToolsLink environmentId={host.environmentId} />
+          <HostToolsLink environmentId={host.environmentId} setup={setup} />
         </DialogFooter>
       </DialogPopup>
     </Dialog>

@@ -4,17 +4,22 @@ import { toServerClock } from "@t3tools/client-runtime/clock";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  AuthSettingsWriteScope,
   type MatterBotUpdateRequest,
+  type ModelSelection,
 } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { botModelChangePreview } from "@t3tools/shared/matterBotGrantsCopy";
+import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { useNowMinuteMs } from "../../../../lib/clock";
+import { buildModelOptions } from "../../../../lib/modelOptions";
 import { useStableCallback } from "../../../../lib/useStableCallback";
-import { useQuietThreadShell } from "../../../../state/entities";
+import { useEnvironmentServerConfig, useQuietThreadShell } from "../../../../state/entities";
 import { useEnvironmentPresentation } from "../../../../state/presentation";
 import { useEnvironmentScope, useEnvironmentSessionId } from "../../../../state/session";
+import { botConnections, botGmail } from "../api/matterBotConnections";
 import {
   matterBotsActions,
   useMachineBot,
@@ -42,7 +47,7 @@ import { parseTurnCap, turnCapDay, turnCapState } from "./botTurnCap";
 import { useBotRequest } from "./useBotRequest";
 
 /**
- * A bot's settings, as a contact's details edit in place: each change saves as it is made, and
+ * A bot’s settings edit in place. Account switches need confirmation, and
  * the name and role save when their field is left or the sheet closes.
  */
 export function BotSettingsSheet() {
@@ -90,8 +95,9 @@ function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof 
   const { environmentId, bot } = props.entry;
   const { presentation } = useEnvironmentPresentation(environmentId);
   const connected = presentation?.connection.phase === "connected";
-  const canEditLimits =
-    useEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && connected;
+  const focused = useIsFocused();
+  const session = useEnvironmentSessionId(environmentId);
+  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && connected;
   const [name, setName] = useState(bot.name);
   const [role, setRole] = useState(bot.rolePrompt);
   // What the fields started from: only text changed here is sent, so closing the sheet never
@@ -175,18 +181,19 @@ function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof 
           onChange={(avatar) => void save({ avatar })}
         />
       ) : null}
-      <BotPlacementSection
-        environmentId={environmentId}
-        projectLocked={bot.mainThreadId !== null}
-        draft={bot}
-        onChange={(patch) =>
-          void save({
-            ...(patch.providerInstanceId && patch.model
-              ? { providerInstanceId: patch.providerInstanceId, model: patch.model }
-              : {}),
-            ...(patch.projectId !== undefined ? { projectId: patch.projectId } : {}),
-          })
-        }
+      <SettingsPlacement
+        key={JSON.stringify([
+          session,
+          focused,
+          bot.projectId,
+          bot.mainThreadId,
+          bot.providerInstanceId,
+          bot.model,
+          canOperate,
+        ])}
+        entry={props.entry}
+        canOperate={canOperate && focused}
+        save={save}
       />
       <MSection
         footer={gt`A paused bot keeps its chat and memory but runs no routines and takes no messages.`}
@@ -195,17 +202,134 @@ function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof 
           title={gt({ context: "a bot is switched on" })`Active`}
           icon={{ name: "power", tile: MatterColors.green }}
           value={bot.enabled}
-          disabled={!canEditLimits}
+          disabled={!canOperate}
           onValueChange={(enabled) => void save({ enabled })}
         />
       </MSection>
       <BotTurnCap
         entry={props.entry}
         connected={connected}
-        canEdit={canEditLimits}
+        canEdit={canOperate}
         onCommit={(usageCap) => save({ usageCap })}
       />
     </MGroupedScreen>
+  );
+}
+
+function SettingsPlacement({
+  entry,
+  canOperate,
+  save,
+}: {
+  entry: MachineBot;
+  canOperate: boolean;
+  save: (patch: MatterBotUpdateRequest) => Promise<unknown>;
+}) {
+  const { environmentId, bot } = entry;
+  const [proposed, setProposed] = useState<ModelSelection | null>(null);
+  const [saving, setSaving] = useState(false);
+  function saveModel(selection: ModelSelection) {
+    if (!canOperate || saving) return;
+    setSaving(true);
+    void save({
+      providerInstanceId: selection.instanceId,
+      model: selection.model,
+    }).then(() => setSaving(false));
+  }
+  if (proposed) {
+    return (
+      <ModelChangeReview
+        entry={entry}
+        selection={proposed}
+        saving={saving}
+        cancel={() => setProposed(null)}
+        confirm={() => saveModel(proposed)}
+      />
+    );
+  }
+  return (
+    <BotPlacementSection
+      environmentId={environmentId}
+      projectLocked={bot.mainThreadId !== null}
+      draft={bot}
+      modelDisabled={!canOperate || saving}
+      onChange={(patch) => {
+        if (patch.providerInstanceId && patch.model && canOperate && !saving) {
+          const selection = { instanceId: patch.providerInstanceId, model: patch.model };
+          if (selection.instanceId !== bot.providerInstanceId) setProposed(selection);
+          else if (selection.model !== bot.model) saveModel(selection);
+        } else if (patch.projectId !== undefined) void save({ projectId: patch.projectId });
+      }}
+    />
+  );
+}
+
+function ModelChangeReview({
+  entry: { environmentId, bot },
+  selection,
+  saving,
+  cancel,
+  confirm,
+}: {
+  entry: MachineBot;
+  selection: ModelSelection;
+  saving: boolean;
+  cancel: () => void;
+  confirm: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const settings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const config = useEnvironmentServerConfig(environmentId);
+  const target = buildModelOptions(config, null, undefined, bot.projectId).find(
+    (option) =>
+      option.selection.instanceId === selection.instanceId &&
+      option.selection.model === selection.model &&
+      !option.isHidden &&
+      !option.isLegacy &&
+      !option.isUnavailable,
+  );
+  const owner = { environmentId, botId: bot.id };
+  const connections = useBotRequest(() => botConnections.read(owner), canRead, bot.id);
+  const gmail = useBotRequest(() => botGmail.read(owner), canRead && settings, bot.id);
+  const loading =
+    canRead &&
+    ((!connections.value && !connections.error) || (settings && !gmail.value && !gmail.error));
+  const main = useQuietThreadShell(
+    canRead && bot.mainThreadId ? { environmentId, threadId: bot.mainThreadId } : null,
+  );
+  const { lines, waiting } = botModelChangePreview(
+    {
+      driver: target?.providerDriver,
+      hasMainChat: bot.mainThreadId !== null,
+      switchingRunStatus:
+        main?.providerInstanceId === selection.instanceId ? undefined : main?.runtime?.status,
+      connections: canRead ? connections.value : null,
+      gmail: canRead && settings ? gmail.value : null,
+    },
+    m,
+  );
+  return (
+    <MSection>
+      <MRow
+        title={
+          target
+            ? gt`Switch to ${{ model: (target.providerBadge?.displayName ?? target.providerLabel) + " · " + target.label }}?`
+            : gt`This account is unavailable.`
+        }
+        subtitle={!target ? null : loading ? gt`Checking connections…` : lines.join("\n")}
+        detailColor="secondaryInk"
+      />
+      <MRow
+        action
+        title={gt`Switch Model`}
+        accessory={saving || loading ? "spinner" : "none"}
+        disabled={!target || saving || loading || waiting}
+        onPress={confirm}
+      />
+      <MRow action title={gt`Cancel`} accessory="none" disabled={saving} onPress={cancel} />
+    </MSection>
   );
 }
 

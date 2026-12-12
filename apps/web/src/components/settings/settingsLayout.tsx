@@ -19,6 +19,7 @@ import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
+import { settingsTargetHandled } from "./settingsScopeNavigation";
 import { SettingsScopeSentence } from "./SettingsScopeSentence";
 import {
   isProjectScopedSettingKey,
@@ -656,7 +657,7 @@ export function SettingsPageContainer({
       replace: true,
       resetScroll: false,
       hashScrollIntoView: false,
-      state: { settingsTargetHighlight: true },
+      state: settingsTargetHandled,
     });
   };
 

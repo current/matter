@@ -1,4 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbc-*` and `mk-*` classes come from the fork stylesheets matter/bot-connections.css and matter/kit.css, which load outside Tailwind. */
+import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -11,8 +12,9 @@ import {
   type MatterBotToolMode,
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
-import { useSearch } from "@tanstack/react-router";
-import { T, useGT, useLocale } from "gt-react";
+import { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";
+import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
+import { T, useGT, useLocale, useMessages } from "gt-react";
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -24,7 +26,7 @@ import {
   SearchIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
@@ -36,14 +38,21 @@ import {
   usePrimaryEnvironmentId,
   type EnvironmentPresentation,
 } from "../../../state/environments";
+import { serverEnvironment } from "../../../state/server";
 import { useEnvironmentScope } from "../../../state/session";
 import { MatterSegmented } from "../../matter/kit/MatterSegmented";
-import { SettingsSection } from "../../settings/settingsLayout";
+import { scrollToSettingsTarget, SettingsSection } from "../../settings/settingsLayout";
 import { Button, InlineButton } from "../../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-group";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { toastManager } from "../../ui/toast";
 import { Toggle, ToggleGroup } from "../../ui/toggle-group";
+import {
+  botConnectionReview,
+  CONNECTIONS_TARGET,
+  finishBotConnectionReview,
+  type ConnectionSetup,
+} from "./matterBotConnectionNavigation";
 import { ConnectionPicker, HostToolsLink } from "./MatterBotConnectionSetup";
 import {
   connectionAccess,
@@ -92,10 +101,6 @@ function usePerToolProviders() {
   return { all: list("conjunction"), any: list("disjunction") };
 }
 
-/**
- * The user's MCP servers this bot may use, and per tool whether it runs freely, asks on the
- * approval card, or stays hidden. The server enforces it: a bot's chats get nothing else.
- */
 interface ConnectionProps {
   config: MatterApiConfig;
   bot: MatterBotWithActivity;
@@ -145,6 +150,21 @@ function HostConnections({
 }) {
   const gt = useGT();
   const name = bot.name;
+  const driver = useAtomValue(
+    serverEnvironment.configValueAtom(host.environmentId),
+    (config) =>
+      config?.providers.find((entry) => entry.instanceId === bot.providerInstanceId)?.driver ??
+      config?.settings?.providerInstances[bot.providerInstanceId]?.driver,
+  );
+  const provider = botMcpProviderInfo(driver, useMessages());
+  const { topic, environmentId } = useSearch({ from: "/_chat/bots/matter/$botId" });
+  const setup = { environmentId: host.environmentId, botId: bot.id, name, topic };
+  const navigate = useNavigate();
+  const review = useLocation({
+    select: (location) =>
+      environmentId === host.environmentId ? botConnectionReview(location, setup) : null,
+  });
+  const [pickerOpen, setPickerOpen] = useState(review !== null && !review.server);
   const [reloads, setReloads] = useState(0);
   // Keyed on the model's instance: whether it can enforce single-tool rules depends on it.
   const loaded = useMatterBotsQuery(
@@ -165,7 +185,9 @@ function HostConnections({
   // Rule changes by tool. A tool being sent holds the choice made meanwhile, sent next.
   const [saves, setSaves] = useState<ReadonlyMap<string, ToolSave>>(new Map());
   const sending = useRef(new Map<string, MatterBotToolMode | null>());
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [open, setOpen] = useState<ReadonlySet<string>>(
+    () => new Set(review?.server ? [review.server] : []),
+  );
   // Bumped by a row's "Show Off rules": its tool list reopens on that filter.
   const [offRules, setOffRules] = useState<ReadonlyMap<string, number>>(new Map());
   const addButton = useRef<HTMLButtonElement>(null);
@@ -189,6 +211,15 @@ function HostConnections({
           servers: state?.serversOnOlderRules ?? [],
         };
   const sessionOnOlderRules = older.value;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- consume the return entry once, after the host has supplied the connection rows
+  useLayoutEffect(() => {
+    if (!review || loaded.loading) return;
+    if (!scrollToSettingsTarget("bot-connection-review", { highlight: false })) {
+      scrollToSettingsTarget(CONNECTIONS_TARGET, { highlight: false });
+    }
+    void navigate(finishBotConnectionReview);
+  }, [review, loaded.loading, navigate]);
 
   const heard = (answer: {
     readonly sessionOnOlderRules?: boolean;
@@ -268,7 +299,7 @@ function HostConnections({
       stored(server, await matterBotConnectionsApi.refresh(config, bot.id, server));
     });
   const remove = async (server: string) => {
-    const message = `${gt`Remove ${{ server }} from ${{ name }}?`}\n${gt`${{ name }} loses this server, and its tool rules are forgotten.`}`;
+    const message = `${gt`Remove ${{ server }} from ${{ name }}?`}\n${gt`This removes the saved grant and tool rules. A running session may keep access until it finishes.`}`;
     const confirmed =
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
     if (!confirmed) return;
@@ -327,14 +358,16 @@ function HostConnections({
         heard(answer);
         settled(mode, () => {
           const granted = servers.find((entry) => entry.name === server);
-          const effect = saveEffect(
-            answer.connection,
-            tool,
-            from,
-            granted,
-            perTool,
-            answer.serversOnOlderRules?.includes(server) === true,
-          );
+          const effect = provider.savedOnly
+            ? "kept"
+            : saveEffect(
+                answer.connection,
+                tool,
+                from,
+                granted,
+                perTool,
+                answer.serversOnOlderRules?.includes(server) === true,
+              );
           const save: ToolSave = {
             phase: "saved",
             effect,
@@ -389,9 +422,12 @@ function HostConnections({
       writing={writing}
       onReload={() => setReloads((count) => count + 1)}
       host={host}
-      name={name}
+      setup={setup}
+      open={pickerOpen && state !== null}
+      onOpenChange={setPickerOpen}
       servers={servers}
       connections={connections}
+      provider={provider}
       perTool={perTool}
       unlistedAsk={unlistedAsk}
       onAdd={(server) => void add(server)}
@@ -409,6 +445,7 @@ function HostConnections({
             ? gt`${{ name }} is paused. Changing access won't restart it.`
             : undefined
       }
+      id={CONNECTIONS_TARGET}
       data-matter-bot-connections=""
     >
       {/* Always mounted, so what appears in it is announced. Empty, it draws no divider. */}
@@ -436,6 +473,12 @@ function HostConnections({
             <T>Loading…</T>
           </p>
         ) : null}
+        {state && provider.note ? (
+          <p className="mbc-note flex items-start gap-2 px-3 py-2.5 sm:px-4">
+            <InfoIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            <span>{provider.note}</span>
+          </p>
+        ) : null}
         {sessionOnOlderRules ? (
           <p className="mbc-note flex items-start gap-2 px-3 py-2.5 sm:px-4" data-mbc-older="">
             <ClockIcon className="mt-0.5 size-3.5 shrink-0" />
@@ -455,7 +498,7 @@ function HostConnections({
               <T>No MCP connections yet</T>
             </h3>
             <p className="mbc-copy mt-0.5">
-              {gt`${{ name }} has no access to your MCP servers on ${{ host: host.label }}. Choose a server to get started.`}
+              {gt`No MCP servers on ${{ host: host.label }} are attached to ${{ name }}.`}
             </p>
             {canEdit ? (
               <div className="mt-2.5">{addButtonFor(gt`Add connection`, "default")}</div>
@@ -466,11 +509,13 @@ function HostConnections({
       {connections.map((connection) => (
         <ConnectionRow
           key={connection.server}
-          name={name}
+          setup={setup}
+          reviewing={review?.server === connection.server}
           host={host}
           writable={writable}
           connection={connection}
           server={servers.find((server) => server.name === connection.server)}
+          savedOnly={provider.savedOnly}
           perTool={perTool}
           unlistedAsk={unlistedAsk}
           open={open.has(connection.server)}
@@ -508,18 +553,14 @@ function HostConnections({
             {gt`How model changes affect access on ${{ host: host.label }}`}
           </summary>
           <div className="mt-2 space-y-1.5">
-            <p>
-              {perTool
-                ? gt`This model follows per-tool rules. Allow runs a tool freely, Ask requires approval and Off hides it.`
-                : gt`This model gets whole servers. Only Off affects its access.`}
-            </p>
-            <p>{gt`${{ providers: providers.all }} use saved tool rules. Codex asks before running unlisted tools. Other providers follow the bot's approval mode for them.`}</p>
-            <p>{gt`All other providers get the whole server unless a tool is Off or sign-in is required. Work in progress keeps its current rules.`}</p>
+            <p>{gt`${{ providers: providers.all }} use per-tool rules. Allow runs a tool freely, Ask requires approval and Off hides it.`}</p>
+            <p>{gt`Codex asks before running unlisted tools. Other providers follow the bot’s approval mode for any unlisted tools they receive.`}</p>
+            <p>{gt`For providers that accept only whole servers, Matter skips a server if any tool is Off or sign-in is required. Work in progress keeps its current rules.`}</p>
             {excluded.length > 0 ? (
               <p className="wrap-anywhere">{gt`Whole-server models leave out ${{ servers: excluded.join(", ") }}.`}</p>
             ) : null}
             <p>{gt`An Executor rule covers the whole tool, including the apps and actions it can reach. Gmail permissions apply only to Matter's Gmail tools.`}</p>
-            {canEdit ? <HostToolsLink environmentId={host.environmentId} /> : null}
+            {canEdit ? <HostToolsLink environmentId={host.environmentId} setup={setup} /> : null}
           </div>
         </details>
       ) : null}
@@ -546,11 +587,13 @@ function useToolList() {
 }
 
 function ConnectionRow({
-  name,
+  setup,
+  reviewing,
   host,
   writable,
   connection,
   server,
+  savedOnly,
   perTool,
   unlistedAsk,
   open,
@@ -564,11 +607,13 @@ function ConnectionRow({
   onRemove,
   onMode,
 }: {
-  name: string;
+  setup: ConnectionSetup;
+  reviewing: boolean;
   host: EnvironmentPresentation;
   writable: boolean;
   connection: MatterBotConnection;
   server: MatterBotConnectionServer | undefined;
+  savedOnly: boolean;
   perTool: boolean;
   /** The bot's provider asks before a tool that has no rule; otherwise its approval mode decides. */
   unlistedAsk: boolean;
@@ -588,6 +633,7 @@ function ConnectionRow({
   const gt = useGT();
   const listTools = useToolList();
   const panelId = useId();
+  const { name } = setup;
   const title = connection.server;
   // What the controls show: the rule being sent, else the last one the server confirmed.
   const shown: MatterBotConnection = {
@@ -602,6 +648,9 @@ function ConnectionRow({
   const counts = modeCounts(connection.tools);
   const rules = `${gt`Allow`} ${counts.allow} · ${gt`Ask`} ${counts.ask} · ${gt`Off`} ${counts.off}`;
   const summary = ((): { state: string | null; detail: string } => {
+    if (savedOnly && access.kind !== "missing" && access.kind !== "disabled") {
+      return { state: gt`Not supported`, detail: gt`Grant saved` };
+    }
     switch (access.kind) {
       case "missing":
         return { state: gt`Not available`, detail: gt`Removed from your MCP servers` };
@@ -615,17 +664,16 @@ function ConnectionRow({
           state: sessionOnOlderRules ? gt`Left out of new sessions` : gt`Left out`,
           detail: gt`An Off rule blocks the whole server`,
         };
-      // Listing needs the sign-in; the bot's own access does not, so the row keeps saying it.
       case "unlisted":
         return access.listSignIn
-          ? { state: gt`Sign-in needed to list tools`, detail: gt`Access granted` }
-          : { state: null, detail: gt`Access granted · Tools not listed` };
+          ? { state: gt`Sign-in needed to list tools`, detail: gt`Grant saved` }
+          : { state: null, detail: gt`Grant saved · Tools not listed` };
       case "whole":
         return {
           state: null,
           detail: sessionOnOlderRules
-            ? gt`Whole server available in new sessions`
-            : gt`Whole server available`,
+            ? gt`Whole server allowed in new sessions`
+            : gt`Whole server allowed`,
         };
       case "rules":
         return access.listSignIn
@@ -646,7 +694,7 @@ function ConnectionRow({
     const where = server?.summary;
     const stale = connection.tools.length > 0 ? ` ${gt`Showing the last list.`}` : "";
     const unlisted =
-      connection.tools.length > 0
+      connection.tools.length > 0 || savedOnly
         ? ""
         : ` ${unlistedAsk ? gt`Until its tools are listed, every tool asks first.` : gt`Until its tools are listed, they follow ${{ name }}'s approval mode.`}`;
     const step = (text: string, showWhere = true, until = unlisted): Fix => ({
@@ -686,22 +734,22 @@ function ConnectionRow({
     if (access.kind === "missing")
       return [
         {
-          text: gt`${{ name }} can't use ${{ title }}. Add it back in Tools on ${{ host: host.label }} or remove this connection.`,
+          text: gt`Add ${{ title }} back in Tools on ${{ host: host.label }} or remove this connection.`,
           setup: true,
         },
       ];
     if (access.kind === "disabled")
       return [
         {
-          text: gt`${{ name }} can't use ${{ title }} while it is turned off. Check Tools on ${{ host: host.label }} and the project settings.`,
+          text: gt`${{ title }} is off. Check Tools on ${{ host: host.label }} and the project settings.`,
           setup: true,
         },
       ];
     const blocked: Fix[] =
-      access.kind === "blocked"
+      !savedOnly && access.kind === "blocked"
         ? [
             {
-              text: gt`${{ name }}'s model takes a whole server or none of it, so one Off rule leaves ${{ title }} out. Set to Off: ${{ tools: listTools(access.by) }}.`,
+              text: gt`Matter leaves out ${{ title }} because of the Off setting on ${{ tools: listTools(access.by) }}.`,
               // A short list that is already open shows its Off rules.
               offRules: !(open && short),
             },
@@ -719,6 +767,7 @@ function ConnectionRow({
       <div className="mbc-top flex items-center gap-3">
         <button
           type="button"
+          id={reviewing ? "bot-connection-review" : undefined}
           className="mbc-head flex min-w-0 flex-1 items-center gap-3 text-left"
           aria-expanded={open}
           aria-controls={panelId}
@@ -784,7 +833,10 @@ function ConnectionRow({
             {fix.retry || fix.offRules || fix.setup ? (
               <div ref={handFocusToRow} className="mt-1.5 flex flex-wrap gap-1.5">
                 {fix.setup && writable ? (
-                  <HostToolsLink environmentId={host.environmentId} />
+                  <HostToolsLink
+                    environmentId={host.environmentId}
+                    setup={{ ...setup, server: title }}
+                  />
                 ) : null}
                 {fix.retry ? (
                   <Button
@@ -818,6 +870,7 @@ function ConnectionRow({
           server={title}
           tools={shown.tools}
           confirmed={connection.tools}
+          savedOnly={savedOnly}
           available={
             access.kind !== "missing" && access.kind !== "disabled" && access.kind !== "signIn"
           }
@@ -840,6 +893,7 @@ function ToolsPanel({
   server,
   tools,
   confirmed,
+  savedOnly,
   available,
   blocked,
   perTool,
@@ -856,7 +910,7 @@ function ToolsPanel({
   tools: ReadonlyArray<MatterBotConnectionTool>;
   /** With the last rule the server confirmed. */
   confirmed: ReadonlyArray<MatterBotConnectionTool>;
-  /** The bot's model can reach the server: it is in the user's MCP servers, on and signed in. */
+  savedOnly: boolean;
   available: boolean;
   /** The row above already says an Off rule leaves the server out, and why. */
   blocked: boolean;
@@ -915,16 +969,17 @@ function ToolsPanel({
           ? null
           : {
               title: gt`Saved for ${{ providers: providers.all }}`,
-              text: blocked
-                ? gt`These rules apply when ${{ name }} runs on ${{ providers: providers.any }}.`
-                : gt`${{ name }}'s model takes a whole server or none of it, so Allow and Ask don't narrow what it can use here. These rules apply when ${{ name }} runs on ${{ providers: providers.any }}. Until then only Off matters: it leaves the whole server out.`,
+              text:
+                blocked || savedOnly
+                  ? gt`These rules apply when ${{ name }} runs on ${{ providers: providers.any }}.`
+                  : gt`Matter can share only the whole server with this provider. Off excludes it. Allow and Ask apply when ${{ name }} runs on ${{ providers: providers.any }}.`,
             };
   // What a save says when it changed nothing for this model: who the rule is kept for.
   const keptNote =
     available && !perTool ? gt`Saved for ${{ providers: providers.all }}` : gt`Saved`;
   // On a whole-server model one Off rule costs the bot the whole server: said at every Off
   // control, where a screen reader is when it chooses.
-  const wholeServer = available && !perTool && tools.length > 0;
+  const wholeServer = available && !savedOnly && !perTool && tools.length > 0;
   return (
     <div id={id} className="mbc-panel mt-3" data-mbc-saved-only={heading === null ? undefined : ""}>
       {heading ? (
@@ -937,7 +992,7 @@ function ToolsPanel({
           {wholeServer ? (
             // Read only as the Off controls' description, which a hidden element still gives.
             <span id={offHintId} hidden>
-              {gt`Off on any tool leaves the whole ${{ server }} server out of ${{ name }}'s sessions.`}
+              {gt`Off on any tool stops Matter from sharing the whole ${{ server }} server.`}
             </span>
           ) : null}
         </div>
@@ -1203,7 +1258,7 @@ function ToolRow({
               {whole === "out" ? (
                 <span>{gt`Saved · Whole server left out of new sessions`}</span>
               ) : whole === "in" ? (
-                <span>{gt`Saved · Whole server available in new sessions`}</span>
+                <span>{gt`Saved · Whole server allowed in new sessions`}</span>
               ) : (
                 <span>
                   <T>Saved · Applies to new sessions</T>
@@ -1218,7 +1273,7 @@ function ToolRow({
               {whole === "out"
                 ? gt`Saved · Whole server left out`
                 : whole === "in"
-                  ? gt`Saved · Whole server available`
+                  ? gt`Saved · Whole server allowed`
                   : effect === "kept"
                     ? keptNote
                     : gt`Saved`}

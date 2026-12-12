@@ -6,13 +6,15 @@ import {
   type MatterBotConnectionsState,
   type MatterBotToolMode,
 } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { ShellBarItemsContext } from "../../../../native/header-shell-items";
+import { useEnvironmentServerConfig } from "../../../../state/entities";
 import { useEnvironmentScope, useEnvironmentSessionId } from "../../../../state/session";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import {
@@ -43,6 +45,7 @@ import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
 import { BotConnectionsGmail, useBotGmail } from "./BotConnectionsGmail";
 
 type ConnectionPages = { Connections: undefined; Server: { server: string } };
+type McpProviderInfo = ReturnType<typeof botMcpProviderInfo>;
 const Stack = createV5StackNavigator<ConnectionPages>();
 
 export function BotConnectionsSheet() {
@@ -108,6 +111,11 @@ function ConnectionStack({
   const gt = useGT();
   const navigation = useMatterNavigation();
   const { environmentId, bot, machineLabel } = entry;
+  const config = useEnvironmentServerConfig(environmentId);
+  const driver =
+    config?.providers.find((entry) => entry.instanceId === bot.providerInstanceId)?.driver ??
+    config?.settings?.providerInstances[bot.providerInstanceId]?.driver;
+  const provider = botMcpProviderInfo(driver, useMessages());
   const owner: ConnectionOwner = { environmentId, botId: bot.id };
   const mcp = useConnectionResource(() => botConnections.read(owner));
   const state = mcp.value;
@@ -198,7 +206,11 @@ function ConnectionStack({
                 </MSection>
               )}
               {state ? (
-                <ServerList state={state} open={(server) => stack.push("Server", { server })} />
+                <ServerList
+                  state={state}
+                  provider={provider}
+                  open={(server) => stack.push("Server", { server })}
+                />
               ) : (
                 unavailable
               )}
@@ -214,6 +226,7 @@ function ConnectionStack({
               {state ? (
                 <ServerDetail
                   state={state}
+                  provider={provider}
                   server={route.params.server}
                   name={bot.name}
                   paused={!bot.enabled}
@@ -236,9 +249,14 @@ function accessText(
   gt: ReturnType<typeof useGT>,
   state: MatterBotConnectionsState,
   connection: MatterBotConnection,
+  provider: McpProviderInfo,
 ) {
   const pending = state.serversOnOlderRules?.includes(connection.server);
-  switch (serverAccess(state, connection)) {
+  const access = serverAccess(state, connection);
+  if (provider.savedOnly && access !== "missing" && access !== "disabled") {
+    return gt`Grant saved · Unsupported by this provider`;
+  }
+  switch (access) {
     case "missing":
       return gt`No longer configured on this machine`;
     case "disabled":
@@ -250,9 +268,9 @@ function accessText(
         ? gt`Blocked in new sessions by an Off rule`
         : gt`An Off rule blocks the whole server`;
     case "whole":
-      return pending ? gt`Whole server granted to new sessions` : gt`Whole server granted`;
+      return pending ? gt`Whole server allowed in new sessions` : gt`Whole server allowed`;
     case "rules": {
-      if (!connection.tools.length) return gt`Access granted · No tools listed`;
+      if (!connection.tools.length) return gt`Grant saved · No tools listed`;
       const counts = { off: 0, ask: 0, allow: 0 };
       for (const tool of connection.tools) counts[tool.mode]++;
       return gt`Allow ${{ allow: counts.allow }} · Ask ${{ ask: counts.ask }} · Off ${{ off: counts.off }}`;
@@ -262,9 +280,11 @@ function accessText(
 
 function ServerList({
   state,
+  provider,
   open,
 }: {
   readonly state: MatterBotConnectionsState;
+  readonly provider: McpProviderInfo;
   readonly open: (server: string) => void;
 }) {
   const gt = useGT();
@@ -273,7 +293,7 @@ function ServerList({
   return (
     <>
       {searchable ? (
-        <MSection header={gt`MCP Servers`}>
+        <MSection header={gt`MCP Servers`} footer={provider.note}>
           <MTextFieldRow
             value={query}
             onChangeText={setQuery}
@@ -284,7 +304,7 @@ function ServerList({
         </MSection>
       ) : null}
       {attached.length || !searchable || !query.trim() ? (
-        <MSection header={gt`Attached MCP Servers`}>
+        <MSection header={gt`Attached MCP Servers`} footer={searchable ? null : provider.note}>
           {state.connections.length === 0 ? (
             <MRow
               title={gt`No MCP Servers Attached`}
@@ -302,13 +322,13 @@ function ServerList({
               connection.listError !== null &&
               access !== "missing" &&
               access !== "disabled" &&
-              access !== "sign_in";
+              (access !== "sign_in" || provider.savedOnly);
             return (
               <MRow
                 key={server}
                 title={server}
                 subtitle={[
-                  accessText(gt, state, connection),
+                  accessText(gt, state, connection, provider),
                   issue
                     ? connection.listErrorKind === "sign_in"
                       ? gt`Sign in to list tools`
@@ -357,6 +377,7 @@ const TOOL_PAGE_SIZE = 30;
 
 function ServerDetail({
   state,
+  provider,
   server,
   name,
   paused,
@@ -365,6 +386,7 @@ function ServerDetail({
   change,
 }: {
   readonly state: MatterBotConnectionsState;
+  readonly provider: McpProviderInfo;
   readonly server: string;
   readonly name: string;
   readonly paused: boolean;
@@ -383,7 +405,10 @@ function ServerDetail({
     : gt`Unlisted tools follow the bot’s approval mode.`;
   const defaults = state.perTool
     ? gt`New tools marked read-only run without asking. Other new tools ask first.`
-    : gt`This model can use all tools or none. Off blocks the entire server. Ask and Allow don’t limit access.`;
+    : gt`Matter can share only the whole server. Off excludes it. Ask and Allow don’t limit access.`;
+  const guidance = provider.savedOnly
+    ? provider.note
+    : [provider.note, defaults, unlisted].filter(Boolean).join(" ");
   const canList = enabled && operate && !paused;
   const pending = state.serversOnOlderRules?.includes(server);
   const access = connection ? serverAccess(state, connection) : null;
@@ -391,7 +416,11 @@ function ServerDetail({
     {
       value: "off",
       label: gt`Off`,
-      description: state.perTool ? gt`Hide this tool.` : gt`Block the whole server.`,
+      description: provider.savedOnly
+        ? gt`Saved for other providers.`
+        : state.perTool
+          ? gt`Hide this tool.`
+          : gt`Stop Matter from sharing this server.`,
     },
     {
       value: "ask",
@@ -416,12 +445,9 @@ function ServerDetail({
       : connection.tools;
   return (
     <>
-      <MSection
-        header={gt`Access for ${{ name }}`}
-        footer={enabled ? [defaults, unlisted].join(" ") : undefined}
-      >
+      <MSection header={gt`Access for ${{ name }}`} footer={enabled ? guidance : provider.note}>
         <MRow
-          title={connection ? accessText(gt, state, connection) : gt`Not Attached`}
+          title={connection ? accessText(gt, state, connection, provider) : gt`Not Attached`}
           accessory={busy ? "spinner" : "none"}
           subtitle={
             pending || (state.sessionOnOlderRules && !state.serversOnOlderRules)
@@ -457,11 +483,10 @@ function ServerDetail({
                   ? gt`Refresh tools for ${{ server }}?`
                   : gt`Attach ${{ server }} to ${{ name }}?`,
                 message: [
-                  defaults,
-                  unlisted,
+                  guidance,
                   connection
-                    ? gt`If a blocked tool disappears, the whole server may become available.`
-                    : gt`Access stays granted even if the server can’t list its tools.`,
+                    ? gt`If a blocked tool disappears, providers that accept whole servers may regain access.`
+                    : gt`Matter saves the grant even if the server can’t list its tools.`,
                 ].join(" "),
                 confirmText: connection ? gt`Refresh Tools` : gt`Attach Server`,
                 onConfirm: () => change({ kind: connection ? "refresh" : "attach" }),
@@ -540,7 +565,7 @@ function ServerDetail({
                   if (!state.perTool && tool.mode === "off") {
                     Dialog.confirm({
                       title: gt`Remove the block on ${{ tool: tool.name }}?`,
-                      message: gt`If no other tool is Off, this model gets the entire server, even with Ask selected.`,
+                      message: gt`If this is the last Off rule, providers without per-tool controls may get the whole server, even with Ask selected.`,
                       confirmText: gt`Save Rule`,
                       onConfirm: save,
                     });

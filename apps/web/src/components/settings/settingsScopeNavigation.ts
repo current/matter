@@ -1,4 +1,4 @@
-import type { SearchMiddleware } from "@tanstack/react-router";
+import type { HistoryState, SearchMiddleware } from "@tanstack/react-router";
 
 import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./settingsScope";
 
@@ -30,3 +30,11 @@ export const retainSettingsScope: SearchMiddleware<SettingsScopeSearch> = ({ sea
   );
   return { ...previousScope, ...result };
 };
+
+// Clearing the section hash replaces the current entry, before the user can return to the bot.
+export function settingsTargetHandled({ matterBotConnections }: HistoryState): HistoryState {
+  return {
+    settingsTargetHighlight: true,
+    ...(matterBotConnections ? { matterBotConnections } : {}),
+  };
+}

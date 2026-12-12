@@ -294,6 +294,7 @@ export function BotPlacementSection(props: {
     readonly label: string;
   }>;
   readonly projectLocked?: boolean;
+  readonly modelDisabled?: boolean;
   readonly newBotProjects?: readonly { readonly id: ProjectId; readonly title: string }[];
   readonly lead?: {
     readonly delegate: boolean;
@@ -391,6 +392,7 @@ export function BotPlacementSection(props: {
             : modelChoices
         }
         selected={selectedModel}
+        disabled={props.modelDisabled === true}
         onSelect={(key) => {
           const option = models.find((candidate) => candidate.key === key);
           if (option)

@@ -1,11 +1,19 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
-import { Outlet, createFileRoute, redirect, useLocation, useRouter } from "@tanstack/react-router";
+import {
+  Link,
+  Outlet,
+  createFileRoute,
+  redirect,
+  useLocation,
+  useRouter,
+} from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { RotateCcwIcon } from "lucide-react";
+import { ChevronLeftIcon, RotateCcwIcon } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { useSettingsRestore } from "../components/settings/SettingsPanels";
 
+import { botConnectionReviewLink } from "../components/bots/matter/matterBotConnectionNavigation";
 import { MatterInsetPage } from "../components/MatterInsetPage";
 import { MatterNativeSettingsShell } from "../components/matter/nativeMac/MatterNativeSettingsShell";
 import { SettingsBreadcrumb } from "../components/settings/SettingsBreadcrumb";
@@ -147,7 +155,20 @@ function SettingsContentLayout() {
   const contentArea = workspaceAreaProps("settings", 1, gt`Settings content`);
   const navPathname = useLocation({ select: (location) => location.pathname });
   const pathname = useRenderedSettingsPathname();
-  const { search, environment } = useSettingsScope();
+  const { search, environment, scope } = useSettingsScope();
+  const review = useLocation({
+    select: (location) =>
+      pathname === "/settings/tools" &&
+      location.pathname === pathname &&
+      scope.kind === "environment" &&
+      environment?.connection.phase === "connected"
+        ? botConnectionReviewLink(
+            location.state,
+            location.search.machine,
+            environment.environmentId,
+          )
+        : null,
+  });
   const contentScopeKey =
     pathname === "/settings/diagnostics" ||
     pathname === "/settings/providers" ||
@@ -155,6 +176,15 @@ function SettingsContentLayout() {
       ? environment?.environmentId
       : JSON.stringify(search);
   const [restoreSignal, setRestoreSignal] = useState(0);
+  const actions =
+    pathname === "/settings/general" ? (
+      <RestoreDeviceDefaultsButton onRestored={() => setRestoreSignal((value) => value + 1)} />
+    ) : review ? (
+      <Button size="xs" variant="outline" render={<Link {...review} />}>
+        <ChevronLeftIcon aria-hidden />
+        <span className="max-w-[min(35vw,16rem)] truncate">{gt`Back to ${{ name: review.state.matterBotConnections.name }}'s connections`}</span>
+      </Button>
+    ) : null;
   // Tests keep upstream's layout, like the rest of the fork's look.
   const NativeShell = import.meta.env.MODE === "test" ? null : MatterNativeSettingsShell;
 
@@ -164,13 +194,7 @@ function SettingsContentLayout() {
         pathname={pathname}
         navPathname={navPathname}
         breadcrumb={<SettingsBreadcrumb pathname={pathname} />}
-        actions={
-          pathname === "/settings/general" ? (
-            <RestoreDeviceDefaultsButton
-              onRestored={() => setRestoreSignal((value) => value + 1)}
-            />
-          ) : null
-        }
+        actions={actions}
       >
         <div {...contentArea} className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
@@ -187,11 +211,7 @@ function SettingsContentLayout() {
     <MatterInsetPage
       label={gt`Settings`}
       breadcrumb={<SettingsBreadcrumb pathname={pathname} />}
-      actions={
-        pathname === "/settings/general" ? (
-          <RestoreDeviceDefaultsButton onRestored={() => setRestoreSignal((value) => value + 1)} />
-        ) : null
-      }
+      actions={actions}
     >
       <div className="relative flex min-h-0 flex-1">
         <SettingsSidebarNav pathname={navPathname} />

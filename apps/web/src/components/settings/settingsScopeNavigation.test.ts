@@ -7,8 +7,19 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { describe, expect, it } from "vite-plus/test";
-import { retainSettingsScope, validateSettingsRouteSearch } from "./settingsScopeNavigation";
+import {
+  botConnectionReview,
+  botConnectionReviewLink,
+  finishBotConnectionReview,
+  hostToolsLink,
+} from "../bots/matter/matterBotConnectionNavigation";
+import {
+  retainSettingsScope,
+  settingsTargetHandled,
+  validateSettingsRouteSearch,
+} from "./settingsScopeNavigation";
 
+import { Route as BotRoute } from "../../routes/_chat.bots.matter.$botId";
 import { Route as ProvidersRoute } from "../../routes/_chat.settings.providers";
 import { validateScheduledTasksSearch } from "./scheduledTasksSettings.logic";
 
@@ -31,6 +42,12 @@ function createSettingsRouter(initialEntry = "/settings/general") {
       }
     },
   });
+  const bot = createRoute({
+    getParentRoute: () => root,
+    path: "bots/matter/$botId",
+    validateSearch: BotRoute.options.validateSearch,
+  });
+  const tools = createRoute({ getParentRoute: () => settings, path: "tools" });
   const general = createRoute({ getParentRoute: () => settings, path: "general" });
   const projects = createRoute({ getParentRoute: () => settings, path: "projects" });
   const integrations = createRoute({ getParentRoute: () => settings, path: "integrations" });
@@ -60,12 +77,14 @@ function createSettingsRouter(initialEntry = "/settings/general") {
     routeTree: root.addChildren([
       settings.addChildren([
         general,
+        tools,
         projects,
         integrations,
         sourceControl,
         providers,
         scheduledTasks,
       ]),
+      bot,
       legacyProject,
     ]),
     history: createMemoryHistory({ initialEntries: [initialEntry] }),
@@ -73,6 +92,60 @@ function createSettingsRouter(initialEntry = "/settings/general") {
 }
 
 describe("settings scope navigation", () => {
+  it("returns from the MCP section only to the bot and topic on the explicit setup host", async () => {
+    const router = createSettingsRouter();
+    const host = EnvironmentId.make("remote-server");
+    const other = EnvironmentId.make("other-server");
+    const setup = {
+      environmentId: host,
+      botId: "129e6523-c375-43d9-8ebe-d21ff8a7945f",
+      name: "Dusk",
+      topic: "matter-topic-8a2c6da4-6c93-4a23-8d2e-4c0b3809e775",
+      server: "calendar",
+    };
+    await router.navigate(hostToolsLink(host, setup));
+    expect(router.state.location.hash).toBe("mcp-servers");
+    expect(botConnectionReview(router.state.location, setup)).toBeNull();
+    await router.navigate({ hash: "", replace: true, state: settingsTargetHandled });
+    const { state, search } = router.state.location;
+    const review = botConnectionReviewLink(state, search.machine, host);
+    if (!review) throw new Error("Missing return link");
+    await router.navigate(review);
+    const returned = router.state.location;
+    expect(returned.pathname).toBe(`/bots/matter/${setup.botId}`);
+    expect(returned.search).toEqual({ environmentId: host, tab: "settings", topic: setup.topic });
+    expect(botConnectionReview(returned, setup)?.server).toBe("calendar");
+    expect(botConnectionReview(returned, { ...setup, botId: "another-bot" })).toBeNull();
+    expect(botConnectionReview(returned, { ...setup, topic: undefined })).toBeNull();
+    expect(botConnectionReview(returned, { ...setup, environmentId: other })).toBeNull();
+    await router.navigate(finishBotConnectionReview);
+    expect(router.state.location.pathname).toBe(returned.pathname);
+    expect(router.state.location.search).toEqual(returned.search);
+    expect(botConnectionReview(router.state.location, setup)).toBeNull();
+    expect(botConnectionReviewLink(state, search.machine, other)).toBeNull();
+    expect(botConnectionReviewLink(state, undefined, host)).toBeNull();
+    expect(botConnectionReviewLink(state, other, other)).toBeNull();
+    expect(
+      botConnectionReviewLink(
+        { matterBotConnections: { ...setup, botId: "https://example.com" } },
+        host,
+        host,
+      ),
+    ).toBeNull();
+
+    const main = { environmentId: host, botId: setup.botId, name: setup.name, topic: undefined };
+    await router.navigate(hostToolsLink(host, main));
+    const picker = botConnectionReviewLink(router.state.location.state, host, host);
+    if (!picker) throw new Error("Missing picker link");
+    await router.navigate(picker);
+    expect(router.state.location.search).toEqual({ environmentId: host, tab: "settings" });
+    expect(botConnectionReview(router.state.location, main)).toEqual(main);
+
+    await router.navigate({ to: "/settings/general" });
+    await router.navigate(hostToolsLink(host));
+    expect(botConnectionReviewLink(router.state.location.state, host, host)).toBeNull();
+  });
+
   it("clears a checkout when selecting all environments and all projects", async () => {
     const router = createSettingsRouter();
     await router.navigate({ to: "/settings/general", search: checkoutSearch, hash: "old-setting" });

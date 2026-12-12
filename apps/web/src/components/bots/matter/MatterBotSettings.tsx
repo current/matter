@@ -2,25 +2,40 @@ import { toServerClock } from "@t3tools/client-runtime/clock";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  AuthSettingsWriteScope,
+  MatterBotConnectionsState,
+  MatterBotGmailState,
   type AddonId,
   type AddonListResponse,
   type EnvironmentId,
   type MatterBotUpdateRequest,
   type MatterBotWithActivity,
+  type ModelSelection,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { visibleBotGrants } from "@t3tools/shared/matterBotGrantsCopy";
+import { botModelChangePreview, visibleBotGrants } from "@t3tools/shared/matterBotGrantsCopy";
+import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { useNowMinute } from "../../../hooks/useNowMinute";
+import { isProviderInstancePickerReady } from "../../../providerInstances";
 import { useProjects, useQuietThreadShell } from "../../../state/entities";
 import { useEnvironment } from "../../../state/environments";
 import { useEnvironmentScope, useEnvironmentSessionId } from "../../../state/session";
 import { WorkspacePageContainer } from "../../WorkspacePageContainer";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "../../ui/alert-dialog";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { Switch } from "../../ui/switch";
@@ -30,7 +45,13 @@ import { parseTurnCap, turnCapDay, turnCapState } from "./botTurnCap";
 import { MatterBotAvatarPicker } from "./MatterBotAvatarPicker";
 import { MatterBotConnections } from "./MatterBotConnections";
 import { MatterBotGmailSection } from "./MatterBotGmail";
-import { MatterBotModelField } from "./MatterBotModelField";
+import { matterBotConnectionsApi } from "./matterBotConnectionsApi";
+import { gmailAccess, matterBotGmailApi } from "./matterBotGmailApi";
+import {
+  MatterBotModelField,
+  useMatterBotModelChoices,
+  useMatterBotModelLabel,
+} from "./MatterBotModelField";
 import { MatterBotTransfer } from "./MatterBotTransfer";
 import { MatterBotVoiceField } from "./MatterBotVoiceField";
 import { MatterBotIMessageSection } from "./MatterBotIMessageSection";
@@ -43,7 +64,7 @@ import {
   useMatterBotsQuery,
 } from "./matterBotsApi";
 
-/** Persona, model, permissions and limits. Every change saves as it is made, like Settings. */
+/** Account switches need a preview before saving. Other fields edit in place. */
 export function MatterBotSettings({
   config,
   environmentId,
@@ -69,8 +90,8 @@ export function MatterBotSettings({
   const discordOn = hostAddonOn("matter-discord");
   const host = useEnvironment(environmentId);
   const connected = host?.connection.phase === "connected";
-  const canEditLimits =
-    useEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && connected;
+  const session = useEnvironmentSessionId(environmentId);
+  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && connected;
   const computer = useMatterBotsQuery(
     host?.serverConfig?.environment.platform.os === "linux"
       ? `computer:${environmentId}:${addonsReload}`
@@ -195,22 +216,22 @@ export function MatterBotSettings({
             <SettingsRow
               title={gt`Model`}
               control={
-                <MatterBotModelField
+                <SettingsModel
+                  key={JSON.stringify([
+                    environmentId,
+                    session,
+                    bot.id,
+                    bot.projectId,
+                    bot.mainThreadId,
+                    bot.providerInstanceId,
+                    bot.model,
+                    canOperate,
+                  ])}
+                  config={config}
                   environmentId={environmentId}
-                  projectId={bot.projectId}
-                  value={{
-                    instanceId: bot.providerInstanceId,
-                    model: bot.model,
-                    ...(bot.options.length > 0 ? { options: bot.options } : {}),
-                  }}
-                  disabled={saving}
-                  onChange={(selection) =>
-                    void patch({
-                      providerInstanceId: selection.instanceId,
-                      model: selection.model,
-                      options: selection.options ?? [],
-                    })
-                  }
+                  bot={bot}
+                  disabled={saving || !canOperate}
+                  patch={patch}
                 />
               }
             />
@@ -288,7 +309,7 @@ export function MatterBotSettings({
               control={
                 <Switch
                   checked={bot.enabled}
-                  disabled={saving || !canEditLimits}
+                  disabled={saving || !canOperate}
                   aria-label={gt`Active`}
                   onCheckedChange={(enabled) => void patch({ enabled })}
                 />
@@ -300,7 +321,7 @@ export function MatterBotSettings({
               config={config}
               bot={bot}
               connected={connected}
-              disabled={saving || !canEditLimits}
+              disabled={saving || !canOperate}
               onCommit={(usageCap) => patch({ usageCap })}
             />
           </SettingsSection>
@@ -319,6 +340,160 @@ export function MatterBotSettings({
         </WorkspacePageContainer>
       </div>
     </div>
+  );
+}
+
+function SettingsModel({
+  config,
+  environmentId,
+  bot,
+  disabled,
+  patch,
+}: {
+  config: MatterApiConfig;
+  environmentId: EnvironmentId;
+  bot: MatterBotWithActivity;
+  disabled: boolean;
+  patch: (change: MatterBotUpdateRequest) => Promise<boolean>;
+}) {
+  const [proposed, setProposed] = useState<ModelSelection | null>(null);
+  const save = (selection: ModelSelection) =>
+    patch({
+      providerInstanceId: selection.instanceId,
+      model: selection.model,
+      options: selection.options ?? [],
+    });
+  return (
+    <>
+      <MatterBotModelField
+        environmentId={environmentId}
+        projectId={bot.projectId}
+        value={{
+          instanceId: bot.providerInstanceId,
+          model: bot.model,
+          ...(bot.options.length > 0 ? { options: bot.options } : {}),
+        }}
+        disabled={disabled}
+        onChange={(selection) => {
+          if (disabled) return;
+          if (selection.instanceId !== bot.providerInstanceId) setProposed(selection);
+          else if (selection.model !== bot.model) void save(selection);
+        }}
+      />
+      {proposed && (
+        <ModelChangeDialog
+          environmentId={environmentId}
+          config={config}
+          bot={bot}
+          selection={proposed}
+          disabled={disabled}
+          close={() => setProposed(null)}
+          confirm={() => {
+            setProposed(null);
+            void save(proposed);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+const isConnectionsState = Schema.is(MatterBotConnectionsState);
+const isGmailState = Schema.is(MatterBotGmailState);
+
+function ModelChangeDialog({
+  environmentId,
+  config,
+  bot,
+  selection,
+  disabled,
+  close,
+  confirm,
+}: {
+  environmentId: EnvironmentId;
+  config: MatterApiConfig;
+  bot: MatterBotWithActivity;
+  selection: ModelSelection;
+  disabled: boolean;
+  close: () => void;
+  confirm: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const settings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const { entries } = useMatterBotModelChoices(environmentId, bot.projectId);
+  const target = entries.find((entry) => entry.instanceId === selection.instanceId);
+  const available = target && isProviderInstancePickerReady(target);
+  const label = useMatterBotModelLabel(environmentId, {
+    providerInstanceId: selection.instanceId,
+    model: selection.model,
+    projectId: bot.projectId,
+  });
+  const connections = useMatterBotsQuery(canRead ? bot.id : null, () =>
+    matterBotConnectionsApi.state(config, bot.id),
+  );
+  const canReadGmail = canRead && settings;
+  const gmail = useMatterBotsQuery(canReadGmail ? bot.id : null, () =>
+    matterBotGmailApi.state(config),
+  );
+  const loading = connections.loading || gmail.loading;
+  const main = useQuietThreadShell(
+    canRead && bot.mainThreadId ? { environmentId, threadId: bot.mainThreadId } : null,
+  );
+  const { lines, waiting } = botModelChangePreview(
+    {
+      driver: target?.driverKind,
+      hasMainChat: bot.mainThreadId !== null,
+      switchingRunStatus:
+        main?.providerInstanceId === selection.instanceId ? undefined : main?.runtime?.status,
+      connections:
+        canRead && !connections.error && isConnectionsState(connections.data)
+          ? connections.data
+          : null,
+      gmail:
+        canReadGmail && !gmail.error && isGmailState(gmail.data)
+          ? gmail.data.accounts.map((account) => ({
+              mode: gmailAccess(account, bot.id),
+              sessionOnly: account.botId !== undefined,
+            }))
+          : null,
+    },
+    m,
+  );
+  return (
+    <AlertDialog open onOpenChange={(open) => !open && close()}>
+      <AlertDialogPopup data-matter-alert="">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{gt`Switch to ${{ model: label ?? selection.model }}?`}</AlertDialogTitle>
+          <AlertDialogDescription aria-live="polite">
+            {!available
+              ? gt`This account is unavailable.`
+              : loading
+                ? gt`Checking connections…`
+                : lines.map((line) => (
+                    <span key={line} className="mt-1.5 block first:mt-0">
+                      {line}
+                    </span>
+                  ))}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogClose
+            render={<Button variant="outline" size="sm-multiline" data-mns-cancel="" />}
+          >
+            <T>Cancel</T>
+          </AlertDialogClose>
+          <Button
+            size="sm-multiline"
+            disabled={disabled || loading || waiting || !available}
+            onClick={confirm}
+          >
+            <T>Switch model</T>
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogPopup>
+    </AlertDialog>
   );
 }
 
