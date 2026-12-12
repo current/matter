@@ -84,7 +84,14 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
           input,
           gt`Keyboard`,
           gt`Return`,
-          { fit: gt`Fit`, actual: gt`Actual size`, pan: gt`Pan` },
+          {
+            fit: gt`Fit`,
+            actual: gt`Actual size`,
+            pan: gt`Pan`,
+            trackpad: gt`Trackpad`,
+            centerPointer: gt`Center pointer`,
+            gestures: gt`Slide to move. Tap to click. Hold to right-click. Scroll with two fingers.`,
+          },
           {
             back: gt`Back`,
             forward: gt`Forward`,
@@ -305,6 +312,7 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
           <WebView
             key={url}
             source={{ uri: url }}
+            hideKeyboardAccessoryView
             originWhitelist={["*"]}
             onShouldStartLoadWithRequest={(req) =>
               req.url === "about:blank" || req.url.split("#")[0] === url.split("#")[0]

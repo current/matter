@@ -361,7 +361,14 @@ export function matterBotComputerViewerUrl(
   input: boolean,
   keyboard: string,
   enter: string,
-  touch?: { readonly fit: string; readonly actual: string; readonly pan: string },
+  touch?: {
+    readonly fit: string;
+    readonly actual: string;
+    readonly pan: string;
+    readonly trackpad?: string;
+    readonly centerPointer?: string;
+    readonly gestures?: string;
+  },
   labels?: {
     readonly back: string;
     readonly forward: string;

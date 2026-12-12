@@ -45,9 +45,23 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 #zoom,#typing{display:flex;align-items:center}#zoom{position:relative;isolation:isolate}#zoom:before{content:"";position:absolute;inset:6px 0;background:var(--track);border-radius:9px;z-index:-2}
 #zoom button{font-size:14px;position:relative;padding:0 14px}#zoom button[aria-pressed=true]{font-weight:600}#zoom button[aria-pressed=true]:before{content:"";position:absolute;inset:8px 2px;background:var(--selected);border-radius:7px;box-shadow:0 1px 3px #0002;z-index:-1}
 #pan[aria-pressed=true],#keyboard[aria-expanded=true]{color:light-dark(#0055bb,#88bbff)}button:disabled{opacity:.35}svg{vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#typing{flex:1;min-width:0;gap:6px}#keys{min-width:0;flex:1;border:1px solid var(--rule);background:var(--selected);border-radius:8px;padding:6px 10px;font-size:16px}
-</style></head><body>${portable ? browserChrome : ""}<div id="screen"></div><div id="tools" hidden>
+#trackpad[aria-pressed=true]{color:light-dark(#0055bb,#88bbff)}
+#trackpad[aria-pressed=true]:before{content:"";position:absolute;inset:6px 0;background:var(--track);border-radius:9px;z-index:-1}
+#trackpad{position:relative;isolation:isolate;font-size:14px}#trackpad svg{display:none}
+#guide{display:flex;align-items:center;justify-content:center;gap:6px;padding:2px 8px 2px 14px;border-top:1px solid var(--rule);font-size:13px;line-height:1.3}
+#guide span{max-width:36em}#center-pointer{color:light-dark(#0055bb,#88bbff)}
+#pad{position:absolute;inset:0;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#cursor{position:absolute;width:20px;height:20px;transform:translate(-50%,-50%);border:2px solid white;box-shadow:0 0 0 1px #000b,inset 0 0 0 1px #000b;border-radius:50%;pointer-events:none}
+#cursor:after{content:"";position:absolute;inset:8px;border-radius:50%;background:white;box-shadow:0 0 0 1px black}
+#tools{flex:none}#zoom,#enter{min-width:0}#zoom button,#trackpad,#enter{overflow-wrap:anywhere}#enter{max-width:40%}
+@media(max-width:420px){#tools{gap:3px;padding-inline:4px}#zoom button,#trackpad{padding:0 7px}}
+@media(max-width:359px){#trackpad svg{display:inline}#trackpad span{display:none}}
+</style></head><body>${portable ? browserChrome : ""}<div id="screen"></div>
+<div id="guide" hidden><span></span><button id="center-pointer"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg></button></div>
+<div id="tools" hidden>
 <div id="zoom" hidden><button id="fit"></button><button id="actual"></button></div>
 <button id="pan" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/></svg></button>
+<button id="trackpad" hidden aria-pressed="false" aria-describedby="guide"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="M5 3l15 11-7 1-4 6Z"/></svg><span></span></button>
 <form id="typing" hidden><input id="keys" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go"><button id="enter" type="submit"></button></form>
 <button id="keyboard" hidden aria-expanded="false"><svg aria-hidden="true" width="24" height="22" viewBox="0 0 26 24"><rect x="1.5" y="5" width="23" height="14" rx="3"/><path d="M5 9h1m3 0h1m3 0h1m3 0h1m3 0h.1M5 12h1m3 0h1m3 0h1m3 0h1m3 0h.1M8 15h10"/></svg></button>
 </div><script type="module">
@@ -63,6 +77,10 @@ screen.scaleViewport=true;
 screen.viewOnly=params.get("input")!=="1";
 const tools=document.getElementById("tools"), zoom=document.getElementById("zoom"), pan=document.getElementById("pan");
 const mobile=params.has("actual");
+const trackpad=document.getElementById("trackpad"), guide=document.getElementById("guide");
+const hasPad=mobile && !screen.viewOnly && params.has("trackpad") && ${!portable};
+let connected=false, padActive=false, gesture;
+function cancelGesture(){gesture=null}
 const viewportOrigin=params.get("viewportOrigin");
 if (mobile || viewportOrigin) {
   const fit=document.getElementById("fit"), actual=document.getElementById("actual");
@@ -77,8 +95,9 @@ if (mobile || viewportOrigin) {
   const cover=document.createElement("div");
   cover.id="pan-surface";
   surface.append(cover);
-  let enlarged=false, moving=false, origin;
+  let enlarged=false, moving=false, origin, positionPointer;
   function center() {
+    if(padActive) return positionPointer(true);
     if(enlarged) scroll.scrollTo((scroll.scrollWidth-scroll.clientWidth)/2,(scroll.scrollHeight-scroll.clientHeight)/2-scroll.clientHeight*0.18);
   }
   const canvas=scroll.querySelector("canvas");
@@ -88,6 +107,8 @@ if (mobile || viewportOrigin) {
     if(enlarged && !moving) tappedY=event.clientY-canvas.getBoundingClientRect().top;
   },true);
   new ResizeObserver(()=>{
+    cancelGesture();
+    if(padActive) return positionPointer();
     if(enlarged && tappedY!==null && !document.getElementById("typing").hidden)
       scroll.scrollTop=tappedY-scroll.clientHeight/2;
   }).observe(surface);
@@ -100,6 +121,8 @@ if (mobile || viewportOrigin) {
   };
   cover.onpointerup=cover.onpointercancel=()=>{origin=undefined};
   function viewport(full, panMode, recenter=false) {
+    cancelGesture();
+    if(panMode && padActive) setPad(false);
     enlarged=full;
     moving=full && panMode;
     screen.scaleViewport=!full;
@@ -109,6 +132,114 @@ if (mobile || viewportOrigin) {
     pan.setAttribute("aria-pressed",String(moving));
     pan.disabled=!full;
     if(recenter){tappedY=null;requestAnimationFrame(center)}
+  }
+  function setPad(active){
+    cancelGesture();
+    padActive=active;
+    tappedY=null;
+    trackpad.setAttribute("aria-pressed",String(active));
+    document.getElementById("pad").hidden=guide.hidden=!active;
+  }
+  if(hasPad){
+    const pad=document.createElement("div"), cursor=document.createElement("div");
+    pad.id="pad";
+    cursor.id="cursor";
+    pad.hidden=true;
+    pad.append(cursor);
+    surface.append(pad);
+    const reset=document.getElementById("center-pointer");
+    trackpad.hidden=false;
+    trackpad.querySelector("span").textContent=trackpad.title=params.get("trackpad");
+    trackpad.setAttribute("aria-label",trackpad.title);
+    reset.setAttribute("aria-label",reset.title=params.get("centerPointer"));
+    guide.querySelector("span").textContent=params.get("gestures");
+
+    // Keep the target in framebuffer coordinates across Fit, rotation and the keyboard.
+    let x=0, y=0;
+    const clamp=(value,max)=>Math.max(0,Math.min(max,value));
+    function point(){
+      const box=canvas.getBoundingClientRect();
+      // MouseEvent rounds to CSS pixels. Paint the exact same point we send.
+      return {
+        clientX:Math.round(box.left+x*box.width/canvas.width),
+        clientY:Math.round(box.top+y*box.height/canvas.height)
+      };
+    }
+    positionPointer=(center=false)=>{
+      const bounds=pad.getBoundingClientRect();
+      if(!bounds.width || !bounds.height) return;
+      const p=point();
+      const dx=p.clientX-bounds.left, dy=p.clientY-bounds.top;
+      const edge=(v,size)=>center?v-size/2:v-Math.max(18,Math.min(size-18,v));
+      scroll.scrollBy(edge(dx,bounds.width),edge(dy,bounds.height));
+      const target=point();
+      cursor.style.left=target.clientX-bounds.left+"px";
+      cursor.style.top=target.clientY-bounds.top+"px";
+    };
+    function resetPointer(){
+      cancelGesture();
+      const box=canvas.getBoundingClientRect(), bounds=pad.getBoundingClientRect();
+      if(!box.width || !box.height) return;
+      x=clamp((bounds.left+bounds.width/2-box.left)*canvas.width/box.width,canvas.width-1);
+      y=clamp((bounds.top+bounds.height/2-box.top)*canvas.height/box.height,canvas.height-1);
+      positionPointer();
+    }
+    reset.onclick=resetPointer;
+    trackpad.onclick=()=>{
+      if(moving) viewport(true,false);
+      setPad(!padActive);
+      if(padActive) resetPointer();
+    };
+    const ready=()=>connected && !screen.viewOnly && padActive && !document.hidden && pad.clientHeight>0;
+    pad.oncontextmenu=event=>event.preventDefault();
+    function locationOf(touches){
+      const [a,b=a]=touches;
+      return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2};
+    }
+    pad.ontouchstart=event=>{
+      event.preventDefault();
+      gesture=ready() && event.touches.length<=2
+        ? {...locationOf(event.touches),start:event.timeStamp,scroll:event.touches.length===2,moved:false}
+        : null;
+    };
+    pad.ontouchmove=event=>{
+      event.preventDefault();
+      if(!gesture || !ready()) return;
+      const touch=locationOf(event.touches), dx=touch.x-gesture.x, dy=touch.y-gesture.y;
+      if(!gesture.moved && Math.hypot(dx,dy)<4) return;
+      gesture.moved=true;
+      gesture.x=touch.x;
+      gesture.y=touch.y;
+      if(gesture.scroll){
+        canvas.dispatchEvent(new WheelEvent("wheel",{...point(),deltaX:-dx,deltaY:-dy}));
+        return;
+      }
+      x=clamp(x+dx,canvas.width-1);
+      y=clamp(y+dy,canvas.height-1);
+      positionPointer();
+      canvas.dispatchEvent(new MouseEvent("mousemove",point()));
+    };
+    pad.ontouchcancel=cancelGesture;
+    pad.ontouchend=event=>{
+      event.preventDefault();
+      const tap=gesture;
+      cancelGesture();
+      if(!ready() || !tap || tap.scroll || tap.moved || event.touches.length) return;
+      const touch=event.changedTouches[0];
+      if(Math.hypot(touch.clientX-tap.x,touch.clientY-tap.y)>=4) return;
+      const right=event.timeStamp-tap.start>=550;
+      const init={...point(),button:right?2:0,bubbles:true,cancelable:true};
+      // noVNC captures mouseup at the window during a press. Release in the same turn.
+      try {
+        canvas.dispatchEvent(new MouseEvent("mousedown",{...init,buttons:right?2:1}));
+      } finally {
+        if(window.dispatchEvent(new MouseEvent("mouseup",init)))
+          canvas.dispatchEvent(new MouseEvent("mouseup",init));
+      }
+    };
+    window.addEventListener("blur",cancelGesture);
+    window.addEventListener("pagehide",cancelGesture);
+    document.addEventListener("visibilitychange",cancelGesture);
   }
   fit.onclick=()=>viewport(false,false);
   actual.onclick=()=>viewport(true,screen.viewOnly,true);
@@ -132,7 +263,10 @@ if(!screen.viewOnly && (mobile || matchMedia("(pointer: coarse)").matches)){
   keys.setAttribute("aria-label",keys.placeholder);
   keyboard.setAttribute("aria-label",keys.placeholder);
   function setTyping(open){
+    cancelGesture();
     typing.hidden=!open;
+    trackpad.hidden=open || !hasPad;
+    guide.hidden=open || !padActive;
     zoom.hidden=pan.hidden=open || !mobile;
     keyboard.setAttribute("aria-expanded",String(open));
     if(open) keys.focus();
@@ -157,8 +291,8 @@ if(!screen.viewOnly && (mobile || matchMedia("(pointer: coarse)").matches)){
     if(!event.isComposing && keys.value){sendText(keys.value);keys.value=""}
   });
 }
-screen.addEventListener("connect",()=>{parent.postMessage("matter-computer-connected","*");window.ReactNativeWebView?.postMessage("connected")});
-screen.addEventListener("disconnect",()=>{parent.postMessage("matter-computer-disconnected","*");window.ReactNativeWebView?.postMessage("disconnected")});
+screen.addEventListener("connect",()=>{connected=true;parent.postMessage("matter-computer-connected","*");window.ReactNativeWebView?.postMessage("connected")});
+screen.addEventListener("disconnect",()=>{connected=false;cancelGesture();parent.postMessage("matter-computer-disconnected","*");window.ReactNativeWebView?.postMessage("disconnected")});
 </script></body></html>`;
 
 const assets = (portable: boolean) =>
