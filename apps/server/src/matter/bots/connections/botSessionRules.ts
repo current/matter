@@ -25,8 +25,9 @@ interface Stamp {
   readonly botId: string;
   /** The session's driver takes a rule per tool; otherwise only whole servers reach it. */
   readonly perTool: boolean;
-  /** What the session opened with, per connected server. */
-  readonly access: ReadonlyMap<string, string | null>;
+  /** Every server enabled for this thread, including those awaiting a grant (null). */
+  readonly access: Map<string, string | null>;
+  readonly pending: Set<string>;
 }
 
 /**
@@ -36,41 +37,24 @@ interface Stamp {
  * which servers it gets. In memory.
  */
 export function makeBotSessionStamps() {
-  // Per bot, each connection as its last change left it (null: removed). A connection not
-  // changed since the server started is the one every session read.
-  const latest = new Map<string, Map<string, MatterBotConnection | null>>();
   const read = new Map<ThreadId, Stamp>();
   const sessions = new Map<ProviderSessionId, Stamp>();
-  /** The servers the saved rules now give differently from what the session opened with. */
-  const unseen = (stamp: Stamp) =>
-    [...(latest.get(stamp.botId) ?? [])]
-      .filter(
-        ([server, connection]) =>
-          accessKey(connection, stamp.perTool) !== (stamp.access.get(server) ?? null),
-      )
-      .map(([server]) => server);
-  const isOlder = (stamp: Stamp) => unseen(stamp).length > 0;
+  const isOlder = (stamp: Stamp) => stamp.pending.size > 0;
   return {
     /** The connections just read for a thread, which its next session opens with. */
     reading: (
       botId: string,
       threadId: ThreadId,
       connections: ReadonlyArray<MatterBotConnection>,
+      availableServers: ReadonlyArray<string>,
       perTool = true,
     ) => {
-      // What was just read is what a session opening now gets: a server switched off in
-      // Settings since its last change gives nothing, so a session without it is not older.
-      for (const server of latest.get(botId)?.keys() ?? [])
-        latest
-          .get(botId)
-          ?.set(server, connections.find((connection) => connection.server === server) ?? null);
-      read.set(threadId, {
-        botId,
-        perTool,
-        access: new Map(
-          connections.map((connection) => [connection.server, accessKey(connection, perTool)]),
-        ),
-      });
+      const access = new Map<string, string | null>(availableServers.map((name) => [name, null]));
+      for (const connection of connections) {
+        if (access.has(connection.server))
+          access.set(connection.server, accessKey(connection, perTool));
+      }
+      read.set(threadId, { botId, perTool, access, pending: new Set() });
     },
     /**
      * The session runs the rules last read for the thread. `fresh` is a new provider process;
@@ -82,19 +66,27 @@ export function makeBotSessionStamps() {
       const current = fresh ? undefined : sessions.get(id);
       if (stamp === undefined) {
         if (fresh) sessions.delete(id);
-      } else if (current?.botId !== stamp.botId || (!isOlder(current) && isOlder(stamp))) {
+      } else if (current?.botId !== stamp.botId) {
         sessions.set(id, stamp);
+      } else {
+        // A joining thread can use additional servers, but cannot refresh an older rule.
+        for (const [server, access] of stamp.access) {
+          if (current.pending.has(server)) continue;
+          if (stamp.pending.has(server)) current.pending.add(server);
+          else if (current.access.has(server)) continue;
+          current.access.set(server, access);
+        }
       }
     },
     /** One connection as a change left it; null once it is removed. */
     changed: (botId: string, server: string, connection: MatterBotConnection | null) => {
-      latest.set(
-        botId,
-        (latest.get(botId) ?? new Map<string, MatterBotConnection | null>()).set(
-          server,
-          connection,
-        ),
-      );
+      // A change can land between a thread reading its rules and the provider opening.
+      for (const stamp of [...read.values(), ...sessions.values()]) {
+        if (stamp.botId !== botId || !stamp.access.has(server)) continue;
+        if (stamp.access.get(server) === accessKey(connection, stamp.perTool))
+          stamp.pending.delete(server);
+        else stamp.pending.add(server);
+      }
     },
     isOlder: (id: ProviderSessionId) => {
       const stamp = sessions.get(id);
@@ -104,7 +96,7 @@ export function makeBotSessionStamps() {
     older: (botId?: string) =>
       [...sessions]
         .filter(([, stamp]) => (botId === undefined || stamp.botId === botId) && isOlder(stamp))
-        .map(([id, stamp]) => ({ id, botId: stamp.botId, servers: unseen(stamp) })),
+        .map(([id, stamp]) => ({ id, botId: stamp.botId, servers: [...stamp.pending] })),
     forget: (id: ProviderSessionId) => {
       sessions.delete(id);
     },

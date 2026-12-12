@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import { afterAll, assert, describe, it } from "@effect/vitest";
 import {
   EnvironmentId,
+  matterBotTopicThreadId,
   ProjectId,
   ProviderInstanceId,
   ProviderSessionId,
@@ -332,6 +333,58 @@ describe("MatterBotConnections", () => {
     Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
   );
 
+  it.effect("keeps Main's pending grant when a worker opens with the server switched off", () =>
+    Effect.gen(function* () {
+      const connections = yield* Connections.MatterBotConnections;
+      const stamps = connections.sessionRules;
+      const main = ProviderSessionId.make("main");
+      const topic = ProviderSessionId.make("topic");
+      const worker = ProviderSessionId.make("worker");
+      const topicThread = matterBotTopicThreadId("bf37ff05-86a0-4141-86b6-1858e516fe22");
+      const workerThread = ThreadId.make("worker-thread");
+      const older = makeOlderRulesSessions(stamps, {
+        isLive: () => Effect.succeed(true),
+        closeIfIdle: () => Effect.succeed(false),
+      });
+      const open = Effect.fnUntraced(function* (
+        threadId: ThreadId,
+        id: ProviderSessionId,
+        driver: string,
+        tools = userTools,
+      ) {
+        const result = yield* connections.restrict({
+          threadId,
+          rootThreadId: BOT_THREAD,
+          driver,
+          tools,
+        });
+        stamps.opened(threadId, id, true);
+        return result.servers.map((server) => server.name);
+      });
+      assert.deepStrictEqual(yield* open(BOT_THREAD, main, "codex"), []);
+      yield* connections.save(BOT, notes);
+      assert.isTrue(yield* older.changed(BOT, "notes", notes));
+      assert.deepStrictEqual(
+        yield* open(workerThread, worker, "claudeAgent", agentTools([stdio("github")], [])),
+        [],
+      );
+      assert.deepStrictEqual(stamps.older(BOT), [{ id: main, botId: BOT, servers: ["notes"] }]);
+      assert.deepStrictEqual(yield* older.pendingServers(BOT), ["notes"]);
+      assert.deepStrictEqual(yield* open(topicThread, topic, "claudeAgent"), ["notes"]);
+      assert.isFalse(stamps.isOlder(worker));
+      assert.deepStrictEqual(yield* open(BOT_THREAD, main, "acpRegistry"), []);
+      assert.isFalse(yield* older.pending(BOT));
+
+      yield* connections.remove(BOT, "notes");
+      assert.isTrue(yield* older.changed(BOT, "notes", null));
+      assert.deepStrictEqual(stamps.older(BOT), [{ id: topic, botId: BOT, servers: ["notes"] }]);
+      yield* connections.save(BOT, notes);
+      assert.isFalse(yield* older.changed(BOT, "notes", notes));
+      assert.deepStrictEqual(yield* open(workerThread, worker, "codex"), ["notes"]);
+      assert.isFalse(yield* older.pending(BOT));
+    }).pipe(Effect.provide(memory)),
+  );
+
   it.effect("keeps saved connections out of a paused bot’s sessions", () =>
     Effect.gen(function* () {
       const connections = yield* Connections.MatterBotConnections;
@@ -628,7 +681,7 @@ describe("sessions on older rules", () => {
     ]);
     /** A thread of the bot opens a session with the rules as they are now. */
     const start = (threadId: ThreadId, id: ProviderSessionId, perTool = true, fresh = true) => {
-      stamps.reading(BOT, threadId, [...saved.values()], perTool);
+      stamps.reading(BOT, threadId, [...saved.values()], ["notes", "linear"], perTool);
       stamps.opened(threadId, id, fresh);
     };
     const older = makeOlderRulesSessions(stamps, {
@@ -748,24 +801,24 @@ describe("sessions on older rules", () => {
     }),
   );
 
-  it("a server that never reached the session leaves nothing pending when its rule changes", () => {
+  it("tracks a grant only for sessions where the server was enabled", () => {
     const stamps = makeBotSessionStamps();
-    // notes is off in Settings: the session read no connection for it, and a change to its
-    // rules gives a session nothing either.
-    stamps.reading(BOT, BOT_THREAD, [], false);
+    stamps.reading(BOT, BOT_THREAD, [], ["notes"], false);
     stamps.opened(BOT_THREAD, first, true);
+    stamps.reading(BOT, helper, [], [], false);
+    stamps.opened(helper, second, true);
     stamps.changed(BOT, "notes", null);
     assert.isFalse(stamps.isOlder(first));
-    // Switched on since, a rule change reaches only the next session.
     stamps.changed(BOT, "notes", open);
     assert.isTrue(stamps.isOlder(first));
+    assert.isFalse(stamps.isOlder(second));
   });
 
   it("a session opened after a server was switched off is not older than its last change", () => {
     const stamps = makeBotSessionStamps();
     // A rule saved while notes was on, then notes switched off in Settings (no change is told).
     stamps.changed(BOT, "notes", open);
-    stamps.reading(BOT, BOT_THREAD, [], false);
+    stamps.reading(BOT, BOT_THREAD, [open], [], false);
     stamps.opened(BOT_THREAD, first, true);
     assert.isFalse(stamps.isOlder(first));
     assert.deepStrictEqual(stamps.older(BOT), []);
@@ -773,15 +826,20 @@ describe("sessions on older rules", () => {
 
   it("rules read before a change count as older, and a joining thread never renews a session", () => {
     const { stamps, saved } = fake(new Map());
-    stamps.reading(BOT, BOT_THREAD, [...saved.values()]);
+    stamps.reading(BOT, BOT_THREAD, [...saved.values()], ["notes"]);
     saved.set("notes", notes);
     stamps.changed(BOT, "notes", notes);
     stamps.opened(BOT_THREAD, first, true);
     assert.isTrue(stamps.isOlder(first));
     // A helper joins the same live session with the new rules: the session is still older.
-    stamps.reading(BOT, helper, [...saved.values()]);
+    stamps.reading(BOT, helper, [...saved.values()], ["notes", "linear"]);
     stamps.opened(helper, first, false);
     assert.isTrue(stamps.isOlder(first));
+    // Only the joining thread could use linear. Revoking it still affects the shared session.
+    stamps.changed(BOT, "linear", null);
+    assert.deepStrictEqual(stamps.older(BOT), [
+      { id: first, botId: BOT, servers: ["notes", "linear"] },
+    ]);
     // A thread that is no bot's leaves no mark.
     stamps.opened(helper, second, true);
     assert.isFalse(stamps.isOlder(second));

@@ -115,14 +115,11 @@ export const make = Effect.gen(function* () {
           ),
           Effect.orElseSucceed(() => []),
         );
-    // Only the servers that reach the session: one that is off in Settings gives it nothing,
-    // whatever its rules say.
     sessionRules.reading(
       botId,
       input.threadId,
-      connections.filter((connection) =>
-        input.tools.servers.some((server) => server.name === connection.server),
-      ),
+      connections,
+      input.tools.servers.map((server) => server.name),
       perTool,
     );
     return agentTools(
