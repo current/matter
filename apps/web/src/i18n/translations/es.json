@@ -28166,5 +28166,8 @@
   "f3910095d0482302": "No se pudo confirmar la entrega",
   "a44ba542964f253d": "Comprueba o descarta los mensajes sin confirmar antes de enviar más.",
   "70e0076b2df9ce70": "Aún no hay acuse de recibo. Puedes volver a enviar el mensaje original.",
-  "fe43319d8d685889": "La sala ha cambiado. Revisa el mensaje y los destinatarios antes de volver a enviarlo."
+  "fe43319d8d685889": "La sala ha cambiado. Revisa el mensaje y los destinatarios antes de volver a enviarlo.",
+  "ec6cd7f292c5db35": "No se pudo exportar el PDF. Vuelve a intentarlo o descarga un archivo DOCX.",
+  "f7f7ad00ff27abbe": "Descargar PDF",
+  "cc7aa34dc5cd67b7": "Borrador sin guardar"
 }

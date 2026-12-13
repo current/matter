@@ -28245,5 +28245,8 @@
   "f3910095d0482302": "Zustellung konnte nicht bestätigt werden",
   "a44ba542964f253d": "Prüfe oder verwirf unbestätigte Nachrichten, bevor du weitere sendest.",
   "70e0076b2df9ce70": "Noch keine Empfangsbestätigung. Du kannst die ursprüngliche Nachricht erneut senden.",
-  "fe43319d8d685889": "Der Raum hat sich geändert. Prüfe die Nachricht und die Empfänger vor dem erneuten Senden."
+  "fe43319d8d685889": "Der Raum hat sich geändert. Prüfe die Nachricht und die Empfänger vor dem erneuten Senden.",
+  "ec6cd7f292c5db35": "PDF-Export fehlgeschlagen. Versuche es erneut oder lade eine DOCX-Datei herunter.",
+  "f7f7ad00ff27abbe": "PDF herunterladen",
+  "cc7aa34dc5cd67b7": "Ungespeicherter Entwurf"
 }

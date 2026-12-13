@@ -27945,5 +27945,8 @@
   "f3910095d0482302": "Kunde inte bekräfta leveransen",
   "a44ba542964f253d": "Kontrollera eller avvisa meddelanden utan leveransbekräftelse innan du skickar fler.",
   "70e0076b2df9ce70": "Ingen leveransbekräftelse än. Du kan skicka det ursprungliga meddelandet igen.",
-  "fe43319d8d685889": "Rummet har ändrats. Kontrollera meddelandet och mottagarna innan du skickar igen."
+  "fe43319d8d685889": "Rummet har ändrats. Kontrollera meddelandet och mottagarna innan du skickar igen.",
+  "ec6cd7f292c5db35": "Det gick inte att exportera som PDF. Försök igen eller ladda ner en DOCX-fil.",
+  "f7f7ad00ff27abbe": "Ladda ner PDF",
+  "cc7aa34dc5cd67b7": "Osparat utkast"
 }

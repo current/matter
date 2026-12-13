@@ -28289,5 +28289,8 @@
   "f3910095d0482302": "Impossible de confirmer la distribution",
   "a44ba542964f253d": "Vérifiez ou ignorez les messages non confirmés avant d’en envoyer d’autres.",
   "70e0076b2df9ce70": "Pas encore d’accusé de réception. Vous pouvez renvoyer le message d’origine.",
-  "fe43319d8d685889": "Le salon a changé. Vérifiez le message et les destinataires avant de le renvoyer."
+  "fe43319d8d685889": "Le salon a changé. Vérifiez le message et les destinataires avant de le renvoyer.",
+  "ec6cd7f292c5db35": "L’exportation du PDF a échoué. Réessayez ou téléchargez un fichier DOCX.",
+  "f7f7ad00ff27abbe": "Télécharger le PDF",
+  "cc7aa34dc5cd67b7": "Brouillon non enregistré"
 }

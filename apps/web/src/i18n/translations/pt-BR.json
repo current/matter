@@ -28142,5 +28142,8 @@
   "f3910095d0482302": "Não foi possível confirmar a entrega",
   "a44ba542964f253d": "Antes de enviar mais mensagens, verifique ou dispense as que estão sem confirmação de entrega.",
   "70e0076b2df9ce70": "Ainda não há confirmação de entrega. Você pode reenviar a mensagem original.",
-  "fe43319d8d685889": "A sala mudou. Confira a mensagem e os destinatários antes de reenviar."
+  "fe43319d8d685889": "A sala mudou. Confira a mensagem e os destinatários antes de reenviar.",
+  "ec6cd7f292c5db35": "Não foi possível exportar o PDF. Tente novamente ou baixe um arquivo DOCX.",
+  "f7f7ad00ff27abbe": "Baixar PDF",
+  "cc7aa34dc5cd67b7": "Rascunho não salvo"
 }
