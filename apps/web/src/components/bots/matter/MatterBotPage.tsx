@@ -1,5 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mk-*` classes come from the fork stylesheet matter/kit.css, which loads outside Tailwind. */
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import { matterBotAvatarState } from "@t3tools/client-runtime/matter/bot-avatar";
 import {
   AuthOrchestrationOperateScope,
@@ -20,7 +21,11 @@ import { matterApiConfigFor, type MatterApiConfig } from "../../../addons/matter
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { ComposerHandleContext } from "../../../composerHandleContext";
 import { useLiveRefresh } from "../../../hooks/useLiveRefresh";
-import { useEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
+import {
+  useEnvironment,
+  useEnvironmentIdentities,
+  usePrimaryEnvironmentId,
+} from "../../../state/environments";
 import {
   useEnvironmentScope,
   useEnvironmentSessionId,
@@ -131,6 +136,15 @@ export function MatterBotPage({
   const primaryId = usePrimaryEnvironmentId();
   const hostId = environmentId ?? primaryId;
   const host = useEnvironment(hostId);
+  const identities = useEnvironmentIdentities();
+  const computer =
+    host && hostId
+      ? transferComputer(
+          { label: host.label, environmentId: hostId },
+          identities,
+          hostId === primaryId ? gt`Local` : undefined,
+        )
+      : null;
   const prepared = Option.getOrNull(usePreparedConnection(hostId));
   const config =
     prepared && prepared.environmentId === hostId && prepared.httpBaseUrl.trim()
@@ -336,8 +350,13 @@ export function MatterBotPage({
             className="min-w-0 truncate text-muted-foreground text-xs @max-[54rem]/bot-toolbar:hidden"
             data-matter-bot-meta=""
           >
-            {[`@${bot.handle}`, host?.label, modelLabel].filter(Boolean).join(" · ")}
+            {[`@${bot.handle}`, computer?.label, modelLabel].filter(Boolean).join(" · ")}
           </span>
+          {computer?.suffix && shownTab === "settings" ? (
+            <span className="hidden truncate text-muted-foreground text-xs @max-[54rem]/bot-toolbar:block">
+              {computer.suffix}
+            </span>
+          ) : null}
           <span
             className="mk-pill shrink-0"
             data-dot=""
@@ -470,7 +489,12 @@ export function MatterBotPage({
       ) : shownTab === "calls" ? (
         <MatterBotCalls config={config} botId={bot.id} />
       ) : shownTab === "settings" ? (
-        <MatterBotSettings config={config} environmentId={hostId} bot={bot} />
+        <MatterBotSettings
+          computerLabel={computer?.label}
+          config={config}
+          environmentId={hostId}
+          bot={bot}
+        />
       ) : (
         <ArtifactOwnerContext
           value={

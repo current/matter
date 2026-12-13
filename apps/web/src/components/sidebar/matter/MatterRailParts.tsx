@@ -289,6 +289,8 @@ function CrewBotRow({
           native.environmentId),
   });
   const hostLabel = native?.hostLabel;
+  const hostId = native?.environmentId.slice(0, 8);
+  const suffix = hostId && hostLabel?.endsWith(" · " + hostId) ? " · " + hostId : "";
   const unread = bot.unreadCount > 0;
   const age = compactAge(botActivityAt(bot), nowMs);
   const site = typeof bot.metadata["signInSite"] === "string" ? bot.metadata["signInSite"] : null;
@@ -388,7 +390,14 @@ function CrewBotRow({
         {site || hostLabel ? (
           <span className="min-w-0 flex-1 py-1 leading-tight">
             <span className="block truncate">{displayName}</span>
-            {hostLabel ? <span className="mfs-a block truncate">{hostLabel}</span> : null}
+            {hostLabel ? (
+              <span className="mfs-a flex min-w-0">
+                <span className="truncate">
+                  {suffix ? hostLabel.slice(0, -suffix.length) : hostLabel}
+                </span>
+                {suffix ? <span className="shrink-0 whitespace-pre">{suffix}</span> : null}
+              </span>
+            ) : null}
             {site ? <span className="mfs-need block truncate">{need}</span> : null}
           </span>
         ) : (

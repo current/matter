@@ -86,6 +86,7 @@ function hosts(
   fault?:
     | "disconnect"
     | "busy"
+    | "source-replaced"
     | "changed"
     | "collision"
     | "removed"
@@ -166,8 +167,15 @@ function hosts(
     { ...regular, projectId: "another" },
     { ...regular, prompt: "Update Matter artifact deleted. Brief me" },
   ] as ScheduledTask[];
-  const move = (selected?: TransferDocuments) =>
+  const move = (
+    selected?: TransferDocuments,
+    options: Pick<
+      Parameters<typeof moveMatterBot>[0],
+      "signal" | "onStep" | "onCheckpoint" | "creationSource"
+    > = {},
+  ) =>
     moveMatterBot({
+      ...options,
       source,
       destination,
       bot: enabled ? original : { ...original, enabled, activity: "offline" },
@@ -180,7 +188,8 @@ function hosts(
       scratchId: null,
       includeHistory,
       onStaged: () => {},
-      onCheckpoint: (next) => {
+      async onCheckpoint(next) {
+        await options.onCheckpoint?.(next);
         checkpoint = next;
       },
       readDestinationRoutines: () =>
@@ -377,6 +386,7 @@ function hosts(
     return Response.json({
       bot: {
         ...original,
+        id: fault === "source-replaced" && saved.size ? "another-bot" : original.id,
         enabled,
         activity: !enabled ? "offline" : fault === "busy" && written ? "working" : "idle",
       },
@@ -420,9 +430,74 @@ it("copies private work with fresh bot and project bindings, no permissions or l
       projectId: "remote",
       enabled: false,
       runtimeMode: "approval-required",
+      creationSource: "web",
       prompt: `Update Matter artifact ${copyId}. Brief me`,
     }),
   );
+});
+
+it.each([0, 1])(
+  "stops before the next write when saving a checkpoint with %i artifact mappings fails",
+  async (count) => {
+    const h = hosts(undefined, true);
+    using _fetch = h.fetch;
+    await expect(
+      h.move(undefined, {
+        async onCheckpoint(next) {
+          if (next.artifacts.length === count) throw new Error("Checkpoint failed");
+        },
+      }),
+    ).rejects.toThrow("Checkpoint failed");
+    expect(h.state()).toMatchObject({ enabled: true, posts: 1, memoryWrites: count });
+    expect(h.revisions).toHaveLength(count);
+    expect(h.saveRoutine).not.toHaveBeenCalled();
+    if (count === 1) {
+      expect(h.state().checkpoint?.artifacts).toEqual([]);
+      await expect(h.retry()).resolves.toBe("target");
+      expect(h.state()).toMatchObject({ posts: 1, artifactPosts: 1, enabled: false });
+      expect(h.revisions).toHaveLength(3);
+    }
+  },
+);
+
+it("does not write memory when interrupted during the source read", async () => {
+  const h = hosts();
+  using _fetch = h.fetch;
+  const controller = new AbortController();
+  const read = h.fetch.getMockImplementation()!;
+  h.fetch.mockImplementation(async (url, init) => {
+    const response = await read(url, init);
+    if (String(url).includes("/source/memory?path=")) controller.abort();
+    return response;
+  });
+  await expect(h.move(undefined, { signal: controller.signal })).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  expect(h.state()).toMatchObject({ enabled: true, posts: 1, memoryWrites: 0, artifactPosts: 0 });
+  expect(h.saveRoutine).not.toHaveBeenCalled();
+});
+
+it("leaves the original running on cancellation after verification and reuses the paused copy", async () => {
+  const h = hosts(undefined, true, bot, { botReadOnly: true, botAccessVersion: 3 });
+  using _fetch = h.fetch;
+  const controller = new AbortController();
+  Object.defineProperty(controller.signal, "throwIfAborted", { value: undefined });
+  await expect(
+    h.move(undefined, {
+      signal: controller.signal,
+      creationSource: "mobile",
+      onStep(step) {
+        if (step === "pause") controller.abort();
+      },
+    }),
+  ).rejects.toMatchObject({ name: "AbortError" });
+  expect(h.state()).toMatchObject({ enabled: true, created: { enabled: false } });
+  expect(h.saveRoutine).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ enabled: false, creationSource: "mobile" }),
+  );
+  await expect(h.retry()).resolves.toBe("target");
+  expect(h.state()).toMatchObject({ posts: 1, artifactPosts: 1, enabled: false });
+  expect(h.saveRoutine).toHaveBeenCalledTimes(1);
 });
 
 it.each([false, true])(
@@ -465,13 +540,14 @@ it.each([false, true])(
 it.each([
   "disconnect",
   "busy",
+  "source-replaced",
   "changed",
   "collision",
   "removed",
   "missing",
   "legacy",
   "invalid-count",
-] as const)("does not pause the source or start a copy on %s", async (fault) => {
+] as const)("does not pause the source or enable the copy on %s", async (fault) => {
   const h = hosts(fault);
   using _fetch = h.fetch;
   await expect(h.move()).rejects.toThrow();

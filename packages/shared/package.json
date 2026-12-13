@@ -491,6 +491,10 @@
       "types": "./src/matterArtifactJsx.ts",
       "import": "./src/matterArtifactJsx.ts"
     },
+    "./matterBotTransferDocuments": {
+      "types": "./src/matterBotTransferDocuments.ts",
+      "import": "./src/matterBotTransferDocuments.ts"
+    },
     "./matterBotTranscript": {
       "types": "./src/matterBotTranscript.ts",
       "import": "./src/matterBotTranscript.ts"

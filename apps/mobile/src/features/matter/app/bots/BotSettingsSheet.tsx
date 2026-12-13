@@ -1,3 +1,4 @@
+import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { toServerClock } from "@t3tools/client-runtime/clock";
@@ -85,11 +86,25 @@ export function BotSettingsSheet() {
     );
   }
   return (
-    <BotSettingsForm key={JSON.stringify([entry.environmentId, entry.bot.id])} entry={entry} />
+    <BotSettingsForm
+      key={JSON.stringify([entry.environmentId, entry.bot.id])}
+      entry={entry}
+      computer={
+        roster.machines.length > 1
+          ? transferComputer(
+              { environmentId: entry.environmentId, label: entry.machineLabel },
+              roster.machines,
+            ).label
+          : null
+      }
+    />
   );
 }
 
-function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof useMachineBot>> }) {
+function BotSettingsForm(props: {
+  readonly computer: string | null;
+  readonly entry: NonNullable<ReturnType<typeof useMachineBot>>;
+}) {
   const gt = useGT();
   const navigation = useMatterNavigation();
   const { environmentId, bot } = props.entry;
@@ -103,11 +118,22 @@ function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof 
   // What the fields started from: only text changed here is sent, so closing the sheet never
   // writes back a name or role an agent changed meanwhile.
   const seen = useRef({ name: bot.name, role: bot.rolePrompt });
-  const save = (patch: MatterBotUpdateRequest) =>
-    matterBotsActions.update(environmentId, bot.id, patch).catch((error: unknown) => {
-      errorHaptic();
-      Dialog.alert(gt`Couldn’t Save the Bot`, describeBotError(error, gt));
-    });
+  const [saving, setSaving] = useState(0);
+  const save = (patch: MatterBotUpdateRequest) => {
+    setSaving((n) => n + 1);
+    return matterBotsActions
+      .update(environmentId, bot.id, patch)
+      .catch((error: unknown) => {
+        errorHaptic();
+        Dialog.alert(gt`Couldn’t Save the Bot`, describeBotError(error, gt));
+      })
+      .finally(() => setSaving((n) => n - 1));
+  };
+  const profileSaved = name.trim() === bot.name && role.trim() === bot.rolePrompt && !saving;
+  const openMove = useStableCallback(() => {
+    if (canOperate && navigation.isFocused() && profileSaved && bot.mainThreadId)
+      navigation.push("BotMove", { environmentId, botId: bot.id });
+  });
   const commitText = useStableCallback(() => {
     const nextName = name.trim();
     const nextRole = role.trim();
@@ -201,6 +227,7 @@ function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof 
         <MSwitchRow
           title={gt({ context: "a bot is switched on" })`Active`}
           icon={{ name: "power", tile: MatterColors.green }}
+          {...(props.computer ? { subtitle: props.computer } : {})}
           value={bot.enabled}
           disabled={!canOperate}
           onValueChange={(enabled) => void save({ enabled })}
@@ -212,6 +239,19 @@ function BotSettingsForm(props: { readonly entry: NonNullable<ReturnType<typeof 
         canEdit={canOperate}
         onCommit={(usageCap) => save({ usageCap })}
       />
+      {bot.mainThreadId && canOperate ? (
+        <MSection
+          iconInset
+          footer={!profileSaved ? gt`Finish saving the profile before moving this bot.` : undefined}
+        >
+          <MRow
+            title={gt`Move to Another Computer`}
+            icon={{ name: "arrow.right.arrow.left", tile: MatterColors.indigo }}
+            disabled={!profileSaved}
+            onPress={openMove}
+          />
+        </MSection>
+      ) : null}
     </MGroupedScreen>
   );
 }

@@ -1,3 +1,4 @@
+import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import * as Schema from "effect/Schema";
 import { newBotProjects } from "@t3tools/client-runtime/matter/bot-presets";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
@@ -163,13 +164,8 @@ function MoveForm({
   const { environments } = useEnvironments();
   const primary = usePrimaryEnvironmentId();
   const hostLabel = (item: (typeof environments)[number]) =>
-    environments.some(
-      (other) => other.environmentId !== item.environmentId && other.label === item.label,
-    )
-      ? item.label +
-        " · " +
-        (item.environmentId === primary ? gt`Local` : item.environmentId.slice(0, 8))
-      : item.label;
+    transferComputer(item, environments, item.environmentId === primary ? gt`Local` : undefined)
+      .label;
   const hosts = environments.filter(
     (host) => host.environmentId !== environmentId && ids.includes(host.environmentId),
   );

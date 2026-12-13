@@ -68,10 +68,12 @@ import {
 
 /** Account switches need a preview before saving. Other fields edit in place. */
 export function MatterBotSettings({
+  computerLabel,
   config,
   environmentId,
   bot,
 }: {
+  computerLabel: string | undefined;
   config: MatterApiConfig;
   environmentId: EnvironmentId;
   bot: MatterBotWithActivity;
@@ -205,7 +207,7 @@ export function MatterBotSettings({
           <SettingsSection title={gt`Runs on`}>
             <SettingsRow
               title={gt`Computer`}
-              description={host?.label}
+              description={computerLabel}
               control={
                 <MatterBotTransfer
                   environmentId={environmentId}
