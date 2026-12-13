@@ -1,5 +1,6 @@
 import {
   deriveMatterAiStatusPhaseFrom,
+  matterAiStatusToolPhase,
   type MatterAiStatusPhase,
   type MatterAiStatusRow,
 } from "@t3tools/client-runtime/matter/ai-status";
@@ -41,6 +42,13 @@ export function toolEntry(item: OrchestrationV2TurnItem): WorkLogPresentationEnt
         }
       : { toolData: item }),
   };
+}
+
+/** The phase a step of any status belongs to, as a finished run's activity line counts it. */
+export function chatItemPhase(item: OrchestrationV2TurnItem): MatterAiStatusPhase | null {
+  if (item.type === "reasoning") return "thinking";
+  if (item.type === "subagent" || item.type === "thread_created") return "delegating";
+  return TOOL_TYPES.has(item.type) ? matterAiStatusToolPhase(toolEntry(item)) : null;
 }
 
 type StatusInput = OrchestrationV2ProjectedTurnItem | "working";

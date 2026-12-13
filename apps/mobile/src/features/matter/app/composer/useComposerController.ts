@@ -66,6 +66,8 @@ import { startVoiceMode, useVoiceModeInChat, voiceModeSupported } from "../voice
 import { useGlobalVoiceInput } from "../../../voice-input/VoiceInputProvider";
 import { useVoiceInputController } from "../../../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../../../voice-input/voiceInputPresentation";
+import { useBotChat } from "../chat/bot/BotChatContext";
+import { usePublishBotModelMenu } from "../chat/bot/botModelMenuStore";
 import { tapHaptic } from "../ui/haptics";
 import { COMPOSER_SUPPORTS_CAMERA } from "./composerCamera";
 import {
@@ -657,16 +659,19 @@ export function useComposerController(input: {
     if (runtimeMode !== null) source.permissions.set(runtimeMode);
   };
   const menuCompact = thread?.compactBeforeSend ?? null;
+  // A bot's chat is a conversation: its model and effort live in the bot's menu, and the +
+  // menu keeps to attachments. A Plan or Goal mode still shows, so the reader can leave it.
+  const botChat = useBotChat() !== null && thread !== null;
   const plusActions = buildPlusMenuActions(
     {
-      model: plusModel,
+      model: botChat ? null : plusModel,
       attachmentsDisabled: locked || !source.canOperate,
       supportsFiles: source.serverConfig !== null,
       supportsCamera: COMPOSER_SUPPORTS_CAMERA,
-      mode: modeMenu,
-      permissions,
+      mode: botChat ? null : modeMenu,
+      permissions: botChat ? null : permissions,
       compact:
-        menuCompact !== null && !showResume && queuedEdit === null
+        !botChat && menuCompact !== null && !showResume && queuedEdit === null
           ? {
               tokens: formatTokens(menuCompact.tokens),
               compacts: !menuCompact.keepFullHistory,
@@ -679,7 +684,17 @@ export function useComposerController(input: {
   );
 
   const compact = menuCompact;
-  const showsCompact = compact !== null && !showResume && queuedEdit === null;
+  const showsCompact = !botChat && compact !== null && !showResume && queuedEdit === null;
+  usePublishBotModelMenu(
+    botChat ? (thread?.threadKey ?? null) : null,
+    botChat && plusModel !== null
+      ? {
+          label: plusModel.currentLabel,
+          actions: buildModelMenuActions(plusModel, messages),
+          onPick: pickModel,
+        }
+      : null,
+  );
 
   const onPressPreview = (preview: FilePreviewSource) => {
     setPreviewVideo(null);
@@ -827,7 +842,7 @@ export function useComposerController(input: {
               },
             },
       model:
-        plusModel === null
+        plusModel === null || botChat
           ? null
           : {
               label: modelLabel ?? plusModel.currentLabel,

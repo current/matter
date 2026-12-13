@@ -39,6 +39,7 @@ import {
   useComposerQuietInk,
 } from "./ComposerRow";
 import { COMPOSER_GROW_SPRING } from "./composerMotion";
+import { useBotChat } from "../chat/bot/BotChatContext";
 import { ComposerSuggestions } from "./ComposerSuggestions";
 import { ComposerSurface } from "./ComposerSurface";
 import type { ComposerController } from "./useComposerController";
@@ -274,13 +275,23 @@ function EditorRow(props: {
   // The native placeholder is one line; at the largest text sizes the full copy would truncate.
   const [placeholderWraps, setPlaceholderWraps] = useState(false);
   const approvalPlaceholder = controller.thread?.approvalPlaceholder ?? null;
-  const fullPlaceholder = gt({ context: "composer" })`Ask Matter anything`;
+  // A bot's chat is addressed to the bot, as a messenger's field names who it reaches.
+  const botChat = useBotChat();
+  const bot = controller.thread === null ? null : botChat;
+  const fullPlaceholder =
+    bot === null
+      ? gt({ context: "composer" })`Ask Matter anything`
+      : gt({ context: "composer placeholder in a bot's chat" })`Message ${{ name: bot.name }}`;
   const placeholder =
     approvalPlaceholder ??
     (props.voice
       ? gt({ context: "composer placeholder while Voice Mode runs in the chat" })`Type`
       : placeholderWraps
-        ? gt({ context: "composer placeholder at the largest text sizes" })`Ask Matter`
+        ? bot === null
+          ? gt({ context: "composer placeholder at the largest text sizes" })`Ask Matter`
+          : gt({
+              context: "composer placeholder in a bot's chat at the largest text sizes",
+            })`Message`
         : fullPlaceholder);
   const field = useFieldHeight(editor.height - editorClip * 2);
   const measuresPlaceholder =

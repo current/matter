@@ -18,6 +18,7 @@ import type { KeyboardChatScrollViewRef } from "react-native-keyboard-controller
 import { runOnJS, runOnUI, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 
 import { useBotForChat, useMachineBot } from "../api/matterBots";
+import { BotChatContext, useBotChatPresentation } from "./bot/BotChatContext";
 import { liveRoomThread } from "../bots/rooms/roomDelivery";
 import { botChatReadOnly, isBotConversation } from "../bots/botTopics";
 import { BotChatAssignments } from "../bots/BotChatAssignments";
@@ -148,6 +149,10 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
     liveRoomThread(thread, binding.roomId, binding.botId, bot?.projectId ?? null, shell, main)
       ? binding.roomId
       : null;
+  // The bot's own conversations speak as it: Main, its topics and its side of a room.
+  const botChat = useBotChatPresentation(
+    owner?.bot ?? (discussion !== null && bot !== undefined ? bot : null),
+  );
   const project = useProject(
     shell === null ? null : { environmentId: thread.environmentId, projectId: shell.projectId },
   );
@@ -231,74 +236,76 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
         {!reserved && (owner || readOnly) ? <BotTopicFamily thread={thread} owner={owner} /> : null}
         {/* The ground is a leaf rather than this view's own fill, so the view stays flat: every
           level above a message counts against the 64 XCTest reads. */}
-        <View style={styles.screen}>
-          <View
-            pointerEvents="none"
-            style={[StyleSheet.absoluteFill, { backgroundColor: ground }]}
-          />
-          <BotChatArtifacts
-            thread={thread}
-            bot={owner}
-            working={threadRuntimeIsActive(shell?.runtime ?? null)}
-          >
-            <BotChatAssignments thread={thread} owner={owner} shell={shell}>
-              <ChatTranscript
-                thread={thread}
-                reactionBotId={
-                  owner && shell?.id === thread.threadId && isBotConversation(owner, shell)
-                    ? owner.bot.id
-                    : null
-                }
-                workspaceRoot={workspaceRoot}
-                canReply={canReply && !readOnly}
-                discussionId={discussion}
-                listRef={listRef}
-                contentInsetEndAdjustment={contentInsetEndAdjustment}
-                openingComposerHeight={openingRoom}
-                keyboardOffset={keyboardOffset}
-                end={end}
-                sendToTop={sendToTop}
-                sendPin={sendPin}
-                onPreview={setPreview}
-                onFarFromEndChange={setFarFromEnd}
-              />
-            </BotChatAssignments>
-          </BotChatArtifacts>
-          <ChatHeaderEdge />
-          {deck > 0 ? (
-            <ChatDeckBar
-              chat={props.chat}
-              placement={props.placement}
-              jumpVisible={farFromEnd}
-              onJumpToLatest={() => scrollToEnd(true, true)}
+        <BotChatContext value={botChat}>
+          <View style={styles.screen}>
+            <View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, { backgroundColor: ground }]}
             />
-          ) : null}
-          {readOnly ? (
-            shell && (
-              <ReadOnlyBotDock
-                shell={shell}
-                paused={owner?.bot.enabled === false}
-                discussionId={discussion}
-                jumpVisible={deck === 0 && farFromEnd}
-                onJumpToLatest={() => scrollToEnd(true, true)}
-                canOperate={canReply && (!reserved || discussion !== null)}
-                onHeight={(height) => dockHeight.set(height)}
-              />
-            )
-          ) : (
-            <ChatComposerDock
+            <BotChatArtifacts
               thread={thread}
-              contentInsetEndAdjustment={dockHeight}
-              scrollMessageToEnd={scrollMessageToEnd}
-              jumpVisible={farFromEnd}
-              onJumpToLatest={() => scrollToEnd(true, true)}
-            />
-          )}
-          {conversations && owner.bot.mainThreadId === thread.threadId ? (
-            <BotTopicUndo bottom={openingRoom + 8} />
-          ) : null}
-          <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
-        </View>
+              bot={owner}
+              working={threadRuntimeIsActive(shell?.runtime ?? null)}
+            >
+              <BotChatAssignments thread={thread} owner={owner} shell={shell}>
+                <ChatTranscript
+                  thread={thread}
+                  reactionBotId={
+                    owner && shell?.id === thread.threadId && isBotConversation(owner, shell)
+                      ? owner.bot.id
+                      : null
+                  }
+                  workspaceRoot={workspaceRoot}
+                  canReply={canReply && !readOnly}
+                  discussionId={discussion}
+                  listRef={listRef}
+                  contentInsetEndAdjustment={contentInsetEndAdjustment}
+                  openingComposerHeight={openingRoom}
+                  keyboardOffset={keyboardOffset}
+                  end={end}
+                  sendToTop={sendToTop}
+                  sendPin={sendPin}
+                  onPreview={setPreview}
+                  onFarFromEndChange={setFarFromEnd}
+                />
+              </BotChatAssignments>
+            </BotChatArtifacts>
+            <ChatHeaderEdge />
+            {deck > 0 ? (
+              <ChatDeckBar
+                chat={props.chat}
+                placement={props.placement}
+                jumpVisible={farFromEnd}
+                onJumpToLatest={() => scrollToEnd(true, true)}
+              />
+            ) : null}
+            {readOnly ? (
+              shell && (
+                <ReadOnlyBotDock
+                  shell={shell}
+                  paused={owner?.bot.enabled === false}
+                  discussionId={discussion}
+                  jumpVisible={deck === 0 && farFromEnd}
+                  onJumpToLatest={() => scrollToEnd(true, true)}
+                  canOperate={canReply && (!reserved || discussion !== null)}
+                  onHeight={(height) => dockHeight.set(height)}
+                />
+              )
+            ) : (
+              <ChatComposerDock
+                thread={thread}
+                contentInsetEndAdjustment={dockHeight}
+                scrollMessageToEnd={scrollMessageToEnd}
+                jumpVisible={farFromEnd}
+                onJumpToLatest={() => scrollToEnd(true, true)}
+              />
+            )}
+            {conversations && owner.bot.mainThreadId === thread.threadId ? (
+              <BotTopicUndo bottom={openingRoom + 8} />
+            ) : null}
+            <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
+          </View>
+        </BotChatContext>
       </ChatRevealContext>
     </ThreadInspectorNavigationContext>
   );

@@ -24,15 +24,7 @@ import {
   type ReactNode,
 } from "react";
 import { Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated, {
-  FadeIn,
-  FadeOut,
-  ReduceMotion,
-  runOnUI,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
 import { splitMarkdownDetails } from "../../../../lib/markdownDetails";
@@ -52,11 +44,16 @@ import {
 } from "../../replies/matterReplies";
 import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMessageScope.matter";
+import { DisclosureChevron, useAccessibilityLines } from "./DisclosureChevron";
+import { BotActivityLine } from "./bot/BotActivityLine";
+import { BOT_GUTTER, useBotChat } from "./bot/BotChatContext";
+import { huggedBubbleTextWidth } from "./bot/botChatRows";
+import { BotMessageFrame } from "./bot/BotMessageFrame";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { WORK_GLYPH_WEIGHT, workStepGlyph } from "./cards/workGlyph";
 import { useWorkLane } from "./cards/workLane";
 import { ChatAttachments } from "./ChatAttachments";
-import { ChatFoldBody, afterCommitMount } from "./ChatMotionHeight";
+import { ChatFoldBody } from "./ChatMotionHeight";
 import { ChatRoomDeliveryRow, isRoomDelivery } from "./ChatRoomDeliveryRow";
 import { ChatAssignment } from "../bots/BotChatAssignments";
 import { ChatArtifactLinks } from "../bots/BotChatArtifacts";
@@ -77,7 +74,6 @@ import {
 } from "./chatReplyExcerpt";
 import { textExceedsHeight } from "./chatTextMetrics";
 import { useChatTranscript } from "./ChatTranscriptContext";
-import { MATTER_SPRING, useMatterMotion } from "./chatMotion";
 import { reactionControls } from "./MessageReactions";
 import { reactionMessageId } from "./chatTranscriptRows";
 import type {
@@ -97,6 +93,8 @@ import { MatterColors, MatterSpace } from "../ui/tokens";
 const BUBBLE_MAX_FRACTION = 0.8;
 const BUBBLE_FOLD_LINES = 14;
 const BUBBLE_FOLD_CHARS = 900;
+/** Room a bot's bubble leaves at the trailing edge, so it never reads as the reader's own. */
+const BOT_BUBBLE_TRAILING = 24;
 
 const NO_TEXT_ATOM = Atom.make<string | null>(null);
 
@@ -104,8 +102,11 @@ const NO_TEXT_ATOM = Atom.make<string | null>(null);
 export function ChatRowView(props: { readonly row: ChatRow }) {
   const { row } = props;
   const { margin, columnWidth, environmentId, threadId } = useChatTranscript();
+  const bot = useBotChat();
   const frame = { paddingHorizontal: margin };
   const column = { width: columnWidth, alignSelf: "center" as const };
+  // A bot's lines and steps start past its avatar column, on its bubbles' edge.
+  const botIndent = bot === null ? null : styles.botIndent;
   switch (row.kind) {
     case "user":
       return (
@@ -170,18 +171,38 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
           ]}
         >
           <View style={column}>
-            <ChatAssistantRow
-              reactable={reactionMessageId(row.entry, threadId) !== null}
-              item={row.item}
-              final={row.final}
-              groups={row.groups}
-            />
+            {bot === null ? (
+              <ChatAssistantRow
+                reactable={reactionMessageId(row.entry, threadId) !== null}
+                item={row.item}
+                final={row.final}
+                groups={row.groups}
+              />
+            ) : (
+              <BotMessageFrame bot={bot} lead={row.botLead === true}>
+                <ChatAssistantRow
+                  reactable={reactionMessageId(row.entry, threadId) !== null}
+                  item={row.item}
+                  final={row.final}
+                  groups={row.groups}
+                  bubble={{
+                    speaker: bot.name,
+                    maxTextWidth: Math.max(
+                      120,
+                      columnWidth - BOT_GUTTER - BOT_BUBBLE_TRAILING - 2 * BUBBLE_INSET_X,
+                    ),
+                  }}
+                />
+              </BotMessageFrame>
+            )}
             {row.final &&
             row.item.runId &&
             row.entry.visibility === "local" &&
             row.entry.sourceThreadId === threadId &&
             row.item.threadId === threadId ? (
-              <ChatArtifactLinks runId={row.item.runId} />
+              <View style={botIndent}>
+                <ChatArtifactLinks runId={row.item.runId} />
+              </View>
             ) : null}
           </View>
         </View>
@@ -189,7 +210,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
     case "card":
       return (
         <View style={[frame, styles.cardFrame]}>
-          <View style={column}>
+          <View style={[column, botIndent]}>
             <ChatCard entry={row.entry} />
           </View>
         </View>
@@ -197,15 +218,19 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
     case "work-group":
       return (
         <View style={frame}>
-          <View style={column}>
-            <ChatWorkGroupHeader group={row.group} />
+          <View style={[column, botIndent]}>
+            {bot === null ? (
+              <ChatWorkGroupHeader group={row.group} />
+            ) : (
+              <BotActivityLine group={row.group} />
+            )}
           </View>
         </View>
       );
     case "work":
       return (
         <View style={[frame, row.last ? styles.workLast : null]}>
-          <View style={column}>
+          <View style={[column, botIndent]}>
             <ChatWorkRow entry={row.entry} />
           </View>
         </View>
@@ -579,10 +604,12 @@ function ChatAssistantRow(props: {
   readonly reactable: boolean;
   readonly final: boolean;
   readonly groups: ReadonlyArray<ChatWorkGroup>;
+  /** In a bot chat: a bubble fitted to the text, at most this wide, read with the bot's name. */
+  readonly bubble?: { readonly speaker: string; readonly maxTextWidth: number };
 }) {
   const gt = useGT();
   const transcript = useChatTranscript();
-  const { item, groups } = props;
+  const { item, groups, bubble } = props;
   const stepsOpen = groups.some((group) => group.open);
   const toggleSteps =
     groups.length === 0
@@ -644,6 +671,15 @@ function ChatAssistantRow(props: {
       .split("\n")
       .every((line) => line.includes("|"));
   const { card } = useChatGround();
+  const textWidth =
+    bubble === undefined
+      ? transcript.columnWidth
+      : (huggedBubbleTextWidth(text, {
+          fontSize: transcript.markdownStyle.fontSize ?? 17,
+          maxWidth: bubble.maxTextWidth,
+        }) ?? bubble.maxTextWidth);
+  const outerWidth = bubble === undefined ? textWidth : textWidth + 2 * BUBBLE_INSET_X;
+  const plain = stripReplyMarkdownToPlainText(text);
   const source = chatPreviewSource(text, item.streaming);
   const parsed = chatPreviewRuns(source);
   // A reply that is only an image or a rule has no text to lift; its source stands in.
@@ -660,31 +696,38 @@ function ChatAssistantRow(props: {
           items={menu}
           preview={{
             runs,
-            width: transcript.columnWidth,
+            width: textWidth,
             fontSize: transcript.markdownStyle.fontSize,
             fontFamily: transcript.markdownStyle.fontFamily,
           }}
-          style={{ width: transcript.columnWidth }}
+          style={{ width: outerWidth }}
         >
           <View
             style={[
-              { width: transcript.columnWidth },
-              tableCard ? [styles.tableCard, { backgroundColor: card }] : null,
+              { width: outerWidth },
+              bubble !== undefined
+                ? [styles.botBubble, { backgroundColor: card }]
+                : tableCard
+                  ? [styles.tableCard, { backgroundColor: card }]
+                  : null,
             ]}
-            {...chatMessageAccessibility(stripReplyMarkdownToPlainText(text), [
-              ...menu,
-              ...(toggleSteps === null
-                ? []
-                : [
-                    { id: "activate", title: "", onPress: toggleSteps },
-                    {
-                      id: "steps",
-                      title: stepsOpen ? gt`Hide Steps` : gt`Show Steps`,
-                      onPress: toggleSteps,
-                    },
-                  ]),
-              ...chatReplyLinkActions(text, (href) => transcript.links.onLinkPress?.(href)),
-            ])}
+            {...chatMessageAccessibility(
+              bubble === undefined ? plain : `${bubble.speaker}, ${plain}`,
+              [
+                ...menu,
+                ...(toggleSteps === null
+                  ? []
+                  : [
+                      { id: "activate", title: "", onPress: toggleSteps },
+                      {
+                        id: "steps",
+                        title: stepsOpen ? gt`Hide Steps` : gt`Show Steps`,
+                        onPress: toggleSteps,
+                      },
+                    ]),
+                ...chatReplyLinkActions(text, (href) => transcript.links.onLinkPress?.(href)),
+              ],
+            )}
             {...(toggleSteps === null
               ? {}
               : {
@@ -693,17 +736,14 @@ function ChatAssistantRow(props: {
                     : gt`Shows the steps the agent took`,
                 })}
           >
-            <MatterStreamingMessageScope
-              streaming={item.streaming}
-              imageWidth={transcript.columnWidth}
-            >
+            <MatterStreamingMessageScope streaming={item.streaming} imageWidth={textWidth}>
               <ChatAssistantMarkdown
                 markdown={text}
-                tableBleed={transcript.tableBleed}
+                tableBleed={bubble === undefined ? transcript.tableBleed : 0}
                 {...(toggleSteps === null ? {} : { onTextPress: toggleSteps })}
               />
             </MatterStreamingMessageScope>
-            {tableCard ? <TableEdgeFades bleed={0} /> : null}
+            {tableCard && bubble === undefined ? <TableEdgeFades bleed={0} /> : null}
           </View>
         </ChatMessageMenu>
       ) : null}
@@ -715,7 +755,7 @@ function ChatAssistantRow(props: {
             quoteSource={
               props.reactable && transcript.pdfBotId ? { botId: transcript.pdfBotId, item } : null
             }
-            width={Math.min(transcript.columnWidth, 360)}
+            width={Math.min(bubble?.maxTextWidth ?? transcript.columnWidth, 360)}
             align="leading"
             onPreview={transcript.onPreview}
             messageActions={menu.filter(
@@ -725,7 +765,9 @@ function ChatAssistantRow(props: {
         </View>
       ) : null}
       {reactions.chips}
-      {table && transcript.tableBleed > 0 ? <TableEdgeFades bleed={transcript.tableBleed} /> : null}
+      {table && bubble === undefined && transcript.tableBleed > 0 ? (
+        <TableEdgeFades bleed={transcript.tableBleed} />
+      ) : null}
     </View>
   );
 }
@@ -1008,40 +1050,6 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
   );
 }
 
-/**
- * A disclosure chevron that turns when its fold opens; it rests the rest of the time. It turns
- * once the commit has mounted, with the fold's rows, not as the header renders.
- */
-function DisclosureChevron(props: { readonly open: boolean }) {
-  const { reduced } = useMatterMotion();
-  const size = 12 * useMatterTextScale();
-  const { open } = props;
-  const angle = useSharedValue(open ? 90 : 0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the native turn on the UI frame the fold's rows start
-  useLayoutEffect(() => {
-    afterCommitMount(() =>
-      runOnUI((to: number) => {
-        "worklet";
-        if (angle.get() === to) return;
-        angle.set(
-          reduced ? to : withSpring(to, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never }),
-        );
-      })(open ? 90 : 0),
-    );
-  }, [open, reduced, angle]);
-  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${angle.get()}deg` }] }));
-  return (
-    <Animated.View style={[styles.chevron, { width: size, height: size }, turn]}>
-      <MSymbol name="chevron.right" size={size} weight="semibold" color="tertiaryLabel" />
-    </Animated.View>
-  );
-}
-
-/** One line, until accessibility text sizes, where a one-line label would keep only a word or two. */
-function useAccessibilityLines(): number {
-  return useWindowDimensions().fontScale >= 1.6 ? 3 : 1;
-}
-
 /** One step inside an open group: package C's card for it, or its title on one line. */
 function ChatWorkRow(props: { readonly entry: ChatTurnEntry }) {
   const transcript = useChatTranscript();
@@ -1118,6 +1126,14 @@ const styles = StyleSheet.create({
   // Invisible: VoiceOver finds it after the reply's own text and links.
   details: { paddingVertical: 4 },
   tableCard: { borderRadius: 16, overflow: "hidden" },
+  botIndent: { paddingLeft: BOT_GUTTER },
+  botBubble: {
+    borderRadius: 20,
+    borderCurve: "continuous",
+    paddingHorizontal: BUBBLE_INSET_X,
+    paddingVertical: 9,
+    overflow: "hidden",
+  },
   tableFade: { position: "absolute", top: 0, bottom: 0 },
   detailsSummary: {
     flexDirection: "row",
@@ -1134,7 +1150,6 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     maxWidth: "100%",
   },
-  chevron: { alignItems: "center", justifyContent: "center" },
   workRow: { flexDirection: "row", alignItems: "center", minHeight: 30 },
   workGlyph: { alignItems: "center" },
 });

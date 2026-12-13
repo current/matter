@@ -79,6 +79,8 @@ import {
 } from "../../../threads/threadMessageJump";
 import { MATTER_CHAT_CARDS, MatterChatFooterCards } from "./cards";
 import { AiStatusRow } from "./cards/AiStatusRow";
+import { chatItemPhase } from "./cards/chatAiStatus";
+import { useBotChat } from "./bot/BotChatContext";
 import { ChatRowView } from "./ChatMessageRows";
 import {
   afterCommitMount,
@@ -166,6 +168,7 @@ const PIN_WAIT_MS = 400;
 const PIXEL_RATIO = PixelRatio.get();
 
 const NO_SEQUENCE_ATOM = Atom.make(0);
+const BOT_ROWS = { phaseOf: chatItemPhase };
 const NO_STATUS_ATOM = Atom.make("live" as const);
 const NO_ERROR_ATOM = Atom.make<string | null>(null);
 const NO_HISTORY_ATOM = Atom.make(EMPTY_THREAD_HISTORY_META);
@@ -411,8 +414,17 @@ export function ChatTranscript({
     ...outbox.map((message) => pendingMessage(message, false, working)),
   ];
   const { zen } = useMatterNavigationMode();
-  const hideWork = useHideWorkSetting().value || zen;
-  const built = buildChatTranscriptRows(entries, pending, { hasCard, folds, working, hideWork });
+  const botChat = useBotChat();
+  const hideWorkSetting = useHideWorkSetting().value || zen;
+  // A bot's chat folds each run to its own activity line, so the setting has nothing to hide.
+  const hideWork = botChat === null && hideWorkSetting;
+  const built = buildChatTranscriptRows(entries, pending, {
+    hasCard,
+    folds,
+    working,
+    hideWork,
+    bot: botChat === null ? null : BOT_ROWS,
+  });
   const [shownRows, setShownRows] = useState(built.rows);
   const rows = reuseChatRows(shownRows, built.rows);
   if (rows !== shownRows) setShownRows(rows);
@@ -606,7 +618,7 @@ export function ChatTranscript({
   };
   const liveGroup = built.live;
   const liveWork =
-    hideWork && liveGroup !== null
+    (hideWork || botChat !== null) && liveGroup !== null
       ? {
           open: liveGroup.open,
           onToggle: () => value.onToggleGroup(liveGroup.key, !liveGroup.open),

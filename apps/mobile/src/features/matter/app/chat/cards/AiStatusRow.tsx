@@ -32,6 +32,10 @@ import { useMatterTextScale } from "../../../kit/useMatterTextScale";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors } from "../../ui/tokens";
+import { MatterBotAvatar } from "../../bots/avatar/MatterBotAvatar";
+import { BOT_AVATAR_SIZE, useBotChat } from "../bot/BotChatContext";
+import { botStatusLine } from "../bot/botChatCopy";
+import { useChatGround } from "../chatColors";
 import { ChatShell, useHoldWhileRevealing } from "../ChatMotionHeight";
 import { ChatLiveWorkContext } from "../ChatTranscriptContext";
 import type { ChatTurnEntry } from "../chatTranscriptRows";
@@ -229,6 +233,9 @@ function LiveStatus(props: {
   const { reduced } = useMatterMotion();
   // With work details hidden, the line stands in for the live group's header and unfolds it.
   const steps = use(ChatLiveWorkContext);
+  // A bot's chat says who works, as a messenger says someone is typing.
+  const bot = useBotChat();
+  const ground = useChatGround();
   const textScale = useMatterTextScale();
   const entries = useAtomValue(
     props.entries ?? environmentThreadDetails.timelineVisibleTurnItemsAtom(props.thread),
@@ -246,7 +253,9 @@ function LiveStatus(props: {
   const phase = props.settling ? last : held;
   const label = props.waitingForAccount
     ? gt`Queued for this account`
-    : m(MATTER_AI_STATUS_LABELS[phase]);
+    : bot === null
+      ? m(MATTER_AI_STATUS_LABELS[phase])
+      : botStatusLine(gt, bot.name, phase);
   const startMs = props.startedAt === null ? null : Date.parse(props.startedAt);
   const seconds =
     startMs === null
@@ -287,6 +296,19 @@ function LiveStatus(props: {
           { gap, opacity: steps !== null && pressed ? 0.55 : 1 },
         ]}
       >
+        {bot === null ? null : (
+          // A picture, never animated: nothing loops for the length of a turn.
+          <View style={styles.avatar}>
+            <MatterBotAvatar
+              avatar={bot.avatar}
+              identity={bot.id}
+              size={BOT_AVATAR_SIZE}
+              activity="idle"
+              motion="static"
+              ground={ground.hex}
+            />
+          </View>
+        )}
         <View style={[styles.glyphLane, { width: lane, height: lane }]}>
           <Animated.View key={phase} entering={swapIn} exiting={swapOut} style={styles.layer}>
             {phase === "input" ? (
@@ -347,6 +369,7 @@ function LiveStatus(props: {
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", minHeight: 36, paddingTop: 4 },
+  avatar: { width: BOT_AVATAR_SIZE },
   glyphLane: { alignItems: "center", justifyContent: "center" },
   layer: { ...StyleSheet.absoluteFill, justifyContent: "center" },
   // Hugs its label so the elapsed time follows it, left-aligned.

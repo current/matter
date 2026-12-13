@@ -563,3 +563,69 @@ describe("openingFirstIndex", () => {
     expect(openingFirstIndex(long, 874, 2000, 40)).toBe(0);
   });
 });
+
+describe("bot chats", () => {
+  const cardTool = (id: string, second: number): OrchestrationV2TurnItem => ({
+    ...base(id, second),
+    type: "dynamic_tool",
+    toolName: "mcp__t3-code__matter_bot_card_email_draft",
+    input: {},
+  });
+  const bot: ChatRowOptions = {
+    ...idle,
+    hasCard: (type) => type === "dynamic_tool",
+    bot: { phaseOf: (item) => (item.type === "command_execution" ? "running" : "thinking") },
+  };
+
+  it("folds each run to an activity line and keeps bot cards as rows", () => {
+    const rows = buildChatRows(
+      entries([
+        user("u", 0),
+        reasoning("r", 1),
+        command("c", 2),
+        cardTool("card", 3),
+        command("c2", 4),
+        assistant("a", 5),
+      ]),
+      [],
+      bot,
+    );
+    expect(rows.map((row) => row.kind)).toEqual([
+      "user",
+      "work-group",
+      "card",
+      "work-group",
+      "assistant",
+    ]);
+    const line = rows[1]!;
+    expect(line.kind === "work-group" && line.group).toMatchObject({
+      open: false,
+      activity: "running:1",
+      failed: 0,
+    });
+  });
+
+  it("hides the live run's line while folded, and leads each run of replies with the bot", () => {
+    const built = buildChatTranscriptRows(
+      entries([user("u", 0), assistant("a", 1), assistant("b", 2), command("c", 3)]),
+      [],
+      { ...bot, working: true },
+    );
+    expect(built.rows.map((row) => row.kind)).toEqual(["user", "assistant", "assistant"]);
+    expect(built.rows.map((row) => (row.kind === "assistant" ? row.botLead : null))).toEqual([
+      null,
+      true,
+      false,
+    ]);
+    expect(built.live?.key).toBe("work:c");
+    expect(built.hidden.has("work:c")).toBe(true);
+  });
+
+  it("leaves coding chats as they were", () => {
+    const rows = buildChatRows(entries([user("u", 0), cardTool("card", 1)]), [], {
+      ...idle,
+      hasCard: (type) => type === "dynamic_tool",
+    });
+    expect(rows.map((row) => row.kind)).toEqual(["user", "work-group"]);
+  });
+});

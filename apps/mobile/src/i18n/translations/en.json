@@ -16291,8 +16291,10 @@
   "a25f9e41938c3183": "Archive this chat?",
   "11f290aeaac87fbe": "It won’t appear in any list. Find it in Settled, under Archived Chats.",
   "98db485115db4be7": "Ask Matter anything",
+  "0cf89eefe7345aa4": ["Message ", ["name"]],
   "2bd509a4655ce4c3": "Type",
   "e3d835dbb39faea7": "Ask Matter",
+  "adfee8f7d81ee9cd": "Message",
   "aabc395fbeadbb82": ["Mode: ", ["mode"]],
   "aca486b2b8a9cfd3": "Changes how the agent works on your next message",
   "9133aab202ae40be": ["Model: ", ["model"]],
@@ -17207,7 +17209,91 @@
   "6c194917f6f5081d": "Couldn’t Load the Room",
   "895cb75a315534a8": "Couldn’t Save the Room",
   "5d70d53ee58595f9": "Room settings changed. Reload to discard your edits and see the latest settings.",
+  "35a39c6308c34941": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " step failed"],
+        "other": [0, " steps failed"]
+      }
+    ]
+  ],
+  "f5ff41cce21dc4e3": "Hides the steps",
+  "f573c7b9ad862c52": "Shows the steps",
+  "00b6d012084b4194": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Read a file",
+        "other": ["Read ", 0, " files"]
+      }
+    ]
+  ],
+  "5f301a04998f2b17": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Searched",
+        "other": ["Searched ", 0, " times"]
+      }
+    ]
+  ],
+  "b5d78681a82630ac": "Used the browser",
+  "a7ad8fb356716c31": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Edited a file",
+        "other": ["Edited ", 0, " files"]
+      }
+    ]
+  ],
+  "1588c682b8ee4491": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Ran a command",
+        "other": ["Ran ", 0, " commands"]
+      }
+    ]
+  ],
+  "ac25425760366ccb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Asked a helper",
+        "other": ["Asked ", 0, " helpers"]
+      }
+    ]
+  ],
+  "b045c561ddfc8a53": "Thought",
+  "6879d6b34c00765b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Used a tool",
+        "other": ["Used ", 0, " tools"]
+      }
+    ]
+  ],
   "bdf70e71e2c2e860": "Queued for this account",
+  "74dab5b7510a6b80": [["name"], " needs you"],
+  "df0c20105aebbc3c": [["name"], " is typing…"],
+  "8e8ae1b119c4f036": [["name"], " is reading…"],
+  "f5495fac1804f283": [["name"], " is searching…"],
+  "98124f220ccfc024": [["name"], " is browsing…"],
+  "fc683393c0bebda5": [["name"], " is editing…"],
+  "403060065cd9ed1f": [["name"], " is running a command…"],
+  "40e9ee2a72475987": [["name"], " is asking a helper…"],
+  "ede6d836c5712a49": [["name"], " is thinking…"],
+  "2f168900c4f4007b": [["name"], " is working…"],
   "c8df7dbdea906654": "Allowed",
   "540c3ef6f6a2ae22": "Denied",
   "737a629845cbb57a": "Approval expired",

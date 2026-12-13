@@ -1,0 +1,72 @@
+import {
+  summarizeMatterAiStatusPhases,
+  type MatterAiStatusPhase,
+  type MatterAiStatusPhaseCount,
+} from "@t3tools/client-runtime/matter/ai-status";
+
+/**
+ * Tools whose name starts with this draw a bot's generative-UI card; another package defines
+ * their contract. A bot chat keeps them as rows of their own, never inside a run's activity line.
+ */
+export const MATTER_BOT_CARD_TOOL_PREFIX = "matter_bot_card";
+
+/** A bot card's tool call, whether its harness names it bare or with its MCP server in front. */
+export function isMatterBotCardItem(item: {
+  readonly type: string;
+  readonly toolName?: string | null;
+}): boolean {
+  if (item.type !== "dynamic_tool" || !item.toolName) return false;
+  const bare = item.toolName.split(/__|\//u).at(-1) ?? item.toolName;
+  return bare.startsWith(MATTER_BOT_CARD_TOOL_PREFIX);
+}
+
+/**
+ * A run's activity as one string, so a row that carries it compares by value and a streamed token
+ * re-renders nothing that didn't change ("reading:2,browsing:1").
+ */
+export function encodeBotActivity(phases: ReadonlyArray<MatterAiStatusPhase>): string {
+  return summarizeMatterAiStatusPhases(phases)
+    .map(({ phase, count }) => `${phase}:${count}`)
+    .join(",");
+}
+
+export function decodeBotActivity(activity: string): ReadonlyArray<MatterAiStatusPhaseCount> {
+  if (activity.length === 0) return [];
+  return activity.split(",").flatMap((part) => {
+    const [phase, count] = part.split(":");
+    const value = Number(count);
+    return phase && Number.isInteger(value) && value > 0
+      ? [{ phase: phase as MatterAiStatusPhase, count: value }]
+      : [];
+  });
+}
+
+/** Bot messages within this long of the one before share its avatar and name, as rooms group them. */
+export const BOT_GROUP_GAP_MS = 5 * 60_000;
+
+/** A character's width in ems in the system font, rounded up so a guessed one-line bubble never wraps. */
+function charEms(char: string): number {
+  const code = char.codePointAt(0) ?? 0;
+  if (code > 0x2e80) return 1;
+  if (" ilj.,:;'!|()".includes(char)) return 0.32;
+  if ("mwMW@%".includes(char)) return 0.86;
+  if (char >= "A" && char <= "Z") return 0.68;
+  return 0.56;
+}
+
+/**
+ * The width a short reply's bubble hugs, as Messages fits a bubble to its text: a guess from its
+ * characters (the native markdown view takes the width it is given). Null when the reply could
+ * wrap or holds anything past plain words (lists, code, tables, images), which take the full width.
+ */
+export function huggedBubbleTextWidth(
+  text: string,
+  metrics: { readonly fontSize: number; readonly maxWidth: number },
+): number | null {
+  const trimmed = text.trim();
+  if (trimmed.length === 0 || /[\n`|#>*_]|\]\(|^[-+\d]/u.test(trimmed)) return null;
+  let ems = 0;
+  for (const char of trimmed) ems += charEms(char);
+  const width = Math.ceil(ems * metrics.fontSize) + 2;
+  return width <= metrics.maxWidth ? width : null;
+}
