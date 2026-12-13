@@ -5,17 +5,13 @@ import { StyleSheet, useColorScheme, View, type StyleProp, type ViewStyle } from
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { GlassSurface, useGlassEffect } from "./GlassSurface";
 
-// Sleeve's glass card, measured on its reference at 2x: the glass alone gives its #F9F9F9 face,
-// lit by a white band ~3.5pt deep along the top and ~4.5pt along the foot, each fading over ~3pt;
-// a hairline rim that reads darker down the sides, where no band covers it; and a short shadow
-// under the card, none above.
+// UIKit already lights and shades Liquid Glass. Only the blur fallback needs a synthetic edge.
 const EDGE = {
   light: {
     rim: "rgba(0, 0, 0, 0.2)",
     glow:
       "inset 0px 5px 3px rgba(255, 255, 255, 1), inset 0px -6px 3px rgba(255, 255, 255, 1), " +
       "inset 0.5px 0px 0px rgba(0, 0, 0, 0.08), inset -0.5px 0px 0px rgba(0, 0, 0, 0.08)",
-    // The glass draws a soft shadow of its own; this only tightens it under the card.
     shadow: "0px 4px 8px rgba(0, 0, 0, 0.035)",
   },
   dark: {
@@ -24,7 +20,6 @@ const EDGE = {
     shadow: "0px 6px 16px rgba(0, 0, 0, 0.45), 0px 1px 2px rgba(0, 0, 0, 0.3)",
   },
 } as const;
-// The reference's one-pixel rim at 2x.
 const RIM_WIDTH = 0.5;
 // UIKit's own bar capsules in light mode: the glass's shadow alone and a fainter rim.
 const QUIET_LIGHT = { ...EDGE.light, rim: "rgba(0, 0, 0, 0.1)", shadow: "none" } as const;
@@ -81,10 +76,12 @@ export function GlassLayer(props: {
   const shape = shapeOf(props.radius);
   const glass = useGlassEffect();
   return (
-    <View style={[shape, { boxShadow: edge.shadow }, props.style]}>
+    <View
+      style={[shape, !NATIVE_LIQUID_GLASS_SUPPORTED && { boxShadow: edge.shadow }, props.style]}
+    >
       <View key={glass.key} pointerEvents="none" style={StyleSheet.absoluteFill}>
         <GlassSurface style={[StyleSheet.absoluteFill, shape]} />
-        <GlassRim radius={props.radius} />
+        {!NATIVE_LIQUID_GLASS_SUPPORTED && <GlassRim radius={props.radius} />}
       </View>
       {props.clip ? (
         // Shrinks with a layer given less height than its content, so a list inside scrolls.
@@ -117,10 +114,12 @@ export function GlassControl(props: {
   const shape = shapeOf(props.radius);
   const glass = useGlassEffect();
   return (
-    <View key={glass.key} style={[shape, { boxShadow: edge.shadow }]}>
+    <View
+      key={glass.key}
+      style={[shape, !NATIVE_LIQUID_GLASS_SUPPORTED && { boxShadow: edge.shadow }]}
+    >
       {NATIVE_LIQUID_GLASS_SUPPORTED ? (
         <GlassView glassEffectStyle={glass.style} isInteractive style={[shape, props.style]}>
-          <GlassRim radius={props.radius} quiet={props.quiet} />
           {props.children}
         </GlassView>
       ) : (
