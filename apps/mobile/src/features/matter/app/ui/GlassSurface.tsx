@@ -100,7 +100,7 @@ export function GlassSurface(props: {
       <GlassView
         glassEffectStyle={glass.style}
         isInteractive={props.interactive}
-        style={props.style}
+        style={[{ overflow: "hidden" }, props.style]}
       >
         {props.children}
       </GlassView>

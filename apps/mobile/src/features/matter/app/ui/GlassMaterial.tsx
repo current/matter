@@ -5,13 +5,17 @@ import { StyleSheet, useColorScheme, View, type StyleProp, type ViewStyle } from
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { GlassSurface, useGlassEffect } from "./GlassSurface";
 
-// UIKit already lights and shades Liquid Glass. Only the blur fallback needs a synthetic edge.
+// Sleeve's glass card, measured on its reference at 2x: the glass alone gives its #F9F9F9 face,
+// lit by a white band ~3.5pt deep along the top and ~4.5pt along the foot, each fading over ~3pt;
+// a hairline rim that reads darker down the sides, where no band covers it; and a short shadow
+// under the card, none above.
 const EDGE = {
   light: {
     rim: "rgba(0, 0, 0, 0.2)",
     glow:
       "inset 0px 5px 3px rgba(255, 255, 255, 1), inset 0px -6px 3px rgba(255, 255, 255, 1), " +
       "inset 0.5px 0px 0px rgba(0, 0, 0, 0.08), inset -0.5px 0px 0px rgba(0, 0, 0, 0.08)",
+    // The glass draws a soft shadow of its own; this only tightens it under the card.
     shadow: "0px 4px 8px rgba(0, 0, 0, 0.035)",
   },
   dark: {
@@ -20,9 +24,8 @@ const EDGE = {
     shadow: "0px 6px 16px rgba(0, 0, 0, 0.45), 0px 1px 2px rgba(0, 0, 0, 0.3)",
   },
 } as const;
+// The reference's one-pixel rim at 2x.
 const RIM_WIDTH = 0.5;
-// UIKit's own bar capsules in light mode: the glass's shadow alone and a fainter rim.
-const QUIET_LIGHT = { ...EDGE.light, rim: "rgba(0, 0, 0, 0.1)", shadow: "none" } as const;
 
 /**
  * The selected item's platter inside a glass capsule, measured at 3x on UIKit's tab capsule: a
@@ -38,16 +41,16 @@ export function useGlassPlatter(): string {
   return useColorScheme() === "dark" ? GLASS_PLATTER.dark : GLASS_PLATTER.light;
 }
 
-function useEdge(quiet = false) {
-  return useColorScheme() === "dark" ? EDGE.dark : quiet ? QUIET_LIGHT : EDGE.light;
+function useEdge() {
+  return useColorScheme() === "dark" ? EDGE.dark : EDGE.light;
 }
 
 function shapeOf(radius: number) {
   return { borderRadius: radius, borderCurve: "continuous" } as const;
 }
 
-function GlassRim(props: { readonly radius: number; readonly quiet?: boolean }) {
-  const edge = useEdge(props.quiet);
+function GlassRim(props: { readonly radius: number }) {
+  const edge = useEdge();
   return (
     <View
       pointerEvents="none"
@@ -76,12 +79,10 @@ export function GlassLayer(props: {
   const shape = shapeOf(props.radius);
   const glass = useGlassEffect();
   return (
-    <View
-      style={[shape, !NATIVE_LIQUID_GLASS_SUPPORTED && { boxShadow: edge.shadow }, props.style]}
-    >
+    <View style={[shape, { boxShadow: edge.shadow }, props.style]}>
       <View key={glass.key} pointerEvents="none" style={StyleSheet.absoluteFill}>
         <GlassSurface style={[StyleSheet.absoluteFill, shape]} />
-        {!NATIVE_LIQUID_GLASS_SUPPORTED && <GlassRim radius={props.radius} />}
+        <GlassRim radius={props.radius} />
       </View>
       {props.clip ? (
         // Shrinks with a layer given less height than its content, so a list inside scrolls.
@@ -107,25 +108,21 @@ export function GlassControl(props: {
    * overhang the capsule's rounded ends, as UIKit's do.
    */
   readonly overlay?: ReactNode;
-  /** A bar's capsule over a sidebar's ground: lighter in light mode, as UIKit's bar buttons. */
-  readonly quiet?: boolean;
 }) {
-  const edge = useEdge(props.quiet);
+  const edge = useEdge();
   const shape = shapeOf(props.radius);
   const glass = useGlassEffect();
   return (
-    <View
-      key={glass.key}
-      style={[shape, !NATIVE_LIQUID_GLASS_SUPPORTED && { boxShadow: edge.shadow }]}
-    >
+    <View key={glass.key} style={[shape, { boxShadow: edge.shadow }]}>
       {NATIVE_LIQUID_GLASS_SUPPORTED ? (
         <GlassView glassEffectStyle={glass.style} isInteractive style={[shape, props.style]}>
+          <GlassRim radius={props.radius} />
           {props.children}
         </GlassView>
       ) : (
         <View style={[shape, props.style]}>
           <GlassSurface style={[StyleSheet.absoluteFill, shape]} />
-          <GlassRim radius={props.radius} quiet={props.quiet} />
+          <GlassRim radius={props.radius} />
           {props.children}
         </View>
       )}

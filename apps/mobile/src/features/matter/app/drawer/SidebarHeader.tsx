@@ -73,7 +73,7 @@ export function SidebarHeader({
         ) : null}
       </View>
       {Children.toArray(props.children).length > 0 ? (
-        <GlassControl quiet radius={MatterSpace.hit / 2} style={styles.group}>
+        <GlassControl radius={MatterSpace.hit / 2} style={styles.group}>
           {props.children}
         </GlassControl>
       ) : null}

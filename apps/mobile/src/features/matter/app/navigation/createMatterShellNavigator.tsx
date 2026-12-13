@@ -46,6 +46,7 @@ import { prepareChatRelayout } from "../chat/ChatMotionHeight";
 import { useChatGround } from "../chat/chatColors";
 import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
 import { DRAWER_REDUCED_TIMING } from "../drawer/drawerMotion";
+import { DuoActionRail } from "../drawer/SidebarRail";
 import { PushRevealDrawer } from "../drawer/PushRevealDrawer";
 import { useDrawerMotion, useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion";
 import { HeaderDisc } from "../home/HeaderDisc";
@@ -55,7 +56,7 @@ import { MSymbol } from "../ui/MSymbol";
 import { useNeedsYouText } from "../ui/NeedsYouBadge";
 import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../ui/tokens";
 import { bottomNavMetrics } from "./bottomNavLayout";
-import { duoComposeIcon, duoSidebarIcon, duoTabIcons } from "./duoRailIcons";
+import { duoComposeIcon, duoSidebarIcon } from "./duoRailIcons";
 import { MatterBottomNav } from "./MatterBottomNav";
 import { chatOpensInPage } from "./chatPlacement";
 import { useMatterRootNavigation, type ChatParams } from "./matterRoutes";
@@ -111,13 +112,8 @@ const HELD_BY: Readonly<Record<string, string>> = {
 };
 /** How long a bar tab waits for an idle moment to mount before it mounts anyway. */
 const PRELOAD_TIMEOUT_MS = 3_000;
-/** The tab bar's New chat, which selects no section. */
-const NEW_CHAT_TAB = "new-chat";
 const HOLDERS: ReadonlySet<string> = new Set(Object.values(HELD_BY));
 
-function badgeText(count: number | undefined): string | undefined {
-  return count ? String(count) : undefined;
-}
 /** The longest the drawer waits on a chat's first page before it slides back regardless. */
 const CHAT_DRAW_LIMIT_MS = 700;
 
@@ -440,10 +436,7 @@ function MatterShellNavigator({
     if (state.routeNames.includes("SearchTab")) chrome.openSection("SearchTab");
     else root.navigate("Search");
   };
-  // UIKit draws the vertical bar's tab bar over its toolbar, so beside the tab bar New chat is the
-  // tab bar's detached item, else Search and New chat sit low as toolbar items. Without the tab
-  // bar's badge the drawer's toggle takes the tint while chats wait, as an unread mark does:
-  // react-native-screens can't pass UIKit's bar-item badge.
+  // The short landscape rail has room for Search and New Chat only, so its menu takes the badge tint.
   const barMenu = menuMotion?.kind === "drawer" ? menuMotion : null;
   // Followed only while chats wait: every render here draws every page again. Its name stays: the
   // open drawer hides the page, and with it this item, from VoiceOver.
@@ -565,25 +558,29 @@ function MatterShellNavigator({
   const holder = (route: (typeof state.routes)[number]) =>
     state.routes.find((tab) => tab.name === HELD_BY[route.name]) ?? route;
   const tabKey = holder(focused).key;
+  const actions = barTabs
+    ? state.routes.flatMap((route, index) => {
+        if (route.name in HELD_BY) return [];
+        const { options } = descriptors[route.key]!;
+        return [
+          {
+            key: route.name,
+            title: options.title,
+            icon: options.icon,
+            selected: route.key === tabKey,
+            badge: options.home ? needsYou : options.badge,
+            onPress: () => select(index),
+          },
+        ];
+      })
+    : [];
 
-  // Each tab of the capsule is a tab of one UIKit tab bar controller. Its bar shows only beside
-  // the Duo's vertical bar, which takes it as it takes the page's bar items, since the page
-  // reaches it. A tab holding other destinations shows one page at a time, the rest detached.
+  // UIKit keeps the tab stacks warm. The Duo presents their controls in the same glass as the composer.
   const scenes = (
     <Tabs.Host
       navStateRequest={{ selectedScreenKey: tabKey, baseProvenance: provenance }}
-      tabBarHidden={!barTabs}
-      ios={{
-        tabBarControllerMode: "tabBar",
-        tabBarMinimizeBehavior: "never",
-        prominentScreenKey: NEW_CHAT_TAB,
-        // The sidebar's accent, not UIKit's default blue: one tint across the shell.
-        tabBarTintColor: tint,
-      }}
-      onTabSelectionPrevented={({ nativeEvent }) => {
-        setProvenance(nativeEvent.provenance);
-        if (nativeEvent.preventedScreenKey === NEW_CHAT_TAB) chrome.openSection("HomeTab");
-      }}
+      tabBarHidden
+      ios={{ tabBarControllerMode: "tabBar" }}
       onTabSelectionRejected={({ nativeEvent }) => setProvenance(nativeEvent.provenance)}
       onTabSelected={({ nativeEvent }) => {
         setProvenance(nativeEvent.provenance);
@@ -597,7 +594,6 @@ function MatterShellNavigator({
       {state.routes.map((route, index) => {
         if (route.name in HELD_BY) return null;
         const { options } = descriptors[route.key]!;
-        const tabIcon = duoTabIcons[route.name];
         const pages = HOLDERS.has(route.name)
           ? [route, ...state.routes.filter((held) => HELD_BY[held.name] === route.name)]
           : null;
@@ -607,16 +603,7 @@ function MatterShellNavigator({
             screenKey={route.key}
             title=""
             tabBarItemAccessibilityLabel={options.title}
-            badgeValue={badgeText(options.home ? needsYou : options.badge)}
             ios={{
-              icon:
-                tabIcon !== undefined
-                  ? { type: "imageSource", imageSource: tabIcon, renderingMode: "template" }
-                  : { type: "sfSymbol", name: options.icon },
-              selectedIcon:
-                tabIcon === undefined && options.selectedIcon
-                  ? { type: "sfSymbol", name: options.selectedIcon }
-                  : undefined,
               contentReady: (pages ?? [route]).some((shown) => visited.has(shown.key)),
               prewarmRequest: prewarmed.has(route.key) ? 1 : 0,
               overrideScrollViewContentInsetAdjustmentBehavior: false,
@@ -645,16 +632,6 @@ function MatterShellNavigator({
           </Tabs.Screen>
         );
       })}
-      {/* Not a section: a tap starts a chat, as the drawer's New chat does. */}
-      <Tabs.Screen
-        screenKey={NEW_CHAT_TAB}
-        title=""
-        tabBarItemAccessibilityLabel={gt`New chat`}
-        preventNativeSelection
-        ios={{
-          icon: { type: "imageSource", imageSource: duoComposeIcon, renderingMode: "template" },
-        }}
-      />
     </Tabs.Host>
   );
 
@@ -724,6 +701,13 @@ function MatterShellNavigator({
             ) : null}
           </PushRevealDrawer>
         </MatterKeyCommands>
+        {barTabs && layout.rail ? (
+          <DuoActionRail
+            side={layout.rail}
+            navs={actions}
+            onNewChat={() => chrome.openSection("HomeTab")}
+          />
+        ) : null}
       </ShellChromeContext>
     </NavigationContent>
   );
