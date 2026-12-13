@@ -435,11 +435,14 @@ function Editor(
       if (pending.current || !canManageSnapshot(file, null)) return;
       pending.current = true;
       setBusy(true);
-      try {
-        const updated = reload
-          ? await botArtifacts.read(owner, file.id)
-          : await botArtifacts.setBotAccess(owner, file, protect);
-        if (!canManageSnapshot(file, null)) return;
+      const request = reload
+        ? botArtifacts.read(owner, file.id)
+        : botArtifacts.setBotAccess(owner, file, protect);
+      const updated = await request.catch((error: unknown) => ({ error }));
+      pending.current = false;
+      setBusy(false);
+      if (!canManageSnapshot(file, null)) return;
+      if (!("error" in updated)) {
         if (updated.version !== file.version) setTableIndex(null);
         setCurrent(updated);
         if (!reload) {
@@ -448,27 +451,24 @@ function Editor(
             protect ? gt`Read-only for bot` : gt`Bot edits allowed`,
           );
         }
-      } catch (error) {
-        if (!canManageSnapshot(file, null)) return;
-        errorHaptic();
-        if (!reload && isMatterBotsRequestError(error) && error.status === 409) {
-          Dialog.confirm({
-            title: gt`Changed Since You Opened It`,
-            message: gt`Reload to see the latest version and bot access.`,
-            confirmText: gt`Reload`,
-            onConfirm: () => void change(true),
-          });
-        } else {
-          Dialog.alert(
-            reload ? gt`Couldn’t Open the File` : gt`Couldn’t Change Bot Access`,
-            isMatterBotsRequestError(error) && error.status === 404
-              ? gt`This artifact is no longer available.`
-              : describeBotError(error, gt),
-          );
-        }
-      } finally {
-        pending.current = false;
-        setBusy(false);
+        return;
+      }
+      const { error } = updated;
+      errorHaptic();
+      if (!reload && isMatterBotsRequestError(error) && error.status === 409) {
+        Dialog.confirm({
+          title: gt`Changed Since You Opened It`,
+          message: gt`Reload to see the latest version and bot access.`,
+          confirmText: gt`Reload`,
+          onConfirm: () => void change(true),
+        });
+      } else {
+        Dialog.alert(
+          reload ? gt`Couldn’t Open the File` : gt`Couldn’t Change Bot Access`,
+          isMatterBotsRequestError(error) && error.status === 404
+            ? gt`This artifact is no longer available.`
+            : describeBotError(error, gt),
+        );
       }
     };
     Dialog.confirm({
