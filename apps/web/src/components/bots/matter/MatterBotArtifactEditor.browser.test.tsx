@@ -267,7 +267,10 @@ it("jumps within the rendered document and keeps the outline scoped to each vers
   ).toEqual(["Field guide", "North bank", "Notes", "South bank", "Notes"]);
   const workspace = screen.getByRole("region", { name: "Workspace" }).element();
   workspace.scrollTop = 20;
-  await userEvent.keyboard("{End}{Enter}");
+  await expect.element(page.getByRole("menu")).toHaveFocus();
+  await userEvent.keyboard("{End}");
+  await expect.element(notes.nth(1)).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
   await expect.element(pane.getByRole("heading", { name: "Notes" }).nth(1)).toHaveFocus();
   expect(pane.element().scrollTop).toBeGreaterThan(0);
   expect(workspace.scrollTop).toBe(20);
