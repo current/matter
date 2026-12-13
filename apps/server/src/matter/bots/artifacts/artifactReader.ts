@@ -6,7 +6,9 @@ import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
-type Revision = Pick<MatterBotArtifactDetail, "title" | "content" | "kind" | "version">;
+type Revision = Pick<MatterBotArtifactDetail, "title" | "content" | "kind" | "version"> & {
+  followLatest: boolean;
+};
 type MarkdownNode = ReturnType<typeof parseMarkdownWithMath>["children"][number];
 const escape = (text: string) =>
   text
@@ -292,7 +294,7 @@ export const readerResponse = Effect.gen(function* () {
 <body><header><b><svg aria-hidden="true" width="21" height="23" viewBox="${MATTER_MARK_VIEW_BOX}"><path fill="currentColor" fill-rule="evenodd" d="${MATTER_MARK_PATH}"/></svg>Matter</b>
 <nav aria-label="Artifact actions"><button type="button">${icon("M8 8h12v13H8z M15 5V3H3v13h2")}<span role="status">Copy</span></button>
 <a download="${filename} v${version}.${suffix}" href="data:text/plain;charset=utf-8;base64,${data}">${icon("M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4")}Download</a></nav></header>
-<main class="${kind === "doc" ? "document" : "app"}"><small>${formats[kind]} &nbsp;·&nbsp; Version ${version} &nbsp;·&nbsp; Read only</small>
+<main class="${kind === "doc" ? "document" : "app"}"><small>${formats[kind]} &nbsp;·&nbsp; Version ${version} &nbsp;·&nbsp; ${revision.followLatest ? "Follows latest" : "Fixed snapshot"} &nbsp;·&nbsp; Read only</small>
 <h1 dir="auto">${title}</h1>${kind === "doc" ? `<article>${documentBody(revision)}</article>` : appBody(revision, preview)}</main>
 <script>${copyScript}</script>${preview ? `<script>${previewScript}</script>` : ""}</body></html>`;
     return HttpServerResponse.text(page, {

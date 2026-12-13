@@ -3,6 +3,9 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   MatterBotArtifactCreateRequest,
+  MatterBotArtifactShareRequest,
+  type MatterBotArtifactShareResult,
+  type MatterBotArtifactShareStatus,
   MatterBotArtifactUpdateRequest,
 } from "@t3tools/contracts";
 import * as ByteSize from "effect/ByteSize";
@@ -37,9 +40,7 @@ const status: Partial<Record<MatterBotError["reason"], number>> = {
 };
 const decodeCreate = Schema.decodeUnknownEffect(MatterBotArtifactCreateRequest);
 const decodeUpdate = Schema.decodeUnknownEffect(MatterBotArtifactUpdateRequest);
-const decodeShare = Schema.decodeUnknownEffect(
-  Schema.Struct({ expectedVersion: MatterBotArtifactUpdateRequest.fields.expectedVersion }),
-);
+const decodeShare = Schema.decodeUnknownEffect(MatterBotArtifactShareRequest);
 const readVersion = Effect.map(readQuery, (params) => {
   const values = params.getAll("version");
   if (!values.length) return undefined;
@@ -108,18 +109,23 @@ export const layer = Layer.unwrap(
         }).pipe(Effect.catchTags({ MatterBotError: () => Effect.succeed(unavailable) })),
       ),
       route("GET", share, (botId, id) =>
-        shares.status(botId, id).pipe(Effect.map((share) => json({ share }))),
+        shares
+          .status(botId, id)
+          .pipe(
+            Effect.map((share) =>
+              json({ share, canFollowLatest: true } satisfies MatterBotArtifactShareStatus),
+            ),
+          ),
       ),
       route("POST", share, (botId, id) =>
         Effect.gen(function* () {
           const input = yield* readJson(decodeShare);
           if (!input) return INVALID_REQUEST;
-          const { token, version, expiresAt } = yield* shares.create(
-            botId,
-            id,
-            input.expectedVersion,
-          );
-          return json({ path: `${reader}?token=${token}`, version, expiresAt });
+          const { token, ...result } = yield* shares.create(botId, id, input);
+          return json({
+            path: `${reader}?token=${token}`,
+            ...result,
+          } satisfies MatterBotArtifactShareResult);
         }),
       ),
       route("DELETE", share, (botId, id) =>

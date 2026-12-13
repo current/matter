@@ -1,4 +1,4 @@
-import type { MatterBotArtifactDetail } from "@t3tools/contracts";
+import type { MatterBotArtifactDetail, MatterBotArtifactShare } from "@t3tools/contracts";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -51,6 +51,7 @@ function Fixture({ baseUrl = config.baseUrl, canEdit = true } = {}) {
 }
 
 const button = (name: string) => page.getByRole("button", { name, exact: true });
+const includeEdits = () => page.getByRole("checkbox", { name: "Include future edits" });
 
 it("creates a snapshot only on request, copies its host URL, and never recovers a link from status", async () => {
   let shared = false;
@@ -76,6 +77,7 @@ it("creates a snapshot only on request, copies its host URL, and never recovers 
   await screen.getByRole("button", { name: "Share artifact" }).click();
   await expect.element(button("Create link")).toBeVisible();
   expect(writes).toEqual([]);
+  expect(includeEdits().elements()).toHaveLength(0);
   await button("Create link").click();
   const link = page.getByRole("textbox", { name: "Read-only link" });
   await expect.element(link).toHaveValue(config.baseUrl + linkPath);
@@ -87,6 +89,8 @@ it("creates a snapshot only on request, copies its host URL, and never recovers 
   await expect.element(button("Replace link")).toBeVisible();
   expect(link.elements()).toHaveLength(0);
   await button("Replace link").click();
+  expect(writes).toHaveLength(1);
+  await button("Confirm replacement").click();
   await expect.element(link).toBeVisible();
   await button("Stop sharing").click();
   await expect.element(button("Create link")).toBeVisible();
@@ -96,6 +100,69 @@ it("creates a snapshot only on request, copies its host URL, and never recovers 
     { expectedVersion: latest.version },
     "stop",
   ]);
+});
+
+it("requires consent to publish future saves and to replace a live link with a snapshot", async () => {
+  let share: MatterBotArtifactShare | null = null;
+  const writes: unknown[] = [];
+  using _fetch = vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (!String(url).endsWith("/share")) return Response.json({ artifact: latest });
+    if (init?.method === "POST") {
+      const input = JSON.parse(String(init.body));
+      writes.push(input);
+      share = { version: latest.version, expiresAt, followLatest: input.followLatest === true };
+      return Response.json({ ...share, path: linkPath });
+    }
+    return Response.json({ canFollowLatest: true, share });
+  });
+  await using screen = await render(<Fixture />);
+  await screen.getByRole("button", { name: "Share artifact" }).click();
+  await expect.element(includeEdits()).not.toBeChecked();
+  await includeEdits().click();
+  await button("Create link").click();
+  await expect.element(page.getByText(/edits by bots and routines/)).toBeVisible();
+  await button("Cancel").click();
+  expect(writes).toEqual([]);
+  await button("Create link").click();
+  await button("Share future edits").click();
+  await expect.element(page.getByRole("textbox", { name: "Read-only link" })).toBeVisible();
+  expect(writes).toEqual([{ expectedVersion: latest.version, followLatest: true }]);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(button("Copy link")).not.toBeInTheDocument();
+  await button("Share artifact").click();
+  await expect.element(page.getByText(/Current link · Includes future edits/)).toBeVisible();
+  await expect.element(button("Stop sharing")).toBeVisible();
+  await button("Replace link").click();
+  await includeEdits().click();
+  await expect.element(page.getByText(/edits by bots and routines/)).toBeVisible();
+  await button("Cancel").click();
+  await button("Replace link").click();
+  await expect.element(includeEdits()).not.toBeChecked();
+  await expect.element(page.getByText(/only version 3/)).toBeVisible();
+  expect(writes).toHaveLength(1);
+  await button("Confirm replacement").click();
+  await expect.element(page.getByText(/Current link · Version 3 only/)).toBeVisible();
+  expect(writes[1]).toEqual({ expectedVersion: latest.version });
+});
+
+it("withholds a link when the host unexpectedly enables future edits", async () => {
+  let shared = false;
+  const live = { version: latest.version, expiresAt, followLatest: true };
+  using _fetch = vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (!String(url).endsWith("/share")) return Response.json({ artifact: latest });
+    if (init?.method === "POST") {
+      shared = true;
+      return Response.json({ ...live, path: linkPath });
+    }
+    return Response.json({ canFollowLatest: true, share: shared ? live : null });
+  });
+  await using screen = await render(<Fixture />);
+  await screen.getByRole("button", { name: "Share artifact" }).click();
+  await button("Create link").click();
+  await expect.element(page.getByText(/Current link · Includes future edits/)).toBeVisible();
+  await expect.element(button("Stop sharing")).toBeVisible();
+  expect(button("Copy link").elements()).toHaveLength(0);
+  expect(page.getByRole("textbox", { name: "Read-only link" }).elements()).toHaveLength(0);
 });
 
 it("formats selected text and duplicates the draft without publishing it", async () => {
@@ -223,4 +290,60 @@ it("jumps within the rendered document and keeps the outline scoped to each vers
   await screen.getByRole("radio", { name: "Markdown" }).click();
   await expect.element(body).toHaveValue(draft);
   expect(fetch.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+});
+
+it("keeps a split app draft and selection on resize and requires consent for each preview", async () => {
+  const current = { ...latest, kind: "react", content: "<main>Winter birds</main>" };
+  const previous = { ...current, version: 1, content: "<main>First count</main>" };
+  using _fetch = vi
+    .spyOn(window, "fetch")
+    .mockImplementation(async (url) =>
+      Response.json({ artifact: String(url).includes("?version=1") ? previous : current }),
+    );
+  await page.viewport(1120, 720);
+  await using screen = await render(<Fixture />);
+  const source = screen.getByRole("textbox", { name: "Source" });
+  const split = screen.getByRole("radio", { name: "Side by side" });
+  const frame = screen.getByTitle("Preview");
+  await expect.element(split).toBeChecked();
+  await expect.element(source).toHaveValue(current.content);
+  expect(frame.query()).toBeNull();
+  await button("Open preview").click();
+  await expect.element(frame).toHaveAttribute("sandbox", "");
+  await screen.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Version 1" }).click();
+  await expect.element(source).toHaveValue(previous.content);
+  await expect.element(source).toHaveAttribute("readonly");
+  expect(frame.query()).toBeNull();
+  await button("Back to current").click();
+  await expect.element(source).toHaveValue(current.content);
+  await button("Open preview").click();
+  await expect.element(frame).toBeVisible();
+  const draft = "<main>Updated count</main>";
+  await source.fill(draft);
+  await expect.element(button("Open preview")).toBeVisible();
+  expect(frame.query()).toBeNull();
+  const editor = source.element() as HTMLTextAreaElement;
+  editor.setSelectionRange(6, 13);
+  screen.container.style.width = "480px";
+  await expect.element(split).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("radio", { name: "Source" })).toBeChecked();
+  await expect.element(source).toHaveValue(draft);
+  await screen.getByRole("radio", { name: "Preview" }).click();
+  expect(frame.query()).toBeNull();
+  await button("Open preview").click();
+  await expect.element(frame).toBeVisible();
+  const running = frame.element();
+  expect(running.getAttribute("srcdoc")).toContain(draft);
+  screen.container.style.width = "";
+  await expect.element(split).toBeChecked();
+  await expect.element(source).toBeVisible();
+  expect(source.element()).toBe(editor);
+  expect([editor.selectionStart, editor.selectionEnd]).toEqual([6, 13]);
+  expect(frame.element()).toBe(running);
+  await button("Reset").click();
+  expect(frame.element()).not.toBe(running);
+  await button("Stop preview").click();
+  await expect.element(frame).not.toBeInTheDocument();
+  await expect.element(source).toHaveValue(draft);
 });

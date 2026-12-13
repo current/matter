@@ -9,7 +9,7 @@ import {
   ShareIcon,
   UnlinkIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { writeTextToClipboard } from "../../../hooks/useCopyToClipboard";
@@ -18,6 +18,7 @@ import { useOwnerWindow } from "../../../lib/ownerWindow";
 import { formatDateTimeTimestamp } from "../../../timestampFormat";
 import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { Button } from "../../ui/button";
+import { Checkbox } from "../../ui/checkbox";
 import { Input } from "../../ui/input";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { Spinner } from "../../ui/spinner";
@@ -186,11 +187,21 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
   const [pending, setPending] = useState(false);
   const [denied, setDenied] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const share = status.data;
+  const [includeEdits, setIncludeEdits] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const detailsId = useId();
+  const share = status.data?.share;
+  const canFollowLatest = status.data?.canFollowLatest === true;
+  const followLatest = canFollowLatest && includeEdits;
   const origin = artifactShareOrigin(config.baseUrl);
   const canCreate = origin && !blocked && !denied;
   const change = async (action: "create" | "stop") => {
     if (pending || (action === "create" && !canCreate)) return;
+    if (action === "create" && (share || followLatest) && !confirming) {
+      if (share) setIncludeEdits(false);
+      setConfirming(true);
+      return;
+    }
     setPending(true);
     setMessage(null);
     setCopied(false);
@@ -198,12 +209,18 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
     try {
       if (action === "stop") {
         await matterBotArtifactsApi.stopSharing(config, botId, current.id);
-        status.setData(null);
+        status.setData({ share: null, canFollowLatest });
       } else {
-        const created = await matterBotArtifactsApi.createShare(config, botId, current);
-        status.setData({ version: created.version, expiresAt: created.expiresAt });
+        const created = await matterBotArtifactsApi.createShare(
+          config,
+          botId,
+          current,
+          followLatest,
+        );
+        status.setData({ share: created.share, canFollowLatest });
         setUrl(created.url);
       }
+      setIncludeEdits(false);
     } catch (cause) {
       if (isMatterBotConflict(cause)) onConflict(cause);
       else if (action === "create" && isArtifactApiError(cause) && cause.status === 403) {
@@ -217,6 +234,7 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
       }
       setReload((n) => n + 1);
     }
+    setConfirming(false);
     setPending(false);
   };
   const copyLink = async () => {
@@ -249,7 +267,11 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
     <>
       {share ? (
         <div className="flex flex-col gap-1" role="status">
-          <p className="font-medium text-foreground">{gt`Anyone with the link can view version ${{ version: share.version }}.`}</p>
+          <p className="font-medium text-foreground">
+            {share.followLatest
+              ? gt`Current link · Includes future edits`
+              : gt`Current link · Version ${{ version: share.version }} only`}
+          </p>
           <time
             dateTime={share.expiresAt}
           >{gt`Expires ${{ date: formatDateTimeTimestamp(share.expiresAt, timestampFormat) }}`}</time>
@@ -265,11 +287,6 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
         </p>
       ) : blocked ? (
         <p>{blocked}</p>
-      ) : !share ? (
-        <div className="flex flex-col gap-1">
-          <p className="font-medium text-foreground">{gt`Version ${{ version: current.version }} · Read-only for 7 days`}</p>
-          <p className="wrap-anywhere">{gt`Anyone with the link can view this version if they can reach ${{ host: new URL(origin).host }}. Later edits stay private.`}</p>
-        </div>
       ) : url ? (
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
@@ -289,9 +306,47 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
             <T>This is the only time you can copy this link.</T>
           </p>
         </div>
-      ) : (
-        <p>{gt`Replace the link to share version ${{ version: current.version }} for 7 days. The old link will stop working.`}</p>
-      )}
+      ) : !share || confirming ? (
+        <div className="flex flex-col gap-2">
+          <p className="font-medium text-foreground">
+            {share
+              ? gt`Replace the current link?`
+              : confirming
+                ? gt`Share future edits?`
+                : gt`Version ${{ version: current.version }} · Read-only for 7 days`}
+          </p>
+          {canFollowLatest && (share || !confirming) ? (
+            <label className="flex items-center gap-2 text-foreground">
+              <Checkbox
+                checked={includeEdits}
+                disabled={pending}
+                onCheckedChange={setIncludeEdits}
+                aria-describedby={detailsId}
+              />
+              <T>Include future edits</T>
+            </label>
+          ) : null}
+          <div id={detailsId} role="status" className="flex flex-col gap-1 wrap-anywhere">
+            {share ? (
+              <p>
+                <T>The old link will stop working.</T>
+              </p>
+            ) : null}
+            {followLatest ? (
+              <p>
+                <T>
+                  Anyone with the link sees every version as it’s saved, including edits by bots and
+                  routines. Access ends in 7 days or when you stop sharing.
+                </T>
+              </p>
+            ) : share ? (
+              <p>{gt`Anyone with the new link can view only version ${{ version: current.version }} for 7 days.`}</p>
+            ) : (
+              <p>{gt`Anyone with the link can view this version if they can reach ${{ host: new URL(origin).host }}. Later edits stay private.`}</p>
+            )}
+          </div>
+        </div>
+      ) : null}
       {current.kind !== "doc" && (share || canCreate) ? (
         <p>
           <T>Readers see the source code. The app won’t run.</T>
@@ -304,13 +359,34 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
       ) : null}
       {share || canCreate ? (
         <div className="flex flex-wrap items-center gap-2">
-          {canCreate && !url ? (
-            <Button size="compact" disabled={pending} onClick={() => void change("create")}>
-              <Link2Icon />
-              {share ? gt`Replace link` : gt`Create link`}
+          {confirming ? (
+            <Button
+              size="compact"
+              variant="outline"
+              disabled={pending}
+              onClick={() => setConfirming(false)}
+            >
+              <T>Cancel</T>
             </Button>
           ) : null}
-          {share ? (
+          {canCreate && !url ? (
+            <Button
+              size="compact"
+              disabled={pending}
+              aria-describedby={confirming ? detailsId : undefined}
+              onClick={() => void change("create")}
+            >
+              <Link2Icon />
+              {confirming
+                ? share
+                  ? gt`Confirm replacement`
+                  : gt`Share future edits`
+                : share
+                  ? gt`Replace link`
+                  : gt`Create link`}
+            </Button>
+          ) : null}
+          {share && !confirming ? (
             <Button
               size="compact"
               variant="ghost-destructive"

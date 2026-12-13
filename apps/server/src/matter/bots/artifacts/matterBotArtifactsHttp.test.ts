@@ -1,6 +1,11 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
-import { AuthSessionId, MatterBotArtifactDetail, type MatterBot } from "@t3tools/contracts";
+import {
+  AuthSessionId,
+  MatterBotArtifactDetail,
+  MatterBotArtifactShareResult,
+  type MatterBot,
+} from "@t3tools/contracts";
 import { artifactControls } from "@t3tools/shared/matterArtifactJsx";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -162,9 +167,7 @@ it.effect("enforces user scopes, bot ownership and input bounds without crossing
   }).pipe(Effect.provide(Sqlite.layerMemory)),
 );
 
-const decodeLink = Schema.decodeUnknownSync(
-  Schema.Struct({ path: Schema.String, version: Schema.Number, expiresAt: Schema.String }),
-);
+const decodeLink = Schema.decodeUnknownSync(MatterBotArtifactShareResult);
 
 it.effect("only an operator with delegation and read access can publish a saved revision", () =>
   Effect.gen(function* () {
@@ -178,7 +181,7 @@ it.effect("only an operator with delegation and read access can publish a saved 
       request("GET", share, undefined, "writer").pipe(
         Effect.flatMap((res) => Effect.promise(() => res.json())),
       );
-    expect(yield* status()).toEqual({ share: null });
+    expect(yield* status()).toEqual({ share: null, canFollowLatest: true });
     for (const method of ["GET", "POST", "DELETE"]) {
       expect((yield* request(method, share, undefined, "")).status).toBe(401);
       expect((yield* request(method, share, undefined, "reader")).status).toBe(403);
@@ -193,9 +196,13 @@ it.effect("only an operator with delegation and read access can publish a saved 
     }
     expect((yield* request("POST", share, input, "writer")).status).toBe(403);
     expect((yield* request("POST", share, {}, "manager")).status).toBe(400);
+    expect(
+      (yield* request("POST", share, { ...input, followLatest: "true" }, "manager")).status,
+    ).toBe(400);
     const issued = yield* request("POST", share, input, "manager");
     expect(issued.headers.get("cache-control")).toBe("no-store");
     const link = decodeLink(yield* Effect.promise(() => issued.json()));
+    expect(link.followLatest).toBe(false);
     expect(link.path).toMatch(/^\/api\/mattr\/shared-artifact\?token=[\w-]{43}$/);
     const token = link.path.split("=")[1]!;
     const rows = yield* sql`SELECT * FROM matter_bot_artifact_shares`;
@@ -203,10 +210,14 @@ it.effect("only an operator with delegation and read access can publish a saved 
     expect(JSON.stringify(rows)).not.toContain(token);
     expect((yield* request("PUT", path, edit)).status).toBe(200);
     expect((yield* request("POST", share, input, "manager")).status).toBe(409);
-    expect(yield* status()).toEqual({ share: { version: 1, expiresAt: link.expiresAt } });
+    expect(yield* status()).toEqual({
+      share: { version: 1, expiresAt: link.expiresAt, followLatest: false },
+      canFollowLatest: true,
+    });
     const page = yield* open(link.path);
     expect(page.status).toBe(200);
     const html = yield* Effect.promise(() => page.text());
+    expect(html).toContain("Fixed snapshot");
     expect(html).toContain("&lt;script&gt;throw 1&lt;/script&gt;");
     expect(html).toContain("Preview unavailable");
     expect(html).not.toContain("data-preview=");
@@ -234,6 +245,78 @@ it.effect("only an operator with delegation and read access can publish a saved 
     yield* request("DELETE", `${path}?version=2`);
     expect((yield* open(next.path)).status).toBe(404);
     expect(yield* sql`SELECT * FROM matter_bot_artifact_shares`).toEqual([]);
+  }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
+
+it.effect("serves only the latest revision on request without extending link expiry", () =>
+  Effect.gen(function* () {
+    const { request, open } = yield* setup;
+    const created = yield* request("POST", "paused/artifacts", first);
+    const { artifact } = decode(yield* Effect.promise(() => created.json()));
+    const path = `paused/artifacts/${artifact.id}`;
+    const share = `${path}/share`;
+    const input = { expectedVersion: 1, followLatest: true };
+    expect((yield* request("POST", share, input, "writer")).status).toBe(403);
+    const issued = yield* request("POST", share, input, "manager");
+    const link = decodeLink(yield* Effect.promise(() => issued.json()));
+    expect(link).toMatchObject({ version: 1, followLatest: true });
+    yield* TestClock.adjust("167 hours");
+    expect((yield* request("PUT", path, edit)).status).toBe(200);
+    expect((yield* request("POST", share, input, "manager")).status).toBe(409);
+    const status = yield* request("GET", share, undefined, "writer");
+    expect(yield* Effect.promise(() => status.json())).toEqual({
+      share: { version: 2, expiresAt: link.expiresAt, followLatest: true },
+      canFollowLatest: true,
+    });
+    expect((yield* open(link.path + "&version=1")).status).toBe(404);
+    const page = yield* open(link.path);
+    const html = yield* Effect.promise(() => page.text());
+    expect(html).toContain("Follows latest");
+    expect(html).toContain("Version 2");
+    expect(html).toContain(edit.title);
+    expect(html).toContain(edit.content);
+    expect(html).toContain(Buffer.from(edit.content).toString("base64"));
+    expect(html).toContain('data-sandbox=""');
+    expect(html).not.toContain("throw 1");
+    expect(html).not.toContain(Buffer.from(first.content).toString("base64"));
+    expect(html).not.toContain(artifact.id);
+    yield* TestClock.adjust("1 hour");
+    expect((yield* open(link.path)).status).toBe(404);
+  }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
+
+it.effect("keeps existing snapshots and replacements issued by older hosts pinned", () =>
+  Effect.gen(function* () {
+    const { request, sql } = yield* setup;
+    const created = yield* request("POST", base, first);
+    const { artifact } = decode(yield* Effect.promise(() => created.json()));
+    const path = `${base}/${artifact.id}`;
+    const share = `${path}/share`;
+    const issued = yield* request("POST", share, { expectedVersion: 1 }, "manager");
+    const snapshot = decodeLink(yield* Effect.promise(() => issued.json()));
+    yield* sql`ALTER TABLE matter_bot_artifact_shares DROP COLUMN follow_latest_hash`;
+    const upgraded = yield* setup;
+    expect((yield* upgraded.request("PUT", path, edit)).status).toBe(200);
+    const page = yield* upgraded.open(snapshot.path);
+    expect(yield* Effect.promise(() => page.text())).toContain("Version 1");
+    const following = yield* upgraded.request(
+      "POST",
+      share,
+      { expectedVersion: 2, followLatest: true },
+      "manager",
+    );
+    const link = decodeLink(yield* Effect.promise(() => following.json()));
+    expect((yield* upgraded.open(snapshot.path)).status).toBe(404);
+    // An older host replaces only the original fields, leaving the opt-in column untouched.
+    yield* sql`UPDATE matter_bot_artifact_shares SET token_hash='replacement' WHERE artifact_id=${artifact.id}`;
+    expect((yield* upgraded.open(link.path)).status).toBe(404);
+    expect((yield* upgraded.request("PUT", path, { ...edit, expectedVersion: 2 })).status).toBe(
+      200,
+    );
+    const status = yield* upgraded.request("GET", share, undefined, "writer");
+    expect(yield* Effect.promise(() => status.json())).toMatchObject({
+      share: { version: 2, followLatest: false },
+    });
   }).pipe(Effect.provide(Sqlite.layerMemory)),
 );
 
@@ -307,19 +390,19 @@ it.effect("revokes on replacement, explicit removal, add-on disablement and seve
     const created = yield* request("POST", base, first);
     const { artifact } = decode(yield* Effect.promise(() => created.json()));
     const share = `${base}/${artifact.id}/share`;
-    const publish = () =>
-      request("POST", share, { expectedVersion: 1 }, "manager").pipe(
+    const publish = (followLatest = false) =>
+      request("POST", share, { expectedVersion: 1, followLatest }, "manager").pipe(
         Effect.flatMap((res) => Effect.promise(() => res.json())),
         Effect.map(decodeLink),
       );
-    const original = yield* publish();
+    const original = yield* publish(true);
     const replacement = yield* publish();
     expect((yield* open(original.path)).status).toBe(404);
     expect((yield* open(replacement.path)).status).toBe(200);
     const deleted = yield* request("DELETE", share);
     expect(yield* Effect.promise(() => deleted.json())).toEqual({ ok: true });
     expect((yield* open(replacement.path)).status).toBe(404);
-    const disabled = yield* publish();
+    const disabled = yield* publish(true);
     addon.enabled = false;
     expect((yield* open(disabled.path)).status).toBe(404);
     addon.enabled = true;
@@ -329,14 +412,20 @@ it.effect("revokes on replacement, explicit removal, add-on disablement and seve
     lifecycle.lastRestore = { archivedAt: "2026-12-03T00:00:00Z", awaitingResume: true };
     expect((yield* open(beforeRestore.path)).status).toBe(404);
     const restored = yield* request("GET", share, undefined, "writer");
-    expect(yield* Effect.promise(() => restored.json())).toEqual({ share: null });
+    expect(yield* Effect.promise(() => restored.json())).toEqual({
+      share: null,
+      canFollowLatest: true,
+    });
     const expiring = yield* publish();
     yield* TestClock.adjust("167 hours");
     expect((yield* open(expiring.path)).status).toBe(200);
     yield* TestClock.adjust("1 hour");
     expect((yield* open(expiring.path)).status).toBe(404);
     const status = yield* request("GET", share, undefined, "writer");
-    expect(yield* Effect.promise(() => status.json())).toEqual({ share: null });
+    expect(yield* Effect.promise(() => status.json())).toEqual({
+      share: null,
+      canFollowLatest: true,
+    });
   }).pipe(Effect.provide(Sqlite.layerMemory)),
 );
 

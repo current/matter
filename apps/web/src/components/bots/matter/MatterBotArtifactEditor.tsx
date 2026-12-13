@@ -19,6 +19,8 @@ import { MatterArtifactOutline, useArtifactOutline } from "./MatterArtifactOutli
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { useClientSettings } from "../../../hooks/useSettings";
+import { observeResize } from "../../../lib/observeResize";
+import { cn } from "../../../lib/utils";
 import { formatDateTimeTimestamp } from "../../../timestampFormat";
 import ChatMarkdown from "../../ChatMarkdown";
 import { MatterSegmented } from "../../matter/kit/MatterSegmented";
@@ -64,6 +66,7 @@ interface EditorProps {
 const DOCUMENT_MARKDOWN = { inert: true };
 const MatterBotArtifactTable = lazy(() => import("./MatterBotArtifactTable"));
 type ArtifactView = "preview" | "source" | "table";
+const MIN_PANE_WIDTH = 424;
 
 function confirmLoss(message: string, confirmLabel: string) {
   return (
@@ -129,7 +132,14 @@ export function MatterBotArtifactEditor({
       : null;
     setDraft({ ...(draft ?? { kind, base }), ...value });
   };
+  // In a split, the last focused pane becomes the active tab when the editor narrows.
   const [mode, setMode] = useState<ArtifactView>(id && !draft ? "preview" : "source");
+  const [wide, setWide] = useState(false);
+  const [preferSplit, setPreferSplit] = useState(true);
+  const canSplit = wide && kind !== "doc";
+  const split = canSplit && preferSplit;
+  const showSource = split || mode !== "preview";
+  const showPreview = split || mode === "preview";
   const [tableIndex, setTableIndex] = useState(0);
   const [error, setError] = useState<unknown>(null);
   const newer =
@@ -186,7 +196,7 @@ export function MatterBotArtifactEditor({
       setSaved(artifact);
       setVersion(null);
       setDraft(null);
-      setMode((view) => (view === "table" ? view : "preview"));
+      if (!split) setMode((view) => (view === "table" ? view : "preview"));
       onSaved();
     } catch (cause) {
       if (action === "save" && draft?.base) {
@@ -243,6 +253,12 @@ export function MatterBotArtifactEditor({
   return (
     <div
       className="flex min-h-0 min-w-0 flex-1 flex-col"
+      ref={(node) => {
+        if (!node || kind === "doc") return;
+        const measure = () => setWide(node.clientWidth >= 2 * MIN_PANE_WIDTH);
+        measure();
+        return observeResize(node, measure);
+      }}
       onKeyDown={(event) => {
         if ((event.ctrlKey || event.metaKey) && event.key === "s") {
           event.preventDefault();
@@ -357,15 +373,19 @@ export function MatterBotArtifactEditor({
       </div>
       {current || !id || (missing && dirty) ? (
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2">
-          <MatterSegmented<ArtifactView>
+          <MatterSegmented<ArtifactView | "split">
             label={gt`Artifact view`}
-            value={mode}
+            value={split ? "split" : mode}
             options={[
               { value: "preview", label: gt`Preview` },
               { value: "source", label: sourceLabel },
+              ...(canSplit ? [{ value: "split" as const, label: gt`Side by side` }] : []),
               ...(kind === "doc" ? [{ value: "table" as const, label: gt`Table` }] : []),
             ]}
-            onChange={setMode}
+            onChange={(view) => {
+              if (canSplit) setPreferSplit(view === "split");
+              if (view !== "split") setMode(view);
+            }}
           />
           <div className="ms-auto flex items-center gap-1.5">
             {headings ? <MatterArtifactOutline article={article} headings={headings} /> : null}
@@ -485,64 +505,86 @@ export function MatterBotArtifactEditor({
               </div>
             </div>
           ) : null}
-          {mode !== "preview" ? (
-            <>
-              {!historical && canEdit ? (
-                <div className="px-4 pt-3">
-                  <Input
-                    size="sm"
-                    autoFocus={!current}
-                    aria-label={gt`Artifact title`}
-                    placeholder={gt`Title`}
-                    maxLength={160}
-                    value={title}
-                    readOnly={busy}
-                    onChange={(event) => edit({ title: event.target.value, content })}
-                  />
-                </div>
-              ) : null}
-              {mode === "table" && kind === "doc" ? (
-                <Suspense fallback={<Spinner />}>
-                  <MatterBotArtifactTable
-                    title={title}
-                    content={content}
+          <div className="flex min-h-0 min-w-0 flex-1">
+            {/* Keep the app textarea mounted so tab and width changes preserve selection and undo. */}
+            {showSource || kind !== "doc" ? (
+              <div
+                className={cn("min-h-0 min-w-0 flex-1 flex-col", showSource ? "flex" : "hidden")}
+                onFocusCapture={() => {
+                  if (split) setMode("source");
+                }}
+              >
+                {!historical && canEdit ? (
+                  <div className="px-4 pt-3">
+                    <Input
+                      size="sm"
+                      autoFocus={!current}
+                      aria-label={gt`Artifact title`}
+                      placeholder={gt`Title`}
+                      maxLength={160}
+                      value={title}
+                      readOnly={busy}
+                      onChange={(event) => edit({ title: event.target.value, content })}
+                    />
+                  </div>
+                ) : null}
+                {mode === "table" && kind === "doc" ? (
+                  <Suspense fallback={<Spinner />}>
+                    <MatterBotArtifactTable
+                      title={title}
+                      content={content}
+                      readOnly={!editable}
+                      selected={tableIndex}
+                      onSelect={setTableIndex}
+                      onChange={(value) => edit({ title, content: value })}
+                    />
+                  </Suspense>
+                ) : (
+                  <MatterBotArtifactSource
+                    kind={kind}
+                    label={sourceLabel}
                     readOnly={!editable}
-                    selected={tableIndex}
-                    onSelect={setTableIndex}
+                    content={content}
                     onChange={(value) => edit({ title, content: value })}
                   />
-                </Suspense>
-              ) : (
-                <MatterBotArtifactSource
-                  kind={kind}
-                  label={sourceLabel}
-                  readOnly={!editable}
-                  content={content}
-                  onChange={(value) => edit({ title, content: value })}
-                />
-              )}
-            </>
-          ) : !content.trim() ? (
-            <div className="grid flex-1 place-items-center text-sm text-muted-foreground">
-              <T>Nothing to preview</T>
-            </div>
-          ) : kind === "doc" ? (
-            <article
-              ref={article}
-              data-matter-artifact-content=""
-              className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto px-6 py-5 select-text"
-            >
-              <ChatMarkdown
-                text={content}
-                cwd={undefined}
-                parseRawHtml={false}
-                extensions={DOCUMENT_MARKDOWN}
-                className="mx-auto max-w-prose"
-              />
-            </article>
-          ) : (
-            <MatterArtifactPreview kind={kind} content={content} />
-          )}
+                )}
+              </div>
+            ) : null}
+            {showPreview ? (
+              <div
+                className={cn("flex min-h-0 min-w-0 flex-1 flex-col", split && "border-s")}
+                onFocusCapture={() => {
+                  if (split) setMode("preview");
+                }}
+              >
+                {!content.trim() ? (
+                  <div className="grid flex-1 place-items-center text-sm text-muted-foreground">
+                    <T>Nothing to preview</T>
+                  </div>
+                ) : kind === "doc" ? (
+                  <article
+                    ref={article}
+                    data-matter-artifact-content=""
+                    className="scrollbar-gutter-both min-h-0 flex-1 overflow-auto px-6 py-5 select-text"
+                  >
+                    <ChatMarkdown
+                      text={content}
+                      cwd={undefined}
+                      parseRawHtml={false}
+                      extensions={DOCUMENT_MARKDOWN}
+                      className="mx-auto max-w-prose"
+                    />
+                  </article>
+                ) : (
+                  <MatterArtifactPreview
+                    key={JSON.stringify([id, shown?.version])}
+                    kind={kind}
+                    content={content}
+                  />
+                )}
+              </div>
+            ) : null}
+          </div>
         </>
       )}
     </div>

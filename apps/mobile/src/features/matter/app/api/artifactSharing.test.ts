@@ -18,7 +18,7 @@ describe("artifact sharing", () => {
   it("rejects older host responses and never shares a different saved version or a changed origin", async () => {
     const owner = { environmentId: EnvironmentId.make("host"), botId: "notes" };
     const origin = "https://machine.ts.net";
-    const send = vi.mocked(matterBotsRequest);
+    const send = vi.mocked(matterBotsRequest).mockClear();
     send.mockResolvedValueOnce({ bot: { id: owner.botId } });
     await expect(botArtifacts.shareStatus(owner, "doc")).rejects.toMatchObject({
       _tag: "ArtifactsUnavailable",
@@ -37,6 +37,55 @@ describe("artifact sharing", () => {
       method: "POST",
       path: "/api/mattr/native-bots/notes/artifacts/doc/share",
       body: { expectedVersion: 2 },
+    });
+  });
+
+  it("keeps legacy links pinned and requires the host to confirm the requested mode", async () => {
+    const owner = { environmentId: EnvironmentId.make("host"), botId: "notes" };
+    const origin = "https://machine.ts.net";
+    const share = { version: 2, expiresAt: "2030-01-01T00:00:00Z" };
+    const send = vi.mocked(matterBotsRequest);
+    send.mockResolvedValueOnce({ share });
+    await expect(botArtifacts.shareStatus(owner, "doc")).resolves.toEqual({
+      canFollowLatest: false,
+      share: { ...share, followLatest: false },
+    });
+    vi.mocked(botComputerOrigin).mockReturnValueOnce(origin);
+    send.mockResolvedValueOnce({ ...share, path });
+    await expect(botArtifacts.createShare(owner, "doc", 2, origin)).resolves.toMatchObject({
+      followLatest: false,
+    });
+
+    send.mockResolvedValueOnce({ canFollowLatest: true, share: null });
+    await expect(botArtifacts.shareStatus(owner, "doc")).resolves.toEqual({
+      canFollowLatest: true,
+      share: null,
+    });
+    const following = { ...share, followLatest: true };
+    send.mockResolvedValueOnce({ canFollowLatest: true, share: following });
+    await expect(botArtifacts.shareStatus(owner, "doc")).resolves.toEqual({
+      canFollowLatest: true,
+      share: following,
+    });
+    vi.mocked(botComputerOrigin).mockReturnValueOnce(origin);
+    send.mockResolvedValueOnce({ ...following, path });
+    await expect(botArtifacts.createShare(owner, "doc", 2, origin, true)).resolves.toEqual({
+      ...following,
+      url: origin + path,
+    });
+    expect(send).toHaveBeenLastCalledWith(owner.environmentId, {
+      method: "POST",
+      path: "/api/mattr/native-bots/notes/artifacts/doc/share",
+      body: { expectedVersion: 2, followLatest: true },
+    });
+
+    vi.mocked(botComputerOrigin).mockReturnValueOnce(origin).mockReturnValueOnce(origin);
+    send.mockResolvedValueOnce({ ...following, path }).mockResolvedValueOnce({ ...share, path });
+    await expect(botArtifacts.createShare(owner, "doc", 2, origin)).rejects.toMatchObject({
+      _tag: "ArtifactsUnavailable",
+    });
+    await expect(botArtifacts.createShare(owner, "doc", 2, origin, true)).rejects.toMatchObject({
+      _tag: "ArtifactsUnavailable",
     });
   });
 

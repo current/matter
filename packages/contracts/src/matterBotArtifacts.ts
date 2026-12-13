@@ -39,3 +39,28 @@ export const MatterBotArtifactUpdateRequest = Schema.Struct({
   expectedVersion: PositiveInt,
 });
 export type MatterBotArtifactUpdateRequest = typeof MatterBotArtifactUpdateRequest.Type;
+
+export const MatterBotArtifactShareRequest = Schema.Struct({
+  expectedVersion: PositiveInt,
+  followLatest: Schema.optionalKey(Schema.Boolean),
+});
+export type MatterBotArtifactShareRequest = typeof MatterBotArtifactShareRequest.Type;
+
+export const MatterBotArtifactShare = Schema.Struct({
+  version: PositiveInt,
+  expiresAt: Schema.String,
+  followLatest: Schema.optionalKey(Schema.Boolean),
+});
+export type MatterBotArtifactShare = typeof MatterBotArtifactShare.Type;
+
+export const MatterBotArtifactShareStatus = Schema.Struct({
+  share: Schema.NullOr(MatterBotArtifactShare),
+  canFollowLatest: Schema.optionalKey(Schema.Literal(true)),
+});
+export type MatterBotArtifactShareStatus = typeof MatterBotArtifactShareStatus.Type;
+
+export const MatterBotArtifactShareResult = Schema.Struct({
+  ...MatterBotArtifactShare.fields,
+  path: Schema.String,
+});
+export type MatterBotArtifactShareResult = typeof MatterBotArtifactShareResult.Type;

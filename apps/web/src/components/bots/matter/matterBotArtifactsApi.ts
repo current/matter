@@ -1,7 +1,11 @@
-import type {
-  MatterBotArtifact,
-  MatterBotArtifactCreateRequest,
-  MatterBotArtifactDetail,
+import {
+  type MatterBotArtifact,
+  type MatterBotArtifactCreateRequest,
+  type MatterBotArtifactDetail,
+  type MatterBotArtifactShare,
+  type MatterBotArtifactShareRequest,
+  MatterBotArtifactShareResult,
+  MatterBotArtifactShareStatus,
 } from "@t3tools/contracts";
 import { listensOnLoopback, normalizeHostname } from "@t3tools/shared/hostClassification";
 import * as Schema from "effect/Schema";
@@ -17,9 +21,12 @@ export function artifactErrorCode(error: unknown) {
 export type ArtifactDraft = Pick<MatterBotArtifactDetail, "title" | "content">;
 type DetailResponse = { artifact: MatterBotArtifactDetail };
 
-const shareMetadata = Schema.Struct({ version: Schema.Number, expiresAt: Schema.String });
-const isShare = Schema.is(shareMetadata);
-const isCreatedShare = Schema.is(Schema.Struct({ ...shareMetadata.fields, path: Schema.String }));
+const isShareStatus = Schema.is(MatterBotArtifactShareStatus);
+const isCreatedShare = Schema.is(MatterBotArtifactShareResult);
+
+function shareDetails({ version, expiresAt, followLatest }: MatterBotArtifactShare) {
+  return { version, expiresAt, followLatest: followLatest === true };
+}
 
 export function artifactShareOrigin(baseUrl: string) {
   const url = URL.parse(baseUrl);
@@ -44,35 +51,44 @@ function path(botId: string, id?: string, version?: number) {
 
 export const matterBotArtifactsApi = {
   async shareStatus(config: MatterApiConfig, botId: string, id: string, signal: AbortSignal) {
-    const { share } = await matterApiRequest<{ share: unknown }>(
-      config,
-      `${path(botId, id)}/share`,
-      { signal },
-    );
-    if (share === null) return null;
-    if (!isShare(share) || !Number.isFinite(Date.parse(share.expiresAt))) {
+    const result = await matterApiRequest<unknown>(config, `${path(botId, id)}/share`, { signal });
+    if (
+      !isShareStatus(result) ||
+      (result.share && !Number.isFinite(Date.parse(result.share.expiresAt)))
+    ) {
       throw new Error("Invalid artifact share status");
     }
-    return { version: share.version, expiresAt: share.expiresAt };
+    return {
+      share: result.share && shareDetails(result.share),
+      canFollowLatest: result.canFollowLatest === true,
+    };
   },
-  async createShare(config: MatterApiConfig, botId: string, current: MatterBotArtifact) {
+  async createShare(
+    config: MatterApiConfig,
+    botId: string,
+    current: MatterBotArtifact,
+    followLatest: boolean,
+  ) {
     const origin = artifactShareOrigin(config.baseUrl);
     if (!origin) throw new Error("No remote artifact origin");
     const result = await matterApiRequest<unknown>(config, `${path(botId, current.id)}/share`, {
       method: "POST",
-      body: { expectedVersion: current.version },
+      body: {
+        expectedVersion: current.version,
+        ...(followLatest ? { followLatest: true } : {}),
+      } satisfies MatterBotArtifactShareRequest,
     });
     if (
       !isCreatedShare(result) ||
       result.version !== current.version ||
+      (result.followLatest ?? false) !== followLatest ||
       !Number.isFinite(Date.parse(result.expiresAt)) ||
       !/^\/api\/mattr\/shared-artifact\?token=[A-Za-z0-9_-]+$/.test(result.path)
     ) {
       throw new Error("Invalid artifact share");
     }
     return {
-      version: result.version,
-      expiresAt: result.expiresAt,
+      share: shareDetails(result),
       url: new URL(result.path, origin).href,
     };
   },

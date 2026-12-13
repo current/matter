@@ -17,7 +17,7 @@ import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes"
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MRow, MSection } from "../ui/MList";
+import { MRow, MSection, MSwitchRow } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
 import type { ArtifactStackParams } from "./BotArtifactsSheet";
@@ -41,17 +41,19 @@ export function BotArtifactLink() {
   const status = useBotRequest(
     () => botArtifacts.shareStatus(owner, id),
     operate,
-    JSON.stringify([environmentId, owner.botId, id, generation]),
+    JSON.stringify([environmentId, owner.botId, id, origin, generation]),
   );
   // The server keeps only a hash. The newly issued URL lives just until this page closes.
   const [issued, setIssued] = useState<Awaited<ReturnType<typeof botArtifacts.createShare>> | null>(
     null,
   );
+  const [includeEdits, setIncludeEdits] = useState(false);
   const [busy, setBusy] = useState<"create" | "revoke" | null>(null);
   const pending = useRef(false);
   usePreventRemove(busy !== null, () => {});
 
   const active = status.value?.share;
+  const followLatest = status.value?.canFollowLatest === true && includeEdits;
   const shareLink = async (url: string) => {
     try {
       await Share.share({ url });
@@ -69,7 +71,7 @@ export function BotArtifactLink() {
     setBusy(action);
     try {
       if (action === "create") {
-        const result = await botArtifacts.createShare(owner, id, version, origin);
+        const result = await botArtifacts.createShare(owner, id, version, origin, followLatest);
         setIssued(result);
         successHaptic();
         if (navigation.isFocused()) void shareLink(result.url);
@@ -85,9 +87,12 @@ export function BotArtifactLink() {
         action === "create" ? gt`Couldn’t Create the Link` : gt`Couldn’t Revoke the Link`,
         isMatterBotsRequestError(error) && error.status === 409
           ? gt`This file has changed. Reopen it from Artifacts to share the latest version.`
-          : describeBotError(error, gt),
+          : action === "create" && isArtifactsUnavailable(error)
+            ? gt`The computer didn’t confirm the link settings. Check the active link before sharing.`
+            : describeBotError(error, gt),
       );
     }
+    setIncludeEdits(false);
     setGeneration((value) => value + 1);
     pending.current = false;
     setBusy(null);
@@ -135,8 +140,10 @@ export function BotArtifactLink() {
   const canCreate = grant && read && origin !== null;
   const availableLink =
     issued &&
-    issued.version === active?.version &&
+    active &&
     issued.expiresAt === active.expiresAt &&
+    issued.followLatest === active.followLatest &&
+    (issued.followLatest ? active.version >= issued.version : active.version === issued.version) &&
     canCreate &&
     artifactShareOrigin(issued.url) === origin
       ? issued.url
@@ -147,34 +154,11 @@ export function BotArtifactLink() {
       ? gt`This device can’t grant access to a file. You can still share a copy.`
       : !origin
         ? gt`Other devices can’t use this address. Connect to a network address they can reach, or share a copy.`
-        : gt`Anyone with the link who can reach ${{ origin }} can read version ${{ version }} for 7 days. Later edits stay private.`;
+        : followLatest
+          ? gt`Anyone with the link who can reach ${{ origin }} can read version ${{ version }} and every new version as it’s saved, including edits by bots and routines. Access ends in 7 days or when you revoke the link.`
+          : gt`Anyone with the link who can reach ${{ origin }} can read version ${{ version }} for 7 days. This link won’t include later edits.`;
   return (
     <MGroupedScreen>
-      <MSection header={title} captionInk={MatterColors.secondaryInk} footer={availability}>
-        <MRow
-          title={gt`Version ${{ version }}`}
-          icon={{ name: "doc.fill", tile: MatterColors.indigo }}
-        />
-        {canCreate ? (
-          <MRow
-            action
-            title={createLabel}
-            disabled={busy !== null}
-            accessory={busy === "create" ? "spinner" : "none"}
-            onPress={() =>
-              Dialog.confirm({
-                title: active ? gt`Replace the Current Link?` : gt`Create a Read-Only Link?`,
-                message: active
-                  ? gt`The old link will stop working immediately. The new link shares version ${{ version }} for 7 days.`
-                  : availability,
-                confirmText: createLabel,
-                destructive: !!active,
-                onConfirm: () => void update("create"),
-              })
-            }
-          />
-        ) : null}
-      </MSection>
       {active ? (
         <MSection
           header={gt`Active Link`}
@@ -188,7 +172,11 @@ export function BotArtifactLink() {
           }
         >
           <MRow
-            title={gt`Version ${{ version: active.version }}`}
+            title={
+              active.followLatest
+                ? gt`Includes Future Edits`
+                : gt`Version ${{ version: active.version }} Only`
+            }
             subtitle={gt`Expires ${{ date: new Date(active.expiresAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) }}`}
             detailColor="secondaryInk"
           />
@@ -218,6 +206,49 @@ export function BotArtifactLink() {
           />
         </MSection>
       ) : null}
+      <MSection
+        header={active ? gt`Replacement Link` : gt`New Link`}
+        captionInk={MatterColors.secondaryInk}
+        footer={availability}
+      >
+        <MRow
+          title={title}
+          subtitle={gt`Version ${{ version }}`}
+          detailColor="secondaryInk"
+          icon={{ name: "doc.fill", tile: MatterColors.indigo }}
+        />
+        {canCreate && status.value.canFollowLatest ? (
+          <MSwitchRow
+            title={gt`Include Future Edits`}
+            value={followLatest}
+            disabled={busy !== null}
+            onValueChange={setIncludeEdits}
+          />
+        ) : null}
+        {canCreate ? (
+          <MRow
+            action
+            title={createLabel}
+            disabled={busy !== null}
+            accessory={busy === "create" ? "spinner" : "none"}
+            onPress={() =>
+              Dialog.confirm({
+                title: active
+                  ? gt`Replace the Current Link?`
+                  : followLatest
+                    ? gt`Share Future Edits?`
+                    : gt`Create a Read-Only Link?`,
+                message: active
+                  ? [gt`The old link will stop working immediately.`, availability].join("\n\n")
+                  : availability,
+                confirmText: createLabel,
+                destructive: !!active,
+                onConfirm: () => void update("create"),
+              })
+            }
+          />
+        ) : null}
+      </MSection>
     </MGroupedScreen>
   );
 }
