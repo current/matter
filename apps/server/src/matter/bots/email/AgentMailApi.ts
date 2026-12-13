@@ -4,6 +4,7 @@ import type {
   MatterBotEmailMessage,
   MatterBotEmailMessageSummary,
 } from "@t3tools/contracts";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -11,7 +12,10 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
-const AGENTMAIL_API = "https://api.agentmail.to/v0";
+/** Points the REST API at a local fake for dev runs and tests. */
+const apiUrl = Config.String("MATTER_AGENTMAIL_API_URL").pipe(
+  Config.withDefault("https://api.agentmail.to/v0"),
+);
 export const AGENTMAIL_WS = "wss://ws.agentmail.to/v0";
 
 export class MatterBotEmailError extends Schema.TaggedError<MatterBotEmailError>()(
@@ -182,6 +186,7 @@ function parseJson(text: string): unknown {
 
 const make = Effect.gen(function* () {
   const http = yield* HttpClient.HttpClient;
+  const base = yield* apiUrl;
   const call = Effect.fn("AgentMailApi.call")(function* (
     key: string,
     method: "GET" | "POST" | "PATCH" | "DELETE",
@@ -189,7 +194,7 @@ const make = Effect.gen(function* () {
     body?: unknown,
     params?: Record<string, string | readonly string[] | undefined>,
   ) {
-    const url = new URL(AGENTMAIL_API + path);
+    const url = new URL(base + path);
     for (const [name, value] of Object.entries(params ?? {}))
       for (const v of typeof value === "string" ? [value] : (value ?? []))
         url.searchParams.append(name, v);
