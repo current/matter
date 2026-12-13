@@ -24,6 +24,11 @@ import {
 type Cell = { row: number; column: number };
 type Axis = "row" | "column";
 
+async function downloadWorkbook(table: ArtifactTable, filename: string) {
+  const { artifactXlsxBytes, XLSX_MIME } = await import("@t3tools/shared/matterArtifactXlsx");
+  downloadBlob(new Blob([artifactXlsxBytes(table)], { type: XLSX_MIME }), filename);
+}
+
 function columnName(index: number): string {
   const prefix = index < 26 ? "" : columnName(Math.floor(index / 26) - 1);
   return prefix + String.fromCharCode(65 + (index % 26));
@@ -253,8 +258,7 @@ export default function MatterBotArtifactTable({
       return;
     }
     try {
-      const { artifactXlsxBytes, XLSX_MIME } = await import("@t3tools/shared/matterArtifactXlsx");
-      downloadBlob(new Blob([artifactXlsxBytes(table)], { type: XLSX_MIME }), filename);
+      await downloadWorkbook(table, filename);
     } catch {
       setError(gt`Couldn’t export this table to Excel. Try CSV instead.`);
     }

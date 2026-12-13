@@ -97,24 +97,26 @@ export function useArtifactPage<T>(
     if (pending.current || busyId !== null || !current(list.value)) return;
     pending.current = true;
     setBusy({ id, snapshot: list.value, writing: true });
+    let failure: { error: unknown } | null = null;
     try {
       await request();
-      if (current(list.value)) successHaptic();
     } catch (error) {
-      if (current(list.value)) {
-        errorHaptic();
-        Dialog.alert(
-          title,
-          isMatterBotsRequestError(error) && (error.status === 404 || error.status === 409)
-            ? gt`This artifact changed or is no longer available.`
-            : describeBotError(error, gt),
-        );
-      }
-    } finally {
-      setBusy({ id, snapshot: list.value, writing: false });
-      list.reload();
-      pending.current = false;
+      failure = { error };
     }
+    pending.current = false;
+    setBusy({ id, snapshot: list.value, writing: false });
+    const notify = current(list.value);
+    list.reload();
+    if (!notify) return;
+    if (!failure) return successHaptic();
+    const { error } = failure;
+    errorHaptic();
+    Dialog.alert(
+      title,
+      isMatterBotsRequestError(error) && (error.status === 404 || error.status === 409)
+        ? gt`This artifact changed or is no longer available.`
+        : describeBotError(error, gt),
+    );
   };
   return { entry, focused, allowed, canManage, list, busyId, change };
 }
