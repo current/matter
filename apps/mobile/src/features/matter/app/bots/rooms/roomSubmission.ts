@@ -1,4 +1,9 @@
-import type { EnvironmentId, MatterBotRoomDetail } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  MatterBot,
+  MatterBotRoomDetail,
+  MatterBotRoomGoalRequest,
+} from "@t3tools/contracts";
 import type { RoomDraftContext, RoomPost } from "../../api/matterBotRooms";
 import { roomDraftRouting } from "./roomText";
 
@@ -102,4 +107,51 @@ export function roomReceiptDecision(
   const id = receipt.messageId;
   if (id === null) return mode === "retry" ? "retry" : "unconfirmed";
   return typeof id === "string" && id.trim() ? "confirmed" : "invalid";
+}
+
+type GoalMember = Pick<MatterBot, "id" | "enabled" | "archivedAt" | "handle">;
+
+export function roomGoalMembers<T extends GoalMember>(
+  { room }: MatterBotRoomDetail,
+  members: readonly T[],
+) {
+  return members.filter(
+    (bot) =>
+      bot.enabled &&
+      bot.archivedAt === null &&
+      room.memberIds.includes(bot.id) &&
+      !room.controls?.heldBotIds.includes(bot.id),
+  );
+}
+
+export function roomGoalAvailable({ room, deliveries, goals, replyRevision }: MatterBotRoomDetail) {
+  return (
+    goals !== undefined &&
+    !!replyRevision &&
+    !!room.controls &&
+    room.archivedAt === null &&
+    room.inFlight === 0 &&
+    room.held === 0 &&
+    !deliveries.some(
+      ({ state }) => state === "pending" || state === "dispatched" || state === "held",
+    ) &&
+    !goals.some(({ state }) => state === "gathering" || state === "coordinating")
+  );
+}
+
+export function canRunRoomGoal(
+  input: MatterBotRoomGoalRequest,
+  detail: MatterBotRoomDetail,
+  members: readonly GoalMember[],
+) {
+  const ids = [input.coordinatorId, ...input.contributorIds];
+  const eligible = roomGoalMembers(detail, members);
+  return (
+    roomGoalAvailable(detail) &&
+    input.expectedRevision === detail.replyRevision &&
+    ids.length <= detail.room.maxMessages &&
+    (ids.length === 1 || detail.room.maxRounds >= 2) &&
+    new Set(ids).size === ids.length &&
+    ids.every((id) => eligible.some((bot) => bot.id === id))
+  );
 }

@@ -142,7 +142,7 @@ export function RoomFields(props: {
   );
 }
 
-function MemberRow(props: {
+export function MemberRow(props: {
   readonly bot: MatterBotWithActivity;
   readonly checked: boolean;
   readonly disabled: boolean;

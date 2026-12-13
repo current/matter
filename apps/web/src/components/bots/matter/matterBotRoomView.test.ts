@@ -51,6 +51,7 @@ import {
   roomSearchMatches,
   roomSends,
   canRetryRoomSend,
+  canRunRoomGoal,
   roomSendAttempt,
   roomStopShortcut,
   matchesRoomDraft,
@@ -654,6 +655,89 @@ describe("room send recovery", () => {
     expect(post.mock.calls[2]?.[0]).toBe(
       "https://room.invalid/api/mattr/native-bot-rooms/discussion/continue",
     );
+  });
+
+  it("rechecks the whole goal before asking any bot, even when room counters look idle", () => {
+    const room: MatterBotRoom = { ...detail.room, state: "stopped", inFlight: 0 };
+    const idle = { ...detail, goals: [], room };
+    const goal = {
+      expectedRevision: detail.replyRevision!,
+      coordinatorId: "a",
+      contributorIds: ["b"],
+    };
+    expect(canRunRoomGoal(goal, idle, bots)).toBe(true);
+    expect(canRunRoomGoal(goal, { ...detail, room }, bots)).toBe(false);
+    expect(canRunRoomGoal(goal, { ...idle, replyRevision: "b".repeat(64) }, bots)).toBe(false);
+    const working: MatterBotRoomDetail = {
+      ...idle,
+      deliveries: [
+        { id: "work", messageId: "old", botId: "b", state: "pending", threadId: null, runId: null },
+      ],
+    };
+    expect(canRunRoomGoal(goal, working, bots)).toBe(false);
+    expect(canRunRoomGoal(goal, idle, [{ ...bots[0]!, enabled: false }, bots[1]!])).toBe(false);
+    expect(
+      canRunRoomGoal(
+        goal,
+        { ...idle, room: { ...room, controls: { revision: 2, heldBotIds: ["a"] } } },
+        bots,
+      ),
+    ).toBe(false);
+    expect(canRunRoomGoal({ ...goal, coordinatorId: "b" }, idle, bots)).toBe(false);
+    const oneRound = { ...idle, room: { ...room, maxRounds: 1 } };
+    expect(canRunRoomGoal(goal, oneRound, bots)).toBe(false);
+    expect(canRunRoomGoal({ ...goal, contributorIds: [] }, oneRound, bots)).toBe(true);
+    expect(canRunRoomGoal(goal, { ...idle, room: { ...room, maxMessages: 1 } }, bots)).toBe(false);
+  });
+
+  it("keeps a lost goal separate from chat and rejects an acknowledgement with different roles", async () => {
+    const config = { baseUrl: "https://room.invalid", headers: {} };
+    const coordinatorId = "965f89f6-f0cb-497d-816d-8d99118033fe";
+    const contributor = "38f4d229-1aca-4a63-8281-e3856dfc31ba";
+    const request = {
+      environmentId: EnvironmentId.make("env-mac"),
+      expectedRevision: detail.replyRevision!,
+      clientNonce: "c35e9171-183c-469a-886d-cfadf68de9d5",
+      coordinatorId,
+      contributorIds: [contributor],
+      text: "Review @all",
+    };
+    const message = {
+      id: "post",
+      roomId: detail.room.id,
+      speaker: "user",
+      seq: 1,
+      text: request.text,
+      goalCoordinatorId: coordinatorId,
+      recipients: [coordinatorId, contributor],
+      parentId: null,
+      createdAt: detail.room.createdAt,
+    };
+    const response = { environmentId: request.environmentId, message };
+    using post = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unexpected request"));
+    post.mockResolvedValueOnce(
+      Response.json(
+        { ...response, message: { ...message, recipients: [contributor, coordinatorId] } },
+        { status: 201 },
+      ),
+    );
+    await expect(matterBotRoomsApi.goal(config, detail.room.id, request)).rejects.toThrow(
+      "Invalid room goal acknowledgement",
+    );
+    roomSends.setGoal(key, request);
+    expect(roomSends.pending().some((item) => item.key === key)).toBe(false);
+    expect(roomSends.goal(JSON.stringify(["env-mac", "other", "discussion"]))).toBeUndefined();
+    const original = roomSends.goal(key)!;
+    roomSends.setGoal(key, undefined);
+    post.mockResolvedValueOnce(Response.json(response, { status: 201 }));
+    await expect(matterBotRoomsApi.goal(config, detail.room.id, original)).resolves.toEqual(
+      message,
+    );
+    expect(post.mock.calls).toHaveLength(2);
+    for (const [url, init] of post.mock.calls) {
+      expect(url).toBe("https://room.invalid/api/mattr/native-bot-rooms/discussion/goals");
+      expect(init?.body).toBe(JSON.stringify(request));
+    }
   });
 
   it("only offers a choice for locally typed, bare stop commands during visible work", () => {

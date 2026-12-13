@@ -15,6 +15,7 @@ import {
   MatterBotRoomContextRequest,
   MatterBotRoomControlRequest,
   MatterBotRoomCreateRequest,
+  MatterBotRoomGoalRequest,
   MatterBotRoomReadRequest,
   MatterBotRoomReceiptRequest,
   MatterBotRoomReplyRequest,
@@ -70,6 +71,7 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
           const session = yield* suffix === "/rooms/:id/replies" ||
+          suffix === "/rooms/:id/goals" ||
           suffix === "/rooms/:id/send-receipt"
             ? authenticate(AuthOrchestrationReadScope, AuthOrchestrationOperateScope)
             : authenticate(
@@ -343,6 +345,16 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           const input = yield* body(MatterBotRoomControlRequest);
           return input ? json({ room: yield* rooms.control(id, input) }) : INVALID_REQUEST;
+        }),
+      ),
+      route("POST", "/rooms/:id/goals", (id) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(
+            Schema.decodeUnknownEffect(MatterBotRoomGoalRequest, { onExcessProperty: "error" }),
+          );
+          if (!input) return INVALID_REQUEST;
+          if (input.environmentId !== environmentId) return json({ error: "conflict" }, 409);
+          return json({ environmentId, message: yield* rooms.startGoal(id, input) }, 201);
         }),
       ),
       route("POST", "/rooms/:id/replies", (id) =>

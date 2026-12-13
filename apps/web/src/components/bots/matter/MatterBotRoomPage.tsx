@@ -25,6 +25,7 @@ import {
 } from "@t3tools/contracts";
 import { hasRoomTranscript, matterRoomTranscript } from "@t3tools/shared/matterRoomTranscript";
 import { Link, useNavigate } from "@tanstack/react-router";
+import * as Option from "effect/Option";
 import { T, useGT, plural, part as gtPart } from "gt-react";
 import {
   ArchiveIcon,
@@ -51,12 +52,13 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react";
 
-import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matterApi";
+import { matterApiConfigFor, type MatterApiConfig } from "../../../addons/matterApi";
 import {
   readComposerDraftPrompt,
   useComposerDraftStore,
@@ -101,6 +103,7 @@ import {
   readPreparedConnection,
   useEnvironmentScope,
   useEnvironmentSessionId,
+  usePreparedConnection,
 } from "../../../state/session";
 import { useEnvironmentShellStatus } from "../../../state/shell";
 import { buildThreadRouteParams } from "../../../threadRoutes";
@@ -123,10 +126,12 @@ import { MatterBotRoomFiles } from "./MatterBotRoomFiles";
 import { addRoomFiles, currentRoomDraft } from "./matterRoomUploads";
 import { useRoomDictation } from "./useRoomDictation";
 import { useRoomSendRecovery } from "./useRoomSendRecovery";
+import { MatterRoomGoal, RoomGoalStatus } from "./MatterRoomGoal";
 import { MatterBotRoomSettingsDialog } from "./MatterBotRoomSettings";
 import {
   bumpMatterBotRooms,
   matterBotRoomsApi,
+  roomSessionCurrent,
   useMatterBotRoomsRevision,
   usePolled,
 } from "./matterBotRoomsApi";
@@ -140,6 +145,7 @@ import {
   roomMentionDismissalAfter,
   roomMentionQuery,
   roomMessageAudience,
+  roomGoalReady,
   roomPostPins,
   roomReplySource,
   roomRoster,
@@ -211,7 +217,8 @@ function RoomPage({
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const config = useMatterApiConfig(environmentId);
+  const prepared = Option.getOrNull(usePreparedConnection(environmentId));
+  const config = prepared ? matterApiConfigFor(prepared) : null;
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const [confirm, setConfirm] = useState<{
     input: MatterBotRoomControlRequest;
@@ -220,9 +227,29 @@ function RoomPage({
   const [changing, setChanging] = useState(false);
   const [optimistic, setOptimistic] = useState<MatterBotRoomMessage[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [goalOpen, setGoalOpen] = useState(false);
+  const sendKey = JSON.stringify([environmentId, sessionId, roomId]);
+  const pendingGoal = useSyncExternalStore(roomSends.subscribe, () => roomSends.goal(sendKey));
+  const sending = useSyncExternalStore(roomSends.subscribe, () => roomSends.has(sendKey));
+  const goalBusy = useSyncExternalStore(roomSends.subscribe, () =>
+    roomSends.has(`goal:${sendKey}`),
+  );
   const [confirmExport, setConfirmExport] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const connection = useEnvironment(environmentId)?.connection;
+  const connected = connection?.phase === "connected" && !connection.awaitingApproval;
+  const live = useEnvironmentShellStatus(environmentId) === "live";
+  const source =
+    connected &&
+    live &&
+    canRead &&
+    canOperate &&
+    prepared?.environmentId === environmentId &&
+    prepared.httpBaseUrl.trim()
+      ? config
+      : null;
   // A room write anywhere (Restore in the Archived rooms sheet, say) reads this room again.
   const revision = useMatterBotRoomsRevision();
   const room = usePolled(
@@ -230,12 +257,14 @@ function RoomPage({
     () => matterBotRoomsApi.detail(config!, roomId),
     (detail) => (detail && detail.room.inFlight > 0 ? 1500 : 6000),
     refresh + revision,
+    source,
   );
   const bots = usePolled(
     config ? environmentId : null,
     () => matterBotsApi.list(config!),
     () => (room.data && room.data.room.inFlight > 0 ? 3000 : 15000),
     refresh,
+    source,
   );
   const detail = room.data;
   const { pins, setPinned } = useBotPins();
@@ -245,10 +274,6 @@ function RoomPage({
     ...(detail?.messages ?? []),
     ...optimistic.filter((o) => !detail?.messages.some((m) => m.id === o.id)),
   ];
-  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
-  const connection = useEnvironment(environmentId)?.connection;
-  const connected = connection?.phase === "connected" && !connection.awaitingApproval;
-  const live = useEnvironmentShellStatus(environmentId) === "live";
   const current =
     canRead && !!sessionId && connected && live && room.error === null && bots.error === null;
   const memberIds = detail?.room.memberIds ?? [];
@@ -522,6 +547,27 @@ function RoomPage({
     }
     toastManager.add({ type: "error", title: gt`Could not export conversation` });
   };
+  const goalCurrent =
+    current &&
+    !!source &&
+    !archived &&
+    room.fresh &&
+    bots.fresh &&
+    detail?.room.id === roomId &&
+    !!detail.replyRevision &&
+    detail.goals !== undefined;
+  const goalReady =
+    goalCurrent &&
+    !changing &&
+    !sending &&
+    active.length > 0 &&
+    messages.length === detail.messages.length &&
+    roomGoalReady(detail);
+  const posted = (message: MatterBotRoomMessage) => {
+    findRoom.current?.close();
+    setOptimistic((list) => [...list, message]);
+    reload();
+  };
   const roomOptions = (
     <Menu>
       <MenuTrigger render={<Button size="icon-xs" variant="ghost" aria-label={gt`Room options`} />}>
@@ -534,6 +580,16 @@ function RoomPage({
         </MenuItem>
         {canOperate && !archived ? (
           <>
+            {goalCurrent && !goalBusy && (pendingGoal || goalReady) ? (
+              <MenuItem
+                onClick={() => {
+                  if (config && sessionId && roomSessionCurrent(environmentId, sessionId, config))
+                    setGoalOpen(true);
+                }}
+              >
+                {pendingGoal ? gt`Check goal…` : gt`Run a goal…`}
+              </MenuItem>
+            ) : null}
             <MenuItem onClick={() => setSettingsOpen(true)}>{gt`Room settings…`}</MenuItem>
             <MenuSeparator />
             <MenuItem
@@ -699,11 +755,7 @@ function RoomPage({
               paused={paused}
               retired={retired}
               onOpenSettings={() => setSettingsOpen(true)}
-              onSent={(message) => {
-                findRoom.current?.close();
-                setOptimistic((list) => [...list, message]);
-                reload();
-              }}
+              onSent={posted}
             />
           )}
           <AlertDialog
@@ -817,6 +869,23 @@ function RoomPage({
               </AlertDialogFooter>
             </AlertDialogPopup>
           </AlertDialog>
+          {goalOpen && canRead && canOperate && sessionId && !archived ? (
+            <MatterRoomGoal
+              config={config}
+              environmentId={environmentId}
+              sessionId={sessionId}
+              sendKey={sendKey}
+              detail={detail}
+              members={active}
+              current={goalCurrent}
+              ready={goalReady}
+              pending={pendingGoal}
+              busy={goalBusy}
+              onClose={() => setGoalOpen(false)}
+              onRefresh={reload}
+              onSent={posted}
+            />
+          ) : null}
           {settingsOpen && canOperate && !archived && bots.data ? (
             <MatterBotRoomSettingsDialog
               config={config}
@@ -1111,6 +1180,7 @@ function RoomTranscript({
     detail.room.archivedAt || detail.room.state === "stopped"
       ? []
       : detail.deliveries.filter((d) => d.state === "pending" || d.state === "dispatched");
+  const goals = new Map(detail.goals?.map((goal) => [goal.messageId, goal]));
   const unanswered = detail.deliveries.filter(
     (d) => d.state === "interrupted" || d.state === "failed",
   );
@@ -1371,6 +1441,8 @@ function RoomTranscript({
                 ) : null}
               </div>
             );
+            const goal = goals.get(message.id);
+            const coordinatorId = message.goalCoordinatorId ?? goal?.coordinatorId;
             const sentTo =
               message.speaker === "user"
                 ? roomMessageAudience(message.recipients, detail.room.memberIds)
@@ -1394,7 +1466,12 @@ function RoomTranscript({
                     <MatterBotRoomFiles environmentId={environmentId} files={message.attachments} />
                   ) : null}
                 </div>
-                {sentTo ? (
+                {coordinatorId ? (
+                  <RoomGoalStatus
+                    coordinator={nameOf(coordinatorId) ?? gt`a former member`}
+                    goal={goal}
+                  />
+                ) : sentTo ? (
                   <span className="mbr-to">{gt`to ${{ names: audience(sentTo) }}`}</span>
                 ) : null}
                 {missed}

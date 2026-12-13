@@ -139,6 +139,7 @@ export function RoomPinsSheet(props: {
 export function RoomSheet(props: {
   readonly visible: boolean;
   readonly title: string;
+  readonly form?: boolean;
   readonly onClose: () => void;
   readonly onDismiss: () => void;
   readonly children: ReactNode;
@@ -156,7 +157,7 @@ export function RoomSheet(props: {
   return (
     <Modal
       visible={props.visible}
-      presentationStyle="pageSheet"
+      presentationStyle={props.form ? "formSheet" : "pageSheet"}
       animationType="slide"
       onRequestClose={props.onClose}
       onDismiss={props.onDismiss}
@@ -172,9 +173,21 @@ export function RoomSheet(props: {
           <MText accessibilityRole="header" variant="headline" style={styles.status}>
             {props.title}
           </MText>
-          <MButton title={gt`Done`} size="small" variant="plain" onPress={props.onClose} />
+          <MButton
+            title={props.form ? gt`Close` : gt`Done`}
+            size="small"
+            variant="plain"
+            onPress={props.onClose}
+          />
         </View>
-        <NativeScrollView contentContainerStyle={styles.content}>{props.children}</NativeScrollView>
+        <NativeScrollView
+          automaticallyAdjustKeyboardInsets={props.form}
+          keyboardDismissMode={props.form ? "interactive" : "none"}
+          keyboardShouldPersistTaps={props.form ? "handled" : "never"}
+          contentContainerStyle={styles.content}
+        >
+          {props.children}
+        </NativeScrollView>
       </View>
     </Modal>
   );

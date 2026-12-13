@@ -299,30 +299,13 @@ function MemberPicker({
           {loading ? gt`Loading bots…` : gt`Create at least two bots first.`}
         </p>
       ) : (
-        <ul className="mbr-pick" aria-label={gt`Members`}>
-          {bots.map((bot) => {
-            const checked = value.includes(bot.id);
-            return (
-              <li key={bot.id}>
-                <label className="mk-row" data-disabled={(!checked && full) || undefined}>
-                  <Checkbox
-                    checked={checked}
-                    disabled={!checked && full}
-                    onCheckedChange={(next) =>
-                      onChange(next ? [...value, bot.id] : value.filter((id) => id !== bot.id))
-                    }
-                  />
-                  <MatterBotAvatar avatar={bot.avatar} identity={bot.id} size={18} still />
-                  <span className="truncate">{bot.name}</span>
-                  <span className="truncate text-muted-foreground">{`@${bot.handle}`}</span>
-                  {!bot.enabled ? (
-                    <span className="shrink-0 text-muted-foreground text-xs">{gt`Paused`}</span>
-                  ) : null}
-                </label>
-              </li>
-            );
-          })}
-        </ul>
+        <RoomMemberChoices
+          label={gt`Members`}
+          bots={bots}
+          value={value}
+          onChange={onChange}
+          full={full}
+        />
       )}
       {note ? (
         <p className="text-muted-foreground text-xs" data-matter-room-members-note="">
@@ -330,6 +313,51 @@ function MemberPicker({
         </p>
       ) : null}
     </div>
+  );
+}
+
+export function RoomMemberChoices({
+  bots,
+  value,
+  onChange,
+  label,
+  full,
+  locked = false,
+}: {
+  bots: readonly MatterBotWithActivity[];
+  value: readonly string[];
+  onChange: (next: string[]) => void;
+  label: string;
+  full: boolean;
+  locked?: boolean;
+}) {
+  const gt = useGT();
+  return (
+    <ul className="mbr-pick" aria-label={label}>
+      {bots.map((bot) => {
+        const checked = value.includes(bot.id);
+        const disabled = locked || (!checked && full);
+        return (
+          <li key={bot.id}>
+            <label className="mk-row" data-disabled={disabled || undefined}>
+              <Checkbox
+                checked={checked}
+                disabled={disabled}
+                onCheckedChange={(next) =>
+                  onChange(next ? [...value, bot.id] : value.filter((id) => id !== bot.id))
+                }
+              />
+              <MatterBotAvatar avatar={bot.avatar} identity={bot.id} size={18} still />
+              <span className="truncate">{bot.name}</span>
+              <span className="truncate text-muted-foreground">{`@${bot.handle}`}</span>
+              {!bot.enabled ? (
+                <span className="shrink-0 text-muted-foreground text-xs">{gt`Paused`}</span>
+              ) : null}
+            </label>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

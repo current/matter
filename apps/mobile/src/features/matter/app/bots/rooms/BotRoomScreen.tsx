@@ -79,6 +79,7 @@ import {
 } from "../../../../../components/ui/FilePreviewModal";
 import { resolveMarkdownLinkPresentation } from "../../../../../lib/markdownLinks";
 import { tryOpenWebLink } from "../../../../../lib/openExternalUrl";
+import { useDeadlinePassed } from "../../../../../lib/clock";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { NativeScrollViewMarker } from "../../../../../native/NativeScrollViewMarker";
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
@@ -141,6 +142,7 @@ import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../..
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { setBotPinned, useBotPins } from "../botPins";
 import { describeBotError } from "../botErrors";
+import { RoomGoalSheet, type PendingRoomGoal } from "./RoomGoalSheet";
 import { RoomDiscussions } from "./RoomDiscussions";
 import { discardRoomFiles } from "./RoomFiles";
 import { RoomComposer, type DiscussionDraft, type RoomReplyHandle } from "./RoomComposer";
@@ -155,6 +157,8 @@ import {
   type RoomSubmission,
   canRetrySubmission,
   roomRosterKey,
+  roomGoalAvailable,
+  roomGoalMembers,
   roomReceiptDecision,
   receiptUnavailable,
   sameRoomDraft,
@@ -177,6 +181,7 @@ import {
 
 type Bot = MatterBotWithActivity;
 type ParkedDraft = DiscussionDraft & { readonly nonces: Map<string, string> };
+type OpenGoal = (scope: string, origin: string) => void;
 type RoomFind = (mode: "search" | "pins" | "discussions") => void;
 type RoomExport = (host: EnvironmentId, roomId: string) => void;
 
@@ -248,20 +253,32 @@ function RoomSession({
   });
   const postPins = roomPostPins(environmentId, params.roomId, useBotPins());
   const hasPins = postPins.ids.size > 0;
+  const connection = usePreparedConnection(environmentId);
+  const origin =
+    connection._tag === "Some" && connection.value.environmentId === environmentId
+      ? connection.value.httpBaseUrl
+      : null;
   const detail = usePolled(
     scope,
-    () => matterBotRoomsActions.detail(environmentId, params.roomId),
+    async () => ({ ...(await matterBotRoomsActions.detail(environmentId, params.roomId)), origin }),
     (value) => (value !== null && value.room.inFlight > 0 ? FAST_MS : SLOW_MS),
   );
   const room = detail.value?.room ?? null;
   const child = !!room && roomRoot(room) !== room.id;
   const shared = room?.discussion?.linked === true;
   const rootId = room?.discussion?.rootId;
-  // The shell reads the bots once; a room names who a send reaches, so it reads them as it opens.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the bots over HTTP when the room opens
+  // The shared roster can still show a previous connection's members until its first refresh.
+  const [rosterOrigin, setRosterOrigin] = useState<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- read this session's bots when the room opens or its host changes
   useEffect(() => {
-    void matterBotsActions.refresh();
-  }, []);
+    let live = true;
+    void matterBotsActions.refresh().then(() => {
+      if (live) setRosterOrigin(origin);
+    });
+    return () => {
+      live = false;
+    };
+  }, [origin]);
   const machineBots = useMemo(
     () =>
       roster.bots
@@ -395,7 +412,6 @@ function RoomSession({
     synced &&
     !hasError &&
     !unconfirmed;
-  const connection = usePreparedConnection(environmentId);
   const canExport =
     current &&
     connection._tag === "Some" &&
@@ -452,6 +468,53 @@ function RoomSession({
         sessionId &&
       readEnvironmentScope(environmentId, AuthOrchestrationReadScope) &&
       readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
+  );
+  const openGoal = useRef<OpenGoal>(null);
+  const [pendingGoals, setPendingGoals] = useState<readonly PendingRoomGoal[]>([]);
+  const pendingGoal = pendingGoals.find((item) => item.roomId === params.roomId);
+  const expiresAt = useAtomValue(
+    environmentSession.sessionStateValueAtom(environmentId),
+    (session) => session?.expiresAt?.epochMilliseconds ?? null,
+  );
+  const expired = useDeadlinePassed(expiresAt);
+  const goalOrigin =
+    current &&
+    loaded &&
+    sessionId &&
+    !expired &&
+    origin &&
+    rosterOrigin === origin &&
+    detail.value?.origin === origin &&
+    detail.value.goals &&
+    replyRevision &&
+    (!pendingGoal || pendingGoal.origin === origin)
+      ? origin
+      : null;
+  const showGoal =
+    !!goalOrigin &&
+    !!detail.value &&
+    (!!pendingGoal ||
+      (roomGoalAvailable(detail.value) && roomGoalMembers(detail.value, members).length > 0));
+  const goalAllowed = useStableCallback(
+    (target: string, source: string, ids: readonly string[]) => {
+      const active = navigation.getState();
+      const route = active?.routes[active.index];
+      return (
+        allowed(target) &&
+        !!sessionId &&
+        source === goalOrigin &&
+        (!expiresAt || expiresAt > Date.now()) &&
+        route?.name === "BotRoom" &&
+        !!route.params &&
+        "roomId" in route.params &&
+        route.params.roomId === params.roomId &&
+        "environmentId" in route.params &&
+        route.params.environmentId === environmentId &&
+        ids.every((botId) =>
+          isBotReadCurrent({ environmentId, botId }, { sessionId, origin: source }),
+        )
+      );
+    },
   );
   const acting = useRef(false);
   const act = useStableCallback(
@@ -576,6 +639,16 @@ function RoomSession({
                           },
                         ]
                       : []),
+                    ...(showGoal && goalOrigin
+                      ? [
+                          {
+                            type: "action" as const,
+                            label: pendingGoal ? gt`Check Goal Delivery…` : gt`Run a Goal…`,
+                            icon: { type: "sfSymbol" as const, name: "target" as const },
+                            onPress: () => openGoal.current?.(scope, goalOrigin),
+                          },
+                        ]
+                      : []),
                     { type: "action" as const, ...find },
                     ...(loaded || hasPins ? [{ type: "action" as const, ...pins }] : []),
                     exportAction,
@@ -660,6 +733,9 @@ function RoomSession({
     shared,
     rootId,
     canSwitch,
+    showGoal,
+    goalOrigin,
+    pendingGoal,
     child,
     loaded,
     busy,
@@ -701,6 +777,16 @@ function RoomSession({
       onAdopt={adopt}
       onSwitch={switchTo}
       findRoom={findRoom}
+      openGoal={openGoal}
+      goalAllowed={goalAllowed}
+      goalOrigin={goalOrigin}
+      pendingGoal={pendingGoal}
+      onPendingGoal={(attempt) =>
+        setPendingGoals((items) => [
+          ...items.filter((item) => item.roomId !== params.roomId),
+          ...(attempt ? [attempt] : []),
+        ])
+      }
       exportRoom={exportRoom}
       canExport={canExport}
       key={scope}
@@ -813,6 +899,11 @@ function RoomPage(props: {
   readonly onAdopt: (scope: string) => void;
   readonly onSwitch: (id: string, draft: ParkedDraft) => void;
   readonly findRoom: Ref<RoomFind>;
+  readonly openGoal: Ref<OpenGoal>;
+  readonly goalAllowed: (scope: string, origin: string, ids: readonly string[]) => boolean;
+  readonly goalOrigin: string | null;
+  readonly pendingGoal: PendingRoomGoal | undefined;
+  readonly onPendingGoal: (attempt: PendingRoomGoal | null) => void;
   readonly exportRoom: Ref<RoomExport>;
   readonly canExport: boolean;
   readonly postPins: ReturnType<typeof roomPostPins>;
@@ -841,6 +932,7 @@ function RoomPage(props: {
   const { detail, environmentId } = props;
   const room = detail.room;
   const [discussionSheet, setDiscussionSheet] = useState<"open" | "closing" | null>(null);
+  const [goalSheet, setGoalSheet] = useState<{ origin: string; visible: boolean } | null>(null);
   const destination = useRef<string | null>(null);
   const { onAdopt, scope } = props;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the mounted composer takes ownership of any stored attachment copies
@@ -871,6 +963,7 @@ function RoomPage(props: {
       search ||
       pinSheet ||
       discussionSheet ||
+      goalSheet ||
       !focused ||
       !atEnd ||
       !read?.unreadCount ||
@@ -895,7 +988,17 @@ function RoomPage(props: {
       cancelAnimationFrame(frame);
       listener.remove();
     };
-  }, [focused, atEnd, room, environmentId, detail.messages, search, pinSheet, discussionSheet]);
+  }, [
+    focused,
+    atEnd,
+    room,
+    environmentId,
+    detail.messages,
+    search,
+    pinSheet,
+    discussionSheet,
+    goalSheet,
+  ]);
   const [sent, setSent] = useState<ReadonlyArray<MatterBotRoomMessage>>([]);
   const [sending, setSending] = useState(false);
   const sendingNow = useRef(false);
@@ -947,6 +1050,20 @@ function RoomPage(props: {
     };
   }, [unlisted, props.environmentId]);
 
+  useImperativeHandle(props.openGoal, () => (target, origin) => {
+    if (
+      target !== scope ||
+      sendingNow.current ||
+      discussionSheet ||
+      pinSheet ||
+      preview ||
+      goalSheet ||
+      !props.goalAllowed(scope, origin, []) ||
+      (!props.pendingGoal && !roomGoalAvailable(detail))
+    )
+      return;
+    setGoalSheet({ origin, visible: true });
+  });
   useImperativeHandle(props.findRoom, () => (mode) => {
     setPostJump(null);
     if (mode === "discussions") {
@@ -1059,7 +1176,7 @@ function RoomPage(props: {
   });
 
   const allowed = useStableCallback(
-    () => props.allowed(scope) && hostChecks && !discussionSheet && !search,
+    () => props.allowed(scope) && hostChecks && !discussionSheet && !goalSheet && !search,
   );
   const sendAllowed = useStableCallback(
     (attempt: RoomSubmission) =>
@@ -1463,7 +1580,13 @@ function RoomPage(props: {
               retired={props.retired}
               ready={props.current && focused && !!props.sessionId}
               dictationAllowed={
-                archived || readOnly || search || pinSheet || discussionSheet || preview
+                archived ||
+                readOnly ||
+                search ||
+                pinSheet ||
+                discussionSheet ||
+                goalSheet ||
+                preview
                   ? null
                   : allowed
               }
@@ -1488,6 +1611,26 @@ function RoomPage(props: {
           </View>
         </View>
       </KeyboardStickyView>
+      {goalSheet ? (
+        <RoomGoalSheet
+          visible={goalSheet.visible}
+          environmentId={environmentId}
+          origin={goalSheet.origin}
+          detail={detail}
+          members={props.members}
+          pending={props.pendingGoal}
+          onPending={props.onPendingGoal}
+          ready={focused && props.goalOrigin === goalSheet.origin}
+          allowed={(ids) => props.goalAllowed(scope, goalSheet.origin, ids)}
+          onPosted={(message) => {
+            if (message && !search) sentMessage(message);
+            else props.onChanged();
+          }}
+          onReload={props.onChanged}
+          onClose={() => setGoalSheet({ ...goalSheet, visible: false })}
+          onDismiss={() => setGoalSheet(null)}
+        />
+      ) : null}
       {props.sessionId && room.discussion && discussionSheet ? (
         <RoomDiscussions
           environmentId={environmentId}
@@ -1644,6 +1787,31 @@ function RoomLog(props: {
           ? [gt`${{ count: former }} former members`]
           : []),
     ].join(", ");
+  };
+  const goals = new Map(detail.goals?.map((goal) => [goal.messageId, goal]));
+  const caption = (message: MatterBotRoomMessage) => {
+    const goal = goals.get(message.id);
+    const coordinator = message.goalCoordinatorId ?? goal?.coordinatorId;
+    if (!coordinator) {
+      const audience = roomMessageAudience(message.recipients, room.memberIds);
+      return audience ? gt`to ${{ names: handles(audience) }}` : null;
+    }
+    const name = handles([coordinator]);
+    const label = gt`Goal coordinated by ${{ name }}`;
+    switch (goal?.state) {
+      case "gathering":
+        return gt`${{ label }} · Gathering replies (${{ count: goal.answeredCount }} of ${{ total: goal.contributorIds.length }})`;
+      case "coordinating":
+        return gt`${{ label }} · Preparing answer`;
+      case "answered":
+        return gt`${{ label }} · Answer posted`;
+      case "incomplete":
+        return gt`${{ label }} · No final answer`;
+      case "stopped":
+        return gt`${{ label }} · Stopped`;
+      default:
+        return label;
+    }
   };
   const openChat = (thread: ScopedThreadRef) => {
     tapHaptic();
@@ -1823,10 +1991,7 @@ function RoomLog(props: {
                 width={Math.min(300, Math.floor(available * 0.82))}
                 message={message}
                 grouped={grouped}
-                // From its saved recipients, so a member replaced since never rewrites it.
-                to={((audience) => (audience ? handles(audience) : null))(
-                  roomMessageAudience(message.recipients, room.memberIds),
-                )}
+                caption={caption(message)}
               />
             ) : (
               <BotMessage
@@ -1949,9 +2114,8 @@ function UserMessage({
   readonly width: number;
   readonly message: MatterBotRoomMessage;
   readonly grouped: boolean;
-  readonly to: string | null;
+  readonly caption: string | null;
 }) {
-  const gt = useGT();
   return (
     <Animated.View
       entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
@@ -1986,9 +2150,9 @@ function UserMessage({
           <MText style={styles.bubbleText}>{props.message.text}</MText>
         </View>
       </ChatMessageMenu>
-      {props.to ? (
+      {props.caption ? (
         <MText variant="caption1" color="secondaryInk" style={styles.caption}>
-          {gt`to ${{ names: props.to }}`}
+          {props.caption}
         </MText>
       ) : null}
     </Animated.View>
@@ -2353,7 +2517,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   bubbleText: { color: MatterColors.label },
-  caption: { paddingRight: 6 },
+  caption: { paddingRight: 6, textAlign: "right" },
   botRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   avatarColumn: { width: AVATAR, paddingTop: 1 },
   botBody: { flex: 1, minWidth: 0, gap: 2 },

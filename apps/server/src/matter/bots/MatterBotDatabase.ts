@@ -94,6 +94,12 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_deliveries (id TEXT PRIMARY KEY, room_id TEXT NOT NULL, message_id TEXT NOT NULL, bot_id TEXT NOT NULL, state TEXT NOT NULL, thread_id TEXT, run_id TEXT, created_at TEXT NOT NULL, UNIQUE(message_id,bot_id))`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_room_deliveries_by_state ON matter_bot_room_deliveries(room_id,state)`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_room_deliveries_by_run ON matter_bot_room_deliveries(run_id)`;
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_goal_turns (
+          message_id TEXT NOT NULL, room_id TEXT NOT NULL, bot_id TEXT NOT NULL,
+          coordinator INTEGER NOT NULL, expected_revision TEXT NOT NULL, waiting INTEGER NOT NULL, answer_id TEXT,
+          PRIMARY KEY(message_id,bot_id))`;
+        yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_room_goal_heads ON matter_bot_room_goal_turns(room_id) WHERE coordinator=1`;
+        yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_room_goal_waiting ON matter_bot_room_goal_turns(room_id) WHERE waiting=1`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_seen (room_id TEXT NOT NULL, bot_id TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY(room_id,bot_id))`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_router (id INTEGER PRIMARY KEY CHECK(id=1), cursor INTEGER NOT NULL)`;
       }),

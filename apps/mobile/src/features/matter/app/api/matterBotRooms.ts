@@ -2,6 +2,8 @@ import { createdDiscussion } from "@t3tools/client-runtime/matter/room-discussio
 import { useIsFocused } from "@react-navigation/native";
 import {
   MatterBotRoomAttachments,
+  MatterBotRoomGoal,
+  MatterBotRoomGoalRequest,
   MatterBotRoomMessage,
   MatterBotRoomReplyRequest,
   MatterBotRoom,
@@ -111,6 +113,8 @@ export interface RoomDraftContext {
 const isRoomAttachments = Schema.is(MatterBotRoomAttachments);
 const isMessage = Schema.is(MatterBotRoomMessage);
 const isRoom = Schema.is(MatterBotRoom);
+const isGoals = Schema.is(Schema.Array(MatterBotRoomGoal));
+const isGoalRequest = Schema.is(MatterBotRoomGoalRequest);
 const isReplyRevision = Schema.is(MatterBotRoomReplyRequest.fields.expectedRevision);
 
 export interface RoomPost {
@@ -130,6 +134,7 @@ async function readRoomDetail(environmentId: EnvironmentId, id: string) {
   });
   if (
     detail.room.id !== id ||
+    (detail.goals !== undefined && (!isGoals(detail.goals) || !isRoom(detail.room))) ||
     (detail.replyRevision !== undefined && !isReplyRevision(detail.replyRevision))
   )
     throw new TypeError("Invalid room detail");
@@ -320,6 +325,33 @@ export const matterBotRoomsActions = {
         throw new TypeError("Invalid room message");
       return message;
     }),
+  runGoal: async (id: string, input: MatterBotRoomGoalRequest) => {
+    if (!isGoalRequest(input)) throw new TypeError("Invalid room goal");
+    const { environmentId, message } = await matterBotsRequest<{
+      environmentId: EnvironmentId;
+      message: MatterBotRoomMessage;
+    }>(input.environmentId, {
+      method: "POST",
+      path: roomPath(id, "/goals"),
+      body: input,
+    });
+    const recipients = [input.coordinatorId, ...input.contributorIds];
+    if (
+      environmentId !== input.environmentId ||
+      !isMessage(message) ||
+      !message.id.trim() ||
+      message.roomId !== id ||
+      message.speaker !== "user" ||
+      message.parentId !== null ||
+      message.attachments?.length ||
+      message.text !== input.text ||
+      message.goalCoordinatorId !== input.coordinatorId ||
+      message.recipients.length !== recipients.length ||
+      recipients.some((recipient, index) => recipient !== message.recipients[index])
+    )
+      throw new TypeError("Invalid room goal response");
+    return message;
+  },
   receipt: (id: string, input: MatterBotRoomReceiptRequest) =>
     matterBotsRequest<unknown>(input.environmentId, {
       method: "POST",

@@ -542,6 +542,227 @@ it.effect(
     ),
 );
 
+const startInput = (expectedRevision: string, contributorIds: string[] = [B, C]) => ({
+  environmentId: EnvironmentId.make("test"),
+  clientNonce: nonce(),
+  text: "Choose one route. Compare @all options.",
+  coordinatorId: A,
+  contributorIds,
+  expectedRevision,
+});
+
+it.effect(
+  "waits for the selected contributions and asks the coordinator exactly once across a restart",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      const { id } = yield* rooms.create({ title: "Trails", memberIds: [A, B, C] });
+      const sub = yield* rooms.createDiscussion(id, discussion("Route"));
+      const input = startInput((yield* rooms.detail(sub.id)).replyRevision!);
+      const ask = yield* rooms.startGoal(sub.id, input);
+      expect(ask.goalCoordinatorId).toBe(A);
+      expect(ask.recipients).toEqual([A, B, C]);
+      expect(yield* rooms.sendReceipt(sub.id, input.clientNonce)).toBe(ask.id);
+      expect(yield* rooms.sendReceipt(id, input.clientNonce)).toBeNull();
+      expect(yield* refused(rooms.startGoal(id, input))).toBe("conflict");
+      expect(yield* refused(rooms.send(sub.id, input.text, input.clientNonce))).toBe("conflict");
+      expect(
+        yield* refused(
+          rooms.startGoal(sub.id, { ...input, coordinatorId: C, contributorIds: [A, B] }),
+        ),
+      ).toBe("conflict");
+      yield* rooms.dispatchPending();
+      expect(h.sends).toHaveLength(2);
+      expect(h.sends[0]?.text).toContain("contributor");
+      expect(h.sends.every((send) => send.threadId !== matterRoomThreadId(sub.id, A))).toBe(true);
+      const ben = h.finished(h.runFor(B), "A bridge is closed. @all check it.");
+      yield* rooms.onRunFinished(ben);
+      const restarted = yield* h.make;
+      expect((yield* restarted.startGoal(sub.id, input)).id).toBe(ask.id);
+      yield* restarted.dispatchPending();
+      expect(h.sends).toHaveLength(2);
+      const mid = yield* restarted.detail(sub.id, ask.seq);
+      expect(mid.goals).toMatchObject([
+        { state: "gathering", answeredCount: 1, messageId: ask.id },
+      ]);
+      const cy = h.finished(h.runFor(C), "North is open.");
+      yield* restarted.onRunFinished(cy);
+      yield* restarted.onRunFinished(ben);
+      yield* restarted.onRunFinished(cy);
+      yield* restarted.dispatchPending();
+      expect(h.sends).toHaveLength(3);
+      const lead = h.sends[2]!;
+      expect(lead.threadId).toBe(matterRoomThreadId(sub.id, A));
+      expect(lead.text).toContain("coordinator");
+      expect(lead.text).toContain("bridge is closed");
+      expect(lead.text).toContain("North is open.");
+      expect(parseMatterBotRoomDelivery(lead.text)?.latest).toContain(input.text);
+      const collecting = yield* restarted.detail(sub.id);
+      expect(collecting.room.used).toBe(3);
+      expect(collecting.goals?.[0]?.state).toBe("coordinating");
+      const final = h.finished(h.runFor(A), "Take North. @ben agreed.");
+      yield* restarted.onRunFinished(final);
+      yield* restarted.onRunFinished(final);
+      const done = yield* rooms.detail(sub.id);
+      expect(done.messages.map((m) => m.speaker)).toEqual(["user", B, C, A]);
+      expect(
+        done.messages.slice(1).every((m) => m.parentId === ask.id && m.recipients.length === 0),
+      ).toBe(true);
+      expect(done.goals).toEqual([
+        {
+          messageId: ask.id,
+          coordinatorId: A,
+          contributorIds: [B, C],
+          answeredCount: 2,
+          state: "answered",
+          answerId: done.messages[3]!.id,
+        },
+      ]);
+      expect((yield* rooms.detail(id)).goals).toEqual([]);
+      expect(h.sends).toHaveLength(3);
+    }).pipe(Effect.provide(db)),
+);
+
+it.effect(
+  "does not widen a goal's audience, supersede pending work or restart the lead after Stop",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      const { id } = yield* rooms.create({ title: "Route", memberIds: [A, B, C], maxMessages: 2 });
+      const input = startInput((yield* rooms.detail(id)).replyRevision!);
+      for (const contributorIds of [[B, C], [A], [nonce()], [B, B]]) {
+        expect(yield* refused(rooms.startGoal(id, { ...input, contributorIds }))).toBe("conflict");
+      }
+      yield* rooms.control(id, { action: "hold", botId: C, revision: 0 });
+      expect(yield* refused(rooms.startGoal(id, { ...input, contributorIds: [B] }))).toBe(
+        "conflict",
+      );
+      const next = startInput((yield* rooms.detail(id)).replyRevision!, [B]);
+      expect(yield* refused(rooms.startGoal(id, { ...next, contributorIds: [C] }))).toBe(
+        "conflict",
+      );
+      yield* rooms.startGoal(id, next);
+      yield* rooms.dispatchPending();
+      const active = yield* rooms.detail(id);
+      expect(yield* refused(rooms.startGoal(id, startInput(active.replyRevision!, [])))).toBe(
+        "conflict",
+      );
+      yield* rooms.stop(id, active.replyRevision!);
+      yield* rooms.onRunFinished(h.finished(h.runFor(B), "late"));
+      const stopped = yield* rooms.detail(id);
+      expect(stopped.goals?.[0]?.state).toBe("stopped");
+      expect(h.sends).toHaveLength(1);
+      yield* rooms.startGoal(id, startInput(stopped.replyRevision!, []));
+      yield* rooms.dispatchPending();
+      expect(h.sends).toHaveLength(2);
+      expect(h.sends[1]?.threadId).toBe(matterRoomThreadId(id, A));
+    }).pipe(Effect.provide(db)),
+);
+
+it.effect(
+  "keeps an incomplete goal from handing off after a pass, an interruption or a change of plan",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      for (const cause of [
+        "pass",
+        "failure",
+        "interruption",
+        "rules",
+        "new message",
+        "hold",
+        "resume",
+        "missing",
+      ] as const) {
+        const { id } = yield* rooms.create({ title: cause, memberIds: [A, B, C] });
+        if (cause === "resume") yield* rooms.control(id, { action: "hold", botId: C, revision: 0 });
+        const ask = yield* rooms.startGoal(
+          id,
+          startInput((yield* rooms.detail(id)).replyRevision!, [B]),
+        );
+        yield* rooms.dispatchPending();
+        const original = h.runFor(B);
+        switch (cause) {
+          case "pass":
+            yield* rooms.onRunFinished(h.finished(original, "(pass)"));
+            break;
+          case "failure":
+          case "interruption": {
+            yield* rooms.onRunFinished(
+              h.finished(original, "", { status: cause === "failure" ? "failed" : "interrupted" }),
+            );
+            const detail = yield* rooms.detail(id);
+            expect(detail.deliveries[0]?.goal).toBe(true);
+            expect(
+              yield* refused(
+                rooms.control(id, {
+                  action: "retry",
+                  botId: B,
+                  revision: 0,
+                  deliveryId: detail.deliveries[0]!.id,
+                  confirm: true,
+                }),
+              ),
+            ).toBe("conflict");
+            break;
+          }
+          case "rules":
+            yield* rooms.update(id, { maxMessages: 4 });
+            break;
+          case "new message":
+            yield* rooms.send(id, "@cy an unrelated request", nonce());
+            break;
+          case "hold":
+            yield* rooms.control(id, { action: "hold", botId: A, revision: 0 });
+            break;
+          case "resume":
+            yield* rooms.control(id, { action: "resume", botId: C, revision: 1 });
+            break;
+          case "missing":
+            yield* rooms.update(id, { memberIds: [B, C] });
+            break;
+        }
+        yield* rooms.onRunFinished(h.finished(original, "@ana this should not start a turn"));
+        yield* rooms.dispatchPending();
+        const result = yield* rooms.detail(id);
+        expect(result.goals?.[0], cause).toMatchObject({
+          messageId: ask.id,
+          state: "incomplete",
+          answerId: null,
+        });
+        expect(
+          h.sends.some((s) => s.threadId === matterRoomThreadId(id, A)),
+          cause,
+        ).toBe(false);
+      }
+    }).pipe(Effect.provide(db)),
+);
+
+it.effect(
+  "keeps a goal local when a sibling stops or another bot posts between contributions",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      const { id } = yield* rooms.create({ title: "Survey", memberIds: [A, B, C] });
+      const sibling = yield* rooms.createDiscussion(id, discussion("Travel"));
+      const input = startInput((yield* rooms.detail(id)).replyRevision!, [B]);
+      yield* rooms.startGoal(id, input);
+      yield* rooms.dispatchPending();
+      yield* rooms.stop(sibling.id);
+      yield* rooms.post(id, C, "Other work outside the goal");
+      yield* rooms.onRunFinished(h.finished(h.runFor(B), "Opening time confirmed"));
+      yield* rooms.dispatchPending();
+      expect(h.sends).toHaveLength(2);
+      expect(h.sends[1]!.text).toContain("Opening time confirmed");
+      expect(h.sends[1]!.text).not.toContain("Other work outside the goal");
+      expect((yield* rooms.detail(id)).goals?.[0]?.state).toBe("coordinating");
+    }).pipe(Effect.provide(db)),
+);
+
 it.effect("records each recipient before sending and posts each answer once", () =>
   Effect.gen(function* () {
     const h = harness();

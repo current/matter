@@ -19,6 +19,7 @@ import {
   type MatterBotRoom,
   type MatterBotRoomContextRequest,
   type MatterBotRoomDetail,
+  type MatterBotRoomGoalRequest,
   type MatterBotRoomDelivery,
   type MatterBotRoomMessage,
   type OrchestrationV2PendingRuntimeRequestSummary,
@@ -368,6 +369,43 @@ export function canRetryRoomSend(
   );
 }
 
+export function roomGoalReady(detail: MatterBotRoomDetail) {
+  const { room } = detail;
+  return (
+    detail.goals !== undefined &&
+    !!detail.replyRevision &&
+    room.archivedAt === null &&
+    room.inFlight === 0 &&
+    room.held === 0 &&
+    !detail.deliveries.some(
+      (d) => d.state === "pending" || d.state === "dispatched" || d.state === "held",
+    )
+  );
+}
+
+export function canRunRoomGoal(
+  request: Pick<MatterBotRoomGoalRequest, "expectedRevision" | "coordinatorId" | "contributorIds">,
+  detail: MatterBotRoomDetail,
+  bots: readonly Member[],
+) {
+  const { room } = detail;
+  const ids = [request.coordinatorId, ...request.contributorIds];
+  return (
+    roomGoalReady(detail) &&
+    detail.replyRevision === request.expectedRevision &&
+    ids.length <= room.maxMessages &&
+    (ids.length === 1 || room.maxRounds >= 2) &&
+    new Set(ids).size === ids.length &&
+    ids.every(
+      (id) =>
+        room.memberIds.includes(id) &&
+        !room.controls?.heldBotIds.includes(id) &&
+        bots.some((bot) => bot.id === id && bot.enabled && bot.archivedAt === null),
+    )
+  );
+}
+
+const unconfirmedGoals = new Map<string, MatterBotRoomGoalRequest>();
 const sendsOnTheirWay = new Set<string>();
 let unconfirmed: readonly RoomSendAttempt[] = [];
 const sendListeners = new Set<() => void>();
@@ -385,6 +423,12 @@ export const roomSends = {
     notifyRoomSends();
   },
   pending: () => unconfirmed,
+  goal: (key: string) => unconfirmedGoals.get(key),
+  setGoal(key: string, request: MatterBotRoomGoalRequest | undefined) {
+    if (request) unconfirmedGoals.set(key, request);
+    else unconfirmedGoals.delete(key);
+    notifyRoomSends();
+  },
   // Reserve room before posting rather than evicting a nonce we may still need.
   full: (key: string) =>
     unconfirmed.length + sendsOnTheirWay.size >= 32 ||

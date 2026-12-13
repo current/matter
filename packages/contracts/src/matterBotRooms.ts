@@ -113,6 +113,8 @@ export const MatterBotRoomMessage = Schema.Struct({
   attachments: Schema.optionalKey(MatterBotRoomAttachments),
   /** The message this one answers, if any. */
   parentId: Schema.NullOr(Schema.String),
+  /** A goal names the only member asked for a final answer. */
+  goalCoordinatorId: Schema.optionalKey(BotId),
   /** Bot ids this message was routed to. */
   recipients: Schema.Array(Schema.String),
   createdAt: Schema.String,
@@ -138,12 +140,36 @@ export const MatterBotRoomDelivery = Schema.Struct({
   state: MatterBotRoomDeliveryState,
   threadId: Schema.NullOr(Schema.String),
   runId: Schema.NullOr(Schema.String),
+  goal: Schema.optionalKey(Schema.Literal(true)),
 });
 export type MatterBotRoomDelivery = typeof MatterBotRoomDelivery.Type;
 
 const RoomReplyRevision = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
 
+export const MATTER_ROOM_GOAL_MAX_LENGTH = 2000;
+export const MatterBotRoomGoalRequest = Schema.Struct({
+  environmentId: EnvironmentId,
+  expectedRevision: RoomReplyRevision,
+  clientNonce: Schema.String.check(Schema.isUUID()),
+  text: TrimmedNonEmptyString.check(Schema.isMaxLength(MATTER_ROOM_GOAL_MAX_LENGTH)),
+  coordinatorId: BotId,
+  contributorIds: Schema.Array(BotId).check(Schema.isMaxLength(MATTER_BOT_ROOM_MAX_MEMBERS - 1)),
+});
+export type MatterBotRoomGoalRequest = typeof MatterBotRoomGoalRequest.Type;
+
+export const MatterBotRoomGoal = Schema.Struct({
+  messageId: Schema.String,
+  coordinatorId: BotId,
+  contributorIds: Schema.Array(BotId),
+  answeredCount: Schema.Int,
+  state: Schema.Literals(["gathering", "coordinating", "answered", "incomplete", "stopped"]),
+  answerId: Schema.NullOr(Schema.String),
+});
+export type MatterBotRoomGoal = typeof MatterBotRoomGoal.Type;
+
 export const MatterBotRoomDetail = Schema.Struct({
+  /** Present on hosts with bounded goal runs. Includes the 32 most recent in this discussion. */
+  goals: Schema.optionalKey(Schema.Array(MatterBotRoomGoal)),
   room: MatterBotRoom,
   messages: Schema.Array(MatterBotRoomMessage),
   /** Unsettled deliveries (pending, held, dispatched), plus every one of the returned messages' deliveries that ended unanswered (interrupted, failed). */
@@ -225,6 +251,7 @@ export function canRetryRoomDelivery(room: MatterBotRoom, delivery: MatterBotRoo
     room.archivedAt === null &&
     room.state !== "stopped" &&
     delivery.state === "failed" &&
+    !delivery.goal &&
     room.memberIds.includes(delivery.botId) &&
     !room.controls.heldBotIds.includes(delivery.botId)
   );

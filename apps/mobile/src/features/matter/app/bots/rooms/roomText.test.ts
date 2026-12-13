@@ -20,6 +20,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { makeRawThreadShell } from "../../../../../test-fixtures";
 import {
   canRetrySubmission,
+  canRunRoomGoal,
   roomReceiptDecision,
   receiptUnavailable,
   roomRosterKey,
@@ -349,40 +350,76 @@ describe("sending from the room's field", () => {
     expect(roomReceiptDecision(host, "main", { ...miss, messageId: "" }, "retry")).toBe("invalid");
   });
 
-  it("binds a retry to the original files, quote, members and waiting replies", () => {
-    const detail: MatterBotRoomDetail = {
-      room: {
-        id: "main",
-        title: "Main",
-        memberIds: room.map((bot) => bot.id),
-        state: "paused",
-        controls: { revision: 4, heldBotIds: [] },
-        maxMessages: 3,
-        maxRounds: 1,
-        used: 3,
-        inFlight: 0,
-        held: 1,
-        lastSeq: 4,
-        lastMessageAt: null,
-        lastMessagePreview: null,
-        createdAt: "",
-        archivedAt: null,
+  const waitingRoom: MatterBotRoomDetail = {
+    room: {
+      id: "main",
+      title: "Main",
+      memberIds: room.map((bot) => bot.id),
+      state: "paused",
+      controls: { revision: 4, heldBotIds: [] },
+      maxMessages: 3,
+      maxRounds: 1,
+      used: 3,
+      inFlight: 0,
+      held: 1,
+      lastSeq: 4,
+      lastMessageAt: null,
+      lastMessagePreview: null,
+      createdAt: "",
+      archivedAt: null,
+    },
+    messages: [],
+    checksRecipients: true,
+    acceptsContext: true,
+    replyRevision: "a".repeat(64),
+    deliveries: [
+      {
+        id: "waiting",
+        messageId: "prior",
+        botId: "s",
+        state: "held",
+        threadId: null,
+        runId: null,
       },
-      messages: [],
-      checksRecipients: true,
-      acceptsContext: true,
-      replyRevision: "a".repeat(64),
-      deliveries: [
-        {
-          id: "waiting",
-          messageId: "prior",
-          botId: "s",
-          state: "held",
-          threadId: null,
-          runId: null,
-        },
-      ],
+    ],
+  };
+  it("requires a current, idle discussion and enough rounds for every selected goal reply", () => {
+    const members = room.map((bot) => ({ ...bot, archivedAt: null }));
+    const detail: MatterBotRoomDetail = {
+      ...waitingRoom,
+      goals: [],
+      room: { ...waitingRoom.room, state: "stopped", held: 0, maxMessages: 2, maxRounds: 2 },
+      deliveries: [],
     };
+    const input = {
+      environmentId: EnvironmentId.make("here"),
+      clientNonce: "original",
+      text: "@all review",
+      expectedRevision: detail.replyRevision!,
+      coordinatorId: "s",
+      contributorIds: ["b"],
+    };
+    expect(canRunRoomGoal(input, detail, members)).toBe(true);
+    expect(canRunRoomGoal(input, { ...detail, replyRevision: "b".repeat(64) }, members)).toBe(
+      false,
+    );
+    expect(canRunRoomGoal(input, { ...detail, deliveries: waitingRoom.deliveries }, members)).toBe(
+      false,
+    );
+    expect(canRunRoomGoal({ ...input, contributorIds: ["s"] }, detail, members)).toBe(false);
+    expect(canRunRoomGoal({ ...input, contributorIds: ["b", "c"] }, detail, members)).toBe(false);
+    const held = {
+      ...detail,
+      room: { ...detail.room, controls: { revision: 5, heldBotIds: ["b"] } },
+    };
+    expect(canRunRoomGoal(input, held, members)).toBe(false);
+    const single = { ...detail, room: { ...detail.room, maxRounds: 1 } };
+    expect(canRunRoomGoal(input, single, members)).toBe(false);
+    expect(canRunRoomGoal({ ...input, contributorIds: [] }, single, members)).toBe(true);
+  });
+
+  it("binds a retry to the original files, quote, members and waiting replies", () => {
+    const detail = waitingRoom;
     const file = {
       id: "file",
       type: "file" as const,

@@ -1,7 +1,9 @@
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  MatterBotRoomGoal,
   MatterBotRoomMessage,
+  type MatterBotRoomGoalRequest,
   type EnvironmentId,
   type MatterBotDiscussionCreateRequest,
   type MatterBotRoom,
@@ -55,6 +57,7 @@ export function roomSessionCurrent(
 }
 
 const isMessage = Schema.is(MatterBotRoomMessage);
+const isGoals = Schema.is(Schema.Array(MatterBotRoomGoal));
 
 export const matterBotRoomsApi = {
   list: (config: MatterApiConfig) =>
@@ -69,6 +72,7 @@ export const matterBotRoomsApi = {
     );
     if (
       detail.room.id !== id ||
+      (detail.goals !== undefined && !isGoals(detail.goals)) ||
       (detail.replyRevision !== undefined && !/^[0-9a-f]{64}$/.test(detail.replyRevision))
     )
       throw new Error("Invalid room detail");
@@ -132,6 +136,32 @@ export const matterBotRoomsApi = {
       (message.attachments?.length ?? 0) !== (input.attachments?.length ?? 0)
     )
       throw new Error("Invalid room send acknowledgement");
+    return message;
+  },
+  goal: async (config: MatterApiConfig, id: string, input: MatterBotRoomGoalRequest) => {
+    const { environmentId, message } = await matterApiRequest<{
+      environmentId: EnvironmentId;
+      message: unknown;
+    }>(config, path(id, "/goals"), {
+      method: "POST",
+      body: input,
+      signal: AbortSignal.timeout(30_000),
+    });
+    const recipients = [input.coordinatorId, ...input.contributorIds];
+    if (
+      environmentId !== input.environmentId ||
+      !isMessage(message) ||
+      !message.id.trim() ||
+      message.roomId !== id ||
+      message.speaker !== "user" ||
+      message.text !== input.text ||
+      message.parentId !== null ||
+      message.attachments?.length ||
+      message.goalCoordinatorId !== input.coordinatorId ||
+      message.recipients.length !== recipients.length ||
+      !recipients.every((recipient, index) => message.recipients[index] === recipient)
+    )
+      throw new Error("Invalid room goal acknowledgement");
     return message;
   },
   receipt: async (config: MatterApiConfig, id: string, input: MatterBotRoomReceiptRequest) => {
@@ -211,8 +241,17 @@ export function usePolled<A>(
   intervalMs: (value: A | null) => number,
   /** A change reads again at once, keeping the last value meanwhile. */
   refresh: number | string = 0,
+  source: MatterApiConfig | null = null,
 ) {
-  const [state, setState] = useState<{ key: string | null; data: A | null; error: unknown }>({
+  const [state, setState] = useState<{
+    key: string | null;
+    data: A | null;
+    error: unknown;
+    source: MatterApiConfig | null;
+    refresh: number | string;
+  }>({
+    source: null,
+    refresh: 0,
     key: null,
     data: null,
     error: null,
@@ -237,12 +276,18 @@ export function usePolled<A>(
         (data) => {
           if (!live || currentRequest !== request) return;
           last = data;
-          setState({ key, data, error: null });
+          setState({ key, data, error: null, source, refresh });
           timer = setTimeout(tick, delay(data));
         },
         (error: unknown) => {
           if (!live || currentRequest !== request) return;
-          setState((current) => ({ key, data: current.key === key ? current.data : null, error }));
+          setState((current) => ({
+            key,
+            data: current.key === key ? current.data : null,
+            error,
+            source: null,
+            refresh,
+          }));
           timer = setTimeout(tick, delay(last) * 2);
         },
       );
@@ -259,9 +304,14 @@ export function usePolled<A>(
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", wake);
     };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- refresh only restarts the poll
-  }, [key, refresh]);
+  }, [key, refresh, source]);
   return {
+    fresh:
+      state.key === key &&
+      state.source === source &&
+      state.refresh === refresh &&
+      state.error === null &&
+      state.data !== null,
     data: state.key === key ? state.data : null,
     error: state.key === key ? state.error : null,
   };
