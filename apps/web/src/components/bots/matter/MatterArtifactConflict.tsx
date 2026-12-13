@@ -34,8 +34,7 @@ import { ArtifactChanges } from "./MatterArtifactComparison";
 import type { ArtifactEdit } from "./matterArtifactDraft";
 import {
   artifactErrorCode,
-  isArtifactDetail,
-  matterBotArtifactsApi,
+  copyReviewedDraft,
   readArtifactRecovery,
   saveReviewedArtifact,
 } from "./matterBotArtifactsApi";
@@ -236,28 +235,14 @@ export function useArtifactRecovery({
           setReviewed(source);
           const protect = !!(source.botReadOnly || policy?.botReadOnly || draft.base?.botReadOnly);
           try {
-            const copy = await matterBotArtifactsApi.create(
+            const copy = await copyReviewedDraft(
               config,
-              botId,
-              {
-                title: action.copyTitle,
-                kind: draft.kind,
-                content: draft.content,
-                ...(protect ? { botReadOnly: true } : {}),
-              },
+              source,
+              { title: action.copyTitle, kind: draft.kind, content: draft.content },
+              protect,
               controller.signal,
             );
             if (!valid()) return;
-            if (
-              !isArtifactDetail(copy) ||
-              copy.id === id ||
-              copy.botId !== botId ||
-              copy.version !== 1 ||
-              copy.kind !== draft.kind ||
-              copy.title !== action.copyTitle ||
-              copy.content !== draft.content
-            )
-              throw new Error("Invalid artifact copy");
             onAdopt(copy);
           } catch (cause) {
             if (!valid()) return;

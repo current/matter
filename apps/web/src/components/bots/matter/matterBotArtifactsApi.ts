@@ -149,6 +149,32 @@ export function saveReviewedArtifact(
   });
 }
 
+export async function copyReviewedDraft(
+  config: MatterApiConfig,
+  source: MatterBotArtifactDetail,
+  draft: MatterBotArtifactCreateRequest,
+  protect: boolean,
+  signal: AbortSignal,
+) {
+  const copy = await matterBotArtifactsApi.create(
+    config,
+    source.botId,
+    { ...draft, ...(protect ? { botReadOnly: true } : {}) },
+    signal,
+  );
+  if (
+    !isArtifactDetail(copy) ||
+    copy.id === source.id ||
+    copy.botId !== source.botId ||
+    copy.version !== 1 ||
+    copy.kind !== draft.kind ||
+    copy.title !== draft.title ||
+    copy.content !== draft.content
+  )
+    throw new Error("Invalid artifact copy");
+  return copy;
+}
+
 export const matterBotArtifactsApi = {
   library,
   detail,

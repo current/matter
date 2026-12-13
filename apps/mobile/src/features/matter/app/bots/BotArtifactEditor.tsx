@@ -246,6 +246,82 @@ function ArtifactPending(props: { offline: boolean; error: unknown; retry: () =>
   );
 }
 
+const accessVersion = (revision: MatterBotArtifactDetail | null | undefined) =>
+  revision?.botAccessVersion ?? -1;
+
+type EditAction = "save" | "compare" | "copy" | "load" | "keep";
+
+async function resolveEdit({
+  action,
+  owner,
+  current,
+  known,
+  kind,
+  snapshot,
+  problem,
+  allowed,
+}: {
+  action: EditAction;
+  owner: ArtifactOwner;
+  current: MatterBotArtifactDetail | null;
+  known: MatterBotArtifactDetail | null;
+  kind: MatterBotArtifactDetail["kind"];
+  snapshot: EditorSnapshot;
+  problem: EditorSnapshot["conflict"];
+  allowed: () => boolean;
+}) {
+  const { draft, comparison } = snapshot;
+  const reading = action === "compare" || action === "load";
+  let copySource: MatterBotArtifactDetail | null = null;
+  try {
+    let result: MatterBotArtifactDetail | null;
+    if (reading) {
+      if (!current || !known) return;
+      result = await botArtifacts.latest(owner, known, allowed);
+      if (!allowed()) return;
+      if (problem === "changed" && result.version <= current.version)
+        throw new Error("Stale artifact");
+      if (action === "compare") {
+        const review = draft ? prepareArtifactReview(known, result, draft) : "history";
+        if (review === "invalid") throw new Error("Invalid artifact review");
+        return { type: "compare", latest: result, comparison: review } as const;
+      }
+    } else if (action === "keep") {
+      if (!comparison || typeof comparison === "string" || !draft) return;
+      result = await saveReviewedArtifact(owner, comparison, allowed);
+    } else {
+      if (!draft) return;
+      const input = { title: draft.title.trim(), content: draft.content };
+      if (action === "save" && current) {
+        result = await botArtifacts.update(
+          owner,
+          current.id,
+          { ...input, expectedVersion: current.version },
+          allowed,
+        );
+      } else {
+        const source =
+          action === "copy" && known && problem === "changed"
+            ? await botArtifacts.latest(owner, known, allowed)
+            : known;
+        if (!allowed()) return;
+        if (action === "copy") copySource = source;
+        result = await botArtifacts.create(
+          owner,
+          { ...input, kind },
+          current?.botReadOnly || known?.botReadOnly || source?.botReadOnly,
+          allowed,
+        );
+        if (result.id === current?.id) throw new Error("Invalid artifact copy");
+      }
+    }
+
+    return result ? ({ type: "adopt", result } as const) : undefined;
+  } catch (error) {
+    return { type: "failed", error, copySource } as const;
+  }
+}
+
 function Editor(
   props: ArtifactStackParams["Artifact"] & {
     initial: MatterBotArtifactDetail | null;
@@ -331,9 +407,7 @@ function Editor(
   // Historical reads carry the current policy, even when the content is older.
   const refreshed = props.initial?.id === savedId ? props.initial : null;
   const policy =
-    (previous.value?.botAccessVersion ?? -1) > (refreshed?.botAccessVersion ?? -1)
-      ? previous.value
-      : refreshed;
+    accessVersion(previous.value) > accessVersion(refreshed) ? previous.value : refreshed;
   if (
     current &&
     policy?.id === current.id &&
@@ -360,7 +434,7 @@ function Editor(
   const newer = current && refreshed && refreshed.version > current.version ? refreshed : current;
   const head = latest && newer && latest.version >= newer.version ? latest : newer;
   const known =
-    head && current && (current.botAccessVersion ?? -1) > (head.botAccessVersion ?? -1)
+    head && current && accessVersion(current) > accessVersion(head)
       ? { ...head, botReadOnly: current.botReadOnly!, botAccessVersion: current.botAccessVersion! }
       : head;
   const invalidate = useStableCallback(() => replace({ ...live.current, comparison: null }));
@@ -439,64 +513,39 @@ function Editor(
         appAtomRegistry.get(environmentPresentations.connectionPhaseAtom(owner.environmentId)) ===
           "connected"));
 
-  const perform = async (action: "save" | "compare" | "copy" | "load" | "keep") => {
+  const perform = async (action: EditAction) => {
     if (pending.current || confirming.current !== null || !allowed()) return;
+    if ((action === "save" || action === "copy") && !validDraft) return;
     pending.current = true;
     setBusy(true);
     Keyboard.dismiss();
-    const reading = action === "compare" || action === "load";
-    let copySource: MatterBotArtifactDetail | null = null;
-    try {
-      let result: MatterBotArtifactDetail | null;
-      if (reading) {
-        if (!current || !known) return;
-        result = await botArtifacts.latest(owner, known, allowed);
-        if (!allowed()) return;
-        if (problem === "changed" && result.version <= current.version)
-          throw new Error("Stale artifact");
-        if (action === "compare") {
-          const review = draft ? prepareArtifactReview(known, result, draft) : "history";
-          if (review === "invalid") throw new Error("Invalid artifact review");
-          replace({ ...snapshot, latest: result, comparison: review });
-          return;
-        }
-      } else if (action === "keep") {
-        if (!comparison || typeof comparison === "string" || !draft) return;
-        result = await saveReviewedArtifact(owner, comparison, allowed);
-      } else {
-        if (!draft || !validDraft) return;
-        const input = { title: draft.title.trim(), content: draft.content };
-        if (action === "save" && current) {
-          result = await botArtifacts.update(
-            owner,
-            current.id,
-            { ...input, expectedVersion: current.version },
-            allowed,
-          );
-        } else {
-          const source =
-            action === "copy" && known && problem === "changed"
-              ? await botArtifacts.latest(owner, known, allowed)
-              : known;
-          if (!allowed()) return;
-          if (action === "copy") copySource = source;
-          result = await botArtifacts.create(
-            owner,
-            { ...input, kind },
-            current?.botReadOnly || known?.botReadOnly || source?.botReadOnly,
-            allowed,
-          );
-          if (result.id === current?.id) throw new Error("Invalid artifact copy");
-        }
-      }
-      if (!allowed() || !result) return;
+    const outcome = await resolveEdit({
+      action,
+      owner,
+      current,
+      known,
+      kind,
+      snapshot,
+      problem,
+      allowed,
+    });
+    pending.current = false;
+    if (mounted.current) setBusy(false);
+    if (!outcome || !allowed()) return;
+    if (outcome.type === "compare") {
+      replace({ ...snapshot, latest: outcome.latest, comparison: outcome.comparison });
+      return;
+    }
+    if (outcome.type === "adopt") {
+      const { result } = outcome;
       replace(initialSnapshot(null));
       setCurrent(result);
       setTableIndex(null);
       setVersion(null);
       successHaptic();
-    } catch (error) {
-      if (!allowed()) return;
+    } else {
+      const { error, copySource } = outcome;
+      const reading = action === "compare" || action === "load";
       errorHaptic();
       const failure = isMatterBotsRequestError(error) ? error : null;
       const missing = failure?.code === "not_found" && problem !== "missing";
@@ -524,9 +573,6 @@ function Editor(
           ? gt`This bot has reached its artifact storage limit.`
           : describeBotError(error, gt),
       );
-    } finally {
-      pending.current = false;
-      if (mounted.current) setBusy(false);
     }
   };
   const save = useStableCallback((key: symbol) => {
