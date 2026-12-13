@@ -11,6 +11,7 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import {
+  MatterRoutineIncident,
   MatterRoutineTrigger,
   MatterRoutineTriggerInput,
   MatterRoutineWatchState,
@@ -268,6 +269,7 @@ export const ScheduledTask = Schema.Struct({
   /** Matter: a watch, event or webhook option layered on the schedule. */
   matterTrigger: Schema.optionalKey(MatterRoutineTrigger),
   matterWatch: Schema.optionalKey(MatterRoutineWatchState),
+  matterIncident: Schema.optionalKey(MatterRoutineIncident),
   threadMode: Schema.optional(ScheduledTaskThreadMode),
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
   modelSelection: ModelSelection,

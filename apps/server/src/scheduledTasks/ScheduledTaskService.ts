@@ -1,6 +1,7 @@
 import * as WatchTurns from "../matter/bots/matterWatchTurns.ts";
 import * as MatterBotDatabase from "../matter/bots/MatterBotDatabase.ts";
 import { makeRoutineAccess } from "../matter/bots/matterBotRoutines.ts";
+import * as Incidents from "../matter/bots/matterRoutineIncidents.ts";
 import * as MatterRoutineTriggers from "../matter/bots/matterRoutineTriggers.ts";
 import {
   CommandId,
@@ -252,6 +253,7 @@ interface ScheduledTaskRow extends MatterBotDatabase.RoutineColumns {
   readonly project_id: string;
   readonly thread_id: string | null;
   readonly matter_bot_id: string | null;
+  readonly matter_incident_json?: string | null;
   readonly thread_mode: string;
   readonly workspace_strategy_json: string;
   readonly model_selection_json: string;
@@ -451,6 +453,9 @@ const decodeRow = Effect.fnUntraced(
     const webhook = schedule.type === "webhook" ? webhookEndpoint(row, origin) : undefined;
     const workspaceStrategy = yield* decodeWorkspaceStrategyJson(row.workspace_strategy_json);
     const modelSelection = yield* decodeModelSelectionJson(row.model_selection_json);
+    const incident = row.matter_incident_json
+      ? Option.getOrUndefined(Incidents.decode(row.matter_incident_json))
+      : undefined;
     return yield* decodeTask({
       id: row.task_id,
       title: row.title,
@@ -461,6 +466,7 @@ const decodeRow = Effect.fnUntraced(
       threadId: row.thread_id,
       ...(row.matter_bot_id ? { botId: row.matter_bot_id } : {}),
       ...MatterBotDatabase.decodeRoutineColumns(row),
+      ...(incident && { matterIncident: incident }),
       threadMode: row.thread_mode,
       workspaceStrategy,
       modelSelection,
@@ -609,6 +615,7 @@ export const layer = Layer.effect(
         project_id,
         thread_id,
         ${MatterBotDatabase.routineColumns(sql)},
+        ${Incidents.column(sql)},
         thread_mode,
         workspace_strategy_json,
         model_selection_json,
@@ -652,6 +659,7 @@ export const layer = Layer.effect(
         project_id,
         thread_id,
         ${MatterBotDatabase.routineColumns(sql)},
+        ${Incidents.column(sql)},
         thread_mode,
         workspace_strategy_json,
         model_selection_json,
@@ -826,7 +834,11 @@ export const layer = Layer.effect(
         RETURNING task_id
       `.pipe(
         Effect.tap((rows) =>
-          rows.length ? MatterBotDatabase.saveRoutineBinding(sql, task, matterSecret) : Effect.void,
+          rows.length
+            ? MatterBotDatabase.saveRoutineBinding(sql, task, matterSecret).pipe(
+                Effect.andThen(Incidents.clearRebound(sql, task)),
+              )
+            : Effect.void,
         ),
         sql.withTransaction,
         Effect.mapError((cause) =>
@@ -1312,6 +1324,13 @@ export const layer = Layer.effect(
                   return yield* taskError("The routine changed or already ran.", {
                     taskId: active.id,
                   });
+                if (
+                  reserveTurn &&
+                  slot &&
+                  Option.isSome(parsedNextRunAt) &&
+                  DateTime.toEpochMillis(slot) > DateTime.toEpochMillis(parsedNextRunAt.value)
+                )
+                  yield* Incidents.missed(sql, active, startedAtIso);
                 yield* markRunning(active.id, startedAtIso, webhook?.deliveryId);
                 // Recovery must distinguish this delivery from other windows waiting on the same task.
                 if (webhook)
@@ -1559,7 +1578,8 @@ export const layer = Layer.effect(
         rescheduledTo: next,
       });
       // `task` can be a stale batch snapshot; a run or edit since then already moved the row on.
-      const updated = yield* sql`
+      const miss = task.botId && reason === "missed" ? Incidents.reschedule(sql, task, now) : null;
+      const update = sql`
         UPDATE scheduled_tasks
         SET next_run_at = ${next},
             updated_at = ${iso(now)}
@@ -1576,8 +1596,10 @@ export const layer = Layer.effect(
         WHERE task_id = ${task.id}
           AND next_run_at IS ${task.nextRunAt}
           AND last_run_at IS ${task.lastRunAt}
+          ${miss?.guard ?? sql``}
         RETURNING task_id
-      `.pipe(
+      `;
+      const updated = yield* (miss ? miss.record(update) : update).pipe(
         Effect.mapError((cause) =>
           taskError("Could not reschedule missed schedule task run.", { taskId: task.id, cause }),
         ),
@@ -1692,7 +1714,17 @@ export const layer = Layer.effect(
                   Effect.map((rows) => rows.length === 0),
                   Effect.orElseSucceed(() => false),
                 ));
-              yield* sql`
+              const miss =
+                task.botId &&
+                task.enabled &&
+                Option.isSome(startedAt) &&
+                Option.isSome(scheduledNext) &&
+                DateTime.toEpochMillis(startedAt.value) <
+                  DateTime.toEpochMillis(scheduledNext.value) &&
+                isMissedFixedTimeRun(task.schedule, scheduledNext.value, now)
+                  ? Incidents.reschedule(sql, task, now)
+                  : null;
+              const reset = sql`
                 UPDATE scheduled_tasks
                 SET last_run_status = 'failed',
                     last_run_error = 'Run was interrupted by a server restart.',
@@ -1704,7 +1736,9 @@ export const layer = Layer.effect(
                         AND delivery_id = scheduled_tasks.last_run_webhook_delivery_id
                     ) THEN 0 ELSE 1 END
                 WHERE task_id IS ${row.task_id} AND last_run_status = 'running'
+                  ${miss ? sql`${miss.guard} AND next_run_at IS ${task.nextRunAt} AND last_run_at IS ${task.lastRunAt} RETURNING task_id` : sql``}
               `;
+              yield* miss ? miss.record(reset) : reset;
               return;
             }
             yield* Effect.logWarning(

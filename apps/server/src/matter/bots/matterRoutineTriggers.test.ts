@@ -14,6 +14,7 @@ import {
   type MatterRoutineTriggerInput,
   type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -382,6 +383,114 @@ describe("bot routine outcomes", () => {
   const routine = { ...base, id, botId: "scout", schedule: inboxWatch.schedule } as const;
 
   it.effect(
+    "keeps distinct missed slots beside completed turns through restart and a later on-time run",
+    () =>
+      Effect.gen(function* () {
+        const at = (day: number, minute = 0) =>
+          DateTime.toEpochMillis(
+            DateTime.makeZonedUnsafe(
+              { year: 2026, month: 7, day, hour: 9, minute },
+              { timeZone: DateTime.zoneMakeLocal(), adjustForTimeZone: true },
+            ),
+          );
+        const iso = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
+        const daily = { ...routine, schedule: { type: "fixed_time", timeOfDay: "09:00" } } as const;
+        const first = yield* harness;
+        const completed = (tasks: Tasks.ScheduledTaskService["Service"]) =>
+          tasks.subscribeList().pipe(
+            Stream.map(({ tasks }) => tasks[0]!),
+            Stream.filter((task) => task.matterWatch?.lastTurn?.status === "completed"),
+            Stream.runHead,
+            Effect.map((result) => (result._tag === "Some" ? result.value : undefined)),
+          );
+        first.turns.set(`scheduled-task-message:${id}:${at(1, 10)}:scheduled`, {
+          id: "first",
+          status: "completed",
+        });
+        const miss = yield* Effect.gen(function* () {
+          yield* TestClock.setTime(at(1) - 60_000);
+          const tasks = yield* Tasks.ScheduledTaskService;
+          yield* tasks.upsert(daily);
+          yield* TestClock.setTime(at(1, 10));
+          yield* runDue(first.tick);
+          expect((yield* completed(tasks))?.matterIncident).toBeUndefined();
+          yield* TestClock.setTime(at(2, 11));
+          yield* runDue(first.tick);
+          const [skipped] = (yield* tasks.list()).tasks;
+          expect(skipped).toMatchObject({
+            lastRunStatus: "failed",
+            lastRunAt: iso(at(1, 10)),
+            nextRunAt: iso(at(3)),
+            matterWatch: { lastTurn: { status: "completed" } },
+            matterIncident: {
+              id: expect.any(String),
+              kind: "missed",
+              occurredAt: iso(at(2)),
+              observedAt: iso(at(2, 11)),
+              count: 1,
+              recoveredAt: null,
+            },
+          });
+          expect(yield* Ref.get(first.prompts)).toEqual([base.prompt]);
+          return skipped!.matterIncident!;
+        }).pipe(Effect.provide(serviceLayer(first)));
+
+        const second = yield* harness;
+        second.turns.set(`scheduled-task-message:${id}:${at(4, 5)}:scheduled`, {
+          id: "later",
+          status: "completed",
+        });
+        yield* Effect.gen(function* () {
+          const tasks = yield* Tasks.ScheduledTaskService;
+          expect((yield* tasks.list()).tasks[0]?.matterIncident).toEqual(miss);
+          yield* TestClock.setTime(at(4, 5));
+          yield* runDue(second.tick);
+          const task = yield* completed(tasks);
+          expect(task).toMatchObject({
+            lastRunStatus: "succeeded",
+            nextRunAt: iso(at(5)),
+            runCount: 2,
+            matterIncident: { kind: "missed", occurredAt: iso(at(3)), observedAt: iso(at(4, 5)) },
+          });
+          expect(task?.matterIncident?.id).not.toBe(miss.id);
+          expect(yield* Ref.get(second.prompts)).toEqual([base.prompt]);
+          const sql = yield* SqlClient.SqlClient;
+          expect(
+            yield* sql`SELECT occurred_at FROM matter_routine_incidents ORDER BY occurred_at`,
+          ).toEqual([{ occurred_at: iso(at(2)) }, { occurred_at: iso(at(3)) }]);
+          yield* tasks.delete({ id });
+          expect((yield* tasks.upsert(daily)).task.matterIncident).toBeUndefined();
+          yield* TestClock.setTime(at(5, 11));
+          yield* sql`CREATE TRIGGER fail_miss BEFORE INSERT ON matter_routine_incidents
+            BEGIN SELECT RAISE(ABORT,'incident unavailable'); END`;
+          yield* runDue(second.tick);
+          expect((yield* tasks.list()).tasks[0]?.nextRunAt).toBe(iso(at(5)));
+          yield* sql`DROP TRIGGER fail_miss`;
+          yield* runDue(second.tick);
+          expect((yield* tasks.list()).tasks[0]).toMatchObject({
+            runCount: 0,
+            lastRunAt: null,
+            nextRunAt: iso(at(6)),
+            matterIncident: { kind: "missed", occurredAt: iso(at(5)) },
+          });
+          expect(yield* Ref.get(second.prompts)).toEqual([base.prompt]);
+          yield* sql`UPDATE scheduled_tasks SET last_run_status='running',last_run_at=${iso(at(5, 30))}`;
+        }).pipe(Effect.provide(serviceLayer(second)));
+
+        yield* TestClock.setTime(at(6, 11));
+        const third = yield* harness;
+        yield* Effect.gen(function* () {
+          const tasks = yield* Tasks.ScheduledTaskService;
+          expect((yield* tasks.list()).tasks[0]).toMatchObject({
+            nextRunAt: iso(at(7)),
+            matterIncident: { kind: "missed", occurredAt: iso(at(6)) },
+          });
+          expect(yield* Ref.get(third.prompts)).toEqual([]);
+        }).pipe(Effect.provide(serviceLayer(third)));
+      }).pipe(Effect.provide(layerReaderDatabase)),
+  );
+
+  it.effect(
     "tracks overlapping timed bot turns through restart and clears evidence on rebinding",
     () =>
       Effect.gen(function* () {
@@ -642,10 +751,13 @@ describe("bot routine outcomes", () => {
     "recovers both accepted turns after restart and keeps the older failure beside the newer success",
     () =>
       Effect.gen(function* () {
+        let fail = false;
+        const fetch = () =>
+          fail ? Effect.succeed({ status: "error", message: "Private error" } as const) : page();
         const first = yield* harness;
         first.turns.set(message(0), { id: "older", status: "running" });
         first.turns.set(message(1), { id: "newer", status: "queued" });
-        yield* Effect.gen(function* () {
+        const incident = yield* Effect.gen(function* () {
           const tasks = yield* Tasks.ScheduledTaskService;
           yield* tasks.upsert(watch);
           expect((yield* tasks.runNow({ id })).task).toMatchObject({
@@ -654,7 +766,22 @@ describe("bot routine outcomes", () => {
           });
           yield* TestClock.adjust(1);
           yield* tasks.runNow({ id });
-        }).pipe(Effect.provide(serviceLayer(first)));
+          fail = true;
+          yield* pollInbox(first);
+          const incident = (yield* tasks.list()).tasks[0]?.matterIncident;
+          expect(incident).toEqual({
+            id: expect.any(String),
+            kind: "page_check_failed",
+            count: 1,
+            occurredAt: "1970-01-01T00:15:00.001Z",
+            observedAt: "1970-01-01T00:15:00.001Z",
+            recoveredAt: null,
+          });
+          return incident;
+        }).pipe(
+          Effect.provide(serviceLayer(first)),
+          Effect.provideService(MatterRoutineWatchFetch, fetch),
+        );
 
         const second = yield* harness;
         second.turns.set(message(0), { id: "older", status: "failed" });
@@ -662,6 +789,7 @@ describe("bot routine outcomes", () => {
         yield* Effect.gen(function* () {
           const tasks = yield* Tasks.ScheduledTaskService;
           expect(yield* until(tasks, "failed", "completed")).toMatchObject({
+            matterIncident: incident,
             lastRunStatus: "succeeded",
             runCount: 2,
             matterWatch: {
@@ -670,16 +798,34 @@ describe("bot routine outcomes", () => {
             },
           });
           yield* pollInbox(second);
+          const repeated = { ...incident, observedAt: "1970-01-01T00:30:00.001Z", count: 2 };
+          expect((yield* tasks.list()).tasks[0]?.matterIncident).toEqual(repeated);
+          fail = false;
+          yield* TestClock.adjust("30 minutes");
+          yield* runDue(second.tick);
+          expect((yield* tasks.list()).tasks[0]?.matterIncident).toEqual({
+            ...repeated,
+            recoveredAt: "1970-01-01T01:00:00.001Z",
+          });
+          fail = true;
+          yield* pollInbox(second);
+          const next = (yield* tasks.list()).tasks[0]?.matterIncident;
+          expect(next?.count).toBe(1);
+          expect(next?.id).not.toBe(incident?.id);
           expect(yield* Ref.get(second.prompts)).toEqual([]);
           expect((yield* tasks.list()).tasks[0]?.matterWatch?.lastProblem?.status).toBe("failed");
+          expect(
+            (yield* tasks.upsert({ ...watch, botId: "echo" })).task.matterIncident,
+          ).toBeUndefined();
+          expect((yield* tasks.upsert(watch)).task.matterIncident).toBeUndefined();
           yield* tasks.delete({ id });
           const sql = yield* SqlClient.SqlClient;
           expect(yield* sql`SELECT * FROM matter_routine_watch_turns`).toEqual([]);
-        }).pipe(Effect.provide(serviceLayer(second)));
-      }).pipe(
-        Effect.provideService(MatterRoutineWatchFetch, page),
-        Effect.provide(layerReaderDatabase),
-      ),
+        }).pipe(
+          Effect.provide(serviceLayer(second)),
+          Effect.provideService(MatterRoutineWatchFetch, fetch),
+        );
+      }).pipe(Effect.provide(layerReaderDatabase)),
   );
 
   it.effect.each([
@@ -1011,12 +1157,24 @@ describe("Gmail routines", () => {
           const original = yield* cursor;
           yield* pollInbox(first);
           expect(yield* cursor).toEqual(original);
+          const incident = (yield* tasks.list()).tasks[0]?.matterIncident;
+          expect(incident).toEqual({
+            id: expect.any(String),
+            kind: "gmail_check_failed",
+            count: 1,
+            occurredAt: "2026-12-10T12:15:00.000Z",
+            observedAt: "2026-12-10T12:15:00.000Z",
+            recoveredAt: null,
+          });
           expect((yield* tasks.list()).tasks[0]?.matterWatch?.failures).toBe(1);
           expect(yield* Ref.get(first.prompts)).toEqual([]);
           state.failPage = -1;
           yield* Ref.set(first.rejectLaunch, true);
           yield* pollInbox(first);
-          expect((yield* tasks.list()).tasks[0]?.lastRunStatus).toBe("failed");
+          expect((yield* tasks.list()).tasks[0]).toMatchObject({
+            lastRunStatus: "failed",
+            matterIncident: { ...incident, recoveredAt: "2026-12-10T12:30:00.000Z" },
+          });
           expect(yield* cursor).toEqual(original);
         }).pipe(Effect.provide(first.layer.pipe(Layer.provide(layer))));
         const second = yield* harness;
@@ -1062,6 +1220,7 @@ describe("Gmail routines", () => {
           yield* Effect.flip(tasks.runNow({ id }));
           expect(calls).toHaveLength(1);
           expect((yield* tasks.list()).tasks[0]?.matterWatch?.checkedAt).toBeNull();
+          expect((yield* tasks.list()).tasks[0]?.matterIncident).toBeUndefined();
           yield* tasks.setEnabled({ id, enabled: true });
           state.duringSearch = Effect.sync(() => {
             state.grants = [otherInbox];
@@ -1086,6 +1245,7 @@ describe("Gmail routines", () => {
             .pipe(Effect.orDie, Effect.asVoid);
           yield* tasks.runNow({ id }).pipe(Effect.flip);
           state.duringSearch = Effect.void;
+          expect((yield* tasks.list()).tasks[0]?.matterIncident).toBeUndefined();
           yield* pollInbox(h);
           expect(calls.at(-1)?.email).toBe(otherInbox);
           state.enabled = false;
@@ -1264,6 +1424,7 @@ describe("watch routines", () => {
           error: "The page answered 503.",
           preview: "10 USD",
         });
+        expect((yield* service.list()).tasks[0]?.matterIncident).toBeUndefined();
         expect(yield* nextRun).toBeGreaterThan(14 * 60_000);
         yield* Ref.set(responses, [
           { status: "error", message: "The page answered 429.", retryAfterMs: 3 * 60 * 60_000 },

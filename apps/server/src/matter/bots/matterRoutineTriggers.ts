@@ -21,6 +21,7 @@ import {
   makeGmailWatch,
   renderGmailPrompt,
 } from "./gmail/matterRoutineGmail.ts";
+import * as Incidents from "./matterRoutineIncidents.ts";
 import { watchTarget } from "./MatterBotDatabase.ts";
 import { extractWatchValue } from "./matterRoutineExtract.ts";
 import { MatterRoutineWatchFetch } from "./matterRoutineWatchFetch.ts";
@@ -147,6 +148,7 @@ export const makeRoutineTriggers = Effect.gen(function* () {
   const digest = yield* Digest.Digest;
   const random = yield* SecureRandom.SecureRandom;
   const gmail = yield* makeGmailWatch;
+  yield* Incidents.create(sql);
 
   // A check records what it saw before the scheduler can dispatch it. Keep one prior value
   // until the next check can distinguish a missed send from an accepted (even failed) turn.
@@ -257,8 +259,9 @@ export const makeRoutineTriggers = Effect.gen(function* () {
       etag: string | null;
       last_modified: string | null;
       failures: number;
+      checked_at: string | null;
       retry_from: string | null;
-    }>`SELECT w.target, w.value, w.etag, w.last_modified, w.failures, a.previous_value AS retry_from
+    }>`SELECT w.target, w.value, w.etag, w.last_modified, w.failures, w.checked_at, a.previous_value AS retry_from
        FROM matter_routine_watch w
        LEFT JOIN matter_routine_watch_attempt a ON a.task_id=w.task_id
          AND (a.started_at IS NOT ${task.lastRunAt} OR ${task.lastRunStatus}='failed')
@@ -276,6 +279,7 @@ export const makeRoutineTriggers = Effect.gen(function* () {
       WHERE task_id=${task.id} AND bot_id IS ${task.botId ?? null}
       AND json_extract(trigger_json, '$.type')=${watch.type}
       AND target IS ${watch.type === "gmail" ? target : (row?.target ?? null)}
+      ${task.botId ? sql`AND checked_at IS ${row?.checked_at ?? null}` : sql``}
       AND created_at=${task.createdAt} AND updated_at=${task.updatedAt}
       AND enabled=${task.enabled ? 1 : 0} AND next_run_at IS ${task.nextRunAt}
       AND project_id=${task.projectId} AND thread_id IS ${task.threadId}`.pipe(
@@ -343,6 +347,7 @@ export const makeRoutineTriggers = Effect.gen(function* () {
             changed_at=CASE WHEN excluded.changed_at IS NOT NULL THEN excluded.changed_at
               WHEN matter_routine_watch.target=excluded.target THEN matter_routine_watch.changed_at ELSE NULL END,
             failures=excluded.failures, error=excluded.error`;
+        if (task.botId) yield* Incidents.checked(sql, task, checkedAt, error !== null);
         if (error === null && task.botId && task.threadId && prompt) {
           yield* sql`INSERT INTO matter_routine_watch_turns
             (task_id,bot_id,project_id,thread_id,task_updated_at,started_at,command_id,message_id,status)

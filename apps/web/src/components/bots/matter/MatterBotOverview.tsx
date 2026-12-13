@@ -39,7 +39,7 @@ import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
 import type { MatterBotTab } from "./MatterBotPage";
 import { MatterBotUsage } from "./MatterBotUsage";
 import { useMatterRoutineLabel } from "./MatterRoutineTriggerFields";
-import { botWatchOutcome } from "./botWatchOutcome";
+import { useRoutineReviews } from "./MatterBotRoutineReview";
 import { bumpMatterBots, matterBotErrorMessage } from "./matterBotsApi";
 import { useOpenWatchChat } from "./useOpenWatchChat";
 
@@ -98,25 +98,33 @@ export function MatterBotOverview({
     threadStatus === "deleted" || chatError ? null : chat,
   );
   const tasks = useEnvironmentQuery(
-    host && online && bot
+    host && online && bot && canRead
       ? serverEnvironment.scheduledTasksLive({ environmentId: host.environmentId, input: {} })
       : null,
     messages,
   );
   const routines =
-    bot && online && !tasks.error
+    bot && online && canRead && !tasks.error
       ? tasks.data?.tasks.filter((task) => task.botId === bot.id)
       : undefined;
-  const next = routines
-    ?.filter((task) => task.enabled)
-    .toSorted((a, b) => nextTime(a) - nextTime(b))
+  const reviews = useRoutineReviews(host?.environmentId ?? null, bot, routines, watchChat);
+  const next = reviews.rows
+    ?.filter(({ task }) => task.enabled)
+    .toSorted(
+      (a, b) =>
+        Number(b.needsReview) - Number(a.needsReview) || nextTime(a.task) - nextTime(b.task),
+    )
     .slice(0, 3);
-  const recent = routines
-    ?.filter((task) => task.lastRunStatus !== "never" || task.matterWatch?.checkedAt)
-    .toSorted((a, b) =>
-      (b.matterWatch?.checkedAt ?? b.lastRunAt ?? "").localeCompare(
-        a.matterWatch?.checkedAt ?? a.lastRunAt ?? "",
-      ),
+  const recent = reviews.rows
+    ?.filter(
+      ({ task, issues }) =>
+        issues.length || task.lastRunStatus !== "never" || task.matterWatch?.checkedAt,
+    )
+    .toSorted(
+      (a, b) =>
+        Number(b.needsReview) - Number(a.needsReview) ||
+        Number(!!b.watch?.failed) - Number(!!a.watch?.failed) ||
+        lastActivity(b.task) - lastActivity(a.task),
     )
     .slice(0, 3);
   const openRoutines = () => onTab("routines");
@@ -236,7 +244,9 @@ export function MatterBotOverview({
             ) : next.length === 0 ? (
               <SettingsRow title={gt`No enabled routines`} />
             ) : (
-              next.map((task) => <NextRoutine key={task.id} task={task} onClick={openRoutines} />)
+              next.map(({ task }) => (
+                <NextRoutine key={task.id} task={task} onClick={openRoutines} />
+              ))
             )}
           </SettingsSection>
         ) : null}
@@ -244,16 +254,12 @@ export function MatterBotOverview({
         {recent?.length ? (
           <SettingsSection
             title={
-              recent.some((task) => task.matterWatch) ? gt`Recent runs and checks` : gt`Recent runs`
+              recent.some(({ task }) => task.matterWatch || task.matterIncident)
+                ? gt`Recent runs and checks`
+                : gt`Recent runs`
             }
           >
-            {recent.map((task) => {
-              const watch = botWatchOutcome(
-                task,
-                (at) => formatDateTimeTimestamp(at, timestampFormat),
-                messages,
-              );
-              const openProblem = watchChat(task, watch);
+            {recent.map(({ task, watch, id, issues, allReviewed }) => {
               const outcome = watch ?? lastOutcome(task, thread, gt, messages);
               const time =
                 task.lastRunAt && formatDateTimeTimestamp(task.lastRunAt, timestampFormat);
@@ -263,26 +269,36 @@ export function MatterBotOverview({
                   icon={outcome.failed ? CircleAlertIcon : HistoryIcon}
                   title={task.title}
                   status={outcome.label}
-                  tone={outcome.failed ? "danger" : "neutral"}
+                  tone={outcome.failed && !allReviewed ? "danger" : "neutral"}
                   detail={watch?.details ?? [time, task.lastRunError].filter(Boolean).join(" · ")}
-                  action={
-                    openProblem ? gt`Open chat` : watch?.problem ? gt`View routine` : undefined
-                  }
-                  onClick={openProblem ?? openRoutines}
+                  action={allReviewed ? gt`Reviewed` : issues.length ? gt`Review` : undefined}
+                  onClick={issues.length ? () => reviews.select(id) : openRoutines}
                 />
               );
             })}
           </SettingsSection>
         ) : null}
 
+        {reviews.dialog}
         {usageThread ? <MatterBotUsage key={usageThread.thread.id} thread={usageThread} /> : null}
       </WorkspacePageContainer>
     </div>
   );
 }
 
+function lastActivity(task: ScheduledTask) {
+  return Math.max(
+    ...[
+      task.matterIncident?.observedAt,
+      task.matterWatch?.checkedAt,
+      task.matterWatch?.lastTurn?.startedAt,
+      task.lastRunAt,
+    ].map((at) => (at ? Date.parse(at) : -Infinity)),
+  );
+}
+
 function nextTime(task: ScheduledTask) {
-  if (task.blockedByPolicy || task.matterWatch?.error) return -Infinity;
+  if (task.blockedByPolicy) return -Infinity;
   return task.nextRunAt ? Date.parse(task.nextRunAt) : Infinity;
 }
 
@@ -299,7 +315,7 @@ function NextRoutine({ task, onClick }: { task: ScheduledTask; onClick: () => vo
         : trigger
           ? gt`Next check ${{ time }}`
           : gt`Next run ${{ time }}`;
-  const problem = task.blockedByPolicy ?? task.matterWatch?.error;
+  const problem = task.blockedByPolicy;
   return (
     <OverviewRow
       icon={problem ? CircleAlertIcon : CalendarClockIcon}

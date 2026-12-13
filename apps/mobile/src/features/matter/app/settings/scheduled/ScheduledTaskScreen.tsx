@@ -25,6 +25,7 @@ import {
   type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
 import { resolvePastedPath } from "@t3tools/shared/path";
+import * as Equal from "effect/Equal";
 import { useGT, useMessages } from "gt-react-native";
 import {
   useEffect,
@@ -115,6 +116,7 @@ import {
   type MatterTriggerKind,
 } from "./matterRoutineTriggerDraft";
 import {
+  scheduledRoutineStatus,
   THREAD_MODE_LABELS,
   THREAD_MODES,
   timeOfDayDate,
@@ -563,6 +565,15 @@ function TaskForm(props: {
       !projects.some((project) => project.id === routine.projectId && project.archivedAt == null));
   const bindingChanged =
     draft.task !== null && live !== undefined && gmailBindingChanged(draft.task, live);
+  const status =
+    live?.botId &&
+    draft.task?.createdAt === live.createdAt &&
+    draft.task.botId === live.botId &&
+    draft.task.threadId === live.threadId &&
+    draft.task.projectId === live.projectId &&
+    Equal.equals(draft.task.matterTrigger, live.matterTrigger)
+      ? scheduledRoutineStatus(live, m)
+      : null;
   const offersThreadModes =
     !isBotRoutine && config?.environment.capabilities.scheduledTaskThreadModes === true;
   const editable = !saving && !dictationPending && !environmentUnavailable;
@@ -1044,6 +1055,17 @@ function TaskForm(props: {
             {isBotRoutine ? null : enabledRow}
           </MSection>
 
+          {status && (status.warning || status.activity || status.next) ? (
+            <MSection header={gt`Status`}>
+              {status.warning ? (
+                <MNoteRow symbol="exclamationmark.triangle.fill" tone="red">
+                  {status.warning}
+                </MNoteRow>
+              ) : null}
+              {status.activity ? <MNoteRow>{status.activity}</MNoteRow> : null}
+              {status.next ? <MNoteRow>{status.next}</MNoteRow> : null}
+            </MSection>
+          ) : null}
           {isBotRoutine ? starts : null}
           {isBotRoutine ? (
             <MSection

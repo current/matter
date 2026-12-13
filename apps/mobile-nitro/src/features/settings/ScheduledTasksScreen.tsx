@@ -45,7 +45,12 @@ import { Text, TextInput, View } from "nitro-ui-renderer";
 import { type MessageResolver, useLocale, useMessages } from "../../i18n/messages.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { environmentSession, serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
+import {
+  environmentSession,
+  readEnvironmentScope,
+  serverEnvironment,
+  useEnvironmentScope,
+} from "../../state/server.ts";
 import { environmentProjects } from "../../state/threads.ts";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedSection } from "../../ui/Grouped.tsx";
@@ -54,7 +59,7 @@ import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { copyText, pickDate, showAlert } from "../../ui/uikit.ts";
+import { confirmAlert, copyText, pickDate, showAlert } from "../../ui/uikit.ts";
 import { openModelPickerForDraft, RUNTIME_MODE_CHOICES } from "../modelPicker/ModelPicker.tsx";
 import { buildModelOptions, findModelOption } from "../modelPicker/modelOptions.ts";
 import { ActionRow, Note, SettingsPage, Switch, TextBlock } from "./controls.tsx";
@@ -91,6 +96,7 @@ import {
   routineBindingChanged,
   routineContext,
   routineScheduleError,
+  routineStatus,
   routineTriggerLines,
 } from "./ScheduledTaskRoutine.ts";
 import {
@@ -145,6 +151,7 @@ function taskSummary(
   locale: string,
 ): string {
   const schedule = describeSchedule(task, timeZone, resolve, locale);
+  if (task.botId) return schedule;
   if (!task.enabled) return resolve(msg`${{ schedule }} · Paused`);
   if (
     task.nextRunAt &&
@@ -187,6 +194,27 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
           : null;
 
   const act = async (task: ScheduledTask, action: "run" | "toggle" | "delete") => {
+    if (action === "run" && routineStatus(task, m)?.confirmRun) {
+      const gmail = task.matterTrigger?.type === "gmail";
+      const confirmed = await confirmAlert({
+        title: gmail
+          ? m(msg`Check “${{ title: task.title }}” now?`)
+          : m(msg`Run “${{ title: task.title }}” now?`),
+        message: gmail
+          ? m(
+              msg(
+                "Checking Gmail can start a new run. The bot may repeat work it already started.",
+              ),
+            )
+          : m(
+              msg(
+                "The bot may have completed part of this task. A new run could repeat that work.",
+              ),
+            ),
+        confirmTitle: gmail ? m(msg("Check Now")) : m(msg("Run Now")),
+      });
+      if (!confirmed || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
+    }
     const input = { id: task.id };
     const outcome =
       action === "run"
@@ -244,12 +272,14 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
             <Text fontSize={14} color={theme.secondary} numberOfLines={task.matterTrigger ? 3 : 2}>
               {taskSummary(task, data?.timeZone, props.now, m, locale)}
             </Text>
-            {task.blockedByPolicy ? (
+            {task.botId ? (
+              <RoutineStatus task={task} />
+            ) : task.blockedByPolicy ? (
               <Text fontSize={14} color={theme.secondary} numberOfLines={2}>
                 {task.blockedByPolicy}
               </Text>
             ) : null}
-            {task.lastRunError ? (
+            {!task.botId && task.lastRunError ? (
               <Text fontSize={14} color={theme.danger} numberOfLines={2}>
                 {m(msg`Last run failed: ${{ error: task.lastRunError }}`)}
               </Text>
@@ -302,6 +332,36 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
         />
       ) : null}
     </GroupedSection>
+  );
+}
+
+function RoutineStatus({ task, editor }: { task: ScheduledTask; editor?: boolean }) {
+  const theme = useTheme();
+  const status = routineStatus(task, useMessages());
+  if (!status || !(status.warning || status.activity || status.next)) return null;
+  if (editor) {
+    return (
+      <GroupedSection>
+        {status.warning ? <TextBlock lines={[status.warning]} tone="danger" /> : null}
+        {status.activity || status.next ? (
+          <TextBlock lines={[status.activity, status.next]} />
+        ) : null}
+      </GroupedSection>
+    );
+  }
+  return (
+    <>
+      {status.warning ? (
+        <Text fontSize={14} color={theme.danger} numberOfLines={0}>
+          {status.warning}
+        </Text>
+      ) : null}
+      {status.activity || status.next ? (
+        <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
+          {[status.activity, status.next].filter(Boolean).join("\n")}
+        </Text>
+      ) : null}
+    </>
   );
 }
 
@@ -865,6 +925,9 @@ function ScheduledTaskEditor(props: {
           onChange={(prompt) => updateDraft((current) => ({ ...current, prompt }))}
         />
       </GroupedSection>
+      {task?.botId && !bindingChanged && task.createdAt === openedTask?.createdAt ? (
+        <RoutineStatus task={task} editor />
+      ) : null}
       <GroupedSection title={m(msg({ context: "section heading: project and model" })`Context`)}>
         <ValueRow
           label={m(msg("Project"))}

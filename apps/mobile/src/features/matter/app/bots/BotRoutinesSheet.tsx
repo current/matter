@@ -21,7 +21,6 @@ import { useEnvironmentShellReadiness, useShellRemovedThread } from "../../../..
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { useScheduledTaskThread } from "../../../settings/scheduled-task-editor";
 import { startScheduledTaskEditor } from "../../../settings/scheduled-task-editor-state";
-import { formatNextScheduledTaskRun } from "../../../settings/scheduledTaskPresentation";
 import { requestThreadMessageJump } from "../../../threads/threadMessageJump";
 import { botGmail } from "../api/matterBotConnections";
 import { matterBotsActions, useMachineBot, useMatterBots } from "../api/matterBots";
@@ -44,7 +43,14 @@ import {
   routineDraft,
   routineStarters,
 } from "./botRoutineStarters";
-import { botWatchSummary } from "./botWatchSummary";
+import { BotRoutineReview } from "./BotRoutineReview";
+import { useRoutineReviews } from "./botRoutineReviews";
+import {
+  botWatchSummary,
+  routineProblemDate,
+  routineNext,
+  routineReviewKey,
+} from "./botWatchSummary";
 import { useBotRequest } from "./useBotRequest";
 
 const starterIcons = {
@@ -64,10 +70,23 @@ export function BotRoutinesSheet() {
   const { params } = useMatterRoute<MatterRootParamList, "BotRoutines">();
   const entry = useMachineBot(params.environmentId, params.botId);
   const roster = useMatterBots();
-  const [now] = useState(() => Date.now());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Done is a native bar item
+  const reviews = useRoutineReviews();
+  const [review, setReview] = useState<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the native sheet bar follows the open review
   useLayoutEffect(() => {
     navigation.setOptions({
+      title: review ? gt`Review` : gt`Routines`,
+      unstable_headerLeftItems: (): NativeStackHeaderItem[] =>
+        review
+          ? [
+              {
+                type: "button",
+                label: gt`Routines`,
+                icon: { type: "sfSymbol", name: "chevron.backward" },
+                onPress: () => setReview(null),
+              },
+            ]
+          : [],
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
         {
           type: "button",
@@ -78,7 +97,7 @@ export function BotRoutinesSheet() {
         },
       ],
     });
-  }, [navigation, gt, tintFill]);
+  }, [navigation, gt, tintFill, review]);
   const environmentId = entry?.environmentId ?? null;
   const session = useEnvironmentSessionId(environmentId);
   const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
@@ -100,26 +119,56 @@ export function BotRoutinesSheet() {
     key,
   );
   const reload = useStableCallback(routines.reload);
+  const canSubscribe =
+    connected && synced && config?.environment.capabilities.scheduledTaskThreadModes === true;
   const canStart =
-    connected &&
-    synced &&
+    canSubscribe &&
     canOperate &&
     entry?.bot.enabled &&
     entry.bot.mainThreadId !== null &&
-    !roster.failedIds.includes(entry.environmentId) &&
-    config?.environment.capabilities.scheduledTaskThreadModes === true;
+    !roster.failedIds.includes(entry.environmentId);
   // Share the editor's subscription before a starter opens, including additions on another device.
   const live = useEnvironmentQuery(
-    canStart && environmentId
+    canSubscribe && environmentId
       ? serverEnvironment.scheduledTasksLive({ environmentId, input: {} })
       : null,
   );
-  const tasks = live.data?.tasks.filter((task) => task.botId === params.botId) ?? routines.value;
-  const rows = tasks?.map((task) => ({ task, watch: botWatchSummary(task, m) }));
+  const tasks =
+    live.data?.tasks.filter((task) => task.botId === params.botId) ??
+    routines.value?.filter((task) => task.botId === undefined || task.botId === params.botId);
+  const rows = tasks?.map((task) => {
+    const watch = botWatchSummary(task, m);
+    const problems = watch.problems.map((problem) => {
+      const key = routineReviewKey(params.environmentId, params.botId, task, problem);
+      return { ...problem, key, reviewed: key !== null && reviews.has(key) };
+    });
+    return {
+      task,
+      watch,
+      problems,
+      needsReview: problems.some((problem) => !problem.reviewed && !problem.recoveredAt),
+      reviewId: problems.length
+        ? JSON.stringify([
+            params.environmentId,
+            params.botId,
+            task.id,
+            task.createdAt,
+            ...problems.map((problem) => problem.key ?? task.updatedAt).sort(),
+          ])
+        : null,
+      schedule: describeSchedule(task, live.data?.timeZone, m, locale),
+      next: routineNext(task, !!entry?.bot.enabled, m),
+      openRoutine: () =>
+        navigation.navigate("BotRoutine", {
+          screen: "ScheduledTask",
+          params: { environmentId: params.environmentId, taskId: task.id },
+        }),
+    };
+  });
   const threadId = entry?.bot.mainThreadId ?? null;
   const removed = useShellRemovedThread(environmentId, threadId);
   const chat = useScheduledTaskThread(
-    connected && (canStart || rows?.some(({ watch }) => watch?.problem)) ? environmentId : null,
+    connected && (canStart || rows?.some(({ watch }) => watch.problem)) ? environmentId : null,
     threadId,
   );
   const project = useProject(
@@ -147,8 +196,8 @@ export function BotRoutinesSheet() {
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refresh the HTTP fallback when the editor closes without a live subscription
   useEffect(() => {
-    if (!canStart) return navigation.addListener("focus", reload);
-  }, [canStart, navigation, reload]);
+    if (!live.isSuccess) return navigation.addListener("focus", reload);
+  }, [live.isSuccess, navigation, reload]);
   if (routines.error !== null || (!entry && roster.loaded) || (entry && !connected)) {
     return (
       <MGroupedScreen>
@@ -174,6 +223,69 @@ export function BotRoutinesSheet() {
       <View style={styles.loading}>
         <ActivityIndicator color={MatterColors.secondaryLabel} />
       </View>
+    );
+  }
+  if (review) {
+    const current = rows.find((row) => row.reviewId === review);
+    if (!current) {
+      return (
+        <MGroupedScreen>
+          <MEmptyState
+            symbol="calendar.badge.clock"
+            title={gt`Routine changed`}
+            description={gt`Return to Routines to review the latest update.`}
+          />
+        </MGroupedScreen>
+      );
+    }
+    const { task, watch, schedule, next, problems, openRoutine } = current;
+    const problem = watch.problem;
+    const openProblem =
+      environmentId &&
+      entry &&
+      synced &&
+      !removed &&
+      !roster.failedIds.includes(environmentId) &&
+      problem?.messageId &&
+      chat &&
+      chat.archivedAt === null &&
+      chat.deletedAt === null &&
+      project &&
+      project.archivedAt == null &&
+      task.botId === entry.bot.id &&
+      task.threadId === problem.threadId &&
+      chat.id === problem.threadId &&
+      chat.projectId === task.projectId &&
+      (entry.bot.projectId === null || entry.bot.projectId === chat.projectId)
+        ? {
+            environmentId,
+            open: () => {
+              requestThreadMessageJump(
+                scopedThreadKey(environmentId, problem.threadId),
+                problem.messageId,
+              );
+              startOpeningEnvironmentThread(environmentId, problem.threadId);
+              navigation.goBack();
+              openChat({ environmentId, threadId: problem.threadId });
+            },
+          }
+        : null;
+    return (
+      <BotRoutineReview
+        task={task}
+        schedule={schedule}
+        next={next}
+        activity={watch.activity}
+        problems={problems}
+        openProblem={openProblem}
+        openConnections={
+          canSeeAccounts && task.botId === params.botId
+            ? () => navigation.navigate("BotConnections", params)
+            : null
+        }
+        openRoutine={openRoutine}
+        canOperate={canOperate}
+      />
     );
   }
   const name = entry?.bot.name ?? "";
@@ -203,86 +315,70 @@ export function BotRoutinesSheet() {
       </MGroupedScreen>
     );
   }
+  const pending = rows.filter((row) => row.needsReview);
+  const other = rows.filter((row) => !row.needsReview);
+  const rowView = ({
+    task,
+    watch,
+    schedule,
+    next,
+    reviewId,
+    problems,
+    needsReview,
+    openRoutine,
+  }: (typeof rows)[number]) => {
+    const status = problems.length
+      ? problems
+          .map((problem) =>
+            [
+              [problem.title, routineProblemDate(problem), problem.reviewed && gt`Reviewed`]
+                .filter(Boolean)
+                .join(" · "),
+              problem.history,
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          )
+          .join("\n")
+      : watch.summary;
+    return (
+      <MRow
+        key={task.id}
+        title={task.title}
+        subtitle={[status, next, schedule].filter(Boolean).join("\n")}
+        detailColor="secondaryInk"
+        icon={
+          needsReview || watch.failed
+            ? { name: "exclamationmark.triangle.fill", tile: MatterColors.red }
+            : { name: "clock", tile: MatterColors.indigo }
+        }
+        {...(reviewId ? { accessibilityHint: gt`Review this routine.` } : {})}
+        onPress={reviewId ? () => setReview(reviewId) : openRoutine}
+      />
+    );
+  };
+  const footer =
+    starters.length || !canOperate || !entry?.bot.enabled
+      ? undefined
+      : gt`To add a routine, ask ${{ name }} in its chat.`;
   return (
     <MGroupedScreen>
-      {rows.length > 0 ? (
+      {pending.length ? (
         <MSection
-          footer={
-            starters.length || !canOperate || !entry?.bot.enabled
-              ? undefined
-              : gt`To add a routine, ask ${{ name }} in its chat.`
-          }
+          header={gt`Needs review`}
+          captionInk={MatterColors.secondaryInk}
+          footer={other.length ? undefined : footer}
         >
-          {rows.map(({ task, watch }) => {
-            const schedule = describeSchedule(task, live.data?.timeZone, m, locale);
-            const failed = watch?.failed ?? task.lastRunStatus === "failed";
-            const problem = watch?.problem;
-            const openProblem =
-              environmentId &&
-              entry &&
-              problem?.messageId &&
-              chat &&
-              task.botId === entry.bot.id &&
-              task.threadId === problem.threadId &&
-              chat.id === problem.threadId &&
-              chat.projectId === task.projectId &&
-              (entry.bot.projectId === null || entry.bot.projectId === chat.projectId)
-                ? () => {
-                    requestThreadMessageJump(
-                      scopedThreadKey(environmentId, problem.threadId),
-                      problem.messageId,
-                    );
-                    startOpeningEnvironmentThread(environmentId, problem.threadId);
-                    navigation.goBack();
-                    openChat({ environmentId, threadId: problem.threadId });
-                  }
-                : null;
-            const subtitle = !task.enabled
-              ? gt`${{ schedule }} · Paused`
-              : task.nextRunAt
-                ? gt`${{ schedule }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
-                : schedule;
-            return (
-              <MRow
-                key={task.id}
-                title={task.title}
-                subtitle={[
-                  subtitle,
-                  watch?.summary,
-                  problem && !openProblem && gt`Chat unavailable`,
-                ]
-                  .filter(Boolean)
-                  .join("\n")}
-                subtitleLines={watch ? 0 : 2}
-                detailColor={watch ? "secondaryInk" : "secondaryLabel"}
-                icon={{
-                  name: failed ? "exclamationmark.triangle.fill" : "clock",
-                  tile: failed ? MatterColors.red : MatterColors.indigo,
-                }}
-                accessory={
-                  openProblem ? (
-                    <View style={styles.chatAction}>
-                      <MButton
-                        variant="plain"
-                        size="small"
-                        title={gt`Open chat`}
-                        accessibilityLabel={gt`Open chat for the last problem with ${{ title: task.title }}`}
-                        onPress={openProblem}
-                      />
-                    </View>
-                  ) : (
-                    "chevron"
-                  )
-                }
-                onPress={() =>
-                  navigation.navigate("BotRoutine", {
-                    screen: "ScheduledTask",
-                    params: { environmentId: params.environmentId, taskId: task.id },
-                  })
-                }
-              />
-            );
-          })}
+          {pending.map(rowView)}
+        </MSection>
+      ) : null}
+      {other.length ? (
+        <MSection
+          {...(pending.length ? { header: gt`Routines` } : {})}
+          captionInk={MatterColors.secondaryInk}
+          footer={footer}
+        >
+          {other.map(rowView)}
         </MSection>
       ) : null}
       {entry && target && starters.length > 0 ? (
@@ -320,7 +416,6 @@ export function BotRoutinesSheet() {
 }
 
 const styles = StyleSheet.create({
-  chatAction: { maxWidth: "40%" },
   loading: {
     flex: 1,
     paddingTop: 96,

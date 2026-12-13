@@ -135,6 +135,20 @@ export const MatterRoutineTriggerInput = Schema.Union([
 ]);
 export type MatterRoutineTriggerInput = typeof MatterRoutineTriggerInput.Type;
 
+/** Scheduler evidence independent of any chat turn. */
+export const MatterRoutineIncident = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  kind: Schema.Literals(["missed", "page_check_failed", "gmail_check_failed"]),
+  /** Scheduled slot or first failed check in a consecutive series. */
+  occurredAt: IsoDateTime,
+  /** When the miss was noticed or the most recent check failed. */
+  observedAt: IsoDateTime,
+  count: Schema.Int.check(Schema.isGreaterThan(0)),
+  /** Only a successful check of the same source can close a check failure. */
+  recoveredAt: Schema.NullOr(IsoDateTime),
+});
+export type MatterRoutineIncident = typeof MatterRoutineIncident.Type;
+
 const WatchTurn = Schema.Struct({
   startedAt: IsoDateTime,
   threadId: ThreadId,

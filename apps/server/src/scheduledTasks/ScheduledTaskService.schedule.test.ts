@@ -352,6 +352,7 @@ it.effect("a fixed-time slot missed while the server was off shows on the task",
     );
 
     expect(listed?.id).toBe(taskId);
+    expect(listed?.matterIncident).toBeUndefined();
     expect(yield* Ref.get(launches)).toBe(1);
     expect(listed?.nextRunAt).toBe(DateTime.formatIso(DateTime.toUtc(at(9, 0, 2))));
     // The skipped slot must not read as the earlier manual run's clean success.

@@ -64,6 +64,8 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { formatDateTimeTimestamp, formatShortTimestamp } from "../../timestampFormat";
+import { botWatchOutcome } from "../bots/matter/botWatchOutcome";
 import { ScheduledRelativeLabel } from "./ScheduledRelativeLabel";
 import {
   useEnvironment,
@@ -627,6 +629,7 @@ function ScheduledTaskEnvironmentList({
             {tasks?.map((task) => (
               <ScheduledTaskRow
                 key={task.id}
+                showRoutineStatus
                 environmentId={environment.environmentId}
                 task={task}
                 timeZone={timeZone}
@@ -756,6 +759,7 @@ function ScheduledTaskEnvironmentSection({
             tasks.map((task) => (
               <ScheduledTaskRow
                 key={task.id}
+                showRoutineStatus
                 environmentId={environment.environmentId}
                 task={task}
                 timeZone={tasksQuery.data?.timeZone}
@@ -800,7 +804,67 @@ function ScheduledTaskRowsSkeleton() {
   );
 }
 
+function useRoutineStatus(task: ScheduledTask | null) {
+  const messages = useMessages();
+  const gt = useGT();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  if (!task?.botId) return null;
+  const format = (at: string, timeOnly = false) =>
+    timeOnly
+      ? formatShortTimestamp(at, timestampFormat)
+      : formatDateTimeTimestamp(at, timestampFormat);
+  const watch = botWatchOutcome(task, format, messages);
+  const check = task.matterTrigger?.type === "gmail" || task.matterTrigger?.type === "watch";
+  const time = task.nextRunAt && format(task.nextRunAt);
+  const next =
+    task.blockedByPolicy ??
+    (!task.enabled
+      ? gt`Paused`
+      : task.schedule.type === "webhook"
+        ? gt`Listening`
+        : check
+          ? time
+            ? gt`Next check ${{ time }}`
+            : gt`No further check scheduled`
+          : time
+            ? gt`Next run ${{ time }}`
+            : gt`No further run scheduled`);
+  const activity = watch?.issues.length
+    ? watch.activity
+    : [watch?.label, watch?.details].filter(Boolean).join(" · ");
+  const turn = task.matterWatch?.lastTurn?.status;
+  return {
+    next,
+    confirmRun:
+      watch?.failed ||
+      task.lastRunStatus === "running" ||
+      turn === "accepted" ||
+      turn === "dispatching",
+    evidence: watch ? (
+      <div className="min-w-0 basis-full wrap-anywhere">
+        {watch.issues.map((issue) => (
+          <div key={issue.kind}>
+            <span className={issue.recovered ? "text-foreground" : "text-destructive"}>
+              {issue.label}
+            </span>
+            {issue.date ? (
+              <>
+                {" "}
+                · <span className="whitespace-nowrap">{issue.date}</span>
+              </>
+            ) : null}
+            {issue.history ? <div>{issue.history}</div> : null}
+            {issue.error ? ` · ${issue.error}` : null}
+          </div>
+        ))}
+        {activity ? <div>{activity}</div> : null}
+      </div>
+    ) : null,
+  };
+}
+
 export function ScheduledTaskRow({
+  showRoutineStatus = false,
   environmentId,
   task,
   timeZone,
@@ -809,6 +873,8 @@ export function ScheduledTaskRow({
   readonly environmentId: EnvironmentId;
   readonly task: ScheduledTask;
   readonly timeZone: string | undefined;
+  /** The bot page renders its own review controls and evidence below this row. */
+  readonly showRoutineStatus?: boolean;
   readonly onEdit: () => void;
 }) {
   const messages = useMessages();
@@ -823,6 +889,8 @@ export function ScheduledTaskRow({
   const isWebhook = task.schedule.type === "webhook";
   const isGmail = task.matterTrigger?.type === "gmail";
   const matterLabel = useMatterRoutineLabel(task);
+  const routine = useRoutineStatus(task);
+  const evidence = showRoutineStatus && routine?.evidence;
   const toggle = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
     label: "scheduled task enabled",
   });
@@ -834,6 +902,20 @@ export function ScheduledTaskRow({
   });
   const act = async (action: "toggle" | "run" | "delete") => {
     if (busy || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
+    if (action === "run" && routine?.confirmRun) {
+      const title = isGmail
+        ? gt`Check “${{ title: task.title }}” now?`
+        : gt`Run “${{ title: task.title }}” now?`;
+      const warning = isGmail
+        ? gt`Checking Gmail can start a new run. The bot may repeat work it already started.`
+        : gt`The bot may have completed part of this task. A new run could repeat that work.`;
+      const message = `${title}\n${warning}`;
+      const confirmed =
+        (await requestConfirmDialog(message, {
+          confirmLabel: isGmail ? gt`Check now` : gt`Run now`,
+        })) ?? window.confirm(message);
+      if (!confirmed || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
+    }
     if (action === "delete") {
       const message = `${gt`Delete "${{ title: task.title }}"?`}\n${gt`This cannot be undone.`}`;
       const confirmed =
@@ -876,7 +958,9 @@ export function ScheduledTaskRow({
                 locale,
               )}{" "}
             ·{" "}
-            {task.blockedByPolicy !== undefined ? (
+            {showRoutineStatus && routine ? (
+              routine.next
+            ) : task.blockedByPolicy !== undefined ? (
               task.blockedByPolicy
             ) : !task.enabled ? (
               gt`Paused`
@@ -890,7 +974,7 @@ export function ScheduledTaskRow({
               gt`Not scheduled`
             )}
           </span>
-          {task.lastRunStatus !== "never" ? (
+          {!evidence && task.lastRunStatus !== "never" ? (
             <Badge variant={statusVariant(task.lastRunStatus)}>
               {messages(RUN_STATUS_LABELS[task.lastRunStatus])}
             </Badge>
@@ -898,7 +982,10 @@ export function ScheduledTaskRow({
           {task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread" ? (
             <ScheduledTaskThreadLink environmentId={environmentId} threadId={task.threadId} />
           ) : null}
-          {task.lastRunError ? <span className="text-destructive">{task.lastRunError}</span> : null}
+          {evidence ||
+            (task.lastRunError ? (
+              <span className="text-destructive">{task.lastRunError}</span>
+            ) : null)}
         </div>
       }
       control={
@@ -1630,28 +1717,31 @@ function ScheduledTaskEditorForm({
   const liveTask = tasksQuery.data
     ? (tasksQuery.data.tasks.find((entry) => entry.id === draft.editingId) ?? null)
     : task;
+  const bindingChanged = task && liveTask && routineBindingChanged(task, liveTask);
+  const routineStatus = useRoutineStatus(
+    liveTask && task?.createdAt === liveTask.createdAt && !bindingChanged ? liveTask : null,
+  );
   const supportsGmailQuery =
     environment?.serverConfig?.environment.capabilities.matterGmailWatchQuery === true;
   const isRoutine = !!(bot || task?.botId || task?.matterTrigger);
-  const routineError =
-    task && liveTask && routineBindingChanged(task, liveTask)
-      ? gt`This routine changed. Reopen it to edit the latest settings.`
-      : task &&
-          isRoutine &&
-          (!bot ||
-            bot.id !== task.botId ||
-            bot.threadId !== task.threadId ||
-            bot.projectId !== task.projectId)
-        ? gt`This routine needs its original bot and chat. Open it from the bot’s Routines page.`
-        : task && !routineScheduleMatchesTrigger(task)
-          ? gt`This routine’s schedule doesn’t match its trigger. Saving could remove its filters or signature.`
-          : connected &&
-              matter.kind === "gmail" &&
-              !supportsGmailQuery &&
-              (matter.gmailQuery ||
-                (task?.matterTrigger?.type === "gmail" && task.matterTrigger.query))
-            ? gt`Update this environment to save a filtered Gmail watch.`
-            : null;
+  const routineError = bindingChanged
+    ? gt`This routine changed. Reopen it to edit the latest settings.`
+    : task &&
+        isRoutine &&
+        (!bot ||
+          bot.id !== task.botId ||
+          bot.threadId !== task.threadId ||
+          bot.projectId !== task.projectId)
+      ? gt`This routine needs its original bot and chat. Open it from the bot’s Routines page.`
+      : task && !routineScheduleMatchesTrigger(task)
+        ? gt`This routine’s schedule doesn’t match its trigger. Saving could remove its filters or signature.`
+        : connected &&
+            matter.kind === "gmail" &&
+            !supportsGmailQuery &&
+            (matter.gmailQuery ||
+              (task?.matterTrigger?.type === "gmail" && task.matterTrigger.query))
+          ? gt`Update this environment to save a filtered Gmail watch.`
+          : null;
   const eventProject = task?.matterTrigger?.type === "event" ? task.matterTrigger.projectId : null;
   const lockedEventProject = eventProject && eventProject !== bot?.projectId ? eventProject : null;
   const usesWebhook =
@@ -1969,6 +2059,15 @@ function ScheduledTaskEditorForm({
             <p data-mns-form-note="error" className="text-sm text-destructive" role="status">
               {routineError}
             </p>
+          ) : null}
+          {routineStatus ? (
+            <div
+              data-mns-form-note=""
+              className="flex items-start justify-between gap-3 text-xs text-muted-foreground"
+            >
+              <div className="min-w-0 flex-1">{routineStatus.evidence}</div>
+              <span className="max-w-[45%] text-end">{routineStatus.next}</span>
+            </div>
           ) : null}
           <Field label={gt`Name`} htmlFor="scheduled-task-title">
             <Input

@@ -47,7 +47,7 @@ import { MText } from "../../ui/MText";
 import { MatterSpace, useMatterTint } from "../../ui/tokens";
 import { MNoteRow } from "../kit/MSettingsRows";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
-import { describeSchedule } from "./scheduledTaskFormat";
+import { describeSchedule, scheduledRoutineStatus } from "./scheduledTaskFormat";
 
 const PRESSED = PlatformColor("systemGray4");
 
@@ -399,6 +399,7 @@ function EnvironmentTasks(props: {
 
   const summaryLine = (task: ScheduledTask) => {
     const schedule = describeSchedule(task, tasks.data?.timeZone, m, locale);
+    if (task.botId) return schedule;
     if (!task.enabled) return gt`${{ schedule }} · Paused`;
     if (task.matterTrigger?.type === "gmail" && task.nextRunAt) {
       const time = new Date(task.nextRunAt).toLocaleString([], {
@@ -482,6 +483,7 @@ function TaskRow(props: {
   const tint = useMatterTint();
   const scheme = useColorScheme();
   const { task } = props;
+  const routine = scheduledRoutineStatus(task, useMessages());
   const webhook = task.schedule.type === "webhook";
   const gmail = task.matterTrigger?.type === "gmail";
   const locked = props.canOperate ? undefined : { disabled: true };
@@ -552,6 +554,18 @@ function TaskRow(props: {
   ];
   const onPressAction = ({ nativeEvent }: { nativeEvent: { event: string } }) => {
     const action = nativeEvent.event;
+    if (action === "run" && routine?.confirmRun) {
+      return Dialog.confirm({
+        title: gmail
+          ? gt`Check “${{ title: task.title }}” now?`
+          : gt`Run “${{ title: task.title }}” now?`,
+        message: gmail
+          ? gt`Checking Gmail can start a new run. The bot may repeat work it already started.`
+          : gt`The bot may have completed part of this task. A new run could repeat that work.`,
+        confirmText: gmail ? gt`Check Now` : gt`Run Now`,
+        onConfirm: () => props.onAction("run"),
+      });
+    }
     if (
       action === "edit" ||
       action === "thread" ||
@@ -576,7 +590,11 @@ function TaskRow(props: {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={task.title}
-          accessibilityValue={{ text: props.summary }}
+          accessibilityValue={{
+            text: [props.summary, routine?.warning, routine?.activity, routine?.next]
+              .filter(Boolean)
+              .join("\n"),
+          }}
           accessibilityHint={gt`Opens the task. Touch and hold for more actions.`}
           onPress={() => props.onAction("edit")}
           style={({ pressed }) => [styles.main, pressed ? { backgroundColor: PRESSED } : null]}
@@ -595,12 +613,26 @@ function TaskRow(props: {
             <MText variant="footnote" color="secondaryLabel">
               {props.summary}
             </MText>
-            {task.blockedByPolicy ? (
+            {routine?.warning ? (
+              <MText variant="footnote" color="red">
+                {routine.warning}
+              </MText>
+            ) : null}
+            {routine?.activity ? (
+              <MText variant="footnote" color="secondaryLabel">
+                {routine.activity}
+              </MText>
+            ) : null}
+            {routine?.next ? (
+              <MText variant="footnote" color={task.blockedByPolicy ? "orange" : "secondaryLabel"}>
+                {routine.next}
+              </MText>
+            ) : task.blockedByPolicy ? (
               <MText variant="footnote" color="orange">
                 {task.blockedByPolicy}
               </MText>
             ) : null}
-            {task.lastRunError ? (
+            {!routine && task.lastRunError ? (
               <MText variant="footnote" color="red" numberOfLines={3}>
                 {gt`Last run failed: ${{ error: task.lastRunError }}`}
               </MText>

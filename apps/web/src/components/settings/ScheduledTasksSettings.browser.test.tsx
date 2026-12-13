@@ -63,6 +63,7 @@ const state = vi.hoisted(() => ({
   connected: true,
   tasksLoaded: true,
   remove: vi.fn(),
+  run: vi.fn(),
   tasks: [] as ScheduledTask[],
   secondary: false,
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
@@ -86,6 +87,7 @@ function setup() {
   state.connected = true;
   state.tasksLoaded = true;
   state.remove.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
+  state.run.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
   state.tasks = [task];
   state.secondary = false;
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]);
@@ -152,6 +154,10 @@ vi.mock(import("../../state/server"), async (original) => {
     ...actual,
     serverEnvironment: {
       ...actual.serverEnvironment,
+      runScheduledTaskNow: {
+        ...actual.serverEnvironment.runScheduledTaskNow,
+        run: state.run,
+      },
       deleteScheduledTask: {
         ...actual.serverEnvironment.deleteScheduledTask,
         run: state.remove,
@@ -388,6 +394,50 @@ describe("ScheduledTasksSettings", () => {
           schedule: watch.schedule,
           matterTrigger: { ...watch.matterTrigger, query: "{invoices estimates}" },
         }),
+      }),
+    );
+  });
+
+  it("requires a deliberate run after a missed bot slot, even after cancelling", async () => {
+    setup();
+    state.tasks = [
+      {
+        ...task,
+        botId: "project-lead",
+        matterIncident: {
+          id: "miss",
+          kind: "missed",
+          occurredAt: "2026-12-12T09:00:00Z",
+          observedAt: "2026-12-12T09:30:00Z",
+          count: 1,
+          recoveredAt: null,
+        },
+        nextRunAt: "2026-12-13T09:00:00Z",
+      },
+    ];
+    await using screen = await render(
+      <>
+        <ScheduledTasksSettings />
+        <ConfirmDialogHost />
+      </>,
+    );
+    const open = async () => {
+      await screen.getByRole("button", { name: "Actions for Review issues" }).click();
+      await page.getByRole("menuitem", { name: "Run now" }).click();
+    };
+    await expect.element(screen.getByText(/Missed run/)).toBeVisible();
+    await open();
+    const dialog = page.getByRole("alertdialog");
+    await expect.element(dialog.getByText(/A new run could repeat that work\./)).toBeVisible();
+    expect(state.run).not.toHaveBeenCalled();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    expect(state.run).not.toHaveBeenCalled();
+    await open();
+    await dialog.getByRole("button", { name: "Run now" }).click();
+    await vi.waitFor(() =>
+      expect(state.run).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+        environmentId,
+        input: { id: task.id },
       }),
     );
   });

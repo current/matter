@@ -1,5 +1,25 @@
 import type { ScheduledTask } from "@t3tools/contracts";
 
+let localDay: Intl.DateTimeFormat | undefined;
+
+function sameLocalDay(left: string, right: string) {
+  localDay ??= new Intl.DateTimeFormat("en-US");
+  const a = Date.parse(left);
+  const b = Date.parse(right);
+  return Number.isFinite(a) && Number.isFinite(b) && localDay.format(a) === localDay.format(b);
+}
+
+export function formatCheckWindow(
+  incident: NonNullable<ScheduledTask["matterIncident"]>,
+  format: (at: string, timeOnly: boolean) => string,
+) {
+  const { occurredAt, observedAt, recoveredAt, count } = incident;
+  const start = format(occurredAt, !!recoveredAt && sameLocalDay(occurredAt, recoveredAt));
+  if (count < 2 || observedAt === occurredAt) return start;
+  const end = format(observedAt, sameLocalDay(occurredAt, observedAt));
+  return start === end ? start : [start, end].join(" – ");
+}
+
 export function botWatchProgress(
   task: Pick<ScheduledTask, "matterWatch" | "lastRunAt" | "lastRunStatus">,
 ) {

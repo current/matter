@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
+  MessageId,
   ProjectId,
   ProviderInstanceId,
   ScheduledTaskId,
@@ -13,6 +14,7 @@ import {
   routineBindingChanged,
   routineContext,
   routineScheduleError,
+  routineStatus,
   routineTriggerLines,
 } from "./ScheduledTaskRoutine.ts";
 import {
@@ -187,6 +189,103 @@ describe("routine edits without trigger controls", () => {
     lastRunError: null,
     runCount: 0,
   };
+
+  it("keeps a missed slot separate from yesterday’s reply and confirms a new run", () => {
+    const occurredAt = "2026-12-12T09:00:00Z";
+    const startedAt = "2026-12-11T09:00:00Z";
+    const nextRunAt = "2026-12-13T09:00:00Z";
+    const date = (at: string) =>
+      new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    const failed = {
+      ...timer,
+      lastRunAt: startedAt,
+      lastRunStatus: "failed",
+      lastRunError: "Host unavailable",
+      nextRunAt,
+      matterWatch: {
+        lastTurn: {
+          messageId: MessageId.make("older"),
+          threadId: ThreadId.make("main"),
+          startedAt,
+          status: "completed",
+          runId: null,
+        },
+        checkedAt: null,
+        changedAt: null,
+        preview: null,
+        failures: 0,
+        error: null,
+      },
+    } as const;
+    const status = routineStatus(
+      {
+        ...failed,
+        matterIncident: {
+          id: "miss",
+          kind: "missed",
+          occurredAt,
+          observedAt: "2026-12-12T09:30:00Z",
+          count: 1,
+          recoveredAt: null,
+        },
+      },
+      mFallback,
+    );
+    expect(status?.warning).toContain(`Missed run · ${date(occurredAt)}`);
+    expect(status?.activity).toContain(`Reply completed · ${date(startedAt)}`);
+    expect(status?.next).toContain(date(nextRunAt));
+    expect(status?.confirmRun).toBe(true);
+    expect(routineStatus({ ...failed, nextRunAt: null }, mFallback)).toMatchObject({
+      warning: "Run failed\nHost unavailable",
+      next: "No further run scheduled",
+      confirmRun: true,
+    });
+    expect(routineStatus({ ...failed, botId: null }, mFallback)).toBeNull();
+  });
+
+  it("a recovered check alone no longer warns, but cannot clear an uncertain turn", () => {
+    const recoveredAt = "2026-12-12T10:00:00Z";
+    const recovered = {
+      ...timer,
+      matterTrigger: gmail,
+      nextRunAt: "2026-12-12T10:15:00Z",
+      matterIncident: {
+        id: "read",
+        kind: "gmail_check_failed",
+        occurredAt: "2026-12-12T09:00:00Z",
+        observedAt: "2026-12-12T09:30:00Z",
+        count: 2,
+        recoveredAt,
+      },
+    } as const;
+    const status = routineStatus(recovered, mFallback);
+    expect(status).toMatchObject({ confirmRun: false, warning: "" });
+    expect(status?.activity).toContain("Gmail check failed");
+    expect(status?.activity).toContain("Check recovered");
+    expect(status?.next).toContain("Next check");
+    const unresolved = routineStatus(
+      {
+        ...recovered,
+        matterWatch: {
+          checkedAt: recoveredAt,
+          changedAt: null,
+          preview: null,
+          failures: 0,
+          error: null,
+          lastProblem: {
+            startedAt: timer.createdAt,
+            threadId: ThreadId.make("main"),
+            messageId: MessageId.make("pending"),
+            status: "stale",
+            runId: null,
+          },
+        },
+      },
+      mFallback,
+    );
+    expect(unresolved?.warning).toContain("Reply unconfirmed");
+    expect(unresolved?.confirmRun).toBe(true);
+  });
 
   it("distinguishes watch checks and inbox events from unconditional runs and public webhooks", () => {
     const page = {

@@ -4,6 +4,7 @@ import { msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../../../i18n/messages";
 import { formatScheduledTaskInterval } from "../../../../settings/scheduledTaskPresentation";
+import { botWatchSummary, routineProblemDate, routineNext } from "../../bots/botWatchSummary";
 import { describeMatterTrigger } from "./matterRoutineTrigger";
 
 export const WEEK_DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
@@ -97,4 +98,29 @@ export function describeSchedule(
   return zone === undefined
     ? resolve(msg`${{ days }} at ${{ time }}`)
     : resolve(msg`${{ days }} at ${{ time }} ${{ zone }}`);
+}
+
+export function scheduledRoutineStatus(task: ScheduledTask, m: MessageResolver) {
+  if (!task.botId) return null;
+  const watch = botWatchSummary(task, m);
+  const warnings: string[] = [];
+  const history: string[] = [];
+  for (const problem of watch.problems) {
+    const line = [problem.title, routineProblemDate(problem), problem.history, problem.detail]
+      .filter(Boolean)
+      .join(" · ");
+    if (problem.recoveredAt) history.push(line);
+    else warnings.push(line);
+  }
+  const turn = task.matterWatch?.lastTurn?.status;
+  return {
+    warning: warnings.join("\n"),
+    activity: [...history, watch.activity].filter(Boolean).join("\n"),
+    next: routineNext(task, true, m),
+    confirmRun:
+      warnings.length > 0 ||
+      task.lastRunStatus === "running" ||
+      turn === "accepted" ||
+      turn === "dispatching",
+  };
 }
