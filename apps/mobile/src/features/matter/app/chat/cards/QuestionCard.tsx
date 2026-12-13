@@ -14,7 +14,7 @@ import {
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
 import { useSelectedThreadRequests } from "../../../../../state/use-selected-thread-requests";
 import { useSelectedThreadPendingRequests } from "../../../../../state/use-thread-detail";
-import { markRequestAnswered, useRequestAnswer } from "./answeredRequests";
+import { sendRequestAnswer, useRequestResponse } from "./answeredRequests";
 import {
   deriveMatterQuestionProgress,
   matterOptionKeyLabel,
@@ -88,7 +88,8 @@ export function PendingQuestions() {
   } | null>(null);
   // Answered or skipped stays locked until the request leaves the pending list: the hook clears
   // the drafts on success, which would otherwise bring Submit back for a second send.
-  const sent = useRequestAnswer(thread, requestId) !== null;
+  const response = useRequestResponse(thread, requestId);
+  const sent = response !== null && !response.pending;
   const [sentShownFor, setSentShownFor] = useState<string | null>(null);
   const sentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -112,7 +113,7 @@ export function PendingQuestions() {
     step.requestId === requestId ? step.index : 0,
   );
   const question = progress.activeQuestion;
-  const responding = requests.respondingUserInputId === requestId;
+  const responding = response?.pending || requests.respondingUserInputId === requestId;
   const live = input.responseCapability !== "not_resumable";
   // Message-mode answers start a new turn or steer the running one.
   const messageReply = transcript.discussionId !== null && input.responseMode === "message";
@@ -140,15 +141,16 @@ export function PendingQuestions() {
       goTo(progress.questionIndex + 1);
       return;
     }
+    const pending = sendRequestAnswer(thread, requestId, "answered", requests.onSubmitUserInput);
+    if (!pending) return;
     setFailedRequestId(null);
     setSubmitted({ requestId, drafts: requests.activePendingUserInputDrafts });
-    const result = await requests.onSubmitUserInput();
+    const result = await pending;
     if (result?._tag === "Failure") {
       errorHaptic();
       setSubmitted(null);
       setFailedRequestId(requestId);
     } else if (result) {
-      markRequestAnswered(thread, requestId, "answered");
       successHaptic();
       sentTimer.current = setTimeout(() => setSentShownFor(requestId), SENT_LABEL_DELAY_MS);
     } else setSubmitted(null);
@@ -314,11 +316,17 @@ export function PendingQuestions() {
             hitSlop={8}
             onPress={() => {
               clearAdvance();
+              const pending = sendRequestAnswer(
+                thread,
+                requestId,
+                "answered",
+                requests.onDismissUserInput,
+              );
+              if (!pending) return;
               selectionHaptic();
               setFailedRequestId(null);
-              void requests.onDismissUserInput().then((result) => {
-                if (result?._tag === "Success") markRequestAnswered(thread, requestId, "answered");
-                else if (result?._tag === "Failure") {
+              void pending.then((result) => {
+                if (result?._tag === "Failure") {
                   errorHaptic();
                   setFailedRequestId(requestId);
                 }

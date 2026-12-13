@@ -1658,8 +1658,14 @@ function RoomLog(props: {
       const { environmentId } = thread;
       const active = navigation.getState();
       const route = active?.routes[active.index];
+      const member = props.members.find((bot) => bot.id === delivery.botId);
       if (
         !props.current ||
+        !member ||
+        (delivery.state === "dispatched" &&
+          (room.archivedAt !== null || room.state === "stopped")) ||
+        roomDeliveryThread(environmentId, room.id, member, delivery)?.threadId !==
+          thread.threadId ||
         !sessionId ||
         environmentId !== props.environmentId ||
         !navigation.isFocused() ||
@@ -2162,6 +2168,14 @@ function MissedNote(props: DeliveryProps) {
   const gt = useGT();
   const tint = useMatterTint();
   const target = useDeliveryTarget(props);
+  const openMissed = useStableCallback((thread: ScopedThreadRef, shown: MatterBotRoomDelivery) => {
+    if (
+      target?.thread.environmentId === thread.environmentId &&
+      target.thread.threadId === thread.threadId
+    ) {
+      props.onOpen(thread, shown);
+    }
+  });
   const missed =
     props.delivery.state === "interrupted"
       ? gt`${{ name: props.bot.name }}’s reply was interrupted.`
@@ -2177,7 +2191,7 @@ function MissedNote(props: DeliveryProps) {
       accessibilityRole="link"
       accessibilityLabel={missed}
       accessibilityHint={gt`Open ${{ name: props.bot.name }}’s chat`}
-      onPress={() => props.onOpen(target.thread, props.delivery)}
+      onPress={() => openMissed(target.thread, props.delivery)}
       style={({ pressed }) => [styles.missed, pressed ? styles.pressedNote : null]}
     >
       <MText variant="footnote" color="secondaryInk" style={styles.center}>
@@ -2220,8 +2234,8 @@ function RoomDeliveryRow(
     candidate && !answered && detail && status === "live" && error === null
       ? roomDeliveryDecision(candidate, delivery, detail)
       : null;
-  const openDecision = useStableCallback((requestId: string) => {
-    if (decision && candidate?.pending.id === requestId) props.onOpen(candidate.thread, delivery);
+  const openDecision = useStableCallback((requestId: string, shown: MatterBotRoomDelivery) => {
+    if (decision && candidate?.pending.id === requestId) props.onOpen(candidate.thread, shown);
   });
   const label =
     decision === "approval"
@@ -2258,7 +2272,7 @@ function RoomDeliveryRow(
           <Pressable
             accessibilityRole="link"
             accessibilityHint={gt`Open ${{ name: bot.name }}’s chat`}
-            onPress={() => openDecision(candidate.pending.id)}
+            onPress={() => openDecision(candidate.pending.id, delivery)}
             style={({ pressed }) => [styles.deliveryLink, pressed && styles.pressedNote]}
           >
             <MText variant="subheadline" weight="600">

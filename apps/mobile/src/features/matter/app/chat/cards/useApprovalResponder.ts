@@ -10,27 +10,28 @@ import { useState } from "react";
 import { threadEnvironment } from "../../../../../state/threads";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
-import { markRequestAnswered, useRequestAnswer } from "./answeredRequests";
+import { sendRequestAnswer, useRequestResponse } from "./answeredRequests";
 
 /** Sends one approval's answer; once it lands, `sent` holds the decision until the card goes. */
 export function useApprovalResponder(thread: ScopedThreadRef, requestId: RuntimeRequestId) {
   const gt = useGT();
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
-  const answer = useRequestAnswer(thread, requestId);
-  const [responding, setResponding] = useState<ProviderApprovalDecision | null>(null);
+  const response = useRequestResponse(thread, requestId);
+  const choice = response && response.answer !== "answered" ? response.answer : null;
+  const responding = response?.pending ? choice : null;
   const [error, setError] = useState<string | null>(null);
-  const sent = answer === null || answer === "answered" ? null : answer;
+  const sent = response?.pending ? null : choice;
   const onRespond = async (decision: ProviderApprovalDecision) => {
-    if (responding !== null || sent !== null) return;
-    setResponding(decision);
+    const pending = sendRequestAnswer(thread, requestId, decision, () =>
+      respond({
+        environmentId: thread.environmentId,
+        input: { threadId: thread.threadId, requestId, decision },
+      }),
+    );
+    if (!pending) return;
     setError(null);
-    const result = await respond({
-      environmentId: thread.environmentId,
-      input: { threadId: thread.threadId, requestId, decision },
-    });
-    setResponding(null);
+    const result = await pending;
     if (result._tag === "Success") {
-      markRequestAnswered(thread, requestId, decision);
       successHaptic();
       return;
     }

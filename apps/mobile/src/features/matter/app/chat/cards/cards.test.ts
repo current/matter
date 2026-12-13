@@ -1,4 +1,5 @@
 import {
+  EnvironmentId,
   RunId,
   ThreadId,
   TurnItemId,
@@ -10,6 +11,7 @@ import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { m } from "../../../../../i18n/messages";
+import { sendRequestAnswer } from "./answeredRequests";
 import { approvalLayout, approvalOptions, approvalOutcome } from "./approvalOptions";
 import {
   chatAiStatusChangesAtOnce,
@@ -18,6 +20,27 @@ import {
   chatUserWaitMs,
 } from "./chatAiStatus";
 import { subagentBatch } from "./subagentBatch";
+
+it("keeps a single answer in flight across card replacements and allows retry after failure", async () => {
+  const thread = { environmentId: EnvironmentId.make("host"), threadId: ThreadId.make("chat") };
+  const other = { ...thread, environmentId: EnvironmentId.make("another-host") };
+  const first = Promise.withResolvers<{ _tag: "Failure" }>();
+  const success = async () => ({ _tag: "Success" }) as const;
+  const pending = sendRequestAnswer(thread, "approval", "accept", () => first.promise);
+  expect(sendRequestAnswer(thread, "approval", "decline", success)).toBeNull();
+  expect(await sendRequestAnswer(other, "approval", "accept", success)).toEqual({
+    _tag: "Success",
+  });
+  first.resolve({ _tag: "Failure" });
+  await pending;
+  expect(await sendRequestAnswer(thread, "approval", "decline", success)).toEqual({
+    _tag: "Success",
+  });
+  expect(sendRequestAnswer(thread, "approval", "accept", success)).toBeNull();
+  expect(await sendRequestAnswer(thread, "question", "answered", success)).toEqual({
+    _tag: "Success",
+  });
+});
 
 const at = DateTime.makeUnsafe("2026-12-02T10:00:00.000Z");
 const threadId = ThreadId.make("thread");
