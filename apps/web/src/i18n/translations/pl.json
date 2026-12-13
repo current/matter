@@ -29927,5 +29927,36 @@
   "32b9a8aee18479fd": "Publikowanie…",
   "51b60537ce069780": "Wyślij zadanie ponownie",
   "973951e9602b0769": "Uruchom ponownie i wykonaj zadanie",
-  "8dfc2bb3a7a4570b": "Uruchom zadanie"
+  "8dfc2bb3a7a4570b": "Uruchom zadanie",
+  "2d00a782d27cd5ec": "Przypomnienie",
+  "77bce70dad429f23": "Przypomnienia na tym komputerze się zmieniły. Odśwież listę, aby zobaczyć zmiany.",
+  "ac39ec7fcfbb4ae9": "Nie udało się potwierdzić zmiany. Odśwież listę, aby sprawdzić, co zapisano.",
+  "4cf56c155a163976": "Nie udało się wczytać przypomnień",
+  "163c41e074d074bd": "To przypomnienie uległo zmianie lub już nie oczekuje na wysłanie. Zamknij okno, aby zobaczyć aktualną listę.",
+  "b1de69bce7710b21": "Ten bot ma już 32 oczekujące przypomnienia.",
+  "7b0e9c720e0f4115": "Przypomnienie pojawi się raz na czacie „Główny”. Model nie zostanie uruchomiony i nie otrzymasz powiadomienia.",
+  "39b141dd14c117b1": "Odśwież przypomnienia",
+  "e8cf188cb8019ce0": "Przypomnienia poczekają, aż wznowisz działanie tego bota.",
+  "d13257d0392fdccb": "Nowe przypomnienie",
+  "6724d55cbabf4590": "Brak oczekujących przypomnień",
+  "300ecbdb78e1092c": ["Edytuj przypomnienie na ", ["time"]],
+  "89f079e6d2fd95cf": ["Anuluj przypomnienie na ", ["time"]],
+  "64d36a4b81586d43": "Anulować przypomnienie?",
+  "f6c3b971288c4e32": "Edytuj przypomnienie",
+  "1aeebca80ce40a65": [
+    "Przypomnienie zaplanowane na ",
+    ["time"],
+    " nie pojawi się na czacie „Główny”."
+  ],
+  "7b639c72736cc5a4": "Przypomnienie",
+  "df421943ac844687": "Data i godzina (czas lokalny)",
+  "e1bc891df82ccce5": [
+    "Jeśli komputer ",
+    ["computer"],
+    " jest offline, przypomnienie pojawi się po przywróceniu połączenia. Przypomnienia są przechowywane tylko na tym komputerze, bez kopii zapasowej."
+  ],
+  "73ae3c59e9843e4e": "To przypomnienie jest już zapisane.",
+  "036545307d0f6477": "Zachowaj przypomnienie",
+  "e2d861a8820f73fa": "Anuluj przypomnienie",
+  "72477bfbbcaf558f": "Brak zaplanowanych procedur"
 }

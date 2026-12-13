@@ -17801,5 +17801,31 @@
     ["count"],
     " respuestas."
   ],
-  "edaaedb045205e1a": ["Solo responderá @", ["handle"], " aquí. Una respuesta como máximo."]
+  "edaaedb045205e1a": ["Solo responderá @", ["handle"], " aquí. Una respuesta como máximo."],
+  "4862bca4af6e1842": "Este recordatorio ha cambiado. Actualiza la lista para ver la última versión.",
+  "37741cfc823890b5": "No se pudo confirmar el cambio. Actualiza la lista antes de volver a intentarlo.",
+  "25594b8a74cfe694": "No se pudieron cargar los recordatorios.",
+  "6aa7be62af6bc59f": "Actualizar recordatorios",
+  "75bb2d19dac43f53": "¿Cancelar el recordatorio?",
+  "97eaf5fa87a4800e": "Conservar recordatorio",
+  "493d84797b40313a": "Cancelar recordatorio",
+  "7b639c72736cc5a4": "Recordatorio",
+  "26fabf55d24c7d7d": "¿Qué quieres que aparezca en Principal?",
+  "bbf9229c1a731d7e": "Usa un máximo de 1000 caracteres.",
+  "ddeef0c04500cfb2": "Cuándo",
+  "ae3974041409170e": "Cancela un recordatorio antes de añadir otro.",
+  "d633cf5aec5f805c": "Elige una fecha y una hora futuras.",
+  "64e05c99a5b244fa": "Recordatorios",
+  "508cf5db84771912": [
+    "Se publica una sola vez en Principal, sin ejecutar ningún modelo ni enviar notificaciones. Si ",
+    ["machine"],
+    " está sin conexión, el recordatorio quedará pendiente hasta que vuelva a conectarse."
+  ],
+  "af43136606f9842d": "Los recordatorios quedarán pendientes hasta que reanudes este bot. Entonces se publicarán una sola vez en Principal, sin ejecutar ningún modelo.",
+  "826fecc19e7af924": "Nuevo recordatorio",
+  "d6092493902cc756": "32 recordatorios pendientes",
+  "3e556227b8196237": "Recordatorios pendientes",
+  "0e5cdbe17bf7031d": "No hay recordatorios pendientes",
+  "a54c8cad8769c43f": "Editar o cancelar este recordatorio.",
+  "c4e6838d3e3de755": "Cancelar este recordatorio."
 }

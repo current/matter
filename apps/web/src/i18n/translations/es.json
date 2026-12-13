@@ -28309,5 +28309,32 @@
   "32b9a8aee18479fd": "Publicando…",
   "51b60537ce069780": "Reintentar objetivo",
   "973951e9602b0769": "Reiniciar y ejecutar el objetivo",
-  "8dfc2bb3a7a4570b": "Ejecutar objetivo"
+  "8dfc2bb3a7a4570b": "Ejecutar objetivo",
+  "2d00a782d27cd5ec": "Recordatorio",
+  "77bce70dad429f23": "Los recordatorios han cambiado en este equipo. Actualiza la lista para ver los cambios.",
+  "ac39ec7fcfbb4ae9": "No se pudo confirmar el cambio. Actualiza la lista para comprobar qué se guardó.",
+  "4cf56c155a163976": "No se pudieron cargar los recordatorios",
+  "163c41e074d074bd": "Este recordatorio ha cambiado o ya no está pendiente. Cierra esta ventana para ver la lista actualizada.",
+  "b1de69bce7710b21": "Este bot ya tiene 32 recordatorios pendientes.",
+  "7b0e9c720e0f4115": "Se publica una sola vez en Principal, sin ejecutar ningún modelo ni enviar notificaciones.",
+  "39b141dd14c117b1": "Actualizar recordatorios",
+  "e8cf188cb8019ce0": "Los recordatorios quedarán pendientes hasta que reanudes este bot.",
+  "d13257d0392fdccb": "Nuevo recordatorio",
+  "6724d55cbabf4590": "No hay recordatorios pendientes",
+  "300ecbdb78e1092c": ["Editar el recordatorio para ", ["time"]],
+  "89f079e6d2fd95cf": ["Cancelar el recordatorio para ", ["time"]],
+  "64d36a4b81586d43": "¿Cancelar el recordatorio?",
+  "f6c3b971288c4e32": "Editar recordatorio",
+  "1aeebca80ce40a65": ["El recordatorio para ", ["time"], " no se publicará en Principal."],
+  "7b639c72736cc5a4": "Recordatorio",
+  "df421943ac844687": "Fecha y hora locales",
+  "e1bc891df82ccce5": [
+    "Si ",
+    ["computer"],
+    " está sin conexión, el recordatorio se publicará cuando vuelva a conectarse. Los recordatorios solo se guardan en ese equipo, sin copia de seguridad."
+  ],
+  "73ae3c59e9843e4e": "Este recordatorio ya está guardado.",
+  "036545307d0f6477": "Conservar recordatorio",
+  "e2d861a8820f73fa": "Cancelar recordatorio",
+  "72477bfbbcaf558f": "No hay rutinas programadas"
 }

@@ -17885,5 +17885,31 @@
     ["count"],
     " Antworten."
   ],
-  "edaaedb045205e1a": ["Nur @", ["handle"], " antwortet hier. Höchstens eine Antwort."]
+  "edaaedb045205e1a": ["Nur @", ["handle"], " antwortet hier. Höchstens eine Antwort."],
+  "4862bca4af6e1842": "Diese Erinnerung wurde geändert. Aktualisiere die Liste, um die aktuelle Version zu sehen.",
+  "37741cfc823890b5": "Die Änderung konnte nicht bestätigt werden. Aktualisiere die Liste vor dem nächsten Versuch.",
+  "25594b8a74cfe694": "Erinnerungen konnten nicht geladen werden.",
+  "6aa7be62af6bc59f": "Erinnerungen aktualisieren",
+  "75bb2d19dac43f53": "Erinnerung absagen?",
+  "97eaf5fa87a4800e": "Erinnerung behalten",
+  "493d84797b40313a": "Erinnerung absagen",
+  "7b639c72736cc5a4": "Erinnerung",
+  "26fabf55d24c7d7d": "Was soll im Hauptchat erscheinen?",
+  "bbf9229c1a731d7e": "Verwende höchstens 1.000 Zeichen.",
+  "ddeef0c04500cfb2": "Wenn",
+  "ae3974041409170e": "Sage eine Erinnerung ab, bevor du eine weitere hinzufügst.",
+  "d633cf5aec5f805c": "Wähle einen Zeitpunkt in der Zukunft.",
+  "64e05c99a5b244fa": "Erinnerungen",
+  "508cf5db84771912": [
+    "Die Erinnerung erscheint einmal im Hauptchat. Es wird kein Modell gestartet und keine Benachrichtigung gesendet. Wenn ",
+    ["machine"],
+    " offline ist, wartet die Erinnerung, bis der Computer wieder online ist."
+  ],
+  "af43136606f9842d": "Sobald du diesen Bot wieder aktivierst, erscheint jede wartende Erinnerung einmal im Hauptchat, ohne dass ein Modell gestartet wird.",
+  "826fecc19e7af924": "Neue Erinnerung",
+  "d6092493902cc756": "32 ausstehende Erinnerungen",
+  "3e556227b8196237": "Ausstehende Erinnerungen",
+  "0e5cdbe17bf7031d": "Keine ausstehenden Erinnerungen",
+  "a54c8cad8769c43f": "Diese Erinnerung bearbeiten oder absagen.",
+  "c4e6838d3e3de755": "Diese Erinnerung absagen."
 }

@@ -18872,5 +18872,31 @@
     ["count"],
     "."
   ],
-  "edaaedb045205e1a": ["Odpowie tu tylko @", ["handle"], ". Najwyżej jedna odpowiedź."]
+  "edaaedb045205e1a": ["Odpowie tu tylko @", ["handle"], ". Najwyżej jedna odpowiedź."],
+  "4862bca4af6e1842": "To przypomnienie się zmieniło. Odśwież listę, aby zobaczyć najnowszą wersję.",
+  "37741cfc823890b5": "Nie udało się potwierdzić zmiany. Odśwież listę przed ponowną próbą.",
+  "25594b8a74cfe694": "Nie udało się wczytać przypomnień.",
+  "6aa7be62af6bc59f": "Odśwież przypomnienia",
+  "75bb2d19dac43f53": "Anulować przypomnienie?",
+  "97eaf5fa87a4800e": "Zachowaj przypomnienie",
+  "493d84797b40313a": "Anuluj przypomnienie",
+  "7b639c72736cc5a4": "Przypomnienie",
+  "26fabf55d24c7d7d": "Co ma się pojawić na czacie „Główny”?",
+  "bbf9229c1a731d7e": "Użyj maksymalnie 1000 znaków.",
+  "ddeef0c04500cfb2": "Kiedy",
+  "ae3974041409170e": "Anuluj jedno przypomnienie, zanim dodasz kolejne.",
+  "d633cf5aec5f805c": "Wybierz datę i godzinę w przyszłości.",
+  "64e05c99a5b244fa": "Przypomnienia",
+  "508cf5db84771912": [
+    "Przypomnienie pojawi się raz na czacie „Główny”. Model nie zostanie uruchomiony i nie otrzymasz powiadomienia. Jeśli komputer ",
+    ["machine"],
+    " jest offline, przypomnienie poczeka na przywrócenie połączenia."
+  ],
+  "af43136606f9842d": "Gdy wznowisz działanie tego bota, każde oczekujące przypomnienie pojawi się raz na czacie „Główny” bez uruchamiania modelu.",
+  "826fecc19e7af924": "Nowe przypomnienie",
+  "d6092493902cc756": "32 oczekujące przypomnienia",
+  "3e556227b8196237": "Oczekujące przypomnienia",
+  "0e5cdbe17bf7031d": "Brak oczekujących przypomnień",
+  "a54c8cad8769c43f": "Edytuj lub anuluj to przypomnienie.",
+  "c4e6838d3e3de755": "Anuluj to przypomnienie."
 }

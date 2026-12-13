@@ -17648,5 +17648,31 @@
     ["count"],
     " svar."
   ],
-  "edaaedb045205e1a": ["Bara @", ["handle"], " svarar här. Högst ett svar."]
+  "edaaedb045205e1a": ["Bara @", ["handle"], " svarar här. Högst ett svar."],
+  "4862bca4af6e1842": "Den här påminnelsen har ändrats. Uppdatera listan för att se den senaste versionen.",
+  "37741cfc823890b5": "Det gick inte att bekräfta ändringen. Uppdatera listan innan du försöker igen.",
+  "25594b8a74cfe694": "Det gick inte att läsa in påminnelserna.",
+  "6aa7be62af6bc59f": "Uppdatera påminnelser",
+  "75bb2d19dac43f53": "Avboka påminnelsen?",
+  "97eaf5fa87a4800e": "Behåll påminnelsen",
+  "493d84797b40313a": "Avboka påminnelsen",
+  "7b639c72736cc5a4": "Påminnelse",
+  "26fabf55d24c7d7d": "Vad ska visas i Huvudchatt?",
+  "bbf9229c1a731d7e": "Använd högst 1 000 tecken.",
+  "ddeef0c04500cfb2": "När",
+  "ae3974041409170e": "Avboka en påminnelse innan du lägger till en ny.",
+  "d633cf5aec5f805c": "Välj ett datum och en tid i framtiden.",
+  "64e05c99a5b244fa": "Påminnelser",
+  "508cf5db84771912": [
+    "Påminnelsen visas en gång i Huvudchatt. Ingen modell körs och inga aviseringar skickas. Om ",
+    ["machine"],
+    " är offline väntar påminnelsen tills datorn är online igen."
+  ],
+  "af43136606f9842d": "När du återupptar körningen av den här boten visas varje väntande påminnelse en gång i Huvudchatt utan att någon modell körs.",
+  "826fecc19e7af924": "Ny påminnelse",
+  "d6092493902cc756": "32 väntande påminnelser",
+  "3e556227b8196237": "Väntande påminnelser",
+  "0e5cdbe17bf7031d": "Inga väntande påminnelser",
+  "a54c8cad8769c43f": "Redigera eller avboka den här påminnelsen.",
+  "c4e6838d3e3de755": "Avboka den här påminnelsen."
 }

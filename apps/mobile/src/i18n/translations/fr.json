@@ -17858,5 +17858,31 @@
     ["count"],
     " réponses."
   ],
-  "edaaedb045205e1a": ["Seul le bot @", ["handle"], " répondra ici. Une réponse au maximum."]
+  "edaaedb045205e1a": ["Seul le bot @", ["handle"], " répondra ici. Une réponse au maximum."],
+  "4862bca4af6e1842": "Ce rappel a changé. Actualisez la liste pour voir la dernière version.",
+  "37741cfc823890b5": "Impossible de confirmer la modification. Actualisez la liste avant de réessayer.",
+  "25594b8a74cfe694": "Impossible de charger les rappels.",
+  "6aa7be62af6bc59f": "Actualiser les rappels",
+  "75bb2d19dac43f53": "Annuler le rappel ?",
+  "97eaf5fa87a4800e": "Conserver le rappel",
+  "493d84797b40313a": "Annuler le rappel",
+  "7b639c72736cc5a4": "Rappel",
+  "26fabf55d24c7d7d": "Que souhaitez-vous afficher dans Principale ?",
+  "bbf9229c1a731d7e": "Limitez le texte à 1 000 caractères.",
+  "ddeef0c04500cfb2": "Quand",
+  "ae3974041409170e": "Annulez un rappel avant d’en ajouter un autre.",
+  "d633cf5aec5f805c": "Choisissez une date et une heure à venir.",
+  "64e05c99a5b244fa": "Rappels",
+  "508cf5db84771912": [
+    "Le rappel sera publié une seule fois dans Principale, sans exécuter de modèle ni envoyer de notification. Si ",
+    ["machine"],
+    " est hors ligne, le rappel attendra sa reconnexion."
+  ],
+  "af43136606f9842d": "Une fois ce bot réactivé, chaque rappel en attente sera publié une seule fois dans Principale, sans exécuter de modèle.",
+  "826fecc19e7af924": "Nouveau rappel",
+  "d6092493902cc756": "32 rappels en attente",
+  "3e556227b8196237": "Rappels en attente",
+  "0e5cdbe17bf7031d": "Aucun rappel en attente",
+  "a54c8cad8769c43f": "Modifier ou annuler ce rappel.",
+  "c4e6838d3e3de755": "Annuler ce rappel."
 }

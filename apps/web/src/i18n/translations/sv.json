@@ -28088,5 +28088,32 @@
   "32b9a8aee18479fd": "Publicerar…",
   "51b60537ce069780": "Skicka uppdraget igen",
   "973951e9602b0769": "Starta om och kör uppdraget",
-  "8dfc2bb3a7a4570b": "Starta uppdrag"
+  "8dfc2bb3a7a4570b": "Starta uppdrag",
+  "2d00a782d27cd5ec": "Påminnelse",
+  "77bce70dad429f23": "Påminnelserna på den här datorn har ändrats. Uppdatera listan för att se ändringarna.",
+  "ac39ec7fcfbb4ae9": "Det gick inte att bekräfta ändringen. Uppdatera listan för att se vad som sparades.",
+  "4cf56c155a163976": "Det gick inte att läsa in påminnelserna",
+  "163c41e074d074bd": "Den här påminnelsen har ändrats eller väntar inte längre på att skickas. Stäng för att se den aktuella listan.",
+  "b1de69bce7710b21": "Den här boten har redan 32 väntande påminnelser.",
+  "7b0e9c720e0f4115": "Påminnelsen visas en gång i Huvudchatt. Ingen modell körs och inga aviseringar skickas.",
+  "39b141dd14c117b1": "Uppdatera påminnelser",
+  "e8cf188cb8019ce0": "Påminnelserna väntar tills du återupptar körningen av den här boten.",
+  "d13257d0392fdccb": "Ny påminnelse",
+  "6724d55cbabf4590": "Inga väntande påminnelser",
+  "300ecbdb78e1092c": ["Redigera påminnelsen för ", ["time"]],
+  "89f079e6d2fd95cf": ["Avboka påminnelsen för ", ["time"]],
+  "64d36a4b81586d43": "Avboka påminnelsen?",
+  "f6c3b971288c4e32": "Redigera påminnelse",
+  "1aeebca80ce40a65": ["Påminnelsen för ", ["time"], " visas då inte i Huvudchatt."],
+  "7b639c72736cc5a4": "Påminnelse",
+  "df421943ac844687": "Datum och tid (lokal tid)",
+  "e1bc891df82ccce5": [
+    "Om ",
+    ["computer"],
+    " är offline visas påminnelsen när datorn är online igen. Påminnelserna finns bara på den datorn och säkerhetskopieras inte."
+  ],
+  "73ae3c59e9843e4e": "Den här påminnelsen är redan sparad.",
+  "036545307d0f6477": "Behåll påminnelsen",
+  "e2d861a8820f73fa": "Avboka påminnelsen",
+  "72477bfbbcaf558f": "Inga schemalagda rutiner"
 }

@@ -17760,5 +17760,31 @@
     ["count"],
     " respostas."
   ],
-  "edaaedb045205e1a": ["Só @", ["handle"], " vai responder aqui. No máximo uma resposta."]
+  "edaaedb045205e1a": ["Só @", ["handle"], " vai responder aqui. No máximo uma resposta."],
+  "4862bca4af6e1842": "Este lembrete mudou. Atualize a lista para ver a versão mais recente.",
+  "37741cfc823890b5": "Não foi possível confirmar a alteração. Atualize a lista antes de tentar novamente.",
+  "25594b8a74cfe694": "Não foi possível carregar os lembretes.",
+  "6aa7be62af6bc59f": "Atualizar lembretes",
+  "75bb2d19dac43f53": "Cancelar o lembrete?",
+  "97eaf5fa87a4800e": "Manter lembrete",
+  "493d84797b40313a": "Cancelar lembrete",
+  "7b639c72736cc5a4": "Lembrete",
+  "26fabf55d24c7d7d": "O que deve aparecer em Principal?",
+  "bbf9229c1a731d7e": "Use no máximo 1.000 caracteres.",
+  "ddeef0c04500cfb2": "Quando",
+  "ae3974041409170e": "Cancele um lembrete antes de adicionar outro.",
+  "d633cf5aec5f805c": "Escolha uma data e um horário futuros.",
+  "64e05c99a5b244fa": "Lembretes",
+  "508cf5db84771912": [
+    "O lembrete é publicado uma única vez em Principal, sem executar um modelo nem enviar notificações. Se ",
+    ["machine"],
+    " estiver offline, o lembrete ficará pendente até que a conexão seja restabelecida."
+  ],
+  "af43136606f9842d": "Os lembretes ficarão pendentes até você retomar este bot. Depois, cada um será publicado uma única vez em Principal, sem executar nenhum modelo.",
+  "826fecc19e7af924": "Novo lembrete",
+  "d6092493902cc756": "32 lembretes pendentes",
+  "3e556227b8196237": "Lembretes pendentes",
+  "0e5cdbe17bf7031d": "Nenhum lembrete pendente",
+  "a54c8cad8769c43f": "Editar ou cancelar este lembrete.",
+  "c4e6838d3e3de755": "Cancelar este lembrete."
 }
