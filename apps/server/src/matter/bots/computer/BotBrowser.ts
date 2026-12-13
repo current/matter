@@ -1,3 +1,4 @@
+import { isMatterComputerText, MATTER_COMPUTER_TEXT } from "@t3tools/contracts";
 import type { BrowserContext, Page } from "playwright-core";
 
 export const botViewport = { width: 1280, height: 800 };
@@ -32,11 +33,84 @@ const keys = new Set([
   "ControlOrMeta+Shift+Z",
 ]);
 
+function tabTitle(raw: string) {
+  const text = raw
+    .slice(0, 512)
+    .replace(/\p{Cf}/gu, "")
+    .replace(/[\s\p{Cc}]+/gu, " ")
+    .trim();
+  // A document without a useful title can echo its address or a sign-in challenge.
+  if (
+    /[/?#\\@=]|%[\da-f]{2}/i.test(text) ||
+    /\b(?:otp|pin|passcode|password|token|verification code|security code|sign-in code)\b|\d{5,}|\b\d{3}[- ]\d{3}\b/i.test(
+      text,
+    )
+  )
+    return "";
+  const chars = Array.from(text);
+  return chars.length > 48 ? chars.slice(0, 47).join("") + "…" : text;
+}
+
+// Only the allowlist is interpolated. Neither page data nor input is executable source.
+const selectionExpression = `(() => {
+  if (location.protocol !== "https:" && location.protocol !== "http:") return null;
+  let field = document.activeElement;
+  while (field?.shadowRoot?.activeElement) field = field.shadowRoot.activeElement;
+  let text;
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+    if (field instanceof HTMLInputElement && !["text", "search", "url", "tel"].includes(field.type)) return null;
+    const start = field.selectionStart, end = field.selectionEnd;
+    if (start == null || end == null || end <= start || end - start > 1024) return null;
+    text = field.value.slice(start, end);
+  } else {
+    if (["IFRAME", "FRAME", "OBJECT", "EMBED", "SELECT"].includes(field?.tagName)) return null;
+    const selection = document.getSelection();
+    if (!selection || selection.isCollapsed || !selection.rangeCount) return null;
+    text = selection.toString();
+  }
+  return text.length <= 1024 && ${MATTER_COMPUTER_TEXT}.test(text) ? text : null;
+})()`;
+
+async function readSelection(page: Page, current: () => boolean, signal: AbortSignal) {
+  const session = await page.context().newCDPSession(page);
+  const detach = () => void session.detach().catch(() => undefined);
+  if (signal.aborted) {
+    detach();
+    return false;
+  }
+  signal.addEventListener("abort", detach, { once: true });
+  try {
+    if (!current()) return false;
+    const { frameTree } = await session.send("Page.getFrameTree");
+    if (!current() || !isWebUrl(frameTree.frame.url)) return false;
+    const { executionContextId } = await session.send("Page.createIsolatedWorld", {
+      frameId: frameTree.frame.id,
+      worldName: "matter-phone-selection",
+    });
+    if (!current()) return false;
+    const { result, exceptionDetails } = await session.send("Runtime.evaluate", {
+      expression: selectionExpression,
+      contextId: executionContextId,
+      returnByValue: true,
+      timeout: 500,
+    });
+    return !exceptionDetails && current() && isMatterComputerText(result.value)
+      ? result.value
+      : false;
+  } finally {
+    signal.removeEventListener("abort", detach);
+    if (!signal.aborted) detach();
+  }
+}
+
 /** One view of the bot's active page. Background pages never stream, even with several viewers. */
 export function botBrowser(context: BrowserContext) {
   const pages = new Map<Page, number>();
+  const titles = new Map<Page, { text: string }>();
   const listeners = new Set<() => void>();
   let sequence = 0;
+  // A replacement browser can restore the same tab ids as its predecessor.
+  let revision = 1 + (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0);
   let selected: Page | undefined;
   let recording: Page | undefined;
   let frame: Uint8Array | undefined;
@@ -46,14 +120,47 @@ export function botBrowser(context: BrowserContext) {
   const notify = () => {
     for (const listener of listeners) listener();
   };
+  const readTitle = async (page: Page) => {
+    const entry = { text: titles.get(page)?.text ?? "" };
+    titles.set(page, entry);
+    let text = "";
+    try {
+      text = tabTitle(await page.title());
+    } catch {
+      // Navigation can destroy the document before Playwright reads its title.
+    }
+    // Even a same-URL reload or a new viewer lease invalidates the previous read.
+    if (titles.get(page) !== entry || page.isClosed() || text === entry.text) return;
+    entry.text = text;
+    announce();
+  };
   const announce = () => {
+    if (!listeners.size || closed) {
+      titles.clear();
+      header = "";
+      notify();
+      return;
+    }
+    const hosts = new Set<string>();
+    const duplicates = new Set<string>();
+    const tabs = Array.from(pages, ([page, id]) => {
+      const host = URL.parse(page.url())?.hostname ?? "";
+      if (hosts.has(host)) duplicates.add(host);
+      hosts.add(host);
+      return { page, id, host };
+    });
     header = JSON.stringify({
       type: "tabs",
+      revision,
       active: selected && pages.get(selected),
-      tabs: Array.from(pages, ([page, id]) => ({
-        id,
-        host: URL.parse(page.url())?.hostname ?? "",
-      })),
+      tabs: tabs.map(({ page, id, host }) => {
+        if (!host || !duplicates.has(host) || !isWebUrl(page.url()) || page.isClosed()) {
+          titles.delete(page);
+          return { id, host };
+        }
+        if (!titles.has(page)) void readTitle(page);
+        return { id, host, title: titles.get(page)?.text || undefined };
+      }),
     });
     notify();
   };
@@ -86,7 +193,7 @@ export function botBrowser(context: BrowserContext) {
           recording = undefined;
           // A failed capture must end the viewer rather than leave the last frame interactive.
           closed = true;
-          notify();
+          announce();
         }
       }
     } finally {
@@ -95,7 +202,10 @@ export function botBrowser(context: BrowserContext) {
   };
   const focus = (page: Page | undefined) => {
     if (page && (!pages.has(page) || page.isClosed())) return;
-    if (selected !== page) frame = undefined;
+    if (selected !== page) {
+      revision++;
+      frame = undefined;
+    }
     selected = page;
     announce();
     void capture();
@@ -104,10 +214,19 @@ export function botBrowser(context: BrowserContext) {
     if (page.isClosed() || pages.has(page)) return;
     pages.set(page, ++sequence);
     page.on("framenavigated", (frame) => {
-      if (frame === page.mainFrame()) announce();
+      if (frame !== page.mainFrame()) return;
+      if (selected === page) revision++;
+      titles.delete(page);
+      announce();
     });
+    const refresh = () => {
+      if (titles.has(page)) void readTitle(page);
+    };
+    page.on("domcontentloaded", refresh);
+    page.on("load", refresh);
     page.once("close", () => {
       pages.delete(page);
+      titles.delete(page);
       if (selected === page) focus([...pages.keys()].at(-1));
       else announce();
     });
@@ -117,23 +236,25 @@ export function botBrowser(context: BrowserContext) {
   context.once("close", () => {
     closed = true;
     frame = undefined;
-    notify();
+    announce();
   });
   for (const page of context.pages()) register(page);
   const subscribe = (listener: () => void) => {
     listeners.add(listener);
-    listener();
+    if (listeners.size === 1) announce();
+    else listener();
     void capture();
     return () => {
       listeners.delete(listener);
       if (!listeners.size) {
         frame = undefined;
+        announce();
         void capture();
       }
     };
   };
   // A pointer belongs to one viewer. A lost stream or a popup must not leave it down.
-  const controls = () => {
+  const controls = (connected: () => boolean = () => true) => {
     let pressed: Page | undefined;
     const release = async () => {
       const page = pressed;
@@ -223,7 +344,29 @@ export function botBrowser(context: BrowserContext) {
         }
       }
     };
-    return { input, release };
+    const phoneTarget = (expected: number) => {
+      const page = wanted();
+      return page && revision === expected && connected() && isWebUrl(page.url())
+        ? page
+        : undefined;
+    };
+    const phoneText = async (
+      type: "phoneSelection" | "phoneInsert",
+      expected: number,
+      value: unknown,
+      signal: AbortSignal,
+    ) => {
+      const page = phoneTarget(expected);
+      if (!page || signal.aborted) return false;
+      const current = () => !signal.aborted && phoneTarget(expected) === page;
+      if (type === "phoneSelection") {
+        return value === undefined && readSelection(page, current, signal);
+      }
+      if (!isMatterComputerText(value)) return false;
+      await page.keyboard.insertText(value);
+      return current();
+    };
+    return { input, release, phoneText, phoneTarget };
   };
   return {
     focus,

@@ -1,5 +1,7 @@
 import type { MatterBotComputerState } from "@t3tools/contracts";
 
+import { createBotComputerText, type PhoneTarget, type PhoneTextIO } from "./botComputerText";
+
 export type ComputerState = MatterBotComputerState;
 
 type Change =
@@ -22,6 +24,8 @@ export interface ComputerView {
     | "offline";
   readonly pending: Change | null;
   readonly error: unknown;
+  readonly phoneTarget: PhoneTarget | null;
+  readonly phoneBusy: boolean;
 }
 
 export const initialComputerView: ComputerView = {
@@ -31,6 +35,8 @@ export const initialComputerView: ComputerView = {
   phase: "connecting",
   pending: null,
   error: null,
+  phoneTarget: null,
+  phoneBusy: false,
 };
 
 const BACKOFF = [750, 2_000, 5_000];
@@ -38,6 +44,7 @@ const POLL_MS = 5_000;
 const CONNECT_MS = 15_000;
 
 export function createBotComputerSession(io: {
+  readonly phone?: PhoneTextIO;
   readonly read: () => Promise<ComputerState>;
   readonly change: (change: Change) => Promise<ComputerState>;
   readonly viewer: (input: boolean, apps: boolean) => Promise<string>;
@@ -55,9 +62,18 @@ export function createBotComputerSession(io: {
     io.publish(view);
   }
 
+  const text =
+    io.phone &&
+    createBotComputerText(
+      io.phone,
+      () => view,
+      (phoneTarget, phoneBusy) => update({ phoneTarget, phoneBusy }),
+    );
+
   // A poll, a ticket and even the previous WebView's disconnect can outlive a handoff.
   function invalidate() {
     clearTimeout(timer);
+    text?.reset();
     return ++generation;
   }
 
@@ -155,6 +171,7 @@ export function createBotComputerSession(io: {
   }
 
   return {
+    text,
     resume() {
       active = true;
       retries = 0;
@@ -177,6 +194,7 @@ export function createBotComputerSession(io: {
     },
     viewerEvent(url: string, event: string) {
       if (url !== view.url) return;
+      if (event === "loading") text?.reset();
       if (event === "disconnected") {
         lost("disconnected");
         return;

@@ -1,10 +1,10 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Run the standalone viewer against a synthetic canvas and socket.
 import * as NodeVM from "node:vm";
-import { matterBotComputerViewerUrl } from "@t3tools/contracts";
+import { isMatterComputerText, matterBotComputerViewerUrl } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 import { computerViewerHtml } from "./botComputerHttp.ts";
 
-function viewer(input: boolean) {
+function viewer(input: boolean, phone = false, portable = true) {
   const location = new URL(
     matterBotComputerViewerUrl(
       "https://viewer.invalid",
@@ -20,12 +20,14 @@ function viewer(input: boolean) {
         trackpad: "Trackpad",
         centerPointer: "Center pointer",
         gestures: "Touch gestures",
+        ...(phone ? { phoneText: "1" as const } : {}),
       },
     ),
   );
   const nodes = new Map<string, Element>();
   class Element extends EventTarget {
     id = "";
+    declare onpaste: (event: { readonly clipboardData: never }) => void;
     style = {};
     form = {};
     hidden = true;
@@ -68,20 +70,46 @@ function viewer(input: boolean) {
   const socket = new EventTarget();
   const streams: URL[] = [];
   let ack = Promise.withResolvers<void>();
-  const script = computerViewerHtml(true)
+  const native: unknown[] = [];
+  const win = new EventTarget();
+  const document = Object.assign(new EventTarget(), {
+    getElementById: get,
+    createElement: (tag: string) => new Element(tag),
+    hidden: false,
+  });
+  if (phone)
+    Object.assign(win, {
+      top: win,
+      ReactNativeWebView: {
+        postMessage(data: string) {
+          if (data.startsWith("{")) native.push(JSON.parse(data));
+        },
+      },
+    });
+  const script = computerViewerHtml(portable)
     .split('<script type="module">')[1]!
-    .split("</script>")[0]!;
+    .split("</script>")[0]!
+    .replace('import RFB from "./core/rfb.js";', "");
   NodeVM.runInNewContext(script, {
     EventTarget,
     Event,
     URL,
     URLSearchParams,
     location,
-    document: Object.assign(new EventTarget(), {
-      getElementById: get,
-      createElement: (tag: string) => new Element(tag),
-    }),
-    window: new EventTarget(),
+    document,
+    window: win,
+    RFB: class {
+      constructor(root: Element, url: string) {
+        streams.push(new URL(url));
+        const scroll = new Element("scroll");
+        scroll.append(new Element("canvas"));
+        root.append(scroll);
+      }
+      addEventListener = socket.addEventListener.bind(socket);
+      sendKey(key: number) {
+        sent.push(key);
+      }
+    },
     history: { replaceState() {} },
     parent: { postMessage() {} },
     requestAnimationFrame() {},
@@ -106,9 +134,14 @@ function viewer(input: boolean) {
   });
   const message = (data: string | Blob) =>
     socket.dispatchEvent(Object.assign(new Event("message"), { data }));
-  const show = async (active: number) => {
+  const show = async (active: number, revision?: number) => {
     message(
-      JSON.stringify({ type: "tabs", active, tabs: [{ id: active, host: "example.invalid" }] }),
+      JSON.stringify({
+        type: "tabs",
+        active,
+        revision,
+        tabs: [{ id: active, host: "example.invalid" }],
+      }),
     );
     ack = Promise.withResolvers<void>();
     message(new Blob([]));
@@ -120,7 +153,9 @@ function viewer(input: boolean) {
     timeStamp: 0,
     preventDefault() {},
   });
-  return { get, sent, socket, stream: streams[0]!, show, touch };
+  const post = (data: unknown) =>
+    win.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(data) }));
+  return { get, sent, socket, stream: streams[0]!, show, touch, native, post, document, message };
 }
 
 it("sends one precise action at the browser cursor and drops touches across a popup or handoff", async () => {
@@ -162,4 +197,85 @@ it("requests a watch stream and keeps control handlers inert for a spectator", a
   expect(get("trackpad").onclick).toBeUndefined();
   get("reload").onclick!();
   expect(sent).toEqual([]);
+});
+
+const phone = { id: "45cd43fc-e46e-4e1e-bcf8-9cd05039c2d9", revision: 7 };
+it("returns one selection only to an eligible phone on the same page", async () => {
+  const request = { type: "phoneSelection", ...phone };
+  const reply = { type: "phoneResult", ...phone, ok: true, value: "Wetland 23 🌱" };
+  const { stream, show, post, native, sent, message, socket } = viewer(true, true);
+  expect(stream.searchParams.get("phoneText")).toBe("1");
+  await show(1, 7);
+  const ready = { type: "phoneReady", mode: "browser", revision: 7 };
+  message(JSON.stringify(reply));
+  expect(native).toEqual([ready]);
+  post(request);
+  post(request);
+  expect(sent).toEqual([request]);
+  message(JSON.stringify(reply));
+  message(JSON.stringify(reply));
+  expect(native).toEqual([ready, reply]);
+  const other = { ...request, id: phone.id.replace("45cd", "85cd") };
+  post(other);
+  await show(1, 8);
+  message(JSON.stringify({ ...reply, id: other.id }));
+  post({ ...request, type: "phoneInsert", value: "stale" });
+  expect(native).toEqual([ready, reply, { ...ready, revision: 8 }]);
+  const paste = { ...request, type: "phoneInsert", revision: 8, value: "a\nb" };
+  post(paste);
+  expect(sent).toEqual([request, other, paste]);
+  socket.dispatchEvent(new Event("close"));
+  expect(native.at(-1)).toEqual({ ...ready, revision: 0 });
+  post({ ...paste, id: other.id });
+  expect(sent).toHaveLength(3);
+});
+
+it("leaves a spectator or legacy viewer without text transfer and never reads paste on watch", async () => {
+  for (const [input, opted] of [
+    [false, true],
+    [true, false],
+  ] as const) {
+    const { native, show, stream, sent, post, get } = viewer(input, opted);
+    await show(1, 7);
+    post({ type: "phoneSelection", ...phone });
+    expect(stream.searchParams.has("phoneText")).toBe(false);
+    expect(native).toEqual([]);
+    if (!input) {
+      const canvas = get("canvas");
+      canvas.onpaste({
+        get clipboardData(): never {
+          throw new Error("spectator clipboard read");
+        },
+      });
+    }
+    expect(sent).toEqual([]);
+  }
+});
+
+it("rejects oversized and malformed transfers, only allowing single-line keystrokes on Linux", () => {
+  expect(isMatterComputerText("🍏".repeat(512))).toBe(true);
+  expect(isMatterComputerText("🍏".repeat(513))).toBe(false);
+  const { socket, document, post, native, sent } = viewer(true, true, false);
+  socket.dispatchEvent(new Event("connect"));
+  expect(native).toEqual([{ type: "phoneReady", mode: "desktop", revision: 1 }]);
+  const request = { ...phone, revision: 1, type: "phoneInsert" };
+  for (const value of [
+    "\t",
+    "a\rb",
+    "a\nb",
+    "\u2029",
+    "x\u202e",
+    "x\0",
+    "\udfff",
+    "x".repeat(513),
+  ]) {
+    expect(isMatterComputerText(value, true)).toBe(false);
+    post({ ...request, value });
+  }
+  const paste = new Event("paste", { cancelable: true });
+  document.dispatchEvent(paste);
+  expect(paste.defaultPrevented).toBe(true);
+  expect(sent).toEqual([]);
+  post({ ...request, id: phone.id.replace("45cd", "95cd"), value: "Aé好" });
+  expect(sent).toEqual([65, 233, 0x1000000 + "好".charCodeAt(0)]);
 });

@@ -419,6 +419,18 @@ export const MatterBotComputerState = Schema.Struct({
 });
 export type MatterBotComputerState = typeof MatterBotComputerState.Type;
 
+// The embedded phone viewer uses the same allowlist before it passes text to the remote surface.
+export const MATTER_COMPUTER_TEXT =
+  /^[\t\r\n\u0020-\u007e\u00a0-\u2029\u202f-\u2065\u206a-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]{1,512}$/u;
+export function isMatterComputerText(value: unknown, singleLine = false): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= 1024 &&
+    MATTER_COMPUTER_TEXT.test(value) &&
+    (!singleLine || !/[\t\r\n\u2028\u2029]/u.test(value))
+  );
+}
+
 export function matterBotComputerViewerUrl(
   origin: string,
   bot: string,
@@ -433,6 +445,7 @@ export function matterBotComputerViewerUrl(
     readonly trackpad?: string;
     readonly centerPointer?: string;
     readonly gestures?: string;
+    readonly phoneText?: "1";
   },
   labels?: {
     readonly back: string;

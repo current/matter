@@ -7,13 +7,13 @@ export const browserChrome = `
 #nav select,#site{min-width:0;font:inherit;background:var(--selected);border:1px solid var(--rule);font-size:13px;padding:0 7px}
 #site{box-sizing:border-box;width:100%;text-overflow:ellipsis}
 #nav form{flex:1;min-width:0}
-#nav select{max-width:25vw}
+#nav select{max-width:25vw;text-overflow:ellipsis;direction:ltr}
 #nav output{font-size:12px;color:light-dark(#a52222,#ffab9c)}
 #screen>div:first-child{position:absolute;inset:0;display:flex;align-items:safe center;justify-content:safe center;overflow:auto}
 #screen canvas{display:block;flex:none;touch-action:none;background:white;outline:none}
 #empty{position:absolute;inset:0;display:grid;place-items:center;background:var(--bar);pointer-events:none;font-size:14px;opacity:.96}
 @media(pointer:coarse){#nav button,#nav select{height:38px;min-width:34px}#site{font-size:16px;height:38px}}
-@media(max-width:420px){#forward{display:none}#nav select{max-width:44px}}
+@media(max-width:420px){#forward{display:none}}
 </style>
 <nav id="nav">
 <button id="back"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20"><path d="M13 3 6 10l7 7"/></svg></button>
@@ -27,6 +27,16 @@ export const browserChrome = `
 </nav>`;
 
 export const browserScript = String.raw`
+function tabLabels(tabs,blank){
+  const counts=new Map();
+  const labels=tabs.map(({host,title})=>{
+    const site=host.length>26?"…"+host.slice(-25):host || blank;
+    const label=title?site+" · \u2068"+title+"\u2069":site;
+    counts.set(label,(counts.get(label)||0)+1);
+    return label;
+  });
+  return labels.map((label,i)=>counts.get(label)>1?(i+1)+" · "+label:label);
+}
 class BrowserView extends EventTarget {
   constructor(element,url){
     super();
@@ -57,10 +67,18 @@ class BrowserView extends EventTarget {
     const send=(type,fields={})=>{
       if(!this.viewOnly) say({type,id:active,...fields});
     };
+    this.sendPhoneText=request=>{
+      if(this.viewOnly || socket.readyState!==1 || !this.phoneRevision || request.revision!==this.phoneRevision)return false;
+      say(request);
+      return true;
+    };
     const fail=()=>{problem.hidden=false;problem.textContent="⚠";};
     socket.addEventListener("close",()=>{
       painting++;
       pointer=null;
+      tabs.replaceChildren();
+      tabs.hidden=true;
+      site.value=host="";
       this.dispatchEvent(new Event("disconnect"));
     });
     socket.addEventListener("message",async event=>{
@@ -83,6 +101,7 @@ class BrowserView extends EventTarget {
       }
       const response=JSON.parse(event.data);
       if(response.type==="problem"){fail();return;}
+      if(response.type==="phoneResult"){this.phoneResult?.(response);return;}
       if(response.type!=="tabs") return;
       const changed=active!==response.active;
       if(changed){
@@ -94,10 +113,18 @@ class BrowserView extends EventTarget {
         active=response.active;
       }
       host=response.tabs.find(tab=>tab.id===active)?.host || "";
+      if(phoneText){
+        const revision=active && host && Number.isSafeInteger(response.revision) && response.revision>0 ? response.revision : 0;
+        if(revision!==this.phoneRevision){
+          this.phoneRevision=revision;
+          this.dispatchEvent(new Event("phoneTarget"));
+        }
+      }
       blank.hidden=Boolean(host);
       problem.hidden=true;
       if(changed || document.activeElement!==site) site.value=host;
-      tabs.replaceChildren(...response.tabs.map(tab=>new Option(tab.host || blank.textContent,String(tab.id),false,tab.id===active)));
+      const labels=tabLabels(response.tabs,blank.textContent);
+      tabs.replaceChildren(...response.tabs.map((tab,i)=>new Option(labels[i],String(tab.id),false,tab.id===active)));
       tabs.hidden=response.tabs.length<2;
       for(const control of nav.querySelectorAll("button,input,select")){
         control.disabled=this.viewOnly || (!active && control.id!=="new");
@@ -167,8 +194,9 @@ class BrowserView extends EventTarget {
       point(event,"wheel",{dx:event.deltaX*scale,dy:event.deltaY*scale});
     };
     canvas.onpaste=event=>{
+      if(this.viewOnly || phoneText)return;
       const value=event.clipboardData?.getData("text/plain");
-      if(!value || this.viewOnly)return;
+      if(!value)return;
       event.preventDefault();
       if(value.length<=8192)send("text",{value});else fail();
     };

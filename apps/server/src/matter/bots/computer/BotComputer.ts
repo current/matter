@@ -417,7 +417,11 @@ const make = Effect.gen(function* () {
         const stopped = Deferred.await(lease.stop);
         return "surface" in surface
           ? { surface: surface.surface, control: lease.controller !== null, stopped }
-          : { url: lease.controller ? surface.control : surface.watch, stopped };
+          : {
+              url: lease.controller ? surface.control : surface.watch,
+              control: lease.controller !== null,
+              stopped,
+            };
       }),
     );
   });

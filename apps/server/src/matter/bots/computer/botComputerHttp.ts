@@ -32,12 +32,13 @@ import { BotComputer } from "./BotComputer.ts";
 import { transferScopes } from "./documentTransfer.ts";
 import { streamBotBrowser } from "./botBrowserStream.ts";
 import { browserChrome, browserScript } from "./botBrowserViewer.ts";
+import { phoneTextScript } from "./botComputerPhone.ts";
 
 const base = "/api/mattr/native-bots/:id/computer";
 const assetBase = "/api/mattr/bot-computer-view";
 export const computerViewerHtml = (
   portable: boolean,
-) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><style>
+) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><style>
 :root{color-scheme:light dark;font:15px -apple-system,system-ui,sans-serif;--bar:light-dark(#f2f2f7,#1c1c1e);--track:light-dark(#e3e3e8,#38383a);--selected:light-dark(white,#636366);--ink:light-dark(#161618,#f4f4f6);--rule:light-dark(#d1d1d6,#48484a)}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bar);color:var(--ink)}
 body{display:flex;flex-direction:column}#screen{min-height:0;flex:1;position:relative;overflow:hidden;background:#141414}#pan-surface{position:absolute;inset:0;touch-action:none;cursor:grab}
@@ -74,6 +75,9 @@ url.protocol=location.protocol==="https:"?"wss:":"ws:";
 url.searchParams.set("wsTicket",params.get("ticket"));
 if(params.get("input")!=="1")url.searchParams.set("watch","1");
 if(params.get("apps")==="1")url.searchParams.set("apps","1");
+const phoneText=params.get("phoneText")==="1" && params.get("input")==="1" && params.has("actual") &&
+  window.top===window && typeof window.ReactNativeWebView?.postMessage==="function";
+if(phoneText)url.searchParams.set("phoneText","1");
 const screen=new ${portable ? "BrowserView" : "RFB"}(document.getElementById("screen"),url.href);
 screen.scaleViewport=true;
 screen.viewOnly=params.get("input")!=="1";
@@ -264,6 +268,12 @@ if (mobile || viewportOrigin) {
   }
 }
 const keys=document.getElementById("keys");
+function sendText(value){
+  for(const ch of value){
+    const code=ch.codePointAt(0);
+    screen.sendKey(code>255 ? 0x1000000+code:code,"");
+  }
+}
 if(!screen.viewOnly && (mobile || matchMedia("(pointer: coarse)").matches)){
   const typing=document.getElementById("typing"), keyboard=document.getElementById("keyboard");
   tools.hidden=keyboard.hidden=false;
@@ -283,12 +293,6 @@ if(!screen.viewOnly && (mobile || matchMedia("(pointer: coarse)").matches)){
   keyboard.onclick=()=>setTyping(typing.hidden);
   document.getElementById("enter").textContent=params.get("enter") || "↵";
   typing.onsubmit=event=>{event.preventDefault();screen.sendKey(0xff0d,"Enter");setTyping(false)};
-  function sendText(value){
-    for(const ch of value){
-      const code=ch.codePointAt(0);
-      screen.sendKey(code>255 ? 0x1000000+code:code,"");
-    }
-  }
   keys.addEventListener("beforeinput",event=>{
     if(event.isComposing || !event.cancelable)return;
     if(event.inputType==="deleteContentBackward")screen.sendKey(0xff08,"Backspace");
@@ -306,6 +310,7 @@ screen.addEventListener("disconnect",()=>{
   parent.postMessage("matter-computer-disconnected","*");
   window.ReactNativeWebView?.postMessage("disconnected");
 });
+${phoneTextScript}
 </script></body></html>`;
 
 const assets = (portable: boolean) =>
@@ -500,8 +505,10 @@ export const layer = Layer.unwrap(
             params.get("watch") !== "1",
             params.get("apps") === "1",
           );
+          const phoneText = params.get("phoneText") === "1";
+          if (phoneText && !viewer.control) return HttpServerResponse.empty({ status: 403 });
           const stream = viewer.surface
-            ? streamBotBrowser(request, viewer.surface, viewer.control)
+            ? streamBotBrowser(request, viewer.surface, viewer.control, phoneText)
             : proxyWebSocket(request, viewer.url);
           return yield* stream.pipe(
             Effect.raceFirst(

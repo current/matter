@@ -1,20 +1,35 @@
 import { useIsFocused } from "@react-navigation/native";
 import {
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   EnvironmentId,
   matterBotComputerViewerUrl,
 } from "@t3tools/contracts";
 import * as Network from "expo-network";
 import { useGT, useLocale } from "gt-react-native";
-import { useEffect, useState } from "react";
-import { ActivityIndicator, AppState, Dimensions, Keyboard, StyleSheet, View } from "react-native";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  AppState,
+  Dimensions,
+  Keyboard,
+  Platform,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 
 import type { AppBarMenuItem } from "../../../../components/ui/AppBar.types";
 import * as Dialog from "../../../../components/ui/Dialog";
+import { useStableCallback } from "../../../../lib/useStableCallback";
+import { useDeviceType } from "../../../../native/native-layout-metrics";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
-import { useEnvironmentScope } from "../../../../state/session";
+import {
+  readEnvironmentScope,
+  useEnvironmentScope,
+  useEnvironmentSessionId,
+} from "../../../../state/session";
 import {
   botComputerOrigin,
   isMatterBotsRequestError,
@@ -41,6 +56,7 @@ import {
   type ComputerState,
   type ComputerView,
 } from "./botComputerSession";
+import type { PhonePreview } from "./botComputerText";
 import { describeBotError } from "./botErrors";
 
 export function BotComputerSheet() {
@@ -55,10 +71,22 @@ export function BotComputerSheet() {
   );
 }
 
+function canUsePhoneText(host: EnvironmentId) {
+  return (
+    readEnvironmentScope(host, AuthOrchestrationReadScope) &&
+    readEnvironmentScope(host, AuthOrchestrationOperateScope)
+  );
+}
+
 function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botId: string }) {
   const gt = useGT();
   const navigation = useMatterNavigation();
   const bot = useMachineBot(host, botId)?.bot;
+  const focused = useIsFocused();
+  const device = useDeviceType();
+  const phone = Platform.OS === "ios" && device !== "pad";
+  const sessionId = useEnvironmentSessionId(host);
+  const read = useEnvironmentScope(host, AuthOrchestrationReadScope);
   const operate = useEnvironmentScope(host, AuthOrchestrationOperateScope);
   const margin = useLayoutMargin();
   const stack = useAccessibilityTextSize();
@@ -67,9 +95,78 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
   const path = "/api/mattr/native-bots/" + encodeURIComponent(botId) + "/computer";
   const [showDocuments, setShowDocuments] = useState(false);
   const [view, setView] = useState(initialComputerView);
+  const { state, url, phase, pending } = view;
+  const name = bot?.name ?? state?.botName ?? gt`Bot`;
+  const title = view.apps
+    ? gt`${{ name }}’s Apps`
+    : state?.mode === "browser"
+      ? gt`${{ name }}’s Browser`
+      : gt`${{ name }}’s Computer`;
+  const status = computerStatus(view, gt);
+  const live = phase === "connected";
+  const busy = pending !== null || phase === "offline";
+  const mine = state?.controller === "you";
+  const botInControl = state?.controller === "bot";
+  const documents = showDocuments && state?.desktopApps === true && operate;
+  const typing = !documents && keyboard > 0 && mine && live;
+  const webView = useRef<WebView<object>>(null);
+  const canTransfer =
+    phone &&
+    sessionId !== null &&
+    focused &&
+    read &&
+    operate &&
+    mine &&
+    live &&
+    !pending &&
+    !documents;
+  const phoneViewer = useStableCallback((expected: string) => {
+    if (
+      !canTransfer ||
+      url !== expected ||
+      !navigation.isFocused() ||
+      AppState.currentState !== "active" ||
+      !canUsePhoneText(host)
+    )
+      return null;
+    try {
+      if (new URL(expected).origin !== new URL(botComputerOrigin(host)).origin) return null;
+      return webView.current;
+    } catch {
+      return null;
+    }
+  });
+  const confirmText = useStableCallback(({ action, value, onConfirm, onCancel }: PhonePreview) => {
+    const copy = action === "copy";
+    const type = state?.mode === "desktop";
+    Dialog.confirm({
+      title: copy
+        ? gt`Copy from ${{ title }}?`
+        : type
+          ? gt`Type Text in ${{ title }}?`
+          : gt`Paste into ${{ title }}?`,
+      message: value,
+      confirmText: copy ? gt`Copy to iPhone` : type ? gt`Type Text` : gt`Paste`,
+      onConfirm,
+      onCancel,
+    });
+  });
   const [session] = useState(() =>
     createBotComputerSession({
       publish: setView,
+      ...(phone
+        ? {
+            phone: {
+              viewer: phoneViewer,
+              confirm: confirmText,
+              failed: () =>
+                Dialog.alert(
+                  gt`Couldn’t Transfer Text`,
+                  gt`Use up to 512 characters of plain text. Desktop apps require a single line.`,
+                ),
+            },
+          }
+        : {}),
       read: () => matterBotsRequest<ComputerState>(host, { method: "GET", path }),
       change: (body) => matterBotsRequest<ComputerState>(host, { method: "POST", path, body }),
       viewer: async (input, apps) => {
@@ -85,6 +182,7 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
           gt`Keyboard`,
           gt`Return`,
           {
+            ...(phone && input && canUsePhoneText(host) ? { phoneText: "1" as const } : {}),
             fit: gt`Fit`,
             actual: gt`Actual size`,
             pan: gt`Pan`,
@@ -122,22 +220,13 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
       },
     }),
   );
-  const reconnect = useViewerLifecycle(session);
+  const reconnect = useViewerLifecycle(session, focused);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Invalidate callbacks held by a native alert when access or the visible surface changes.
+  useLayoutEffect(() => {
+    if (!sessionId || !canTransfer) return;
+    return () => session.text?.cancel();
+  }, [session, sessionId, canTransfer]);
 
-  const { state, url, phase, pending } = view;
-  const name = bot?.name ?? state?.botName ?? gt`Bot`;
-  const title = view.apps
-    ? gt`${{ name }}’s Apps`
-    : state?.mode === "browser"
-      ? gt`${{ name }}’s Browser`
-      : gt`${{ name }}’s Computer`;
-  const status = computerStatus(view, gt);
-  const live = phase === "connected";
-  const busy = pending !== null || phase === "offline";
-  const mine = state?.controller === "you";
-  const botInControl = state?.controller === "bot";
-  const documents = showDocuments && state?.desktopApps === true && operate;
-  const typing = !documents && keyboard > 0 && mine && live;
   const control =
     mine || (botInControl && (live || (pending && "take" in pending))) ? (
       <MButton
@@ -166,6 +255,7 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
         icon: documents ? "chevron.backward" : "folder",
         disabled: pending !== null,
         onPress: () => {
+          session.text?.cancel();
           Keyboard.dismiss();
           setShowDocuments(!documents);
         },
@@ -181,6 +271,25 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
         void session.showApps(!view.apps);
       },
     });
+  }
+  const target = view.phoneTarget;
+  if (canTransfer && target) {
+    menu.unshift({
+      id: "paste:" + target.revision,
+      title: gt`Paste from iPhone…`,
+      icon: "doc.on.clipboard",
+      disabled: view.phoneBusy,
+      onPress: () => void session.text?.start(target, "paste"),
+    });
+    if (target.mode === "browser") {
+      menu.unshift({
+        id: "copy:" + target.revision,
+        title: gt`Copy Selection…`,
+        icon: "doc.on.doc",
+        disabled: view.phoneBusy,
+        onPress: () => void session.text?.start(target, "copy"),
+      });
+    }
   }
   const recovery = state?.recoverControl;
   if (recovery && state?.controller === "another-device" && operate) {
@@ -309,16 +418,22 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
           accessibilityElementsHidden={documents}
           pointerEvents={live && !documents ? "auto" : "none"}
         >
-          <WebView
+          <WebView<object>
             key={url}
+            ref={webView}
             source={{ uri: url }}
             hideKeyboardAccessoryView
             originWhitelist={["*"]}
             onShouldStartLoadWithRequest={(req) =>
               req.url === "about:blank" || req.url.split("#")[0] === url.split("#")[0]
             }
+            onLoadStart={() => session.viewerEvent(url, "loading")}
             onLoad={() => session.viewerEvent(url, "loaded")}
-            onMessage={(event) => session.viewerEvent(url, event.nativeEvent.data)}
+            onMessage={({ nativeEvent }) => {
+              const { data } = nativeEvent;
+              if (data === "connected" || data === "disconnected") session.viewerEvent(url, data);
+              else session.text?.message(url, nativeEvent.url, data);
+            }}
             onHttpError={() => session.viewerEvent(url, "disconnected")}
             onError={() => session.viewerEvent(url, "disconnected")}
             onContentProcessDidTerminate={() => session.viewerEvent(url, "disconnected")}
@@ -406,8 +521,10 @@ function computerStatus(view: ComputerView, gt: ReturnType<typeof useGT>) {
   }
 }
 
-function useViewerLifecycle(session: ReturnType<typeof createBotComputerSession>) {
-  const focused = useIsFocused();
+function useViewerLifecycle(
+  session: ReturnType<typeof createBotComputerSession>,
+  focused: boolean,
+) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A viewer's socket belongs to one foreground visit and network path.
   useEffect(() => {
     if (!focused) return;
