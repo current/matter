@@ -27965,5 +27965,48 @@
   "063ed6f4aafadf60": "Dock",
   "99dec7dd8eb43f94": "Visa flytande över chatten",
   "8c4150c0f6fbc055": "Flytta åt vänster",
-  "841db489c561230e": "Flytta åt höger"
+  "841db489c561230e": "Flytta åt höger",
+  "327b103fec01e01b": "Automatiskt minnesunderhåll",
+  "bf66f2a6e7907771": "Bilagor",
+  "b948764b472b5520": "Vid den här körningen kopieras de sparade versionerna till bottens huvudchatt. Alla som kan läsa chatten kan också läsa kopiorna. Botten kan komma att göra om arbete som den redan har påbörjat.",
+  "612b14c964c117e1": "Sparade indatafiler behöver ses över",
+  "105984b45bd2aa38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sparad indatafil"],
+        "other": [["count"], " sparade indatafiler"]
+      }
+    ]
+  ],
+  "2b3bcbc03ad5e56f": "Spara rutinen utan indatafiler innan du byter utlösare.",
+  "55252d499265d747": "Ta bort de sparade indatafilerna för att byta utlösare.",
+  "488bd705e1c7cb8f": "Det gick inte att bekräfta de sparade indatafilerna. Stäng och kontrollera rutinen innan du försöker igen.",
+  "99a92c6a7fa28ecc": "Indatafil för rutinen",
+  "ce6b392e6f13ee4e": "Sparade indatafiler är knutna till specifika filversioner hos den ursprungliga botten",
+  "d9dae8c87bf6041f": "Uppdatera den här datorn för att redigera sparade indatafiler.",
+  "e7d40538fa7eec3f": "Öppna rutinen igen när du har åtkomst till bottens huvudchatt för att redigera sparade indatafiler.",
+  "c5797d3013771f31": "Det går inte att läsa de här indatafilerna. Ta bort dem och spara innan du lägger till nya.",
+  "103a6c8b7866192f": "Kunde inte läsa in sparade indatafiler.",
+  "45d9102ed1f563e1": "Ersätt eller ta bort indatafiler som inte är tillgängliga innan du sparar.",
+  "1c8e78833bd610cb": "Sparade indatafiler",
+  "0d3767027dea7357": ["Sparade indatafiler · ", ["count"], " av ", ["limit"]],
+  "b86a7363a7234d5f": ["Indatafil ", ["number"]],
+  "528beb487bc02ce2": [" · Version ", ["version"], " tillgänglig"],
+  "e4ac03880ea90309": "Läser in sparade indatafiler…",
+  "0dcdf6de96d6c4be": "HTML som text",
+  "6d6454d444301bec": "React som text",
+  "fbf914272f5242ba": ["Ersätt ", ["name"]],
+  "2e950539c5613931": "Lägg till indatafil",
+  "44b35526644a4fe0": "Ersätt",
+  "5e8bf907226fe106": "Inga matchande artefakter",
+  "739b5ad0a89443e9": "Inga andra sparade artefakter",
+  "bb1a3c26d52dfa3e": ["Version ", ["version"], " av ”", ["title"], "”"],
+  "c375e8c1dcf406e5": ["Version ", ["version"], " · Senaste"],
+  "183fefd2d460c623": "Rensa alla indatafiler",
+  "3688e8d69e50a600": "Ta bort indatafil",
+  "f699d9e1598c96b0": "Spara för att ta bort indatafilerna. Kopior som redan finns i chatten blir kvar där.",
+  "c24360cfd1733be0": "Vid varje körning kopieras de här versionerna till bottens huvudchatt. Alla som kan läsa chatten kan också läsa kopiorna.",
+  "0e2db51e4fa384e0": "Lägg till indatafil"
 }

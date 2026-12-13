@@ -28186,5 +28186,48 @@
   "063ed6f4aafadf60": "Dock",
   "99dec7dd8eb43f94": "Mostrar sobre el chat",
   "8c4150c0f6fbc055": "Mover a la izquierda",
-  "841db489c561230e": "Mover a la derecha"
+  "841db489c561230e": "Mover a la derecha",
+  "327b103fec01e01b": "Mantenimiento automático de la memoria",
+  "bf66f2a6e7907771": "Adjuntos",
+  "b948764b472b5520": "Esta ejecución copiará las versiones guardadas en el chat principal del bot. Quien pueda leer el chat también podrá leer las copias. El bot podría repetir trabajo que ya ha empezado.",
+  "612b14c964c117e1": "Revisa los archivos de entrada guardados",
+  "105984b45bd2aa38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " archivo de entrada guardado"],
+        "other": [["count"], " archivos de entrada guardados"]
+      }
+    ]
+  ],
+  "2b3bcbc03ad5e56f": "Guarda la rutina sin archivos de entrada antes de cambiar de activador.",
+  "55252d499265d747": "Quita los archivos de entrada guardados para cambiar de activador.",
+  "488bd705e1c7cb8f": "No se pudieron confirmar los archivos de entrada guardados. Cierra esta vista y revisa la rutina antes de volver a intentarlo.",
+  "99a92c6a7fa28ecc": "Archivo de entrada de la rutina",
+  "ce6b392e6f13ee4e": "Los archivos de entrada guardados están vinculados a versiones concretas de los archivos del bot original",
+  "d9dae8c87bf6041f": "Actualiza este ordenador para editar los archivos de entrada guardados.",
+  "e7d40538fa7eec3f": "Para editar los archivos de entrada guardados, vuelve a abrir esta rutina con acceso al chat principal del bot.",
+  "c5797d3013771f31": "No se pueden leer estos archivos de entrada. Quítalos y guarda la rutina antes de añadir otros.",
+  "103a6c8b7866192f": "No se pudieron cargar los archivos de entrada guardados.",
+  "45d9102ed1f563e1": "Reemplaza o quita los archivos de entrada no disponibles antes de guardar.",
+  "1c8e78833bd610cb": "Archivos de entrada guardados",
+  "0d3767027dea7357": ["Archivos de entrada guardados · ", ["count"], " de ", ["limit"]],
+  "b86a7363a7234d5f": ["Archivo de entrada ", ["number"]],
+  "528beb487bc02ce2": [" · Versión ", ["version"], " disponible"],
+  "e4ac03880ea90309": "Cargando archivos de entrada guardados…",
+  "0dcdf6de96d6c4be": "HTML como texto",
+  "6d6454d444301bec": "React como texto",
+  "fbf914272f5242ba": ["Reemplazar ", ["name"]],
+  "2e950539c5613931": "Añadir archivo de entrada",
+  "44b35526644a4fe0": "Reemplazar",
+  "5e8bf907226fe106": "No hay artefactos que coincidan con la búsqueda",
+  "739b5ad0a89443e9": "No hay más artefactos guardados",
+  "bb1a3c26d52dfa3e": ["Versión ", ["version"], " de ", ["title"]],
+  "c375e8c1dcf406e5": ["Versión ", ["version"], " · La más reciente"],
+  "183fefd2d460c623": "Quitar todos los archivos de entrada",
+  "3688e8d69e50a600": "Quitar archivo de entrada",
+  "f699d9e1598c96b0": "Guarda la rutina para quitar los archivos de entrada. Las copias que ya están en el chat seguirán ahí.",
+  "c24360cfd1733be0": "Cada ejecución copia estas versiones en el chat principal del bot. Quien pueda leer el chat también puede leer las copias.",
+  "0e2db51e4fa384e0": "Añadir archivo de entrada"
 }

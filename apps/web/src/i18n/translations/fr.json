@@ -28313,5 +28313,48 @@
   "063ed6f4aafadf60": "Dock",
   "99dec7dd8eb43f94": "Afficher au-dessus du chat",
   "8c4150c0f6fbc055": "Déplacer à gauche",
-  "841db489c561230e": "Déplacer à droite"
+  "841db489c561230e": "Déplacer à droite",
+  "327b103fec01e01b": "Entretien automatique de la mémoire",
+  "bf66f2a6e7907771": "Pièces jointes",
+  "b948764b472b5520": "Cette exécution copiera les versions enregistrées dans la discussion principale du bot. Toute personne pouvant lire la discussion pourra lire les copies. Le bot risque de répéter des actions déjà entamées.",
+  "612b14c964c117e1": "Fichiers d’entrée enregistrés à vérifier",
+  "105984b45bd2aa38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fichier d’entrée enregistré"],
+        "other": [["count"], " fichiers d’entrée enregistrés"]
+      }
+    ]
+  ],
+  "2b3bcbc03ad5e56f": "Enregistrez la routine sans fichiers d’entrée avant de changer de déclencheur.",
+  "55252d499265d747": "Retirez les fichiers d’entrée enregistrés pour changer de déclencheur.",
+  "488bd705e1c7cb8f": "Impossible de confirmer les fichiers d’entrée enregistrés. Fermez la fenêtre et vérifiez la routine avant de réessayer.",
+  "99a92c6a7fa28ecc": "Fichier d’entrée de la routine",
+  "ce6b392e6f13ee4e": "Les fichiers d’entrée enregistrés sont liés à des versions précises des fichiers du bot d’origine",
+  "d9dae8c87bf6041f": "Mettez à jour cet ordinateur pour modifier les fichiers d’entrée enregistrés.",
+  "e7d40538fa7eec3f": "Pour modifier les fichiers d’entrée enregistrés, rouvrez cette routine avec un accès à la discussion principale du bot.",
+  "c5797d3013771f31": "Impossible de lire ces fichiers d’entrée. Retirez-les et enregistrez la routine avant d’en ajouter d’autres.",
+  "103a6c8b7866192f": "Impossible de charger les fichiers d’entrée enregistrés.",
+  "45d9102ed1f563e1": "Remplacez ou retirez les fichiers d’entrée indisponibles avant d’enregistrer.",
+  "1c8e78833bd610cb": "Fichiers d’entrée enregistrés",
+  "0d3767027dea7357": ["Fichiers d’entrée enregistrés · ", ["count"], " sur ", ["limit"]],
+  "b86a7363a7234d5f": ["Fichier d’entrée ", ["number"]],
+  "528beb487bc02ce2": [" · Version ", ["version"], " disponible"],
+  "e4ac03880ea90309": "Chargement des fichiers d’entrée enregistrés…",
+  "0dcdf6de96d6c4be": "HTML en texte brut",
+  "6d6454d444301bec": "React en texte brut",
+  "fbf914272f5242ba": ["Remplacer ", ["name"]],
+  "2e950539c5613931": "Ajouter un fichier d’entrée",
+  "44b35526644a4fe0": "Remplacer",
+  "5e8bf907226fe106": "Aucun artefact ne correspond à la recherche",
+  "739b5ad0a89443e9": "Aucun autre artefact enregistré",
+  "bb1a3c26d52dfa3e": ["Version ", ["version"], " de « ", ["title"], " »"],
+  "c375e8c1dcf406e5": ["Version ", ["version"], " · Dernière version"],
+  "183fefd2d460c623": "Retirer tous les fichiers d’entrée",
+  "3688e8d69e50a600": "Retirer le fichier d’entrée",
+  "f699d9e1598c96b0": "Enregistrez la routine pour retirer les fichiers d’entrée. Les copies déjà présentes dans la discussion y resteront.",
+  "c24360cfd1733be0": "Chaque exécution copie ces versions dans la discussion principale du bot. Toute personne pouvant lire la discussion peut lire les copies.",
+  "0e2db51e4fa384e0": "Ajouter un fichier d’entrée"
 }

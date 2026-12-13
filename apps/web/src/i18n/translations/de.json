@@ -28265,5 +28265,48 @@
   "063ed6f4aafadf60": "Dock",
   "99dec7dd8eb43f94": "Über dem Chat einblenden",
   "8c4150c0f6fbc055": "Nach links verschieben",
-  "841db489c561230e": "Nach rechts verschieben"
+  "841db489c561230e": "Nach rechts verschieben",
+  "327b103fec01e01b": "Automatische Gedächtnispflege",
+  "bf66f2a6e7907771": "Anhänge",
+  "b948764b472b5520": "Bei diesem Durchlauf werden die gespeicherten Versionen in den Hauptchat des Bots kopiert. Wer den Chat lesen kann, kann auch die Kopien lesen. Der Bot wiederholt möglicherweise bereits begonnene Arbeiten.",
+  "612b14c964c117e1": "Gespeicherte Eingabedateien prüfen",
+  "105984b45bd2aa38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " gespeicherte Eingabedatei"],
+        "other": [["count"], " gespeicherte Eingabedateien"]
+      }
+    ]
+  ],
+  "2b3bcbc03ad5e56f": "Speichere die Routine ohne Eingabedateien, bevor du den Auslöser wechselst.",
+  "55252d499265d747": "Entferne die gespeicherten Eingabedateien, um den Auslöser zu wechseln.",
+  "488bd705e1c7cb8f": "Die gespeicherten Eingabedateien konnten nicht bestätigt werden. Schließe und überprüfe die Routine, bevor du es erneut versuchst.",
+  "99a92c6a7fa28ecc": "Eingabedatei der Routine",
+  "ce6b392e6f13ee4e": "Gespeicherte Eingabedateien sind an bestimmte Dateiversionen beim ursprünglichen Bot gebunden",
+  "d9dae8c87bf6041f": "Aktualisiere diesen Computer, um gespeicherte Eingabedateien zu bearbeiten.",
+  "e7d40538fa7eec3f": "Öffne die Routine erneut, sobald du Zugriff auf den Hauptchat des Bots hast, um gespeicherte Eingabedateien zu bearbeiten.",
+  "c5797d3013771f31": "Diese Eingabedateien sind nicht lesbar. Entferne sie und speichere die Routine, bevor du neue hinzufügst.",
+  "103a6c8b7866192f": "Die gespeicherten Eingabedateien konnten nicht geladen werden.",
+  "45d9102ed1f563e1": "Ersetze oder entferne nicht verfügbare Eingabedateien vor dem Speichern.",
+  "1c8e78833bd610cb": "Gespeicherte Eingabedateien",
+  "0d3767027dea7357": ["Gespeicherte Eingabedateien · ", ["count"], " von ", ["limit"]],
+  "b86a7363a7234d5f": ["Eingabedatei ", ["number"]],
+  "528beb487bc02ce2": [" · Version ", ["version"], " verfügbar"],
+  "e4ac03880ea90309": "Gespeicherte Eingabedateien werden geladen…",
+  "0dcdf6de96d6c4be": "HTML als Text",
+  "6d6454d444301bec": "React als Text",
+  "fbf914272f5242ba": [["name"], " ersetzen"],
+  "2e950539c5613931": "Eingabedatei hinzufügen",
+  "44b35526644a4fe0": "Ersetzen",
+  "5e8bf907226fe106": "Keine passenden Artefakte",
+  "739b5ad0a89443e9": "Keine weiteren gespeicherten Artefakte",
+  "bb1a3c26d52dfa3e": ["Version ", ["version"], " von „", ["title"], "“"],
+  "c375e8c1dcf406e5": ["Version ", ["version"], " · Neueste"],
+  "183fefd2d460c623": "Alle Eingabedateien entfernen",
+  "3688e8d69e50a600": "Eingabedatei entfernen",
+  "f699d9e1598c96b0": "Speichere die Routine, um die Eingabedateien zu entfernen. Bereits im Chat vorhandene Kopien bleiben dort.",
+  "c24360cfd1733be0": "Bei jedem Durchlauf werden diese Versionen in den Hauptchat des Bots kopiert. Wer den Chat lesen kann, kann auch die Kopien lesen.",
+  "0e2db51e4fa384e0": "Eingabedatei hinzufügen"
 }

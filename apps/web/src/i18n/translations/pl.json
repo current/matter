@@ -29802,5 +29802,50 @@
   "063ed6f4aafadf60": "Dock",
   "99dec7dd8eb43f94": "Wyświetl nad czatem",
   "8c4150c0f6fbc055": "Przenieś w lewo",
-  "841db489c561230e": "Przenieś w prawo"
+  "841db489c561230e": "Przenieś w prawo",
+  "327b103fec01e01b": "Automatyczne porządkowanie pamięci",
+  "bf66f2a6e7907771": "Załączniki",
+  "b948764b472b5520": "Podczas tego uruchomienia zapisane wersje zostaną skopiowane do głównego czatu bota. Każdy, kto może czytać czat, może też czytać kopie. Bot może powtórzyć rozpoczętą już pracę.",
+  "612b14c964c117e1": "Zapisane pliki wejściowe wymagają sprawdzenia",
+  "105984b45bd2aa38": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " zapisany plik wejściowy"],
+        "other": [["count"], " zapisanych plików wejściowych"],
+        "few": [["count"], " zapisane pliki wejściowe"],
+        "many": [["count"], " zapisanych plików wejściowych"]
+      }
+    ]
+  ],
+  "2b3bcbc03ad5e56f": "Przed zmianą wyzwalacza zapisz rutynę bez plików wejściowych.",
+  "55252d499265d747": "Usuń zapisane pliki wejściowe, aby zmienić wyzwalacz.",
+  "488bd705e1c7cb8f": "Nie udało się potwierdzić zapisanych plików wejściowych. Zamknij i sprawdź rutynę przed kolejną próbą.",
+  "99a92c6a7fa28ecc": "Plik wejściowy rutyny",
+  "ce6b392e6f13ee4e": "Zapisane pliki wejściowe są powiązane z konkretnymi wersjami plików w bibliotece pierwotnego bota",
+  "d9dae8c87bf6041f": "Zaktualizuj ten komputer, aby edytować zapisane pliki wejściowe.",
+  "e7d40538fa7eec3f": "Aby edytować zapisane pliki wejściowe, otwórz rutynę ponownie, gdy uzyskasz dostęp do głównego czatu bota.",
+  "c5797d3013771f31": "Nie można odczytać tych plików wejściowych. Usuń je i zapisz rutynę, zanim dodasz nowe.",
+  "103a6c8b7866192f": "Nie udało się wczytać zapisanych plików wejściowych.",
+  "45d9102ed1f563e1": "Przed zapisaniem zastąp lub usuń niedostępne pliki wejściowe.",
+  "1c8e78833bd610cb": "Zapisane pliki wejściowe",
+  "0d3767027dea7357": ["Zapisane pliki wejściowe · ", ["count"], " z ", ["limit"]],
+  "b86a7363a7234d5f": ["Plik wejściowy ", ["number"]],
+  "528beb487bc02ce2": [" · Dostępna wersja ", ["version"]],
+  "e4ac03880ea90309": "Wczytywanie zapisanych plików wejściowych…",
+  "0dcdf6de96d6c4be": "HTML jako tekst",
+  "6d6454d444301bec": "React jako tekst",
+  "fbf914272f5242ba": ["Zastąp ", ["name"]],
+  "2e950539c5613931": "Dodaj plik wejściowy",
+  "44b35526644a4fe0": "Zastąp",
+  "5e8bf907226fe106": "Brak pasujących artefaktów",
+  "739b5ad0a89443e9": "Brak innych zapisanych artefaktów",
+  "bb1a3c26d52dfa3e": ["„", ["title"], "” w wersji ", ["version"]],
+  "c375e8c1dcf406e5": ["Wersja ", ["version"], " · Najnowsza"],
+  "183fefd2d460c623": "Usuń wszystkie pliki wejściowe",
+  "3688e8d69e50a600": "Usuń plik wejściowy",
+  "f699d9e1598c96b0": "Zapisz rutynę, aby usunąć pliki wejściowe. Kopie, które są już na czacie, pozostaną tam.",
+  "c24360cfd1733be0": "Przy każdym uruchomieniu te wersje są kopiowane do głównego czatu bota. Każdy, kto może czytać czat, może też czytać kopie.",
+  "0e2db51e4fa384e0": "Dodaj plik wejściowy"
 }
