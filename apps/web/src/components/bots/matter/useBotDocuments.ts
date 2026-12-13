@@ -16,6 +16,7 @@ import {
   matterApiRequest,
   type MatterApiConfig,
 } from "../../../addons/matterApi";
+import { appAtomRegistry } from "../../../rpc/atomRegistry";
 import {
   readThreadShell,
   useQuietThreadShell,
@@ -28,7 +29,8 @@ import {
   usePrimaryEnvironmentId,
 } from "../../../state/environments";
 import {
-  readEnvironmentScope,
+  environmentSession,
+  sessionHasScope,
   readPreparedConnection,
   useEnvironmentScope,
   useEnvironmentSessionId,
@@ -42,7 +44,7 @@ const decodeComputer = Schema.decodeUnknownSync(MatterBotComputerState);
 export const BotComputerChatContext = createContext<ScopedThreadRef | null>(null);
 
 export function useBotDocuments(
-  panel: ScopedThreadRef | { config: MatterApiConfig; path: string },
+  panel: ScopedThreadRef | { config: MatterApiConfig; path: string; allowUpload: boolean },
 ) {
   const { botId } = useParams({ from: "/_chat/bots/matter/$botId" });
   const search = useSearch({ from: "/_chat/bots/matter/$botId" });
@@ -115,35 +117,35 @@ export function useBotDocuments(
     ownsBotDocuments(access.data.bot, botId, thread, shell, mainShell)
       ? access.data
       : null;
-  const active = useRef<AbortController | null>(null);
+  const allowUpload = !fromFiles && panel.allowUpload;
+  const active = useRef<{ signal: AbortSignal; allowUpload: boolean } | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel pending document reads when the view, connection or grant changes
   useLayoutEffect(() => {
     if (!available || !prepared) return;
     const owner = new AbortController();
-    active.current = owner;
+    active.current = { signal: owner.signal, allowUpload };
     return () => owner.abort();
-  }, [available, prepared]);
+  }, [available, prepared, allowUpload]);
   if (!available || !thread || !main || !config || !shell || !host) return null;
 
-  const begin = () => {
-    return AbortSignal.any([
-      active.current?.signal ?? AbortSignal.abort(),
-      AbortSignal.timeout(60_000),
-    ]);
-  };
+  const begin = () =>
+    AbortSignal.any([active.current?.signal ?? AbortSignal.abort(), AbortSignal.timeout(60_000)]);
   const validate = async (signal: AbortSignal, needsFilesystem = false) => {
     const bot = await matterBotsApi.get(config, botId, signal);
     signal.throwIfAborted();
     const current = readThreadShell(thread);
     const id = thread.environmentId;
+    const session = appAtomRegistry.get(environmentSession.sessionStateAtom(id));
     return (
       current?.projectId === shell.projectId &&
       ownsBotDocuments(bot, botId, thread, current, readThreadShell(main)) &&
       readPreparedConnection(id) === prepared &&
       readEnvironment(id)?.connection.phase === "connected" &&
-      readEnvironmentScope(id, AuthOrchestrationReadScope) &&
-      readEnvironmentScope(id, AuthOrchestrationOperateScope) &&
-      (!needsFilesystem || readEnvironmentScope(id, AuthFilesystemReadScope))
+      session._tag === "Success" &&
+      session.value.sessionId === sessionId &&
+      sessionHasScope(session, AuthOrchestrationReadScope) &&
+      sessionHasScope(session, AuthOrchestrationOperateScope) &&
+      (!needsFilesystem || sessionHasScope(session, AuthFilesystemReadScope))
     );
   };
   return {
@@ -151,6 +153,7 @@ export function useBotDocuments(
     thread,
     path,
     begin,
+    folderSignal: () => (active.current?.allowUpload ? active.current.signal : AbortSignal.abort()),
     validate,
     busy: available.busy,
     refresh: () => retry((n) => n + 1),

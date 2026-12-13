@@ -95,10 +95,10 @@ For word processing and spreadsheets, add `libreoffice-writer` and `libreoffice-
 
 1. In the bot’s settings, enable **Use the browser** and **Use desktop apps**. Each bot has a separate Documents folder.
 2. Open **Computer** and choose **Wake computer** if needed. Switch between **Browser** and **Desktop apps**. Both views share the same control handoff. Apps work offline, including when the browser uses a linked Mac.
-3. Save work in **Documents**. Use the **Documents** button to upload or download individual files in the top level of this folder. It accepts common text, spreadsheet, presentation, image and document formats up to 8 MB each. Rename a file before uploading a second copy. Existing files are preserved.
+3. Save work in **Documents**. Use the **Documents** button to upload or download individual files in the top level of this folder. It accepts common text, spreadsheet, presentation, image and document formats up to 8 MB each. Rename a file before uploading a second copy. Existing files are preserved. On Mac and web, **Choose folder** lets you review up to 500 entries and copy up to 20 files per batch, 32 MB total. Only checked files are copied. The review skips subfolders, existing names, hidden files and some sensitive filenames. Check the contents yourself before copying. Later edits stay on the computer where you made them.
 4. Give control back when done. After an hour without viewers or activity, the apps close and only Documents is kept. Sleeping the computer, revoking access, restarting the server or pausing the bot can also close open apps. Save before changing settings.
 
-Back up `userdata/matter-bot-desktops` with the service data. These folders stay on the original host when a bot moves. They are separate from the bot’s project files and browser profile.
+Back up `userdata/matter-bot-desktops` with the service data. The original files stay on the source when a bot moves. Between compatible Linux hosts you can copy selected top-level documents during the move, up to 8 MB each and 128 MB total. Save open files and put the computer to sleep first. The destination stays paused with desktop access off. This does not transfer open apps, project files or the browser profile.
 
 ## Recover and update
 

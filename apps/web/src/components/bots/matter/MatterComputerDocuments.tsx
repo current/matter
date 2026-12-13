@@ -29,6 +29,8 @@ import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
 import { attachDocumentToDraft } from "./matterDocumentDraft";
 import { documentBytes, validDocumentName } from "./matterBotDocuments.logic";
+import { MatterBotFolderCopy, type FolderSelection } from "./MatterBotFolderCopy.tsx";
+import { folderEntries, reviewFolder } from "./matterBotFolderCopy.logic";
 import { useBotDocuments } from "./useBotDocuments";
 import { useMatterBotsQuery } from "./matterBotsApi";
 
@@ -83,7 +85,10 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
   const locale = useFormattingLocale();
   const messages = useMessages();
   const theme = useRenderedAppearance();
-  const target = useBotDocuments({ config, path });
+  const target = useBotDocuments({ config, path, allowUpload });
+  const [folder, setFolder] = useState<FolderSelection | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const picking = useRef<AbortSignal | null>(null);
   const [revision, reload] = useState(0);
   const [error, showError] = useState("");
   const [pending, setPending] = useState<string | null>(null);
@@ -165,6 +170,17 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
     locked.current = false;
     setPending(null);
   };
+  if (folder) {
+    return (
+      <MatterBotFolderCopy
+        selection={folder}
+        onClose={() => {
+          setFolder(null);
+          refresh();
+        }}
+      />
+    );
+  }
   return (
     <Dialog
       open
@@ -275,13 +291,74 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
           <Button
             size="sm"
             variant="outline"
-            className="me-auto"
             disabled={!allowUpload || pending !== null}
             onClick={() => input.current?.click()}
           >
             {pending === "" ? <Spinner /> : <UploadIcon />}
             {gt`Upload file`}
           </Button>
+          <input
+            ref={picker}
+            type="file"
+            hidden
+            onChange={(event) => {
+              const files = event.currentTarget.files;
+              const signal = picking.current;
+              picking.current = null;
+              if (!files?.length) {
+                showError(gt`No files found. Choose a folder with documents.`);
+                return;
+              }
+              if (
+                !signal ||
+                signal.aborted ||
+                !target ||
+                !allowUpload ||
+                !list.data ||
+                list.loading ||
+                list.error
+              ) {
+                showError(gt`Access changed. Refresh Documents and choose the folder again.`);
+              } else {
+                const review = reviewFolder(files, list.data);
+                if (review === "large")
+                  showError(
+                    gt`Choose a folder with at most ${{ count: folderEntries }} files, including subfolders.`,
+                  );
+                else if (review === "invalid")
+                  showError(gt`Choose one folder without a hidden or sensitive name.`);
+                else if (review === "incomplete")
+                  showError(gt`Documents has too many entries to check for existing files.`);
+                else setFolder({ review, target, signal });
+              }
+              event.currentTarget.value = "";
+            }}
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            className="me-auto"
+            disabled={
+              !allowUpload ||
+              !target ||
+              pending !== null ||
+              list.loading ||
+              !list.data ||
+              !!list.error
+            }
+            onClick={() => {
+              const input = picker.current;
+              if (!input || !target) return;
+              if (!("webkitdirectory" in input)) {
+                showError(gt`This browser can only upload individual files.`);
+                return;
+              }
+              showError("");
+              picking.current = target.folderSignal();
+              input.webkitdirectory = true;
+              input.click();
+            }}
+          >{gt`Choose folder…`}</Button>
           <Button size="sm" disabled={pending !== null} onClick={onClose}>{gt`Done`}</Button>
         </DialogFooter>
       </DialogPopup>
