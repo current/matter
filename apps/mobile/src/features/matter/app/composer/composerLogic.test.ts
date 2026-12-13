@@ -6,6 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { m as english } from "../../../../i18n/messages";
 import type { ModelOption } from "../../../../lib/modelOptions";
 import {
+  composerEffort,
   composerModelLabel,
   ACCESSIBILITY_STEP,
   SUBHEADLINE_RAMP,
@@ -467,11 +468,60 @@ describe("composerCircleLook", () => {
 });
 
 describe("composerModelLabel", () => {
-  it("uses a short name unless it leaves a bare version", () => {
+  it("matches the desktop short name even when the version comes first", () => {
     expect(composerModelLabel({ label: "Claude Opus 5.5", shortName: "Opus 5.5" })).toBe(
       "Opus 5.5",
     );
-    expect(composerModelLabel({ label: "GPT-6-Astra", shortName: "6 Astra" })).toBe("GPT-6-Astra");
+    expect(composerModelLabel({ label: "GPT-6-Astra", shortName: "6 Astra" })).toBe("6 Astra");
+    expect(composerModelLabel({ label: "gpt-6.3-astra" })).toBe("6.3 Astra");
+    expect(composerModelLabel({ label: "claude-opus-5-2" })).toBe("Opus 5.2");
+    expect(composerModelLabel({ label: "private/alpha-v1" })).toBe("private/alpha-v1");
     expect(composerModelLabel({ label: "GPT-6" })).toBe("GPT-6");
+  });
+
+  it("keeps the saved effort next to the model, preserves other options, and rejects stale menu picks", () => {
+    const astra: ModelOption = {
+      ...gpt,
+      capabilities: {
+        optionDescriptors: [
+          { type: "boolean", id: "fastMode", label: "Fast", currentValue: false },
+          {
+            type: "select",
+            id: "reasoningEffort",
+            label: "Effort",
+            options: [
+              { id: "medium", label: "Medium", isDefault: true },
+              { id: "high", label: "High" },
+            ],
+          },
+        ],
+      },
+    };
+    const selected = {
+      ...astra.selection,
+      options: [
+        { id: "reasoningEffort", value: "high" },
+        { id: "fastMode", value: true },
+      ],
+    };
+    const reported = { ...astra.selection, options: [{ id: "reasoningEffort", value: "medium" }] };
+    const effort = composerEffort(selected, astra, reported, "");
+    expect(effort?.label).toBe("High");
+    expect(effort?.menu?.subactions?.map((item) => item.state)).toEqual(["off", "on"]);
+    const pick = effort?.menu?.subactions?.[0]?.id ?? "";
+    expect(effort?.pick?.(pick)).toEqual(
+      expect.arrayContaining([
+        { id: "fastMode", value: true },
+        { id: "reasoningEffort", value: "medium" },
+      ]),
+    );
+    expect(composerEffort(selected, { ...astra, key: "other" }, null, "")?.pick?.(pick)).toBeNull();
+    expect(composerEffort(selected, null, null, "")?.label).toBe("High");
+    expect(composerEffort(selected, null, null, "")?.menu).toBeUndefined();
+    expect(composerEffort(astra.selection, astra, selected, "")?.label).toBe("High");
+    expect(composerEffort(astra.selection, astra, { ...selected, model: "other" }, "")?.label).toBe(
+      "Medium",
+    );
+    expect(composerEffort(opus.selection, opus, null, "")?.label).toBeNull();
   });
 });

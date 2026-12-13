@@ -37,7 +37,7 @@ import type { ComposerMetrics } from "./useComposerMetrics";
 /** Sleeve's placeholder grey, a neutral one rather than the theme's blue-grey. */
 export const COMPOSER_QUIET_INK = { light: "#636363", dark: "#98989D" } as const;
 
-/** The field's placeholder ink, which the chips and the prediction share: the card has one grey. */
+/** The field's placeholder ink, also used for prediction and the context count. */
 export function useComposerQuietInk(): ColorValue {
   return useColorScheme() === "dark" ? COMPOSER_QUIET_INK.dark : COMPOSER_QUIET_INK.light;
 }
@@ -159,6 +159,7 @@ export function ComposerPlus(props: {
 export function ComposerQuietChip(props: {
   readonly metrics: ComposerMetrics;
   readonly label: string;
+  readonly detail?: string | null;
   readonly accessibilityLabel: string;
   readonly accessibilityHint?: string;
   readonly symbol?: SFSymbol;
@@ -172,8 +173,8 @@ export function ComposerQuietChip(props: {
   readonly disabled: boolean;
   readonly onPick: (id: string) => void;
 }) {
-  const quietInk = useComposerQuietInk();
-  const ink = props.ink ?? quietInk;
+  const dark = useColorScheme() === "dark";
+  const ink = props.ink ?? (dark ? "#BCBCC2" : "#505054");
   const accessibility: AccessibilityProps = {
     accessible: true,
     accessibilityRole: "button",
@@ -206,6 +207,11 @@ export function ComposerQuietChip(props: {
         style={[styles.chipText, { color: ink }]}
       >
         {props.label}
+        {props.detail ? (
+          <MText variant="subheadline" weight="400" style={{ color: dark ? "#94949B" : "#76767B" }}>
+            {` ${props.detail}`}
+          </MText>
+        ) : null}
       </MText>
       {props.disabled || props.indicator === false ? null : (
         // A pop-up button's indicator: the chip picks one value from its menu.

@@ -495,7 +495,8 @@ function ControlRow(props: {
               <ComposerQuietChip
                 metrics={metrics}
                 label={chips.model.label}
-                accessibilityLabel={gt`Model: ${{ model: chips.model.label }}`}
+                detail={chips.model.effort}
+                accessibilityLabel={gt`Model: ${{ model: chips.model.fullLabel }}`}
                 indicator={false}
                 besidePlus={!(chips.mode !== null && fitted.modePill)}
                 actions={chips.model.actions}

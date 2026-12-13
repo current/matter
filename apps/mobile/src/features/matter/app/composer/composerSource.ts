@@ -3,6 +3,7 @@ import type { ActiveTurnComposerAction } from "@t3tools/client-runtime/state/com
 import type {
   EnvironmentId,
   ModelSelection,
+  ProviderOptionSelection,
   ProjectId,
   ProviderInteractionMode,
   RuntimeMode,
@@ -53,6 +54,8 @@ export interface ComposerSource {
 
   readonly model: {
     readonly selection: ModelSelection | null;
+    readonly reported?: ModelSelection | null;
+    readonly setOptions: (options: ReadonlyArray<ProviderOptionSelection>) => void;
     /** The models the menu offers, current one included. */
     readonly options: ReadonlyArray<ModelOption>;
     readonly canChange: boolean;

@@ -1,10 +1,23 @@
 import type { MenuAction } from "@react-native-menu/menu";
-import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts";
+import {
+  getDescriptorStringValue,
+  getPromptControlledTraits,
+  isReasoningSelect,
+  selectableProviderOptionChoices,
+} from "@t3tools/client-runtime/model-traits";
+import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
+import { readSelectedEffortValue } from "@t3tools/client-runtime/state/thread-execution";
+import type { ModelSelection, ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts";
+import { formatModelSlugName } from "@t3tools/shared/model";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../../../i18n/messages";
 import type { ModelOption } from "../../../../lib/modelOptions";
+import {
+  applyProviderOptionSelection,
+  resolveProviderOptionDescriptors,
+} from "../../../../lib/providerOptions";
 import type { RuntimeModeChoice } from "../../../threads/thread-settings-options";
 
 /** The composer's three interaction modes, as the + menu and the mode pill name them. */
@@ -60,6 +73,7 @@ export interface PlusMenuModel {
   readonly options: ReadonlyArray<ModelOption>;
   readonly currentKey: string | null;
   readonly currentLabel: string;
+  readonly effortMenu?: MenuAction | undefined;
   readonly canChange: boolean;
   /** Ends the list with More Options…, which opens the full model settings. */
   readonly hasMoreOptions: boolean;
@@ -71,13 +85,75 @@ export interface PlusMenuPermissions {
   readonly canChange: boolean;
 }
 
-/**
- * A model's name in menus and the chip: its short name when the provider gives one, unless that
- * leaves a bare version ("6 Astra" from "GPT-6-Astra"), which reads as a count.
- */
 export function composerModelLabel(option: Pick<ModelOption, "label" | "shortName">): string {
   const short = option.shortName?.trim();
-  return short && !/^\d/.test(short) ? short : option.label;
+  if (short && !/^\d+(?:\.\d+)*$/.test(short)) return short;
+  const name = formatModelSlugName(option.label);
+  return name === option.label ? name : (resolveModelShortName({ name }, null) ?? name);
+}
+
+function effortName(value: string | null, resolve: MessageResolver) {
+  if (!value) return null;
+  if (value === "xhigh") return resolve(msg("Extra High"));
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+export function composerEffort(
+  selection: ModelSelection | null,
+  model: ModelOption | null,
+  reported: ModelSelection | null,
+  prompt: string,
+  resolve: MessageResolver = m,
+) {
+  if (!selection) return null;
+  const descriptors = resolveProviderOptionDescriptors({
+    capabilities: model?.capabilities,
+    selections: selection.options,
+  });
+  const descriptor = descriptors.find(isReasoningSelect);
+  if (!descriptor || !model) {
+    // An offline host may have a saved level but no option catalog to build a picker from.
+    return {
+      label: effortName(readSelectedEffortValue(selection, descriptors), resolve),
+      menu: undefined,
+      pick: undefined,
+    };
+  }
+  const traits = getPromptControlledTraits(descriptors, prompt);
+  if (traits.ultrathinkPromptControlled && traits.primarySelectDescriptor?.id === descriptor.id) {
+    return { label: resolve(msg("Ultrathink")), menu: undefined, pick: undefined };
+  }
+  const current = getDescriptorStringValue(descriptor, selection, reported);
+  const label =
+    descriptor.options.find((choice) => choice.id === current)?.label ??
+    effortName(current, resolve);
+  const choices = selectableProviderOptionChoices(descriptor);
+  const actionId = (id: string) => `effort:${JSON.stringify([model.key, descriptor.id, id])}`;
+  const menu: MenuAction | undefined =
+    choices.length > 1 && !model.isUnavailable
+      ? {
+          id: "effort",
+          title: descriptor.label,
+          ...(label ? { subtitle: label } : {}),
+          image: "chart.bar.fill",
+          subactions: choices.map((choice) => ({
+            id: actionId(choice.id),
+            title: choice.label,
+            state: choice.id === current ? "on" : "off",
+          })),
+        }
+      : undefined;
+  return {
+    label,
+    menu,
+    pick(id: string) {
+      if (!menu || !id.startsWith("effort:")) return null;
+      const choice = choices.find((option) => actionId(option.id) === id);
+      return choice && choice.id !== current
+        ? applyProviderOptionSelection(descriptors, { id: descriptor.id, value: choice.id })
+        : null;
+    },
+  };
 }
 
 /**
@@ -120,6 +196,7 @@ export function buildModelMenuActions(
             subactions: group.options.map(toAction),
           };
         });
+  if (model.effortMenu) models.unshift(model.effortMenu);
   if (!model.hasMoreOptions) return models;
   return [
     { id: "model:list", title: "", displayInline: true, subactions: models },

@@ -404,6 +404,7 @@ export function useDraftComposerSource(input: {
     provider: flow.selectedProviderStatus,
     model: {
       selection: selectedModel,
+      setOptions: flow.setSelectedModelOptions,
       options: flow.modelOptions,
       canChange: !locked && flow.draftKey !== null,
       unavailable:

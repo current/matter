@@ -30,7 +30,7 @@ import {
 } from "../../../../lib/modelOptions";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { uuidv4 } from "../../../../lib/uuid";
-import { useQuietThreadShell } from "../../../../state/entities";
+import { useQuietThreadShell, useThreadReportedModelSelection } from "../../../../state/entities";
 import type { QueuedRunEdit } from "../../../../state/queued-run-edit";
 import { useEnvironmentScopeDenied } from "../../../../state/session";
 import {
@@ -46,7 +46,10 @@ import {
   useComposerDraft,
   useComposerDraftSettings,
 } from "../../../../state/use-composer-drafts";
-import { withRememberedModelOptions } from "../../../../state/use-model-option-memory";
+import {
+  rememberModelOptions,
+  withRememberedModelOptions,
+} from "../../../../state/use-model-option-memory";
 import {
   useRemoteEnvironmentRuntime,
   useSavedRemoteConnection,
@@ -134,6 +137,7 @@ export function useThreadComposerSource(input: {
   const composer = useThreadComposerState({ startSideChat });
   const requests = useSelectedThreadRequests();
   const shell = useQuietThreadShell(ref);
+  const reportedModel = useThreadReportedModelSelection(ref);
   const runtime = useRemoteEnvironmentRuntime(input.environmentId);
   const savedConnection = useSavedRemoteConnection(input.environmentId);
   const operateDenied = useEnvironmentScopeDenied(
@@ -294,6 +298,11 @@ export function useThreadComposerSource(input: {
     provider,
     model: {
       selection: modelSelection,
+      reported: reportedModel,
+      setOptions: (options) => {
+        rememberModelOptions(modelSelection.instanceId, modelSelection.model, options);
+        selectThreadModel({ ...ref, draftKey }, { ...modelSelection, options });
+      },
       options: modelOptions,
       canChange: editable && !settingsLocked,
       unavailable:

@@ -73,6 +73,7 @@ import {
   buildModeMenuActions,
   buildModelMenuActions,
   buildPlusMenuActions,
+  composerEffort,
   composerModelLabel,
   modeForAction,
   modelForAction,
@@ -598,16 +599,24 @@ export function useComposerController(input: {
             option.selection.instanceId === modelSelection.instanceId &&
             option.selection.model === modelSelection.model,
         ) ?? null);
-  const modelLabel = currentModel
-    ? composerModelLabel(currentModel)
-    : (modelSelection?.model ?? null);
+  const effort = composerEffort(
+    modelSelection,
+    currentModel,
+    source.model.reported ?? null,
+    draft.text,
+    messages,
+  );
+  const modelLabel = modelSelection
+    ? composerModelLabel(currentModel ?? { label: modelSelection.model })
+    : null;
   const plusModel: PlusMenuModel | null =
     modelLabel === null
       ? null
       : {
           options: source.model.options,
           currentKey: currentModel?.key ?? null,
-          currentLabel: modelLabel,
+          currentLabel: effort?.label ? `${modelLabel} ${effort.label}` : modelLabel,
+          effortMenu: effort?.menu,
           canChange: source.model.canChange && !locked,
           hasMoreOptions: source.model.openOptions !== null,
         };
@@ -624,7 +633,9 @@ export function useComposerController(input: {
       ? { current: modeState.mode, canChange: source.mode.canChange && !locked }
       : null;
   const pickModel = (actionId: string) => {
-    if (plusModel === null) return;
+    if (!plusModel?.canChange) return;
+    const options = effort?.pick?.(actionId);
+    if (options) return source.model.setOptions(options);
     if (actionId === PLUS_ACTION.moreModelOptions) return source.model.openOptions?.();
     const option = modelForAction(actionId, plusModel);
     if (option !== null) source.model.select(option);
@@ -638,7 +649,6 @@ export function useComposerController(input: {
       return void addingImages(source.attachments.pickMedia("camera"));
     }
     if (actionId === PLUS_ACTION.files) return void source.attachments.pickFiles();
-    if (actionId === PLUS_ACTION.moreModelOptions) return source.model.openOptions?.();
     if (actionId === PLUS_ACTION.compact) return thread?.compactBeforeSend?.toggleKeepFullHistory();
     pickModel(actionId);
     const mode = modeForAction(actionId, modeState.mode);
@@ -820,7 +830,9 @@ export function useComposerController(input: {
         plusModel === null
           ? null
           : {
-              label: plusModel.currentLabel,
+              label: modelLabel ?? plusModel.currentLabel,
+              effort: effort?.label ?? null,
+              fullLabel: plusModel.currentLabel,
               actions: buildModelMenuActions(plusModel, messages),
               canChange: plusModel.canChange,
               onPick: pickModel,
