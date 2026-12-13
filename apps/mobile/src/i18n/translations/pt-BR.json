@@ -15079,7 +15079,6 @@
     ["machines"],
     ". Os bots de lá aparecem como estavam da última vez."
   ],
-  "3432b3925e8232d1": "Não foi possível adicionar o bot",
   "89a7eb820689d3d5": "Adicionar",
   "1257dc0611feb4c3": "Descartar este bot?",
   "91b6f43a68762b82": "Descartar",
@@ -17989,5 +17988,44 @@
     ["title"],
     "”? Isso substituirá qualquer modelo escolhido no rascunho. Seu texto, os anexos e o histórico do chat serão mantidos nesta conversa."
   ],
-  "d9bab39b59a59b84": "Revisar modelos das conversas"
+  "d9bab39b59a59b84": "Revisar modelos das conversas",
+  "ea1189e24b8dbc83": "Padrão para novos bots",
+  "575b72eef0fef888": "Esforço",
+  "857347ecacceadcb": "Modelo indisponível",
+  "36993e8222bbe325": "Conecte-se com permissão para consultar e operar bots.",
+  "89797cd8b837b8d4": "Recarregar padrão",
+  "4df2938e939c9f43": ["Não foi possível verificar o padrão em ", ["host"], "."],
+  "138b762e5c114b45": "Verificando o padrão…",
+  "e82b4d7789e788e1": "Escolher outro modelo",
+  "e7cc9560c51a8d07": "Usar para novos bots",
+  "c638ac5df4a96197": "Remover padrão",
+  "5fab645d0fd5d55b": [
+    "Indisponível em ",
+    ["host"],
+    " · ",
+    ["model"],
+    ". Escolha outro modelo ou remova este padrão."
+  ],
+  "19a656f83c129310": ["Novos bots em ", ["host"], " · ", ["model"]],
+  "7a0cf2ab933c8b73": "Não foi possível confirmar a criação do bot",
+  "e0d1502ad9133e56": [["reason"], " Confira seus bots antes de adicionar outro."],
+  "32aacb1066af2361": "Não foi possível confirmar o padrão",
+  "76720e9b09ca62e7": "Confira o padrão atualizado antes de tentar novamente.",
+  "73242f7036d0a304": "Definir o padrão para novos bots?",
+  "37cef3a586ac3495": "Remover o padrão para novos bots?",
+  "86fe8f4918ffed97": [
+    "Usar ",
+    ["description"],
+    " para novos bots em ",
+    ["machine"],
+    "? Os bots e chats existentes não serão alterados."
+  ],
+  "44fcf04ad5d9d0af": [
+    "Deixar de usar ",
+    ["description"],
+    " como padrão para novos bots em ",
+    ["machine"],
+    "? Os bots e chats existentes não serão alterados."
+  ],
+  "d64dabbe518cdeaf": "Definir padrão"
 }

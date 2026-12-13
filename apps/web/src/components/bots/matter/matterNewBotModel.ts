@@ -1,0 +1,75 @@
+import {
+  type MatterNewBotModel,
+  type ModelSelection,
+  type ProviderInstanceId,
+  type ServerProviderModel,
+} from "@t3tools/contracts";
+import {
+  isProviderInstancePickerReady,
+  type ProviderInstanceEntry,
+} from "../../../providerInstances";
+
+/** An unverified preference must never look like an empty one. */
+export function newBotModelPick(
+  manual: ModelSelection | null,
+  review: MatterNewBotModel | null,
+  fallback: ModelSelection | null,
+) {
+  if (manual) return { selection: manual, revision: null };
+  if (!review) return { selection: null, revision: null };
+  if (!review.selection) return { selection: fallback, revision: null };
+  return { selection: review.selection, revision: review.revision };
+}
+
+/** Index once per catalog change. The picker checks each row on every search. */
+export function newBotModelAvailability(
+  entries: readonly ProviderInstanceEntry[],
+  models: ReadonlyMap<ProviderInstanceId, ReadonlyArray<{ slug: string }>>,
+) {
+  const catalog = new Map<ProviderInstanceId, Map<string, ServerProviderModel | null>>();
+  for (const entry of entries) {
+    const provider = entry.snapshot;
+    if (
+      !isProviderInstancePickerReady(entry) ||
+      !entry.installed ||
+      !provider.enabled ||
+      provider.auth.status === "unauthenticated" ||
+      provider.modelsRetained ||
+      provider.modelsIncomplete
+    )
+      continue;
+    const visible = new Set(models.get(entry.instanceId)?.map((item) => item.slug));
+    for (const item of provider.updateRequiredModels ?? []) visible.delete(item.slug);
+    const account = new Map<string, ServerProviderModel | null>();
+    for (const model of entry.models) {
+      if (!visible.has(model.slug) || model.isLegacy || model.supportsTextGeneration === false)
+        continue;
+      const backend =
+        model.subProvider && provider.subProviders?.find((item) => item.name === model.subProvider);
+      const unavailable =
+        model.subProvider && (!backend || backend.unavailableReason !== undefined);
+      account.set(model.slug, unavailable || account.has(model.slug) ? null : model);
+    }
+    catalog.set(entry.instanceId, account);
+  }
+
+  return (selection: ModelSelection) => {
+    const model = catalog.get(selection.instanceId)?.get(selection.model);
+    if (!model) return false;
+    const options = selection.options;
+    if (!options?.length) return true;
+    const descriptors = model.capabilities?.optionDescriptors ?? [];
+    return (
+      new Set(options.map((item) => item.id)).size === options.length &&
+      options.every(({ id, value }) => {
+        const descriptor = descriptors.find((item) => item.id === id);
+        if (!descriptor) return false;
+        return descriptor.type === "boolean"
+          ? typeof value === "boolean"
+          : typeof value === "string" &&
+              descriptor.options.some((item) => item.id === value) &&
+              !descriptor.promptInjectedValues?.includes(value);
+      })
+    );
+  };
+}

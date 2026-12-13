@@ -8,6 +8,9 @@ import {
   MatterRoomReactionRequest,
   type MatterRoomReactions,
   MatterBotCreateRequest,
+  MatterNewBotModelReview,
+  MatterSetNewBotModel,
+  MatterCreateWithDefault,
   MatterBotReminderRequest,
   MatterRoutineRetryRequest,
   MatterBotUpdateRequest,
@@ -49,6 +52,8 @@ import * as Store from "./MatterBotStore.ts";
 
 const isThreadId = Schema.is(ThreadId);
 const body = <A, I>(schema: Schema.Codec<A, I>) => readJson(Schema.decodeUnknownEffect(schema));
+const strictBody = <A, I>(schema: Schema.Codec<A, I>) =>
+  readJson(Schema.decodeUnknownEffect(schema, { onExcessProperty: "error" }));
 const errorBody = (e: Store.MatterBotError) => ({
   error: e.reason,
   ...(e.waitingOn ? { detail: e.waitingOn } : {}),
@@ -79,6 +84,7 @@ export const layer = Layer.unwrap(
           if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
           const session = yield* suffix === "/rooms/:id/replies" ||
           suffix === "/:id/topic-models" ||
+          suffix.startsWith("/host/model-default") ||
           (method === "POST" &&
             (suffix === "/:id/reminders" ||
               suffix === "/:id/routines/retry" ||
@@ -130,7 +136,37 @@ export const layer = Layer.unwrap(
         }),
       ),
       route("GET", "/host/status", () =>
-        store.hostStatus().pipe(Effect.map((status) => json({ ...status, roomRouting: true }))),
+        store
+          .hostStatus()
+          .pipe(
+            Effect.map((status) =>
+              json({ ...status, roomRouting: true, newBotModelSupported: true }),
+            ),
+          ),
+      ),
+      route("POST", "/host/model-default/review", () =>
+        Effect.gen(function* () {
+          const input = yield* strictBody(MatterNewBotModelReview);
+          return input
+            ? json(yield* (yield* bots.newBotModel).review(environmentId, input))
+            : INVALID_REQUEST;
+        }),
+      ),
+      route("PUT", "/host/model-default", () =>
+        Effect.gen(function* () {
+          const input = yield* strictBody(MatterSetNewBotModel);
+          return input
+            ? json(yield* (yield* bots.newBotModel).set(environmentId, input))
+            : INVALID_REQUEST;
+        }),
+      ),
+      route("POST", "/host/model-default/create", () =>
+        Effect.gen(function* () {
+          const input = yield* strictBody(MatterCreateWithDefault);
+          return input
+            ? json(yield* (yield* bots.newBotModel).createWithDefault(environmentId, input), 201)
+            : INVALID_REQUEST;
+        }),
       ),
       route("GET", "/health", (_, { canOperate }) =>
         Effect.gen(function* () {
@@ -213,9 +249,7 @@ export const layer = Layer.unwrap(
       ),
       route("POST", "/:id/topic-models", (id, { viewer }) =>
         Effect.gen(function* () {
-          const input = yield* readJson(
-            Schema.decodeUnknownEffect(MatterBotApplyTopicModels, { onExcessProperty: "error" }),
-          );
+          const input = yield* strictBody(MatterBotApplyTopicModels);
           if (!input) return INVALID_REQUEST;
           return json(yield* bots.applyTopicModels(environmentId, viewer, id, input));
         }),

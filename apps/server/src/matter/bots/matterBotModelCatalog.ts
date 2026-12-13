@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { ManagedProjectFolders } from "../../project/ManagedProjectFolders.ts";
 import { ProviderRegistry } from "../../provider/ProviderRegistry.ts";
 import { ServerSettingsService } from "../../serverSettings.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
@@ -27,6 +28,7 @@ function model(
     !candidate ||
     choices.length !== 1 ||
     candidate.isLegacy ||
+    candidate.supportsTextGeneration === false ||
     provider.updateRequiredModels?.some((item) => item.slug === candidate.slug) ||
     provider.subProviders?.some(
       (item) => item.name === candidate.subProvider && item.unavailableReason !== undefined,
@@ -51,6 +53,8 @@ function botModelCatalog(
     !provider.enabled ||
     !isProviderAvailable(provider) ||
     !provider.installed ||
+    provider.modelsRetained ||
+    provider.modelsIncomplete ||
     provider.status === "error" ||
     provider.status === "disabled" ||
     provider.auth.status === "unauthenticated"
@@ -66,7 +70,9 @@ function botModelCatalog(
   const valid = options.every(({ id, value }) => {
     const descriptor = descriptors.find((d) => d.id === id);
     return descriptor?.type === "select"
-      ? descriptor.options.some((item) => item.id === value)
+      ? typeof value === "string" &&
+          descriptor.options.some((item) => item.id === value) &&
+          !descriptor.promptInjectedValues?.includes(value)
       : descriptor?.type === "boolean" && typeof value === "boolean";
   });
   if (!valid || new Set(options.map((o) => o.id)).size !== options.length) return null;
@@ -93,28 +99,35 @@ function botModelCatalog(
 
 export const makeBotModelCatalog = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const folders = yield* ManagedProjectFolders;
   const registry = Option.getOrNull(yield* Effect.serviceOption(ProviderRegistry));
   const settings = Option.getOrNull(yield* Effect.serviceOption(ServerSettingsService));
   return Effect.fn("MatterBotModels.catalog")(function* (
-    projectId: ProjectId,
+    projectId: ProjectId | null,
     selection: ModelSelection,
   ) {
     if (!registry || !settings) return null;
     const fail = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
+    // New Bot can open before the host has a scratch project. Looking at a preference
+    // must not create one. Once it exists, honor its provider overrides as usual.
+    const scratch = projectId === null ? Option.getOrNull(yield* folders.scratchRoot) : null;
+    if (!projectId && !scratch) return null;
     const [project] = yield* sql<{
+      id: ProjectId;
       root: string;
-    }>`SELECT workspace_root AS root FROM projection_projects
-      WHERE project_id = ${projectId} AND deleted_at IS NULL AND archived_at IS NULL`.pipe(
-      Effect.mapError(fail),
-    );
-    if (!project) return null;
+      archived_at: string | null;
+    }>`SELECT project_id AS id, workspace_root AS root, archived_at FROM projection_projects
+      WHERE ${projectId === null ? sql`workspace_root = ${scratch}` : sql`project_id = ${projectId}`}
+        AND deleted_at IS NULL`.pipe(Effect.mapError(fail));
+    const root = project?.root ?? scratch;
+    if (!root || project?.archived_at) return null;
     const config = yield* settings.getSettings.pipe(Effect.mapError(fail));
-    if (!resolveProjectProviderInstanceEnabled(config, projectId, selection.instanceId))
+    if (!resolveProjectProviderInstanceEnabled(config, project?.id ?? null, selection.instanceId))
       return null;
     const providers = yield* registry.getProviders;
     const instance = providers.find((entry) => entry.instanceId === selection.instanceId);
     const known = new Set(instance?.workspaceSnapshots?.map((item) => item.cwd));
-    const fallback = botModelCatalog(providers, project.root, selection);
+    const fallback = botModelCatalog(providers, root, selection);
     return (cwd: string | null) =>
       cwd && known.has(cwd) ? botModelCatalog(providers, cwd, selection) : fallback;
   });

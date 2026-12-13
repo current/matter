@@ -260,6 +260,10 @@
       "types": "./src/matter/botPins.ts",
       "default": "./src/matter/botPins.ts"
     },
+    "./matter/new-bot-models": {
+      "types": "./src/matter/newBotModels.ts",
+      "default": "./src/matter/newBotModels.ts"
+    },
     "./matter/bot-presets": {
       "types": "./src/matter/botPresets.ts",
       "default": "./src/matter/botPresets.ts"

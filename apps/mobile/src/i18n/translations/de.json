@@ -15137,7 +15137,6 @@
     ["machines"],
     ". Bots dort werden im zuletzt bekannten Zustand angezeigt."
   ],
-  "3432b3925e8232d1": "Bot konnte nicht hinzugefügt werden",
   "89a7eb820689d3d5": "Hinzufügen",
   "1257dc0611feb4c3": "Diesen Bot verwerfen?",
   "91b6f43a68762b82": "Verwerfen",
@@ -18114,5 +18113,42 @@
     ["model"],
     " wechseln und die aktuellen Modelleinstellungen des Bots übernehmen? Falls du im Entwurf ein Modell ausgewählt hast, wird diese Auswahl ersetzt. Dein Text, deine Anhänge und der Chatverlauf bleiben in dieser Unterhaltung erhalten."
   ],
-  "d9bab39b59a59b84": "Modelle der Unterhaltungen überprüfen"
+  "d9bab39b59a59b84": "Modelle der Unterhaltungen überprüfen",
+  "ea1189e24b8dbc83": "Standard für neue Bots",
+  "575b72eef0fef888": "Denkaufwand",
+  "857347ecacceadcb": "Modell nicht verfügbar",
+  "36993e8222bbe325": "Verbinde dich mit den nötigen Rechten zum Anzeigen und Steuern von Bots.",
+  "89797cd8b837b8d4": "Standardeinstellung neu laden",
+  "4df2938e939c9f43": ["Die Standardeinstellung auf ", ["host"], " ließ sich nicht prüfen."],
+  "138b762e5c114b45": "Standardeinstellung wird geprüft…",
+  "e82b4d7789e788e1": "Anderes Modell wählen",
+  "e7cc9560c51a8d07": "Für neue Bots verwenden",
+  "c638ac5df4a96197": "Standard entfernen",
+  "5fab645d0fd5d55b": [
+    "Auf ",
+    ["host"],
+    " nicht verfügbar · ",
+    ["model"],
+    ". Wähle ein anderes Modell oder entferne diese Standardeinstellung."
+  ],
+  "19a656f83c129310": ["Neue Bots auf ", ["host"], " · ", ["model"]],
+  "7a0cf2ab933c8b73": "Neuer Bot ließ sich nicht bestätigen",
+  "e0d1502ad9133e56": [["reason"], " Prüfe deine Bots vor dem Hinzufügen eines weiteren Bots."],
+  "32aacb1066af2361": "Standardeinstellung ließ sich nicht bestätigen",
+  "76720e9b09ca62e7": "Prüfe die aktualisierte Standardeinstellung vor dem nächsten Versuch.",
+  "73242f7036d0a304": "Standard für neue Bots festlegen?",
+  "37cef3a586ac3495": "Standard für neue Bots entfernen?",
+  "86fe8f4918ffed97": [
+    ["description"],
+    " für neue Bots auf ",
+    ["machine"],
+    " verwenden? Bestehende Bots und Chats bleiben unverändert."
+  ],
+  "44fcf04ad5d9d0af": [
+    ["description"],
+    " nicht mehr als Standard für neue Bots auf ",
+    ["machine"],
+    " verwenden? Bestehende Bots und Chats bleiben unverändert."
+  ],
+  "d64dabbe518cdeaf": "Standard festlegen"
 }

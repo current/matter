@@ -4,11 +4,28 @@ import {
   newBotProjects,
   newBotScope,
 } from "@t3tools/client-runtime/matter/bot-presets";
-import { EnvironmentId, matterBotMainThreadId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  matterBotMainThreadId,
+  ProjectId,
+  ThreadId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type MatterBot,
+  type ServerProvider,
+} from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
 import { readComposerDraftPrompt, useComposerDraftStore } from "../../../composerDraftStore";
 import { useSidebarPendingFileDropStore } from "../../../sidebarPendingFileDropStore";
+import { deriveProviderInstanceEntries } from "../../../providerInstances";
+import {
+  matchesDefaultCreation,
+  newBotProvidersForCwd,
+  matchesNewBotPreference,
+  matchesNewBotReview,
+} from "@t3tools/client-runtime/matter/new-bot-models";
+import { newBotModelAvailability, newBotModelPick } from "./matterNewBotModel";
 import { readBotDefinition } from "./matterBotDefinitionImport.logic";
 import {
   botFirstDraftRef,
@@ -180,4 +197,161 @@ it("refuses incomplete, ambiguous or oversized roles instead of importing partia
   ]) {
     expect(await readBotDefinition(file), file.name).toHaveProperty("error");
   }
+});
+
+it("only follows a reviewed default, preserving an explicit pick even when just its effort differs", () => {
+  const fallback = { instanceId: ProviderInstanceId.make("spare"), model: "model" };
+  const selection = {
+    instanceId: ProviderInstanceId.make("work"),
+    model: "model",
+    options: [
+      { id: "effort", value: "high" },
+      { id: "fastMode", value: false },
+    ],
+  };
+  const manual = { ...selection, options: [{ id: "effort", value: "low" }] };
+  const scope = { environmentId: EnvironmentId.make("remote"), projectId: null };
+  const review = { ...scope, revision: 4, selection, available: true };
+
+  expect(newBotModelPick(null, null, fallback).selection).toBeNull();
+  expect(newBotModelPick(null, { ...review, selection: null }, fallback)).toEqual({
+    selection: fallback,
+    revision: null,
+  });
+  expect(newBotModelPick(null, { ...review, available: false }, fallback)).toEqual({
+    selection,
+    revision: 4,
+  });
+  expect(newBotModelPick(manual, review, fallback)).toEqual({ selection: manual, revision: null });
+  expect(newBotModelPick(null, review, fallback)).toEqual({ selection, revision: 4 });
+
+  const request = { ...scope, selection, expectedRevision: 3 };
+  expect(matchesNewBotReview({ ...scope, projectId: ProjectId.make("other") }, review)).toBe(false);
+  expect(matchesNewBotPreference(request, review)).toBe(true);
+  expect(matchesNewBotPreference(request, { ...review, revision: 3 })).toBe(false);
+  expect(matchesNewBotPreference(request, { ...review, selection: manual })).toBe(false);
+  expect(matchesNewBotPreference({ ...request, selection: null }, review)).toBe(false);
+  expect(
+    matchesNewBotPreference({ ...request, selection: null }, { ...review, selection: null }),
+  ).toBe(true);
+});
+
+it("won’t hand the starter to a default creation receipt for a different host, draft or model", () => {
+  const environmentId = EnvironmentId.make("remote");
+  const id = "6bb4f508-a7af-456b-87fa-cdc345ab57d2";
+  const bot: MatterBot = {
+    id,
+    name: "Scout",
+    handle: "scout",
+    rolePrompt: "Scout for updates",
+    projectId: null,
+    providerInstanceId: ProviderInstanceId.make("work"),
+    model: "model",
+    options: [{ id: "effort", value: "high" }],
+    grants: { delegate: false, createBots: false, messageBots: false, browser: false },
+    mainThreadId: matterBotMainThreadId(id),
+    enabled: true,
+    createdAt: "2026-01-01",
+    createdBy: "user",
+    archivedAt: null,
+    usageCap: null,
+    avatar: { kind: "mascot", shape: 1, color: "blue" },
+  };
+  const request = { environmentId, expectedRevision: 9, bot };
+  const response = { environmentId, revision: 9, bot };
+  expect(matchesDefaultCreation(request, response)).toBe(true);
+  expect(matchesDefaultCreation(request, { ...response, revision: 10 })).toBe(false);
+  expect(
+    matchesDefaultCreation(request, { ...response, environmentId: EnvironmentId.make("local") }),
+  ).toBe(false);
+  for (const change of [
+    { projectId: ProjectId.make("other") },
+    { options: [] },
+    { grants: { ...bot.grants, delegate: true } },
+    { enabled: false },
+    { name: "Other" },
+    { mainThreadId: ThreadId.make("elsewhere") },
+    { providerInstanceId: ProviderInstanceId.make("spare") },
+  ]) {
+    expect(matchesDefaultCreation(request, { ...response, bot: { ...bot, ...change } })).toBe(
+      false,
+    );
+  }
+});
+
+it("filters a new bot’s exact account, project catalog, backend and available effort", () => {
+  const instanceId = ProviderInstanceId.make("work");
+  const pick = { instanceId, model: "first", options: [{ id: "effort", value: "high" }] };
+  const provider: ServerProvider = {
+    instanceId,
+    driver: ProviderDriverKind.make("fx"),
+    enabled: true,
+    installed: true,
+    status: "warning",
+    auth: { status: "authenticated" },
+    checkedAt: "2026-01-01T00:00:00.000Z",
+    version: null,
+    skills: [],
+    slashCommands: [],
+    subProviders: [{ name: "available" }, { name: "unavailable", unavailableReason: "Signed out" }],
+    models: [
+      {
+        slug: "first",
+        name: "First",
+        subProvider: "available",
+        isCustom: false,
+        capabilities: {
+          optionDescriptors: [
+            {
+              type: "select",
+              id: "effort",
+              label: "Effort",
+              options: [{ id: "high", label: "High" }],
+            },
+          ],
+        },
+      },
+      {
+        slug: "second",
+        name: "Second",
+        subProvider: "unavailable",
+        isCustom: false,
+        capabilities: null,
+      },
+    ],
+  };
+  const entries = deriveProviderInstanceEntries([provider]);
+  const models = new Map([[instanceId, [...provider.models, { slug: "missing" }]]]);
+  const available = newBotModelAvailability(entries, models);
+  expect(available(pick)).toBe(true);
+  const workspace = {
+    cwd: "/work",
+    checkedAt: provider.checkedAt,
+    slashCommands: [],
+    skills: [],
+    models: provider.models.map((model) => ({ ...model, capabilities: {} })),
+    optionDescriptors: provider.models[0]!.capabilities!.optionDescriptors!,
+  };
+  const scoped = (modelsPending: boolean) =>
+    newBotProvidersForCwd(
+      [{ ...provider, workspaceSnapshots: [{ ...workspace, modelsPending }] }],
+      "/work",
+    );
+  expect(newBotModelAvailability(deriveProviderInstanceEntries(scoped(true)), models)(pick)).toBe(
+    false,
+  );
+  expect(newBotModelAvailability(deriveProviderInstanceEntries(scoped(false)), models)(pick)).toBe(
+    true,
+  );
+  expect(available({ instanceId, model: "missing" })).toBe(false);
+  expect(available({ instanceId, model: "second" })).toBe(false);
+  expect(available({ ...pick, options: [{ id: "effort", value: "low" }] })).toBe(false);
+  expect(available({ ...pick, instanceId: ProviderInstanceId.make("other") })).toBe(false);
+  expect(
+    newBotModelAvailability(
+      entries.map((entry) => ({ ...entry, enabled: false })),
+      models,
+    )(pick),
+  ).toBe(false);
+  expect(newBotModelAvailability(entries, new Map())(pick)).toBe(false);
 });

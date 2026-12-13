@@ -28422,5 +28422,34 @@
   ],
   "7a8733ef659bff87": "Modelo padrão do bot",
   "f8a43b66e471c997": "Não foi possível verificar o bot ou seus chats. Abra novamente para atualizar os dados.",
-  "055e56d4bda4f145": "Não há outros chats privados além do principal."
+  "055e56d4bda4f145": "Não há outros chats privados além do principal.",
+  "138b762e5c114b45": "Verificando o padrão…",
+  "b6248b87243d35e4": "Tente novamente ou escolha um modelo para este bot.",
+  "8ca7df2f2e90a60e": "Escolha outro modelo para este bot ou remova o padrão.",
+  "2a9e7033a20b6892": "Não foi possível confirmar a alteração. Confira o padrão antes de tentar novamente.",
+  "fbd6452756d3b9b9": "Não foi possível confirmar a criação. Confira seus bots antes de tentar novamente.",
+  "7b830955733a1f99": "Confira o padrão atual antes de criar este bot.",
+  "0ec13f73b9454c82": "Indisponível para este bot",
+  "53eb5abf967491d9": ["Definir o padrão para novos bots em ", ["host"]],
+  "4bf0040fddddc216": "Não foi possível verificar o padrão para novos bots.",
+  "a5f87739c7442118": ["Padrão indisponível · ", ["model"]],
+  "e2d3c1a41b610b55": ["Padrão · ", ["model"]],
+  "fc315286ed12ccc0": "Padrão para novos bots neste computador",
+  "d2e538e15b2dffcb": "Remover padrão…",
+  "e89f8f9a9c3783b1": ["Indisponível · ", ["model"]],
+  "19bf91fd1428f1f4": ["Remover o padrão para novos bots em ", ["host"], "?"],
+  "b8f15e39d6710c5d": ["Definir o padrão para novos bots em ", ["host"], "?"],
+  "9d021bf4eaadb3df": [
+    "Os novos bots deixarão de usar ",
+    ["model"],
+    " como padrão. Os bots e chats existentes não serão alterados."
+  ],
+  "f089c30be2bd242a": [
+    "Os novos bots usarão ",
+    ["model"],
+    " a menos que você escolha outro modelo. Os bots e chats existentes não serão alterados."
+  ],
+  "b1557313d6c35586": "Remover padrão",
+  "3b2670b84ddceeee": "Definir padrão",
+  "dc854a4d33cabeee": "Definir como padrão…"
 }

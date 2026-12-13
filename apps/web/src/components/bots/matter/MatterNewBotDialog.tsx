@@ -1,3 +1,4 @@
+import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import {
   botRoleGroups,
   defaultBotInstructions,
@@ -8,6 +9,7 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  MatterBot,
   type EnvironmentId,
   type ModelSelection,
   type ProjectId,
@@ -15,18 +17,34 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import { MatterApiError, useMatterApiConfig } from "../../../addons/matterApi";
+import {
+  MatterApiError,
+  matterApiConfigFor,
+  type MatterApiConfig,
+  useMatterApiConfig,
+} from "../../../addons/matterApi";
 import { useIsAddonEnabled } from "../../../addons/useAddonRegistry";
+import { useStableCallback } from "../../../hooks/useStableCallback";
+import { getCustomModelOptionsByInstance } from "../../../modelSelection";
+import { appAtomRegistry } from "../../../rpc/atomRegistry";
 import { randomUUID } from "../../../lib/utils";
 import {
+  readEnvironment,
   useConnectedEnvironmentIds,
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "../../../state/environments";
 import { useProjects } from "../../../state/entities";
-import { readEnvironmentScope, useEnvironmentScope } from "../../../state/session";
+import {
+  environmentSession,
+  readEnvironmentScope,
+  readPreparedConnection,
+  sessionHasScope,
+  useEnvironmentScope,
+  useEnvironmentSessionId,
+} from "../../../state/session";
 import { MatterBotRestore } from "./MatterBotBackup";
 import { MatterBotAddComputer } from "./MatterBotAddComputer";
 import { Button } from "../../ui/button";
@@ -61,14 +79,41 @@ import { MatterBotModelField, useMatterBotModelChoices } from "./MatterBotModelF
 import {
   useMatterBotsQuery,
   isMatterBotRouteMissing,
+  isMatterBotConflict,
   bumpMatterBots,
   matterBotErrorMessage,
   matterBotsApi,
 } from "./matterBotsApi";
+import { MatterNewBotModelField } from "./MatterNewBotModelField";
+import {
+  matchesDefaultCreation,
+  matchesNewBot,
+  matchesNewBotPreference,
+  matchesNewBotReview,
+} from "@t3tools/client-runtime/matter/new-bot-models";
+import { newBotModelAvailability, newBotModelPick } from "./matterNewBotModel";
 import { prepareBotFirstDraft, type BotFirstFile } from "./matterNewBot";
 import { setMatterNewBotOpen, useMatterNewBotOpen } from "./matterNewBotStore";
 
 const isApiError = Schema.is(MatterApiError);
+
+const isNewBot = Schema.is(MatterBot);
+
+function hasModelAccess(id: EnvironmentId, sessionId: string | null, config: MatterApiConfig) {
+  const session = appAtomRegistry.get(environmentSession.sessionStateAtom(id));
+  const prepared = readPreparedConnection(id);
+  return (
+    session._tag === "Success" &&
+    session.value.sessionId === sessionId &&
+    !!sessionId &&
+    (!session.value.expiresAt || session.value.expiresAt.epochMilliseconds > Date.now()) &&
+    sessionHasScope(session, AuthOrchestrationReadScope) &&
+    sessionHasScope(session, AuthOrchestrationOperateScope) &&
+    readEnvironment(id)?.connection.phase === "connected" &&
+    prepared?.environmentId === id &&
+    matterApiConfigFor(prepared) === config
+  );
+}
 
 /** Mounted once in the chat layout; renders nothing while the add-on is off or the sheet is shut. */
 export function MatterNewBotHost() {
@@ -111,6 +156,9 @@ function NewBotForm({
   const primaryId = usePrimaryEnvironmentId();
   const connected = useConnectedEnvironmentIds();
   const { environments } = useEnvironments();
+  const hostLabel = (item: (typeof environments)[number]) =>
+    transferComputer(item, environments, item.environmentId === primaryId ? gt`Local` : undefined)
+      .label;
   const hosts = environments.filter((env) => connected.includes(env.environmentId));
   const [hostId, setHostId] = useState<EnvironmentId | null>(
     initialHost ?? hosts[0]?.environmentId ?? null,
@@ -124,8 +172,16 @@ function NewBotForm({
   const [delegate, setDelegate] = useState(false);
   const [avatar, setAvatar] = useState(randomMatterBotAvatar);
   const [projectId, setProjectId] = useState<ProjectId | null>(null);
-  const [model, setModel] = useState<ModelSelection | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [manual, setManual] = useState<{
+    selection: ModelSelection;
+    sessionId: string | null;
+  } | null>(null);
+  const [pending, setPending] = useState<"create" | "default" | null>(null);
+  const saving = pending !== null;
+  const submitted = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  const sessionId = useEnvironmentSessionId(hostId);
+  const model = manual && manual.sessionId === sessionId ? manual.selection : null;
   const [identity] = useState(() => randomUUID());
   const config = useMatterApiConfig(hostId);
   const canRead = useEnvironmentScope(hostId, AuthOrchestrationReadScope);
@@ -134,8 +190,23 @@ function NewBotForm({
 
   const [retry, setRetry] = useState(0);
   const [browser, setBrowser] = useState(false);
+  // A reconnect can reuse both the environment and session IDs. Never reuse the previous review.
+  const connectedConfig = host && canOperate ? config : null;
+  const [source, setSource] = useState({
+    config: connectedConfig,
+    sessionId,
+    canRead,
+    generation: 0,
+  });
+  if (
+    source.config !== connectedConfig ||
+    source.sessionId !== sessionId ||
+    source.canRead !== canRead
+  ) {
+    setSource({ config: connectedConfig, sessionId, canRead, generation: source.generation + 1 });
+  }
   const status = useMatterBotsQuery(
-    config && host && canOperate ? JSON.stringify([host.environmentId, retry]) : null,
+    connectedConfig && host ? JSON.stringify([host.environmentId, source.generation, retry]) : null,
     (signal) => (config ? matterBotsApi.hostStatus(config, signal) : Promise.resolve(null)),
   );
   const info =
@@ -155,16 +226,49 @@ function NewBotForm({
     delegate,
     browser: browser && (info?.desktop === "installed" || info?.browserOnly === true),
   });
-  const choices = useMatterBotModelChoices(hostId ?? ("" as EnvironmentId), projectId);
-  const selection = model ?? choices.fallback;
-  const available = choices.entries.some(
-    (entry) =>
-      entry.instanceId === selection?.instanceId &&
-      entry.enabled &&
-      entry.installed &&
-      entry.isAvailable &&
-      entry.snapshot.auth.status !== "unauthenticated",
+  const supported = info?.newBotModelSupported === true;
+  const project = projects.find((item) => item.id === projectId);
+  const workspaceCwd = projectId
+    ? (project?.workspaceRoot ?? null)
+    : (scratchWorkspaceRoot ?? null);
+  const choices = useMatterBotModelChoices(
+    hostId ?? ("" as EnvironmentId),
+    projectId,
+    supported ? workspaceCwd : null,
   );
+  const models = getCustomModelOptionsByInstance(
+    choices.settings,
+    supported ? choices.providers : [],
+  );
+  const isAvailable = newBotModelAvailability(supported ? choices.entries : [], models);
+  const [refresh, setRefresh] = useState(0);
+  const reloadDefault = () => setRefresh((n) => n + 1);
+  const reviewKey =
+    supported && config && hostId && sessionId && canRead && canOperate
+      ? JSON.stringify([hostId, source.generation, projectId, workspaceCwd, retry, refresh])
+      : null;
+  const preference = useMatterBotsQuery(reviewKey, async (signal) => {
+    if (!hostId || !config || !hasModelAccess(hostId, sessionId, config)) return null;
+    const request = { environmentId: hostId, projectId };
+    const result = await matterBotsApi.reviewNewBotModel(config, request, signal);
+    return matchesNewBotReview(request, result) && hasModelAccess(hostId, sessionId, config)
+      ? result
+      : null;
+  });
+  const review = reviewKey && !preference.loading && !preference.error ? preference.data : null;
+  const { selection, revision } = supported
+    ? newBotModelPick(model, review, choices.fallback)
+    : { selection: model ?? choices.fallback, revision: null };
+  const available = supported
+    ? !!selection && (revision === null || review?.available === true) && isAvailable(selection)
+    : choices.entries.some(
+        (entry) =>
+          entry.instanceId === selection?.instanceId &&
+          entry.enabled &&
+          entry.installed &&
+          entry.isAvailable &&
+          entry.snapshot.auth.status !== "unauthenticated",
+      );
   const rolePrompt = instructions[role].trim();
   let issue: string | null = null;
   if (!host || !config) issue = gt`Connect to a computer to create a bot.`;
@@ -178,18 +282,111 @@ function NewBotForm({
       (isApiError(status.error) && status.error.code === "disabled"))
   )
     issue = gt`This computer is unavailable.`;
+  else if (supported && (!canRead || !sessionId)) issue = gt`Read-only`;
+  else if (supported && !review && !model)
+    issue = preference.loading ? gt`Checking default…` : gt`Retry or choose a model for this bot.`;
+  else if (revision !== null && !available)
+    issue = gt`Choose another model for this bot or clear the default.`;
   else if (!available) {
     issue = gt`Choose an available model or connect a provider in Settings.`;
   }
   const canSave =
     !saving && scope !== null && issue === null && name.trim() !== "" && rolePrompt !== "";
 
+  const current = useStableCallback(() => ({
+    hostId,
+    projectId,
+    source,
+    reviewKey,
+    review,
+    selection,
+    available,
+  }));
+  const stillOpen = () => {
+    const latest = current();
+    return (
+      !!form.current &&
+      latest.hostId === hostId &&
+      latest.projectId === projectId &&
+      latest.source === source &&
+      latest.reviewKey === reviewKey
+    );
+  };
+  const changeModel = (selection: ModelSelection | null) => {
+    if (!submitted.current && stillOpen()) setManual(selection ? { selection, sessionId } : null);
+  };
+  const changeProject = (value: string | null) => {
+    const next = value ? (value as ProjectId) : null;
+    if (next === projectId || submitted.current || !stillOpen()) return;
+    if (supported && model) {
+      const cwd = next
+        ? projects.find((item) => item.id === next)?.workspaceRoot
+        : scratchWorkspaceRoot;
+      const target = choices.forProject(next, cwd);
+      const options = getCustomModelOptionsByInstance(choices.settings, target.providers);
+      if (!newBotModelAvailability(target.entries, options)(model)) setManual(null);
+    }
+    setProjectId(next);
+    reloadDefault();
+    setDelegate(false);
+  };
+  const finish = () => {
+    submitted.current = false;
+    setPending(null);
+  };
+  const savePreference = async (next: ModelSelection | null) => {
+    if (
+      !config ||
+      !hostId ||
+      !review ||
+      !info?.writable ||
+      (projectId !== null && !project) ||
+      !stillOpen() ||
+      submitted.current ||
+      saving ||
+      current().review !== review ||
+      (next && (next !== current().selection || !current().available))
+    )
+      return;
+    if (!hasModelAccess(hostId, sessionId, config)) return reloadDefault();
+    submitted.current = true;
+    setPending("default");
+    const request = {
+      environmentId: hostId,
+      projectId,
+      expectedRevision: review.revision,
+      selection: next,
+    };
+    const result = await matterBotsApi.setNewBotModel(config, request).catch(() => null);
+    finish();
+    if (!stillOpen()) return;
+    if (
+      !result ||
+      !matchesNewBotPreference(request, result) ||
+      !hasModelAccess(hostId, sessionId, config)
+    ) {
+      toastManager.add({
+        type: "error",
+        title: gt`Couldn’t confirm the change. Check the default before trying again.`,
+      });
+      reloadDefault();
+      return;
+    }
+    preference.setData(result);
+    if (next) setManual(null);
+  };
+
   const save = async () => {
-    if (!canSave || !config || !selection || !hostId || !scope) return;
+    if (!canSave || !config || !selection || !hostId || !scope || submitted.current || !stillOpen())
+      return;
+    const latest = current();
+    if (latest.selection !== selection || latest.review !== review || !latest.available) return;
     if (!readEnvironmentScope(hostId, AuthOrchestrationOperateScope)) return;
-    setSaving(true);
+    if (supported && !hasModelAccess(hostId, sessionId, config)) return reloadDefault();
+    submitted.current = true;
+    setPending("create");
     try {
-      const bot = await matterBotsApi.create(config, {
+      const input = {
         name: name.trim(),
         rolePrompt,
         avatar,
@@ -197,7 +394,32 @@ function NewBotForm({
         model: selection.model,
         ...(selection.options ? { options: selection.options } : {}),
         ...scope,
-      });
+      };
+      const request =
+        revision === null
+          ? null
+          : { environmentId: hostId, expectedRevision: revision, bot: input };
+      const bot = request
+        ? await matterBotsApi
+            .createWithDefault(config, request)
+            .then((response) => (matchesDefaultCreation(request, response) ? response.bot : null))
+        : await matterBotsApi
+            .create(config, input)
+            .then((created) =>
+              isNewBot(created) && matchesNewBot(input, created) ? created : null,
+            );
+      if (!stillOpen() || !bot || (supported && !hasModelAccess(hostId, sessionId, config))) {
+        finish();
+        bumpMatterBots();
+        if (stillOpen()) {
+          toastManager.add({
+            type: "error",
+            title: gt`Couldn’t confirm creation. Check your bots before trying again.`,
+          });
+          reloadDefault();
+        }
+        return;
+      }
       prepareBotFirstDraft(hostId, bot, starter, files);
       bumpMatterBots();
       onDone();
@@ -207,20 +429,32 @@ function NewBotForm({
         search: hostId === primaryId ? {} : { environmentId: hostId },
       });
     } catch (error) {
-      toastManager.add({
-        type: "error",
-        title: gt`Could not create the bot`,
-        description: matterBotErrorMessage(error),
-      });
-      setSaving(false);
+      finish();
+      if (!stillOpen()) return;
+      if (revision !== null) {
+        reloadDefault();
+        bumpMatterBots();
+        toastManager.add({
+          type: "error",
+          title: isMatterBotConflict(error)
+            ? gt`Check the latest default before creating this bot.`
+            : gt`Couldn’t confirm creation. Check your bots before trying again.`,
+        });
+      } else {
+        toastManager.add({
+          type: "error",
+          title: gt`Could not create the bot`,
+          description: matterBotErrorMessage(error),
+        });
+      }
     }
   };
 
   const projectLabel =
-    projects.find((p) => p.id === projectId)?.title ??
-    (requiresProject || projectId ? gt`Choose a project` : gt`No project`);
+    project?.title ?? (requiresProject || projectId ? gt`Choose a project` : gt`No project`);
   return (
     <form
+      ref={form}
       className="flex min-h-0 flex-col"
       onSubmit={(event) => {
         event.preventDefault();
@@ -323,22 +557,23 @@ function NewBotForm({
                 value={host?.environmentId ?? null}
                 disabled={hosts.length === 0}
                 onValueChange={(value) => {
-                  if (!value || value === hostId) return;
+                  if (!value || value === hostId || submitted.current || !stillOpen()) return;
                   setHostId(value);
+                  setRetry((n) => n + 1);
                   setFiles([]);
                   setBrowser(false);
                   setProjectId(null);
-                  setModel(null);
+                  setManual(null);
                   setDelegate(false);
                 }}
               >
                 <SelectTrigger size="sm" aria-label={gt`Runs on`}>
-                  <SelectValue>{host?.label ?? gt`Disconnected`}</SelectValue>
+                  <SelectValue>{host ? hostLabel(host) : gt`Disconnected`}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup alignItemWithTrigger={false}>
                   {hosts.map((env) => (
                     <SelectItem key={env.environmentId} value={env.environmentId}>
-                      {env.label}
+                      {hostLabel(env)}
                     </SelectItem>
                   ))}
                 </SelectPopup>
@@ -371,13 +606,7 @@ function NewBotForm({
                       : gt`Add a project on this computer before creating a bot.`}
                   </p>
                 ) : (
-                  <Select
-                    value={projectId ?? ""}
-                    onValueChange={(value) => {
-                      setProjectId(value ? (value as ProjectId) : null);
-                      setDelegate(false);
-                    }}
-                  >
+                  <Select value={projectId ?? ""} onValueChange={changeProject}>
                     <SelectTrigger size="sm" aria-label={gt`Project`}>
                       <SelectValue>{projectLabel}</SelectValue>
                     </SelectTrigger>
@@ -393,7 +622,31 @@ function NewBotForm({
                 )}
               </div>
             ) : null}
-            {hostId && choices.entries.length > 0 ? (
+            {supported && host && canRead && canOperate && sessionId ? (
+              <div className="grid gap-1.5">
+                <Label>
+                  <T>Model</T>
+                </Label>
+                <MatterNewBotModelField
+                  key={reviewKey}
+                  environmentId={host.environmentId}
+                  host={hostLabel(host)}
+                  workspaceCwd={workspaceCwd}
+                  entries={choices.entries}
+                  models={models}
+                  selection={selection}
+                  manual={model !== null}
+                  review={review}
+                  loading={preference.loading}
+                  available={available}
+                  isAvailable={isAvailable}
+                  disabled={saving || !info?.writable || (!!projectId && !project)}
+                  onChange={changeModel}
+                  onRetry={reloadDefault}
+                  onSave={(next) => void savePreference(next)}
+                />
+              </div>
+            ) : !supported && !status.loading && hostId && choices.entries.length > 0 ? (
               <div className="grid gap-1.5">
                 <Label>
                   <T>Model</T>
@@ -403,7 +656,7 @@ function NewBotForm({
                   projectId={projectId}
                   value={selection}
                   disabled={saving}
-                  onChange={setModel}
+                  onChange={changeModel}
                 />
               </div>
             ) : null}
@@ -483,7 +736,7 @@ function NewBotForm({
           <T>Cancel</T>
         </DialogClose>
         <Button type="submit" disabled={!canSave}>
-          {saving ? gt`Creating…` : gt`Create bot`}
+          {pending === "create" ? gt`Creating…` : gt`Create bot`}
         </Button>
       </DialogFooter>
     </form>

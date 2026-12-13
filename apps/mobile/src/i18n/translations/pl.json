@@ -16178,7 +16178,6 @@
     ["machines"],
     ". Boty stamtąd są pokazane w ostatnim znanym stanie."
   ],
-  "3432b3925e8232d1": "Nie udało się dodać bota",
   "89a7eb820689d3d5": "Dodaj",
   "1257dc0611feb4c3": "Odrzucić tego bota?",
   "91b6f43a68762b82": "Odrzuć",
@@ -19101,5 +19100,44 @@
     ["model"],
     " i zastosować bieżące ustawienia modelu bota? Ten wybór zastąpi model wybrany w wersji roboczej. Tekst, załączniki i historia czatu pozostaną w tej rozmowie."
   ],
-  "d9bab39b59a59b84": "Sprawdź modele rozmów"
+  "d9bab39b59a59b84": "Sprawdź modele rozmów",
+  "ea1189e24b8dbc83": "Ustawienia domyślne dla nowych botów",
+  "575b72eef0fef888": "Poziom rozumowania",
+  "857347ecacceadcb": "Model niedostępny",
+  "36993e8222bbe325": "Połącz się z uprawnieniami do wyświetlania i obsługi botów.",
+  "89797cd8b837b8d4": "Wczytaj ponownie ustawienia domyślne",
+  "4df2938e939c9f43": ["Nie udało się sprawdzić ustawień domyślnych na ", ["host"], "."],
+  "138b762e5c114b45": "Sprawdzanie ustawień domyślnych…",
+  "e82b4d7789e788e1": "Wybierz inny model",
+  "e7cc9560c51a8d07": "Użyj dla nowych botów",
+  "c638ac5df4a96197": "Usuń ustawienia domyślne",
+  "5fab645d0fd5d55b": [
+    "Niedostępny na ",
+    ["host"],
+    " · ",
+    ["model"],
+    ". Wybierz inny model lub usuń te ustawienia domyślne."
+  ],
+  "19a656f83c129310": ["Nowe boty na ", ["host"], " · ", ["model"]],
+  "7a0cf2ab933c8b73": "Nie udało się potwierdzić utworzenia nowego bota",
+  "e0d1502ad9133e56": [["reason"], " Przed dodaniem kolejnego bota sprawdź swoje boty."],
+  "32aacb1066af2361": "Nie udało się potwierdzić ustawień domyślnych",
+  "76720e9b09ca62e7": "Przed kolejną próbą sprawdź odświeżone ustawienia domyślne.",
+  "73242f7036d0a304": "Ustawić wartości domyślne dla nowych botów?",
+  "37cef3a586ac3495": "Usunąć ustawienia domyślne dla nowych botów?",
+  "86fe8f4918ffed97": [
+    "Użyć ",
+    ["description"],
+    " dla nowych botów na ",
+    ["machine"],
+    "? Istniejące boty i czaty pozostaną bez zmian."
+  ],
+  "44fcf04ad5d9d0af": [
+    "Przestać domyślnie używać ",
+    ["description"],
+    " dla nowych botów na ",
+    ["machine"],
+    "? Istniejące boty i czaty pozostaną bez zmian."
+  ],
+  "d64dabbe518cdeaf": "Ustaw jako domyślne"
 }

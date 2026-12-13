@@ -60,6 +60,7 @@ import * as Store from "./MatterBotStore.ts";
 import * as Database from "./MatterBotDatabase.ts";
 import * as Assignments from "./MatterBotAssignments.ts";
 import { messageReactions, type ReactionChange } from "./matterBotReactions.ts";
+import { makeNewBotModel } from "./matterNewBotModel.ts";
 import { makeTopicModels } from "./matterBotTopicModels.ts";
 import { makeReminders } from "./MatterBotReminders.ts";
 import * as Rooms from "./MatterBotRooms.ts";
@@ -866,6 +867,7 @@ const make = Effect.gen(function* () {
   });
   // A confirmed batch must share a stable profile with its review, including through a pause or restore.
   const profiles = yield* KeyedLock.make<string>();
+  const newBotModel = yield* makeNewBotModel(create);
   const models = yield* makeTopicModels({ get, familyOf: conversationFamily, modelFor });
   const assignments = yield* Assignments.makeAssignments({ get, modelFor, attributedText });
   const reminders = yield* makeReminders(get);
@@ -879,6 +881,7 @@ const make = Effect.gen(function* () {
     rooms: Effect.succeed(rooms),
     assignments: Effect.succeed(assignments),
     reminders: Effect.succeed(reminders),
+    newBotModel: Effect.succeed(newBotModel),
     fleetHealth: Effect.fn("MatterBotService.fleetHealth")(function* () {
       yield* requireEnabled;
       return yield* Effect.forEach(yield* store.list(), (bot) => readHealth(sql, bot));

@@ -15144,7 +15144,6 @@
     ["machines"],
     ". Les bots qui s’y trouvent apparaissent dans leur dernier état connu."
   ],
-  "3432b3925e8232d1": "Impossible d’ajouter le bot",
   "89a7eb820689d3d5": "Ajouter",
   "1257dc0611feb4c3": "Abandonner ce bot ?",
   "91b6f43a68762b82": "Abandonner",
@@ -18087,5 +18086,44 @@
     ["title"],
     "” ? Ce choix remplacera tout modèle sélectionné dans le brouillon. Votre texte, vos pièces jointes et l’historique de la discussion resteront dans cette conversation."
   ],
-  "d9bab39b59a59b84": "Vérifier les modèles des conversations"
+  "d9bab39b59a59b84": "Vérifier les modèles des conversations",
+  "ea1189e24b8dbc83": "Réglage par défaut des nouveaux bots",
+  "575b72eef0fef888": "Effort",
+  "857347ecacceadcb": "Modèle indisponible",
+  "36993e8222bbe325": "Connectez-vous avec les autorisations nécessaires pour consulter et utiliser les bots.",
+  "89797cd8b837b8d4": "Recharger le réglage par défaut",
+  "4df2938e939c9f43": ["Impossible de vérifier le réglage par défaut sur ", ["host"], "."],
+  "138b762e5c114b45": "Vérification du réglage par défaut…",
+  "e82b4d7789e788e1": "Choisir un autre modèle",
+  "e7cc9560c51a8d07": "Utiliser pour les nouveaux bots",
+  "c638ac5df4a96197": "Supprimer le réglage par défaut",
+  "5fab645d0fd5d55b": [
+    "Indisponible sur ",
+    ["host"],
+    " · ",
+    ["model"],
+    ". Choisissez un autre modèle ou supprimez ce réglage par défaut."
+  ],
+  "19a656f83c129310": ["Nouveaux bots sur ", ["host"], " · ", ["model"]],
+  "7a0cf2ab933c8b73": "Impossible de confirmer la création du bot",
+  "e0d1502ad9133e56": [["reason"], " Vérifiez vos bots avant d’en ajouter un autre."],
+  "32aacb1066af2361": "Impossible de confirmer le réglage par défaut",
+  "76720e9b09ca62e7": "Vérifiez le réglage par défaut actualisé avant de réessayer.",
+  "73242f7036d0a304": "Définir le réglage par défaut des nouveaux bots ?",
+  "37cef3a586ac3495": "Supprimer le réglage par défaut des nouveaux bots ?",
+  "86fe8f4918ffed97": [
+    "Utiliser ",
+    ["description"],
+    " pour les nouveaux bots sur ",
+    ["machine"],
+    " ? Les bots et les conversations existants resteront inchangés."
+  ],
+  "44fcf04ad5d9d0af": [
+    "Ne plus utiliser ",
+    ["description"],
+    " par défaut pour les nouveaux bots sur ",
+    ["machine"],
+    " ? Les bots et les conversations existants resteront inchangés."
+  ],
+  "d64dabbe518cdeaf": "Définir par défaut"
 }

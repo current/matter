@@ -14941,7 +14941,6 @@
     ["machines"],
     ". Botar där visas som de senast var."
   ],
-  "3432b3925e8232d1": "Det gick inte att lägga till boten",
   "89a7eb820689d3d5": "Lägg till",
   "1257dc0611feb4c3": "Kasta den här boten?",
   "91b6f43a68762b82": "Kasta",
@@ -17873,5 +17872,44 @@
     ["title"],
     "”? Det ersätter eventuella modellval i utkastet. Din text, dina bilagor och chatthistoriken finns kvar i konversationen."
   ],
-  "d9bab39b59a59b84": "Granska modeller för konversationer"
+  "d9bab39b59a59b84": "Granska modeller för konversationer",
+  "ea1189e24b8dbc83": "Standardval för nya botar",
+  "575b72eef0fef888": "Resonemangsnivå",
+  "857347ecacceadcb": "Modellen är inte tillgänglig",
+  "36993e8222bbe325": "Anslut med behörighet att visa och styra botar.",
+  "89797cd8b837b8d4": "Läs in standardvalet igen",
+  "4df2938e939c9f43": ["Det gick inte att kontrollera standardvalet på ", ["host"], "."],
+  "138b762e5c114b45": "Kontrollerar standardvalet…",
+  "e82b4d7789e788e1": "Välj en annan modell",
+  "e7cc9560c51a8d07": "Använd för nya botar",
+  "c638ac5df4a96197": "Ta bort standardval",
+  "5fab645d0fd5d55b": [
+    "Inte tillgänglig på ",
+    ["host"],
+    " · ",
+    ["model"],
+    ". Välj en annan modell eller ta bort det här standardvalet."
+  ],
+  "19a656f83c129310": ["Nya botar på ", ["host"], " · ", ["model"]],
+  "7a0cf2ab933c8b73": "Det gick inte att bekräfta den nya boten",
+  "e0d1502ad9133e56": [["reason"], " Kontrollera dina botar innan du lägger till en till."],
+  "32aacb1066af2361": "Det gick inte att bekräfta standardvalet",
+  "76720e9b09ca62e7": "Kontrollera det uppdaterade standardvalet innan du försöker igen.",
+  "73242f7036d0a304": "Ange standardval för nya botar?",
+  "37cef3a586ac3495": "Ta bort standardvalet för nya botar?",
+  "86fe8f4918ffed97": [
+    "Använda ",
+    ["description"],
+    " för nya botar på ",
+    ["machine"],
+    "? Befintliga botar och chattar ändras inte."
+  ],
+  "44fcf04ad5d9d0af": [
+    "Sluta använda ",
+    ["description"],
+    " som standard för nya botar på ",
+    ["machine"],
+    "? Befintliga botar och chattar ändras inte."
+  ],
+  "d64dabbe518cdeaf": "Ange standardval"
 }

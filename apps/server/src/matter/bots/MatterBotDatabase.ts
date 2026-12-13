@@ -31,6 +31,9 @@ export const layer = Layer.effectDiscard(
     yield* sql.withTransaction(
       Effect.gen(function* () {
         yield* createRecallTables(sql);
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_model_default (
+          id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, selection_json TEXT NOT NULL
+        )`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_usage_parks (task_id TEXT PRIMARY KEY REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, resume TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_turns (run_id TEXT PRIMARY KEY, bot_id TEXT NOT NULL, day TEXT NOT NULL)`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_turns_by_day ON matter_bot_turns(bot_id,day)`;

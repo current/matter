@@ -1,4 +1,5 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
@@ -55,6 +56,7 @@ import {
   topicModelIdentity,
   topicModelRequest,
 } from "./matterBotTopicModels";
+import { newBotRequests, type NewBotRequest } from "./matterNewBotModel";
 import { useMachinesJson, type MachineValue } from "./matterHttp";
 
 export const MATTER_BOTS_ADDON_ID = "matter-bots";
@@ -370,6 +372,20 @@ export function currentModelOwner(
   );
 }
 
+export function currentNewBotHost(prepared: PreparedConnection, label: string) {
+  const id = prepared.environmentId;
+  return (
+    !state.failedIds.includes(id) &&
+    state.machines.some(
+      (host) => host.environmentId === id && transferComputer(host, state.machines).label === label,
+    ) &&
+    Option.getOrNull(appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(id))) ===
+      prepared
+  );
+}
+
+const newBot = newBotRequests(BOTS_PATH, send);
+
 export const matterBotsActions = {
   refresh,
   refreshBot,
@@ -383,12 +399,21 @@ export const matterBotsActions = {
       method: "GET",
       path: `${BOTS_PATH}?archived=1`,
     }).then((reply) => reply.bots.filter((bot) => bot.archivedAt !== null)),
-  create: async (environmentId: EnvironmentId, input: MatterBotCreateRequest) => {
-    const { bot } = await send<{ bot: MatterBot }>(environmentId, {
-      method: "POST",
-      path: BOTS_PATH,
-      body: input,
-    });
+  reviewNewBotModel: newBot.review,
+  setNewBotModel: newBot.set,
+  create: async (
+    environmentId: EnvironmentId,
+    input: MatterBotCreateRequest,
+    request: NewBotRequest,
+    expectedRevision: number | null,
+  ) => {
+    const previous = state.bots;
+    const bot = await newBot.create(environmentId, input, request, expectedRevision);
+    if (
+      !request.allowed("receipt") ||
+      previous.some((entry) => entry.environmentId === environmentId && entry.bot.id === bot.id)
+    )
+      throw new Error("Unexpected new bot identity");
     replaceBot(environmentId, bot);
     // The creation response lacks the host’s capabilities.
     void refreshBot(environmentId, bot.id).catch(() => undefined);

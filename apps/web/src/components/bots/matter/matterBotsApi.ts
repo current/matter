@@ -15,6 +15,11 @@ import {
   MatterBotFleetHealthResponse,
   type MatterBotRestoreRequest,
   MatterBotHostStatus,
+  MatterNewBotModel,
+  MatterCreatedWithDefault,
+  type MatterNewBotModelReview,
+  type MatterSetNewBotModel,
+  type MatterCreateWithDefault,
   type MatterBotMessageResult,
   type MatterBotUpdateRequest,
   type MatterBotWithActivity,
@@ -35,6 +40,28 @@ export const matterBotsApi = {
     matterApiRequest<unknown>(config, BASE + "/host/status", { signal }).then(
       Schema.decodeUnknownSync(MatterBotHostStatus),
     ),
+  reviewNewBotModel: (
+    config: MatterApiConfig,
+    input: MatterNewBotModelReview,
+    signal: AbortSignal,
+  ) =>
+    matterApiRequest<unknown>(config, BASE + "/host/model-default/review", {
+      method: "POST",
+      body: input,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    }).then(Schema.decodeUnknownSync(MatterNewBotModel, { onExcessProperty: "error" })),
+  setNewBotModel: (config: MatterApiConfig, input: MatterSetNewBotModel) =>
+    matterApiRequest<unknown>(config, BASE + "/host/model-default", {
+      method: "PUT",
+      body: input,
+      signal: AbortSignal.timeout(30_000),
+    }).then(Schema.decodeUnknownSync(MatterNewBotModel, { onExcessProperty: "error" })),
+  createWithDefault: (config: MatterApiConfig, input: MatterCreateWithDefault) =>
+    matterApiRequest<unknown>(config, BASE + "/host/model-default/create", {
+      method: "POST",
+      body: input,
+      signal: AbortSignal.timeout(60_000),
+    }).then(Schema.decodeUnknownSync(MatterCreatedWithDefault, { onExcessProperty: "error" })),
   list: (config: MatterApiConfig, signal?: AbortSignal) =>
     matterApiRequest<{ bots: MatterBotWithActivity[] }>(
       config,

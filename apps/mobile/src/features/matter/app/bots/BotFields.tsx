@@ -295,6 +295,8 @@ export function BotPlacementSection(props: {
   }>;
   readonly projectLocked?: boolean;
   readonly modelDisabled?: boolean;
+  readonly newBotModelRows?: React.ReactNode;
+  readonly placementDisabled?: boolean;
   readonly newBotProjects?: readonly { readonly id: ProjectId; readonly title: string }[];
   readonly lead?: {
     readonly delegate: boolean;
@@ -307,12 +309,14 @@ export function BotPlacementSection(props: {
   const gt = useGT();
   const config = useEnvironmentServerConfig(props.environmentId);
   const projects = useProjects();
-  const models = buildModelOptions(config, null, undefined, props.draft.projectId).filter(
-    (option) =>
-      (!option.isHidden && !option.isLegacy && !option.isUnavailable) ||
-      (option.selection.instanceId === props.draft.providerInstanceId &&
-        option.selection.model === props.draft.model),
-  );
+  const models = props.newBotModelRows
+    ? []
+    : buildModelOptions(config, null, undefined, props.draft.projectId).filter(
+        (option) =>
+          (!option.isHidden && !option.isLegacy && !option.isUnavailable) ||
+          (option.selection.instanceId === props.draft.providerInstanceId &&
+            option.selection.model === props.draft.model),
+      );
   const selectedModel =
     models.find(
       (option) =>
@@ -366,6 +370,7 @@ export function BotPlacementSection(props: {
     >
       {(machines.length > 1 || disconnected) && props.onMachine ? (
         <TaskMenuRow
+          key={JSON.stringify(machines.map((item) => item.environmentId))}
           title={gt`Machine`}
           icon={{ name: "desktopcomputer", tile: MatterColors.gray }}
           choices={[
@@ -375,33 +380,35 @@ export function BotPlacementSection(props: {
               label: machine.label,
             })),
           ]}
-          disabled={machines.length === 0}
+          disabled={props.placementDisabled || machines.length === 0}
           selected={props.environmentId}
           onSelect={(value) => props.onMachine?.(value)}
         />
       ) : null}
-      <TaskMenuRow
-        title={gt`Model`}
-        icon={{ name: "cpu", tile: MatterColors.indigo }}
-        choices={
-          selectedModel === ""
-            ? [
-                { value: "", label: gt({ context: "no model chosen yet" })`Choose…` },
-                ...modelChoices,
-              ]
-            : modelChoices
-        }
-        selected={selectedModel}
-        disabled={props.modelDisabled === true}
-        onSelect={(key) => {
-          const option = models.find((candidate) => candidate.key === key);
-          if (option)
-            props.onChange({
-              providerInstanceId: option.selection.instanceId,
-              model: option.selection.model,
-            });
-        }}
-      />
+      {props.newBotModelRows ?? (
+        <TaskMenuRow
+          title={gt`Model`}
+          icon={{ name: "cpu", tile: MatterColors.indigo }}
+          choices={
+            selectedModel === ""
+              ? [
+                  { value: "", label: gt({ context: "no model chosen yet" })`Choose…` },
+                  ...modelChoices,
+                ]
+              : modelChoices
+          }
+          selected={selectedModel}
+          disabled={props.modelDisabled === true}
+          onSelect={(key) => {
+            const option = models.find((candidate) => candidate.key === key);
+            if (option)
+              props.onChange({
+                providerInstanceId: option.selection.instanceId,
+                model: option.selection.model,
+              });
+          }}
+        />
+      )}
       {props.projectLocked ? (
         <MRow
           title={gt`Project`}
@@ -415,11 +422,15 @@ export function BotPlacementSection(props: {
         />
       ) : (
         <TaskMenuRow
+          key={
+            props.newBotProjects &&
+            JSON.stringify([props.environmentId, projectChoices.map((item) => item.value)])
+          }
           title={gt`Project`}
           icon={{ name: "folder.fill", tile: MatterColors.blue }}
           choices={projectChoices}
           selected={selectedProject?.id ?? (needsProject ? "" : "none")}
-          disabled={requiresProject && candidates.length === 0}
+          disabled={props.placementDisabled || (requiresProject && candidates.length === 0)}
           onSelect={(value) => {
             if (value)
               props.onChange({ projectId: value === "none" ? null : (value as ProjectId) });
@@ -440,18 +451,6 @@ export function BotPlacementSection(props: {
       ) : null}
     </MSection>
   );
-}
-
-/** The model a new bot starts on: the machine's default, else its first. */
-export function useDefaultBotModel(environmentId: EnvironmentId | null) {
-  const config = useEnvironmentServerConfig(environmentId);
-  const models = buildModelOptions(config, null, undefined, null).filter(
-    (option) => !option.isHidden && !option.isLegacy && !option.isUnavailable,
-  );
-  const option = models.find((candidate) => candidate.isDefault) ?? models[0] ?? null;
-  return option === null
-    ? null
-    : { providerInstanceId: option.selection.instanceId, model: option.selection.model };
 }
 
 const styles = StyleSheet.create({

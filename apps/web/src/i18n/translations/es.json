@@ -28446,5 +28446,45 @@
   ],
   "7a8733ef659bff87": "Modelo predeterminado del bot",
   "f8a43b66e471c997": "No se pudo verificar el bot o sus chats. Vuelve a abrir esta ventana para actualizar los datos.",
-  "055e56d4bda4f145": "No hay más chats privados aparte del principal."
+  "055e56d4bda4f145": "No hay más chats privados aparte del principal.",
+  "138b762e5c114b45": "Comprobando la configuración predeterminada…",
+  "b6248b87243d35e4": "Vuelve a intentarlo o elige un modelo para este bot.",
+  "8ca7df2f2e90a60e": "Elige otro modelo para este bot o elimina la configuración predeterminada.",
+  "2a9e7033a20b6892": "No se pudo confirmar el cambio. Revisa la configuración predeterminada antes de volver a intentarlo.",
+  "fbd6452756d3b9b9": "No se pudo confirmar la creación. Revisa tus bots antes de volver a intentarlo.",
+  "7b830955733a1f99": "Revisa la configuración predeterminada actual antes de crear este bot.",
+  "0ec13f73b9454c82": "No disponible para este bot",
+  "53eb5abf967491d9": [
+    "Definir la configuración predeterminada para los nuevos bots en ",
+    ["host"]
+  ],
+  "4bf0040fddddc216": "No se pudo verificar la configuración predeterminada para los nuevos bots.",
+  "a5f87739c7442118": ["Configuración predeterminada no disponible · ", ["model"]],
+  "e2d3c1a41b610b55": ["Por defecto · ", ["model"]],
+  "fc315286ed12ccc0": "Configuración predeterminada para los nuevos bots en este equipo",
+  "d2e538e15b2dffcb": "Eliminar la configuración predeterminada…",
+  "e89f8f9a9c3783b1": ["No disponible · ", ["model"]],
+  "19bf91fd1428f1f4": [
+    "¿Eliminar la configuración predeterminada para los nuevos bots en ",
+    ["host"],
+    "?"
+  ],
+  "b8f15e39d6710c5d": [
+    "¿Definir la configuración predeterminada para los nuevos bots en ",
+    ["host"],
+    "?"
+  ],
+  "9d021bf4eaadb3df": [
+    "Los nuevos bots dejarán de usar ",
+    ["model"],
+    " por defecto. Los bots y chats existentes no cambiarán."
+  ],
+  "f089c30be2bd242a": [
+    "Los nuevos bots usarán ",
+    ["model"],
+    " salvo que elijas otro modelo. Los bots y chats existentes no cambiarán."
+  ],
+  "b1557313d6c35586": "Eliminar la configuración predeterminada",
+  "3b2670b84ddceeee": "Definir por defecto",
+  "dc854a4d33cabeee": "Definir por defecto…"
 }

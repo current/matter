@@ -28573,5 +28573,34 @@
   ],
   "7a8733ef659bff87": "Modèle par défaut du bot",
   "f8a43b66e471c997": "Impossible de vérifier le bot ou ses discussions. Rouvrez cette fenêtre pour actualiser les données.",
-  "055e56d4bda4f145": "Aucune discussion privée en dehors de la discussion principale."
+  "055e56d4bda4f145": "Aucune discussion privée en dehors de la discussion principale.",
+  "138b762e5c114b45": "Vérification du réglage par défaut…",
+  "b6248b87243d35e4": "Réessayez ou choisissez un modèle pour ce bot.",
+  "8ca7df2f2e90a60e": "Choisissez un autre modèle pour ce bot ou supprimez le réglage par défaut.",
+  "2a9e7033a20b6892": "Impossible de confirmer la modification. Vérifiez le réglage par défaut avant de réessayer.",
+  "fbd6452756d3b9b9": "Impossible de confirmer la création. Vérifiez vos bots avant de réessayer.",
+  "7b830955733a1f99": "Vérifiez le réglage par défaut actuel avant de créer ce bot.",
+  "0ec13f73b9454c82": "Indisponible pour ce bot",
+  "53eb5abf967491d9": ["Définir le réglage par défaut des nouveaux bots sur ", ["host"]],
+  "4bf0040fddddc216": "Impossible de vérifier le réglage par défaut des nouveaux bots.",
+  "a5f87739c7442118": ["Réglage par défaut indisponible · ", ["model"]],
+  "e2d3c1a41b610b55": ["Par défaut · ", ["model"]],
+  "fc315286ed12ccc0": "Réglage par défaut des nouveaux bots sur cet ordinateur",
+  "d2e538e15b2dffcb": "Supprimer le réglage par défaut…",
+  "e89f8f9a9c3783b1": ["Indisponible · ", ["model"]],
+  "19bf91fd1428f1f4": ["Supprimer le réglage par défaut des nouveaux bots sur ", ["host"], " ?"],
+  "b8f15e39d6710c5d": ["Définir le réglage par défaut des nouveaux bots sur ", ["host"], " ?"],
+  "9d021bf4eaadb3df": [
+    "Les nouveaux bots n’utiliseront plus ",
+    ["model"],
+    " par défaut. Les bots et les conversations existants resteront inchangés."
+  ],
+  "f089c30be2bd242a": [
+    "Les nouveaux bots utiliseront ",
+    ["model"],
+    " sauf si vous choisissez un autre modèle. Les bots et les conversations existants resteront inchangés."
+  ],
+  "b1557313d6c35586": "Supprimer le réglage par défaut",
+  "3b2670b84ddceeee": "Définir par défaut",
+  "dc854a4d33cabeee": "Définir par défaut…"
 }

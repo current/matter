@@ -281,6 +281,41 @@ export const MatterBotCreateRequest = Schema.Struct({
   grants: Schema.optionalKey(editable.grants),
 });
 export type MatterBotCreateRequest = typeof MatterBotCreateRequest.Type;
+const newBotModelScope = {
+  environmentId: EnvironmentId,
+  projectId: Schema.NullOr(ProjectId),
+};
+const newBotModelVersion = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
+);
+export const MatterNewBotModelReview = Schema.Struct(newBotModelScope);
+export type MatterNewBotModelReview = typeof MatterNewBotModelReview.Type;
+export const MatterNewBotModel = Schema.Struct({
+  ...newBotModelScope,
+  revision: newBotModelVersion,
+  selection: Schema.NullOr(topicModelTarget),
+  available: Schema.Boolean,
+});
+export type MatterNewBotModel = typeof MatterNewBotModel.Type;
+export const MatterSetNewBotModel = Schema.Struct({
+  ...newBotModelScope,
+  expectedRevision: newBotModelVersion,
+  selection: Schema.NullOr(topicModelTarget),
+});
+export type MatterSetNewBotModel = typeof MatterSetNewBotModel.Type;
+export const MatterCreateWithDefault = Schema.Struct({
+  environmentId: EnvironmentId,
+  expectedRevision: newBotModelVersion,
+  bot: MatterBotCreateRequest,
+});
+export type MatterCreateWithDefault = typeof MatterCreateWithDefault.Type;
+export const MatterCreatedWithDefault = Schema.Struct({
+  environmentId: EnvironmentId,
+  revision: newBotModelVersion,
+  bot: MatterBot,
+});
+export type MatterCreatedWithDefault = typeof MatterCreatedWithDefault.Type;
+
 export const MatterBotUpdateRequest = Schema.Struct({
   handle: Schema.optionalKey(editable.handle),
   name: Schema.optionalKey(editable.name),
@@ -433,6 +468,7 @@ export const MatterBotMessageResult = Schema.Struct({
 export type MatterBotMessageResult = typeof MatterBotMessageResult.Type;
 
 export const MatterBotHostStatus = Schema.Struct({
+  newBotModelSupported: Schema.optionalKey(Schema.Literal(true)),
   roomRouting: Schema.optionalKey(Schema.Literal(true)),
   writable: Schema.Boolean,
   desktop: Schema.Literals(["unsupported", "incomplete", "installed"]),

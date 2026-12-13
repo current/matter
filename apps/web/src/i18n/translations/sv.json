@@ -28225,5 +28225,34 @@
   ],
   "7a8733ef659bff87": "Bottens standardinställningar",
   "f8a43b66e471c997": "Det gick inte att verifiera botten eller dess chattar. Öppna igen för att uppdatera.",
-  "055e56d4bda4f145": "Det finns inga privata chattar utöver Main."
+  "055e56d4bda4f145": "Det finns inga privata chattar utöver Main.",
+  "138b762e5c114b45": "Kontrollerar standardvalet…",
+  "b6248b87243d35e4": "Försök igen eller välj en modell för den här boten.",
+  "8ca7df2f2e90a60e": "Välj en annan modell för den här boten eller ta bort standardvalet.",
+  "2a9e7033a20b6892": "Det gick inte att bekräfta ändringen. Kontrollera standardvalet innan du försöker igen.",
+  "fbd6452756d3b9b9": "Det gick inte att bekräfta att boten skapades. Kontrollera dina botar innan du försöker igen.",
+  "7b830955733a1f99": "Kontrollera det aktuella standardvalet innan du skapar den här boten.",
+  "0ec13f73b9454c82": "Inte tillgänglig för den här boten",
+  "53eb5abf967491d9": ["Ange standardval för nya botar på ", ["host"]],
+  "4bf0040fddddc216": "Det gick inte att verifiera standardvalet för nya botar.",
+  "a5f87739c7442118": ["Standardvalet är inte tillgängligt · ", ["model"]],
+  "e2d3c1a41b610b55": ["Standard · ", ["model"]],
+  "fc315286ed12ccc0": "Standardval för nya botar på den här datorn",
+  "d2e538e15b2dffcb": "Ta bort standardval…",
+  "e89f8f9a9c3783b1": ["Inte tillgänglig · ", ["model"]],
+  "19bf91fd1428f1f4": ["Ta bort standardvalet för nya botar på ", ["host"], "?"],
+  "b8f15e39d6710c5d": ["Ange standardval för nya botar på ", ["host"], "?"],
+  "9d021bf4eaadb3df": [
+    "Nya botar använder inte längre ",
+    ["model"],
+    " som standard. Befintliga botar och chattar ändras inte."
+  ],
+  "f089c30be2bd242a": [
+    "Nya botar använder ",
+    ["model"],
+    " om du inte väljer en annan modell. Befintliga botar och chattar ändras inte."
+  ],
+  "b1557313d6c35586": "Ta bort standardval",
+  "3b2670b84ddceeee": "Ange standardval",
+  "dc854a4d33cabeee": "Ange som standard…"
 }

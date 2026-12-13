@@ -8,6 +8,7 @@ import {
   newBotScope,
   type BotRole,
 } from "@t3tools/client-runtime/matter/bot-presets";
+import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import {
   AuthOrchestrationOperateScope,
   matterBotMainThreadId,
@@ -50,11 +51,12 @@ import {
   BotAvatarSection,
   BotNameRoleSection,
   BotPlacementSection,
-  useDefaultBotModel,
   type BotDraft,
   type MascotAvatar,
 } from "./BotFields";
 import { describeBotError } from "./botErrors";
+import { useNewBotModelRows } from "./NewBotModelRows";
+import { useNewBotModel } from "./useNewBotModel";
 
 function prepareFirstDraft(
   key: string,
@@ -91,15 +93,47 @@ function startingAvatar(): MascotAvatar {
  */
 export function NewBotSheet() {
   const gt = useGT();
+  const navigation = useMatterNavigation();
+  const roster = useMatterBots();
+  const [machine, setEnvironmentId] = useState<EnvironmentId | null>(
+    roster.machines[0]?.environmentId ?? null,
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the native Cancel item also dismisses an empty sheet
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      unstable_headerLeftItems: (): NativeStackHeaderItem[] => [
+        { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
+      ],
+    });
+  }, [navigation, gt]);
+  if (machine === null && roster.machines[0]) setEnvironmentId(roster.machines[0].environmentId);
+  if (machine === null) {
+    return (
+      <MGroupedScreen>
+        <MEmptyState
+          symbol="person.2"
+          title={gt`Matter Bots Is Off`}
+          description={gt`Turn on Matter Bots in Settings → Add-ons on a connected machine to add a bot there.`}
+        />
+      </MGroupedScreen>
+    );
+  }
+  return <NewBotForm machine={machine} setEnvironmentId={setEnvironmentId} roster={roster} />;
+}
+
+function NewBotForm({
+  machine,
+  setEnvironmentId,
+  roster,
+}: {
+  machine: EnvironmentId;
+  setEnvironmentId: (id: EnvironmentId) => void;
+  roster: ReturnType<typeof useMatterBots>;
+}) {
+  const gt = useGT();
   const m = useMessages();
   const navigation = useMatterNavigation();
   const openChat = useOpenChat();
-  const roster = useMatterBots();
-  const [environmentId, setEnvironmentId] = useState<EnvironmentId | null>(
-    roster.machines[0]?.environmentId ?? null,
-  );
-  const machine = environmentId ?? roster.machines[0]?.environmentId ?? null;
-  const fallbackModel = useDefaultBotModel(machine);
   const [identity] = useState(() => `new-${Math.random().toString(36).slice(2)}`);
   const [role, setRole] = useState<BotRole>("assistant");
   const [instructions, setInstructions] = useState(defaultBotInstructions);
@@ -117,27 +151,48 @@ export function NewBotSheet() {
   const [created, setCreated] = useState<MatterBot | null>(null);
   const [picking, setPicking] = useState(false);
   const saved = useRef(false);
+  const adding = useRef(false);
   const patch = (next: Partial<BotDraft>) => setDraft((current) => ({ ...current, ...next }));
-  const model =
-    draft.providerInstanceId !== null && draft.model !== null
-      ? { providerInstanceId: draft.providerInstanceId, model: draft.model }
-      : fallbackModel;
   const name = draft.name.trim();
   const rolePrompt = instructions[role].trim();
   const config = useEnvironmentServerConfig(machine);
   const canOperate = useEnvironmentScope(machine, AuthOrchestrationOperateScope);
+  const projects = newBotProjects(useProjects(), machine, config?.scratchWorkspaceRoot);
+  const scope = newBotScope(role, draft.projectId, projects, {
+    scratchWorkspaceRoot: config?.scratchWorkspaceRoot,
+    delegate,
+  });
+  const machines = roster.machines.map((item) => ({
+    environmentId: item.environmentId,
+    label: transferComputer(item, roster.machines).label,
+  }));
+  const computer = machines.find((host) => host.environmentId === machine);
+  const connected = !!computer && !roster.failedIds.includes(machine);
+  const workspace =
+    draft.projectId === null
+      ? config?.scratchWorkspaceRoot
+      : projects.find((project) => project.id === draft.projectId)?.workspaceRoot;
+  const model = useNewBotModel(
+    machine,
+    connected ? computer.label : null,
+    draft.projectId,
+    workspace ?? null,
+    config,
+    saving || picking || !!created,
+  );
+  const placementDisabled = saving || picking || model.writing;
+  const modelRows = useNewBotModelRows(model, computer?.label ?? machine, placementDisabled);
   // No environment prefix until the host returns the bot's chat. The upload worker ignores this key.
   const { attachments } = useComposerDraft(identity);
   const picker = useComposerAttachmentActions({
     draftKey: identity,
     serverConfig: config,
-    locked: saving || picking || !canOperate,
+    locked: placementDisabled || !canOperate,
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel outstanding native pickers and release files when the sheet closes
   useLayoutEffect(() => () => clearComposerDraft(identity), [identity]);
   const pick = (kind: "photos" | "files") => {
-    if (!machine || saving || picking || !canOperate) return;
-    setEnvironmentId(machine);
+    if (placementDisabled || !canOperate) return;
     setPicking(true);
     const request =
       kind === "files" ? picker.onPickDraftFiles() : picker.onPickDraftMedia("library");
@@ -149,88 +204,98 @@ export function NewBotSheet() {
       },
     );
   };
-  const projects = newBotProjects(useProjects(), machine, config?.scratchWorkspaceRoot);
-  const scope = newBotScope(role, draft.projectId, projects, {
-    scratchWorkspaceRoot: config?.scratchWorkspaceRoot,
-    delegate,
-  });
-  const connected = roster.machines.some((host) => host.environmentId === machine);
+  const selection = model.selection;
   const input =
-    name && rolePrompt && model && scope
+    name && rolePrompt && model.ready && selection && scope
       ? {
           name,
           rolePrompt,
           avatar: draft.avatar,
-          providerInstanceId: model.providerInstanceId,
-          model: model.model,
+          providerInstanceId: selection.instanceId,
+          model: selection.model,
+          ...(selection.options ? { options: selection.options } : {}),
           ...scope,
         }
       : null;
-  const canAdd = !!(created || input) && connected && canOperate && !picking && !saving;
+  const canAdd =
+    !!(created || input) && connected && model.online && canOperate && !placementDisabled;
   const dirty =
     attachments.length > 0 ||
     name.length > 0 ||
     botRoles.some(({ value }) => instructions[value] !== defaultBotInstructions[value]);
 
-  const add = useStableCallback(async () => {
-    if (
-      !canAdd ||
-      machine === null ||
-      !readEnvironmentScope(machine, AuthOrchestrationOperateScope)
-    )
-      return;
-    setEnvironmentId(machine);
-    setSaving(true);
-    let bot = created;
-    if (!bot && input) {
-      bot = await matterBotsActions.create(machine, input).catch((error: unknown) => {
+  const binding = model.binding;
+  const option = model.option;
+  const add = useStableCallback(
+    async (expected: typeof binding, chosen: typeof selection, account: typeof option) => {
+      if (
+        !canAdd ||
+        adding.current ||
+        expected !== binding ||
+        chosen !== selection ||
+        account !== option ||
+        !model.current() ||
+        !readEnvironmentScope(machine, AuthOrchestrationOperateScope)
+      )
+        return;
+      adding.current = true;
+      setSaving(true);
+      let bot = created;
+      if (!bot && input) {
+        bot = await model.create(input).catch((error: unknown) => {
+          adding.current = false;
+          setSaving(false);
+          errorHaptic();
+          model.retry();
+          void matterBotsActions.refresh().catch(() => undefined);
+          Dialog.alert(
+            gt`Couldn’t Confirm the New Bot`,
+            gt`${{ reason: describeBotError(error, gt) }} Check your bots before adding another.`,
+          );
+          return null;
+        });
+      }
+      if (!bot) return;
+      const target = bot.mainThreadId
+        ? { environmentId: machine, threadId: bot.mainThreadId }
+        : await matterBotsActions.prepareChat(machine, bot.id).catch(() => null);
+      const ready =
+        !(starter || attachments.length) ||
+        (await waitForComposerDraftsLoaded().then(
+          () => true,
+          () => false,
+        ));
+      if (
+        !target ||
+        !model.current() ||
+        !ready ||
+        target.environmentId !== machine ||
+        target.threadId !== matterBotMainThreadId(bot.id) ||
+        !readEnvironmentScope(machine, AuthOrchestrationOperateScope) ||
+        !prepareFirstDraft(scopedThreadKey(machine, target.threadId), starter, attachments)
+      ) {
+        adding.current = false;
+        setCreated(bot);
         setSaving(false);
         errorHaptic();
-        Dialog.alert(gt`Couldn’t Add the Bot`, describeBotError(error, gt));
-        return null;
-      });
-    }
-    if (!bot) return;
-    const target = bot.mainThreadId
-      ? { environmentId: machine, threadId: bot.mainThreadId }
-      : await matterBotsActions.prepareChat(machine, bot.id).catch(() => null);
-    const ready =
-      !(starter || attachments.length) ||
-      (await waitForComposerDraftsLoaded().then(
-        () => true,
-        () => false,
-      ));
-    if (
-      !target ||
-      !ready ||
-      target.environmentId !== machine ||
-      target.threadId !== matterBotMainThreadId(bot.id) ||
-      !readEnvironmentScope(machine, AuthOrchestrationOperateScope) ||
-      !prepareFirstDraft(scopedThreadKey(machine, target.threadId), starter, attachments)
-    ) {
-      setCreated(bot);
-      setSaving(false);
-      errorHaptic();
-      Dialog.alert(
-        gt`Couldn’t Open Chat`,
-        gt`The bot was created. Your draft is still here. Try again.`,
-      );
-      return;
-    }
-    saved.current = true;
-    successHaptic();
-    navigation.goBack();
-    startOpeningEnvironmentThread(machine, target.threadId);
-    openChat(target);
-  });
+        Dialog.alert(
+          gt`Couldn’t Open Chat`,
+          gt`The bot was created. Your draft is still here. Try again.`,
+        );
+        return;
+      }
+      saved.current = true;
+      successHaptic();
+      navigation.goBack();
+      startOpeningEnvironmentThread(machine, target.threadId);
+      openChat(target);
+    },
+  );
 
   const tintFill = useMatterTintFill();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel and Add are native bar items
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Add is a native bar item
   useLayoutEffect(() => {
     navigation.setOptions({
-      unstable_headerLeftItems: (): NativeStackHeaderItem[] => [
-        { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
-      ],
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
         {
           type: "button",
@@ -238,42 +303,36 @@ export function NewBotSheet() {
           variant: canAdd ? "done" : "plain",
           tintColor: canAdd ? tintFill : undefined,
           disabled: !canAdd,
-          onPress: () => void add(),
+          onPress: () => {
+            if (canAdd) void add(binding, selection, option);
+          },
         },
       ],
     });
-  }, [navigation, gt, canAdd, add, tintFill, created]);
+  }, [navigation, gt, canAdd, add, tintFill, created, binding, selection, option]);
 
-  usePreventRemove(created ? attachments.length > 0 || saving : dirty, ({ data }) => {
-    if (saved.current) {
-      navigation.dispatch(data.action);
-      return;
-    }
-    if (saving) return;
-    Dialog.confirm({
-      title: created ? gt`Discard Attachments?` : gt`Discard This Bot?`,
-      message: attachments.length
-        ? gt`Your selected files will be removed from the draft.`
-        : gt`What you typed will be lost.`,
-      cancelText: gt`Keep Editing`,
-      confirmText: gt({ context: "throw away an unsaved bot" })`Discard`,
-      destructive: true,
-      onConfirm: () => navigation.dispatch(data.action),
-    });
-  });
+  usePreventRemove(
+    model.writing || (created ? attachments.length > 0 || saving : dirty),
+    ({ data }) => {
+      if (saved.current) {
+        navigation.dispatch(data.action);
+        return;
+      }
+      if (saving || model.writing) return;
+      Dialog.confirm({
+        title: created ? gt`Discard Attachments?` : gt`Discard This Bot?`,
+        message: attachments.length
+          ? gt`Your selected files will be removed from the draft.`
+          : gt`What you typed will be lost.`,
+        cancelText: gt`Keep Editing`,
+        confirmText: gt({ context: "throw away an unsaved bot" })`Discard`,
+        destructive: true,
+        onConfirm: () => navigation.dispatch(data.action),
+      });
+    },
+  );
 
   const keyboardHeight = useKeyboardState((keyboard) => keyboard.height);
-  if (machine === null) {
-    return (
-      <MGroupedScreen>
-        <MEmptyState
-          symbol="person.2"
-          title={gt`Matter Bots Is Off`}
-          description={gt`Turn on Matter Bots in Settings → Add-ons on a connected machine to add a bot there.`}
-        />
-      </MGroupedScreen>
-    );
-  }
   return (
     <MGroupedScreen>
       {created ? (
@@ -307,8 +366,10 @@ export function NewBotSheet() {
           />
           <BotPlacementSection
             environmentId={machine}
-            draft={{ ...draft, ...model }}
-            machines={roster.machines}
+            draft={draft}
+            newBotModelRows={modelRows}
+            placementDisabled={placementDisabled}
+            machines={machines}
             newBotProjects={projects}
             lead={
               role === "lead"
@@ -320,7 +381,14 @@ export function NewBotSheet() {
                 : null
             }
             onMachine={(next) => {
-              if (next === machine || saving || picking) return;
+              if (
+                next === machine ||
+                adding.current ||
+                placementDisabled ||
+                !machines.some((host) => host.environmentId === next) ||
+                !model.changePlacement(null, null, true)
+              )
+                return;
               clearComposerDraft(identity);
               setEnvironmentId(next);
               setDelegate(false);
@@ -328,8 +396,19 @@ export function NewBotSheet() {
               patch({ providerInstanceId: null, model: null, projectId: null });
             }}
             onChange={(next) => {
-              if (next.projectId !== undefined && next.projectId !== draft.projectId)
-                setDelegate(false);
+              if (
+                adding.current ||
+                placementDisabled ||
+                next.projectId === undefined ||
+                next.projectId === draft.projectId
+              )
+                return;
+              const root =
+                next.projectId === null
+                  ? config?.scratchWorkspaceRoot
+                  : projects.find((project) => project.id === next.projectId)?.workspaceRoot;
+              if (!model.changePlacement(next.projectId, root ?? null)) return;
+              setDelegate(false);
               patch(next);
             }}
           />
@@ -347,13 +426,13 @@ export function NewBotSheet() {
             ...botStarters[role].map(({ label, prompt }) => ({ value: prompt, label: m(label) })),
           ]}
           selected={starter}
-          disabled={saving || picking || !canOperate}
+          disabled={placementDisabled || !canOperate}
           onSelect={(prompt) => setStarters((current) => ({ ...current, [role]: prompt }))}
         />
         <MRow
           title={gt`Photo Library`}
           action
-          disabled={saving || picking || !canOperate}
+          disabled={placementDisabled || !canOperate}
           accessory="none"
           onPress={() => pick("photos")}
         />
@@ -361,7 +440,7 @@ export function NewBotSheet() {
           <MRow
             title={gt`Choose Files`}
             action
-            disabled={saving || picking || !canOperate}
+            disabled={placementDisabled || !canOperate}
             accessory="none"
             onPress={() => pick("files")}
           />

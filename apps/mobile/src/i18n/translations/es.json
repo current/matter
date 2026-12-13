@@ -15099,7 +15099,6 @@
     ["machines"],
     ". Los bots de allí se muestran como estaban la última vez."
   ],
-  "3432b3925e8232d1": "No se pudo añadir el bot",
   "89a7eb820689d3d5": "Añadir",
   "1257dc0611feb4c3": "¿Descartar este bot?",
   "91b6f43a68762b82": "Descartar",
@@ -18030,5 +18029,44 @@
     ["title"],
     "”? Esto sustituirá cualquier modelo que hayas elegido en el borrador. El texto, los archivos adjuntos y el historial del chat se conservarán en esta conversación."
   ],
-  "d9bab39b59a59b84": "Revisar los modelos de las conversaciones"
+  "d9bab39b59a59b84": "Revisar los modelos de las conversaciones",
+  "ea1189e24b8dbc83": "Configuración predeterminada para los nuevos bots",
+  "575b72eef0fef888": "Esfuerzo",
+  "857347ecacceadcb": "Modelo no disponible",
+  "36993e8222bbe325": "Conéctate con permisos para consultar y usar bots.",
+  "89797cd8b837b8d4": "Volver a cargar la configuración predeterminada",
+  "4df2938e939c9f43": ["No se pudo comprobar la configuración predeterminada en ", ["host"], "."],
+  "138b762e5c114b45": "Comprobando la configuración predeterminada…",
+  "e82b4d7789e788e1": "Elegir otro modelo",
+  "e7cc9560c51a8d07": "Usar para los nuevos bots",
+  "c638ac5df4a96197": "Eliminar la configuración predeterminada",
+  "5fab645d0fd5d55b": [
+    "No disponible en ",
+    ["host"],
+    " · ",
+    ["model"],
+    ". Elige otro modelo o elimina esta configuración predeterminada."
+  ],
+  "19a656f83c129310": ["Nuevos bots en ", ["host"], " · ", ["model"]],
+  "7a0cf2ab933c8b73": "No se pudo confirmar la creación del bot",
+  "e0d1502ad9133e56": [["reason"], " Revisa tus bots antes de añadir otro."],
+  "32aacb1066af2361": "No se pudo confirmar la configuración predeterminada",
+  "76720e9b09ca62e7": "Revisa la configuración predeterminada actualizada antes de volver a intentarlo.",
+  "73242f7036d0a304": "¿Definir la configuración predeterminada para los nuevos bots?",
+  "37cef3a586ac3495": "¿Eliminar la configuración predeterminada para los nuevos bots?",
+  "86fe8f4918ffed97": [
+    "¿Usar ",
+    ["description"],
+    " para los nuevos bots en ",
+    ["machine"],
+    "? Los bots y chats existentes no cambiarán."
+  ],
+  "44fcf04ad5d9d0af": [
+    "¿Dejar de usar ",
+    ["description"],
+    " por defecto para los nuevos bots en ",
+    ["machine"],
+    "? Los bots y chats existentes no cambiarán."
+  ],
+  "d64dabbe518cdeaf": "Definir por defecto"
 }

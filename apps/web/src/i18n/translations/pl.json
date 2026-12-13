@@ -30070,5 +30070,34 @@
   ],
   "7a8733ef659bff87": "Domyślne ustawienia bota",
   "f8a43b66e471c997": "Nie udało się zweryfikować bota lub jego czatów. Otwórz ponownie, aby odświeżyć widok.",
-  "055e56d4bda4f145": "Poza czatem Main nie ma czatów prywatnych."
+  "055e56d4bda4f145": "Poza czatem Main nie ma czatów prywatnych.",
+  "138b762e5c114b45": "Sprawdzanie ustawień domyślnych…",
+  "b6248b87243d35e4": "Spróbuj ponownie lub wybierz model dla tego bota.",
+  "8ca7df2f2e90a60e": "Wybierz inny model dla tego bota lub usuń ustawienia domyślne.",
+  "2a9e7033a20b6892": "Nie udało się potwierdzić zmiany. Przed kolejną próbą sprawdź ustawienia domyślne.",
+  "fbd6452756d3b9b9": "Nie udało się potwierdzić utworzenia bota. Przed kolejną próbą sprawdź swoje boty.",
+  "7b830955733a1f99": "Przed utworzeniem tego bota sprawdź aktualne ustawienia domyślne.",
+  "0ec13f73b9454c82": "Niedostępny dla tego bota",
+  "53eb5abf967491d9": ["Ustaw wartości domyślne dla nowych botów na ", ["host"]],
+  "4bf0040fddddc216": "Nie udało się zweryfikować ustawień domyślnych dla nowych botów.",
+  "a5f87739c7442118": ["Ustawienia domyślne niedostępne · ", ["model"]],
+  "e2d3c1a41b610b55": ["Domyślnie · ", ["model"]],
+  "fc315286ed12ccc0": "Ustawienia domyślne dla nowych botów na tym komputerze",
+  "d2e538e15b2dffcb": "Usuń ustawienia domyślne…",
+  "e89f8f9a9c3783b1": ["Niedostępny · ", ["model"]],
+  "19bf91fd1428f1f4": ["Usunąć ustawienia domyślne dla nowych botów na ", ["host"], "?"],
+  "b8f15e39d6710c5d": ["Ustawić wartości domyślne dla nowych botów na ", ["host"], "?"],
+  "9d021bf4eaadb3df": [
+    "Nowe boty nie będą już domyślnie używać modelu ",
+    ["model"],
+    ". Istniejące boty i czaty pozostaną bez zmian."
+  ],
+  "f089c30be2bd242a": [
+    "Nowe boty będą używać modelu ",
+    ["model"],
+    " lub innego wybranego przez Ciebie modelu. Istniejące boty i czaty pozostaną bez zmian."
+  ],
+  "b1557313d6c35586": "Usuń ustawienia domyślne",
+  "3b2670b84ddceeee": "Ustaw jako domyślne",
+  "dc854a4d33cabeee": "Ustaw jako domyślne…"
 }

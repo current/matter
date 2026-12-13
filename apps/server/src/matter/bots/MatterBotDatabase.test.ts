@@ -1,7 +1,18 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
-import { ProjectId, ProviderInstanceId, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  EnvironmentId,
+  ProviderDriverKind,
+  ProjectId,
+  ProviderInstanceId,
+  ScheduledTaskId,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import { ServerSettingsService } from "../../serverSettings.ts";
+import { ProviderRegistry } from "../../provider/ProviderRegistry.ts";
+import { makeNewBotModel } from "./matterNewBotModel.ts";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import { liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
@@ -40,6 +51,82 @@ it.effect(
       expect(yield* sql`SELECT run_id FROM matter_bot_turns`).toEqual([{ run_id: "run" }]);
       expect(yield* sql`SELECT run_id FROM matter_bot_finished_runs`).toEqual([{ run_id: "run" }]);
     }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
+
+it.effect("opening New Bot and clearing a saved model never revive a stale default", () =>
+  Effect.gen(function* () {
+    const env = EnvironmentId.make("north");
+    const scope = { environmentId: env, projectId: null };
+    const selection = { instanceId: ProviderInstanceId.make("codex"), model: "field" };
+    const services = Layer.mergeAll(
+      Layer.mock(Folders.ManagedProjectFolders)({
+        namedProjectsRoot: "/projects",
+        scratchRoot: Effect.succeedSome("/scratch"),
+      }),
+      Layer.mock(ServerSettingsService)({ getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS) }),
+      Layer.mock(ProviderRegistry)({
+        getProviders: Effect.succeed([
+          {
+            instanceId: selection.instanceId,
+            driver: ProviderDriverKind.make("codex"),
+            status: "ready" as const,
+            enabled: true,
+            installed: true,
+            version: "test",
+            auth: { status: "authenticated" as const },
+            checkedAt: "2026-12-13T00:00:00.000Z",
+            slashCommands: [],
+            skills: [],
+            models: [{ slug: "field", name: "Field", isCustom: false, capabilities: null }],
+          },
+        ]),
+      }),
+    );
+    const open = makeNewBotModel(() => Effect.die("A stale selection reached bot creation")).pipe(
+      Effect.provide(services),
+    );
+    const first = yield* open;
+    expect(yield* first.review(env, scope)).toMatchObject({ revision: 0, selection: null });
+    const update = { ...scope, expectedRevision: 0, selection };
+    const saved = yield* first.set(env, update);
+    const second = yield* open;
+    expect(yield* second.review(env, scope)).toEqual(saved);
+    expect((yield* Effect.flip(second.set(env, update))).reason).toBe("conflict");
+    const stale = {
+      environmentId: env,
+      expectedRevision: saved.revision,
+      bot: {
+        name: "Finch",
+        rolePrompt: "Record counts",
+        providerInstanceId: selection.instanceId,
+        model: selection.model,
+        avatar: { kind: "mascot", shape: 1, color: "blue" },
+      },
+    } as const;
+    expect(
+      (yield* Effect.flip(
+        second.createWithDefault(env, { ...stale, bot: { ...stale.bot, model: "other" } }),
+      )).reason,
+    ).toBe("conflict");
+    expect(
+      (yield* Effect.flip(
+        second.set(env, {
+          ...update,
+          expectedRevision: 1,
+          selection: { ...selection, model: "other" },
+        }),
+      )).reason,
+    ).toBe("conflict");
+    expect(
+      yield* second.set(env, { ...update, expectedRevision: 1, selection: null }),
+    ).toMatchObject({ revision: 2, selection: null });
+    yield* second.set(env, { ...update, expectedRevision: 2 });
+    expect((yield* Effect.flip(first.createWithDefault(env, stale))).reason).toBe("conflict");
+    expect(yield* first.review(env, scope)).toMatchObject({ revision: 3, selection });
+    expect(yield* (yield* SqlClient.SqlClient)`SELECT project_id FROM projection_projects`).toEqual(
+      [],
+    );
+  }).pipe(Effect.provide(Layer.provideMerge(Database.layer, Sqlite.layerMemory))),
 );
 
 it.effect(

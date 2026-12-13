@@ -28525,5 +28525,34 @@
   ],
   "7a8733ef659bff87": "Bot-Standardeinstellungen",
   "f8a43b66e471c997": "Der Bot oder seine Chats konnten nicht überprüft werden. Zum Aktualisieren erneut öffnen.",
-  "055e56d4bda4f145": "Außer Main gibt es keine privaten Chats."
+  "055e56d4bda4f145": "Außer Main gibt es keine privaten Chats.",
+  "138b762e5c114b45": "Standardeinstellung wird geprüft…",
+  "b6248b87243d35e4": "Versuche es erneut oder wähle ein Modell für diesen Bot.",
+  "8ca7df2f2e90a60e": "Wähle ein anderes Modell für diesen Bot oder entferne die Standardeinstellung.",
+  "2a9e7033a20b6892": "Die Änderung ließ sich nicht bestätigen. Prüfe die Standardeinstellung vor dem nächsten Versuch.",
+  "fbd6452756d3b9b9": "Die Erstellung ließ sich nicht bestätigen. Prüfe deine Bots vor dem nächsten Versuch.",
+  "7b830955733a1f99": "Prüfe vor dem Erstellen dieses Bots die aktuelle Standardeinstellung.",
+  "0ec13f73b9454c82": "Für diesen Bot nicht verfügbar",
+  "53eb5abf967491d9": ["Standardeinstellung für neue Bots auf ", ["host"], " festlegen"],
+  "4bf0040fddddc216": "Die Standardeinstellung für neue Bots ließ sich nicht überprüfen.",
+  "a5f87739c7442118": ["Standardeinstellung nicht verfügbar · ", ["model"]],
+  "e2d3c1a41b610b55": ["Standard · ", ["model"]],
+  "fc315286ed12ccc0": "Standard für neue Bots auf diesem Computer",
+  "d2e538e15b2dffcb": "Standard entfernen…",
+  "e89f8f9a9c3783b1": ["Nicht verfügbar · ", ["model"]],
+  "19bf91fd1428f1f4": ["Standardeinstellung für neue Bots auf ", ["host"], " entfernen?"],
+  "b8f15e39d6710c5d": ["Standardeinstellung für neue Bots auf ", ["host"], " festlegen?"],
+  "9d021bf4eaadb3df": [
+    "Neue Bots verwenden ",
+    ["model"],
+    " nicht mehr standardmäßig. Bestehende Bots und Chats bleiben unverändert."
+  ],
+  "f089c30be2bd242a": [
+    "Neue Bots verwenden ",
+    ["model"],
+    " oder ein anderes Modell deiner Wahl. Bestehende Bots und Chats bleiben unverändert."
+  ],
+  "b1557313d6c35586": "Standard entfernen",
+  "3b2670b84ddceeee": "Standard festlegen",
+  "dc854a4d33cabeee": "Als Standard festlegen…"
 }

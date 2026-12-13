@@ -1,4 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
+import {
+  newBotCatalogProject,
+  newBotProvidersForCwd,
+} from "@t3tools/client-runtime/matter/new-bot-models";
 import type { EnvironmentId, MatterBot, ModelSelection, ProjectId } from "@t3tools/contracts";
 import { createModelSelection } from "@t3tools/shared/model";
 
@@ -16,14 +20,22 @@ import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../../settings/settingsLayout
 export function useMatterBotModelChoices(
   environmentId: EnvironmentId,
   projectId: ProjectId | null,
+  workspaceCwd?: string | null,
 ) {
   const settings = useEnvironmentSettings(environmentId);
-  const providers =
+  const snapshots =
     useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_SERVER_PROVIDERS;
+  const projects = useProjects();
+  const forProject = (id: ProjectId | null, cwd?: string | null) => {
+    const providers = newBotProvidersForCwd(snapshots, cwd);
+    const catalogId = newBotCatalogProject(projects, environmentId, id, cwd);
+    return { providers, entries: providerInstanceEntriesFor(providers, settings, catalogId) };
+  };
   const project =
-    useProjects().find((p) => p.environmentId === environmentId && p.id === projectId) ?? null;
-  const entries = providerInstanceEntriesFor(providers, settings, projectId);
+    projects.find((p) => p.environmentId === environmentId && p.id === projectId) ?? null;
+  const { providers, entries } = forProject(projectId, workspaceCwd);
   return {
+    forProject,
     settings,
     providers,
     entries,

@@ -92,17 +92,59 @@ const botHttp = Effect.fn("botHttp")(function* (service: Layer.Layer<Bots.Matter
     { disableLogger: true },
   );
   yield* Effect.addFinalizer(() => Effect.promise(dispose));
-  return (authorization: string, path: string, body?: unknown) =>
+  return (authorization: string, path: string, body?: unknown, method = body ? "POST" : "GET") =>
     Effect.promise(() =>
       handler(
         new Request("http://localhost/api/mattr/native-bots/" + path, {
-          method: body ? "POST" : "GET",
+          method,
           headers: { authorization, "content-type": "application/json" },
           ...(body ? { body: JSON.stringify(body) } : {}),
         }),
       ),
     );
 });
+
+const botHttpTestLayer = Layer.merge(
+  NodeSqliteClient.layer({ filename: ":memory:" }),
+  Store.layer.pipe(
+    Layer.provideMerge(Config.layerTest(process.cwd(), { prefix: "matter-bot-http-" })),
+    Layer.provide(NodeServices.layer),
+  ),
+);
+
+const botHttpTestRooms = Effect.gen(function* () {
+  const store = yield* Store.MatterBotStore;
+  const rooms = yield* Rooms.makeRooms({
+    all: store.list(true),
+    ensureMainThread: () => Effect.die("unexpected thread launch"),
+    ensureRoomThread: () => Effect.die("unexpected discussion launch"),
+  }).pipe(Effect.provide(Layer.mock(Threads.ThreadManagementService)({})));
+
+  return rooms;
+});
+
+it.effect("new bot defaults require read and operate access before parsing a host request", () =>
+  Effect.gen(function* () {
+    const rooms = yield* botHttpTestRooms;
+    const call = yield* botHttp(
+      Layer.mock(Bots.MatterBotService)({
+        enabled: Effect.succeed(true),
+        requireEnabled: Effect.void,
+        rooms: Effect.succeed(rooms),
+      }),
+    );
+    for (const [path, method] of [
+      ["host/model-default/review", "POST"],
+      ["host/model-default", "PUT"],
+      ["host/model-default/create", "POST"],
+    ] as const) {
+      for (const scope of ["reader", "write-only"]) {
+        expect((yield* call(scope, path, {}, method)).status).toBe(403);
+      }
+      expect((yield* call("operator", path, {}, method)).status).toBe(400);
+    }
+  }).pipe(Effect.provide(botHttpTestLayer)),
+);
 
 it.effect("only a host operator can restore the specific retirement shown in fleet health", () =>
   Effect.gen(function* () {
@@ -119,11 +161,7 @@ it.effect("only a host operator can restore the specific retirement shown in fle
     );
     const archivedAt = "2026-12-01T01:00:00.000Z";
     const retired = yield* store.update(bot.id, { enabled: false, archivedAt });
-    const rooms = yield* Rooms.makeRooms({
-      all: store.list(true),
-      ensureMainThread: () => Effect.die("unexpected thread launch"),
-      ensureRoomThread: () => Effect.die("unexpected discussion launch"),
-    }).pipe(Effect.provide(Layer.mock(Threads.ThreadManagementService)({})));
+    const rooms = yield* botHttpTestRooms;
     const call = yield* botHttp(
       Layer.mock(Bots.MatterBotService)({
         enabled: Effect.succeed(true),
@@ -157,17 +195,7 @@ it.effect("only a host operator can restore the specific retirement shown in fle
     expect((yield* request("operator", body)).status).toBe(200);
     expect((yield* request("operator", body)).status).toBe(409);
     expect((yield* store.get(bot.id)).enabled).toBe(false);
-  }).pipe(
-    Effect.provide(
-      Layer.merge(
-        NodeSqliteClient.layer({ filename: ":memory:" }),
-        Store.layer.pipe(
-          Layer.provideMerge(Config.layerTest(process.cwd(), { prefix: "matter-bot-restore-" })),
-          Layer.provide(NodeServices.layer),
-        ),
-      ),
-    ),
-  ),
+  }).pipe(Effect.provide(botHttpTestLayer)),
 );
 
 it.effect("creates fresh topics once on the owning host and keeps their activity separate", () =>
