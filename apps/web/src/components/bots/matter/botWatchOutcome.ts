@@ -1,9 +1,14 @@
-import { botWatchProgress, formatCheckWindow } from "@t3tools/client-runtime/matter/bot-watch";
+import {
+  botWatchProgress,
+  formatCheckWindow,
+  originalReply,
+  watchRetryLabels,
+} from "@t3tools/client-runtime/matter/bot-watch";
 import type { EnvironmentId, ScheduledTask } from "@t3tools/contracts";
 import { msg } from "gt-react";
 import type { MessageResolver } from "../../../i18n/messages";
 
-const labels = {
+export const watchTurnLabels = {
   dispatching: msg("Sending to chat"),
   dispatch_failed: msg("Couldn’t start task"),
   accepted: msg("Task accepted · Awaiting reply"),
@@ -95,20 +100,25 @@ export function botWatchOutcome(
     });
   }
   if (failedTurn) {
+    const retry = progress?.retry;
+    const original = m(watchTurnLabels[failedTurn.status]);
     issues.push({
       kind: "turn",
       identity: [failedTurn.messageId, failedTurn.startedAt, failedTurn.status],
-      label: m(labels[failedTurn.status]),
-      date: format(failedTurn.startedAt),
-      error: turnError ? task.lastRunError : null,
-      recovered: false,
+      label: retry ? m(watchRetryLabels[retry.status]) : original,
+      date: format(retry?.startedAt ?? failedTurn.startedAt),
+      ...(retry
+        ? { history: [m(originalReply(original)), format(failedTurn.startedAt)].join(" · ") }
+        : {}),
+      error: !retry && turnError ? task.lastRunError : null,
+      recovered: retry?.status === "completed",
     });
   }
 
   const checkAt = progress?.checkAt;
   const run =
     turn && !progress?.failed
-      ? m(labels[turn.status])
+      ? m(watchTurnLabels[turn.status])
       : !turn && task.lastRunStatus === "running"
         ? m(msg("Running"))
         : null;

@@ -12,6 +12,7 @@ import {
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import type { EnvironmentThreadShell } from "../state/models.ts";
+import { watchReplyRetry } from "./watchReply.ts";
 import { effectiveSnoozed } from "../state/threadSettled.ts";
 import { resolveThreadListStatus } from "../state/threadStatus.ts";
 
@@ -264,11 +265,14 @@ export function buildBotDayBrief(input: BriefInput): readonly BotDayRow[] {
     // A later delivery or quiet poll does not clear an earlier failed reply.
     const { lastTurn, lastProblem } = watch ?? {};
     const earlier = lastProblem?.messageId !== lastTurn?.messageId ? lastProblem : undefined;
-    for (const turn of [lastTurn, earlier]) {
-      if (!turn || turn.threadId !== task.threadId) continue;
+    for (const original of [lastTurn, earlier]) {
+      if (!original || original.threadId !== task.threadId) continue;
       const { source } = chat.shell;
+      const turn = watchReplyRetry(watch, original) ?? original;
       const matches = turn.runId !== null && turn.runId === source.latestRunId;
-      if (matches) coveredChats.add(chat.shell.id);
+      if (matches || (original.runId && original.runId === source.latestRunId)) {
+        coveredChats.add(chat.shell.id);
+      }
 
       // Shell and routine updates travel separately. A matching run can already have ended.
       const pending = turn.status === "accepted" || turn.status === "dispatching";

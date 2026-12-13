@@ -1,6 +1,8 @@
 import * as Schema from "effect/Schema";
 import {
+  EnvironmentId,
   IsoDateTime,
+  ScheduledTaskId,
   MessageId,
   ProjectId,
   RunId,
@@ -167,12 +169,41 @@ const WatchTurn = Schema.Struct({
   ]),
 });
 
+const RetrySource = {
+  environmentId: EnvironmentId,
+  botId: TrimmedNonEmptyString,
+  taskId: ScheduledTaskId,
+  messageId: MessageId,
+};
+const ReviewKey = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
+export const MatterRoutineRetryRequest = Schema.Union([
+  Schema.Struct({ ...RetrySource, action: Schema.Literal("review") }),
+  Schema.Struct({ ...RetrySource, action: Schema.Literal("retry"), reviewKey: ReviewKey }),
+]);
+export type MatterRoutineRetryRequest = typeof MatterRoutineRetryRequest.Type;
+
+export const MatterRoutineRetryResponse = Schema.Union([
+  Schema.Struct({
+    ...RetrySource,
+    status: Schema.Literal("ready"),
+    text: Schema.String,
+    reviewKey: ReviewKey,
+  }),
+  Schema.Struct({ ...RetrySource, status: Schema.Literal("unavailable") }),
+  Schema.Struct({ ...RetrySource, status: Schema.Literal("recorded"), turn: WatchTurn }),
+]);
+export type MatterRoutineRetryResponse = typeof MatterRoutineRetryResponse.Type;
+
 /** Bot routine turn evidence and, for page or Gmail watches, the last check.
  * Other routines have null check fields and zero check failures. */
 export const MatterRoutineWatchState = Schema.Struct({
   /** A later dispatch or quiet check must not hide a previous problem. */
   lastTurn: Schema.optionalKey(WatchTurn),
   lastProblem: Schema.optionalKey(WatchTurn),
+  /** The host can review this observation. A recorded retry consumes its one attempt. */
+  retry: Schema.optionalKey(
+    Schema.Struct({ sourceMessageId: MessageId, turn: Schema.optionalKey(WatchTurn) }),
+  ),
   checkedAt: Schema.NullOr(IsoDateTime),
   changedAt: Schema.NullOr(IsoDateTime),
   /** The start of the stored value, for display. */

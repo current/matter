@@ -8,6 +8,8 @@ import { useQuietThreadStructure } from "../../../../state/use-thread-detail";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
+import { BotRoutineRetry, type RetryHost } from "./BotRoutineRetry";
+import { routineRetry } from "./botRoutineRetry.logic";
 import { setRoutineReviewed } from "./botRoutineReviews";
 import {
   routineDate,
@@ -55,6 +57,8 @@ function OriginalMessage(props: {
 
 export function BotRoutineReview(props: {
   task: ScheduledTask;
+  botId: string;
+  retryHost: RetryHost | null;
   schedule: string;
   next: string | null;
   activity: string;
@@ -81,6 +85,7 @@ export function BotRoutineReview(props: {
       </MSection>
       {problems.map((problem) => {
         const { key, reviewed, kind, title, detail, turn, history } = problem;
+        const retry = turn && routineRetry(task, props.botId, turn);
         const check =
           kind === "page_check_failed" || kind === "gmail_check_failed" || kind === "check";
         const gmail = kind === "gmail_check_failed" && trigger?.type === "gmail";
@@ -142,6 +147,15 @@ export function BotRoutineReview(props: {
             ) : null}
             {turn && props.openProblem ? (
               <OriginalMessage turn={turn} target={props.openProblem} task={task} />
+            ) : null}
+            {retry && !retry.turn && turn && props.retryHost ? (
+              <BotRoutineRetry
+                key={JSON.stringify([props.retryHost.key, turn.messageId, turn.runId])}
+                host={props.retryHost}
+                botId={props.botId}
+                task={task}
+                turn={turn}
+              />
             ) : null}
             {key ? (
               <MRow

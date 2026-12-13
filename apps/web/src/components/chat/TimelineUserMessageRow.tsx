@@ -536,7 +536,7 @@ export function useAutomationMessageHeader(
   const task = tasksQuery.data?.tasks.find((candidate) => candidate.id === scheduledTaskId);
   return {
     icon: CalendarClockIcon,
-    label: gt`Automation`,
+    label: presentation?.watchRetry ? gt`Automation retry` : gt`Automation`,
     fitLabel: true,
     taskId: task?.id,
     summary: task?.title ?? (expanded ? null : (text.trim().split(/\r?\n/, 1)[0] ?? "")),

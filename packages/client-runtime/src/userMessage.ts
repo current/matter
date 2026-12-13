@@ -78,6 +78,7 @@ export function resolveUserMessagePresentation(message: {
   readonly guestName?: string;
   readonly assignmentFrom?: string;
   readonly memoryUpkeep?: true;
+  readonly watchRetry?: true;
 } {
   if (message.role !== "user") {
     return { text: message.text, attribution: null, scheduledTaskId: undefined };
@@ -93,7 +94,12 @@ export function resolveUserMessagePresentation(message: {
     };
   }
   if (message.scheduledTaskId !== undefined) {
+    const prefix = `scheduled-task-message:${message.scheduledTaskId}:`;
+    const watchRetry =
+      message.id?.startsWith(prefix) &&
+      /^\d{1,16}:retry:\d{1,16}:(?:manual|scheduled)$/.test(message.id.slice(prefix.length));
     return {
+      ...(watchRetry ? { watchRetry: true as const } : {}),
       text: message.text,
       attribution: "automation",
       scheduledTaskId: message.scheduledTaskId,

@@ -30,9 +30,10 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../../ui/dialog";
+import { MatterBotRoutineRetry } from "./MatterBotRoutineRetry";
 import { useMatterRoutineLabel } from "./MatterRoutineTriggerFields";
 import { botWatchOutcome, routineReviewKey, type RoutineProblem } from "./botWatchOutcome";
-import type { useOpenWatchChat } from "./useOpenWatchChat";
+import type { useOpenWatchChat, WatchChat } from "./useOpenWatchChat";
 
 const ReviewKeys = Schema.Array(Schema.String);
 const EMPTY: readonly string[] = [];
@@ -85,7 +86,7 @@ export function useRoutineReviews(
         bot={bot}
         watch={row.watch}
         issues={row.issues}
-        openProblem={watchChat(row.task, row.watch)}
+        problemChat={watchChat(row.task, row.watch)}
         edit={
           edit && edit.threadId === row.task.threadId && edit.projectId === row.task.projectId
             ? edit.open
@@ -109,7 +110,7 @@ function RoutineReview({
   bot,
   watch,
   issues,
-  openProblem,
+  problemChat,
   edit,
   close,
   mark,
@@ -122,7 +123,7 @@ function RoutineReview({
     key: string | null;
     reviewed: boolean;
   })[];
-  openProblem: (() => void) | undefined;
+  problemChat: WatchChat;
   edit: ((task: ScheduledTask) => void) | undefined;
   close: () => void;
   mark: (key: string, value: boolean) => void;
@@ -201,12 +202,10 @@ function RoutineReview({
                 </div>
                 {kind === "missed" && incident ? (
                   <div>{gt`Noticed ${{ time: format(incident.observedAt) }}. No message was sent for this slot.`}</div>
+                ) : history ? (
+                  <div className="text-muted-foreground">{history}</div>
                 ) : kind === "check" ? (
-                  history ? (
-                    <div className="text-muted-foreground">{history}</div>
-                  ) : (
-                    <div>{gt`The failed check didn’t start a chat turn. A new check can start one.`}</div>
-                  )
+                  <div>{gt`The failed check didn’t start a chat turn. A new check can start one.`}</div>
                 ) : kind === "scheduler" ? (
                   <div>{gt`The host didn’t identify the affected occurrence. Check the chat and queue before starting another run.`}</div>
                 ) : watch.problem?.status === "stale" ? (
@@ -224,7 +223,8 @@ function RoutineReview({
                     environmentId={environmentId}
                     task={task}
                     problem={watch.problem}
-                    open={openProblem}
+                    bot={bot}
+                    chat={problemChat}
                   />
                 ) : null}
                 {key ? (
@@ -290,18 +290,22 @@ function OriginalMessage({
   environmentId,
   task,
   problem,
-  open,
+  bot,
+  chat,
 }: {
   environmentId: EnvironmentId;
   task: ScheduledTask;
   problem: NonNullable<MatterRoutineWatchState["lastProblem"]>;
-  open: (() => void) | undefined;
+  bot: MatterBot;
+  chat: WatchChat;
 }) {
   const gt = useGT();
+  const open = chat?.open;
   const ref = open ? { environmentId, threadId: problem.threadId } : null;
   const status = useThreadStatus(ref);
   const error = useThreadError(ref);
-  const projection = useQuietThreadProjection(ref)?.projection;
+  const detail = useQuietThreadProjection(ref);
+  const projection = detail?.projection;
   const history = useThreadHistory(ref);
   const message = projection?.messages.find((item) => item.id === problem.messageId);
   // A loaded page can disprove a match. Older confirmed turns can still page in on reveal.
@@ -319,14 +323,32 @@ function OriginalMessage({
         (!problem.runId || !message.runId || message.runId === problem.runId)
       : (problem.status !== "stale" || problem.runId) &&
         (status !== "live" || history.hasMoreHistory || history.gaps?.length));
-  return available ? (
-    <Button
-      variant="outline"
-      size="xs"
-      data-mns-push=""
-      onClick={open}
-    >{gt`View original message`}</Button>
-  ) : (
-    <span className="text-xs text-muted-foreground">{gt`Original message unavailable`}</span>
+  return (
+    <>
+      {available ? (
+        <Button
+          variant="outline"
+          size="xs"
+          data-mns-push=""
+          onClick={open}
+        >{gt`View original message`}</Button>
+      ) : (
+        <span className="text-xs text-muted-foreground">{gt`Original message unavailable`}</span>
+      )}
+      {task.matterWatch?.retry ? (
+        <MatterBotRoutineRetry
+          environmentId={environmentId}
+          bot={bot}
+          task={task}
+          problem={problem}
+          canRetry={
+            !!available &&
+            !!chat?.canRetry &&
+            (!detail || detail.environmentId === environmentId) &&
+            (!message || message.runId === problem.runId)
+          }
+        />
+      ) : null}
+    </>
   );
 }

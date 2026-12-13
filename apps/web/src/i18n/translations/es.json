@@ -28358,5 +28358,26 @@
   "1841ae8b0014b09a": "Añadir el texto de la página al borrador",
   "a652a0c568407def": ["Fragmento del PDF ", ["name"], ", página ", ["page"]],
   "14830ada2af74486": "Abrir Ordenador",
-  "f898c158e92980b8": "Ocultar el acceso directo a Ordenador"
+  "f898c158e92980b8": "Ocultar el acceso directo a Ordenador",
+  "e59b6e289b3934c1": ["Original · ", ["status"]],
+  "5d6b25b6016153dc": "Reintento reservado",
+  "16863ed7a47418bc": "No se pudo iniciar el reintento",
+  "fa4f3c0d41d7832e": "Reintento aceptado · Esperando respuesta",
+  "275e41b9d2b6966c": "Reintento completado",
+  "f8b06e0fdc488a5b": "Reintento fallido",
+  "a3c9b151ad5bb481": "Reintento interrumpido",
+  "2ea7b8a542c2c6e1": "Reintento cancelado",
+  "5a01b7f962d4f846": "Reintento revertido",
+  "6a2035139b16bd11": "Reintento sin confirmar",
+  "3276a8c201847066": "Reintento de automatización",
+  "a9f016ec2776a62e": "Revisar el reintento…",
+  "adea79c9b84e83c9": "Este reintento no está disponible. Consulta la última rutina.",
+  "2b542f01d143760a": "No se pudo confirmar el reintento. Vuelve a revisarlo para comprobar su estado.",
+  "17b43a07201d90f2": ["Mensaje original · ", ["time"]],
+  "e816233015ad3809": [
+    ["name"],
+    " recibirá el mismo mensaje en el chat principal sin otra comprobación. Es posible que el bot ya haya hecho parte del trabajo y repita algunas acciones."
+  ],
+  "9a7cb3d9e9a25bc3": "Enviando solicitud…",
+  "fede4c72b8be80b5": "Volver a pedirlo una sola vez"
 }

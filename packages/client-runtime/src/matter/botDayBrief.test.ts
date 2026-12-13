@@ -252,6 +252,24 @@ describe("Today", () => {
       matterWatch: { ...watch, lastTurn: failed, lastProblem: failed },
     };
     const shells = [shell(main, { ...completed, status: "failed" })];
+    const retry = {
+      ...turn,
+      messageId: MessageId.make("retry"),
+      runId: RunId.make("retry-run"),
+      startedAt: now,
+      status: "completed",
+    } as const;
+    const recovered = {
+      ...delivery,
+      matterWatch: {
+        ...delivery.matterWatch,
+        retry: { sourceMessageId: turn.messageId, turn: retry },
+      },
+    };
+    expect(brief({ shells, routines: [recovered] }).map((row) => [row.kind, row.at])).toEqual([
+      ["missed", start],
+      ["completed", now],
+    ]);
     expect(
       brief({ shells, routines: [delivery, delivery] }).map((r) => [r.kind, r.at, r.routineId]),
     ).toEqual([

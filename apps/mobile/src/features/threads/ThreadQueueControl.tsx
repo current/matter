@@ -80,7 +80,7 @@ function QueuedRunSender(props: {
   readonly presentation: ReturnType<typeof resolveUserMessagePresentation>;
 }) {
   const gt = useGT();
-  const { attribution, scheduledTaskId, memoryUpkeep } = props.presentation;
+  const { attribution, scheduledTaskId, memoryUpkeep, watchRetry } = props.presentation;
   const senderThreadId = attribution === "agent" ? props.message.senderThreadId : undefined;
   // A linked environment's agent sent it from a thread there.
   const linkedSender = attribution === "agent" ? props.message.linkedSender : undefined;
@@ -97,8 +97,10 @@ function QueuedRunSender(props: {
     : attribution === "automation"
       ? {
           icon: "calendar.badge.clock" as const,
-          label:
-            tasks.data?.tasks.find((task) => task.id === scheduledTaskId)?.title ?? gt`Automation`,
+          label: watchRetry
+            ? gt`Automation retry`
+            : (tasks.data?.tasks.find((task) => task.id === scheduledTaskId)?.title ??
+              gt`Automation`),
         }
       : attribution === "agent"
         ? {
@@ -342,8 +344,8 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={
-                      presentation?.memoryUpkeep
-                        ? gt`${{ sender: gt`Automatic memory upkeep` }}: ${{ message: title }}`
+                      presentation?.memoryUpkeep || presentation?.watchRetry
+                        ? gt`${{ sender: presentation.watchRetry ? gt`Automation retry` : gt`Automatic memory upkeep` }}: ${{ message: title }}`
                         : title
                     }
                     accessibilityHint={

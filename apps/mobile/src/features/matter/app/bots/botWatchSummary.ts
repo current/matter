@@ -1,4 +1,9 @@
-import { botWatchProgress, formatCheckWindow } from "@t3tools/client-runtime/matter/bot-watch";
+import {
+  botWatchProgress,
+  formatCheckWindow,
+  originalReply,
+  watchRetryLabels,
+} from "@t3tools/client-runtime/matter/bot-watch";
 import type {
   MatterRoutineIncident,
   MatterRoutineWatchState,
@@ -176,12 +181,18 @@ export function botWatchSummary(
     });
   }
   if (failedTurn) {
+    const retry = progress?.retry;
+    const original = m(labels[failedTurn.status]);
     problems.push({
       id: [failedTurn.messageId, failedTurn.startedAt, failedTurn.status],
       kind: "turn",
-      title: m(labels[failedTurn.status]),
-      at: failedTurn.startedAt,
-      detail: turnError ? task.lastRunError : null,
+      title: retry ? m(watchRetryLabels[retry.status]) : original,
+      at: retry?.startedAt ?? failedTurn.startedAt,
+      ...(retry
+        ? { history: [m(originalReply(original)), routineDate(failedTurn.startedAt)].join(" · ") }
+        : {}),
+      ...(retry?.status === "completed" ? { recoveredAt: retry.startedAt } : {}),
+      detail: !retry && turnError ? task.lastRunError : null,
       turn: failedTurn,
     });
   }
@@ -237,8 +248,8 @@ export function botWatchSummary(
     problems,
     problem: progress?.problem,
     failed:
-      schedulerFailed ||
-      !!progress?.failed ||
+      (schedulerFailed && !(turnError && progress?.retry?.status === "completed")) ||
+      (!!progress?.failed && progress.retry?.status !== "completed") ||
       !!progress?.checkFailed ||
       !!(incident && !incident.recoveredAt),
   };

@@ -28485,5 +28485,26 @@
   "1841ae8b0014b09a": "Ajouter le texte de la page au brouillon",
   "a652a0c568407def": ["Extrait du PDF ", ["name"], ", page ", ["page"]],
   "14830ada2af74486": "Ouvrir Ordinateur",
-  "f898c158e92980b8": "Masquer le raccourci Ordinateur"
+  "f898c158e92980b8": "Masquer le raccourci Ordinateur",
+  "e59b6e289b3934c1": ["Message initial · ", ["status"]],
+  "5d6b25b6016153dc": "Nouvelle tentative réservée",
+  "16863ed7a47418bc": "Impossible de lancer la nouvelle tentative",
+  "fa4f3c0d41d7832e": "Nouvelle tentative acceptée · En attente de réponse",
+  "275e41b9d2b6966c": "Nouvelle tentative terminée",
+  "f8b06e0fdc488a5b": "Échec de la nouvelle tentative",
+  "a3c9b151ad5bb481": "Nouvelle tentative interrompue",
+  "2ea7b8a542c2c6e1": "Nouvelle tentative annulée",
+  "5a01b7f962d4f846": "Nouvelle tentative · État précédent restauré",
+  "6a2035139b16bd11": "Nouvelle tentative non confirmée",
+  "3276a8c201847066": "Nouvelle tentative d’automatisation",
+  "a9f016ec2776a62e": "Examiner la nouvelle tentative…",
+  "adea79c9b84e83c9": "Cette nouvelle tentative est indisponible. Consultez la dernière routine.",
+  "2b542f01d143760a": "Impossible de confirmer la nouvelle tentative. Réexaminez-la pour vérifier son état.",
+  "17b43a07201d90f2": ["Message d’origine · ", ["time"]],
+  "e816233015ad3809": [
+    ["name"],
+    " recevra le même message dans la conversation principale sans autre vérification. Le bot a peut-être déjà effectué une partie du travail et risque de répéter certaines actions."
+  ],
+  "9a7cb3d9e9a25bc3": "Envoi de la demande…",
+  "fede4c72b8be80b5": "Redemander une seule fois"
 }

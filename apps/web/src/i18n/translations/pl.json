@@ -29980,5 +29980,26 @@
   "1841ae8b0014b09a": "Dodaj tekst strony do wersji roboczej",
   "a652a0c568407def": ["Fragment pliku PDF ", ["name"], ", strona ", ["page"]],
   "14830ada2af74486": "Otwórz komputer",
-  "f898c158e92980b8": "Ukryj skrót do komputera"
+  "f898c158e92980b8": "Ukryj skrót do komputera",
+  "e59b6e289b3934c1": ["Pierwotnie · ", ["status"]],
+  "5d6b25b6016153dc": "Zarezerwowano ponowną próbę",
+  "16863ed7a47418bc": "Nie udało się rozpocząć ponownej próby",
+  "fa4f3c0d41d7832e": "Przyjęto ponowną próbę · Oczekiwanie na odpowiedź",
+  "275e41b9d2b6966c": "Ponowna próba zakończona",
+  "f8b06e0fdc488a5b": "Ponowna próba nie powiodła się",
+  "a3c9b151ad5bb481": "Przerwano ponowną próbę",
+  "2ea7b8a542c2c6e1": "Anulowano ponowną próbę",
+  "5a01b7f962d4f846": "Cofnięto ponowną próbę",
+  "6a2035139b16bd11": "Ponowna próba niepotwierdzona",
+  "3276a8c201847066": "Ponowienie automatyzacji",
+  "a9f016ec2776a62e": "Sprawdź ponowną próbę…",
+  "adea79c9b84e83c9": "Ta ponowna próba jest niedostępna. Sprawdź najnowszą procedurę.",
+  "2b542f01d143760a": "Nie udało się potwierdzić ponownej próby. Sprawdź jeszcze raz jej status.",
+  "17b43a07201d90f2": ["Pierwotna wiadomość · ", ["time"]],
+  "e816233015ad3809": [
+    ["name"],
+    " otrzyma tę samą wiadomość na czacie „Main” bez dodatkowej weryfikacji. Bot mógł już wykonać część pracy i może powtórzyć niektóre czynności."
+  ],
+  "9a7cb3d9e9a25bc3": "Wysyłanie prośby…",
+  "fede4c72b8be80b5": "Zapytaj jeszcze raz"
 }

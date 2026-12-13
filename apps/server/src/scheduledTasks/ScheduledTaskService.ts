@@ -1,3 +1,4 @@
+import { makeWatchRetry } from "../matter/bots/matterWatchRetry.ts";
 import * as WatchTurns from "../matter/bots/matterWatchTurns.ts";
 import * as MatterBotDatabase from "../matter/bots/MatterBotDatabase.ts";
 import { makeRoutineAccess } from "../matter/bots/matterBotRoutines.ts";
@@ -296,6 +297,7 @@ export class ScheduledTaskService extends Context.Service<
   ScheduledTaskService,
   {
     readonly list: () => Effect.Effect<ScheduledTaskListResult, ScheduledTaskError>;
+    readonly retryWatchReply?: ReturnType<typeof makeWatchRetry>;
     readonly subscribeList: () => Stream.Stream<ScheduledTaskListResult, ScheduledTaskError>;
     readonly upsert: (
       input: ScheduledTaskUpsertInput,
@@ -3206,6 +3208,19 @@ export const layer = Layer.effect(
     yield* scheduler.register("webhook-coalescing", dispatchPending());
 
     return ScheduledTaskService.of({
+      retryWatchReply: makeWatchRetry({
+        sql,
+        load: (id) =>
+          getRows(id).pipe(
+            Effect.flatMap(([row]) => (row ? decodeRow(row) : Effect.succeed(null))),
+          ),
+        busy: (id) => Ref.get(activeRuns).pipe(Effect.map((active) => active.has(id))),
+        access: botRoutines.check,
+        gmailGranted: routineTriggers.gmailGranted,
+        send: threadManagement.sendToThread,
+        turns: watchTurns,
+        notify: notifyChanged,
+      }),
       list,
       subscribeList,
       upsert,

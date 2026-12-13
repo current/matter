@@ -9,6 +9,7 @@ import {
   type MatterRoomReactions,
   MatterBotCreateRequest,
   MatterBotReminderRequest,
+  MatterRoutineRetryRequest,
   MatterBotUpdateRequest,
   MatterBotRestoreRequest,
   MatterBotTopicCreateRequest,
@@ -78,6 +79,7 @@ export const layer = Layer.unwrap(
           const session = yield* suffix === "/rooms/:id/replies" ||
           (method === "POST" &&
             (suffix === "/:id/reminders" ||
+              suffix === "/:id/routines/retry" ||
               suffix === "/:id/reactions" ||
               suffix === "/rooms/:id/reactions")) ||
           suffix === "/rooms/:id/goals" ||
@@ -449,6 +451,27 @@ export const layer = Layer.unwrap(
           );
           if (!input) return INVALID_REQUEST;
           return json(yield* (yield* bots.reminders).request(environmentId, id, input));
+        }),
+      ),
+      route("POST", "/:id/routines/retry", (id, { viewer }) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(
+            Schema.decodeUnknownEffect(MatterRoutineRetryRequest, { onExcessProperty: "error" }),
+          );
+          if (
+            !input ||
+            input.environmentId !== environmentId ||
+            input.botId !== id ||
+            !tasks.retryWatchReply
+          )
+            return INVALID_REQUEST;
+          yield* bots.get(id);
+          const result = yield* tasks
+            .retryWatchReply(input, viewer)
+            .pipe(
+              Effect.mapError((cause) => new Store.MatterBotError({ reason: "storage", cause })),
+            );
+          return json(result);
         }),
       ),
       route("GET", "/:id/routines", (id) =>

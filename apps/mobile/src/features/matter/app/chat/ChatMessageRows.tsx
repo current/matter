@@ -262,7 +262,9 @@ function ChatUserRow(props: {
       : presentation.attribution === "automation"
         ? presentation.memoryUpkeep
           ? gt`Automatic memory upkeep`
-          : gt({ context: "label above a chat message a scheduled task sent" })`Automation`
+          : presentation.watchRetry
+            ? gt`Automation retry`
+            : gt({ context: "label above a chat message a scheduled task sent" })`Automation`
         : presentation.attribution === "agent"
           ? (presentation.assignmentFrom ??
             gt({ context: "label above a chat message another agent sent" })`Agent`)

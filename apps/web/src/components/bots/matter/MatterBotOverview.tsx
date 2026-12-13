@@ -95,7 +95,7 @@ export function MatterBotOverview({
   const watchChat = useOpenWatchChat(
     host?.environmentId ?? null,
     bot,
-    threadStatus === "deleted" || chatError ? null : chat,
+    threadStatus === "deleted" || chatError ? null : chat?.source,
   );
   const tasks = useEnvironmentQuery(
     host && online && bot && canRead

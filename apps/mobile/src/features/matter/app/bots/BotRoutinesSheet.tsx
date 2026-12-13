@@ -10,7 +10,7 @@ import {
   matterBotMainThreadId,
 } from "@t3tools/contracts";
 import { useGT, useLocale, useMessages } from "gt-react-native";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { useAppActive } from "../../../../lib/appState";
@@ -89,7 +89,12 @@ export function BotRoutinesSheet() {
   const entry = useMachineBot(params.environmentId, params.botId);
   const roster = useMatterBots();
   const reviews = useRoutineReviews();
-  const [review, setReview] = useState<string | null>(null);
+  const [review, showReview] = useState<string | null>(null);
+  const activeReview = useRef<string | null>(null);
+  const setReview = useStableCallback((next: string | null) => {
+    activeReview.current = next;
+    showReview(next);
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the native sheet bar follows the open review
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -111,11 +116,14 @@ export function BotRoutinesSheet() {
           label: gt`Done`,
           variant: "done",
           tintColor: tintFill,
-          onPress: () => navigation.goBack(),
+          onPress: () => {
+            activeReview.current = null;
+            navigation.goBack();
+          },
         },
       ],
     });
-  }, [navigation, gt, tintFill, review]);
+  }, [navigation, gt, tintFill, review, setReview]);
   const environmentId = entry?.environmentId ?? null;
   const session = useEnvironmentSessionId(environmentId);
   const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
@@ -233,28 +241,29 @@ export function BotRoutinesSheet() {
     environmentId && chat ? scopeProjectRef(environmentId, chat.projectId) : null,
   );
   const source = chat && ("source" in chat ? chat.source : chat);
-  const reminders =
+  const directMain =
     reminderHost &&
     entry &&
     source &&
     source.id === threadId &&
     isMatterBotDirectChat(source, source.id) &&
     source.handoff?.state !== "departing" &&
-    (entry.bot.projectId === null || entry.bot.projectId === source.projectId) ? (
-      <BotReminders
-        key={JSON.stringify([
-          key,
-          canOperate,
-          entry.bot.enabled,
-          entry.bot.projectId,
-          source.projectId,
-        ])}
-        entry={entry}
-        currentHost={() => currentHost(key)}
-        canOperate={canOperate}
-        canSave={!!(canOperate && entry.bot.enabled && project && project.archivedAt == null)}
-      />
-    ) : null;
+    (entry.bot.projectId === null || entry.bot.projectId === source.projectId);
+  const reminders = directMain ? (
+    <BotReminders
+      key={JSON.stringify([
+        key,
+        canOperate,
+        entry.bot.enabled,
+        entry.bot.projectId,
+        source.projectId,
+      ])}
+      entry={entry}
+      currentHost={() => currentHost(key)}
+      canOperate={canOperate}
+      canSave={!!(canOperate && entry.bot.enabled && project && project.archivedAt == null)}
+    />
+  ) : null;
   const target =
     canStart &&
     !removed &&
@@ -398,6 +407,30 @@ export function BotRoutinesSheet() {
         activity={watch.activity}
         problems={problems}
         openProblem={openProblem}
+        botId={params.botId}
+        retryHost={
+          presentation?.entry.enabled &&
+          directMain &&
+          openProblem &&
+          entry.bot.enabled &&
+          canOperate &&
+          live.isSuccess &&
+          task.enabled &&
+          !task.blockedByPolicy
+            ? {
+                environmentId: entry.environmentId,
+                key: JSON.stringify([
+                  key,
+                  review,
+                  task.updatedAt,
+                  entry.bot.projectId,
+                  entry.bot.createdAt,
+                ]),
+                current: () => activeReview.current === review && currentHost(key),
+                refresh: live.refresh,
+              }
+            : null
+        }
         openConnections={
           canSeeAccounts && task.botId === params.botId
             ? () => navigation.navigate("BotConnections", params)

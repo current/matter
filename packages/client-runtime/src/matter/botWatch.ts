@@ -1,4 +1,20 @@
 import type { ScheduledTask } from "@t3tools/contracts";
+import { msg } from "gt-i18n";
+import { watchReplyRetry } from "./watchReply.ts";
+
+export const originalReply = (status: string) => msg`Original · ${{ status }}`;
+
+export const watchRetryLabels = {
+  dispatching: msg("Retry reserved"),
+  dispatch_failed: msg("Retry couldn’t start"),
+  accepted: msg("Retry accepted · Awaiting reply"),
+  completed: msg("Retry completed"),
+  failed: msg("Retry failed"),
+  interrupted: msg("Retry interrupted"),
+  cancelled: msg("Retry cancelled"),
+  rolled_back: msg("Retry rolled back"),
+  stale: msg("Retry unconfirmed"),
+};
 
 let localDay: Intl.DateTimeFormat | undefined;
 
@@ -30,12 +46,14 @@ export function botWatchProgress(
     ? !["dispatching", "accepted", "completed"].includes(turn.status)
     : task.lastRunStatus === "failed";
   const problem = failed ? turn : watch.lastProblem;
+  const retry = watchReplyRetry(watch, problem);
   const runAt =
     turn?.startedAt ?? (failed || task.lastRunStatus === "running" ? task.lastRunAt : null);
   const checkAt = watch.checkedAt;
   const checkFailed = watch.failures > 0;
   return {
     turn,
+    retry,
     failed,
     runAt,
     checkAt,

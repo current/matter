@@ -7,6 +7,10 @@ import {
   AuthOrchestrationReadScope,
   AuthSessionId,
   EnvironmentId,
+  MessageId,
+  ProjectId,
+  RunId,
+  ScheduledTaskId,
   matterBotMainThreadId,
   matterBotTopicThreadId,
   type AuthSessionState,
@@ -21,9 +25,14 @@ import { environmentSession } from "../../../state/session";
 import { environmentShell } from "../../../state/shell";
 import { requestReactions } from "./matterBotReactions.logic";
 import { reminderDueAt, requestBotReminders } from "./matterBotReminders.logic.ts";
+import {
+  requestRoutineRetry,
+  retryForProblem,
+  type RetryReview,
+} from "./matterBotRoutineRetry.logic";
 import { botDayHost, currentBotDayHost } from "./useBotDayHosts";
 
-it("retires the brief, reminders and reactions when the session or computer changes", async () => {
+function setupHost(stack: DisposableStack) {
   const id = EnvironmentId.make("host");
   const target = new BearerConnectionTarget({ environmentId: id, label: "Work", connectionId: id });
   const prepared: PreparedConnection = {
@@ -50,10 +59,10 @@ it("retires the brief, reminders and reactions when the session or computer chan
     });
   const session = Atom.make(grant("original"));
   const connection = Atom.make(Option.some(prepared));
-  using _session = vi.spyOn(environmentSession, "sessionStateAtom").mockReturnValue(session);
-  using _connection = vi
-    .spyOn(environmentSession, "preparedConnectionValueAtom")
-    .mockReturnValue(connection);
+  stack.use(vi.spyOn(environmentSession, "sessionStateAtom").mockReturnValue(session));
+  stack.use(
+    vi.spyOn(environmentSession, "preparedConnectionValueAtom").mockReturnValue(connection),
+  );
   const registry = AtomRegistry.make({
     initialValues: [
       [
@@ -68,6 +77,12 @@ it("retires the brief, reminders and reactions when the session or computer chan
       [environmentShell.statusAtom(id), "live"],
     ],
   });
+  return { id, registry, grant, session, prepared, connection };
+}
+
+it("retires the brief, reminders and reactions when the session or computer changes", async () => {
+  using stack = new DisposableStack();
+  const { id, registry, grant, session, prepared, connection } = setupHost(stack);
   try {
     const access = botDayHost(id);
     registry.mount(access);
@@ -165,6 +180,146 @@ it("retires the brief, reminders and reactions when the session or computer chan
   } finally {
     registry.dispose();
   }
+});
+
+it("binds watch retries to the reviewed message and the current authorized session", async () => {
+  using stack = new DisposableStack();
+  const { id, registry, grant, session, prepared } = setupHost(stack);
+  stack.defer(() => registry.dispose());
+  const access = botDayHost(id);
+  registry.mount(access);
+  const first = registry.get(access)!;
+  const signal = new AbortController().signal;
+  const botId = "bot/one";
+  const mainThreadId = matterBotMainThreadId(botId);
+  const reply = (data: unknown, status = 200) =>
+    Object.defineProperty(Response.json(data, { status }), "url", { value: prepared.httpBaseUrl });
+  using transport = vi
+    .spyOn(matterApi, "matterApiFetch")
+    .mockImplementation(async () => reply({}, 409));
+  const owner = { id: botId, mainThreadId, archivedAt: null, enabled: true, projectId: null };
+  const problem = {
+    threadId: mainThreadId,
+    messageId: MessageId.make("original"),
+    startedAt: "2026-12-12T09:00:00Z",
+    status: "interrupted",
+    runId: RunId.make("original-run"),
+  } as const;
+  const retry = { sourceMessageId: problem.messageId };
+  const watch = {
+    lastProblem: problem,
+    retry,
+    checkedAt: null,
+    changedAt: null,
+    failures: 0,
+    error: null,
+    preview: null,
+  };
+  const task = {
+    botId,
+    id: ScheduledTaskId.make("watch"),
+    projectId: ProjectId.make("project"),
+    threadId: mainThreadId,
+    enabled: true,
+    matterWatch: watch,
+    matterTrigger: { type: "gmail", email: "person@example.com" },
+  } as const;
+  const ask = (review?: RetryReview) =>
+    requestRoutineRetry(registry, first, owner, task, problem, signal, review);
+  expect(await ask()).toBe("unavailable");
+  expect(transport).not.toHaveBeenCalled();
+  registry.set(session, grant("original", true, true));
+  const source = { environmentId: id, botId, taskId: task.id, messageId: problem.messageId };
+  const ready = {
+    ...source,
+    status: "ready",
+    reviewKey: "a".repeat(64),
+    text: "  [site](https://example.com)\n<bot>  ",
+  } as const;
+  transport.mockResolvedValueOnce(reply({ ...ready, messageId: "other" }));
+  expect(await ask()).toBe("unknown");
+  transport.mockResolvedValueOnce(reply(ready));
+  const reviewed = await ask();
+  expect(transport.mock.calls.at(-1)?.[1]).toBe("/api/mattr/native-bots/bot%2Fone/routines/retry");
+  expect(reviewed).toEqual(ready);
+  expect(JSON.parse(transport.mock.calls.at(-1)![2]!.body!)).toEqual({
+    ...source,
+    action: "review",
+  });
+  const turn = {
+    ...problem,
+    messageId: MessageId.make("retry"),
+    status: "dispatching",
+    runId: null,
+  } as const;
+  const recorded = { ...source, status: "recorded", turn };
+  transport.mockResolvedValueOnce(reply({ ...recorded, turn: { ...turn, threadId: "elsewhere" } }));
+  expect(await ask()).toBe("unknown");
+  if (typeof reviewed === "string" || reviewed.status !== "ready") throw new Error("No review");
+  transport.mockResolvedValueOnce(reply(recorded));
+  expect(await ask(reviewed)).toEqual(recorded);
+  expect(JSON.parse(transport.mock.calls.at(-1)![2]!.body!)).toEqual({
+    ...source,
+    action: "retry",
+    reviewKey: ready.reviewKey,
+  });
+  const consumed = {
+    ...task,
+    enabled: false,
+    matterWatch: { ...watch, retry: { ...retry, turn } },
+  };
+  expect(retryForProblem({ ...owner, enabled: false }, consumed, problem)?.turn).toEqual(turn);
+  const page = {
+    ...task,
+    matterTrigger: { type: "watch", url: "https://example.com", extract: { kind: "page" } },
+  } as const;
+  expect(retryForProblem(owner, page, { ...problem })).toEqual(retry);
+  const { retry: _retry, ...legacy } = watch;
+  expect(retryForProblem(owner, { ...page, matterWatch: legacy }, problem)).toBeNull();
+  expect(retryForProblem(owner, { ...page, enabled: false }, problem)).toBeNull();
+  expect(retryForProblem(owner, { ...page, threadId: null }, problem)).toBeNull();
+  expect(retryForProblem(owner, page, { ...problem, messageId: turn.messageId })).toBeNull();
+  expect(
+    retryForProblem(
+      owner,
+      { ...page, matterWatch: { ...watch, retry: { sourceMessageId: turn.messageId } } },
+      problem,
+    ),
+  ).toBeNull();
+  const stale = { ...problem, status: "stale" } as const;
+  expect(
+    retryForProblem(owner, { ...page, matterWatch: { ...watch, lastProblem: stale } }, stale),
+  ).toBeNull();
+  transport.mockClear();
+  expect(
+    await requestRoutineRetry(
+      registry,
+      first,
+      owner,
+      { ...consumed, enabled: true },
+      problem,
+      signal,
+      ready,
+    ),
+  ).toBe("unavailable");
+  registry.set(session, grant("original"));
+  expect(await ask(ready)).toBe("unavailable");
+  expect(transport).not.toHaveBeenCalled();
+  registry.set(session, grant("original", true, true));
+  transport.mockResolvedValueOnce(reply(recorded));
+  expect(await ask()).toEqual(recorded);
+
+  expect(await ask(ready)).toBe("unavailable");
+  const leaving = new AbortController();
+  transport.mockResolvedValueOnce(reply(ready));
+  const dismissed = requestRoutineRetry(registry, first, owner, task, problem, leaving.signal);
+  leaving.abort();
+  expect(await dismissed).toBe("unavailable");
+  transport.mockResolvedValueOnce(reply(ready));
+  const reviewing = ask();
+  registry.set(session, grant("replacement", true, true));
+  expect(await reviewing).toBe("unavailable");
+  expect(await ask(ready)).toBe("unavailable");
 });
 
 it("preserves an exact saved reminder and rejects non-existent local minutes", () => {

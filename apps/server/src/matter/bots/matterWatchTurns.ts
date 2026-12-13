@@ -59,6 +59,9 @@ export function withWatchOutcome(task: ScheduledTask, held: boolean): ScheduledT
   }
 }
 
+export const retryFireKey = (taskId: ScheduledTaskId, started: number, source: MessageId) =>
+  `${taskId}:${started}:retry:${source.slice(`scheduled-task-message:${taskId}:`.length)}`;
+
 export const make = Effect.fn("MatterWatchTurns.make")(function* (
   notify: Effect.Effect<void>,
   waitMs: number,
@@ -138,9 +141,21 @@ export const make = Effect.fn("MatterWatchTurns.make")(function* (
   const follow = Effect.fn("MatterWatchTurns.follow")(function* (turn: Pending) {
     const started = Date.parse(turn.started_at);
     const key = `${turn.task_id}:${started}`;
+    const [retry] = turn.command_id.startsWith(`scheduled-task:${key}:retry:`)
+      ? yield* sql<{ source_id: MessageId }>`SELECT q.source_id FROM matter_routine_reply_retries q
+        JOIN matter_routine_watch_turns t ON t.message_id=q.source_id
+        WHERE q.retry_id=${turn.message_id} AND t.task_id=${turn.task_id} AND t.bot_id=${turn.bot_id}
+          AND t.project_id=${turn.project_id} AND t.thread_id=${turn.thread_id}`
+      : [];
+    const replacement = retry && retryFireKey(turn.task_id, started, retry.source_id);
     if (
       !Number.isFinite(started) ||
       (webhookDelivery(turn) === null &&
+        !(
+          replacement &&
+          turn.message_id === `scheduled-task-message:${replacement}` &&
+          turn.command_id === `scheduled-task:${replacement}`
+        ) &&
         !["manual", "scheduled"].some(
           (trigger) =>
             turn.message_id === `scheduled-task-message:${key}:${trigger}` &&
@@ -213,7 +228,9 @@ export const make = Effect.fn("MatterWatchTurns.make")(function* (
     >`SELECT t.*,r.status AS receipt,
         r.aggregate_kind='thread' AND r.aggregate_id=t.thread_id AND r.command_type='message.dispatch' AS matches,
         EXISTS (SELECT 1 FROM orchestration_v2_projection_messages m WHERE m.message_id=t.message_id) AS projected,
-        s.last_run_at IS t.started_at AS started
+        (s.last_run_at IS t.started_at OR EXISTS (
+          SELECT 1 FROM matter_routine_reply_retries q WHERE q.retry_id=t.message_id
+        )) AS started
       FROM matter_routine_watch_turns t JOIN scheduled_tasks s USING(task_id)
       LEFT JOIN orchestration_command_receipts r USING(command_id)
       WHERE t.command_id=${command} AND t.status='dispatching'`;

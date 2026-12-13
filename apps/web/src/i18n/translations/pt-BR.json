@@ -28334,5 +28334,26 @@
   "1841ae8b0014b09a": "Adicionar o texto da página ao rascunho",
   "a652a0c568407def": ["Trecho do PDF ", ["name"], ", página ", ["page"]],
   "14830ada2af74486": "Abrir Computador",
-  "f898c158e92980b8": "Ocultar atalho do Computador"
+  "f898c158e92980b8": "Ocultar atalho do Computador",
+  "e59b6e289b3934c1": ["Original · ", ["status"]],
+  "5d6b25b6016153dc": "Nova tentativa reservada",
+  "16863ed7a47418bc": "Não foi possível iniciar a nova tentativa",
+  "fa4f3c0d41d7832e": "Nova tentativa aceita · Aguardando resposta",
+  "275e41b9d2b6966c": "Nova tentativa concluída",
+  "f8b06e0fdc488a5b": "Falha na nova tentativa",
+  "a3c9b151ad5bb481": "Nova tentativa interrompida",
+  "2ea7b8a542c2c6e1": "Nova tentativa cancelada",
+  "5a01b7f962d4f846": "Nova tentativa revertida",
+  "6a2035139b16bd11": "Nova tentativa não confirmada",
+  "3276a8c201847066": "Nova tentativa de automação",
+  "a9f016ec2776a62e": "Revisar nova tentativa…",
+  "adea79c9b84e83c9": "Esta nova tentativa não está disponível. Confira a rotina mais recente.",
+  "2b542f01d143760a": "Não foi possível confirmar a nova tentativa. Revise-a novamente para conferir o status.",
+  "17b43a07201d90f2": ["Mensagem original · ", ["time"]],
+  "e816233015ad3809": [
+    ["name"],
+    " receberá a mesma mensagem na conversa principal sem outra verificação. O bot pode já ter feito parte do trabalho e acabar repetindo algumas ações."
+  ],
+  "9a7cb3d9e9a25bc3": "Enviando solicitação…",
+  "fede4c72b8be80b5": "Pedir de novo uma única vez"
 }

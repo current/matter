@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ComposerContextId, GuestMessageId } from "@t3tools/contracts";
+import { ComposerContextId, GuestMessageId, ScheduledTaskId } from "@t3tools/contracts";
 
 import { resolveUserMessageFileCards, resolveUserMessagePresentation } from "./userMessage.ts";
 
@@ -74,6 +74,20 @@ describe("resolveUserMessageFileCards", () => {
 });
 
 describe("resolveUserMessagePresentation", () => {
+  it("identifies a watch retry only within its own scheduled task", () => {
+    const original = { role: "user", text: "retry", scheduledTaskId: ScheduledTaskId.make("rain") };
+    const id = "scheduled-task-message:rain:200:retry:100:scheduled";
+    expect(resolveUserMessagePresentation({ ...original, id })).toMatchObject({
+      attribution: "automation",
+      watchRetry: true,
+      text: original.text,
+    });
+    for (const other of [id.replace("rain", "wind"), id.replace("200:retry:", ""), id + ":retry"]) {
+      expect(resolveUserMessagePresentation({ ...original, id: other }).watchRetry).toBeUndefined();
+    }
+    expect(resolveUserMessagePresentation({ role: "user", text: id, id }).attribution).toBeNull();
+  });
+
   it("shows a bot assignment’s sender and brief only for a direct agent delivery", () => {
     const value = {
       role: "user",

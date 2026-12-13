@@ -97,7 +97,7 @@ function BotRoutineList({
   const thread = shell ?? familyMain;
   const main = shell?.source ?? familyMain;
   const live = useEnvironmentShellStatus(environmentId) === "live";
-  const watchChat = useOpenWatchChat(environmentId, bot, live && !family.error ? thread : null);
+  const watchChat = useOpenWatchChat(environmentId, bot, live && !family.error ? main : null);
   const [editing, setEditing] = useState<ScheduledTask | Starter | "new" | null>(null);
   const host = useMatterApiConfig(environmentId);
   const config = canManageGmail && canRead && canOperate ? host : null;

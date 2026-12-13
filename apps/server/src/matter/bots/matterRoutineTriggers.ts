@@ -447,5 +447,12 @@ export const makeRoutineTriggers = Effect.gen(function* () {
           Effect.ignore,
         );
 
-  return { resolve, beforeRun, finishGmail, admitWebhook, releaseReplay };
+  return {
+    resolve,
+    beforeRun,
+    finishGmail,
+    gmailGranted: gmail.granted,
+    admitWebhook,
+    releaseReplay,
+  };
 });

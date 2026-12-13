@@ -68,6 +68,9 @@ export const layer = Layer.effectDiscard(
           WHERE settled_at IS NULL`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_routine_watch_problems_by_task ON matter_routine_watch_turns(task_id,started_at DESC)
           WHERE status NOT IN ('dispatching','accepted','completed')`;
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_reply_retries (
+          source_id TEXT PRIMARY KEY NOT NULL REFERENCES matter_routine_watch_turns(message_id) ON DELETE CASCADE,
+          retry_id TEXT NOT NULL UNIQUE REFERENCES matter_routine_watch_turns(message_id) ON DELETE CASCADE)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_webhook_replays (task_id TEXT NOT NULL, fingerprint TEXT NOT NULL, seen_at TEXT NOT NULL, PRIMARY KEY(task_id,fingerprint))`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_events (id INTEGER PRIMARY KEY CHECK(id=1), cursor INTEGER NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_pull_requests (pr_key TEXT PRIMARY KEY NOT NULL, state TEXT NOT NULL)`;
@@ -121,10 +124,21 @@ export const layer = Layer.effectDiscard(
 
 const watchTurn = (sql: SqlClient.SqlClient, problem: boolean) =>
   sql`(SELECT json_object('startedAt',t.started_at,'threadId',t.thread_id,'messageId',t.message_id,
-                        'runId',t.run_id,'status',t.status)
+                        'runId',t.run_id,'status',t.status
+                        ${
+                          problem
+                            ? sql`, 'retryTurn', json((SELECT json_object(
+                          'startedAt',r.started_at,'threadId',r.thread_id,'messageId',r.message_id,
+                          'runId',r.run_id,'status',r.status)
+                          FROM matter_routine_reply_retries q JOIN matter_routine_watch_turns r ON r.message_id=q.retry_id
+                          WHERE q.source_id=t.message_id AND r.task_id=t.task_id AND r.bot_id=t.bot_id
+                            AND r.thread_id=t.thread_id AND r.project_id=t.project_id))`
+                            : sql``
+                        })
        FROM matter_routine_watch_turns t JOIN matter_bot_routines b USING(task_id,bot_id)
        WHERE t.task_id=scheduled_tasks.task_id AND t.thread_id=scheduled_tasks.thread_id
          AND t.project_id=scheduled_tasks.project_id
+         AND NOT EXISTS (SELECT 1 FROM matter_routine_reply_retries q WHERE q.retry_id=t.message_id)
          ${problem ? sql`AND t.status NOT IN ('dispatching','accepted','completed')` : sql``}
        ORDER BY t.started_at DESC,t.rowid DESC LIMIT 1)`;
 
@@ -178,11 +192,22 @@ export const decodeRoutineColumns = (row: RoutineColumns) => {
   const trigger = parse(row.matter_trigger_json) as Record<string, unknown> | undefined;
   const state = parse(row.matter_watch_json);
   const lastTurn = parse(row.matter_watch_turn);
-  const lastProblem = parse(row.matter_watch_problem);
+  type Turn = NonNullable<NonNullable<ScheduledTask["matterWatch"]>["lastProblem"]>;
+  const problem = parse(row.matter_watch_problem) as
+    | (Turn & { retryTurn?: Turn | null })
+    | undefined;
+  const { retryTurn, ...lastProblem } = problem ?? {};
+  const retry =
+    (trigger?.type === "watch" || trigger?.type === "gmail") &&
+    problem?.runId &&
+    (problem.status === "failed" || problem.status === "interrupted")
+      ? { sourceMessageId: problem.messageId, ...(retryTurn ? { turn: retryTurn } : {}) }
+      : null;
   const watch = state && {
     ...state,
     ...(lastTurn ? { lastTurn } : {}),
-    ...(lastProblem ? { lastProblem } : {}),
+    ...(problem ? { lastProblem } : {}),
+    ...(retry ? { retry } : {}),
   };
   return {
     ...(row.matter_inputs_json != null
