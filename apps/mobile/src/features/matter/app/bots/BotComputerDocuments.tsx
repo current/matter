@@ -278,6 +278,12 @@ function DocumentsPane({
   };
   const transfer = useStableCallback(async (file?: MatterDesktopFile, toChat = false) => {
     if (
+      !mounted.current ||
+      !navigation.isFocused() ||
+      !isAppActive() ||
+      !connected ||
+      botComputerOrigin(host) !== origin ||
+      !readEnvironmentScope(host, AuthOrchestrationOperateScope) ||
       selection ||
       active.current ||
       !list.value ||
@@ -304,8 +310,9 @@ function DocumentsPane({
       if (isMatterBotsRequestError(error) || isMatterBotsUnreachable(error)) refresh();
     });
     active.current = null;
+    if (!mounted.current) return;
     setPending(null);
-    if (signal.aborted) return;
+    if (signal.aborted || !navigation.isFocused()) return;
     switch (result) {
       case "added": {
         if (!target || maxBytes === undefined || !canAttach(maxBytes)) return;
