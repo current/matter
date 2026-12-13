@@ -47,7 +47,7 @@ import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMess
 import { DisclosureChevron, useAccessibilityLines } from "./DisclosureChevron";
 import { BotActivityLine } from "./bot/BotActivityLine";
 import { BOT_GUTTER, useBotChat } from "./bot/BotChatContext";
-import { huggedBubbleTextWidth } from "./bot/botChatRows";
+import { huggedBubbleTextWidth, isPlainBubbleText } from "./bot/botChatRows";
 import { BotMessageFrame } from "./bot/BotMessageFrame";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { WORK_GLYPH_WEIGHT, workStepGlyph } from "./cards/workGlyph";
@@ -671,13 +671,29 @@ function ChatAssistantRow(props: {
       .split("\n")
       .every((line) => line.includes("|"));
   const { card } = useChatGround();
+  const { fontScale } = useWindowDimensions();
+  const fontSize = transcript.markdownStyle.fontSize ?? 17;
+  // A one-line reply hugs its measured width; until the measure lands (and while it streams) a
+  // generous guess stands in, so the bubble never wraps a word it would have fit.
+  const [measured, setMeasured] = useState<{
+    readonly text: string;
+    readonly scale: number;
+    readonly width: number | null;
+  } | null>(null);
+  const measure = bubble !== undefined && !item.streaming && isPlainBubbleText(text);
+  const measuredWidth =
+    measure && measured !== null && measured.text === text && measured.scale === fontScale
+      ? measured.width
+      : undefined;
   const textWidth =
     bubble === undefined
       ? transcript.columnWidth
-      : (huggedBubbleTextWidth(text, {
-          fontSize: transcript.markdownStyle.fontSize ?? 17,
-          maxWidth: bubble.maxTextWidth,
-        }) ?? bubble.maxTextWidth);
+      : measuredWidth !== undefined
+        ? (measuredWidth ?? bubble.maxTextWidth)
+        : (huggedBubbleTextWidth(text, {
+            fontSize: fontSize * Math.max(fontScale, 1),
+            maxWidth: bubble.maxTextWidth,
+          }) ?? bubble.maxTextWidth);
   const outerWidth = bubble === undefined ? textWidth : textWidth + 2 * BUBBLE_INSET_X;
   const plain = stripReplyMarkdownToPlainText(text);
   const source = chatPreviewSource(text, item.streaming);
@@ -690,6 +706,31 @@ function ChatAssistantRow(props: {
   return (
     <View>
       <MatterReplyHighlight messageId={item.messageId} />
+      {measure && bubble !== undefined ? (
+        <Text
+          // Fabric re-measures scaled text only when a prop changes.
+          key={fontScale}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+          style={[
+            styles.measure,
+            {
+              width: bubble.maxTextWidth,
+              fontSize,
+              lineHeight: transcript.markdownStyle.lineHeight,
+              fontFamily: transcript.markdownStyle.fontFamily,
+            },
+          ]}
+          onTextLayout={(event) => {
+            const { lines } = event.nativeEvent;
+            const width = lines.length === 1 ? Math.ceil(lines[0]!.width) + 1 : null;
+            setMeasured({ text, scale: fontScale, width });
+          }}
+        >
+          {text.trim()}
+        </Text>
+      ) : null}
       {hasText ? (
         // With no bubble to lift, a reply's text lifts on the platter. It offers Reply once finished.
         <ChatMessageMenu
@@ -1127,6 +1168,7 @@ const styles = StyleSheet.create({
   details: { paddingVertical: 4 },
   tableCard: { borderRadius: 16, overflow: "hidden" },
   botIndent: { paddingLeft: BOT_GUTTER },
+  measure: { position: "absolute", top: 0, left: 0, opacity: 0 },
   botBubble: {
     borderRadius: 20,
     borderCurve: "continuous",

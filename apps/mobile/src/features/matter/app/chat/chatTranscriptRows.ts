@@ -312,7 +312,7 @@ function botRows(
     if (row.kind === "user" || row.kind === "pending") lastBotMs = null;
     if (row.kind !== "assistant") return [row];
     const atMs = itemStartMs(row.item);
-    const botLead = lastBotMs === null || atMs - lastBotMs > BOT_GROUP_GAP_MS;
+    const botLead = lastBotMs === null || atMs - lastBotMs >= BOT_GROUP_GAP_MS;
     lastBotMs = atMs;
     return [{ ...row, botLead }];
   });

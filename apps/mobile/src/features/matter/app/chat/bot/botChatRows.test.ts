@@ -5,6 +5,7 @@ import {
   encodeBotActivity,
   huggedBubbleTextWidth,
   isMatterBotCardItem,
+  isPlainBubbleText,
 } from "./botChatRows";
 
 describe("isMatterBotCardItem", () => {
@@ -46,5 +47,12 @@ describe("huggedBubbleTextWidth", () => {
     expect(huggedBubbleTextWidth("- a list", metrics)).toBeNull();
     expect(huggedBubbleTextWidth("Two\nlines", metrics)).toBeNull();
     expect(huggedBubbleTextWidth("See [this](https://x.dev)", metrics)).toBeNull();
+  });
+  it("hugs plain replies that open with a number or name an issue", () => {
+    expect(isPlainBubbleText("3 files changed.")).toBe(true);
+    expect(isPlainBubbleText("Fixed in issue #42.")).toBe(true);
+    expect(isPlainBubbleText("1. First")).toBe(false);
+    expect(isPlainBubbleText("# Title")).toBe(false);
+    expect(isPlainBubbleText("> quoted")).toBe(false);
   });
 });

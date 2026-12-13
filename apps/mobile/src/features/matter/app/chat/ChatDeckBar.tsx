@@ -21,7 +21,8 @@ import { JumpToLatestButton } from "./JumpToLatestButton";
 /**
  * The chat's controls in the Duo's tabletop pose, on the deck under the crease, while the bar
  * above keeps the title: the drawer's menu (Back for a pushed chat), the jump to the newest
- * message, and the git menu, pull request and More in one capsule, as the bar groups them.
+ * message, and the git menu (a bot's Computer), pull request and More in one capsule, as the bar
+ * groups them.
  */
 export function ChatDeckBar(props: {
   readonly chat: ChatParams;
@@ -35,7 +36,7 @@ export function ChatDeckBar(props: {
   const margin = useLayoutMargin();
   // The keyboard covers the deck, so its own jump button above the composer takes over.
   const keyboardShown = useKeyboardState((keyboard) => keyboard.isVisible);
-  const { git, pullRequest, more } = useChatBarModel(props.chat, props.placement);
+  const { git, pullRequest, more, computer } = useChatBarModel(props.chat, props.placement);
   const disc = props.placement === "page" ? (chrome?.menuDisc ?? null) : null;
   const ground = useChatGround();
   return (
@@ -63,7 +64,7 @@ export function ChatDeckBar(props: {
         />
       }
       trailing={
-        git !== null || pullRequest !== null || more.length > 0 ? (
+        git !== null || computer || pullRequest !== null || more.length > 0 ? (
           <TabletopCapsule>
             {git !== null ? (
               <TabletopMenu
@@ -72,6 +73,9 @@ export function ChatDeckBar(props: {
                 {...(git.status ? { title: git.status } : {})}
                 items={git.items}
               />
+            ) : null}
+            {computer ? (
+              <TabletopButton icon="display" label={gt`Computer`} onPress={computer} />
             ) : null}
             {pullRequest !== null ? (
               <TabletopButton

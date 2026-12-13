@@ -54,19 +54,24 @@ function charEms(char: string): number {
   return 0.56;
 }
 
+/** Plain words only: lists, code, tables, quotes, links and images take the bubble's full width. */
+export function isPlainBubbleText(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed.length > 0 && !/[\n`|*_<\\]|\]\(|^(?:[#>]|[-+]\s|\d+[.)]\s)/u.test(trimmed);
+}
+
 /**
- * The width a short reply's bubble hugs, as Messages fits a bubble to its text: a guess from its
- * characters (the native markdown view takes the width it is given). Null when the reply could
- * wrap or holds anything past plain words (lists, code, tables, images), which take the full width.
+ * A first guess at the width a short reply's bubble hugs, from its characters, until the text is
+ * measured (the native markdown view takes the width it is given). Null when the reply could wrap
+ * or holds anything past plain words.
  */
 export function huggedBubbleTextWidth(
   text: string,
   metrics: { readonly fontSize: number; readonly maxWidth: number },
 ): number | null {
-  const trimmed = text.trim();
-  if (trimmed.length === 0 || /[\n`|#>*_]|\]\(|^[-+\d]/u.test(trimmed)) return null;
+  if (!isPlainBubbleText(text)) return null;
   let ems = 0;
-  for (const char of trimmed) ems += charEms(char);
+  for (const char of text.trim()) ems += charEms(char);
   const width = Math.ceil(ems * metrics.fontSize) + 2;
   return width <= metrics.maxWidth ? width : null;
 }
