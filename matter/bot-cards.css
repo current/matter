@@ -150,6 +150,10 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-card] {
 [data-mbc-status] {
   flex: none;
 }
+/* A card's state word is translated copy, not the raw enum native-messages.css capitalizes. */
+html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-status] {
+  text-transform: none;
+}
 
 /* ── Notices ───────────────────────────────────────────────────────────────────────────── */
 
