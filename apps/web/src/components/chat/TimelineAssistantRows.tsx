@@ -23,6 +23,7 @@ import { useMatterProposedPlanApprove } from "./useMatterPlanApproval.matter";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
 import { McpAppFrame } from "./McpAppFrame";
 import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
+import { DirectReaction } from "./MatterDirectReactions.matter";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { AssistantCitationSource } from "./AssistantCitationSource";
 import { resolveAssistantMessageCopyState } from "./MessagesTimeline.logic";
@@ -103,6 +104,11 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             <MessageFileCards attachments={attachments} />
           </div>
         ) : null}
+        <DirectReaction
+          item={row.projectedItem}
+          messageId={row.message.id}
+          standalone={!row.showAssistantMeta}
+        />
         {!row.showAssistantMeta && row.projectedItem?.item.status === "interrupted" ? (
           <div className="mt-1.5 flex">
             <AssistantStatusBadge status="interrupted" />
@@ -266,6 +272,9 @@ function AssistantMessageMeta({
       />
       {projectedItem?.item.type === "assistant_message" ? (
         <AssistantForkButton projectedItem={projectedItem} />
+      ) : null}
+      {!alwaysVisible ? (
+        <DirectReaction picker item={projectedItem} messageId={message.id} />
       ) : null}
       {!message.streaming ? (
         <AssistantReplyButton

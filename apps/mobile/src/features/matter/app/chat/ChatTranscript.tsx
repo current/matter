@@ -122,11 +122,13 @@ import {
   arrivedRowKeys,
   buildChatTranscriptRows,
   openingFirstIndex,
+  reactionMessageId,
   reuseChatRows,
   type ChatPendingMessage,
   type ChatRow,
   type ChatTurnEntry,
 } from "./chatTranscriptRows";
+import { useMessageReactions } from "./useMessageReactions";
 import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
 import { useHideWorkSetting } from "./hideWorkStore";
 import {
@@ -307,6 +309,7 @@ export function ChatTranscript({
   readonly source?: ChatTranscriptSource | null;
   readonly workspaceRoot: string | null;
   readonly canReply: boolean;
+  readonly reactionBotId?: string | null;
   readonly discussionId?: string | null;
   readonly listRef: RefObject<KeyboardChatScrollViewRef | null>;
   /** The composer's height over the list's end, kept by the composer on the UI thread. */
@@ -530,7 +533,32 @@ export function ChatTranscript({
     workspaceRoot: props.workspaceRoot,
     onPreview: props.onPreview,
   });
+  const reactionTarget =
+    props.reactionBotId && status === "live" && source === null
+      ? { botId: props.reactionBotId, threadId: thread.threadId }
+      : null;
+  const latest = reactionTarget
+    ? entries.findLast((entry) => reactionMessageId(entry, thread.threadId))
+    : undefined;
+  const readOnlyReactions =
+    shell?.settledOverride === "settled" ||
+    shell?.handoff?.state === "pending" ||
+    shell?.handoff?.state === "departing";
+  const { reactions, failed: reactionsFailed } = useMessageReactions(
+    thread.environmentId,
+    reactionTarget,
+    (messageId) =>
+      !readOnlyReactions &&
+      entries.some((entry) => reactionMessageId(entry, thread.threadId) === messageId),
+    reactionTarget
+      ? {
+          latestId: latest ? reactionMessageId(latest, thread.threadId) : null,
+          readOnly: readOnlyReactions,
+        }
+      : undefined,
+  );
   const value: ChatTranscriptValue = {
+    reactions,
     environmentId: thread.environmentId,
     threadId: thread.threadId,
     margin,
@@ -1159,6 +1187,11 @@ export function ChatTranscript({
                     </ChatShell>
                     <View collapsable={false} style={{ paddingHorizontal: margin }}>
                       <View style={column}>
+                        {reactionsFailed ? (
+                          <MText variant="footnote" color="secondaryInk" accessibilityRole="alert">
+                            {gt`Couldn’t load reactions.`}
+                          </MText>
+                        ) : null}
                         <ChatLiveWorkContext value={liveWork}>
                           {source === null ? <AiStatusRow thread={thread} /> : source.status}
                         </ChatLiveWorkContext>

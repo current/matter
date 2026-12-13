@@ -84,6 +84,8 @@ interface BotRequest {
   /** For a route that may wait on more than the machine (15 s when absent). */
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
+  /** Recheck the initiating session after preparing or renewing authorization. */
+  readonly allowed?: () => boolean;
 }
 
 function authorizedRequest(environmentId: EnvironmentId, input: BotRequest, accept: string) {
@@ -104,8 +106,9 @@ function authorizedRequest(environmentId: EnvironmentId, input: BotRequest, acce
         },
         send: ({ url, headers }) =>
           Effect.tryPromise({
-            try: (signal) =>
-              expoFetch(url, {
+            try: (signal) => {
+              if (input.allowed && !input.allowed()) throw new Error("Conversation changed");
+              return expoFetch(url, {
                 method: input.method,
                 redirect: "error",
                 ...(prepared.httpAuthorization === null ? { credentials: "include" as const } : {}),
@@ -117,7 +120,8 @@ function authorizedRequest(environmentId: EnvironmentId, input: BotRequest, acce
                 },
                 signal,
                 ...(body === undefined ? {} : { body }),
-              }) as unknown as Promise<Response>,
+              }) as unknown as Promise<Response>;
+            },
             catch: (cause) => new MatterBotsUnreachable({ message: String(cause) }),
           }),
       }).pipe(
@@ -550,6 +554,20 @@ export function useBotConversationTarget(
   return entry ? botConversationTarget(entry, requested, shell, main) : undefined;
 }
 
+function hasCurrentBot(environmentId: EnvironmentId, botId: string) {
+  return (
+    !state.failedIds.includes(environmentId) &&
+    state.bots.some((entry) => entry.environmentId === environmentId && entry.bot.id === botId)
+  );
+}
+
+export function useCurrentBotAvailable(environmentId: EnvironmentId, botId: string | null) {
+  return useSyncExternalStore(
+    subscribe,
+    () => botId !== null && hasCurrentBot(environmentId, botId),
+  );
+}
+
 export function isBotReadCurrent(
   { environmentId, botId }: { environmentId: EnvironmentId; botId: string },
   expected: { sessionId: string; origin: string },
@@ -564,8 +582,7 @@ export function isBotReadCurrent(
     prepared?.environmentId === environmentId &&
     prepared.httpBaseUrl === expected.origin &&
     readEnvironmentScope(environmentId, AuthOrchestrationReadScope) &&
-    !state.failedIds.includes(environmentId) &&
-    state.bots.some((entry) => entry.environmentId === environmentId && entry.bot.id === botId)
+    hasCurrentBot(environmentId, botId)
   );
 }
 

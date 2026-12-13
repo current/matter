@@ -336,6 +336,44 @@ it.effect("keeps bot replies and per-person read cursors in their original discu
   }).pipe(Effect.provide(db)),
 );
 
+it.effect(
+  "keeps reactions independent of room deliveries, other pairings and sibling discussions",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      const { id } = yield* rooms.create({ memberIds: [A, B] });
+      const child = yield* rooms.createDiscussion(id, discussion("Tides"));
+      const post = yield* rooms.send(child.id, "@ana what time?", nonce());
+      yield* rooms.dispatchPending();
+      yield* rooms.onRunFinished(h.finished(h.runFor(A), "Dawn"));
+      const before = yield* rooms.detail(child.id, 0, "phone");
+      const messageId = before.messages[1]!.id;
+      const vote = { messageId, emoji: "👍", on: true } as const;
+      expect(before.reactions).toEqual([]);
+      expect(yield* refused(rooms.react(id, "phone", vote))).toBe("not_found");
+      yield* rooms.react(child.id, "phone", vote);
+      yield* rooms.react(child.id, "phone", vote);
+      expect((yield* rooms.detail(child.id, post.seq, "mac")).reactions).toEqual([
+        { messageId, emoji: "👍", count: 1, mine: false },
+      ]);
+      expect(yield* rooms.react(child.id, "mac", vote)).toEqual([
+        { messageId, emoji: "👍", count: 2, mine: true },
+      ]);
+      const after = yield* h.make;
+      const removed = yield* after.react(child.id, "phone", { ...vote, on: false });
+      expect(removed).toEqual([{ messageId, emoji: "👍", count: 1, mine: false }]);
+      expect(yield* after.detail(child.id, 0, "phone")).toEqual({ ...before, reactions: removed });
+      expect((yield* after.detail(id, 0, "mac")).reactions).toEqual([]);
+      expect((yield* after.detail(child.id)).reactions).toBeUndefined();
+      yield* after.dispatchPending();
+      expect(h.sends).toHaveLength(1);
+      yield* after.archive(child.id);
+      expect(yield* refused(after.react(child.id, "phone", vote))).toBe("not_found");
+      expect((yield* after.detail(child.id, 0, "mac")).reactions?.[0]?.mine).toBe(true);
+    }).pipe(Effect.provide(db)),
+);
+
 it.effect("stops only the selected discussion and restores its parent first", () =>
   Effect.gen(function* () {
     const h = harness();

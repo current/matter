@@ -19,7 +19,7 @@ import { runOnJS, runOnUI, useAnimatedReaction, useSharedValue } from "react-nat
 
 import { useBotForChat, useMachineBot } from "../api/matterBots";
 import { liveRoomThread } from "../bots/rooms/roomDelivery";
-import { botChatReadOnly } from "../bots/botTopics";
+import { botChatReadOnly, isBotConversation } from "../bots/botTopics";
 import { BotChatAssignments } from "../bots/BotChatAssignments";
 import { BotChatArtifacts } from "../bots/BotChatArtifacts";
 import { AsideChat } from "../aside/AsideChat";
@@ -244,6 +244,11 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
             <BotChatAssignments thread={thread} owner={owner} shell={shell}>
               <ChatTranscript
                 thread={thread}
+                reactionBotId={
+                  owner && shell?.id === thread.threadId && isBotConversation(owner, shell)
+                    ? owner.bot.id
+                    : null
+                }
                 workspaceRoot={workspaceRoot}
                 canReply={canReply && !readOnly}
                 discussionId={discussion}

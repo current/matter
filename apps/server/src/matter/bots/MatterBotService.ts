@@ -58,6 +58,7 @@ import { ownedThreadIds, requestWaitingIn, type PendingRequest } from "../reques
 import * as Store from "./MatterBotStore.ts";
 import * as Database from "./MatterBotDatabase.ts";
 import * as Assignments from "./MatterBotAssignments.ts";
+import { messageReactions, type ReactionChange } from "./matterBotReactions.ts";
 import { makeReminders } from "./MatterBotReminders.ts";
 import * as Rooms from "./MatterBotRooms.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
@@ -68,6 +69,7 @@ export function ownerOf(bots: readonly MatterBot[], threadId: ThreadId, rootId?:
 }
 
 const topicPrefix = "matter-topic-";
+const isMatterBotError = Schema.is(MatterBotError);
 const isTopicNonce = Schema.is(MatterBotTopicCreateRequest.fields.clientNonce);
 
 function isTopic(
@@ -227,6 +229,38 @@ const make = Effect.gen(function* () {
     }
     return null;
   });
+  const reactions = Effect.fn("MatterBotService.reactions")(function* (
+    botId: string,
+    threadId: ThreadId,
+    caller: { viewer: string; canOperate: boolean },
+    change?: ReactionChange,
+  ) {
+    const bot = yield* get(botId);
+    const snapshot = yield* conversationFamily(bot);
+    const thread = snapshot?.family.find((t) => t.id === threadId);
+    if (
+      !snapshot ||
+      !thread ||
+      (thread.id !== snapshot.main.id &&
+        !(isTopic(thread, snapshot.main) && isTopicNonce(thread.id.slice(topicPrefix.length))))
+    )
+      return yield* new MatterBotError({ reason: "not_found" });
+    const writable =
+      caller.canOperate &&
+      !bot.archivedAt &&
+      thread.settledOverride !== "settled" &&
+      thread.handoff?.state !== "departing" &&
+      thread.handoff?.state !== "pending";
+    if (change && !writable) return yield* new MatterBotError({ reason: "forbidden" });
+    const target = messageReactions(sql, { botId, threadId }, caller.viewer);
+    const reactions = yield* (change ? sql.withTransaction(target.set(change)) : target.read).pipe(
+      Effect.mapError((cause) =>
+        isMatterBotError(cause) ? cause : new MatterBotError({ reason: "storage", cause }),
+      ),
+    );
+    return { botId, threadId, writable, reactions };
+  });
+
   const conversations = Effect.fn("MatterBotService.conversations")(function* (bot: MatterBot) {
     const snapshot = yield* conversationFamily(bot);
     if (!snapshot) return [];
@@ -862,6 +896,7 @@ const make = Effect.gen(function* () {
       store.list().pipe(Effect.map((bots) => bots.some((bot) => profile === "bot-" + bot.handle))),
     ensureMainThread,
     prepareChat,
+    reactions,
     topics,
     createTopic,
     message,

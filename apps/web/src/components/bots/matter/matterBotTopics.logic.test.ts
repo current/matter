@@ -4,9 +4,11 @@ import {
   matterBotTopicThreadId,
   ProjectId,
   ProviderInstanceId,
+  ScheduledTaskId,
 } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
-import { makeThreadFixture } from "../../../test-fixtures";
+import { directReactionId } from "./matterBotReactions.logic";
+import { makeStreamingTimelineFixture, makeThreadFixture } from "../../../test-fixtures";
 import {
   botChatBelongsTo,
   botTopicActivity,
@@ -159,4 +161,42 @@ it("limits a model change to the selected idle direct topic on the bot’s host 
   expect(
     botTopicModelChange(main, projectId, changed, { ...row, activity: "working" }, thread, null),
   ).toBeNull();
+});
+
+it("targets only saved local human messages and final bot replies, including file-only messages", () => {
+  const { threadId, visibleTurnItems } = makeStreamingTimelineFixture();
+  const user = visibleTurnItems[0]!;
+  const botReply = visibleTurnItems[2]!;
+  if (user.item.type !== "user_message" || botReply.item.type !== "assistant_message")
+    throw new Error("Missing fixture messages");
+  const file = {
+    type: "file",
+    id: "file",
+    name: "note.txt",
+    mimeType: "text/plain",
+    sizeBytes: 1,
+  } as const;
+  expect(
+    directReactionId(threadId, { ...user, item: { ...user.item, text: "", attachments: [file] } }),
+  ).toBe(user.item.messageId);
+  expect(directReactionId(threadId, botReply)).toBe(botReply.item.messageId);
+  expect(directReactionId(threadId, visibleTurnItems[1]!)).toBeNull();
+  expect(
+    directReactionId(threadId, { ...botReply, item: { ...botReply.item, streaming: true } }),
+  ).toBeNull();
+  expect(
+    directReactionId(threadId, {
+      ...botReply,
+      item: { ...botReply.item, phase: "partial_answer" },
+    }),
+  ).toBeNull();
+  expect(
+    directReactionId(threadId, {
+      ...user,
+      item: { ...user.item, scheduledTaskId: ScheduledTaskId.make("scheduled") },
+    }),
+  ).toBeNull();
+  expect(directReactionId(threadId, { ...user, memoryUpkeep: true })).toBeNull();
+  expect(directReactionId(threadId, { ...user, visibility: "synthetic" })).toBeNull();
+  expect(directReactionId(id, user)).toBeNull();
 });

@@ -1,6 +1,7 @@
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  MatterMessageReaction,
   MatterBotRoomGoal,
   MatterBotRoomMessage,
   type MatterBotRoomGoalRequest,
@@ -57,6 +58,7 @@ export function roomSessionCurrent(
 }
 
 const isMessage = Schema.is(MatterBotRoomMessage);
+const isReactions = Schema.is(Schema.Array(MatterMessageReaction));
 const isGoals = Schema.is(Schema.Array(MatterBotRoomGoal));
 
 export const matterBotRoomsApi = {
@@ -72,6 +74,7 @@ export const matterBotRoomsApi = {
     );
     if (
       detail.room.id !== id ||
+      (detail.reactions !== undefined && !isReactions(detail.reactions)) ||
       (detail.goals !== undefined && !isGoals(detail.goals)) ||
       (detail.replyRevision !== undefined && !/^[0-9a-f]{64}$/.test(detail.replyRevision))
     )

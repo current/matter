@@ -78,6 +78,8 @@ import {
 import { textExceedsHeight } from "./chatTextMetrics";
 import { useChatTranscript } from "./ChatTranscriptContext";
 import { MATTER_SPRING, useMatterMotion } from "./chatMotion";
+import { reactionControls } from "./MessageReactions";
+import { reactionMessageId } from "./chatTranscriptRows";
 import type {
   ChatAssistantItem,
   ChatPendingMessage,
@@ -115,6 +117,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
               <ChatUserRow
                 messageId={row.item.messageId}
                 origin={row.item}
+                reactable={reactionMessageId(row.entry, threadId) !== null}
                 memoryUpkeep={row.entry.memoryUpkeep}
                 itemId={row.item.id}
                 text={row.item.text}
@@ -167,7 +170,12 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
           ]}
         >
           <View style={column}>
-            <ChatAssistantRow item={row.item} final={row.final} groups={row.groups} />
+            <ChatAssistantRow
+              reactable={reactionMessageId(row.entry, threadId) !== null}
+              item={row.item}
+              final={row.final}
+              groups={row.groups}
+            />
             {row.final &&
             row.item.runId &&
             row.entry.visibility === "local" &&
@@ -217,6 +225,7 @@ function plainMessageText(text: string): string {
  */
 function ChatUserRow(props: {
   readonly messageId: MessageId;
+  readonly reactable?: boolean;
   readonly origin?: Pick<ChatUserItem, "createdBy" | "creationSource" | "senderThreadId">;
   readonly memoryUpkeep?: boolean | undefined;
   readonly itemId: TurnItemId | null;
@@ -269,7 +278,13 @@ function ChatUserRow(props: {
   const folded = long && !expanded;
   const canReply = transcript.canReply && props.pending === null;
   const { itemId } = props;
+  const reactions = reactionControls(
+    props.reactable ? transcript.reactions : null,
+    props.messageId,
+    gt,
+  );
   const menu = useMessageMenu(
+    reactions.items,
     () => bubbleText,
     false,
     canReply && itemId !== null
@@ -316,7 +331,9 @@ function ChatUserRow(props: {
           width={Math.min(bubbleWidth, 300)}
           align="trailing"
           onPreview={transcript.onPreview}
-          reply={bubbleText.length > 0 ? (menu.find((item) => item.id === "reply") ?? null) : null}
+          messageActions={menu.filter(
+            (item) => item.reaction || (bubbleText.length > 0 && item.id === "reply"),
+          )}
         />
       ) : null}
       {presentation.assignmentFrom ? (
@@ -409,6 +426,7 @@ function ChatUserRow(props: {
           </View>
         </ChatMessageMenu>
       ) : null}
+      {reactions.chips}
       {receipt !== null ? (
         <SteerReceiptCaption receipt={receipt} />
       ) : (
@@ -551,6 +569,7 @@ function ChatPendingCaption(props: { readonly text: string | null; readonly sinc
  */
 function ChatAssistantRow(props: {
   readonly item: ChatAssistantItem;
+  readonly reactable: boolean;
   readonly final: boolean;
   readonly groups: ReadonlyArray<ChatWorkGroup>;
 }) {
@@ -583,7 +602,13 @@ function ChatAssistantRow(props: {
           environmentThreadDetails.assistantMessageTextAtom({ environmentId, threadId }, item.id),
         )
       : null) ?? item.text;
+  const reactions = reactionControls(
+    props.reactable ? transcript.reactions : null,
+    item.messageId,
+    gt,
+  );
   const menu = useMessageMenu(
+    reactions.items,
     read,
     true,
     transcript.canReply
@@ -683,10 +708,13 @@ function ChatAssistantRow(props: {
             width={Math.min(transcript.columnWidth, 360)}
             align="leading"
             onPreview={transcript.onPreview}
-            reply={hasText ? (menu.find((entry) => entry.id === "reply") ?? null) : null}
+            messageActions={menu.filter(
+              (entry) => entry.reaction || (hasText && entry.id === "reply"),
+            )}
           />
         </View>
       ) : null}
+      {reactions.chips}
       {table && transcript.tableBleed > 0 ? <TableEdgeFades bleed={transcript.tableBleed} /> : null}
     </View>
   );
@@ -712,8 +740,8 @@ function TableEdgeFades(props: { readonly bleed: number }) {
   );
 }
 
-/** Reply, Copy, Select Text and Share: what touch and hold offers on a message. */
 function useMessageMenu(
+  reactions: readonly ChatMessageMenuItem[],
   read: () => string,
   markdown: boolean,
   reply: { readonly onPress: () => void; readonly disabled: boolean } | null,
@@ -721,6 +749,7 @@ function useMessageMenu(
   const gt = useGT();
   const { onSelectText } = useChatTranscript();
   const items: ChatMessageMenuItem[] = [
+    ...reactions,
     {
       id: "copy",
       title: gt`Copy`,

@@ -5,6 +5,15 @@ import {
   roomRoot,
   roomDisplayTitle,
 } from "@t3tools/client-runtime/matter/room-discussions";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { botDayHost, currentBotDayHost, type BotDayHost } from "./useBotDayHosts";
+import {
+  ReactionChips,
+  ReactionPicker,
+  ReactionPopup,
+  useMessageReactions,
+  type MessageReactions,
+} from "./MatterMessageReactions";
 import { MatterBotDiscussions } from "./MatterBotDiscussions";
 import {
   AuthOrchestrationOperateScope,
@@ -45,6 +54,7 @@ import {
 } from "lucide-react";
 import {
   Fragment,
+  useContext,
   useEffect,
   useEffectEvent,
   useId,
@@ -252,21 +262,57 @@ function RoomPage({
       : null;
   // A room write anywhere (Restore in the Archived rooms sheet, say) reads this room again.
   const revision = useMatterBotRoomsRevision();
+  const registry = useContext(RegistryContext);
+  const reactionHost = useAtomValue(botDayHost(environmentId));
+  const [saved, setSaved] = useState<{
+    host: BotDayHost;
+    roomId: string;
+    reactions: NonNullable<MatterBotRoomDetail["reactions"]>;
+  } | null>(null);
   const room = usePolled(
     config ? JSON.stringify([environmentId, roomId]) : null,
-    () => matterBotRoomsApi.detail(config!, roomId),
-    (detail) => (detail && detail.room.inFlight > 0 ? 1500 : 6000),
+    async () => {
+      const host =
+        reactionHost &&
+        currentBotDayHost(registry, reactionHost) &&
+        matterApiConfigFor(reactionHost.prepared) === config
+          ? reactionHost
+          : null;
+      const detail = await matterBotRoomsApi.detail(config!, roomId);
+      return {
+        detail,
+        saved,
+        host: host && currentBotDayHost(registry, host) ? host : null,
+      };
+    },
+    (data) => (data && data.detail.room.inFlight > 0 ? 1500 : 6000),
     refresh + revision,
     source,
+  );
+  const detail = room.data?.detail ?? null;
+  // A poll started before a successful write may still deliver newer messages, but older counts.
+  const counts =
+    saved && saved.host === reactionHost && saved.roomId === roomId && room.data?.saved !== saved
+      ? saved.reactions
+      : detail?.reactions;
+  const reactions = useMessageReactions(
+    reactionHost,
+    { roomId },
+    room.data?.host === reactionHost && detail?.reactions !== undefined ? counts : undefined,
+    room.fresh && detail?.room.archivedAt === null,
+    (id) =>
+      detail?.messages.some((message) => message.id === id && message.roomId === roomId) === true,
+    (rows) => {
+      if (reactionHost) setSaved({ host: reactionHost, roomId, reactions: rows });
+    },
   );
   const bots = usePolled(
     config ? environmentId : null,
     () => matterBotsApi.list(config!),
-    () => (room.data && room.data.room.inFlight > 0 ? 3000 : 15000),
+    () => (detail && detail.room.inFlight > 0 ? 3000 : 15000),
     refresh,
     source,
   );
-  const detail = room.data;
   const { pins, setPinned } = useBotPins();
   const postPins = roomPostPins(environmentId, roomId, pins);
   const [pinsOpen, setPinsOpen] = useState(false);
@@ -678,7 +724,9 @@ function RoomPage({
         </div>
       ) : (
         <>
+          <ReactionPopup reactions={reactions} />
           <RoomTranscript
+            reactions={reactions}
             onDecision={onDecision}
             findRoom={findRoom}
             searchInput={searchInput}
@@ -1035,6 +1083,7 @@ function RoomMembers({
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
 function RoomTranscript({
+  reactions,
   onDecision,
   findRoom,
   searchInput,
@@ -1056,6 +1105,7 @@ function RoomTranscript({
 }: {
   environmentId: EnvironmentId;
   config: MatterApiConfig;
+  reactions: MessageReactions | null;
   onDecision: DecisionListener;
   findRoom: RefObject<RoomFind | null>;
   searchInput: RefObject<HTMLInputElement | null>;
@@ -1390,6 +1440,13 @@ function RoomTranscript({
             const quote = quoteFor(roomReplySource(messages, index));
             const pinned = pinnedIds.has(message.id);
             const pinLabel = pinned ? gt`Unpin message` : gt`Pin message on this device`;
+            const controls =
+              message.roomId === detail.room.id && detail.messages[index] === message
+                ? reactions
+                : null;
+            const chips = controls?.byMessage.has(message.id) ? (
+              <ReactionChips reactions={controls} messageId={message.id} />
+            ) : null;
             const actions = (
               <div
                 className={
@@ -1398,6 +1455,11 @@ function RoomTranscript({
                     : "absolute end-0 top-0 flex"
                 }
               >
+                {controls?.toggle ? (
+                  <span className="flex pointer-fine:opacity-0 group-hover/post:opacity-100 group-focus-within/post:opacity-100 has-aria-expanded:opacity-100">
+                    <ReactionPicker reactions={controls} messageId={message.id} />
+                  </span>
+                ) : null}
                 <span
                   className={
                     pinned
@@ -1458,7 +1520,13 @@ function RoomTranscript({
                 data-flash={flash === message.id || undefined}
               >
                 <span className="sr-only">{gt`You`}</span>
-                <div className="mbr-bubble">
+                <div
+                  className={
+                    controls?.toggle
+                      ? "mbr-bubble max-w-[min(80%,560px,calc(100%_-_5.75rem))]!"
+                      : "mbr-bubble"
+                  }
+                >
                   {actions}
                   {quote}
                   <ChatMarkdown text={message.text} cwd={undefined} />
@@ -1466,6 +1534,7 @@ function RoomTranscript({
                     <MatterBotRoomFiles environmentId={environmentId} files={message.attachments} />
                   ) : null}
                 </div>
+                {chips}
                 {coordinatorId ? (
                   <RoomGoalStatus
                     coordinator={nameOf(coordinatorId) ?? gt`a former member`}
@@ -1498,7 +1567,8 @@ function RoomTranscript({
                   handedTo={message.recipients.length > 0 ? audience(message.recipients) : null}
                   quote={quote}
                   actions={actions}
-                  canReply={!!onReply}
+                  chips={chips}
+                  actionCount={1 + Number(!!onReply) + Number(!!controls?.toggle)}
                   missed={missed}
                 />
               </Fragment>
@@ -1693,7 +1763,8 @@ function BotMessage({
   handedTo,
   quote,
   actions,
-  canReply,
+  chips,
+  actionCount,
   missed,
 }: {
   environmentId: EnvironmentId;
@@ -1707,7 +1778,8 @@ function BotMessage({
   handedTo: string | null;
   quote: ReactNode;
   actions: ReactNode;
-  canReply: boolean;
+  chips: ReactNode;
+  actionCount: number;
   missed: ReactNode;
 }) {
   const gt = useGT();
@@ -1726,7 +1798,15 @@ function BotMessage({
           <MatterBotAvatar avatar={face.avatar} identity={face.id} size={26} still />
         ) : null}
       </span>
-      <div className={canReply ? "mbr-body pe-16 sm:pe-14" : "mbr-body pe-8"}>
+      <div
+        className={
+          actionCount === 3
+            ? "mbr-body flex-initial! pe-22 sm:pe-20"
+            : actionCount === 2
+              ? "mbr-body flex-initial! pe-16 sm:pe-14"
+              : "mbr-body flex-initial! pe-8"
+        }
+      >
         {actions}
         {grouped ? <span className="sr-only">{name}</span> : null}
         {grouped ? null : (
@@ -1755,6 +1835,7 @@ function BotMessage({
         {message.attachments?.length ? (
           <MatterBotRoomFiles environmentId={environmentId} files={message.attachments} />
         ) : null}
+        {chips}
         {handedTo ? <span className="mbr-to">{gt`handed to ${{ names: handedTo }}`}</span> : null}
         {missed}
       </div>

@@ -3,6 +3,10 @@ import {
   AuthOrchestrationReadScope,
   ThreadId,
   type MatterBotAssignments,
+  MatterBotReactionRequest,
+  type MatterBotReactions,
+  MatterRoomReactionRequest,
+  type MatterRoomReactions,
   MatterBotCreateRequest,
   MatterBotReminderRequest,
   MatterBotUpdateRequest,
@@ -72,7 +76,10 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
           const session = yield* suffix === "/rooms/:id/replies" ||
-          (method === "POST" && suffix === "/:id/reminders") ||
+          (method === "POST" &&
+            (suffix === "/:id/reminders" ||
+              suffix === "/:id/reactions" ||
+              suffix === "/rooms/:id/reactions")) ||
           suffix === "/rooms/:id/goals" ||
           suffix === "/rooms/:id/send-receipt"
             ? authenticate(AuthOrchestrationReadScope, AuthOrchestrationOperateScope)
@@ -154,6 +161,30 @@ export const layer = Layer.unwrap(
       route("DELETE", "/:id", (id) => bots.archive(id).pipe(Effect.as(json({ ok: true })))),
       route("POST", "/:id/chat", (id) =>
         bots.prepareChat(id).pipe(Effect.map((threadId) => json({ environmentId, threadId }))),
+      ),
+      route("GET", "/:id/reactions", (botId, caller) =>
+        Effect.gen(function* () {
+          const ids = (yield* readQuery).getAll("threadId");
+          const threadId = ids[0];
+          if (ids.length !== 1 || !isThreadId(threadId)) return INVALID_REQUEST;
+          return json({
+            environmentId,
+            ...(yield* bots.reactions(botId, threadId, caller)),
+          } satisfies MatterBotReactions);
+        }),
+      ),
+      route("POST", "/:id/reactions", (botId, caller) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(
+            Schema.decodeUnknownEffect(MatterBotReactionRequest, { onExcessProperty: "error" }),
+          );
+          if (!input) return INVALID_REQUEST;
+          if (input.environmentId !== environmentId) return json({ error: "conflict" }, 409);
+          return json({
+            environmentId,
+            ...(yield* bots.reactions(botId, input.threadId, caller, input)),
+          } satisfies MatterBotReactions);
+        }),
       ),
       route("GET", "/:id/assignments", (botId) =>
         Effect.gen(function* () {
@@ -295,6 +326,21 @@ export const layer = Layer.unwrap(
           return json(
             yield* rooms.detail(id, Number.isSafeInteger(after) && after > 0 ? after : 0, viewer),
           );
+        }),
+      ),
+      route("POST", "/rooms/:id/reactions", (roomId, { viewer }) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(
+            Schema.decodeUnknownEffect(MatterRoomReactionRequest, { onExcessProperty: "error" }),
+          );
+          if (!input) return INVALID_REQUEST;
+          if (input.environmentId !== environmentId || input.roomId !== roomId)
+            return json({ error: "conflict" }, 409);
+          return json({
+            environmentId,
+            roomId,
+            reactions: yield* rooms.react(roomId, viewer, input),
+          } satisfies MatterRoomReactions);
         }),
       ),
       route("POST", "/rooms/:id/read", (id, { viewer }) =>

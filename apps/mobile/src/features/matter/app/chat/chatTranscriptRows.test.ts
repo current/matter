@@ -15,6 +15,7 @@ import {
   buildChatTranscriptRows,
   lowRowHeight,
   openingFirstIndex,
+  reactionMessageId,
   reuseChatRows,
   type ChatPendingMessage,
   type ChatRowOptions,
@@ -103,6 +104,42 @@ const idle: ChatRowOptions = {
 const running: ChatRowOptions = { ...idle, working: true };
 
 describe("buildChatRows", () => {
+  it("targets saved local messages only, including file-only replies", () => {
+    const rows = entries([
+      user("u", 0),
+      assistant("a", 1),
+      {
+        ...assistant("file", 2, false, ""),
+        attachments: [
+          { type: "image", id: "img", name: "map.png", mimeType: "image/png", sizeBytes: 12 },
+        ],
+      },
+      assistant("stream", 3, true),
+      { ...assistant("work", 4), phase: "commentary" },
+      { ...assistant("nested", 5), parentItemId: TurnItemId.make("parent") },
+      { ...user("automatic", 6), createdBy: "system" },
+      {
+        ...user("scheduled-task", 7),
+        messageId: MessageId.make("scheduled-task-message:id:1:manual"),
+      },
+      command("command", 8),
+    ]);
+    expect(rows.map((row) => reactionMessageId(row, threadId))).toEqual([
+      "m-u",
+      "m-a",
+      "m-file",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(reactionMessageId({ ...rows[0]!, memoryUpkeep: true }, threadId)).toBeNull();
+    expect(reactionMessageId({ ...rows[0]!, visibility: "inherited" }, threadId)).toBeNull();
+    expect(reactionMessageId(rows[0]!, "different")).toBeNull();
+  });
+
   it("puts a steer's receipt only under the newest message", () => {
     const steer = (id: string, second: number): OrchestrationV2TurnItem => ({
       ...user(id, second),

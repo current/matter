@@ -51,8 +51,8 @@ export function ChatAttachments(props: {
   readonly width: number;
   readonly align: "leading" | "trailing";
   readonly onPreview: (source: FilePreviewSource) => void;
-  /** The message's Reply, offered on its attachments too. */
-  readonly reply: ChatMessageMenuItem | null;
+  /** Reply and reactions belong to the whole message, even when it has no text. */
+  readonly messageActions: readonly ChatMessageMenuItem[];
 }) {
   const images = props.attachments.filter(isImage);
   const files = props.attachments.filter((attachment) => !isImage(attachment));
@@ -87,7 +87,7 @@ export function ChatAttachments(props: {
               item={gallery[index]!}
               name={image.name}
               size={thumb}
-              reply={props.reply}
+              messageActions={props.messageActions}
               onPress={(item) => props.onPreview({ ...item, gallery })}
             />
           ))}
@@ -100,7 +100,7 @@ export function ChatAttachments(props: {
           environmentId={props.environmentId}
           attachment={file}
           width={props.width}
-          reply={props.reply}
+          messageActions={props.messageActions}
           onPreview={props.onPreview}
         />
       ))}
@@ -114,11 +114,11 @@ function ChatAttachmentImage(props: {
   readonly item: FilePreviewItem;
   readonly name: string;
   readonly size: { readonly width: number; readonly height: number };
-  readonly reply: ChatMessageMenuItem | null;
+  readonly messageActions: readonly ChatMessageMenuItem[];
   readonly onPress: (item: FilePreviewItem) => void;
 }) {
   const gt = useGT();
-  const menu = useAttachmentMenu(props.item.actionsSource, props.reply);
+  const menu = useAttachmentMenu(props.item.actionsSource, props.messageActions);
   const resource = "resource" in props.item ? props.item.resource : null;
   const uri = useAssetUrl(props.environmentId, resource);
   const refresh = useRefreshAssetUrl(props.environmentId, resource);
@@ -176,7 +176,7 @@ function ChatAttachmentFile(props: {
   readonly environmentId: EnvironmentId;
   readonly attachment: ChatAttachment;
   readonly width: number;
-  readonly reply: ChatMessageMenuItem | null;
+  readonly messageActions: readonly ChatMessageMenuItem[];
   readonly onPreview: (source: FilePreviewSource) => void;
 }) {
   const gt = useGT();
@@ -194,7 +194,7 @@ function ChatAttachmentFile(props: {
   };
   const menu = useAttachmentMenu(
     { name: attachment.name, mimeType, environmentId: props.environmentId, resource },
-    props.reply,
+    props.messageActions,
   );
   const extension = attachment.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toUpperCase();
   const detail = [
@@ -243,11 +243,11 @@ function ChatAttachmentFile(props: {
 /** Reply, then the viewer's own Save Image (or Video) and Share for one attachment, in menu title case. */
 function useAttachmentMenu(
   source: MediaActionsSource | undefined,
-  reply: ChatMessageMenuItem | null,
+  messageActions: readonly ChatMessageMenuItem[],
 ): ChatMessageMenuItem[] {
   const gt = useGT();
   const media = useMediaActions(source);
-  const items: ChatMessageMenuItem[] = reply === null ? [] : [reply];
+  const items: ChatMessageMenuItem[] = [...messageActions];
   for (const action of media.actions) {
     if (action.id !== "save-to-library" && action.id !== "save") continue;
     const save = action.id === "save-to-library";

@@ -107,6 +107,7 @@ import {
   resolvePreviewAnnotationImage,
   userMessageFileLabel,
 } from "./TimelineUserMessageRow.logic";
+import { DirectReaction } from "./MatterDirectReactions.matter";
 import { MatterSentReplyHeader, MatterUserReplyButton } from "./MatterComposerReplyBar.matter";
 import { extractLeadingReplyReference } from "./matterMessageReply.matter";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -1070,6 +1071,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
             variant="ghost"
           />
         )}
+        <DirectReaction picker item={row.projectedItem} messageId={row.message.id} />
         <MatterUserReplyButton
           messageId={row.message.id}
           itemId={row.projectedItem?.sourceItemId}
@@ -1334,6 +1336,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           </div>
         ) : null}
       </div>
+      <DirectReaction item={row.projectedItem} messageId={row.message.id} />
       <UserMessageProjectedStatus row={row} />
       {!folded || expanded ? (
         <div

@@ -5,6 +5,7 @@ import {
   MatterBotRoomGoal,
   MatterBotRoomGoalRequest,
   MatterBotRoomMessage,
+  MatterMessageReaction,
   MatterBotRoomReplyRequest,
   MatterBotRoom,
 } from "@t3tools/contracts";
@@ -112,6 +113,7 @@ export interface RoomDraftContext {
 }
 const isRoomAttachments = Schema.is(MatterBotRoomAttachments);
 const isMessage = Schema.is(MatterBotRoomMessage);
+const isReactions = Schema.is(Schema.Array(MatterMessageReaction));
 const isRoom = Schema.is(MatterBotRoom);
 const isGoals = Schema.is(Schema.Array(MatterBotRoomGoal));
 const isGoalRequest = Schema.is(MatterBotRoomGoalRequest);
@@ -127,7 +129,10 @@ export interface RoomPost {
   readonly context: RoomDraftContext | undefined;
 }
 
-async function readRoomDetail(environmentId: EnvironmentId, id: string) {
+async function readRoomDetail(
+  environmentId: EnvironmentId,
+  id: string,
+): Promise<MatterBotRoomDetail> {
   const detail = await matterBotsRequest<MatterBotRoomDetail>(environmentId, {
     method: "GET",
     path: roomPath(id),
@@ -138,6 +143,10 @@ async function readRoomDetail(environmentId: EnvironmentId, id: string) {
     (detail.replyRevision !== undefined && !isReplyRevision(detail.replyRevision))
   )
     throw new TypeError("Invalid room detail");
+  if (detail.reactions !== undefined && !isReactions(detail.reactions)) {
+    const { reactions: _invalid, ...rest } = detail;
+    return rest;
+  }
   return detail;
 }
 

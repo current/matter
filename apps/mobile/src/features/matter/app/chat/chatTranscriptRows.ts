@@ -79,6 +79,30 @@ export type ChatRow =
       readonly last: boolean;
     };
 
+export function reactionMessageId(entry: ChatTurnEntry, threadId: string) {
+  const { item } = entry;
+  if (
+    entry.visibility !== "local" ||
+    entry.sourceThreadId !== threadId ||
+    item.threadId !== threadId ||
+    item.parentItemId !== null ||
+    item.status !== "completed" ||
+    entry.memoryUpkeep
+  )
+    return null;
+  if (item.type === "assistant_message")
+    return !item.streaming && (!item.phase || item.phase === "final_answer")
+      ? item.messageId
+      : null;
+  return item.type === "user_message" &&
+    item.createdBy === "user" &&
+    !item.scheduledTaskId &&
+    !item.messageId.startsWith("scheduled-task-message:") &&
+    !item.senderThreadId
+    ? item.messageId
+    : null;
+}
+
 export interface ChatRowOptions {
   readonly hasCard: (type: string) => boolean;
   /** The reader's own fold choices by group key; a group without one uses its default. */

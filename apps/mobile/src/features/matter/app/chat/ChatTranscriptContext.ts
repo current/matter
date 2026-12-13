@@ -4,6 +4,7 @@ import { createContext, use, type ComponentRef } from "react";
 import type { View } from "react-native";
 
 import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";
+import type { MessageReactions } from "./useMessageReactions";
 import type { ChatTurnEntry } from "./chatTranscriptRows";
 import type {
   NativeMarkdownTextStyle,
@@ -25,6 +26,7 @@ export interface ChatTranscriptValue {
     "onLinkPress" | "onImagePress" | "linkCustomization" | "resolveImageSource" | "fileEmbedLabel"
   >;
   readonly canReply: boolean;
+  readonly reactions: MessageReactions | null;
   readonly canAnswer: boolean;
   readonly discussionId: string | null;
   /** The thread's agent by name ("Claude"), for a steer's "Seen by" receipt. */

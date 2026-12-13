@@ -1,3 +1,4 @@
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { AuthOrchestrationReadScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { type ComponentProps, useLayoutEffect, useState } from "react";
@@ -14,6 +15,7 @@ import { useEnvironmentScope } from "../../state/session";
 import type { ChatFileAttachment } from "../../types";
 import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
+import { MatterDirectReactions } from "./MatterDirectReactions.matter";
 import { MessagesTimeline } from "./MessagesTimeline";
 
 /**
@@ -67,10 +69,29 @@ export function ThreadTimeline({
     rememberReadyThreadTimeline({ threadKey: activeThreadKey, entries });
   }, [activeThreadKey, detailLoading, entries]);
   const props = { ...timelineProps, syncing, timelineEntries: displayedEntries };
-  return embedded ? (
+  const timeline = embedded ? (
     <EmbeddedTimeline key={props.routeThreadKey} {...props} />
   ) : (
     <MessagesTimeline {...props} />
+  );
+  if (
+    draftEntries ||
+    !threadDetailRef ||
+    !(
+      threadDetailRef.threadId.startsWith("matter-bot-") ||
+      threadDetailRef.threadId.startsWith("matter-topic-")
+    ) ||
+    scopedThreadKey(threadDetailRef) !== props.routeThreadKey
+  )
+    return timeline;
+  return (
+    <MatterDirectReactions
+      thread={threadDetailRef}
+      items={visibleTurnItems}
+      syncing={syncing || detailLoading}
+    >
+      {timeline}
+    </MatterDirectReactions>
   );
 }
 

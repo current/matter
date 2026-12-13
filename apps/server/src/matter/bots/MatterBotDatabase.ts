@@ -87,6 +87,11 @@ export const layer = Layer.effectDiscard(
           ON matter_bot_assignments(environment_id,source_bot_id,source_thread_id,source_project_id,created_at DESC)`;
         // Each discussion has its own room ID and deliveries. Only the root has members.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_routing (room_id TEXT PRIMARY KEY, responder TEXT NOT NULL)`;
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_reactions (
+          owner TEXT NOT NULL, chat TEXT NOT NULL, message_id TEXT NOT NULL, emoji TEXT NOT NULL,
+          actor TEXT NOT NULL, sent_at TEXT NOT NULL,
+          PRIMARY KEY(owner,chat,message_id,emoji,actor)
+        ) WITHOUT ROWID`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_readers (room_id TEXT NOT NULL, viewer TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (room_id,viewer))`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_rooms (id TEXT PRIMARY KEY, title TEXT NOT NULL, member_ids TEXT NOT NULL, state TEXT NOT NULL, max_messages INTEGER NOT NULL, max_rounds INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, round_base INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, archived_at TEXT)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_discussions (

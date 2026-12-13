@@ -48,6 +48,7 @@ import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import { MatterRoomDelivery } from "../../orchestration-v2/Orchestrator.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
+import { messageReactions, type ReactionChange } from "./matterBotReactions.ts";
 import { roomGoals } from "./matterRoomGoals.ts";
 import { verifyRoomFileTurn, type RoomFileProof } from "./matterRoomFileTurn.ts";
 import {
@@ -712,12 +713,27 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       room,
       messages: messages.map(toMessage),
       deliveries: deliveries.map(toDelivery),
+      ...(viewer
+        ? {
+            reactions: yield* messageReactions(sql, { roomId: id }, viewer).read.pipe(
+              Effect.mapError(storage),
+            ),
+          }
+        : {}),
       goals: yield* goals.recent(id).pipe(Effect.mapError(storage)),
       checksRecipients: true,
       acceptsContext: true,
       replyRevision: replyRevision(room, deliveries),
     } satisfies MatterBotRoomDetail;
   });
+  const react = Effect.fn("MatterBotRooms.react")(
+    function* (id: string, viewer: string, change: ReactionChange) {
+      yield* roomRow(id);
+      return yield* messageReactions(sql, { roomId: id }, viewer).set(change);
+    },
+    tx,
+    lock.withPermit,
+  );
   const markRead = Effect.fn("MatterBotRooms.markRead")(function* (
     id: string,
     viewer: string,
@@ -1560,6 +1576,7 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     list,
     listArchived,
     detail,
+    react,
     markRead,
     create,
     createDiscussion,

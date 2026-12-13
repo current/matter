@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import { MatterMessageReaction } from "./matterBotReactions.ts";
 import { EnvironmentId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ChatFileAttachment, ChatImageAttachment } from "./chatAttachment.ts";
 
@@ -168,6 +169,8 @@ export const MatterBotRoomGoal = Schema.Struct({
 export type MatterBotRoomGoal = typeof MatterBotRoomGoal.Type;
 
 export const MatterBotRoomDetail = Schema.Struct({
+  /** The entire discussion, even when messages are read incrementally. Omitted by older hosts. */
+  reactions: Schema.optionalKey(Schema.Array(MatterMessageReaction)),
   /** Present on hosts with bounded goal runs. Includes the 32 most recent in this discussion. */
   goals: Schema.optionalKey(Schema.Array(MatterBotRoomGoal)),
   room: MatterBotRoom,

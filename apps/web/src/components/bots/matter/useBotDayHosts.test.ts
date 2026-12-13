@@ -8,6 +8,7 @@ import {
   AuthSessionId,
   EnvironmentId,
   matterBotMainThreadId,
+  matterBotTopicThreadId,
   type AuthSessionState,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -18,10 +19,11 @@ import * as matterApi from "../../../addons/matterApi";
 import { environmentPresentations } from "../../../state/presentation";
 import { environmentSession } from "../../../state/session";
 import { environmentShell } from "../../../state/shell";
+import { requestReactions } from "./matterBotReactions.logic";
 import { reminderDueAt, requestBotReminders } from "./matterBotReminders.logic.ts";
 import { botDayHost, currentBotDayHost } from "./useBotDayHosts";
 
-it("retires the brief and in-flight reminders when the session or computer changes", async () => {
+it("retires the brief, reminders and reactions when the session or computer changes", async () => {
   const id = EnvironmentId.make("host");
   const target = new BearerConnectionTarget({ environmentId: id, label: "Work", connectionId: id });
   const prepared: PreparedConnection = {
@@ -90,7 +92,13 @@ it("retires the brief and in-flight reminders when the session or computer chang
       .spyOn(matterApi, "matterApiFetch")
       .mockImplementation(async () => reply(list));
     expect(await requestBotReminders(registry, first, bot, signal, cancel)).toBe("unavailable");
+    const topic = { botId, threadId: matterBotTopicThreadId(cancel.id) };
+    const change = { messageId: "saved", emoji: "🎉", on: true } as const;
+    const readOnly = { environmentId: id, ...topic, reactions: [], writable: false };
+    expect(await requestReactions(registry, first, topic, signal, change)).toBeNull();
     expect(transport).not.toHaveBeenCalled();
+    transport.mockResolvedValueOnce(reply(readOnly));
+    expect(await requestReactions(registry, first, topic, signal)).toEqual(readOnly);
     expect(await requestBotReminders(registry, first, bot, signal)).toEqual([]);
     registry.set(session, grant("original", true, true));
     expect(await requestBotReminders(registry, first, bot, signal, cancel)).toEqual([]);
@@ -117,8 +125,32 @@ it("retires the brief and in-flight reminders when the session or computer chang
     expect(
       await requestBotReminders(registry, first, enabled, signal, { ...save, text: "Changed" }),
     ).toBe("failed");
+    const reactions = [{ messageId: change.messageId, emoji: change.emoji, mine: true, count: 2 }];
+    const updated = { ...readOnly, writable: true, reactions };
+    transport.mockResolvedValueOnce(reply({ ...updated, threadId: mainThreadId }));
+    expect(await requestReactions(registry, first, topic, signal, change)).toBeNull();
+    transport.mockResolvedValueOnce(reply(updated));
+    expect(await requestReactions(registry, first, topic, signal, change)).toEqual(updated);
+    expect(JSON.parse(transport.mock.calls.at(-1)![2]!.body!)).toEqual({
+      environmentId: id,
+      threadId: topic.threadId,
+      ...change,
+    });
+    const room = { roomId: cancel.id };
+    const removed = {
+      environmentId: id,
+      ...room,
+      reactions: [{ ...reactions[0], mine: false, count: 1 }],
+    };
+    transport.mockResolvedValueOnce(reply(removed));
+    expect(await requestReactions(registry, first, room, signal, { ...change, on: false })).toEqual(
+      removed,
+    );
+    transport.mockResolvedValueOnce(reply({ environmentId: id, ...room, reactions }));
+    const reacting = requestReactions(registry, first, room, signal, change);
     const pending = requestBotReminders(registry, first, bot, signal);
     registry.set(session, grant("replacement"));
+    expect(await reacting).toBeNull();
     expect(await pending).toBe("unavailable");
     expect(currentBotDayHost(registry, first)).toBe(false);
     expect(registry.get(access)?.sessionId).toBe("replacement");

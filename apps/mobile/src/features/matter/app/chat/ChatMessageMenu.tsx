@@ -1,4 +1,4 @@
-import { Button, ContextMenu, Host, RNHostView, Text } from "@expo/ui/swift-ui";
+import { Button, ContextMenu, Host, Menu, RNHostView, Text } from "@expo/ui/swift-ui";
 import {
   background,
   bold,
@@ -10,6 +10,8 @@ import {
   padding,
   type ViewModifier,
 } from "@expo/ui/swift-ui/modifiers";
+import type { MatterReactionEmoji } from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
 import type { SFSymbol } from "expo-symbols";
 import type { ReactElement } from "react";
 import {
@@ -28,6 +30,7 @@ export interface ChatMessageMenuItem {
   readonly symbol: SFSymbol;
   readonly onPress: () => void;
   readonly disabled?: boolean;
+  readonly reaction?: MatterReactionEmoji;
 }
 
 export interface ChatMessagePreview {
@@ -68,19 +71,30 @@ export function ChatMessageMenu(props: {
   readonly style?: StyleProp<ViewStyle>;
   readonly children: ReactElement;
 }) {
+  const gt = useGT();
+  const reactions = props.items.filter((item) => item.reaction);
+  const button = (item: ChatMessageMenuItem) => (
+    <Button
+      key={item.id}
+      label={item.title}
+      systemImage={item.symbol}
+      onPress={item.onPress}
+      {...(item.disabled ? { modifiers: [disabled(true)] } : {})}
+    />
+  );
   return (
     <Host style={props.style} ignoreSafeArea="all">
       <ContextMenu>
         <ContextMenu.Items>
-          {props.items.map((item) => (
-            <Button
-              key={item.id}
-              label={item.title}
-              systemImage={item.symbol}
-              onPress={item.onPress}
-              {...(item.disabled ? { modifiers: [disabled(true)] } : {})}
-            />
-          ))}
+          {reactions.length ? (
+            <Menu
+              label={gt({ context: "Add or remove an emoji reaction to a message" })`React`}
+              systemImage="face.smiling"
+            >
+              {reactions.map(button)}
+            </Menu>
+          ) : null}
+          {props.items.filter((item) => !item.reaction).map(button)}
         </ContextMenu.Items>
         <ContextMenu.Trigger>
           <RNHostView matchContents boundedByHost>

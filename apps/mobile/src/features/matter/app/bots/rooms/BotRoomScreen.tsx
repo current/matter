@@ -3,6 +3,7 @@ import {
   roomRoot,
   roomNeedsDiscussionArchive,
 } from "@t3tools/client-runtime/matter/room-discussions";
+import { stripReplyMarkdownToPlainText } from "@t3tools/client-runtime/matter/message-reply";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
@@ -104,9 +105,13 @@ import { resolveFileLinkPath } from "../../../../files/filePath";
 import {
   ChatMessageMenu,
   chatMenuAccessibilityActions,
+  chatMessageAccessibility,
+  chatReplyLinkActions,
   type ChatMessageMenuItem,
 } from "../../chat/ChatMessageMenu";
 import { useRequestAnswer } from "../../chat/cards/answeredRequests";
+import { reactionControls } from "../../chat/MessageReactions";
+import { useMessageReactions, type MessageReactions } from "../../chat/useMessageReactions";
 import { ChatAttachments } from "../../chat/ChatAttachments";
 import { copyTextWithHaptic } from "../../../../../lib/copyTextWithHaptic";
 import {
@@ -258,9 +263,21 @@ function RoomSession({
     connection._tag === "Some" && connection.value.environmentId === environmentId
       ? connection.value.httpBaseUrl
       : null;
+  const { reactions, beginRoomRead } = useMessageReactions(
+    environmentId,
+    {
+      roomId: params.roomId,
+    },
+    canReact,
+  );
   const detail = usePolled(
     scope,
-    async () => ({ ...(await matterBotRoomsActions.detail(environmentId, params.roomId)), origin }),
+    async () => {
+      const accept = beginRoomRead();
+      const result = await matterBotRoomsActions.detail(environmentId, params.roomId);
+      accept(result);
+      return { ...result, origin };
+    },
     (value) => (value !== null && value.room.inFlight > 0 ? FAST_MS : SLOW_MS),
   );
   const room = detail.value?.room ?? null;
@@ -469,6 +486,16 @@ function RoomSession({
       readEnvironmentScope(environmentId, AuthOrchestrationReadScope) &&
       readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
   );
+  function canReact(messageId: string): boolean {
+    return (
+      allowed(scope) &&
+      detail.value?.origin === origin &&
+      !!detail.value?.reactions &&
+      detail.value.messages.some(
+        (message) => message.roomId === params.roomId && message.id === messageId,
+      )
+    );
+  }
   const openGoal = useRef<OpenGoal>(null);
   const [pendingGoals, setPendingGoals] = useState<readonly PendingRoomGoal[]>([]);
   const pendingGoal = pendingGoals.find((item) => item.roomId === params.roomId);
@@ -808,6 +835,13 @@ function RoomSession({
       }
       environmentId={environmentId}
       detail={detail.value}
+      reactions={
+        detail.value.origin === origin && detail.value.reactions && reactions
+          ? current && !archived
+            ? reactions
+            : { ...reactions, toggle: null }
+          : null
+      }
       current={current}
       members={members}
       retired={retired}
@@ -909,6 +943,7 @@ function RoomPage(props: {
   readonly postPins: ReturnType<typeof roomPostPins>;
   readonly environmentId: EnvironmentId;
   readonly detail: MatterBotRoomDetail;
+  readonly reactions: MessageReactions | null;
   readonly current: boolean;
   readonly onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
   readonly members: ReadonlyArray<Bot>;
@@ -1484,6 +1519,7 @@ function RoomPage(props: {
           onLayout={(event) => setLogWidth(Math.floor(event.nativeEvent.layout.width))}
         >
           <RoomLog
+            reactions={props.reactions}
             logWidth={logWidth}
             postPins={props.postPins}
             postJump={postJump}
@@ -1742,6 +1778,7 @@ function RoomLog(props: {
   readonly retired: readonly MatterBot[];
   readonly onReply: ((message: MatterBotRoomMessage) => void) | undefined;
   readonly detail: MatterBotRoomDetail;
+  readonly reactions: MessageReactions | null;
   readonly current: boolean;
   readonly onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
   readonly messages: ReadonlyArray<MatterBotRoomMessage>;
@@ -1917,8 +1954,14 @@ function RoomLog(props: {
               onPress: () => props.onReply?.(message),
             }
           : null;
+        const reactions = reactionControls(
+          message.roomId === room.id && index < detail.messages.length ? props.reactions : null,
+          message.id,
+          gt,
+        );
         const menu: ChatMessageMenuItem[] = [
           ...(reply ? [reply] : []),
+          ...reactions.items,
           {
             id: pinned ? "unpin" : "pin",
             title: pinned ? gt`Unpin Message` : gt`Pin Message on This Device`,
@@ -1982,7 +2025,7 @@ function RoomLog(props: {
                 matchAttachmentId={
                   (matched ? props.matchAttachmentId : null) ?? firstAttachment?.id ?? null
                 }
-                reply={reply}
+                chips={reactions.chips}
                 menu={menu}
                 quote={quote}
                 ref={jump?.fromQuote ? quoteTarget : null}
@@ -1999,7 +2042,7 @@ function RoomLog(props: {
                 matchAttachmentId={
                   (matched ? props.matchAttachmentId : null) ?? firstAttachment?.id ?? null
                 }
-                reply={reply}
+                chips={reactions.chips}
                 width={available - AVATAR - 10}
                 menu={menu}
                 quote={quote}
@@ -2106,7 +2149,7 @@ function UserMessage({
   readonly matchAttachmentId: string | null;
   readonly matched: boolean;
   readonly menu: readonly ChatMessageMenuItem[];
-  readonly reply: ChatMessageMenuItem | null;
+  readonly chips: ReactElement | null;
   readonly quote: ReactElement | null;
   readonly ref: Ref<ComponentRef<typeof View>>;
   readonly environmentId: EnvironmentId;
@@ -2128,7 +2171,7 @@ function UserMessage({
           highlightedId={props.matchAttachmentId}
           align="trailing"
           width={props.width}
-          reply={props.reply}
+          messageActions={props.menu.filter((item) => item.reaction || item.id === "reply")}
           onPreview={props.onPreview}
         />
       ) : null}
@@ -2150,6 +2193,7 @@ function UserMessage({
           <MText style={styles.bubbleText}>{props.message.text}</MText>
         </View>
       </ChatMessageMenu>
+      {props.chips}
       {props.caption ? (
         <MText variant="caption1" color="secondaryInk" style={styles.caption}>
           {props.caption}
@@ -2164,7 +2208,7 @@ function BotMessage({
   ...props
 }: {
   readonly width: number;
-  readonly reply: ChatMessageMenuItem | null;
+  readonly chips: ReactElement | null;
   readonly matchAttachmentId: string | null;
   readonly matched: boolean;
   readonly menu: readonly ChatMessageMenuItem[];
@@ -2221,20 +2265,19 @@ function BotMessage({
         )}
         {props.quote}
         <ChatMessageMenu items={props.menu} style={styles.botMenu}>
-          <View {...chatMenuAccessibilityActions(props.menu)}>
-            {bot && bot.mainThreadId !== null ? (
-              <BotMarkdown
-                markdown={props.message.text}
-                bot={bot}
-                threadId={bot.mainThreadId}
-                environmentId={props.environmentId}
-                onOpenChat={props.onOpenChat}
-                onPreview={props.onPreview}
-              />
-            ) : (
-              <PlainBotMarkdown markdown={props.message.text} />
-            )}
-          </View>
+          {bot && bot.mainThreadId !== null ? (
+            <BotMarkdown
+              menu={props.menu}
+              markdown={props.message.text}
+              bot={bot}
+              threadId={bot.mainThreadId}
+              environmentId={props.environmentId}
+              onOpenChat={props.onOpenChat}
+              onPreview={props.onPreview}
+            />
+          ) : (
+            <PlainBotMarkdown menu={props.menu} markdown={props.message.text} />
+          )}
         </ChatMessageMenu>
         {props.message.attachments?.length ? (
           <ChatAttachments
@@ -2243,10 +2286,11 @@ function BotMessage({
             highlightedId={props.matchAttachmentId}
             align="leading"
             width={props.width}
-            reply={props.reply}
+            messageActions={props.menu.filter((item) => item.reaction || item.id === "reply")}
             onPreview={props.onPreview}
           />
         ) : null}
+        {props.chips}
         {props.handedTo ? (
           <MText variant="caption1" color="secondaryInk" style={styles.handed}>
             {gt`Handed to ${{ names: props.handedTo }}`}
@@ -2263,6 +2307,7 @@ function BotMessage({
  * placed in that workspace opens the bot's chat instead, where the reply has its context.
  */
 function BotMarkdown(props: {
+  readonly menu: readonly ChatMessageMenuItem[];
   readonly markdown: string;
   readonly bot: Bot;
   readonly threadId: ThreadId;
@@ -2278,32 +2323,47 @@ function BotMarkdown(props: {
   );
   const workspaceRoot = shell?.worktreePath ?? project?.workspaceRoot ?? null;
   const links = useChatLinkHandlers({ thread, workspaceRoot, onPreview: props.onPreview });
+  const open = (href: string) => {
+    const link = resolveMarkdownLinkPresentation(href);
+    if (link.kind === "file" && resolveFileLinkPath(workspaceRoot, link.path) === null) {
+      props.onOpenChat(props.bot);
+      return;
+    }
+    links.onLinkPress?.(href);
+  };
   return (
-    <SelectableMarkdownText
-      markdown={props.markdown}
-      textStyle={style}
-      {...links}
-      onLinkPress={(href) => {
-        const link = resolveMarkdownLinkPresentation(href);
-        if (link.kind === "file" && resolveFileLinkPath(workspaceRoot, link.path) === null) {
-          props.onOpenChat(props.bot);
-          return;
-        }
-        links.onLinkPress?.(href);
-      }}
-    />
+    <View {...roomMessageAccessibility(props, open)}>
+      <SelectableMarkdownText
+        markdown={props.markdown}
+        textStyle={style}
+        {...links}
+        onLinkPress={open}
+      />
+    </View>
   );
 }
 
+function roomMessageAccessibility(
+  props: { markdown: string; menu: readonly ChatMessageMenuItem[] },
+  open: (href: string) => void,
+) {
+  return chatMessageAccessibility(stripReplyMarkdownToPlainText(props.markdown), [
+    ...props.menu,
+    ...chatReplyLinkActions(props.markdown, open),
+  ]);
+}
+
 /** A former member's words, or a bot with no chat yet: only web links have somewhere to go. */
-function PlainBotMarkdown(props: { readonly markdown: string }) {
+function PlainBotMarkdown(props: {
+  readonly markdown: string;
+  readonly menu: readonly ChatMessageMenuItem[];
+}) {
   const style = useChatMarkdownStyle();
+  const open = (href: string) => void tryOpenWebLink(href);
   return (
-    <SelectableMarkdownText
-      markdown={props.markdown}
-      textStyle={style}
-      onLinkPress={(href) => void tryOpenWebLink(href)}
-    />
+    <View {...roomMessageAccessibility(props, open)}>
+      <SelectableMarkdownText markdown={props.markdown} textStyle={style} onLinkPress={open} />
+    </View>
   );
 }
 
