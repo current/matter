@@ -1,7 +1,16 @@
-import type { MatterBotRoomMessage } from "@t3tools/contracts";
+import {
+  type MatterBotRoomMessage,
+  MessageId,
+  type OrchestrationV2ProjectedTurnItem,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 
+import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "./composerContextReferences.ts";
 import { parseMarkdownWithMath } from "./markdownMath.ts";
+import { botConversationMarkdown } from "./matterBotTranscript.ts";
 import { matterRoomTranscript } from "./matterRoomTranscript.ts";
 
 const room = { id: "room", title: "計画 / المراجعة", lastSeq: 2 };
@@ -85,4 +94,89 @@ it("keeps titles, quotes, posts and attachment names from inserting markup or lo
   const tree = parseMarkdownWithMath(file!.markdown);
   expect(tree.children.filter((node) => node.type === "heading")).toHaveLength(3);
   expect(JSON.stringify(tree)).not.toMatch(/"type":"(?:link|image|html|code|definition)"/);
+});
+
+it("exports each saved local bot reply once without inherited, automatic or in-progress content", () => {
+  const threadId = ThreadId.make("topic");
+  const updatedAt = DateTime.makeUnsafe("2026-12-12T10:03:30-06:00");
+  const itemId = TurnItemId.make("local");
+  const row = {
+    visibility: "local",
+    position: 0,
+    sourceThreadId: threadId,
+    sourceItemId: itemId,
+    item: {
+      type: "assistant_message",
+      id: itemId,
+      threadId,
+      parentItemId: null,
+      messageId: MessageId.make("finished"),
+      text: "Seen once.",
+      status: "completed",
+      streaming: false,
+      startedAt: null,
+      completedAt: null,
+      updatedAt,
+      ordinal: 0,
+      runId: null,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      title: null,
+    },
+  } as const satisfies OrchestrationV2ProjectedTurnItem;
+  const attachmentRow = {
+    ...row,
+    item: {
+      ...row.item,
+      type: "user_message",
+      createdBy: "user",
+      creationSource: "mobile",
+      inputIntent: "turn_start",
+      messageId: MessageId.make("files"),
+      text: ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+      attachments: first.attachments ?? [],
+    },
+  } as const;
+  const hidden = {
+    ...row,
+    item: { ...row.item, messageId: MessageId.make("hidden"), text: "private-reply" },
+  };
+  const transcript = {
+    title: "Friday class",
+    threadId,
+    updatedAt,
+    items: [
+      { ...hidden, visibility: "inherited" },
+      { ...hidden, sourceThreadId: ThreadId.make("other") },
+      { ...hidden, item: { ...hidden.item, phase: "commentary" } },
+      { ...hidden, item: { ...hidden.item, streaming: true } },
+      { ...hidden, item: { ...hidden.item, status: "failed" } },
+      { ...hidden, item: { ...hidden.item, parentItemId: TurnItemId.make("parent") } },
+      {
+        ...attachmentRow,
+        item: { ...attachmentRow.item, text: "private-scheduled", createdBy: "system" },
+      },
+      attachmentRow,
+      row,
+      row,
+    ],
+  } as const;
+  expect(botConversationMarkdown(ThreadId.make("other"), transcript)).toBeNull();
+  expect(
+    botConversationMarkdown(threadId, { ...transcript, items: transcript.items.slice(0, -3) }),
+  ).toBeNull();
+  const exported = botConversationMarkdown(threadId, transcript, {
+    you: "Vous",
+    bot: "Robot",
+    files: "Pièces jointes",
+  });
+  expect(exported?.filename).toBe("Friday class - conversation.md");
+  expect(exported?.content).toContain("## Vous");
+  expect(exported?.content).toContain("**Pièces jointes**\n\n- 予算.pdf");
+  expect(exported?.content).toContain("## Robot · 2026-12-12T16:03:30.000Z");
+  expect(exported?.content).not.toContain("private-");
+  expect(exported?.content).not.toContain(ATTACHMENT_ONLY_BOOTSTRAP_PROMPT);
+  expect(exported?.content.match(/Seen once/g)).toHaveLength(1);
 });

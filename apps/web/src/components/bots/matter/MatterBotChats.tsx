@@ -35,6 +35,7 @@ import { Input } from "../../ui/input";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { Spinner } from "../../ui/spinner";
 import { MatterBotTopicDefault } from "./MatterBotTopicDefault";
+import { MatterBotTranscript } from "./MatterBotTranscript";
 import { matterBotErrorMessage, matterBotsApi, useMatterBotsQuery } from "./matterBotsApi";
 import {
   botChatBelongsTo,
@@ -181,7 +182,7 @@ export function MatterBotChats(props: ChatsProps) {
           <ChevronDownIcon className="@max-[26rem]/bot-toolbar:hidden" />
         </PopoverTrigger>
         <PopoverPopup align="start" width="md" padding="compact" touchBackdrop>
-          {chats.open && <ChatList {...props} reset={reset} />}
+          {chats.open && <ChatList {...props} reset={reset} currentTitle={title} />}
         </PopoverPopup>
       </Popover>
       {!chats.open && review !== null && reset}
@@ -199,7 +200,8 @@ function ChatList({
   onSelect,
   label,
   reset,
-}: ChatsProps & { reset: ReactNode }) {
+  currentTitle,
+}: ChatsProps & { reset: ReactNode; currentTitle: string }) {
   const gt = useGT();
   const { settleThread, unsettleThread } = useThreadActions();
   const [search, setSearch] = useState("");
@@ -325,6 +327,20 @@ function ChatList({
         ) : null}
       </div>
       {!busy && chats.selected && matches(chats.selected) && reset}
+      {!busy &&
+        !needle &&
+        chats.bot?.id === botId &&
+        chats.bot.mainThreadId === main.threadId &&
+        chats.threadRef &&
+        chats.threadRef.threadId === (topic ?? main.threadId) && (
+          <MatterBotTranscript
+            main={main}
+            thread={chats.threadRef}
+            projectId={projectId}
+            title={currentTitle}
+            onDone={() => chats.setOpen(false)}
+          />
+        )}
     </div>
   );
 }

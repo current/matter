@@ -4,25 +4,32 @@ import type {
   NativeStackHeaderItem,
   NativeStackNavigationOptions,
 } from "@react-navigation/native-stack";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   EnvironmentId,
+  EnvironmentRequestInvalidError,
   type MatterBotActivity,
   type MatterBotTopics,
   type ModelSelection,
   type OrchestrationV2ThreadProjection,
   type ThreadId,
 } from "@t3tools/contracts";
+import { botConversationMarkdown } from "@t3tools/shared/matterBotTranscript";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { AtomRegistry } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { type ReactElement, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ActivityIndicator, useColorScheme, View } from "react-native";
+import { ActivityIndicator, AppState, useColorScheme, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import * as Dialog from "../../../../components/ui/Dialog";
@@ -34,14 +41,20 @@ import {
   useProject,
   useThreadShells,
 } from "../../../../state/entities";
-import { useEnvironmentPresentation } from "../../../../state/presentation";
+import { orchestrationEnvironment } from "../../../../state/orchestration";
+import {
+  environmentPresentations,
+  useEnvironmentPresentation,
+} from "../../../../state/presentation";
 import { getQueuedRunEdit } from "../../../../state/queued-run-edit";
 import { useEnvironmentQuery } from "../../../../state/query";
 import { serverEnvironment } from "../../../../state/server";
 import {
+  environmentSession,
   readEnvironmentScope,
   useEnvironmentScope,
   useEnvironmentSessionId,
+  usePreparedConnection,
 } from "../../../../state/session";
 import { environmentShell, useEnvironmentShellReadiness } from "../../../../state/shell";
 import {
@@ -49,6 +62,7 @@ import {
   environmentThreadShells,
   threadEnvironment,
   threadFamilies,
+  unconfirmedEnvironmentAtom,
 } from "../../../../state/threads";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import {
@@ -89,8 +103,12 @@ import {
   type BotTopicDefault,
 } from "./botTopicDefault";
 import { activeConversation, conversationActivity, isBotConversation } from "./botTopics";
+import { matchesBotTranscriptTarget } from "./botTranscriptTarget";
 import { useRoomTime } from "./rooms/RoomRow";
+import { shareMarkdownTranscript } from "./rooms/shareRoomTranscript";
 import { useBotRequest } from "./useBotRequest";
+
+const isInvalidRequest = Schema.is(EnvironmentRequestInvalidError);
 
 export function BotTopicsSheet() {
   const gt = useGT();
@@ -165,11 +183,13 @@ export function BotTopicsSheet() {
         environmentId,
         params.botId,
         params.mainThreadId,
+        params.currentThreadId,
         entry.bot.projectId,
         session,
       ])}
       entry={entry}
       mainId={entry.bot.mainThreadId}
+      session={session}
       query={query}
     />
   );
@@ -178,10 +198,12 @@ export function BotTopicsSheet() {
 function Conversations({
   entry,
   mainId,
+  session,
   query,
 }: {
   entry: MachineBot;
   mainId: ThreadId;
+  session: string | null;
   query: string;
 }) {
   const gt = useGT();
@@ -218,19 +240,148 @@ function Conversations({
   );
   const [pending, setPending] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const prepared = Option.getOrNull(usePreparedConnection(environmentId));
+  const loadTranscript = useAtomCommand(orchestrationEnvironment.threadTranscript, {
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const sharing = useRef<AbortController | null>(null);
   const mounted = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a dismissed sheet or replaced session must ignore late HTTP replies
   useLayoutEffect(() => {
     mounted.current = true;
+    const cancel = () => sharing.current?.abort();
+    const unsubscribe = navigation.addListener("blur", cancel);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") cancel();
+    });
     return () => {
       mounted.current = false;
+      unsubscribe();
+      subscription.remove();
+      cancel();
     };
-  }, []);
+  }, [navigation]);
 
   const visible = () =>
     mounted.current &&
     navigation.isFocused() &&
     readEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const currentExport = useStableCallback(
+    (owner: MachineBot, shell: EnvironmentThreadShell, fresh?: MatterBotTopics) => {
+      if (
+        !list.value ||
+        family.error ||
+        (shell.id !== mainId && !list.value.topics.some((item) => item.threadId === shell.id)) ||
+        // A refresh that didn't replace the roster entry couldn't verify this bot.
+        (fresh && bot === owner.bot) ||
+        appAtomRegistry.get(environmentShell.statusAtom(environmentId)) !== "live" ||
+        appAtomRegistry.get(unconfirmedEnvironmentAtom(environmentId)) ||
+        appAtomRegistry.get(environmentPresentations.connectionPhaseAtom(environmentId)) !==
+          "connected"
+      )
+        return false;
+      const readShell = (threadId: ThreadId) =>
+        appAtomRegistry.get(environmentThreadShells.threadShellAtom({ environmentId, threadId }));
+      return matchesBotTranscriptTarget(
+        { owner, shell },
+        entry,
+        readShell(mainId),
+        readShell(shell.id),
+        fresh ?? list.value,
+      );
+    },
+  );
+
+  const exportConversation = (shell: EnvironmentThreadShell) => {
+    if (sharing.current || pending !== null) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const threadId = shell.id;
+    const active = () =>
+      !signal.aborted &&
+      visible() &&
+      AppState.currentState === "active" &&
+      session !== null &&
+      appAtomRegistry.get(environmentSession.sessionStateValueAtom(environmentId))?.sessionId ===
+        session &&
+      prepared?.environmentId === environmentId &&
+      Option.getOrNull(
+        appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(environmentId)),
+      ) === prepared;
+    const failure = gt`Couldn’t Export Conversation`;
+    const stale = () => {
+      if (!active()) return;
+      list.reload();
+      Dialog.alert(
+        failure,
+        gt`The bot or conversation changed. Check the conversation and try again.`,
+      );
+    };
+    if (!active()) {
+      if (visible()) Dialog.alert(failure, gt`Check your connection to this bot’s machine.`);
+      return;
+    }
+    if (!currentExport(entry, shell)) return stale();
+    sharing.current = controller;
+    setPending(threadId);
+    const prepare = async () => {
+      const result = await loadTranscript({ environmentId, input: { threadId } }, { signal });
+      if (!active() || isAtomCommandInterrupted(result)) return;
+      if (result._tag === "Failure") {
+        const error = squashAtomCommandFailure(result);
+        Dialog.alert(
+          failure,
+          isInvalidRequest(error) && error.reason === "thread_transcript_too_large"
+            ? gt`This conversation is too large to export.`
+            : gt`Check your connection to this bot’s machine.`,
+        );
+        return;
+      }
+      if (
+        result.value.threadId !== threadId ||
+        result.value.title !== shell.title ||
+        !currentExport(entry, shell)
+      )
+        return stale();
+      await matterBotsActions.refreshBot(environmentId, bot.id);
+      if (!active()) return;
+      const topics = await matterBotsActions.topics(entry);
+      const allowed = () => active() && currentExport(entry, shell, topics);
+      if (!allowed()) return stale();
+      const transcript = botConversationMarkdown(threadId, result.value, {
+        you: gt`You`,
+        bot: gt`Bot`,
+        files: gt`Attachments`,
+      });
+      if (!transcript) {
+        Dialog.alert(failure, gt`There are no saved messages to export.`);
+        return;
+      }
+      const opened = await shareMarkdownTranscript(transcript, allowed).catch(() => false);
+      if (!opened) {
+        if (!allowed()) return stale();
+        Dialog.alert(failure, gt`Could not open the share sheet. Try again.`);
+      }
+    };
+    void prepare()
+      .catch(() => {
+        if (active()) Dialog.alert(failure, gt`Couldn’t prepare this conversation. Try again.`);
+      })
+      .finally(() => {
+        sharing.current = null;
+        setPending(null);
+      });
+  };
+
+  const confirmExport = (shell: EnvironmentThreadShell, title: string) =>
+    Dialog.confirm({
+      title: gt`Export Conversation?`,
+      message: gt`The Markdown copy of “${{ title }}” with ${{ name: bot.name }} includes only your saved messages, completed bot replies and attachment names. Files and tool activity are excluded. You choose where to save or share it.`,
+      confirmText: gt`Continue`,
+      onConfirm: () => exportConversation(shell),
+    });
+
   const canChange = useStableCallback(
     () =>
       visible() && writable && readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
@@ -482,6 +633,7 @@ function Conversations({
         pending={pending}
         archived={settled}
         onOpen={open}
+        onExport={confirmExport}
         onArchive={writable ? changeArchive : undefined}
         target={
           writable &&
@@ -529,6 +681,7 @@ function Conversations({
                 pending={pending}
                 archived={false}
                 onOpen={open}
+                onExport={confirmExport}
               />
             ) : null}
             {active}
@@ -556,6 +709,7 @@ function ConversationRow(props: {
   archived: boolean;
   pending: string | null;
   onOpen: (threadId: ThreadId) => void;
+  onExport: (shell: EnvironmentThreadShell, title: string) => void;
   target?: BotTopicDefault | null;
   onDefault?: (target: BotTopicDefault, pick: ModelSelection | undefined) => void;
   onArchive?: ((threadId: ThreadId, archive: boolean) => void) | undefined;
@@ -604,7 +758,7 @@ function ConversationRow(props: {
       accessory={
         props.pending === shell.id ? (
           "spinner"
-        ) : canArchive && canReset ? (
+        ) : (
           <AccessibleMenuView
             accessible
             accessibilityRole="button"
@@ -617,19 +771,27 @@ function ConversationRow(props: {
               props.pending !== null
                 ? []
                 : [
-                    {
-                      id: "default",
-                      title: defaultTitle,
-                      subtitle: target.label,
-                      image: "arrow.counterclockwise",
-                    },
-                    { id: "archive", title: archiveTitle, image: "archivebox" },
+                    { id: "export", title: gt`Export Conversation…`, image: "square.and.arrow.up" },
+                    ...(canReset
+                      ? [
+                          {
+                            id: "default",
+                            title: defaultTitle,
+                            subtitle: target.label,
+                            image: "arrow.counterclockwise",
+                          },
+                        ]
+                      : []),
+                    ...(canArchive
+                      ? [{ id: "archive", title: archiveTitle, image: "archivebox" }]
+                      : []),
                   ]
             }
             onPressAction={({ nativeEvent }) => {
               if (props.pending !== null) return;
-              if (nativeEvent.event === "archive") onArchive(shell.id, !archived);
-              if (nativeEvent.event === "default")
+              if (nativeEvent.event === "export") props.onExport(shell, props.title);
+              if (nativeEvent.event === "archive" && canArchive) onArchive(shell.id, !archived);
+              if (nativeEvent.event === "default" && canReset)
                 Dialog.confirm({
                   title: gt`Use Bot Default?`,
                   message: gt`Switch “${{ title: props.title }}” to ${{ model: target.label }} and the bot’s current model settings? Your draft and chat history will stay in this conversation. Other conversations won’t change.`,
@@ -642,21 +804,6 @@ function ConversationRow(props: {
               <MSymbol name="ellipsis.circle" size={22} tintColor={tint} />
             </View>
           </AccessibleMenuView>
-        ) : canArchive ? (
-          <MButton
-            title={archiveTitle}
-            accessibilityLabel={
-              archived
-                ? gt`Restore ${{ title: props.title }}`
-                : gt`Settle ${{ title: props.title }}`
-            }
-            variant="plain"
-            size="small"
-            disabled={props.pending !== null}
-            onPress={() => onArchive(shell.id, !archived)}
-          />
-        ) : (
-          "none"
         )
       }
     />
