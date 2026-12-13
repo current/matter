@@ -52,6 +52,8 @@ import {
   useMatterBotModelChoices,
   useMatterBotModelLabel,
 } from "./MatterBotModelField";
+import { MatterBotBackup } from "./MatterBotBackup";
+import { canMoveBot } from "./matterBotTransfer.logic";
 import { MatterBotTransfer } from "./MatterBotTransfer";
 import { MatterBotVoiceField } from "./MatterBotVoiceField";
 import { MatterBotIMessageSection } from "./MatterBotIMessageSection";
@@ -244,6 +246,25 @@ export function MatterBotSettings({
                 </span>
               }
             />
+            {canOperate && (
+              <SettingsRow
+                title={gt`Backup and copies`}
+                description={
+                  canMoveBot(bot)
+                    ? gt`Restore a backup from New bot.`
+                    : gt`Wait for this bot to finish before making a copy.`
+                }
+                control={
+                  <MatterBotBackup
+                    key={JSON.stringify([environmentId, session, bot.id])}
+                    bot={bot}
+                    config={config}
+                    environmentId={environmentId}
+                    disabled={saving}
+                  />
+                }
+              />
+            )}
           </SettingsSection>
 
           <SettingsSection title={gt`Permissions`}>

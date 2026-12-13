@@ -26,6 +26,7 @@ import {
 } from "../../../state/environments";
 import { useProjects } from "../../../state/entities";
 import { readEnvironmentScope, useEnvironmentScope } from "../../../state/session";
+import { MatterBotRestore } from "./MatterBotBackup";
 import { MatterBotAddComputer } from "./MatterBotAddComputer";
 import { Button } from "../../ui/button";
 import {
@@ -453,6 +454,9 @@ function NewBotForm({
         </fieldset>
       </DialogPanel>
       <DialogFooter>
+        <div className="sm:me-auto">
+          <MatterBotRestore initialHost={hostId} disabled={saving} onDone={onDone} />
+        </div>
         <DialogClose
           data-mns-cancel=""
           render={<Button type="button" variant="outline" disabled={saving} />}

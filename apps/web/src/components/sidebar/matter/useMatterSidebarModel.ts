@@ -15,12 +15,13 @@ import { planPinnedReorder } from "@t3tools/client-runtime/state/thread-sort";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import {
   AuthOrchestrationOperateScope,
+  matterBotMainThreadId,
   type ProviderDriverKind,
   type ResolvedKeybindingsConfig,
   type ThreadId,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { useRouter } from "@tanstack/react-router";
+import { useMatch, useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
@@ -113,6 +114,25 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   const nowMinute = useNowMinute();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const routeTarget = useShownThreadRouteTarget().shownTarget;
+  // Bot pages have their own thread. The previous thread is only the backdrop to return to on close.
+  const botPage = useMatch({
+    from: "/_chat/bots/matter/$botId",
+    shouldThrow: false,
+    select: ({ params, search }) => ({
+      main: matterBotMainThreadId(params.botId),
+      topic: search.topic,
+      environmentId: search.invalidHost ? null : (search.environmentId ?? primaryEnvironmentId),
+    }),
+  });
+  const selectedBotChat =
+    botPage &&
+    threads.find(
+      (thread) =>
+        thread.environmentId === botPage.environmentId &&
+        thread.id === (botPage.topic ?? botPage.main) &&
+        thread.lineage.rootThreadId === botPage.main &&
+        thread.lineage.parentThreadId === null,
+    );
   const { handleNewThread } = useHandleNewThread();
   const { reorderPinnedThread } = useThreadActions();
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
@@ -286,7 +306,13 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     children,
     cloudRuns,
     projects,
-    activeThreadKey: routeTarget?.kind === "server" ? scopedThreadKey(routeTarget.threadRef) : null,
+    activeThreadKey: botPage
+      ? selectedBotChat
+        ? scopedThreadKey(scopeThreadRef(selectedBotChat.environmentId, selectedBotChat.id))
+        : null
+      : routeTarget?.kind === "server"
+        ? scopedThreadKey(routeTarget.threadRef)
+        : null,
     nowMs,
     keybindings,
     menu,
