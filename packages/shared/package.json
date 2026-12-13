@@ -479,6 +479,10 @@
       "types": "./src/matterArtifactJsx.ts",
       "import": "./src/matterArtifactJsx.ts"
     },
+    "./matterRoomTranscript": {
+      "types": "./src/matterRoomTranscript.ts",
+      "import": "./src/matterRoomTranscript.ts"
+    },
     "./matterBotGrantsCopy": {
       "types": "./src/matterBotGrantsCopy.ts",
       "import": "./src/matterBotGrantsCopy.ts"

@@ -16,6 +16,7 @@ import {
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
 import { imageMimeType } from "@t3tools/shared/image";
+import { hasRoomTranscript, matterRoomTranscript } from "@t3tools/shared/matterRoomTranscript";
 import { Atom } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import {
@@ -77,7 +78,11 @@ import { NativeScrollViewMarker } from "../../../../../native/NativeScrollViewMa
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
 import { useProject, useQuietThreadShell } from "../../../../../state/entities";
 import { environmentPresentations } from "../../../../../state/presentation";
-import { useEnvironmentScope } from "../../../../../state/session";
+import {
+  readEnvironmentScope,
+  useEnvironmentScope,
+  usePreparedConnection,
+} from "../../../../../state/session";
 import { useEnvironmentShellReadiness } from "../../../../../state/shell";
 import {
   environmentThreadDetails,
@@ -126,6 +131,7 @@ import { roomDeliveryActivity, roomDeliveryDecision, roomDeliveryThread } from "
 import { RoomQuote } from "./RoomQuote";
 import { RoomPinsSheet, RoomSearch } from "./RoomSearch";
 import { RoomFaces } from "./RoomFaces";
+import { shareRoomTranscript } from "./shareRoomTranscript";
 import { useRoomTime } from "./RoomRow";
 import {
   botsOf,
@@ -140,6 +146,7 @@ import {
 
 type Bot = MatterBotWithActivity;
 type RoomFind = (mode: "search" | "pins") => void;
+type RoomExport = (host: EnvironmentId, roomId: string) => void;
 
 type PostJump = { readonly id: string; readonly revision: number; readonly fromQuote: boolean };
 
@@ -292,6 +299,27 @@ export function BotRoomScreen() {
   });
 
   const findRoom = useRef<RoomFind>(null);
+  const exportRoom = useRef<RoomExport>(null);
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const phase = useAtomValue(environmentPresentations.connectionPhaseAtom(environmentId));
+  const { synced, hasError } = useEnvironmentShellReadiness(environmentId);
+  const unconfirmed = useAtomValue(unconfirmedEnvironmentAtom(environmentId));
+  const current =
+    detail.error === null &&
+    room?.id === params.roomId &&
+    rosterReady &&
+    canRead &&
+    phase === "connected" &&
+    synced &&
+    !hasError &&
+    !unconfirmed;
+  const connection = usePreparedConnection(environmentId);
+  const canExport =
+    current &&
+    connection._tag === "Some" &&
+    connection.value.environmentId === environmentId &&
+    !!detail.value &&
+    hasRoomTranscript(params.roomId, detail.value);
   const available = room !== null;
   const state = room?.state ?? null;
   // An archived room is read-only until Restore: no Stop, settings or Archive in its bar.
@@ -353,19 +381,22 @@ export function BotRoomScreen() {
       icon: { type: "sfSymbol" as const, name: "pin.fill" as const },
       onPress: () => findRoom.current?.("pins"),
     };
+    const exportAction = {
+      type: "action" as const,
+      label: gt`Export Conversation…`,
+      description: gt`Messages and attachment names as Markdown`,
+      icon: { type: "sfSymbol" as const, name: "square.and.arrow.up" as const },
+      disabled: !canExport,
+      onPress: () => exportRoom.current?.(environmentId, params.roomId),
+    };
     navigation.setOptions({
       headerTitle,
       unstable_headerRightItems: (): NativeStackHeaderItem[] =>
-        !loaded
-          ? available
-            ? [
-                ...(hasPins ? [{ type: "button" as const, ...pins }] : []),
-                { type: "button", ...find },
-              ]
-            : []
+        !available
+          ? []
           : [
               // A paused room's Continue sits under the note that explains it.
-              ...(busy
+              ...(loaded && busy
                 ? [
                     {
                       type: "button" as const,
@@ -382,7 +413,8 @@ export function BotRoomScreen() {
                 menu: {
                   items: [
                     { type: "action" as const, ...find },
-                    { type: "action" as const, ...pins },
+                    ...(loaded || hasPins ? [{ type: "action" as const, ...pins }] : []),
+                    exportAction,
                     ...(computers.length
                       ? [
                           {
@@ -422,19 +454,23 @@ export function BotRoomScreen() {
                           },
                         ]
                       : []),
-                    {
-                      type: "action" as const,
-                      label: gt`Room Settings`,
-                      icon: { type: "sfSymbol" as const, name: "gearshape" as const },
-                      onPress: openSettings,
-                    },
-                    {
-                      type: "action" as const,
-                      label: gt`Archive Room`,
-                      icon: { type: "sfSymbol" as const, name: "archivebox" as const },
-                      destructive: true,
-                      onPress: archive,
-                    },
+                    ...(loaded
+                      ? [
+                          {
+                            type: "action" as const,
+                            label: gt`Room Settings`,
+                            icon: { type: "sfSymbol" as const, name: "gearshape" as const },
+                            onPress: openSettings,
+                          },
+                          {
+                            type: "action" as const,
+                            label: gt`Archive Room`,
+                            icon: { type: "sfSymbol" as const, name: "archivebox" as const },
+                            destructive: true,
+                            onPress: archive,
+                          },
+                        ]
+                      : []),
                   ],
                 },
               },
@@ -445,6 +481,8 @@ export function BotRoomScreen() {
     gt,
     headerTitle,
     hasPins,
+    canExport,
+    params.roomId,
     available,
     loaded,
     busy,
@@ -478,6 +516,8 @@ export function BotRoomScreen() {
   return (
     <RoomPage
       findRoom={findRoom}
+      exportRoom={exportRoom}
+      canExport={canExport}
       key={scope}
       postPins={postPins}
       onRetry={
@@ -497,7 +537,7 @@ export function BotRoomScreen() {
       }
       environmentId={environmentId}
       detail={detail.value}
-      current={detail.error === null && room?.id === params.roomId && rosterReady}
+      current={current}
       members={members}
       retired={retired}
       rosterReady={rosterReady}
@@ -569,6 +609,8 @@ const ROOM_SCROLL_VIEW = RoomScrollView as NonNullable<
 
 function RoomPage(props: {
   readonly findRoom: Ref<RoomFind>;
+  readonly exportRoom: Ref<RoomExport>;
+  readonly canExport: boolean;
   readonly postPins: ReturnType<typeof roomPostPins>;
   readonly environmentId: EnvironmentId;
   readonly detail: MatterBotRoomDetail;
@@ -707,6 +749,45 @@ function RoomPage(props: {
       retired.find((entry) => entry.id === speaker);
     return bot ? `${bot.name} @${bot.handle}` : gt`Former member`;
   };
+  const sharing = useRef<AbortController | null>(null);
+  const exportReady = props.canExport && focused;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel a pending file handoff on blur, host change or loss of access
+  useLayoutEffect(() => {
+    if (!exportReady) return;
+    return () => sharing.current?.abort();
+  }, [exportReady]);
+  useImperativeHandle(props.exportRoom, () => (host, roomId) => {
+    if (!exportReady || sharing.current || host !== environmentId || roomId !== room.id) return;
+    const controller = new AbortController();
+    const allowed = () =>
+      !controller.signal.aborted &&
+      AppState.currentState === "active" &&
+      readEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+    if (!allowed()) return;
+    const transcript =
+      messages.length === detail.messages.length
+        ? matterRoomTranscript(roomId, detail, author, gt`Attachments`)
+        : null;
+    if (!transcript) {
+      Dialog.alert(
+        gt`Couldn’t Export Conversation`,
+        gt`Wait for the full conversation to load before exporting.`,
+      );
+      return;
+    }
+    sharing.current = controller;
+    void shareRoomTranscript(transcript, allowed)
+      .catch(() => false)
+      .then((opened) => {
+        sharing.current = null;
+        if (!opened && allowed()) {
+          Dialog.alert(
+            gt`Couldn’t Export Conversation`,
+            gt`Could not open the share sheet. Try again.`,
+          );
+        }
+      });
+  });
   const result = roomSearch(messages, search?.query ?? "", search?.selected ?? null, author);
   const matchId = result.post?.id ?? null;
   if (search && matchId !== search.selected) setSearch({ ...search, selected: matchId });
@@ -1069,12 +1150,6 @@ function RoomLog(props: {
   const quoteTarget = useRef<ComponentRef<typeof View>>(null);
   const room = detail.room;
   const botFor = (id: string) => machineBots.find((bot) => bot.id === id);
-  const canRead = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
-  const phase = useAtomValue(environmentPresentations.connectionPhaseAtom(props.environmentId));
-  const { synced, hasError } = useEnvironmentShellReadiness(props.environmentId);
-  const unconfirmed = useAtomValue(unconfirmedEnvironmentAtom(props.environmentId));
-  const current =
-    props.current && canRead && phase === "connected" && synced && !hasError && !unconfirmed;
   const answering =
     room.archivedAt !== null || room.state === "stopped"
       ? []
@@ -1288,7 +1363,7 @@ function RoomLog(props: {
             bot={bot}
             delivery={delivery}
             environmentId={props.environmentId}
-            current={current && !room.controls?.heldBotIds.includes(bot.id)}
+            current={props.current && !room.controls?.heldBotIds.includes(bot.id)}
             onOpen={() => openChatOf(bot)}
             quote={
               delivery.messageId === messages.at(-1)?.id

@@ -17,6 +17,7 @@ import {
   type MatterBotRoomMessage,
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
+import { hasRoomTranscript, matterRoomTranscript } from "@t3tools/shared/matterRoomTranscript";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, plural, part as gtPart } from "gt-react";
 import {
@@ -30,7 +31,6 @@ import {
   PinIcon,
   PlayIcon,
   ReplyIcon,
-  SearchIcon,
   SquareIcon,
   UsersIcon,
   XIcon,
@@ -64,6 +64,7 @@ import { isMacPlatform, randomUUID } from "../../../lib/utils";
 import { registerCommands } from "../../../shortcuts/dispatcher";
 import ChatMarkdown from "../../ChatMarkdown";
 import { MatterInsetPage } from "../../MatterInsetPage";
+import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { MatterContentUnavailableGlyph } from "../../matter/nativeMac/MatterContentUnavailableGlyph";
 import {
   AlertDialog,
@@ -88,7 +89,11 @@ import {
   useThreadStatus,
 } from "../../../state/entities";
 import { useEnvironment } from "../../../state/environments";
-import { useEnvironmentScope } from "../../../state/session";
+import {
+  readEnvironmentScope,
+  readPreparedConnection,
+  useEnvironmentScope,
+} from "../../../state/session";
 import { useEnvironmentShellStatus } from "../../../state/shell";
 import { buildThreadRouteParams } from "../../../threadRoutes";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../../chat/ComposerBannerStack";
@@ -198,18 +203,19 @@ export function MatterBotRoomPage({
   const [changing, setChanging] = useState(false);
   const [optimistic, setOptimistic] = useState<MatterBotRoomMessage[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [confirmExport, setConfirmExport] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [refresh, setRefresh] = useState(0);
   // A room write anywhere (Restore in the Archived rooms sheet, say) reads this room again.
   const revision = useMatterBotRoomsRevision();
   const room = usePolled(
-    config ? roomId : null,
+    config ? JSON.stringify([environmentId, roomId]) : null,
     () => matterBotRoomsApi.detail(config!, roomId),
     (detail) => (detail && detail.room.inFlight > 0 ? 1500 : 6000),
     refresh + revision,
   );
   const bots = usePolled(
-    config ? "bots" : null,
+    config ? environmentId : null,
     () => matterBotsApi.list(config!),
     () => (room.data && room.data.room.inFlight > 0 ? 3000 : 15000),
     refresh,
@@ -222,6 +228,11 @@ export function MatterBotRoomPage({
     ...(detail?.messages ?? []),
     ...optimistic.filter((o) => !detail?.messages.some((m) => m.id === o.id)),
   ];
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const connection = useEnvironment(environmentId)?.connection;
+  const connected = connection?.phase === "connected" && !connection.awaitingApproval;
+  const live = useEnvironmentShellStatus(environmentId) === "live";
+  const current = canRead && connected && live && room.error === null && bots.error === null;
   const memberIds = detail?.room.memberIds ?? [];
   // A retired bot leaves the bot list; the transcript still names it, so read those when one shows up.
   const gone =
@@ -230,7 +241,7 @@ export function MatterBotRoomPage({
       (id) => id !== "user" && !bots.data!.some((bot) => bot.id === id),
     );
   const retiredBots = usePolled(
-    config && gone ? "retired" : null,
+    config && gone ? environmentId : null,
     () => matterBotsApi.retired(config!),
     () => 60_000,
     refresh,
@@ -423,15 +434,67 @@ export function MatterBotRoomPage({
       ) : null}
     </div>
   );
+  const canExport =
+    current &&
+    !!config &&
+    !!bots.data &&
+    !!detail &&
+    detail.messages.length === messages.length &&
+    hasRoomTranscript(roomId, detail);
+  const exportRoom = () => {
+    setConfirmExport(false);
+    if (
+      !canExport ||
+      !detail ||
+      readPreparedConnection(environmentId)?.environmentId !== environmentId ||
+      !readEnvironmentScope(environmentId, AuthOrchestrationReadScope)
+    )
+      return;
+    const author = (speaker: string) => {
+      if (speaker === "user") return gt`You`;
+      const bot =
+        bots.data?.find((entry) => entry.id === speaker) ??
+        retiredBots.data?.find((entry) => entry.id === speaker);
+      return bot ? `${bot.name} @${bot.handle}` : gt`Former member`;
+    };
+    try {
+      const file = matterRoomTranscript(roomId, detail, author, gt`Attachments`);
+      if (file) {
+        downloadBlob(new Blob([file.markdown], { type: "text/markdown;charset=utf-8" }), file.name);
+        return;
+      }
+    } catch {
+      // A blocked download and an invalid snapshot both leave the room unchanged.
+    }
+    toastManager.add({ type: "error", title: gt`Could not export conversation` });
+  };
+  const roomOptions = (
+    <Menu>
+      <MenuTrigger render={<Button size="icon-xs" variant="ghost" aria-label={gt`Room options`} />}>
+        <EllipsisIcon />
+      </MenuTrigger>
+      <MenuPopup align="end" finalFocus={() => searchInput.current ?? true}>
+        <MenuItem onClick={() => findRoom.current?.open()}>{gt`Search room`}</MenuItem>
+        <MenuItem disabled={!canExport} onClick={() => setConfirmExport(true)}>
+          {gt`Export conversation…`}
+        </MenuItem>
+        {canOperate && !archived ? (
+          <>
+            <MenuItem onClick={() => setSettingsOpen(true)}>{gt`Room settings…`}</MenuItem>
+            <MenuSeparator />
+            <MenuItem
+              variant="destructive"
+              onClick={() => (owed ? setConfirmArchive(true) : void archive())}
+            >
+              {owed ? gt`Archive room…` : gt`Archive room`}
+            </MenuItem>
+          </>
+        ) : null}
+      </MenuPopup>
+    </Menu>
+  );
   const roomActions = !detail ? null : archived || !canOperate ? (
-    <Button
-      size="icon-xs"
-      variant="ghost"
-      aria-label={gt`Search room`}
-      onClick={() => findRoom.current?.open()}
-    >
-      <SearchIcon />
-    </Button>
+    roomOptions
   ) : (
     <div className="flex items-center gap-1.5">
       <Popover>
@@ -466,24 +529,7 @@ export function MatterBotRoomPage({
           </div>
         </PopoverPopup>
       </Popover>
-      <Menu>
-        <MenuTrigger
-          render={<Button size="icon-xs" variant="ghost" aria-label={gt`Room options`} />}
-        >
-          <EllipsisIcon />
-        </MenuTrigger>
-        <MenuPopup align="end" finalFocus={() => searchInput.current ?? true}>
-          <MenuItem onClick={() => findRoom.current?.open()}>{gt`Search room`}</MenuItem>
-          <MenuItem onClick={() => setSettingsOpen(true)}>{gt`Room settings…`}</MenuItem>
-          <MenuSeparator />
-          <MenuItem
-            variant="destructive"
-            onClick={() => (owed ? setConfirmArchive(true) : void archive())}
-          >
-            {owed ? gt`Archive room…` : gt`Archive room`}
-          </MenuItem>
-        </MenuPopup>
-      </Menu>
+      {roomOptions}
     </div>
   );
 
@@ -528,7 +574,7 @@ export function MatterBotRoomPage({
             environmentId={environmentId}
             config={config}
             detail={detail}
-            current={room.error === null && bots.error === null}
+            current={current}
             onReply={detail.acceptsContext && canOperate && !archived ? reply : undefined}
             onRetry={
               editable && !changing
@@ -634,6 +680,24 @@ export function MatterBotRoomPage({
                 >
                   {confirm?.input.action === "retry" ? gt`Retry reply` : gt`Hold here`}
                 </Button>
+              </AlertDialogFooter>
+            </AlertDialogPopup>
+          </AlertDialog>
+          <AlertDialog open={confirmExport} onOpenChange={setConfirmExport}>
+            <AlertDialogPopup className="max-w-md">
+              <AlertDialogHeader>
+                <AlertDialogTitle>{gt`Export conversation?`}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {canExport
+                    ? gt`Download this room’s saved messages as Markdown. Attachments are listed by name only.`
+                    : gt`Wait for the full conversation to load before exporting.`}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogClose render={<Button variant="outline" />}>
+                  <T>Cancel</T>
+                </AlertDialogClose>
+                <Button disabled={!canExport} onClick={exportRoom}>{gt`Download Markdown`}</Button>
               </AlertDialogFooter>
             </AlertDialogPopup>
           </AlertDialog>
@@ -955,9 +1019,6 @@ function RoomTranscript({
       document.removeEventListener("visibilitychange", acknowledge);
     };
   }, [config, detail, leftAt, search, pinsOpen]);
-  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
-  const connected = useEnvironment(environmentId)?.connection.phase === "connected";
-  const live = useEnvironmentShellStatus(environmentId) === "live";
   const answering =
     detail.room.archivedAt || detail.room.state === "stopped"
       ? []
@@ -1296,13 +1357,7 @@ function RoomTranscript({
                 environmentId={environmentId}
                 bot={bot}
                 delivery={delivery}
-                current={
-                  current &&
-                  canRead &&
-                  connected &&
-                  live &&
-                  !detail.room.controls?.heldBotIds.includes(bot.id)
-                }
+                current={current && !detail.room.controls?.heldBotIds.includes(bot.id)}
                 quote={
                   delivery.messageId === last
                     ? null
