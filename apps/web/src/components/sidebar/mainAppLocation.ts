@@ -5,6 +5,10 @@ import { withoutAssistantCitationHash } from "../../lib/assistantCitationNavigat
 import { isMatterDesignPage } from "../matterDesign/matterDesignRoutes";
 import { resolveThreadRouteTarget, type ThreadRouteTarget } from "../../threadRoutes";
 
+function isCrewPage(pathname: string) {
+  return pathname.startsWith("/bots/matter/");
+}
+
 /** Settings, Usage, Tasks, Matter Design and Matter Bots open as modals over the last main-app view. */
 export function isAppModalPage(pathname: string) {
   return (
@@ -12,7 +16,7 @@ export function isAppModalPage(pathname: string) {
     pathname.startsWith("/settings/") ||
     pathname === "/usage" ||
     pathname === "/tasks" ||
-    pathname.startsWith("/bots/matter/") ||
+    isCrewPage(pathname) ||
     isMatterDesignPage(pathname)
   );
 }
@@ -37,6 +41,8 @@ let appModalReturnHistoryIndex: number | null = null;
 let appModalReturnThreadTarget: ThreadRouteTarget | null = null;
 let initialHistoryIndex = 0;
 let appModalEntryKeys: string[] = [];
+// Crew owns Escape like other modal pages, but can itself be the opener of Settings.
+let crewEntry: { href: string; index: number; keyCount: number } | null = null;
 // Modal entries left as forward history when a modal closed on the document's first entry. Kept
 // in session storage because going Back past that entry and Forward again reloads the document.
 const DISMISSED_APP_MODAL_ENTRIES_KEY = "t3code:dismissed-app-modal-entries";
@@ -62,15 +68,23 @@ function dismissAppModalEntries(keys: readonly string[]) {
 /** Remembers where Settings, Usage, and the utility pages lead back to. */
 export function startMainAppLocationTracking(router: AnyRouter): () => void {
   initialHistoryIndex = router.state.location.state.__TSR_index;
+  crewEntry = null;
   const record = () => {
     const { pathname } = router.state.location;
     if (isAppModalPage(pathname)) {
       const key = router.state.location.state.__TSR_key;
       if (key) appModalEntryKeys.push(key);
+      const index = router.state.location.state.__TSR_index;
+      if (isCrewPage(pathname)) {
+        crewEntry = { href: router.state.location.href, index, keyCount: appModalEntryKeys.length };
+      } else if (crewEntry && index < crewEntry.index) {
+        crewEntry = null;
+      }
       return;
     }
     if (SHELL_LESS_PATHS.has(pathname)) return;
     appModalEntryKeys = [];
+    crewEntry = null;
     const href = withoutAssistantCitationHash(router.state.location.href);
     appModalReturnHref = href;
     // Only an entry that is exactly the return location can be stepped back to.
@@ -111,8 +125,9 @@ export function useCloseAppModal() {
   const navigate = useNavigate();
   const router = useRouter();
   return () => {
-    const href = appModalReturnHref ?? mainAppHref ?? "/";
-    const returnIndex = appModalReturnHistoryIndex ?? Number.NaN;
+    const opener = isCrewPage(router.state.location.pathname) ? null : crewEntry;
+    const href = opener?.href ?? appModalReturnHref ?? mainAppHref ?? "/";
+    const returnIndex = opener?.index ?? appModalReturnHistoryIndex ?? Number.NaN;
     const steps = router.state.location.state.__TSR_index - returnIndex;
     // Written as a negated comparison so a missing (NaN) history index also falls back to
     // client navigation.
@@ -121,7 +136,7 @@ export function useCloseAppModal() {
     // Stepping back past this document's first entry reloads the page, so return to that entry
     // itself: the modal stays a forward stop rather than becoming a duplicate back stop.
     if (returnIndex === initialHistoryIndex) {
-      dismissAppModalEntries(appModalEntryKeys);
+      dismissAppModalEntries(appModalEntryKeys.slice(opener?.keyCount ?? 0));
       return router.history.go(-steps);
     }
     // Go back to the entry before the return page and push it again: only a push drops the

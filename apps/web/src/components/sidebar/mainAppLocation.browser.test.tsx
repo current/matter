@@ -49,6 +49,24 @@ describe("main app return location", () => {
     expect(go.mock.calls).toEqual([[-1]]);
   });
 
+  it.each([
+    "/bots/matter/teal?environmentId=field&topic=notes&tab=files",
+    "/bots/matter/rooms/lab?environmentId=field",
+  ])("returns from Settings to %s before closing Crew", async (href) => {
+    await using screen = await render(<ReturnControls />, { router: THREAD_PATH });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+    await settled(router, router.navigate({ href }));
+    const bot = router.state.location.href;
+    await settled(router, router.navigate({ href: "/settings/scheduled-tasks" }));
+    await settled(router, router.navigate({ href: "/settings/general" }));
+    const close = screen.getByRole("button", { name: "Close modal" });
+    await userEvent.click(close);
+    await vi.waitFor(() => expect(router.state.resolvedLocation?.href).toBe(bot));
+    await userEvent.click(close);
+    await vi.waitFor(() => expect(router.state.resolvedLocation?.href).toBe(THREAD_PATH));
+  });
+
   it("leaves no stop on Settings for history back after it closes", async () => {
     const otherThreadPath = "/environment-one/thread-two";
     await using screen = await render(<ReturnControls />, { router: THREAD_PATH });
