@@ -1,6 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   MATTER_DESKTOP_FILE_BYTES,
+  MatterBotComputerState,
   MatterDesktopFilename,
   MatterDesktopTransfer,
   matterBotMainThreadId,
@@ -9,16 +10,24 @@ import {
   type MatterDesktopFile,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import {
+  DOCUMENT_ARCHIVE_MIME,
+  documentArchiveName,
+  documentArchiveSelection,
+  readDocumentArchiveResponse,
+} from "@t3tools/shared/matterDocumentArchive";
 import * as Base64 from "effect/encoding/Base64";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { matterApiRequest } from "../../../addons/matterApi";
+import { matterApiFetch, matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
+import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { botChatBelongsTo } from "./matterBotTopics.logic";
 import type { BotDocuments } from "./useBotDocuments";
 import type { MatterBotFile } from "./matterBotFiles.logic";
 
 const validName = Schema.is(MatterDesktopFilename);
 const decodeTransfer = Schema.decodeUnknownSync(MatterDesktopTransfer);
+const decodeComputer = Schema.decodeUnknownSync(MatterBotComputerState);
 
 export function validDocumentName(name: string) {
   return validName(name) && new TextEncoder().encode(name).length <= 240;
@@ -125,6 +134,53 @@ export function documentBytes(file: MatterDesktopFile, payload: unknown) {
   if (Result.isFailure(result) || result.success.length !== file.bytes)
     throw new Error("File changed");
   return new Uint8Array(result.success);
+}
+
+export async function documentController(
+  target: { config: MatterApiConfig; path: string },
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const state = decodeComputer(await matterApiRequest(target.config, target.path, { signal }));
+  return state.mode === "desktop" && state.desktopApps ? state.controller : null;
+}
+
+export async function downloadDocumentArchive(
+  target: Pick<BotDocuments, "config" | "path" | "validate">,
+  controller: "bot" | "you",
+  files: readonly MatterDesktopFile[],
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  if (!documentArchiveSelection(files).valid) return "invalid";
+  const response = await matterApiFetch(target.config, target.path + "/documents/archive", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: DOCUMENT_ARCHIVE_MIME },
+    body: JSON.stringify({ files }),
+    signal,
+  });
+  if (
+    signal.aborted ||
+    response.redirected ||
+    (response.url && new URL(response.url).origin !== new URL(target.config.baseUrl).origin) ||
+    response.status !== 200
+  ) {
+    void response.body?.cancel().catch(() => undefined);
+    signal.throwIfAborted();
+    if (response.status === 409) return "changed";
+    if (response.status === 413) return "limit";
+    if (response.status === 401 || response.status === 403) return "access";
+    throw new Error("Unavailable archive");
+  }
+  const bytes = await readDocumentArchiveResponse(response, signal, files);
+  const [current, allowed] = await Promise.all([
+    documentController(target, signal),
+    target.validate(signal),
+  ]);
+  signal.throwIfAborted();
+  if (!allowed || current !== controller) return "access";
+  downloadBlob(new Blob([bytes], { type: DOCUMENT_ARCHIVE_MIME }), documentArchiveName());
+  return "started";
 }
 
 export async function copyDocument(

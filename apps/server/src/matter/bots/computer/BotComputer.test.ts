@@ -2,12 +2,15 @@ import { expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   AuthSessionId,
+  MatterDesktopDocuments,
   matterBotMainThreadId,
   EnvironmentId,
   ProviderInstanceId,
   type AuthClientSession,
   type PeerLink,
 } from "@t3tools/contracts";
+import { readDocumentArchiveResponse } from "@t3tools/shared/matterDocumentArchive";
+import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
@@ -561,16 +564,20 @@ const moveSetup = Effect.gen(function* () {
     { disableLogger: true },
   );
   yield* Effect.addFinalizer(() => Effect.promise(dispose));
-  const request = (path: string, body?: unknown, authorization = "operator") =>
-    Effect.promise(async () => {
-      const result = await handler(
+  const raw = (path: string, body?: unknown, authorization = "operator") =>
+    Effect.promise(() =>
+      handler(
         new Request("http://localhost/api/mattr/native-bots/" + path, {
           method: body === undefined ? "GET" : "POST",
           headers: { authorization, "content-type": "application/json" },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         }),
-      );
-      return { status: result.status, body: await result.json() };
+      ),
+    );
+  const request = (path: string, body?: unknown, authorization = "operator") =>
+    Effect.gen(function* () {
+      const result = yield* raw(path, body, authorization);
+      return { status: result.status, body: yield* Effect.promise(() => result.json()) };
     });
   const prepare = Effect.fnUntraced(function* (name: string) {
     const bot = yield* fixture.create(name);
@@ -580,12 +587,82 @@ const moveSetup = Effect.gen(function* () {
         ${JSON.stringify({ id, lineage: { rootThreadId: id } })})`;
     return yield* store.update(bot.id, { mainThreadId: id, enabled: false });
   });
-  return { ...fixture, request, prepare, computer };
+  return { ...fixture, request, raw, prepare, computer };
 });
 
 const capability = "computer/document-transfer";
 const movePath = (id: string) => id + "/computer/documents/move";
+const decodeDocuments = Schema.decodeUnknownSync(MatterDesktopDocuments);
 const report = { name: "report.txt", data: "SGVsbG8=" };
+
+it.effect(
+  "returns only the reviewed Documents in a private archive and refuses an outdated selection",
+  () =>
+    Effect.gen(function* () {
+      const { request, raw, prepare, store, enable, computer, revoke } = yield* moveSetup;
+      using _host = vi
+        .spyOn(store, "hostStatus")
+        .mockReturnValue(
+          Effect.succeed({ desktop: "installed", desktopApps: true, writable: true }),
+        );
+      yield* enable;
+      const bot = yield* prepare("Coast");
+      yield* store.update(bot.id, {
+        enabled: true,
+        grants: { ...bot.grants, browser: true, desktopApps: true },
+      });
+      const root = bot.id + "/computer/documents";
+      const url = root + "/archive";
+      expect((yield* request(root + "/upload", report)).status).toBe(201);
+      expect((yield* request(root + "/upload", { name: "Marée 雪.md", data: "QUJD" })).status).toBe(
+        201,
+      );
+      expect(
+        (yield* request(root + "/upload", { name: "Personal.csv", data: "T0s=" })).status,
+      ).toBe(201);
+      const list = decodeDocuments((yield* request(root)).body);
+      expect(list.canExportArchive).toBe(true);
+      const files = list.files.filter((file) => file.name !== "Personal.csv");
+      expect(files).toHaveLength(2);
+      for (const authorization of [
+        "",
+        "orchestration:operate",
+        "orchestration:read",
+        "mcp-client",
+      ]) {
+        expect((yield* raw(url, { files }, authorization)).status).toBe(authorization ? 403 : 401);
+      }
+      const response = yield* raw(url, { files }, "access:write");
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      const bytes = yield* Effect.promise(() =>
+        readDocumentArchiveResponse(response, new AbortController().signal, files),
+      );
+      expect(Buffer.from(bytes).includes("Personal.csv")).toBe(false);
+      expect(Buffer.from(bytes).includes("Hello")).toBe(true);
+      expect(computer.status(bot.id).awake).toBe(false);
+      for (const invalid of [
+        [],
+        [files[0], files[0]],
+        [{ ...files[0], revision: undefined }],
+        [{ ...files[0], name: "../report.txt" }],
+      ]) {
+        expect((yield* raw(url, { files: invalid })).status).toBe(400);
+      }
+      expect((yield* raw(url, { files: [{ ...files[0], revision: "f".repeat(64) }] })).status).toBe(
+        409,
+      );
+      const archive = Documents.archiveDesktopDocuments;
+      using _download = vi
+        .spyOn(Documents, "archiveDesktopDocuments")
+        .mockImplementationOnce(async (...args) => {
+          const result = await archive(...args);
+          revoke();
+          return result;
+        });
+      expect((yield* raw(url, { files })).status).toBe(403);
+    }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+);
 
 it.effect(
   "moves a paused source into an unused chat without granting desktop access or replacing files",

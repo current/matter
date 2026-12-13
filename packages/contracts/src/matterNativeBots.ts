@@ -387,17 +387,32 @@ export const MatterDesktopFilename = Schema.String.check(
     /^[^./\\:\p{C}\s][^/\\:\p{C}]*\.(?:txt|md|json|pdf|rtf|csv|tsv|odt|ods|odp|docx|xlsx|pptx|png|jpe?g|webp|gif)$/iu,
   ),
 );
+export const MATTER_DESKTOP_ARCHIVE_LIMIT = 20;
+const desktopRevision = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
 export const MatterDesktopFile = Schema.Struct({
   name: MatterDesktopFilename,
   bytes: Schema.Int,
   updatedAt: Schema.String,
+  revision: Schema.optionalKey(desktopRevision),
 });
 export type MatterDesktopFile = typeof MatterDesktopFile.Type;
 export const MatterDesktopDocuments = Schema.Struct({
   files: Schema.Array(MatterDesktopFile),
   truncated: Schema.Boolean,
+  canExportArchive: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterDesktopDocuments = typeof MatterDesktopDocuments.Type;
+export const MatterDesktopArchiveRequest = Schema.Struct({
+  files: Schema.Array(
+    Schema.Struct({
+      ...MatterDesktopFile.fields,
+      bytes: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: MATTER_DESKTOP_FILE_BYTES })),
+      updatedAt: Schema.String.check(Schema.isMaxLength(32)),
+      revision: desktopRevision,
+    }),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(MATTER_DESKTOP_ARCHIVE_LIMIT)),
+});
+export type MatterDesktopArchiveRequest = typeof MatterDesktopArchiveRequest.Type;
 export const MatterDesktopTransfer = Schema.Struct({
   name: MatterDesktopFilename,
   data: Schema.String.check(Schema.isMaxLength(4 * Math.ceil(MATTER_DESKTOP_FILE_BYTES / 3))),

@@ -3,9 +3,11 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   MATTER_DESKTOP_FILE_BYTES,
+  MatterDesktopArchiveRequest,
   MatterDesktopFilename,
   MatterDesktopTransfer,
 } from "@t3tools/contracts";
+import { DOCUMENT_ARCHIVE_MIME, documentArchiveName } from "@t3tools/shared/matterDocumentArchive";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -29,7 +31,7 @@ import {
 import { proxyWebSocket } from "../../../device/DeviceHubProxy.ts";
 import type { MatterBotError } from "../MatterBotStore.ts";
 import { BotComputer } from "./BotComputer.ts";
-import { transferScopes } from "./documentTransfer.ts";
+import { archiveScopes, transferScopes } from "./documentTransfer.ts";
 import { streamBotBrowser } from "./botBrowserStream.ts";
 import { browserChrome, browserScript } from "./botBrowserViewer.ts";
 import { phoneTextScript } from "./botComputerPhone.ts";
@@ -371,6 +373,30 @@ export const layer = Layer.unwrap(
           return json(yield* computer.documentTransferAvailable(auth));
         }).pipe(Effect.catchTags({ MatterBotError: transferError }), catchAuthErrors),
       ),
+      HttpRouter.add(
+        "POST",
+        `${documents}/archive`,
+        Effect.gen(function* () {
+          const auth = yield* authenticate(...archiveScopes);
+          const id = (yield* HttpRouter.params).id ?? "";
+          const request = yield* readJson(Schema.decodeUnknownEffect(MatterDesktopArchiveRequest));
+          if (!request) return INVALID_REQUEST;
+          const bytes = yield* computer.archiveDocuments(auth, id, request);
+          return HttpServerResponse.uint8Array(bytes, {
+            contentType: DOCUMENT_ARCHIVE_MIME,
+            headers: {
+              "cache-control": "private, no-store",
+              "content-disposition": `attachment; filename="${documentArchiveName()}"`,
+              "content-security-policy": "sandbox",
+              "x-content-type-options": "nosniff",
+            },
+          });
+        }).pipe(
+          Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(16 * 1024)),
+          Effect.catchTags({ MatterBotError: transferError }),
+          catchAuthErrors,
+        ),
+      ),
       ...([documents, `${documents}/move`] as const).flatMap((path) =>
         (["list", "upload", "download"] as const).map((operation) =>
           HttpRouter.add(
@@ -386,7 +412,11 @@ export const layer = Layer.unwrap(
                 return json(
                   yield* move
                     ? computer.moveDocuments(auth, id, { type: "list" })
-                    : computer.listDocuments(id),
+                    : computer.listDocuments(
+                        id,
+                        auth.subject !== "mcp-client" &&
+                          auth.scopes.includes(AuthOrchestrationReadScope),
+                      ),
                 );
               if (operation === "download") {
                 const request = yield* readJson(Schema.decodeUnknownEffect(downloadRequest));

@@ -1,4 +1,4 @@
-import { StackActions } from "@react-navigation/native";
+import { StackActions, useIsFocused } from "@react-navigation/native";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -13,21 +13,25 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
+import { isAppActive, useAppActive } from "../../../../lib/appState";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { useEnvironmentServerConfig, useQuietThreadShell } from "../../../../state/entities";
 import {
   readEnvironmentScope,
+  useEnvironmentScope,
   useEnvironmentSessionId,
   usePreparedConnection,
 } from "../../../../state/session";
 import { botDocuments } from "../api/matterBotDocuments";
 import {
   botComputerOrigin,
+  isBotReadCurrent,
   isMatterBotsRequestError,
   isMatterBotsUnreachable,
   useBotConversationTarget,
   useMachineBot,
+  useMatterBots,
 } from "../api/matterBots";
 import {
   useMatterNavigation,
@@ -49,6 +53,7 @@ import {
   usePageMargins,
 } from "../ui/tokens";
 import { addBotDocumentToDraft } from "./botDocumentDraft";
+import { BotDocumentArchive } from "./BotDocumentArchive";
 import { describeBotError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
 
@@ -70,6 +75,7 @@ export function BotComputerDocuments(props: Props) {
       {...props}
       params={params}
       origin={origin}
+      sessionId={session}
     />
   );
 }
@@ -97,9 +103,11 @@ function DocumentsPane({
   allowUpload,
   onClose,
   origin,
+  sessionId,
   params,
 }: Props & {
   readonly origin: string | null;
+  readonly sessionId: string | null;
   readonly params: MatterRootParamList["BotComputer"];
 }) {
   const connected = origin !== null;
@@ -129,19 +137,119 @@ function DocumentsPane({
   const modified = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
   const [revision, setRevision] = useState(0);
   const list = useBotRequest(() => botDocuments.list(host, botId), connected, String(revision));
-  const [pending, setPending] = useState<"upload" | MatterDesktopFile | null>(null);
-  const active = useRef<{ controller: AbortController; upload: boolean } | null>(null);
+  const [pending, setPending] = useState<"upload" | "archive" | MatterDesktopFile | null>(null);
+  const active = useRef<{
+    controller: AbortController;
+    kind: "archive" | "upload" | "download";
+  } | null>(null);
   const loading = connected && !list.value && list.error === null;
   const busy = loading || pending !== null;
+  const [selection, setSelection] = useState<readonly MatterDesktopFile[] | null>(null);
+  const focused = useIsFocused();
+  const foreground = useAppActive();
+  const read = useEnvironmentScope(host, AuthOrchestrationReadScope);
+  const operate = useEnvironmentScope(host, AuthOrchestrationOperateScope);
+  const roster = useMatterBots();
+  const canArchive =
+    list.value?.canExportArchive === true &&
+    allowUpload &&
+    focused &&
+    foreground &&
+    read &&
+    operate &&
+    sessionId !== null &&
+    origin !== null &&
+    !roster.failedIds.includes(host) &&
+    entry?.bot.enabled === true &&
+    entry.bot.grants.browser &&
+    entry.bot.grants.desktopApps === true &&
+    (params.threadId === undefined || target !== undefined);
+  if (selection && !canArchive) setSelection(null);
 
+  const mounted = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Never present a late share sheet or send a picked file after leaving this computer.
-  useLayoutEffect(() => () => active.current?.controller.abort(), []);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Another device can take control while the native picker is up.
   useLayoutEffect(() => {
-    if (!allowUpload && active.current?.upload) active.current.controller.abort();
-  }, [allowUpload]);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      active.current?.controller.abort();
+    };
+  }, []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Another device can take control while a picker or archive transfer is pending.
+  useLayoutEffect(() => {
+    const request = active.current;
+    if (
+      (request?.kind === "upload" && !allowUpload) ||
+      (request?.kind === "archive" && !canArchive)
+    ) {
+      request.controller.abort();
+    }
+  }, [allowUpload, canArchive]);
 
   const refresh = () => setRevision((value) => value + 1);
+  const currentReview = useStableCallback(
+    (files: readonly MatterDesktopFile[]) =>
+      mounted.current &&
+      canArchive &&
+      selection === files &&
+      files.every((file) => list.value?.files.includes(file)) &&
+      navigation.isFocused() &&
+      isAppActive() &&
+      sessionId !== null &&
+      origin !== null &&
+      isBotReadCurrent({ environmentId: host, botId }, { sessionId, origin }) &&
+      readEnvironmentScope(host, AuthOrchestrationOperateScope),
+  );
+  const cancelReview = useStableCallback((files: readonly MatterDesktopFile[]) => {
+    if (selection !== files) return;
+    if (active.current?.kind === "archive") active.current.controller.abort();
+    setSelection(null);
+  });
+  const share = async (files: readonly MatterDesktopFile[]) => {
+    if (active.current || !currentReview(files)) return;
+    const controller = new AbortController();
+    active.current = { controller, kind: "archive" };
+    setPending("archive");
+    const allowed = () => !controller.signal.aborted && currentReview(files);
+    const title = gt`Couldn’t Share ZIP`;
+    const changed = () => {
+      setSelection(null);
+      Dialog.alert(title, gt`The files changed. Review the updated list and select files again.`);
+      refresh();
+    };
+    try {
+      const result = await botDocuments.shareArchive(
+        host,
+        botId,
+        files,
+        controller.signal,
+        allowed,
+      );
+      if (!allowed()) return;
+      if (result === "unavailable") {
+        Dialog.alert(title, gt`Saving and sharing files is unavailable on this device.`);
+        return;
+      }
+      if (result === "changed") changed();
+      else setSelection(null);
+    } catch (error) {
+      if (!allowed()) return;
+      if (isMatterBotsRequestError(error) && (error.status === 409 || error.status === 404)) {
+        changed();
+      } else if (isMatterBotsRequestError(error) && error.status === 413) {
+        Dialog.alert(title, gt`The ZIP is too large. Select fewer files and try again.`);
+      } else {
+        Dialog.alert(title, documentError(error, gt));
+        if (isMatterBotsRequestError(error)) {
+          setSelection(null);
+          refresh();
+        }
+      }
+    } finally {
+      active.current = null;
+      if (mounted.current) setPending(null);
+    }
+  };
   const attach = async (file: MatterDesktopFile, signal: AbortSignal) => {
     const title = gt`Couldn’t Add to Chat`;
     if (maxBytes === undefined) {
@@ -169,11 +277,16 @@ function DocumentsPane({
     return addBotDocumentToDraft(target, botId, file, maxBytes, signal, () => canAttach(maxBytes));
   };
   const transfer = useStableCallback(async (file?: MatterDesktopFile, toChat = false) => {
-    if (active.current || !list.value || (file ? !list.value.files.includes(file) : !allowUpload))
+    if (
+      selection ||
+      active.current ||
+      !list.value ||
+      (file ? !list.value.files.includes(file) : !allowUpload)
+    )
       return;
     const controller = new AbortController();
     const { signal } = controller;
-    active.current = { controller, upload: !file };
+    active.current = { controller, kind: file ? "download" : "upload" };
     setPending(file ?? "upload");
     const title = toChat
       ? gt`Couldn’t Add to Chat`
@@ -249,6 +362,28 @@ function DocumentsPane({
     }
   });
 
+  if (selection && canArchive && entry && list.value) {
+    return (
+      <BotDocumentArchive
+        bot={entry.bot.name}
+        machine={entry.machineLabel}
+        documents={list.value}
+        selection={selection}
+        busy={pending === "archive"}
+        onToggle={(file) => {
+          if (active.current || !currentReview(selection) || !list.value?.files.includes(file))
+            return;
+          setSelection(
+            selection.includes(file)
+              ? selection.filter((item) => item !== file)
+              : [...selection, file],
+          );
+        }}
+        onCancel={() => cancelReview(selection)}
+        onShare={() => void share(selection)}
+      />
+    );
+  }
   return (
     <View style={{ flex: 1 }}>
       <View accessibilityRole="toolbar" style={[readableColumn(margins), styles.toolbar]}>
@@ -264,6 +399,16 @@ function DocumentsPane({
           maxFontSizeMultiplier={1.2}
           style={{ flex: 1 }}
         >{gt`Documents`}</MText>
+        {list.value?.canExportArchive === true && list.value.files.length > 0 ? (
+          <Tool
+            icon="doc.zipper"
+            label={gt`Select Files for ZIP`}
+            disabled={busy || !canArchive}
+            onPress={() => {
+              if (!active.current) setSelection((files) => files ?? []);
+            }}
+          />
+        ) : null}
         <Tool
           icon="arrow.clockwise"
           label={gt`Refresh Documents`}
@@ -298,10 +443,11 @@ function DocumentsPane({
             {!allowUpload || list.value.truncated ? (
               <View style={[readableColumn(margins, 16), { paddingBottom: 12, gap: 4 }]}>
                 {!allowUpload ? (
-                  <MText
-                    variant="footnote"
-                    color="secondaryInk"
-                  >{gt`Wait for the computer to reconnect or for the other device to give back control before uploading.`}</MText>
+                  <MText variant="footnote" color="secondaryInk">
+                    {list.value.canExportArchive === true
+                      ? gt`Wait for the computer to reconnect or for the other device to give back control before uploading or sharing a ZIP.`
+                      : gt`Wait for the computer to reconnect or for the other device to give back control before uploading.`}
+                  </MText>
                 ) : null}
                 {list.value.truncated ? (
                   <MText

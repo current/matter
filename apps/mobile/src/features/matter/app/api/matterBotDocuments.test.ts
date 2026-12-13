@@ -4,8 +4,10 @@ import {
   matterBotMainThreadId,
   matterBotTopicThreadId,
 } from "@t3tools/contracts";
+import { documentArchiveBytes } from "@t3tools/shared/matterDocumentArchive";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { isForegroundHandoffActive } from "../../../../lib/foreground-handoff";
 import { abortComposerDraftOperations } from "../../../../state/composerDraftOperations";
 import type { BotConversationFile } from "../bots/botConversationFiles";
 import {
@@ -16,6 +18,7 @@ import {
 import { botDocuments } from "./matterBotDocuments";
 
 const native = vi.hoisted(() => ({
+  archive: vi.fn<typeof import("./matterBots").matterBotsDownload>(),
   authorize: vi.fn(),
   download: vi.fn(),
   copy: vi.fn(),
@@ -37,7 +40,10 @@ vi.mock("../../../../state/use-composer-drafts", () => ({
   appendComposerDraftAttachments: native.append,
   appendComposerDraftText: native.feedback,
 }));
-vi.mock("./matterBots", () => ({ matterBotsRequest: native.send }));
+vi.mock("./matterBots", () => ({
+  matterBotsRequest: native.send,
+  matterBotsDownload: native.archive,
+}));
 vi.mock("../../../../lib/uuid", () => ({ uuidv4: () => "unique" }));
 vi.mock("expo-document-picker", () => ({ getDocumentAsync: native.pick }));
 vi.mock("expo-sharing", () => ({ isAvailableAsync: async () => true, shareAsync: native.share }));
@@ -58,9 +64,12 @@ vi.mock("expo-file-system", () => {
     readonly copy = native.copy;
     readonly uri: string;
     readonly exists = true;
-    readonly size = 1;
+    size = 1;
     readonly base64 = native.read;
-    readonly write = native.write;
+    write(data: string | Uint8Array, options?: unknown) {
+      if (typeof data !== "string") this.size = data.byteLength;
+      return native.write(data, options);
+    }
     constructor(source: Directory | string, name?: string) {
       this.uri = typeof source === "string" ? source : source.uri + "/" + name;
     }
@@ -81,6 +90,10 @@ const bot = "my/bot";
 const main = { environmentId: host, threadId: matterBotMainThreadId(bot) };
 const topic = { environmentId: host, threadId: matterBotTopicThreadId("notes") };
 const file = { name: "report.pdf", bytes: 1, updatedAt: "2026-12-01T00:00:00Z" };
+const reviewed = [
+  { ...file, revision: "a".repeat(64) },
+  { ...file, name: "notes.txt", revision: "b".repeat(64) },
+];
 const picked = {
   name: file.name,
   uri: "file:///cache/DocumentPicker/00000000-0000-4000-8000-000000000000.pdf",
@@ -106,6 +119,90 @@ const source: BotConversationFile = {
 };
 
 describe("bot computer documents", () => {
+  it("shares only the reviewed ZIP and releases the temporary file after the native sheet closes", async () => {
+    vi.clearAllMocks();
+    const bytes = documentArchiveBytes(reviewed, [Uint8Array.of(1), Uint8Array.of(2)]);
+    const { signal } = new AbortController();
+    native.archive.mockImplementationOnce(async (_host, request) =>
+      request.read(
+        new Response(Uint8Array.from(bytes), { headers: { "content-type": "application/zip" } }),
+        signal,
+      ),
+    );
+    native.share.mockImplementationOnce(async () => {
+      expect(isForegroundHandoffActive()).toBe(true);
+      expect(native.remove).not.toHaveBeenCalled();
+    });
+    await botDocuments.shareArchive(host, bot, reviewed, signal, () => true);
+    expect(native.archive).toHaveBeenCalledExactlyOnceWith(
+      host,
+      expect.objectContaining({
+        path: "/api/mattr/native-bots/my%2Fbot/computer/documents/archive",
+        postJson: { files: reviewed },
+        accept: "application/zip",
+        signal,
+      }),
+    );
+    expect(native.write).toHaveBeenCalledWith(bytes, undefined);
+    expect(native.share).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/^file:\/\/\/cache\/matter-document-unique\/[^/]+\.zip$/),
+      expect.anything(),
+    );
+    expect(native.remove).toHaveBeenCalledExactlyOnceWith("file:///cache/matter-document-unique");
+    expect(isForegroundHandoffActive()).toBe(false);
+    expect(native.send).not.toHaveBeenCalled();
+  });
+
+  it("never falls back to individual downloads for stale selections, conflicts or invalid ZIPs", async () => {
+    vi.clearAllMocks();
+    const { signal } = new AbortController();
+    await botDocuments.shareArchive(host, bot, [file], signal, () => true);
+    await botDocuments.shareArchive(host, bot, reviewed, signal, () => false);
+    expect(native.archive).not.toHaveBeenCalled();
+    const conflict = { status: 409 };
+    native.archive
+      .mockRejectedValueOnce(conflict)
+      .mockImplementationOnce(async (_host, request) =>
+        request.read(
+          new Response("incomplete", { headers: { "content-type": "application/zip" } }),
+          signal,
+        ),
+      );
+    const share = () => botDocuments.shareArchive(host, bot, reviewed, signal, () => true);
+    await expect(share()).rejects.toBe(conflict);
+    await expect(share()).rejects.toThrow();
+    expect(native.send).not.toHaveBeenCalled();
+    expect(native.write).not.toHaveBeenCalled();
+    expect(native.share).not.toHaveBeenCalled();
+  });
+
+  it("drops a ZIP on cancellation or loss of access during the write and cleans up on share failure", async () => {
+    vi.clearAllMocks();
+    const bytes = documentArchiveBytes(reviewed, [Uint8Array.of(1), Uint8Array.of(2)]);
+    const controller = new AbortController();
+    let allowed = true;
+    const share = (signal: AbortSignal) =>
+      botDocuments.shareArchive(host, bot, reviewed, signal, () => allowed);
+    native.archive
+      .mockResolvedValueOnce(bytes)
+      .mockResolvedValueOnce(bytes)
+      .mockResolvedValueOnce(bytes);
+    native.write
+      .mockImplementationOnce(() => controller.abort())
+      .mockImplementationOnce(() => {
+        allowed = false;
+      });
+    await share(controller.signal);
+    await share(new AbortController().signal);
+    expect(native.share).not.toHaveBeenCalled();
+    expect(native.remove).toHaveBeenCalledTimes(2);
+    allowed = true;
+    native.share.mockRejectedValueOnce(new Error("share failed"));
+    await expect(share(new AbortController().signal)).rejects.toThrow("share failed");
+    expect(native.remove).toHaveBeenCalledTimes(3);
+    expect(isForegroundHandoffActive()).toBe(false);
+  });
+
   it("rejects cross-machine, oversized and invalid chat files before fetching any bytes", async () => {
     vi.clearAllMocks();
     const copy = (changes: Partial<BotConversationFile>) =>

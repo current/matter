@@ -136,13 +136,22 @@ export async function matterBotsDownload(
   input: {
     readonly path: string;
     readonly accept: string;
+    readonly postJson?: Readonly<Record<string, unknown>>;
     readonly signal: AbortSignal;
     readonly timeoutMs: number;
     readonly read: (response: Response, signal: AbortSignal) => Promise<Uint8Array>;
   },
 ) {
+  const method = input.postJson === undefined ? "GET" : "POST";
   return Effect.runPromise(
-    authorizedRequest(environmentId, { ...input, method: "GET" }, input.accept).pipe(
+    authorizedRequest(environmentId, { ...input, method, body: input.postJson }, input.accept).pipe(
+      Effect.filterOrFail(
+        (response) => method === "GET" || response.ok,
+        (response) => {
+          void response.body?.cancel().catch(() => undefined);
+          return new MatterBotsRequestError({ status: response.status, code: null });
+        },
+      ),
       Effect.flatMap((response) =>
         Effect.tryPromise({
           try: (signal) => input.read(response, signal),

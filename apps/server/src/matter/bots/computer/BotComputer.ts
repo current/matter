@@ -5,6 +5,7 @@ import {
   EnvironmentId,
   type MatterBot,
   type MatterBotDesktopAction,
+  type MatterDesktopArchiveRequest,
   type MatterDesktopTransfer,
   ThreadId,
 } from "@t3tools/contracts";
@@ -36,6 +37,7 @@ import { signInSite } from "./login.ts";
 import { launchBotBrowser, launchBotDesktop, type BotDesktop } from "./BotDesktop.ts";
 import { launchWorkspace, type BotWorkspace } from "./BotWorkspace.ts";
 import {
+  archiveDesktopDocuments,
   desktopDocumentsDirectory,
   listDesktopDocuments,
   getDesktopDocument,
@@ -555,6 +557,31 @@ const make = Effect.gen(function* () {
         return result;
       }),
     );
+  const archiveDocuments = Effect.fn("BotComputer.archiveDocuments")(
+    function* (auth: AuthenticatedSession, id: string, input: MatterDesktopArchiveRequest) {
+      const check = Effect.gen(function* () {
+        yield* transfer.archiveOperator(auth);
+        yield* allowedApps(id);
+        const { controller } = yield* state(id);
+        if (controller && controller !== auth.sessionId)
+          return yield* new MatterBotError({ reason: "conflict" });
+        return controller;
+      });
+      const before = yield* check;
+      const bytes = yield* Effect.tryPromise({
+        try: async (signal) =>
+          archiveDesktopDocuments(
+            await desktopDocumentsDirectory(config.stateDir, id),
+            input,
+            signal,
+          ),
+        catch: (cause) => (isBotError(cause) ? cause : storage(cause)),
+      });
+      if (before !== (yield* check)) return yield* new MatterBotError({ reason: "conflict" });
+      return bytes;
+    },
+    (effect, _auth, id) => locked(id)(effect),
+  );
   const desktopAction = Effect.fn("BotComputer.desktopAction")(function* (
     bot: MatterBot,
     action: MatterBotDesktopAction,
@@ -677,7 +704,9 @@ const make = Effect.gen(function* () {
     desktopAction,
     documentTransferAvailable: transfer.available,
     moveDocuments,
-    listDocuments: (id: string) => documents(id, listDesktopDocuments),
+    archiveDocuments,
+    listDocuments: (id: string, forExport = false) =>
+      documents(id, (dir) => listDesktopDocuments(dir, forExport)),
     downloadDocument: (id: string, name: string) =>
       documents(id, (dir) => getDesktopDocument(dir, name)),
     uploadDocument: (id: string, session: string, input: MatterDesktopTransfer) =>

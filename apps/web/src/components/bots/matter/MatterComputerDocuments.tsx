@@ -29,6 +29,7 @@ import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
 import { attachDocumentToDraft } from "./matterDocumentDraft";
 import { documentBytes, validDocumentName } from "./matterBotDocuments.logic";
+import { MatterBotDocumentArchive, type ArchiveReview } from "./MatterBotDocumentArchive.tsx";
 import { MatterBotFolderCopy, type FolderSelection } from "./MatterBotFolderCopy.tsx";
 import { folderEntries, reviewFolder } from "./matterBotFolderCopy.logic";
 import { useBotDocuments } from "./useBotDocuments";
@@ -87,6 +88,7 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
   const theme = useRenderedAppearance();
   const target = useBotDocuments({ config, path, allowUpload });
   const [folder, setFolder] = useState<FolderSelection | null>(null);
+  const [archive, setArchive] = useState<ArchiveReview | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const picking = useRef<AbortSignal | null>(null);
   const [revision, reload] = useState(0);
@@ -170,6 +172,18 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
     locked.current = false;
     setPending(null);
   };
+  if (archive) {
+    return (
+      <MatterBotDocumentArchive
+        review={archive}
+        onClose={(reason) => {
+          setArchive(null);
+          if (reason === "changed") refresh();
+          if (reason === "dismiss") onClose();
+        }}
+      />
+    );
+  }
   if (folder) {
     return (
       <MatterBotFolderCopy
@@ -190,7 +204,25 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
     >
       <DialogPopup className="max-w-lg" showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>{gt`Documents`}</DialogTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <DialogTitle>{gt`Documents`}</DialogTitle>
+            {list.data?.canExportArchive === true && list.data.files.length > 0 && !list.error && (
+              <Button
+                size="sm"
+                variant="ghost-muted"
+                aria-haspopup="dialog"
+                disabled={!allowUpload || !target || pending !== null || list.loading}
+                onClick={() => {
+                  if (!target || !list.data || locked.current) return;
+                  showError("");
+                  setArchive({ documents: list.data, target, signal: target.reviewSignal() });
+                }}
+              >
+                <DownloadIcon />
+                {gt`Download ZIP…`}
+              </Button>
+            )}
+          </div>
           <DialogDescription>{gt`These files stay on this bot’s computer when it sleeps. Transfer documents or images up to 8 MB each.`}</DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -354,7 +386,7 @@ function Files({ config, path, allowUpload, onClose }: Props & { onClose: () => 
                 return;
               }
               showError("");
-              picking.current = target.folderSignal();
+              picking.current = target.reviewSignal();
               input.webkitdirectory = true;
               input.click();
             }}

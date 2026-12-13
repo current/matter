@@ -11,16 +11,19 @@ import {
   TurnItemId,
   type OrchestrationV2ProjectedTurnItem,
 } from "@t3tools/contracts";
+import { documentArchiveBytes } from "@t3tools/shared/matterDocumentArchive";
 import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 import { useComposerDraftStore } from "../../../composerDraftStore";
 import { makeThreadFixture } from "../../../test-fixtures";
+import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { attachDocumentToDraft } from "./matterDocumentDraft";
 import {
   botDocumentThread,
   copyDocument,
   documentBytes,
   documentSource,
+  downloadDocumentArchive,
   ownsBotDocuments,
   readDocumentSource,
 } from "./matterBotDocuments.logic";
@@ -32,6 +35,8 @@ import {
   matterBotArtifactFiles,
   matterBotFiles,
 } from "./matterBotFiles.logic";
+
+vi.mock("../../matterDesign/lib/downloadBlob", () => ({ downloadBlob: vi.fn() }));
 
 const threadId = ThreadId.make("bot");
 const other = ThreadId.make("parent");
@@ -376,6 +381,99 @@ it("bounds unknown-size streams and checks the selected document before staging 
     },
   });
   await expect(readDocumentSource(new Response(body))).rejects.toThrow(RangeError);
+});
+
+function archiveFixture() {
+  const config = { baseUrl: "https://host.example", headers: { authorization: "Bearer fixture" } };
+  const path = "/api/mattr/native-bots/editor/computer";
+  const files = ["plan.txt", "notes.md"].map((name, index) => ({
+    name,
+    bytes: 2,
+    updatedAt: "2026-12-12T12:00:00.000Z",
+    revision: String(index).repeat(64),
+  }));
+  const bytes = new Uint8Array(
+    documentArchiveBytes(files, [new Uint8Array([0, 255]), new Uint8Array([1, 2])]),
+  );
+  const response = () => new Response(bytes, { headers: { "Content-Type": "application/zip" } });
+  const target = { config, path, validate: vi.fn(async () => true) };
+  const owner = new AbortController();
+  const start = (selected = files) =>
+    downloadDocumentArchive(target, "bot", selected, owner.signal);
+  return {
+    target,
+    start,
+    owner,
+    files,
+    bytes,
+    response,
+    download: vi.mocked(downloadBlob).mockClear(),
+  };
+}
+
+it("downloads one verified ZIP from the reviewed host and suppresses handoff after a control, access or session change", async () => {
+  const { target, start, owner, files, bytes, response, download } = archiveFixture();
+  const computer = target.config.baseUrl + target.path;
+  let controller = "you";
+  using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (url === computer && init?.method === "GET")
+      return Response.json({
+        mode: "desktop",
+        desktopApps: true,
+        site: null,
+        egress: null,
+        peers: [],
+        controller,
+      });
+    expect(url).toBe(computer + "/documents/archive");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("authorization")).toBe(
+      target.config.headers.authorization,
+    );
+    expect(JSON.parse(String(init?.body))).toEqual({ files });
+    return response();
+  });
+  expect(await start()).toBe("access");
+  controller = "bot";
+  target.validate.mockResolvedValueOnce(false);
+  expect(await start()).toBe("access");
+  target.validate.mockImplementationOnce(async () => {
+    owner.abort();
+    return true;
+  });
+  await expect(start()).rejects.toThrow();
+  expect(download).not.toHaveBeenCalled();
+  expect(await downloadDocumentArchive(target, "bot", files, new AbortController().signal)).toBe(
+    "started",
+  );
+  expect(download).toHaveBeenCalledOnce();
+  const [blob, name] = download.mock.calls[0]!;
+  expect(name).toMatch(/\.zip$/);
+  expect(blob.type).toBe("application/zip");
+  expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes);
+});
+
+it("never retries changed documents, falls back to single files or hands off a partial ZIP", async () => {
+  const { start, files, bytes, response, download } = archiveFixture();
+  using fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected request"));
+  expect(await start([files[0]!, { ...files[0]!, name: "PLAN.TXT" }])).toBe("invalid");
+  expect(fetch).not.toHaveBeenCalled();
+  fetch.mockResolvedValueOnce(new Response(null, { status: 409 }));
+  expect(await start()).toBe("changed");
+  fetch.mockResolvedValueOnce(new Response(null, { status: 413 }));
+  expect(await start()).toBe("limit");
+  fetch.mockResolvedValueOnce(new Response(null, { status: 403 }));
+  expect(await start()).toBe("access");
+  const otherHost = response();
+  Object.defineProperty(otherHost, "url", { value: "https://other.example/documents/archive" });
+  fetch.mockResolvedValueOnce(otherHost);
+  await expect(start()).rejects.toThrow();
+  fetch.mockResolvedValueOnce(
+    new Response(bytes.slice(0, -1), { headers: { "Content-Type": "application/zip" } }),
+  );
+  await expect(start()).rejects.toThrow();
+  expect(fetch).toHaveBeenCalledTimes(5);
+  expect(download).not.toHaveBeenCalled();
 });
 
 it("appends only to the selected host and topic draft, preserving text and earlier attachments", async () => {

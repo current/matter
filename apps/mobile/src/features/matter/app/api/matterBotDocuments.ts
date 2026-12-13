@@ -8,6 +8,12 @@ import {
   MatterDesktopTransfer,
   MATTER_DESKTOP_FILE_BYTES,
 } from "@t3tools/contracts";
+import {
+  DOCUMENT_ARCHIVE_MIME,
+  documentArchiveName,
+  documentArchiveSelection,
+  readDocumentArchiveResponse,
+} from "@t3tools/shared/matterDocumentArchive";
 import * as Schema from "effect/Schema";
 import { getDocumentAsync } from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
@@ -19,7 +25,7 @@ import { beginForegroundHandoff } from "../../../../lib/foreground-handoff";
 import { uuidv4 } from "../../../../lib/uuid";
 import { refreshAssetUrl } from "../../../../state/assets";
 import type { BotConversationFile } from "../bots/botConversationFiles";
-import { matterBotsRequest } from "./matterBots";
+import { matterBotsDownload, matterBotsRequest } from "./matterBots";
 
 const validName = Schema.is(MatterDesktopFilename);
 const isFilename = (name: string) =>
@@ -85,6 +91,33 @@ async function uploadFile(
   if (!isReceipt(reply) || reply.name !== name || reply.bytes !== bytes)
     throw new Error("Invalid upload receipt");
   return "uploaded" as const;
+}
+
+async function deliverDocument<T>(
+  name: string,
+  data: string | Uint8Array,
+  bytes: number,
+  allowed: () => boolean,
+  attach?: (file: File) => Promise<T>,
+) {
+  const directory = new Directory(Paths.cache, `matter-document-${uuidv4()}`);
+  directory.create();
+  try {
+    const file = new File(directory, name);
+    if (typeof data === "string") await file.write(data, { encoding: "base64" });
+    else await file.write(data);
+    if (!allowed()) return;
+    if (file.size !== bytes) throw new Error("Incomplete download");
+    if (attach) return await attach(file);
+    const endHandoff = beginForegroundHandoff();
+    try {
+      await Sharing.shareAsync(file.uri, { dialogTitle: name });
+    } finally {
+      endHandoff();
+    }
+  } finally {
+    if (directory.exists) directory.delete();
+  }
 }
 
 export const botDocuments = {
@@ -205,22 +238,30 @@ export const botDocuments = {
     )
       return "changed" as const;
 
-    const directory = new Directory(Paths.cache, `matter-document-${uuidv4()}`);
-    directory.create();
-    try {
-      const file = new File(directory, name);
-      await file.write(reply.data, { encoding: "base64" });
-      if (signal.aborted) return;
-      if (file.size !== bytes) throw new Error("Incomplete download");
-      if (attach) return await attach(file);
-      const endHandoff = beginForegroundHandoff();
-      try {
-        await Sharing.shareAsync(file.uri, { dialogTitle: name });
-      } finally {
-        endHandoff();
-      }
-    } finally {
-      if (directory.exists) directory.delete();
-    }
+    return deliverDocument(name, reply.data, bytes, () => !signal.aborted, attach);
+  },
+
+  async shareArchive(
+    host: EnvironmentId,
+    botId: string,
+    files: readonly MatterDesktopFile[],
+    signal: AbortSignal,
+    stillAllowed: () => boolean,
+  ) {
+    const allowed = () => !signal.aborted && stillAllowed();
+    if (!allowed()) return;
+    if (!documentArchiveSelection(files).valid) return "changed" as const;
+    if (!(await Sharing.isAvailableAsync())) return "unavailable" as const;
+    if (!allowed()) return;
+    const data = await matterBotsDownload(host, {
+      path: path(botId) + "/archive",
+      postJson: { files },
+      accept: DOCUMENT_ARCHIVE_MIME,
+      timeoutMs: transferTimeout,
+      signal,
+      read: (response, bodySignal) => readDocumentArchiveResponse(response, bodySignal, files),
+    });
+    if (!allowed()) return;
+    return deliverDocument<void>(documentArchiveName(), data, data.byteLength, allowed);
   },
 };

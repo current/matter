@@ -16,11 +16,8 @@ import { ServerEnvironmentIdentity } from "../../../environment/ServerEnvironmen
 import { MatterBotService } from "../MatterBotService.ts";
 import { MatterBotError, MatterBotStore } from "../MatterBotStore.ts";
 
-export const transferScopes = [
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  AuthAccessWriteScope,
-] as const;
+export const archiveScopes = [AuthOrchestrationOperateScope, AuthOrchestrationReadScope] as const;
+export const transferScopes = [...archiveScopes, AuthAccessWriteScope] as const;
 
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
 
@@ -35,6 +32,7 @@ export const makeTransferChecks = Effect.gen(function* () {
 
   const operator = Effect.fn("BotComputer.transferOperator")(function* (
     auth: AuthenticatedSession,
+    scopes: AuthenticatedSession["scopes"] = transferScopes,
   ) {
     // A DPoP proof can be used only once. Recheck the live grant by the authenticated session ID.
     const session = (yield* sessions.listActive().pipe(Effect.mapError(storage))).find(
@@ -48,9 +46,7 @@ export const makeTransferChecks = Effect.gen(function* () {
       session.method !== auth.method ||
       !DateTime.isGreaterThan(session.expiresAt, now) ||
       (auth.expiresAt && !DateTime.isGreaterThan(auth.expiresAt, now)) ||
-      !transferScopes.every(
-        (scope) => auth.scopes.includes(scope) && session.scopes.includes(scope),
-      ) ||
+      !scopes.every((scope) => auth.scopes.includes(scope) && session.scopes.includes(scope)) ||
       !host ||
       (yield* identity.getEnvironmentId) !== host
     )
@@ -123,5 +119,9 @@ export const makeTransferChecks = Effect.gen(function* () {
     if (!main) return yield* new MatterBotError({ reason: "forbidden" });
     return { bot, source };
   });
-  return { available, check };
+  return {
+    available,
+    check,
+    archiveOperator: (auth: AuthenticatedSession) => operator(auth, archiveScopes),
+  };
 });

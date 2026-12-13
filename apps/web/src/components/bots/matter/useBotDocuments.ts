@@ -2,20 +2,14 @@ import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-  MatterBotComputerState,
   matterBotMainThreadId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { useParams, useSearch } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 
-import {
-  matterApiConfigFor,
-  matterApiRequest,
-  type MatterApiConfig,
-} from "../../../addons/matterApi";
+import { matterApiConfigFor, type MatterApiConfig } from "../../../addons/matterApi";
 import { appAtomRegistry } from "../../../rpc/atomRegistry";
 import {
   readThreadShell,
@@ -36,10 +30,12 @@ import {
   useEnvironmentSessionId,
   usePreparedConnection,
 } from "../../../state/session";
-import { botDocumentThread, ownsBotDocuments } from "./matterBotDocuments.logic";
+import {
+  botDocumentThread,
+  documentController,
+  ownsBotDocuments,
+} from "./matterBotDocuments.logic";
 import { matterBotsApi, useMatterBotsQuery, useMatterBotsRevision } from "./matterBotsApi";
-
-const decodeComputer = Schema.decodeUnknownSync(MatterBotComputerState);
 
 export const BotComputerChatContext = createContext<ScopedThreadRef | null>(null);
 
@@ -102,9 +98,9 @@ export function useBotDocuments(
       const bot = await matterBotsApi.get(config, botId, signal);
       if (!thread || !ownsBotDocuments(bot, botId, thread, shell, mainShell)) return null;
       if (fromFiles) {
-        const state = decodeComputer(await matterApiRequest(config, path, { signal }));
-        if (state.mode !== "desktop" || !state.desktopApps) return null;
-        return { bot, busy: state.controller === "another-device" };
+        const controller = await documentController({ config, path }, signal);
+        if (!controller) return null;
+        return { bot, busy: controller === "another-device" };
       }
       return { bot, busy: false };
     },
@@ -153,7 +149,7 @@ export function useBotDocuments(
     thread,
     path,
     begin,
-    folderSignal: () => (active.current?.allowUpload ? active.current.signal : AbortSignal.abort()),
+    reviewSignal: () => (active.current?.allowUpload ? active.current.signal : AbortSignal.abort()),
     validate,
     busy: available.busy,
     refresh: () => retry((n) => n + 1),
