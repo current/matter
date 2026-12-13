@@ -205,23 +205,25 @@ export function useMessageReactions(
     if (!target || !allowed() || !requests.startWrite()) return;
     selectionHaptic();
     setState((old) => ({ ...old, pending: true }));
-    try {
-      const response = await matterBotsRequest(environmentId, {
-        ...reactionRequest(environmentId, target, change),
-        allowed,
+    await matterBotsRequest(environmentId, {
+      ...reactionRequest(environmentId, target, change),
+      allowed,
+    })
+      .then((response) => {
+        if (!allowed()) return;
+        const result = checkedReactions(environmentId, target, response, change);
+        publish(requests, result.reactions, !("writable" in result) || result.writable);
+      })
+      .catch(() => {
+        if (allowed()) {
+          errorHaptic();
+          Dialog.alert(gt`Couldn’t Update Reaction`, gt`Try again in a moment.`);
+        }
+      })
+      .finally(() => {
+        requests.finishWrite();
+        setState((old) => (old.requests === requests ? { ...old, pending: false } : old));
       });
-      if (!allowed()) return;
-      const result = checkedReactions(environmentId, target, response, change);
-      publish(requests, result.reactions, !("writable" in result) || result.writable);
-    } catch {
-      if (allowed()) {
-        errorHaptic();
-        Dialog.alert(gt`Couldn’t Update Reaction`, gt`Try again in a moment.`);
-      }
-    } finally {
-      requests.finishWrite();
-      setState((old) => (old.requests === requests ? { ...old, pending: false } : old));
-    }
   }
 
   const reactions: MessageReactions | null =
