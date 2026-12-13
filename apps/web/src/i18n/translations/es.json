@@ -28256,5 +28256,13 @@
   "1e998f51d9849e5f": "Actualizar Documentos",
   "44efb3045fac788d": "Cancelar descarga",
   "6c8cf26057ea4ba2": "Preparando el ZIP…",
-  "6acf0e549c027d38": "Descargar ZIP…"
+  "6acf0e549c027d38": "Descargar ZIP…",
+  "f66e8af48cffce43": "Volver a la conversación",
+  "b351d0850fe3a849": "Respuesta de la sala",
+  "b7a5b2bc0564debe": "Envía los mensajes en la conversación.",
+  "78e564567c04c2b6": ["Se interrumpió la respuesta de ", ["name"], "."],
+  "63b05a9459e46d2f": ["Revisar la solicitud de aprobación de ", ["name"]],
+  "9f6387a26c5fe74d": ["Responder a la pregunta de ", ["name"]],
+  "beeafdc8aeca7fba": "Revisar aprobación",
+  "c4e2772a4a34efa4": "Responder pregunta"
 }

@@ -11551,6 +11551,8 @@
   "b4be82e1eecc674d": "Something else…",
   "321de757f3cb7b62": "Your own answer",
   "42a37adef06e2621": "Skip",
+  "f66e8af48cffce43": "Back to discussion",
+  "b351d0850fe3a849": "Room reply",
   "838aad062fd1ac1d": ["You: ", ["text"]],
   "3dfa8702d8334764": ["From ", ["room"]],
   "f5b10ff70104d5c9": "Open room",
@@ -13258,6 +13260,7 @@
       }
     ]
   ],
+  "b7a5b2bc0564debe": "Send messages in the discussion.",
   "3a98576396e663b5": "This bot isn't available",
   "8de61aa34b04beda": "This bot is paused.",
   "ef55c7c0c9d77ed5": [
@@ -26145,9 +26148,8 @@
   "c7a7e146573599e0": "Room transcript",
   "7e32ef71518515bb": "Use @handle to ask one bot or @all to ask all active bots. All members can read the conversation.",
   "8b3e0f95e1c53550": "All active bots get a message without an @mention. Use @handle to ask one bot; bots hand work to each other the same way.",
+  "78e564567c04c2b6": [["name"], "’s reply was interrupted."],
   "cd5025902c8d4f64": [["name"], " didn't answer."],
-  "1ac4896e6ea5aa5a": ["View ", ["name"], "'s turn"],
-  "9e43df5705a84f60": ["Open ", ["name"], "'s chat"],
   "11baba4889824eea": ["Retry ", ["name"], "’s reply"],
   "c13eacff748c818e": "Unpin message",
   "5bcb29d2b0c5b1d8": "Pin message on this device",
@@ -26162,8 +26164,14 @@
       }
     ]
   ],
+  "1ac4896e6ea5aa5a": ["View ", ["name"], "'s turn"],
   "3b52be11ab20226d": "Needs you before it can answer.",
+  "63b05a9459e46d2f": ["Review approval for ", ["name"]],
+  "9f6387a26c5fe74d": ["Answer ", ["name"], "’s question"],
+  "beeafdc8aeca7fba": "Review approval",
+  "c4e2772a4a34efa4": "Answer question",
   "0662aba6e2a6f1f7": [["name"], " is answering"],
+  "9e43df5705a84f60": ["Open ", ["name"], "'s chat"],
   "99790892da3c16af": ["handed to ", ["names"]],
   "efcdade1acb90280": "Message the discussion",
   "47eb7b9f037cff42": "Message the room",

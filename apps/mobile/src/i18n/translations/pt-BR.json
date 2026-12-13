@@ -15988,7 +15988,6 @@
   "5c678f0caebe7eb0": "Ex-membro",
   "535acd506a0a7412": ["Bate-papo de Open ", ["name"]],
   "0117bd52b84b326a": ["Entregue a ", ["names"]],
-  "4f11df7b29af2a64": [["name"], " não respondeu. Abrir chat de ", ["name"]],
   "87d1553b71fca386": [["name"], " não respondeu"],
   "0662aba6e2a6f1f7": [["name"], " está respondendo"],
   "48e6e951e69080fe": "Não foi possível criar a sala",
@@ -17710,5 +17709,12 @@
     ["totalLimit"],
     " no total."
   ],
-  "8241200f5c4b2a64": "Não é possível incluir no ZIP"
+  "8241200f5c4b2a64": "Não é possível incluir no ZIP",
+  "b2e3d4d8d3280b80": "Abrir discussão",
+  "999547d4f9432631": "Envie uma mensagem na discussão para começar.",
+  "c4e3d767cf5d1962": "Respostas pendentes",
+  "78e564567c04c2b6": ["A resposta de ", ["name"], " foi interrompida."],
+  "beeafdc8aeca7fba": "Analisar aprovação",
+  "c4e2772a4a34efa4": "Responder à pergunta",
+  "9516ecd0299bad73": "Envie sua resposta na discussão."
 }

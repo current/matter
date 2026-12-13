@@ -28035,5 +28035,13 @@
   "1e998f51d9849e5f": "Uppdatera Dokument",
   "44efb3045fac788d": "Avbryt nedladdning",
   "6c8cf26057ea4ba2": "Förbereder ZIP-fil…",
-  "6acf0e549c027d38": "Hämta ZIP-fil…"
+  "6acf0e549c027d38": "Hämta ZIP-fil…",
+  "f66e8af48cffce43": "Tillbaka till diskussionen",
+  "b351d0850fe3a849": "Svar i rummet",
+  "b7a5b2bc0564debe": "Skicka meddelanden i diskussionen.",
+  "78e564567c04c2b6": ["Svaret från ", ["name"], " avbröts."],
+  "63b05a9459e46d2f": ["Granska begäran om godkännande från ", ["name"]],
+  "9f6387a26c5fe74d": ["Besvara frågan från ", ["name"]],
+  "beeafdc8aeca7fba": "Granska begäran",
+  "c4e2772a4a34efa4": "Besvara frågan"
 }

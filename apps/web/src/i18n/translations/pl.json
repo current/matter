@@ -29874,5 +29874,13 @@
   "1e998f51d9849e5f": "Odśwież folder Dokumenty",
   "44efb3045fac788d": "Anuluj pobieranie",
   "6c8cf26057ea4ba2": "Przygotowywanie archiwum ZIP…",
-  "6acf0e549c027d38": "Pobierz archiwum ZIP…"
+  "6acf0e549c027d38": "Pobierz archiwum ZIP…",
+  "f66e8af48cffce43": "Wróć do dyskusji",
+  "b351d0850fe3a849": "Odpowiedź w pokoju",
+  "b7a5b2bc0564debe": "Wysyłaj wiadomości w dyskusji.",
+  "78e564567c04c2b6": ["Przerwano odpowiedź od ", ["name"], "."],
+  "63b05a9459e46d2f": ["Sprawdź prośbę o zatwierdzenie od ", ["name"]],
+  "9f6387a26c5fe74d": ["Odpowiedz na pytanie od ", ["name"]],
+  "beeafdc8aeca7fba": "Sprawdź prośbę",
+  "c4e2772a4a34efa4": "Odpowiedz na pytanie"
 }

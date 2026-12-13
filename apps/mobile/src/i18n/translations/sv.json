@@ -15855,7 +15855,6 @@
   "5c678f0caebe7eb0": "Tidigare medlem",
   "535acd506a0a7412": ["Öppna chatten med ", ["name"], ""],
   "0117bd52b84b326a": ["Överlämnat till ", ["names"]],
-  "4f11df7b29af2a64": [["name"], " svarade inte. Öppna chatten med ", ["name"], ""],
   "87d1553b71fca386": [["name"], " svarade inte"],
   "0662aba6e2a6f1f7": [["name"], " svarar"],
   "48e6e951e69080fe": "Kunde inte skapa rummet",
@@ -17598,5 +17597,12 @@
     ["totalLimit"],
     " totalt."
   ],
-  "8241200f5c4b2a64": "Kan inte läggas till i ZIP-filen"
+  "8241200f5c4b2a64": "Kan inte läggas till i ZIP-filen",
+  "b2e3d4d8d3280b80": "Öppna diskussion",
+  "999547d4f9432631": "Skicka ett meddelande i diskussionen för att börja.",
+  "c4e3d767cf5d1962": "Väntar på svar",
+  "78e564567c04c2b6": ["Svaret från ", ["name"], " avbröts."],
+  "beeafdc8aeca7fba": "Granska begäran",
+  "c4e2772a4a34efa4": "Besvara frågan",
+  "9516ecd0299bad73": "Skicka ditt svar i diskussionen."
 }

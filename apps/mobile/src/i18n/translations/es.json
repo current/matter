@@ -16017,7 +16017,6 @@
   "5c678f0caebe7eb0": "Antiguo miembro",
   "535acd506a0a7412": ["Abrir el chat de ", ["name"], ""],
   "0117bd52b84b326a": ["Derivado a ", ["names"]],
-  "4f11df7b29af2a64": [["name"], " no ha respondido. Abrir el chat de ", ["name"], ""],
   "87d1553b71fca386": [["name"], " no ha respondido"],
   "0662aba6e2a6f1f7": [["name"], " está respondiendo"],
   "48e6e951e69080fe": "No se ha podido crear la sala",
@@ -17751,5 +17750,12 @@
     ["totalLimit"],
     " en total."
   ],
-  "8241200f5c4b2a64": "No se puede incluir en el ZIP"
+  "8241200f5c4b2a64": "No se puede incluir en el ZIP",
+  "b2e3d4d8d3280b80": "Abrir conversación",
+  "999547d4f9432631": "Envía un mensaje en la conversación para empezar.",
+  "c4e3d767cf5d1962": "Respuestas pendientes",
+  "78e564567c04c2b6": ["Se interrumpió la respuesta de ", ["name"], "."],
+  "beeafdc8aeca7fba": "Revisar aprobación",
+  "c4e2772a4a34efa4": "Responder pregunta",
+  "9516ecd0299bad73": "Envía tu respuesta en la conversación."
 }

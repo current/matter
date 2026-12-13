@@ -17094,7 +17094,6 @@
   "5c678f0caebe7eb0": "Były członek",
   "535acd506a0a7412": ["Otwórz czat ", ["name"]],
   "0117bd52b84b326a": ["Podana do ", ["names"]],
-  "4f11df7b29af2a64": [["name"], " nie odpowiedział. Otwórz czat ", ["name"]],
   "87d1553b71fca386": [["name"], " nie odpowiedział"],
   "0662aba6e2a6f1f7": [["name"], " odpowiada"],
   "48e6e951e69080fe": "Nie udało się utworzyć pokoju",
@@ -18822,5 +18821,12 @@
     ["totalLimit"],
     " łącznie."
   ],
-  "8241200f5c4b2a64": "Nie można dodać do archiwum ZIP"
+  "8241200f5c4b2a64": "Nie można dodać do archiwum ZIP",
+  "b2e3d4d8d3280b80": "Otwórz dyskusję",
+  "999547d4f9432631": "Aby rozpocząć, wyślij wiadomość w dyskusji.",
+  "c4e3d767cf5d1962": "Oczekiwanie na odpowiedzi",
+  "78e564567c04c2b6": ["Przerwano odpowiedź od ", ["name"], "."],
+  "beeafdc8aeca7fba": "Sprawdź prośbę",
+  "c4e2772a4a34efa4": "Odpowiedz na pytanie",
+  "9516ecd0299bad73": "Wyślij odpowiedź w dyskusji."
 }

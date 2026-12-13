@@ -16058,7 +16058,6 @@
   "5c678f0caebe7eb0": "Ancien membre",
   "535acd506a0a7412": ["Ouvrir la discussion de ", ["name"], ""],
   "0117bd52b84b326a": ["Transmis à ", ["names"]],
-  "4f11df7b29af2a64": [["name"], " n’a pas répondu. Ouvrir la discussion de ", ["name"], ""],
   "87d1553b71fca386": [["name"], " n’a pas répondu"],
   "0662aba6e2a6f1f7": [["name"], " répond"],
   "48e6e951e69080fe": "Impossible de créer le salon",
@@ -17808,5 +17807,12 @@
     ["totalLimit"],
     " au total."
   ],
-  "8241200f5c4b2a64": "Ajout au ZIP impossible"
+  "8241200f5c4b2a64": "Ajout au ZIP impossible",
+  "b2e3d4d8d3280b80": "Ouvrir la discussion",
+  "999547d4f9432631": "Envoyez un message dans la discussion pour commencer.",
+  "c4e3d767cf5d1962": "Réponses en attente",
+  "78e564567c04c2b6": ["La réponse de ", ["name"], " a été interrompue."],
+  "beeafdc8aeca7fba": "Examiner la demande",
+  "c4e2772a4a34efa4": "Répondre à la question",
+  "9516ecd0299bad73": "Envoyez votre réponse dans la discussion."
 }

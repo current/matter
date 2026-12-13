@@ -28335,5 +28335,13 @@
   "1e998f51d9849e5f": "Dokumente aktualisieren",
   "44efb3045fac788d": "Download abbrechen",
   "6c8cf26057ea4ba2": "ZIP-Datei wird vorbereitet…",
-  "6acf0e549c027d38": "ZIP-Datei herunterladen…"
+  "6acf0e549c027d38": "ZIP-Datei herunterladen…",
+  "f66e8af48cffce43": "Zurück zur Diskussion",
+  "b351d0850fe3a849": "Antwort im Raum",
+  "b7a5b2bc0564debe": "Sende Nachrichten in der Diskussion.",
+  "78e564567c04c2b6": ["Die Antwort von ", ["name"], " wurde unterbrochen."],
+  "63b05a9459e46d2f": ["Freigabe für ", ["name"], " prüfen"],
+  "9f6387a26c5fe74d": ["Frage von ", ["name"], " beantworten"],
+  "beeafdc8aeca7fba": "Freigabe prüfen",
+  "c4e2772a4a34efa4": "Frage beantworten"
 }

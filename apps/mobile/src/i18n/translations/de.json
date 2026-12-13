@@ -16074,7 +16074,6 @@
   "5c678f0caebe7eb0": "Ehemaliges Mitglied",
   "535acd506a0a7412": ["Chat mit ", ["name"], " öffnen"],
   "0117bd52b84b326a": ["Übergeben an ", ["names"]],
-  "4f11df7b29af2a64": [["name"], " hat nicht geantwortet. Chat mit ", ["name"], " öffnen"],
   "87d1553b71fca386": [["name"], " hat nicht geantwortet"],
   "0662aba6e2a6f1f7": [["name"], " antwortet"],
   "48e6e951e69080fe": "Raum konnte nicht erstellt werden",
@@ -17828,5 +17827,12 @@
     ["totalLimit"],
     "."
   ],
-  "8241200f5c4b2a64": "Für ZIP-Dateien nicht verfügbar"
+  "8241200f5c4b2a64": "Für ZIP-Dateien nicht verfügbar",
+  "b2e3d4d8d3280b80": "Diskussion öffnen",
+  "999547d4f9432631": "Sende eine Nachricht in der Diskussion, um zu beginnen.",
+  "c4e3d767cf5d1962": "Antworten stehen aus",
+  "78e564567c04c2b6": ["Die Antwort von ", ["name"], " wurde unterbrochen."],
+  "beeafdc8aeca7fba": "Freigabe prüfen",
+  "c4e2772a4a34efa4": "Frage beantworten",
+  "9516ecd0299bad73": "Sende deine Antwort in der Diskussion."
 }
