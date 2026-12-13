@@ -23,7 +23,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-chat, task-list, branch-pull-request, settings, compose: ProIcons 4.13.7
+chat, task-list, branch-pull-request, settings, add: ProIcons 4.13.7
 https://github.com/ProCode-Software/proicons
 
 MIT License
