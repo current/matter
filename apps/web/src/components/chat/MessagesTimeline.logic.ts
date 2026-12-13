@@ -9,6 +9,7 @@ import {
   worktreeSetupAgentStarted,
   worktreeSetupSettledTurn,
 } from "@t3tools/client-runtime/worktree-setup";
+import { isMatterReminder } from "@t3tools/client-runtime/work-log/thread-feed";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import {
   isLiveSubagentTurnItem,
@@ -1626,6 +1627,7 @@ function workShownAsFinalAnswerOnly(
   return (
     (item?.type === "approval_request" &&
       pendingApprovalRequestIds?.has(item.requestId) === true) ||
+    isMatterReminder(item) ||
     work.questionAnswer !== undefined ||
     timelineEntryIsCompaction(entry) ||
     timelineEntryStartsResponse(entry) ||

@@ -2296,6 +2296,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     message: Schema.String,
     level: Schema.optional(OrchestrationV2SystemNoticeLevel),
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
+    reminderDueAt: Schema.optionalKey(IsoDateTime),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -3355,6 +3356,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     message: Schema.String,
     level: Schema.optional(OrchestrationV2SystemNoticeLevel),
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
+    reminderDueAt: Schema.optionalKey(IsoDateTime),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,

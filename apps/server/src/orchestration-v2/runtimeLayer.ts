@@ -16,6 +16,7 @@ import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
+import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as OrchestrationCommandReceipts from "../persistence/OrchestrationCommandReceipts.ts";
@@ -371,6 +372,15 @@ const layerNativeBots = MatterBotService.layer.pipe(
     ),
   ),
 );
+const layerBotReminders = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const bots = yield* MatterBotService.MatterBotService;
+    const scheduler = yield* Scheduler.Scheduler;
+    yield* scheduler.register("matter-bot-reminders", (yield* bots.reminders).runDue());
+  }),
+).pipe(
+  Layer.provide(Layer.mergeAll(layerNativeBots, IdAllocator.layer, TurnItemPositionStore.layer)),
+);
 const layerScheduledTaskProvided = ScheduledTaskService.layer.pipe(
   Layer.provide(Layer.merge(layerNativeBots, MatterBotArtifacts.layer)),
   Layer.provide(
@@ -537,6 +547,7 @@ export const layerBotGmail = MatterBotGmail.layer.pipe(
 
 export const layerProduction = Layer.mergeAll(
   layerNativeBots,
+  layerBotReminders,
   layerNativeBotEmail,
   layerBotGmail,
   layerNativeBotSlack,

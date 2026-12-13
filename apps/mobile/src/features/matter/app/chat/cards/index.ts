@@ -4,6 +4,7 @@ import type { ComponentType } from "react";
 import { ApprovalCard } from "./ApprovalCard";
 import { PlanCard } from "./PlanCard";
 import { QuestionCard } from "./QuestionCard";
+import { ReminderCard } from "./ReminderCard";
 import { SecretCard } from "./SecretCard";
 import { SubagentRow } from "./SubagentRow";
 import { TodoCard } from "./TodoCard";
@@ -29,6 +30,7 @@ export const MATTER_CHAT_CARDS: Readonly<Partial<Record<string, MatterChatCard>>
   approval_request: ApprovalCard,
   user_input_request: QuestionCard,
   secret_request: SecretCard,
+  system_notice: ReminderCard,
   proposed_plan: PlanCard,
   todo_list: TodoCard,
   subagent: SubagentRow,

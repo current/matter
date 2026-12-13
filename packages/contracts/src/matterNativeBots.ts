@@ -104,6 +104,50 @@ export type MatterBot = typeof MatterBot.Type;
 /** The main chat for direct deliveries and routines on the owning host. */
 export const matterBotMainThreadId = (id: string) => ThreadId.make(`matter-bot-${id}`);
 
+// Only canonical UTC instants are portable across hosts. Date.parse also accepts
+// local wall times and rolls nonexistent dates into the next month.
+export function isMatterReminderTime(value: string) {
+  const date = new Date(value);
+  return value.length === 24 && Number.isFinite(date.getTime()) && date.toISOString() === value;
+}
+
+const reminderFields = {
+  id: Schema.String.check(Schema.isUUID()),
+  dueAt: IsoDateTime,
+  text: TrimmedNonEmptyString.check(Schema.isMaxLength(1000)),
+};
+
+export const MatterBotReminder = Schema.Struct({
+  ...reminderFields,
+  revision: PositiveInt,
+});
+export type MatterBotReminder = typeof MatterBotReminder.Type;
+
+export const MatterBotReminders = Schema.Struct({
+  environmentId: EnvironmentId,
+  botId: MatterBot.fields.id,
+  mainThreadId: ThreadId,
+  pending: Schema.Array(MatterBotReminder),
+});
+export type MatterBotReminders = typeof MatterBotReminders.Type;
+
+/** A client-generated ID is also the one-time creation key. */
+export const MatterBotReminderRequest = Schema.Union([
+  Schema.Struct({
+    ...reminderFields,
+    action: Schema.Literal("save"),
+    environmentId: EnvironmentId,
+    expectedRevision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  }),
+  Schema.Struct({
+    action: Schema.Literal("cancel"),
+    environmentId: EnvironmentId,
+    id: reminderFields.id,
+    expectedRevision: PositiveInt,
+  }),
+]);
+export type MatterBotReminderRequest = typeof MatterBotReminderRequest.Type;
+
 export const matterBotTopicThreadId = (clientNonce: string) =>
   ThreadId.make(`matter-topic-${clientNonce}`);
 

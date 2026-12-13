@@ -58,6 +58,7 @@ import { ownedThreadIds, requestWaitingIn, type PendingRequest } from "../reques
 import * as Store from "./MatterBotStore.ts";
 import * as Database from "./MatterBotDatabase.ts";
 import * as Assignments from "./MatterBotAssignments.ts";
+import { makeReminders } from "./MatterBotReminders.ts";
 import * as Rooms from "./MatterBotRooms.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
 import { UPKEEP_TOOLS } from "./claudeUpkeepGuard.ts";
@@ -827,6 +828,7 @@ const make = Effect.gen(function* () {
     }
   });
   const assignments = yield* Assignments.makeAssignments({ get, modelFor, attributedText });
+  const reminders = yield* makeReminders(get);
   const rooms = yield* Rooms.makeRooms({
     all: store.list(true),
     ensureMainThread,
@@ -836,6 +838,7 @@ const make = Effect.gen(function* () {
     /** The room coordinator; an effect so service mocks need not provide it. */
     rooms: Effect.succeed(rooms),
     assignments: Effect.succeed(assignments),
+    reminders: Effect.succeed(reminders),
     fleetHealth: Effect.fn("MatterBotService.fleetHealth")(function* () {
       yield* requireEnabled;
       return yield* Effect.forEach(yield* store.list(), (bot) => readHealth(sql, bot));

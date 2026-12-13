@@ -1,5 +1,6 @@
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
+import { isMatterReminder } from "@t3tools/client-runtime/work-log/thread-feed";
 import {
   getQuestionAnswerPreview,
   getQuestionAnswerText,
@@ -45,6 +46,7 @@ import { useMcpServerIcon } from "./McpServerIconsContext";
 import { McpSignInCard } from "./McpSignInCard";
 import * as DateTime from "effect/DateTime";
 import {
+  BellIcon,
   ChevronRightIcon,
   CircleAlertIcon,
   ExternalLinkIcon,
@@ -67,7 +69,7 @@ import { useTurnItemDetail } from "../../state/queries";
 import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "~/i18n/messages";
-import { formatUpcomingTimestamp } from "../../timestampFormat";
+import { formatDateTimeTimestamp, formatUpcomingTimestamp } from "../../timestampFormat";
 import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2ItemInspector";
 import { SubagentNotificationLink } from "./V2LifecycleRow";
 import {
@@ -352,6 +354,28 @@ type WorkEntryRowProps = {
 
 export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEntryRowProps) {
   const item = props.workEntry.projectedItem?.item;
+  if (isMatterReminder(item)) {
+    const { timestampFormat } = use(TimelineRowCtx);
+    return (
+      <div data-v2-item-type="system_notice" className="min-w-0 space-y-1.5 py-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <BellIcon aria-hidden className="size-3.5" />
+            <T>Reminder</T>
+          </span>
+          <time dateTime={item.reminderDueAt}>
+            {formatDateTimeTimestamp(item.reminderDueAt, timestampFormat)}
+          </time>
+        </div>
+        <p
+          dir="auto"
+          className="whitespace-pre-wrap text-sm! leading-relaxed! text-foreground select-text wrap-anywhere"
+        >
+          {item.message}
+        </p>
+      </div>
+    );
+  }
   const childThreadId =
     item?.type === "notification" ? notificationChildThreadId(item.source) : undefined;
   if (item?.type !== "notification" || childThreadId === undefined) {

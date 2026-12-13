@@ -1,8 +1,16 @@
 import { defaultBotInstructions } from "@t3tools/client-runtime/matter/bot-presets";
-import { ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  matterBotMainThreadId,
+  ProjectId,
+  ProviderInstanceId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { mFallback } from "gt-react-native";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
+import { requestBotReminders } from "../api/matterBotReminders";
+import { matterBotsRequest } from "../api/matterBots";
 import {
   matterTriggerDraft,
   matterTriggerFromDraft,
@@ -14,6 +22,8 @@ import {
   routineDraft,
   routineStarters,
 } from "./botRoutineStarters";
+
+vi.mock("../api/matterBots", () => ({ matterBotsRequest: vi.fn() }));
 
 const chat = {
   id: ThreadId.make("main"),
@@ -36,6 +46,46 @@ const projectBot = {
   projectId: ProjectId.make("project"),
   rolePrompt: defaultBotInstructions.lead,
 };
+
+it("binds a reminder to this computer and Main, and allows only cancellation while paused", async () => {
+  const send = vi.mocked(matterBotsRequest).mockReset();
+  const environmentId = EnvironmentId.make("office");
+  const botId = "fba741b7-29d7-4829-9248-c87b132369c6";
+  const mainThreadId = matterBotMainThreadId(botId);
+  const owner = { environmentId, bot: { ...bot, id: botId, mainThreadId, enabled: false } };
+  const active = { ...owner, bot: { ...owner.bot, enabled: true } };
+  const item = {
+    id: "fbda071f-247e-4dc9-a87b-4565e2e1ea48",
+    revision: 3,
+    text: "@crew {plain} **text**",
+    dueAt: "2099-03-01T00:00:00.000Z",
+  };
+  const list = { environmentId, botId, mainThreadId, pending: [item] };
+  const { signal } = new AbortController();
+  send
+    .mockResolvedValueOnce({ ...list, environmentId: EnvironmentId.make("home") })
+    .mockResolvedValueOnce({ ...list, mainThreadId: chat.id })
+    .mockResolvedValueOnce(list);
+  await expect(requestBotReminders(owner, signal)).rejects.toThrow();
+  await expect(requestBotReminders(owner, signal)).rejects.toThrow();
+  await expect(requestBotReminders(owner, signal)).resolves.toEqual([item]);
+  const change = { environmentId, id: item.id, expectedRevision: item.revision };
+  const edit = { ...change, action: "save", text: "Changed", dueAt: item.dueAt } as const;
+  await expect(requestBotReminders(owner, signal, edit)).rejects.toThrow();
+  await expect(
+    requestBotReminders(active, signal, {
+      ...edit,
+      dueAt: "2099-02-29T00:00:00.000Z",
+    }),
+  ).rejects.toThrow();
+  expect(send).toHaveBeenCalledTimes(3);
+  send.mockResolvedValueOnce(list);
+  await expect(requestBotReminders(active, signal, edit)).rejects.toThrow();
+  send.mockResolvedValueOnce({ ...list, pending: [] });
+  await expect(
+    requestBotReminders(owner, signal, { ...change, action: "cancel" }),
+  ).resolves.toEqual([]);
+});
 
 it("keeps personal briefs paused in the bot's own chat and refuses moved or unavailable destinations", () => {
   const starters = routineStarters(bot, true, [], mFallback);

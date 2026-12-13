@@ -38,6 +38,7 @@ import {
   type WorkLogToolLifecycleStatus,
   workEntryHiddenByToolCallVisibility,
 } from "./presentation.ts";
+import { isMatterReminderTime } from "@t3tools/contracts";
 import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import {
   resolveT3McpToolDefinition,
@@ -509,6 +510,29 @@ function itemIsToolLike(item: OrchestrationV2TurnItem): boolean {
     item.type === "user_input_request" ||
     item.type === "dynamic_tool" ||
     item.type === "subagent"
+  );
+}
+
+export function isMatterReminder(item: OrchestrationV2TurnItem | undefined): item is Extract<
+  OrchestrationV2TurnItem,
+  { type: "system_notice" }
+> & {
+  readonly reminderDueAt: string;
+} {
+  return (
+    item?.type === "system_notice" &&
+    item.reminderDueAt !== undefined &&
+    item.id.startsWith("matter-reminder-") &&
+    item.status === "completed" &&
+    item.level === "info" &&
+    item.runId === null &&
+    item.nodeId === null &&
+    item.providerThreadId === null &&
+    item.providerTurnId === null &&
+    item.nativeItemRef === null &&
+    item.parentItemId === null &&
+    item.mcpSignIn === undefined &&
+    isMatterReminderTime(item.reminderDueAt)
   );
 }
 

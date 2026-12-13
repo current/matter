@@ -1,4 +1,5 @@
 import { steerReceipt, type SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
+import { isMatterReminder } from "@t3tools/client-runtime/work-log/thread-feed";
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
@@ -321,6 +322,7 @@ function markFinalReplies(rows: ChatRow[], working: boolean): ChatRow[] {
 
 function messageRow(entry: ChatTurnEntry, options: ChatRowOptions): ChatRow | null {
   const item = entry.item;
+  if (item.type === "system_notice" && !isMatterReminder(item)) return null;
   if (options.hasCard(item.type)) return { kind: "card", key: `item:${item.id}`, entry };
   if (item.type === "user_message") {
     return item.text.trim().length > 0 || item.attachments.length > 0

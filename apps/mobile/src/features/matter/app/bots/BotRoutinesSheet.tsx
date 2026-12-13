@@ -1,3 +1,4 @@
+import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
@@ -5,11 +6,14 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
+  isMatterBotDirectChat,
+  matterBotMainThreadId,
 } from "@t3tools/contracts";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
+import { useAppActive } from "../../../../lib/appState";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { useProject } from "../../../../state/entities";
@@ -48,6 +52,7 @@ import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTintFill } from "../ui/tokens";
 import { describeBotError } from "./botErrors";
+import { BotReminders } from "./BotReminders";
 import {
   routineAlreadyExists,
   routineChat,
@@ -76,6 +81,8 @@ export function BotRoutinesSheet() {
   const m = useMessages();
   const locale = useLocale();
   const navigation = useMatterNavigation();
+  const focused = useIsFocused();
+  const active = useAppActive();
   const openChat = useOpenChat();
   const tintFill = useMatterTintFill();
   const { params } = useMatterRoute<MatterRootParamList, "BotRoutines">();
@@ -205,13 +212,49 @@ export function BotRoutinesSheet() {
   });
   const threadId = entry?.bot.mainThreadId ?? null;
   const removed = useShellRemovedThread(environmentId, threadId);
+  const reminderHost =
+    entry &&
+    connected &&
+    focused &&
+    active &&
+    synced &&
+    !removed &&
+    routineHost &&
+    !roster.failedIds.includes(entry.environmentId) &&
+    entry.bot.archivedAt === null &&
+    threadId === matterBotMainThreadId(params.botId);
   const chat = useScheduledTaskThread(
-    connected && (canStart || rows?.some(({ watch }) => watch.problem)) ? environmentId : null,
+    connected && (canStart || reminderHost || rows?.some(({ watch }) => watch.problem))
+      ? environmentId
+      : null,
     threadId,
   );
   const project = useProject(
     environmentId && chat ? scopeProjectRef(environmentId, chat.projectId) : null,
   );
+  const source = chat && ("source" in chat ? chat.source : chat);
+  const reminders =
+    reminderHost &&
+    entry &&
+    source &&
+    source.id === threadId &&
+    isMatterBotDirectChat(source, source.id) &&
+    source.handoff?.state !== "departing" &&
+    (entry.bot.projectId === null || entry.bot.projectId === source.projectId) ? (
+      <BotReminders
+        key={JSON.stringify([
+          key,
+          canOperate,
+          entry.bot.enabled,
+          entry.bot.projectId,
+          source.projectId,
+        ])}
+        entry={entry}
+        currentHost={() => currentHost(key)}
+        canOperate={canOperate}
+        canSave={!!(canOperate && entry.bot.enabled && project && project.archivedAt == null)}
+      />
+    ) : null;
   const target =
     canStart &&
     !removed &&
@@ -276,7 +319,8 @@ export function BotRoutinesSheet() {
   }, [live.isSuccess, navigation, reload]);
   if (routines.error !== null || (!entry && roster.loaded) || (entry && !connected)) {
     return (
-      <MGroupedScreen>
+      <MGroupedScreen keyboard>
+        {reminders}
         <MEmptyState
           symbol="exclamationmark.triangle"
           title={gt`Couldn’t Load Routines`}
@@ -367,7 +411,8 @@ export function BotRoutinesSheet() {
   const name = entry?.bot.name ?? "";
   if (rows.length === 0 && !target) {
     return (
-      <MGroupedScreen>
+      <MGroupedScreen keyboard>
+        {reminders}
         <MEmptyState
           symbol="calendar.badge.clock"
           title={gt`No Routines`}
@@ -429,7 +474,7 @@ export function BotRoutinesSheet() {
       ? undefined
       : gt`To add a routine, ask ${{ name }} in its chat.`;
   return (
-    <MGroupedScreen>
+    <MGroupedScreen keyboard>
       {pending.length ? (
         <MSection
           header={gt`Needs review`}
@@ -448,6 +493,7 @@ export function BotRoutinesSheet() {
           {other.map(rowView)}
         </MSection>
       ) : null}
+      {reminders}
       {entry && target && starters.length > 0 ? (
         <MSection
           header={gt`Suggested routines`}

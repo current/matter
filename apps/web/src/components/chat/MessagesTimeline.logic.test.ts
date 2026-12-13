@@ -148,6 +148,52 @@ describe("deriveMessagesTimelineRows", () => {
     },
   );
 
+  it("keeps a runless reminder in an empty timeline and in Zen during a turn", () => {
+    const fixture = makeStreamingTimelineFixture("Still working");
+    const item = {
+      ...fixture.base("matter-reminder-1", fixture.runId, 8),
+      runId: null,
+      type: "system_notice",
+      level: "info",
+      reminderDueAt: fixture.time(0),
+      message: "T3 Code 🔔\n[Review](https://example.org) **today**",
+    } as const;
+    const reminder = {
+      ...fixture.visibleTurnItems[0]!,
+      sourceItemId: item.id,
+      item,
+    };
+    const rows = (
+      visibleTurnItems: OrchestrationV2ProjectedTurnItem[],
+      toolCallVisibility: "showAll" | "hideAll" | "zen",
+      isWorking = false,
+    ) =>
+      deriveMessagesTimelineRows({
+        timelineEntries: deriveTimelineEntriesFromVisibleTurnItems({
+          visibleTurnItems,
+          optimisticMessages: [],
+        }),
+        isWorking,
+        runningRunId: isWorking ? fixture.runId : null,
+        toolCallVisibility,
+        turnDiffSummaries: [],
+        supportsConversationRollback: false,
+      });
+    for (const visibility of ["showAll", "hideAll", "zen"] as const) {
+      expect(rows([reminder], visibility)).toMatchObject([
+        {
+          kind: "work",
+          createdAt: fixture.time(8),
+          groupedEntries: [{ projectedItem: reminder, label: item.message }],
+        },
+      ]);
+    }
+    const id = TurnItemId.make("other-notice");
+    const other = { ...reminder, sourceItemId: id, item: { ...item, id } };
+    const live = rows([...fixture.visibleTurnItems, other, reminder], "zen", true);
+    expect(live.filter((row) => row.kind === "work").map((row) => row.id)).toEqual([item.id]);
+  });
+
   it.each(["running", "completed", "superseded"] as const)(
     "keeps system notices visible as non-failing warnings through %s work",
     (state) => {

@@ -2,6 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
+  isMatterBotDirectChat,
+  matterBotMainThreadId,
   type EnvironmentId,
   type MatterBotWithActivity,
   type ScheduledTask,
@@ -24,6 +26,7 @@ import { SettingsScopeProvider } from "../../settings/SettingsScopeContext";
 import { ScheduledTaskEditorDialog, ScheduledTaskRow } from "../../settings/ScheduledTasksSettings";
 import { Button } from "../../ui/button";
 import { gmailWatchAccounts } from "./botRoutineStarters";
+import { MatterBotReminders } from "./MatterBotReminders.tsx";
 import { useRoutineReviews } from "./MatterBotRoutineReview";
 import { matterBotGmailApi } from "./matterBotGmailApi";
 import { useMatterBotsQuery, useMatterBotsRevision } from "./matterBotsApi";
@@ -90,7 +93,9 @@ function BotRoutineList({
       ? threadFamilies.familyAtom(environmentId, mainThreadId)
       : null,
   );
-  const thread = shell ?? family.data?.threads.find((row) => row.id === mainThreadId);
+  const familyMain = family.data?.threads.find((row) => row.id === mainThreadId);
+  const thread = shell ?? familyMain;
+  const main = shell?.source ?? familyMain;
   const live = useEnvironmentShellStatus(environmentId) === "live";
   const watchChat = useOpenWatchChat(environmentId, bot, live && !family.error ? thread : null);
   const [editing, setEditing] = useState<ScheduledTask | Starter | "new" | null>(null);
@@ -192,7 +197,7 @@ function BotRoutineList({
               <SettingsRow title={gt`Loading routines…`} />
             ) : reviews.rows.length === 0 ? (
               <SettingsRow
-                title={gt`No routines yet`}
+                title={gt`No scheduled routines`}
                 description={gt`A routine sends ${{ name: bot.name }} a prompt on a schedule, in its own chat, like a standing check-in.`}
               />
             ) : (
@@ -239,6 +244,18 @@ function BotRoutineList({
               })
             )}
           </SettingsSection>
+          {canRead &&
+          live &&
+          !family.error &&
+          bot.archivedAt === null &&
+          mainThreadId === matterBotMainThreadId(bot.id) &&
+          bot.mainThreadId === mainThreadId &&
+          main?.id === mainThreadId &&
+          main.handoff?.state !== "departing" &&
+          isMatterBotDirectChat(main, mainThreadId) &&
+          (bot.projectId === null || bot.projectId === main.projectId) ? (
+            <MatterBotReminders environmentId={environmentId} bot={bot} />
+          ) : null}
           {canAdd && suggestions.length > 0 && routines && !tasksQuery.error ? (
             <SettingsSection title={gt`Suggested routines`}>
               {suggestions.map((starter) => (

@@ -4,6 +4,7 @@ import {
   ThreadId,
   type MatterBotAssignments,
   MatterBotCreateRequest,
+  MatterBotReminderRequest,
   MatterBotUpdateRequest,
   MatterBotRestoreRequest,
   MatterBotTopicCreateRequest,
@@ -71,6 +72,7 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
           const session = yield* suffix === "/rooms/:id/replies" ||
+          (method === "POST" && suffix === "/:id/reminders") ||
           suffix === "/rooms/:id/goals" ||
           suffix === "/rooms/:id/send-receipt"
             ? authenticate(AuthOrchestrationReadScope, AuthOrchestrationOperateScope)
@@ -387,6 +389,21 @@ export const layer = Layer.unwrap(
       ),
       route("POST", "/rooms/:id/stop", (id) =>
         rooms.stop(id).pipe(Effect.map((room) => json({ room }))),
+      ),
+      route("GET", "/:id/reminders", (id) =>
+        bots.reminders.pipe(
+          Effect.flatMap((service) => service.request(environmentId, id)),
+          Effect.map((result) => json(result)),
+        ),
+      ),
+      route("POST", "/:id/reminders", (id) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(
+            Schema.decodeUnknownEffect(MatterBotReminderRequest, { onExcessProperty: "error" }),
+          );
+          if (!input) return INVALID_REQUEST;
+          return json(yield* (yield* bots.reminders).request(environmentId, id, input));
+        }),
       ),
       route("GET", "/:id/routines", (id) =>
         Effect.gen(function* () {

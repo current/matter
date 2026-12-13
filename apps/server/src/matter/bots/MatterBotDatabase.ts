@@ -37,6 +37,13 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_router (id INTEGER PRIMARY KEY CHECK(id=1), cursor INTEGER NOT NULL, failed_sequence INTEGER, failures INTEGER NOT NULL DEFAULT 0)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_finished_runs (bot_id TEXT NOT NULL, run_id TEXT PRIMARY KEY, upkeep INTEGER NOT NULL)`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_finished_runs_by_bot ON matter_bot_finished_runs(bot_id,upkeep)`;
+        // Keep literal reminders outside scheduled_tasks so a downgraded host cannot run them as prompts.
+        // Terminal IDs survive retries, but their private text lives only in chat after delivery.
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_reminders(
+          bot_id TEXT NOT NULL, id TEXT NOT NULL, project_id TEXT NOT NULL, revision INTEGER NOT NULL,
+          text TEXT, due_at TEXT NOT NULL, check_at INTEGER, PRIMARY KEY (bot_id,id)
+        )`;
+        yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_reminders_due ON matter_bot_reminders(check_at) WHERE check_at IS NOT NULL`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_routines (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, bot_id TEXT NOT NULL)`;
         // Files are version references, including when a deleted artifact needs replacing.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_inputs (

@@ -297,6 +297,43 @@ describe("buildChatRows", () => {
     ]);
   });
 
+  it("shows runless reminders alone and between hidden steps without promoting other notices", () => {
+    const notice = {
+      ...base("matter-reminder-1", 3),
+      runId: null,
+      type: "system_notice",
+      level: "info",
+      message: "**Call** José 🔔\n[Notes](https://example.org)",
+    } as const;
+    const reminder = { ...notice, reminderDueAt: "2026-12-02T09:00:00.000Z" };
+    const options: ChatRowOptions = {
+      ...idle,
+      hideWork: true,
+      hasCard: (type) => type === "system_notice",
+    };
+    for (const reminderDueAt of ["2027-02-29T00:00:00.000Z", "2027-03-14T02:30:00"]) {
+      expect(buildChatRows(entries([{ ...reminder, reminderDueAt }]), [], options)).toEqual([]);
+    }
+    expect(buildChatRows(entries([reminder]), [], options)).toMatchObject([
+      { kind: "card", entry: { item: reminder } },
+    ]);
+    const rows = buildChatRows(
+      entries([
+        user("u", 0),
+        command("c", 1),
+        { ...notice, id: TurnItemId.make("ordinary") },
+        reasoning("r", 2),
+        reminder,
+        assistant("a", 4),
+      ]),
+      [],
+      options,
+    );
+    expect(rows.map((row) => row.key)).toEqual(["msg:m-u", "item:matter-reminder-1", "item:a"]);
+    expect(rows.at(-1)).toMatchObject({ final: true, groups: [{ key: "work:c", count: 2 }] });
+    expect(buildChatRows(entries([notice, { ...reminder, runId }]), [], options)).toEqual([]);
+  });
+
   it("draws a registered card in place of the message row", () => {
     const rows = buildChatRows(entries([user("u", 0), assistant("a", 1)]), [], {
       ...idle,
