@@ -52,6 +52,21 @@ it("sends app source only as inert text and keeps the version and safe extension
   }
 });
 
+it("delivers one unambiguous saved table as an Excel attachment", () => {
+  const excel = (content: string) =>
+    artifactReplyFile({ ...doc, title: "Résumé.xlsx", content }, "xlsx");
+  const result = excel(table);
+  expect(result).toMatchObject({
+    name: "Résumé v7.xlsx",
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  expect(result?.bytes.slice(0, 4)).toEqual(new Uint8Array([80, 75, 3, 4]));
+  expect(excel("No table")).toBeNull();
+  expect(excel(table + "\n\n" + table)).toBeNull();
+  expect(excel(table + "\n| extra | cells | here |")).toBeNull();
+  expect(excel("| key |\n| --- |\n|" + "x".repeat(32768) + "|")).toBeNull();
+});
+
 it("exports a single table with formula protection and refuses partial or ambiguous CSVs", () => {
   const csv = (content: string) => artifactReplyFile({ ...doc, content }, "csv");
   expect(csv("# Report\n\n" + table)).toEqual({

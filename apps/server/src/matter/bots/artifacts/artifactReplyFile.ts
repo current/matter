@@ -5,6 +5,7 @@ import {
 } from "@t3tools/contracts";
 import { artifactDocxBytes, DOCX_MIME } from "@t3tools/shared/matterArtifactDocx";
 import { readTableDocument, tableCsv } from "@t3tools/shared/matterArtifactTable";
+import { artifactXlsxBytes, XLSX_MIME } from "@t3tools/shared/matterArtifactXlsx";
 import * as Schema from "effect/Schema";
 
 const isArtifactSource = Schema.is(MatterBotArtifactCreateRequest);
@@ -13,7 +14,7 @@ const encoder = new TextEncoder();
 
 function fileStem(title: string) {
   const stem = title
-    .replace(/\.(?:md|docx|csv|html|jsx|txt)$/i, "")
+    .replace(/\.(?:md|docx|csv|xlsx|html|jsx|txt)$/i, "")
     .replace(/[^\p{L}\p{M}\p{N}_()-]+/gu, " ")
     .trim();
   // Reserve space for the version and extension even with four-byte UTF-8 characters.
@@ -22,7 +23,7 @@ function fileStem(title: string) {
 
 export function artifactReplyFile(
   artifact: MatterBotArtifactDetail,
-  format: "source" | "docx" | "csv",
+  format: "source" | "docx" | "csv" | "xlsx",
 ): { name: string; mimeType: string; bytes: Uint8Array } | null {
   if (!isArtifactSource(artifact)) return null;
   const { title, version, kind, content } = artifact;
@@ -55,9 +56,16 @@ export function artifactReplyFile(
       return null;
     }
   }
-  if (format === "csv") {
+  if (format === "csv" || format === "xlsx") {
     const { tables, unsupported } = readTableDocument(content);
     if (unsupported || tables.length !== 1) return null;
+    if (format === "xlsx") {
+      try {
+        return file("xlsx", XLSX_MIME, artifactXlsxBytes(tables[0]!));
+      } catch {
+        return null;
+      }
+    }
     return file("csv", "text/csv", encoder.encode("\uFEFF" + tableCsv(tables[0]!)));
   }
   return null;

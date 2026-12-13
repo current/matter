@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { IsoDateTime, PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 export const MATTER_BOT_MAX_ARTIFACTS = 128;
 export const MATTER_BOT_MAX_ARTIFACT_VERSIONS = 1024;
@@ -16,7 +16,7 @@ export const MatterBotArtifactTurn = Schema.Struct({
 });
 export type MatterBotArtifactTurn = typeof MatterBotArtifactTurn.Type;
 
-export const MatterBotArtifact = Schema.Struct({
+const metadata = {
   id: Schema.String.check(Schema.isUUID()),
   botId: Schema.String,
   title,
@@ -24,9 +24,25 @@ export const MatterBotArtifact = Schema.Struct({
   version: PositiveInt,
   createdAt: Schema.String,
   updatedAt: Schema.String,
+};
+
+export const MatterBotArtifact = Schema.Struct({
+  ...metadata,
   turns: Schema.optionalKey(Schema.Array(MatterBotArtifactTurn)),
 });
 export type MatterBotArtifact = typeof MatterBotArtifact.Type;
+
+export const MatterBotTrashedArtifact = Schema.Struct({
+  ...metadata,
+  trashId: Schema.String.check(Schema.isUUID()),
+  trashedAt: IsoDateTime,
+});
+export type MatterBotTrashedArtifact = typeof MatterBotTrashedArtifact.Type;
+
+export const MatterBotArtifactTrashRequest = Schema.Struct({ expectedVersion: PositiveInt });
+export const MatterBotArtifactRestoreRequest = Schema.Struct({
+  trashId: MatterBotTrashedArtifact.fields.trashId,
+});
 
 export const MatterBotArtifactDetail = Schema.Struct({ ...MatterBotArtifact.fields, content });
 export type MatterBotArtifactDetail = typeof MatterBotArtifactDetail.Type;

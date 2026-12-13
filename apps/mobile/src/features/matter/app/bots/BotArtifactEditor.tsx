@@ -52,7 +52,7 @@ import { useBotRequest } from "./useBotRequest";
 
 type Draft = Pick<MatterBotArtifactDetail, "title" | "content">;
 
-type Copy = "file" | "text" | "docx" | ReturnType<typeof tableAttachment>;
+type Copy = "file" | "text" | "docx" | (() => ReturnType<typeof tableAttachment>);
 
 async function shareArtifactCopy(
   copy: Copy,
@@ -64,16 +64,22 @@ async function shareArtifactCopy(
     await Share.share({ message: shown.content });
     return true;
   }
-  if (copy === "docx") {
+  let fileCopy: Parameters<typeof writeGeneratedAttachmentFile>[0];
+  if (typeof copy === "function") {
+    try {
+      fileCopy = await copy();
+    } catch {
+      return "tableError";
+    }
+  } else if (copy === "docx") {
     if (!shown || signal.aborted) return false;
-    copy = await artifactWordCopy(shown);
-    if (signal.aborted) return false;
-  }
-  if (copy === "file") {
+    fileCopy = await artifactWordCopy(shown);
+  } else {
     if (!shown) return false;
-    copy = { attachment: artifactFile(shown), bytes: new TextEncoder().encode(shown.content) };
+    fileCopy = { attachment: artifactFile(shown), bytes: new TextEncoder().encode(shown.content) };
   }
-  const file = await writeGeneratedAttachmentFile(copy);
+  if (signal.aborted) return false;
+  const file = await writeGeneratedAttachmentFile(fileCopy);
   try {
     if (!signal.aborted) await file.share(signal);
     return true;
@@ -291,7 +297,13 @@ function Editor(
     appState.remove();
     sharing.current = null;
     pending.current = false;
-    if (!shared && !controller.signal.aborted) {
+    if (controller.signal.aborted) return;
+    if (shared === "tableError") {
+      Dialog.alert(
+        gt`Couldn’t Share This Table`,
+        gt`Couldn’t export this table to Excel. Try CSV instead.`,
+      );
+    } else if (!shared) {
       Dialog.alert(gt`Couldn’t Share This Version`, gt`Could not open the share sheet. Try again.`);
     }
   });
@@ -497,13 +509,14 @@ function Editor(
             onSelect={setTableIndex}
             onChange={editing && operate ? updateContent : null}
             disabled={busy || (editing && !operate)}
-            onShare={(table, number) =>
-              void shareCopy(
+            onShare={(table, number, format) =>
+              void shareCopy(() =>
                 tableAttachment(
                   source.title,
                   draft ? null : (shown?.version ?? null),
                   table,
                   number,
+                  format,
                 ),
               )
             }

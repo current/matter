@@ -475,6 +475,10 @@
       "types": "./src/matterArtifactTable.ts",
       "import": "./src/matterArtifactTable.ts"
     },
+    "./matterArtifactXlsx": {
+      "types": "./src/matterArtifactXlsx.ts",
+      "import": "./src/matterArtifactXlsx.ts"
+    },
     "./matterArtifactJsx": {
       "types": "./src/matterArtifactJsx.ts",
       "import": "./src/matterArtifactJsx.ts"

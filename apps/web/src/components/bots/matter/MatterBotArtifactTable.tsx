@@ -236,17 +236,28 @@ export default function MatterBotArtifactTable({
     setActive({ row, column });
     focusAfterResize(row, column);
   };
-  const download = () => {
+  const download = async (format: "csv" | "xlsx") => {
+    setError("");
     const name =
       title
         .trim()
         .replace(/[\\/:*?"<>|]/g, "-")
-        .replace(/^\.+|\.(md|csv)$/gi, "") || "table";
+        .replace(/^\.+|\.(md|csv|xlsx)$/gi, "") || "table";
     const suffix = doc.tables.length > 1 ? "-" + (index + 1) : "";
-    downloadBlob(
-      new Blob([tableCsv(table)], { type: "text/csv;charset=utf-8" }),
-      name + suffix + ".csv",
-    );
+    const filename = name + suffix + "." + format;
+    if (format === "csv") {
+      downloadBlob(
+        new Blob(["\uFEFF", tableCsv(table)], { type: "text/csv;charset=utf-8" }),
+        filename,
+      );
+      return;
+    }
+    try {
+      const { artifactXlsxBytes, XLSX_MIME } = await import("@t3tools/shared/matterArtifactXlsx");
+      downloadBlob(new Blob([artifactXlsxBytes(table)], { type: XLSX_MIME }), filename);
+    } catch {
+      setError(gt`Couldn’t export this table to Excel. Try CSV instead.`);
+    }
   };
   return (
     <>
@@ -294,10 +305,20 @@ export default function MatterBotArtifactTable({
           </>
         ) : null}
         <div className="ms-auto" />
-        <Button variant="ghost" size="xs" aria-label={gt`Export CSV`} onClick={download}>
-          <DownloadIcon />
-          <T>CSV</T>
-        </Button>
+        <Menu>
+          <MenuTrigger render={<Button variant="ghost" size="xs" aria-label={gt`Export table`} />}>
+            <DownloadIcon />
+            <T>Export</T>
+          </MenuTrigger>
+          <MenuPopup align="end">
+            <MenuItem onClick={() => void download("xlsx")}>
+              <T>Excel (.xlsx)</T>
+            </MenuItem>
+            <MenuItem onClick={() => void download("csv")}>
+              <T>CSV</T>
+            </MenuItem>
+          </MenuPopup>
+        </Menu>
         {!readOnly ? (
           <Menu>
             <MenuTrigger

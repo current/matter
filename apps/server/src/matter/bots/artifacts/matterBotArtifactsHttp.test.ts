@@ -2,8 +2,10 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import {
   AuthSessionId,
+  MATTER_BOT_MAX_ARTIFACTS,
   MatterBotArtifactDetail,
   MatterBotArtifactShareResult,
+  MatterBotTrashedArtifact,
   type MatterBot,
 } from "@t3tools/contracts";
 import { artifactControls } from "@t3tools/shared/matterArtifactJsx";
@@ -35,7 +37,9 @@ const auth = Layer.mock(Auth.EnvironmentAuth)({
               ? ["orchestration:read"]
               : headers.authorization === "manager"
                 ? ["orchestration:operate", "orchestration:read", "access:write"]
-                : ["orchestration:operate"],
+                : headers.authorization === "operator"
+                  ? ["orchestration:operate", "orchestration:read"]
+                  : ["orchestration:operate"],
         }),
 });
 const setup = Effect.gen(function* () {
@@ -79,7 +83,9 @@ const setup = Effect.gen(function* () {
     );
   const open = (path: string) =>
     Effect.promise(() => handler(new Request(`http://localhost${path}`)));
-  return { sql, request, open, addon, lifecycle };
+  const operate = (method: string, path: string, body?: unknown) =>
+    request(method, path, body, "operator");
+  return { sql, request, operate, open, addon, lifecycle };
 });
 
 const decode = Schema.decodeUnknownSync(Schema.Struct({ artifact: MatterBotArtifactDetail }));
@@ -115,9 +121,12 @@ it.effect("keeps immutable revisions and only accepts one competing edit or a cu
     });
     const { content: _, ...metadata } = updated;
     const list = yield* request("GET", base);
-    expect(yield* Effect.promise(() => list.json())).toEqual({ artifacts: [metadata] });
+    expect(yield* Effect.promise(() => list.json())).toEqual({
+      artifacts: [metadata],
+      canTrash: true,
+    });
     const previous = yield* request("GET", `${path}?version=1`);
-    expect(yield* Effect.promise(() => previous.json())).toEqual({ artifact });
+    expect(yield* Effect.promise(() => previous.json())).toEqual({ artifact, canTrash: true });
     expect((yield* request("GET", `${path}?version=3`)).status).toBe(404);
     expect((yield* request("DELETE", path)).status).toBe(400);
     expect((yield* request("DELETE", `${path}?version=1`)).status).toBe(409);
@@ -125,7 +134,10 @@ it.effect("keeps immutable revisions and only accepts one competing edit or a cu
     yield* sql`UPDATE matter_bot_artifacts SET history_bytes=67108864 WHERE id=${artifact.id}`;
     expect((yield* request("PUT", path, { ...edit, expectedVersion: 2 })).status).toBe(429);
     const current = yield* request("GET", path);
-    expect(yield* Effect.promise(() => current.json())).toEqual({ artifact: updated });
+    expect(yield* Effect.promise(() => current.json())).toEqual({
+      artifact: updated,
+      canTrash: true,
+    });
     const deleted = yield* request("DELETE", `${path}?version=2`);
     expect(yield* Effect.promise(() => deleted.json())).toEqual({ ok: true });
     expect(yield* sql`SELECT artifact_id FROM matter_bot_artifact_versions`).toEqual([]);
@@ -143,7 +155,7 @@ it.effect("enforces user scopes, bot ownership and input bounds without crossing
     expect(staged.status).toBe(201);
     const { artifact: copy } = decode(yield* Effect.promise(() => staged.json()));
     const verify = yield* request("GET", `paused/artifacts/${copy.id}`);
-    expect(yield* Effect.promise(() => verify.json())).toEqual({ artifact: copy });
+    expect(yield* Effect.promise(() => verify.json())).toEqual({ artifact: copy, canTrash: true });
     for (const id of ["off", "retired"]) {
       expect((yield* request("POST", `${id}/artifacts`, first)).status).toBe(404);
     }
@@ -163,11 +175,196 @@ it.effect("enforces user scopes, bot ownership and input bounds without crossing
     expect((yield* request("GET", `${path}?version=0`)).status).toBe(400);
     expect((yield* request("PUT", path, { ...edit, expectedVersion: 1.5 })).status).toBe(400);
     const current = yield* request("GET", path);
-    expect(yield* Effect.promise(() => current.json())).toEqual({ artifact });
+    expect(yield* Effect.promise(() => current.json())).toEqual({ artifact, canTrash: true });
   }).pipe(Effect.provide(Sqlite.layerMemory)),
 );
 
 const decodeLink = Schema.decodeUnknownSync(MatterBotArtifactShareResult);
+
+const decodeTrash = Schema.decodeUnknownSync(
+  Schema.Struct({ items: Schema.Array(MatterBotTrashedArtifact) }),
+  { onExcessProperty: "error" },
+);
+const body = (response: Response) => Effect.promise(() => response.json());
+
+it.effect(
+  "moves all revisions and turns out of the active library and restores them without links",
+  () =>
+    Effect.gen(function* () {
+      const { sql, request, operate, open } = yield* setup;
+      const { artifact } = decode(
+        yield* body(yield* request("POST", base, { ...first, kind: "doc" })),
+      );
+      const path = `${base}/${artifact.id}`;
+      const share = `${path}/share`;
+      const link = decodeLink(
+        yield* body(yield* request("POST", share, { expectedVersion: 1 }, "manager")),
+      );
+      yield* TestClock.adjust("1 hour");
+      const { artifact: current } = decode(yield* body(yield* request("PUT", path, edit)));
+      const { content: _, ...metadata } = current;
+      yield* sql`INSERT INTO matter_bot_artifact_turns(artifact_id,run_id,version)
+        VALUES(${artifact.id},'run1',1),(${artifact.id},'run2',2)`;
+      const original = yield* body(yield* request("GET", base));
+      expect((yield* operate("POST", `${path}/trash`, { expectedVersion: 1 })).status).toBe(409);
+      expect((yield* open(link.path)).status).toBe(200);
+      const input = { expectedVersion: 2 };
+      expect(yield* body(yield* operate("POST", `${path}/trash`, input))).toEqual({ ok: true });
+      expect(yield* body(yield* request("GET", base))).toEqual({ artifacts: [], canTrash: true });
+      expect(yield* sql`SELECT * FROM matter_bot_artifact_versions`).toEqual([]);
+      expect(yield* sql`SELECT * FROM matter_bot_artifact_turns`).toEqual([]);
+      expect((yield* request("GET", path)).status).toBe(404);
+      expect((yield* request("GET", `${path}?version=1`)).status).toBe(404);
+      expect((yield* request("PUT", path, { ...edit, ...input })).status).toBe(404);
+      expect((yield* request("DELETE", `${path}?version=2`)).status).toBe(404);
+      expect((yield* request("POST", share, input, "manager")).status).toBe(404);
+      expect((yield* open(link.path)).status).toBe(404);
+
+      const list = `${base}/trash/items`;
+      const { items } = decodeTrash(yield* body(yield* operate("GET", list)));
+      expect(items).toEqual([
+        { ...metadata, trashId: expect.any(String), trashedAt: "1970-01-01T01:00:00.000Z" },
+      ]);
+      const trashId = items[0]!.trashId;
+      const restored = yield* operate("POST", `${path}/restore`, { trashId });
+      expect(yield* body(restored)).toEqual({ artifact: metadata });
+      expect(yield* body(yield* operate("GET", list))).toEqual({ items: [] });
+      expect(yield* body(yield* request("GET", base))).toEqual(original);
+      expect(decode(yield* body(yield* request("GET", `${path}?version=1`))).artifact).toEqual(
+        artifact,
+      );
+      expect(decode(yield* body(yield* request("GET", path))).artifact).toEqual(current);
+      expect((yield* open(link.path)).status).toBe(404);
+      expect(yield* body(yield* operate("GET", share))).toMatchObject({ share: null });
+      const follow = decodeLink(
+        yield* body(yield* request("POST", share, { ...input, followLatest: true }, "manager")),
+      );
+      yield* operate("POST", `${path}/trash`, input);
+      const next = decodeTrash(yield* body(yield* operate("GET", list))).items[0]!;
+      expect(next.trashId).not.toBe(trashId);
+      expect((yield* operate("POST", `${path}/restore`, { trashId })).status).toBe(404);
+      expect((yield* operate("DELETE", `${path}/trash?trashId=${trashId}`)).status).toBe(404);
+      expect((yield* operate("POST", `${path}/restore`, { trashId: next.trashId })).status).toBe(
+        200,
+      );
+      expect((yield* open(follow.path)).status).toBe(404);
+      expect((yield* request("PUT", path, { ...edit, ...input })).status).toBe(200);
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
+
+it.effect(
+  "requires read and operate access and binds each trash operation to its bot and occurrence",
+  () =>
+    Effect.gen(function* () {
+      const { request, operate } = yield* setup;
+      const paused = "paused/artifacts";
+      const { artifact } = decode(yield* body(yield* request("POST", paused, first)));
+      const path = `${paused}/${artifact.id}`;
+      const other = `${base}/${artifact.id}`;
+      const trash = `${path}/trash`;
+      const list = `${paused}/trash/items`;
+      const input = { expectedVersion: 1 };
+      for (const scope of ["reader", "writer"]) {
+        expect((yield* request("GET", list, undefined, scope)).status).toBe(403);
+        expect((yield* request("POST", trash, input, scope)).status).toBe(403);
+      }
+      expect((yield* operate("POST", trash, { expectedVersion: 0 })).status).toBe(400);
+      expect((yield* operate("POST", `${other}/trash`, input)).status).toBe(404);
+      expect((yield* operate("POST", trash, input)).status).toBe(200);
+      expect((yield* operate("POST", trash, input)).status).toBe(404);
+      expect(yield* body(yield* operate("GET", `${base}/trash/items`))).toEqual({ items: [] });
+      const { trashId } = decodeTrash(yield* body(yield* operate("GET", list))).items[0]!;
+      const purge = `${trash}?trashId=${trashId}`;
+      for (const scope of ["reader", "writer"]) {
+        expect((yield* request("POST", `${path}/restore`, { trashId }, scope)).status).toBe(403);
+        expect((yield* request("DELETE", purge, undefined, scope)).status).toBe(403);
+      }
+      expect((yield* operate("POST", `${path}/restore`, { trashId: "invalid" })).status).toBe(400);
+      expect((yield* operate("DELETE", trash)).status).toBe(400);
+      expect((yield* operate("DELETE", `${purge}&trashId=${trashId}`)).status).toBe(400);
+      expect((yield* operate("POST", `${other}/restore`, { trashId })).status).toBe(404);
+      expect((yield* operate("DELETE", `${other}/trash?trashId=${trashId}`)).status).toBe(404);
+      expect(yield* body(yield* operate("DELETE", purge))).toEqual({ ok: true });
+      expect((yield* operate("DELETE", purge)).status).toBe(404);
+      expect((yield* operate("POST", `${path}/restore`, { trashId })).status).toBe(404);
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
+
+it.effect(
+  "rolls back interrupted moves and restores turns even after their row IDs are reused",
+  () =>
+    Effect.gen(function* () {
+      const { sql, request, operate } = yield* setup;
+      const { artifact } = decode(yield* body(yield* request("POST", base, first)));
+      const path = `${base}/${artifact.id}`;
+      const trash = () => operate("POST", `${path}/trash`, { expectedVersion: 1 });
+      const list = () =>
+        operate("GET", `${base}/trash/items`).pipe(Effect.flatMap(body), Effect.map(decodeTrash));
+      yield* sql`INSERT INTO matter_bot_artifact_turns VALUES(${artifact.id},'original',1)`;
+      yield* sql`CREATE TEMP TRIGGER fail_trash BEFORE DELETE ON matter_bot_artifacts
+      BEGIN SELECT RAISE(ABORT,'private error'); END`;
+      expect(yield* body(yield* trash())).toEqual({ error: "storage" });
+      expect(yield* list()).toEqual({ items: [] });
+      expect(decode(yield* body(yield* request("GET", path))).artifact).toEqual(artifact);
+      yield* sql`DROP TRIGGER fail_trash`;
+      expect((yield* trash()).status).toBe(200);
+      const archived = yield* list();
+      const restore = () =>
+        operate("POST", `${path}/restore`, { trashId: archived.items[0]!.trashId });
+      const { artifact: other } = decode(yield* body(yield* request("POST", base, first)));
+      yield* sql`INSERT INTO matter_bot_artifact_turns VALUES(${other.id},'new',1)`;
+      yield* sql`CREATE TEMP TRIGGER fail_restore BEFORE DELETE ON matter_bot_artifact_trash
+      BEGIN SELECT RAISE(ABORT,'private error'); END`;
+      expect(yield* body(yield* restore())).toEqual({ error: "storage" });
+      expect(yield* list()).toEqual(archived);
+      expect((yield* request("GET", path)).status).toBe(404);
+      yield* sql`DROP TRIGGER fail_restore`;
+      expect((yield* restore()).status).toBe(200);
+      expect(yield* sql`SELECT * FROM matter_bot_artifact_turns ORDER BY run_id`).toEqual([
+        { artifact_id: other.id, run_id: "new", version: 1 },
+        { artifact_id: artifact.id, run_id: "original", version: 1 },
+      ]);
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
+
+it.effect("charges trash against count and history limits until permanent deletion", () =>
+  Effect.gen(function* () {
+    const { sql, request, operate } = yield* setup;
+    const add = () => request("POST", base, first);
+    const { artifact } = decode(yield* body(yield* add()));
+    const { artifact: second } = decode(yield* body(yield* add()));
+    const trash = (id: string) => operate("POST", `${base}/${id}/trash`, { expectedVersion: 1 });
+    yield* sql`UPDATE matter_bot_artifacts SET history_bytes=67108864 WHERE id=${artifact.id}`;
+    yield* sql`INSERT INTO matter_bot_artifact_turns VALUES(${artifact.id},'run',1)`;
+    yield* trash(artifact.id);
+    expect((yield* add()).status).toBe(429);
+    expect((yield* request("PUT", `${base}/${second.id}`, edit)).status).toBe(429);
+    expect((yield* request("POST", "other/artifacts", first)).status).toBe(201);
+    yield* TestClock.adjust("365 days");
+    yield* trash(second.id);
+    const restarted = yield* setup;
+    const { items } = decodeTrash(
+      yield* body(yield* restarted.operate("GET", `${base}/trash/items`)),
+    );
+    expect(items.map((item) => item.id)).toEqual([second.id, artifact.id]);
+    const purge = `${base}/${artifact.id}/trash?trashId=${items[1]!.trashId}`;
+    expect((yield* restarted.operate("DELETE", purge)).status).toBe(200);
+    expect(
+      yield* sql`SELECT * FROM matter_bot_trashed_versions WHERE artifact_id=${artifact.id}`,
+    ).toEqual([]);
+    expect(yield* sql`SELECT * FROM matter_bot_trashed_turns`).toEqual([]);
+    expect((yield* add()).status).toBe(201);
+    // Fill the remaining slots without round-tripping through HTTP for each one.
+    yield* sql`WITH RECURSIVE slots(n) AS (
+        VALUES(1) UNION ALL SELECT n+1 FROM slots WHERE n < ${MATTER_BOT_MAX_ARTIFACTS - 2}
+      ) INSERT INTO matter_bot_artifacts(id,bot_id,kind,version,created_at,history_bytes)
+        SELECT n,'scout','doc',1,'',1 FROM slots`;
+    expect((yield* add()).status).toBe(429);
+    const restore = `${base}/${second.id}/restore`;
+    expect((yield* operate("POST", restore, { trashId: items[0]!.trashId })).status).toBe(200);
+    expect((yield* add()).status).toBe(429);
+  }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
 
 it.effect("only an operator with delegation and read access can publish a saved revision", () =>
   Effect.gen(function* () {

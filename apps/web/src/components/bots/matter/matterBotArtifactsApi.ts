@@ -1,11 +1,12 @@
 import {
-  type MatterBotArtifact,
+  MatterBotArtifact,
   type MatterBotArtifactCreateRequest,
   type MatterBotArtifactDetail,
   type MatterBotArtifactShare,
   type MatterBotArtifactShareRequest,
   MatterBotArtifactShareResult,
   MatterBotArtifactShareStatus,
+  MatterBotTrashedArtifact,
 } from "@t3tools/contracts";
 import { listensOnLoopback, normalizeHostname } from "@t3tools/shared/hostClassification";
 import * as Schema from "effect/Schema";
@@ -19,8 +20,10 @@ export function artifactErrorCode(error: unknown) {
 }
 
 export type ArtifactDraft = Pick<MatterBotArtifactDetail, "title" | "content">;
-type DetailResponse = { artifact: MatterBotArtifactDetail };
+type DetailResponse = { artifact: MatterBotArtifactDetail; canTrash?: true };
 
+const isTrashList = Schema.is(Schema.Array(MatterBotTrashedArtifact));
+const isArtifact = Schema.is(MatterBotArtifact);
 const isShareStatus = Schema.is(MatterBotArtifactShareStatus);
 const isCreatedShare = Schema.is(MatterBotArtifactShareResult);
 
@@ -49,7 +52,31 @@ function path(botId: string, id?: string, version?: number) {
     : `${collection}/${encodeURIComponent(id)}${version === undefined ? "" : `?version=${version}`}`;
 }
 
+async function library(config: MatterApiConfig, botId: string, signal: AbortSignal) {
+  const result = await matterApiRequest<{ artifacts: MatterBotArtifact[]; canTrash?: true }>(
+    config,
+    path(botId),
+    { signal },
+  );
+  // Some older hosts answer unknown routes with a bot record.
+  return Array.isArray(result.artifacts)
+    ? { artifacts: result.artifacts, canTrash: result.canTrash === true }
+    : null;
+}
+
+function detail(
+  config: MatterApiConfig,
+  botId: string,
+  id: string,
+  signal: AbortSignal,
+  version?: number,
+) {
+  return matterApiRequest<DetailResponse>(config, path(botId, id, version), { signal });
+}
+
 export const matterBotArtifactsApi = {
+  library,
+  detail,
   async shareStatus(config: MatterApiConfig, botId: string, id: string, signal: AbortSignal) {
     const result = await matterApiRequest<unknown>(config, `${path(botId, id)}/share`, { signal });
     if (
@@ -99,11 +126,7 @@ export const matterBotArtifactsApi = {
     if (result.ok !== true) throw new Error("Invalid artifact revocation");
   },
   async list(config: MatterApiConfig, botId: string, signal: AbortSignal) {
-    const result = await matterApiRequest<{ artifacts: MatterBotArtifact[] }>(config, path(botId), {
-      signal,
-    });
-    // Some older hosts answer unknown routes with a bot record.
-    return Array.isArray(result.artifacts) ? result.artifacts : null;
+    return (await library(config, botId, signal))?.artifacts ?? null;
   },
   async read(
     config: MatterApiConfig,
@@ -112,10 +135,54 @@ export const matterBotArtifactsApi = {
     signal: AbortSignal,
     version?: number,
   ) {
-    const { artifact } = await matterApiRequest<DetailResponse>(config, path(botId, id, version), {
-      signal,
-    });
+    return (await detail(config, botId, id, signal, version)).artifact;
+  },
+  async listTrash(config: MatterApiConfig, botId: string, signal: AbortSignal) {
+    const { items } = await matterApiRequest<{ items: unknown }>(
+      config,
+      `${path(botId)}/trash/items`,
+      { signal },
+    );
+    if (
+      !isTrashList(items) ||
+      items.some((item) => item.botId !== botId || !Number.isFinite(Date.parse(item.trashedAt)))
+    ) {
+      throw new Error("Invalid artifact trash list");
+    }
+    return items;
+  },
+  async trash(config: MatterApiConfig, botId: string, current: MatterBotArtifact) {
+    const result = await matterApiRequest<{ ok: boolean }>(
+      config,
+      `${path(botId, current.id)}/trash`,
+      {
+        method: "POST",
+        body: { expectedVersion: current.version },
+      },
+    );
+    if (result.ok !== true) throw new Error("Invalid artifact trash response");
+  },
+  async restore(config: MatterApiConfig, botId: string, item: MatterBotTrashedArtifact) {
+    const { artifact } = await matterApiRequest<{ artifact: unknown }>(
+      config,
+      `${path(botId, item.id)}/restore`,
+      {
+        method: "POST",
+        body: { trashId: item.trashId },
+      },
+    );
+    if (!isArtifact(artifact) || artifact.botId !== botId || artifact.id !== item.id) {
+      throw new Error("Invalid restored artifact");
+    }
     return artifact;
+  },
+  async deletePermanently(config: MatterApiConfig, botId: string, item: MatterBotTrashedArtifact) {
+    const result = await matterApiRequest<{ ok: boolean }>(
+      config,
+      `${path(botId, item.id)}/trash?trashId=${encodeURIComponent(item.trashId)}`,
+      { method: "DELETE" },
+    );
+    if (result.ok !== true) throw new Error("Invalid artifact deletion response");
   },
   async create(config: MatterApiConfig, botId: string, draft: MatterBotArtifactCreateRequest) {
     const { artifact } = await matterApiRequest<DetailResponse>(config, path(botId), {

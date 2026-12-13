@@ -115,10 +115,133 @@ it("restores an earlier title and body against the current version, then deletes
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining(old.title));
   };
   await deleteArtifact();
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining("can’t be undone"));
   expect(writes).toHaveLength(1);
   await deleteArtifact();
   await expect.element(screen.getByText("No artifacts yet")).toBeVisible();
   expect(writes[1]).toBe(base + "/" + latest.id + "?version=3");
+});
+
+it("never retries a failed move to Trash as a permanent deletion", async () => {
+  setup();
+  const writes: unknown[] = [];
+  using confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  using _fetch = vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (init?.method && init.method !== "GET") {
+      writes.push([init.method, url, init.body]);
+      return Response.json({ error: "unavailable" }, { status: 404 });
+    }
+    return Response.json(
+      url === base ? { artifacts: [latest] } : { artifact: latest, canTrash: true },
+    );
+  });
+  await using screen = await render(<Fixture />);
+  await button(/Field guide/).click();
+  const move = async () => {
+    await button("Artifact actions").click();
+    await page.getByRole("menuitem", { name: /Move to Trash/ }).click();
+  };
+  await move();
+  expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/Field guide.*revoked.*restore/i));
+  expect(writes).toEqual([]);
+  await move();
+  await expect.element(screen.getByRole("alert")).toBeVisible();
+  expect(writes).toEqual([
+    ["POST", base + "/" + latest.id + "/trash", JSON.stringify({ expectedVersion: 2 })],
+  ]);
+});
+
+it("restores from an empty paused library and permanently deletes only the newly confirmed Trash entry", async () => {
+  setup();
+  const first = "176923bf-120f-45f9-8548-016a85b22537";
+  const second = "fb9a46da-d20b-40ea-9aa2-dff735659c49";
+  const { content: _content, ...metadata } = latest;
+  let trashId: string | null = first;
+  const writes: unknown[] = [];
+  const item = base + "/" + latest.id;
+  using confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  using fetch = vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === base)
+      return Response.json({ artifacts: trashId ? [] : [metadata], canTrash: true });
+    if (url === base + "/trash/items") {
+      return Response.json({
+        items: [{ ...metadata, trashId, trashedAt: "2026-12-13T12:00:00.000Z" }],
+      });
+    }
+    if (!init?.method || init.method === "GET") return Response.json({ artifact: latest });
+    writes.push([init.method, url, init.body && JSON.parse(String(init.body))]);
+    if (url === item + "/restore") {
+      trashId = null;
+      return Response.json({ artifact: metadata });
+    }
+    trashId = second;
+    return Response.json({ ok: true });
+  });
+  await using screen = await render(<Fixture paused canEdit={false} />);
+  await expect.element(screen.getByText("No artifacts yet")).toBeVisible();
+  expect(button(/^Trash$/).elements()).toHaveLength(0);
+  await screen.rerender(<Fixture paused />);
+  await expect.element(button(/^Trash$/)).toBeVisible();
+  expect(fetch.mock.calls.some(([url]) => url === base + "/trash/items")).toBe(false);
+  await button(/^Trash$/).click();
+  await button(/^Restore$/).click();
+  await expect.element(page.getByText("Trash is empty")).toBeVisible();
+  await button(/^Close$/).click();
+  await screen.getByRole("searchbox").fill("guide");
+  await button(/Field guide/).click();
+  await button("Artifact actions").click();
+  await page.getByRole("menuitem", { name: /Move to Trash/ }).click();
+  expect(confirm).toHaveBeenCalledOnce();
+  await expect.element(screen.getByText("No artifacts yet")).toBeVisible();
+  await button(/^Trash$/).click();
+  await button(/^Delete Permanently…$/).click();
+  await button("Cancel").click();
+  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  expect(writes).toEqual([
+    ["POST", item + "/restore", { trashId: first }],
+    ["POST", item + "/trash", { expectedVersion: 2 }],
+  ]);
+  await button(/^Delete Permanently…$/).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect.element(page.getByText("Trash is empty")).toBeVisible();
+  expect(writes.slice(2)).toEqual([["DELETE", item + "/trash?trashId=" + second, undefined]]);
+});
+
+it("keeps the unsaved draft open when freeing space in Trash after a storage limit", async () => {
+  setup();
+  const { content: _content, ...metadata } = latest;
+  const entry = {
+    ...metadata,
+    trashId: "176923bf-120f-45f9-8548-016a85b22537",
+    trashedAt: latest.updatedAt,
+  };
+  let purged = false;
+  using _fetch = vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (init?.method === "POST") return Response.json({ error: "limit" }, { status: 429 });
+    if (init?.method === "DELETE") {
+      purged = true;
+      return Response.json({ ok: true });
+    }
+    if (url === base + "/trash/items") return Response.json({ items: [entry] });
+    return Response.json({ artifacts: [], canTrash: true });
+  });
+  await using screen = await render(<Fixture />);
+  await button("New artifact").click();
+  await page.getByRole("menuitem", { name: "Document" }).click();
+  const title = screen.getByRole("textbox", { name: "Artifact title" });
+  const body = screen.getByRole("textbox", { name: "Markdown" });
+  await title.fill("Winter survey");
+  await body.fill("Unpublished notes");
+  await button("Save").click();
+  await button(/^Trash$/).click();
+  await button(/^Delete Permanently…$/).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect.element(page.getByText("Trash is empty")).toBeVisible();
+  await button(/^Close$/).click();
+  expect(purged).toBe(true);
+  await expect.element(title).toHaveValue("Winter survey");
+  await expect.element(body).toHaveValue("Unpublished notes");
+  await expect.element(button(/^Save$/)).toBeEnabled();
 });
 
 it("keeps a conflicting draft across panel toggles and saves a copy without overwriting the bot’s changes", async () => {

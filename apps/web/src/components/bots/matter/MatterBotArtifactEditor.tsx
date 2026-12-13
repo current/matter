@@ -10,7 +10,7 @@ import {
   HistoryIcon,
   Trash2Icon,
 } from "lucide-react";
-import { lazy, Suspense, use, useState, type ReactNode } from "react";
+import { lazy, Suspense, use, useRef, useState, type ReactNode } from "react";
 import { ArtifactOwnerContext, MatterArtifactRoutine } from "./MatterArtifactRoutine";
 import { MatterArtifactComparison } from "./MatterArtifactComparison";
 import { MatterArtifactFeedback } from "./MatterArtifactFeedback";
@@ -19,6 +19,7 @@ import { MatterArtifactOutline, useArtifactOutline } from "./MatterArtifactOutli
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { useClientSettings } from "../../../hooks/useSettings";
+import { useStableCallback } from "../../../hooks/useStableCallback";
 import { observeResize } from "../../../lib/observeResize";
 import { cn } from "../../../lib/utils";
 import { formatDateTimeTimestamp } from "../../../timestampFormat";
@@ -34,6 +35,7 @@ import type { ArtifactEdit } from "./matterArtifactDraft";
 import { MatterArtifactPreview } from "./MatterArtifactPreview";
 import { artifactFile, MatterBotArtifactShare } from "./MatterBotArtifactShare";
 import { MatterBotArtifactSource } from "./MatterBotArtifactSource";
+import { MatterBotArtifactTrash } from "./MatterBotArtifactTrash";
 import {
   artifactErrorCode,
   matterBotArtifactsApi,
@@ -49,6 +51,8 @@ interface EditorProps {
   config: MatterApiConfig;
   botId: string;
   canEdit: boolean;
+  canTrash?: boolean | undefined;
+  canRemove?: boolean;
   selection: ArtifactSelection;
   visible: boolean;
   items: readonly MatterBotArtifact[] | undefined;
@@ -79,6 +83,8 @@ export function MatterBotArtifactEditor({
   config,
   botId,
   canEdit,
+  canTrash: libraryCanTrash,
+  canRemove = true,
   selection,
   visible,
   items,
@@ -102,9 +108,10 @@ export function MatterBotArtifactEditor({
   if (visible && !opened) setOpened(true);
   const read = useMatterBotsQuery(
     id && !saved && opened ? JSON.stringify([id, reload]) : null,
-    (signal) => matterBotArtifactsApi.read(config, botId, id!, signal),
+    (signal) => matterBotArtifactsApi.detail(config, botId, id!, signal),
   );
-  const current = saved ?? (read.loading || read.error ? null : read.data);
+  const current = saved ?? (read.loading || read.error ? null : (read.data?.artifact ?? null));
+  const canTrash = libraryCanTrash === true || read.data?.canTrash === true;
   const [version, setVersion] = useState<number | null>(
     "id" in selection ? (selection.version ?? null) : null,
   );
@@ -208,17 +215,29 @@ export function MatterBotArtifactEditor({
     }
     setBusy(false);
   };
+  const editorTitle = useRef<HTMLHeadingElement>(null);
+  const canRemoveCurrent =
+    canRemove && canEdit && !historical && current?.id === id && current?.botId === botId;
+  const removable = canRemoveCurrent && !dirty && !conflict && !missing;
+  const stillRemovable = useStableCallback(
+    (trash: boolean) => editorTitle.current !== null && removable && trash === canTrash,
+  );
   const remove = async () => {
-    if (!current || !editable || dirty) return;
+    if (!current || busy || !removable) return;
     setBusy(true);
-    if (
-      await confirmLoss(
-        gt`Delete “${{ title: current.title }}” and all its versions? This can’t be undone.`,
-        gt`Delete`,
-      )
-    ) {
+    const confirmed = canTrash
+      ? await confirmLoss(
+          gt`Move “${{ title: current.title }}” to Trash? Shared links will be revoked. You can restore all versions from Trash.`,
+          gt`Move to Trash`,
+        )
+      : await confirmLoss(
+          gt`Permanently delete “${{ title: current.title }}” and all its versions? This host has no Trash. This can’t be undone.`,
+          gt`Delete`,
+        );
+    if (confirmed && stillRemovable(canTrash)) {
       try {
-        await matterBotArtifactsApi.remove(config, botId, current);
+        if (canTrash) await matterBotArtifactsApi.trash(config, botId, current);
+        else await matterBotArtifactsApi.remove(config, botId, current);
         onBack();
         return;
       } catch (cause) {
@@ -260,7 +279,11 @@ export function MatterBotArtifactEditor({
         return observeResize(node, measure);
       }}
       onKeyDown={(event) => {
-        if ((event.ctrlKey || event.metaKey) && event.key === "s") {
+        if (
+          (event.ctrlKey || event.metaKey) &&
+          event.key === "s" &&
+          event.currentTarget.contains(event.target as Node)
+        ) {
           event.preventDefault();
           if (!historical && !event.repeat) void save();
         }
@@ -287,7 +310,9 @@ export function MatterBotArtifactEditor({
           <ChevronLeftIcon />
           {fromFiles && gt`Files`}
         </Button>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{heading}</h2>
+        <h2 ref={editorTitle} className="min-w-0 flex-1 truncate text-sm font-medium">
+          {heading}
+        </h2>
         {dirty ? (
           <span className="text-xs text-muted-foreground" role="status">
             <T>Edited</T>
@@ -353,16 +378,16 @@ export function MatterBotArtifactEditor({
                 <DownloadIcon />
                 <T>Export</T>
               </MenuItem>
-              {current && !historical && canEdit ? (
+              {canRemoveCurrent ? (
                 <>
                   <MenuSeparator />
                   <MenuItem
                     variant="destructive"
-                    disabled={busy || dirty || conflict || missing}
+                    disabled={busy || !removable}
                     onClick={() => void remove()}
                   >
                     <Trash2Icon />
-                    <T>Delete artifact…</T>
+                    {canTrash ? gt`Move to Trash…` : gt`Delete artifact…`}
                   </MenuItem>
                 </>
               ) : null}
@@ -440,6 +465,9 @@ export function MatterBotArtifactEditor({
                 : limit
                   ? gt`This bot has reached an artifact storage limit. Export your work before leaving.`
                   : matterBotErrorMessage(error)}
+          {limit && canEdit && canRemove && canTrash && !busy ? (
+            <MatterBotArtifactTrash config={config} botId={botId} onChanged={onSaved} />
+          ) : null}
           {conflict && !missing ? (
             <Button size="xs" variant="outline" disabled={busy} onClick={() => void reloadLatest()}>
               <T>Load latest</T>

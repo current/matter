@@ -21,7 +21,7 @@ import { MRow } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
-import { exceedsArtifactLimit } from "./BotArtifactTable.logic";
+import { exceedsArtifactLimit, type TableFormat } from "./BotArtifactTable.logic";
 
 const PAGE_SIZE = 10;
 type Cell = { row: number; column: number };
@@ -38,7 +38,7 @@ export function BotArtifactTable(props: {
   onSelect: (index: number) => void;
   onFocus: () => void;
   onChange: ((content: string) => void) | null;
-  onShare: (table: ArtifactTable, number: number) => void;
+  onShare: (table: ArtifactTable, number: number, format: TableFormat) => void;
   disabled: boolean;
 }) {
   const gt = useGT();
@@ -194,15 +194,39 @@ export function BotArtifactTable(props: {
           <MText weight="600">{title}</MText>
         )}
         <View style={styles.spacer} />
-        <MButton
-          title="CSV"
-          accessibilityLabel={gt`Share CSV`}
-          size="small"
-          variant="plain"
-          icon="square.and.arrow.up"
-          disabled={props.disabled}
-          onPress={() => props.onShare(table, index + 1)}
-        />
+        <AccessibleMenuView
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={gt`Share Table`}
+          accessibilityState={{ disabled: props.disabled }}
+          shouldOpenOnLongPress={false}
+          actions={[
+            {
+              id: "xlsx",
+              title: gt`Excel (.xlsx)`,
+              image: "tablecells",
+              attributes: { disabled: props.disabled },
+            },
+            {
+              id: "csv",
+              title: "CSV",
+              image: "doc.plaintext",
+              attributes: { disabled: props.disabled },
+            },
+          ]}
+          onPressAction={({ nativeEvent: { event } }) => {
+            if (!props.disabled && (event === "csv" || event === "xlsx"))
+              props.onShare(table, index + 1, event);
+          }}
+        >
+          <View style={styles.menu}>
+            <MSymbol
+              name="square.and.arrow.up"
+              size={21}
+              tintColor={props.disabled ? MatterColors.secondaryInk : tint}
+            />
+          </View>
+        </AccessibleMenuView>
         {editable ? (
           <AccessibleMenuView
             accessible

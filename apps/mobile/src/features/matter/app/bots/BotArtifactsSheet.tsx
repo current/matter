@@ -1,34 +1,28 @@
-import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  type MatterBotArtifact,
-  type MatterBotArtifactCreateRequest,
-} from "@t3tools/contracts";
+import type { MatterBotArtifact, MatterBotArtifactCreateRequest } from "@t3tools/contracts";
 import { matterArtifactStarters } from "@t3tools/shared/matterArtifactStarters";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 
+import * as Dialog from "../../../../components/ui/Dialog";
 import { useNowMinuteMs } from "../../../../lib/clock";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { ShellBarItemsContext } from "../../../../native/header-shell-items";
-import { useEnvironmentPresentation } from "../../../../state/presentation";
-import { useEnvironmentScope, useEnvironmentSessionId } from "../../../../state/session";
 import {
   botArtifacts,
   isArtifactsUnavailable,
   type ArtifactOwner,
 } from "../api/matterBotArtifacts";
-import { isMatterBotsRequestError, useMachineBot, useMatterBots } from "../api/matterBots";
+import { isMatterBotsRequestError } from "../api/matterBots";
 import {
   useMatterNavigation,
   useMatterRoute,
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
 import { pageOptions } from "../navigation/matterScreenOptions";
+import { TabletopMenu } from "../navigation/TabletopDeck";
 import { selectionHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -40,9 +34,9 @@ import { artifactIcons } from "./artifactIcons";
 import { artifactLibrarySections } from "./artifactLibrary";
 import { BotArtifactLink } from "./BotArtifactLink";
 import { BotArtifactEditor } from "./BotArtifactEditor";
+import { BotArtifactTrash, useArtifactPage } from "./BotArtifactTrash";
 import { describeBotError } from "./botErrors";
 import { setBotPinned, useBotPins } from "./botPins";
-import { useBotRequest } from "./useBotRequest";
 
 type Kind = MatterBotArtifact["kind"];
 const starterIcons = {
@@ -55,6 +49,7 @@ const starterIcons = {
 
 export type ArtifactStackParams = {
   ArtifactLibrary: ArtifactOwner;
+  ArtifactTrash: ArtifactOwner;
   Artifact: {
     readonly owner: ArtifactOwner;
     readonly kind: Kind;
@@ -89,6 +84,11 @@ export function BotArtifactsSheet() {
           options={pageOptions(gt`Artifacts`)}
         />
         <Stack.Screen
+          name="ArtifactTrash"
+          component={BotArtifactTrash}
+          options={pageOptions(gt`Trash`)}
+        />
+        <Stack.Screen
           name="Artifact"
           component={BotArtifactEditor}
           options={{ ...pageOptions(gt`Artifact`), headerTransparent: false }}
@@ -107,29 +107,19 @@ function ArtifactLibrary() {
   const gt = useGT();
   const navigation = useMatterNavigation<ArtifactStackParams>();
   const { params: owner } = useMatterRoute<ArtifactStackParams, "ArtifactLibrary">();
-  const entry = useMachineBot(owner.environmentId, owner.botId);
-  const roster = useMatterBots();
-  const { presentation } = useEnvironmentPresentation(owner.environmentId);
-  const session = useEnvironmentSessionId(owner.environmentId);
-  const canRead = useEnvironmentScope(owner.environmentId, AuthOrchestrationReadScope);
-  const focused = useIsFocused();
-  const list = useBotRequest(
-    () => botArtifacts.list(owner),
-    focused,
-    JSON.stringify([owner.environmentId, owner.botId, session]),
+  const { entry, focused, allowed, canManage, list, busyId, change } = useArtifactPage(
+    owner,
+    botArtifacts.readLibrary,
   );
-  const operate = useEnvironmentScope(owner.environmentId, AuthOrchestrationOperateScope);
-  const canAdd =
-    operate &&
-    canRead &&
-    session !== null &&
-    presentation?.connection.phase === "connected" &&
-    list.value !== null &&
-    entry !== null &&
-    !roster.failedIds.includes(owner.environmentId);
+  const canAdd = canManage && list.value !== null;
+  const canTrash = canAdd && list.value?.canTrash === true;
+  const openTrash = useStableCallback(() => {
+    if (canTrash && busyId === null && navigation.isFocused())
+      navigation.push("ArtifactTrash", owner);
+  });
   const create = useStableCallback(
     (kind: Kind, starter?: ReturnType<typeof matterArtifactStarters>[number]) => {
-      if (!canAdd || !navigation.isFocused()) return;
+      if (!canAdd || busyId !== null || !navigation.isFocused()) return;
       navigation.push("Artifact", {
         owner,
         kind,
@@ -172,10 +162,11 @@ function ArtifactLibrary() {
   const today = new Date(useNowMinuteMs(focused)).setHours(0, 0, 0, 0);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Kind | "all">("all");
-  const populated = !!list.value?.length;
+  const populated = !!list.value?.artifacts.length;
+  if (list.value?.artifacts.length === 0 && query) setQuery("");
   const term = query.trim().toLocaleLowerCase();
   const visible =
-    list.value?.filter(
+    list.value?.artifacts.filter(
       (file) =>
         (filter === "all" || file.kind === filter) && file.title.toLocaleLowerCase().includes(term),
     ) ?? [];
@@ -226,6 +217,14 @@ function ArtifactLibrary() {
             },
           });
         }
+        if (canTrash) {
+          items.push({
+            type: "button",
+            label: gt`Trash`,
+            icon: { type: "sfSymbol", name: "trash" },
+            onPress: openTrash,
+          });
+        }
         if (canAdd) {
           items.push({
             type: "menu",
@@ -251,7 +250,7 @@ function ArtifactLibrary() {
         return items;
       },
     });
-  }, [navigation, gt, canAdd, tint, choices, labels, populated, filter]);
+  }, [navigation, gt, canAdd, canTrash, openTrash, tint, choices, labels, populated, filter]);
 
   const error = list.error;
   const unavailable =
@@ -259,7 +258,14 @@ function ArtifactLibrary() {
     (isMatterBotsRequestError(error) && (error.status === 405 || error.status === 404));
   return (
     <MGroupedScreen keyboard>
-      {error !== null ? (
+      {!allowed ? (
+        <MEmptyState
+          page
+          symbol="doc.on.doc"
+          title={gt`Artifacts Unavailable`}
+          description={gt`Check your connection and access to this bot.`}
+        />
+      ) : error !== null ? (
         <MEmptyState
           symbol={unavailable ? "doc.on.doc" : "exclamationmark.triangle"}
           title={unavailable ? gt`Artifacts Unavailable` : gt`Couldn’t Load Artifacts`}
@@ -288,7 +294,7 @@ function ArtifactLibrary() {
             ))}
           </MSection>
         ))
-      ) : list.value.length === 0 ? (
+      ) : !populated ? (
         <MEmptyState
           page
           symbol="doc.on.doc"
@@ -321,41 +327,84 @@ function ArtifactLibrary() {
               iconInset
               captionInk={MatterColors.secondaryInk}
             >
-              {rows.map(({ key, pinned, item: { id, kind, title, version, updatedAt } }) => (
-                <MRow
-                  key={id}
-                  title={title}
-                  icon={artifactIcons[kind]}
-                  subtitle={[
-                    kind === "doc" ? gt`Document` : kind === "html" ? "HTML" : "React",
-                    gt`Version ${{ version }}`,
-                    new Date(updatedAt).toLocaleString([], {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    }),
-                  ].join(" · ")}
-                  detailColor="secondaryInk"
-                  accessory={
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={pinned ? gt`Unpin ${{ title }}` : gt`Pin ${{ title }}`}
-                      hitSlop={12}
-                      style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
-                      onPress={() => {
-                        selectionHaptic();
-                        void setBotPinned(key, !pinned);
-                      }}
-                    >
-                      <MSymbol
-                        name={pinned ? "pin.fill" : "pin"}
-                        size={20 * scale}
-                        tintColor={pinned ? tint : MatterColors.secondaryInk}
-                      />
-                    </Pressable>
-                  }
-                  onPress={() => navigation.push("Artifact", { owner, kind, id })}
-                />
-              ))}
+              {rows.map(({ key, pinned, item }) => {
+                const { id, kind, title, version, updatedAt } = item;
+                const togglePin = () => {
+                  selectionHaptic();
+                  void setBotPinned(key, !pinned);
+                };
+                return (
+                  <MRow
+                    key={id}
+                    title={title}
+                    icon={artifactIcons[kind]}
+                    subtitle={[
+                      kind === "doc" ? gt`Document` : kind === "html" ? "HTML" : "React",
+                      gt`Version ${{ version }}`,
+                      new Date(updatedAt).toLocaleString([], {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      }),
+                    ].join(" · ")}
+                    detailColor="secondaryInk"
+                    disabled={busyId !== null}
+                    accessory={
+                      busyId === id ? (
+                        "spinner"
+                      ) : canTrash ? (
+                        <TabletopMenu
+                          icon="ellipsis.circle"
+                          label={gt`Actions for ${{ name: title }}`}
+                          title={title}
+                          items={[
+                            {
+                              id: "pin",
+                              title: pinned ? gt`Unpin` : gt`Pin`,
+                              icon: pinned ? "pin.slash" : "pin",
+                              onPress: togglePin,
+                            },
+                            {
+                              id: "trash",
+                              title: gt`Move to Trash`,
+                              icon: "trash",
+                              destructive: true,
+                              disabled: busyId !== null,
+                              onPress: () =>
+                                Dialog.confirm({
+                                  title: gt`Move “${{ title }}” to Trash?`,
+                                  message: gt`You can restore all versions. Shared links will stop working permanently.`,
+                                  confirmText: gt`Move to Trash`,
+                                  destructive: true,
+                                  onConfirm: () =>
+                                    void change(id, gt`Couldn’t Move to Trash`, () =>
+                                      botArtifacts.trash(owner, item),
+                                    ),
+                                }),
+                            },
+                          ]}
+                        />
+                      ) : (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            pinned ? gt`Unpin ${{ title }}` : gt`Pin ${{ title }}`
+                          }
+                          hitSlop={12}
+                          style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+                          onPress={togglePin}
+                        >
+                          <MSymbol
+                            name={pinned ? "pin.fill" : "pin"}
+                            size={20 * scale}
+                            tintColor={pinned ? tint : MatterColors.secondaryInk}
+                          />
+                        </Pressable>
+                      )
+                    }
+                    onPress={() => navigation.push("Artifact", { owner, kind, id })}
+                  />
+                );
+              })}
             </MSection>
           ))}
         </View>

@@ -69,7 +69,7 @@ const stageReply = Effect.fn("MatterBots.stageReply")(function* (
   const file = artifactReplyFile(artifact, format ?? "source");
   if (!file)
     return yield* invalid(
-      "Use source, docx for a document, or csv for a document with one supported table.",
+      "Use source, docx for a document, or xlsx or csv for a document with one supported table.",
     );
   const id = createAttachmentId(threadId, attachmentFileExtension(file.name));
   if (!id) return yield* unavailable();

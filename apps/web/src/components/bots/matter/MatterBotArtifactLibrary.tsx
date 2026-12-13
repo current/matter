@@ -164,6 +164,22 @@ function ArtifactExcerpt({ item, config }: { item: MatterBotArtifact; config: Ma
   );
 }
 
+export function ArtifactIcon({ kind }: { kind: Kind }) {
+  const Icon = icons[kind];
+  return (
+    <span
+      className={cn(
+        "grid size-10 shrink-0 place-items-center rounded-lg bg-current/10",
+        kind === "doc" && "text-(--mk-accent)",
+        kind === "html" && "text-(--mk-warning)",
+        kind === "react" && "text-(--mk-success)",
+      )}
+    >
+      <Icon aria-hidden className="size-5.5" strokeWidth={1.6} />
+    </span>
+  );
+}
+
 export function ArtifactRow({
   item,
   onOpen,
@@ -177,7 +193,6 @@ export function ArtifactRow({
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
-  const Icon = icons[item.kind];
   const timestamp = created ? item.createdAt : item.updatedAt;
   const kind =
     item.kind === "doc" ? gt`Document` : item.kind === "html" ? gt`HTML page` : gt`React app`;
@@ -187,16 +202,7 @@ export function ArtifactRow({
       className="mk-row flex w-full min-w-0 items-center gap-2 text-start"
       onClick={onOpen}
     >
-      <span
-        className={cn(
-          "grid size-10 shrink-0 place-items-center rounded-lg bg-current/10",
-          item.kind === "doc" && "text-(--mk-accent)",
-          item.kind === "html" && "text-(--mk-warning)",
-          item.kind === "react" && "text-(--mk-success)",
-        )}
-      >
-        <Icon aria-hidden className="size-5.5" strokeWidth={1.6} />
-      </span>
+      <ArtifactIcon kind={item.kind} />
       <span className="flex min-w-0 flex-1 flex-col gap-1 py-3 ps-1">
         <span className="truncate text-sm font-semibold">{item.title}</span>
         {config ? <ArtifactExcerpt key={item.version} item={item} config={config} /> : null}

@@ -30,6 +30,7 @@ import {
   MatterBotArtifactLibrary,
   NewArtifactMenu,
 } from "./MatterBotArtifactLibrary";
+import { MatterBotArtifactTrash } from "./MatterBotArtifactTrash";
 import { useArtifactDraft } from "./matterArtifactDraft";
 import { artifactErrorCode, matterBotArtifactsApi } from "./matterBotArtifactsApi";
 import { isMatterBotRouteMissing, useMatterBotsQuery } from "./matterBotsApi";
@@ -147,9 +148,9 @@ function ArtifactWorkspace({
     !unavailable && (open || completedAt)
       ? JSON.stringify([botId, open, completedAt, revision])
       : null,
-    (signal) => matterBotArtifactsApi.list(config, botId, signal),
+    (signal) => matterBotArtifactsApi.library(config, botId, signal),
   );
-  const items = list.data?.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const items = list.data?.artifacts.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const latest = items?.[0];
   const showLatest =
     !open &&
@@ -169,9 +170,9 @@ function ArtifactWorkspace({
   const unsupported =
     isMatterBotRouteMissing(list.error) || list.error instanceof SyntaxError || !list.error;
   const editable = canEdit && !unavailable && !list.error;
-  const canCreate = editable && !!items && !!scope && !selection && !editing;
+  const canManageLibrary = editable && !!items && !!scope && !selection && !editing;
   const create = (choice: ArtifactChoice) => {
-    if (!canCreate) return;
+    if (!canManageLibrary) return;
     if (typeof choice === "string") {
       setSelection({ kind: choice });
       return;
@@ -336,7 +337,10 @@ function ArtifactWorkspace({
                   </span>
                 ) : null}
                 <div className="flex-1" />
-                {canCreate ? <NewArtifactMenu onSelect={create} /> : null}
+                {canManageLibrary && list.data?.canTrash ? (
+                  <MatterBotArtifactTrash config={config} botId={botId} onChanged={refresh} />
+                ) : null}
+                {canManageLibrary ? <NewArtifactMenu onSelect={create} /> : null}
                 {controls}
               </div>
             ) : null}
@@ -370,6 +374,8 @@ function ArtifactWorkspace({
                 canResume={canResume}
                 setDraft={setDraft}
                 canEdit={editable}
+                canTrash={list.data?.canTrash}
+                canRemove={!!scope && !!items}
                 selection={selection}
                 visible={open}
                 fromFiles={fromFiles}
@@ -389,7 +395,7 @@ function ArtifactWorkspace({
                 <MatterBotArtifactLibrary
                   config={config}
                   items={items}
-                  onCreate={canCreate ? create : undefined}
+                  onCreate={canManageLibrary ? create : undefined}
                   onSelect={(item) => {
                     if ("updatedAt" in item) setDismissed(item.updatedAt);
                     setSelection(item);

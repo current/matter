@@ -3,9 +3,11 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   MatterBotArtifactCreateRequest,
+  MatterBotArtifactRestoreRequest,
   MatterBotArtifactShareRequest,
   type MatterBotArtifactShareResult,
   type MatterBotArtifactShareStatus,
+  MatterBotArtifactTrashRequest,
   MatterBotArtifactUpdateRequest,
 } from "@t3tools/contracts";
 import * as ByteSize from "effect/ByteSize";
@@ -30,6 +32,9 @@ import { readerResponse } from "./artifactReader.ts";
 const base = "/api/mattr/native-bots/:id/artifacts";
 const item = `${base}/:artifactId` as const;
 const share = `${item}/share` as const;
+const trashItems = `${base}/trash/items` as const;
+const trash = `${item}/trash` as const;
+const restore = `${item}/restore` as const;
 const reader = "/api/mattr/shared-artifact";
 const status: Partial<Record<MatterBotError["reason"], number>> = {
   disabled: 404,
@@ -41,6 +46,9 @@ const status: Partial<Record<MatterBotError["reason"], number>> = {
 const decodeCreate = Schema.decodeUnknownEffect(MatterBotArtifactCreateRequest);
 const decodeUpdate = Schema.decodeUnknownEffect(MatterBotArtifactUpdateRequest);
 const decodeShare = Schema.decodeUnknownEffect(MatterBotArtifactShareRequest);
+const decodeTrash = Schema.decodeUnknownEffect(MatterBotArtifactTrashRequest);
+const decodeRestore = Schema.decodeUnknownEffect(MatterBotArtifactRestoreRequest);
+const isTrashId = Schema.is(MatterBotArtifactRestoreRequest.fields.trashId);
 const readVersion = Effect.map(readQuery, (params) => {
   const values = params.getAll("version");
   if (!values.length) return undefined;
@@ -59,7 +67,13 @@ export const layer = Layer.unwrap(
     const render = yield* readerResponse;
     const route = <R>(
       method: "GET" | "POST" | "PUT" | "DELETE",
-      path: typeof base | typeof item | typeof share,
+      path:
+        | typeof base
+        | typeof item
+        | typeof share
+        | typeof trashItems
+        | typeof trash
+        | typeof restore,
       handle: (
         botId: string,
         artifactId: string,
@@ -75,6 +89,8 @@ export const layer = Layer.unwrap(
               AuthAccessWriteScope,
               AuthOrchestrationReadScope,
             );
+          } else if (path === trashItems || path === trash || path === restore) {
+            yield* authenticate(AuthOrchestrationReadScope, AuthOrchestrationOperateScope);
           } else {
             yield* authenticate(
               method === "GET" && path !== share
@@ -132,7 +148,9 @@ export const layer = Layer.unwrap(
         shares.revoke(botId, id).pipe(Effect.as(json({ ok: true }))),
       ),
       route("GET", base, (botId) =>
-        artifacts.listWithTurns(botId).pipe(Effect.map((artifacts) => json({ artifacts }))),
+        artifacts
+          .listWithTurns(botId)
+          .pipe(Effect.map((artifacts) => json({ artifacts, canTrash: true }))),
       ),
       route("POST", base, (botId) =>
         Effect.gen(function* () {
@@ -142,11 +160,41 @@ export const layer = Layer.unwrap(
           return json({ artifact: { ...artifact, content: input.content } }, 201);
         }),
       ),
+      route("GET", trashItems, (botId) =>
+        artifacts.listTrash(botId).pipe(Effect.map((items) => json({ items }))),
+      ),
+      route("POST", trash, (botId, artifactId) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(decodeTrash);
+          if (!input) return INVALID_REQUEST;
+          yield* artifacts.trash(botId, artifactId, input.expectedVersion);
+          return json({ ok: true });
+        }),
+      ),
+      route("POST", restore, (botId, artifactId) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(decodeRestore);
+          if (!input) return INVALID_REQUEST;
+          return json({ artifact: yield* artifacts.restore(botId, artifactId, input.trashId) });
+        }),
+      ),
+      route("DELETE", trash, (botId, artifactId) =>
+        Effect.gen(function* () {
+          const params = yield* readQuery;
+          const trashId = params.get("trashId");
+          if (params.size !== 1 || !isTrashId(trashId)) return INVALID_REQUEST;
+          yield* artifacts.purge(botId, artifactId, trashId);
+          return json({ ok: true });
+        }),
+      ),
       route("GET", item, (botId, artifactId) =>
         Effect.gen(function* () {
           const version = yield* readVersion;
           if (version === null) return INVALID_REQUEST;
-          return json({ artifact: yield* artifacts.read(botId, artifactId, version) });
+          return json({
+            artifact: yield* artifacts.read(botId, artifactId, version),
+            canTrash: true,
+          });
         }),
       ),
       route("PUT", item, (botId, artifactId) =>

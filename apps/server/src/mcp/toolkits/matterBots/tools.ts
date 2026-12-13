@@ -94,7 +94,7 @@ const artifactTool = {
 export const BotReplyFileInput = Schema.Struct({
   artifactId: Schema.optionalKey(MatterBotArtifact.fields.id),
   version: Schema.optionalKey(MatterBotArtifact.fields.version),
-  format: Schema.optionalKey(Schema.Literals(["source", "docx", "csv"])),
+  format: Schema.optionalKey(Schema.Literals(["source", "docx", "csv", "xlsx"])),
   upload: Schema.optionalKey(McpAttachmentInput),
 });
 const BotMessageInput = Schema.Struct({
@@ -218,7 +218,7 @@ export const MatterBotsToolkit = Toolkit.make(
       IdAllocatorV2,
     ],
     description:
-      "Attach one downloadable file to your current bot reply, without starting a new turn. Use artifactId and version for a saved revision, with format source, docx (document), or csv (one table). Or pass upload with the file or image metadata from your own completed t3_attachment_prepare_upload, using attachmentId as id. Only in this bot’s direct chat. Anyone who can read the chat can access the copy. Never pass paths. Check the chat before retrying.",
+      "Attach one downloadable file to your current bot reply, without starting a new turn. Use artifactId and version for a saved revision, with format source, docx (document), xlsx (Excel, one table of text), or csv (one table). Or pass upload with the file or image metadata from your own completed t3_attachment_prepare_upload, using attachmentId as id. Only in this bot’s direct chat. Anyone who can read the chat can access the copy. Never pass paths. Check the chat before retrying.",
     parameters: BotReplyFileInput,
     success: Schema.Struct({
       messageId: MessageId,

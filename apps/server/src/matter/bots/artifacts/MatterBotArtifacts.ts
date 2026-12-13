@@ -6,6 +6,7 @@ import {
   type MatterBotArtifactDetail,
   type MatterBotArtifactTurn,
   type MatterBotArtifactUpdateRequest,
+  type MatterBotTrashedArtifact,
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Context from "effect/Context";
@@ -37,6 +38,24 @@ const make = Effect.gen(function* () {
       yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_artifact_turns (
         artifact_id TEXT NOT NULL REFERENCES matter_bot_artifacts(id) ON DELETE CASCADE,
         run_id TEXT NOT NULL, version INTEGER NOT NULL,
+        PRIMARY KEY(artifact_id,run_id)
+      )`;
+      // Older hosts read every active row. Keep deleted revisions and turns out of those tables.
+      yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_artifact_trash (
+        id TEXT PRIMARY KEY NOT NULL, bot_id TEXT NOT NULL, kind TEXT NOT NULL,
+        version INTEGER NOT NULL, created_at TEXT NOT NULL, history_bytes INTEGER NOT NULL,
+        trash_id TEXT UNIQUE NOT NULL, trashed_at TEXT NOT NULL
+      )`;
+      yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_artifact_trash_by_bot
+        ON matter_bot_artifact_trash(bot_id,trashed_at)`;
+      yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_trashed_versions (
+        artifact_id TEXT NOT NULL REFERENCES matter_bot_artifact_trash(id) ON DELETE CASCADE,
+        version INTEGER NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL, updated_at TEXT NOT NULL,
+        PRIMARY KEY(artifact_id,version)
+      )`;
+      yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_trashed_turns (
+        artifact_id TEXT NOT NULL REFERENCES matter_bot_artifact_trash(id) ON DELETE CASCADE,
+        run_id TEXT NOT NULL, version INTEGER NOT NULL, position INTEGER NOT NULL,
         PRIMARY KEY(artifact_id,run_id)
       )`;
     }),
@@ -120,7 +139,11 @@ const make = Effect.gen(function* () {
       if (!head) return yield* changedOrMissing(botId, id);
       // Roll back the head change on a quota failure. Never evict an earlier revision.
       const [usage] = yield* sql<{ count: number; bytes: number }>`
-        SELECT COUNT(*) AS count, SUM(history_bytes) AS bytes FROM matter_bot_artifacts WHERE bot_id=${botId}`;
+        SELECT COUNT(*) AS count, SUM(history_bytes) AS bytes FROM (
+          SELECT history_bytes FROM matter_bot_artifacts WHERE bot_id=${botId}
+          UNION ALL
+          SELECT history_bytes FROM matter_bot_artifact_trash WHERE bot_id=${botId}
+        )`;
       if (
         head.version > MATTER_BOT_MAX_ARTIFACT_VERSIONS ||
         usage!.count > MATTER_BOT_MAX_ARTIFACTS ||
@@ -151,7 +174,77 @@ const make = Effect.gen(function* () {
     Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
   );
 
-  return { list, listWithTurns, read, write, remove };
+  const listTrash = Effect.fn("MatterBotArtifacts.listTrash")(function* (botId: string) {
+    return yield* sql<MatterBotTrashedArtifact>`
+      SELECT ${fields}, a.trash_id AS trashId, a.trashed_at AS trashedAt
+      FROM matter_bot_artifact_trash a
+      JOIN matter_bot_trashed_versions v ON v.artifact_id=a.id AND v.version=a.version
+      WHERE a.bot_id=${botId} ORDER BY a.trashed_at DESC, a.rowid DESC`.pipe(
+      Effect.mapError(storage),
+    );
+  });
+
+  const trash = Effect.fn("MatterBotArtifacts.trash")(
+    function* (botId: string, id: string, expectedVersion: number) {
+      const trashId = yield* randomUuidV4;
+      const trashedAt = DateTime.formatIso(yield* DateTime.now);
+      const [saved] = yield* sql`INSERT INTO matter_bot_artifact_trash
+          (id,bot_id,kind,version,created_at,history_bytes,trash_id,trashed_at)
+        SELECT id,bot_id,kind,version,created_at,history_bytes,${trashId},${trashedAt}
+        FROM matter_bot_artifacts WHERE bot_id=${botId} AND id=${id} AND version=${expectedVersion}
+        RETURNING id`;
+      if (!saved) return yield* changedOrMissing(botId, id);
+      yield* sql`INSERT INTO matter_bot_trashed_versions(artifact_id,version,title,content,updated_at)
+        SELECT artifact_id,version,title,content,updated_at FROM matter_bot_artifact_versions
+        WHERE artifact_id=${id}`;
+      yield* sql`INSERT INTO matter_bot_trashed_turns(artifact_id,run_id,version,position)
+        SELECT artifact_id,run_id,version,rowid FROM matter_bot_artifact_turns WHERE artifact_id=${id}`;
+      // Cascading through the active revisions revokes both fixed and following links.
+      yield* sql`DELETE FROM matter_bot_artifacts WHERE bot_id=${botId} AND id=${id}`;
+    },
+    sql.withTransaction,
+    Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
+  );
+
+  const purge = Effect.fn("MatterBotArtifacts.purge")(function* (
+    botId: string,
+    id: string,
+    trashId: string,
+  ) {
+    const [deleted] = yield* sql`DELETE FROM matter_bot_artifact_trash
+      WHERE bot_id=${botId} AND id=${id} AND trash_id=${trashId} RETURNING id`.pipe(
+      Effect.mapError(storage),
+    );
+    if (!deleted) return yield* new MatterBotError({ reason: "not_found" });
+  });
+
+  const restore = Effect.fn("MatterBotArtifacts.restore")(
+    function* (botId: string, id: string, trashId: string) {
+      const [restored] =
+        yield* sql`INSERT INTO matter_bot_artifacts(id,bot_id,kind,version,created_at,history_bytes)
+        SELECT id,bot_id,kind,version,created_at,history_bytes FROM matter_bot_artifact_trash
+        WHERE bot_id=${botId} AND id=${id} AND trash_id=${trashId} RETURNING id`;
+      if (!restored) return yield* new MatterBotError({ reason: "not_found" });
+      yield* sql`INSERT INTO matter_bot_artifact_versions(artifact_id,version,title,content,updated_at)
+        SELECT artifact_id,version,title,content,updated_at FROM matter_bot_trashed_versions
+        WHERE artifact_id=${id}`;
+      // Keep the transcript order where possible. SQLite may have reused a deleted rowid.
+      yield* sql`INSERT INTO matter_bot_artifact_turns(rowid,artifact_id,run_id,version)
+        SELECT CASE WHEN live.rowid IS NULL THEN t.position END, t.artifact_id,t.run_id,t.version
+        FROM matter_bot_trashed_turns t LEFT JOIN matter_bot_artifact_turns live ON live.rowid=t.position
+        WHERE t.artifact_id=${id} ORDER BY live.rowid IS NOT NULL, t.position`;
+      const [artifact] = yield* sql<MatterBotArtifact>`SELECT ${fields} FROM matter_bot_artifacts a
+        JOIN matter_bot_artifact_versions v ON v.artifact_id=a.id AND v.version=a.version
+        WHERE a.bot_id=${botId} AND a.id=${id}`;
+      if (!artifact) return yield* new MatterBotError({ reason: "not_found" });
+      yield* purge(botId, id, trashId);
+      return artifact;
+    },
+    sql.withTransaction,
+    Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
+  );
+
+  return { list, listWithTurns, read, write, remove, listTrash, trash, restore, purge };
 });
 
 export class MatterBotArtifacts extends Context.Service<

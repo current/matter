@@ -10,7 +10,14 @@ import {
 import { expect, it, vi } from "vite-plus/test";
 
 import { readLocalStorageValue, writeLocalStorageValue } from "../../../hooks/useLocalStorage";
-import { moveMatterBot, TransferCheckpoint } from "./matterBotTransfer.logic";
+import {
+  moveMatterBot,
+  transferAppNames,
+  transferAppReview,
+  TransferCheckpoint,
+  transferMailboxes,
+  transferPostingChannels,
+} from "./matterBotTransfer.logic";
 import {
   listMoveDocuments,
   selectDocument,
@@ -502,6 +509,51 @@ it("withholds completion when the journal changes as the original pauses", async
   await expect(h.retry("late-journal")).resolves.toBe("target");
   expect(h.state()).toMatchObject({ journal: true, posts: 1, artifactPosts: 1, enabled: false });
   expect(h.saveRoutine).toHaveBeenCalledTimes(1);
+});
+
+it("lists only this bot’s granted inboxes, excluding unbound and other bots’ accounts", () => {
+  const grant = { botId: bot.id, mode: "read" };
+  const account = { email: "work@example.org", connector: "Work", grants: [grant] };
+  const state = {
+    mcp: true,
+    accounts: [
+      account,
+      { ...account, email: "session@example.org", botId: bot.id },
+      { ...account, email: "other-session@example.org", botId: "other" },
+      { ...account, email: "other@example.org", grants: [{ ...grant, botId: "other" }] },
+      { ...account, email: "ungranted@example.org", grants: [] },
+      { email: "legacy@example.org", grants: [grant] },
+    ],
+  };
+  expect(transferMailboxes(state, bot.id)).toEqual(["work@example.org", "session@example.org"]);
+  expect(transferMailboxes({ accounts: [account] }, bot.id)).toBeNull();
+});
+
+it("keeps only granted app names and posting permissions in the reconnect review", () => {
+  const state = {
+    perTool: true,
+    servers: [{ name: "Other", summary: "private command", enabled: true }],
+    connections: [{ server: "Work", tools: [], listError: "private details", updatedAt: "today" }],
+  };
+  expect(transferAppNames(state)).toEqual(["Work"]);
+  expect(transferAppNames({ bot })).toBeNull();
+  expect(
+    transferPostingChannels({
+      ...bot,
+      grants: { ...bot.grants, slack: true, discord: false, telegram: true },
+    }),
+  ).toEqual(["Slack", "Telegram"]);
+});
+
+it("leaves matching app names to check and only flags missing or disabled apps on a known destination", () => {
+  const apps = ["calendar", "drive", "sheets"];
+  expect(
+    transferAppReview(apps, { calendar: { enabled: true }, drive: { enabled: false } }),
+  ).toEqual({
+    check: ["calendar"],
+    missing: ["drive", "sheets"],
+  });
+  expect(transferAppReview(apps, undefined)).toEqual({ check: apps, missing: [] });
 });
 
 it("can reopen a checkpoint without retaining content, grants or connection details", async () => {

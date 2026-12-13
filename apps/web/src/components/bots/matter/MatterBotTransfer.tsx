@@ -3,6 +3,7 @@ import { newBotProjects } from "@t3tools/client-runtime/matter/bot-presets";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import {
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   type EnvironmentId,
   type MatterBotWithActivity,
   type ModelSelection,
@@ -18,7 +19,8 @@ import { useMatterApiConfig, type MatterApiConfig } from "../../../addons/matter
 import { readLocalStorageValue, writeLocalStorageValue } from "../../../hooks/useLocalStorage";
 import { appAtomRegistry } from "../../../rpc/atomRegistry";
 import { useProjects } from "../../../state/entities";
-import { useEnvironments } from "../../../state/environments";
+import { ChevronRightIcon } from "lucide-react";
+import { useEnvironments, usePrimaryEnvironmentId } from "../../../state/environments";
 import { useEnvironmentQuery } from "../../../state/query";
 import { serverEnvironment } from "../../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../../state/session";
@@ -38,11 +40,11 @@ import { Input } from "../../ui/input";
 import { Switch } from "../../ui/switch";
 import { Label } from "../../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
-import { matterBotConnectionsApi } from "./matterBotConnectionsApi";
 import { MatterBotAddComputer } from "./MatterBotAddComputer";
 import { useMatterBotHostIds } from "./matterBotHosts";
 import { MatterBotModelField, useMatterBotModelChoices } from "./MatterBotModelField";
 import { MatterBotTransferDocuments, useMoveDocuments } from "./MatterBotTransferDocuments";
+import { MatterBotTransferReconnect, useMoveReconnect } from "./MatterBotTransferReconnect";
 import { DocumentMoveError } from "./matterBotTransferDocuments.logic";
 import { bumpMatterBots, isMatterBotConflict, useMatterBotsQuery } from "./matterBotsApi";
 import {
@@ -50,6 +52,7 @@ import {
   ComputerMoveError,
   moveMatterBot,
   routineOmission,
+  transferAppReview,
   transferInventory,
   TransferCheckpoint,
   type TransferStep,
@@ -158,6 +161,15 @@ function MoveForm({
   const navigate = useNavigate();
   const ids = useMatterBotHostIds();
   const { environments } = useEnvironments();
+  const primary = usePrimaryEnvironmentId();
+  const hostLabel = (item: (typeof environments)[number]) =>
+    environments.some(
+      (other) => other.environmentId !== item.environmentId && other.label === item.label,
+    )
+      ? item.label +
+        " · " +
+        (item.environmentId === primary ? gt`Local` : item.environmentId.slice(0, 8))
+      : item.label;
   const hosts = environments.filter(
     (host) => host.environmentId !== environmentId && ids.includes(host.environmentId),
   );
@@ -212,16 +224,16 @@ function MoveForm({
     selected,
     partial ? (partial.documents ?? []) : null,
   );
-  const connections = useMatterBotsQuery(`${bot.id}:${revision}`, async () =>
-    (await matterBotConnectionsApi.state(config, bot.id)).connections.map(
-      (connection) => connection.server,
-    ),
-  );
+  const reconnect = useMoveReconnect(environmentId, config, bot, revision);
+  const canReadDestination = useEnvironmentScope(selected, AuthOrchestrationReadScope);
   const destinationServers =
-    host?.serverConfig?.settings &&
-    resolveProjectSettings(host.serverConfig.settings, projectId).settings.mcpServers;
-  const missing =
-    destinationServers && connections.data?.filter((name) => !destinationServers[name]?.enabled);
+    allowed &&
+    canReadDestination &&
+    host?.connection.phase === "connected" &&
+    host.serverConfig?.settings
+      ? resolveProjectSettings(host.serverConfig.settings, projectId).settings.mcpServers
+      : undefined;
+  const appReview = transferAppReview(reconnect.apps, destinationServers);
   const plan = all.map<RoutineReviewItem>((task) => ({
     title: task.title,
     id: task.id,
@@ -366,7 +378,7 @@ function MoveForm({
       remember(null);
       setResult({
         id,
-        computer: host.label,
+        computer: hostLabel(host),
         plan,
         files: inventory.data.files.length,
         artifacts: inventory.data.artifacts.length,
@@ -409,9 +421,11 @@ function MoveForm({
     return (
       <>
         <DialogHeader>
-          <DialogTitle>{gt`Moved to ${{ computer: result.computer }}`}</DialogTitle>
+          <DialogTitle>
+            <span className="[overflow-wrap:anywhere]">{gt`Moved to ${{ computer: result.computer }}`}</span>
+          </DialogTitle>
           <DialogDescription>
-            {gt`Both bots are paused. Review @${{ handle }} in Settings, then turn on Active under Limits. Keep the original paused.`}
+            <span className="[overflow-wrap:anywhere]">{gt`Both bots are paused. Open Settings for @${{ handle }} and review permissions first. Turn on Active under Limits when ready. Keep the original paused.`}</span>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -436,24 +450,6 @@ function MoveForm({
                 </span>
               </div>
             )}
-            <div>
-              <Label>
-                <T>Connections</T>
-              </Label>
-              <div className="py-1.5 sm:ps-3 [overflow-wrap:anywhere]">
-                {!connections.error && connections.data?.length
-                  ? gt`Set up ${{ servers: connections.data.join(", ") }} in Settings → Tools on ${{ computer: result.computer }}. Then grant access under Connections in the new bot’s Settings.`
-                  : !connections.error && connections.data
-                    ? gt`The original bot had no MCP connections.`
-                    : gt`Check the original bot’s Connections and grant access again in Settings.`}
-                <p>
-                  <T>
-                    Reconnect mail and any Slack, Telegram, Discord or iMessage channels you used.
-                    Review browser sign-ins and permissions.
-                  </T>
-                </p>
-              </div>
-            </div>
             {result.plan.length > 0 && (
               <div>
                 <Label>
@@ -469,6 +465,12 @@ function MoveForm({
               </div>
             )}
           </div>
+          <section className="mt-4 space-y-2 text-sm">
+            <h3 className="font-medium">
+              <T>What to reconnect</T>
+            </h3>
+            <MatterBotTransferReconnect review={reconnect} appReview={appReview} />
+          </section>
         </DialogPanel>
         <DialogFooter>
           <DialogClose data-mns-cancel="" render={<Button variant="outline" />}>
@@ -489,7 +491,7 @@ function MoveForm({
           {busy && progress
             ? progress
             : busy
-              ? gt`Checking the copy on ${{ computer: host?.label ?? selected }}. Neither bot will start automatically.`
+              ? gt`Checking the copy on ${{ computer: host ? hostLabel(host) : selected }}. Neither bot will start automatically.`
               : partial
                 ? gt`Keep @${{ handle }} paused. Retry checks the existing copy before pausing the original.`
                 : gt`Matter copies the profile, voice choice, daily limit, memory and artifacts. It verifies the paused copy before pausing the original.`}
@@ -520,12 +522,12 @@ function MoveForm({
               }}
             >
               <SelectTrigger size="sm" aria-label={gt`Runs on`}>
-                <SelectValue>{host?.label ?? gt`Disconnected`}</SelectValue>
+                <SelectValue>{host ? hostLabel(host) : gt`Disconnected`}</SelectValue>
               </SelectTrigger>
               <SelectPopup alignItemWithTrigger={false}>
                 {hosts.map((h) => (
                   <SelectItem key={h.environmentId} value={h.environmentId}>
-                    {h.label}
+                    {hostLabel(h)}
                   </SelectItem>
                 ))}
               </SelectPopup>
@@ -655,20 +657,21 @@ function MoveForm({
               <T>The copy uses a mascot instead of your custom image.</T>
             </p>
           )}
-          {!!connections.error && (
-            <p>
-              <T>
-                Could not list connections. Check the original bot’s Settings for tools to
-                reconnect.
-              </T>
-            </p>
-          )}
-          {!connections.error && !!connections.data?.length && (
-            <p className="[overflow-wrap:anywhere]">{gt`Reconnect on arrival · ${{ servers: connections.data.join(", ") }}`}</p>
-          )}
-          {!connections.error && !!missing?.length && (
-            <p className="[overflow-wrap:anywhere]">{gt`Missing or off under Settings → Tools · ${{ servers: missing.join(", ") }}`}</p>
-          )}
+          <details
+            className="group/reconnect"
+            open={appReview.missing.length > 0 || (!reconnect.checkingApps && !reconnect.apps)}
+          >
+            <summary className="flex cursor-pointer list-none items-center gap-1 font-medium text-foreground [&::-webkit-details-marker]:hidden">
+              <ChevronRightIcon
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted-foreground group-open/reconnect:rotate-90"
+              />
+              <T>What to reconnect after moving</T>
+            </summary>
+            <div className="mt-2">
+              <MatterBotTransferReconnect review={reconnect} appReview={appReview} />
+            </div>
+          </details>
           {partial && !busy && forgetting && (
             <p role="alert">
               <T>

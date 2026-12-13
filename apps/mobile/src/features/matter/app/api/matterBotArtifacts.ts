@@ -5,6 +5,7 @@ import {
   MatterBotArtifactDetail,
   MatterBotArtifactShareResult,
   MatterBotArtifactShareStatus,
+  MatterBotTrashedArtifact,
   type MatterBotArtifactCreateRequest,
   type MatterBotArtifactShareRequest,
   type MatterBotArtifactUpdateRequest,
@@ -24,12 +25,14 @@ const library = (owner: ArtifactOwner) =>
   `/api/mattr/native-bots/${encodeURIComponent(owner.botId)}/artifacts`;
 const item = (owner: ArtifactOwner, id: string) => `${library(owner)}/${encodeURIComponent(id)}`;
 const isList = Schema.is(Schema.Struct({ artifacts: Schema.Array(MatterBotArtifact) }));
+const isTrash = Schema.is(Schema.Struct({ items: Schema.Array(MatterBotTrashedArtifact) }));
+const isRestored = Schema.is(Schema.Struct({ artifact: MatterBotArtifact }));
 const isDetail = Schema.is(Schema.Struct({ artifact: MatterBotArtifactDetail }));
 
 const sharePath = (owner: ArtifactOwner, id: string) => `${item(owner, id)}/share`;
 const isShareStatus = Schema.is(MatterBotArtifactShareStatus);
 const isCreatedShare = Schema.is(MatterBotArtifactShareResult);
-const isRevoked = Schema.is(Schema.Struct({ ok: Schema.Literal(true) }));
+const isOk = Schema.is(Schema.Struct({ ok: Schema.Literal(true) }));
 
 class ArtifactsUnavailable extends Schema.TaggedError<ArtifactsUnavailable>()(
   "ArtifactsUnavailable",
@@ -50,18 +53,68 @@ function detail(reply: unknown, owner: ArtifactOwner, id?: string, version?: num
   return reply.artifact;
 }
 
+async function readLibrary(owner: ArtifactOwner) {
+  const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+    method: "GET",
+    path: library(owner),
+  });
+  // An older host may return the bot record or web shell for an unknown GET.
+  if (!isList(reply)) throw new ArtifactsUnavailable();
+  if (reply.artifacts.some((artifact) => artifact.botId !== owner.botId)) {
+    throw new Error("Invalid artifact list");
+  }
+  return { artifacts: reply.artifacts, canTrash: "canTrash" in reply && reply.canTrash === true };
+}
+
 export const botArtifacts = {
+  readLibrary,
   async list(owner: ArtifactOwner) {
+    return (await readLibrary(owner)).artifacts;
+  },
+  async listTrash(owner: ArtifactOwner) {
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {
       method: "GET",
-      path: library(owner),
+      path: `${library(owner)}/trash/items`,
     });
-    // An older host may return the bot record or web shell for an unknown GET.
-    if (!isList(reply)) throw new ArtifactsUnavailable();
-    if (reply.artifacts.some((artifact) => artifact.botId !== owner.botId)) {
-      throw new Error("Invalid artifact list");
+    if (
+      !isTrash(reply) ||
+      reply.items.some(
+        (file) => file.botId !== owner.botId || !Number.isFinite(Date.parse(file.trashedAt)),
+      )
+    )
+      throw new ArtifactsUnavailable();
+    return reply.items;
+  },
+  async trash(owner: ArtifactOwner, file: MatterBotArtifact) {
+    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+      method: "POST",
+      path: `${item(owner, file.id)}/trash`,
+      body: { expectedVersion: file.version },
+    });
+    if (!isOk(reply)) throw new ArtifactsUnavailable();
+  },
+  async restore(owner: ArtifactOwner, file: MatterBotTrashedArtifact) {
+    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+      method: "POST",
+      path: `${item(owner, file.id)}/restore`,
+      body: { trashId: file.trashId },
+    });
+    if (
+      !isRestored(reply) ||
+      reply.artifact.botId !== owner.botId ||
+      reply.artifact.id !== file.id ||
+      reply.artifact.version !== file.version
+    ) {
+      throw new ArtifactsUnavailable();
     }
-    return reply.artifacts;
+    return reply.artifact;
+  },
+  async deletePermanently(owner: ArtifactOwner, file: MatterBotTrashedArtifact) {
+    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+      method: "DELETE",
+      path: `${item(owner, file.id)}/trash?trashId=${encodeURIComponent(file.trashId)}`,
+    });
+    if (!isOk(reply)) throw new ArtifactsUnavailable();
   },
   async read(owner: ArtifactOwner, id: string, version?: number) {
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {
@@ -122,7 +175,7 @@ export const botArtifacts = {
       method: "DELETE",
       path: sharePath(owner, id),
     });
-    if (!isRevoked(reply)) throw new ArtifactsUnavailable();
+    if (!isOk(reply)) throw new ArtifactsUnavailable();
   },
   async create(owner: ArtifactOwner, body: MatterBotArtifactCreateRequest) {
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {
