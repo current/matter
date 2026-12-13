@@ -62,6 +62,14 @@ const stageReply = Effect.fn("MatterBots.stageReply")(function* (
   }
   if (artifactId === undefined || version === undefined)
     return yield* invalid("Provide artifactId and version for one saved revision, or an upload.");
+  return yield* stageArtifactCopy(bot, threadId, { artifactId, version, format });
+});
+
+export const stageArtifactCopy = Effect.fn("MatterBots.stageArtifactCopy")(function* (
+  bot: MatterBot,
+  destination: string,
+  { artifactId, version, format }: { artifactId: string; version: number; format: Input["format"] },
+) {
   const artifacts = yield* MatterBotArtifacts;
   const artifact = yield* artifacts
     .read(bot.id, artifactId, version)
@@ -71,7 +79,7 @@ const stageReply = Effect.fn("MatterBots.stageReply")(function* (
     return yield* invalid(
       "Use source, docx for a document, or xlsx or csv for a document with one supported table.",
     );
-  const id = createAttachmentId(threadId, attachmentFileExtension(file.name));
+  const id = createAttachmentId(destination, attachmentFileExtension(file.name));
   if (!id) return yield* unavailable();
   const attachment: ChatFileAttachment = {
     type: "file",

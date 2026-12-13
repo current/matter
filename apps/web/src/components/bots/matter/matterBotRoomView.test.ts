@@ -16,10 +16,13 @@ import {
   RuntimeRequestId,
   ThreadId,
   type MatterBotRoom,
+  type MatterBotRoomDetail,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { matterBotRoomsApi } from "./matterBotRoomsApi";
+import { clearSentRoomDraft, currentRoomDraft } from "./matterRoomUploads";
 import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../../test-fixtures";
 import { readComposerDraftPrompt, useComposerDraftStore } from "../../../composerDraftStore";
 import {
@@ -36,6 +39,10 @@ import {
   roomRoster,
   roomSearchMatches,
   roomSends,
+  canRetryRoomSend,
+  roomSendAttempt,
+  roomStopShortcut,
+  matchesRoomDraft,
 } from "./matterBotRoomView";
 
 const message = (id: string, speaker: string, parentId: string | null = null) => ({
@@ -323,35 +330,187 @@ describe("roomSends", () => {
   });
 });
 
-describe("roomSends.nonce", () => {
-  let next = 0;
-  const fresh = () => `nonce-${(next += 1)}`;
+describe("room send recovery", () => {
+  const bots = ["b", "a"].map((id) => ({ id, handle: id, enabled: true, archivedAt: null }));
+  const detail: MatterBotRoomDetail = {
+    checksRecipients: true,
+    acceptsContext: true,
+    replyRevision: "a".repeat(64),
+    messages: [],
+    deliveries: [],
+    room: {
+      id: "discussion",
+      title: "Review",
+      memberIds: ["b", "a"],
+      state: "running",
+      controls: { revision: 1, heldBotIds: [] },
+      maxMessages: 10,
+      maxRounds: 3,
+      used: 1,
+      inFlight: 1,
+      held: 0,
+      lastSeq: 1,
+      createdAt: "2026-12-10T00:00:00Z",
+      lastMessageAt: null,
+      lastMessagePreview: null,
+      archivedAt: null,
+    },
+  };
+  const input = { text: "ship it", recipientIds: ["b", "a"], heldIds: [] };
+  const key = JSON.stringify(["env-mac", "session", "discussion"]);
 
-  it("reuses the nonce while the same message is tried again", () => {
-    const first = roomSends.nonce("env-mac:room-9", "ship it", ["a", "b"], fresh);
-    expect(roomSends.nonce("env-mac:room-9", "ship it", ["a", "b"], fresh)).toBe(first);
+  it("never falls back after a stale Stop or accepts a receipt from a sibling discussion", async () => {
+    const environmentId = EnvironmentId.make("mac");
+    const config = { baseUrl: "https://room.invalid", headers: {} };
+    using post = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unexpected request"));
+    post.mockResolvedValueOnce(Response.json({ error: "conflict" }, { status: 409 }));
+    await expect(
+      matterBotRoomsApi.replies(
+        config,
+        detail.room.id,
+        environmentId,
+        "stop",
+        detail.replyRevision,
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0]?.[0]).toBe(
+      "https://room.invalid/api/mattr/native-bot-rooms/discussion/replies",
+    );
+    expect(post.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({ environmentId, action: "stop", expectedRevision: detail.replyRevision }),
+    );
+    post.mockResolvedValueOnce(Response.json({ environmentId, roomId: "main", messageId: "post" }));
+    await expect(
+      matterBotRoomsApi.receipt(config, detail.room.id, {
+        environmentId,
+        clientNonce: "first",
+      }),
+    ).rejects.toThrow("Invalid room receipt");
+    post.mockResolvedValueOnce(Response.json({ room: detail.room }));
+    await matterBotRoomsApi.replies(config, detail.room.id, environmentId, "continue", undefined);
+    expect(post.mock.calls[2]?.[0]).toBe(
+      "https://room.invalid/api/mattr/native-bot-rooms/discussion/continue",
+    );
   });
 
-  it("retries only the same quoted message and file selection", () => {
-    const nextFor = (quote: string | null, file: string) =>
-      roomSends.nonce("env:context", "check", ["a"], fresh, [quote, file]);
-    const first = nextFor("answer", "file");
-    expect(nextFor("answer", "file")).toBe(first);
-    expect(nextFor("answer", "other")).not.toBe(first);
-    const changed = nextFor("answer", "other");
-    expect(nextFor(null, "other")).not.toBe(changed);
-    roomSends.sent("env:context");
+  it("only offers a choice for locally typed, bare stop commands during visible work", () => {
+    const shortcut = (text: string) =>
+      roomStopShortcut(text, detail.room, detail.replyRevision, true, false);
+    expect(shortcut("stop")).toBe(true);
+    expect(shortcut("/stop")).toBe(true);
+    for (const text of [
+      "@b stop",
+      "stop @a",
+      "don't stop",
+      "stop the server",
+      "> stop",
+      "stop\n",
+      "`stop`",
+    ]) {
+      expect(shortcut(text)).toBe(false);
+    }
+    expect(roomStopShortcut("stop", detail.room, undefined, true, false)).toBe(false);
+    expect(roomStopShortcut("stop", detail.room, detail.replyRevision, false, false)).toBe(false);
+    expect(roomStopShortcut("stop", detail.room, detail.replyRevision, true, true)).toBe(false);
+    expect(
+      roomStopShortcut("stop", { ...detail.room, inFlight: 0 }, detail.replyRevision, true, false),
+    ).toBe(false);
+    expect(
+      roomStopShortcut(
+        "stop",
+        { state: "paused", inFlight: 0, held: 1 },
+        detail.replyRevision,
+        true,
+        false,
+      ),
+    ).toBe(true);
   });
 
-  it("takes a new one for other words, other bots, another room, or after it was saved", () => {
-    const first = roomSends.nonce("env-mac:room-9", "ship it", ["a", "b"], fresh);
-    expect(roomSends.nonce("env-mac:room-8", "ship it", ["a", "b"], fresh)).not.toBe(first);
-    const edited = roomSends.nonce("env-mac:room-9", "ship it now", ["a", "b"], fresh);
-    expect(edited).not.toBe(first);
-    const rerouted = roomSends.nonce("env-mac:room-9", "ship it now", ["a"], fresh);
-    expect(rerouted).not.toBe(edited);
-    roomSends.sent("env-mac:room-9");
-    expect(roomSends.nonce("env-mac:room-9", "ship it now", ["a"], fresh)).not.toBe(rerouted);
+  it("keeps the original nonce through intervening edits and sends, settling only its own draft", () => {
+    const target = matterBotRoomDraftRef(EnvironmentId.make("env-mac"), detail.room.id);
+    const { setPrompt } = useComposerDraftStore.getState();
+    setPrompt(target, input.text);
+    const draft = currentRoomDraft(target)!;
+    const first = roomSendAttempt(key, detail, bots, input, [], draft);
+    const edited = roomSendAttempt(key, detail, bots, { ...input, text: "ship it now" }, [], {});
+    roomSends.remember(first);
+    roomSends.remember(edited);
+    const nonce = first.request.clientNonce;
+    expect(edited.request.clientNonce).not.toBe(nonce);
+    expect(first.request.recipientIds).toEqual(["a", "b"]);
+    expect(matchesRoomDraft(first, " ship it ", undefined, [])).toBe(true);
+    expect(matchesRoomDraft(first, edited.request.text, undefined, [])).toBe(false);
+    expect(canRetryRoomSend(first, detail, bots.toReversed())).toBe(true);
+    expect(canRetryRoomSend(first, { ...detail, room: { ...detail.room, id: "main" } }, bots)).toBe(
+      false,
+    );
+    expect(canRetryRoomSend(first, detail, [{ ...bots[0]!, enabled: false }, bots[1]!])).toBe(
+      false,
+    );
+    roomSends.forget(edited);
+    expect(roomSends.pending().find((item) => item.key === key)?.request.clientNonce).toBe(nonce);
+    setPrompt(target, edited.request.text);
+    clearSentRoomDraft(target, first, true);
+    expect(readComposerDraftPrompt(target)).toBe(edited.request.text);
+    setPrompt(target, input.text);
+    clearSentRoomDraft(target, first, true);
+    expect(readComposerDraftPrompt(target)).toBe(input.text);
+    roomSends.forget(first);
+    expect(roomSends.pending()).toEqual([]);
+    const fresh = roomSendAttempt(key, detail, bots, input, [], currentRoomDraft(target)!);
+    expect(fresh.request.clientNonce).not.toBe(nonce);
+    clearSentRoomDraft(target, fresh, true);
+    expect(readComposerDraftPrompt(target)).toBe("");
+  });
+
+  it("keeps quote, ordered file identities and only the originally disclosed waiting replies", () => {
+    const waiting = {
+      id: "held",
+      messageId: "post",
+      botId: "a",
+      state: "held",
+      threadId: null,
+      runId: null,
+    } as const;
+    const paused = {
+      ...detail,
+      room: { ...detail.room, state: "paused", held: 1 },
+      deliveries: [waiting],
+    } as const;
+    const file = {
+      type: "file",
+      id: "upload",
+      name: "report.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 12,
+    } as const;
+    const request = { ...input, replyTo: "answer", attachments: [file], heldIds: ["held"] };
+    const files = [{ id: "local" }];
+    const original = roomSendAttempt(key, paused, bots, request, files, {});
+    expect(matchesRoomDraft(original, input.text, "answer", files)).toBe(true);
+    expect(matchesRoomDraft(original, input.text, "other", files)).toBe(false);
+    expect(matchesRoomDraft(original, input.text, undefined, files)).toBe(false);
+    expect(matchesRoomDraft(original, input.text, "answer", [{ id: "other" }])).toBe(false);
+    expect(canRetryRoomSend(original, paused, bots)).toBe(true);
+    expect(
+      canRetryRoomSend(original, { ...paused, deliveries: [{ ...waiting, id: "other" }] }, bots),
+    ).toBe(false);
+    expect(
+      canRetryRoomSend(original, { ...paused, room: { ...paused.room, state: "stopped" } }, bots),
+    ).toBe(false);
+    expect(
+      canRetryRoomSend(
+        original,
+        { ...paused, room: { ...paused.room, controls: { revision: 2, heldBotIds: [] } } },
+        bots,
+      ),
+    ).toBe(false);
+    const { checksRecipients: _check, ...legacy } = paused;
+    expect(canRetryRoomSend(original, legacy, bots)).toBe(false);
+    const { replyRevision: _revision, ...downgrade } = paused;
+    expect(canRetryRoomSend(original, downgrade, bots)).toBe(false);
+    expect(original.request).toMatchObject({ ...request, recipientIds: ["a", "b"] });
   });
 });
 

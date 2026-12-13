@@ -47,3 +47,5 @@ export function botWatchProgress(
     checkError: checkFailed ? watch.error : null,
   };
 }
+
+export { buildBotDayBrief, type BotDayRow } from "./botDayBrief.ts";

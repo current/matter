@@ -126,6 +126,8 @@ export const MatterBotRoomDelivery = Schema.Struct({
 });
 export type MatterBotRoomDelivery = typeof MatterBotRoomDelivery.Type;
 
+const RoomReplyRevision = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/));
+
 export const MatterBotRoomDetail = Schema.Struct({
   room: MatterBotRoom,
   messages: Schema.Array(MatterBotRoomMessage),
@@ -137,6 +139,8 @@ export const MatterBotRoomDetail = Schema.Struct({
    */
   checksRecipients: Schema.optionalKey(Schema.Literal(true)),
   acceptsContext: Schema.optionalKey(Schema.Literal(true)),
+  /** Supports guarded Stop/Continue and looking up the receipt for a lost send response. */
+  replyRevision: Schema.optionalKey(RoomReplyRevision),
 });
 export type MatterBotRoomDetail = typeof MatterBotRoomDetail.Type;
 
@@ -169,6 +173,19 @@ export const MatterBotRoomUpdateRequest = Schema.Struct({
 });
 export type MatterBotRoomUpdateRequest = typeof MatterBotRoomUpdateRequest.Type;
 
+export const MatterBotRoomReplyRequest = Schema.Struct({
+  environmentId: EnvironmentId,
+  action: Schema.Literals(["stop", "continue"]),
+  expectedRevision: RoomReplyRevision,
+});
+export type MatterBotRoomReplyRequest = typeof MatterBotRoomReplyRequest.Type;
+
+export const MatterBotRoomReceiptRequest = Schema.Struct({
+  environmentId: EnvironmentId,
+  clientNonce: Schema.String.check(Schema.isUUID()),
+});
+export type MatterBotRoomReceiptRequest = typeof MatterBotRoomReceiptRequest.Type;
+
 export const MatterBotRoomControlRequest = Schema.Union([
   Schema.Struct({
     action: Schema.Literals(["hold", "resume"]),
@@ -199,6 +216,8 @@ export function canRetryRoomDelivery(room: MatterBotRoom, delivery: MatterBotRoo
 }
 
 export const MatterBotRoomSendRequest = Schema.Struct({
+  /** A lost-response retry that would create a post requires the discussion the user rechecked. */
+  retryRevision: Schema.optionalKey(RoomReplyRevision),
   text: TrimmedNonEmptyString.check(Schema.isMaxLength(32000)),
   clientNonce: Schema.String.check(Schema.isUUID()),
   /** The bots the composer showed as recipients; the send is refused (409) if routing differs. */

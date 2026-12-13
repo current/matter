@@ -23,6 +23,7 @@ import {
 import { imageMimeType } from "@t3tools/shared/image";
 import { hasRoomTranscript, matterRoomTranscript } from "@t3tools/shared/matterRoomTranscript";
 import { Atom } from "effect/reactivity";
+import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
 import {
   Fragment,
@@ -81,9 +82,11 @@ import { tryOpenWebLink } from "../../../../../lib/openExternalUrl";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { NativeScrollViewMarker } from "../../../../../native/NativeScrollViewMarker";
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
+import { appAtomRegistry } from "../../../../../state/atom-registry";
 import { useProject, useQuietThreadShell } from "../../../../../state/entities";
 import { environmentPresentations } from "../../../../../state/presentation";
 import {
+  environmentSession,
   readEnvironmentScope,
   useEnvironmentScope,
   useEnvironmentSessionId,
@@ -112,7 +115,12 @@ import {
   isRoomUploadError,
   type RoomDraftContext,
 } from "../../api/matterBotRooms";
-import { isMatterBotsRequestError, matterBotsActions, useMatterBots } from "../../api/matterBots";
+import {
+  isMatterBotsRequestError,
+  isMatterBotsUnreachable,
+  matterBotsActions,
+  useMatterBots,
+} from "../../api/matterBots";
 import { BUBBLE_COLOR, useChatGround } from "../../chat/chatColors";
 import { ChatHeaderEdge } from "../../chat/ChatHeaderEdge";
 import { useChatLinkHandlers, useChatMarkdownStyle } from "../../chat/chatMarkdown";
@@ -136,6 +144,14 @@ import { RoomDiscussions } from "./RoomDiscussions";
 import { discardRoomFiles } from "./RoomFiles";
 import { RoomComposer, type DiscussionDraft, type RoomReplyHandle } from "./RoomComposer";
 import { roomDeliveryActivity, roomDeliveryDecision, roomDeliveryThread } from "./roomDelivery";
+import {
+  type RoomSubmission,
+  canRetrySubmission,
+  roomRosterKey,
+  roomReceiptDecision,
+  receiptUnavailable,
+  sameRoomDraft,
+} from "./roomSubmission";
 import { RoomQuote } from "./RoomQuote";
 import { RoomPinsSheet, RoomSearch } from "./RoomSearch";
 import { RoomFaces } from "./RoomFaces";
@@ -197,6 +213,10 @@ function RoomSession({
   const roster = useMatterBots();
   const ground = useChatGround().hex;
   const scope = JSON.stringify([environmentId, sessionId, params.roomId]);
+  const [pending, setPending] = useState<readonly RoomSubmission[]>([]);
+  const releasePending = useStableCallback(() => {
+    for (const attempt of pending) discardRoomFiles(attempt.context?.files ?? []);
+  });
   const parked = useRef(new Map<string, ParkedDraft>());
   const [arrival, setArrival] = useState<{ scope: string; draft: ParkedDraft } | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a room owns its other discussions' file copies until the route closes or the session changes
@@ -205,8 +225,9 @@ function RoomSession({
     return () => {
       for (const draft of drafts.values()) discardRoomFiles(draft.files);
       drafts.clear();
+      releasePending();
     };
-  }, []);
+  }, [releasePending]);
   const adopt = useStableCallback((key: string) => {
     parked.current.delete(key);
   });
@@ -258,20 +279,6 @@ function RoomSession({
     return () => clearInterval(timer);
   }, [rosterReady]);
 
-  const act = useStableCallback(async (action: "continue" | "stop") => {
-    if (!canOperate) return;
-    tapHaptic();
-    try {
-      await matterBotRoomsActions[action](environmentId, params.roomId);
-      detail.reload();
-    } catch (error) {
-      errorHaptic();
-      Dialog.alert(
-        action === "stop" ? gt`Couldn’t Stop the Room` : gt`Couldn’t Continue`,
-        describeBotError(error, gt),
-      );
-    }
-  });
   const change = useStableCallback((input: MatterBotRoomControlRequest, name: string) => {
     if (!canOperate || !room?.controls || room.archivedAt !== null) return;
     const apply = () =>
@@ -393,7 +400,8 @@ function RoomSession({
   const state = room?.state ?? null;
   // An archived room is read-only until Restore: no Stop, settings or Archive in its bar.
   const archived = room !== null && room.archivedAt !== null;
-  const busy = room !== null && !archived && (room.inFlight > 0 || room.held > 0);
+  const busy =
+    room !== null && !archived && state !== "stopped" && (room.inFlight > 0 || room.held > 0);
   const title = room?.title ?? "";
   const subtitle =
     room === null
@@ -409,7 +417,69 @@ function RoomSession({
               : members.map((bot) => `@${bot.handle}`).join(" ");
   const working = room !== null && !archived && room.inFlight > 0;
   const loaded = room !== null && !archived && canOperate;
-  const controls = loaded && canOperate && rosterReady ? room.controls : undefined;
+  const controls = loaded && current ? room.controls : undefined;
+  const replyRevision = detail.value?.replyRevision;
+  const mounted = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- native menus and alerts can outlive this route or session
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const allowed = useStableCallback(
+    (target: string) =>
+      mounted.current &&
+      target === scope &&
+      navigation.isFocused() &&
+      AppState.currentState === "active" &&
+      current &&
+      loaded &&
+      !!sessionId &&
+      connection._tag === "Some" &&
+      connection.value.environmentId === environmentId &&
+      Option.getOrNull(
+        appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(environmentId)),
+      ) === connection.value &&
+      appAtomRegistry.get(environmentSession.sessionStateValueAtom(environmentId))?.sessionId ===
+        sessionId &&
+      readEnvironmentScope(environmentId, AuthOrchestrationReadScope) &&
+      readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
+  );
+  const acting = useRef(false);
+  const act = useStableCallback(
+    async (target: string, action: "continue" | "stop", revision: string | undefined) => {
+      if (acting.current || !allowed(target)) return false;
+      const stale = () => {
+        detail.reload();
+        Dialog.alert(gt`Replies Changed`, gt`Review the latest replies before trying again.`);
+      };
+      if (revision !== replyRevision || (action === "stop" ? !busy : state !== "paused")) {
+        stale();
+        return false;
+      }
+      acting.current = true;
+      tapHaptic();
+      try {
+        await matterBotRoomsActions.replies(environmentId, params.roomId, action, revision);
+        if (!allowed(target)) return false;
+        detail.reload();
+        return true;
+      } catch (error) {
+        if (!allowed(target)) return false;
+        errorHaptic();
+        if (isMatterBotsRequestError(error) && error.status === 409) stale();
+        else
+          Dialog.alert(
+            action === "stop" ? gt`Couldn’t Stop the Room` : gt`Couldn’t Continue`,
+            describeBotError(error, gt),
+          );
+        return false;
+      } finally {
+        acting.current = false;
+      }
+    },
+  );
   const computersKey = JSON.stringify(
     rosterReady && loaded
       ? members
@@ -467,13 +537,13 @@ function RoomSession({
           ? []
           : [
               // A paused room's Continue sits under the note that explains it.
-              ...(loaded && busy
+              ...(loaded && busy && current
                 ? [
                     {
                       type: "button" as const,
                       label: shared ? gt`Stop Discussion` : gt`Stop All`,
                       icon: { type: "sfSymbol" as const, name: "stop.fill" as const },
-                      onPress: () => void act("stop"),
+                      onPress: () => void act(scope, "stop", replyRevision),
                     },
                   ]
                 : []),
@@ -583,6 +653,9 @@ function RoomSession({
     child,
     loaded,
     busy,
+    current,
+    scope,
+    replyRevision,
     act,
     openSettings,
     archive,
@@ -642,13 +715,21 @@ function RoomSession({
       current={current}
       members={members}
       retired={retired}
-      rosterReady={rosterReady}
+      connected={phase === "connected"}
       rosterFailed={rosterFailed}
       machine={machine?.label ?? ""}
       machineBots={machineBots}
       restoring={restoring}
       onRestore={restore}
-      onContinue={canOperate ? () => void act("continue") : undefined}
+      allowed={allowed}
+      pending={pending}
+      setPending={setPending}
+      onStop={
+        busy && current && loaded && replyRevision
+          ? () => act(scope, "stop", replyRevision)
+          : undefined
+      }
+      onContinue={canOperate ? () => void act(scope, "continue", replyRevision) : undefined}
       onChanged={detail.reload}
     />
   );
@@ -712,6 +793,12 @@ const ROOM_SCROLL_VIEW = RoomScrollView as NonNullable<
 function RoomPage(props: {
   readonly sessionId: string | null;
   readonly scope: string;
+  readonly allowed: (target: string) => boolean;
+  readonly pending: readonly RoomSubmission[];
+  readonly setPending: (
+    update: (prev: readonly RoomSubmission[]) => readonly RoomSubmission[],
+  ) => void;
+  readonly onStop: (() => Promise<boolean>) | undefined;
   readonly initial: ParkedDraft | undefined;
   readonly onAdopt: (scope: string) => void;
   readonly onSwitch: (id: string, draft: ParkedDraft) => void;
@@ -725,7 +812,7 @@ function RoomPage(props: {
   readonly onRetry: ((delivery: MatterBotRoomDelivery, name: string) => void) | undefined;
   readonly members: ReadonlyArray<Bot>;
   readonly retired: number;
-  readonly rosterReady: boolean;
+  readonly connected: boolean;
   readonly rosterFailed: boolean;
   readonly machine: string;
   readonly machineBots: ReadonlyArray<Bot>;
@@ -761,6 +848,7 @@ function RoomPage(props: {
     query: string;
     selected: string | null;
   } | null>(null);
+  const [logWidth, setLogWidth] = useState<number | null>(null);
   const [composerHeight, setComposerHeight] = useState(64);
   const [searchHeight, setSearchHeight] = useState(92);
   const dockHeight = search ? searchHeight : composerHeight;
@@ -800,6 +888,8 @@ function RoomPage(props: {
   }, [focused, atEnd, room, environmentId, detail.messages, search, pinSheet, discussionSheet]);
   const [sent, setSent] = useState<ReadonlyArray<MatterBotRoomMessage>>([]);
   const [sending, setSending] = useState(false);
+  const sendingNow = useRef(false);
+  const pending = props.pending.filter((attempt) => attempt.roomId === room.id);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   // One nonce per text and audience until it goes through: the same message tried again can't
   // post twice, even after another was sent meanwhile. One sent to other bots is a new message,
@@ -850,7 +940,7 @@ function RoomPage(props: {
   useImperativeHandle(props.findRoom, () => (mode) => {
     setPostJump(null);
     if (mode === "discussions") {
-      if (sending) return;
+      if (sendingNow.current) return;
       destination.current = null;
       setDiscussionSheet("open");
       return;
@@ -958,66 +1048,258 @@ function RoomPage(props: {
     return true;
   });
 
+  const allowed = useStableCallback(
+    () => props.allowed(scope) && hostChecks && !discussionSheet && !search,
+  );
+  const sendAllowed = useStableCallback(
+    (attempt: RoomSubmission) =>
+      allowed() &&
+      (!attempt.context || detail.acceptsContext === true) &&
+      attempt.roster === roomRosterKey(detail, props.members),
+  );
+  const eligible = useStableCallback(
+    (attempt: RoomSubmission) =>
+      allowed() && pending.includes(attempt) && canRetrySubmission(attempt, detail, props.members),
+  );
+  const finish = () => {
+    sendingNow.current = false;
+    setSending(false);
+  };
+  const forget = (attempt: RoomSubmission) => {
+    props.setPending((prev) => prev.filter((item) => item !== attempt));
+    discardRoomFiles(attempt.context?.files ?? []);
+  };
+
+  const sentMessage = (message: MatterBotRoomMessage) => {
+    setPostJump(null);
+    followingEnd.current = true;
+    setSent((current) => [...current, message]);
+    props.onChanged();
+  };
   const send = useStableCallback(
-    (
+    async (
       text: string,
       recipientIds: ReadonlyArray<string>,
       heldIds: ReadonlyArray<string>,
       unsent: ReadonlyArray<string>,
       context?: RoomDraftContext,
-    ) => {
-      if (readOnly || archived || sending || (context && !detail.acceptsContext))
-        return Promise.resolve(false);
-      const attempt = roomSendNonce(
-        nonces.current,
-        text,
-        recipientIds,
-        newRoomNonce,
-        context ? [context.replyTo ?? null, ...context.files.map((file) => file.id)] : [],
-      );
-      setSending(true);
-      return matterBotRoomsActions
-        .send(environmentId, room.id, text, recipientIds, heldIds, attempt.nonce, context)
-        .then(
-          (message) => {
-            attempt.sent(unsent);
-            setPostJump(null);
-            followingEnd.current = true;
-            setSending(false);
-            setSent((current) => [...current, message]);
-            props.onChanged();
-            return true;
-          },
-          (error: unknown) => {
-            setSending(false);
-            errorHaptic();
-            // Nothing was sent: a cap held replies, a bot was paused or retired, or the room was
-            // archived, since it was last read. The page reads again, so the field says who a
-            // send reaches and what it replaces before the next try.
-            if (isRoomUploadError(error)) {
-              Dialog.alert(
-                gt`Upload Failed`,
-                gt`Check the connection or remove the attachment and try again.`,
-              );
-            } else if (isMatterBotsRequestError(error) && error.status === 409) {
-              void matterBotsActions.refresh();
-              props.onChanged();
-              if (error.code === "replies_waiting")
-                Dialog.alert(
-                  gt`Not Sent: Replies Are Waiting`,
-                  gt`The room paused with replies waiting. Your message replaces them: send it again, or Continue first.`,
-                );
-              else
-                Dialog.alert(
-                  gt`Not Sent: This Room’s Bots Changed`,
-                  gt`Check who your message reaches now, then send it again.`,
-                );
-            } else Dialog.alert(gt`Couldn’t Send`, describeBotError(error, gt));
-            return false;
-          },
+    ): Promise<"sent" | "failed" | "unconfirmed"> => {
+      if (
+        !allowed() ||
+        sendingNow.current ||
+        !recipientIds.length ||
+        (context && !detail.acceptsContext)
+      )
+        return "failed";
+      if (pending.some((item) => sameRoomDraft(item, text, context))) {
+        Dialog.alert(
+          gt`Delivery Unconfirmed`,
+          gt`Check the original message before sending it again.`,
         );
+        return "failed";
+      }
+      if (props.pending.length >= 8) {
+        Dialog.alert(
+          gt`Delivery Unconfirmed`,
+          gt`Check or dismiss an unconfirmed message in this room or its other discussions first.`,
+        );
+        return "failed";
+      }
+      const legacy = detail.replyRevision
+        ? null
+        : roomSendNonce(nonces.current, text, recipientIds, newRoomNonce, [
+            context?.replyTo ?? null,
+            ...(context?.files.map((file) => file.id) ?? []),
+            ...heldIds,
+          ]);
+      const attempt: RoomSubmission = {
+        roomId: room.id,
+        text,
+        recipientIds: [...recipientIds].sort(),
+        heldIds: [...heldIds],
+        nonce: legacy?.nonce ?? newRoomNonce(),
+        context,
+        roster: roomRosterKey(detail, props.members),
+      };
+      sendingNow.current = true;
+      setSending(true);
+      try {
+        const message = await matterBotRoomsActions.send(environmentId, attempt, () =>
+          sendAllowed(attempt),
+        );
+        if (!message) {
+          if (allowed())
+            Dialog.alert(
+              gt`Not Sent: This Room’s Bots Changed`,
+              gt`Check who your message reaches now, then send it again.`,
+            );
+          return "failed";
+        }
+        legacy?.sent(unsent);
+        if (props.allowed(scope)) sentMessage(message);
+        return "sent";
+      } catch (error) {
+        const rejected =
+          isMatterBotsRequestError(error) &&
+          error.status >= 400 &&
+          error.status < 500 &&
+          error.status !== 408;
+        if (!legacy && !rejected && !isRoomUploadError(error)) {
+          props.setPending((prev) => [...prev, attempt]);
+          if (props.allowed(scope)) errorHaptic();
+          return "unconfirmed";
+        }
+        if (!props.allowed(scope)) return "failed";
+        errorHaptic();
+        if (isRoomUploadError(error)) {
+          Dialog.alert(
+            gt`Upload Failed`,
+            gt`Check the connection or remove the attachment and try again.`,
+          );
+        } else if (isMatterBotsRequestError(error) && error.status === 409) {
+          void matterBotsActions.refresh();
+          props.onChanged();
+          if (error.code === "replies_waiting")
+            Dialog.alert(
+              gt`Not Sent: Replies Are Waiting`,
+              gt`The room paused with replies waiting. Your message replaces them: send it again, or Continue first.`,
+            );
+          else
+            Dialog.alert(
+              gt`Not Sent: This Room’s Bots Changed`,
+              gt`Check who your message reaches now, then send it again.`,
+            );
+        } else if (rejected) {
+          Dialog.alert(gt`Couldn’t Send`, describeBotError(error, gt));
+        } else {
+          Dialog.alert(
+            gt`Delivery Unconfirmed`,
+            gt`Check the conversation before trying again. Update Matter on this computer to check delivery.`,
+          );
+        }
+        return "failed";
+      } finally {
+        finish();
+      }
     },
   );
+  const recover = useStableCallback(
+    async (attempt: RoomSubmission, mode: "check" | "retry" | "reconnect") => {
+      if (!allowed() || sendingNow.current || !pending.includes(attempt) || !detail.replyRevision)
+        return;
+      sendingNow.current = true;
+      setSending(true);
+      try {
+        const receipt = await matterBotRoomsActions
+          .receipt(room.id, {
+            environmentId,
+            clientNonce: attempt.nonce,
+          })
+          .catch((error: unknown) => {
+            if (isMatterBotsUnreachable(error)) return receiptUnavailable;
+            throw error;
+          });
+        if (!allowed()) return;
+        const decision = roomReceiptDecision(environmentId, room.id, receipt, mode);
+        if (decision === "invalid" || decision === "unconfirmed") {
+          if (mode !== "reconnect") {
+            Dialog.alert(
+              gt`Delivery Unconfirmed`,
+              decision === "invalid"
+                ? gt`Couldn’t verify this receipt. Check the connection and try again.`
+                : gt`No receipt yet. Check again or retry the original message.`,
+            );
+          }
+          return;
+        }
+        if (decision === "retry") {
+          const fresh = await matterBotRoomsActions.retryTarget(environmentId, room.id);
+          if (!allowed()) return;
+          if (!eligible(attempt) || !canRetrySubmission(attempt, fresh.detail, fresh.members)) {
+            props.onChanged();
+            void matterBotsActions.refresh();
+            Dialog.alert(
+              gt`Couldn’t Retry Message`,
+              gt`The room changed. Review the recipients and waiting replies before sending a new message.`,
+            );
+            return;
+          }
+          const message = await matterBotRoomsActions.send(
+            environmentId,
+            { ...attempt, retryRevision: fresh.detail.replyRevision },
+            () => eligible(attempt),
+          );
+          if (!message || !allowed()) return;
+          sentMessage(message);
+        } else props.onChanged();
+        forget(attempt);
+        successHaptic();
+        Dialog.alert(gt`Message Posted`, attempt.text);
+      } catch (error) {
+        if (mode === "reconnect" || !allowed()) return;
+        props.onChanged();
+        void matterBotsActions.refresh();
+        Dialog.alert(
+          gt`Delivery Unconfirmed`,
+          isRoomUploadError(error)
+            ? gt`Couldn’t upload the original files.`
+            : isMatterBotsRequestError(error) && error.status === 409
+              ? gt`Check the latest recipients and waiting replies before trying again.`
+              : gt`Check the connection and try again.`,
+        );
+      } finally {
+        finish();
+      }
+    },
+  );
+  const reconnect = useRef(false);
+  const checkPending = useStableCallback(async () => {
+    for (const attempt of pending) await recover(attempt, "reconnect");
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- check receipts once after a lost connection, independently of the room poll
+  useEffect(() => {
+    if (!props.connected) reconnect.current = true;
+    else if (reconnect.current && props.current && focused && !sending) {
+      reconnect.current = false;
+      void checkPending();
+    }
+  }, [props.connected, props.current, focused, sending, checkPending]);
+  const review = (attempt: RoomSubmission) => {
+    const names = props.members
+      .filter((bot) => attempt.recipientIds.includes(bot.id))
+      .map((bot) => bot.name)
+      .join(", ");
+    const files = attempt.context?.files.map((file) => file.name).join(", ");
+    Dialog.alert(
+      gt`Delivery Unconfirmed`,
+      [
+        attempt.text,
+        files,
+        names ? gt`To: ${{ names }}` : null,
+        attempt.heldIds.length ? gt`Retrying replaces the waiting replies.` : null,
+        !detail.replyRevision ? gt`Update Matter on this computer to check delivery.` : null,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      [
+        ...(detail.replyRevision
+          ? [
+              { text: gt`Check Delivery`, onPress: () => void recover(attempt, "check") },
+              { text: gt`Retry Original`, onPress: () => void recover(attempt, "retry") },
+            ]
+          : []),
+        { text: gt`Copy Text`, onPress: () => copyTextWithHaptic(attempt.text) },
+        {
+          text: gt`Dismiss`,
+          style: "destructive",
+          onPress: () => {
+            if (props.allowed(scope) && !sendingNow.current) forget(attempt);
+          },
+        },
+        { text: gt`Cancel`, style: "cancel" },
+      ],
+    );
+  };
 
   // A new message or typing row: keep it in view while the reader is at the end.
   const tail = `${messages.at(-1)?.id ?? ""}:${room.inFlight}`;
@@ -1071,8 +1353,12 @@ function RoomPage(props: {
         onScrollBeginDrag={() => setPostJump(null)}
         scrollEventThrottle={32}
       >
-        <View style={[column, styles.log]}>
+        <View
+          style={[column, styles.log]}
+          onLayout={(event) => setLogWidth(Math.floor(event.nativeEvent.layout.width))}
+        >
           <RoomLog
+            logWidth={logWidth}
             postPins={props.postPins}
             postJump={postJump}
             onJump={jumpToQuote}
@@ -1095,7 +1381,7 @@ function RoomPage(props: {
             members={props.members}
             machineBots={props.machineBots}
             environmentId={environmentId}
-            onContinue={props.onContinue}
+            onContinue={props.current ? props.onContinue : undefined}
             onPreview={setPreview}
           />
         </View>
@@ -1166,9 +1452,14 @@ function RoomPage(props: {
               defaultResponder={room.defaultResponder ?? "everyone"}
               members={props.members}
               retired={props.retired}
-              ready={props.rosterReady}
+              ready={props.current && focused && !!props.sessionId}
+              pending={pending}
+              onReview={review}
+              stopRevision={props.onStop ? detail.replyRevision : undefined}
+              onStop={props.onStop}
               unreachable={props.rosterFailed}
               stopped={room.state === "stopped"}
+              discussion={room.discussion?.linked === true}
               sending={sending}
               hostChecks={hostChecks}
               machine={props.machine || gt`the Mac`}
@@ -1198,7 +1489,8 @@ function RoomPage(props: {
             setDiscussionSheet(null);
             const next = destination.current;
             destination.current = null;
-            if (!next || next === room.id || !props.current || !focused || sending) return;
+            if (!next || next === room.id || !props.current || !focused || sendingNow.current)
+              return;
             const saved = composer.current?.park();
             if (!saved) {
               Dialog.alert(
@@ -1283,6 +1575,7 @@ function ComposerEdge() {
 }
 
 function RoomLog(props: {
+  readonly logWidth: number | null;
   readonly postPins: ReturnType<typeof roomPostPins>;
   readonly postJump: PostJump | null;
   readonly onJump: (source: MatterBotRoomMessage) => void;
@@ -1306,7 +1599,8 @@ function RoomLog(props: {
   const openLinked = useOpenLinkedChat();
   const { detail, messages, machineBots } = props;
   const margin = useLayoutMargin();
-  const available = Math.max(96, Math.min(PAGE_COLUMN, useWindowDimensions().width) - 2 * margin);
+  const width = useWindowDimensions().width;
+  const available = Math.max(96, props.logWidth ?? Math.min(PAGE_COLUMN, width - 2 * margin));
   const quotes = roomReplySources(detail.room.id, messages);
   const quoteTarget = useRef<ComponentRef<typeof View>>(null);
   const room = detail.room;
@@ -1482,7 +1776,12 @@ function RoomLog(props: {
               />
             ) : (
               <BotMessage
-                matched={jumped || matched}
+                matched={jumped || (matched && !props.matchAttachmentId)}
+                matchAttachmentId={
+                  (matched ? props.matchAttachmentId : null) ?? firstAttachment?.id ?? null
+                }
+                reply={reply}
+                width={available - AVATAR - 10}
                 menu={menu}
                 quote={quote}
                 ref={jump?.fromQuote ? quoteTarget : null}
@@ -1559,7 +1858,11 @@ function RoomLog(props: {
       {room.archivedAt === null && room.state === "stopped" ? (
         <View style={styles.noteBlock}>
           <MText variant="footnote" color="secondaryInk" style={styles.center}>
-            {props.onContinue ? gt`Stopped. Your next message starts the room again.` : gt`Stopped`}
+            {props.onContinue
+              ? room.discussion?.linked
+                ? gt`Stopped. Your next message starts this discussion again.`
+                : gt`Stopped. Your next message starts the room again.`
+              : gt`Stopped`}
           </MText>
         </View>
       ) : null}
@@ -1632,6 +1935,9 @@ function BotMessage({
   ref,
   ...props
 }: {
+  readonly width: number;
+  readonly reply: ChatMessageMenuItem | null;
+  readonly matchAttachmentId: string | null;
   readonly matched: boolean;
   readonly menu: readonly ChatMessageMenuItem[];
   readonly quote: ReactElement | null;
@@ -1702,6 +2008,17 @@ function BotMessage({
             )}
           </View>
         </ChatMessageMenu>
+        {props.message.attachments?.length ? (
+          <ChatAttachments
+            environmentId={props.environmentId}
+            attachments={props.message.attachments}
+            highlightedId={props.matchAttachmentId}
+            align="leading"
+            width={props.width}
+            reply={props.reply}
+            onPreview={props.onPreview}
+          />
+        ) : null}
         {props.handedTo ? (
           <MText variant="caption1" color="secondaryInk" style={styles.handed}>
             {gt`Handed to ${{ names: props.handedTo }}`}

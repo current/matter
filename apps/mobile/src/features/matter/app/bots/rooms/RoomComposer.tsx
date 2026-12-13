@@ -18,6 +18,7 @@ import {
 } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 
+import * as Dialog from "../../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { GlassLayer } from "../../ui/GlassMaterial";
@@ -27,6 +28,7 @@ import { MText } from "../../ui/MText";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../../ui/tokens";
 import type { RoomDraftContext } from "../../api/matterBotRooms";
 import { RoomFileButton, RoomFileStrip, useRoomFiles } from "./RoomFiles";
+import { roomStopShortcut, type RoomSubmission } from "./roomSubmission";
 import { RoomQuote } from "./RoomQuote";
 import { RoomFaces } from "./RoomFaces";
 import {
@@ -85,7 +87,12 @@ export function RoomComposer({
   /** The last read of the bots failed; the room keeps trying. */
   readonly unreachable: boolean;
   readonly stopped: boolean;
+  readonly discussion: boolean;
   readonly sending: boolean;
+  readonly pending: readonly RoomSubmission[];
+  readonly onReview: (item: RoomSubmission) => void;
+  readonly stopRevision: string | undefined;
+  readonly onStop: (() => Promise<boolean>) | undefined;
   /** The machine refuses a send that would reach other bots than the card named. */
   readonly hostChecks: boolean;
   /** The machine's name, for the note that asks for its update. */
@@ -104,7 +111,7 @@ export function RoomComposer({
     heldIds: ReadonlyArray<string>,
     unsent: ReadonlyArray<string>,
     context?: RoomDraftContext,
-  ) => Promise<boolean>;
+  ) => Promise<"sent" | "failed" | "unconfirmed">;
   readonly onLayout: (event: LayoutChangeEvent) => void;
 }) {
   const gt = useGT();
@@ -117,7 +124,11 @@ export function RoomComposer({
   const [text, setText] = useState(props.initial?.text ?? "");
   const uploads = useRoomFiles(props.initial?.files);
   const [quote, setQuote] = useState<MatterBotRoomMessage | null>(props.initial?.quote ?? null);
-  const contextLocked = useRef(false);
+  const sending = useRef(false);
+  const edit = useRef(0);
+  const [typed, setTyped] = useState(false);
+  const key = useRef("");
+  const choice = useRef<((committed: string) => void) | null>(null);
   const contextual = Boolean(quote || uploads.files.length);
   const [caret, setCaret] = useState(text.length);
   // Set after a completion, so the field's caret follows the inserted handle.
@@ -127,12 +138,20 @@ export function RoomComposer({
   const [noteHeight, setNoteHeight] = useState(60);
   // The heights the stack keeps whole however short the room: read from the rows themselves,
   // since they grow with the text size.
-  const [rows, setRows] = useState({ unsent: 0, outdated: 0, mention: 0, fix: 0, anyway: 0 });
+  const [rows, setRows] = useState({
+    pending: 0,
+    unsent: 0,
+    outdated: 0,
+    mention: 0,
+    fix: 0,
+    anyway: 0,
+  });
   const measures = (row: keyof typeof rows) => (event: LayoutChangeEvent) => {
     const height = Math.ceil(event.nativeEvent.layout.height);
     setRows((current) => (current[row] === height ? current : { ...current, [row]: height }));
   };
   const body = text.trim();
+  const messageLabel = props.discussion ? gt`Message the discussion` : gt`Message the room`;
   const routing = roomDraftRouting(
     body,
     props.members,
@@ -143,12 +162,12 @@ export function RoomComposer({
   const { active, paused, onHold, unknown, nobody } = routing;
   useImperativeHandle(ref, () => ({
     park() {
-      if (props.sending || contextLocked.current) return null;
+      if (props.sending || sending.current) return null;
       const files = uploads.park();
       return files ? { text, unsent, quote, files } : null;
     },
     replyTo(message) {
-      if (!props.acceptsContext || contextLocked.current) return;
+      if (!props.acceptsContext || sending.current) return;
       const author = active.find((bot) => bot.id === message.speaker);
       if (!text.trim() && author) {
         const prompt = `@${author.handle} `;
@@ -263,6 +282,7 @@ export function RoomComposer({
   const { scrolls, mentionHeight, fixHeight } = roomStackHeights({
     room: props.maxStack,
     unsent: unsent.length > 0 ? rows.unsent : 0,
+    pending: props.pending.length ? rows.pending : 0,
     outdated: outdated ? rows.outdated : 0,
     mentions: options.length,
     mentionRow: rows.mention || 44,
@@ -293,58 +313,165 @@ export function RoomComposer({
   // A failed send comes back to the field; beside a follow-up typed meanwhile it waits above it.
   const giveBack = useStableCallback((failed: string) => {
     const next = giveBackDraft(text, unsent, failed);
+    if (!text) setTyped(false);
     setText(next.text);
     setUnsent(next.unsent);
   });
   const putBack = () => {
-    if (contextLocked.current) return;
+    if (sending.current) return;
     // What is typed now trades places with it: each message keeps its own words and its own bots.
     const next = putBackDraft(text, unsent);
     if (next === null) return;
     selectionHaptic();
     setUnsent(next.unsent);
+    setTyped(false);
     setText(next.text);
     setCaret(next.text.length);
     setSelection(undefined);
     input.current?.focus();
   };
-  const confirmContext = useStableCallback((sentText: string, sent: boolean) => {
-    contextLocked.current = false;
-    uploads.finish(sent);
-    if (!sent) return;
-    setQuote(null);
-    if (text.trim() === sentText) {
-      setText("");
-      setCaret(0);
-    }
-  });
+  const confirmContext = useStableCallback(
+    (version: number, result: "sent" | "failed" | "unconfirmed") => {
+      sending.current = false;
+      uploads.finish(result);
+      if (result === "failed") return;
+      setQuote(null);
+      if (edit.current === version) {
+        setText("");
+        setCaret(0);
+      }
+    },
+  );
   /** `anyway` sends a draft whose @handle matches nobody, to the bots the card names. */
   const send = (anyway = false) => {
     if (anyway ? !sendable : !ready) return;
-    if (contextLocked.current) return;
+    if (sending.current) return;
+    sending.current = true;
+    const version = ++edit.current;
+    setTyped(false);
     tapHaptic();
     if (contextual) {
-      contextLocked.current = true;
       uploads.start();
       void props
         .onSend(body, routing.recipientIds, props.waiting ?? [], unsent, {
           files: uploads.files,
           ...(quote ? { replyTo: quote.id } : {}),
         })
-        .then((sent) => confirmContext(body, sent));
+        .then((result) => confirmContext(version, result));
       return;
     }
     // Cleared at once, so a follow-up typed while this one sends is never wiped.
     setText("");
     setCaret(0);
     void props.onSend(body, routing.recipientIds, props.waiting ?? [], unsent).then((sent) => {
-      if (!sent) giveBack(body);
+      sending.current = false;
+      if (sent === "failed") giveBack(body);
     });
+  };
+
+  const offerStop =
+    props.ready &&
+    props.hostChecks &&
+    !props.sending &&
+    !uploads.picking &&
+    roomStopShortcut(text, typed, contextual, props.stopRevision);
+  const enabled = ready || offerStop;
+  const stillCurrent = useStableCallback(
+    (version: number, revision: string | undefined) =>
+      edit.current === version &&
+      offerStop &&
+      revision === props.stopRevision &&
+      input.current !== null,
+  );
+  const submit = () => {
+    if (sending.current || choice.current) return;
+    const revision = props.stopRevision;
+    const stop = props.onStop;
+    if (!stop || !offerStop) {
+      send();
+      return;
+    }
+    const version = edit.current;
+    const offer = (committed: string) => {
+      if (committed !== text || !stillCurrent(version, revision)) return;
+      Dialog.alert(
+        gt`Stop This Discussion?`,
+        ready ? gt`Stop the current replies or send “${{ text }}” as a message.` : to,
+        [
+          { text: gt`Cancel`, style: "cancel" },
+          ...(ready
+            ? [
+                {
+                  text: gt`Send as Message`,
+                  onPress: () => {
+                    if (stillCurrent(version, revision)) send();
+                  },
+                },
+              ]
+            : []),
+          {
+            text: gt`Stop Discussion`,
+            style: "destructive",
+            onPress: async () => {
+              if (!stillCurrent(version, revision)) return;
+              sending.current = true;
+              const stopped = await stop();
+              sending.current = false;
+              if (stopped && edit.current === version) {
+                setTyped(false);
+                setText("");
+                setCaret(0);
+              }
+            },
+          },
+        ],
+      );
+    };
+    // React Native doesn't expose marked text. Wait for the input method to commit before offering Stop.
+    if (input.current?.isFocused()) {
+      choice.current = offer;
+      input.current.blur();
+    } else offer(text);
   };
 
   // The same panels in either frame: one that shrinks them to fit, or one that scrolls them.
   const panels = (
     <>
+      {props.pending.length ? (
+        <View onLayout={measures("pending")}>
+          <GlassLayer radius={RADIUS} clip style={styles.mentions}>
+            {props.pending.map((item, index) => (
+              <Pressable
+                key={item.nonce}
+                accessibilityRole="button"
+                accessibilityHint={gt`Check delivery or retry the original message.`}
+                disabled={props.sending}
+                onPress={() => props.onReview(item)}
+                style={({ pressed }) => [
+                  styles.option,
+                  index ? styles.optionRule : null,
+                  pressed && styles.optionPressed,
+                ]}
+              >
+                <View style={styles.lead}>
+                  <MSymbol
+                    name="exclamationmark.circle.fill"
+                    size={17}
+                    tintColor={MatterColors.orange}
+                  />
+                </View>
+                <View style={styles.heldText}>
+                  <MText variant="subheadline" weight="600">{gt`Delivery Unconfirmed`}</MText>
+                  <MText variant="footnote" color="secondaryInk" numberOfLines={1}>
+                    {item.text}
+                  </MText>
+                </View>
+                <MSymbol name="chevron.right" size={13} color="secondaryLabel" />
+              </Pressable>
+            ))}
+          </GlassLayer>
+        </View>
+      ) : null}
       {unsent.length > 0 ? (
         <Animated.View
           onLayout={measures("unsent")}
@@ -653,19 +780,32 @@ export function RoomComposer({
               multiline
               placeholder={
                 nobody
-                  ? gt`Message the room`
+                  ? messageLabel
                   : props.stopped
-                    ? gt`Message to start the room again`
+                    ? props.discussion
+                      ? gt`Message to restart this discussion`
+                      : gt`Message to start the room again`
                     : skips
-                      ? gt`Message the room`
+                      ? messageLabel
                       : gt`Message, or @mention a bot`
               }
               placeholderTextColor={MatterColors.placeholder}
-              accessibilityLabel={gt`Message the room`}
+              accessibilityLabel={messageLabel}
               cursorColor={tint}
               selectionColor={tint}
               selection={selection}
+              onKeyPress={(event) => {
+                key.current = event.nativeEvent.key;
+              }}
+              onEndEditing={(event) => {
+                const offer = choice.current;
+                choice.current = null;
+                offer?.(event.nativeEvent.text);
+              }}
               onChangeText={(next) => {
+                edit.current++;
+                setTyped(key.current.length === 1 || key.current === "Backspace");
+                key.current = "";
                 setText(next);
                 setSelection(undefined);
               }}
@@ -677,8 +817,9 @@ export function RoomComposer({
               style={[styles.input, { color: MatterColors.label }]}
             />
             <Pressable
+              key={offerStop ? props.stopRevision : "send"}
               accessibilityRole="button"
-              accessibilityLabel={gt`Send`}
+              accessibilityLabel={offerStop ? gt`Stop Discussion…` : gt`Send`}
               // Why Send is off, or who it reaches: VoiceOver reads neither line otherwise.
               accessibilityHint={
                 outdated
@@ -689,20 +830,20 @@ export function RoomComposer({
                       ? `${to}, ${gt`replaces the waiting replies`}`
                       : to
               }
-              accessibilityState={{ disabled: !ready, busy: props.sending }}
-              disabled={!ready}
+              accessibilityState={{ disabled: !enabled, busy: props.sending }}
+              disabled={!enabled}
               hitSlop={6}
-              onPress={() => send()}
-              style={[styles.send, { backgroundColor: ready ? tintFill : MatterColors.fill }]}
+              onPress={submit}
+              style={[styles.send, { backgroundColor: enabled ? tintFill : MatterColors.fill }]}
             >
               {props.sending ? (
                 <ActivityIndicator size="small" color={MatterColors.white} />
               ) : (
                 <MSymbol
-                  name="arrow.up"
+                  name={offerStop ? "stop.fill" : "arrow.up"}
                   size={15}
                   weight="bold"
-                  tintColor={ready ? MatterColors.white : MatterColors.tertiaryLabel}
+                  tintColor={enabled ? MatterColors.white : MatterColors.tertiaryLabel}
                 />
               )}
             </Pressable>

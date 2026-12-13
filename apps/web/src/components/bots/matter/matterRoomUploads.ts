@@ -30,19 +30,20 @@ import {
   composerFileAttachmentMimeType,
   normalizeComposerImageFileMimeType,
 } from "../../chat/composerAttachmentFiles";
+import type { RoomSendAttempt } from "./matterBotRoomView";
 
 const isRoomFiles = Schema.is(MatterBotRoomAttachments);
 
 export type RoomUpload = ComposerImageAttachment | ComposerFileAttachment;
 
-function currentDraft(target: ScopedThreadRef) {
+export function currentRoomDraft(target: ScopedThreadRef) {
   const store = useComposerDraftStore.getState();
   const key = resolveComposerDraftKey(store, target);
   return key ? store.draftsByThreadKey[key] : undefined;
 }
 
 function fits(target: ScopedThreadRef, files: readonly File[]) {
-  const draft = currentDraft(target);
+  const draft = currentRoomDraft(target);
   return (
     (draft?.images.length ?? 0) + (draft?.files.length ?? 0) + files.length <=
     MATTER_ROOM_FILE_LIMIT
@@ -83,7 +84,7 @@ export async function addRoomFiles(target: ScopedThreadRef, files: readonly File
     }
   }
   if (!fits(target, files)) return "limit";
-  const draft = currentDraft(target);
+  const draft = currentRoomDraft(target);
   if (
     getProviderAttachmentLimitError([...(draft?.images ?? []), ...(draft?.files ?? []), ...staged])
   )
@@ -111,15 +112,22 @@ export function removeRoomUpload(target: ScopedThreadRef, file: RoomUpload) {
   else store.removeFile(target, file.id);
 }
 
-export function clearSentRoomContext(
+export function clearSentRoomDraft(
   target: ScopedThreadRef,
-  files: readonly RoomUpload[],
-  replyId: string | undefined,
+  attempt: RoomSendAttempt,
+  recovering: boolean,
 ) {
-  for (const file of files) removeRoomUpload(target, file);
-  if (replyId && currentDraft(target)?.replyTo?.citation.messageId === replyId) {
+  const draft = currentRoomDraft(target);
+  if (!draft) return;
+  const original = draft === attempt.draft.deref();
+  if (recovering && !original) return;
+  for (const file of [...draft.images, ...draft.files]) {
+    if (attempt.fileIds.includes(file.id)) removeRoomUpload(target, file);
+  }
+  if (attempt.request.replyTo && draft.replyTo?.citation.messageId === attempt.request.replyTo) {
     useComposerDraftStore.getState().setReplyTo(target, null);
   }
+  if (original) useComposerDraftStore.getState().setPrompt(target, "");
 }
 
 export async function uploadedRoomFiles(

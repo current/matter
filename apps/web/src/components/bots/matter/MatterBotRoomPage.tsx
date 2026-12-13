@@ -51,7 +51,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -67,7 +66,7 @@ import { composerRequiresModifier } from "../../../composer-logic";
 import { useStableCallback } from "../../../hooks/useStableCallback";
 import { useEnvironmentSettings } from "../../../hooks/useSettings";
 import { observeResize } from "../../../lib/observeResize";
-import { isMacPlatform, randomUUID } from "../../../lib/utils";
+import { isMacPlatform } from "../../../lib/utils";
 import { registerCommands } from "../../../shortcuts/dispatcher";
 import ChatMarkdown from "../../ChatMarkdown";
 import { MatterInsetPage } from "../../MatterInsetPage";
@@ -121,7 +120,8 @@ import { botChatBelongsTo } from "./matterBotTopics.logic";
 import { MatterBotRoomPins, MatterBotRoomSearch, scrollToRoomPost } from "./MatterBotRoomSearch";
 import { useBotPins } from "./useBotPins";
 import { MatterBotRoomFiles } from "./MatterBotRoomFiles";
-import { addRoomFiles, clearSentRoomContext, uploadedRoomFiles } from "./matterRoomUploads";
+import { addRoomFiles, currentRoomDraft } from "./matterRoomUploads";
+import { useRoomSendRecovery } from "./useRoomSendRecovery";
 import { MatterBotRoomSettingsDialog } from "./MatterBotRoomSettings";
 import {
   bumpMatterBotRooms,
@@ -142,15 +142,12 @@ import {
   roomReplySource,
   roomRoster,
   roomSends,
+  roomStopShortcut,
+  matchesRoomDraft,
   type RoomAvailability,
   type RoomMentionDismissal,
 } from "./matterBotRoomView";
-import {
-  isMatterBotConflict,
-  isMatterBotRepliesWaiting,
-  matterBotErrorMessage,
-  matterBotsApi,
-} from "./matterBotsApi";
+import { isMatterBotConflict, matterBotErrorMessage, matterBotsApi } from "./matterBotsApi";
 
 type Bot = MatterBotWithActivity;
 /** Pages the transcript from the composer with Page Up and Page Down, as chat does. */
@@ -193,12 +190,19 @@ function useRoomState(room: MatterBotRoom | undefined) {
   return { label: gt`Idle`, tone: undefined };
 }
 
-export function MatterBotRoomPage({
+export function MatterBotRoomPage(props: { roomId: string; environmentId: EnvironmentId }) {
+  const sessionId = useEnvironmentSessionId(props.environmentId);
+  return <RoomPage key={sessionId} {...props} sessionId={sessionId} />;
+}
+
+function RoomPage({
+  sessionId,
   roomId,
   environmentId,
 }: {
   roomId: string;
   environmentId: EnvironmentId;
+  sessionId: string | null;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -327,20 +331,6 @@ export function MatterBotRoomPage({
       field.setSelectionRange(field.value.length, field.value.length);
     });
   };
-  const act = async (action: "continue" | "stop") => {
-    if (!config || !canOperate) return;
-    try {
-      await matterBotRoomsApi[action](config, roomId);
-      reload();
-    } catch (error) {
-      toastManager.add({
-        type: "error",
-        title: action === "stop" ? gt`Could not stop the room` : gt`Could not continue`,
-        description: matterBotErrorMessage(error),
-      });
-    }
-  };
-  const sessionId = useEnvironmentSessionId(environmentId);
   const child = !!detail && roomRoot(detail.room) !== roomId;
   const title = detail ? roomDisplayTitle(detail.room) : gt`Room`;
   const restore = async () => {
@@ -646,7 +636,7 @@ export function MatterBotRoomPage({
             retired={retiredBots.data ?? []}
             pagerRef={pagerRef}
           />
-          {!canOperate ? (
+          {!canOperate || !canRead || !sessionId ? (
             <div className="mbr-composer-wrap">
               <div className="mbr-archived" role="status">
                 <p>
@@ -672,18 +662,17 @@ export function MatterBotRoomPage({
             <RoomComposer
               config={config}
               environmentId={environmentId}
-              room={detail.room}
-              messages={detail.messages}
+              sessionId={sessionId}
+              detail={detail}
               input={composerInput}
-              acceptsContext={detail.acceptsContext === true}
               held={held}
               heldIds={heldDeliveries.map((d) => d.id)}
               answering={answering}
               pagerRef={pagerRef}
-              ready={bots.data !== null}
+              online={connected && live}
+              ready={current && bots.data !== null}
               onStale={reload}
               allBots={bots.data ?? []}
-              onAct={(action) => void act(action)}
               members={active}
               onHold={onHold}
               paused={paused}
@@ -1637,6 +1626,9 @@ function BotMessage({
         <div className="mbr-text">
           <ChatMarkdown text={message.text} cwd={undefined} />
         </div>
+        {message.attachments?.length ? (
+          <MatterBotRoomFiles environmentId={environmentId} files={message.attachments} />
+        ) : null}
         {handedTo ? <span className="mbr-to">{gt`handed to ${{ names: handedTo }}`}</span> : null}
         {missed}
       </div>
@@ -1663,48 +1655,45 @@ function namesOf(ids: readonly string[], bots: readonly Bot[]) {
 }
 
 function RoomComposer({
-  acceptsContext,
+  sessionId,
   input,
   config,
   environmentId,
-  room,
-  messages,
+  detail,
   held,
   heldIds,
   answering,
   pagerRef,
   allBots,
-  onAct,
   members,
   onHold,
   paused: pausedBots,
   retired,
   ready,
+  online,
   onStale,
   onOpenSettings,
   onSent,
 }: {
   config: MatterApiConfig;
-  acceptsContext: boolean;
+  sessionId: string;
   input: RefObject<HTMLTextAreaElement | null>;
   /** The host the room is on: its unsent message is kept per room and host. */
   environmentId: EnvironmentId;
-  room: MatterBotRoom;
-  messages: MatterBotRoomDetail["messages"];
+  detail: MatterBotRoomDetail;
   held: readonly string[];
   /** The held deliveries behind `held`: a send while paused says it replaces these. */
   heldIds: readonly string[];
   answering: readonly string[];
   pagerRef: { current: RoomPager | null };
   allBots: Bot[];
-  onAct: (action: "continue" | "stop") => void;
   /** The members a send can reach. */
   members: Bot[];
   /** Members the room skips: paused bots, and how many were retired. */
   paused: Bot[];
   onHold: Bot[];
   retired: number;
-  /** False until the bots are read: who a send reaches isn't known before that. */
+  online: boolean;
   ready: boolean;
   /** The server refused a send because the bots changed; read them again. */
   onStale: () => void;
@@ -1713,9 +1702,31 @@ function RoomComposer({
 }) {
   const gt = useGT();
   const listId = useId();
+  const { room, messages, replyRevision } = detail;
+  const messageLabel = room.discussion?.linked ? gt`Message the discussion` : gt`Message the room`;
+  const checksRecipients = detail.checksRecipients === true;
+  const acceptsContext = checksRecipients && detail.acceptsContext === true;
+  const {
+    key: sendKey,
+    sending,
+    pending,
+    send: submit,
+    recover,
+    current,
+  } = useRoomSendRecovery({
+    config,
+    environmentId,
+    sessionId,
+    detail,
+    allBots,
+    online,
+    onStale,
+    onSent,
+  });
   // The unsent message lives in the chat composer's draft store, so leaving the room keeps it.
   const draftRef = matterBotRoomDraftRef(environmentId, room.id);
-  const { prompt: text, images, files, replyTo } = useComposerThreadDraft(draftRef);
+  const draft = useComposerThreadDraft(draftRef);
+  const { prompt: text, images, files, replyTo } = draft;
   const attachments = [...images, ...files];
   const replyId = replyTo?.citation.messageId;
   const speaker = replyId && messages.find((message) => message.id === replyId)?.speaker;
@@ -1731,9 +1742,12 @@ function RoomComposer({
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const setText = (next: string) => useComposerDraftStore.getState().setPrompt(draftRef, next);
-  // A send outlives this page: coming back to the room while one is on its way must not offer it again.
-  const sendKey = `${environmentId}:${room.id}`;
-  const sending = useSyncExternalStore(roomSends.subscribe, () => roomSends.has(sendKey));
+  const [typed, setTyped] = useState<typeof draft | null>(null);
+  const [choice, setChoice] = useState<{
+    revision: string;
+    draft: typeof draft;
+    audience: string;
+  } | null>(null);
   const [caret, setCaret] = useState(text.length);
   const [highlight, setHighlight] = useState(0);
   // Escape closes the suggestions until the text or caret first moves on. A draft that comes back
@@ -1744,10 +1758,16 @@ function RoomComposer({
   });
   /** The text a send was held back for because it mentions no member; sending it again goes. */
   const [warnedFor, setWarnedFor] = useState<string | null>(null);
-  /** The "not sent" toast of the last try; a send that goes through takes it down. */
-  const notSentRef = useRef<ReturnType<typeof toastManager.add> | null>(null);
   const attach = async (picked: File[]) => {
-    if (!acceptsContext || !picked.length || roomSends.has(sendKey) || preparing) return;
+    if (
+      !acceptsContext ||
+      !ready ||
+      !current() ||
+      !picked.length ||
+      roomSends.has(sendKey) ||
+      preparing
+    )
+      return;
     setPreparing(true);
     const outcome = await addRoomFiles(draftRef, picked).catch(() => "invalid");
     setPreparing(false);
@@ -1807,8 +1827,13 @@ function RoomComposer({
     recipients.length === 0 &&
     room.defaultResponder !== undefined &&
     room.defaultResponder !== "everyone";
-  const nobody = recipients.length === 0 && (skipped || needsMention);
-  const warned = unknown.length > 0 && warnedFor === body && !nobody;
+  const unknownStop = unknown.length > 0 && /^(?:@\S+\s+\/?stop|\/?stop\s+@\S+)$/i.test(body);
+  const nobody = unknownStop || (recipients.length === 0 && (skipped || needsMention));
+  const audience =
+    unknown.length || typed === draft
+      ? JSON.stringify([body, recipients.toSorted(), heldIds.toSorted()])
+      : "";
+  const warned = unknown.length > 0 && warnedFor === audience && !nobody;
   const toAll = recipients.length >= members.length;
   // "Everyone" is only true while every member can receive; otherwise the names say who does.
   const toEveryone = toAll && !skipped;
@@ -1831,77 +1856,48 @@ function RoomComposer({
       input.current?.focus();
     });
   };
-  const send = async (confirmed = false) => {
-    if (roomSends.has(sendKey) || preparing || !canInclude || body === "" || nobody || !ready)
-      return;
-    if (unknown.length > 0 && !confirmed && warnedFor !== body) {
-      setWarnedFor(body);
-      return;
-    }
-    // Focus returns to the field now, not when the answer lands: by then the user may be reading.
-    input.current?.focus();
+  const paused = room.state === "paused";
+  const duplicate = pending.some((item) => matchesRoomDraft(item, text, replyId, attachments));
+  const shortcut = roomStopShortcut(text, room, replyRevision, typed === draft, withContext);
+  const enabled = ready && !sending && !preparing;
+  const literal = enabled && checksRecipients && canInclude && body !== "" && !nobody && !duplicate;
+  const canSend = literal || (enabled && shortcut);
+  const choiceCurrent =
+    choice?.draft === draft && choice.revision === replyRevision && choice.audience === audience;
+  const act = async (action: "continue" | "stop", fromShortcut = false) => {
+    if (!online || roomSends.has(sendKey) || !current()) return;
     roomSends.set(sendKey, true);
-    // The same message tried again carries the same nonce, so a send whose answer was lost on
-    // the way back is not saved twice.
-    const nonce = roomSends.nonce(sendKey, body, recipients, randomUUID, [
-      replyId ?? null,
-      ...attachments.map((file) => file.id),
-    ]);
-    // Only replies the composer warned about may be replaced; the server keeps any others.
-    const replacing = paused ? heldIds : [];
-    const submit = async () => {
-      if (!withContext)
-        return matterBotRoomsApi.send(config, room.id, body, recipients, replacing, nonce);
-      const uploaded = await uploadedRoomFiles(draftRef, attachments);
-      if (!uploaded) {
-        toastManager.add({
-          type: "error",
-          title: gt`Upload failed`,
-          description: gt`Retry the upload or remove the attachment before sending.`,
-        });
-        return null;
-      }
-      return matterBotRoomsApi.send(config, room.id, body, recipients, replacing, nonce, {
-        attachments: uploaded,
-        ...(replyId ? { replyTo: replyId } : {}),
-      });
-    };
-    const sent = await submit().then(
-      (message) => message,
-      (error: unknown) => {
-        // Nothing was sent: a cap held replies, or a bot was paused or retired, since this
-        // window last read the room. Reading it again shows the warning before the next try.
-        const waiting = isMatterBotRepliesWaiting(error);
-        const stale = waiting || isMatterBotConflict(error);
-        if (stale) onStale();
-        if (notSentRef.current !== null) toastManager.close(notSentRef.current);
-        notSentRef.current = toastManager.add({
-          type: "error",
-          title: waiting
-            ? gt`Not sent: replies are waiting`
-            : stale
-              ? gt`Not sent: this room's bots changed`
-              : gt`Could not send the message`,
-          description: waiting
-            ? gt`The room paused with replies waiting. Your message replaces them: send it again, or Continue first.`
-            : stale
-              ? gt`Check who your message reaches now, then send it again.`
+    const result = await matterBotRoomsApi
+      .replies(config, room.id, environmentId, action, replyRevision)
+      .catch((error: unknown) => {
+        if (current())
+          toastManager.add({
+            type: "error",
+            title: action === "stop" ? gt`Could not stop replies` : gt`Could not continue`,
+            description: isMatterBotConflict(error)
+              ? gt`Replies changed. Check the latest activity before trying again.`
               : matterBotErrorMessage(error),
-        });
-        return null;
-      },
-    );
+          });
+      });
     roomSends.set(sendKey, false);
-    if (sent) {
-      if (notSentRef.current !== null) toastManager.close(notSentRef.current);
-      notSentRef.current = null;
-      roomSends.sent(sendKey);
-      clearSentRoomContext(draftRef, attachments, replyId);
-      // Only the text that was sent is cleared; anything typed since stays.
-      if ((readComposerDraftPrompt(draftRef) ?? "").trim() === body) setText("");
-      setWarnedFor(null);
-      onSent(sent);
+    if (result && fromShortcut && current() && currentRoomDraft(draftRef) === draft) setText("");
+    onStale();
+  };
+  const send = (asText = false) => {
+    if (!canSend || !current() || roomSends.has(sendKey) || currentRoomDraft(draftRef) !== draft)
+      return;
+    if (shortcut && replyRevision && !asText) {
+      setChoice({ revision: replyRevision, draft, audience });
+      return;
     }
+    if (!literal) return;
+    if (unknown.length > 0 && !warned) {
+      setWarnedFor(audience);
+      return;
+    }
+    input.current?.focus();
+    setWarnedFor(null);
+    void submit(draft, recipients, paused ? heldIds : []);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "PageUp" || event.key === "PageDown") {
@@ -1958,14 +1954,19 @@ function RoomComposer({
       if (!event.repeat) void send();
     }
   };
-  const canSend = !sending && !preparing && canInclude && body !== "" && !nobody && ready;
   const active = options.length > 0 ? Math.min(highlight, options.length - 1) : -1;
-  const paused = room.state === "paused";
   // While a reply is drafted, the placeholder that warned about it is gone; the line that says
   // who gets the message says it instead, at every width.
   const replaces = paused && body !== "" && !nobody;
   const stopAll = (
-    <Button size="xs" variant="ghost" onClick={() => onAct("stop")} data-matter-room-stop="">
+    <Button
+      size="xs"
+      variant="ghost"
+      type="button"
+      disabled={!online || sending}
+      onClick={() => void act("stop")}
+      data-matter-room-stop=""
+    >
       <SquareIcon />
       {/* A narrow notice keeps chat's square stop, so the room's state beside it stays whole. */}
       <span className="@max-[400px]:sr-only">
@@ -1974,7 +1975,60 @@ function RoomComposer({
     </Button>
   );
   const notices: ComposerBannerStackItem[] = [];
-  if (nobody && !needsMention && onHold.length === 0) {
+  if (!checksRecipients) {
+    notices.push({
+      id: "update",
+      variant: "warning",
+      icon: <MonitorIcon />,
+      title: gt`Update Matter on this computer to send messages.`,
+    });
+  }
+  for (const item of pending) {
+    notices.push({
+      id: item.request.clientNonce,
+      variant: "warning",
+      icon: <ArrowUpIcon />,
+      title: gt`Delivery unconfirmed`,
+      description: [
+        item.request.text,
+        ...(item.request.attachments ?? []).map((file) => file.name),
+      ].join(" · "),
+      actions: (
+        <>
+          {replyRevision ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              disabled={!enabled}
+              onClick={() => void recover(item, "check")}
+            >{gt`Check`}</Button>
+          ) : null}
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            disabled={
+              !enabled ||
+              !checksRecipients ||
+              (item.guarded && !replyRevision) ||
+              room.state === "stopped"
+            }
+            onClick={() => void recover(item, "retry")}
+          >{gt`Retry original`}</Button>
+        </>
+      ),
+      ...(!sending
+        ? {
+            dismissLabel: gt`Dismiss unconfirmed message`,
+            onDismiss: () => {
+              if (!roomSends.has(sendKey)) roomSends.forget(item);
+            },
+          }
+        : {}),
+    });
+  }
+  if (nobody && !unknownStop && !needsMention && onHold.length === 0) {
     notices.push({
       id: "nobody",
       variant: "warning",
@@ -2005,7 +2059,9 @@ function RoomComposer({
         <Button
           size="xs"
           variant="ghost"
-          onClick={() => void send(true)}
+          type="button"
+          disabled={!literal}
+          onClick={() => send()}
           data-matter-room-confirm=""
         >
           {toEveryone ? gt`Send to everyone` : gt`Send to ${{ names: toNames }} only`}
@@ -2033,7 +2089,13 @@ function RoomComposer({
         .join(" "),
       actions: (
         <>
-          <Button size="xs" onClick={() => onAct("continue")} data-matter-room-continue="">
+          <Button
+            size="xs"
+            type="button"
+            disabled={!online || sending}
+            onClick={() => void act("continue")}
+            data-matter-room-continue=""
+          >
             <PlayIcon />
             <T>Continue</T>
           </Button>
@@ -2048,7 +2110,9 @@ function RoomComposer({
       variant: "info",
       icon: <SquareIcon />,
       title: gt`Stopped`,
-      description: gt`Your next message starts the room again.`,
+      description: room.discussion?.linked
+        ? gt`Your next message starts this discussion again.`
+        : gt`Your next message starts the room again.`,
     });
   } else if (answering.length > 0) {
     notices.push({
@@ -2061,6 +2125,49 @@ function RoomComposer({
   }
   return (
     <div className="mbr-composer-wrap">
+      <AlertDialog
+        open={choice !== null}
+        onOpenChange={(open) => {
+          if (!open) setChoice(null);
+        }}
+      >
+        <AlertDialogPopup className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{gt`Stop replies here?`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {!choiceCurrent
+                ? gt`Replies changed. Check the latest activity before trying again.`
+                : literal
+                  ? gt`Stop the current replies in this discussion, or send “${{ text }}” as a message.`
+                  : gt`This stops current replies in this discussion only.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="outline" />}>{gt`Cancel`}</AlertDialogClose>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!literal || !choiceCurrent}
+              onClick={() => {
+                setChoice(null);
+                send(true);
+              }}
+            >
+              {gt`Send as text`}
+            </Button>
+            <Button
+              type="button"
+              disabled={!enabled || !shortcut || !choiceCurrent}
+              onClick={() => {
+                setChoice(null);
+                void act("stop", true);
+              }}
+            >
+              {gt`Stop replies`}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
       <form
         className="mbr-composer"
         data-matter-composer=""
@@ -2176,7 +2283,7 @@ function RoomComposer({
             value={text}
             rows={1}
             autoFocus
-            aria-label={gt`Message the room`}
+            aria-label={messageLabel}
             onPaste={(event) => {
               if (!event.clipboardData.files.length || !acceptsContext) return;
               event.preventDefault();
@@ -2189,15 +2296,27 @@ function RoomComposer({
             aria-activedescendant={active >= 0 ? `${listId}-${options[active]!.id}` : undefined}
             placeholder={
               nobody
-                ? gt`Message the room`
+                ? messageLabel
                 : paused
                   ? gt`A new message replaces the waiting replies`
                   : skipped || (room.defaultResponder && room.defaultResponder !== "everyone")
-                    ? gt`Message the room`
+                    ? messageLabel
                     : gt`Message everyone, or @mention a bot`
             }
+            onCompositionStart={() => setTyped(null)}
             onChange={(event) => {
+              const native = event.nativeEvent;
               setText(event.target.value);
+              setTyped(
+                (event.target.value === "stop" || event.target.value === "/stop") &&
+                  native.isTrusted &&
+                  native instanceof InputEvent &&
+                  !native.isComposing &&
+                  native.inputType === "insertText" &&
+                  native.data?.length === 1
+                  ? (currentRoomDraft(draftRef) ?? null)
+                  : null,
+              );
               setCaret(event.target.selectionStart);
               setDismissed(null);
               setHighlight(0);
@@ -2242,7 +2361,7 @@ function RoomComposer({
                 size="icon-xs"
                 aria-label={gt`Attach files`}
                 onClick={() => picker.current?.click()}
-                disabled={preparing || sending || attachments.length >= MATTER_ROOM_FILE_LIMIT}
+                disabled={!enabled || attachments.length >= MATTER_ROOM_FILE_LIMIT}
               >
                 {preparing ? <Spinner /> : <PaperclipIcon />}
               </Button>
@@ -2256,28 +2375,30 @@ function RoomComposer({
             aria-live="polite"
             data-idle={(body === "" && !withContext && !nobody) || undefined}
           >
-            {needsMention
-              ? gt`Mention a bot or type @all to send a message.`
-              : nobody
-                ? onHold.length > 0
-                  ? gt`No recipients. Resume a bot in Members or change the mention.`
-                  : retired === 0
-                    ? gt`No one to send to: every bot is paused`
-                    : pausedBots.length === 0
-                      ? gt`No one to send to: every bot was retired`
-                      : gt`No one to send to: every bot is paused or retired`
-                : toEveryone
-                  ? gt`To: everyone`
-                  : toAll
-                    ? `${gt`To: ${{ names: toNames }}`} · ${skippedNote}`
-                    : gt`To: ${{ names: toNames }}`}
+            {unknownStop
+              ? gt`Check the bot’s handle before sending.`
+              : needsMention
+                ? gt`Mention a bot or type @all to send a message.`
+                : nobody
+                  ? onHold.length > 0
+                    ? gt`No recipients. Resume a bot in Members or change the mention.`
+                    : retired === 0
+                      ? gt`No one to send to: every bot is paused`
+                      : pausedBots.length === 0
+                        ? gt`No one to send to: every bot was retired`
+                        : gt`No one to send to: every bot is paused or retired`
+                  : toEveryone
+                    ? gt`To: everyone`
+                    : toAll
+                      ? `${gt`To: ${{ names: toNames }}`} · ${skippedNote}`
+                      : gt`To: ${{ names: toNames }}`}
             {replaces ? ` · ${gt`replaces the waiting replies`}` : null}
           </span>
           <button
             type="submit"
             className="mbr-send"
             disabled={!canSend}
-            aria-label={gt`Send`}
+            aria-label={shortcut ? gt`Choose how to stop` : gt`Send`}
             data-ready={canSend || undefined}
           >
             {sending ? <Spinner className="size-3.5" /> : <ArrowUpIcon />}

@@ -148,6 +148,7 @@ export function putBackDraft(text: string, unsent: ReadonlyArray<string>) {
 export function roomStackHeights(input: {
   readonly room: number;
   readonly unsent: number;
+  readonly pending?: number;
   readonly outdated: number;
   readonly mentions: number;
   readonly mentionRow: number;
@@ -161,6 +162,7 @@ export function roomStackHeights(input: {
   const fixFloor = input.note + (input.fixes > 0 ? input.fixRow : 0);
   const floors = [
     input.unsent,
+    input.pending ?? 0,
     mentionFloor,
     input.outdated,
     input.held ? fixFloor + input.anyway : 0,

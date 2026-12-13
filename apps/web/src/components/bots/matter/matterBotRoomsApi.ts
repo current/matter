@@ -1,29 +1,79 @@
-import type {
-  EnvironmentId,
-  MatterBotDiscussionCreateRequest,
-  MatterBotRoom,
-  MatterBotRoomContextRequest,
-  MatterBotRoomControlRequest,
-  MatterBotRoomCreateRequest,
-  MatterBotRoomDetail,
+import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   MatterBotRoomMessage,
-  MatterBotRoomUpdateRequest,
+  type EnvironmentId,
+  type MatterBotDiscussionCreateRequest,
+  type MatterBotRoom,
+  type MatterBotRoomReplyRequest,
+  type MatterBotRoomReceiptRequest,
+  type MatterBotRoomControlRequest,
+  type MatterBotRoomCreateRequest,
+  type MatterBotRoomDetail,
+  type MatterBotRoomUpdateRequest,
 } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 
-import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
-import { randomUUID } from "../../../lib/utils";
+import {
+  matterApiConfigFor,
+  matterApiRequest,
+  type MatterApiConfig,
+} from "../../../addons/matterApi";
+import { appAtomRegistry } from "../../../rpc/atomRegistry";
+import { readEnvironment } from "../../../state/environments";
+import {
+  environmentSession,
+  readPreparedConnection,
+  sessionHasScope,
+} from "../../../state/session";
+import { environmentShell } from "../../../state/shell";
+import type { RoomSubmission } from "./matterBotRoomView";
 
 const BASE = "/api/mattr/native-bot-rooms";
 const path = (id: string, suffix = "") => `${BASE}/${encodeURIComponent(id)}${suffix}`;
+
+export function roomSessionCurrent(
+  environmentId: EnvironmentId,
+  sessionId: string,
+  config: MatterApiConfig,
+) {
+  const session = appAtomRegistry.get(environmentSession.sessionStateAtom(environmentId));
+  const prepared = readPreparedConnection(environmentId);
+  const connection = readEnvironment(environmentId)?.connection;
+  return (
+    session._tag === "Success" &&
+    session.value.sessionId === sessionId &&
+    sessionHasScope(session, AuthOrchestrationReadScope) &&
+    sessionHasScope(session, AuthOrchestrationOperateScope) &&
+    prepared?.environmentId === environmentId &&
+    matterApiConfigFor(prepared) === config &&
+    connection?.phase === "connected" &&
+    !connection.awaitingApproval &&
+    appAtomRegistry.get(environmentShell.statusAtom(environmentId)) === "live"
+  );
+}
+
+const isMessage = Schema.is(MatterBotRoomMessage);
 
 export const matterBotRoomsApi = {
   list: (config: MatterApiConfig) =>
     matterApiRequest<{ rooms: MatterBotRoom[] }>(config, BASE).then((r) => r.rooms),
   archived: (config: MatterApiConfig) =>
     matterApiRequest<{ rooms: MatterBotRoom[] }>(config, `${BASE}?archived=1`).then((r) => r.rooms),
-  detail: (config: MatterApiConfig, id: string, after = 0) =>
-    matterApiRequest<MatterBotRoomDetail>(config, path(id, after > 0 ? `?after=${after}` : "")),
+  detail: async (config: MatterApiConfig, id: string, after = 0) => {
+    const detail = await matterApiRequest<MatterBotRoomDetail>(
+      config,
+      path(id, after > 0 ? `?after=${after}` : ""),
+      { signal: AbortSignal.timeout(30_000) },
+    );
+    if (
+      detail.room.id !== id ||
+      (detail.replyRevision !== undefined && !/^[0-9a-f]{64}$/.test(detail.replyRevision))
+    )
+      throw new Error("Invalid room detail");
+    return detail;
+  },
   markRead: (config: MatterApiConfig, id: string, throughSeq: number) =>
     matterApiRequest<{ room: MatterBotRoom }>(config, path(id, "/read"), {
       method: "POST",
@@ -64,36 +114,71 @@ export const matterBotRoomsApi = {
    * `recipientIds` is who the composer showed and `heldIds` the waiting replies it said the send
    * replaces; the server refuses (409) a send that differs in either.
    */
-  send: (
-    config: MatterApiConfig,
-    id: string,
-    text: string,
-    recipientIds: readonly string[],
-    heldIds: readonly string[],
-    clientNonce = randomUUID(),
-    context?: Pick<MatterBotRoomContextRequest, "replyTo" | "attachments">,
-  ) =>
-    matterApiRequest<{ message: MatterBotRoomMessage }>(
+  send: async (config: MatterApiConfig, id: string, input: RoomSubmission) => {
+    const { message } = await matterApiRequest<{ message: unknown }>(
       config,
-      path(id, context ? "/context" : "/messages"),
-      {
-        method: "POST",
-        body: { text, clientNonce, recipientIds, heldIds, ...context },
-      },
-    ).then((r) => r.message),
+      path(id, input.attachments ? "/context" : "/messages"),
+      { method: "POST", body: input, signal: AbortSignal.timeout(30_000) },
+    );
+    if (
+      !isMessage(message) ||
+      !message.id ||
+      message.roomId !== id ||
+      message.speaker !== "user" ||
+      message.text !== input.text ||
+      message.parentId !== (input.replyTo ?? null) ||
+      message.recipients.length !== input.recipientIds.length ||
+      !input.recipientIds.every((recipient) => message.recipients.includes(recipient)) ||
+      (message.attachments?.length ?? 0) !== (input.attachments?.length ?? 0)
+    )
+      throw new Error("Invalid room send acknowledgement");
+    return message;
+  },
+  receipt: async (config: MatterApiConfig, id: string, input: MatterBotRoomReceiptRequest) => {
+    const result = await matterApiRequest<{
+      environmentId: EnvironmentId;
+      roomId: string;
+      messageId: string | null;
+    }>(config, path(id, "/send-receipt"), {
+      method: "POST",
+      body: input,
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (
+      !result ||
+      result.environmentId !== input.environmentId ||
+      result.roomId !== id ||
+      (result.messageId !== null &&
+        (typeof result.messageId !== "string" || !result.messageId.trim()))
+    )
+      throw new Error("Invalid room receipt");
+    return result.messageId;
+  },
   control: (config: MatterApiConfig, id: string, input: MatterBotRoomControlRequest) =>
     matterApiRequest<{ room: MatterBotRoom }>(config, path(id, "/controls"), {
       method: "POST",
       body: input,
     }).then((r) => r.room),
-  continue: (config: MatterApiConfig, id: string) =>
-    matterApiRequest<{ room: MatterBotRoom }>(config, path(id, "/continue"), {
-      method: "POST",
-    }).then((r) => r.room),
-  stop: (config: MatterApiConfig, id: string) =>
-    matterApiRequest<{ room: MatterBotRoom }>(config, path(id, "/stop"), { method: "POST" }).then(
-      (r) => r.room,
-    ),
+  replies: async (
+    config: MatterApiConfig,
+    id: string,
+    environmentId: EnvironmentId,
+    action: MatterBotRoomReplyRequest["action"],
+    expectedRevision: string | undefined,
+  ) => {
+    const body =
+      expectedRevision === undefined
+        ? undefined
+        : ({ environmentId, action, expectedRevision } satisfies MatterBotRoomReplyRequest);
+    const result = await matterApiRequest<{ environmentId?: EnvironmentId; room: MatterBotRoom }>(
+      config,
+      path(id, body ? "/replies" : `/${action}`),
+      { method: "POST", body, signal: AbortSignal.timeout(30_000) },
+    );
+    if (result.room.id !== id || (body && result.environmentId !== environmentId))
+      throw new Error("Invalid room reply acknowledgement");
+    return result.room;
+  },
 };
 
 /** Bumped after every room write, so the Crew list and open rooms refetch at once. */

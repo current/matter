@@ -20,8 +20,14 @@ import * as Access from "../../McpToolAccess.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Input from "../../McpClientInput.ts";
 import { directChatRun, readActiveRun } from "./activeRun.ts";
-import { deliverReplyFile } from "./replyFile.ts";
-import { DesktopToolkit, MatterBotRoutineCreateRequest, MatterBotsToolkit } from "./tools.ts";
+import { captureRoomFileTurn } from "../../../matter/bots/matterRoomFileTurn.ts";
+import { deliverReplyFile, stageArtifactCopy } from "./replyFile.ts";
+import {
+  DesktopToolkit,
+  MatterBotRoutineCreateRequest,
+  MatterBotsToolkit,
+  type RoomReplyFileInput,
+} from "./tools.ts";
 
 const deny = (message: string) =>
   new OrchestratorMcpFailure({ code: "capability_denied", message });
@@ -152,7 +158,51 @@ const memberOf = Effect.fn("MatterBotsMcp.roomMember")(function* (roomId: string
     return yield* deny("Your bot is not a member of this room.");
   return c;
 });
+const deliverRoomFile = Effect.fn("MatterBots.deliverRoomFile")(function* (
+  input: typeof RoomReplyFileInput.Type,
+) {
+  const { roomId, messageSeq, artifactId, version, text, format } = input;
+  const { bot, rooms, service } = yield* memberOf(roomId);
+  if (!bot) return yield* deny("Only a bot answering this request can return a room file.");
+  const run = yield* directChatRun(bot);
+  const outbound = yield* checkOutboundMessage(service);
+  if (run.threadId !== bot.mainThreadId || outbound?.id !== run.id)
+    return yield* deny("Open the original group request.");
+  const proof = yield* captureRoomFileTurn({ botId: bot.id, run, artifactId, version }).pipe(
+    Effect.mapError(failure),
+  );
+  const target = { roomId, messageSeq, proof };
+  const revision = yield* rooms.prepareFileReply(target).pipe(Effect.mapError(failure));
+  return yield* Effect.uninterruptibleMask((restore) =>
+    Effect.gen(function* () {
+      const { attachment, rollback } = yield* stageArtifactCopy(bot, "matter-room-" + roomId, {
+        artifactId,
+        version,
+        format,
+      });
+      yield* restore(
+        Effect.gen(function* () {
+          const { bot: live } = yield* own;
+          const current = yield* directChatRun(live);
+          if (
+            live.id !== bot.id ||
+            !live.grants.messageBots ||
+            current.id !== run.id ||
+            current.activeAttemptId !== run.activeAttemptId
+          )
+            return yield* deny("This room request is no longer active.");
+        }),
+      ).pipe(Effect.onError(() => rollback));
+      const message = yield* rooms
+        .postFileReply({ ...target, revision, text, attachment }, rollback)
+        .pipe(Effect.mapError(failure));
+      return { message };
+    }),
+  );
+});
+
 const roomHandlers = {
+  matter_room_reply_file: Access.writes(deliverRoomFile),
   matter_room_list: Access.readsAsCaller(() =>
     Effect.gen(function* () {
       const { bot, rooms } = yield* roomCaller;

@@ -16,6 +16,8 @@ import {
   MatterBotRoomControlRequest,
   MatterBotRoomCreateRequest,
   MatterBotRoomReadRequest,
+  MatterBotRoomReceiptRequest,
+  MatterBotRoomReplyRequest,
   MatterBotRoomSendRequest,
   MatterBotRoomUpdateRequest,
 } from "@t3tools/contracts";
@@ -67,11 +69,14 @@ export const layer = Layer.unwrap(
         suffix.startsWith("/rooms") ? `${roomsBase}${suffix.slice(6)}` : `${base}${suffix}`,
         Effect.gen(function* () {
           if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
-          const session = yield* authenticate(
-            method === "GET" || suffix === "/rooms/:id/read"
-              ? AuthOrchestrationReadScope
-              : AuthOrchestrationOperateScope,
-          );
+          const session = yield* suffix === "/rooms/:id/replies" ||
+          suffix === "/rooms/:id/send-receipt"
+            ? authenticate(AuthOrchestrationReadScope, AuthOrchestrationOperateScope)
+            : authenticate(
+                method === "GET" || suffix === "/rooms/:id/read"
+                  ? AuthOrchestrationReadScope
+                  : AuthOrchestrationOperateScope,
+              );
           const { id } = yield* HttpRouter.params;
           return yield* handler(id ?? "", {
             viewer: session.sessionId,
@@ -320,6 +325,7 @@ export const layer = Layer.unwrap(
                   input.clientNonce,
                   input.recipientIds,
                   input.heldIds,
+                  { retryRevision: input.retryRevision },
                 ),
               })
             : INVALID_REQUEST;
@@ -337,6 +343,28 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           const input = yield* body(MatterBotRoomControlRequest);
           return input ? json({ room: yield* rooms.control(id, input) }) : INVALID_REQUEST;
+        }),
+      ),
+      route("POST", "/rooms/:id/replies", (id) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(
+            Schema.decodeUnknownEffect(MatterBotRoomReplyRequest, { onExcessProperty: "error" }),
+          );
+          if (!input) return INVALID_REQUEST;
+          if (input.environmentId !== environmentId) return json({ error: "conflict" }, 409);
+          const room = yield* rooms[input.action](id, input.expectedRevision);
+          return json({ environmentId, room });
+        }),
+      ),
+      route("POST", "/rooms/:id/send-receipt", (id) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(
+            Schema.decodeUnknownEffect(MatterBotRoomReceiptRequest, { onExcessProperty: "error" }),
+          );
+          if (!input) return INVALID_REQUEST;
+          if (input.environmentId !== environmentId) return json({ error: "conflict" }, 409);
+          const messageId = yield* rooms.sendReceipt(id, input.clientNonce);
+          return json({ environmentId, roomId: id, messageId });
         }),
       ),
       route("POST", "/rooms/:id/continue", (id) =>

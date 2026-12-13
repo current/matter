@@ -1,3 +1,5 @@
+// @effect-diagnostics nodeBuiltinImport:off -- Derive a stable, bounded revision from the set of outstanding deliveries.
+import * as NodeCrypto from "node:crypto";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import {
   CommandId,
@@ -7,6 +9,7 @@ import {
   MessageId,
   RunId,
   ThreadId,
+  type ChatFileAttachment,
   type MatterBot,
   type MatterBotDiscussionCreateRequest,
   type MatterBotRoom,
@@ -29,6 +32,7 @@ import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
+import { parseThreadSegmentFromAttachmentId } from "../../attachmentStore.ts";
 import {
   attachmentIsPendingUpload,
   claimPendingAttachments,
@@ -37,6 +41,7 @@ import {
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
+import { verifyRoomFileTurn, type RoomFileProof } from "./matterRoomFileTurn.ts";
 import {
   deliveryText,
   isPass,
@@ -49,6 +54,12 @@ import {
 export interface RoomBots {
   readonly all: Effect.Effect<readonly MatterBot[], MatterBotError>;
   readonly ensureMainThread: (id: string) => Effect.Effect<ThreadId, MatterBotError>;
+}
+
+interface RoomFileTarget {
+  readonly roomId: string;
+  readonly messageSeq: number;
+  readonly proof: RoomFileProof;
 }
 
 interface RoomRow {
@@ -171,6 +182,22 @@ const toDelivery = (row: DeliveryRow): MatterBotRoomDelivery => ({
   threadId: row.thread_id,
   runId: row.run_id,
 });
+// A pending delivery can start while the command travels. It is still the same work.
+// A held delivery that was released, a replacement, and a later round are different work.
+function replyRevision(
+  room: Pick<MatterBotRoom, "id" | "lastSeq" | "state" | "controls">,
+  deliveries: readonly Pick<DeliveryRow, "id" | "state">[],
+) {
+  const active = deliveries.flatMap(({ id, state }) =>
+    state === "held" ? ["held:" + id] : state === "pending" || state === "dispatched" ? [id] : [],
+  );
+  return NodeCrypto.createHash("sha256")
+    .update(
+      JSON.stringify([room.id, room.lastSeq, room.state, room.controls?.revision, active.sort()]),
+    )
+    .digest("hex");
+}
+
 const runLineage = (run: OrchestrationV2Run) =>
   [
     run.id,
@@ -455,8 +482,11 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
         SELECT m.parent_id FROM matter_bot_room_messages m JOIN needed ON m.id=needed.id
           WHERE m.parent_id IS NOT NULL AND m.speaker != 'user'
       )
-      SELECT id,seq,speaker,parent_id,recipients FROM matter_bot_room_messages
-      WHERE id IN (SELECT id FROM needed) ORDER BY seq`;
+      SELECT id,seq,speaker,parent_id,recipients FROM matter_bot_room_messages AS m
+      WHERE id IN (SELECT id FROM needed) AND NOT EXISTS (
+        SELECT 1 FROM matter_bot_room_deliveries d
+        WHERE d.message_id=m.id AND d.bot_id=${bot.id} AND d.state IN ('cancelled','cancelling')
+      ) ORDER BY seq`;
     const missed = roomDeliveryWindow(
       bot.id,
       routed.map((row) => ({
@@ -518,8 +548,9 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
           })),
           omitted: ids.length - window.length,
         }),
-        // Only this delivery carries its uploads. A later mention never forwards them.
-        attachments: message.files ? decodeRoomFiles(message.files) : [],
+        // A bot can return a file to the room reader. Mentions forward the caption only.
+        attachments:
+          message.speaker === "user" && message.files ? decodeRoomFiles(message.files) : [],
         mode: "queue",
         ...(retry ? { refuseWhileRequestPending: { clearedRemoteTaskIds: [] } } : {}),
         createdBy: "system",
@@ -605,6 +636,7 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       deliveries: deliveries.map(toDelivery),
       checksRecipients: true,
       acceptsContext: true,
+      replyRevision: replyRevision(room, deliveries),
     } satisfies MatterBotRoomDetail;
   });
   const markRead = Effect.fn("MatterBotRooms.markRead")(function* (
@@ -849,7 +881,11 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     expected?: readonly string[],
     /** The held deliveries the composer said this replaces; any other held reply refuses the send. */
     replaces?: readonly string[],
-    context?: { replyTo: string | null; attachments: MatterBotRoomAttachments },
+    context?: {
+      replyTo?: string | null;
+      attachments?: MatterBotRoomAttachments;
+      retryRevision?: string | undefined;
+    },
   ) {
     const message = yield* lock.withPermit(
       tx(
@@ -860,13 +896,22 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
           if (existing) {
             if (
               existing.room_id !== id ||
-              (context &&
-                !sameSubmission(existing, text, context.replyTo, context.attachments, expected))
+              !sameSubmission(
+                existing,
+                text,
+                context?.replyTo ?? null,
+                context?.attachments ?? [],
+                expected,
+              )
             )
               return yield* new MatterBotError({ reason: "conflict" });
             return existing;
           }
           const room = yield* roomRow(id);
+          if (context?.retryRevision !== undefined) {
+            if (room.state === "stopped") return yield* new MatterBotError({ reason: "conflict" });
+            yield* checkReplies(room, context.retryRevision, "retry");
+          }
           if (context?.replyTo) {
             const [target] =
               yield* sql`SELECT 1 FROM matter_bot_room_messages WHERE room_id=${id} AND id=${context.replyTo}`;
@@ -907,7 +952,7 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
             source,
           });
           if (!row) return yield* new MatterBotError({ reason: "conflict" });
-          const files = context?.attachments.length ? encodeRoomFiles(context.attachments) : null;
+          const files = context?.attachments?.length ? encodeRoomFiles(context.attachments) : null;
           if (files)
             yield* sql`INSERT INTO matter_bot_room_files (message_id,files) VALUES (${row.id},${files})`;
           yield* plan({ ...room, used: 0, round_base: 0, state: "running" }, row, recipients);
@@ -917,6 +962,20 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     );
     yield* dispatchLater(id);
     return toMessage(message);
+  });
+
+  // A failed commit acknowledgement alone does not prove the files are safe to delete.
+  const releaseIfUnpublished = Effect.fn(function* (
+    source: string,
+    files: MatterBotRoomAttachments,
+    release: ReturnType<typeof releaseClaimedAttachments>,
+  ) {
+    const stored = yield* sql<{ files: string }>`SELECT f.files FROM matter_bot_room_files f
+      JOIN matter_bot_room_messages m ON m.id=f.message_id WHERE m.source=${source}`.pipe(
+      Effect.orElseSucceed(() => null),
+    );
+    if (stored && !stored.some((row) => files.some((file) => row.files.includes(file.id))))
+      yield* release;
   });
 
   const sendWithContext = Effect.fn("MatterBotRooms.sendWithContext")(function* (
@@ -943,7 +1002,11 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       return toMessage(prior[0]);
     }
     if (!attachments.length)
-      return yield* send(id, text, clientNonce, recipientIds, heldIds, { replyTo, attachments });
+      return yield* send(id, text, clientNonce, recipientIds, heldIds, {
+        replyTo,
+        attachments,
+        retryRevision: input.retryRevision,
+      });
     // Each room owns one durable copy. The claim can outlive a pending upload or a held delivery.
     yield* roomRow(id).pipe(Effect.mapError((e) => (isBotError(e) ? e : storage(e))));
     return yield* Effect.uninterruptibleMask((restore) =>
@@ -959,7 +1022,8 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
         const saved = yield* send(id, text, clientNonce, recipientIds, heldIds, {
           replyTo,
           attachments: owned,
-        }).pipe(Effect.onError(() => release));
+          retryRevision: input.retryRevision,
+        }).pipe(Effect.onError(() => releaseIfUnpublished("user:" + clientNonce, owned, release)));
         if (saved.attachments?.[0]?.id !== owned[0]?.id) yield* release;
         return saved;
       }),
@@ -997,6 +1061,71 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       yield* sql`UPDATE matter_bot_room_deliveries SET state='answered' WHERE id=${input.delivery.id}`;
     if (row && routed) yield* plan(room, row, recipients);
     return row;
+  });
+
+  const fileTarget = Effect.fn("MatterBotRooms.fileTarget")(function* (input: RoomFileTarget) {
+    const { proof, roomId, messageSeq } = input;
+    const { run, botId } = proof;
+    const room = yield* roomRow(roomId);
+    const controls = controlsOf(room);
+    const bot = (yield* membersOf(room)).find((item) => item.id === botId);
+    if (
+      !bot?.enabled ||
+      !bot.grants.messageBots ||
+      bot.mainThreadId !== run.threadId ||
+      controls.heldBotIds.includes(botId) ||
+      room.state === "stopped"
+    )
+      return yield* new MatterBotError({ reason: "forbidden" });
+    const [delivery] = yield* sql<DeliveryRow>`SELECT d.* FROM matter_bot_room_deliveries d
+      JOIN matter_bot_room_messages m ON m.id=d.message_id AND m.room_id=d.room_id
+      WHERE d.room_id=${roomId} AND d.bot_id=${botId} AND d.thread_id=${run.threadId}
+        AND d.run_id=${run.id} AND d.state='dispatched' AND m.speaker='user' AND m.seq=${messageSeq}`;
+    if (!delivery || run.userMessageId !== ROOM_COMMAND_PREFIX + delivery.id)
+      return yield* new MatterBotError({ reason: "conflict" });
+    yield* verifyRoomFileTurn(proof).pipe(Effect.provideService(SqlClient.SqlClient, sql));
+    return { room, delivery, revision: controls.revision };
+  });
+  const prepareFileReply = (input: RoomFileTarget) =>
+    lock.withPermit(tx(fileTarget(input).pipe(Effect.map((target) => target.revision))));
+
+  const postFileReply = Effect.fn("MatterBotRooms.postFileReply")(function* (
+    input: RoomFileTarget & { revision: number; text: string; attachment: ChatFileAttachment },
+    release: ReturnType<typeof releaseClaimedAttachments>,
+  ) {
+    const source = "room-file:" + input.proof.run.userMessageId.slice(ROOM_COMMAND_PREFIX.length);
+    const saved = yield* lock
+      .withPermit(
+        tx(
+          Effect.gen(function* () {
+            if (
+              isPass(input.text) ||
+              input.text.length > MAX_TEXT ||
+              input.attachment.source ||
+              parseThreadSegmentFromAttachmentId(input.attachment.id) !==
+                "matter-room-" + input.roomId
+            )
+              return yield* new MatterBotError({ reason: "invalid_request" });
+            const { room, delivery, revision } = yield* fileTarget(input);
+            if (revision !== input.revision)
+              return yield* new MatterBotError({ reason: "conflict" });
+            const row = yield* speak({
+              room,
+              botId: input.proof.botId,
+              text: input.text,
+              source,
+              delivery,
+            });
+            if (!row) return yield* new MatterBotError({ reason: "conflict" });
+            const files = encodeRoomFiles([input.attachment]);
+            yield* sql`INSERT INTO matter_bot_room_files (message_id,files) VALUES (${row.id},${files})`;
+            return toMessage({ ...row, files });
+          }),
+        ),
+      )
+      .pipe(Effect.onError(() => releaseIfUnpublished(source, [input.attachment], release)));
+    yield* dispatchLater(input.roomId);
+    return saved;
   });
 
   const runText = Effect.fn(function* (run: OrchestrationV2Run) {
@@ -1082,11 +1211,50 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     if (roomId) yield* dispatchPending(roomId);
   });
 
-  const cont = Effect.fn("MatterBotRooms.continue")(function* (id: string) {
+  const checkReplies = Effect.fn(function* (
+    room: RoomRow,
+    expected: string,
+    action: "control" | "retry" = "control",
+  ) {
+    const [latest] = yield* sql<{
+      seq: number;
+    }>`SELECT COALESCE(MAX(seq),0) AS seq FROM matter_bot_room_messages WHERE room_id=${room.id}`;
+    const work = yield* sql<
+      Pick<DeliveryRow, "id" | "state">
+    >`SELECT id,state FROM matter_bot_room_deliveries WHERE room_id=${room.id} AND state IN ${sql.in(UNSETTLED)}`;
+    if (
+      (action === "control" && !work.length) ||
+      !latest ||
+      replyRevision(
+        { id: room.id, lastSeq: latest.seq, state: room.state, controls: controlsOf(room) },
+        work,
+      ) !== expected
+    ) {
+      return yield* new MatterBotError({ reason: "conflict" });
+    }
+  });
+
+  const sendReceipt = Effect.fn("MatterBotRooms.sendReceipt")(function* (
+    id: string,
+    nonce: string,
+  ) {
+    const [saved] = yield* sql<{
+      id: string;
+    }>`SELECT id FROM matter_bot_room_messages WHERE room_id=${id} AND speaker='user' AND source=${"user:" + nonce}`.pipe(
+      Effect.mapError(storage),
+    );
+    return saved?.id ?? null;
+  });
+
+  const cont = Effect.fn("MatterBotRooms.continue")(function* (id: string, expected?: string) {
     yield* lock.withPermit(
       tx(
         Effect.gen(function* () {
           const room = yield* roomRow(id);
+          if (expected !== undefined) {
+            if (room.state !== "paused") return yield* new MatterBotError({ reason: "conflict" });
+            yield* checkReplies(room, expected);
+          }
           if (room.state !== "paused") return;
           const held = yield* sql<DeliveryRow & { depth: number }>`SELECT d.*, m.depth AS depth
             FROM matter_bot_room_deliveries d JOIN matter_bot_room_messages m ON m.id=d.message_id
@@ -1124,11 +1292,13 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     id: string,
     archive = false,
     force = true,
+    expected?: string,
   ) {
     yield* lock.withPermit(
       tx(
         Effect.gen(function* () {
           const room = yield* roomRow(id);
+          if (expected !== undefined) yield* checkReplies(room, expected);
           if (archive && room.root_id === id && room.open_discussions)
             return yield* new MatterBotError({ reason: "conflict" });
           yield* saveControls(room.root_id, controlsOf(room).heldBotIds);
@@ -1254,11 +1424,15 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       nonce: string,
       expected?: readonly string[],
       replaces?: readonly string[],
-    ) => send(id, text, nonce, expected, replaces),
+      guard?: { retryRevision?: string | undefined },
+    ) => send(id, text, nonce, expected, replaces, { retryRevision: guard?.retryRevision }),
     sendWithContext,
+    sendReceipt,
+    prepareFileReply,
+    postFileReply,
     control,
     continue: cont,
-    stop: (id: string) => stop(id),
+    stop: (id: string, expected?: string) => stop(id, false, true, expected),
     archive: (id: string, force = false) => stop(id, true, force).pipe(Effect.asVoid),
     unarchive,
     roomsFor,

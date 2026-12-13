@@ -914,6 +914,93 @@ it.effect("a lost dispatch acknowledgement cannot start a second run, even after
   }).pipe(Effect.provide(db)),
 );
 
+it.effect("looks up a lost send only in its original discussion and refuses a changed retry", () =>
+  Effect.gen(function* () {
+    const h = harness();
+    const rooms = yield* h.make;
+    const { id } = yield* rooms.create({ memberIds: [A, B] });
+    const child = yield* rooms.createDiscussion(id, discussion("Review"));
+    const key = nonce();
+    const retry = { retryRevision: (yield* rooms.detail(child.id)).replyRevision };
+    const original = yield* rooms.send(child.id, "Review draft", key, [A, B], [], retry);
+    const after = yield* h.make;
+    expect(yield* after.sendReceipt(child.id, key)).toBe(original.id);
+    expect(yield* after.sendReceipt(id, key)).toBeNull();
+    expect(yield* after.sendReceipt(child.id, nonce())).toBeNull();
+    expect(yield* refused(after.send(child.id, "Different message", key, [B, A]))).toBe("conflict");
+    expect(yield* refused(after.send(child.id, "Review draft", key, [A]))).toBe("conflict");
+    expect((yield* after.send(child.id, "Review draft", key, [B, A], [], retry)).id).toBe(
+      original.id,
+    );
+    expect(yield* refused(after.send(child.id, "Review draft", nonce(), [B, A], [], retry))).toBe(
+      "conflict",
+    );
+    yield* after.dispatchPending();
+    expect(h.sends).toHaveLength(2);
+    expect((yield* after.detail(child.id)).messages).toHaveLength(1);
+  }).pipe(Effect.provide(db)),
+);
+
+it.effect(
+  "Stop and Continue cannot take over a later round, another discussion, or a replacement",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      const { id } = yield* rooms.create({ memberIds: [A, B], maxMessages: 1 });
+      const child = yield* rooms.createDiscussion(id, discussion("Review"));
+      yield* rooms.send(id, "Root", nonce());
+      yield* rooms.send(child.id, "First", nonce());
+      yield* rooms.dispatchPending();
+      const revision = (yield* rooms.detail(child.id)).replyRevision;
+      expect(revision).toMatch(/^[a-f0-9]{64}$/);
+      expect((yield* rooms.detail(child.id, 1)).replyRevision).toBe(revision);
+      expect(yield* refused(rooms.stop(id, revision))).toBe("conflict");
+      yield* rooms.send(child.id, "Next", nonce());
+      yield* rooms.dispatchPending();
+      expect(yield* refused(rooms.stop(child.id, revision))).toBe("conflict");
+      expect(yield* refused(rooms.continue(child.id, revision))).toBe("conflict");
+      expect(h.interrupts).toEqual([]);
+      const current = (yield* rooms.detail(child.id)).replyRevision;
+      yield* rooms.continue(child.id, current);
+      yield* rooms.dispatchPending();
+      expect(yield* refused(rooms.stop(child.id, current))).toBe("conflict");
+      const shown = (yield* rooms.detail(child.id)).replyRevision;
+      yield* rooms.stop(child.id, shown);
+      expect(
+        yield* refused(
+          rooms.send(child.id, "@ana lost", nonce(), [A], [], { retryRevision: shown }),
+        ),
+      ).toBe("conflict");
+      expect((yield* rooms.detail(child.id)).room.state).toBe("stopped");
+      const count = h.interrupts.length;
+      expect(count).toBe(3);
+      yield* rooms.send(child.id, "@ana Another round", nonce());
+      yield* rooms.dispatchPending();
+      expect(yield* refused(rooms.stop(child.id, shown))).toBe("conflict");
+      expect(h.interrupts).toHaveLength(count);
+      expect((yield* rooms.detail(child.id)).room.inFlight).toBe(1);
+      expect((yield* rooms.detail(id)).room).toMatchObject({ inFlight: 1, held: 1 });
+    }).pipe(Effect.provide(db)),
+);
+
+it.effect(
+  "a cancelled question never rides along on the next turn of the member who was waiting",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      const { id } = yield* rooms.create({ memberIds: [A, B], maxMessages: 1 });
+      yield* rooms.send(id, "discard this instruction", nonce());
+      yield* rooms.dispatchPending();
+      yield* rooms.stop(id);
+      yield* rooms.send(id, "@ben fresh question", nonce());
+      yield* rooms.dispatchPending();
+      expect(h.sends.at(-1)?.text).toContain("@ben fresh question");
+      expect(h.sends.at(-1)?.text).not.toContain("discard this instruction");
+    }).pipe(Effect.provide(db)),
+);
+
 it.effect("Stop all cancels, interrupts and fences answers that arrive afterwards", () =>
   Effect.gen(function* () {
     const h = harness();

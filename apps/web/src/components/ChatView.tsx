@@ -2232,9 +2232,11 @@ export default function ChatView(props: ChatViewProps) {
       !readEnvironmentScope(activeThread.environmentId, AuthOrchestrationOperateScope)
     )
       return;
+    // A bot's Main chat can start the next room delivery before Stop reaches the host.
+    const runId = botChat.link || botSendBlocked ? activeRuntime?.activeRunId : null;
     const result = await interruptThreadTurn({
       environmentId,
-      input: { threadId: activeThread.id },
+      input: { threadId: activeThread.id, ...(runId ? { runId } : {}) },
     });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);

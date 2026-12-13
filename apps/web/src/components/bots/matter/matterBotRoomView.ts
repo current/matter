@@ -3,14 +3,19 @@ import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/m
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   matterBotMainThreadId,
+  matterBotRoomRecipients,
   ThreadId,
   type EnvironmentId,
   type MatterBot,
+  type MatterBotRoom,
+  type MatterBotRoomContextRequest,
+  type MatterBotRoomDetail,
   type MatterBotRoomDelivery,
   type MatterBotRoomMessage,
   type OrchestrationV2PendingRuntimeRequestSummary,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import { randomUUID } from "../../../lib/utils";
 
 /**
  * Where a room's unsent message lives in the chat composer's draft store: one draft per room
@@ -144,42 +149,161 @@ export function completeRoomMention(text: string, caret: number, handle: string)
   return { text: before + rest.replace(/^ /, ""), caret: before.length };
 }
 
+export function roomStopShortcut(
+  text: string,
+  room: Pick<MatterBotRoom, "state" | "inFlight" | "held">,
+  replyRevision: string | undefined,
+  typed: boolean,
+  withContext: boolean,
+) {
+  return (
+    typed &&
+    !withContext &&
+    (text === "stop" || text === "/stop") &&
+    replyRevision !== undefined &&
+    room.state !== "stopped" &&
+    (room.inFlight > 0 || room.held > 0)
+  );
+}
+
+export type RoomSubmission = Omit<MatterBotRoomContextRequest, "attachments"> &
+  Partial<Pick<MatterBotRoomContextRequest, "attachments">>;
+
+type Member = Pick<MatterBot, "id" | "handle" | "enabled" | "archivedAt">;
+
+function roomSendRoster(
+  room: Pick<MatterBotRoom, "id" | "memberIds" | "controls" | "defaultResponder">,
+  bots: readonly Member[],
+) {
+  return JSON.stringify([
+    room.id,
+    room.controls?.revision,
+    room.defaultResponder,
+    room.memberIds.toSorted().map((id) => {
+      const bot = bots.find((b) => b.id === id);
+      return [
+        id,
+        bot?.handle,
+        bot?.enabled,
+        !!bot?.archivedAt,
+        room.controls?.heldBotIds.includes(id),
+      ];
+    }),
+  ]);
+}
+
+export interface RoomSendAttempt {
+  readonly key: string;
+  readonly request: RoomSubmission;
+  readonly guarded: boolean;
+  readonly roster: string;
+  readonly fileIds: readonly string[];
+  // Do not retain the draft's File objects after it is edited or discarded.
+  readonly draft: WeakRef<object>;
+}
+
+export function roomSendAttempt(
+  key: string,
+  detail: MatterBotRoomDetail,
+  bots: readonly Member[],
+  input: Omit<RoomSubmission, "clientNonce">,
+  files: readonly { id: string }[],
+  draft: object,
+): RoomSendAttempt {
+  return {
+    key,
+    request: {
+      ...input,
+      clientNonce: randomUUID(),
+      recipientIds: input.recipientIds.toSorted(),
+      heldIds: input.heldIds.toSorted(),
+    },
+    guarded: detail.replyRevision !== undefined,
+    roster: roomSendRoster(detail.room, bots),
+    fileIds: files.map((file) => file.id),
+    draft: new WeakRef(draft),
+  };
+}
+
+export function matchesRoomDraft(
+  attempt: RoomSendAttempt,
+  text: string,
+  replyId: string | undefined,
+  files: readonly { id: string }[],
+) {
+  return (
+    attempt.request.text === text.trim() &&
+    attempt.request.replyTo === replyId &&
+    files.length === attempt.fileIds.length &&
+    files.every((file, i) => file.id === attempt.fileIds[i])
+  );
+}
+
+export function canRetryRoomSend(
+  attempt: RoomSendAttempt,
+  detail: MatterBotRoomDetail,
+  bots: readonly Member[],
+) {
+  const { room, deliveries } = detail;
+  const { request } = attempt;
+  if (
+    detail.checksRecipients !== true ||
+    (attempt.guarded && detail.replyRevision === undefined) ||
+    room.archivedAt ||
+    room.state === "stopped" ||
+    (request.attachments && !detail.acceptsContext) ||
+    roomSendRoster(room, bots) !== attempt.roster
+  )
+    return false;
+  const active = bots.filter(
+    (bot) => room.memberIds.includes(bot.id) && bot.enabled && !bot.archivedAt,
+  );
+  const recipients = matterBotRoomRecipients(
+    "user",
+    request.text,
+    active,
+    room.controls?.heldBotIds,
+    room.defaultResponder,
+  );
+  const held = deliveries.filter((d) => d.state === "held");
+  return (
+    recipients.length > 0 &&
+    recipients.length === request.recipientIds.length &&
+    recipients.every((id) => request.recipientIds.includes(id)) &&
+    held.length === room.held &&
+    held.length === request.heldIds.length &&
+    held.every((d) => request.heldIds.includes(d.id))
+  );
+}
+
 const sendsOnTheirWay = new Set<string>();
-const sendAttempts = new Map<string, { message: string; nonce: string }>();
+let unconfirmed: readonly RoomSendAttempt[] = [];
 const sendListeners = new Set<() => void>();
 
-/**
- * Rooms with a send on its way, by host and room. It lives outside the page so the guard
- * against sending the same draft twice holds when the user leaves the room and comes back.
- */
+function notifyRoomSends() {
+  for (const listener of sendListeners) listener();
+}
+
+/** Keep in-flight guards and ambiguous POSTs across navigation, never in the persisted draft. */
 export const roomSends = {
   has: (key: string) => sendsOnTheirWay.has(key),
   set(key: string, sending: boolean) {
     if (sending) sendsOnTheirWay.add(key);
     else sendsOnTheirWay.delete(key);
-    for (const listener of sendListeners) listener();
+    notifyRoomSends();
   },
-  /**
-   * The nonce for a send: the last one again while the same text goes to the same bots, so the
-   * server recognises a retry of a send whose answer never came back.
-   */
-  nonce(
-    key: string,
-    text: string,
-    recipients: readonly string[],
-    fresh: () => string,
-    context: readonly (string | null)[] = [],
-  ) {
-    const message = JSON.stringify([text, recipients, context]);
-    const last = sendAttempts.get(key);
-    if (last?.message === message) return last.nonce;
-    const nonce = fresh();
-    sendAttempts.set(key, { message, nonce });
-    return nonce;
+  pending: () => unconfirmed,
+  // Reserve room before posting rather than evicting a nonce we may still need.
+  full: (key: string) =>
+    unconfirmed.length + sendsOnTheirWay.size >= 32 ||
+    unconfirmed.filter((attempt) => attempt.key === key).length >= 3,
+  remember(attempt: RoomSendAttempt) {
+    unconfirmed = [...unconfirmed, attempt];
+    notifyRoomSends();
   },
-  /** The send was saved: the next one is a new message, even with the same words. */
-  sent(key: string) {
-    sendAttempts.delete(key);
+  forget(attempt: RoomSendAttempt) {
+    unconfirmed = unconfirmed.filter((item) => item !== attempt);
+    notifyRoomSends();
   },
   subscribe(listener: () => void) {
     sendListeners.add(listener);

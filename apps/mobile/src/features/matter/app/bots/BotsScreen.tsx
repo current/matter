@@ -40,6 +40,7 @@ import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
 import { setBotPinned, useBotPins } from "./botPins";
+import { BotDayBrief } from "./BotDayBrief";
 import { BotFleetHealth } from "./BotFleetHealth";
 import { BotRow, type BotRowAction } from "./BotRow";
 import { RoomRow, type RoomRowAction } from "./rooms/RoomRow";
@@ -326,6 +327,15 @@ export function BotsScreen() {
       keyboard
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
     >
+      {!term && empty === null ? (
+        <BotDayBrief
+          machines={hosts.flatMap((id) =>
+            online.has(id) && readable.has(id) ? [{ value: id, label: labels.get(id)! }] : [],
+          )}
+          bots={bots}
+          generation={generation}
+        />
+      ) : null}
       {empty ?? (
         <MSection>
           {rows.map(({ key, entry, activity, reason, pinned }) => (

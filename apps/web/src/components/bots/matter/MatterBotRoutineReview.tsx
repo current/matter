@@ -37,6 +37,10 @@ import type { useOpenWatchChat } from "./useOpenWatchChat";
 const ReviewKeys = Schema.Array(Schema.String);
 const EMPTY: readonly string[] = [];
 
+export function useRoutineReviewKeys() {
+  return useLocalStorage("mattr:bots:routine-reviews:v1", EMPTY, ReviewKeys);
+}
+
 export function useRoutineReviews(
   environmentId: EnvironmentId | null,
   bot: MatterBot | null,
@@ -50,7 +54,7 @@ export function useRoutineReviews(
     timeOnly
       ? formatShortTimestamp(at, timestampFormat)
       : formatDateTimeTimestamp(at, timestampFormat);
-  const [keys, save] = useLocalStorage("mattr:bots:routine-reviews:v1", EMPTY, ReviewKeys);
+  const [keys, save] = useRoutineReviewKeys();
   const [selected, select] = useState<string | null>(null);
   const reviewed = new Set(keys);
   const rows = routines?.map((task) => {

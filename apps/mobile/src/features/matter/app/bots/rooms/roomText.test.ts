@@ -10,12 +10,21 @@ import {
   RunId,
   RuntimeRequestId,
   TurnItemId,
+  type MatterBotRoomDetail,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeRawThreadShell } from "../../../../../test-fixtures";
+import {
+  canRetrySubmission,
+  roomReceiptDecision,
+  receiptUnavailable,
+  roomRosterKey,
+  roomStopShortcut,
+  sameRoomDraft,
+} from "./roomSubmission";
 import { roomDeliveryActivity, roomDeliveryDecision, roomDeliveryThread } from "./roomDelivery";
 import {
   completeMention,
@@ -296,6 +305,136 @@ describe("sending from the room's field", () => {
     roomSendNonce(nonces, "@scout wait for the review", ["s"], make).sent([]);
     // Typed again later, the same words are a new instruction, not the one the Mac may hold.
     expect(roomSendNonce(nonces, "@scout go ahead", ["s"], make).nonce).not.toBe(lost.nonce);
+  });
+
+  it("offers Stop only for the exact locally typed shortcut with visible guarded work", () => {
+    const revision = "a".repeat(64);
+    expect(roomStopShortcut("stop", true, false, revision)).toBe(true);
+    expect(roomStopShortcut("/stop", true, false, revision)).toBe(true);
+    for (const text of ["@scout stop", "stop the server", "stop\n", "`stop`", "Stop"]) {
+      expect(roomStopShortcut(text, true, false, revision)).toBe(false);
+    }
+    expect(roomStopShortcut("stop", true, true, revision)).toBe(false);
+    expect(roomStopShortcut("stop", false, false, revision)).toBe(false);
+    expect(roomStopShortcut("stop", true, false, undefined)).toBe(false);
+  });
+
+  it("only allows deliberate retries after a scoped negative receipt or transport loss", () => {
+    const host = EnvironmentId.make("here");
+    const miss = { environmentId: host, roomId: "main", messageId: null };
+    expect(roomReceiptDecision(host, "main", miss, "retry")).toBe("retry");
+    expect(roomReceiptDecision(host, "main", receiptUnavailable, "retry")).toBe("retry");
+    expect(roomReceiptDecision(host, "main", receiptUnavailable, "reconnect")).toBe("invalid");
+    expect(roomReceiptDecision(host, "main", miss, "check")).toBe("unconfirmed");
+    expect(roomReceiptDecision(host, "main", miss, "reconnect")).toBe("unconfirmed");
+    expect(roomReceiptDecision(host, "main", { ...miss, messageId: "saved" }, "retry")).toBe(
+      "confirmed",
+    );
+    expect(roomReceiptDecision(host, "other", miss, "retry")).toBe("invalid");
+    expect(
+      roomReceiptDecision(
+        host,
+        "main",
+        { ...miss, environmentId: "other", messageId: "saved" },
+        "retry",
+      ),
+    ).toBe("invalid");
+    expect(roomReceiptDecision(host, "main", { ...miss, messageId: "" }, "retry")).toBe("invalid");
+  });
+
+  it("binds a retry to the original files, quote, members and waiting replies", () => {
+    const detail: MatterBotRoomDetail = {
+      room: {
+        id: "main",
+        title: "Main",
+        memberIds: room.map((bot) => bot.id),
+        state: "paused",
+        controls: { revision: 4, heldBotIds: [] },
+        maxMessages: 3,
+        maxRounds: 1,
+        used: 3,
+        inFlight: 0,
+        held: 1,
+        lastSeq: 4,
+        lastMessageAt: null,
+        lastMessagePreview: null,
+        createdAt: "",
+        archivedAt: null,
+      },
+      messages: [],
+      checksRecipients: true,
+      acceptsContext: true,
+      replyRevision: "a".repeat(64),
+      deliveries: [
+        {
+          id: "waiting",
+          messageId: "prior",
+          botId: "s",
+          state: "held",
+          threadId: null,
+          runId: null,
+        },
+      ],
+    };
+    const file = {
+      id: "file",
+      type: "file" as const,
+      name: "review.pdf",
+      sizeBytes: 13,
+      mimeType: "application/pdf",
+      fileUri: "file:///review.pdf",
+    };
+    const context = { replyTo: "prior", files: [file] };
+    const attempt = {
+      roomId: "main",
+      text: "Review",
+      recipientIds: ["b", "c", "s"],
+      heldIds: ["waiting"],
+      nonce: "original",
+      context,
+      roster: roomRosterKey(detail, room),
+    };
+    expect(sameRoomDraft(attempt, "Review", context)).toBe(true);
+    expect(sameRoomDraft(attempt, "Edited", context)).toBe(false);
+    expect(sameRoomDraft(attempt, "Review", { ...context, replyTo: "other" })).toBe(false);
+    expect(sameRoomDraft(attempt, "Review", { ...context, files: [{ ...file, id: "new" }] })).toBe(
+      false,
+    );
+    expect(canRetrySubmission(attempt, detail, [...room].reverse())).toBe(true);
+    expect(
+      canRetrySubmission(
+        attempt,
+        detail,
+        room.map((member) => ({ ...member, enabled: member.id !== "b" })),
+      ),
+    ).toBe(false);
+    expect(
+      canRetrySubmission(
+        attempt,
+        { ...detail, deliveries: [{ ...detail.deliveries[0]!, id: "new" }] },
+        room,
+      ),
+    ).toBe(false);
+    expect(
+      canRetrySubmission(attempt, { ...detail, room: { ...detail.room, state: "stopped" } }, room),
+    ).toBe(false);
+    expect(
+      canRetrySubmission(
+        attempt,
+        { ...detail, room: { ...detail.room, controls: { revision: 5, heldBotIds: [] } } },
+        room,
+      ),
+    ).toBe(false);
+    expect(
+      canRetrySubmission(attempt, { ...detail, room: { ...detail.room, id: "other" } }, room),
+    ).toBe(false);
+    expect(
+      canRetrySubmission(
+        attempt,
+        { room: detail.room, messages: [], deliveries: detail.deliveries },
+        room,
+      ),
+    ).toBe(false);
   });
 
   it("keeps Put Back, a mention, the first fix and the override over the keyboard", () => {

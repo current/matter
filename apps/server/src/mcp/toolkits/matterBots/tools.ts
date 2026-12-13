@@ -97,6 +97,14 @@ export const BotReplyFileInput = Schema.Struct({
   format: Schema.optionalKey(Schema.Literals(["source", "docx", "csv", "xlsx"])),
   upload: Schema.optionalKey(McpAttachmentInput),
 });
+export const RoomReplyFileInput = Schema.Struct({
+  roomId: MatterBotRoom.fields.id,
+  messageSeq: Schema.Int.check(Schema.isGreaterThan(0)),
+  text: TrimmedNonEmptyString.check(Schema.isMaxLength(32000)),
+  artifactId: MatterBotArtifact.fields.id,
+  version: MatterBotArtifact.fields.version,
+  format: BotReplyFileInput.fields.format,
+});
 const BotMessageInput = Schema.Struct({
   botId: MatterBot.fields.id,
   text: MatterBotMessageRequest.fields.text,
@@ -261,6 +269,20 @@ export const MatterBotsToolkit = Toolkit.make(
   })
     .annotate(Tool.Readonly, true)
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_room_reply_file", {
+    ...artifactTool,
+    dependencies: [
+      ...artifactTool.dependencies,
+      ServerConfig,
+      FileSystem.FileSystem,
+      EventSinkV2,
+      IdAllocatorV2,
+    ],
+    description:
+      "Answer a user’s current group request with one downloadable file and a text caption. Use the matter_room id and the user's [#number] as messageSeq. Only the latest artifact revision you saved in this turn is eligible. Use source, docx for documents, or xlsx or csv for a single table. Posts immediately to this discussion for everyone who can read it and replaces your automatic reply. Requires messageBots. Never post a private chat file. Check the room before retrying.",
+    parameters: RoomReplyFileInput,
+    success: Schema.Struct({ message: MatterBotRoomMessage }),
+  }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_room_post", {
     ...shared,
     description:

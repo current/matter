@@ -97,10 +97,11 @@ export function useRoomFiles(initial: readonly DraftComposerAttachment[] = []) {
     start: () => {
       inFlight.current = true;
     },
-    finish: (sent: boolean) => {
+    finish: (result: "sent" | "failed" | "unconfirmed") => {
       inFlight.current = false;
-      if (sent || !mounted.current) {
-        discardRoomFiles(files);
+      if (result !== "failed" || !mounted.current) {
+        // An unconfirmed message keeps its exact local copies until checked or dismissed.
+        if (result !== "unconfirmed" || !mounted.current) discardRoomFiles(files);
         select([]);
       }
     },

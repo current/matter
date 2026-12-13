@@ -1,16 +1,21 @@
 import { createdDiscussion } from "@t3tools/client-runtime/matter/room-discussions";
 import { useIsFocused } from "@react-navigation/native";
-import { MatterBotRoomAttachments } from "@t3tools/contracts";
+import {
+  MatterBotRoomAttachments,
+  MatterBotRoomMessage,
+  MatterBotRoomReplyRequest,
+  MatterBotRoom,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import type {
   EnvironmentId,
   MatterBotDiscussionCreateRequest,
-  MatterBotRoom,
   MatterBotRoomControlRequest,
   MatterBotRoomCreateRequest,
   MatterBotRoomDetail,
-  MatterBotRoomMessage,
+  MatterBotRoomReceiptRequest,
+  MatterBotWithActivity,
   MatterBotRoomUpdateRequest,
 } from "@t3tools/contracts";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
@@ -104,6 +109,32 @@ export interface RoomDraftContext {
   readonly files: readonly DraftComposerAttachment[];
 }
 const isRoomAttachments = Schema.is(MatterBotRoomAttachments);
+const isMessage = Schema.is(MatterBotRoomMessage);
+const isRoom = Schema.is(MatterBotRoom);
+const isReplyRevision = Schema.is(MatterBotRoomReplyRequest.fields.expectedRevision);
+
+export interface RoomPost {
+  readonly retryRevision?: string | undefined;
+  readonly roomId: string;
+  readonly text: string;
+  readonly recipientIds: readonly string[];
+  readonly heldIds: readonly string[];
+  readonly nonce: string;
+  readonly context: RoomDraftContext | undefined;
+}
+
+async function readRoomDetail(environmentId: EnvironmentId, id: string) {
+  const detail = await matterBotsRequest<MatterBotRoomDetail>(environmentId, {
+    method: "GET",
+    path: roomPath(id),
+  });
+  if (
+    detail.room.id !== id ||
+    (detail.replyRevision !== undefined && !isReplyRevision(detail.replyRevision))
+  )
+    throw new TypeError("Invalid room detail");
+  return detail;
+}
 
 class RoomUploadError extends Schema.TaggedError<
   RoomUploadError,
@@ -171,10 +202,7 @@ export const matterBotRoomsActions = {
   },
   /** The room and its log; the list's row follows what the room page reads. */
   detail: async (environmentId: EnvironmentId, id: string) => {
-    const detail = await matterBotsRequest<MatterBotRoomDetail>(environmentId, {
-      method: "GET",
-      path: roomPath(id),
-    });
+    const detail = await readRoomDetail(environmentId, id);
     const known = state.rooms.find(
       (entry) => entry.environmentId === environmentId && entry.room.id === id,
     );
@@ -250,42 +278,97 @@ export const matterBotRoomsActions = {
    */
   send: (
     environmentId: EnvironmentId,
-    id: string,
-    text: string,
-    recipientIds: ReadonlyArray<string>,
-    heldIds: ReadonlyArray<string>,
-    clientNonce: string,
-    context?: RoomDraftContext,
+    {
+      roomId: id,
+      text,
+      recipientIds,
+      heldIds,
+      nonce: clientNonce,
+      context,
+      retryRevision,
+    }: RoomPost,
+    allowed: () => boolean,
   ) =>
-    withRoomUploads(environmentId, context?.files ?? [], (attachments) =>
-      matterBotsRequest<{ message: MatterBotRoomMessage }>(environmentId, {
-        method: "POST",
-        path: roomPath(id, context ? "/context" : "/messages"),
-        body: {
-          text,
-          clientNonce,
-          recipientIds,
-          heldIds,
-          ...(context ? { attachments, replyTo: context.replyTo } : {}),
+    withRoomUploads(environmentId, context?.files ?? [], async (attachments) => {
+      if (!allowed()) return null;
+      const { message } = await matterBotsRequest<{ message: MatterBotRoomMessage }>(
+        environmentId,
+        {
+          method: "POST",
+          path: roomPath(id, context ? "/context" : "/messages"),
+          body: {
+            text,
+            clientNonce,
+            recipientIds,
+            heldIds,
+            ...(retryRevision ? { retryRevision } : {}),
+            ...(context ? { attachments, replyTo: context.replyTo } : {}),
+          },
         },
-      }).then((reply) => reply.message),
-    ),
+      );
+      if (
+        !isMessage(message) ||
+        !message.id ||
+        message.roomId !== id ||
+        message.speaker !== "user" ||
+        message.text !== text ||
+        message.parentId !== (context?.replyTo ?? null) ||
+        message.recipients.length !== recipientIds.length ||
+        !recipientIds.every((recipient) => message.recipients.includes(recipient)) ||
+        (message.attachments?.length ?? 0) !== attachments.length
+      )
+        throw new TypeError("Invalid room message");
+      return message;
+    }),
+  receipt: (id: string, input: MatterBotRoomReceiptRequest) =>
+    matterBotsRequest<unknown>(input.environmentId, {
+      method: "POST",
+      path: roomPath(id, "/send-receipt"),
+      body: input,
+    }),
+  retryTarget: async (environmentId: EnvironmentId, id: string) => {
+    const [detail, { bots }] = await Promise.all([
+      readRoomDetail(environmentId, id),
+      matterBotsRequest<{ bots: readonly MatterBotWithActivity[] }>(environmentId, {
+        method: "GET",
+        path: "/api/mattr/native-bots",
+      }),
+    ]);
+    return {
+      detail,
+      members: bots.filter(
+        (bot) => bot.archivedAt === null && detail.room.memberIds.includes(bot.id),
+      ),
+    };
+  },
   control: (environmentId: EnvironmentId, id: string, input: MatterBotRoomControlRequest) =>
     matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {
       method: "POST",
       path: roomPath(id, "/controls"),
       body: input,
     }).then((reply) => (replaceRoom(environmentId, reply.room), reply.room)),
-  continue: (environmentId: EnvironmentId, id: string) =>
-    matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {
+  replies: async (
+    environmentId: EnvironmentId,
+    id: string,
+    action: MatterBotRoomReplyRequest["action"],
+    expectedRevision: string | undefined,
+  ) => {
+    const guarded = expectedRevision !== undefined;
+    const result = await matterBotsRequest<MachineRoom>(environmentId, {
       method: "POST",
-      path: roomPath(id, "/continue"),
-    }).then((reply) => (replaceRoom(environmentId, reply.room), reply.room)),
-  stop: (environmentId: EnvironmentId, id: string) =>
-    matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {
-      method: "POST",
-      path: roomPath(id, "/stop"),
-    }).then((reply) => (replaceRoom(environmentId, reply.room), reply.room)),
+      path: roomPath(id, guarded ? "/replies" : `/${action}`),
+      ...(guarded
+        ? { body: { environmentId, action, expectedRevision } satisfies MatterBotRoomReplyRequest }
+        : {}),
+    });
+    if (
+      (guarded && result.environmentId !== environmentId) ||
+      !isRoom(result.room) ||
+      result.room.id !== id
+    )
+      throw new TypeError("Invalid room reply response");
+    return result.room;
+  },
 };
 
 export const newRoomNonce = uuidv4;

@@ -5,6 +5,7 @@ import { Link, linkOptions, useLocation, useNavigate } from "@tanstack/react-rou
 import { useGT, useMessages } from "gt-react";
 import {
   ActivityIcon,
+  CalendarDaysIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -13,7 +14,7 @@ import {
   SettingsIcon,
   UnplugIcon,
 } from "lucide-react";
-import { useEffect, type MouseEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
@@ -31,6 +32,7 @@ import {
   type NativeCrewBot,
   useMatterBotRoster,
 } from "../../bots/matter/matterBotHosts";
+import { useBotDayHosts } from "../../bots/matter/useBotDayHosts";
 import { useBotPins } from "../../bots/matter/useBotPins";
 import { ProviderInstanceIcon, providerTextColor } from "../../chat/ProviderInstanceIcon";
 import {
@@ -39,6 +41,7 @@ import {
 } from "../../desktopUpdate.logic";
 import { T3Wordmark } from "../../T3Wordmark";
 import { renderClosingPositioner } from "../../ui/closing-positioner";
+import { Dialog, DialogHeader, DialogPopup, DialogTitle, DialogTrigger } from "../../ui/dialog";
 import { SidebarUpdatePill } from "../SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../updateEverythingRun";
 import { useUpdateEverything } from "../useUpdateEverything";
@@ -47,7 +50,7 @@ import { compactAge } from "./matterFinalSidebar.logic";
 import { MatterAsideCrew, useAsideCrewSessions } from "./MatterAsideCrew";
 import { MatterCloudCrew, useClaudeCloudCrewSessions } from "./MatterCloudCrew";
 import { MatterCrewRooms } from "./MatterCrewRooms";
-import { useMatterTimelineSubagents } from "./matterSidebarStore";
+import { useMatterInboxProjectFilter, useMatterTimelineSubagents } from "./matterSidebarStore";
 import { PinGlyph } from "./MatterTimelineIcons";
 
 /** A thread's provider as its own colored brand mark. */
@@ -398,6 +401,58 @@ function CrewBotRow({
   );
 }
 
+const MatterBotDayBrief = lazy(() => import("../../bots/matter/MatterBotDayBrief"));
+
+function CrewToday({
+  hosts,
+  nowMs,
+}: {
+  hosts: ReturnType<typeof useCrewBots>["native"]["roomHosts"];
+  nowMs: number;
+}) {
+  const gt = useGT();
+  const available = useBotDayHosts(hosts, nowMs);
+  const [open, setOpen] = useState(false);
+  if (!available.length) {
+    if (open) setOpen(false);
+    return null;
+  }
+  return (
+    <li>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <div className="mfs-row" data-active={open ? "" : undefined}>
+          <DialogTrigger
+            render={<button type="button" className="mfs-hit" />}
+            aria-label={gt`Today`}
+          />
+          <span className="mfs-av">
+            <CalendarDaysIcon aria-hidden className="size-3.5" />
+          </span>
+          <span className="mfs-t">{gt`Today`}</span>
+        </div>
+        {open ? (
+          <DialogPopup>
+            <Suspense
+              fallback={
+                <DialogHeader>
+                  <DialogTitle>{gt`Loading…`}</DialogTitle>
+                </DialogHeader>
+              }
+            >
+              <MatterBotDayBrief
+                hosts={available}
+                roster={hosts}
+                nowMs={nowMs}
+                close={() => setOpen(false)}
+              />
+            </Suspense>
+          </DialogPopup>
+        ) : null}
+      </Dialog>
+    </li>
+  );
+}
+
 /** Crew: Bots, Claude Cloud and Aside as standing teammates. Absent while no such add-on is on. */
 export function MatterCrew({
   crew,
@@ -413,6 +468,7 @@ export function MatterCrew({
   const cloud = useClaudeCloudCrewSessions(cloudEnabled);
   const aside = useAsideCrewSessions(useIsAddonEnabled("aside"));
   const { roomHosts, openNewBot } = crew.native;
+  const [projectFilter] = useMatterInboxProjectFilter();
   const showFleet = !needsOnly && roomHosts.length > 0;
   const visible = needsOnly ? crew.rows.filter((row) => row.needsYou) : crew.rows;
   if (
@@ -424,6 +480,7 @@ export function MatterCrew({
     <section className="mfs-crew" aria-label={gt`Crew`}>
       <h3 className="mfs-lab">{gt`Crew`}</h3>
       <ul>
+        {showFleet && projectFilter === null ? <CrewToday hosts={roomHosts} nowMs={nowMs} /> : null}
         {visible.map((row) => (
           <CrewBotRow
             key={row.key}
