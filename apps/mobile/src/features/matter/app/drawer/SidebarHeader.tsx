@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, Text, View, type ColorValue } from "react-native
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { machineStatus } from "../machines/machineStatus";
 import { GlassControl } from "../ui/GlassMaterial";
-import { MSymbol } from "../ui/MSymbol";
+import { DuoRailGlyph } from "../navigation/DuoRailGlyph";
 import { MStatusDot, type MatterStatusTone } from "../ui/MStatusDot";
 import { MatterColors, MatterSpace } from "../ui/tokens";
 
@@ -107,12 +107,7 @@ export function SidebarIconButton({
       onPress={props.onPress}
       style={({ pressed }) => [styles.button, { opacity: pressed ? 0.35 : 1 }]}
     >
-      <MSymbol
-        name={props.icon}
-        size={19}
-        weight="medium"
-        tintColor={props.tint ?? MatterColors.label}
-      />
+      <DuoRailGlyph name={props.icon} size={19} tintColor={props.tint ?? MatterColors.label} />
     </Pressable>
   );
 }

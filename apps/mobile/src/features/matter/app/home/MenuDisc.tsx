@@ -13,7 +13,7 @@ import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion";
 import { useShellPalette } from "../navigation/shellPalette";
 import { HeaderDisc } from "./HeaderDisc";
-import { MSymbol } from "../ui/MSymbol";
+import { DuoRailGlyph } from "../navigation/DuoRailGlyph";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { MenuMorphGlyph } from "./MenuMorphGlyph";
 
@@ -73,7 +73,7 @@ export function MenuDisc(props: {
         onPress={drawer.toggle}
       >
         {props.sidebar ? (
-          <MSymbol name="sidebar.left" size={18} weight="medium" tintColor={palette.ink} />
+          <DuoRailGlyph name="sidebar.left" size={18} tintColor={palette.ink} />
         ) : (
           <MenuMorphGlyph
             offset={drawer.offset}

@@ -55,6 +55,7 @@ import { MSymbol } from "../ui/MSymbol";
 import { useNeedsYouText } from "../ui/NeedsYouBadge";
 import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../ui/tokens";
 import { bottomNavMetrics } from "./bottomNavLayout";
+import { duoComposeIcon, duoSidebarIcon, duoTabIcons } from "./duoRailIcons";
 import { MatterBottomNav } from "./MatterBottomNav";
 import { chatOpensInPage } from "./chatPlacement";
 import { useMatterRootNavigation, type ChatParams } from "./matterRoutes";
@@ -455,7 +456,7 @@ function MatterShellNavigator({
                   accessibilityLabel: [gt`Show Sidebar`, badged ? needsYouText : null]
                     .filter(Boolean)
                     .join(", "),
-                  icon: { type: "sfSymbol" as const, name: "sidebar.left" as const },
+                  icon: { type: "image" as const, source: duoSidebarIcon, tinted: true },
                   // Each tint is its own native item: a reused one kept its old tint through a turn.
                   tintColor: badged ? tint : MatterColors.label,
                   identifier: badged ? "shell-menu-badged" : "shell-menu",
@@ -476,7 +477,7 @@ function MatterShellNavigator({
                 type: "button" as const,
                 label: "",
                 accessibilityLabel: gt`New chat`,
-                icon: { type: "sfSymbol" as const, name: "square.and.pencil" as const },
+                icon: { type: "image" as const, source: duoComposeIcon, tinted: true },
                 onPress: () => chrome.openSection("HomeTab"),
               }),
             ],
@@ -590,6 +591,7 @@ function MatterShellNavigator({
       {state.routes.map((route, index) => {
         if (route.name in HELD_BY) return null;
         const { options } = descriptors[route.key]!;
+        const tabIcon = duoTabIcons[route.name];
         const pages = HOLDERS.has(route.name)
           ? [route, ...state.routes.filter((held) => HELD_BY[held.name] === route.name)]
           : null;
@@ -601,10 +603,14 @@ function MatterShellNavigator({
             tabBarItemAccessibilityLabel={options.title}
             badgeValue={badgeText(options.home ? needsYou : options.badge)}
             ios={{
-              icon: { type: "sfSymbol", name: options.icon },
-              selectedIcon: options.selectedIcon
-                ? { type: "sfSymbol", name: options.selectedIcon }
-                : undefined,
+              icon:
+                tabIcon !== undefined
+                  ? { type: "imageSource", imageSource: tabIcon, renderingMode: "template" }
+                  : { type: "sfSymbol", name: options.icon },
+              selectedIcon:
+                tabIcon === undefined && options.selectedIcon
+                  ? { type: "sfSymbol", name: options.selectedIcon }
+                  : undefined,
               contentReady: (pages ?? [route]).some((shown) => visited.has(shown.key)),
               prewarmRequest: prewarmed.has(route.key) ? 1 : 0,
               overrideScrollViewContentInsetAdjustmentBehavior: false,
@@ -639,7 +645,9 @@ function MatterShellNavigator({
         title=""
         tabBarItemAccessibilityLabel={gt`New chat`}
         preventNativeSelection
-        ios={{ icon: { type: "sfSymbol", name: "square.and.pencil" } }}
+        ios={{
+          icon: { type: "imageSource", imageSource: duoComposeIcon, renderingMode: "template" },
+        }}
       />
     </Tabs.Host>
   );

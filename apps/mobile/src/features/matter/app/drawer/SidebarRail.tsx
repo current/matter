@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { HeaderDisc } from "../home/HeaderDisc";
 import { SIDEBAR_RAIL_WIDTH } from "../navigation/shellLayout";
-import { MSymbol } from "../ui/MSymbol";
+import { DuoRailGlyph } from "../navigation/DuoRailGlyph";
 import { GLASS_PLATTER, GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { MatterColors, MatterSpace, useMatterTint } from "../ui/tokens";
@@ -103,10 +103,9 @@ export function SidebarRail(props: {
       <View style={[styles.foot, { paddingBottom: props.bottom }]}>
         {props.onNewChat ? (
           <HeaderDisc label={gt`New chat`} onPress={props.onNewChat}>
-            <MSymbol
+            <DuoRailGlyph
               name="square.and.pencil"
               size={SIDEBAR_GLYPH}
-              weight="medium"
               tintColor={MatterColors.label}
             />
           </HeaderDisc>
@@ -150,10 +149,9 @@ function RailGlyphButton(props: {
   const tint = useMatterTint();
   return (
     <RailButton label={props.label} selected={props.selected} onPress={props.onPress}>
-      <MSymbol
+      <DuoRailGlyph
         name={props.icon}
         size={SIDEBAR_GLYPH}
-        weight="medium"
         tintColor={props.selected ? tint : MatterColors.label}
       />
     </RailButton>
@@ -170,10 +168,10 @@ function RailNavButton(props: { readonly nav: SidebarNav }) {
       selected={nav.selected}
       onPress={nav.onPress}
     >
-      <MSymbol
+      <DuoRailGlyph
         name={nav.icon}
+        section={nav.key}
         size={SIDEBAR_GLYPH}
-        weight="medium"
         tintColor={nav.selected ? tint : MatterColors.label}
       />
     </RailButton>
