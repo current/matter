@@ -9,6 +9,7 @@ import { expect, it } from "vite-plus/test";
 
 import { readComposerDraftPrompt, useComposerDraftStore } from "../../../composerDraftStore";
 import { useSidebarPendingFileDropStore } from "../../../sidebarPendingFileDropStore";
+import { readBotDefinition } from "./matterBotDefinitionImport.logic";
 import {
   botFirstDraftRef,
   continueBotFirstDraft,
@@ -116,4 +117,67 @@ it("hands a new bot's selections only to its own composer, retaining them across
   expect(drops.consumePendingFileDrop(target)).toEqual([notes.file]);
   expect(readComposerDraftPrompt(target)).toBe("Review this");
   expect(readComposerDraftPrompt(botFirstDraftRef(environmentId, waiting))).toBe("");
+});
+
+it("imports only the name and literal Markdown body from Claude Code and Gemini CLI", async () => {
+  const instructions =
+    "Check the diff.\n\n---\nKeep $(example) and [links](https://example.invalid) literal.";
+  for (const header of [
+    [
+      'name: "Release Scout" # a Claude Code agent',
+      "description: |",
+      "  Review releases",
+      "tools: Read, Write",
+      "permissionMode: bypassPermissions",
+      "mcpServers:",
+      "  - name: ignored",
+      "    command: example",
+      "    env:",
+      "      KEY: ignored",
+    ],
+    [
+      "type: local",
+      "name: 'Release Scout'",
+      "model: example",
+      "tools:",
+      "- shell",
+      "grants: {browser: true}",
+      "projectId: ignored",
+      "handle: ignored",
+    ],
+  ]) {
+    const file = new File(
+      [["\uFEFF---", ...header, "---", instructions, ""].join("\n").replaceAll("\n", "\r\n")],
+      "ignored.md",
+    );
+    expect(await readBotDefinition(file)).toStrictEqual({
+      name: "Release Scout",
+      handle: "release-scout",
+      instructions,
+    });
+  }
+  const body = "x".repeat(8000);
+  expect(await readBotDefinition(new File([body], "My Notes.MD"))).toStrictEqual({
+    name: "My Notes",
+    handle: "my-notes",
+    instructions: body,
+  });
+});
+
+it("refuses incomplete, ambiguous or oversized roles instead of importing partial content", async () => {
+  for (const file of [
+    new File(["Role"], "role.txt"),
+    new File([new Uint8Array([0xff, 0xfe])], "role.md"),
+    new File(["---\nname: Scout\nmodel: private"], "incomplete.md"),
+    new File(["---\nname: Scout\n---\n"], "empty.md"),
+    new File(["---\nname: Scout\nname: Other\n---\nGo"], "duplicate.md"),
+    new File(["name: Scout\ntools: Write\n---\nGo"], "missing-header.md"),
+    new File(["---\nname: *alias\n---\nGo"], "alias.md"),
+    new File(["---\ntype: remote\nname: Scout\n---\nGo"], "remote.md"),
+    new File(["---\nname: " + "a".repeat(129) + "\n---\nGo"], "name.md"),
+    new File(["a".repeat(8001)], "instructions.md"),
+    new File(["---\nname: Scout\ndescription: " + "a".repeat(65536) + "\n---\nGo"], "big.md"),
+  ]) {
+    expect(await readBotDefinition(file), file.name).toHaveProperty("error");
+  }
 });

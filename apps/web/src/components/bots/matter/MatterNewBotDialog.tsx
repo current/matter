@@ -7,6 +7,7 @@ import {
 } from "@t3tools/client-runtime/matter/bot-presets";
 import {
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   type EnvironmentId,
   type ModelSelection,
   type ProjectId,
@@ -54,6 +55,7 @@ import { Switch } from "../../ui/switch";
 import { Textarea } from "../../ui/textarea";
 import { toastManager } from "../../ui/toast";
 import { MatterBotAvatarPicker, randomMatterBotAvatar } from "./MatterBotAvatarPicker";
+import { MatterBotDefinitionImport } from "./MatterBotDefinitionImport.tsx";
 import { BotFirstAttachments, MatterBotStarters } from "./MatterBotFirstMessage";
 import { MatterBotModelField, useMatterBotModelChoices } from "./MatterBotModelField";
 import {
@@ -126,6 +128,7 @@ function NewBotForm({
   const [saving, setSaving] = useState(false);
   const [identity] = useState(() => randomUUID());
   const config = useMatterApiConfig(hostId);
+  const canRead = useEnvironmentScope(hostId, AuthOrchestrationReadScope);
   const canOperate = useEnvironmentScope(hostId, AuthOrchestrationOperateScope);
   const host = hosts.find((env) => env.environmentId === hostId);
 
@@ -281,7 +284,23 @@ function NewBotForm({
               </Select>
             </div>
             <div className="grid gap-1.5" data-mns-form-stacked="">
-              <Label htmlFor="matter-bot-role">{gt`Instructions`}</Label>
+              <div className="flex flex-wrap items-center justify-between gap-2 pe-2">
+                <Label htmlFor="matter-bot-role">{gt`Instructions`}</Label>
+                {host && config && canRead && canOperate && !saving && (
+                  <MatterBotDefinitionImport
+                    key={host.environmentId}
+                    name={name}
+                    customInstructions={instructions.custom}
+                    delegate={delegate}
+                    onApply={(draft) => {
+                      setName(draft.name);
+                      setInstructions({ ...instructions, custom: draft.instructions });
+                      setRole("custom");
+                      setDelegate(false);
+                    }}
+                  />
+                )}
+              </div>
               {/* The bezelled field ends on the row's hairline, not the group's edge. */}
               <div className="pe-2">
                 <Textarea

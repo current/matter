@@ -79,6 +79,7 @@ every optional integration is **off by default** in settings → add-ons. disabl
 ### fork extras
 
 - **zen mode on iphone and duo** — in settings → appearance, switch to recent conversations and a bot picker. hold a chat to preview the latest reply. the plus starts a new conversation with the selected bot. leave zen from the chat menu to return to your usual layout.
+- **import a role** — on mac or web, open new bot → instructions → import role. review a local claude code, gemini cli or markdown file before applying its name and instructions. access and tools stay separate.
 - **retired bots** — restore a bot from its host’s fleet health. it returns paused with its chat, memory, artifacts and settings intact. review access before resuming.
 - **account fallback with exclusions** — automatically switches to another account with usage left when one runs out, with per-account exclusions (`fallbackExcludedInstanceIds`).
 - **multi-provider delegation** — when you ask for subagents or parallel work, agents spread the children across every signed-in subscription, favoring whichever has the most usage left; on by default, with a delegation pool you can trim in settings → threads.
