@@ -17506,5 +17506,16 @@
   "3c56213c4e41f619": "Stoppa diskussionen…",
   "5e137cddb1fba09e": "Det gick inte att exportera som PDF. Försök igen eller dela ett Word-dokument.",
   "fba903c6a3f75f2f": "Exporterar PDF…",
-  "73a860bf550dc9fd": "Dela PDF"
+  "73a860bf550dc9fd": "Dela PDF",
+  "c4db3830ab6799c5": "Skrivskyddad för botten",
+  "c950d67807eef7a2": "Botten får redigera",
+  "d6c3b9762093a481": "Ladda om för att se den senaste versionen och bottens aktuella behörigheter.",
+  "12ff3d70c6037b73": "Kunde inte ändra bottens behörigheter",
+  "29e9784edcf43a53": ["Skydda ”", ["title"], "” mot ändringar från botten?"],
+  "e209ece3a34d7b13": ["Ska botten få redigera ”", ["title"], "”?"],
+  "9c0cf696c654db76": "Botten och dess rutiner kan fortfarande läsa alla versioner av artefakten. Personer med redigeringsbehörighet kan ändra den.",
+  "4780ec2f82d62738": "Botten och dess rutiner kan redigera artefakten igen. Personer med redigeringsbehörighet kan fortfarande ändra den.",
+  "b494e56ba746e2bf": "Skydda mot ändringar från botten",
+  "8f4cb3fca7380870": "Tillåt ändringar från botten",
+  "b0b7456ff37e3f41": "Delning och bottens behörigheter"
 }

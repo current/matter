@@ -17659,5 +17659,16 @@
   "3c56213c4e41f619": "Detener conversación…",
   "5e137cddb1fba09e": "No se pudo exportar el PDF. Vuelve a intentarlo o comparte un documento de Word.",
   "fba903c6a3f75f2f": "Exportando PDF…",
-  "73a860bf550dc9fd": "Compartir PDF"
+  "73a860bf550dc9fd": "Compartir PDF",
+  "c4db3830ab6799c5": "Solo lectura para el bot",
+  "c950d67807eef7a2": "El bot puede editar",
+  "d6c3b9762093a481": "Vuelve a cargar para ver la última versión y los permisos del bot.",
+  "12ff3d70c6037b73": "No se pudo cambiar el acceso del bot",
+  "29e9784edcf43a53": ["¿Proteger «", ["title"], "» frente a cambios del bot?"],
+  "e209ece3a34d7b13": ["¿Permitir que el bot edite «", ["title"], "»?"],
+  "9c0cf696c654db76": "El bot y sus rutinas podrán seguir leyendo todas las versiones de este artefacto. Las personas con permiso de edición podrán modificarlo.",
+  "4780ec2f82d62738": "El bot y sus rutinas podrán volver a editar este artefacto. Las personas con permiso de edición podrán seguir modificándolo.",
+  "b494e56ba746e2bf": "Proteger frente a cambios del bot",
+  "8f4cb3fca7380870": "Permitir cambios del bot",
+  "b0b7456ff37e3f41": "Compartir y gestionar el acceso del bot"
 }

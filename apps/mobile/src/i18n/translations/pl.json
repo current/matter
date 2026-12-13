@@ -18728,5 +18728,16 @@
   "3c56213c4e41f619": "Zatrzymaj dyskusję…",
   "5e137cddb1fba09e": "Nie udało się wyeksportować pliku PDF. Spróbuj ponownie lub udostępnij dokument programu Word.",
   "fba903c6a3f75f2f": "Eksportowanie pliku PDF…",
-  "73a860bf550dc9fd": "Udostępnij PDF"
+  "73a860bf550dc9fd": "Udostępnij PDF",
+  "c4db3830ab6799c5": "Tylko do odczytu dla bota",
+  "c950d67807eef7a2": "Bot może edytować",
+  "d6c3b9762093a481": "Odśwież widok, aby zobaczyć najnowszą wersję i aktualne uprawnienia bota.",
+  "12ff3d70c6037b73": "Nie udało się zmienić uprawnień bota",
+  "29e9784edcf43a53": ["Zablokować edycję „", ["title"], "” przez bota?"],
+  "e209ece3a34d7b13": ["Zezwolić botowi na edycję „", ["title"], "”?"],
+  "9c0cf696c654db76": "Bot i jego procedury nadal mogą odczytywać wszystkie wersje tego artefaktu. Osoby z uprawnieniami do edycji mogą go zmieniać.",
+  "4780ec2f82d62738": "Bot i jego procedury znów mogą edytować ten artefakt. Osoby z uprawnieniami do edycji nadal mogą go zmieniać.",
+  "b494e56ba746e2bf": "Zablokuj edycję przez bota",
+  "8f4cb3fca7380870": "Zezwól botowi na edycję",
+  "b0b7456ff37e3f41": "Udostępnianie i uprawnienia bota"
 }

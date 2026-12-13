@@ -28248,5 +28248,22 @@
   "fe43319d8d685889": "Der Raum hat sich geändert. Prüfe die Nachricht und die Empfänger vor dem erneuten Senden.",
   "ec6cd7f292c5db35": "PDF-Export fehlgeschlagen. Versuche es erneut oder lade eine DOCX-Datei herunter.",
   "f7f7ad00ff27abbe": "PDF herunterladen",
-  "cc7aa34dc5cd67b7": "Ungespeicherter Entwurf"
+  "cc7aa34dc5cd67b7": "Ungespeicherter Entwurf",
+  "c4db3830ab6799c5": "Für den Bot schreibgeschützt",
+  "5337073bb273b25b": ["Dürfen dieser Bot und seine Routinen „", ["title"], "“ wieder bearbeiten?"],
+  "6024e04e757bf64a": [
+    "„",
+    ["title"],
+    "“ vor Änderungen durch den Bot schützen? Der Bot und seine Routinen können das Artefakt weiterhin lesen. Personen mit Bearbeitungsrechten können es ändern."
+  ],
+  "3fe2af92a8fc2f17": "Änderungen durch den Bot erlauben",
+  "7fdc26558d86b23f": "Schützen",
+  "a87dbc05de504f67": "Dieses Artefakt wurde geändert. Prüfe die aktuellen Einstellungen und versuche es erneut.",
+  "0cb1f0a001d73c13": "Die Zugriffsrechte des Bots konnten nicht geändert werden. Öffne das Artefakt erneut und versuche es noch einmal.",
+  "4be0dec9795535f5": "Änderungen durch den Bot erlauben…",
+  "2944706c410e0288": "Vor Änderungen durch den Bot schützen…",
+  "063ed6f4aafadf60": "Dock",
+  "99dec7dd8eb43f94": "Über dem Chat einblenden",
+  "8c4150c0f6fbc055": "Nach links verschieben",
+  "841db489c561230e": "Nach rechts verschieben"
 }

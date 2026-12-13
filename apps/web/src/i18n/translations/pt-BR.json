@@ -28145,5 +28145,22 @@
   "fe43319d8d685889": "A sala mudou. Confira a mensagem e os destinatários antes de reenviar.",
   "ec6cd7f292c5db35": "Não foi possível exportar o PDF. Tente novamente ou baixe um arquivo DOCX.",
   "f7f7ad00ff27abbe": "Baixar PDF",
-  "cc7aa34dc5cd67b7": "Rascunho não salvo"
+  "cc7aa34dc5cd67b7": "Rascunho não salvo",
+  "c4db3830ab6799c5": "Somente leitura para o bot",
+  "5337073bb273b25b": ["Permitir que este bot e suas rotinas voltem a editar “", ["title"], "”?"],
+  "6024e04e757bf64a": [
+    "Proteger “",
+    ["title"],
+    "” contra edições do bot? O bot e suas rotinas ainda poderão ler o artefato. Quem tem permissão de edição poderá fazer alterações."
+  ],
+  "3fe2af92a8fc2f17": "Permitir edições do bot",
+  "7fdc26558d86b23f": "Proteger",
+  "a87dbc05de504f67": "Este artefato foi alterado. Confira as configurações atuais antes de tentar novamente.",
+  "0cb1f0a001d73c13": "Não foi possível alterar o acesso do bot. Reabra o artefato e tente novamente.",
+  "4be0dec9795535f5": "Permitir edições do bot…",
+  "2944706c410e0288": "Proteger contra edições do bot…",
+  "063ed6f4aafadf60": "Dock",
+  "99dec7dd8eb43f94": "Flutuar sobre a conversa",
+  "8c4150c0f6fbc055": "Mover para a esquerda",
+  "841db489c561230e": "Mover para a direita"
 }

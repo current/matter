@@ -27948,5 +27948,22 @@
   "fe43319d8d685889": "Rummet har ändrats. Kontrollera meddelandet och mottagarna innan du skickar igen.",
   "ec6cd7f292c5db35": "Det gick inte att exportera som PDF. Försök igen eller ladda ner en DOCX-fil.",
   "f7f7ad00ff27abbe": "Ladda ner PDF",
-  "cc7aa34dc5cd67b7": "Osparat utkast"
+  "cc7aa34dc5cd67b7": "Osparat utkast",
+  "c4db3830ab6799c5": "Skrivskyddad för botten",
+  "5337073bb273b25b": ["Ska den här botten och dess rutiner få redigera ”", ["title"], "” igen?"],
+  "6024e04e757bf64a": [
+    "Skydda ”",
+    ["title"],
+    "” mot ändringar från botten? Botten och dess rutiner kan fortfarande läsa artefakten. Personer med redigeringsbehörighet kan göra ändringar."
+  ],
+  "3fe2af92a8fc2f17": "Tillåt ändringar från botten",
+  "7fdc26558d86b23f": "Skydda",
+  "a87dbc05de504f67": "Artefakten har ändrats. Granska de aktuella inställningarna innan du försöker igen.",
+  "0cb1f0a001d73c13": "Kunde inte ändra bottens behörigheter. Öppna artefakten igen och försök på nytt.",
+  "4be0dec9795535f5": "Tillåt ändringar från botten…",
+  "2944706c410e0288": "Skydda mot ändringar från botten…",
+  "063ed6f4aafadf60": "Dock",
+  "99dec7dd8eb43f94": "Visa flytande över chatten",
+  "8c4150c0f6fbc055": "Flytta åt vänster",
+  "841db489c561230e": "Flytta åt höger"
 }

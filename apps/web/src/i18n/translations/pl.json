@@ -29781,5 +29781,26 @@
   "fe43319d8d685889": "W pokoju zaszły zmiany. Przed ponownym wysłaniem sprawdź wiadomość i odbiorców.",
   "ec6cd7f292c5db35": "Nie udało się wyeksportować pliku PDF. Spróbuj ponownie lub pobierz plik DOCX.",
   "f7f7ad00ff27abbe": "Pobierz PDF",
-  "cc7aa34dc5cd67b7": "Niezapisana wersja robocza"
+  "cc7aa34dc5cd67b7": "Niezapisana wersja robocza",
+  "c4db3830ab6799c5": "Tylko do odczytu dla bota",
+  "5337073bb273b25b": [
+    "Ponownie zezwolić temu botowi i jego procedurom na edycję „",
+    ["title"],
+    "”?"
+  ],
+  "6024e04e757bf64a": [
+    "Zabezpieczyć „",
+    ["title"],
+    "” przed zmianami wprowadzanymi przez bota? Bot i jego procedury nadal mogą odczytywać artefakt. Osoby z uprawnieniami do edycji mogą wprowadzać zmiany."
+  ],
+  "3fe2af92a8fc2f17": "Zezwól botowi na edycję",
+  "7fdc26558d86b23f": "Zabezpiecz",
+  "a87dbc05de504f67": "Ten artefakt uległ zmianie. Sprawdź aktualne ustawienia i spróbuj ponownie.",
+  "0cb1f0a001d73c13": "Nie udało się zmienić uprawnień bota. Otwórz artefakt jeszcze raz i spróbuj ponownie.",
+  "4be0dec9795535f5": "Zezwól botowi na edycję…",
+  "2944706c410e0288": "Zablokuj edycję przez bota…",
+  "063ed6f4aafadf60": "Dock",
+  "99dec7dd8eb43f94": "Wyświetl nad czatem",
+  "8c4150c0f6fbc055": "Przenieś w lewo",
+  "841db489c561230e": "Przenieś w prawo"
 }

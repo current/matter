@@ -28292,5 +28292,26 @@
   "fe43319d8d685889": "Le salon a changé. Vérifiez le message et les destinataires avant de le renvoyer.",
   "ec6cd7f292c5db35": "L’exportation du PDF a échoué. Réessayez ou téléchargez un fichier DOCX.",
   "f7f7ad00ff27abbe": "Télécharger le PDF",
-  "cc7aa34dc5cd67b7": "Brouillon non enregistré"
+  "cc7aa34dc5cd67b7": "Brouillon non enregistré",
+  "c4db3830ab6799c5": "Lecture seule pour le bot",
+  "5337073bb273b25b": [
+    "Autoriser à nouveau ce bot et ses routines à modifier « ",
+    ["title"],
+    " » ?"
+  ],
+  "6024e04e757bf64a": [
+    "Protéger « ",
+    ["title"],
+    " » contre les modifications du bot ? Le bot et ses routines pourront toujours le lire. Les personnes ayant des droits de modification pourront le modifier."
+  ],
+  "3fe2af92a8fc2f17": "Autoriser les modifications du bot",
+  "7fdc26558d86b23f": "Protéger",
+  "a87dbc05de504f67": "Cet artefact a changé. Vérifiez les derniers réglages avant de réessayer.",
+  "0cb1f0a001d73c13": "Impossible de modifier l’accès du bot. Rouvrez l’artefact et réessayez.",
+  "4be0dec9795535f5": "Autoriser les modifications du bot…",
+  "2944706c410e0288": "Protéger contre les modifications du bot…",
+  "063ed6f4aafadf60": "Dock",
+  "99dec7dd8eb43f94": "Afficher au-dessus du chat",
+  "8c4150c0f6fbc055": "Déplacer à gauche",
+  "841db489c561230e": "Déplacer à droite"
 }

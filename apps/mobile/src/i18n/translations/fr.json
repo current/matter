@@ -17716,5 +17716,16 @@
   "3c56213c4e41f619": "Arrêter la discussion…",
   "5e137cddb1fba09e": "L’exportation du PDF a échoué. Réessayez ou partagez un document Word.",
   "fba903c6a3f75f2f": "Exportation du PDF…",
-  "73a860bf550dc9fd": "Partager le PDF"
+  "73a860bf550dc9fd": "Partager le PDF",
+  "c4db3830ab6799c5": "Lecture seule pour le bot",
+  "c950d67807eef7a2": "Le bot peut modifier l’artefact",
+  "d6c3b9762093a481": "Rechargez pour voir la dernière version et les droits d’accès du bot.",
+  "12ff3d70c6037b73": "Impossible de modifier l’accès du bot",
+  "29e9784edcf43a53": ["Protéger « ", ["title"], " » contre les modifications du bot ?"],
+  "e209ece3a34d7b13": ["Autoriser le bot à modifier « ", ["title"], " » ?"],
+  "9c0cf696c654db76": "Le bot et ses routines pourront toujours lire toutes les versions de cet artefact. Les personnes ayant des droits de modification pourront le modifier.",
+  "4780ec2f82d62738": "Le bot et ses routines pourront à nouveau modifier cet artefact. Les personnes ayant des droits de modification pourront toujours le modifier.",
+  "b494e56ba746e2bf": "Protéger contre les modifications du bot",
+  "8f4cb3fca7380870": "Autoriser les modifications du bot",
+  "b0b7456ff37e3f41": "Partage et accès du bot"
 }
