@@ -1455,6 +1455,11 @@ function RoomPage(props: {
               members={props.members}
               retired={props.retired}
               ready={props.current && focused && !!props.sessionId}
+              dictationAllowed={
+                archived || readOnly || search || pinSheet || discussionSheet || preview
+                  ? null
+                  : allowed
+              }
               pending={pending}
               onReview={review}
               stopRevision={props.onStop ? detail.replyRevision : undefined}

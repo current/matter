@@ -68,6 +68,7 @@ import { useEnvironmentSettings } from "../../../hooks/useSettings";
 import { observeResize } from "../../../lib/observeResize";
 import { isMacPlatform } from "../../../lib/utils";
 import { registerCommands } from "../../../shortcuts/dispatcher";
+import { TextFieldSpeechControls } from "../../../speech/useTextFieldSpeech";
 import ChatMarkdown from "../../ChatMarkdown";
 import { MatterInsetPage } from "../../MatterInsetPage";
 import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
@@ -121,6 +122,7 @@ import { MatterBotRoomPins, MatterBotRoomSearch, scrollToRoomPost } from "./Matt
 import { useBotPins } from "./useBotPins";
 import { MatterBotRoomFiles } from "./MatterBotRoomFiles";
 import { addRoomFiles, currentRoomDraft } from "./matterRoomUploads";
+import { useRoomDictation } from "./useRoomDictation";
 import { useRoomSendRecovery } from "./useRoomSendRecovery";
 import { MatterBotRoomSettingsDialog } from "./MatterBotRoomSettings";
 import {
@@ -1758,9 +1760,29 @@ function RoomComposer({
   });
   /** The text a send was held back for because it mentions no member; sending it again goes. */
   const [warnedFor, setWarnedFor] = useState<string | null>(null);
+  const dictationDisabled = !ready || !checksRecipients || sending || preparing || choice !== null;
+  const dictationControls = useRef<HTMLDivElement>(null);
+  const dictation = useRoomDictation({
+    controls: dictationControls,
+    draftRef,
+    input,
+    sendKey,
+    current,
+    disabled: dictationDisabled,
+    onInsert: (cursor) => {
+      setTyped(null);
+      setWarnedFor(null);
+      setCaret(cursor);
+      setDismissed(null);
+      setHighlight(0);
+    },
+  });
+  const { speech } = dictation;
+  const showPill = speech.state.phase !== "idle";
   const attach = async (picked: File[]) => {
     if (
       !acceptsContext ||
+      speech.blocksSubmission ||
       !ready ||
       !current() ||
       !picked.length ||
@@ -1788,7 +1810,7 @@ function RoomComposer({
     input.current?.focus();
   };
   const caretPlaced = useRef(false);
-  const query = roomMentionQuery(text, caret, dismissed);
+  const query = speech.freezesEditor ? undefined : roomMentionQuery(text, caret, dismissed);
   const skipped = onHold.length > 0 || pausedBots.length > 0 || retired > 0;
   const options =
     query === undefined
@@ -1859,7 +1881,7 @@ function RoomComposer({
   const paused = room.state === "paused";
   const duplicate = pending.some((item) => matchesRoomDraft(item, text, replyId, attachments));
   const shortcut = roomStopShortcut(text, room, replyRevision, typed === draft, withContext);
-  const enabled = ready && !sending && !preparing;
+  const enabled = ready && !sending && !preparing && !speech.blocksSubmission;
   const literal = enabled && checksRecipients && canInclude && body !== "" && !nobody && !duplicate;
   const canSend = literal || (enabled && shortcut);
   const choiceCurrent =
@@ -1926,6 +1948,10 @@ function RoomComposer({
     }
     // A key that confirms an input method's word is not Enter or Tab for the room.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (speech.blocksSubmission) {
+      if (event.key === "Enter") event.preventDefault();
+      return;
+    }
     // Shift or Alt with Enter is a new line, with the suggestions open too.
     const plainEnter = event.key === "Enter" && !event.shiftKey && !event.altKey;
     if (options.length > 0) {
@@ -2174,7 +2200,7 @@ function RoomComposer({
         onDragOver={(event) => {
           if (!event.dataTransfer.types.includes("Files")) return;
           event.preventDefault();
-          if (acceptsContext && !sending && !preparing) {
+          if (acceptsContext && enabled) {
             event.dataTransfer.dropEffect = "copy";
             setDragging(true);
           }
@@ -2200,7 +2226,8 @@ function RoomComposer({
         <ComposerBannerStack items={notices} />
         <div
           className="mbr-card"
-          data-context={withContext || undefined}
+          data-context={withContext || showPill || undefined}
+          onBlurCapture={(event) => dictation.onBlur(event.relatedTarget)}
           data-dragging={dragging || undefined}
         >
           {withContext ? (
@@ -2280,7 +2307,9 @@ function RoomComposer({
           ) : null}
           <textarea
             ref={input}
+            className="min-w-0"
             value={text}
+            readOnly={speech.freezesEditor}
             rows={1}
             autoFocus
             aria-label={messageLabel}
@@ -2394,6 +2423,18 @@ function RoomComposer({
                       : gt`To: ${{ names: toNames }}`}
             {replaces ? ` · ${gt`replaces the waiting replies`}` : null}
           </span>
+          {speech.available || showPill || speech.setup.open ? (
+            <div
+              ref={dictationControls}
+              className={
+                showPill
+                  ? "order-last flex w-full min-w-0 flex-wrap items-center justify-end gap-1 pe-16"
+                  : "flex self-center"
+              }
+            >
+              <TextFieldSpeechControls speech={speech} disabled={dictationDisabled} />
+            </div>
+          ) : null}
           <button
             type="submit"
             className="mbr-send"

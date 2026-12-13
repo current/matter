@@ -2,6 +2,7 @@ import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
+  AuthOrchestrationReadScope,
   matterBotMainThreadId,
   MatterBotFleetHealthResponse,
   MatterBotHostStatus,
@@ -37,7 +38,7 @@ import { connectionAtomRuntime } from "../../../../connection/runtime";
 import { uuidv4 } from "../../../../lib/uuid";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { useQuietThreadShell } from "../../../../state/entities";
-import { environmentSession } from "../../../../state/session";
+import { environmentSession, readEnvironmentScope } from "../../../../state/session";
 import {
   botConversationTarget,
   botTopicCreator,
@@ -76,59 +77,94 @@ function preparedFor(environmentId: EnvironmentId): PreparedConnection {
   return prepared;
 }
 
+interface BotRequest {
+  readonly method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  readonly path: string;
+  readonly body?: unknown;
+  /** For a route that may wait on more than the machine (15 s when absent). */
+  readonly timeoutMs?: number;
+  readonly signal?: AbortSignal;
+}
+
+function authorizedRequest(environmentId: EnvironmentId, input: BotRequest, accept: string) {
+  const prepared = preparedFor(environmentId);
+  const body = input.body === undefined ? undefined : JSON.stringify(input.body);
+  return AtomRegistry.getResult(appAtomRegistry, connectionAtomRuntime).pipe(
+    Effect.flatMap((context) =>
+      executeMatterEnvironmentRequest<Response, MatterBotsUnreachable>({
+        prepared,
+        method: input.method,
+        path: input.path,
+        timeoutMs: input.timeoutMs ?? TIMEOUT_MS,
+        isUnauthorizedResponse: (response) => {
+          if (response.status !== 401) return false;
+          // The proof renewal path discards this response before the normal body reader runs.
+          void response.body?.cancel().catch(() => undefined);
+          return true;
+        },
+        send: ({ url, headers }) =>
+          Effect.tryPromise({
+            try: (signal) =>
+              expoFetch(url, {
+                method: input.method,
+                redirect: "error",
+                ...(prepared.httpAuthorization === null ? { credentials: "include" as const } : {}),
+                headers: {
+                  ...(headers.authorization ? { authorization: headers.authorization } : {}),
+                  ...(headers.dpop ? { dpop: headers.dpop } : {}),
+                  ...(body === undefined ? {} : { "content-type": "application/json" }),
+                  accept,
+                },
+                signal,
+                ...(body === undefined ? {} : { body }),
+              }) as unknown as Promise<Response>,
+            catch: (cause) => new MatterBotsUnreachable({ message: String(cause) }),
+          }),
+      }).pipe(
+        Effect.provideService(FetchHttpClient.Fetch, (url, options) =>
+          expoFetch(url, { ...options, redirect: "error" }),
+        ),
+        Effect.provide(context),
+      ),
+    ),
+  );
+}
+
+/** Keep the transfer, including the body, within one deadline and the caller's cancellation. */
+export async function matterBotsDownload(
+  environmentId: EnvironmentId,
+  input: {
+    readonly path: string;
+    readonly accept: string;
+    readonly signal: AbortSignal;
+    readonly timeoutMs: number;
+    readonly read: (response: Response, signal: AbortSignal) => Promise<Uint8Array>;
+  },
+) {
+  return Effect.runPromise(
+    authorizedRequest(environmentId, { ...input, method: "GET" }, input.accept).pipe(
+      Effect.flatMap((response) =>
+        Effect.tryPromise({
+          try: (signal) => input.read(response, signal),
+          catch: (cause) => new MatterBotsUnreachable({ message: String(cause) }),
+        }),
+      ),
+      Effect.timeoutOrElse({
+        duration: input.timeoutMs,
+        orElse: () => Effect.fail(new MatterBotsUnreachable({ message: "body_stalled" })),
+      }),
+    ),
+    { signal: input.signal },
+  );
+}
+
 /**
  * One call to a machine's `/api/mattr/native-bots` routes through the shared authorized request
  * path (Bearer, cookie, DPoP). An error status rejects with {@link MatterBotsRequestError}.
  */
-async function send<T>(
-  environmentId: EnvironmentId,
-  input: {
-    readonly method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-    readonly path: string;
-    readonly body?: unknown;
-    /** For a route that may wait on more than the machine (15 s when absent). */
-    readonly timeoutMs?: number;
-    readonly signal?: AbortSignal;
-  },
-): Promise<T> {
-  const prepared = preparedFor(environmentId);
-  const body = input.body === undefined ? undefined : JSON.stringify(input.body);
+async function send<T>(environmentId: EnvironmentId, input: BotRequest): Promise<T> {
   const result = await Effect.runPromise(
-    AtomRegistry.getResult(appAtomRegistry, connectionAtomRuntime).pipe(
-      Effect.flatMap((context) =>
-        executeMatterEnvironmentRequest<Response, MatterBotsUnreachable>({
-          prepared,
-          method: input.method,
-          path: input.path,
-          timeoutMs: input.timeoutMs ?? TIMEOUT_MS,
-          isUnauthorizedResponse: (response) => response.status === 401,
-          send: ({ url, headers }) =>
-            Effect.tryPromise({
-              try: (signal) =>
-                expoFetch(url, {
-                  method: input.method,
-                  redirect: "error",
-                  ...(prepared.httpAuthorization === null
-                    ? { credentials: "include" as const }
-                    : {}),
-                  headers: {
-                    ...(headers.authorization ? { authorization: headers.authorization } : {}),
-                    ...(headers.dpop ? { dpop: headers.dpop } : {}),
-                    ...(body === undefined ? {} : { "content-type": "application/json" }),
-                    accept: "application/json",
-                  },
-                  signal,
-                  ...(body === undefined ? {} : { body }),
-                }) as unknown as Promise<Response>,
-              catch: (cause) => new MatterBotsUnreachable({ message: String(cause) }),
-            }),
-        }).pipe(
-          Effect.provideService(FetchHttpClient.Fetch, (url, options) =>
-            expoFetch(url, { ...options, redirect: "error" }),
-          ),
-          Effect.provide(context),
-        ),
-      ),
+    authorizedRequest(environmentId, input, "application/json").pipe(
       Effect.flatMap((response) =>
         Effect.tryPromise({
           try: async () => ({
@@ -503,6 +539,25 @@ export function useBotConversationTarget(
     topic && mainId ? { environmentId: entry.environmentId, threadId: mainId } : null,
   );
   return entry ? botConversationTarget(entry, requested, shell, main) : undefined;
+}
+
+export function isBotReadCurrent(
+  { environmentId, botId }: { environmentId: EnvironmentId; botId: string },
+  expected: { sessionId: string; origin: string },
+) {
+  const session = appAtomRegistry.get(environmentSession.sessionStateValueAtom(environmentId));
+  const prepared = Option.getOrNull(
+    appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(environmentId)),
+  );
+  return (
+    session?.sessionId === expected.sessionId &&
+    (!session.expiresAt || session.expiresAt.epochMilliseconds > Date.now()) &&
+    prepared?.environmentId === environmentId &&
+    prepared.httpBaseUrl === expected.origin &&
+    readEnvironmentScope(environmentId, AuthOrchestrationReadScope) &&
+    !state.failedIds.includes(environmentId) &&
+    state.bots.some((entry) => entry.environmentId === environmentId && entry.bot.id === botId)
+  );
 }
 
 /** The bot named by its machine and id. */

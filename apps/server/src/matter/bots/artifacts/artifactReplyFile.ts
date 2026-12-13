@@ -3,6 +3,7 @@ import {
   MatterBotArtifactCreateRequest,
   type MatterBotArtifactDetail,
 } from "@t3tools/contracts";
+import { artifactFileStem } from "@t3tools/shared/matterArtifactFile";
 import { artifactDocxBytes, DOCX_MIME } from "@t3tools/shared/matterArtifactDocx";
 import { readTableDocument, tableCsv } from "@t3tools/shared/matterArtifactTable";
 import { artifactXlsxBytes, XLSX_MIME } from "@t3tools/shared/matterArtifactXlsx";
@@ -11,15 +12,6 @@ import * as Schema from "effect/Schema";
 const isArtifactSource = Schema.is(MatterBotArtifactCreateRequest);
 const isFileSize = Schema.is(ChatFileAttachment.fields.sizeBytes);
 const encoder = new TextEncoder();
-
-function fileStem(title: string) {
-  const stem = title
-    .replace(/\.(?:md|docx|csv|xlsx|html|jsx|txt)$/i, "")
-    .replace(/[^\p{L}\p{M}\p{N}_()-]+/gu, " ")
-    .trim();
-  // Reserve space for the version and extension even with four-byte UTF-8 characters.
-  return Array.from(stem).slice(0, 55).join("").trimEnd() || "Artifact";
-}
 
 export function artifactReplyFile(
   artifact: MatterBotArtifactDetail,
@@ -38,7 +30,7 @@ export function artifactReplyFile(
 
   function file(extension: string, mimeType: string, bytes: Uint8Array) {
     if (!isFileSize(bytes.byteLength)) return null;
-    return { name: `${fileStem(title)} v${version}.${extension}`, mimeType, bytes };
+    return { name: `${artifactFileStem(title)} v${version}.${extension}`, mimeType, bytes };
   }
 
   if (format === "source") {

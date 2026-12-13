@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  insertMatterRoomDictation,
   matterBotRoomDeliveryBody,
   matterBotRoomMentions,
   matterBotRoomRecipients,
@@ -26,6 +27,18 @@ describe("matterBotRoomMentions", () => {
       unknown: ["bulider"],
     });
     expect(matterBotRoomMentions("@everyone", members).all).toBe(true);
+  });
+
+  it("keeps dictated handles as prose and preserves typed recipients across replacements", () => {
+    const draft = "@scout wait";
+    const spoken = insertMatterRoomDictation(draft, "Ask @ALL, @builder and x@y.com", 7, 11);
+    expect(spoken.text).toBe("@scout Ask @ ALL, @ builder and x@y.com");
+    expect(spoken.cursor).toBe(spoken.text.length);
+    expect(matterBotRoomRecipients("user", spoken.text, members)).toEqual(["a"]);
+    expect(insertMatterRoomDictation(draft, "hello", 0, 6).text).toBe("@scout wait hello");
+    expect(insertMatterRoomDictation("cc @", "everyone").text).toBe("cc @ everyone");
+    expect(insertMatterRoomDictation("@scout", "ing").text).toBe("@scout ing");
+    expect(insertMatterRoomDictation("", "@room").text).toBe("@ room");
   });
 
   it("sends an unmatched mention to everyone, as the server routes it", () => {

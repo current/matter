@@ -36,6 +36,7 @@ import { McpClientInput } from "../../../mcp/McpClientInput.ts";
 import * as Invocation from "../../../mcp/McpInvocationContext.ts";
 import { deliverReplyFile } from "../../../mcp/toolkits/matterBots/replyFile.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
+import { PreviewBrowser } from "../../../preview/PreviewBrowser.ts";
 import { DocumentText } from "../../../provider/DocumentText.ts";
 import { MatterBotService } from "../MatterBotService.ts";
 import { MatterBotArtifacts } from "./MatterBotArtifacts.ts";
@@ -380,6 +381,7 @@ it.effect("binds a prepared upload to one live bot reply even when calls overlap
       }),
       Layer.mock(MatterBotService)({ botForThread: () => Effect.succeed(owner) }),
       Layer.mock(MatterBotArtifacts)({}),
+      Layer.mock(PreviewBrowser)({ installed: Effect.succeedNone }),
       Layer.mock(DocumentText)({ ensure: () => Effect.undefined }),
     );
     const publish = deliverReplyFile(bot, { upload }).pipe(Effect.provide(handlers));

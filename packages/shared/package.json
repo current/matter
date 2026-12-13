@@ -467,6 +467,10 @@
       "types": "./src/matterArtifactDocumentExport.ts",
       "import": "./src/matterArtifactDocumentExport.ts"
     },
+    "./matterArtifactFile": {
+      "types": "./src/matterArtifactFile.ts",
+      "import": "./src/matterArtifactFile.ts"
+    },
     "./matterArtifactStarters": {
       "types": "./src/matterArtifactStarters.ts",
       "import": "./src/matterArtifactStarters.ts"

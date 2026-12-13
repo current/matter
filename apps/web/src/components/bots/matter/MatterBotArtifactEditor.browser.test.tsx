@@ -185,6 +185,7 @@ it("formats selected text and duplicates the draft without publishing it", async
   await expect.element(button("Restore as new version")).toBeVisible();
   await button("Share artifact").click();
   await expect.element(page.getByText(/Restore this version to share/)).toBeVisible();
+  expect(page.getByText("Unsaved draft").elements()).toHaveLength(0);
   expect(button("Create link").elements()).toHaveLength(0);
   await userEvent.keyboard("{Escape}");
   await button("Back to current").click();
@@ -199,6 +200,8 @@ it("formats selected text and duplicates the draft without publishing it", async
   await expect.element(body).toHaveValue(content);
   await button("Share artifact").click();
   await expect.element(page.getByText(/Save your edits/)).toBeVisible();
+  await expect.element(page.getByText("Unsaved draft")).toBeVisible();
+  await expect.element(page.getByText(`Export saved version ${latest.version}`)).toBeVisible();
   expect(button("Create link").elements()).toHaveLength(0);
   await userEvent.keyboard("{Escape}");
   await button("Artifact actions").click();

@@ -1,9 +1,15 @@
+import { useAtomValue } from "@effect/atom-react";
 import { usePreventRemove } from "@react-navigation/native";
 import type {
   NativeStackHeaderItem,
   NativeStackHeaderItemMenuAction,
 } from "@react-navigation/native-stack";
-import { AuthOrchestrationOperateScope, type MatterBotArtifactDetail } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  type MatterBotArtifactDetail,
+} from "@t3tools/contracts";
+import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
 import {
   type ComponentRef,
@@ -27,11 +33,23 @@ import {
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { writeGeneratedAttachmentFile } from "../../../../lib/attachmentDownload";
+import { useDeadlinePassed } from "../../../../lib/clock";
 import { useStableCallback } from "../../../../lib/useStableCallback";
-import { useEnvironmentScope } from "../../../../state/session";
+import {
+  environmentSession,
+  useEnvironmentScope,
+  usePreparedConnection,
+} from "../../../../state/session";
 import { artifactFile, artifactWordName, artifactWordCopy } from "../api/artifactSharing";
-import { botArtifacts } from "../api/matterBotArtifacts";
-import { isMatterBotsRequestError } from "../api/matterBots";
+import { botArtifacts, type ArtifactOwner } from "../api/matterBotArtifacts";
+import {
+  isBotReadCurrent,
+  isMatterBotsRequestError,
+  useBotConversationTarget,
+  useMachineBot,
+  useMatterBots,
+} from "../api/matterBots";
+import { artifactPdfName } from "@t3tools/shared/matterArtifactFile";
 import { useChatMarkdownStyle } from "../chat/chatMarkdown";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
 import { errorHaptic, successHaptic } from "../ui/haptics";
@@ -52,13 +70,52 @@ import { useBotRequest } from "./useBotRequest";
 
 type Draft = Pick<MatterBotArtifactDetail, "title" | "content">;
 
-type Copy = "file" | "text" | "docx" | (() => ReturnType<typeof tableAttachment>);
+type PdfCopy = {
+  readonly pdf: MatterBotArtifactDetail;
+  readonly sessionId: string;
+  readonly origin: string;
+};
+
+type Copy = "file" | "text" | "docx" | PdfCopy | (() => ReturnType<typeof tableAttachment>);
+
+function useArtifactConnection({ environmentId }: ArtifactOwner) {
+  const session = useAtomValue(environmentSession.sessionStateValueAtom(environmentId));
+  const expired = useDeadlinePassed(session?.expiresAt?.epochMilliseconds ?? null);
+  const read = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const origin = Option.getOrNull(usePreparedConnection(environmentId))?.httpBaseUrl;
+  return read && !expired && session?.sessionId && origin
+    ? { sessionId: session.sessionId, origin }
+    : null;
+}
+
+function usePdfCopy(
+  { environmentId, botId, threadId }: ArtifactOwner,
+  shown: MatterBotArtifactDetail | null,
+  connection: ReturnType<typeof useArtifactConnection>,
+) {
+  const bot = useMachineBot(environmentId, botId);
+  const target = useBotConversationTarget(bot, threadId);
+  const roster = useMatterBots();
+  return shown?.kind === "doc" &&
+    shown.canExportPdf === true &&
+    shown.botId === botId &&
+    connection &&
+    bot &&
+    (threadId === undefined || target !== undefined) &&
+    !roster.failedIds.includes(environmentId)
+    ? { pdf: shown, ...connection }
+    : null;
+}
 
 async function shareArtifactCopy(
   copy: Copy,
   shown: MatterBotArtifactDetail | null,
+  owner: ArtifactOwner,
   signal: AbortSignal,
 ) {
+  const cancelled = () =>
+    signal.aborted || (typeof copy === "object" && !isBotReadCurrent(owner, copy));
+  if (cancelled()) return false;
   if (copy === "text") {
     if (!shown) return false;
     await Share.share({ message: shown.content });
@@ -71,6 +128,8 @@ async function shareArtifactCopy(
     } catch {
       return "tableError";
     }
+  } else if (typeof copy === "object") {
+    fileCopy = await botArtifacts.pdf(owner, copy.pdf, signal);
   } else if (copy === "docx") {
     if (!shown || signal.aborted) return false;
     fileCopy = await artifactWordCopy(shown);
@@ -78,10 +137,10 @@ async function shareArtifactCopy(
     if (!shown) return false;
     fileCopy = { attachment: artifactFile(shown), bytes: new TextEncoder().encode(shown.content) };
   }
-  if (signal.aborted) return false;
+  if (cancelled()) return false;
   const file = await writeGeneratedAttachmentFile(fileCopy);
   try {
-    if (!signal.aborted) await file.share(signal);
+    if (!cancelled()) await file.share(signal);
     return true;
   } finally {
     file.dispose();
@@ -91,31 +150,56 @@ async function shareArtifactCopy(
 export function BotArtifactEditor() {
   const { params } = useMatterRoute<ArtifactStackParams, "Artifact">();
   const { owner, id } = params;
-  const key = JSON.stringify([owner.environmentId, owner.botId, id]);
-  const read = useBotRequest(() => botArtifacts.read(owner, id!), id !== undefined, key);
+  const connection = useArtifactConnection(owner);
+  // Keep edits through a transient disconnect, but never carry a document to a different session.
+  const scope = connection ? JSON.stringify([connection.sessionId, connection.origin]) : null;
+  const [reader, setReader] = useState(scope);
+  if (scope !== null && scope !== reader) setReader(scope);
+  const key = JSON.stringify([
+    reader,
+    owner.environmentId,
+    owner.botId,
+    owner.threadId,
+    id,
+    params.version,
+  ]);
+  const read = useBotRequest(
+    () => botArtifacts.read(owner, id!),
+    id !== undefined && connection !== null,
+    key,
+  );
   if (id !== undefined && read.value === null) {
-    return <ArtifactPending error={read.error} retry={read.reload} />;
+    return <ArtifactPending offline={!connection} error={read.error} retry={read.reload} />;
   }
-  return <Editor key={key} {...params} initial={read.value} />;
+  return <Editor key={key} {...params} connection={connection} initial={read.value} />;
 }
 
-function ArtifactPending(props: { error: unknown; retry: () => void }) {
+function ArtifactPending(props: { offline: boolean; error: unknown; retry: () => void }) {
   const gt = useGT();
+  const navigation = useMatterNavigation<ArtifactStackParams>();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A reused native route keeps the previous file's toolbar until it is replaced.
+  useLayoutEffect(() => {
+    navigation.setOptions({ title: gt`Artifact`, unstable_headerRightItems: () => [] });
+  }, [navigation, gt]);
   return (
     <MGroupedScreen>
-      {props.error === null ? (
+      {props.error === null && !props.offline ? (
         <ActivityIndicator style={{ marginTop: 64 }} />
       ) : (
         <MEmptyState
           symbol="exclamationmark.triangle"
           title={gt`Couldn’t Open the File`}
           description={
-            isMatterBotsRequestError(props.error) && props.error.status === 404
-              ? gt`This artifact is no longer available.`
-              : describeBotError(props.error, gt)
+            props.offline
+              ? gt`Check your connection and access to this bot.`
+              : isMatterBotsRequestError(props.error) && props.error.status === 404
+                ? gt`This artifact is no longer available.`
+                : describeBotError(props.error, gt)
           }
         >
-          <MButton title={gt`Try Again`} size="small" variant="tinted" onPress={props.retry} />
+          {!props.offline ? (
+            <MButton title={gt`Try Again`} size="small" variant="tinted" onPress={props.retry} />
+          ) : null}
         </MEmptyState>
       )}
     </MGroupedScreen>
@@ -123,12 +207,16 @@ function ArtifactPending(props: { error: unknown; retry: () => void }) {
 }
 
 function Editor(
-  props: ArtifactStackParams["Artifact"] & { initial: MatterBotArtifactDetail | null },
+  props: ArtifactStackParams["Artifact"] & {
+    initial: MatterBotArtifactDetail | null;
+    connection: ReturnType<typeof useArtifactConnection>;
+  },
 ) {
   const gt = useGT();
   const navigation = useMatterNavigation<ArtifactStackParams>();
   const { owner } = props;
-  const operate = useEnvironmentScope(owner.environmentId, AuthOrchestrationOperateScope);
+  const operate =
+    useEnvironmentScope(owner.environmentId, AuthOrchestrationOperateScope) && !!props.connection;
   const tint = useMatterTint();
   const fill = useMatterTintFill();
   const markdown = useChatMarkdownStyle();
@@ -143,6 +231,7 @@ function Editor(
     props.openTable && !current ? 0 : null,
   );
   const sharing = useRef<AbortController | null>(null);
+  const mounted = useRef(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const body = useRef<ComponentRef<typeof TextInput>>(null);
@@ -182,10 +271,12 @@ function Editor(
       savedId !== undefined && version !== null
         ? botArtifacts.read(owner, savedId, version)
         : Promise.resolve(null),
-    savedId !== undefined && version !== null,
+    savedId !== undefined && version !== null && !!props.connection,
     JSON.stringify([owner.environmentId, owner.botId, savedId, version]),
   );
   const shown = version === null ? current : previous.value;
+  const pdfCopy = usePdfCopy(owner, shown, props.connection);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const kind = current?.kind ?? props.kind;
   const dirty =
     draft !== null &&
@@ -279,12 +370,36 @@ function Editor(
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel a pending native handoff when the editor closes.
   useLayoutEffect(() => {
-    return () => sharing.current?.abort();
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      sharing.current?.abort();
+    };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Switching drafts, revisions or tables also invalidates an in-flight export.
-  }, [shown, draft, tableIndex, operate]);
-  const shareCopy = useStableCallback(async (copy: Copy) => {
-    if (pending.current || !navigation.isFocused() || AppState.currentState !== "active") return;
-    if (draft && (!operate || typeof copy === "string")) return;
+  }, [shown, draft, tableIndex, operate, pdfCopy?.origin, pdfCopy?.sessionId]);
+  const shareCopy = useStableCallback(async (copy: Copy, expected = shown) => {
+    if (
+      !mounted.current ||
+      !props.connection ||
+      expected !== shown ||
+      pending.current ||
+      !navigation.isFocused() ||
+      AppState.currentState !== "active"
+    )
+      return;
+    if (draft && (!operate || typeof copy !== "function")) return;
+    if (typeof copy === "object") {
+      // Native menu callbacks can outlive the revision or the account that opened them.
+      if (
+        !pdfCopy ||
+        copy.pdf !== shown ||
+        copy.sessionId !== pdfCopy.sessionId ||
+        copy.origin !== pdfCopy.origin
+      ) {
+        return;
+      }
+      setExportingPdf(true);
+    }
     const controller = new AbortController();
     sharing.current = controller;
     pending.current = true;
@@ -292,17 +407,27 @@ function Editor(
     const appState = AppState.addEventListener("change", (state) => {
       if (state !== "active") controller.abort();
     });
-    const shared = await shareArtifactCopy(copy, shown, controller.signal).catch(() => false);
+    const shared = await shareArtifactCopy(copy, shown, owner, controller.signal).catch(
+      () => false,
+    );
     unsubscribe();
     appState.remove();
     sharing.current = null;
     pending.current = false;
+    if (typeof copy === "object") setExportingPdf(false);
     if (controller.signal.aborted) return;
     if (shared === "tableError") {
       Dialog.alert(
         gt`Couldn’t Share This Table`,
         gt`Couldn’t export this table to Excel. Try CSV instead.`,
       );
+    } else if (!shared && typeof copy === "object") {
+      if (isBotReadCurrent(owner, copy)) {
+        Dialog.alert(
+          gt`Couldn’t Share This Version`,
+          gt`PDF export failed. Try again or share a Word document.`,
+        );
+      }
     } else if (!shared) {
       Dialog.alert(gt`Couldn’t Share This Version`, gt`Could not open the share sheet. Try again.`);
     }
@@ -391,12 +516,13 @@ function Editor(
           menu: { title: gt`Version History`, items: history },
         });
       }
-      if (shown) {
+      if (shown && props.connection) {
         const file = artifactFile(shown);
         items.push({
           type: "menu",
-          label: gt`Share`,
-          icon: { type: "sfSymbol", name: "square.and.arrow.up" },
+          label: exportingPdf ? gt`Exporting PDF…` : gt`Share`,
+          disabled: exportingPdf,
+          icon: { type: "sfSymbol", name: exportingPdf ? "hourglass" : "square.and.arrow.up" },
           menu: {
             title: gt`Version ${{ version: shown.version }}`,
             items: [
@@ -405,7 +531,7 @@ function Editor(
                 label: gt`Share File`,
                 description: file.name,
                 icon: { type: "sfSymbol", name: "doc" },
-                onPress: () => void shareCopy("file"),
+                onPress: () => void shareCopy("file", shown),
               },
               ...(shown.kind === "doc"
                 ? [
@@ -414,7 +540,18 @@ function Editor(
                       label: gt`Share Word Document`,
                       description: artifactWordName(shown),
                       icon: { type: "sfSymbol" as const, name: "doc.text" as const },
-                      onPress: () => void shareCopy("docx"),
+                      onPress: () => void shareCopy("docx", shown),
+                    },
+                  ]
+                : []),
+              ...(pdfCopy
+                ? [
+                    {
+                      type: "action" as const,
+                      label: gt`Share PDF`,
+                      description: artifactPdfName(shown),
+                      icon: { type: "sfSymbol" as const, name: "doc.richtext" as const },
+                      onPress: () => void shareCopy(pdfCopy, shown),
                     },
                   ]
                 : []),
@@ -423,7 +560,7 @@ function Editor(
                 label: gt`Share Text`,
                 disabled: !shown.content,
                 icon: { type: "sfSymbol", name: "text.alignleft" },
-                onPress: () => void shareCopy("text"),
+                onPress: () => void shareCopy("text", shown),
               },
               ...(operate && version === null
                 ? [
@@ -449,6 +586,7 @@ function Editor(
         items.push({
           type: "button",
           label: gt`Edit`,
+          disabled: exportingPdf,
           onPress: edit,
         });
       }
@@ -467,8 +605,11 @@ function Editor(
     canSave,
     fill,
     operate,
+    props.connection,
     owner,
     shareCopy,
+    pdfCopy,
+    exportingPdf,
     sections,
     showVersion,
     save,

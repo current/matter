@@ -1,6 +1,7 @@
 import {
   type EnvironmentId,
   type ThreadId,
+  MatterBot,
   MatterBotArtifact,
   MatterBotArtifactDetail,
   MatterBotArtifactShareResult,
@@ -12,8 +13,13 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
+import {
+  artifactPdfName,
+  PDF_MIME,
+  readArtifactPdfResponse,
+} from "@t3tools/shared/matterArtifactFile";
 import { artifactShareOrigin, artifactShareUrl } from "./artifactSharing";
-import { botComputerOrigin, matterBotsRequest } from "./matterBots";
+import { botComputerOrigin, matterBotsDownload, matterBotsRequest } from "./matterBots";
 
 export type ArtifactOwner = {
   readonly environmentId: EnvironmentId;
@@ -66,6 +72,8 @@ async function readLibrary(owner: ArtifactOwner) {
   return { artifacts: reply.artifacts, canTrash: "canTrash" in reply && reply.canTrash === true };
 }
 
+const isBotId = Schema.is(MatterBot.fields.id);
+const isArtifactId = Schema.is(MatterBotArtifact.fields.id);
 export const botArtifacts = {
   readLibrary,
   async list(owner: ArtifactOwner) {
@@ -122,6 +130,28 @@ export const botArtifacts = {
       path: item(owner, id) + (version === undefined ? "" : `?version=${version}`),
     });
     return detail(reply, owner, id, version);
+  },
+  async pdf(owner: ArtifactOwner, file: MatterBotArtifactDetail, signal: AbortSignal) {
+    if (
+      signal.aborted ||
+      !isBotId(owner.botId) ||
+      file.botId !== owner.botId ||
+      !isArtifactId(file.id) ||
+      file.kind !== "doc" ||
+      file.canExportPdf !== true ||
+      !Number.isSafeInteger(file.version) ||
+      file.version < 1
+    ) {
+      throw new ArtifactsUnavailable();
+    }
+    const bytes = await matterBotsDownload(owner.environmentId, {
+      path: `${item(owner, file.id)}/pdf?version=${file.version}`,
+      accept: PDF_MIME,
+      timeoutMs: 60_000,
+      signal,
+      read: readArtifactPdfResponse,
+    });
+    return { bytes, attachment: { name: artifactPdfName(file), mimeType: PDF_MIME } };
   },
   async shareStatus(owner: ArtifactOwner, id: string) {
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {

@@ -5,6 +5,7 @@ import {
   openDiscussions,
   createdDiscussion,
 } from "@t3tools/client-runtime/matter/room-discussions";
+import { VoiceInputController } from "@t3tools/client-runtime/voice-input";
 import { botPinKey, withBotPin } from "@t3tools/client-runtime/matter/bot-pins";
 import {
   EnvironmentId,
@@ -21,6 +22,8 @@ import {
 } from "@t3tools/contracts";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { buildUserMessageReplyRecord } from "../../chat/matterMessageReply.matter";
+import { roomDictationDraft } from "./useRoomDictation";
 import { matterBotRoomsApi } from "./matterBotRoomsApi";
 import { clearSentRoomDraft, currentRoomDraft } from "./matterRoomUploads";
 import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../../test-fixtures";
@@ -135,6 +138,80 @@ describe("matterBotRoomDraftRef", () => {
       "@scout check the build",
     );
     expect(readComposerDraftPrompt(matterBotRoomDraftRef(vps, "room-1"))).toBe("");
+  });
+
+  it("inserts dictation at the captured caret without losing the quote or a later edit", async () => {
+    const ref = matterBotRoomDraftRef(mac, "discussion");
+    const field = { value: "@scout now", selectionStart: 7, selectionEnd: 7 };
+    const store = useComposerDraftStore.getState();
+    store.setPrompt(ref, field.value);
+    const quote = buildUserMessageReplyRecord({
+      threadRef: ref,
+      messageId: MessageId.make("post"),
+      itemId: undefined,
+      rawText: "When?",
+    });
+    store.setReplyTo(ref, quote);
+    const file = new File(["notes"], "notes.txt", { type: "text/plain" });
+    store.addFiles(
+      ref,
+      [
+        {
+          type: "file",
+          id: "notes",
+          name: file.name,
+          mimeType: file.type,
+          sizeBytes: file.size,
+          file,
+        },
+      ],
+      { appendReference: false },
+    );
+    const inserted = vi.fn();
+    const draft = roomDictationDraft(ref, field, () => true, inserted);
+    const controller = new VoiceInputController({
+      recorder: {
+        uri: "fixture",
+        prepareToRecordAsync: async () => {},
+        record: () => {},
+        stop: async () => {},
+      },
+      getTranscriber: () => ({
+        prepare: async () => ({ locale: "en", transcribe: async () => "stop" }),
+      }),
+      requestPermission: async () => ({ granted: true, canAskAgain: true }),
+      configureRecording: async () => {},
+      releaseRecording: async () => {},
+      deleteRecording: () => {},
+      readDraft: () => ({ ownerKey: "discussion", ...draft.readDraft() }),
+      commitDraft: draft.commitDraft,
+      onStateChange: () => {},
+    });
+    await controller.start();
+    field.value += " please";
+    field.selectionStart = field.selectionEnd = field.value.length;
+    store.setPrompt(ref, field.value);
+    await controller.stop();
+    expect(inserted).toHaveBeenCalledWith("@scout stop now please", { start: 12, end: 12 });
+    expect(currentRoomDraft(ref)?.prompt).toBe("@scout stop now please");
+    expect(currentRoomDraft(ref)?.replyTo?.citation.messageId).toBe("post");
+    expect(currentRoomDraft(ref)?.files[0]?.file).toBe(file);
+  });
+
+  it("drops a late transcript after losing ownership or before a new store edit renders", () => {
+    const ref = matterBotRoomDraftRef(mac, "discussion");
+    const field = { value: "", selectionStart: 0, selectionEnd: 0 };
+    let current = true;
+    const inserted = vi.fn();
+    const draft = roomDictationDraft(ref, field, () => current, inserted);
+    useComposerDraftStore.getState().setPrompt(ref, "a newer draft");
+    draft.commitDraft("stop", { start: 4, end: 4 });
+    expect(readComposerDraftPrompt(ref)).toBe("a newer draft");
+    field.value = "a newer draft";
+    current = false;
+    draft.commitDraft("a newer draft stop", { start: 18, end: 18 });
+    expect(readComposerDraftPrompt(ref)).toBe("a newer draft");
+    expect(inserted).not.toHaveBeenCalled();
   });
 
   it("drops the draft once it is cleared", () => {

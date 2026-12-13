@@ -1,5 +1,6 @@
 import {
   MATTER_ROOM_FILE_LIMIT,
+  insertMatterRoomDictation,
   type MatterBotRoomMessage,
   type MatterBotWithActivity,
 } from "@t3tools/contracts";
@@ -20,6 +21,10 @@ import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated
 
 import * as Dialog from "../../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
+import { ComposerDictationError } from "../../../../voice-input/ComposerDictationControl";
+import { ComposerDictation } from "../../composer/ComposerDictation";
+import { ComposerMic } from "../../composer/ComposerRow";
+import { useComposerMetrics } from "../../composer/useComposerMetrics";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { GlassLayer } from "../../ui/GlassMaterial";
 import { selectionHaptic, tapHaptic } from "../../ui/haptics";
@@ -29,6 +34,7 @@ import { MatterColors, useMatterTint, useMatterTintFill } from "../../ui/tokens"
 import type { RoomDraftContext } from "../../api/matterBotRooms";
 import { RoomFileButton, RoomFileStrip, useRoomFiles } from "./RoomFiles";
 import { roomStopShortcut, type RoomSubmission } from "./roomSubmission";
+import { useRoomDictation } from "./useRoomDictation";
 import { RoomQuote } from "./RoomQuote";
 import { RoomFaces } from "./RoomFaces";
 import {
@@ -84,6 +90,7 @@ export function RoomComposer({
   readonly defaultResponder: string;
   /** False until the bots are read: who a send reaches isn't known before that. */
   readonly ready: boolean;
+  readonly dictationAllowed: (() => boolean) | null;
   /** The last read of the bots failed; the room keeps trying. */
   readonly unreachable: boolean;
   readonly stopped: boolean;
@@ -152,6 +159,25 @@ export function RoomComposer({
   };
   const body = text.trim();
   const messageLabel = props.discussion ? gt`Message the discussion` : gt`Message the room`;
+  const metrics = useComposerMetrics();
+  const insertTranscript = useStableCallback((value: string) => {
+    const { text: next } = insertMatterRoomDictation(text, value.slice(text.length));
+    edit.current++;
+    key.current = "";
+    setTyped(false);
+    setText(next);
+    setCaret(next.length);
+    setSelection({ start: next.length, end: next.length });
+  });
+  const dictation = useRoomDictation({
+    allowed:
+      props.ready && props.hostChecks && !props.sending && !uploads.picking
+        ? props.dictationAllowed
+        : null,
+    label: messageLabel,
+    text,
+    onInsert: insertTranscript,
+  });
   const routing = roomDraftRouting(
     body,
     props.members,
@@ -163,11 +189,12 @@ export function RoomComposer({
   useImperativeHandle(ref, () => ({
     park() {
       if (props.sending || sending.current) return null;
+      dictation.cancel();
       const files = uploads.park();
       return files ? { text, unsent, quote, files } : null;
     },
     replyTo(message) {
-      if (!props.acceptsContext || sending.current) return;
+      if (!props.acceptsContext || sending.current || dictation.busyNow()) return;
       const author = active.find((bot) => bot.id === message.speaker);
       if (!text.trim() && author) {
         const prompt = `@${author.handle} `;
@@ -244,7 +271,8 @@ export function RoomComposer({
   const { outdated, held, sendable, ready } = roomSendGate({
     ready: props.ready,
     hostChecks: props.hostChecks,
-    sending: props.sending || uploads.picking || (contextual && !props.acceptsContext),
+    sending:
+      props.sending || uploads.picking || dictation.active || (contextual && !props.acceptsContext),
     empty: body.length === 0,
     nobody,
     unknown: unknown.length,
@@ -318,7 +346,7 @@ export function RoomComposer({
     setUnsent(next.unsent);
   });
   const putBack = () => {
-    if (sending.current) return;
+    if (sending.current || dictation.busyNow()) return;
     // What is typed now trades places with it: each message keeps its own words and its own bots.
     const next = putBackDraft(text, unsent);
     if (next === null) return;
@@ -345,7 +373,7 @@ export function RoomComposer({
   /** `anyway` sends a draft whose @handle matches nobody, to the bots the card names. */
   const send = (anyway = false) => {
     if (anyway ? !sendable : !ready) return;
-    if (sending.current) return;
+    if (sending.current || dictation.busyNow()) return;
     sending.current = true;
     const version = ++edit.current;
     setTyped(false);
@@ -374,6 +402,7 @@ export function RoomComposer({
     props.hostChecks &&
     !props.sending &&
     !uploads.picking &&
+    !dictation.active &&
     roomStopShortcut(text, typed, contextual, props.stopRevision);
   const enabled = ready || offerStop;
   const stillCurrent = useStableCallback(
@@ -384,7 +413,7 @@ export function RoomComposer({
       input.current !== null,
   );
   const submit = () => {
-    if (sending.current || choice.current) return;
+    if (sending.current || choice.current || dictation.busyNow()) return;
     const revision = props.stopRevision;
     const stop = props.onStop;
     if (!stop || !offerStop) {
@@ -435,7 +464,7 @@ export function RoomComposer({
   };
 
   // The same panels in either frame: one that shrinks them to fit, or one that scrolls them.
-  const panels = (
+  const panels = dictation.active ? null : (
     <>
       {props.pending.length ? (
         <View onLayout={measures("pending")}>
@@ -743,7 +772,7 @@ export function RoomComposer({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={gt`Cancel reply`}
-                disabled={props.sending}
+                disabled={props.sending || dictation.active}
                 onPress={() => setQuote(null)}
                 style={styles.dismiss}
               >
@@ -754,7 +783,7 @@ export function RoomComposer({
           {uploads.files.length ? (
             <RoomFileStrip
               files={uploads.files}
-              locked={props.sending || uploads.picking}
+              locked={props.sending || uploads.picking || dictation.active}
               onRemove={uploads.remove}
             />
           ) : null}
@@ -764,90 +793,133 @@ export function RoomComposer({
               color="secondaryInk"
             >{gt`Update this computer or remove the reply and attachments to send.`}</MText>
           ) : null}
-          <View style={styles.field}>
-            {props.acceptsContext ? (
-              <RoomFileButton
-                disabled={
-                  props.sending || uploads.picking || uploads.files.length >= MATTER_ROOM_FILE_LIMIT
-                }
-                picking={uploads.picking}
-                onPick={(id) => void uploads.pick(id)}
-              />
-            ) : null}
-            <TextInput
-              ref={input}
-              value={text}
-              multiline
-              placeholder={
-                nobody
-                  ? messageLabel
-                  : props.stopped
-                    ? props.discussion
-                      ? gt`Message to restart this discussion`
-                      : gt`Message to start the room again`
-                    : skips
-                      ? messageLabel
-                      : gt`Message, or @mention a bot`
-              }
-              placeholderTextColor={MatterColors.placeholder}
-              accessibilityLabel={messageLabel}
-              cursorColor={tint}
-              selectionColor={tint}
-              selection={selection}
-              onKeyPress={(event) => {
-                key.current = event.nativeEvent.key;
-              }}
-              onEndEditing={(event) => {
-                const offer = choice.current;
-                choice.current = null;
-                offer?.(event.nativeEvent.text);
-              }}
-              onChangeText={(next) => {
-                edit.current++;
-                setTyped(key.current.length === 1 || key.current === "Backspace");
-                key.current = "";
-                setText(next);
-                setSelection(undefined);
-              }}
-              onSelectionChange={(event) => {
-                setCaret(event.nativeEvent.selection.end);
-                setSelection(undefined);
-              }}
-              allowFontScaling
-              style={[styles.input, { color: MatterColors.label }]}
-            />
-            <Pressable
-              key={offerStop ? props.stopRevision : "send"}
-              accessibilityRole="button"
-              accessibilityLabel={offerStop ? gt`Stop Discussion…` : gt`Send`}
-              // Why Send is off, or who it reaches: VoiceOver reads neither line otherwise.
-              accessibilityHint={
-                outdated
-                  ? outdatedTitle
-                  : unknown.length > 0 && !nobody
-                    ? heldTitle
-                    : replaces
-                      ? `${to}, ${gt`replaces the waiting replies`}`
-                      : to
-              }
-              accessibilityState={{ disabled: !enabled, busy: props.sending }}
-              disabled={!enabled}
-              hitSlop={6}
-              onPress={submit}
-              style={[styles.send, { backgroundColor: enabled ? tintFill : MatterColors.fill }]}
+          <ComposerDictationError
+            error={dictation.voice.state.error}
+            onDismiss={dictation.cancel}
+          />
+          <View style={[styles.field, dictation.active && styles.hidden]}>
+            <View
+              style={[
+                styles.editor,
+                metrics.accessibilitySize && dictation.available && styles.fullLine,
+              ]}
             >
-              {props.sending ? (
-                <ActivityIndicator size="small" color={MatterColors.white} />
-              ) : (
-                <MSymbol
-                  name={offerStop ? "stop.fill" : "arrow.up"}
-                  size={15}
-                  weight="bold"
-                  tintColor={enabled ? MatterColors.white : MatterColors.tertiaryLabel}
+              {props.acceptsContext ? (
+                <RoomFileButton
+                  disabled={
+                    props.sending ||
+                    dictation.active ||
+                    uploads.picking ||
+                    uploads.files.length >= MATTER_ROOM_FILE_LIMIT
+                  }
+                  picking={uploads.picking}
+                  onPick={(id) => void uploads.pick(id)}
                 />
-              )}
-            </Pressable>
+              ) : null}
+              <TextInput
+                ref={input}
+                value={text}
+                editable={!dictation.active}
+                multiline
+                placeholder={
+                  nobody
+                    ? messageLabel
+                    : props.stopped
+                      ? props.discussion
+                        ? gt`Message to restart this discussion`
+                        : gt`Message to start the room again`
+                      : skips
+                        ? messageLabel
+                        : gt`Message, or @mention a bot`
+                }
+                placeholderTextColor={MatterColors.placeholder}
+                accessibilityLabel={messageLabel}
+                cursorColor={tint}
+                selectionColor={tint}
+                selection={selection}
+                onKeyPress={(event) => {
+                  key.current = event.nativeEvent.key;
+                }}
+                onEndEditing={(event) => {
+                  const offer = choice.current;
+                  choice.current = null;
+                  offer?.(event.nativeEvent.text);
+                }}
+                onChangeText={(next) => {
+                  // A final native edit can arrive as the field resigns focus.
+                  dictation.cancel();
+                  edit.current++;
+                  setTyped(key.current.length === 1 || key.current === "Backspace");
+                  key.current = "";
+                  setText(next);
+                  setSelection(undefined);
+                }}
+                onSelectionChange={(event) => {
+                  setCaret(event.nativeEvent.selection.end);
+                  setSelection(undefined);
+                }}
+                allowFontScaling
+                style={[styles.input, { color: MatterColors.label }]}
+              />
+            </View>
+            <View style={styles.actions}>
+              {dictation.available && !dictation.active ? (
+                <ComposerMic
+                  metrics={metrics}
+                  disabled={false}
+                  onPress={() => {
+                    if (!sending.current && !choice.current) dictation.start();
+                  }}
+                />
+              ) : null}
+              <Pressable
+                key={offerStop ? props.stopRevision : "send"}
+                accessibilityRole="button"
+                accessibilityLabel={offerStop ? gt`Stop Discussion…` : gt`Send`}
+                // Why Send is off, or who it reaches: VoiceOver reads neither line otherwise.
+                accessibilityHint={
+                  outdated
+                    ? outdatedTitle
+                    : unknown.length > 0 && !nobody
+                      ? heldTitle
+                      : replaces
+                        ? `${to}, ${gt`replaces the waiting replies`}`
+                        : to
+                }
+                accessibilityState={{ disabled: !enabled, busy: props.sending }}
+                disabled={!enabled}
+                onPress={submit}
+                style={styles.sendTarget}
+              >
+                <View
+                  style={[styles.send, { backgroundColor: enabled ? tintFill : MatterColors.fill }]}
+                >
+                  {props.sending ? (
+                    <ActivityIndicator size="small" color={MatterColors.white} />
+                  ) : (
+                    <MSymbol
+                      name={offerStop ? "stop.fill" : "arrow.up"}
+                      size={15}
+                      weight="bold"
+                      tintColor={enabled ? MatterColors.white : MatterColors.tertiaryLabel}
+                    />
+                  )}
+                </View>
+              </Pressable>
+            </View>
           </View>
+          {dictation.active ? (
+            <ComposerDictation
+              metrics={metrics}
+              state={dictation.voice.state}
+              statusLabel={dictation.presentation.statusLabel}
+              elapsedSeconds={dictation.voice.elapsedSeconds}
+              audioLevels={dictation.voice.audioLevels}
+              canConfirm={dictation.presentation.confirmationEnabled}
+              onCancel={dictation.cancel}
+              onConfirm={dictation.stop}
+            />
+          ) : null}
         </GlassLayer>
       </View>
     </View>
@@ -891,7 +963,26 @@ const styles = StyleSheet.create({
   to: { paddingTop: 4, paddingRight: 10 },
   quote: { flexDirection: "row", alignItems: "center", gap: 6 },
   dismiss: { minWidth: 40, minHeight: 40, alignItems: "center", justifyContent: "center" },
-  field: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  field: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", columnGap: 8 },
+  hidden: { display: "none" },
+  editor: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    flexBasis: 150,
+    paddingVertical: 6,
+    flexGrow: 1,
+    flexShrink: 1,
+    gap: 8,
+  },
+  fullLine: { flexBasis: "100%" },
+  actions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    marginLeft: "auto",
+    marginRight: -6,
+  },
+  sendTarget: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   // The field sizes itself to its text, from one line to the cap, and back once it is sent. The
   // space over it is a margin and the cap a whole number of lines, so a long draft scrolled to
   // its end is cut between lines, not through one under the To line.

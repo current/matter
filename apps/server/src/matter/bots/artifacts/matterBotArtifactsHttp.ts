@@ -3,6 +3,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   MatterBotArtifactCreateRequest,
+  type MatterBotArtifactDetail,
   MatterBotArtifactRestoreRequest,
   MatterBotArtifactShareRequest,
   type MatterBotArtifactShareResult,
@@ -13,6 +14,7 @@ import {
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { HttpIncomingMessage, HttpRouter, HttpServerResponse } from "effect/http";
 import {
@@ -23,14 +25,17 @@ import {
   readJson,
   readQuery,
 } from "../../../bots/matterHttp.ts";
+import { PreviewBrowser } from "../../../preview/PreviewBrowser.ts";
 import * as Bots from "../MatterBotService.ts";
 import type { MatterBotError } from "../MatterBotStore.ts";
 import * as Artifacts from "./MatterBotArtifacts.ts";
 import * as Shares from "./MatterBotArtifactShares.ts";
+import { readArtifactPdf } from "./artifactPdfFile.ts";
 import { readerResponse } from "./artifactReader.ts";
 
 const base = "/api/mattr/native-bots/:id/artifacts";
 const item = `${base}/:artifactId` as const;
+const pdf = `${item}/pdf` as const;
 const share = `${item}/share` as const;
 const trashItems = `${base}/trash/items` as const;
 const trash = `${item}/trash` as const;
@@ -49,7 +54,7 @@ const decodeShare = Schema.decodeUnknownEffect(MatterBotArtifactShareRequest);
 const decodeTrash = Schema.decodeUnknownEffect(MatterBotArtifactTrashRequest);
 const decodeRestore = Schema.decodeUnknownEffect(MatterBotArtifactRestoreRequest);
 const isTrashId = Schema.is(MatterBotArtifactRestoreRequest.fields.trashId);
-const readVersion = Effect.map(readQuery, (params) => {
+function parseVersion(params: URLSearchParams) {
   const values = params.getAll("version");
   if (!values.length) return undefined;
   const value = values[0]!;
@@ -57,7 +62,8 @@ const readVersion = Effect.map(readQuery, (params) => {
     return null;
   }
   return Number(value);
-});
+}
+const readVersion = Effect.map(readQuery, parseVersion);
 
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
@@ -65,11 +71,19 @@ export const layer = Layer.unwrap(
     const artifacts = yield* Artifacts.MatterBotArtifacts;
     const shares = yield* Shares.MatterBotArtifactShares;
     const render = yield* readerResponse;
+    const browser = yield* PreviewBrowser;
+    const withExport = (artifact: MatterBotArtifactDetail) =>
+      artifact.kind === "doc"
+        ? Effect.map(browser.installed, (installed) =>
+            Option.isSome(installed) ? { ...artifact, canExportPdf: true } : artifact,
+          )
+        : Effect.succeed(artifact);
     const route = <R>(
       method: "GET" | "POST" | "PUT" | "DELETE",
       path:
         | typeof base
         | typeof item
+        | typeof pdf
         | typeof share
         | typeof trashItems
         | typeof trash
@@ -157,7 +171,10 @@ export const layer = Layer.unwrap(
           const input = yield* readJson(decodeCreate);
           if (!input) return INVALID_REQUEST;
           const artifact = yield* artifacts.write(botId, input);
-          return json({ artifact: { ...artifact, content: input.content } }, 201);
+          return json(
+            { artifact: yield* withExport({ ...artifact, content: input.content }) },
+            201,
+          );
         }),
       ),
       route("GET", trashItems, (botId) =>
@@ -187,12 +204,36 @@ export const layer = Layer.unwrap(
           return json({ ok: true });
         }),
       ),
+      route("GET", pdf, (botId, artifactId) =>
+        Effect.gen(function* () {
+          const params = yield* readQuery;
+          const version = parseVersion(params);
+          if (!version || params.size !== 1) return INVALID_REQUEST;
+          const file = yield* readArtifactPdf(botId, artifactId, version).pipe(
+            Effect.provideService(Artifacts.MatterBotArtifacts, artifacts),
+            Effect.provideService(PreviewBrowser, browser),
+          );
+          if (!file) return json({ error: "pdf_unavailable" }, 503);
+          yield* bots.get(botId);
+          return HttpServerResponse.uint8Array(file.bytes, {
+            contentType: file.mimeType,
+            headers: {
+              "cache-control": "private, no-store",
+              "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+              "content-security-policy": "sandbox",
+              "x-content-type-options": "nosniff",
+            },
+          });
+        }),
+      ),
       route("GET", item, (botId, artifactId) =>
         Effect.gen(function* () {
           const version = yield* readVersion;
           if (version === null) return INVALID_REQUEST;
           return json({
-            artifact: yield* artifacts.read(botId, artifactId, version),
+            artifact: yield* artifacts
+              .read(botId, artifactId, version)
+              .pipe(Effect.flatMap(withExport)),
             canTrash: true,
           });
         }),
@@ -202,7 +243,7 @@ export const layer = Layer.unwrap(
           const input = yield* readJson(decodeUpdate);
           if (!input) return INVALID_REQUEST;
           const artifact = yield* artifacts.write(botId, { ...input, artifactId });
-          return json({ artifact: { ...artifact, content: input.content } });
+          return json({ artifact: yield* withExport({ ...artifact, content: input.content }) });
         }),
       ),
       route("DELETE", item, (botId, artifactId) =>

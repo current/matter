@@ -1,4 +1,7 @@
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { MatterBotArtifact, MatterBotArtifactDetail } from "@t3tools/contracts";
+import { useLocation, useMatch, useRouter } from "@tanstack/react-router";
+import { Atom } from "effect/reactivity";
 import { T, useGT } from "gt-react";
 import {
   CheckIcon,
@@ -9,12 +12,13 @@ import {
   ShareIcon,
   UnlinkIcon,
 } from "lucide-react";
-import { useId, useState } from "react";
+import { useContext, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-import type { MatterApiConfig } from "../../../addons/matterApi";
+import { matterApiConfigFor, type MatterApiConfig } from "../../../addons/matterApi";
 import { writeTextToClipboard } from "../../../hooks/useCopyToClipboard";
 import { useClientSettings } from "../../../hooks/useSettings";
 import { useOwnerWindow } from "../../../lib/ownerWindow";
+import { readPrimaryEnvironmentId, usePrimaryEnvironmentId } from "../../../state/environments";
 import { formatDateTimeTimestamp } from "../../../timestampFormat";
 import { downloadBlob } from "../../matterDesign/lib/downloadBlob";
 import { Button } from "../../ui/button";
@@ -22,6 +26,7 @@ import { Checkbox } from "../../ui/checkbox";
 import { Input } from "../../ui/input";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { Spinner } from "../../ui/spinner";
+import { artifactPdfTarget, downloadArtifactPdf } from "./matterArtifactPdf";
 import {
   artifactErrorCode,
   artifactShareOrigin,
@@ -29,6 +34,7 @@ import {
   matterBotArtifactsApi,
 } from "./matterBotArtifactsApi";
 import { isMatterBotConflict, useMatterBotsQuery } from "./matterBotsApi";
+import { botDayHost, currentBotDayHost } from "./useBotDayHosts";
 
 type ArtifactFile = Pick<MatterBotArtifactDetail, "kind" | "title" | "content">;
 
@@ -64,25 +70,84 @@ async function exportDocument(
   }
 }
 
-function DocumentExport({ revision }: { revision: MatterBotArtifactDetail }) {
+const noHost = Atom.make(null);
+
+type ExportProps = Pick<ShareProps, "botId" | "current" | "revision" | "config"> & {
+  requestRef: RefObject<AbortController | null>;
+};
+
+function usePdfExport({ botId, current, revision, config, requestRef }: ExportProps) {
+  const router = useRouter();
+  const registry = useContext(RegistryContext);
+  const primary = usePrimaryEnvironmentId();
+  const href = useLocation({ select: (location) => location.href });
+  const route = useMatch({
+    from: "/_chat/bots/matter/$botId",
+    shouldThrow: false,
+    select: ({ params, search }) =>
+      params.botId === botId &&
+      !search.invalidHost &&
+      (search.tab === undefined || search.tab === "files") &&
+      (search.topic === undefined || search.topic.startsWith("matter-topic-"))
+        ? search
+        : null,
+  });
+  const target = artifactPdfTarget(botId, current, revision);
+  const path = target?.path;
+  const id = path && route ? (route.environmentId ?? primary) : null;
+  const access = useAtomValue(id ? botDayHost(id) : noHost);
+  const host = access && matterApiConfigFor(access.prepared) === config ? access : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retire the private response when the host, session, chat or saved revision changes
+  useLayoutEffect(() => {
+    if (!host || !path) return;
+    const cancel = () => requestRef.current?.abort();
+    const unsubscribe = router.history.subscribe(cancel);
+    return () => {
+      unsubscribe();
+      cancel();
+    };
+  }, [router, requestRef, host, path]);
+  if (!host || !target) return null;
+  const isCurrent = () =>
+    router.state.location.href === href &&
+    (route?.environmentId ?? readPrimaryEnvironmentId()) === host.environmentId &&
+    currentBotDayHost(registry, host) &&
+    matterApiConfigFor(host.prepared) === config;
+  return async () => {
+    const controller = new AbortController();
+    requestRef.current = controller;
+    try {
+      await downloadArtifactPdf(config, target, controller.signal, isCurrent);
+    } catch (error) {
+      if (!controller.signal.aborted && isCurrent()) throw error;
+    }
+  };
+}
+
+function DocumentExport(props: ExportProps) {
+  const { revision } = props;
   const gt = useGT();
   const view = useOwnerWindow();
-  const [pending, setPending] = useState(false);
+  const pdf = usePdfExport(props);
+  const [pending, setPending] = useState<"docx" | "print" | "pdf" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const exportRevision = async (format: "docx" | "print") => {
+  const exportRevision = async (format: "docx" | "print" | "pdf") => {
     if (pending) return;
-    setPending(true);
+    setPending(format);
     setError(null);
     try {
-      await exportDocument(format, view, revision);
+      if (format === "pdf") await pdf?.();
+      else await exportDocument(format, view, revision);
     } catch {
       setError(
-        format === "docx"
-          ? gt`Couldn’t export the document. Try again.`
-          : gt`Couldn’t open the print dialog.`,
+        format === "print"
+          ? gt`Couldn’t open the print dialog.`
+          : format === "pdf"
+            ? gt`PDF export failed. Try again or download a DOCX file.`
+            : gt`Couldn’t export the document. Try again.`,
       );
     }
-    setPending(false);
+    setPending(null);
   };
   return (
     <div className="flex flex-col gap-2 border-t pt-3">
@@ -91,17 +156,28 @@ function DocumentExport({ revision }: { revision: MatterBotArtifactDetail }) {
         <Button
           size="compact"
           variant="outline"
-          disabled={pending}
+          disabled={pending !== null}
           onClick={() => void exportRevision("docx")}
         >
           <DownloadIcon />
           <T>Download DOCX</T>
         </Button>
+        {pdf ? (
+          <Button
+            size="compact"
+            variant="outline"
+            disabled={pending !== null}
+            onClick={() => void exportRevision("pdf")}
+          >
+            {pending === "pdf" ? <Spinner /> : <DownloadIcon />}
+            <T>Download PDF</T>
+          </Button>
+        ) : null}
         {typeof view.print === "function" ? (
           <Button
             size="compact"
             variant="ghost"
-            disabled={pending}
+            disabled={pending !== null}
             title={gt`Choose Save as PDF in the print dialog if available.`}
             onClick={() => void exportRevision("print")}
           >
@@ -119,7 +195,7 @@ function DocumentExport({ revision }: { revision: MatterBotArtifactDetail }) {
   );
 }
 
-function SendCopy({ source }: { source: ArtifactFile }) {
+function SendCopy({ source, hasDraft }: Pick<ShareProps, "source" | "hasDraft">) {
   const gt = useGT();
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState(false);
@@ -147,6 +223,11 @@ function SendCopy({ source }: { source: ArtifactFile }) {
   };
   return (
     <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+      {hasDraft ? (
+        <p className="w-full font-medium text-foreground">
+          <T>Unsaved draft</T>
+        </p>
+      ) : null}
       <Button size="compact" variant="outline" onClick={() => void send()}>
         {native ? <ShareIcon /> : <DownloadIcon />}
         {native ? gt`Share file…` : gt`Download file`}
@@ -170,6 +251,7 @@ interface ShareProps {
   current: MatterBotArtifact;
   revision: MatterBotArtifactDetail;
   source: ArtifactFile;
+  hasDraft: boolean;
   blocked: string | null;
   disabled: boolean;
   onConflict: (error: unknown) => void;
@@ -405,8 +487,13 @@ function LinkSharing({ config, botId, current, blocked, onConflict }: ShareProps
 
 export function MatterBotArtifactShare(props: ShareProps) {
   const gt = useGT();
+  const requestRef = useRef<AbortController | null>(null);
   return (
-    <Popover>
+    <Popover
+      onOpenChange={(open) => {
+        if (!open) requestRef.current?.abort();
+      }}
+    >
       <PopoverTrigger
         render={
           <Button
@@ -428,8 +515,16 @@ export function MatterBotArtifactShare(props: ShareProps) {
             </PopoverTitle>
           </div>
           <LinkSharing key={artifactShareOrigin(props.config.baseUrl)} {...props} />
-          <SendCopy source={props.source} />
-          {props.revision.kind === "doc" ? <DocumentExport revision={props.revision} /> : null}
+          <SendCopy source={props.source} hasDraft={props.hasDraft} />
+          {props.revision.kind === "doc" ? (
+            <DocumentExport
+              config={props.config}
+              botId={props.botId}
+              current={props.current}
+              revision={props.revision}
+              requestRef={requestRef}
+            />
+          ) : null}
         </div>
       </PopoverPopup>
     </Popover>

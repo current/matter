@@ -11,8 +11,13 @@ import {
 import { artifactControls } from "@t3tools/shared/matterArtifactJsx";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { vi } from "vite-plus/test";
+import { PreviewBrowser } from "../../../preview/PreviewBrowser.ts";
+import * as Renderer from "./artifactPdf.ts";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
@@ -57,9 +62,22 @@ const setup = Effect.gen(function* () {
     manifests: [],
     getEnablement: (id) => Effect.sync(() => ({ id, enablementSource: "user" as const, ...addon })),
   });
+  const engine = { installed: false };
+  const browser = Layer.mock(PreviewBrowser)({
+    installed: Effect.sync(() =>
+      engine.installed ? Option.some("/synthetic/headless") : Option.none(),
+    ),
+    executable: Effect.die("Export must never install a browser."),
+  });
   const { handler, dispose } = HttpRouter.toWebHandler(
     Http.layer.pipe(
-      Layer.provide([bots, addons, NodeCrypto.layer, Layer.succeed(SqlClient.SqlClient, sql)]),
+      Layer.provide([
+        browser,
+        bots,
+        addons,
+        NodeCrypto.layer,
+        Layer.succeed(SqlClient.SqlClient, sql),
+      ]),
       Layer.provideMerge(Layer.succeed(Clock.Clock, yield* Clock.Clock)),
       Layer.provideMerge(auth),
     ),
@@ -85,13 +103,81 @@ const setup = Effect.gen(function* () {
     Effect.promise(() => handler(new Request(`http://localhost${path}`)));
   const operate = (method: string, path: string, body?: unknown) =>
     request(method, path, body, "operator");
-  return { sql, request, operate, open, addon, lifecycle };
+  return { sql, request, operate, open, addon, lifecycle, engine };
 });
 
 const decode = Schema.decodeUnknownSync(Schema.Struct({ artifact: MatterBotArtifactDetail }));
 const base = "scout/artifacts";
 const first = { kind: "html", title: "Report", content: "  <script>throw 1</script>\n" };
 const edit = { title: "Report revised", content: "Revision 2", expectedVersion: 1 };
+
+it.effect(
+  "exports the exact private document revision without fetching a browser or granting share access",
+  () =>
+    Effect.gen(function* () {
+      const { request, operate, engine } = yield* setup;
+      const renderer = vi
+        .spyOn(Renderer, "renderArtifactPdf")
+        .mockResolvedValue(new TextEncoder().encode("%PDF-1.7\n%%EOF"));
+      yield* Effect.addFinalizer(() => Effect.sync(() => renderer.mockRestore()));
+      const original = { kind: "doc", title: "Résumé.pdf", content: "# First" };
+      const created = yield* request("POST", base, original);
+      const { artifact } = decode(yield* Effect.promise(() => created.json()));
+      expect(artifact.canExportPdf).toBeUndefined();
+      const path = `${base}/${artifact.id}`;
+      const pdf = `${path}/pdf`;
+      expect((yield* request("GET", pdf + "?version=1")).status).toBe(503);
+      engine.installed = true;
+      const updated = yield* request("PUT", path, edit);
+      expect(decode(yield* Effect.promise(() => updated.json())).artifact.canExportPdf).toBe(true);
+      for (const suffix of [
+        "",
+        "?version=0",
+        "?version=1&version=2",
+        "?version=-1",
+        "?version=1&link=on",
+      ]) {
+        expect((yield* request("GET", pdf + suffix)).status).toBe(400);
+      }
+      const get = () => request("GET", pdf + "?version=1");
+      expect((yield* request("GET", pdf + "?version=1", undefined, "writer")).status).toBe(403);
+      expect((yield* request("GET", pdf.replace("scout", "finch") + "?version=1")).status).toBe(
+        404,
+      );
+      expect((yield* request("GET", pdf + "?version=3")).status).toBe(404);
+      expect(renderer).not.toHaveBeenCalled();
+      const response = yield* get();
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/pdf");
+      expect(response.headers.get("content-disposition")).toContain("R%C3%A9sum%C3%A9%20v1.pdf");
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(yield* Effect.promise(() => response.text())).toBe("%PDF-1.7\n%%EOF");
+      expect(renderer).toHaveBeenCalledWith(
+        "/synthetic/headless",
+        original.title,
+        original.content,
+        expect.any(AbortSignal),
+      );
+      renderer.mockRejectedValueOnce(new Error("private cause"));
+      const failed = yield* get();
+      expect(failed.status).toBe(503);
+      expect(yield* Effect.promise(() => failed.text())).not.toContain("private cause");
+      const release = Promise.withResolvers<Uint8Array>();
+      const entered = Promise.withResolvers<void>();
+      renderer.mockImplementationOnce(() => {
+        entered.resolve();
+        return release.promise;
+      });
+      const waiting = yield* Effect.forkChild(get());
+      yield* Effect.promise(() => entered.promise);
+      expect((yield* get()).status).toBe(429);
+      expect((yield* operate("POST", path + "/trash", { expectedVersion: 2 })).status).toBe(200);
+      release.resolve(new TextEncoder().encode("%PDF-1.7\n%%EOF"));
+      expect((yield* Fiber.join(waiting)).status).toBe(404);
+      expect((yield* get()).status).toBe(404);
+    }).pipe(Effect.provide(Sqlite.layerMemory)),
+);
 
 it.effect("keeps immutable revisions and only accepts one competing edit or a current delete", () =>
   Effect.gen(function* () {

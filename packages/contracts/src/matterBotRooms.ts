@@ -248,6 +248,30 @@ type MatterBotRoomMember = { readonly id: string; readonly handle: string };
 const ROOM_MENTION = /(^|[^\w@./-])@([a-z0-9]+(?:-[a-z0-9]+)*)/gi;
 const ROOM_EVERYONE = new Set(["all", "everyone", "room"]);
 
+/** Speech may edit the draft, but only typed mentions can change who replies. */
+export function insertMatterRoomDictation(
+  draft: string,
+  speech: string,
+  start = draft.length,
+  end = start,
+) {
+  const handles = (value: string) =>
+    Array.from(value.matchAll(ROOM_MENTION), (m) => m[2]).join(" ");
+  const before = handles(draft);
+  const place = (insertion: string) => ({
+    text: draft.slice(0, start) + insertion + draft.slice(end),
+    cursor: start + insertion.length,
+  });
+  const plain = place(speech);
+  if (handles(plain.text) === before) return plain;
+  const prose = speech.replace(ROOM_MENTION, "$1@ $2");
+  const separated = place(prose);
+  if (handles(separated.text) === before) return separated;
+  // A selection may include a typed recipient, or the new text could complete a partial handle.
+  const text = draft + (draft && !/\s$/.test(draft) ? " " : "") + prose.trimStart();
+  return { text, cursor: text.length };
+}
+
 /**
  * The @mentions in a room message: member ids in member order, whether it names the whole
  * room, and handles that match no member (lowercased, in text order).

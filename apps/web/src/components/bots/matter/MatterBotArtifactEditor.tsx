@@ -332,6 +332,7 @@ export function MatterBotArtifactEditor({
             botId={botId}
             current={current}
             revision={shown}
+            hasDraft={dirty}
             source={{ kind, title, content }}
             disabled={busy}
             onConflict={setError}

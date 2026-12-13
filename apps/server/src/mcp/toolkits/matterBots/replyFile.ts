@@ -16,6 +16,7 @@ import {
 } from "../../../attachmentStore.ts";
 import { ServerConfig } from "../../../config.ts";
 import { MatterBotArtifacts } from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
+import { readArtifactPdf } from "../../../matter/bots/artifacts/artifactPdfFile.ts";
 import { artifactReplyFile } from "../../../matter/bots/artifacts/artifactReplyFile.ts";
 import { attachBotReply } from "../../../matter/bots/artifacts/attachBotReply.ts";
 import { MatterBotService } from "../../../matter/bots/MatterBotService.ts";
@@ -65,20 +66,49 @@ const stageReply = Effect.fn("MatterBots.stageReply")(function* (
   return yield* stageArtifactCopy(bot, threadId, { artifactId, version, format });
 });
 
+const prepareArtifact = Effect.fn("MatterBots.prepareArtifact")(function* (
+  botId: string,
+  artifactId: string,
+  version: number,
+  format: Input["format"],
+) {
+  if (format === "pdf") {
+    const pdf = yield* readArtifactPdf(botId, artifactId, version).pipe(
+      Effect.mapError((error) =>
+        invalid(
+          error.reason === "limit"
+            ? "The host is already exporting a PDF. Try again later."
+            : "Use a saved document revision in this bot for PDF export.",
+        ),
+      ),
+    );
+    if (!pdf)
+      return yield* invalid(
+        "The host couldn’t export this PDF. Ask before using a different format.",
+      );
+    return pdf;
+  }
+  const artifacts = yield* MatterBotArtifacts;
+  const artifact = yield* artifacts
+    .read(botId, artifactId, version)
+    .pipe(Effect.mapError(() => invalid("That saved revision is unavailable in this bot.")));
+  const file = artifactReplyFile(artifact, format ?? "source");
+  if (!file)
+    return yield* invalid(
+      "Use source, docx or pdf for a document, or xlsx or csv for a document with one supported table.",
+    );
+  return file;
+});
+
 export const stageArtifactCopy = Effect.fn("MatterBots.stageArtifactCopy")(function* (
   bot: MatterBot,
   destination: string,
   { artifactId, version, format }: { artifactId: string; version: number; format: Input["format"] },
 ) {
-  const artifacts = yield* MatterBotArtifacts;
-  const artifact = yield* artifacts
-    .read(bot.id, artifactId, version)
-    .pipe(Effect.mapError(() => invalid("That saved revision is unavailable in this bot.")));
-  const file = artifactReplyFile(artifact, format ?? "source");
-  if (!file)
-    return yield* invalid(
-      "Use source, docx for a document, or xlsx or csv for a document with one supported table.",
-    );
+  // Rendering owns no attachment yet. A cancelled turn should stop Chrome before staging.
+  const file = yield* prepareArtifact(bot.id, artifactId, version, format).pipe(
+    Effect.interruptible,
+  );
   const id = createAttachmentId(destination, attachmentFileExtension(file.name));
   if (!id) return yield* unavailable();
   const attachment: ChatFileAttachment = {

@@ -5,10 +5,11 @@ import { artifactFile, artifactShareUrl, artifactWordCopy } from "./artifactShar
 import { strFromU8, unzipSync } from "fflate";
 
 import { botArtifacts } from "./matterBotArtifacts";
-import { botComputerOrigin, matterBotsRequest } from "./matterBots";
+import { botComputerOrigin, matterBotsDownload, matterBotsRequest } from "./matterBots";
 
 vi.mock("./matterBots", () => ({
   botComputerOrigin: vi.fn(),
+  matterBotsDownload: vi.fn(),
   matterBotsRequest: vi.fn(),
 }));
 
@@ -132,6 +133,111 @@ describe("artifact sharing", () => {
     await expect(
       artifactWordCopy({ kind: "html", title: "Outside", version: 1, content: "<script />" }),
     ).rejects.toThrow();
+  });
+
+  const owner = {
+    environmentId: EnvironmentId.make("host"),
+    botId: "47f67176-5735-44a5-82a4-40f9bd1a6cda",
+  };
+  const doc = {
+    id: "73094b4c-1df3-4637-a0dc-721f5c74937b",
+    botId: owner.botId,
+    title: "../Résumé.pdf",
+    version: 3,
+    kind: "doc" as const,
+    createdAt: "2026-03-15T12:00:00Z",
+    updatedAt: "2026-03-16T12:00:00Z",
+    content: "Private text",
+    canExportPdf: true,
+  };
+  const headers = { "content-type": "application/pdf" };
+  const pdf = "%PDF-1.7\n%%EOF\n";
+  function respond(response: Response) {
+    vi.mocked(matterBotsDownload).mockImplementationOnce((_host, input) =>
+      input.read(response, input.signal),
+    );
+  }
+
+  it("requests only the selected saved PDF revision from its owner and never uploads content", async () => {
+    const download = vi.mocked(matterBotsDownload).mockClear();
+    vi.mocked(matterBotsRequest)
+      .mockResolvedValueOnce({ artifact: { ...doc, version: 4 } })
+      .mockResolvedValueOnce({ artifact: doc });
+    await expect(botArtifacts.read(owner, doc.id, 3)).rejects.toThrow();
+    const saved = await botArtifacts.read(owner, doc.id, 3);
+    const { signal } = new AbortController();
+    for (const other of [
+      { ...doc, botId: "another" },
+      { ...doc, kind: "html" as const },
+      { ...doc, canExportPdf: false },
+      { ...doc, version: 0 },
+    ]) {
+      await expect(botArtifacts.pdf(owner, other, signal)).rejects.toThrow();
+    }
+    expect(download).not.toHaveBeenCalled();
+    respond(new Response(pdf, { headers: { "content-type": "Application/PDF; version=1.7" } }));
+    const result = await botArtifacts.pdf(owner, saved, signal);
+    expect(download).toHaveBeenCalledWith(owner.environmentId, {
+      path: `/api/mattr/native-bots/${owner.botId}/artifacts/${doc.id}/pdf?version=3`,
+      signal,
+      accept: "application/pdf",
+      timeoutMs: expect.any(Number),
+      read: expect.any(Function),
+    });
+    expect(result.attachment).toEqual({ name: "Résumé v3.pdf", mimeType: "application/pdf" });
+    expect(result.bytes).toEqual(new TextEncoder().encode(pdf));
+  });
+
+  it("refuses error pages, invalid PDFs and oversized bodies even without a length header", async () => {
+    const { signal } = new AbortController();
+    const max = 8 * 1024 * 1024;
+    const cancelled = vi.fn();
+    for (const response of [
+      new Response(pdf, { status: 403, headers }),
+      new Response(pdf, { headers: { "content-type": "text/html" } }),
+      new Response("<html>%%EOF", { headers }),
+      new Response("%PDF-1.7", { headers }),
+      new Response(pdf, { headers: { ...headers, "content-length": String(max + 1) } }),
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("%PDF-"));
+            controller.enqueue(new Uint8Array(max - 4));
+          },
+          cancel: cancelled,
+        }),
+        { headers },
+      ),
+    ]) {
+      respond(response);
+      await expect(botArtifacts.pdf(owner, doc, signal)).rejects.toThrow();
+    }
+    expect(cancelled).toHaveBeenCalledOnce();
+  });
+
+  it("cancels a stalled PDF read without handing off partial bytes", async () => {
+    const controller = new AbortController();
+    const cancelled = vi.fn();
+    const reading = Promise.withResolvers<void>();
+    respond(
+      new Response(
+        new ReadableStream({
+          start(stream) {
+            stream.enqueue(new TextEncoder().encode("%PDF-"));
+          },
+          pull() {
+            reading.resolve();
+          },
+          cancel: cancelled,
+        }),
+        { headers },
+      ),
+    );
+    const result = botArtifacts.pdf(owner, doc, controller.signal);
+    await reading.promise;
+    controller.abort();
+    await expect(result).rejects.toThrow();
+    expect(cancelled).toHaveBeenCalledOnce();
   });
 
   it("keeps the extension and selected revision under the file name limit even for untrusted titles", () => {

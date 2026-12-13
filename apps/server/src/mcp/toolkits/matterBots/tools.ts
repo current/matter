@@ -28,6 +28,7 @@ import * as FileSystem from "effect/FileSystem";
 import { IdAllocatorV2 } from "@t3tools/provider-core/server/IdAllocator";
 import { EventSinkV2 } from "../../../orchestration-v2/EventSink.ts";
 import { ServerConfig } from "../../../config.ts";
+import { PreviewBrowser } from "../../../preview/PreviewBrowser.ts";
 import { DocumentText } from "../../../provider/DocumentText.ts";
 import { PendingUploadOwners } from "../../../assets/PendingUploadOwners.ts";
 import { McpAttachmentInput } from "../attachment/input.ts";
@@ -94,7 +95,7 @@ const artifactTool = {
 export const BotReplyFileInput = Schema.Struct({
   artifactId: Schema.optionalKey(MatterBotArtifact.fields.id),
   version: Schema.optionalKey(MatterBotArtifact.fields.version),
-  format: Schema.optionalKey(Schema.Literals(["source", "docx", "csv", "xlsx"])),
+  format: Schema.optionalKey(Schema.Literals(["source", "docx", "pdf", "csv", "xlsx"])),
   upload: Schema.optionalKey(McpAttachmentInput),
 });
 export const RoomReplyFileInput = Schema.Struct({
@@ -218,6 +219,7 @@ export const MatterBotsToolkit = Toolkit.make(
     ...artifactTool,
     dependencies: [
       ...artifactTool.dependencies,
+      PreviewBrowser,
       PendingUploadOwners,
       ServerConfig,
       DocumentText,
@@ -226,7 +228,7 @@ export const MatterBotsToolkit = Toolkit.make(
       IdAllocatorV2,
     ],
     description:
-      "Attach one downloadable file to your current bot reply, without starting a new turn. Use artifactId and version for a saved revision, with format source, docx (document), xlsx (Excel, one table of text), or csv (one table). Or pass upload with the file or image metadata from your own completed t3_attachment_prepare_upload, using attachmentId as id. Only in this bot’s direct chat. Anyone who can read the chat can access the copy. Never pass paths. Check the chat before retrying.",
+      "Attach one downloadable file to your current bot reply, without starting a new turn. Use artifactId and version for a saved revision, with format source, docx or pdf (document, PDF needs the host’s installed browser), xlsx (Excel, one table of text), or csv (one table). Or pass upload with the file or image metadata from your own completed t3_attachment_prepare_upload, using attachmentId as id. Only in this bot’s direct chat. Anyone who can read the chat can access the copy. Never pass paths. Check the chat before retrying.",
     parameters: BotReplyFileInput,
     success: Schema.Struct({
       messageId: MessageId,
@@ -273,13 +275,14 @@ export const MatterBotsToolkit = Toolkit.make(
     ...artifactTool,
     dependencies: [
       ...artifactTool.dependencies,
+      PreviewBrowser,
       ServerConfig,
       FileSystem.FileSystem,
       EventSinkV2,
       IdAllocatorV2,
     ],
     description:
-      "Answer a user’s current group request with one downloadable file and a text caption. Use the matter_room id and the user's [#number] as messageSeq. Only the latest artifact revision you saved in this turn is eligible. Use source, docx for documents, or xlsx or csv for a single table. Posts immediately to this discussion for everyone who can read it and replaces your automatic reply. Requires messageBots. Never post a private chat file. Check the room before retrying.",
+      "Answer a user’s current group request with one downloadable file and a text caption. Use the matter_room id and the user's [#number] as messageSeq. Only the latest artifact revision you saved in this turn is eligible. Use source, docx or pdf for documents (PDF needs the host’s installed browser), or xlsx or csv for a single table. Posts immediately to this discussion for everyone who can read it and replaces your automatic reply. Requires messageBots. Never post a private chat file. Check the room before retrying.",
     parameters: RoomReplyFileInput,
     success: Schema.Struct({ message: MatterBotRoomMessage }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),

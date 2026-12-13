@@ -44,7 +44,11 @@ export const MatterBotArtifactRestoreRequest = Schema.Struct({
   trashId: MatterBotTrashedArtifact.fields.trashId,
 });
 
-export const MatterBotArtifactDetail = Schema.Struct({ ...MatterBotArtifact.fields, content });
+export const MatterBotArtifactDetail = Schema.Struct({
+  ...MatterBotArtifact.fields,
+  content,
+  canExportPdf: Schema.optionalKey(Schema.Boolean),
+});
 export type MatterBotArtifactDetail = typeof MatterBotArtifactDetail.Type;
 
 export const MatterBotArtifactCreateRequest = Schema.Struct({ title, kind, content });
