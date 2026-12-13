@@ -1,14 +1,15 @@
 import { useAtomMount } from "@effect/atom-react";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
-import { NavigationRouteContext } from "@react-navigation/native";
+import { NavigationRouteContext, useIsFocused } from "@react-navigation/native";
 import {
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   EnvironmentId,
   ThreadId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
-import { useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { KeyboardChatScrollViewRef } from "react-native-keyboard-controller";
 import { runOnJS, runOnUI, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
@@ -39,6 +40,8 @@ import {
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
 import { chatKey } from "../navigation/chatPlacement";
+import { LatestReplyCapture } from "../drawer/latestReplies";
+import { ShellChromeContext } from "../navigation/shellChrome";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { TABLETOP_EDGE_FADE } from "../navigation/TabletopDeck";
 import { useTabletopDeck } from "../navigation/useShellLayout";
@@ -109,6 +112,9 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
     environmentId: EnvironmentId.make(props.chat.environmentId),
     threadId: ThreadId.make(props.chat.threadId),
   };
+  const zen = use(ShellChromeContext)?.zen;
+  const focused = useIsFocused();
+  const canRead = useEnvironmentScope(thread.environmentId, AuthOrchestrationReadScope);
   const canReply = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const { selectedThreadCwd } = useSelectedThreadWorktree();
   // The selection catches up with a new chat a beat late; the chat's own thread knows its folder.
@@ -189,6 +195,13 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
     <ThreadInspectorNavigationContext value={openLinkedThread}>
       <ChatRevealContext value={end.revealing}>
         <KeepThreadLoaded thread={thread} />
+        {zen &&
+        focused &&
+        canRead &&
+        shell?.latestRun?.status === "completed" &&
+        !threadRuntimeIsActive(shell.runtime) ? (
+          <LatestReplyCapture threadRef={thread} />
+        ) : null}
         {owner || readOnly ? <BotTopicFamily thread={thread} owner={owner} /> : null}
         {/* The ground is a leaf rather than this view's own fill, so the view stays flat: every
           level above a message counts against the 64 XCTest reads. */}

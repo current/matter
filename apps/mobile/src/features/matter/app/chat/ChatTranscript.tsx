@@ -127,6 +127,7 @@ import {
   type ChatRow,
   type ChatTurnEntry,
 } from "./chatTranscriptRows";
+import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
 import { useHideWorkSetting } from "./hideWorkStore";
 import {
   PageContentWidthContext,
@@ -401,7 +402,8 @@ export function ChatTranscript({
     ...acknowledged.map((message) => pendingMessage(message, true, working)),
     ...outbox.map((message) => pendingMessage(message, false, working)),
   ];
-  const hideWork = useHideWorkSetting().value;
+  const { zen } = useMatterNavigationMode();
+  const hideWork = useHideWorkSetting().value || zen;
   const built = buildChatTranscriptRows(entries, pending, { hasCard, folds, working, hideWork });
   const [shownRows, setShownRows] = useState(built.rows);
   const rows = reuseChatRows(shownRows, built.rows);
@@ -680,9 +682,9 @@ export function ChatTranscript({
       if (next !== previous) runOnJS(setPinned)(next);
     },
   );
-  // A shorter list (a fold, a turn) leaves the end below the anchor, and the library caps the
-  // keyboard's inset at the first layout's height: after a new height a reader at the end goes
-  // back there, even past a hold. A new width only rewraps rows, which the anchor follows.
+  // When a short transcript rewraps, UIKit can keep the offset of the temporary relayout
+  // space even after the content fits. Restore the end on both width and height changes,
+  // once the space is gone, only for a reader still following the end.
   const listSize = useRef<{ width: number; height: number } | null>(null);
   // While rows rewrap, the room held past the end would show at the end: it is kept once that goes.
   const keepsEnd = useRef(false);
@@ -710,7 +712,9 @@ export function ChatTranscript({
     const { width, height } = event.nativeEvent.layout;
     const previous = listSize.current;
     listSize.current = { width, height };
-    const resized = previous !== null && Math.abs(previous.height - height) > 1;
+    const resized =
+      previous !== null &&
+      (Math.abs(previous.height - height) > 1 || Math.abs(previous.width - width) > 1);
     if (!resized && !KeyboardController.isVisible()) return;
     runOnUI(() => {
       "worklet";
@@ -1179,7 +1183,7 @@ export function ChatTranscript({
                   >
                     {loading || holdsRows ? (
                       <OpeningSpinner />
-                    ) : (
+                    ) : zen && status !== "deleted" ? null : (
                       <MEmptyState
                         symbol={status === "deleted" ? "trash" : "bubble.left.and.bubble.right"}
                         title={status === "deleted" ? gt`Chat Deleted` : gt`No Messages Yet`}

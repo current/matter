@@ -2,9 +2,10 @@ import { useGT } from "gt-react-native";
 import { Platform, useWindowDimensions } from "react-native";
 
 import { MCheckRow, MSegmentedRow, type MChoice } from "../settings/kit/MSettingsRows";
-import { MSection } from "../ui/MList";
+import { MSection, MSwitchRow } from "../ui/MList";
 import {
   setMatterNavigationMode,
+  setZenMode,
   useMatterNavigationMode,
   type MatterNavigationMode,
 } from "./matterNavigationStore";
@@ -15,10 +16,10 @@ import {
  */
 export function NavigationSettingSection() {
   const gt = useGT();
-  const { loaded, value } = useMatterNavigationMode();
+  const { loaded, value, zen } = useMatterNavigationMode();
   // A segmented control can't grow with accessibility sizes, so it becomes a checklist there.
   const large = useWindowDimensions().fontScale >= 1.6;
-  if (Platform.OS === "ios" && Platform.isPad) return null;
+  const supportsTabs = !(Platform.OS === "ios" && Platform.isPad);
   const choices: MChoice<MatterNavigationMode>[] = [
     { value: "sidebar", label: gt({ context: "navigation style: a side drawer" })`Sidebar` },
     { value: "tabs", label: gt({ context: "navigation style: a bar of tabs" })`Tab Bar` },
@@ -28,25 +29,40 @@ export function NavigationSettingSection() {
       ? gt`A bar along the bottom switches between Home, Chats and the other sections.`
       : gt`The menu button opens your chats and the other sections.`;
   return (
-    <MSection header={gt`Navigation`} footer={footer}>
-      {large ? (
-        choices.map((choice) => (
-          <MCheckRow
-            key={choice.value}
-            title={choice.label}
-            checked={value === choice.value}
-            disabled={!loaded}
-            onPress={() => setMatterNavigationMode(choice.value)}
-          />
-        ))
-      ) : (
-        <MSegmentedRow
-          choices={choices}
-          selected={value}
+    <>
+      <MSection
+        header={gt`Navigation`}
+        footer={gt`Zen Mode opens Home to recent conversations and hides the sidebar and tabs while you chat. You can leave from the chat menu.`}
+      >
+        <MSwitchRow
+          title={gt`Zen Mode`}
+          value={zen}
           disabled={!loaded}
-          onSelect={setMatterNavigationMode}
+          onValueChange={setZenMode}
         />
-      )}
-    </MSection>
+      </MSection>
+      {supportsTabs && !zen ? (
+        <MSection footer={footer}>
+          {large ? (
+            choices.map((choice) => (
+              <MCheckRow
+                key={choice.value}
+                title={choice.label}
+                checked={value === choice.value}
+                disabled={!loaded}
+                onPress={() => setMatterNavigationMode(choice.value)}
+              />
+            ))
+          ) : (
+            <MSegmentedRow
+              choices={choices}
+              selected={value}
+              disabled={!loaded}
+              onSelect={setMatterNavigationMode}
+            />
+          )}
+        </MSection>
+      ) : null}
+    </>
   );
 }

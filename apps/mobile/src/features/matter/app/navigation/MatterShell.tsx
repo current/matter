@@ -195,10 +195,10 @@ export function MatterShell() {
   useEffect(() => enablePostureCover("#F4F4F4", "#000000"), []);
   // The stored choice is read in a moment; until then the shell waits rather than flip.
   if (!mode.loaded) return null;
-  const tabs = !wide && mode.value === "tabs";
+  const tabs = !wide && !mode.zen && mode.value === "tabs";
   return (
     <ShellSafeArea>
-      <Shell.Navigator sidebar={<MatterDrawer />} tabs={tabs}>
+      <Shell.Navigator sidebar={<MatterDrawer />} tabs={tabs} zenMode={mode.zen}>
         <Shell.Screen
           name="HomeTab"
           component={HomeScreen}

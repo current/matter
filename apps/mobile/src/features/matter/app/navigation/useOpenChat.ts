@@ -33,7 +33,9 @@ export function useOpenChat(): (chat: ChatParams) => void {
       chrome.openChat(chat);
       return;
     }
-    root.dispatch(openChatAction(chat, chatOpensInPage({ wide, tabs: mode.value === "tabs" })));
+    root.dispatch(
+      openChatAction(chat, chatOpensInPage({ wide, tabs: !mode.zen && mode.value === "tabs" })),
+    );
   };
 }
 

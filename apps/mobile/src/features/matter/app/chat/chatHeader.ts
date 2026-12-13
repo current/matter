@@ -47,6 +47,7 @@ import {
   type ChatParams,
 } from "../navigation/matterRoutes";
 import { openChatAction } from "../navigation/chatPlacement";
+import { setZenMode, useMatterNavigationMode } from "../navigation/matterNavigationStore";
 import { pageOptions } from "../navigation/matterScreenOptions";
 import { useCompactPageBar, useTabletopDeck } from "../navigation/useShellLayout";
 import { MatterSpace } from "../ui/tokens";
@@ -206,7 +207,14 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   const mainThreadId = owner?.bot.mainThreadId;
   const botParams =
     owner && canRead ? { environmentId: owner.environmentId, botId: owner.bot.id } : null;
+  const { zen } = useMatterNavigationMode();
   const more: AppBarMenuItem[] = [
+    {
+      id: "zen-mode",
+      title: zen ? gt`Exit Zen Mode` : gt`Zen Mode`,
+      icon: zen ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left",
+      onPress: () => setZenMode(!zen),
+    },
     ...(canRead && owner?.bot.topicsSupported === true && mainThreadId && has("BotTopics")
       ? [
           {
@@ -436,11 +444,12 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   const hasDrawer = !tabletop && (chrome?.menuDisc ?? null) !== null;
   const { title, subtitle, git, pullRequest, more, parent } = useChatBarModel(chat, placement);
   const botTitle = useBotChatTitle(chat, subtitle);
+  const minimal = chrome?.zen === true;
   const root = useMatterRootNavigation();
   // In a page a subagent has no stack to pop, so its Back opens the chat it runs under there,
   // as a split view's detail column pushes and pops inside itself.
   const back =
-    placement === "page" && parent !== null
+    placement === "page" && parent !== null && !tabletop
       ? {
           label: parent.title.length > 0 ? gt`Back to ${{ title: parent.title }}` : gt`Back`,
           open: () => {
@@ -448,10 +457,13 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
             else root.dispatch(openChatAction(parent.chat, true));
           },
         }
-      : null;
+      : placement === "page" && chrome?.zen && !tabletop
+        ? { label: gt`Back to Recents`, open: () => chrome.openSection("HomeTab") }
+        : null;
   // Beside the status block a narrow page keeps its title by folding git and the pull request into
   // More, as a compact toolbar does, and so does a vertical bar too short for them.
-  const compact = useCompactPageBar(1 + (git === null ? 0 : 1) + (pullRequest === null ? 0 : 1));
+  const compact =
+    useCompactPageBar(1 + (git === null ? 0 : 1) + (pullRequest === null ? 0 : 1)) || chrome?.zen;
   const moreItems: ReadonlyArray<AppBarMenuItem> = compact
     ? [
         ...(git === null
@@ -481,6 +493,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
                 type: "menu" as const,
                 label: "",
                 accessibilityLabel: gt`More`,
+                hidesSharedBackground: minimal,
                 icon: sf("ellipsis"),
                 menu: { items: nativeMenuItems(moreItems) },
               }),
@@ -505,7 +518,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   useLayoutEffect(() => {
     const options = {
       ...(placement === "page"
-        ? pageChatBar(title, subtitle, hasDrawer, ground, back)
+        ? pageChatBar(title, subtitle, hasDrawer, ground, back, minimal)
         : {
             title,
             unstable_headerSubtitle: subtitle.length > 0 ? subtitle : undefined,
@@ -534,6 +547,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
     tabletop,
     ground,
     back,
+    minimal,
     botTitle,
   ]);
 }
@@ -554,6 +568,7 @@ export function pageChatBar(
   hasDrawer: boolean,
   ground: string,
   back: { readonly label: string; readonly open: () => void } | null,
+  minimal = false,
 ) {
   const backItem =
     back === null
@@ -563,7 +578,8 @@ export function pageChatBar(
             type: "button" as const,
             label: "",
             accessibilityLabel: back.label,
-            icon: sf("chevron.backward"),
+            hidesSharedBackground: minimal,
+            icon: sf(minimal ? "arrow.left" : "chevron.backward"),
             onPress: back.open,
           }),
         ];
@@ -618,7 +634,9 @@ export function useOpeningChatBar(
       ? null
       : { environmentId: ref.environmentId, projectId: shell.projectId },
   );
-  const compact = useCompactPageBar(2);
+  const chrome = use(ShellChromeContext);
+  const minimal = chrome?.zen === true;
+  const compact = useCompactPageBar(2) || minimal;
   const tabletop = useTabletopDeck() > 0;
   const ground = useChatGround().hex;
   const botTitle = useBotChatTitle(chat, project?.title ?? "");
@@ -630,6 +648,7 @@ export function useOpeningChatBar(
       type: "menu" as const,
       label: "",
       accessibilityLabel: label,
+      hidesSharedBackground: minimal,
       icon: sf(symbol),
       menu: { items: [] },
     });
@@ -645,7 +664,16 @@ export function useOpeningChatBar(
       unstable_headerRightItems: () => (tabletop ? [] : [placeholder(gt`More`, "ellipsis")]),
     } as NativeStackNavigationOptions;
   return {
-    ...pageChatBar(shell?.title ?? "", project?.title ?? "", hasDrawer, ground, null),
+    ...pageChatBar(
+      shell?.title ?? "",
+      project?.title ?? "",
+      hasDrawer,
+      ground,
+      minimal && !tabletop
+        ? { label: gt`Back to Recents`, open: () => chrome.openSection("HomeTab") }
+        : null,
+      minimal,
+    ),
     ...(botTitle === null
       ? { headerTitle: undefined }
       : { headerTitle: botTitle, unstable_headerSubtitle: "" }),

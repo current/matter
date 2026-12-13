@@ -307,12 +307,15 @@ function ToolCallsSection() {
     { value: "showAll", label: gt`Show All` },
     { value: "hideSuccessful", label: gt`Hide Successful` },
     { value: "hideAll", label: gt`Hide All` },
-    { value: "zen", label: gt({ context: "tool call visibility: only final answers" })`Zen` },
+    {
+      value: "zen",
+      label: gt({ context: "tool call visibility: only final answers" })`Final Answers Only`,
+    },
   ];
   return (
     <MSection
       header={gt`Tool Calls in Chat`}
-      footer={gt`Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.`}
+      footer={gt`Hide the commands, edits, and searches agents run. Hide Successful keeps failures. Final Answers Only also hides intermediate messages. Approvals, questions, and errors always show.`}
     >
       {options.map((option) => (
         <MCheckRow

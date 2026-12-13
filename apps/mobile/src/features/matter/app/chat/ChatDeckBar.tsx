@@ -46,6 +46,10 @@ export function ChatDeckBar(props: {
       leading={
         disc !== null ? (
           <MenuDisc drawer={disc} shown={chrome?.section === "HomeTab"} sidebar />
+        ) : chrome?.zen && props.placement === "page" ? (
+          <HeaderDisc label={gt`Back to Recents`} onPress={() => chrome.openSection("HomeTab")}>
+            <MSymbol name="arrow.left" size={19} color="label" />
+          </HeaderDisc>
         ) : props.placement === "pushed" ? (
           <HeaderDisc label={gt`Back`} onPress={() => navigation.goBack()}>
             <MSymbol name="chevron.left" size={19} weight="semibold" color="label" />

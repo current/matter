@@ -58,6 +58,8 @@ import { MatterSpace, PAGE_COLUMN, useBarReach, useLayoutMargin } from "../ui/to
 import { HomeGreeting } from "./HomeGreeting";
 import { homeComposerRise, homeComposerTabsLift } from "./homeLayout";
 import { MenuDisc } from "./MenuDisc";
+import { ZenChatPage } from "../zen/ZenPage";
+import { ZenLanding } from "./ZenLanding";
 import { pageSlideLayout, usePageSlideShift } from "../navigation/PageSlideLayout";
 
 /** The greeting keeps this much room from the header and the composer, or fades away. */
@@ -213,7 +215,15 @@ function HomeContent() {
   const leaving = home.leave !== null && home.leave.key === key ? home.leave : null;
   return (
     <>
-      {chrome.chat ? <PageChat key={key} chat={chrome.chat} /> : null}
+      {chrome.chat ? (
+        chrome.zen ? (
+          <ZenChatPage key={key}>
+            <PageChat chat={chrome.chat} />
+          </ZenChatPage>
+        ) : (
+          <PageChat key={key} chat={chrome.chat} />
+        )
+      ) : null}
       {chrome.chat === null || leaving !== null ? (
         <HomeLayer
           leaving={leaving === null ? null : chrome.chat}
@@ -221,7 +231,13 @@ function HomeContent() {
           onFade={home.fade}
           onLeft={home.left}
         >
-          <HomePage />
+          {chrome.zen ? (
+            <ZenLanding>
+              <HomePage />
+            </ZenLanding>
+          ) : (
+            <HomePage />
+          )}
         </HomeLayer>
       ) : null}
     </>

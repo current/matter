@@ -1,5 +1,7 @@
 import { DynamicColorIOS, useColorScheme } from "react-native";
 
+import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
+
 /** The page's ground, as the chat and Home draw it, and the cards that sit on it. */
 export interface ChatGround {
   /** The ground as an `r, g, b` triple, for fades into it. */
@@ -16,8 +18,11 @@ const DARK: ChatGround = { rgb: "0, 0, 0", hex: "#000000", card: "#1C1C1E" };
  */
 const LIGHT: ChatGround = { rgb: "244, 244, 244", hex: "#F4F4F4", card: "#FFFFFF" };
 
+const PAPER: ChatGround = { rgb: "255, 255, 255", hex: "#FFFFFF", card: "#F4F4F4" };
+
 export function useChatGround(): ChatGround {
-  return useColorScheme() === "dark" ? DARK : LIGHT;
+  const { zen } = useMatterNavigationMode();
+  return useColorScheme() === "dark" ? DARK : zen ? PAPER : LIGHT;
 }
 
 /** A sent message: a step darker than the grey ground in light mode, a lifted grey in dark. */

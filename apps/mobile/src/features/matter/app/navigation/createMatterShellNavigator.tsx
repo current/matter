@@ -134,6 +134,7 @@ type MatterShellNavigatorProps = DefaultNavigatorOptions<
     readonly sidebar: ReactNode;
     /** On a phone, Dockside's nav over every scene instead of the drawer. */
     readonly tabs: boolean;
+    readonly zenMode: boolean;
   };
 
 /**
@@ -150,6 +151,7 @@ function MatterShellNavigator({
   screenListeners,
   sidebar,
   tabs,
+  zenMode,
 }: MatterShellNavigatorProps) {
   const { state, descriptors, navigation, NavigationContent } = useNavigationBuilder<
     TabNavigationState<ParamListBase>,
@@ -169,13 +171,18 @@ function MatterShellNavigator({
   const tint = useMatterTint();
   const layout = useShellLayout();
   const deck = useTabletopDeck();
-  const wide = layout.split;
+  const focused = state.routes[state.index]!;
+  const onHome = descriptors[focused.key]!.options.home === true;
+  const zen = zenMode && onHome;
+  // When the Duo stands like a book its hinge still separates the two pages.
+  const wide = layout.split && (!zen || layout.fold > 0);
   const navShows = tabs && !wide;
   // Wherever the Duo puts its vertical bar beside a page (folded on its left, else on the right),
   // the bar takes each page's bar items (the page reaches under it), and the shell's Search and
   // New chat join them, low. A sidebar pinned on the left would sit under a left bar, and the Duo
   // has none there.
-  const verticalBar = !navShows && (layout.rail === "right" || (layout.rail === "left" && !wide));
+  const verticalBar =
+    !zen && !navShows && (layout.rail === "right" || (layout.rail === "left" && !wide));
   // The bar holds Home, Tasks, Pull Requests and Settings as its tab bar, as Slack's holds its
   // capsule, with New chat apart at its foot; the sidebar lists the rest under Search. Closed and
   // sideways the bar is too short for them (UIKit folds the last behind a "…"), so there it holds
@@ -186,8 +193,8 @@ function MatterShellNavigator({
   // its sidebar in portrait, and the full sidebar slides over the page: beside it the page kept
   // too little width for a chat's title. Folded beside the vertical bar it slides over the page
   // too, which must stay put for the bar to keep its items.
-  const upright = layout.split && layout.collapsible && layout.hinge?.axis === "horizontal";
-  const pageDrawer = !wide && !tabs;
+  const upright = wide && layout.collapsible && layout.hinge?.axis === "horizontal";
+  const pageDrawer = !zen && !wide && !tabs;
   const overlayDrawer = upright || (pageDrawer && verticalBar);
   // Under a left bar the page starts at the window's edge, so it slides the bar's width further.
   const drawer = useDrawerMotion(
@@ -200,7 +207,7 @@ function MatterShellNavigator({
   // Held as a book the Duo's sidebar folds to its icon rail and back from its own toggle.
   // Half-open as a book it fills the left page regardless.
   const [bookFolded, setBookFolded] = useState(false);
-  const railed = layout.split && layout.collapsible && (upright || bookFolded);
+  const railed = wide && layout.collapsible && (upright || bookFolded);
   const sidebarWidth = railed ? SIDEBAR_RAIL_WIDTH : layout.sidebarWidth;
   const sidebarEdge = useSharedValue(0);
   // The disc's glyph bends with the fold as it does with the drawer: open beside the full sidebar.
@@ -240,7 +247,6 @@ function MatterShellNavigator({
     closeAfterMount: () => undefined,
     toggle: () => foldBook(!bookFolded),
   };
-  const focused = state.routes[state.index]!;
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set([focused.key]));
   // UIKit infers a page's margins when it joins the window, at edges that touch it. A section shown
   // under the open drawer (a hidden one leaves the window, so revisits too) would keep its large
@@ -303,7 +309,6 @@ function MatterShellNavigator({
   // The page's own menu disc opens a phone's drawer; the Duo's vertical bar carries it as a bar
   // item, and a pinned sidebar or rail carries its toggle itself.
   const menuDisc = menuMotion?.kind === "drawer" && !verticalBar && !upright ? menuMotion : null;
-  const onHome = descriptors[focused.key]!.options.home === true;
   const screen = useNavigation();
   const chatGround = useChatGround().hex;
   const pageGround = onHome ? chatGround : MatterColors.groupedBackground;
@@ -396,6 +401,7 @@ function MatterShellNavigator({
     setSearchingIn(searching ? now.routes[now.index]!.key : null);
   };
   const chrome = {
+    zen,
     nav,
     drawer: pageDrawer || upright ? drawer : null,
     sidebar: wide,
@@ -429,7 +435,7 @@ function MatterShellNavigator({
     chat,
     setSearching,
   };
-  useRestoreLastChat(chrome);
+  useRestoreLastChat(zen ? { ...chrome, openChat: null } : chrome);
   const openSearch = () => {
     if (state.routeNames.includes("SearchTab")) chrome.openSection("SearchTab");
     else root.navigate("Search");

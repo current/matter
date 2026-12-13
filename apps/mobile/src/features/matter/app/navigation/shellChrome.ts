@@ -9,6 +9,7 @@ export type MatterSection = keyof MatterShellParamList;
 
 export interface ShellChrome {
   readonly nav: BottomNavMetrics;
+  readonly zen: boolean;
   /** The drawer under the page on a phone. At regular width it is the sidebar, always open. */
   readonly drawer: DrawerMotion | null;
   readonly sidebar: boolean;
