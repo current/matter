@@ -319,7 +319,12 @@ describe("MatterBotConnections", () => {
     Connections.layerWithStore.pipe(
       Layer.provide(
         Layer.mock(MatterBotStore)({
-          get: () => Effect.succeed({ enabled } as MatterBot),
+          get: (id) =>
+            Effect.succeed({
+              id,
+              enabled,
+              projectId: id === BOT ? ProjectId.make("project-bot") : null,
+            } as MatterBot),
         }),
       ),
     );
@@ -460,6 +465,71 @@ describe("MatterBotConnections", () => {
         ),
       accessToken: (_server, refused) => Effect.succeed(refused === "first" ? "second" : "first"),
     }),
+  );
+
+  it.effect("checks tools only on request and never grants an unconnected server", () =>
+    Effect.gen(function* () {
+      const connections = yield* Connections.MatterBotConnections;
+      using requests = vi
+        .spyOn(globalThis, "fetch")
+        .mockRejectedValue(new Error("Unexpected request"))
+        .mockResolvedValueOnce(Response.json({ id: 1, result: {} }))
+        .mockResolvedValueOnce(new Response(null, { status: 202 }))
+        .mockResolvedValueOnce(
+          Response.json({
+            id: 2,
+            result: {
+              tools: [
+                {
+                  name: "calendar_list_events",
+                  description: "ignored",
+                  annotations: { readOnlyHint: true },
+                },
+                { name: "calendar_update_event" },
+              ],
+            },
+          }),
+        );
+      assert.deepStrictEqual(yield* connections.list(BOT), []);
+      assert.strictEqual(requests.mock.calls.length, 0);
+      const preview = yield* connections.preview(bot, "executor");
+      assert.deepStrictEqual(preview, {
+        botId: BOT,
+        server: "executor",
+        total: 2,
+        listErrorKind: null,
+        tools: [
+          { name: "calendar_list_events", readOnly: true },
+          { name: "calendar_update_event", readOnly: false },
+        ],
+      });
+      assert.deepStrictEqual(
+        requests.mock.calls.map(([url, init]) => {
+          assert.strictEqual(url, "https://executor.invalid/mcp");
+          return JSON.parse(String(init?.body)).method;
+        }),
+        ["initialize", "notifications/initialized", "tools/list"],
+      );
+      assert.deepStrictEqual(yield* connections.list(BOT), []);
+      requests
+        .mockResolvedValueOnce(new Response(null, { status: 401 }))
+        .mockResolvedValueOnce(new Response(null, { status: 401 }));
+      const failure = yield* connections.preview(bot, "executor");
+      assert.strictEqual(failure.listErrorKind, "sign_in");
+      assert.deepStrictEqual(failure.tools, []);
+      assert.deepStrictEqual(yield* connections.list(BOT), []);
+      yield* connections.save(BOT, { ...notes, server: "executor" });
+      assert.strictEqual(
+        (yield* Effect.flip(connections.preview(bot, "executor"))).reason,
+        "conflict",
+      );
+      assert.strictEqual(
+        (yield* Effect.flip(connections.preview({ ...bot, projectId: null }, "executor"))).reason,
+        "conflict",
+      );
+      assert.strictEqual(requests.mock.calls.length, 5);
+      assert.deepStrictEqual((yield* connections.list(BOT))[0]?.tools, notes.tools);
+    }).pipe(Effect.provide(host)),
   );
 
   it.effect(

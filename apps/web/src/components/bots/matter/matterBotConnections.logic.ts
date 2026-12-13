@@ -1,3 +1,4 @@
+import { botAppMatcher } from "@t3tools/client-runtime/matter/bot-app-search";
 import type {
   MatterBotConnection,
   MatterBotConnectionServer,
@@ -235,20 +236,13 @@ export function connectionChoices(
   query: string,
 ) {
   const grants = new Map(connections.map((entry) => [entry.server, entry]));
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const match = botAppMatcher(query);
   return servers
     .flatMap((server) => {
       const grant = grants.get(server.name);
-      const choice = { server, granted: grant !== undefined };
-      if (words.length === 0) return [choice];
-      const text = [
-        server.name,
-        server.summary,
-        ...(grant?.tools.map((tool) => `${tool.name} ${tool.title ?? ""}`) ?? []),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return words.every((word) => text.includes(word)) ? [choice] : [];
+      const evidence = match(server, grant?.tools);
+      if (!evidence) return [];
+      return [{ server, granted: !!grant, match: evidence }];
     })
     .toSorted(
       (a, b) =>

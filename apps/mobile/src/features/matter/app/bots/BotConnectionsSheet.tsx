@@ -3,12 +3,15 @@ import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   type MatterBotConnection,
+  type MatterBotConnectionPreview,
   type MatterBotConnectionsState,
   type MatterBotToolMode,
 } from "@t3tools/contracts";
+import { isGmailSearch, type BotAppMatch } from "@t3tools/client-runtime/matter/bot-app-search";
 import { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";
 import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { Keyboard } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
@@ -209,7 +212,10 @@ function ConnectionStack({
                 <ServerList
                   state={state}
                   provider={provider}
-                  open={(server) => stack.push("Server", { server })}
+                  open={(server) => {
+                    Keyboard.dismiss();
+                    stack.push("Server", { server });
+                  }}
                 />
               ) : (
                 unavailable
@@ -225,6 +231,7 @@ function ConnectionStack({
             >
               {state ? (
                 <ServerDetail
+                  owner={owner}
                   state={state}
                   provider={provider}
                   server={route.params.server}
@@ -289,18 +296,38 @@ function ServerList({
 }) {
   const gt = useGT();
   const [query, setQuery] = useState("");
-  const { attached, other, searchable } = filterServers(state, query);
+  const { attached, other, searchable, evidence } = filterServers(state, query);
+  const hint = (match: BotAppMatch | undefined) =>
+    match?.kind === "tool"
+      ? gt`Last listed · ${{ tool: match.name }}`
+      : match?.kind === "workspace"
+        ? gt`Possible Google Workspace match. App support is unconfirmed.`
+        : match?.kind === "name"
+          ? gt`Matched the server name or address`
+          : null;
   return (
     <>
       {searchable ? (
         <MSection header={gt`MCP Servers`} footer={provider.note}>
           <MTextFieldRow
+            search
             value={query}
             onChangeText={setQuery}
-            placeholder={gt`Search Servers and Tools`}
-            accessibilityLabel={gt`Search Servers and Tools`}
+            placeholder={gt`Search Apps, Servers and Tools`}
+            accessibilityLabel={gt`Search Apps, Servers and Tools`}
           />
-          {!attached.length && !other.length ? <MRow title={gt`No Matching Servers`} /> : null}
+          {isGmailSearch(query) ? (
+            <MRow
+              title={gt`Gmail`}
+              subtitle={gt`Use the Gmail section above for inbox permissions. MCP servers have separate access.`}
+            />
+          ) : null}
+          {!attached.length && !other.length ? (
+            <MRow
+              title={gt`No Matching Servers`}
+              subtitle={gt`To add an app, configure its server in Settings → Tools on the bot’s machine.`}
+            />
+          ) : null}
         </MSection>
       ) : null}
       {attached.length || !searchable || !query.trim() ? (
@@ -329,6 +356,7 @@ function ServerList({
                 title={server}
                 subtitle={[
                   accessText(gt, state, connection, provider),
+                  hint(evidence.get(server)),
                   issue
                     ? connection.listErrorKind === "sign_in"
                       ? gt`Sign in to list tools`
@@ -347,7 +375,12 @@ function ServerList({
         <MSection header={gt`Other MCP Servers`}>
           {other.map(({ name, enabled }) =>
             enabled ? (
-              <MRow key={name} title={name} onPress={() => open(name)} />
+              <MRow
+                key={name}
+                title={name}
+                subtitle={hint(evidence.get(name))}
+                onPress={() => open(name)}
+              />
             ) : (
               <MRow key={name} title={name} subtitle={gt`Turned off in Settings → Tools`} />
             ),
@@ -376,6 +409,7 @@ function listingFailure(gt: ReturnType<typeof useGT>, connection: MatterBotConne
 const TOOL_PAGE_SIZE = 30;
 
 function ServerDetail({
+  owner,
   state,
   provider,
   server,
@@ -387,6 +421,7 @@ function ServerDetail({
 }: {
   readonly state: MatterBotConnectionsState;
   readonly provider: McpProviderInfo;
+  readonly owner: ConnectionOwner;
   readonly server: string;
   readonly name: string;
   readonly paused: boolean;
@@ -410,6 +445,35 @@ function ServerDetail({
     ? provider.note
     : [provider.note, defaults, unlisted].filter(Boolean).join(" ");
   const canList = enabled && operate && !paused;
+  const [preview, setPreview] = useState<{
+    base: MatterBotConnectionsState;
+    value: MatterBotConnectionPreview | "loading" | null;
+  } | null>(null);
+  const request = useRef<{ controller: AbortController; base: MatterBotConnectionsState } | null>(
+    null,
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel an explicit tool check when this screen closes or its host, session or grant changes.
+  useEffect(
+    () => () => {
+      if (request.current?.base !== state) return;
+      request.current.controller.abort();
+      request.current = null;
+    },
+    [state],
+  );
+  const canCheck = canList && state.canPreviewTools === true && !connection;
+  const checked = canCheck && preview?.base === state ? preview.value : undefined;
+  const checking = checked === "loading";
+  const inspect = async () => {
+    if (!canCheck || busy || request.current) return;
+    const controller = new AbortController();
+    request.current = { base: state, controller };
+    setPreview({ base: state, value: "loading" });
+    const value = await botConnections.preview(owner, server, controller.signal).catch(() => null);
+    if (controller.signal.aborted) return;
+    request.current = null;
+    setPreview({ base: state, value });
+  };
   const pending = state.serversOnOlderRules?.includes(server);
   const access = connection ? serverAccess(state, connection) : null;
   const choices: readonly MChoice<MatterBotToolMode>[] = [
@@ -470,10 +534,20 @@ function ServerDetail({
             subtitle={listingFailure(gt, connection)}
           />
         ) : null}
+        {canCheck ? (
+          <MRow
+            action
+            title={checking ? gt`Checking Tools…` : gt`Check Tools`}
+            disabled={busy || checking}
+            subtitle={gt`This may start or contact the server. It won’t grant access.`}
+            accessory={checking ? "spinner" : "none"}
+            onPress={() => void inspect()}
+          />
+        ) : null}
         {canList ? (
           <MRow
             action
-            disabled={busy}
+            disabled={busy || checking}
             accessory="none"
             title={connection ? gt`Refresh Tools` : gt`Attach Server`}
             onPress={() => {
@@ -512,10 +586,12 @@ function ServerDetail({
           />
         ) : null}
       </MSection>
+      {checked !== undefined && checked !== "loading" ? <PreviewTools result={checked} /> : null}
       {connection && connection.tools.length > 0 ? (
         <MSection header={access === "rules" ? gt`Tool Permissions` : gt`Saved Rules`}>
           {searchable ? (
             <MTextFieldRow
+              search
               value={query}
               onChangeText={(text) => {
                 setQuery(text);
@@ -585,5 +661,67 @@ function ServerDetail({
         </MSection>
       ) : null}
     </>
+  );
+}
+
+function PreviewTools({ result }: { readonly result: MatterBotConnectionPreview | null }) {
+  const gt = useGT();
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(TOOL_PAGE_SIZE);
+  if (!result || result.listErrorKind)
+    return (
+      <MSection>
+        <MRow
+          title={gt`Couldn’t List Tools`}
+          subtitle={
+            result?.listErrorKind === "sign_in"
+              ? gt`Sign in under Settings → Tools, then check again.`
+              : gt`No access was granted. Check the server on the bot’s machine.`
+          }
+        />
+      </MSection>
+    );
+  const tools = result.tools.filter((tool) =>
+    tool.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  return (
+    <MSection
+      header={
+        result.total > result.tools.length
+          ? gt`First ${{ count: result.tools.length }} of ${{ total: result.total }} tools`
+          : gt`Tools listed · ${{ count: result.total }}`
+      }
+    >
+      {result.tools.length >= 8 ? (
+        <MTextFieldRow
+          search
+          placeholder={gt`Search Tools`}
+          accessibilityLabel={gt`Search Tools`}
+          value={query}
+          onChangeText={(value) => {
+            setQuery(value);
+            setLimit(TOOL_PAGE_SIZE);
+          }}
+        />
+      ) : null}
+      {!tools.length ? (
+        <MRow title={result.total ? gt`No Matching Tools` : gt`The server listed no tools.`} />
+      ) : null}
+      {tools.slice(0, limit).map((tool) => (
+        <MRow
+          key={tool.name}
+          title={tool.name}
+          subtitle={tool.readOnly ? gt`Marked read-only` : null}
+        />
+      ))}
+      {tools.length > limit ? (
+        <MRow
+          title={gt`Show More Tools`}
+          action
+          accessory="none"
+          onPress={() => setLimit((value) => value + TOOL_PAGE_SIZE)}
+        />
+      ) : null}
+    </MSection>
   );
 }

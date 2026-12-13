@@ -283,6 +283,36 @@ describe("bot connections on a paired host", () => {
     });
   });
 
+  it("finds apps on short host lists and checks tools without adding an account", async () => {
+    const send = vi.mocked(matterBotsRequest).mockReset();
+    const workspace = { name: "team", summary: "Google Workspace", enabled: true };
+    const list = { ...state, connections: [], servers: [workspace] };
+    expect(filterServers(list, "Google Drive").other).toEqual([workspace]);
+    expect(filterServers(list, "Google Drive").evidence.get("team")).toEqual({ kind: "workspace" });
+    expect(filterServers(list, "Dropbox").other).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+    const preview = {
+      botId: owner.botId,
+      server: "team",
+      tools: [{ name: "gdrive_search", readOnly: true }],
+      listErrorKind: null,
+      total: 1,
+    };
+    send.mockResolvedValueOnce(preview);
+    expect(await botConnections.preview(owner, "team")).toEqual(preview);
+    expect(send).toHaveBeenCalledExactlyOnceWith(owner.environmentId, {
+      method: "POST",
+      path: "/api/mattr/native-bots/worker/connections/team/preview",
+      body: {},
+      timeoutMs: 30_000,
+    });
+    send.mockResolvedValueOnce({ ...preview, botId: "other" });
+    await expect(botConnections.preview(owner, "team")).rejects.toThrow();
+    send.mockResolvedValueOnce({ ...preview, server: "other" });
+    await expect(botConnections.preview(owner, "team")).rejects.toThrow();
+    expect(list.connections).toEqual([]);
+  });
+
   it("finds blocked tools by rule and title and keeps removed servers findable", () => {
     const blocked = {
       name: "drop_file",

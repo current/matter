@@ -44,6 +44,16 @@ export const MatterBotConnectionListFailure = Schema.Literals([
 ]);
 export type MatterBotConnectionListFailure = typeof MatterBotConnectionListFailure.Type;
 
+/** A one-time list for an operator reviewing a server. It has no saved tool rules. */
+export const MatterBotConnectionPreview = Schema.Struct({
+  botId: TrimmedNonEmptyString,
+  server: TrimmedNonEmptyString,
+  tools: Schema.Array(Schema.Struct({ name: ToolName, readOnly: Schema.Boolean })),
+  total: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  listErrorKind: Schema.NullOr(MatterBotConnectionListFailure),
+});
+export type MatterBotConnectionPreview = typeof MatterBotConnectionPreview.Type;
+
 /** One of the user's MCP servers granted to a bot. Tools it did not list ask first. */
 export const MatterBotConnection = Schema.Struct({
   server: TrimmedNonEmptyString,
@@ -74,6 +84,7 @@ export const MatterBotConnectionsState = Schema.Struct({
    * false, a connection with any tool Off is left out of its sessions whole.
    */
   perTool: Schema.Boolean,
+  canPreviewTools: Schema.optionalKey(Schema.Boolean),
   /**
    * The bot's provider asks before every tool of a granted server that has no listed tools.
    * When false or absent such tools follow the bot's approval mode.

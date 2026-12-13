@@ -272,12 +272,37 @@ describe("connection setup", () => {
   it("keeps the project's disabled server and existing grant distinct from other matching servers", () => {
     const second = { ...on, name: "team", summary: "node notes.mjs", enabled: false };
     expect(connectionChoices([second, on], [notes], "NOTES")).toEqual([
-      { server: on, granted: true },
-      { server: second, granted: false },
+      { server: on, granted: true, match: { kind: "text" } },
+      { server: second, granted: false, match: { kind: "text" } },
     ]);
     expect(connectionChoices([second, on], [notes], "Delete notes")).toEqual([
-      { server: on, granted: true },
+      { server: on, granted: true, match: { kind: "tool", name: "clear_notes" } },
     ]);
+  });
+
+  it("distinguishes a possible Workspace server from the specific app tools it has listed", () => {
+    const workspace = { name: "team", summary: "google-workspace-mcp", enabled: true };
+    const generic = { ...workspace, name: "files", summary: "note storage" };
+    const tools = [
+      { name: "gcal_list_events", readOnly: true, mode: "off" },
+      { name: "readSpreadsheetRange", readOnly: true, mode: "ask" },
+      { name: "gdrive_search", readOnly: true, mode: "allow" },
+    ] as const;
+    const grant = { ...notes, server: "team", tools };
+    const find = (q: string) =>
+      connectionChoices([workspace, generic], [grant], q).map((row) => row.match);
+    expect(connectionChoices([workspace], [], "Google Calendar")).toEqual([
+      { server: workspace, granted: false, match: { kind: "workspace" } },
+    ]);
+    expect(find("Google Calendar")).toEqual([{ kind: "tool", name: "gcal_list_events" }]);
+    expect(find("Google Sheets")).toEqual([{ kind: "tool", name: "readSpreadsheetRange" }]);
+    expect(find("Google Drive search")).toEqual([{ kind: "tool", name: "gdrive_search" }]);
+    expect(find("Google Docs")).toEqual([]);
+    expect(find("Gmail")).toEqual([]);
+    expect(find("calendar create")).toEqual([]);
+    expect(
+      connectionChoices([{ ...generic, summary: "Outlook Calendar" }], [], "Google Calendar"),
+    ).toEqual([]);
   });
 
   it("previews exactly the available servers that a switch to whole-server access leaves out", () => {

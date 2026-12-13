@@ -3,6 +3,7 @@ import {
   MatterBotConnectionTool,
   type MatterBot,
   type MatterBotConnection,
+  type MatterBotConnectionPreview,
   type ThreadId,
 } from "@t3tools/contracts";
 import type { McpProviderSessionTools } from "@t3tools/provider-core/server/mcpSession";
@@ -161,8 +162,68 @@ export const make = Effect.gen(function* () {
     );
   });
 
+  const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
+  type Target = Pick<MatterBot, "id" | "projectId">;
+  const requestTools = Effect.fn("MatterBotConnections.requestTools")(function* (
+    bot: Target,
+    server: string,
+    operation: "add" | "refresh" | "preview",
+  ) {
+    const validate = Effect.gen(function* () {
+      const current = yield* store.get(bot.id);
+      if (!current.enabled || current.projectId !== bot.projectId)
+        return yield* new MatterBotError({ reason: "conflict" });
+    });
+    yield* validate;
+    const settings = yield* ServerSettings.ServerSettingsService;
+    const initial = yield* settings.getSettings.pipe(Effect.mapError(storage));
+    const config = resolveProjectSettings(initial, bot.projectId).settings.mcpServers[server];
+    if (!config) return yield* new MatterBotError({ reason: "not_found" });
+    if (!config.enabled) return yield* new MatterBotError({ reason: "conflict" });
+    if (operation !== "add") {
+      const saved = yield* list(bot.id).pipe(Effect.mapError(storage));
+      const attached = saved.some((entry) => entry.server === server);
+      if (operation === "preview" && attached)
+        return yield* new MatterBotError({ reason: "conflict" });
+      if (operation === "refresh" && !attached)
+        return yield* new MatterBotError({ reason: "not_found" });
+    }
+    const listed = yield* discoverConnectionTools(
+      { name: server, transport: config.transport },
+      initial.mcpGatewayEnabled,
+    ).pipe(Effect.result);
+    yield* validate;
+    const matches = (current: typeof initial) =>
+      initial.mcpGatewayEnabled === current.mcpGatewayEnabled &&
+      Equal.equals(
+        config,
+        resolveProjectSettings(current, bot.projectId).settings.mcpServers[server],
+      );
+    return { settings, matches, listed };
+  });
+  // A preview must never enter the saved-rule path or supersede a pending grant.
+  const preview = Effect.fn("MatterBotConnections.preview")(function* (
+    bot: Target,
+    server: string,
+  ) {
+    const { settings, matches, listed } = yield* requestTools(bot, server, "preview");
+    if (
+      !matches(yield* settings.getSettings.pipe(Effect.mapError(storage))) ||
+      (yield* list(bot.id).pipe(Effect.mapError(storage))).some((entry) => entry.server === server)
+    )
+      return yield* new MatterBotError({ reason: "conflict" });
+    const tools = listed._tag === "Success" ? listed.success : [];
+    return {
+      botId: bot.id,
+      server,
+      total: tools.length,
+      tools: tools.slice(0, 512).map(({ name, readOnly }) => ({ name, readOnly })),
+      listErrorKind: listed._tag === "Failure" ? listed.failure.kind : null,
+    } satisfies MatterBotConnectionPreview;
+  }, Effect.scoped);
+
   const discover = Effect.fn("MatterBotConnections.discover")(function* (
-    bot: Pick<MatterBot, "id" | "projectId">,
+    bot: Target,
     server: string,
     operation: "add" | "refresh",
   ) {
@@ -174,31 +235,12 @@ export const make = Effect.gen(function* () {
         if (listings.get(key) === request) listings.delete(key);
       }),
     );
-    const settings = yield* ServerSettings.ServerSettingsService;
-    const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
-    const initial = yield* settings.getSettings.pipe(Effect.mapError(storage));
-    const config = resolveProjectSettings(initial, bot.projectId).settings.mcpServers[server];
-    if (!config) return yield* new MatterBotError({ reason: "not_found" });
-    if (!config.enabled) return yield* new MatterBotError({ reason: "conflict" });
-    if (operation === "refresh") {
-      const saved = yield* list(bot.id).pipe(Effect.mapError(storage));
-      if (!saved.some((entry) => entry.server === server))
-        return yield* new MatterBotError({ reason: "not_found" });
-    }
-    const listed = yield* discoverConnectionTools(
-      { name: server, transport: config.transport },
-      initial.mcpGatewayEnabled,
-    ).pipe(Effect.result);
+    const { settings, matches, listed } = yield* requestTools(bot, server, operation);
     const updatedAt = DateTime.formatIso(yield* DateTime.now);
     let before: MatterBotConnection | undefined;
     const connection = yield* settings
       .withSettingsSnapshot((current) => {
-        const active = resolveProjectSettings(current, bot.projectId).settings.mcpServers[server];
-        if (
-          !Equal.equals(config, active) ||
-          initial.mcpGatewayEnabled !== current.mcpGatewayEnabled
-        )
-          return Effect.succeed(null);
+        if (!matches(current)) return Effect.succeed(null);
         return update(bot.id, server, (saved) => {
           // Removal or a newer listing supersedes this request. A concurrent rule edit survives.
           if (listings.get(key) !== request || (!saved && operation === "refresh")) return null;
@@ -225,7 +267,7 @@ export const make = Effect.gen(function* () {
     return { connection, before };
   }, Effect.scoped);
 
-  return { list, save, update, remove, restrict, discover, sessionRules };
+  return { list, save, update, remove, restrict, preview, discover, sessionRules };
 });
 
 export class MatterBotConnections extends Context.Service<

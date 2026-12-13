@@ -39,7 +39,7 @@ import {
   type EnvironmentPresentation,
 } from "../../../state/environments";
 import { serverEnvironment } from "../../../state/server";
-import { useEnvironmentScope } from "../../../state/session";
+import { useEnvironmentScope, useEnvironmentSessionId } from "../../../state/session";
 import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { scrollToSettingsTarget, SettingsSection } from "../../settings/settingsLayout";
 import { Button, InlineButton } from "../../ui/button";
@@ -115,6 +115,7 @@ export function MatterBotConnections({ config, bot }: ConnectionProps) {
   });
   const id = selected ?? primaryId;
   const host = useEnvironment(id);
+  const session = useEnvironmentSessionId(id);
   const canRead = useEnvironmentScope(id, AuthOrchestrationReadScope);
   const canEdit = useEnvironmentScope(id, AuthOrchestrationOperateScope);
   if (!host || host.connection.phase !== "connected" || !canRead) {
@@ -130,7 +131,15 @@ export function MatterBotConnections({ config, bot }: ConnectionProps) {
   }
   return (
     <HostConnections
-      key={JSON.stringify([id, bot.id, bot.providerInstanceId])}
+      key={JSON.stringify([
+        id,
+        bot.id,
+        bot.projectId,
+        bot.providerInstanceId,
+        bot.enabled,
+        session,
+        canEdit,
+      ])}
       host={host}
       config={config}
       bot={bot}
@@ -420,6 +429,12 @@ function HostConnections({
       buttonRef={addButton}
       disabled={!writable}
       writing={writing}
+      paused={!bot.enabled}
+      onPreview={
+        state?.canPreviewTools && bot.enabled
+          ? (server, signal) => matterBotConnectionsApi.preview(config, bot.id, server, signal)
+          : undefined
+      }
       onReload={() => setReloads((count) => count + 1)}
       host={host}
       setup={setup}
@@ -442,7 +457,7 @@ function HostConnections({
         !canEdit
           ? gt`You can view connections on ${{ host: host.label }} but can't change them.`
           : !bot.enabled
-            ? gt`${{ name }} is paused. Changing access won't restart it.`
+            ? gt`Resume ${{ name }} to check tools or grant access.`
             : undefined
       }
       id={CONNECTIONS_TARGET}
@@ -525,7 +540,7 @@ function HostConnections({
           sessionOnOlderRules={sessionOnOlderRules && older.servers.includes(connection.server)}
           onToggle={() => toggle(connection.server)}
           onShowOffRules={() => showOffRules(connection.server)}
-          onRefresh={() => void refresh(connection.server)}
+          onRefresh={bot.enabled ? () => void refresh(connection.server) : undefined}
           onRemove={() => void remove(connection.server)}
           onMode={(tool, mode) => setMode(connection.server, tool, mode)}
         />
@@ -626,7 +641,7 @@ function ConnectionRow({
   sessionOnOlderRules: boolean;
   onToggle: () => void;
   onShowOffRules: () => void;
-  onRefresh: () => void;
+  onRefresh: (() => void) | undefined;
   onRemove: () => void;
   onMode: (tool: string, mode: MatterBotToolMode) => void;
 }) {
@@ -796,7 +811,7 @@ function ConnectionRow({
           />
         </button>
         <div className="mbc-actions flex shrink-0 items-center gap-3">
-          {access.kind === "missing" || access.kind === "disabled" ? null : (
+          {!onRefresh || access.kind === "missing" || access.kind === "disabled" ? null : (
             <SharedTooltipTrigger
               label={gt`Refresh tools`}
               render={
@@ -838,7 +853,7 @@ function ConnectionRow({
                     setup={{ ...setup, server: title }}
                   />
                 ) : null}
-                {fix.retry ? (
+                {fix.retry && onRefresh ? (
                   <Button
                     size="xs"
                     variant="outline"

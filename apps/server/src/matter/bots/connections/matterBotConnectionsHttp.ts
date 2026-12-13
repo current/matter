@@ -134,6 +134,7 @@ export const layer = Layer.unwrap(
             enabled: server.enabled,
           }))
           .toSorted((left, right) => left.name.localeCompare(right.name)),
+        canPreviewTools: bot.enabled,
         perTool: supportsPerToolModes(driver ?? bot.providerInstanceId),
         unlistedToolsAsk: unlistedToolsAsk(driver ?? bot.providerInstanceId),
         ...(yield* olderRules(bot, yield* older.pending(bot.id))),
@@ -187,6 +188,9 @@ export const layer = Layer.unwrap(
 
     return Layer.mergeAll(
       route("GET", base, (bot) => state(bot).pipe(Effect.map(json))),
+      route("POST", `${base}/:server/preview`, (bot, server) =>
+        connections.preview(bot, server).pipe(Effect.map(json)),
+      ),
       // Adding lists the tools: read-only ones are allowed, the rest ask.
       route("POST", `${base}/:server`, (bot, server) =>
         connections.discover(bot, server, "add").pipe(

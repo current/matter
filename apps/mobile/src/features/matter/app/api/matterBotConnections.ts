@@ -1,9 +1,11 @@
+import { botAppMatcher, type BotAppMatch } from "@t3tools/client-runtime/matter/bot-app-search";
 import {
   type EnvironmentId,
   type MatterBotConnection,
   type MatterBotConnectionTool,
   MatterBotConnectionSaved,
   MatterBotConnectionsState,
+  MatterBotConnectionPreview,
   type MatterBotGmailAccess,
   MatterBotGmailConnect,
   MatterBotGmailDiscovery,
@@ -21,6 +23,7 @@ export type ConnectionChange =
   | { readonly kind: "rule"; readonly tool: string; readonly mode: MatterBotToolMode };
 
 const isServerName = Schema.is(McpServerName);
+const isPreview = Schema.is(MatterBotConnectionPreview);
 const isState = Schema.is(MatterBotConnectionsState);
 const isSaved = Schema.is(MatterBotConnectionSaved);
 const isRemoved = Schema.is(
@@ -67,17 +70,24 @@ export function filterServers(state: MatterBotConnectionsState, query: string) {
   const servers = new Map(state.servers.map((server) => [server.name, server]));
   const connected = new Set(state.connections.map((item) => item.server));
   const available = state.servers.filter((server) => !connected.has(server.name));
-  const searchable = state.connections.length + available.length >= 8;
-  if (!searchable || !query.trim())
-    return { searchable, attached: state.connections, other: available };
-  const matches = matchesQuery(query);
-  const attached = state.connections.filter((item) =>
-    matches(
-      [item.server, servers.get(item.server)?.summary, ...item.tools.map(toolText)].join(" "),
-    ),
-  );
-  const other = available.filter((server) => matches(`${server.name} ${server.summary}`));
-  return { searchable, attached, other };
+  const searchable = state.connections.length + available.length > 0;
+  const evidence = new Map<string, BotAppMatch>();
+  if (!query.trim()) return { searchable, attached: state.connections, other: available, evidence };
+  const match = botAppMatcher(query);
+  const attached = state.connections.filter((item) => {
+    const result = match(
+      servers.get(item.server) ?? { name: item.server, summary: "" },
+      item.tools,
+    );
+    if (result) evidence.set(item.server, result);
+    return !!result;
+  });
+  const other = available.filter((server) => {
+    const result = match(server);
+    if (result) evidence.set(server.name, result);
+    return !!result;
+  });
+  return { searchable, attached, other, evidence };
 }
 
 export function filterTools(
@@ -99,6 +109,7 @@ function withConnections(
   return {
     servers: state.servers,
     perTool: state.perTool,
+    ...(state.canPreviewTools === undefined ? {} : { canPreviewTools: state.canPreviewTools }),
     unlistedToolsAsk: state.unlistedToolsAsk === true,
     connections,
     sessionOnOlderRules: reply.sessionOnOlderRules === true,
@@ -113,6 +124,20 @@ export const botConnections = {
       path: path(owner),
     });
     if (!isState(reply)) throw new UnsupportedConnections();
+    return reply;
+  },
+
+  async preview(owner: ConnectionOwner, server: string, signal?: AbortSignal) {
+    if (!isServerName(server)) throw new UnsupportedConnections();
+    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+      method: "POST",
+      path: `${path(owner)}/${encodeURIComponent(server)}/preview`,
+      body: {},
+      timeoutMs: 30_000,
+      ...(signal ? { signal } : {}),
+    });
+    if (!isPreview(reply) || reply.botId !== owner.botId || reply.server !== server)
+      throw new UnsupportedConnections();
     return reply;
   },
 

@@ -339,6 +339,7 @@ export function MSliderRow(props: {
  * like Settings' name fields.
  */
 export function MTextFieldRow(props: {
+  readonly search?: boolean;
   readonly title?: string;
   readonly value: string;
   readonly placeholder?: string;
@@ -361,6 +362,7 @@ export function MTextFieldRow(props: {
   };
   return (
     <View style={[styles.row, props.multiline ? styles.multilineRow : null]}>
+      {props.search ? <MSymbol name="magnifyingglass" size={16} color="secondaryLabel" /> : null}
       {props.title && !props.multiline ? (
         <MText style={styles.fieldLabel}>{props.title}</MText>
       ) : null}
@@ -381,12 +383,17 @@ export function MTextFieldRow(props: {
         }}
         onEndEditing={commit}
         onSubmitEditing={props.multiline ? undefined : commit}
-        returnKeyType={props.multiline ? "default" : "done"}
+        clearButtonMode={props.search ? "while-editing" : "never"}
+        returnKeyType={props.multiline ? "default" : props.search ? "search" : "done"}
         // Dynamic Type for an input: the body style's size, scaled.
         allowFontScaling
         style={[
           styles.input,
-          props.multiline ? styles.multilineInput : styles.singleInput,
+          props.multiline
+            ? styles.multilineInput
+            : props.search
+              ? styles.searchInput
+              : styles.singleInput,
           { color: props.disabled ? MatterColors.tertiaryLabel : MatterColors.label },
         ]}
       />
@@ -459,6 +466,7 @@ const styles = StyleSheet.create({
   sliderLine: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 30 },
   fieldLabel: { flexShrink: 0, maxWidth: "45%" },
   input: { flex: 1, fontSize: 17, letterSpacing: -0.43, padding: 0 },
+  searchInput: { minHeight: 22 },
   singleInput: { textAlign: "right", minHeight: 22 },
   multilineInput: { minHeight: 88, textAlignVertical: "top", lineHeight: 22 },
 });
