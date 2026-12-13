@@ -9,7 +9,7 @@ import {
 } from "@t3tools/contracts";
 import { mFallback, msg, type M, type Msg } from "gt-i18n";
 
-export const matterBotGrants: ReadonlyArray<{
+const matterBotGrants: ReadonlyArray<{
   key: keyof MatterBotGrants;
   title: string | Msg;
   description: string | Msg;

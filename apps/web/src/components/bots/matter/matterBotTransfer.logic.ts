@@ -46,7 +46,7 @@ export function routineOmission(
   return hasProject ? null : "workspace";
 }
 
-export function portableRoutines(
+function portableRoutines(
   tasks: readonly ScheduledTask[],
   bot: MatterBot,
   artifacts?: readonly MatterBotArtifact[],

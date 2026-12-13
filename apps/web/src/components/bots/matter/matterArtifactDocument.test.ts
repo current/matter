@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { buildArtifactDocument } from "./matterArtifactDocument";
-import { artifactControls } from "./matterArtifactJsx";
+import { artifactControls } from "@t3tools/shared/matterArtifactJsx";
 
 it("preserves native controls without granting navigation, scripts or external loads", () => {
   const page = buildArtifactDocument(

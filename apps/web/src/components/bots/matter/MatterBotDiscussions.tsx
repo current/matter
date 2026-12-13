@@ -99,6 +99,7 @@ export function MatterBotDiscussions({
     const origin = panel.current;
     try {
       const response = await matterBotRoomsApi.createDiscussion(config, rootId, input);
+      setSaving(false);
       bumpMatterBotRooms();
       if (!origin || !origin.isConnected || origin !== panel.current) return;
       const created = createdDiscussion(environmentId, rootId, response);
@@ -110,14 +111,13 @@ export function MatterBotDiscussions({
       setDraft(null);
       select(created.id);
     } catch (error) {
+      setSaving(false);
       if (isMatterBotConflict(error)) {
         pending.current = null;
         bumpMatterBotRooms();
         setDraft(null);
         setFailure(gt`The room changed. Check the discussions and members before trying again.`);
       } else setFailure(matterBotErrorMessage(error));
-    } finally {
-      setSaving(false);
     }
   };
   const menuLabel = gt`Discussions in ${{ title: room.discussion?.roomTitle ?? room.title }}`;

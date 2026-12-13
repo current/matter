@@ -88,10 +88,9 @@ export function ZenLanding({ children }: { readonly children: ReactNode }) {
     } catch (error) {
       if (current(entry, session))
         Dialog.alert(gt`Couldn’t Create Conversation`, describeBotError(error, gt));
-    } finally {
-      pending.current = false;
-      setBusy(false);
     }
+    pending.current = false;
+    setBusy(false);
   };
   const newChat = (entry: MachineBot | null) => {
     if (!entry) return setCompose(true);

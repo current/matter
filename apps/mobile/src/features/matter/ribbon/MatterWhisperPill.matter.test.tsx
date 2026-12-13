@@ -57,6 +57,9 @@ vi.mock("../../../components/ui/AppText", () => ({
 vi.mock("../../../components/ProviderIcon", () => ({
   ProviderIcon: ({ provider }: { provider: string }) => <span data-provider={provider} />,
 }));
+vi.mock("../../../state/entities", () => ({
+  useDescendantSubagentShells: () => [],
+}));
 vi.mock("../../../state/query", () => ({
   useEnvironmentQuery: (atom: { kind: "servers" | "tasks" } | null) => ({
     data:

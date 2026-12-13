@@ -462,8 +462,10 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
         : null;
   // Beside the status block a narrow page keeps its title by folding git and the pull request into
   // More, as a compact toolbar does, and so does a vertical bar too short for them.
-  const compact =
-    useCompactPageBar(1 + (git === null ? 0 : 1) + (pullRequest === null ? 0 : 1)) || chrome?.zen;
+  const compactPageBar = useCompactPageBar(
+    1 + (git === null ? 0 : 1) + (pullRequest === null ? 0 : 1),
+  );
+  const compact = compactPageBar || chrome?.zen;
   const moreItems: ReadonlyArray<AppBarMenuItem> = compact
     ? [
         ...(git === null

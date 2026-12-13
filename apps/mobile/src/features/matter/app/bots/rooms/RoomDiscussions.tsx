@@ -85,6 +85,7 @@ export function RoomDiscussions(props: {
     setDraft(title);
     try {
       const created = await matterBotRoomsActions.createDiscussion(rootId, request);
+      setSaving(false);
       if (!permitted()) return;
       if (!created) {
         list.reload();
@@ -98,6 +99,7 @@ export function RoomDiscussions(props: {
       setDraft("");
       props.onClose(created.id);
     } catch (error) {
+      setSaving(false);
       if (!permitted()) return;
       const conflict = isMatterBotsRequestError(error) && error.status === 409;
       if (conflict) {
@@ -110,8 +112,6 @@ export function RoomDiscussions(props: {
           ? gt`The room changed. Check the discussions and members before trying again.`
           : describeBotError(error, gt),
       );
-    } finally {
-      setSaving(false);
     }
   };
   return (
