@@ -218,13 +218,12 @@ function DocumentsPane({
       refresh();
     };
     try {
-      const result = await botDocuments.shareArchive(
-        host,
-        botId,
-        files,
-        controller.signal,
-        allowed,
-      );
+      const result = await botDocuments
+        .shareArchive(host, botId, files, controller.signal, allowed)
+        .finally(() => {
+          active.current = null;
+          if (mounted.current) setPending(null);
+        });
       if (!allowed()) return;
       if (result === "unavailable") {
         Dialog.alert(title, gt`Saving and sharing files is unavailable on this device.`);
@@ -245,9 +244,6 @@ function DocumentsPane({
           refresh();
         }
       }
-    } finally {
-      active.current = null;
-      if (mounted.current) setPending(null);
     }
   };
   const attach = async (file: MatterDesktopFile, signal: AbortSignal) => {
