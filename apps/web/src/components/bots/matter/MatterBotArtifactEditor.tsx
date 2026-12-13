@@ -15,6 +15,7 @@ import {
 import { lazy, Suspense, use, useRef, useState, type ReactNode } from "react";
 import { ArtifactOwnerContext, MatterArtifactRoutine } from "./MatterArtifactRoutine";
 import { MatterArtifactComparison } from "./MatterArtifactComparison";
+import { useArtifactRecovery } from "./MatterArtifactConflict";
 import { MatterArtifactFeedback } from "./MatterArtifactFeedback";
 import { MatterArtifactOutline, useArtifactOutline } from "./MatterArtifactOutline";
 
@@ -41,6 +42,7 @@ import { MatterBotArtifactSource } from "./MatterBotArtifactSource";
 import { MatterBotArtifactTrash } from "./MatterBotArtifactTrash";
 import {
   artifactErrorCode,
+  isArtifactDetail,
   matterBotArtifactsApi,
   type ArtifactDraft,
 } from "./matterBotArtifactsApi";
@@ -94,7 +96,7 @@ export function MatterBotArtifactEditor({
   draft,
   canResume,
   setDraft,
-  busy,
+  busy: mutating,
   setBusy,
   controls,
   fromFiles = false,
@@ -113,9 +115,19 @@ export function MatterBotArtifactEditor({
     id && !saved && opened ? JSON.stringify([id, reload]) : null,
     (signal) => matterBotArtifactsApi.detail(config, botId, id!, signal),
   );
-  const loaded = saved ?? (read.loading || read.error ? null : (read.data?.artifact ?? null));
+  const detail = read.loading || read.error ? null : read.data?.artifact;
+  const loaded =
+    saved ??
+    (detail?.id === id &&
+    detail?.botId === botId &&
+    (!draft?.base ||
+      (isArtifactDetail(detail) &&
+        detail.kind === draft.kind &&
+        detail.version >= draft.base.version))
+      ? detail
+      : null);
   // A policy change doesn't create a content revision. A library refresh may have newer access.
-  const listed = loaded && items?.find((item) => item.id === loaded.id && item.botId === botId);
+  const listed = items?.find((item) => item.id === id && item.botId === botId);
   const current =
     loaded &&
     listed?.botAccessVersion !== undefined &&
@@ -124,7 +136,6 @@ export function MatterBotArtifactEditor({
     listed.botAccessVersion > loaded.botAccessVersion
       ? { ...loaded, botAccessVersion: listed.botAccessVersion, botReadOnly: listed.botReadOnly }
       : loaded;
-  const protectedFromBot = current?.botReadOnly ?? draft?.base?.botReadOnly ?? false;
   const canTrash = libraryCanTrash === true || read.data?.canTrash === true;
   const [version, setVersion] = useState<number | null>(
     "id" in selection ? (selection.version ?? null) : null,
@@ -139,6 +150,82 @@ export function MatterBotArtifactEditor({
   const content = draft?.content ?? shown?.content ?? "";
   const kind = draft?.kind ?? current?.kind ?? ("kind" in selection ? selection.kind : "doc");
   const dirty = draft !== null;
+  // In a split, the last focused pane becomes the active tab when the editor narrows.
+  const [mode, setMode] = useState<ArtifactView>(id && !draft ? "preview" : "source");
+  const [wide, setWide] = useState(false);
+  const [preferSplit, setPreferSplit] = useState(true);
+  const canSplit = wide && kind !== "doc";
+  const split = canSplit && preferSplit;
+  const showSource = split || mode !== "preview";
+  const showPreview = split || mode === "preview";
+  const [tableIndex, setTableIndex] = useState(0);
+  const [error, setError] = useState<unknown>(null);
+  const newer =
+    listed && listed.version > (draft?.base?.version ?? current?.version ?? listed.version);
+  const failedRead = !!draft?.base && !current && !read.loading;
+  const conflict =
+    isMatterBotConflict(error) ||
+    !!newer ||
+    failedRead ||
+    draft?.issue === "conflict" ||
+    !!(draft?.base && current && draft.base.version !== current.version);
+  const missing =
+    draft?.issue === "not_found" ||
+    artifactErrorCode(error) === "not_found" ||
+    (dirty && !current && artifactErrorCode(read.error) === "not_found");
+  const limit = artifactErrorCode(error) === "limit";
+  const maxBytes = 256 * 1024;
+  const tooLong =
+    content.length * 3 > maxBytes && new TextEncoder().encode(content).length > maxBytes;
+  const discard = async () =>
+    !dirty || (await confirmLoss(gt`Discard your unsaved changes?`, gt`Discard`));
+  const editorTitle = useRef<HTMLHeadingElement>(null);
+  const { pending, policy, reloadLatest, compare, copy, dialog } = useArtifactRecovery({
+    editor: editorTitle,
+    config,
+    botId,
+    id,
+    version,
+    visible,
+    canEdit,
+    draft,
+    current,
+    listed,
+    discard,
+    canReview:
+      visible &&
+      canEdit &&
+      canRemove &&
+      !!listed &&
+      listed.kind === kind &&
+      !mutating &&
+      !read.loading &&
+      conflict &&
+      !historical &&
+      !missing &&
+      !tooLong &&
+      !!title.trim(),
+    onAdopt: (artifact) => {
+      if (id !== artifact.id) {
+        setId(artifact.id);
+        if (!split) setMode((view) => (view === "table" ? view : "preview"));
+      }
+      setSaved(artifact);
+      setVersion(null);
+      setError(null);
+      setDraft(null);
+      onSaved();
+    },
+    onError: (cause, protectedCopy) => {
+      if (draft && artifactErrorCode(cause) === "not_found")
+        setDraft({ ...draft, issue: "not_found" });
+      else if (protectedCopy && draft?.base && !draft.base.botReadOnly)
+        setDraft({ ...draft, base: { ...draft.base, botReadOnly: true } });
+      setError(cause);
+    },
+  });
+  const busy = mutating || pending;
+  const protectedFromBot = policy?.botReadOnly ?? draft?.base?.botReadOnly ?? false;
   const edit = (value: ArtifactDraft) => {
     if (
       (!id || current) &&
@@ -158,60 +245,32 @@ export function MatterBotArtifactEditor({
       : null;
     setDraft({ ...(draft ?? { kind, base }), ...value });
   };
-  // In a split, the last focused pane becomes the active tab when the editor narrows.
-  const [mode, setMode] = useState<ArtifactView>(id && !draft ? "preview" : "source");
-  const [wide, setWide] = useState(false);
-  const [preferSplit, setPreferSplit] = useState(true);
-  const canSplit = wide && kind !== "doc";
-  const split = canSplit && preferSplit;
-  const showSource = split || mode !== "preview";
-  const showPreview = split || mode === "preview";
-  const [tableIndex, setTableIndex] = useState(0);
-  const [error, setError] = useState<unknown>(null);
-  const newer = current && listed && listed.version > current.version;
-  const conflict =
-    isMatterBotConflict(error) ||
-    !!newer ||
-    draft?.issue === "conflict" ||
-    !!(draft?.base && current && draft.base.version !== current.version);
-  const missing =
-    draft?.issue === "not_found" ||
-    artifactErrorCode(error) === "not_found" ||
-    (dirty && !current && artifactErrorCode(read.error) === "not_found");
-  const limit = artifactErrorCode(error) === "limit";
-  const maxBytes = 256 * 1024;
-  const tooLong =
-    content.length * 3 > maxBytes && new TextEncoder().encode(content).length > maxBytes;
   const editable = canEdit && !historical && !busy;
   const canWrite = canEdit && !busy && !tooLong && title.trim() !== "";
   const canSave = canWrite && (dirty || historical || !current);
   const canCopy = dirty || historical;
+  const exportFile = () => {
+    const file = artifactFile({ kind, title, content });
+    downloadBlob(file, file.name);
+  };
+  const offerExport = dirty && (limit || tooLong);
   const canCommit = canSave && !missing && !conflict && (!id || !!current);
-  const discard = async () =>
-    !dirty || (await confirmLoss(gt`Discard your unsaved changes?`, gt`Discard`));
   useBlocker({
     disabled: !dirty && !busy,
     shouldBlockFn: async () => busy || (!canResume && !(await discard())),
     enableBeforeUnload: dirty || busy,
   });
 
-  const reloadLatest = async () => {
-    if (busy || !(await discard())) return;
-    setDraft(null);
-    setSaved(null);
-    setVersion(null);
-    setError(null);
-    setReload((n) => n + 1);
-  };
   const save = async (action: "save" | "duplicate" | "recover" = "save") => {
     if (!canWrite || (action === "save" && !canCommit)) return;
-    setBusy(true);
-    setError(null);
     const name = title.trim();
     const input = {
       title: action === "duplicate" ? gt`Copy of ${{ title: name }}`.slice(0, 160).trim() : name,
       content,
     };
+    if (action !== "save" && copy) return copy(input.title);
+    setBusy(true);
+    setError(null);
     try {
       const artifact =
         current && action === "save"
@@ -219,7 +278,7 @@ export function MatterBotArtifactEditor({
           : await matterBotArtifactsApi.create(config, botId, {
               ...input,
               kind,
-              ...(protectedFromBot ? { botReadOnly: true } : {}),
+              ...(protectedFromBot || draft?.base?.botReadOnly ? { botReadOnly: true } : {}),
             });
       setId(artifact.id);
       setSaved(artifact);
@@ -237,7 +296,6 @@ export function MatterBotArtifactEditor({
     }
     setBusy(false);
   };
-  const editorTitle = useRef<HTMLHeadingElement>(null);
   const changeAllowed =
     current?.id === id &&
     current?.botId === botId &&
@@ -478,12 +536,7 @@ export function MatterBotArtifactEditor({
                   <T>Duplicate</T>
                 </MenuItem>
               ) : null}
-              <MenuItem
-                onClick={() => {
-                  const file = artifactFile({ kind, title, content });
-                  downloadBlob(file, file.name);
-                }}
-              >
+              <MenuItem onClick={exportFile}>
                 <DownloadIcon />
                 <T>Export</T>
               </MenuItem>
@@ -505,7 +558,7 @@ export function MatterBotArtifactEditor({
         ) : null}
         {controls}
       </div>
-      {current || !id || (missing && dirty) ? (
+      {current || !id || dirty ? (
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b px-3 py-2">
           <MatterSegmented<ArtifactView | "split">
             label={gt`Artifact view`}
@@ -565,49 +618,89 @@ export function MatterBotArtifactEditor({
           role="alert"
           className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-4 py-3 text-xs wrap-anywhere"
         >
-          {tooLong
-            ? gt`The maximum artifact size is 256 KB.`
-            : missing
-              ? gt`This artifact was deleted.`
-              : conflict
-                ? gt`A newer version is available.`
-                : limit
-                  ? gt`This bot has reached an artifact storage limit. Export your work before leaving.`
-                  : matterBotErrorMessage(error)}
-          {limit && canEdit && canRemove && canTrash && !busy ? (
-            <MatterBotArtifactTrash config={config} botId={botId} onChanged={onSaved} />
-          ) : null}
-          {conflict && !missing ? (
-            <Button size="xs" variant="outline" disabled={busy} onClick={() => void reloadLatest()}>
-              <T>Load latest</T>
-            </Button>
-          ) : null}
-          {(conflict || missing) && canCopy && canEdit ? (
-            <Button size="xs" disabled={!canSave} onClick={() => void save("recover")}>
-              <T>Save a copy</T>
-            </Button>
-          ) : null}
+          <span>
+            {tooLong
+              ? gt`The maximum artifact size is 256 KB.`
+              : limit
+                ? gt`This bot has reached an artifact storage limit. Export your work before leaving.`
+                : missing
+                  ? gt`This artifact was deleted.`
+                  : error && !isMatterBotConflict(error)
+                    ? matterBotErrorMessage(error)
+                    : failedRead
+                      ? gt`Couldn’t load the latest version. Your draft is still here.`
+                      : gt`A newer version is available.`}
+          </span>
+          <div className="flex flex-wrap items-center gap-2 empty:hidden">
+            {offerExport ? (
+              <Button size="xs" onClick={exportFile}>
+                <DownloadIcon />
+                <T>Export</T>
+              </Button>
+            ) : null}
+            {limit && canEdit && canRemove && canTrash && !busy ? (
+              <MatterBotArtifactTrash config={config} botId={botId} onChanged={onSaved} />
+            ) : null}
+            {compare ? (
+              <Button
+                size="xs"
+                variant={offerExport ? "outline" : "default"}
+                disabled={busy}
+                onClick={() => void compare()}
+              >
+                <T>Compare latest</T>
+              </Button>
+            ) : null}
+            {failedRead && !missing ? (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  setReload((n) => n + 1);
+                }}
+              >
+                <T>Retry</T>
+              </Button>
+            ) : null}
+            {conflict && !missing ? (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void reloadLatest()}
+              >
+                <T>Load latest</T>
+              </Button>
+            ) : null}
+            {(conflict || missing) && canCopy && canEdit ? (
+              <Button
+                size="xs"
+                variant={compare || offerExport ? "outline" : "default"}
+                disabled={!canSave}
+                onClick={() => void save("recover")}
+              >
+                <T>Save a copy</T>
+              </Button>
+            ) : null}
+          </div>
         </div>
       ) : null}
-      {loading ? (
+      {dialog}
+      {loading && !dirty ? (
         <div className="grid flex-1 place-items-center">
           <Spinner />
         </div>
-      ) : !shown && (id || historical) && !(missing && dirty) ? (
+      ) : !shown && (id || historical) && !dirty ? (
         <div
           className="flex flex-1 flex-col items-center justify-center gap-2 text-sm text-muted-foreground"
           role="alert"
         >
           <T>Couldn’t load this version.</T>
-          {draft ? (
-            <Button size="sm" variant="outline" onClick={() => setReload((n) => n + 1)}>
-              <T>Retry</T>
-            </Button>
-          ) : (
-            <Button size="sm" variant="outline" onClick={() => void reloadLatest()}>
-              <T>Load latest</T>
-            </Button>
-          )}
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => void reloadLatest()}>
+            <T>Load latest</T>
+          </Button>
         </div>
       ) : (
         <>
@@ -687,7 +780,7 @@ export function MatterBotArtifactEditor({
                 )}
               </div>
             ) : null}
-            {showPreview ? (
+            {showPreview && !dialog ? (
               <div
                 className={cn("flex min-h-0 min-w-0 flex-1 flex-col", split && "border-s")}
                 onFocusCapture={() => {

@@ -4,11 +4,12 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { artifactFile, artifactShareUrl, artifactWordCopy } from "./artifactSharing";
 import { strFromU8, unzipSync } from "fflate";
 
-import { botArtifacts } from "./matterBotArtifacts";
+import { botArtifacts, saveReviewedArtifact } from "./matterBotArtifacts";
 import { botComputerOrigin, matterBotsDownload, matterBotsRequest } from "./matterBots";
 
 vi.mock("./matterBots", () => ({
   botComputerOrigin: vi.fn(),
+  isMatterBotsRequestError: (error: unknown) => error instanceof Error && "status" in error,
   matterBotsDownload: vi.fn(),
   matterBotsRequest: vi.fn(),
 }));
@@ -163,6 +164,74 @@ describe("artifact sharing", () => {
       path: `/api/mattr/native-bots/${owner.botId}/artifacts/protected`,
       body: input,
     });
+  });
+
+  it("rejects a stale or inconsistent head before discarding edits, and accepts a legacy head", async () => {
+    const send = vi.mocked(matterBotsRequest).mockClear();
+    const known = { ...doc, botReadOnly: true, botAccessVersion: 2 };
+    const allowed = () => true;
+    for (const artifact of [
+      { ...known, kind: "html" },
+      { ...known, version: 2 },
+      { ...known, content: "Wrong revision" },
+      { ...known, botAccessVersion: 1 },
+      { ...known, botReadOnly: false },
+      { ...doc, botReadOnly: false },
+      doc,
+    ]) {
+      send.mockResolvedValueOnce({ artifact });
+      await expect(botArtifacts.latest(owner, known, allowed)).rejects.toThrow();
+    }
+    const next = { ...doc, version: 4 };
+    send.mockResolvedValueOnce({ artifact: next });
+    await expect(botArtifacts.latest(owner, doc, allowed)).resolves.toEqual(next);
+    expect(send).toHaveBeenLastCalledWith(owner.environmentId, {
+      method: "GET",
+      path: `/api/mattr/native-bots/${owner.botId}/artifacts/${doc.id}`,
+      allowed,
+    });
+  });
+
+  it("pins recovery to the reviewed file and both revisions, including access zero", async () => {
+    const send = vi.mocked(matterBotsRequest).mockClear();
+    const latest = { ...doc, botReadOnly: true, botAccessVersion: 0 };
+    const draft = { kind: doc.kind, title: "New title", content: "Complete draft" };
+    const review = { latest, draft, identical: false };
+    const saved = { ...latest, ...draft, version: 4 };
+    const allowed = () => true;
+    const path = `/api/mattr/native-bots/${owner.botId}/artifacts/${doc.id}`;
+    send.mockRejectedValueOnce(new Error("Lost reply")).mockResolvedValueOnce({ artifact: saved });
+    await expect(saveReviewedArtifact(owner, review, allowed)).resolves.toEqual(saved);
+    expect(send.mock.calls).toEqual([
+      [
+        owner.environmentId,
+        {
+          method: "PUT",
+          path,
+          allowed,
+          body: {
+            title: draft.title,
+            content: draft.content,
+            expectedVersion: 3,
+            expectedAccessVersion: 0,
+          },
+        },
+      ],
+      [owner.environmentId, { method: "GET", path: path + "?version=4", allowed }],
+    ]);
+
+    const conflict = Object.assign(new Error("Conflict"), { status: 409 });
+    send.mockClear().mockRejectedValueOnce(conflict);
+    await expect(saveReviewedArtifact(owner, review, allowed)).rejects.toBe(conflict);
+    expect(send).toHaveBeenCalledTimes(1);
+    const pending = Promise.withResolvers<unknown>();
+    let active = true;
+    send.mockClear().mockReturnValueOnce(pending.promise);
+    const result = saveReviewedArtifact(owner, review, () => active);
+    active = false;
+    pending.reject(new Error("Superseded"));
+    await expect(result).resolves.toBeNull();
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("changes bot access only for the selected file and both confirmed versions", async () => {

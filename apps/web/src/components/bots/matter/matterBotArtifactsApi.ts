@@ -11,6 +11,11 @@ import {
   MatterBotTrashedArtifact,
 } from "@t3tools/contracts";
 import { listensOnLoopback, normalizeHostname } from "@t3tools/shared/hostClassification";
+import {
+  prepareArtifactReview,
+  saveArtifactReview,
+  type ArtifactReview,
+} from "@t3tools/shared/matterArtifactComparison";
 import * as Schema from "effect/Schema";
 
 import { MatterApiError, matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
@@ -26,7 +31,7 @@ type DetailResponse = { artifact: MatterBotArtifactDetail; canTrash?: true };
 
 const isTrashList = Schema.is(Schema.Array(MatterBotTrashedArtifact));
 const isArtifact = Schema.is(MatterBotArtifact);
-const isDetail = Schema.is(MatterBotArtifactDetail);
+export const isArtifactDetail = Schema.is(MatterBotArtifactDetail);
 const isShareStatus = Schema.is(MatterBotArtifactShareStatus);
 const isCreatedShare = Schema.is(MatterBotArtifactShareResult);
 
@@ -79,6 +84,69 @@ function detail(
   version?: number,
 ) {
   return matterApiRequest<DetailResponse>(config, path(botId, id, version), { signal });
+}
+
+type RecoveryTarget = Pick<
+  MatterBotArtifact,
+  "id" | "botId" | "version" | "botReadOnly" | "botAccessVersion"
+> & {
+  kind: MatterBotArtifact["kind"] | undefined;
+  createdAt: string | undefined;
+};
+
+function requestSignal(signal: AbortSignal) {
+  return AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
+}
+
+export async function readArtifactRecovery(
+  config: MatterApiConfig,
+  target: RecoveryTarget,
+  draft: ArtifactDraft | null,
+  signal: AbortSignal,
+) {
+  const { id, botId, botAccessVersion } = target;
+  const latest = await matterBotArtifactsApi.read(config, botId, id, requestSignal(signal));
+  if (
+    !isArtifactDetail(latest) ||
+    !Number.isFinite(Date.parse(latest.updatedAt)) ||
+    !Number.isFinite(Date.parse(latest.createdAt)) ||
+    (target.createdAt !== undefined && latest.createdAt !== target.createdAt) ||
+    (botAccessVersion !== undefined &&
+      (latest.botAccessVersion === undefined ||
+        latest.botAccessVersion < botAccessVersion ||
+        (latest.botAccessVersion === botAccessVersion &&
+          latest.botReadOnly !== target.botReadOnly)))
+  )
+    return "invalid";
+  const base = { id, botId, kind: target.kind ?? latest.kind, version: target.version };
+  // Discard can load a verified older host and must also work when the draft itself is invalid.
+  const review = prepareArtifactReview(base, latest, draft ?? latest);
+  if (review === "invalid") return review;
+  return draft ? review : { loaded: latest };
+}
+
+export function saveReviewedArtifact(
+  config: MatterApiConfig,
+  review: ArtifactReview,
+  signal: AbortSignal,
+  current: () => boolean,
+) {
+  const { botId, id } = review.latest;
+  return saveArtifactReview(review, {
+    current: () => !signal.aborted && current(),
+    update: (latest, input) =>
+      matterBotArtifactsApi.update(
+        config,
+        botId,
+        latest,
+        input,
+        latest.botAccessVersion,
+        requestSignal(signal),
+      ),
+    read: (version) =>
+      matterBotArtifactsApi.read(config, botId, id, requestSignal(signal), version),
+    isConflict: (error) => isArtifactApiError(error) && error.status === 409,
+  });
 }
 
 export const matterBotArtifactsApi = {
@@ -195,6 +263,7 @@ export const matterBotArtifactsApi = {
     config: MatterApiConfig,
     botId: string,
     draft: MatterBotArtifactCreateRequest & { readonly botReadOnly?: boolean },
+    signal?: AbortSignal,
   ) {
     const { botReadOnly, kind, title, content } = draft;
     // A host that predates protection could silently drop a new field on ordinary creation.
@@ -202,10 +271,11 @@ export const matterBotArtifactsApi = {
     const { artifact } = await matterApiRequest<DetailResponse>(config, target, {
       method: "POST",
       body: { kind, title, content },
+      ...(signal ? { signal: requestSignal(signal) } : {}),
     });
     if (
       botReadOnly &&
-      (!isDetail(artifact) ||
+      (!isArtifactDetail(artifact) ||
         artifact.botId !== botId ||
         artifact.botReadOnly !== true ||
         artifact.botAccessVersion !== 0 ||
@@ -244,7 +314,7 @@ export const matterBotArtifactsApi = {
       },
     );
     if (
-      !isDetail(artifact) ||
+      !isArtifactDetail(artifact) ||
       artifact.id !== current.id ||
       artifact.botId !== botId ||
       artifact.kind !== current.kind ||
@@ -264,9 +334,11 @@ export const matterBotArtifactsApi = {
     current: MatterBotArtifact,
     draft: ArtifactDraft,
     expectedAccessVersion?: number,
+    signal?: AbortSignal,
   ) {
     const { artifact } = await matterApiRequest<DetailResponse>(config, path(botId, current.id), {
       method: "PUT",
+      ...(signal ? { signal } : {}),
       body: {
         title: draft.title,
         content: draft.content,

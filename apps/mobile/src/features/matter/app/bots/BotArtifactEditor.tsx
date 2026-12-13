@@ -9,6 +9,10 @@ import {
   AuthOrchestrationReadScope,
   type MatterBotArtifactDetail,
 } from "@t3tools/contracts";
+import {
+  type ArtifactReview,
+  prepareArtifactReview,
+} from "@t3tools/shared/matterArtifactComparison";
 import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
 import {
@@ -36,7 +40,11 @@ import * as Dialog from "../../../../components/ui/Dialog";
 import { writeGeneratedAttachmentFile } from "../../../../lib/attachmentDownload";
 import { useDeadlinePassed } from "../../../../lib/clock";
 import { useStableCallback } from "../../../../lib/useStableCallback";
-import { useEnvironmentPresentation } from "../../../../state/presentation";
+import { appAtomRegistry } from "../../../../state/atom-registry";
+import {
+  environmentPresentations,
+  useEnvironmentPresentation,
+} from "../../../../state/presentation";
 import {
   environmentSession,
   readEnvironmentScope,
@@ -44,7 +52,7 @@ import {
   usePreparedConnection,
 } from "../../../../state/session";
 import { artifactFile, artifactWordName, artifactWordCopy } from "../api/artifactSharing";
-import { botArtifacts, type ArtifactOwner } from "../api/matterBotArtifacts";
+import { botArtifacts, saveReviewedArtifact, type ArtifactOwner } from "../api/matterBotArtifacts";
 import {
   isBotReadCurrent,
   isMatterBotsRequestError,
@@ -63,6 +71,7 @@ import { MGroupedScreen } from "../ui/MScreen";
 import { MText } from "../ui/MText";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
 import { prepareArtifactPreview } from "./artifactPreview";
+import { BotArtifactComparison } from "./BotArtifactComparison";
 import { BotArtifactOutline } from "./BotArtifactOutline";
 import { BotArtifactPreview } from "./BotArtifactPreview";
 import { BotArtifactTable } from "./BotArtifactTable";
@@ -72,6 +81,17 @@ import { describeBotError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
 
 type Draft = Pick<MatterBotArtifactDetail, "title" | "content">;
+
+type EditorSnapshot = {
+  draft: Draft | null;
+  conflict: "changed" | "missing" | null;
+  latest: MatterBotArtifactDetail | null;
+  comparison: ArtifactReview | "unsupported" | "history" | null;
+};
+
+function initialSnapshot(draft: Draft | null): EditorSnapshot {
+  return { draft, conflict: null, latest: null, comparison: null };
+}
 
 type PdfCopy = {
   readonly pdf: MatterBotArtifactDetail;
@@ -99,7 +119,7 @@ function useArtifactTarget(
   const bot = useMachineBot(environmentId, botId);
   const target = useBotConversationTarget(bot, threadId);
   const roster = useMatterBots();
-  return shown?.botId === botId &&
+  return (!shown || shown.botId === botId) &&
     connection &&
     bot &&
     (threadId === undefined || target !== undefined) &&
@@ -170,10 +190,28 @@ export function BotArtifactEditor() {
     id !== undefined && connection !== null,
     key,
   );
-  if (id !== undefined && read.value === null) {
+  // A reconnect can fail after editing began. Keep the same editor mounted for this reader.
+  const [cached, setCached] = useState({ key, value: read.value });
+  if (cached.key !== key || (read.value && cached.value !== read.value)) {
+    setCached({ key, value: read.value });
+  }
+  const initial = read.value ?? (cached.key === key ? cached.value : null);
+  if (id !== undefined && initial === null) {
     return <ArtifactPending offline={!connection} error={read.error} retry={read.reload} />;
   }
-  return <Editor key={key} {...params} connection={connection} initial={read.value} />;
+  const denied =
+    isMatterBotsRequestError(read.error) &&
+    (read.error.status === 401 || read.error.status === 403);
+  return (
+    <Editor
+      key={key}
+      {...params}
+      connection={denied ? null : connection}
+      initial={initial}
+      denied={denied ? read.error : null}
+      retry={read.reload}
+    />
+  );
 }
 
 function ArtifactPending(props: { offline: boolean; error: unknown; retry: () => void }) {
@@ -211,6 +249,8 @@ function ArtifactPending(props: { offline: boolean; error: unknown; retry: () =>
 function Editor(
   props: ArtifactStackParams["Artifact"] & {
     initial: MatterBotArtifactDetail | null;
+    denied: unknown;
+    retry: () => void;
     connection: ReturnType<typeof useArtifactConnection>;
   },
 ) {
@@ -226,9 +266,20 @@ function Editor(
   const [version, setVersion] = useState<number | null>(
     props.version !== undefined && props.version !== props.initial?.version ? props.version : null,
   );
-  const [draft, setDraft] = useState<Draft | null>(
-    current ? null : (props.starter ?? { title: "", content: "" }),
-  );
+  const [snapshot, setSnapshot] = useState(() => ({
+    ...initialSnapshot(current ? null : (props.starter ?? { title: "", content: "" })),
+    inputKey: Symbol(),
+  }));
+  const { draft, comparison, conflict, latest, inputKey } = snapshot;
+  // Input, alert and native bar callbacks can run in one batch before React commits.
+  const live = useRef(snapshot);
+  const confirming = useRef<symbol | null>(null);
+  const replace = useStableCallback((next: EditorSnapshot, key: symbol = Symbol()) => {
+    confirming.current = null;
+    const updated = { ...next, inputKey: key };
+    live.current = updated;
+    setSnapshot(updated);
+  });
   const [tableIndex, setTableIndex] = useState<number | null>(
     props.openTable && !current ? 0 : null,
   );
@@ -278,7 +329,11 @@ function Editor(
   );
   const shown = version === null ? current : previous.value;
   // Historical reads carry the current policy, even when the content is older.
-  const policy = version === null ? props.initial : previous.value;
+  const refreshed = props.initial?.id === savedId ? props.initial : null;
+  const policy =
+    (previous.value?.botAccessVersion ?? -1) > (refreshed?.botAccessVersion ?? -1)
+      ? previous.value
+      : refreshed;
   if (
     current &&
     policy?.id === current.id &&
@@ -294,13 +349,34 @@ function Editor(
       botAccessVersion: policy.botAccessVersion,
     });
   }
-  const target = useArtifactTarget(owner, shown, props.connection);
+  const target = useArtifactTarget(owner, current, props.connection);
   const pdfCopy =
     shown?.kind === "doc" && shown.canExportPdf === true && target
       ? { pdf: shown, ...target }
       : null;
   const { presentation } = useEnvironmentPresentation(owner.environmentId);
-  const canManage = operate && target !== null && presentation?.connection.phase === "connected";
+  const connected = target !== null && presentation?.connection.phase === "connected";
+  const canManage = operate && connected;
+  const newer = current && refreshed && refreshed.version > current.version ? refreshed : current;
+  const head = latest && newer && latest.version >= newer.version ? latest : newer;
+  const known =
+    head && current && (current.botAccessVersion ?? -1) > (head.botAccessVersion ?? -1)
+      ? { ...head, botReadOnly: current.botReadOnly!, botAccessVersion: current.botAccessVersion! }
+      : head;
+  const invalidate = useStableCallback(() => replace({ ...live.current, comparison: null }));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A native confirmation can outlive focus, access or the saved revision it described.
+  useLayoutEffect(() => {
+    invalidate();
+    const unsubscribe = navigation.addListener("blur", invalidate);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") invalidate();
+    });
+    return () => {
+      unsubscribe();
+      subscription.remove();
+    };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new host snapshot or permission invalidates pending native callbacks.
+  }, [navigation, invalidate, current, shown, refreshed, version, connected, operate]);
   const accessFile =
     canManage &&
     !editing &&
@@ -315,7 +391,10 @@ function Editor(
     draft !== null &&
     (draft.title !== (current?.title ?? "") || draft.content !== (current?.content ?? ""));
   const tooLong = draft !== null && exceedsArtifactLimit(draft.content);
-  const canSave = operate && !busy && !!draft?.title.trim() && !tooLong && dirty;
+  const problem =
+    conflict ?? (dirty && current && newer && newer.version > current.version ? "changed" : null);
+  const validDraft = !!draft?.title.trim() && !tooLong && dirty;
+  const canSave = operate && !busy && validDraft && !problem && !comparison;
   const title =
     kind === "doc"
       ? gt`Document`
@@ -328,39 +407,17 @@ function Editor(
           : gt`React App`;
 
   const showVersion = useStableCallback((number: number | null) => {
-    if (pending.current && !sharing.current) return;
+    if ((pending.current && !sharing.current) || live.current.draft || live.current.comparison)
+      return;
+    invalidate();
     setTableIndex(null);
     setVersion(number);
   });
-  const perform = (
-    request: () => Promise<MatterBotArtifactDetail>,
-    onError: (error: unknown) => void,
-  ) => {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    void request().then(
-      (artifact) => {
-        pending.current = false;
-        setBusy(false);
-        setCurrent(artifact);
-        showVersion(null);
-        setDraft(null);
-        successHaptic();
-      },
-      (error: unknown) => {
-        pending.current = false;
-        setBusy(false);
-        errorHaptic();
-        onError(error);
-      },
-    );
-  };
   const canManageSnapshot = useStableCallback(
-    (file: MatterBotArtifactDetail, expectedDraft: Draft | null) =>
+    (file: MatterBotArtifactDetail) =>
       mounted.current &&
-      (expectedDraft === null ? accessFile : current) === file &&
-      draft === expectedDraft &&
+      accessFile === file &&
+      live.current === snapshot &&
       canManage &&
       target !== null &&
       navigation.isFocused() &&
@@ -368,55 +425,165 @@ function Editor(
       isBotReadCurrent(owner, target) &&
       readEnvironmentScope(owner.environmentId, AuthOrchestrationOperateScope),
   );
-  const save = useStableCallback(() => {
-    if (!canSave || !draft) return;
-    const input = { title: draft.title.trim(), content: draft.content };
-    const failed = (error: unknown) =>
+  const allowed = () =>
+    mounted.current &&
+    live.current === snapshot &&
+    navigation.isFocused() &&
+    AppState.currentState === "active" &&
+    target !== null &&
+    isBotReadCurrent(owner, target) &&
+    (!draft ||
+      (operate && readEnvironmentScope(owner.environmentId, AuthOrchestrationOperateScope))) &&
+    ((!problem && !comparison && !!draft) ||
+      (connected &&
+        appAtomRegistry.get(environmentPresentations.connectionPhaseAtom(owner.environmentId)) ===
+          "connected"));
+
+  const perform = async (action: "save" | "compare" | "copy" | "load" | "keep") => {
+    if (pending.current || confirming.current !== null || !allowed()) return;
+    pending.current = true;
+    setBusy(true);
+    Keyboard.dismiss();
+    const reading = action === "compare" || action === "load";
+    let copySource: MatterBotArtifactDetail | null = null;
+    try {
+      let result: MatterBotArtifactDetail | null;
+      if (reading) {
+        if (!current || !known) return;
+        result = await botArtifacts.latest(owner, known, allowed);
+        if (!allowed()) return;
+        if (problem === "changed" && result.version <= current.version)
+          throw new Error("Stale artifact");
+        if (action === "compare") {
+          const review = draft ? prepareArtifactReview(known, result, draft) : "history";
+          if (review === "invalid") throw new Error("Invalid artifact review");
+          replace({ ...snapshot, latest: result, comparison: review });
+          return;
+        }
+      } else if (action === "keep") {
+        if (!comparison || typeof comparison === "string" || !draft) return;
+        result = await saveReviewedArtifact(owner, comparison, allowed);
+      } else {
+        if (!draft || !validDraft) return;
+        const input = { title: draft.title.trim(), content: draft.content };
+        if (action === "save" && current) {
+          result = await botArtifacts.update(
+            owner,
+            current.id,
+            { ...input, expectedVersion: current.version },
+            allowed,
+          );
+        } else {
+          const source =
+            action === "copy" && known && problem === "changed"
+              ? await botArtifacts.latest(owner, known, allowed)
+              : known;
+          if (!allowed()) return;
+          if (action === "copy") copySource = source;
+          result = await botArtifacts.create(
+            owner,
+            { ...input, kind },
+            current?.botReadOnly || known?.botReadOnly || source?.botReadOnly,
+            allowed,
+          );
+          if (result.id === current?.id) throw new Error("Invalid artifact copy");
+        }
+      }
+      if (!allowed() || !result) return;
+      replace(initialSnapshot(null));
+      setCurrent(result);
+      setTableIndex(null);
+      setVersion(null);
+      successHaptic();
+    } catch (error) {
+      if (!allowed()) return;
+      errorHaptic();
+      const failure = isMatterBotsRequestError(error) ? error : null;
+      const missing = failure?.code === "not_found" && problem !== "missing";
+      // A failed copy can still reveal a newer protected revision. Keep that policy even if
+      // the original disappears when we try again.
+      const retained = copySource ? { ...snapshot, latest: copySource } : snapshot;
+      if (
+        draft &&
+        current &&
+        (missing || (failure?.status === 409 && (action === "save" || action === "keep")))
+      ) {
+        replace({ ...retained, conflict: missing ? "missing" : "changed", comparison: null });
+        AccessibilityInfo.announceForAccessibility(
+          missing ? gt`This artifact is no longer available.` : gt`Changed Since You Opened It`,
+        );
+        return;
+      }
+      replace({
+        ...retained,
+        comparison: action === "keep" || action === "copy" ? null : comparison,
+      });
       Dialog.alert(
-        gt`Couldn’t Save the File`,
-        isMatterBotsRequestError(error) && error.code === "limit"
+        reading ? gt`Couldn’t Open the File` : gt`Couldn’t Save the File`,
+        failure?.code === "limit"
           ? gt`This bot has reached its artifact storage limit.`
           : describeBotError(error, gt),
       );
-    const create = () => {
-      if (current && !canManageSnapshot(current, draft)) return;
-      perform(() => botArtifacts.create(owner, { ...input, kind }, current?.botReadOnly), failed);
-    };
-    if (!current) return create();
-    perform(
-      () => botArtifacts.update(owner, current.id, { ...input, expectedVersion: current.version }),
-      (error) => {
-        if (
-          !isMatterBotsRequestError(error) ||
-          (error.status !== 409 && error.code !== "not_found")
-        ) {
-          return failed(error);
-        }
-        const conflict = error.status === 409;
-        const reload = () => {
-          if (!canManageSnapshot(current, draft)) return;
-          perform(
-            () => botArtifacts.read(owner, current.id),
-            (error) => Dialog.alert(gt`Couldn’t Open the File`, describeBotError(error, gt)),
-          );
-        };
-        Dialog.alert(
-          conflict ? gt`Changed Since You Opened It` : gt`This artifact is no longer available.`,
-          conflict ? gt`Loading the newer version will discard your edits.` : undefined,
-          [
-            { text: gt`Keep Editing`, style: "cancel" },
-            { text: gt`Save a Copy`, onPress: create },
-            ...(conflict
-              ? [{ text: gt`Load Newer Version`, style: "destructive" as const, onPress: reload }]
-              : []),
-          ],
-        );
-      },
-    );
+    } finally {
+      pending.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  };
+  const save = useStableCallback((key: symbol) => {
+    if (canSave && live.current.inputKey === key) void perform("save");
   });
+  const closeComparison = useStableCallback((expected: MatterBotArtifactDetail | null) => {
+    if (
+      !mounted.current ||
+      !navigation.isFocused() ||
+      pending.current ||
+      live.current !== snapshot ||
+      latest !== expected
+    )
+      return;
+    if (comparison === "history" && latest) setCurrent(latest);
+    invalidate();
+  });
+  const resolve = (action: "keep" | "load") => {
+    if (pending.current || confirming.current !== null || !allowed() || !known || !draft) return;
+    if (action === "keep" && comparison && typeof comparison !== "string" && comparison.identical) {
+      void perform("keep");
+      return;
+    }
+    const prompt = Symbol();
+    confirming.current = prompt;
+    Dialog.confirm({
+      title:
+        action === "load"
+          ? gt`Discard Your Edits?`
+          : gt`Save a New Version of “${{ title: known.title }}”?`,
+      message:
+        action === "load"
+          ? gt`Loading the latest version will discard your unsaved changes.`
+          : gt`Your entire draft will become the latest version. Version ${{ version: known.version }} will stay in history.`,
+      confirmText: action === "load" ? gt`Load Latest` : gt`Save New Version`,
+      destructive: action === "load",
+      onCancel: () => {
+        if (confirming.current === prompt) confirming.current = null;
+      },
+      onConfirm: () => {
+        if (confirming.current !== prompt) return;
+        confirming.current = null;
+        void perform(action);
+      },
+    });
+  };
   const edit = useStableCallback(() => {
-    if (shown && operate && !pending.current) {
-      setDraft({ title: shown.title, content: shown.content });
+    if (
+      shown &&
+      operate &&
+      !pending.current &&
+      !live.current.draft &&
+      !live.current.comparison &&
+      mounted.current &&
+      navigation.isFocused()
+    ) {
+      replace(initialSnapshot({ title: shown.title, content: shown.content }));
     }
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel a pending native handoff when the editor closes.
@@ -429,10 +596,10 @@ function Editor(
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Switching drafts, revisions or tables also invalidates an in-flight export.
   }, [shown, draft, tableIndex, operate, pdfCopy?.origin, pdfCopy?.sessionId]);
   const confirmAccess = useStableCallback((file: MatterBotArtifactDetail) => {
-    if (pending.current || !canManageSnapshot(file, null)) return;
+    if (pending.current || !canManageSnapshot(file)) return;
     const protect = !file.botReadOnly;
     const change = async (reload: boolean) => {
-      if (pending.current || !canManageSnapshot(file, null)) return;
+      if (pending.current || !canManageSnapshot(file)) return;
       pending.current = true;
       setBusy(true);
       const request = reload
@@ -441,7 +608,7 @@ function Editor(
       const updated = await request.catch((error: unknown) => ({ error }));
       pending.current = false;
       setBusy(false);
-      if (!canManageSnapshot(file, null)) return;
+      if (!canManageSnapshot(file)) return;
       if (!("error" in updated)) {
         if (updated.version !== file.version) setTableIndex(null);
         setCurrent(updated);
@@ -487,6 +654,7 @@ function Editor(
       !mounted.current ||
       !props.connection ||
       expected !== shown ||
+      live.current.comparison ||
       pending.current ||
       !navigation.isFocused() ||
       AppState.currentState !== "active"
@@ -537,15 +705,32 @@ function Editor(
       Dialog.alert(gt`Couldn’t Share This Version`, gt`Could not open the share sheet. Try again.`);
     }
   });
-  usePreventRemove(dirty || busy, ({ data }) => {
-    if (pending.current) return;
+  usePreventRemove(dirty || busy || !!comparison, ({ data }) => {
+    if (pending.current || live.current !== snapshot) return;
+    if (comparison) return closeComparison(latest);
+    if (confirming.current !== null) return;
+    const prompt = Symbol();
+    confirming.current = prompt;
     Dialog.confirm({
       title: gt`Discard Changes?`,
       message: gt`Your unsaved changes will be lost.`,
       cancelText: gt`Keep Editing`,
       confirmText: gt`Discard Changes`,
       destructive: true,
-      onConfirm: () => navigation.dispatch(data.action),
+      onCancel: () => {
+        if (confirming.current === prompt) confirming.current = null;
+      },
+      onConfirm: () => {
+        if (confirming.current !== prompt) return;
+        confirming.current = null;
+        if (
+          mounted.current &&
+          navigation.isFocused() &&
+          !pending.current &&
+          live.current === snapshot
+        )
+          navigation.dispatch(data.action);
+      },
     });
   });
 
@@ -557,10 +742,31 @@ function Editor(
     return () => sheet?.setOptions({ gestureEnabled: true });
   }, [navigation, dirty, busy]);
 
+  const finishEditing = useStableCallback((key: symbol) => {
+    if (
+      live.current.inputKey !== key ||
+      dirty ||
+      !draft ||
+      !mounted.current ||
+      !navigation.isFocused() ||
+      pending.current ||
+      live.current !== snapshot
+    )
+      return;
+    setTableIndex(null);
+    replace(initialSnapshot(null));
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the version menu and editing actions are native bar items
   useLayoutEffect(() => {
     const items: NativeStackHeaderItem[] = [];
-    if (editing) {
+    if (comparison) {
+      items.push({
+        type: "button",
+        label: editing ? gt`Keep Editing` : gt`Done`,
+        disabled: busy,
+        onPress: () => closeComparison(latest),
+      });
+    } else if (editing) {
       const done = !dirty && current !== null;
       items.push({
         type: "button",
@@ -568,11 +774,7 @@ function Editor(
         disabled: !done && !canSave,
         variant: done || canSave ? "done" : "plain",
         tintColor: done || canSave ? fill : undefined,
-        onPress: () => {
-          if (!done) return save();
-          setTableIndex(null);
-          setDraft(null);
-        },
+        onPress: () => (done ? finishEditing(inputKey) : save(inputKey)),
       });
     } else {
       const history: NativeStackHeaderItemMenuAction[] =
@@ -710,7 +912,10 @@ function Editor(
         });
       }
     }
-    navigation.setOptions({ title, unstable_headerRightItems: () => items });
+    navigation.setOptions({
+      title: comparison ? gt`Compare` : title,
+      unstable_headerRightItems: () => (props.connection ? items : []),
+    });
   }, [
     navigation,
     title,
@@ -734,12 +939,29 @@ function Editor(
     sections,
     showVersion,
     save,
+    inputKey,
     edit,
+    comparison,
+    closeComparison,
+    latest,
+    finishEditing,
   ]);
 
-  const updateContent = useStableCallback((content: string) => {
-    if (operate && !busy) setDraft((text) => text && { ...text, content });
-  });
+  // Inputs from one editing session can deliver multiple changes before the next render.
+  const patchDraft = (patch: Partial<Draft>) => {
+    const active = live.current;
+    if (
+      active.inputKey === inputKey &&
+      mounted.current &&
+      operate &&
+      !pending.current &&
+      !busy &&
+      active.draft &&
+      !active.comparison
+    )
+      replace({ ...active, draft: { ...active.draft, ...patch } }, inputKey);
+  };
+  const updateContent = (content: string) => patchDraft({ content });
   const source = draft ?? shown;
   const tables =
     kind === "doc" && source && (editing || source.content.includes("|")) ? (
@@ -788,10 +1010,85 @@ function Editor(
     ) : null;
   const code =
     kind !== "doc" ? { fontFamily: markdown.monoFontFamily, fontSize: 15, letterSpacing: 0 } : null;
-  const protection = current?.botReadOnly ? gt`Read-only for bot` : null;
+  const protection = known?.botReadOnly ? gt`Read-only for bot` : null;
+  if (!props.connection)
+    return <ArtifactPending offline={!props.denied} error={props.denied} retry={props.retry} />;
+  if (comparison === "history" && latest && shown && !draft && connected) {
+    return <BotArtifactComparison latest={latest} earlier={shown} />;
+  }
+  const review = typeof comparison === "object" ? comparison : null;
+  const recovery =
+    problem && draft ? (
+      <MSection
+        header={
+          comparison
+            ? ""
+            : problem === "missing"
+              ? gt`This artifact is no longer available.`
+              : gt`Changed Since You Opened It`
+        }
+        captionInk={MatterColors.secondaryInk}
+        footer={
+          comparison === "unsupported"
+            ? gt`This computer can’t verify bot access. You can still save a separate copy or load the latest version.`
+            : undefined
+        }
+      >
+        {review ? (
+          <MRow
+            action
+            title={review.identical ? gt`Use Saved Version` : gt`Save My Draft as a New Version`}
+            subtitle={
+              review.identical
+                ? gt`No new version will be created.`
+                : gt`Both versions stay in history. Links that include future edits can show your new version.`
+            }
+            detailColor="secondaryInk"
+            disabled={busy || !canManage}
+            accessory={busy ? "spinner" : "none"}
+            onPress={() => resolve("keep")}
+          />
+        ) : !comparison && problem === "changed" ? (
+          <MRow
+            action
+            title={gt`Compare Latest`}
+            disabled={!validDraft || busy || !canManage}
+            accessory={busy ? "spinner" : "chevron"}
+            onPress={() => void perform("compare")}
+          />
+        ) : null}
+        <MRow
+          action
+          title={gt`Save a Copy`}
+          disabled={!validDraft || busy || !canManage}
+          accessory="none"
+          onPress={() => void perform("copy")}
+        />
+        {problem === "changed" && !review?.identical ? (
+          <MRow
+            destructive
+            title={gt`Load Latest`}
+            disabled={busy || !canManage}
+            accessory="none"
+            onPress={() => resolve("load")}
+          />
+        ) : null}
+      </MSection>
+    ) : null;
+  if (draft && comparison && latest && canManage) {
+    return (
+      <BotArtifactComparison
+        latest={latest}
+        draft={review?.draft ?? { ...draft, kind, title: draft.title.trim() }}
+      >
+        {recovery}
+      </BotArtifactComparison>
+    );
+  }
   if (draft) {
     return (
-      <MGroupedScreen keyboard scrollRef={form}>
+      <MGroupedScreen key={problem ?? "editor"} keyboard scrollRef={form}>
+        {recovery}
         <MSection
           captionInk={tooLong ? MatterColors.errorInk : MatterColors.secondaryInk}
           header={[
@@ -816,7 +1113,7 @@ function Editor(
             returnKeyType={tableIndex === null ? "next" : "done"}
             onSubmitEditing={() => body.current?.focus()}
             value={draft.title}
-            onChangeText={(title) => setDraft((text) => text && { ...text, title })}
+            onChangeText={(title) => patchDraft({ title })}
             style={styles.title}
           />
           {tables}
@@ -856,6 +1153,8 @@ function Editor(
       latestVersion={version !== null && current ? current.version : null}
       operate={operate}
       onLatest={() => showVersion(null)}
+      onCompare={() => void perform("compare")}
+      canCompare={connected && !busy}
       tables={tables}
       scrollRef={form}
     >
@@ -881,6 +1180,8 @@ function SavedRevision(props: {
   readonly latestVersion: number | null;
   readonly operate: boolean;
   readonly onLatest: () => void;
+  readonly onCompare: () => void;
+  readonly canCompare: boolean;
   readonly tables: ReactNode;
   readonly scrollRef: Ref<ComponentRef<typeof ScrollView>>;
   readonly children: ReactNode;
@@ -941,6 +1242,14 @@ function SavedRevision(props: {
             detailColor="secondaryInk"
             accessory="none"
             onPress={props.onLatest}
+          />
+        ) : null}
+        {latestVersion !== null ? (
+          <MRow
+            action
+            title={gt`Compare with Latest`}
+            onPress={props.onCompare}
+            disabled={!props.canCompare}
           />
         ) : null}
         {kind !== "doc" &&

@@ -455,6 +455,10 @@
       "types": "./src/usageLimits.ts",
       "import": "./src/usageLimits.ts"
     },
+    "./matterArtifactComparison": {
+      "types": "./src/matterArtifactComparison.ts",
+      "import": "./src/matterArtifactComparison.ts"
+    },
     "./matterArtifactDocument": {
       "types": "./src/matterArtifactDocument.ts",
       "import": "./src/matterArtifactDocument.ts"

@@ -1,3 +1,7 @@
+import {
+  prepareArtifactReview,
+  saveArtifactReview,
+} from "@t3tools/shared/matterArtifactComparison";
 import { expect, it } from "vite-plus/test";
 import { compareArtifactRevisions } from "./matterArtifactComparison.logic";
 
@@ -90,4 +94,108 @@ it("keeps large unchanged runs together and stops at the source diff limit", () 
     compareArtifactRevisions(before, { ...survey, content: content + "end" }).source,
   ).toHaveLength(2);
   expect(compareArtifactRevisions(before, { ...survey, content: "" }).source).toBeUndefined();
+});
+
+const head = {
+  ...survey,
+  id: "d1a8ee23-eab7-4d78-b994-d903afd0127c",
+  botId: "heron",
+  version: 8,
+  botAccessVersion: 3,
+  botReadOnly: true,
+  createdAt: "2026-08-20T08:00:00Z",
+  updatedAt: "2026-08-22T08:00:00Z",
+};
+const mine = { title: "Wetlands in August", content: "35 species" };
+
+it("reviews the latest saved text, deduplicates a matching save and fails closed on missing access", async () => {
+  const base = { ...head, version: 5 };
+  const { botAccessVersion, botReadOnly, ...legacy } = head;
+  expect(prepareArtifactReview(base, legacy, mine)).toBe("unsupported");
+  for (const bad of [
+    { ...legacy, botAccessVersion },
+    { ...legacy, botReadOnly },
+    { ...head, version: 4 },
+    { ...head, botId: "raven" },
+  ]) {
+    expect(prepareArtifactReview(base, bad, mine)).toBe("invalid");
+  }
+  const review = prepareArtifactReview(base, head, { ...survey, title: "   " + head.title + " " });
+  if (typeof review === "string") throw new Error(review);
+  const unexpected = () => {
+    throw new Error("Unexpected write or read");
+  };
+  expect(
+    await saveArtifactReview(review, {
+      current: () => true,
+      isConflict: () => false,
+      update: unexpected,
+      read: unexpected,
+    }),
+  ).toEqual(head);
+});
+
+it("reconciles a dropped save only with the pinned next revision and unchanged protection", async () => {
+  const review = prepareArtifactReview(head, head, mine);
+  if (typeof review === "string") throw new Error(review);
+  const saved = { ...head, ...mine, version: 9 };
+  const lost = new Error("Offline");
+  const attempts: number[] = [];
+  const run = (result: typeof saved) =>
+    saveArtifactReview(review, {
+      current: () => true,
+      isConflict: () => false,
+      update: async (latest) => {
+        attempts.push(latest.version);
+        throw lost;
+      },
+      read: async (version) => {
+        expect(version).toBe(9);
+        return result;
+      },
+    });
+  expect(await run(saved)).toEqual(saved);
+  expect(attempts).toEqual([8]);
+  for (const mismatch of [
+    { ...saved, version: 10 },
+    { ...saved, botAccessVersion: 5 },
+    { ...saved, content: "36 species" },
+  ]) {
+    await expect(run(mismatch)).rejects.toBe(lost);
+  }
+});
+
+it("keeps an explicit refusal separate from a lost acknowledgment and drops stale completions", async () => {
+  const review = prepareArtifactReview(head, head, mine);
+  if (typeof review === "string") throw new Error(review);
+  let reads = 0;
+  let current = true;
+  const ops = {
+    current: () => current,
+    isConflict: (error: unknown) => error === "conflict",
+    read: async () => {
+      reads++;
+      return { ...head, ...mine, version: 9 };
+    },
+  };
+  for (const cause of ["conflict", { status: 403 }]) {
+    await expect(
+      saveArtifactReview(review, {
+        ...ops,
+        update: async () => {
+          throw cause;
+        },
+      }),
+    ).rejects.toBe(cause);
+  }
+  expect(
+    await saveArtifactReview(review, {
+      ...ops,
+      update: async () => {
+        current = false;
+        return { ...head, ...mine, version: 9 };
+      },
+    }),
+  ).toBeNull();
+  expect(reads).toBe(0);
 });

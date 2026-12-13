@@ -1,4 +1,5 @@
 import type { MatterBotArtifactDetail } from "@t3tools/contracts";
+import type { ArtifactRevision } from "@t3tools/shared/matterArtifactComparison";
 import { T, useGT } from "gt-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../ui/button";
@@ -37,24 +38,42 @@ function ChangeRow({ label, before, after }: { label: ReactNode; before: string;
   );
 }
 
-function SourceChanges({ source }: Pick<Comparison, "source">) {
+function Unchanged({ text }: { text: string }) {
   const gt = useGT();
-  if (!source)
-    return (
-      <p className="text-sm">
-        <T>
-          These versions are too different for a quick comparison. Open each version to review it.
-        </T>
-      </p>
-    );
+  const lines = text.split("\n");
+  if (lines.length <= 12) return text;
+  return (
+    <>
+      {lines.slice(0, 3).join("\n")}
+      <details>
+        <summary className="w-fit cursor-pointer hover:text-foreground">
+          {gt`Show unchanged lines`}
+        </summary>
+        {lines.slice(3, -3).join("\n")}
+      </details>
+      {lines.slice(-3).join("\n")}
+    </>
+  );
+}
+
+function SourceChanges({
+  source,
+  draft,
+}: {
+  source: NonNullable<Comparison["source"]>;
+  draft: boolean;
+}) {
+  const gt = useGT();
   const added = gt({ context: "diff line, read by screen readers" })`Added`;
   const removed = gt({ context: "diff line, read by screen readers" })`Removed`;
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        <T>Removed lines start with − and additions start with +.</T>
+        {draft
+          ? gt`− Only in the saved version · + Only in your draft`
+          : gt`Removed lines start with − and additions start with +.`}
       </p>
-      <pre className="rounded-lg border bg-muted/30 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere">
+      <div className="rounded-lg border bg-muted/30 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere select-text">
         {source.map(({ line, marker, text }) =>
           marker ? (
             <span
@@ -72,17 +91,25 @@ function SourceChanges({ source }: Pick<Comparison, "source">) {
               <span className="min-w-0">{text}</span>
             </span>
           ) : (
-            <span key={line} className="block ps-7 pe-3 text-muted-foreground">
-              {text}
-            </span>
+            <div key={line} className="ps-7 pe-3 text-muted-foreground">
+              <Unchanged text={text} />
+            </div>
           ),
         )}
-      </pre>
+      </div>
     </div>
   );
 }
 
-function Changes({ before, after }: Pair) {
+export function ArtifactChanges({
+  before,
+  after,
+  draft = false,
+}: {
+  before: ArtifactRevision;
+  after: ArtifactRevision;
+  draft?: boolean;
+}) {
   const gt = useGT();
   const { title, cells, source } = compareArtifactRevisions(before, after);
   if (!title && source?.length === 0)
@@ -114,13 +141,36 @@ function Changes({ before, after }: Pair) {
           ))}
         </dl>
       ) : null}
-      {cells ? (
+      {!source ? (
+        <div className="space-y-3 text-sm">
+          <p>
+            <T>
+              These changes are too large to compare line by line. Review the full source below.
+            </T>
+          </p>
+          {[
+            {
+              side: "before",
+              label: draft ? gt`Saved version` : gt`Earlier version`,
+              revision: before,
+            },
+            { side: "after", label: draft ? gt`Your draft` : gt`Newer version`, revision: after },
+          ].map(({ side, label, revision }) => (
+            <details key={side} className="space-y-2">
+              <summary className="w-fit cursor-pointer font-medium">{label}</summary>
+              <pre className="rounded-lg border bg-muted/30 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere select-text">
+                {revision.content || <i>{gt`Empty`}</i>}
+              </pre>
+            </details>
+          ))}
+        </div>
+      ) : cells ? (
         <details className="space-y-3">
           <summary className="w-fit cursor-pointer text-sm text-muted-foreground hover:text-foreground">{gt`Source`}</summary>
-          <SourceChanges source={source} />
+          <SourceChanges source={source} draft={draft} />
         </details>
-      ) : source?.length === 0 ? null : (
-        <SourceChanges source={source} />
+      ) : source.length === 0 ? null : (
+        <SourceChanges source={source} draft={draft} />
       )}
     </>
   );
@@ -139,7 +189,9 @@ export function MatterArtifactComparison({ before, after }: Pair) {
           <DialogHeader>
             <DialogTitle>{gt`Version ${{ older: before.version }} → Version ${{ newer: after.version }}`}</DialogTitle>
           </DialogHeader>
-          <DialogPanel>{open ? <Changes before={before} after={after} /> : null}</DialogPanel>
+          <DialogPanel>
+            {open ? <ArtifactChanges before={before} after={after} /> : null}
+          </DialogPanel>
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>
               <T>Done</T>

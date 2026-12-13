@@ -10,7 +10,7 @@ import {
   type MatterBotArtifactAccessRequest,
   type MatterBotArtifactCreateRequest,
   type MatterBotArtifactShareRequest,
-  type MatterBotArtifactUpdateRequest,
+  type MatterBotArtifactOperatorUpdateRequest,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
@@ -19,8 +19,18 @@ import {
   PDF_MIME,
   readArtifactPdfResponse,
 } from "@t3tools/shared/matterArtifactFile";
+import {
+  type ArtifactReview,
+  prepareArtifactReview,
+  saveArtifactReview,
+} from "@t3tools/shared/matterArtifactComparison";
 import { artifactShareOrigin, artifactShareUrl } from "./artifactSharing";
-import { botComputerOrigin, matterBotsDownload, matterBotsRequest } from "./matterBots";
+import {
+  botComputerOrigin,
+  isMatterBotsRequestError,
+  matterBotsDownload,
+  matterBotsRequest,
+} from "./matterBots";
 
 export type ArtifactOwner = {
   readonly environmentId: EnvironmentId;
@@ -125,12 +135,26 @@ export const botArtifacts = {
     });
     if (!isOk(reply)) throw new ArtifactsUnavailable();
   },
-  async read(owner: ArtifactOwner, id: string, version?: number) {
+  async read(owner: ArtifactOwner, id: string, version?: number, allowed?: () => boolean) {
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {
       method: "GET",
       path: item(owner, id) + (version === undefined ? "" : `?version=${version}`),
+      ...(allowed && { allowed }),
     });
     return detail(reply, owner, id, version);
+  },
+  async latest(owner: ArtifactOwner, known: MatterBotArtifactDetail, allowed: () => boolean) {
+    const file = await botArtifacts.read(owner, known.id, undefined, allowed);
+    if (
+      prepareArtifactReview(known, file, file) === "invalid" ||
+      file.createdAt !== known.createdAt ||
+      (file.version === known.version &&
+        (file.content !== known.content || file.title !== known.title)) ||
+      (file.botAccessVersion ?? -1) < (known.botAccessVersion ?? -1) ||
+      (file.botAccessVersion === known.botAccessVersion && file.botReadOnly !== known.botReadOnly)
+    )
+      throw new ArtifactsUnavailable();
+    return file;
   },
   async setBotAccess(owner: ArtifactOwner, file: MatterBotArtifactDetail, botReadOnly: boolean) {
     if (
@@ -241,32 +265,68 @@ export const botArtifacts = {
     });
     if (!isOk(reply)) throw new ArtifactsUnavailable();
   },
-  async create(owner: ArtifactOwner, body: MatterBotArtifactCreateRequest, botReadOnly = false) {
+  async create(
+    owner: ArtifactOwner,
+    body: MatterBotArtifactCreateRequest,
+    botReadOnly = false,
+    allowed?: () => boolean,
+  ) {
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {
       method: "POST",
       path: botReadOnly ? `${library(owner)}/protected` : library(owner),
+      ...(allowed && { allowed }),
       body,
     });
     const created = detail(reply, owner);
     if (
-      botReadOnly &&
-      (created.botReadOnly !== true ||
-        created.botAccessVersion !== 0 ||
-        created.version !== 1 ||
-        created.kind !== body.kind ||
-        created.title !== body.title ||
-        created.content !== body.content)
+      (created.botReadOnly ?? false) !== botReadOnly ||
+      (created.botAccessVersion ?? 0) !== 0 ||
+      (created.botReadOnly === undefined) !== (created.botAccessVersion === undefined) ||
+      created.version !== 1 ||
+      created.kind !== body.kind ||
+      created.title !== body.title ||
+      created.content !== body.content
     ) {
       throw new ArtifactsUnavailable();
     }
     return created;
   },
-  async update(owner: ArtifactOwner, id: string, body: MatterBotArtifactUpdateRequest) {
+  async update(
+    owner: ArtifactOwner,
+    id: string,
+    body: MatterBotArtifactOperatorUpdateRequest,
+    allowed?: () => boolean,
+  ) {
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {
       method: "PUT",
       path: item(owner, id),
+      ...(allowed && { allowed }),
       body,
     });
     return detail(reply, owner, id);
   },
 };
+
+export function saveReviewedArtifact(
+  owner: ArtifactOwner,
+  review: ArtifactReview,
+  current: () => boolean,
+) {
+  return saveArtifactReview(review, {
+    current,
+    update: (latest, draft) =>
+      botArtifacts.update(
+        owner,
+        latest.id,
+        {
+          title: draft.title,
+          content: draft.content,
+          expectedVersion: latest.version,
+          expectedAccessVersion: latest.botAccessVersion,
+        },
+        current,
+      ),
+    read: (version) => botArtifacts.read(owner, review.latest.id, version, current),
+    isConflict: (error) => isMatterBotsRequestError(error) && error.status === 409,
+  });
+}
