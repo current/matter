@@ -42,6 +42,19 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_events (id INTEGER PRIMARY KEY CHECK(id=1), cursor INTEGER NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_pull_requests (pr_key TEXT PRIMARY KEY NOT NULL, state TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_computers (bot_id TEXT PRIMARY KEY, controller TEXT, site TEXT, egress_environment TEXT)`;
+        // The source message survives hiding and rollback. Purging its chat drops the receipt.
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_assignments (
+          id TEXT PRIMARY KEY, environment_id TEXT NOT NULL,
+          source_bot_id TEXT NOT NULL, source_project_id TEXT NOT NULL, source_thread_id TEXT NOT NULL,
+          source_message_id TEXT NOT NULL REFERENCES orchestration_v2_projection_messages(message_id) ON DELETE CASCADE,
+          source_run_id TEXT NOT NULL, brief_digest TEXT NOT NULL,
+          target_bot_id TEXT NOT NULL, target_name TEXT NOT NULL, target_handle TEXT NOT NULL,
+          target_project_id TEXT NOT NULL, target_thread_id TEXT NOT NULL, target_instance_id TEXT NOT NULL,
+          message_id TEXT NOT NULL UNIQUE, delivery_digest TEXT NOT NULL, target_run_id TEXT,
+          dispatch TEXT NOT NULL, created_at TEXT NOT NULL,
+          UNIQUE(source_message_id,environment_id,source_thread_id))`;
+        yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_assignments_by_chat
+          ON matter_bot_assignments(environment_id,source_bot_id,source_thread_id,source_project_id,created_at DESC)`;
         // Rooms: one transcript per room; a delivery records its recipient before it is sent.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_routing (room_id TEXT PRIMARY KEY, responder TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_readers (room_id TEXT NOT NULL, viewer TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (room_id,viewer))`;

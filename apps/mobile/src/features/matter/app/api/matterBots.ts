@@ -88,6 +88,7 @@ async function send<T>(
     readonly body?: unknown;
     /** For a route that may wait on more than the machine (15 s when absent). */
     readonly timeoutMs?: number;
+    readonly signal?: AbortSignal;
   },
 ): Promise<T> {
   const prepared = preparedFor(environmentId);
@@ -148,6 +149,7 @@ async function send<T>(
         ),
       ),
     ),
+    input.signal ? { signal: input.signal } : undefined,
   );
   if (!result.ok) {
     const code =
@@ -308,6 +310,17 @@ export const matterBotsActions = {
   },
   prepareChat: (environmentId: EnvironmentId, id: string) =>
     send<unknown>(environmentId, { method: "POST", path: botPath(id) + "/chat" }).then(decodeChat),
+  assignments: (
+    environmentId: EnvironmentId,
+    id: string,
+    threadId: ScopedThreadRef["threadId"],
+    signal: AbortSignal,
+  ) =>
+    send<unknown>(environmentId, {
+      method: "GET",
+      path: botPath(id) + "/assignments?threadId=" + encodeURIComponent(threadId),
+      signal,
+    }),
   topics: async (entry: MachineBot) => {
     const result = await send<unknown>(entry.environmentId, {
       method: "GET",

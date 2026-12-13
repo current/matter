@@ -1,6 +1,8 @@
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  ThreadId,
+  type MatterBotAssignments,
   MatterBotCreateRequest,
   MatterBotUpdateRequest,
   MatterBotRestoreRequest,
@@ -34,6 +36,7 @@ import * as Scheduled from "../../scheduledTasks/ScheduledTaskService.ts";
 import * as Service from "./MatterBotService.ts";
 import * as Store from "./MatterBotStore.ts";
 
+const isThreadId = Schema.is(ThreadId);
 const body = <A, I>(schema: Schema.Codec<A, I>) => readJson(Schema.decodeUnknownEffect(schema));
 const errorBody = (e: Store.MatterBotError) => ({
   error: e.reason,
@@ -141,6 +144,24 @@ export const layer = Layer.unwrap(
       route("DELETE", "/:id", (id) => bots.archive(id).pipe(Effect.as(json({ ok: true })))),
       route("POST", "/:id/chat", (id) =>
         bots.prepareChat(id).pipe(Effect.map((threadId) => json({ environmentId, threadId }))),
+      ),
+      route("GET", "/:id/assignments", (botId) =>
+        Effect.gen(function* () {
+          const ids = (yield* readQuery).getAll("threadId");
+          const threadId = ids[0];
+          if (ids.length !== 1 || !isThreadId(threadId)) return INVALID_REQUEST;
+          const assignments = yield* (yield* bots.assignments).list({
+            environmentId,
+            botId,
+            threadId,
+          });
+          return json({
+            environmentId,
+            botId,
+            threadId,
+            assignments,
+          } satisfies MatterBotAssignments);
+        }),
       ),
       route("GET", "/:id/topics", (id) =>
         bots.topics(id).pipe(Effect.map((result) => json({ environmentId, ...result }))),

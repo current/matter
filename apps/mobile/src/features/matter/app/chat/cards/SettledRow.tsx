@@ -27,6 +27,7 @@ export function SettledRow(props: {
   readonly label: string;
   readonly detail?: string | null;
   readonly children?: ReactNode;
+  readonly disclosure?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const { glyph, lane, gap } = useWorkLane();
@@ -57,7 +58,7 @@ export function SettledRow(props: {
         <MText
           variant="footnote"
           color="secondaryLabel"
-          numberOfLines={open ? undefined : large ? 3 : 1}
+          numberOfLines={open || props.disclosure ? undefined : large ? 3 : 1}
           style={styles.text}
         >
           <MText variant="footnote" weight="600" color="secondaryLabel">
@@ -65,6 +66,14 @@ export function SettledRow(props: {
           </MText>
           {props.detail && !open ? `  ${props.detail}` : null}
         </MText>
+        {props.disclosure && opens ? (
+          <MSymbol
+            name={open ? "chevron.down" : "chevron.right"}
+            size={glyph * 0.7}
+            weight="semibold"
+            color="tertiaryLabel"
+          />
+        ) : null}
       </Pressable>
       <ChatFoldBody open={open}>
         <View style={[styles.body, { paddingLeft: lane + gap }]}>

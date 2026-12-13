@@ -74,6 +74,34 @@ describe("resolveUserMessageFileCards", () => {
 });
 
 describe("resolveUserMessagePresentation", () => {
+  it("shows a bot assignment’s sender and brief only for a direct agent delivery", () => {
+    const value = {
+      role: "user",
+      id: "matter-assignment:f0d38f15-7301-4f0c-bc05-455a8f9abdd5",
+      text: "From @teal\n\nPlease reply here with your final answer to this assignment.\n\nAdd the counts.\nKeep both dates.",
+      senderThreadId: "origin",
+      creationSource: "mcp",
+      createdBy: "agent",
+    } as const;
+    expect(resolveUserMessagePresentation(value)).toMatchObject({
+      text: "Add the counts.\nKeep both dates.",
+      attribution: "agent",
+      assignmentFrom: "@teal",
+    });
+    for (const different of [
+      { id: "other" },
+      { senderThreadId: undefined },
+      { createdBy: "user" as const },
+      { creationSource: "server" as const },
+      { text: "From @teal\n\nA regular message" },
+    ]) {
+      const message = { ...value, ...different };
+      const shown = resolveUserMessagePresentation(message);
+      expect(shown.assignmentFrom).toBeUndefined();
+      expect(shown.text).toBe(message.text);
+    }
+  });
+
   it("shows a guest's own words and name, not the attributed text the agent reads", () => {
     expect(
       resolveUserMessagePresentation({

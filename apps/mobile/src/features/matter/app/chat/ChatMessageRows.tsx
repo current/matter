@@ -58,6 +58,7 @@ import { useWorkLane } from "./cards/workLane";
 import { ChatAttachments } from "./ChatAttachments";
 import { ChatFoldBody, afterCommitMount } from "./ChatMotionHeight";
 import { ChatRoomDeliveryRow, isRoomDelivery } from "./ChatRoomDeliveryRow";
+import { ChatAssignment } from "../bots/BotChatAssignments";
 import { ChatArtifactLinks } from "../bots/BotChatArtifacts";
 import { PhoneResultLink } from "../phone/PhoneResultLink";
 import { BUBBLE_COLOR, BUBBLE_HEX, useChatGround } from "./chatColors";
@@ -113,6 +114,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
             ) : (
               <ChatUserRow
                 messageId={row.item.messageId}
+                origin={row.item}
                 itemId={row.item.id}
                 text={row.item.text}
                 context={row.item.context}
@@ -123,6 +125,12 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
                 steer={row.steer}
               />
             )}
+            {row.entry.visibility === "local" &&
+            row.entry.sourceThreadId === threadId &&
+            row.item.threadId === threadId &&
+            row.item.createdBy === "user" ? (
+              <ChatAssignment item={row.item} />
+            ) : null}
             <PhoneResultLink environmentId={environmentId} messageId={row.item.messageId} />
           </View>
         </View>
@@ -208,6 +216,7 @@ function plainMessageText(text: string): string {
  */
 function ChatUserRow(props: {
   readonly messageId: MessageId;
+  readonly origin?: Pick<ChatUserItem, "createdBy" | "creationSource" | "senderThreadId">;
   readonly itemId: TurnItemId | null;
   readonly text: string;
   readonly context: ChatUserItem["context"];
@@ -222,6 +231,14 @@ function ChatUserRow(props: {
   const receipt = useSteerReceiptText(props.steer, transcript.agentName);
   const [expanded, setExpanded] = useState(false);
   const presentation = resolveUserMessagePresentation({
+    id: props.messageId,
+    ...(props.origin
+      ? {
+          createdBy: props.origin.createdBy,
+          creationSource: props.origin.creationSource,
+          senderThreadId: props.origin.senderThreadId,
+        }
+      : {}),
     role: "user",
     text: props.text,
     context: props.context,
@@ -233,7 +250,8 @@ function ChatUserRow(props: {
       : presentation.attribution === "automation"
         ? gt({ context: "label above a chat message a scheduled task sent" })`Automation`
         : presentation.attribution === "agent"
-          ? gt({ context: "label above a chat message another agent sent" })`Agent`
+          ? (presentation.assignmentFrom ??
+            gt({ context: "label above a chat message another agent sent" })`Agent`)
           : presentation.attribution === "t3code"
             ? gt`Sent by T3 Code`
             : null;
@@ -296,7 +314,14 @@ function ChatUserRow(props: {
           reply={bubbleText.length > 0 ? (menu.find((item) => item.id === "reply") ?? null) : null}
         />
       ) : null}
-      {sender !== null ? (
+      {presentation.assignmentFrom ? (
+        <View accessibilityElementsHidden style={styles.assignment}>
+          <MSymbol name="bubble.left" size={13} weight="medium" color="secondaryLabel" />
+          <MText variant="footnote" weight="600" color="secondaryLabel" numberOfLines={1}>
+            {presentation.assignmentFrom}
+          </MText>
+        </View>
+      ) : sender !== null ? (
         <MText
           accessibilityElementsHidden
           variant="footnote"
@@ -1031,6 +1056,7 @@ const styles = StyleSheet.create({
   },
   bubbleText: { color: MatterColors.label },
   foldButton: { alignSelf: "flex-start", paddingTop: 6 },
+  assignment: { paddingRight: 4, flexDirection: "row", alignItems: "center", gap: 5 },
   caption: { paddingRight: 4 },
   replyHeader: {
     flexDirection: "row",

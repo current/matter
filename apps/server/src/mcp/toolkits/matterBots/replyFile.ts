@@ -1,15 +1,12 @@
 import {
   ChatAttachmentId,
   ChatFileAttachment,
-  isMatterBotDirectChat,
   type MatterBot,
-  matterBotMainThreadId,
   OrchestratorMcpFailure,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { PendingUploadOwners } from "../../../assets/PendingUploadOwners.ts";
 import {
@@ -23,10 +20,10 @@ import { artifactReplyFile } from "../../../matter/bots/artifacts/artifactReplyF
 import { attachBotReply } from "../../../matter/bots/artifacts/attachBotReply.ts";
 import { MatterBotService } from "../../../matter/bots/MatterBotService.ts";
 import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
-import { McpClientInput } from "../../McpClientInput.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
-import { loadCaller, unavailable } from "../../threadAccess.ts";
+import { unavailable } from "../../threadAccess.ts";
 import { McpAttachmentInput } from "../attachment/input.ts";
+import { directChatRun, inactive } from "./activeRun.ts";
 import type { BotReplyFileInput } from "./tools.ts";
 
 type Input = typeof BotReplyFileInput.Type;
@@ -34,67 +31,6 @@ const isFile = Schema.is(ChatFileAttachment);
 const isSupported = Schema.is(McpAttachmentInput);
 const invalid = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });
-const inactive = () =>
-  new OrchestratorMcpFailure({
-    code: "capability_denied",
-    message: "Files can only be attached during an active reply in this bot's own conversation.",
-  });
-
-const currentRun = Effect.fn("MatterBots.replyRun")(function* (bot: MatterBot) {
-  const { scope, threads, caller } = yield* loadCaller();
-  const main = bot.mainThreadId;
-  if (
-    !caller?.activeRunId ||
-    !caller.activeProviderThreadId ||
-    !scope.thread ||
-    scope.thread.subagent ||
-    scope.thread.threadId !== caller.id ||
-    scope.thread.providerInstanceId !== caller.providerInstanceId ||
-    !bot.enabled ||
-    bot.archivedAt ||
-    main !== matterBotMainThreadId(bot.id) ||
-    (bot.projectId !== null && bot.projectId !== caller.projectId) ||
-    !isMatterBotDirectChat(caller, main)
-  )
-    return yield* inactive();
-  if (caller.id !== main) {
-    const parent = yield* threads.getThreadShell(main).pipe(Effect.mapError(unavailable));
-    if (
-      !caller.id.startsWith("matter-topic-") ||
-      !parent ||
-      parent.projectId !== caller.projectId ||
-      !isMatterBotDirectChat(parent, main)
-    )
-      return yield* inactive();
-  }
-  const sessions = Option.getOrUndefined(yield* Effect.serviceOption(McpClientInput))?.sessions;
-  if (!sessions) return yield* inactive();
-  const session = yield* sessions.read(caller.id);
-  if (
-    !session?.botScoped ||
-    session.providerSessionId !== scope.thread.providerSessionId ||
-    session.providerInstanceId !== scope.thread.providerInstanceId
-  )
-    return yield* inactive();
-  const { runs } = yield* threads
-    .getProjectThreadRecords({ projectId: caller.projectId, threadId: caller.id }, ["runs"], {
-      runIds: [caller.activeRunId],
-    })
-    .pipe(Effect.mapError(unavailable));
-  const run = runs.find((r) => r.id === caller.activeRunId && r.threadId === caller.id);
-  if (
-    !run ||
-    run.providerThreadId !== caller.activeProviderThreadId ||
-    run.providerInstanceId !== scope.thread.providerInstanceId ||
-    run.unattended ||
-    run.activeAttemptId === null ||
-    run.completedAt !== null ||
-    (run.status !== "running" && run.status !== "waiting")
-  )
-    return yield* inactive();
-  return run;
-});
-
 const stageReply = Effect.fn("MatterBots.stageReply")(function* (
   bot: MatterBot,
   threadId: ThreadId,
@@ -163,7 +99,7 @@ export const deliverReplyFile = Effect.fn("MatterBots.deliverReplyFile")(functio
   bot: MatterBot,
   input: Input,
 ) {
-  const run = yield* currentRun(bot);
+  const run = yield* directChatRun(bot);
   const service = yield* MatterBotService;
   return yield* Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
@@ -172,7 +108,7 @@ export const deliverReplyFile = Effect.fn("MatterBots.deliverReplyFile")(functio
         Effect.gen(function* () {
           const live = yield* service.botForThread(run.threadId).pipe(Effect.mapError(unavailable));
           if (!live || live.id !== bot.id) return yield* inactive();
-          const latest = yield* currentRun(live);
+          const latest = yield* directChatRun(live);
           if (latest.id !== run.id || latest.activeAttemptId !== run.activeAttemptId)
             return yield* inactive();
           return latest;

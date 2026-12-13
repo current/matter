@@ -53,6 +53,7 @@ import { requestNudges } from "../../peer/requestNudges.ts";
 import { ownedThreadIds, requestWaitingIn, type PendingRequest } from "../requestWaiting.ts";
 import * as Store from "./MatterBotStore.ts";
 import * as Database from "./MatterBotDatabase.ts";
+import * as Assignments from "./MatterBotAssignments.ts";
 import * as Rooms from "./MatterBotRooms.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
 import { UPKEEP_TOOLS } from "./claudeUpkeepGuard.ts";
@@ -114,6 +115,7 @@ function activityOf(
 export { UPKEEP_TOOLS };
 const threadError = (cause: unknown) => new MatterBotError({ reason: "thread", cause });
 export const mainThreadIdFor = matterBotMainThreadId;
+const attributedText = (label: string, text: string) => `From ${label}\n\n${text}`;
 const modelFor = (bot: MatterBot) => ({
   instanceId: bot.providerInstanceId,
   model: bot.model,
@@ -589,7 +591,7 @@ const make = Effect.gen(function* () {
         modelSelection: modelFor(bot),
         commandId,
         messageId: MessageId.make(commandId),
-        text: typeof from === "object" ? `From ${from.label}\n\n${text}` : text,
+        text: typeof from === "object" ? attributedText(from.label, text) : text,
         attachments: [],
         // Upkeep, incoming mail and channel messages wait for a running turn instead of steering it.
         mode:
@@ -732,10 +734,12 @@ const make = Effect.gen(function* () {
       yield* Deferred.await(signal).pipe(Effect.timeoutOption("5 seconds"));
     }
   });
+  const assignments = yield* Assignments.makeAssignments({ get, modelFor, attributedText });
   const rooms = yield* Rooms.makeRooms({ all: store.list(true), ensureMainThread });
   return {
     /** The room coordinator; an effect so service mocks need not provide it. */
     rooms: Effect.succeed(rooms),
+    assignments: Effect.succeed(assignments),
     fleetHealth: Effect.fn("MatterBotService.fleetHealth")(function* () {
       yield* requireEnabled;
       return yield* Effect.forEach(yield* store.list(), (bot) => readHealth(sql, bot));

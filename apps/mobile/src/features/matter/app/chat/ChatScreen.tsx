@@ -15,6 +15,7 @@ import { runOnJS, runOnUI, useAnimatedReaction, useSharedValue } from "react-nat
 
 import { useBotForChat } from "../api/matterBots";
 import { botChatReadOnly } from "../bots/botTopics";
+import { BotChatAssignments } from "../bots/BotChatAssignments";
 import { BotChatArtifacts } from "../bots/BotChatArtifacts";
 import { AsideChat } from "../aside/AsideChat";
 import { useComposerBottomInset } from "../../../../components/ComposerSurface";
@@ -201,20 +202,22 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
             bot={owner}
             working={threadRuntimeIsActive(shell?.runtime ?? null)}
           >
-            <ChatTranscript
-              thread={thread}
-              workspaceRoot={workspaceRoot}
-              canReply={canReply && !readOnly}
-              listRef={listRef}
-              contentInsetEndAdjustment={contentInsetEndAdjustment}
-              openingComposerHeight={openingRoom}
-              keyboardOffset={keyboardOffset}
-              end={end}
-              sendToTop={sendToTop}
-              sendPin={sendPin}
-              onPreview={setPreview}
-              onFarFromEndChange={setFarFromEnd}
-            />
+            <BotChatAssignments thread={thread} owner={owner} shell={shell}>
+              <ChatTranscript
+                thread={thread}
+                workspaceRoot={workspaceRoot}
+                canReply={canReply && !readOnly}
+                listRef={listRef}
+                contentInsetEndAdjustment={contentInsetEndAdjustment}
+                openingComposerHeight={openingRoom}
+                keyboardOffset={keyboardOffset}
+                end={end}
+                sendToTop={sendToTop}
+                sendPin={sendPin}
+                onPreview={setPreview}
+                onFarFromEndChange={setFarFromEnd}
+              />
+            </BotChatAssignments>
           </BotChatArtifacts>
           <ChatHeaderEdge />
           {deck > 0 ? (

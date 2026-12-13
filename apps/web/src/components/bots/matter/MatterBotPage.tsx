@@ -41,6 +41,7 @@ import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
 import { findBot, retainBotsSync, useBotsState } from "../botsStore";
 import { MatterBotArtifacts, MatterBotArtifactsButton } from "./MatterBotArtifacts";
 import { ArtifactOwnerContext } from "./MatterArtifactRoutine";
+import { MatterBotAssignments } from "./MatterBotAssignments";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
 import { MatterBotChats, useBotChats } from "./MatterBotChats";
@@ -146,7 +147,7 @@ export function MatterBotPage({
   const connected = host?.connection.phase === "connected" && config !== null;
   const query = useMatterBotsQuery(
     config && hostId && connected && canRead
-      ? JSON.stringify([hostId, botId, revision, attempt])
+      ? JSON.stringify([hostId, sessionId, botId, revision, attempt])
       : null,
     (signal) => (config ? matterBotsApi.get(config, botId, signal) : Promise.resolve(null)),
   );
@@ -535,7 +536,22 @@ export function MatterBotPage({
               }
             >
               {threadRef && shellLive ? (
-                <MatterBotChat key={scopedThreadKey(threadRef)} threadRef={threadRef} />
+                <MatterBotChat key={scopedThreadKey(threadRef)} threadRef={threadRef}>
+                  {shownTab === "chat" &&
+                  sessionId &&
+                  !paused &&
+                  bot.grants.delegate &&
+                  bot.grants.messageBots ? (
+                    <MatterBotAssignments
+                      key={JSON.stringify([sessionId, config.baseUrl, chats.shell?.projectId])}
+                      config={config}
+                      botId={botId}
+                      sessionId={sessionId}
+                      threadRef={threadRef}
+                      latestRun={chats.shell?.latestRun}
+                    />
+                  ) : null}
+                </MatterBotChat>
               ) : !shellLive || chats.pending ? (
                 <div
                   className="grid flex-1 place-items-center"
@@ -596,12 +612,19 @@ function useLiveBot(config: MatterApiConfig | null, botId: string, hostId: Envir
   };
 }
 
-function MatterBotChat({ threadRef }: { threadRef: ScopedThreadRef }) {
+function MatterBotChat({
+  threadRef,
+  children,
+}: {
+  threadRef: ScopedThreadRef;
+  children: React.ReactNode;
+}) {
   const openThreadPage = useOpenThreadPage();
   const openFull = () => openThreadPage(threadRef);
   return (
     // The attribute is how the embedded chat knows the keyboard is meant for it.
     <div data-side-chat-pane className="flex min-h-0 flex-1 flex-col" data-matter-bot-chat="">
+      {children}
       <BackgroundThreadContext value>
         <ComposerHandleContext value={null}>
           <ChatView

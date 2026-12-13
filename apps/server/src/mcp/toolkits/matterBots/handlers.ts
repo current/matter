@@ -19,6 +19,7 @@ import * as Tasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as Access from "../../McpToolAccess.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Input from "../../McpClientInput.ts";
+import { directChatRun, readActiveRun } from "./activeRun.ts";
 import { deliverReplyFile } from "./replyFile.ts";
 import { DesktopToolkit, MatterBotRoutineCreateRequest, MatterBotsToolkit } from "./tools.ts";
 
@@ -112,6 +113,30 @@ const approve = Effect.fn("MatterBots.approve")(function* (
   if (answer !== "accepted")
     return yield* deny(answer === "asked" ? "Waiting for your approval." : refused);
 });
+const assignmentCaller = Effect.gen(function* () {
+  const { bot, service, environmentId } = yield* own;
+  if (!bot.grants.messageBots || !bot.grants.delegate)
+    return yield* deny("This bot needs both messageBots and delegate grants.");
+  const run = yield* directChatRun(bot);
+  return {
+    assignments: yield* service.assignments,
+    source: { environmentId, botId: bot.id, threadId: run.threadId },
+    run,
+  };
+});
+
+const checkOutboundMessage = Effect.fn("MatterBots.checkOutboundMessage")(function* (
+  service: Service.MatterBotService["Service"],
+) {
+  const run = yield* readActiveRun(yield* loadCaller());
+  if (!run) return;
+  const assignments = yield* service.assignments;
+  if (yield* assignments.isAssignedRun(run.threadId, run).pipe(Effect.mapError(failure)))
+    return yield* deny(
+      "Finish the assignment with a final reply here. Do not message other bots or post to rooms.",
+    );
+});
+
 const roomCaller = Effect.gen(function* () {
   const c = yield* caller;
   if (c.bot && !c.bot.grants.messageBots)
@@ -144,8 +169,9 @@ const roomHandlers = {
   ),
   matter_room_post: Access.writes(({ roomId, text }: { roomId: string; text: string }) =>
     Effect.gen(function* () {
-      const { bot, rooms } = yield* memberOf(roomId);
+      const { bot, rooms, service } = yield* memberOf(roomId);
       if (!bot) return yield* deny("Only a bot that belongs to this room can post to it.");
+      yield* checkOutboundMessage(service);
       return {
         message: yield* rooms.post(roomId, bot.id, text).pipe(Effect.mapError(failure)),
       };
@@ -177,6 +203,7 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
         const { bot, thread, service } = yield* caller;
         if (bot && !bot.grants.messageBots)
           return yield* deny("This bot needs the messageBots grant.");
+        if (bot) yield* checkOutboundMessage(service);
         return yield* service
           .message(botId, text, {
             threadId: thread.threadId,
@@ -184,6 +211,32 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
           })
           .pipe(Effect.mapError(failure));
       }),
+  ),
+  matter_bot_assign: Access.writesThreads(
+    ({ botId }) => [Service.mainThreadIdFor(botId)],
+    ({ botId, text }) =>
+      Effect.gen(function* () {
+        const { assignments, source, run } = yield* assignmentCaller;
+        const receipt = yield* assignments
+          .assign({ ...source, run, targetBotId: botId, text })
+          .pipe(Effect.mapError(failure));
+        return {
+          assignmentId: receipt.id,
+          botId: receipt.botId,
+          targetThreadId: receipt.threadId,
+          state: receipt.status,
+        };
+      }),
+  ),
+  matter_bot_assignment_status: Access.readsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { assignments, source } = yield* assignmentCaller;
+      return {
+        assignments: yield* assignments
+          .list({ ...input, ...source })
+          .pipe(Effect.mapError(failure)),
+      };
+    }),
   ),
   matter_bot_memory_search: Access.readsAsCaller(({ query }) =>
     Effect.gen(function* () {

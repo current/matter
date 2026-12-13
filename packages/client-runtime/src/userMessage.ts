@@ -2,6 +2,7 @@ import {
   type ChatAttachment,
   type ChatFileAttachment,
   type GuestMessageAttribution,
+  MATTER_BOT_ASSIGNMENT_INTRO,
   type OrchestrationMessageContext,
   type OrchestrationV2Actor,
   type OrchestrationV2CreationSource,
@@ -66,6 +67,7 @@ export function resolveUserMessagePresentation(message: {
   readonly createdBy?: OrchestrationV2Actor;
   readonly creationSource?: OrchestrationV2CreationSource;
   readonly scheduledTaskId?: ScheduledTaskId | undefined;
+  readonly senderThreadId?: string | undefined;
   readonly context?: { readonly guest?: GuestMessageAttribution | undefined } | undefined;
 }): {
   readonly text: string;
@@ -73,6 +75,7 @@ export function resolveUserMessagePresentation(message: {
   readonly scheduledTaskId: ScheduledTaskId | undefined;
   /** Set when `attribution` is "guest". */
   readonly guestName?: string;
+  readonly assignmentFrom?: string;
 } {
   if (message.role !== "user") {
     return { text: message.text, attribution: null, scheduledTaskId: undefined };
@@ -104,6 +107,26 @@ export function resolveUserMessagePresentation(message: {
       attribution: "automation",
       scheduledTaskId: legacyTaskId === undefined ? undefined : ScheduledTaskId.make(legacyTaskId),
     };
+  }
+  if (
+    message.createdBy === "agent" &&
+    message.creationSource === "mcp" &&
+    message.senderThreadId &&
+    message.id?.startsWith("matter-assignment:")
+  ) {
+    const header = /^From (@[a-z0-9-]{1,64})\n\n/.exec(message.text);
+    if (
+      header?.[1] &&
+      message.text.startsWith(MATTER_BOT_ASSIGNMENT_INTRO, header[0].length) &&
+      message.text.length > header[0].length + MATTER_BOT_ASSIGNMENT_INTRO.length
+    ) {
+      return {
+        text: message.text.slice(header[0].length + MATTER_BOT_ASSIGNMENT_INTRO.length),
+        attribution: "agent",
+        assignmentFrom: header[1],
+        scheduledTaskId: undefined,
+      };
+    }
   }
   return {
     // The agent needs words to start a turn; people sent only the attachments.

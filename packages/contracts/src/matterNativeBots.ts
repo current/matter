@@ -5,6 +5,7 @@ import {
   MessageId,
   PositiveInt,
   ProjectId,
+  RunId,
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
@@ -128,6 +129,42 @@ export const MatterBotTopics = Schema.Struct({
   topics: Schema.Array(MatterBotTopic),
 });
 export type MatterBotTopics = typeof MatterBotTopics.Type;
+
+export const MATTER_BOT_ASSIGNMENT_INTRO =
+  "Please reply here with your final answer to this assignment.\n\n";
+export const MatterBotAssignmentStatus = Schema.Literals([
+  "queued",
+  "running",
+  "waiting",
+  "completed",
+  "failed",
+  "cancelled",
+  "interrupted",
+  "unavailable",
+]);
+export type MatterBotAssignmentStatus = typeof MatterBotAssignmentStatus.Type;
+export const MatterBotAssignment = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  sourceThreadId: ThreadId,
+  sourceRunId: RunId,
+  sourceMessageId: MessageId,
+  botId: MatterBot.fields.id,
+  name: MatterBot.fields.name,
+  handle: MatterBot.fields.handle,
+  threadId: ThreadId,
+  messageId: MessageId,
+  status: MatterBotAssignmentStatus,
+  answer: Schema.NullOr(Schema.String.check(Schema.isMaxLength(4000))),
+  createdAt: IsoDateTime,
+});
+export type MatterBotAssignment = typeof MatterBotAssignment.Type;
+export const MatterBotAssignments = Schema.Struct({
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  botId: MatterBot.fields.id,
+  assignments: Schema.Array(MatterBotAssignment),
+});
+export type MatterBotAssignments = typeof MatterBotAssignments.Type;
 
 export const MatterBotCreateRequest = Schema.Struct({
   ...editable,

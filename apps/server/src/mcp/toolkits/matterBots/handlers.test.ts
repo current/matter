@@ -2,27 +2,45 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
-  ProviderInstanceId,
-  ThreadId,
-  MatterBotArtifact,
-  MatterBotCreateRequest,
   type MatterBot,
+  MatterBotArtifact,
+  type MatterBotAssignment,
+  MatterBotCreateRequest,
+  type MatterBotRoom,
+  matterBotMainThreadId,
+  matterBotTopicThreadId,
+  MessageId,
+  type OrchestrationV2Run,
+  ProviderInstanceId,
+  ProviderThreadId,
+  RunAttemptId,
+  RunId,
+  ThreadId,
 } from "@t3tools/contracts";
+import * as Sessions from "@t3tools/provider-core/server/McpProviderSessions";
+import type { McpSchema } from "effect/ai";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Config from "../../../config.ts";
 import { BotComputer } from "../../../matter/bots/computer/BotComputer.ts";
 import * as Artifacts from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
+import type { MatterBotRooms } from "../../../matter/bots/MatterBotRooms.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Sqlite from "../../../persistence/Sqlite.ts";
 import * as Tasks from "../../../scheduledTasks/ScheduledTaskService.ts";
+import { McpClientInput } from "../../McpClientInput.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Access from "../../McpToolAccess.ts";
-import { liveThreadShell, liveThreadsLayer } from "../../McpToolAccess.testkit.ts";
+import {
+  idleThreadProjection,
+  liveThreadShell,
+  liveThreadsLayer,
+} from "../../McpToolAccess.testkit.ts";
 import * as Handlers from "./handlers.ts";
 import { DesktopToolkit, MatterBotsToolkit } from "./tools.ts";
 
@@ -323,5 +341,252 @@ it.effect("binds each artifact call to the live owner, including edits after a b
         yield* call("matter_bot_artifact_read", { artifactId: artifact.id, version: 1 }),
       ).toMatchObject({ artifact: { content: "<Chart />" } });
     }).pipe(Effect.provide(layer));
+  }),
+);
+
+const assignmentChat = Effect.gen(function* () {
+  const botId = "11111111-1111-4111-8111-111111111111";
+  const targetBotId = "22222222-2222-4222-8222-222222222222";
+  const main = matterBotMainThreadId(botId);
+  const threadId = matterBotTopicThreadId("33333333-3333-4333-8333-333333333333");
+  const shell = liveThreadShell(threadId, { runtimeMode: "approval-required" });
+  const providerThreadId = ProviderThreadId.make("provider:topic");
+  const thread = { ...scope.thread!, threadId };
+  const source = { environmentId: scope.environmentId, botId, threadId };
+  const run: OrchestrationV2Run = {
+    id: shell.activeRunId!,
+    threadId,
+    ordinal: 1,
+    providerInstanceId: shell.providerInstanceId,
+    modelSelection: shell.modelSelection,
+    providerThreadId,
+    userMessageId: MessageId.make("prompt"),
+    rootNodeId: null,
+    activeAttemptId: RunAttemptId.make("attempt"),
+    status: "running",
+    requestedAt: shell.createdAt,
+    startedAt: shell.createdAt,
+    completedAt: null,
+    checkpointId: null,
+    contextHandoffId: null,
+  };
+  const receipt: MatterBotAssignment = {
+    id: "44444444-4444-4444-8444-444444444444",
+    sourceThreadId: threadId,
+    sourceRunId: run.id,
+    sourceMessageId: run.userMessageId,
+    botId: targetBotId,
+    name: "Scout",
+    handle: "scout",
+    threadId: matterBotMainThreadId(targetBotId),
+    messageId: MessageId.make("assignment"),
+    status: "queued",
+    answer: null,
+    createdAt: "2026-12-12T12:00:00Z",
+  };
+  const sessions = yield* Sessions.McpProviderSessions.pipe(Effect.provide(Sessions.layer));
+  const session = {
+    ...thread,
+    environmentId: scope.environmentId,
+    botScoped: true,
+    endpoint: "http://127.0.0.1",
+    authorizationHeader: "test",
+    browserToolsAvailable: false,
+  };
+  yield* sessions.set(session);
+  const request = yield* Ref.make<McpSchema.InputRequired | undefined>(undefined);
+  const state = {
+    run,
+    caller: {
+      ...shell,
+      lineage: { ...shell.lineage, rootThreadId: main },
+      activeProviderThreadId: providerThreadId,
+    },
+    target: liveThreadShell(receipt.threadId, { runtimeMode: "approval-required" }),
+    owner: {
+      id: botId,
+      mainThreadId: main,
+      projectId: shell.projectId,
+      enabled: true,
+      archivedAt: null,
+      grants: { delegate: true, messageBots: true },
+    } as MatterBot | null,
+  };
+  const writes: unknown[] = [];
+  const reads: unknown[] = [];
+  const rooms: Pick<MatterBotRooms, "roomsFor" | "post"> = {
+    roomsFor: () => Effect.succeed([{ id: "room" } as MatterBotRoom]),
+    post: () =>
+      Effect.sync(() => {
+        writes.push("post");
+        return {
+          id: "post",
+          roomId: "room",
+          seq: 1,
+          speaker: botId,
+          text: "hello",
+          parentId: null,
+          recipients: [],
+          createdAt: receipt.createdAt,
+        };
+      }),
+  };
+  const layer = Access.HandlersLayer.layer(Handlers.layer).pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Layer.succeed(Invocation.McpInvocationContext, { ...scope, thread }),
+        Layer.succeed(McpClientInput, { request, sessions }),
+        Layer.mock(Threads.ThreadManagementService)({
+          getThreadShell: (id) => {
+            if (id === threadId) return Effect.succeed(state.caller);
+            if (id === main) return Effect.succeed(liveThreadShell(main));
+            return Effect.succeed(id === receipt.threadId ? state.target : null);
+          },
+          getProjectThreadRecords: () =>
+            Effect.succeed({ ...idleThreadProjection(state.caller), runs: [state.run] }),
+        }),
+        Layer.mock(Store.MatterBotStore)({}),
+        Layer.mock(Service.MatterBotService)({
+          requireEnabled: Effect.void,
+          botForThread: () => Effect.succeed(state.owner),
+          rooms: Effect.succeed(rooms as MatterBotRooms),
+          message: () =>
+            Effect.sync(() => {
+              writes.push("message");
+              return { threadId: receipt.threadId, delivery: "started" as const };
+            }),
+          assignments: Effect.succeed({
+            assign: (input) =>
+              Effect.sync(() => {
+                writes.push(input);
+                return receipt;
+              }),
+            list: (input) =>
+              Effect.sync(() => {
+                reads.push(input);
+                return [{ ...receipt, status: "completed" as const, answer: "Reviewed." }];
+              }),
+            isAssignedRun: (id, active) =>
+              Effect.succeed(
+                id === threadId &&
+                  (active.userMessageId === receipt.messageId ||
+                    active.restartContinuationOfRunId === RunId.make("original")),
+              ),
+          }),
+        }),
+      ),
+    ),
+  );
+  const call = (
+    tool:
+      | "matter_bot_assign"
+      | "matter_bot_assignment_status"
+      | "matter_bot_message"
+      | "matter_room_post",
+    args: Schema.Json,
+  ) =>
+    Effect.gen(function* () {
+      const tools = yield* MatterBotsToolkit;
+      const parts = yield* tools.handle(tool, args).pipe(Stream.unwrap, Stream.runCollect);
+      return parts.at(-1)?.result;
+    }).pipe(Effect.provide(layer));
+  const brief = { botId: targetBotId, text: "Review the release notes" };
+  return {
+    state,
+    source,
+    sessions,
+    session,
+    writes,
+    reads,
+    run,
+    receipt,
+    brief,
+    assign: call("matter_bot_assign", brief),
+    status: call("matter_bot_assignment_status", {
+      assignmentId: receipt.id,
+      threadId: main,
+      botId: targetBotId,
+      environmentId: "elsewhere",
+    }),
+    recent: call("matter_bot_assignment_status", {}),
+    message: call("matter_bot_message", brief),
+    post: call("matter_room_post", { roomId: "room", text: "hello" }),
+  };
+});
+
+it.effect(
+  "binds assignment receipts and reads to the active topic, its session and both grants",
+  () =>
+    Effect.gen(function* () {
+      const chat = yield* assignmentChat;
+      const { state, source, run, receipt, brief, assign, status } = chat;
+      const denied = { code: "capability_denied" };
+      const owner = state.owner!;
+      state.owner = null;
+      expect(yield* assign).toMatchObject(denied);
+      expect(yield* status).toMatchObject(denied);
+      for (const grant of ["delegate", "messageBots"]) {
+        state.owner = { ...owner, grants: { ...owner.grants, [grant]: false } };
+        expect(yield* assign).toMatchObject(denied);
+        expect(yield* status).toMatchObject(denied);
+      }
+      state.owner = owner;
+      for (const session of [
+        { ...chat.session, providerSessionId: "stale" },
+        { ...chat.session, botScoped: false },
+        { ...chat.session, environmentId: EnvironmentId.make("another-host") },
+      ]) {
+        yield* chat.sessions.set(session);
+        expect(yield* assign).toMatchObject(denied);
+        expect(yield* status).toMatchObject(denied);
+      }
+      yield* chat.sessions.set(chat.session);
+      state.run = { ...run, unattended: true };
+      expect(yield* assign).toMatchObject(denied);
+      expect(yield* status).toMatchObject(denied);
+      state.run = run;
+      const topic = state.caller;
+      state.caller = {
+        ...topic,
+        lineage: { ...topic.lineage, parentThreadId: owner.mainThreadId },
+      };
+      expect(yield* status).toMatchObject(denied);
+      state.caller = topic;
+      const target = state.target;
+      state.target = { ...target, runtimeMode: "full-access" };
+      expect(yield* assign).toMatchObject({ code: "runtime_mode_escalation_denied" });
+      state.target = target;
+      expect(yield* assign).toEqual({
+        assignmentId: receipt.id,
+        botId: brief.botId,
+        targetThreadId: receipt.threadId,
+        state: "queued",
+      });
+      expect(yield* status).toMatchObject({ assignments: [{ answer: "Reviewed." }] });
+      expect(yield* chat.recent).toMatchObject({ assignments: [{ id: receipt.id }] });
+      expect(chat.reads).toEqual([{ ...source, assignmentId: receipt.id }, source]);
+      expect(chat.writes).toEqual([{ ...source, run, targetBotId: brief.botId, text: brief.text }]);
+    }),
+);
+
+it.effect("blocks bot messages and room posts on assigned turns and continuations only", () =>
+  Effect.gen(function* () {
+    const { state, run, receipt, writes, message, post } = yield* assignmentChat;
+    const owner = state.owner!;
+    state.owner = { ...owner, grants: { ...owner.grants, delegate: false } };
+    for (const active of [
+      { ...run, userMessageId: receipt.messageId },
+      { ...run, restartContinuationOfRunId: RunId.make("original") },
+    ]) {
+      state.run = active;
+      expect(yield* message).toMatchObject({ code: "capability_denied" });
+      expect(yield* post).toMatchObject({ code: "capability_denied" });
+    }
+    state.run = run;
+    expect(yield* message).toMatchObject({ delivery: "started" });
+    expect(yield* post).toMatchObject({ message: { id: "post" } });
+    state.owner = null;
+    expect(yield* message).toMatchObject({ delivery: "started" });
+    expect(writes).toEqual(["message", "post", "message"]);
   }),
 );

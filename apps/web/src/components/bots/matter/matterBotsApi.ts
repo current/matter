@@ -1,6 +1,8 @@
 import {
   MatterBotVoiceRefusal,
+  MatterBotAssignments,
   MatterBotTopics,
+  type ThreadId,
   type MatterBotTopicCreateRequest,
   ScopedThreadRef,
   type MatterBotVoiceWait,
@@ -47,6 +49,12 @@ export const matterBotsApi = {
       path(id),
       signal ? { signal } : {},
     ).then((r) => r.bot),
+  assignments: (config: MatterApiConfig, id: string, threadId: ThreadId, signal: AbortSignal) =>
+    matterApiRequest<unknown>(
+      config,
+      path(id, `/assignments?threadId=${encodeURIComponent(threadId)}`),
+      { signal },
+    ).then(Schema.decodeUnknownSync(MatterBotAssignments)),
   topics: (config: MatterApiConfig, id: string, signal: AbortSignal) =>
     matterApiRequest<unknown>(config, path(id, "/topics"), { signal }).then(
       Schema.decodeUnknownSync(MatterBotTopics),
