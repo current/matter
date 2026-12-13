@@ -25,6 +25,7 @@ import {
   DEFAULT_MATTER_STATUS_BAR,
   useMatterStatusBarSetting,
 } from "../matter/statusbar/matterStatusBarStore";
+import { MatterAppIconSetting } from "./MatterAppIconSetting";
 import { MatterAiStatusSetting } from "./MatterAiStatusSetting";
 import { MatterChatMinimapSetting } from "./MatterChatMinimapSetting";
 import {
@@ -82,6 +83,9 @@ export function MatterShellAppearanceSettings() {
 
   return (
     <>
+      {isMacDesktop && window.desktopBridge?.dockIcon ? (
+        <MatterAppIconSetting dockIcon={window.desktopBridge.dockIcon} />
+      ) : null}
       {isElectron ? (
         <SettingsRow
           {...searchableSetting("shell-material")}

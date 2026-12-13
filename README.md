@@ -78,6 +78,7 @@ every optional integration is **off by default** in settings → add-ons. disabl
 
 ### fork extras
 
+- **app icon** — choose dark or light in settings → appearance. dark is the default. your choice changes the iphone, ipad or duo home screen icon or the running mac dock icon, independently of your theme.
 - **find an app** — search a bot’s connections by app, server or tool. check tools to see what a server offers before granting access. checking can start the server and leaves the bot’s access unchanged.
 - **zen mode on iphone and duo** — in settings → appearance, switch to recent conversations and a bot picker. hold a chat to preview the latest reply. the plus starts a new conversation with the selected bot. leave zen from the chat menu to return to your usual layout.
 - **room discussions** — open a room’s discussion list to start a separate conversation with the same bots. each discussion keeps its own messages, drafts and attachments. membership, reply limits and member holds apply across the room. archive discussions individually and restore them from crew.

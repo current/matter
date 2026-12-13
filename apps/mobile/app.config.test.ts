@@ -68,7 +68,8 @@ it.each([
   expect(config.ios?.infoPlist?.NSLocalNetworkUsageDescription).toContain("Matter");
   expect(JSON.stringify(config.ios?.infoPlist)).not.toContain("T3 Code");
   expect(config.icon).toContain("assets/nightly/nightly-ios-1024.png");
-  expect(config.ios?.icon).toContain("assets/nightly/app-icon.icon");
+  expect(config.ios?.icon).toContain("assets/matter/MatterDark.icon");
+  expect(config.plugins).toContain("./plugins/withMatterAppIcon.cjs");
 });
 
 it("keeps Voice Mode listening and speaking with the screen locked", async () => {
@@ -87,10 +88,13 @@ it("keeps Voice Mode listening and speaking with the screen locked", async () =>
 it.each([
   [undefined, "com.current.antimatter.mobile"],
   ["development", "com.current.antimatter.mobile.dev"],
+  ["preview", "com.current.antimatter.mobile.preview"],
 ])("signs Personal Team builds for APP_VARIANT=%j without paid capabilities", async (value, id) => {
   const config = await loadConfig(value, { T3CODE_IOS_PERSONAL_TEAM: "1" });
   expect(config.ios?.bundleIdentifier).toBe(id);
   expect(config.ios?.appleTeamId).toBe("5PS35RR9RY");
+  expect(config.ios?.icon).toContain("assets/matter/MatterDark.icon");
+  expect(config.plugins).toContain("./plugins/withMatterAppIcon.cjs");
   expect(config.ios).not.toHaveProperty("associatedDomains");
   expect(config.ios?.entitlements?.["keychain-access-groups"]).toEqual([
     `$(AppIdentifierPrefix)${id}`,
@@ -105,11 +109,15 @@ it.each([
   ).toHaveLength(1);
 });
 
-it("leaves paid builds' plugin order and team alone", async () => {
+it("keeps the paid team and runs the Voice Activity mod after the app icon and Expo mods", async () => {
   const config = await loadConfig(undefined);
   expect(config.ios?.appleTeamId).toBe("ARK85ZXQ4Z");
   expect(config.plugins).not.toContain("./plugins/withoutIosPersonalTeamCapabilities.cjs");
-  expect(config.plugins?.[0]).toBe("expo-asset");
+  expect(config.plugins?.slice(0, 3)).toEqual([
+    ["./plugins/withVoiceLiveActivity.cjs", { extension: true }],
+    "./plugins/withMatterAppIcon.cjs",
+    "expo-asset",
+  ]);
 });
 
 it("honors Personal Team bundle id and team id overrides", async () => {

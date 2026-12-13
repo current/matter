@@ -2895,12 +2895,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     const repoRoot = yield* RepoRoot;
     buildConfig.mac = {
       target: target === "dmg" ? [target, "zip"] : [target],
-      icon: path.join(
-        repoRoot,
-        resolveDesktopUpdateChannel(version) === "nightly"
-          ? BRAND_ASSET_PATHS.nightlyIconComposerProject
-          : BRAND_ASSET_PATHS.productionIconComposerProject,
-      ),
+      icon: path.join(repoRoot, "assets/matter/MatterDark.icon"),
+      extraResources: [{ from: path.join(repoRoot, "assets/matter/dock"), to: "matter-dock" }],
       category: "public.app-category.developer-tools",
       extendInfo: {
         // macOS 26 offers Messages/Mail codes in every text field unless opted out.

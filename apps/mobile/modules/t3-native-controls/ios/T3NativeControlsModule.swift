@@ -63,6 +63,28 @@ public final class T3NativeControlsModule: Module {
       ViewName("ScrollEdgeBleed")
     }
 
+    AsyncFunction("getMatterAppIcon") { () -> String? in
+      let app = UIApplication.shared
+      guard app.supportsAlternateIcons else { return nil }
+      return app.alternateIconName == "MatterLight" ? "light" : "dark"
+    }.runOnQueue(.main)
+
+    AsyncFunction("setMatterAppIcon") { (light: Bool, promise: Promise) in
+      let app = UIApplication.shared
+      guard app.supportsAlternateIcons else {
+        promise.reject("ERR_ICON_UNAVAILABLE", "Alternate icons are unavailable.")
+        return
+      }
+      let name = light ? "MatterLight" : nil
+      guard app.alternateIconName != name else {
+        promise.resolve(nil)
+        return
+      }
+      app.setAlternateIconName(name) { error in
+        if let error { promise.reject(error) } else { promise.resolve(nil) }
+      }
+    }.runOnQueue(.main)
+
     AsyncFunction("setPostureCover") { (enabled: Bool, light: UIColor, dark: UIColor) in
       T3PostureCover.shared.enabled = enabled
       T3PostureCover.shared.lightColor = light

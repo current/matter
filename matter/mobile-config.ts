@@ -21,7 +21,7 @@ interface MobileConfigShape {
 const fromRepoRoot = (relativePath: string) => `../../${relativePath}`;
 
 const MATTER_APP_ICON = fromRepoRoot(BRAND_ASSET_PATHS.nightlyIosIconPng);
-const MATTER_IOS_ICON = fromRepoRoot(BRAND_ASSET_PATHS.nightlyIconComposerProject);
+const MATTER_IOS_ICON = fromRepoRoot("assets/matter/MatterDark.icon");
 
 // Chris's free Apple ID Personal Team OU; `T3CODE_IOS_APPLE_TEAM_ID` signs with another one.
 const MATTER_PERSONAL_TEAM_ID = "5PS35RR9RY";
@@ -163,6 +163,7 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
         extension: !options.isIosPersonalTeamBuild || options.env.T3CODE_IOS_VOICE_ACTIVITY === "1",
       },
     ],
+    "./plugins/withMatterAppIcon.cjs",
     ...(audioPlugins ?? []),
   ];
   // Mods run in reverse plugin order. Upstream lists the capability stripper last, so it runs

@@ -32,6 +32,7 @@ import { MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MText } from "../../ui/MText";
 import { MCheckRow, MMenuRow, MSegmentedRow, MSliderRow, type MChoice } from "../kit/MSettingsRows";
+import { AppIconSection } from "./AppIconSection";
 import { InterfaceFontSection } from "./InterfaceFontSection";
 import { StreamingTextSection } from "./StreamingTextSection";
 import { ThemeSwatch } from "./ThemeSwatch";
@@ -53,6 +54,7 @@ export function AppearanceScreen() {
   return (
     <MGroupedScreen>
       <ColorSchemeSection />
+      <AppIconSection />
       <NavigationSettingSection />
       <ThemeSections />
       <TextSection />

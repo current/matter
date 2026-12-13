@@ -442,6 +442,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("transparent transparency solid menus dialogs composer")],
   },
   {
+    id: "matter-app-icon",
+    title: msg("App icon"),
+    to: "/settings/appearance",
+    desktopOnly: true,
+    macOnly: true,
+    searchTerms: [msg("Dock")],
+  },
+  {
     id: "shell-material",
     title: msg("Shell material"),
     to: "/settings/appearance",

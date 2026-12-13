@@ -1,5 +1,6 @@
 import type {
   DesktopBridge,
+  DesktopDockIcon,
   DesktopPreviewAnnotationVoiceEvent,
   DesktopPreviewFindResultEvent,
   DesktopPreviewOpenLinkEvent,
@@ -268,6 +269,12 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   pickProjectFavicon: (initialPath) =>
     ipcRenderer.invoke(IpcChannels.PICK_PROJECT_FAVICON_CHANNEL, initialPath),
   pickThemeFiles: () => ipcRenderer.invoke(IpcChannels.PICK_THEME_FILES_CHANNEL, undefined),
+  ...(clientPlatform === "darwin"
+    ? {
+        dockIcon: (icon?: DesktopDockIcon) =>
+          ipcRenderer.invoke(IpcChannels.DOCK_ICON_CHANNEL, icon),
+      }
+    : {}),
   setTheme: (theme) => ipcRenderer.invoke(IpcChannels.SET_THEME_CHANNEL, theme),
   showContextMenu: (items, position, source) =>
     ipcRenderer.invoke(IpcChannels.CONTEXT_MENU_CHANNEL, {
