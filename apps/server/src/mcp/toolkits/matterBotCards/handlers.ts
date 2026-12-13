@@ -21,7 +21,7 @@ const failure = (error: Cards.MatterBotCardError) =>
   });
 
 /** The calling thread's bot. Cards live in its own chats only. */
-export const ownBot = Effect.gen(function* () {
+const ownBot = Effect.gen(function* () {
   const service = yield* Service.MatterBotService;
   const scope = yield* Invocation.McpInvocationContext;
   const { thread } = yield* Invocation.requireThreadScope(scope, "Cards");
@@ -33,7 +33,7 @@ export const ownBot = Effect.gen(function* () {
   return { bot, thread };
 });
 
-export const ref = (card: MatterBotCard) => ({
+const ref = (card: MatterBotCard) => ({
   cardId: card.id,
   kind: card.kind,
   revision: card.revision,

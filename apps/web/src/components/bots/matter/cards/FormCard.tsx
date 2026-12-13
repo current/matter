@@ -35,7 +35,7 @@ const isFilled = (field: MatterBotFormField, value: FormValue | undefined) =>
     : value !== undefined && String(value).trim().length > 0;
 
 /** What the form sends: empty optional fields are left out, numbers go as numbers. */
-export function formValuesToSend(
+function formValuesToSend(
   fields: readonly MatterBotFormField[],
   values: Readonly<Record<string, FormValue>>,
 ) {

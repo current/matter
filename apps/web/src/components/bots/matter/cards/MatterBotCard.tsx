@@ -48,7 +48,7 @@ export function MatterBotCardRow({ item }: { readonly item: OrchestrationV2TurnI
   return ref ? <MatterBotCard cardRef={ref} /> : null;
 }
 
-export function MatterBotCard({ cardRef }: { readonly cardRef: MatterBotCardRef }) {
+function MatterBotCard({ cardRef }: { readonly cardRef: MatterBotCardRef }) {
   const gt = useGT();
   const host = useBotCardHost();
   const { card, load } = useBotCard(host.config, host.botId, cardRef.cardId);

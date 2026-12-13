@@ -6,9 +6,6 @@
 import * as Schema from "effect/Schema";
 import { NonBlankString, PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
-/** The tool output key that places a card in the timeline. */
-export const MATTER_BOT_CARD_OUTPUT_KEY = "matterCard";
-
 export const MatterBotCardId = Schema.String.check(Schema.isPattern(/^mbc_[a-z0-9]{12,40}$/));
 export type MatterBotCardId = typeof MatterBotCardId.Type;
 

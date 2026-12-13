@@ -276,8 +276,3 @@ export async function actOnBotCard(
   await readCards(store, [card.id]);
   return { kind: "failed" };
 }
-
-export function resetBotCardsForTests() {
-  for (const store of stores.values()) store.controller?.abort();
-  stores.clear();
-}

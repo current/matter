@@ -11,7 +11,7 @@ import { CardButton, CardField, CardFooter, type BotCardViewProps } from "./botC
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
 /** Addresses typed into one field, split on commas, semicolons and spaces. */
-export function parseAddressList(text: string): readonly string[] {
+function parseAddressList(text: string): readonly string[] {
   return text
     .split(/[\s,;]+/)
     .map((part) => part.trim())

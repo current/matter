@@ -7,7 +7,7 @@ import { Input } from "../../../ui/input";
 import { CardButton, CardField, CardFooter, type BotCardViewProps } from "./botCardParts";
 
 /** "Tue, Dec 15, 2:00 – 3:00 PM" in the event's own zone; the raw values when they don't parse. */
-export function formatEventWhen(payload: MatterBotEventPayload): string {
+function formatEventWhen(payload: MatterBotEventPayload): string {
   const start = new Date(payload.start);
   const end = new Date(payload.end);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()))
@@ -42,7 +42,7 @@ const icsTime = (iso: string) =>
     .replace(/\.\d{3}/, "");
 
 /** The event as an .ics file the user's calendar app opens. */
-export function eventIcs(id: string, title: string, payload: MatterBotEventPayload) {
+function eventIcs(id: string, title: string, payload: MatterBotEventPayload) {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
