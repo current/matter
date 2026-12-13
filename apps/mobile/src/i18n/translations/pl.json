@@ -18996,5 +18996,10 @@
   "98604fea464949a7": "Sprawdź połączenie i swoje uprawnienia na tym komputerze.",
   "9c14a0c01a271074": "Wybierz inny komputer",
   "c6ccb2f7e3690cd2": "Zanim przeniesiesz tego bota, zakończ zapisywanie profilu.",
-  "1201eadd56935da6": "Przenieś na inny komputer"
+  "1201eadd56935da6": "Przenieś na inny komputer",
+  "9e246a3923dbf3dd": "React",
+  "29382ac14b5a289f": ["Usuń ", ["emoji"]],
+  "8748c5d75a58f27c": ["Zareaguj za pomocą ", ["emoji"]],
+  "39cd13e0167b3dca": "Nie udało się wczytać reakcji.",
+  "09fe7fc924e27d48": "Nie udało się zmienić reakcji"
 }

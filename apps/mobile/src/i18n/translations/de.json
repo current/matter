@@ -18009,5 +18009,10 @@
   "98604fea464949a7": "Prüfe die Verbindung und deine Berechtigungen auf diesem Computer.",
   "9c14a0c01a271074": "Anderen Computer auswählen",
   "c6ccb2f7e3690cd2": "Warte, bis das Profil gespeichert ist, bevor du diesen Bot verschiebst.",
-  "1201eadd56935da6": "Auf einen anderen Computer verschieben"
+  "1201eadd56935da6": "Auf einen anderen Computer verschieben",
+  "9e246a3923dbf3dd": "React",
+  "29382ac14b5a289f": [["emoji"], " entfernen"],
+  "8748c5d75a58f27c": ["Mit ", ["emoji"], " reagieren"],
+  "39cd13e0167b3dca": "Reaktionen konnten nicht geladen werden.",
+  "09fe7fc924e27d48": "Reaktion konnte nicht aktualisiert werden"
 }

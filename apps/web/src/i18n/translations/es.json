@@ -28336,5 +28336,10 @@
   "73ae3c59e9843e4e": "Este recordatorio ya está guardado.",
   "036545307d0f6477": "Conservar recordatorio",
   "e2d861a8820f73fa": "Cancelar recordatorio",
-  "72477bfbbcaf558f": "No hay rutinas programadas"
+  "72477bfbbcaf558f": "No hay rutinas programadas",
+  "2dea5de05e6f827a": "No se pudo actualizar la reacción. Inténtalo de nuevo.",
+  "9fe72a0837681781": "Reaccionar al mensaje",
+  "bca36e6e774eab9d": ["Quitar la reacción ", ["emoji"]],
+  "8748c5d75a58f27c": ["Reaccionar con ", ["emoji"]],
+  "0bcc3782c933f7d4": ["Reacciones con ", ["emoji"], ", ", ["count"]]
 }

@@ -28463,5 +28463,10 @@
   "73ae3c59e9843e4e": "Ce rappel est déjà enregistré.",
   "036545307d0f6477": "Conserver le rappel",
   "e2d861a8820f73fa": "Annuler le rappel",
-  "72477bfbbcaf558f": "Aucune routine programmée"
+  "72477bfbbcaf558f": "Aucune routine programmée",
+  "2dea5de05e6f827a": "Impossible de modifier la réaction. Réessayez.",
+  "9fe72a0837681781": "Réagir au message",
+  "bca36e6e774eab9d": ["Retirer la réaction ", ["emoji"]],
+  "8748c5d75a58f27c": ["Réagir avec ", ["emoji"]],
+  "0bcc3782c933f7d4": ["Réactions ", ["emoji"], ", ", ["count"]]
 }

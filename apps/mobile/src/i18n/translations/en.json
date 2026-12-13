@@ -16007,6 +16007,7 @@
   "888a15bbbf0faac9": "Save Video",
   "ba05a3976fb5cc66": "Save Image",
   "07b9188c00a655d7": "Back to Recents",
+  "9e246a3923dbf3dd": "React",
   "f747c8b786a53648": "Automation",
   "4faff3377cba96cf": "Agent",
   "1476035356a7df84": "Queued",
@@ -16047,6 +16048,8 @@
       }
     ]
   ],
+  "29382ac14b5a289f": ["Remove ", ["emoji"]],
+  "8748c5d75a58f27c": ["React with ", ["emoji"]],
   "838aad062fd1ac1d": ["You: ", ["text"]],
   "3dfa8702d8334764": ["From ", ["room"]],
   "444b5deb0d74cda5": "Hide Context",
@@ -16056,6 +16059,7 @@
   "c0ac5926cd4fa89f": ["Context the bot received: ", ["text"]],
   "c2a3fd487166d58a": "Loading Earlier Messages…",
   "0ea19b137ded6c86": "Load Earlier Messages",
+  "39cd13e0167b3dca": "Couldn’t load reactions.",
   "77064e9fa0d3f206": "Chat Deleted",
   "0e97f140991e0bc3": "No Messages Yet",
   "1a27b7ebb8f75514": "This chat was deleted on its machine.",
@@ -16085,6 +16089,7 @@
   "099f3d014055d5bd": ["Back to ", ["title"]],
   "c367eebfba5f8a58": "Git",
   "b549063c5ec364d3": "Step",
+  "09fe7fc924e27d48": "Couldn’t Update Reaction",
   "0a00af34f16c12bb": "Unread chats inside",
   "d70be6c583b0c8c9": "Couldn’t Load Older Chats. Try Again.",
   "d9ab546500559f8d": [

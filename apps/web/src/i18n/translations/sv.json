@@ -28115,5 +28115,10 @@
   "73ae3c59e9843e4e": "Den här påminnelsen är redan sparad.",
   "036545307d0f6477": "Behåll påminnelsen",
   "e2d861a8820f73fa": "Avboka påminnelsen",
-  "72477bfbbcaf558f": "Inga schemalagda rutiner"
+  "72477bfbbcaf558f": "Inga schemalagda rutiner",
+  "2dea5de05e6f827a": "Det gick inte att uppdatera reaktionen. Försök igen.",
+  "9fe72a0837681781": "Reagera på meddelandet",
+  "bca36e6e774eab9d": ["Ta bort reaktionen ", ["emoji"]],
+  "8748c5d75a58f27c": ["Reagera med ", ["emoji"]],
+  "0bcc3782c933f7d4": ["Reaktioner med ", ["emoji"], ", ", ["count"]]
 }

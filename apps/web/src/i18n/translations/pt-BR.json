@@ -28312,5 +28312,10 @@
   "73ae3c59e9843e4e": "Este lembrete já está salvo.",
   "036545307d0f6477": "Manter lembrete",
   "e2d861a8820f73fa": "Cancelar lembrete",
-  "72477bfbbcaf558f": "Nenhuma rotina agendada"
+  "72477bfbbcaf558f": "Nenhuma rotina agendada",
+  "2dea5de05e6f827a": "Não foi possível atualizar a reação. Tente de novo.",
+  "9fe72a0837681781": "Reagir à mensagem",
+  "bca36e6e774eab9d": ["Remover a reação ", ["emoji"]],
+  "8748c5d75a58f27c": ["Reagir com ", ["emoji"]],
+  "0bcc3782c933f7d4": ["Reações com ", ["emoji"], ", ", ["count"]]
 }

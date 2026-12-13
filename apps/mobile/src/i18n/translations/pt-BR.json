@@ -17884,5 +17884,10 @@
   "98604fea464949a7": "Confira a conexão e suas permissões neste computador.",
   "9c14a0c01a271074": "Escolher outro computador",
   "c6ccb2f7e3690cd2": "Termine de salvar o perfil antes de mover este bot.",
-  "1201eadd56935da6": "Mover para outro computador"
+  "1201eadd56935da6": "Mover para outro computador",
+  "9e246a3923dbf3dd": "React",
+  "29382ac14b5a289f": ["Remover ", ["emoji"]],
+  "8748c5d75a58f27c": ["Reagir com ", ["emoji"]],
+  "39cd13e0167b3dca": "Não foi possível carregar as reações.",
+  "09fe7fc924e27d48": "Não foi possível atualizar a reação"
 }

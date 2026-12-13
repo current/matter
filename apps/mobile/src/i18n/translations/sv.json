@@ -17768,5 +17768,10 @@
   "98604fea464949a7": "Kontrollera anslutningen och dina behörigheter på den här datorn.",
   "9c14a0c01a271074": "Välj en annan dator",
   "c6ccb2f7e3690cd2": "Vänta tills profilen har sparats innan du flyttar botten.",
-  "1201eadd56935da6": "Flytta till en annan dator"
+  "1201eadd56935da6": "Flytta till en annan dator",
+  "9e246a3923dbf3dd": "React",
+  "29382ac14b5a289f": ["Ta bort ", ["emoji"]],
+  "8748c5d75a58f27c": ["Reagera med ", ["emoji"]],
+  "39cd13e0167b3dca": "Det gick inte att hämta reaktionerna.",
+  "09fe7fc924e27d48": "Det gick inte att uppdatera reaktionen"
 }

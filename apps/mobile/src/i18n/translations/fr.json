@@ -17982,5 +17982,10 @@
   "98604fea464949a7": "Vérifiez la connexion et vos autorisations sur cet ordinateur.",
   "9c14a0c01a271074": "Choisir un autre ordinateur",
   "c6ccb2f7e3690cd2": "Terminez l’enregistrement du profil avant de déplacer ce bot.",
-  "1201eadd56935da6": "Déplacer vers un autre ordinateur"
+  "1201eadd56935da6": "Déplacer vers un autre ordinateur",
+  "9e246a3923dbf3dd": "React",
+  "29382ac14b5a289f": ["Retirer ", ["emoji"]],
+  "8748c5d75a58f27c": ["Réagir avec ", ["emoji"]],
+  "39cd13e0167b3dca": "Impossible de charger les réactions.",
+  "09fe7fc924e27d48": "Impossible de modifier la réaction"
 }
