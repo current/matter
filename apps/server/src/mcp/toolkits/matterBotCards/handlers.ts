@@ -1,0 +1,96 @@
+import {
+  OrchestratorMcpFailure,
+  type MatterBot,
+  type MatterBotCard,
+  type MatterBotCardContent,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
+import * as Service from "../../../matter/bots/MatterBotService.ts";
+import * as Access from "../../McpToolAccess.ts";
+import * as Invocation from "../../McpInvocationContext.ts";
+import { MatterBotCardsToolkit } from "./tools.ts";
+
+const deny = (message: string) =>
+  new OrchestratorMcpFailure({ code: "capability_denied", message });
+const failure = (error: Cards.MatterBotCardError) =>
+  new OrchestratorMcpFailure({
+    code: "invalid_request",
+    message: error.message,
+  });
+
+/** The calling thread's bot. Cards live in its own chats only. */
+export const ownBot = Effect.gen(function* () {
+  const service = yield* Service.MatterBotService;
+  const scope = yield* Invocation.McpInvocationContext;
+  const { thread } = yield* Invocation.requireThreadScope(scope, "Cards");
+  const bot = yield* service
+    .botForThread(thread.threadId)
+    .pipe(Effect.mapError(() => deny("This bot is unavailable.")));
+  if (!bot) return yield* deny("Cards work only in a Matter Bot's own chats.");
+  if (!bot.enabled || bot.archivedAt) return yield* deny("This bot is paused.");
+  return { bot, thread };
+});
+
+export const ref = (card: MatterBotCard) => ({
+  cardId: card.id,
+  kind: card.kind,
+  revision: card.revision,
+});
+
+/** Posts a card in the calling bot's chat; the tool result carries the reference that draws it. */
+export const post = Effect.fn("MatterBotCards.post")(function* (
+  content: MatterBotCardContent,
+  title: string | undefined,
+  note: string,
+  effect?: Cards.CardEffect,
+) {
+  const { bot, thread } = yield* ownBot;
+  const cards = yield* Cards.MatterBotCardService;
+  const card = yield* cards
+    .create({
+      bot: bot as MatterBot,
+      threadId: thread.threadId,
+      content,
+      title: title ?? null,
+      ...(effect ? { effect } : {}),
+    })
+    .pipe(Effect.mapError(failure));
+  return { card, result: { matterCard: ref(card), note } };
+});
+
+export const layer = Access.toLayer(MatterBotCardsToolkit, {
+  matter_bot_ask: Access.actsAsCaller((input) =>
+    post(
+      input.card,
+      input.title,
+      "The card is in your chat. End your turn now; the user's answer arrives as a message starting [card].",
+    ).pipe(Effect.map(({ result }) => result)),
+  ),
+  matter_bot_show: Access.actsAsCaller((input) =>
+    post(input.card, input.title, "Shown in your chat.").pipe(Effect.map(({ result }) => result)),
+  ),
+  matter_bot_card_update: Access.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { bot } = yield* ownBot;
+      const cards = yield* Cards.MatterBotCardService;
+      const card = yield* cards
+        .revise({
+          bot,
+          cardId: input.cardId,
+          expectedRevision: input.expectedRevision,
+          ...(input.title === undefined ? {} : { title: input.title }),
+          content: input.card,
+        })
+        .pipe(Effect.mapError(failure));
+      return { cardId: card.id, revision: card.revision, note: "Updated." };
+    }),
+  ),
+  matter_bot_card_read: Access.readsAsCaller((input) =>
+    Effect.gen(function* () {
+      const { bot } = yield* ownBot;
+      const cards = yield* Cards.MatterBotCardService;
+      return { card: yield* cards.get(bot.id, input.cardId).pipe(Effect.mapError(failure)) };
+    }),
+  ),
+});

@@ -1,0 +1,120 @@
+import {
+  MatterBotCard,
+  MatterBotCardId,
+  MatterBotCardRef,
+  MatterBotChecklistPayload,
+  MatterBotChoicePayload,
+  MatterBotConfirmPayload,
+  MatterBotConnectPayload,
+  MatterBotEventPayload,
+  MatterBotFilePayload,
+  MatterBotFormPayload,
+  MatterBotLinkPayload,
+  MatterBotTablePayload,
+  OrchestratorMcpFailure,
+  PositiveInt,
+  TrimmedNonEmptyString,
+} from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
+import * as Service from "../../../matter/bots/MatterBotService.ts";
+import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as Invocation from "../../McpInvocationContext.ts";
+
+const Title = Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(200)));
+const kind = <K extends string, P extends Schema.Top>(k: K, payload: P) =>
+  Schema.Struct({ kind: Schema.Literal(k), payload });
+
+export const AskCard = Schema.Union([
+  kind("choice", MatterBotChoicePayload),
+  kind("form", MatterBotFormPayload),
+  kind("confirm", MatterBotConfirmPayload),
+]);
+export const ShowCard = Schema.Union([
+  kind("table", MatterBotTablePayload),
+  kind("event", MatterBotEventPayload),
+  kind("link", MatterBotLinkPayload),
+  kind("file", MatterBotFilePayload),
+  kind("checklist", MatterBotChecklistPayload),
+  kind("connect", MatterBotConnectPayload),
+]);
+
+/** `matterCard` is what makes the chat draw the card in place of this tool's row. */
+export const MatterBotCardPosted = Schema.Struct({
+  matterCard: MatterBotCardRef,
+  note: Schema.String,
+});
+
+const ALWAYS_LOAD = { "anthropic/alwaysLoad": true } as const;
+
+/** Cards a bot posts in its own chat. Listed only in a bot's chats. */
+export const MatterBotCardsToolkit = Toolkit.make(
+  Tool.make("matter_bot_ask", {
+    failure: OrchestratorMcpFailure,
+    failureMode: "return",
+    dependencies: [
+      Cards.MatterBotCardService,
+      Service.MatterBotService,
+      Threads.ThreadManagementService,
+      Invocation.McpInvocationContext,
+    ],
+    description:
+      "Ask the user something as a card in your chat instead of in prose: `choice` (2–12 options, one or several, optional free answer), `form` (up to 20 fields; never ask for passwords or keys) or `confirm` (yes/no before you act, with an optional preview). Then end your turn: the answer arrives as a message starting `[card <kind> <id>]`.",
+    parameters: Schema.Struct({ title: Title, card: AskCard }),
+    success: MatterBotCardPosted,
+  })
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients)
+    .annotate(Tool.Meta, ALWAYS_LOAD),
+  Tool.make("matter_bot_show", {
+    failure: OrchestratorMcpFailure,
+    failureMode: "return",
+    dependencies: [
+      Cards.MatterBotCardService,
+      Service.MatterBotService,
+      Threads.ThreadManagementService,
+      Invocation.McpInvocationContext,
+    ],
+    description:
+      "Show something as a card in your chat: `table` (columns and up to 200 rows), `event` (a meeting to add to a calendar), `link`, `file` (one of your artifacts or Documents), `checklist` (progress you update with matter_bot_card_update) or `connect` (an MCP server you need the user to connect). The user sees it at once; keep working.",
+    parameters: Schema.Struct({ title: Title, card: ShowCard }),
+    success: MatterBotCardPosted,
+  })
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients)
+    .annotate(Tool.Meta, ALWAYS_LOAD),
+  Tool.make("matter_bot_card_update", {
+    failure: OrchestratorMcpFailure,
+    failureMode: "return",
+    dependencies: [
+      Cards.MatterBotCardService,
+      Service.MatterBotService,
+      Threads.ThreadManagementService,
+      Invocation.McpInvocationContext,
+    ],
+    description:
+      "Change an open card you posted (a checklist's progress, a draft's text) against the revision you last saw. A draft keeps its sender and destination. Once the user has answered, sent or dismissed a card, post a new one.",
+    parameters: Schema.Struct({
+      cardId: MatterBotCardId,
+      expectedRevision: PositiveInt,
+      title: Title,
+      card: Schema.Union([...AskCard.members, ...ShowCard.members]),
+    }),
+    success: Schema.Struct({ cardId: MatterBotCardId, revision: PositiveInt, note: Schema.String }),
+  }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
+  Tool.make("matter_bot_card_read", {
+    failure: OrchestratorMcpFailure,
+    failureMode: "return",
+    dependencies: [
+      Cards.MatterBotCardService,
+      Service.MatterBotService,
+      Threads.ThreadManagementService,
+      Invocation.McpInvocationContext,
+    ],
+    description:
+      "Read one of your cards as it stands: its state, revision, the user's edits and what they chose or sent.",
+    parameters: Schema.Struct({ cardId: MatterBotCardId }),
+    success: Schema.Struct({ card: MatterBotCard }),
+  })
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients)
+    .annotate(Tool.Readonly, true),
+);

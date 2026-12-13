@@ -100,4 +100,5 @@ export * from "./matterDesign/index.ts";
 export * from "./matterThreadRecap.ts";
 export * from "./matterVoice.ts";
 export * from "./matterBotIMessage.ts";
+export * from "./matterBotCards.ts";
 export * from "./readAloud.ts";

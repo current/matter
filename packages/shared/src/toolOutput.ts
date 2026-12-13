@@ -1,6 +1,8 @@
 import {
   isProviderSendTurnSupportedImageMimeType,
+  type MatterBotCardRef,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+  readMatterBotCardRef,
 } from "@t3tools/contracts";
 import * as Predicate from "effect/Predicate";
 
@@ -62,6 +64,7 @@ interface CompactToolOutput {
   guides?: Array<{ outcome: "started" | "running" | "failed" }>;
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
+  matterCard?: MatterBotCardRef;
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -196,6 +199,8 @@ export function compactDynamicToolOutput(
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
     if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
+    const matterCard = readMatterBotCardRef(data.matterCard);
+    if (matterCard !== undefined) output.matterCard = matterCard;
     const thread = Predicate.isObject(data.thread) ? data.thread : undefined;
     const nestedThreadId = boundedId(thread?.threadId);
     if (nestedThreadId !== undefined) {

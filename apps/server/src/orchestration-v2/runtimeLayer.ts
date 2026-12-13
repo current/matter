@@ -8,6 +8,7 @@ import * as MatterBotGmail from "../matter/bots/gmail/MatterBotGmailService.ts";
 import * as GmailSources from "../matter/bots/gmail/gmailSources.ts";
 import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
 import * as MatterBotIMessage from "../matter/bots/imessage/MatterBotIMessageService.ts";
+import * as MatterBotCards from "../matter/bots/cards/MatterBotCardService.ts";
 import * as MatterBotSlack from "../matter/bots/slack/MatterBotSlackService.ts";
 import * as MatterBotTelegram from "../matter/bots/telegram/MatterBotTelegramService.ts";
 import * as MatterBotDiscord from "../matter/bots/discord/MatterBotDiscordService.ts";
@@ -545,15 +546,32 @@ export const layerBotGmail = MatterBotGmail.layer.pipe(
   ),
 );
 
+const layerNativeBotIMessage = MatterBotIMessage.layer.pipe(
+  Layer.provide(Layer.mergeAll(layerNativeBots, MatterBotAddons.layer, PeerLinks.layer)),
+);
+// Sends through each channel's one instance, so a card never opens a second connection.
+const layerNativeBotCards = MatterBotCards.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      layerNativeBots,
+      layerThreadManagementProvided,
+      layerNativeBotEmail,
+      layerBotGmail,
+      layerNativeBotSlack,
+      layerNativeBotIMessage,
+      layerNativeBotTelegram,
+      layerNativeBotDiscord,
+    ),
+  ),
+);
 export const layerProduction = Layer.mergeAll(
   layerNativeBots,
   layerBotReminders,
   layerNativeBotEmail,
   layerBotGmail,
   layerNativeBotSlack,
-  MatterBotIMessage.layer.pipe(
-    Layer.provide(Layer.mergeAll(layerNativeBots, MatterBotAddons.layer, PeerLinks.layer)),
-  ),
+  layerNativeBotIMessage,
+  layerNativeBotCards,
   layerNativeBotTelegram,
   layerNativeBotDiscord,
   layerEventSink,

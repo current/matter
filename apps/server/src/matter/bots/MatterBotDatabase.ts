@@ -1,4 +1,5 @@
 import { createRecallTables } from "./matterBotRecall.ts";
+import { createCardTables } from "./cards/cardStore.ts";
 import { gmailBaseline } from "./gmail/matterRoutineGmail.ts";
 import {
   MatterRoutineInputFiles,
@@ -31,6 +32,7 @@ export const layer = Layer.effectDiscard(
     yield* sql.withTransaction(
       Effect.gen(function* () {
         yield* createRecallTables(sql);
+        yield* createCardTables(sql);
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_model_default (
           id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, selection_json TEXT NOT NULL
         )`;

@@ -113,6 +113,8 @@ import { MatterBotEmailToolkit } from "./toolkits/matterBotEmail/tools.ts";
 import * as IMessageTools from "./toolkits/matterBotIMessage/tools.ts";
 import * as IMessageHandlers from "./toolkits/matterBotIMessage/handlers.ts";
 import * as MatterBotSlackHandlers from "./toolkits/matterBotSlack/handlers.ts";
+import * as MatterBotCardsHandlers from "./toolkits/matterBotCards/handlers.ts";
+import { MatterBotCardsToolkit } from "./toolkits/matterBotCards/tools.ts";
 import * as MatterBotTelegramHandlers from "./toolkits/matterBotTelegram/handlers.ts";
 import * as MatterBotDiscordHandlers from "./toolkits/matterBotDiscord/handlers.ts";
 import { MatterBotSlackToolkit } from "./toolkits/matterBotSlack/tools.ts";
@@ -1792,6 +1794,7 @@ const isBotOnlyTool = (name: string) =>
   name === "matter_bot_attach_file" ||
   name === "matter_room_reply_file" ||
   name.startsWith("matter_bot_artifact_") ||
+  Object.hasOwn(MatterBotCardsToolkit.tools, name) ||
   Object.hasOwn(GmailTools.toolkit.tools, name);
 
 const layerToolExposure = Layer.effect(
@@ -2182,6 +2185,17 @@ export const layer = layerMcpTransport(
                     Effect.flatMap((bot) => MatterBotsHandlers.canUseDesktop(bots, bot)),
                   )
                 : Effect.succeed(true);
+          }),
+        ).layer,
+      ),
+    ),
+    // Cards: listed only in a bot's own chats.
+    toolkitRegistration(MatterBotCardsToolkit, MatterBotCardsHandlers.layer).pipe(
+      Layer.provide(
+        McpServer.visibility(
+          Effect.gen(function* () {
+            const visible = GmailHandlers.visible(yield* MatterBotService);
+            return ({ method }) => (method === "tools/list" ? visible : Effect.succeed(true));
           }),
         ).layer,
       ),

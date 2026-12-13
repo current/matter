@@ -1,0 +1,366 @@
+import {
+  MatterBotEmailDraftPayload,
+  MatterBotMessageDraftPayload,
+  type MatterBot,
+  type MatterBotCard,
+  type MatterBotCardActionName,
+  type MatterBotCardActionRequest,
+  type MatterBotCardOf,
+  type MatterBotCardResult,
+  type ThreadId,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as Email from "../email/MatterBotEmailService.ts";
+import * as Gmail from "../gmail/MatterBotGmailService.ts";
+import * as IMessage from "../imessage/MatterBotIMessageService.ts";
+import * as Slack from "../slack/MatterBotSlackService.ts";
+import * as Telegram from "../telegram/MatterBotTelegramService.ts";
+import * as Discord from "../discord/MatterBotDiscordService.ts";
+
+/** The channel services a card can send through; one the host lacks fails the send cleanly. */
+export interface CardChannels {
+  readonly email: Email.MatterBotEmailService["Service"] | undefined;
+  readonly gmail: Gmail.MatterBotGmailService["Service"] | undefined;
+  readonly slack: Slack.MatterBotSlackService["Service"] | undefined;
+  readonly telegram: Telegram.MatterBotTelegramService["Service"] | undefined;
+  readonly discord: Discord.MatterBotDiscordService["Service"] | undefined;
+  readonly imessage: IMessage.MatterBotIMessage["Service"] | undefined;
+}
+
+const decodeEmailDraft = Schema.decodeEffect(MatterBotEmailDraftPayload);
+const decodeMessageDraft = Schema.decodeEffect(MatterBotMessageDraftPayload);
+
+export type DraftCard = MatterBotCardOf<"email_draft"> | MatterBotCardOf<"message_draft">;
+export const isDraftCard = (card: MatterBotCard): card is DraftCard =>
+  card.kind === "email_draft" || card.kind === "message_draft";
+
+/** Why an action was refused, in words for the user. */
+export class CardActionRefused extends Schema.TaggedError<CardActionRefused>()(
+  "CardActionRefused",
+  { message: Schema.String },
+) {}
+const refuse = (message: string) => Effect.fail(new CardActionRefused({ message }));
+
+/** A send that didn't go through. `uncertain`: it may have gone out anyway. */
+export class CardSendFailed extends Schema.TaggedError<CardSendFailed>()("CardSendFailed", {
+  message: Schema.String,
+  uncertain: Schema.Boolean,
+}) {}
+
+// These reasons mean the request may have reached the provider; everything else failed first.
+const UNCERTAIN = new Set(["upstream", "storage", "delivery_unknown", "unavailable"]);
+const sendFailure = (label: string, error: unknown, before = false) => {
+  const reason =
+    typeof error === "object" && error !== null && "reason" in error
+      ? String((error as { reason: unknown }).reason)
+      : "";
+  const detail =
+    typeof error === "object" && error !== null && "detail" in error
+      ? (error as { detail?: unknown }).detail
+      : typeof error === "object" && error !== null && "message" in error
+        ? (error as { message?: unknown }).message
+        : undefined;
+  const uncertain = !before && (reason === "" || UNCERTAIN.has(reason));
+  return new CardSendFailed({
+    message:
+      `${label}: ${typeof detail === "string" && detail ? detail : reason || "failed"}`.slice(
+        0,
+        1000,
+      ),
+    uncertain,
+  });
+};
+const missing = (label: string) =>
+  new CardSendFailed({ message: `${label} isn't available on this host.`, uncertain: false });
+
+/** A user's edit of a draft, checked against the draft's own bounds. The target never changes. */
+export const editDraft = (
+  card: DraftCard,
+  edit: NonNullable<MatterBotCardActionRequest["draft"]>,
+): Effect.Effect<DraftCard["payload"], CardActionRefused> => {
+  if (card.kind === "email_draft") {
+    const next = {
+      ...card.payload,
+      to: edit.to ?? card.payload.to,
+      cc: edit.cc ?? card.payload.cc,
+      subject: edit.subject ?? card.payload.subject,
+      text: edit.text,
+    };
+    if (next.from.kind === "gmail" && (next.to.length !== 1 || next.cc.length > 0))
+      return refuse("Gmail sends to one recipient with no Cc.");
+    return decodeEmailDraft(next).pipe(
+      Effect.mapError(
+        () => new CardActionRefused({ message: "Check the recipients and subject." }),
+      ),
+    );
+  }
+  if (edit.to !== undefined || edit.cc !== undefined || edit.subject !== undefined)
+    return refuse("Only the text of a message can change.");
+  return decodeMessageDraft({
+    ...card.payload,
+    text: edit.text.trim(),
+  }).pipe(Effect.mapError(() => new CardActionRefused({ message: "The message is too long." })));
+};
+
+/** The user's answer to a choice or form, checked against what it asked. */
+export const answerOf = (
+  card: MatterBotCardOf<"choice"> | MatterBotCardOf<"form">,
+  request: MatterBotCardActionRequest,
+): Effect.Effect<Pick<MatterBotCardResult, "ids" | "other" | "values">, CardActionRefused> => {
+  if (card.kind === "choice") {
+    const ids = [...new Set(request.ids ?? [])];
+    const other = request.other?.trim() ?? "";
+    const known = new Set(card.payload.options.map((option) => option.id));
+    if (ids.some((id) => !known.has(id))) return refuse("That option isn't on this card.");
+    if (other && !card.payload.allowOther) return refuse("This card takes only its options.");
+    if (!card.payload.multi && ids.length + (other ? 1 : 0) > 1) return refuse("Pick one.");
+    if (ids.length === 0 && !other) return refuse("Pick an option.");
+    return Effect.succeed({ ids, ...(other ? { other } : {}) });
+  }
+  const values: Record<string, string | number | boolean> = {};
+  const given = request.values ?? {};
+  for (const name of Object.keys(given))
+    if (!card.payload.fields.some((field) => field.name === name))
+      return refuse(`This form has no field ${name}.`);
+  for (const field of card.payload.fields) {
+    const value = given[field.name];
+    const empty = value === undefined || (typeof value === "string" && value.trim() === "");
+    if (empty) {
+      if (field.required && field.kind !== "checkbox") return refuse(`${field.label} is required.`);
+      if (field.kind === "checkbox") values[field.name] = false;
+      continue;
+    }
+    if (field.kind === "checkbox") {
+      if (typeof value !== "boolean") return refuse(`${field.label} is yes or no.`);
+    } else if (field.kind === "number") {
+      if (typeof value !== "number" || !Number.isFinite(value))
+        return refuse(`${field.label} is a number.`);
+    } else if (typeof value !== "string") {
+      return refuse(`${field.label} is text.`);
+    } else if (field.kind === "select" && !(field.options ?? []).includes(value)) {
+      return refuse(`Choose one of the options for ${field.label}.`);
+    }
+    values[field.name] = typeof value === "string" ? value.trim() : value;
+  }
+  return Effect.succeed({ values });
+};
+
+/**
+ * Sends this exact revision through the draft's channel, checking the bot may still use it.
+ * Nothing here retries a send whose outcome is unknown.
+ */
+export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
+  card: DraftCard,
+  bot: MatterBot,
+  channels: CardChannels,
+) {
+  if (!bot.enabled || bot.archivedAt)
+    return yield* new CardSendFailed({ message: "This bot is paused.", uncertain: false });
+  if (card.kind === "email_draft") {
+    const p = card.payload;
+    if (p.from.kind === "agentmail") {
+      if (!bot.grants.email)
+        return yield* new CardSendFailed({
+          message: "This bot no longer has the email grant.",
+          uncertain: false,
+        });
+      const email = channels.email;
+      if (!email) return yield* missing("Bot Email");
+      const status = yield* email
+        .status(bot.id)
+        .pipe(Effect.mapError((e) => sendFailure("Bot Email", e, true)));
+      if (status.inbox?.address !== p.from.address)
+        return yield* new CardSendFailed({
+          message: "The bot's inbox changed since this draft was written.",
+          uncertain: false,
+        });
+      const draft = yield* email
+        .createPreparedDraft(bot.id, {
+          to: p.to,
+          cc: p.cc,
+          subject: p.subject,
+          text: p.text,
+          ...(p.inReplyTo ? { in_reply_to: p.inReplyTo } : {}),
+        })
+        .pipe(Effect.mapError((e) => sendFailure("Bot Email", e, true)));
+      const sent = yield* email
+        .sendDraft(bot.id, draft.draftId)
+        .pipe(Effect.mapError((e) => sendFailure("Bot Email", e)));
+      return { externalId: sent.message_id };
+    }
+    const gmail = channels.gmail;
+    if (!gmail) return yield* missing("Gmail");
+    const [to] = p.to;
+    if (!to || p.to.length !== 1 || p.cc.length)
+      return yield* new CardSendFailed({
+        message: "Gmail sends to one recipient with no Cc.",
+        uncertain: false,
+      });
+    yield* gmail
+      .send(bot.id, {
+        email: p.from.email,
+        to,
+        subject: p.subject,
+        text: p.text,
+        ...(p.replyToThreadId ? { replyToThreadId: p.replyToThreadId } : {}),
+      })
+      .pipe(Effect.mapError((e) => sendFailure("Gmail", e)));
+    return {};
+  }
+  const p = card.payload;
+  switch (p.channel) {
+    case "slack": {
+      const slack = channels.slack;
+      if (!slack) return yield* missing("Bot Slack");
+      if (!bot.grants.slack)
+        return yield* new CardSendFailed({
+          message: "This bot no longer has the Slack grant.",
+          uncertain: false,
+        });
+      const sent = yield* slack
+        .postAs(bot.id, p.conversation, p.text, p.threadTs)
+        .pipe(Effect.mapError((e) => sendFailure("Slack", e)));
+      return { externalId: sent.ts };
+    }
+    case "telegram":
+    case "discord": {
+      const grant = p.channel === "telegram" ? bot.grants.telegram : bot.grants.discord;
+      if (grant !== true)
+        return yield* new CardSendFailed({
+          message: `This bot no longer has the ${p.channel === "telegram" ? "Telegram" : "Discord"} grant.`,
+          uncertain: false,
+        });
+      const service = p.channel === "telegram" ? channels.telegram : channels.discord;
+      const label = p.channel === "telegram" ? "Telegram" : "Discord";
+      if (!service) return yield* missing(label);
+      const sent = yield* service
+        .postAs(bot.id, p.conversation, p.text)
+        .pipe(Effect.mapError((e) => sendFailure(label, e)));
+      return { externalId: sent.id };
+    }
+    case "imessage": {
+      const im = channels.imessage;
+      if (!im) return yield* missing("iMessage");
+      const input = {
+        ...(p.handle ? { handle: p.handle } : {}),
+        ...(p.replyTo ? { replyTo: p.replyTo } : {}),
+        text: p.text,
+      };
+      const threadId = card.threadId as ThreadId;
+      const target = yield* im
+        .destination(bot.id, threadId, input)
+        .pipe(Effect.mapError((e) => sendFailure("iMessage", e, true)));
+      const approved = IMessage.digest(target, p.text);
+      // The bridge drops a second send under the same key.
+      const key = IMessage.digest(bot.id, threadId, `card:${card.id}:${card.revision}`, approved);
+      yield* im
+        .send(bot.id, threadId, input, approved, key)
+        .pipe(Effect.mapError((e) => sendFailure("iMessage", e)));
+      return {};
+    }
+  }
+});
+
+/** Keeps an email draft in the mailbox instead of sending it. */
+export const saveEmailDraft = Effect.fn("MatterBotCards.saveDraft")(function* (
+  card: MatterBotCardOf<"email_draft">,
+  bot: MatterBot,
+  channels: CardChannels,
+) {
+  const p = card.payload;
+  if (p.from.kind === "agentmail") {
+    const email = channels.email;
+    if (!email) return yield* missing("Bot Email");
+    const draft = yield* email
+      .createPreparedDraft(bot.id, {
+        to: p.to,
+        cc: p.cc,
+        subject: p.subject,
+        text: p.text,
+        ...(p.inReplyTo ? { in_reply_to: p.inReplyTo } : {}),
+      })
+      .pipe(Effect.mapError((e) => sendFailure("Bot Email", e, true)));
+    return { draftId: draft.draftId };
+  }
+  const gmail = channels.gmail;
+  if (!gmail) return yield* missing("Gmail");
+  const [to] = p.to;
+  if (!to) return yield* new CardSendFailed({ message: "Add a recipient.", uncertain: false });
+  yield* gmail
+    .draft(bot.id, {
+      email: p.from.email,
+      to,
+      subject: p.subject,
+      text: p.text,
+      ...(p.replyToThreadId ? { replyToThreadId: p.replyToThreadId } : {}),
+    })
+    .pipe(Effect.mapError((e) => sendFailure("Gmail", e, true)));
+  return {};
+});
+
+const quote = (value: string, max = 200) => {
+  const line = value.replace(/\s+/g, " ").trim();
+  return `"${line.length > max ? `${line.slice(0, max - 1)}…` : line}"`;
+};
+
+const sentWhere = (card: DraftCard) =>
+  card.kind === "email_draft"
+    ? `from ${card.payload.from.kind === "agentmail" ? card.payload.from.address : card.payload.from.email} to ${card.payload.to.join(", ")} · Subject ${quote(card.payload.subject)}`
+    : `in ${card.payload.where}`;
+
+/**
+ * What the bot is told, as the first line of a queued message. It starts with the card so the
+ * bot can tell it apart from the user's own words, and says what the user did in plain terms.
+ */
+export const receiptText = (
+  card: MatterBotCard,
+  action: MatterBotCardActionName,
+  result: MatterBotCardResult | null,
+  summary?: string,
+) => {
+  const head = `[card ${card.kind} ${card.id}${card.title ? ` ${quote(card.title, 80)}` : ""}]`;
+  const edited =
+    card.editedBy === "user"
+      ? " The user edited it first; matter_bot_card_read has the final text."
+      : "";
+  const body = (() => {
+    switch (action) {
+      case "send":
+        if (result?.error)
+          return `Sending failed: ${result.error.message}.${result.error.uncertain ? " It may have gone out; don't send it again." : ""}`;
+        return isDraftCard(card) ? `The user sent it ${sentWhere(card)}.${edited}` : "Sent.";
+      case "save_draft":
+        return `The user saved it as a draft in the mailbox instead of sending.${edited}`;
+      case "discard":
+        return "The user discarded the draft. Nothing was sent.";
+      case "submit":
+        if (card.kind === "choice") {
+          const labels = (result?.ids ?? []).map(
+            (id) => `${id} (${card.payload.options.find((o) => o.id === id)?.label ?? id})`,
+          );
+          if (result?.other) labels.push(`their own answer ${quote(result.other, 600)}`);
+          return `The user chose: ${labels.join(", ")}.`;
+        }
+        return `The user submitted: ${Object.entries(result?.values ?? {})
+          .map(
+            ([name, value]) =>
+              `${name}=${typeof value === "string" ? quote(value, 400) : String(value)}`,
+          )
+          .join("; ")}.`;
+      case "confirm":
+        return `The user confirmed.${summary ? ` ${summary}` : ""}`;
+      case "cancel":
+        return "The user cancelled.";
+      case "add":
+        return "The user added the event to their calendar.";
+      case "suggest_time":
+        return `The user suggested another time: ${quote(result?.note ?? "", 600)}.`;
+      case "dismiss":
+        return "The user dismissed the card.";
+      default:
+        return `The user chose ${action}.`;
+    }
+  })();
+  return `${head} ${body}`;
+};

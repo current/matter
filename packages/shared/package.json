@@ -167,6 +167,10 @@
       "types": "./src/notebookOutput.ts",
       "import": "./src/notebookOutput.ts"
     },
+    "./matterBotCardOutput": {
+      "types": "./src/matterBotCardOutput.ts",
+      "import": "./src/matterBotCardOutput.ts"
+    },
     "./toolOutput": {
       "types": "./src/toolOutput.ts",
       "import": "./src/toolOutput.ts"
