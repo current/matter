@@ -1,3 +1,4 @@
+import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import {
   EnvironmentId,
@@ -107,8 +108,12 @@ export const matterBotMainThreadId = (id: string) => ThreadId.make(`matter-bot-$
 // Only canonical UTC instants are portable across hosts. Date.parse also accepts
 // local wall times and rolls nonexistent dates into the next month.
 export function isMatterReminderTime(value: string) {
-  const date = new Date(value);
-  return value.length === 24 && Number.isFinite(date.getTime()) && date.toISOString() === value;
+  const instant = Date.parse(value);
+  return (
+    value.length === 24 &&
+    Number.isFinite(instant) &&
+    DateTime.formatIso(DateTime.makeUnsafe(instant)) === value
+  );
 }
 
 const reminderFields = {

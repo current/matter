@@ -89,9 +89,16 @@ export function BotReminders({
     // A retry requires a fresh action, even if the host returns the same revision.
     if (liveDraft.current) setDraft({ ...liveDraft.current });
     setBusy(true);
-    try {
-      const rows = await requestBotReminders(entry, signal, body);
-      if (signal.aborted || !allowed(body?.action)) return;
+    const result = await requestBotReminders(entry, signal, body).then(
+      (rows) => ({ rows }),
+      (error: unknown) => ({ error }),
+    );
+    if (signal.aborted) return;
+    inFlight.current = false;
+    setBusy(false);
+    if (!allowed(body?.action)) return;
+    if ("rows" in result) {
+      const { rows } = result;
       setPending(rows);
       setFailure(null);
       // Refresh never rebases an unsaved edit onto another device's revision.
@@ -100,8 +107,8 @@ export function BotReminders({
         (draft && (rows?.find((item) => item.id === draft.id)?.revision ?? 0) !== draft.revision)
       )
         setDraft(null);
-    } catch (error) {
-      if (signal.aborted || !allowed(body?.action)) return;
+    } else {
+      const { error } = result;
       if (isMatterBotsRequestError(error) && error.status === 404) {
         setPending(null);
         setFailure(null);
@@ -114,11 +121,6 @@ export function BotReminders({
               ? "changed"
               : "unconfirmed",
         );
-      }
-    } finally {
-      if (!signal.aborted) {
-        inFlight.current = false;
-        setBusy(false);
       }
     }
   });
