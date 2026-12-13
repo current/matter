@@ -718,7 +718,11 @@ function Editor(
       </MGroupedScreen>
     );
   }
-  if (!shown) return <ArtifactPending error={previous.error} retry={previous.reload} />;
+  if (!shown) {
+    return (
+      <ArtifactPending offline={!props.connection} error={previous.error} retry={previous.reload} />
+    );
+  }
   return (
     <SavedRevision
       key={`${shown.id}:${shown.version}`}
