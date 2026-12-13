@@ -198,6 +198,14 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
   gap: 8px;
 }
 
+/* A form wraps its body and footer, so it repeats the card's column rhythm. */
+[data-matter-bot-card] > form {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+}
+
 [data-mbc-field] {
   display: flex;
   min-width: 0;
@@ -216,6 +224,7 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
   min-width: 0;
   flex: 1;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 [data-mbc-chips] {
