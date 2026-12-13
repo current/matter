@@ -145,15 +145,21 @@ export function MatterBotPage({
   const canEdit = useEnvironmentScope(hostId, AuthOrchestrationOperateScope);
   const revision = useMatterBotsRevision();
   const connected = host?.connection.phase === "connected" && config !== null;
+  // A refetch retains its previous data. Only reuse it within one connected session,
+  // even if the next connection has the same host URL and bot ID.
+  const source = connected && canRead ? prepared : null;
+  const [owner, setOwner] = useState({ source, sessionId, botId, generation: 0 });
+  if (owner.source !== source || owner.sessionId !== sessionId || owner.botId !== botId) {
+    setOwner({ source, sessionId, botId, generation: owner.generation + 1 });
+  }
   const query = useMatterBotsQuery(
-    config && hostId && connected && canRead
-      ? JSON.stringify([hostId, sessionId, botId, revision, attempt])
-      : null,
-    (signal) => (config ? matterBotsApi.get(config, botId, signal) : Promise.resolve(null)),
+    source ? JSON.stringify([owner.generation, revision, attempt]) : null,
+    async (signal) =>
+      config ? { owner, bot: await matterBotsApi.get(config, botId, signal) } : null,
   );
   const live = useLiveBot(hostId === primaryId && canRead ? config : null, botId, hostId);
-  const bot =
-    canRead && query.data?.id === botId && query.data.archivedAt === null ? query.data : null;
+  const current = query.data?.owner === owner ? query.data.bot : null;
+  const bot = canRead && current?.id === botId && current.archivedAt === null ? current : null;
   const mainThreadId = bot?.mainThreadId ?? live?.mainThreadId ?? null;
   const main =
     hostId && mainThreadId === matterBotMainThreadId(botId)
@@ -209,13 +215,13 @@ export function MatterBotPage({
   const visibleTabs = TABS.filter(
     (entry) =>
       (bot || entry.id === "chat" || entry.id === "overview" || entry.id === "health") &&
-      (entry.id !== "computer" || (bot?.enabled && canEdit)) &&
+      (entry.id !== "computer" || (bot?.enabled && !paused && canEdit)) &&
       (entry.id !== "files" || (canRead && !!mainThreadId)) &&
       (entry.id !== "email" || emailOn) &&
       (entry.id !== "calls" || showCalls),
   );
   const shownTab =
-    (tab === "computer" && (!bot?.enabled || !canEdit)) ||
+    (tab === "computer" && (!bot?.enabled || paused || !canEdit)) ||
     (tab === "files" && (!mainThreadId || !canRead)) ||
     (tab === "email" && !emailOn) ||
     (tab === "calls" && !showCalls)
@@ -442,7 +448,7 @@ export function MatterBotPage({
           }
           description={host?.label ?? ""}
         />
-      ) : query.error || (canRead && query.data && !bot) ? (
+      ) : query.error || (canRead && current && !bot) ? (
         <BotPageMessage
           warning
           title={gt`This bot isn't available`}
@@ -501,13 +507,18 @@ export function MatterBotPage({
             <MatterBotWorkspace
               key={JSON.stringify([hostId, botId])}
               panelHidden={fromFiles}
+              floatable={shownTab === "computer" && !!threadRef && shellLive && !!sessionId}
               title={shownTab === "files" ? gt`Files` : gt`Computer`}
               onClose={() => setTab("chat")}
               renderPanel={
-                shownTab === "computer"
-                  ? (controls) => (
+                shownTab === "computer" && prepared
+                  ? (controls, layout) => (
                       <BotComputerChatContext value={shellLive && !paused ? threadRef : null}>
                         <MatterBotComputer
+                          key={JSON.stringify([hostId, sessionId, config.baseUrl, bot.id, topic])}
+                          prepared={prepared}
+                          sessionId={sessionId}
+                          layout={layout}
                           controls={controls}
                           config={config}
                           bot={bot}
@@ -579,7 +590,9 @@ export function MatterBotPage({
                   config={config}
                   bot={paused ? { ...bot, enabled: false } : bot}
                   activity={activity}
-                  onPrepared={(threadId) => query.setData({ ...bot, mainThreadId: threadId })}
+                  onPrepared={(threadId) =>
+                    query.setData({ owner, bot: { ...bot, mainThreadId: threadId } })
+                  }
                 />
               )}
             </MatterBotWorkspace>

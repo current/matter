@@ -7,12 +7,17 @@ export const browserChrome = `
 #nav select,#site{min-width:0;font:inherit;background:var(--selected);border:1px solid var(--rule);font-size:13px;padding:0 7px}
 #site{box-sizing:border-box;width:100%;text-overflow:ellipsis}
 #nav form{flex:1;min-width:0}
-#nav select{max-width:25vw;text-overflow:ellipsis;direction:ltr}
+#nav select{max-width:30vw;text-overflow:ellipsis;direction:ltr}
+#origin{font-size:12px;max-width:24vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.74;padding:0 5px}
 #nav output{font-size:12px;color:light-dark(#a52222,#ffab9c)}
 #screen>div:first-child{position:absolute;inset:0;display:flex;align-items:safe center;justify-content:safe center;overflow:auto}
 #screen canvas{display:block;flex:none;touch-action:none;background:white;outline:none}
 #empty{position:absolute;inset:0;display:grid;place-items:center;background:var(--bar);pointer-events:none;font-size:14px;opacity:.96}
 @media(pointer:coarse){#nav button,#nav select{height:38px;min-width:34px}#site{font-size:16px;height:38px}}
+@media(max-width:720px){
+#nav:has(#tabs:disabled:not([hidden])) :is(form,button){display:none}
+#nav #tabs:disabled{flex:1;max-width:100%;opacity:1;appearance:none;text-align:center;background:transparent;border-color:transparent}
+}
 @media(max-width:420px){#forward{display:none}}
 </style>
 <nav id="nav">
@@ -21,17 +26,24 @@ export const browserChrome = `
 <button id="reload"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20"><path d="M16 8a6.5 6.5 0 1 0 .2 4m0-9v5h-5"/></svg></button>
 <form><input id="site" placeholder="https://" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" enterkeyhint="go"></form>
 <output id="problem" hidden>!</output>
-<select id="tabs"></select>
+<span id="origin" hidden></span><select id="tabs" hidden></select>
 <button id="new"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14"/></svg></button>
 <button id="close"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20"><path d="m5 5 10 10M5 15 15 5"/></svg></button>
 </nav>`;
 
 export const browserScript = String.raw`
+function tabOrigin(origin){
+  if(!Number.isSafeInteger(origin)||origin<0)return "";
+  if(origin===0)return params.get("mainChat") || "Main";
+  return (params.get("topic") || "Chat")+" "+origin;
+}
 function tabLabels(tabs,blank){
   const counts=new Map();
-  const labels=tabs.map(({host,title})=>{
+  const labels=tabs.map(({host,title,origin})=>{
     const site=host.length>26?"…"+host.slice(-25):host || blank;
-    const label=title?site+" · \u2068"+title+"\u2069":site;
+    const chat=tabOrigin(origin);
+    const name=chat ? chat+" · "+site : site;
+    const label=title?name+" · \u2068"+title+"\u2069":name;
     counts.set(label,(counts.get(label)||0)+1);
     return label;
   });
@@ -42,7 +54,7 @@ class BrowserView extends EventTarget {
     super();
     const get=id=>document.getElementById(id);
     const socket=new WebSocket(url);
-    const nav=get("nav"), site=get("site"), tabs=get("tabs"), problem=get("problem");
+    const nav=get("nav"), site=get("site"), tabs=get("tabs"), origin=get("origin"), problem=get("problem");
     const scroll=document.createElement("div"), canvas=document.createElement("canvas");
     const blank=document.createElement("div");
     blank.id="empty";
@@ -78,6 +90,8 @@ class BrowserView extends EventTarget {
       pointer=null;
       tabs.replaceChildren();
       tabs.hidden=true;
+      origin.textContent="";
+      origin.hidden=true;
       site.value=host="";
       this.dispatchEvent(new Event("disconnect"));
     });
@@ -112,7 +126,8 @@ class BrowserView extends EventTarget {
         ctx.clearRect(0,0,canvas.width,canvas.height);
         active=response.active;
       }
-      host=response.tabs.find(tab=>tab.id===active)?.host || "";
+      const current=response.tabs.find(tab=>tab.id===active);
+      host=current?.host || "";
       if(phoneText){
         const revision=active && host && Number.isSafeInteger(response.revision) && response.revision>0 ? response.revision : 0;
         if(revision!==this.phoneRevision){
@@ -126,6 +141,8 @@ class BrowserView extends EventTarget {
       const labels=tabLabels(response.tabs,blank.textContent);
       tabs.replaceChildren(...response.tabs.map((tab,i)=>new Option(labels[i],String(tab.id),false,tab.id===active)));
       tabs.hidden=response.tabs.length<2;
+      origin.textContent=tabOrigin(current?.origin);
+      origin.hidden=!tabs.hidden || !origin.textContent;
       for(const control of nav.querySelectorAll("button,input,select")){
         control.disabled=this.viewOnly || (!active && control.id!=="new");
       }

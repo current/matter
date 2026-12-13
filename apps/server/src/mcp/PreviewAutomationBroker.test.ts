@@ -640,7 +640,12 @@ it.effect("keeps each thread's current tab when threads share a provider session
         connectionId: request.connectionId,
         requestId: request.requestId,
         ok: true,
-        result: { tabId: request.tabId ?? `tab-${request.threadId}` },
+        result: {
+          tabId:
+            request.operation === "evaluate"
+              ? "page-result"
+              : (request.tabId ?? `tab-${request.threadId}`),
+        },
       });
     }).pipe(Effect.forkScoped);
     yield* Effect.yieldNow;
@@ -662,6 +667,9 @@ it.effect("keeps each thread's current tab when threads share a provider session
       ["thread-2", "tab-thread-2"],
     ]);
     expect(routed[0]!.agentSessionId).not.toBe(routed[1]!.agentSessionId);
+    yield* broker.invoke({ scope, operation: "evaluate", input: {} });
+    yield* broker.invoke({ scope, operation: "snapshot", input: {} });
+    expect(routed.at(-1)?.tabId).toBe("tab-thread-1");
   }),
 );
 

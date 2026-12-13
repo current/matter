@@ -1,4 +1,7 @@
+import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   matterBotComputerViewerUrl,
   type MatterBotComputerState,
   type MatterBot,
@@ -12,14 +15,31 @@ import {
   MonitorIcon,
   MonitorOffIcon,
   MonitorPlayIcon,
+  PanelRightIcon,
+  PictureInPicture2,
   ZoomInIcon,
   ZoomOutIcon,
 } from "lucide-react";
 import { requestConfirmDialog } from "../../../confirmDialog";
-import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 import { useMatterBotHostIds } from "./matterBotHosts";
-import { useEnvironments } from "../../../state/environments";
+import { useStableCallback } from "../../../hooks/useStableCallback";
+import { appAtomRegistry } from "../../../rpc/atomRegistry";
+import { readEnvironment, useEnvironments } from "../../../state/environments";
+import {
+  environmentSession,
+  readPreparedConnection,
+  sessionHasScope,
+} from "../../../state/session";
+import type { ComputerLayout } from "./MatterBotWorkspace";
 import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyDescription } from "../../ui/empty";
 import { setMatterNewBotOpen } from "./matterNewBotStore";
 import { MatterComputerDocuments } from "./MatterComputerDocuments";
@@ -27,6 +47,7 @@ import { MatterBotAddComputer } from "./MatterBotAddComputer";
 import { MatterSegmented } from "../../matter/kit/MatterSegmented";
 import { Button } from "../../ui/button";
 import { Select, SelectTrigger, SelectValue, SelectPopup, SelectItem } from "../../ui/select";
+import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { Spinner } from "../../ui/spinner";
 import {
   matterBotsApi,
@@ -36,12 +57,30 @@ import {
 } from "./matterBotsApi";
 
 type ComputerProps = {
+  prepared: PreparedConnection;
+  sessionId: string | null;
+  layout: ComputerLayout;
   config: MatterApiConfig;
   bot: MatterBot;
   controls?: ReactNode;
   onSettings?: (() => void) | undefined;
 };
-export function MatterBotComputer({ config, bot, controls, onSettings }: ComputerProps) {
+
+function currentOwner(prepared: PreparedConnection, sessionId: string | null) {
+  const id = prepared.environmentId;
+  const session = appAtomRegistry.get(environmentSession.sessionStateAtom(id));
+  return (
+    readPreparedConnection(id) === prepared &&
+    readEnvironment(id)?.connection.phase === "connected" &&
+    session._tag === "Success" &&
+    (session.value.sessionId ?? null) === sessionId &&
+    sessionHasScope(session, AuthOrchestrationReadScope) &&
+    sessionHasScope(session, AuthOrchestrationOperateScope)
+  );
+}
+
+export function MatterBotComputer(props: ComputerProps) {
+  const { config, bot, controls, onSettings } = props;
   const gt = useGT();
   const [revision, retry] = useState(0);
   const status = useMatterBotsQuery(
@@ -130,16 +169,7 @@ export function MatterBotComputer({ config, bot, controls, onSettings }: Compute
       </>
     );
   }
-  return (
-    <ComputerSession
-      key={JSON.stringify([config.baseUrl, bot.id])}
-      config={config}
-      bot={bot}
-      controls={controls}
-      supportsApps={!!status.data?.desktopApps}
-      onSettings={onSettings}
-    />
-  );
+  return <ComputerSession {...props} supportsApps={!!status.data?.desktopApps} />;
 }
 
 type Action =
@@ -150,6 +180,9 @@ type Action =
 const BACKOFF = [1000, 3000, 9000];
 
 function ComputerSession({
+  prepared,
+  sessionId,
+  layout,
   config,
   bot,
   controls,
@@ -172,13 +205,21 @@ function ComputerSession({
   const connection = useMatterBotsQuery(
     JSON.stringify([config.baseUrl, path, revision, apps]),
     async (signal) => {
+      const assertCurrent = () => {
+        signal.throwIfAborted();
+        if (!currentOwner(prepared, sessionId))
+          throw new DOMException("Session changed", "AbortError");
+      };
+      assertCurrent();
       const state = await matterApiRequest<MatterBotComputerState>(config, path, { signal });
+      assertCurrent();
       if (state.awake === false) return { state, url: null };
       const { ticket } = await matterApiRequest<{ ticket: string }>(
         config,
         "/api/auth/websocket-ticket/media",
         { method: "POST", signal },
       );
+      assertCurrent();
       return {
         state,
         url: matterBotComputerViewerUrl(
@@ -195,6 +236,8 @@ function ComputerSession({
             reload: gt`Reload`,
             site: gt`Web address`,
             tabs: gt`Tabs`,
+            mainChat: gt`Main`,
+            topic: gt`Chat`,
             new: gt`New tab`,
             close: gt`Close tab`,
             problem: gt`Could not complete the action.`,
@@ -211,6 +254,22 @@ function ComputerSession({
   const url = connection.loading || connection.error ? null : connection.data?.url;
   const lost = !connection.loading && Boolean(connection.error || (url && lostUrl === url));
   const starting = Boolean(url && state?.mode && readyUrl !== url && !lost);
+  const canFloat = !!(
+    sessionId &&
+    bot.enabled &&
+    bot.grants.browser &&
+    state?.awake === true &&
+    url &&
+    readyUrl === url &&
+    !pending &&
+    !lost &&
+    !full
+  );
+  const { floating, dock } = layout;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the workspace outlives the connected viewer, including when the stream drops or changes hands
+  useLayoutEffect(() => {
+    if (canFloat) return dock;
+  }, [canFloat, dock]);
   const reconnect = () => {
     attempts.current = 0;
     setLostUrl(null);
@@ -335,7 +394,26 @@ function ComputerSession({
       document.removeEventListener("visibilitychange", check);
     };
   }, [revision, pending, asleep]);
+  const active = useRef<{ signal: AbortSignal; revision: number } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- expire in-flight requests and confirmations with the viewer that issued them
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    active.current = { signal: controller.signal, revision };
+    return () => controller.abort();
+  }, [revision]);
+  const stillCurrent = useStableCallback(
+    (signal: AbortSignal, expected: typeof state) =>
+      !signal.aborted &&
+      !pending &&
+      !connection.loading &&
+      state === expected &&
+      currentOwner(prepared, sessionId),
+  );
   const change = async (body: Action) => {
+    if (active.current?.revision !== revision) return;
+    const { signal } = active.current;
+    if (!stillCurrent(signal, state)) return;
+    const viewer = frame.current;
     const closeApps = "awake" in body && !body.awake && (state?.appsOpen || usingApps);
     if (closeApps) {
       const question = gt`Sleep this computer? All apps will close. Only files saved in Documents will be kept.`;
@@ -355,15 +433,21 @@ function ComputerSession({
       ))
         return;
     }
+    if (!stillCurrent(signal, state) || viewer !== frame.current) return;
     setPending(true);
     setError(null);
     try {
       await matterApiRequest(config, path, {
         method: "POST",
+        signal,
         body: closeApps ? { awake: false, closeApps: true } : body,
       });
-      reconnect();
+      if (!signal.aborted) reconnect();
     } catch (cause) {
+      if (signal.aborted) {
+        setPending(false);
+        return;
+      }
       setError(
         isMatterBotConflict(cause)
           ? gt`Control changed on another device. Check who’s connected and try again.`
@@ -381,6 +465,22 @@ function ComputerSession({
   const size = url && viewport?.url === url && !lost && !starting ? viewport.size : undefined;
   const zoomLabel = size === "fit" ? gt`Zoom to 100%` : gt`Zoom to fit`;
   const fullLabel = full ? gt`Exit full screen` : gt`Open full screen`;
+  const toggleLayout = () => {
+    if (floating) {
+      dock();
+      return;
+    }
+    if (
+      canFloat &&
+      frame.current?.src === url &&
+      !document.fullscreenElement &&
+      currentOwner(prepared, sessionId)
+    )
+      layout.float?.();
+  };
+  const layoutLabel = floating
+    ? gt({ context: "return the computer panel to its original position" })`Dock`
+    : gt`Float over chat`;
   const label = lost
     ? gt`Computer disconnected`
     : pending || connection.loading || starting
@@ -394,19 +494,23 @@ function ComputerSession({
             : gt`${{ name: bot.name }} is in control`;
   return (
     <div ref={panel} className="flex min-h-0 flex-1 flex-col overflow-auto bg-background">
-      <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b px-3 py-1.5">
+      <div className="sticky top-0 z-10 flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b bg-background px-3 py-1.5">
         <div
           aria-live="polite"
-          className="mr-auto flex min-w-0 items-center gap-2 text-sm font-medium"
+          className={
+            floating
+              ? "flex min-w-24 flex-1 items-center text-sm font-medium"
+              : "flex min-w-0 grow items-center gap-2 text-sm font-medium"
+          }
         >
-          {pending || starting ? (
+          {floating ? null : pending || starting ? (
             <Spinner />
           ) : lost ? (
             <MonitorOffIcon className="size-4 text-muted-foreground" />
           ) : (
             <MonitorIcon className="size-4 text-muted-foreground" />
           )}
-          <span>{label}</span>
+          <span className="line-clamp-2 wrap-anywhere">{label}</span>
         </div>
         {state && (seat === "you" || canTake) && (
           <Button
@@ -472,7 +576,26 @@ function ComputerSession({
             {full ? <MinimizeIcon /> : <FullscreenIcon />}
           </Button>
         )}
-        {!full && controls}
+        {!full && (
+          <div className="ms-auto flex shrink-0 items-center gap-1">
+            {(floating || (canFloat && layout.float)) && (
+              <SharedTooltipTrigger
+                label={layoutLabel}
+                render={
+                  <Button
+                    size="icon-sm"
+                    variant="ghost-muted"
+                    aria-label={layoutLabel}
+                    onClick={toggleLayout}
+                  />
+                }
+              >
+                {floating ? <PanelRightIcon /> : <PictureInPicture2 />}
+              </SharedTooltipTrigger>
+            )}
+            {controls}
+          </div>
+        )}
       </div>
       {state && (state.desktopApps || supportsApps) && (
         <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-3 py-1.5">
@@ -558,7 +681,13 @@ function ComputerSession({
           >{gt`Wake computer`}</Button>
         </Empty>
       ) : url ? (
-        <div className="relative flex min-h-64 w-full flex-1 bg-muted/30">
+        <div
+          className={
+            floating
+              ? "relative flex aspect-video min-h-0 w-full flex-auto bg-muted/30"
+              : "relative flex min-h-64 w-full flex-1 bg-muted/30"
+          }
+        >
           <iframe
             className="w-full flex-1 border-0"
             key={url}

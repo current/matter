@@ -172,6 +172,7 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
     const projectId = ProjectId.make("scratch");
     const launches: Launch.ThreadLaunchInput[] = [];
     const shells = new Map<ThreadId, OrchestrationV2ThreadShell>();
+    let requestReads = 0;
     let replay: OrchestrationV2ThreadShell | undefined;
     const services = Layer.merge(Bots.layer, Store.layer).pipe(
       Layer.provideMerge([
@@ -225,7 +226,11 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
                 archivedThreads: [],
               }),
             ),
-          readPendingRequests: () => Effect.succeed([]),
+          readPendingRequests: () =>
+            Effect.sync(() => {
+              requestReads++;
+              return [];
+            }),
         }),
       ]),
       Layer.provideMerge(Config.layerTest(process.cwd(), { prefix: "matter-bot-topics-" })),
@@ -292,8 +297,10 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
       expect((yield* bots.botForThread(releases))?.id).toBe(bot.id);
 
       const worker = familyThread("worker", { parent: releases, asks: "command" });
+      const nested = familyThread("nested", { parent: worker.id });
       const fork = familyThread("fork", { parent: docs, relationship: "fork", asks: "command" });
-      for (const chat of [worker, fork]) {
+      const forkWorker = familyThread("fork-worker", { parent: fork.id });
+      for (const chat of [nested, worker, fork, forkWorker]) {
         shells.set(chat.id, {
           ...chat,
           projectId,
@@ -306,6 +313,14 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
         updatedAt: DateTime.makeUnsafe(newer),
         settledOverride: "settled",
       });
+      const origin = (threadId: ThreadId) => bots.computerOrigin(bot, threadId);
+      expect(yield* origin(mainId)).toEqual({ kind: "main" });
+      expect(yield* origin(releases)).toEqual({ kind: "topic", threadId: releases });
+      expect(yield* origin(docs)).toEqual({ kind: "topic", threadId: docs });
+      expect(yield* origin(nested.id)).toEqual({ kind: "topic", threadId: releases });
+      expect(yield* origin(fork.id)).toBeNull();
+      expect(yield* origin(forkWorker.id)).toBeNull();
+      expect(requestReads).toBe(0);
       const response = yield* call("reader", path);
       expect(yield* Effect.promise(() => response.json())).toEqual({
         environmentId,
@@ -331,7 +346,17 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
         activityRunStatus: "running",
       });
       expect((yield* bots.withActivity(bot)).activity).toBe("working");
+      const parent = shells.get(worker.id)!;
+      const moved = ProjectId.make("other");
+      shells.set(worker.id, { ...parent, projectId: moved });
+      expect(yield* origin(nested.id)).toBeNull();
+      shells.set(worker.id, {
+        ...parent,
+        lineage: { ...parent.lineage, parentThreadId: nested.id },
+      });
+      expect(yield* origin(nested.id)).toBeNull();
       shells.delete(worker.id);
+      expect(yield* origin(nested.id)).toBeNull();
       expect((yield* bots.withActivity(bot)).activity).toBe("idle");
       yield* bots.update(bot.id, { enabled: false });
       expect((yield* bots.topics(bot.id)).topics.map((topic) => topic.activity)).toEqual([
@@ -343,7 +368,6 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
       const other = yield* bots.create({ ...input, projectId });
       expect((yield* Effect.flip(bots.createTopic(other.id, first))).reason).toBe("conflict");
       yield* bots.update(bot.id, { enabled: true });
-      const moved = ProjectId.make("other");
       const topic = shells.get(releases)!;
       // Even a receipt replay after a matching preflight must still point to this bot and project.
       replay = { ...topic, lineage: { ...topic.lineage, rootThreadId: other.mainThreadId! } };
@@ -351,11 +375,28 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
       replay = { ...topic, projectId: moved };
       expect((yield* Effect.flip(bots.createTopic(bot.id, first))).reason).toBe("conflict");
       replay = undefined;
+      shells.set(worker.id, parent);
+      shells.set(releases, {
+        ...topic,
+        handoff: {
+          state: "departed",
+          handoffId: "move",
+          environmentId: EnvironmentId.make("away"),
+          label: "Away",
+          threadId: releases,
+        },
+      });
+      expect(yield* origin(releases)).toBeNull();
+      expect(yield* origin(nested.id)).toBeNull();
       shells.set(releases, { ...topic, projectId: moved });
+      expect(yield* origin(releases)).toBeNull();
       expect((yield* Effect.flip(bots.createTopic(bot.id, first))).reason).toBe("conflict");
       expect((yield* bots.topics(bot.id)).topics.map((topic) => topic.threadId)).toEqual([docs]);
       const otherMain = other.mainThreadId!;
+      expect(yield* bots.computerOrigin(other, docs)).toBeNull();
+      expect(yield* bots.computerOrigin({ ...bot, mainThreadId: otherMain }, otherMain)).toBeNull();
       shells.set(otherMain, { ...shells.get(otherMain)!, projectId: moved });
+      expect(yield* bots.computerOrigin(other, otherMain)).toBeNull();
       expect((yield* Effect.flip(bots.createTopic(other.id, second))).reason).toBe("thread");
       expect(launches).toHaveLength(4);
     }).pipe(Effect.provide(services));
@@ -736,7 +777,7 @@ it.effect("keeps a project lead active until its workers and their result delive
         status: "completed",
         activeRunId: null,
       };
-      yield* store.update(bot.id, { mainThreadId: mainId });
+      const bound = yield* store.update(bot.id, { mainThreadId: mainId });
       const activity = bots.list().pipe(Effect.map(([entry]) => entry?.activity));
       const worker: OrchestrationV2ThreadShell = {
         ...familyThread("worker", { parent: mainId, asks: "user_input", ended: true }),
@@ -765,6 +806,12 @@ it.effect("keeps a project lead active until its workers and their result delive
       expect(yield* activity).toBe("failed");
       family = [lead, worker];
       expect(yield* activity).toBe("idle");
+      expect(yield* bots.computerOrigin(bound, worker.id)).toBeNull();
+      const localWorker = { ...worker, lineage: { ...worker.lineage, rootThreadId: mainId } };
+      family = [lead, localWorker];
+      expect(yield* bots.computerOrigin(bound, worker.id)).toEqual({ kind: "main" });
+      family = [lead, worker, localWorker];
+      expect(yield* bots.computerOrigin(bound, worker.id)).toBeNull();
 
       // A new turn in the same worker must not revive its previous turn's question.
       const old = worker.pendingRuntimeRequest!;

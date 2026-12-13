@@ -27,6 +27,8 @@ function viewer(input: boolean, phone = false, portable = true) {
   const nodes = new Map<string, Element>();
   class Element extends EventTarget {
     id = "";
+    textContent = "";
+    children: Element[] = [];
     declare onpaste: (event: { readonly clipboardData: never }) => void;
     style = {};
     form = {};
@@ -61,7 +63,9 @@ function viewer(input: boolean, phone = false, portable = true) {
     querySelectorAll() {
       return [];
     }
-    replaceChildren() {}
+    replaceChildren(...children: Element[]) {
+      this.children = children;
+    }
     setAttribute() {}
     scrollBy() {}
   }
@@ -157,6 +161,29 @@ function viewer(input: boolean, phone = false, portable = true) {
     win.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(data) }));
   return { get, sent, socket, stream: streams[0]!, show, touch, native, post, document, message };
 }
+
+it("labels only attributed tabs and clears the chat on disconnect", () => {
+  const { get, message, socket, sent } = viewer(false);
+  const active = { id: 5, host: "field.test", origin: 0 };
+  const show = (tabs: object[]) => message(JSON.stringify({ type: "tabs", active: 5, tabs }));
+  show([active]);
+  expect(get("origin").textContent).toBe("Main");
+  expect(get("origin").hidden).toBe(false);
+  show([active, { ...active, id: 6, origin: 1 }, { id: 7, host: "field.test" }]);
+  expect(get("origin").hidden).toBe(true);
+  expect(get("tabs").children.map((option) => option.id)).toEqual([
+    "Main · field.test",
+    "Chat 1 · field.test",
+    "field.test",
+  ]);
+  show([{ id: 5, host: "field.test" }]);
+  expect(get("origin").hidden).toBe(true);
+  show([active]);
+  socket.dispatchEvent(new Event("close"));
+  expect(get("origin").textContent).toBe("");
+  expect(get("tabs").children).toEqual([]);
+  expect(sent).toEqual([]);
+});
 
 it("sends one precise action at the browser cursor and drops touches across a popup or handoff", async () => {
   const { get, sent, socket, show, touch } = viewer(true);

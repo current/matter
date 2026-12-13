@@ -782,9 +782,14 @@ const make = Effect.gen(function* () {
   const launchersDir = NodePath.join(config.stateDir, "server-browser", "launchers");
 
   const tabs = new Map<string, ServerTab>();
+  type PortableOpen = { readonly botId: string; readonly deadlineMs: number };
   const pendingTabs = new Map<
     string,
-    { readonly agentId: string | null; promise?: Promise<ServerTab> }
+    {
+      readonly agentId: string | null;
+      readonly portable?: PortableOpen;
+      promise?: Promise<ServerTab>;
+    }
   >();
 
   const closedPendingTabs = new Set<string>();
@@ -1413,9 +1418,21 @@ const make = Effect.gen(function* () {
     opened: Array<() => Promise<void>>,
     crashedUrl: string | undefined,
   ): Promise<ServerTab> => {
+    const pending = pendingTabs.get(tabKey(snapshot.threadId, snapshot.tabId));
+    const portable = pending?.portable;
     const adopted = adoptedPages.get(tabKey(snapshot.threadId, snapshot.tabId));
     adoptedPages.delete(tabKey(snapshot.threadId, snapshot.tabId));
     const bot = computers ? await runPromise(computers.forThread(snapshot.threadId)) : null;
+    if (
+      portable &&
+      (portable.botId !== bot?.id ||
+        !snapshot.automationOwner ||
+        pending.agentId !== snapshot.automationOwner)
+    ) {
+      throw new BrowserControlInterrupted({
+        message: "The bot computer changed before the tab opened.",
+      });
+    }
     if (
       !bot &&
       computers &&
@@ -1460,16 +1477,15 @@ const make = Effect.gen(function* () {
     if (isolatedContext) opened.push(() => context.close());
     if (adopted?.page.isClosed()) throw new Error("The popup closed before it opened.");
     if (!desktop) await prepareContext(context);
+    // The portable context also contains human pages. Only a live ServerTab can be reused.
     const restored =
-      computer &&
-      context
-        .pages()
-        .find((candidate) => ![...tabs.values()].some((tab) => tab.page === candidate));
+      computer && !("surface" in computer)
+        ? context
+            .pages()
+            .find((candidate) => ![...tabs.values()].some((tab) => tab.page === candidate))
+        : undefined;
     const page = adopted?.page ?? desktop?.page ?? restored ?? (await context.newPage());
-    if (computer) {
-      await page.bringToFront();
-      if ("surface" in computer) computer.surface.focus(page);
-    }
+    if (computer && !("surface" in computer)) await page.bringToFront();
     if (!desktop) opened.push(() => page.close());
     const cdp = await context.newCDPSession(page);
     page.setDefaultTimeout(NAVIGATION_TIMEOUT_MS);
@@ -1789,13 +1805,29 @@ const make = Effect.gen(function* () {
     // A bot's Chromium desktop already shows its popups. Only shared previews publish new tabs.
     if (!computer) page.on("popup", (popup) => void adoptPopup(tab, popup));
     const key = tabKey(tab.threadId, tab.tabId);
-    if (closedPendingTabs.delete(key)) {
+    const binding =
+      portable && computers && computer && "surface" in computer && !adopted
+        ? {
+            surface: computer.surface,
+            origin: await runPromise(
+              computers.preparePage(portable.botId, snapshot.threadId, page),
+            ),
+          }
+        : null;
+    if (
+      closedPendingTabs.delete(key) ||
+      (portable && (!binding || page.isClosed() || performance.now() >= portable.deadlineMs))
+    ) {
       if (desktop) {
         tab.closing = true;
         await unloadDesktopPage(page).catch(constVoid);
       }
       await control.close().catch(constVoid);
       throw new ServerBrowserTabNotFoundError({ threadId: tab.threadId, tabId: tab.tabId });
+    }
+    if (binding) {
+      if (binding.origin) binding.surface.bindOrigin(page, binding.origin);
+      binding.surface.focus(page);
     }
     page.on("close", () => dropTab(tab, true));
     page.on("crash", () => reopenCrashedTab(tab));
@@ -2266,10 +2298,10 @@ const make = Effect.gen(function* () {
   // A Playwright launch must settle before its capacity can be released.
   const openTab = Effect.fn("ServerBrowser.openTab")(function* (
     input: Parameters<typeof manager.open>[0],
-    options: { readonly reclaimIdleSlot?: boolean } = {},
+    options: { readonly reclaimIdleSlot?: boolean; readonly portable?: PortableOpen } = {},
   ) {
     let key: string = NodeCrypto.randomUUID();
-    const reservation = { agentId: input.automationOwner ?? null };
+    const reservation = { agentId: input.automationOwner ?? null, ...options };
     return yield* Effect.acquireUseRelease(
       Effect.tryPromise({
         try: async () => {
@@ -3013,7 +3045,15 @@ const make = Effect.gen(function* () {
     );
   };
 
-  const requireTab = async (request: PreviewAutomationRequest) => {
+  const automationTab = (
+    threadId: string,
+    tabId: string,
+    portable: boolean,
+  ): Effect.Effect<
+    ServerTab | undefined,
+    ServerBrowserLaunchError | ServerBrowserTabNotFoundError
+  > => (portable ? Effect.succeed(tabs.get(tabKey(threadId, tabId))) : findTab(threadId, tabId));
+  const requireTab = async (request: PreviewAutomationRequest, portable: boolean) => {
     if (!request.agentSessionId)
       throw new BrowserControlInterrupted({
         message: "The agent session is missing. Reconnect the provider.",
@@ -3031,7 +3071,9 @@ const make = Effect.gen(function* () {
       request.tabId === undefined
         ? latestThreadTab(request.threadId, request.agentSessionId)
         : await runPromise(
-            findTab(request.threadId, request.tabId).pipe(Effect.orElseSucceed(constVoid)),
+            automationTab(request.threadId, request.tabId, portable).pipe(
+              Effect.orElseSucceed(constVoid),
+            ),
           );
     if (!tab) {
       throw new ServerBrowserPage.ServerBrowserOperationError({
@@ -3062,17 +3104,34 @@ const make = Effect.gen(function* () {
   const runOperation = async (
     request: PreviewAutomationRequest,
     deadlineMs: number,
-    botHandle?: string,
+    bot?: { readonly id: string; readonly handle: string } | null,
   ): Promise<unknown> => {
+    const botHandle = bot?.handle;
+    const portable = Boolean(bot && computers?.mode === "browser");
+    const follow = (tab: ServerTab) => {
+      if (
+        portable &&
+        tab.computerId &&
+        tab.computerId === bot?.id &&
+        request.agentSessionId &&
+        tab.control.agentId === request.agentSessionId &&
+        tab.control.controller === null &&
+        tabs.get(tabKey(tab.threadId, tab.tabId)) === tab &&
+        !tab.page.isClosed() &&
+        performance.now() < deadlineMs
+      )
+        computers?.focus(tab.computerId, tab.page);
+    };
     const input = request.input;
     switch (request.operation) {
-      case "status":
-        return statusWithTitle(
+      case "status": {
+        const tab =
           request.tabId === undefined
             ? latestThreadTab(request.threadId, request.agentSessionId)
-            : tabs.get(tabKey(request.threadId, request.tabId)),
-          request.agentSessionId,
-        );
+            : tabs.get(tabKey(request.threadId, request.tabId));
+        if (tab && request.tabIdExplicit) follow(tab);
+        return statusWithTitle(tab, request.agentSessionId);
+      }
       case "open": {
         if (!request.agentSessionId)
           throw new BrowserControlInterrupted({
@@ -3097,7 +3156,7 @@ const make = Effect.gen(function* () {
         const found =
           reuse && request.tabId !== undefined
             ? await runPromise(
-                findTab(request.threadId, request.tabId).pipe(
+                automationTab(request.threadId, request.tabId, portable).pipe(
                   Effect.catchTags({
                     ServerBrowserTabNotFoundError: () => Effect.void,
                   }),
@@ -3142,7 +3201,10 @@ const make = Effect.gen(function* () {
                 reveal: false,
                 automationOwner: request.agentSessionId,
               },
-              { reclaimIdleSlot: true },
+              {
+                reclaimIdleSlot: true,
+                ...(portable && bot ? { portable: { botId: bot.id, deadlineMs } } : {}),
+              },
             ),
           ));
         if (existing?.dialog)
@@ -3162,6 +3224,7 @@ const make = Effect.gen(function* () {
                 reason: "dialogPending",
               });
             if (existing) {
+              follow(tab);
               if (url) await navigate(tab, url, "load", navigationTimeout);
             } else {
               // A failed open returns no tabId; a leftover hidden tab would block later reuse.
@@ -3249,10 +3312,7 @@ const make = Effect.gen(function* () {
         return tab.control.agent(request.agentSessionId ?? "", () => stopRecording(tab));
       }
     }
-    const tab = await requireTab(request);
-    if (tab.computerId && !READ_OPERATIONS.has(request.operation)) {
-      computers?.focus(tab.computerId, tab.page);
-    }
+    const tab = await requireTab(request, portable);
     // Closing must unblock an action waiting on a dialog, without queueing behind it.
     if (request.operation === "close") {
       if (tab.control.agentId === null)
@@ -3283,6 +3343,7 @@ const make = Effect.gen(function* () {
           reason: "dialogPending",
         });
       const { accept, promptText, authChallengeId } = response;
+      if (tab.dialog && tab.dialog.authChallengeId === authChallengeId) follow(tab);
       await resolveDialog(tab, { accept, promptText, authChallengeId });
       return statusWithTitle(tab, request.agentSessionId);
     }
@@ -3307,6 +3368,7 @@ const make = Effect.gen(function* () {
               "A browser dialog is pending. Read preview_status and use preview_dialog first.",
             reason: "dialogPending",
           });
+        if (request.operation !== "recordingStart") follow(tab);
         const generation = tab.control.generation;
         tab.agentOperating = !READ_OPERATIONS.has(request.operation);
         updateFileChooserInterception(tab);
@@ -3502,7 +3564,7 @@ const make = Effect.gen(function* () {
     const deadline = performance.now() + request.timeoutMs;
     const bot = computers ? yield* computers.forThread(request.threadId) : null;
     const action = Effect.tryPromise({
-      try: () => runOperation(request, deadline, bot?.handle).finally(() => markUsed(request)),
+      try: () => runOperation(request, deadline, bot).finally(() => markUsed(request)),
       catch: ServerBrowserPage.toOperationError,
     });
     if (

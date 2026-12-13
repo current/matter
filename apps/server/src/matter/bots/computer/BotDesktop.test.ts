@@ -114,6 +114,8 @@ it("bounds a silent helper startup and shuts it down without launching Chromium"
   }
 });
 
+type Capture = { onFrame: (frame: { data: Uint8Array }) => void };
+
 function page() {
   const frame = {};
   return Object.assign(new NodeEvents.EventEmitter(), {
@@ -121,11 +123,134 @@ function page() {
     mainFrame: () => frame,
     title: vi.fn(async () => ""),
     isClosed: () => false,
-    screencast: { start: vi.fn(async () => {}), stop: vi.fn(async () => {}) },
+    bringToFront: vi.fn(async () => {}),
+    screencast: {
+      start: vi.fn<(options: Capture) => Promise<void>>().mockResolvedValue(undefined),
+      stop: vi.fn(async () => {}),
+    },
     mouse: { move: vi.fn(), down: vi.fn(), up: vi.fn(async () => {}) },
     keyboard: { insertText: vi.fn() },
   });
 }
+
+it("labels only registered pages, follows their selected popups and returns to a live related tab", () => {
+  const restored = page();
+  const context = Object.assign(new NodeEvents.EventEmitter(), { pages: () => [restored] });
+  const surface = botBrowser(context as unknown as BrowserContext);
+  const off = surface.subscribe(() => {});
+  const header = () => JSON.parse(surface.snapshot().header);
+  const initial = header().revision;
+  const open = () => {
+    const tab = page();
+    context.emit("page", tab);
+    return tab as unknown as Page & NodeEvents.EventEmitter;
+  };
+  const topic = { kind: "topic", threadId: "private-topic" } as const;
+  const a = open();
+  const b = open();
+  const main = open();
+  const sibling = open();
+  surface.bindOrigin(page() as unknown as Page, { kind: "topic", threadId: "unregistered" });
+  surface.bindOrigin(a, topic);
+  surface.bindOrigin(a, { kind: "main" });
+  surface.bindOrigin(b, { kind: "topic", threadId: "private-other" });
+  surface.bindOrigin(main, { kind: "main" });
+  surface.bindOrigin(sibling, topic);
+  expect(header()).toEqual({
+    type: "tabs",
+    active: 1,
+    revision: initial,
+    tabs: [
+      { id: 1, host: "example.test" },
+      { id: 2, host: "example.test", origin: 1 },
+      { id: 3, host: "example.test", origin: 2 },
+      { id: 4, host: "example.test", origin: 0 },
+      { id: 5, host: "example.test", origin: 1 },
+    ],
+  });
+  expect(a.screencast.start).not.toHaveBeenCalled();
+  surface.focus(sibling);
+  surface.focus(a);
+  const before = header().revision;
+  const background = open();
+  b.emit("popup", background);
+  expect(header().tabs.at(-1)).toEqual({ id: 6, host: "example.test" });
+  expect(header()).toMatchObject({ active: 2, revision: before });
+  background.emit("close");
+  expect(header().revision).toBe(before);
+  const popup = open();
+  a.emit("popup", popup);
+  expect(header().active).toBe(7);
+  expect(header().tabs.at(-1)).toEqual({ id: 7, host: "example.test", origin: 1 });
+  const unrelated = open();
+  popup.emit("close");
+  expect(header().active).toBe(2);
+  a.emit("crash");
+  surface.focus(a);
+  expect(header().active).toBe(5);
+  expect(unrelated.screencast.start).not.toHaveBeenCalled();
+  off();
+  const disconnect = surface.subscribe(() => {});
+  expect(header().tabs).toContainEqual({ id: 5, host: "example.test", origin: 1 });
+  expect(surface.snapshot().header).not.toMatch(/private|review|challenge|threadId/);
+  context.emit("close");
+  expect(surface.snapshot()).toEqual({ closed: true, frame: undefined, header: "" });
+  disconnect();
+});
+
+it("keeps manual selection independent of bot origin and ignores late opens across handoff", async () => {
+  const main = page();
+  const manual = page();
+  const events = new NodeEvents.EventEmitter();
+  const context = Object.assign(events, {
+    pages: () => [main],
+    newPage: vi.fn(async () => {
+      events.emit("page", manual);
+      return manual;
+    }),
+  });
+  const surface = botBrowser(context as unknown as BrowserContext);
+  const off = surface.subscribe(() => {});
+  const header = () => JSON.parse(surface.snapshot().header);
+  const target = main as unknown as Page;
+  surface.bindOrigin(target, { kind: "main" });
+  const delayed = page();
+  context.emit("page", delayed);
+  surface.handoff();
+  const { input, phoneTarget } = surface.controls();
+  main.emit("popup", delayed);
+  expect(header().active).toBe(1);
+  await input({ type: "new" });
+  expect(header().active).toBe(3);
+  await input({ type: "select", id: 1 });
+  expect(main.bringToFront).toHaveBeenCalledOnce();
+  expect(header().active).toBe(1);
+  const popup = page();
+  context.emit("page", popup);
+  main.emit("popup", popup);
+  expect(header().active).toBe(4);
+  expect(header().tabs).toEqual([
+    { id: 1, host: "example.test", origin: 0 },
+    { id: 2, host: "example.test" },
+    { id: 3, host: "example.test" },
+    { id: 4, host: "example.test" },
+  ]);
+  const pending = Promise.withResolvers<void>();
+  manual.bringToFront.mockReturnValueOnce(pending.promise);
+  const switching = input({ type: "select", id: 3 });
+  surface.handoff();
+  expect(header().active).toBe(4);
+  surface.focus(target);
+  pending.resolve();
+  await switching;
+  expect(header().active).toBe(1);
+  const next = surface.controls();
+  expect(next.phoneTarget(header().revision)).toBe(main);
+  expect(phoneTarget(header().revision)).toBeUndefined();
+  await input({ type: "text", id: 1, value: "stale" });
+  expect(main.keyboard.insertText).not.toHaveBeenCalled();
+  off();
+});
 
 it("drops a stale key after a popup and releases the old page’s pointer on handoff", async () => {
   const main = page();
@@ -138,7 +263,9 @@ it("drops a stale key after a popup and releases the old page’s pointer on han
   const first = active();
   await input({ type: "point", id: first, x: 43, y: 200, button: "down" });
   context.emit("page", popup);
+  main.emit("popup", popup);
   await input({ type: "text", id: first, value: "Field notes" });
+  expect(main.keyboard.insertText).not.toHaveBeenCalled();
   expect(popup.keyboard.insertText).not.toHaveBeenCalled();
   expect(main.mouse.up).toHaveBeenCalledOnce();
   await input({ type: "point", id: active(), x: 43, y: 200, button: "down" });
@@ -157,11 +284,17 @@ it("only shares clipped same-host titles with live viewers and rejects late navi
   const surface = botBrowser(context as unknown as BrowserContext);
   const off = surface.subscribe(() => {});
   expect(main.title).not.toHaveBeenCalled();
+  const first = main.screencast.start.mock.calls[0]?.[0];
+  const data = new Uint8Array([1]);
+  first?.onFrame({ data });
+  expect(surface.snapshot().frame).toBe(data);
   const old = Promise.withResolvers<string>();
   const late = Promise.withResolvers<string>();
   main.title.mockReturnValueOnce(old.promise);
   popup.title.mockReturnValueOnce(late.promise);
   context.emit("page", popup);
+  main.emit("popup", popup);
+  expect(surface.snapshot().frame).toBeUndefined();
   const current = Promise.resolve("  \u202eBudget\n  draft " + "a".repeat(90));
   main.title.mockReturnValueOnce(current);
   main.emit("framenavigated", main.mainFrame());
@@ -183,7 +316,16 @@ it("only shares clipped same-host titles with live viewers and rejects late navi
   await ready;
   expect(surface.snapshot().header).toContain("Inbox");
   expect(main.screencast.start).toHaveBeenCalledOnce();
+  expect(main.screencast.stop).toHaveBeenCalledOnce();
+  expect(popup.screencast.start).toHaveBeenCalledOnce();
+  const resumed = Promise.withResolvers<Capture>();
+  main.screencast.start.mockImplementationOnce(async (options) => resumed.resolve(options));
   popup.emit("close");
+  const currentCapture = await resumed.promise;
+  first?.onFrame({ data });
+  expect(surface.snapshot().frame).toBeUndefined();
+  currentCapture.onFrame({ data });
+  expect(surface.snapshot().frame).toBe(data);
   late.resolve("Closed popup");
   await late.promise;
   expect(JSON.parse(surface.snapshot().header)).toEqual({
@@ -459,6 +601,7 @@ it.effect(
       expect(next).toBeGreaterThan(initial);
       const popup = page();
       context.emit("page", popup);
+      main.emit("popup", popup);
       popup.emit("close");
       expect(revision()).toBeGreaterThan(next);
       yield* controller.send({

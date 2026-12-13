@@ -2782,10 +2782,13 @@ it.effect("closing a tab with an unsaved-changes guard still closes it", () =>
   ).pipe(Effect.provide(layer)),
 );
 
-function botComputerPreview() {
+function botComputerPreview(portable = false) {
   const context = makeContext();
   const page = Object.assign(context.page, { bringToFront: vi.fn(async () => {}) });
-  const native = Object.assign(context, { pages: () => [page] });
+  const reserved = Object.assign(makeContext().page, { bringToFront: vi.fn(async () => {}) });
+  const native = Object.assign(context, { pages: () => [portable ? reserved : page] });
+  const focus = vi.fn();
+  const bindOrigin = vi.fn();
   const bot: MatterBot = {
     id: "166f397d-94bb-4251-bf81-c322fba5141a",
     name: "Scout",
@@ -2805,25 +2808,73 @@ function botComputerPreview() {
     grants: { browser: true, delegate: false, createBots: false, messageBots: false },
   };
   const computers = Layer.mock(BotComputer)({
-    mode: "desktop",
-    status: () => ({ mode: "desktop", awake: true, viewers: 0, appsOpen: false }),
-    focus: () => {},
+    mode: portable ? "browser" : "desktop",
+    status: () => ({
+      mode: portable ? "browser" : "desktop",
+      awake: true,
+      viewers: 0,
+      appsOpen: false,
+    }),
+    focus: (_id, target) => focus(target),
+    preparePage: () => Effect.succeed({ kind: "main" as const }),
     forThread: () => Effect.succeed(bot),
     allowed: () => Effect.succeed(bot),
     run: (_bot, action) => action,
     desktop: () =>
-      Effect.succeed({
-        context: native as unknown as BrowserContext,
-        close: async () => {},
-        control: "control",
-        watch: "watch",
-      }),
+      Effect.succeed(
+        portable
+          ? {
+              context: native as unknown as BrowserContext,
+              close: async () => {},
+              surface: {
+                focus,
+                bindOrigin,
+              } as unknown as import("../matter/bots/computer/BotBrowser.ts").BotBrowser,
+            }
+          : {
+              context: native as unknown as BrowserContext,
+              close: async () => {},
+              control: "control",
+              watch: "watch",
+            },
+      ),
   });
   return {
     page,
+    reserved,
+    focus,
+    bindOrigin,
     layer: ServerBrowser.layer.pipe(Layer.provideMerge(Layer.merge(dependencies, computers))),
   };
 }
+
+it.effect(
+  "keeps the human page intact and follows the exact portable page on reuse and reads",
+  () => {
+    const { page, layer, reserved, focus, bindOrigin } = botComputerPreview(true);
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const { broker, tabId } = yield* ready;
+        expect(reserved.bringToFront).not.toHaveBeenCalled();
+        expect(bindOrigin).toHaveBeenCalledExactlyOnceWith(page, { kind: "main" });
+        expect(focus).toHaveBeenCalledExactlyOnceWith(page);
+        focus.mockClear();
+        yield* broker.invoke({ scope, operation: "open", input: { reuseExistingTab: true } });
+        expect(focus).toHaveBeenCalledExactlyOnceWith(page);
+        focus.mockClear();
+        yield* broker.invoke({ scope, operation: "snapshot", input: {}, tabId });
+        expect(focus).toHaveBeenCalledExactlyOnceWith(page);
+        focus.mockClear();
+        const observer = asSession("second");
+        yield* broker.invoke({ scope: observer, operation: "snapshot", input: {}, tabId });
+        expect(focus).not.toHaveBeenCalled();
+        yield* broker.invoke({ scope, operation: "close", input: {}, tabId });
+        expect(focus).not.toHaveBeenCalled();
+        expect(reserved.isClosed()).toBe(false);
+      }),
+    ).pipe(Effect.provide(layer));
+  },
+);
 
 it.effect("a bot computer keeps its native popups and owns the lifetime of its tabs", () => {
   const { page, layer } = botComputerPreview();

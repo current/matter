@@ -196,6 +196,8 @@ function Computer({ host, botId }: { readonly host: EnvironmentId; readonly botI
             reload: gt`Reload`,
             site: gt`Web address`,
             tabs: gt`Tabs`,
+            mainChat: gt`Main`,
+            topic: gt`Chat`,
             new: gt`New tab`,
             close: gt`Close tab`,
             problem: gt`Could not complete the action.`,

@@ -453,6 +453,8 @@ export function matterBotComputerViewerUrl(
     readonly reload: string;
     readonly site: string;
     readonly tabs: string;
+    readonly mainChat?: string;
+    readonly topic?: string;
     readonly new: string;
     readonly close: string;
     readonly problem: string;

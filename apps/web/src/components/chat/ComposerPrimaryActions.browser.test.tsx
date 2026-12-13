@@ -13,7 +13,11 @@ vi.mock("../SidebarStageBackdrop", () => ({
   useSidebarStageBackdropVariant: () => null,
 }));
 
-import { CollapsedComposerStopAction, ComposerPrimaryActions } from "./ComposerPrimaryActions";
+import {
+  CollapsedComposerStopAction,
+  ComposerPrimaryActions,
+  KeepComposerStopVisible,
+} from "./ComposerPrimaryActions";
 
 function setup() {
   return {
@@ -34,6 +38,35 @@ function setup() {
     onSubmitMessage: vi.fn(),
   } satisfies ComponentProps<typeof ComposerPrimaryActions>;
 }
+
+it("keeps Stop beside a draft while watching a computer and guards against a second click", async () => {
+  const props = setup();
+  const view = (running: boolean, watching: boolean) => (
+    <KeepComposerStopVisible value={watching}>
+      <ComposerPrimaryActions
+        {...props}
+        hasSendableContent
+        isRunning={running}
+        canInterrupt={running}
+      />
+    </KeepComposerStopVisible>
+  );
+  await using screen = await render(view(true, false));
+  expect(screen.getByRole("button", { name: "Stop generation" }).query()).toBeNull();
+  await screen.rerender(view(true, true));
+  const stop = screen
+    .getByRole("button", { name: "Stop generation" })
+    .element() as HTMLButtonElement;
+  expect(stop).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Steer message" }).element()).toBeEnabled();
+  await act(() => stop.click());
+  expect(props.onInterrupt).toHaveBeenCalledTimes(1);
+  await screen.rerender(view(false, true));
+  await act(() =>
+    (screen.getByRole("button", { name: "Submit message" }).element() as HTMLButtonElement).click(),
+  );
+  expect(props.onSubmitMessage).not.toHaveBeenCalled();
+});
 
 it.each(["resume", "draft", "question"] as const)(
   "keeps repeat Stop clicks from reaching the action that replaces it (%s)",

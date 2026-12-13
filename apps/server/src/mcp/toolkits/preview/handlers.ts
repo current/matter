@@ -100,7 +100,8 @@ const invoke = Effect.fn("PreviewToolkit.invoke")(function* <A>(
     })
     .pipe(Effect.tapError(() => wait));
   yield* wait;
-  if (["status", "open", "navigate", "snapshot"].includes(operation)) return { result };
+  // The icon lookup is a second status request. It must not refocus a bot's shared display.
+  if (bot || ["status", "open", "navigate", "snapshot"].includes(operation)) return { result };
   const statusTabId =
     (operation !== "evaluate" && typeof result === "object" && result !== null
       ? (result as { tabId?: PreviewTabId }).tabId

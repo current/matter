@@ -1,27 +1,48 @@
 import { useGT } from "gt-react";
-import { Maximize2Icon, MessageSquareIcon, Minimize2Icon, XIcon } from "lucide-react";
+import {
+  ArrowLeftToLineIcon,
+  ArrowRightToLineIcon,
+  Maximize2Icon,
+  MessageSquareIcon,
+  Minimize2Icon,
+  XIcon,
+} from "lucide-react";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "../../../hooks/useResizableWidth";
+import { useStableCallback } from "../../../hooks/useStableCallback";
 import { observeResize } from "../../../lib/observeResize";
 import { cn } from "../../../lib/utils";
+import { KeepComposerStopVisible } from "../../chat/ComposerPrimaryActions";
 import { RightPanelResizeHandle } from "../../preview/RightPanelResizeHandle";
+import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { Button } from "../../ui/button";
 
 const MIN_PANEL = 416;
 const MIN_CHAT = 390;
+const FLOAT_GAP = 12;
+const MIN_FLOAT_VIEWER = 164;
+const REPLY_SPACE = 96;
+
+export type ComputerLayout = {
+  floating: boolean;
+  float: (() => void) | null;
+  dock: () => void;
+};
 
 /** Keeping the composer mounted preserves its draft and selection during a computer handoff. */
 export function MatterBotWorkspace({
   title,
   renderPanel,
   panelHidden = false,
+  floatable = false,
   onClose,
   children,
 }: {
   title: string;
   panelHidden?: boolean;
-  renderPanel: ((controls: ReactNode) => ReactNode) | null;
+  floatable?: boolean;
+  renderPanel: ((controls: ReactNode, layout: ComputerLayout) => ReactNode) | null;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -31,7 +52,14 @@ export function MatterBotWorkspace({
   const panel = useRef<HTMLElement>(null);
   const open = renderPanel !== null && !panelHidden;
   const wide = extent >= 880;
-  const split = open && wide && !expanded;
+  const [side, setSide] = useState<"left" | "right" | null>(null);
+  const [tall, setTall] = useState(false);
+  const canFloat = open && floatable && extent >= 640 && tall;
+  const floating = side !== null && canFloat;
+  if (side && !canFloat) setSide(null);
+  const split = open && wide && !expanded && !floating;
+  const dock = useStableCallback(() => setSide(null));
+  const layout = { floating, float: canFloat ? () => setSide("right") : null, dock };
   const maxWidth = Math.max(MIN_PANEL, extent - MIN_CHAT);
   const { width, handlers, setWidth } = useResizableWidth({
     storageKey: "mattr:bot-workspace:width:v1",
@@ -50,15 +78,31 @@ export function MatterBotWorkspace({
       if (
         previous instanceof HTMLElement &&
         previous.isConnected &&
-        node.contains(node.ownerDocument.activeElement)
+        (node.contains(node.ownerDocument.activeElement) ||
+          (!node.isConnected && node.ownerDocument.activeElement === node.ownerDocument.body))
       )
         previous.focus({ preventScroll: true });
     };
   }, [open]);
   const label = expanded ? gt`Show chat` : gt`Expand panel`;
+  const moveLabel = side === "right" ? gt`Move to left` : gt`Move to right`;
   const controls = (
     <>
-      {wide && (
+      {floating ? (
+        <SharedTooltipTrigger
+          label={moveLabel}
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost-muted"
+              aria-label={moveLabel}
+              onClick={() => setSide(side === "right" ? "left" : "right")}
+            />
+          }
+        >
+          {side === "right" ? <ArrowLeftToLineIcon /> : <ArrowRightToLineIcon />}
+        </SharedTooltipTrigger>
+      ) : wide ? (
         <Button
           size="icon-sm"
           variant="ghost-muted"
@@ -68,7 +112,7 @@ export function MatterBotWorkspace({
         >
           {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
         </Button>
-      )}
+      ) : null}
       <Button
         size="icon-sm"
         variant="ghost-muted"
@@ -76,22 +120,77 @@ export function MatterBotWorkspace({
         aria-label={gt`Back to chat`}
         onClick={onClose}
       >
-        {wide ? <XIcon /> : <MessageSquareIcon />}
+        {wide || floating ? <XIcon /> : <MessageSquareIcon />}
       </Button>
     </>
   );
   return (
     <div
-      className="flex min-h-0 min-w-0 flex-1"
+      className="relative flex min-h-0 min-w-0 flex-1"
       ref={(node) => {
         if (!node || !open) return;
-        const update = () => measure(node.clientWidth);
+        const update = () => {
+          measure(node.clientWidth);
+          if (floatable) setTall(node.clientHeight >= 440);
+        };
         update();
-        return observeResize(node, update);
+        if (!floating) return observeResize(node, update);
+
+        // The overlay includes banners, attachments and Stop. Measure again after chat
+        // takes the full width, including when it was hidden behind an expanded panel.
+        const composer = node.querySelector("[data-matter-bot-chat] [data-chat-composer-overlay]");
+        const aside = panel.current;
+        const viewer = aside?.querySelector("iframe");
+        if (!composer || !aside || !viewer) {
+          setSide(null);
+          return;
+        }
+        const chat = node.querySelector("[data-matter-bot-chat]");
+        const fit = () => {
+          update();
+          const top = node.getBoundingClientRect().top;
+          const space = Math.floor(composer.getBoundingClientRect().top - top) - FLOAT_GAP;
+          const chrome = aside.offsetHeight - viewer.clientHeight;
+          // Use the gap below a short exchange, even while the draft grows. In a longer chat
+          // float over older messages so the latest reply and the composer stay within reach.
+          let end = 0;
+          for (const row of chat?.querySelectorAll("[data-timeline-root]") ?? []) {
+            end = Math.max(end, Math.ceil(row.getBoundingClientRect().bottom - top));
+          }
+          const minHeight = chrome + MIN_FLOAT_VIEWER;
+          const below = end > 0 && space - end >= minHeight;
+          const limit = below
+            ? space - end
+            : Math.min(
+                space - FLOAT_GAP,
+                Math.max(minHeight, Math.min(end || space, space) - FLOAT_GAP - REPLY_SPACE),
+              );
+          aside.style.maxHeight = `${Math.max(0, limit)}px`;
+          if (!composer.isConnected || viewer.clientHeight < MIN_FLOAT_VIEWER) {
+            setSide(null);
+            return;
+          }
+          aside.style.top = `${below ? space - aside.offsetHeight : FLOAT_GAP}px`;
+        };
+        fit();
+        const stop = observeResize([node, composer, viewer], fit);
+        return () => {
+          stop();
+          aside.style.removeProperty("max-height");
+          aside.style.removeProperty("top");
+        };
       }}
     >
-      <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", open && !split && "hidden")}>
-        {children}
+      <div
+        className={cn(
+          "flex min-h-0 min-w-0 flex-1 flex-col",
+          open && !split && !floating && "hidden",
+          floating && "[&_[data-empty-timeline-hint]]:sr-only",
+        )}
+      >
+        <KeepComposerStopVisible value={floatable && (floating || split)}>
+          {children}
+        </KeepComposerStopVisible>
       </div>
       {renderPanel && (
         <aside
@@ -99,8 +198,13 @@ export function MatterBotWorkspace({
           tabIndex={-1}
           aria-label={title}
           className={cn(
-            "relative flex min-h-0 min-w-0 flex-col bg-background outline-none",
-            split ? "w-(--resizable-width) shrink-0 border-s" : "flex-1",
+            "flex min-h-0 min-w-0 flex-col bg-background outline-none",
+            floating
+              ? "absolute top-[12px] z-30 w-[clamp(440px,46%,560px)] overflow-hidden rounded-xl border shadow-xl"
+              : split
+                ? "relative w-(--resizable-width) shrink-0 border-s"
+                : "relative flex-1",
+            floating && (side === "right" ? "right-3" : "left-3"),
             panelHidden && "hidden",
           )}
           style={
@@ -109,6 +213,7 @@ export function MatterBotWorkspace({
           onKeyDown={(event) => {
             if (
               event.key === "Escape" &&
+              !event.currentTarget.ownerDocument.fullscreenElement &&
               !event.defaultPrevented &&
               !event.nativeEvent.isComposing &&
               event.currentTarget.contains(event.target as Node)
@@ -141,7 +246,7 @@ export function MatterBotWorkspace({
               }}
             />
           )}
-          {renderPanel(controls)}
+          {renderPanel(controls, layout)}
         </aside>
       )}
     </div>

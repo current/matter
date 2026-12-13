@@ -12,7 +12,7 @@ import {
   isMatterBotDirectChat,
   matterBotMainThreadId,
   matterBotTopicThreadId,
-  type MatterBotTopicCreateRequest,
+  MatterBotTopicCreateRequest,
   type MatterBotTopics,
   type MatterBotWithActivity,
   type OrchestrationV2AppThread,
@@ -38,6 +38,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Folders from "../../project/ManagedProjectFolders.ts";
@@ -62,12 +63,15 @@ export function ownerOf(bots: readonly MatterBot[], threadId: ThreadId, rootId?:
   return bots.find((bot) => bot.mainThreadId === threadId || bot.mainThreadId === rootId) ?? null;
 }
 
+const topicPrefix = "matter-topic-";
+const isTopicNonce = Schema.is(MatterBotTopicCreateRequest.fields.clientNonce);
+
 function isTopic(
   thread: OrchestrationV2ThreadShell | OrchestrationV2AppThread,
   main: OrchestrationV2ThreadShell,
 ) {
   return (
-    thread.id.startsWith("matter-topic-") &&
+    thread.id.startsWith(topicPrefix) &&
     thread.projectId === main.projectId &&
     isMatterBotDirectChat(thread, main.id)
   );
@@ -155,8 +159,9 @@ const make = Effect.gen(function* () {
   });
   const botForThread = (id: ThreadId) =>
     enabled.pipe(Effect.flatMap((on) => (on ? ownerForThread(id) : Effect.succeed(null))));
-  const conversations = Effect.fn("MatterBotService.conversations")(function* (bot: MatterBot) {
-    if (bot.mainThreadId !== mainThreadIdFor(bot.id)) return [];
+  // Both callers trace the operation that reads this family.
+  const conversationFamily = Effect.fnUntraced(function* (bot: MatterBot) {
+    if (bot.mainThreadId !== mainThreadIdFor(bot.id)) return null;
     const { threads: family } = yield* Effect.flatten(
       threads.readShellSnapshot({ familyOf: bot.mainThreadId }),
     ).pipe(Effect.mapError(threadError));
@@ -166,7 +171,48 @@ const make = Effect.gen(function* () {
       !isMatterBotDirectChat(main, main.id) ||
       (bot.projectId !== null && main.projectId !== bot.projectId)
     )
-      return [];
+      return null;
+    return { main, family };
+  });
+  /** Display origin for a new page only. Ownership and grants are checked separately. */
+  const computerOrigin = Effect.fn("MatterBotService.computerOrigin")(function* (
+    bot: MatterBot,
+    threadId: ThreadId,
+  ) {
+    const snapshot = yield* conversationFamily(bot);
+    if (!snapshot) return null;
+    const { main, family } = snapshot;
+    const byId = new Map(family.map((thread) => [thread.id, thread]));
+    if (byId.size !== family.length) return null;
+    let chat = byId.get(threadId);
+    while (chat) {
+      if (chat.id === main.id) return { kind: "main" } as const;
+      if (chat.id.startsWith(topicPrefix)) {
+        return isTopic(chat, main) && isTopicNonce(chat.id.slice(topicPrefix.length))
+          ? ({ kind: "topic", threadId: chat.id } as const)
+          : null;
+      }
+      const { lineage } = chat;
+      if (
+        isListedThreadLineage(lineage) ||
+        lineage.parentThreadId === null ||
+        lineage.rootThreadId !== main.id ||
+        chat.projectId !== main.projectId ||
+        chat.handoff?.state === "departed" ||
+        chat.archivedAt !== null ||
+        chat.deletedAt !== null
+      )
+        return null;
+      // A cycle ends the walk just like a missing parent.
+      byId.delete(chat.id);
+      chat = byId.get(lineage.parentThreadId);
+    }
+    return null;
+  });
+  const conversations = Effect.fn("MatterBotService.conversations")(function* (bot: MatterBot) {
+    const snapshot = yield* conversationFamily(bot);
+    if (!snapshot) return [];
+    const { main, family } = snapshot;
     const roots = [main, ...family.filter((thread) => isTopic(thread, main))];
     if (!bot.enabled) return roots.map((thread) => ({ thread, activity: "offline" as const }));
 
@@ -758,6 +804,7 @@ const make = Effect.gen(function* () {
     restore,
     botForThread,
     ownerForThread,
+    computerOrigin,
     ownsBrowserProfile: (profile: string) =>
       store.list().pipe(Effect.map((bots) => bots.some((bot) => profile === "bot-" + bot.handle))),
     ensureMainThread,

@@ -1750,7 +1750,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
             </div>
           )}
           {hideEmptyPlaceholder ? null : (
-            <p className="text-sm text-muted-foreground">
+            <p data-empty-timeline-hint="" className="text-sm text-muted-foreground">
               <T>Send a message to start the conversation.</T>
             </p>
           )}

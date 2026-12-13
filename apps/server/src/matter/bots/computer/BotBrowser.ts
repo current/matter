@@ -103,16 +103,27 @@ async function readSelection(page: Page, current: () => boolean, signal: AbortSi
   }
 }
 
+interface Tab {
+  readonly id: number;
+  readonly openedAt: number;
+  selectedAt: number;
+  opener?: number;
+  origin?: number;
+}
+
 /** One view of the bot's active page. Background pages never stream, even with several viewers. */
 export function botBrowser(context: BrowserContext) {
-  const pages = new Map<Page, number>();
+  const pages = new Map<Page, Tab>();
+  const topics = new Map<string, number>();
   const titles = new Map<Page, { text: string }>();
   const listeners = new Set<() => void>();
   let sequence = 0;
+  let generation = 0;
+  let control: "bot" | symbol | undefined;
   // A replacement browser can restore the same tab ids as its predecessor.
   let revision = 1 + (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0);
   let selected: Page | undefined;
-  let recording: Page | undefined;
+  let recording: { page: Page } | undefined;
   let frame: Uint8Array | undefined;
   let header = "";
   let syncing = false;
@@ -143,47 +154,70 @@ export function botBrowser(context: BrowserContext) {
     }
     const hosts = new Set<string>();
     const duplicates = new Set<string>();
-    const tabs = Array.from(pages, ([page, id]) => {
+    const tabs = Array.from(pages, ([page, { id, origin }]) => {
       const host = URL.parse(page.url())?.hostname ?? "";
       if (hosts.has(host)) duplicates.add(host);
       hosts.add(host);
-      return { page, id, host };
+      return { page, id, host, origin };
     });
     header = JSON.stringify({
       type: "tabs",
       revision,
-      active: selected && pages.get(selected),
-      tabs: tabs.map(({ page, id, host }) => {
+      active: selected && pages.get(selected)?.id,
+      tabs: tabs.map(({ page, id, host, origin }) => {
         if (!host || !duplicates.has(host) || !isWebUrl(page.url()) || page.isClosed()) {
           titles.delete(page);
-          return { id, host };
+          return { id, host, origin };
         }
         if (!titles.has(page)) void readTitle(page);
-        return { id, host, title: titles.get(page)?.text || undefined };
+        return { id, host, origin, title: titles.get(page)?.text || undefined };
       }),
     });
     notify();
   };
+  const bindOrigin = (
+    page: Page,
+    origin: { readonly kind: "main" } | { readonly kind: "topic"; readonly threadId: string },
+  ) => {
+    const tab = pages.get(page);
+    if (closed || !tab || page.isClosed() || tab.origin !== undefined || tab.opener !== undefined)
+      return;
+    if (origin.kind === "main") tab.origin = 0;
+    else {
+      tab.origin = topics.get(origin.threadId) ?? topics.size + 1;
+      topics.set(origin.threadId, tab.origin);
+    }
+    announce();
+  };
   const wanted = () => (listeners.size && !closed && !selected?.isClosed() ? selected : undefined);
+  const shutdown = () => {
+    closed = true;
+    pages.clear();
+    topics.clear();
+    selected = undefined;
+    frame = undefined;
+    announce();
+  };
   const capture = async () => {
     if (syncing) return;
     syncing = true;
     try {
-      while (recording !== wanted()) {
-        const previous = recording;
+      while (recording?.page !== wanted()) {
+        const previous = recording?.page;
         recording = undefined;
         if (previous && !previous.isClosed())
           await previous.screencast.stop().catch(() => undefined);
         const page = wanted();
         if (!page) break;
-        recording = page;
+        const session = { page };
+        recording = session;
         try {
           await page.screencast.start({
             quality: 78,
             fps: 15,
             size: botViewport,
             onFrame: ({ data }) => {
-              if (wanted() !== page || recording !== page) return;
+              if (wanted() !== page || recording !== session) return;
               frame = data;
               notify();
             },
@@ -192,16 +226,23 @@ export function botBrowser(context: BrowserContext) {
           if (wanted() !== page || page.isClosed()) continue;
           recording = undefined;
           // A failed capture must end the viewer rather than leave the last frame interactive.
-          closed = true;
-          announce();
+          shutdown();
         }
       }
     } finally {
       syncing = false;
     }
   };
-  const focus = (page: Page | undefined) => {
-    if (page && (!pages.has(page) || page.isClosed())) return;
+  const handoff = () => {
+    control = undefined;
+    generation++;
+  };
+  const select = (page: Page | undefined, owner: typeof control) => {
+    const tab = page && pages.get(page);
+    if (closed || (page && (!tab || page.isClosed()))) return;
+    if (selected !== page || owner !== control) generation++;
+    control = owner;
+    if (tab) tab.selectedAt = generation;
     if (selected !== page) {
       revision++;
       frame = undefined;
@@ -210,11 +251,41 @@ export function botBrowser(context: BrowserContext) {
     announce();
     void capture();
   };
+  const focus = (page: Page | undefined) => select(page, "bot");
+  const fallback = (tab: Tab) => {
+    let last: Page | undefined;
+    let same: Page | undefined;
+    let latest = -1;
+    for (const [page, candidate] of pages) {
+      if (page.isClosed()) continue;
+      if (candidate.id === tab.opener) return page;
+      if (
+        tab.origin !== undefined &&
+        candidate.origin === tab.origin &&
+        candidate.selectedAt >= latest
+      ) {
+        same = page;
+        latest = candidate.selectedAt;
+      }
+      last = page;
+    }
+    return same ?? last;
+  };
   const register = (page: Page) => {
-    if (page.isClosed() || pages.has(page)) return;
-    pages.set(page, ++sequence);
+    if (closed || page.isClosed() || pages.has(page)) return;
+    const tab: Tab = { id: ++sequence, openedAt: generation, selectedAt: 0 };
+    pages.set(page, tab);
+    // Playwright reports the context page first, then identifies its opener via popup.
+    page.on("popup", (popup) => {
+      const child = pages.get(popup);
+      if (!child || !pages.has(page) || page.isClosed() || popup.isClosed()) return;
+      child.opener = tab.id;
+      if (!control || page !== selected || child.openedAt !== generation) return;
+      if (control === "bot" && tab.origin !== undefined) child.origin ??= tab.origin;
+      select(popup, control);
+    });
     page.on("framenavigated", (frame) => {
-      if (frame !== page.mainFrame()) return;
+      if (!pages.has(page) || frame !== page.mainFrame()) return;
       if (selected === page) revision++;
       titles.delete(page);
       announce();
@@ -224,21 +295,20 @@ export function botBrowser(context: BrowserContext) {
     };
     page.on("domcontentloaded", refresh);
     page.on("load", refresh);
-    page.once("close", () => {
-      pages.delete(page);
+    const remove = () => {
+      if (!pages.delete(page)) return;
       titles.delete(page);
-      if (selected === page) focus([...pages.keys()].at(-1));
+      if (selected === page) select(fallback(tab), control);
       else announce();
-    });
-    focus(page);
+    };
+    page.once("close", remove);
+    page.once("crash", remove);
+    announce();
   };
   context.on("page", register);
-  context.once("close", () => {
-    closed = true;
-    frame = undefined;
-    announce();
-  });
+  context.once("close", shutdown);
   for (const page of context.pages()) register(page);
+  focus([...pages.keys()].at(-1));
   const subscribe = (listener: () => void) => {
     listeners.add(listener);
     if (listeners.size === 1) announce();
@@ -255,6 +325,12 @@ export function botBrowser(context: BrowserContext) {
   };
   // A pointer belongs to one viewer. A lost stream or a popup must not leave it down.
   const controls = (connected: () => boolean = () => true) => {
+    // All streams of the controller share a lease. An old stream cannot regain it on a later takeover.
+    if (typeof control !== "symbol") {
+      control = Symbol();
+      generation++;
+    }
+    const lease = control;
     let pressed: Page | undefined;
     const release = async () => {
       const page = pressed;
@@ -262,27 +338,33 @@ export function botBrowser(context: BrowserContext) {
       if (page && !page.isClosed()) await page.mouse.up().catch(() => undefined);
     };
     const input = async (event: Record<string, unknown>) => {
-      if (closed) return;
+      const started = generation;
+      const current = () => !closed && control === lease && started === generation && connected();
+      if (!current()) return;
       const page = selected;
       if (pressed && (page !== pressed || event.type !== "point")) await release();
+      if (!current()) return;
       if (event.type === "new") {
-        if (pages.size < 64) await context.newPage();
+        if (pages.size < 64) {
+          const created = await context.newPage();
+          if (current()) select(created, lease);
+        }
         return;
       }
       if (event.type === "select" || event.type === "close") {
-        for (const [candidate, id] of pages) {
+        for (const [candidate, { id }] of pages) {
           if (id !== event.id) continue;
           if (event.type === "close") await candidate.close();
           else {
             await candidate.bringToFront();
-            focus(candidate);
+            if (current()) select(candidate, lease);
           }
           return;
         }
         return;
       }
       // A tab may have been replaced by a popup between the last frame and a keypress.
-      if (!page || event.id !== pages.get(page) || page.isClosed()) return;
+      if (!page || event.id !== pages.get(page)?.id || page.isClosed()) return;
       switch (event.type) {
         case "go":
           if (
@@ -323,6 +405,7 @@ export function botBrowser(context: BrowserContext) {
           )
             return;
           await page.mouse.move(x, y);
+          if (!current()) return release();
           if (event.button === "down" && !pressed) {
             pressed = page;
             await page.mouse.down();
@@ -346,7 +429,11 @@ export function botBrowser(context: BrowserContext) {
     };
     const phoneTarget = (expected: number) => {
       const page = wanted();
-      return page && revision === expected && connected() && isWebUrl(page.url())
+      return page &&
+        control === lease &&
+        revision === expected &&
+        connected() &&
+        isWebUrl(page.url())
         ? page
         : undefined;
     };
@@ -369,6 +456,8 @@ export function botBrowser(context: BrowserContext) {
     return { input, release, phoneText, phoneTarget };
   };
   return {
+    bindOrigin,
+    handoff,
     focus,
     subscribe,
     controls,

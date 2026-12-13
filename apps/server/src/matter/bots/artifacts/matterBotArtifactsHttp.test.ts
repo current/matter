@@ -344,7 +344,7 @@ it.effect("checks both revisions and applies current bot access across saved ver
       botReadOnly: false,
       botAccessVersion: 2,
     });
-  }).pipe(Effect.provide(Artifacts.layer), Effect.provide(Sqlite.layerMemory)),
+  }).pipe(Effect.provide(Artifacts.layer.pipe(Layer.provideMerge(Sqlite.layerMemory)))),
 );
 
 it.effect("reserves protected creation and access changes for operators of the owning bot", () =>
@@ -398,7 +398,7 @@ it.effect("reserves protected creation and access changes for operators of the o
     expect(yield* legacyEdit).toEqual([{ version: 2 }]);
     expect((yield* request("DELETE", `${path}?version=2`)).status).toBe(200);
     expect(yield* sql`SELECT * FROM matter_bot_artifact_access`).toEqual([]);
-  }).pipe(Effect.provide(Artifacts.layer), Effect.provide(Sqlite.layerMemory)),
+  }).pipe(Effect.provide(Artifacts.layer.pipe(Layer.provideMerge(Sqlite.layerMemory)))),
 );
 
 it.effect(

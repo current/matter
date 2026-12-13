@@ -240,6 +240,30 @@ const make = Effect.gen(function* () {
       viewers: live?.viewers.size ?? 0,
     };
   };
+  const preparePage = Effect.fn("BotComputer.preparePage")(function* (
+    id: string,
+    thread: string,
+    page: Page,
+  ) {
+    const bot = yield* allowed(id);
+    const origin = yield* bots
+      .computerOrigin(bot, ThreadId.make(thread))
+      .pipe(Effect.orElseSucceed(() => null));
+    const { controller, site } = yield* state(id);
+    const host = active.get(id)?.desktop;
+    if (
+      !host ||
+      !("surface" in host) ||
+      host.context !== page.context() ||
+      !connected(host) ||
+      page.isClosed() ||
+      controller ||
+      site
+    ) {
+      return yield* new MatterBotError({ reason: "conflict" });
+    }
+    return origin;
+  });
   const focus = (id: string, page: Page) => {
     const host = active.get(id)?.desktop;
     if (host && "surface" in host) host.surface.focus(page);
@@ -324,7 +348,10 @@ const make = Effect.gen(function* () {
           Effect.mapError(storage),
         );
         const live = active.get(id);
-        if (live) live.lastBotAction = null;
+        if (live) {
+          live.lastBotAction = null;
+          if ("surface" in live.desktop) live.desktop.surface.handoff();
+        }
         yield* bots.computerChanged(id);
       }).pipe(Effect.uninterruptible),
     );
@@ -555,9 +582,12 @@ const make = Effect.gen(function* () {
       !(yield* Effect.isSuccess(allowed(id)))
     )
       return;
-    yield* sql`INSERT INTO matter_bot_computers(bot_id,site) VALUES(${id},${site}) ON CONFLICT(bot_id) DO UPDATE SET site=excluded.site WHERE controller IS NULL`.pipe(
-      Effect.mapError(storage),
-    );
+    const [held] =
+      yield* sql`INSERT INTO matter_bot_computers(bot_id,site) VALUES(${id},${site}) ON CONFLICT(bot_id) DO UPDATE SET site=excluded.site WHERE controller IS NULL RETURNING bot_id`.pipe(
+        Effect.mapError(storage),
+      );
+    const live = active.get(id);
+    if (held && live && "surface" in live.desktop) live.desktop.surface.handoff();
   });
   const checkSignIn = Effect.fnUntraced(
     function* (id: string, desktop: BotDesktop) {
@@ -630,6 +660,7 @@ const make = Effect.gen(function* () {
     status,
     recovery,
     power,
+    preparePage,
     focus,
     setEgress,
     ownsProfile: bots.ownsBrowserProfile,
