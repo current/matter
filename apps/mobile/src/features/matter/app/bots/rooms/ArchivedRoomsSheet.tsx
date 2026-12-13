@@ -1,3 +1,9 @@
+import {
+  roomMachineLabels,
+  roomArchiveKind,
+  roomRoot,
+  roomDisplayTitle,
+} from "@t3tools/client-runtime/matter/room-discussions";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { useEnvironmentsWithScope } from "../../../../../state/session";
@@ -37,11 +43,19 @@ export function ArchivedRoomsSheet() {
   const dark = useColorScheme() === "dark";
   const roster = useMatterBots();
   const { archived } = useMatterBotRooms();
+  const kind = roomArchiveKind(archived.map(({ room }) => room));
+  const title =
+    kind === "discussions"
+      ? gt`Archived Discussions`
+      : kind === "mixed"
+        ? gt`Room Archive`
+        : gt`Archived Rooms`;
   const writable = useEnvironmentsWithScope(roster.machines, AuthOrchestrationOperateScope);
   const [restoring, setRestoring] = useState<string | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Done is a native bar item
   useLayoutEffect(() => {
     navigation.setOptions({
+      title,
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
         {
           type: "button",
@@ -52,10 +66,11 @@ export function ArchivedRoomsSheet() {
         },
       ],
     });
-  }, [navigation, gt, tintFill]);
+  }, [navigation, gt, tintFill, title]);
 
   const day = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
   const several = roster.machines.length > 1;
+  const labels = roomMachineLabels(roster.machines);
   const restore = (entry: MachineRoom) => {
     if (restoring !== null || !writable.has(entry.environmentId)) return;
     setRestoring(entry.room.id);
@@ -70,7 +85,12 @@ export function ArchivedRoomsSheet() {
       (error: unknown) => {
         errorHaptic();
         setRestoring(null);
-        Dialog.alert(gt`Couldn’t Restore the Room`, describeBotError(error, gt));
+        Dialog.alert(
+          roomRoot(entry.room) !== entry.room.id
+            ? gt`Couldn’t Restore the Discussion`
+            : gt`Couldn’t Restore the Room`,
+          describeBotError(error, gt),
+        );
       },
     );
   };
@@ -92,28 +112,43 @@ export function ArchivedRoomsSheet() {
         footer={
           // How to read a room and what Restore does: it reads at 4.5:1.
           <MText variant="footnote" color="secondaryInk" style={styles.footer}>
-            {gt`Tap a room to read it. A restored room keeps its transcript and takes messages again.`}
+            {kind === "discussions"
+              ? gt`Restore a discussion to message it again. Its transcript is kept.`
+              : kind === "mixed"
+                ? gt`Restore to resume a conversation with its history intact.`
+                : gt`Tap a room to read it. A restored room keeps its transcript and takes messages again.`}
           </MText>
         }
       >
         {archived.map((entry) => {
           const { room } = entry;
-          const machine = several
-            ? roster.machines.find((host) => host.environmentId === entry.environmentId)?.label
-            : null;
+          const machine = several ? labels.get(entry.environmentId) : null;
           // The sheet closes onto the room's page, which says Archived and offers Restore.
           const open = () => {
             navigation.goBack();
             navigation.navigate("BotRoom", { environmentId: entry.environmentId, roomId: room.id });
           };
+          const needsParent =
+            roomRoot(room) !== room.id &&
+            archived.some(
+              (candidate) =>
+                candidate.environmentId === entry.environmentId &&
+                candidate.room.id === roomRoot(room),
+            );
           const when = room.archivedAt
             ? gt`Archived ${{ date: day.format(Date.parse(room.archivedAt)) }}`
             : null;
           return (
             <MRow
               key={`${entry.environmentId}:${room.id}`}
-              title={room.title}
-              subtitle={[when, machine].filter(Boolean).join(" · ")}
+              title={roomDisplayTitle(room)}
+              subtitle={[
+                kind === "mixed" ? (roomRoot(room) === room.id ? gt`Room` : gt`Discussion`) : null,
+                needsParent ? gt`Restore the room before its discussions.` : when,
+                machine,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
               leading={
                 <RoomFaces
                   bots={room.memberIds.flatMap((id) => {
@@ -136,8 +171,14 @@ export function ArchivedRoomsSheet() {
                     variant="tinted"
                     size="small"
                     loading={restoring === room.id}
-                    disabled={restoring !== null || !writable.has(entry.environmentId)}
-                    accessibilityHint={gt`Puts ${{ title: room.title }} back under Rooms`}
+                    disabled={
+                      needsParent || restoring !== null || !writable.has(entry.environmentId)
+                    }
+                    accessibilityHint={
+                      room.discussion && roomRoot(room) !== room.id
+                        ? gt`Restores this discussion in ${{ title: room.discussion.roomTitle }}`
+                        : gt`Puts ${{ title: roomDisplayTitle(room) }} back under Rooms`
+                    }
                     onPress={() => restore(entry)}
                   />
                   {/* Part of the row to a finger; VoiceOver has the row's own button for it. */}

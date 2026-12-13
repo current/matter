@@ -1,4 +1,9 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` classes come from the fork stylesheet matter/bots.css, which loads outside Tailwind. */
+import {
+  roomArchiveKind,
+  roomDisplayTitle,
+  roomRoot,
+} from "@t3tools/client-runtime/matter/room-discussions";
 import type { EnvironmentId, MatterBotRoom } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
@@ -26,15 +31,15 @@ import { matterBotErrorMessage } from "./matterBotsApi";
 const day = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
 /** Archived rooms, read while Crew is shown so its row can count them. */
-export function useMatterArchivedRooms(environmentId: EnvironmentId) {
+export function useMatterArchivedRooms(environmentId: EnvironmentId, open: boolean) {
   const config = useMatterApiConfig(environmentId);
   const revision = useMatterBotRoomsRevision();
   // A room write reads again at once and keeps the list shown meanwhile.
   return usePolled(
     config ? `archived-rooms:${environmentId}` : null,
     () => matterBotRoomsApi.archived(config!),
-    () => 60_000,
-    revision,
+    () => (open ? 12_000 : 60_000),
+    `${revision}:${open}`,
   );
 }
 
@@ -61,6 +66,16 @@ export function MatterArchivedRoomsSheet({
   const [restored, setRestored] = useState<readonly string[]>([]);
   const key = (room: MatterBotRoom) => `${room.id}:${room.archivedAt}`;
   const shown = rooms.filter((room) => !restored.includes(key(room)));
+  const kind = roomArchiveKind(shown);
+  const heading =
+    kind === "discussions"
+      ? gt`Archived discussions`
+      : kind === "mixed"
+        ? gt`Archived rooms and discussions`
+        : gt`Archived rooms`;
+  const archivedIds = new Set(shown.map((room) => room.id));
+  const needsParent = (room: MatterBotRoom) =>
+    roomRoot(room) !== room.id && archivedIds.has(roomRoot(room));
   const show = (room: MatterBotRoom) => {
     setOpen(false);
     void navigate({
@@ -86,7 +101,10 @@ export function MatterArchivedRoomsSheet({
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: gt`Could not restore the room`,
+        title:
+          roomRoot(room) !== room.id
+            ? gt`Could not restore the discussion`
+            : gt`Could not restore the room`,
         description: matterBotErrorMessage(error),
       });
     }
@@ -96,37 +114,46 @@ export function MatterArchivedRoomsSheet({
     <Dialog open={isOpen} onOpenChange={setOpen}>
       <DialogPopup className="max-w-md" data-matter-archived-rooms="">
         <DialogHeader>
-          <DialogTitle>
-            <T>Archived rooms</T>
-          </DialogTitle>
+          <DialogTitle>{heading}</DialogTitle>
           <DialogDescription>
-            <T>Restore a room to message it again. Its transcript is kept.</T>
+            {kind === "discussions"
+              ? gt`Restore a discussion to message it again. Its transcript is kept.`
+              : kind === "mixed"
+                ? gt`Restore to resume a conversation with its history intact.`
+                : gt`Restore a room to message it again. Its transcript is kept.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           {shown.length === 0 ? (
             <p className="text-muted-foreground text-sm">
-              <T>No archived rooms.</T>
+              <T>The archive is empty.</T>
             </p>
           ) : (
-            <ul className="mbr-archive-list" aria-label={gt`Archived rooms`}>
+            <ul className="mbr-archive-list" aria-label={heading}>
               {shown.map((room) => (
                 <li key={room.id}>
                   <button type="button" className="mbr-archive-open" onClick={() => show(room)}>
-                    <span className="mbr-archive-title">{room.title}</span>
+                    <span className="mbr-archive-title">{roomDisplayTitle(room)}</span>
                     <span className="mbr-archive-meta">
+                      {kind === "mixed"
+                        ? `${roomRoot(room) === room.id ? gt`Room` : gt`Discussion`} · `
+                        : null}
                       {room.archivedAt
                         ? gt`Archived ${{ date: day.format(Date.parse(room.archivedAt)) }}`
                         : null}
-                      {room.lastMessagePreview ? ` · ${room.lastMessagePreview}` : null}
+                      {needsParent(room)
+                        ? ` · ${gt`Restore the room before its discussions.`}`
+                        : room.lastMessagePreview
+                          ? ` · ${room.lastMessagePreview}`
+                          : null}
                     </span>
                   </button>
                   <Button
                     size="xs"
                     variant="outline"
                     data-restore=""
-                    disabled={!writable || restoring !== null}
-                    aria-label={gt`Restore ${{ title: room.title }}`}
+                    disabled={!writable || restoring !== null || needsParent(room)}
+                    aria-label={gt`Restore ${{ title: roomDisplayTitle(room) }}`}
                     onClick={(event) => void restore(room, event.currentTarget.closest("li"))}
                   >
                     {restoring === room.id ? gt`Restoring…` : gt`Restore`}

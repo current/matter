@@ -135,6 +135,7 @@ const checkOutboundMessage = Effect.fn("MatterBots.checkOutboundMessage")(functi
     return yield* deny(
       "Finish the assignment with a final reply here. Do not message other bots or post to rooms.",
     );
+  return run;
 });
 
 const roomCaller = Effect.gen(function* () {
@@ -163,17 +164,19 @@ const roomHandlers = {
   matter_room_read: Access.readsAsCaller(
     ({ roomId, afterSeq, limit }: { roomId: string; afterSeq?: number; limit?: number }) =>
       Effect.gen(function* () {
-        const { rooms } = yield* memberOf(roomId);
-        return yield* rooms.read(roomId, afterSeq ?? 0, limit ?? 40).pipe(Effect.mapError(failure));
+        const { rooms, bot } = yield* memberOf(roomId);
+        return yield* rooms
+          .read(roomId, afterSeq ?? 0, limit ?? 40, bot?.id)
+          .pipe(Effect.mapError(failure));
       }),
   ),
   matter_room_post: Access.writes(({ roomId, text }: { roomId: string; text: string }) =>
     Effect.gen(function* () {
       const { bot, rooms, service } = yield* memberOf(roomId);
       if (!bot) return yield* deny("Only a bot that belongs to this room can post to it.");
-      yield* checkOutboundMessage(service);
+      const run = yield* checkOutboundMessage(service);
       return {
-        message: yield* rooms.post(roomId, bot.id, text).pipe(Effect.mapError(failure)),
+        message: yield* rooms.post(roomId, bot.id, text, run).pipe(Effect.mapError(failure)),
       };
     }),
   ),

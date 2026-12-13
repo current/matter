@@ -1,3 +1,8 @@
+import {
+  roomRoot,
+  roomPolicyScope,
+  roomNeedsDiscussionArchive,
+} from "@t3tools/client-runtime/matter/room-discussions";
 import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { type EnvironmentId, type MatterBotRoom, matterBotRoomDefault } from "@t3tools/contracts";
@@ -83,6 +88,7 @@ function RoomSettingsForm(props: {
   const gt = useGT();
   const navigation = useMatterNavigation();
   const { environmentId, room } = props;
+  const child = roomRoot(room) !== room.id;
   const roster = useMatterBots();
   // Members that were since paused stay listed, so they can be taken out.
   const bots = roster.bots
@@ -115,6 +121,7 @@ function RoomSettingsForm(props: {
     setSaving(true);
     matterBotRoomsActions
       .update(environmentId, room.id, {
+        ...roomPolicyScope(room),
         title: draft.title.trim(),
         memberIds: [...draft.memberIds],
         ...(room.defaultResponder !== undefined
@@ -152,32 +159,34 @@ function RoomSettingsForm(props: {
   });
 
   const archive = () =>
-    Dialog.confirm({
-      title: gt`Archive This Room?`,
-      message: gt`Its bots stop talking here. Their own chats keep everything they did.`,
-      cancelText: gt`Cancel`,
-      confirmText: gt`Archive Room`,
-      destructive: true,
-      onConfirm: () => {
-        setSaving(true);
-        matterBotRoomsActions.archive(environmentId, room.id).then(
-          () => {
-            done.current = true;
-            successHaptic();
-            // Off the sheet and the room it belonged to.
-            const state = navigation.getState();
-            const below = state?.routes[state.index - 1];
-            navigation.goBack();
-            if (below?.name === "BotRoom") navigation.goBack();
+    roomNeedsDiscussionArchive(room)
+      ? Dialog.alert(gt`Archive Room`, gt`Archive the other discussions first.`)
+      : Dialog.confirm({
+          title: child ? gt`Archive This Discussion?` : gt`Archive This Room?`,
+          message: gt`Its bots stop talking here. Their own chats keep everything they did.`,
+          cancelText: gt`Cancel`,
+          confirmText: child ? gt`Archive Discussion` : gt`Archive Room`,
+          destructive: true,
+          onConfirm: () => {
+            setSaving(true);
+            matterBotRoomsActions.archive(environmentId, room.id).then(
+              () => {
+                done.current = true;
+                successHaptic();
+                // Off the sheet and the room it belonged to.
+                const state = navigation.getState();
+                const below = state?.routes[state.index - 1];
+                navigation.goBack();
+                if (below?.name === "BotRoom") navigation.goBack();
+              },
+              (error: unknown) => {
+                setSaving(false);
+                errorHaptic();
+                Dialog.alert(gt`Couldn’t Archive the Room`, describeBotError(error, gt));
+              },
+            );
           },
-          (error: unknown) => {
-            setSaving(false);
-            errorHaptic();
-            Dialog.alert(gt`Couldn’t Archive the Room`, describeBotError(error, gt));
-          },
-        );
-      },
-    });
+        });
 
   const tintFill = useMatterTintFill();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel and Save are native bar items
@@ -218,6 +227,8 @@ function RoomSettingsForm(props: {
   return (
     <MGroupedScreen keyboard>
       <RoomFields
+        shared={room.discussion?.linked === true}
+        discussion={child}
         draft={draft}
         routing={room.defaultResponder !== undefined}
         bots={bots}
@@ -226,7 +237,7 @@ function RoomSettingsForm(props: {
       />
       <MSection>
         <MRow
-          title={gt`Archive Room`}
+          title={child ? gt`Archive Discussion` : gt`Archive Room`}
           destructive
           disabled={saving}
           onPress={archive}

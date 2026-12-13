@@ -1,3 +1,8 @@
+import {
+  roomDisplayTitle,
+  roomRoot,
+  roomNeedsDiscussionArchive,
+} from "@t3tools/client-runtime/matter/room-discussions";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
@@ -81,6 +86,7 @@ import { environmentPresentations } from "../../../../../state/presentation";
 import {
   readEnvironmentScope,
   useEnvironmentScope,
+  useEnvironmentSessionId,
   usePreparedConnection,
 } from "../../../../../state/session";
 import { useEnvironmentShellReadiness } from "../../../../../state/shell";
@@ -126,7 +132,9 @@ import { MatterColors, PAGE_COLUMN, useLayoutMargin, useMatterTint } from "../..
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 import { setBotPinned, useBotPins } from "../botPins";
 import { describeBotError } from "../botErrors";
-import { RoomComposer, type RoomReplyHandle } from "./RoomComposer";
+import { RoomDiscussions } from "./RoomDiscussions";
+import { discardRoomFiles } from "./RoomFiles";
+import { RoomComposer, type DiscussionDraft, type RoomReplyHandle } from "./RoomComposer";
 import { roomDeliveryActivity, roomDeliveryDecision, roomDeliveryThread } from "./roomDelivery";
 import { RoomQuote } from "./RoomQuote";
 import { RoomPinsSheet, RoomSearch } from "./RoomSearch";
@@ -145,7 +153,8 @@ import {
 } from "./roomText";
 
 type Bot = MatterBotWithActivity;
-type RoomFind = (mode: "search" | "pins") => void;
+type ParkedDraft = DiscussionDraft & { readonly nonces: Map<string, string> };
+type RoomFind = (mode: "search" | "pins" | "discussions") => void;
 type RoomExport = (host: EnvironmentId, roomId: string) => void;
 
 type PostJump = { readonly id: string; readonly revision: number; readonly fromQuote: boolean };
@@ -161,14 +170,54 @@ const SLOW_MS = 6_000;
  * stream, so the page reads the room every 1.5 s while bots are answering, else every 6 s.
  */
 export function BotRoomScreen() {
-  const gt = useGT();
-  const navigation = useMatterNavigation();
   const { params } = useMatterRoute<MatterRootParamList, "BotRoom">();
   const environmentId = params.environmentId as EnvironmentId;
+  const sessionId = useEnvironmentSessionId(environmentId);
+  return (
+    <RoomSession
+      key={JSON.stringify([environmentId, sessionId])}
+      params={params}
+      sessionId={sessionId}
+      environmentId={environmentId}
+    />
+  );
+}
+function RoomSession({
+  params,
+  sessionId,
+  environmentId,
+}: {
+  params: MatterRootParamList["BotRoom"];
+  sessionId: string | null;
+  environmentId: EnvironmentId;
+}) {
+  const gt = useGT();
+  const navigation = useMatterNavigation();
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const roster = useMatterBots();
   const ground = useChatGround().hex;
-  const scope = JSON.stringify([environmentId, params.roomId]);
+  const scope = JSON.stringify([environmentId, sessionId, params.roomId]);
+  const parked = useRef(new Map<string, ParkedDraft>());
+  const [arrival, setArrival] = useState<{ scope: string; draft: ParkedDraft } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a room owns its other discussions' file copies until the route closes or the session changes
+  useEffect(() => {
+    const drafts = parked.current;
+    return () => {
+      for (const draft of drafts.values()) discardRoomFiles(draft.files);
+      drafts.clear();
+    };
+  }, []);
+  const adopt = useStableCallback((key: string) => {
+    parked.current.delete(key);
+  });
+  const switchTo = useStableCallback((roomId: string, draft: ParkedDraft) => {
+    if (draft.text || draft.unsent.length || draft.quote || draft.files.length)
+      parked.current.set(scope, draft);
+    const target = JSON.stringify([environmentId, sessionId, roomId]);
+    const saved = parked.current.get(target);
+    setArrival(saved ? { scope: target, draft: saved } : null);
+    navigation.setParams({ roomId });
+  });
   const postPins = roomPostPins(environmentId, params.roomId, useBotPins());
   const hasPins = postPins.ids.size > 0;
   const detail = usePolled(
@@ -177,6 +226,9 @@ export function BotRoomScreen() {
     (value) => (value !== null && value.room.inFlight > 0 ? FAST_MS : SLOW_MS),
   );
   const room = detail.value?.room ?? null;
+  const child = !!room && roomRoot(room) !== room.id;
+  const shared = room?.discussion?.linked === true;
+  const rootId = room?.discussion?.rootId;
   // The shell reads the bots once; a room names who a send reaches, so it reads them as it opens.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the bots over HTTP when the room opens
   useEffect(() => {
@@ -246,12 +298,18 @@ export function BotRoomScreen() {
     }
     const retry = input.action === "retry";
     Dialog.confirm({
-      title: retry ? gt`Retry ${{ name }}’s Reply?` : gt`Hold ${{ name }} Here?`,
+      title: retry
+        ? gt`Retry ${{ name }}’s Reply?`
+        : input.applyToRoom
+          ? gt`Hold ${{ name }} in All Discussions?`
+          : gt`Hold ${{ name }} Here?`,
       message: retry
         ? gt`Only this bot gets the message again. It may repeat earlier actions. If the room reaches its limit, the retry waits for Continue.`
-        : gt`This bot stops working here and loses its waiting replies. After you resume, it answers new messages only. Other chats stay active.`,
+        : input.applyToRoom
+          ? gt`This bot stops working in all discussions in this room and loses its waiting replies. Resume allows new messages only.`
+          : gt`This bot stops working here and loses its waiting replies. After you resume, it answers new messages only. Other chats stay active.`,
       cancelText: gt`Cancel`,
-      confirmText: retry ? gt`Retry Reply` : gt`Hold Here`,
+      confirmText: retry ? gt`Retry Reply` : input.applyToRoom ? gt`Hold in Room` : gt`Hold Here`,
       onConfirm: apply,
     });
   });
@@ -259,24 +317,29 @@ export function BotRoomScreen() {
     navigation.navigate("BotRoomSettings", { environmentId, roomId: params.roomId }),
   );
   const archive = useStableCallback(() =>
-    Dialog.confirm({
-      title: gt`Archive This Room?`,
-      message: gt`Its bots stop talking here. Their own chats keep everything they did.`,
-      cancelText: gt`Cancel`,
-      confirmText: gt`Archive Room`,
-      destructive: true,
-      onConfirm: () =>
-        matterBotRoomsActions.archive(environmentId, params.roomId).then(
-          () => {
-            successHaptic();
-            navigation.goBack();
-          },
-          (error: unknown) => {
-            errorHaptic();
-            Dialog.alert(gt`Couldn’t Archive the Room`, describeBotError(error, gt));
-          },
-        ),
-    }),
+    room && roomNeedsDiscussionArchive(room)
+      ? Dialog.alert(gt`Archive Room`, gt`Archive the other discussions first.`)
+      : Dialog.confirm({
+          title: child ? gt`Archive This Discussion?` : gt`Archive This Room?`,
+          message: gt`Its bots stop talking here. Their own chats keep everything they did.`,
+          cancelText: gt`Cancel`,
+          confirmText: child ? gt`Archive Discussion` : gt`Archive Room`,
+          destructive: true,
+          onConfirm: () =>
+            matterBotRoomsActions.archive(environmentId, params.roomId).then(
+              () => {
+                successHaptic();
+                navigation.goBack();
+              },
+              (error: unknown) => {
+                errorHaptic();
+                Dialog.alert(
+                  child ? gt`Couldn’t Archive the Discussion` : gt`Couldn’t Archive the Room`,
+                  describeBotError(error, gt),
+                );
+              },
+            ),
+        }),
   );
 
   const [restoring, setRestoring] = useState(false);
@@ -292,7 +355,12 @@ export function BotRoomScreen() {
         },
         (error: unknown) => {
           errorHaptic();
-          Dialog.alert(gt`Couldn’t Restore the Room`, describeBotError(error, gt));
+          Dialog.alert(
+            child ? gt`Couldn’t Restore the Discussion` : gt`Couldn’t Restore the Room`,
+            child && isMatterBotsRequestError(error) && error.status === 409
+              ? gt`Restore the room before its discussions.`
+              : describeBotError(error, gt),
+          );
         },
       )
       .finally(() => setRestoring(false));
@@ -320,6 +388,7 @@ export function BotRoomScreen() {
     connection.value.environmentId === environmentId &&
     !!detail.value &&
     hasRoomTranscript(params.roomId, detail.value);
+  const canSwitch = !!sessionId && !!rootId && !room?.archivedAt && current;
   const available = room !== null;
   const state = room?.state ?? null;
   // An archived room is read-only until Restore: no Stop, settings or Archive in its bar.
@@ -335,7 +404,9 @@ export function BotRoomScreen() {
           ? gt`Paused`
           : room.inFlight > 0
             ? gt({ context: "bots in a room are answering" })`Answering…`
-            : members.map((bot) => `@${bot.handle}`).join(" ");
+            : child && room.discussion
+              ? room.discussion.roomTitle
+              : members.map((bot) => `@${bot.handle}`).join(" ");
   const working = room !== null && !archived && room.inFlight > 0;
   const loaded = room !== null && !archived && canOperate;
   const controls = loaded && canOperate && rosterReady ? room.controls : undefined;
@@ -400,7 +471,7 @@ export function BotRoomScreen() {
                 ? [
                     {
                       type: "button" as const,
-                      label: gt`Stop All`,
+                      label: shared ? gt`Stop Discussion` : gt`Stop All`,
                       icon: { type: "sfSymbol" as const, name: "stop.fill" as const },
                       onPress: () => void act("stop"),
                     },
@@ -412,6 +483,19 @@ export function BotRoomScreen() {
                 icon: { type: "sfSymbol" as const, name: "ellipsis" as const },
                 menu: {
                   items: [
+                    ...(canSwitch
+                      ? [
+                          {
+                            type: "action" as const,
+                            label: gt`Discussions`,
+                            icon: {
+                              type: "sfSymbol" as const,
+                              name: "bubble.left.and.bubble.right" as const,
+                            },
+                            onPress: () => findRoom.current?.("discussions"),
+                          },
+                        ]
+                      : []),
                     { type: "action" as const, ...find },
                     ...(loaded || hasPins ? [{ type: "action" as const, ...pins }] : []),
                     exportAction,
@@ -438,16 +522,25 @@ export function BotRoomScreen() {
                             icon: { type: "sfSymbol" as const, name: "person.2" as const },
                             items: entries.map(({ id, handle, held, revision }) => ({
                               type: "action" as const,
-                              label: held
-                                ? gt`Resume @${{ handle }} Here`
-                                : gt`Hold @${{ handle }} Here`,
+                              label: shared
+                                ? held
+                                  ? gt`Resume @${{ handle }} in Room`
+                                  : gt`Hold @${{ handle }} in Room`
+                                : held
+                                  ? gt`Resume @${{ handle }} Here`
+                                  : gt`Hold @${{ handle }} Here`,
                               icon: {
                                 type: "sfSymbol" as const,
                                 name: held ? ("play" as const) : ("pause" as const),
                               },
                               onPress: () =>
                                 change(
-                                  { action: held ? "resume" : "hold", botId: id, revision },
+                                  {
+                                    action: held ? "resume" : "hold",
+                                    botId: id,
+                                    revision,
+                                    ...(shared && rootId ? { applyToRoom: rootId } : {}),
+                                  },
                                   `@${handle}`,
                                 ),
                             })),
@@ -464,7 +557,7 @@ export function BotRoomScreen() {
                           },
                           {
                             type: "action" as const,
-                            label: gt`Archive Room`,
+                            label: child ? gt`Archive Discussion` : gt`Archive Room`,
                             icon: { type: "sfSymbol" as const, name: "archivebox" as const },
                             destructive: true,
                             onPress: archive,
@@ -484,6 +577,10 @@ export function BotRoomScreen() {
     canExport,
     params.roomId,
     available,
+    shared,
+    rootId,
+    canSwitch,
+    child,
     loaded,
     busy,
     act,
@@ -515,6 +612,11 @@ export function BotRoomScreen() {
   }
   return (
     <RoomPage
+      sessionId={sessionId}
+      scope={scope}
+      initial={arrival?.scope === scope ? arrival.draft : undefined}
+      onAdopt={adopt}
+      onSwitch={switchTo}
       findRoom={findRoom}
       exportRoom={exportRoom}
       canExport={canExport}
@@ -608,6 +710,11 @@ const ROOM_SCROLL_VIEW = RoomScrollView as NonNullable<
 >;
 
 function RoomPage(props: {
+  readonly sessionId: string | null;
+  readonly scope: string;
+  readonly initial: ParkedDraft | undefined;
+  readonly onAdopt: (scope: string) => void;
+  readonly onSwitch: (id: string, draft: ParkedDraft) => void;
   readonly findRoom: Ref<RoomFind>;
   readonly exportRoom: Ref<RoomExport>;
   readonly canExport: boolean;
@@ -636,6 +743,13 @@ function RoomPage(props: {
   const keyboard = useKeyboardState((state) => (state.isVisible ? state.height : 0));
   const { detail, environmentId } = props;
   const room = detail.room;
+  const [discussionSheet, setDiscussionSheet] = useState<"open" | "closing" | null>(null);
+  const destination = useRef<string | null>(null);
+  const { onAdopt, scope } = props;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the mounted composer takes ownership of any stored attachment copies
+  useLayoutEffect(() => {
+    onAdopt(scope);
+  }, [scope, onAdopt]);
   const list = useRef<KeyboardChatScrollViewRef>(null);
   const followingEnd = useRef(true);
   // A jump can leave the end while the sheet slides away. Wait for dismissal before marking read.
@@ -658,6 +772,7 @@ function RoomPage(props: {
     if (
       search ||
       pinSheet ||
+      discussionSheet ||
       !focused ||
       !atEnd ||
       !read?.unreadCount ||
@@ -682,7 +797,7 @@ function RoomPage(props: {
       cancelAnimationFrame(frame);
       listener.remove();
     };
-  }, [focused, atEnd, room, environmentId, detail.messages, search, pinSheet]);
+  }, [focused, atEnd, room, environmentId, detail.messages, search, pinSheet, discussionSheet]);
   const [sent, setSent] = useState<ReadonlyArray<MatterBotRoomMessage>>([]);
   const [sending, setSending] = useState(false);
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
@@ -690,7 +805,7 @@ function RoomPage(props: {
   // post twice, even after another was sent meanwhile. One sent to other bots is a new message,
   // and so is one typed again after its first try was given up.
   const composer = useRef<RoomReplyHandle>(null);
-  const nonces = useRef(new Map<string, string>());
+  const nonces = useRef(props.initial?.nonces ?? new Map<string, string>());
   const archived = room.archivedAt !== null;
   const readOnly = props.onContinue === undefined;
   // An older machine checks neither who a send reaches nor what it replaces: the composer holds sends to it.
@@ -734,6 +849,12 @@ function RoomPage(props: {
 
   useImperativeHandle(props.findRoom, () => (mode) => {
     setPostJump(null);
+    if (mode === "discussions") {
+      if (sending) return;
+      destination.current = null;
+      setDiscussionSheet("open");
+      return;
+    }
     if (mode === "pins") {
       setPinSheet("open");
       return;
@@ -766,7 +887,12 @@ function RoomPage(props: {
     if (!allowed()) return;
     const transcript =
       messages.length === detail.messages.length
-        ? matterRoomTranscript(roomId, detail, author, gt`Attachments`)
+        ? matterRoomTranscript(
+            roomId,
+            { ...detail, room: { ...room, title: roomDisplayTitle(room) } },
+            author,
+            gt`Attachments`,
+          )
         : null;
     if (!transcript) {
       Dialog.alert(
@@ -1018,6 +1144,7 @@ function RoomPage(props: {
             </View>
           ) : archived ? (
             <ArchivedBar
+              discussion={roomRoot(room) !== room.id}
               restoring={props.restoring}
               onRestore={props.onRestore}
               onLayout={(event: LayoutChangeEvent) =>
@@ -1031,6 +1158,7 @@ function RoomPage(props: {
             style={archived || readOnly || search ? styles.gone : null}
           >
             <RoomComposer
+              initial={props.initial}
               ref={composer}
               onJump={jumpToQuote}
               acceptsContext={detail.acceptsContext === true}
@@ -1055,6 +1183,34 @@ function RoomPage(props: {
           </View>
         </View>
       </KeyboardStickyView>
+      {props.sessionId && room.discussion && discussionSheet ? (
+        <RoomDiscussions
+          environmentId={environmentId}
+          sessionId={props.sessionId}
+          room={room}
+          writable={!readOnly && props.current && !archived}
+          visible={discussionSheet === "open"}
+          onClose={(id) => {
+            destination.current = id ?? null;
+            setDiscussionSheet("closing");
+          }}
+          onDismiss={() => {
+            setDiscussionSheet(null);
+            const next = destination.current;
+            destination.current = null;
+            if (!next || next === room.id || !props.current || !focused || sending) return;
+            const saved = composer.current?.park();
+            if (!saved) {
+              Dialog.alert(
+                gt`Couldn’t Open Discussion`,
+                gt`Wait for the current attachment or message to finish.`,
+              );
+              return;
+            }
+            props.onSwitch(next, { ...saved, nonces: nonces.current });
+          }}
+        />
+      ) : null}
       <RoomPinsSheet
         visible={pinSheet === "open"}
         pins={props.postPins}
@@ -1075,6 +1231,7 @@ function RoomPage(props: {
 
 /** Where the field would be in an archived room: it takes no messages until it is restored. */
 function ArchivedBar(props: {
+  readonly discussion: boolean;
   readonly restoring: boolean;
   readonly onRestore: () => void;
   readonly onLayout: (event: LayoutChangeEvent) => void;
@@ -1086,7 +1243,7 @@ function ArchivedBar(props: {
         <MSymbol name="archivebox" size={17} tintColor={MatterColors.secondaryLabel} />
         <View style={styles.archivedText}>
           <MText variant="subheadline" weight="600">
-            {gt`This room is archived`}
+            {props.discussion ? gt`This discussion is archived` : gt`This room is archived`}
           </MText>
           <MText variant="footnote" color="secondaryInk">
             {gt`Restore it to send messages.`}
@@ -1097,7 +1254,11 @@ function ArchivedBar(props: {
           variant="tinted"
           size="small"
           loading={props.restoring}
-          accessibilityHint={gt`Puts the room back under Rooms`}
+          accessibilityHint={
+            props.discussion
+              ? gt`Puts the discussion back in its room`
+              : gt`Puts the room back under Rooms`
+          }
           onPress={props.onRestore}
         />
       </GlassLayer>

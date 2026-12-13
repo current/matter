@@ -21,16 +21,16 @@ import { MText } from "../../ui/MText";
 import { MSymbol } from "../../ui/MSymbol";
 import { MatterColors } from "../../ui/tokens";
 
-function discard(files: readonly DraftComposerAttachment[]) {
+export function discardRoomFiles(files: readonly DraftComposerAttachment[]) {
   for (const file of files)
     if (file.fileUri) void removePersistedComposerAttachmentFile(file.fileUri);
 }
 
-export function useRoomFiles() {
+export function useRoomFiles(initial: readonly DraftComposerAttachment[] = []) {
   const gt = useGT();
-  const [files, setFiles] = useState<readonly DraftComposerAttachment[]>([]);
+  const [files, setFiles] = useState<readonly DraftComposerAttachment[]>(initial);
   const [picking, setPicking] = useState(false);
-  const local = useRef<readonly DraftComposerAttachment[]>([]);
+  const local = useRef<readonly DraftComposerAttachment[]>(initial);
   const mounted = useRef(false);
   const inFlight = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The picker owns local cache copies until a send or the room closes.
@@ -38,7 +38,7 @@ export function useRoomFiles() {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      if (!inFlight.current) discard(local.current);
+      if (!inFlight.current) discardRoomFiles(local.current);
     };
   }, []);
   const select = (selected: readonly DraftComposerAttachment[]) => {
@@ -54,11 +54,11 @@ export function useRoomFiles() {
     const added = "files" in result ? result.files : result.attachments;
     const next = [...files, ...added];
     if (!mounted.current || inFlight.current) {
-      discard(added);
+      discardRoomFiles(added);
       return;
     }
     if (next.length > MATTER_ROOM_FILE_LIMIT || getProviderAttachmentLimitError(next)) {
-      discard(added);
+      discardRoomFiles(added);
       Dialog.alert(
         gt`Couldn’t Attach Files`,
         next.length > MATTER_ROOM_FILE_LIMIT
@@ -73,6 +73,12 @@ export function useRoomFiles() {
   return {
     files,
     picking,
+    park: () => {
+      if (inFlight.current || picking) return null;
+      // The enclosing room now owns these copies until this discussion is opened again.
+      local.current = [];
+      return files;
+    },
     pick: (id: string) => {
       if (picking || inFlight.current) return;
       setPicking(true);
@@ -85,7 +91,7 @@ export function useRoomFiles() {
     },
     remove: (file: DraftComposerAttachment) => {
       if (inFlight.current || picking) return;
-      discard([file]);
+      discardRoomFiles([file]);
       select(files.filter((item) => item.id !== file.id));
     },
     start: () => {
@@ -94,7 +100,7 @@ export function useRoomFiles() {
     finish: (sent: boolean) => {
       inFlight.current = false;
       if (sent || !mounted.current) {
-        discard(files);
+        discardRoomFiles(files);
         select([]);
       }
     },

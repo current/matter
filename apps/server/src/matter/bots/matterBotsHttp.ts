@@ -11,6 +11,7 @@ import {
   MatterBotMessageRequest,
   MatterBotMemoryWriteRequest,
   MatterBotForgetRequest,
+  MatterBotDiscussionCreateRequest,
   MatterBotRoomContextRequest,
   MatterBotRoomControlRequest,
   MatterBotRoomCreateRequest,
@@ -265,6 +266,18 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           const input = yield* body(MatterBotRoomCreateRequest);
           return input ? json({ room: yield* rooms.create(input) }, 201) : INVALID_REQUEST;
+        }),
+      ),
+      route("POST", "/rooms/:id/discussions", (id) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(
+            Schema.decodeUnknownEffect(MatterBotDiscussionCreateRequest, {
+              onExcessProperty: "error",
+            }),
+          );
+          if (!input) return INVALID_REQUEST;
+          if (input.environmentId !== environmentId) return json({ error: "conflict" }, 409);
+          return json({ environmentId, room: yield* rooms.createDiscussion(id, input) }, 201);
         }),
       ),
       route("GET", "/rooms/:id", (id, { viewer }) =>

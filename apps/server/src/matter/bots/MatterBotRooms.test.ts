@@ -2,6 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
   ChatAttachmentId,
+  EnvironmentId,
   parseMatterBotRoomDelivery,
   ProjectId,
   ThreadId,
@@ -160,6 +161,155 @@ it("routes mentions, lets everyone answer an unaddressed message and drops passe
   expect(parseMatterBotRoomDelivery(quoted)?.latest).toBe("@ben: @cy can you check this?");
 });
 
+const discussion = (title: string, expectedRevision = 0) => ({
+  environmentId: EnvironmentId.make("test"),
+  clientNonce: nonce(),
+  title,
+  expectedRevision,
+});
+
+it.effect(
+  "creates a discussion only once and keeps roster changes on the parent across restart",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      const { id } = yield* rooms.create({ title: "Fieldwork", memberIds: [A, B] });
+      const input = discussion("Equipment");
+      const [one, retry] = yield* Effect.all(
+        [rooms.createDiscussion(id, input), rooms.createDiscussion(id, input)],
+        { concurrency: 2 },
+      );
+      expect(one.id).toBe(retry.id);
+      expect(one.discussion).toEqual({
+        rootId: id,
+        roomTitle: "Fieldwork",
+        linked: true,
+        hasOpenDiscussions: true,
+      });
+      const mac = yield* h.make;
+      expect((yield* mac.createDiscussion(id, input)).id).toBe(one.id);
+      expect(yield* refused(mac.createDiscussion(id, { ...input, title: "Changed" }))).toBe(
+        "conflict",
+      );
+      expect(yield* refused(mac.createDiscussion(id, discussion("Budget")))).toBe("conflict");
+      expect(yield* refused(mac.createDiscussion(one.id, discussion("Nested", 1)))).toBe(
+        "conflict",
+      );
+      expect(yield* refused(mac.update(id, { memberIds: [B, C], expectedRevision: 1 }))).toBe(
+        "conflict",
+      );
+      expect(yield* refused(rooms.control(one.id, { action: "hold", botId: A, revision: 1 }))).toBe(
+        "conflict",
+      );
+      const two = yield* mac.createDiscussion(id, discussion("Budget", 1));
+      for (const roomId of [id, one.id, two.id]) yield* mac.send(roomId, "@ana supplies?", nonce());
+      yield* mac.dispatchPending();
+      expect(h.sends).toHaveLength(3);
+      yield* rooms.control(one.id, { action: "hold", botId: A, revision: 2, applyToRoom: id });
+      expect(new Set(h.interrupts).size).toBe(3);
+      for (const run of h.interrupts) yield* rooms.onRunFinished(h.finished(run, "late"));
+      for (const room of yield* rooms.list()) {
+        expect(room.controls).toEqual({ revision: 3, heldBotIds: [A] });
+        expect((yield* rooms.detail(room.id)).messages).toHaveLength(1);
+      }
+      expect(
+        yield* refused(
+          mac.update(one.id, { memberIds: [B, C], applyToRoom: id, expectedRevision: 2 }),
+        ),
+      ).toBe("conflict");
+      yield* mac.update(one.id, {
+        title: "Gear",
+        memberIds: [B, C],
+        maxRounds: 2,
+        defaultResponder: B,
+        applyToRoom: id,
+        expectedRevision: 3,
+      });
+      const all = yield* rooms.list();
+      expect(all.map((row) => row.title).sort()).toEqual(["Budget", "Fieldwork", "Gear"]);
+      for (const row of all) {
+        expect(row).toMatchObject({
+          memberIds: [B, C],
+          maxRounds: 2,
+          defaultResponder: B,
+          controls: { revision: 4, heldBotIds: [] },
+        });
+        expect(yield* refused(rooms.read(row.id, 0, 10, A))).toBe("forbidden");
+      }
+      expect((yield* rooms.send(two.id, "What next?", nonce())).recipients).toEqual([B]);
+    }).pipe(Effect.provide(db)),
+);
+
+it.effect("keeps bot replies and per-person read cursors in their original discussion", () =>
+  Effect.gen(function* () {
+    const h = harness();
+    const rooms = yield* h.make;
+    const { id } = yield* rooms.create({ memberIds: [A, B] });
+    const child = yield* rooms.createDiscussion(id, discussion("New discussion"));
+    const key = nonce();
+    const first = yield* rooms.send(id, "@ana first", key);
+    yield* rooms.dispatchPending();
+    const mainRun = h.runFor(A);
+    expect(yield* refused(rooms.send(child.id, "@ana first", key))).toBe("conflict");
+    const second = yield* rooms.send(child.id, "@ana second", nonce());
+    expect([first.seq, second.seq]).toEqual([1, 1]);
+    yield* rooms.dispatchPending();
+    const secondRun = h.runFor(A);
+    expect(secondRun).not.toBe(mainRun);
+    const restarted = yield* h.make;
+    const primary = h.finished(mainRun, "auto main");
+    expect(yield* refused(restarted.post(child.id, A, "wrong", primary))).toBe("conflict");
+    yield* restarted.post(id, A, "manual main", primary);
+    yield* restarted.onRunFinished(primary);
+    yield* restarted.onRunFinished(h.finished(secondRun, "auto second"));
+    expect((yield* restarted.detail(id)).messages.map((m) => m.text)).toEqual([
+      "@ana first",
+      "manual main",
+    ]);
+    expect((yield* restarted.detail(child.id)).messages.map((m) => m.text)).toEqual([
+      "@ana second",
+      "auto second",
+    ]);
+    expect((yield* rooms.markRead(child.id, "phone", 2)).read?.unreadCount).toBe(0);
+    expect((yield* rooms.detail(id, 0, "phone")).room.read?.unreadCount).toBe(1);
+    expect((yield* rooms.detail(child.id, 0, "mac")).room.read?.unreadCount).toBe(1);
+  }).pipe(Effect.provide(db)),
+);
+
+it.effect("stops only the selected discussion and restores its parent first", () =>
+  Effect.gen(function* () {
+    const h = harness();
+    const rooms = yield* h.make;
+    const { id } = yield* rooms.create({ memberIds: [A, B] });
+    const child = yield* rooms.createDiscussion(id, discussion("Equipment"));
+    yield* rooms.send(id, "@ana first", nonce());
+    yield* rooms.dispatchPending();
+    const first = h.runFor(A);
+    yield* rooms.send(child.id, "@ana second", nonce());
+    yield* rooms.dispatchPending();
+    const second = h.runFor(A);
+    expect(yield* refused(rooms.archive(id, true))).toBe("conflict");
+    yield* rooms.stop(child.id);
+    expect(h.interrupts).toEqual([second]);
+    const late = h.finished(second, "late");
+    expect(yield* refused(rooms.post(child.id, A, "late", late))).toBe("conflict");
+    yield* rooms.onRunFinished(late);
+    yield* rooms.onRunFinished(h.finished(first, "done"));
+    expect((yield* rooms.detail(id)).messages.at(-1)?.text).toBe("done");
+    expect((yield* rooms.detail(child.id)).messages).toHaveLength(1);
+    yield* rooms.archive(child.id);
+    yield* rooms.archive(id);
+    expect(yield* refused(rooms.unarchive(child.id))).toBe("conflict");
+    expect(yield* rooms.list()).toEqual([]);
+    yield* rooms.unarchive(id);
+    yield* rooms.unarchive(child.id);
+    expect(yield* rooms.list()).toHaveLength(2);
+    yield* rooms.dispatchPending();
+    expect(h.sends).toHaveLength(2);
+  }).pipe(Effect.provide(db)),
+);
+
 it.effect("rejects stale room settings after a title or limit edit from another client", () =>
   Effect.gen(function* () {
     const h = harness();
@@ -309,7 +459,8 @@ it.effect(
         attachments: [],
         replyTo: answer.id,
       };
-      const other = yield* reopened.create({ memberIds: [A, B] });
+      const other = yield* reopened.createDiscussion(id, discussion("Second discussion"));
+      expect((yield* reopened.detail(other.id)).messages).toEqual([]);
       expect((yield* Effect.flip(reopened.sendWithContext(other.id, quote))).reason).toBe(
         "conflict",
       );

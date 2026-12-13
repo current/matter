@@ -1,5 +1,12 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` and `mk-*` classes come from the fork stylesheets matter/bots.css and matter/kit.css, which load outside Tailwind. */
 import {
+  roomNeedsDiscussionArchive,
+  roomPolicyScope,
+  roomRoot,
+  roomDisplayTitle,
+} from "@t3tools/client-runtime/matter/room-discussions";
+import { MatterBotDiscussions } from "./MatterBotDiscussions";
+import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   canRetryRoomDelivery,
@@ -93,6 +100,7 @@ import {
   readEnvironmentScope,
   readPreparedConnection,
   useEnvironmentScope,
+  useEnvironmentSessionId,
 } from "../../../state/session";
 import { useEnvironmentShellStatus } from "../../../state/shell";
 import { buildThreadRouteParams } from "../../../threadRoutes";
@@ -332,7 +340,9 @@ export function MatterBotRoomPage({
       });
     }
   };
-  const title = detail?.room.title ?? gt`Room`;
+  const sessionId = useEnvironmentSessionId(environmentId);
+  const child = !!detail && roomRoot(detail.room) !== roomId;
+  const title = detail ? roomDisplayTitle(detail.room) : gt`Room`;
   const restore = async () => {
     if (!config || !canOperate) return false;
     try {
@@ -342,8 +352,11 @@ export function MatterBotRoomPage({
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: gt`Could not restore the room`,
-        description: matterBotErrorMessage(error),
+        title: child ? gt`Could not restore the discussion` : gt`Could not restore the room`,
+        description:
+          child && isMatterBotConflict(error)
+            ? gt`Restore the room before its discussions.`
+            : matterBotErrorMessage(error),
       });
       return false;
     }
@@ -352,13 +365,23 @@ export function MatterBotRoomPage({
   const archive = async (force = false) => {
     if (!config || !canOperate) return;
     try {
+      if (detail && roomNeedsDiscussionArchive(detail.room)) {
+        toastManager.add({ type: "info", title: gt`Archive the other discussions first.` });
+        return;
+      }
       await matterBotRoomsApi.archive(config, roomId, force);
       bumpMatterBotRooms();
-      void navigate({ to: "/" });
+      if (child && detail)
+        void navigate({
+          to: "/bots/matter/rooms/$roomId",
+          params: { roomId: roomRoot(detail.room) },
+          search: { environmentId },
+        });
+      else void navigate({ to: "/" });
       const id = toastManager.add({
         type: "success",
         title: gt`Archived ${{ title }}`,
-        description: gt`Restore it any time from Archived rooms in Crew.`,
+        description: gt`Restore it from the archive in Crew.`,
         actionProps: {
           children: gt`Undo`,
           // Undo restores in place: the user may be somewhere else by now.
@@ -376,7 +399,7 @@ export function MatterBotRoomPage({
       }
       toastManager.add({
         type: "error",
-        title: gt`Could not archive the room`,
+        title: child ? gt`Could not archive the discussion` : gt`Could not archive the room`,
         description: matterBotErrorMessage(error),
       });
     }
@@ -388,13 +411,24 @@ export function MatterBotRoomPage({
           <MatterBotRoomFaces bots={members} size={20} still />
         </span>
       ) : null}
-      <WorkspaceBreadcrumbText className="font-medium">{title}</WorkspaceBreadcrumbText>
+      {detail?.room.discussion && !archived && config && sessionId && canRead ? (
+        <MatterBotDiscussions
+          key={sessionId}
+          room={detail.room}
+          environmentId={environmentId}
+          config={config}
+          writable={canOperate && current}
+        />
+      ) : (
+        <WorkspaceBreadcrumbText className="font-medium">{title}</WorkspaceBreadcrumbText>
+      )}
       {detail ? (
         <>
           {bots.data ? (
             // The open popover adds focus guards beside its trigger; the span keeps them out of the header's gaps.
             <span className="flex shrink-0">
               <RoomMembers
+                linked={detail.room.discussion?.linked === true}
                 environmentId={environmentId}
                 roster={roomRoster<MatterBot>(
                   memberIds,
@@ -409,13 +443,19 @@ export function MatterBotRoomPage({
                         if (held)
                           void control({
                             action: "resume",
+                            ...roomPolicyScope(detail.room),
                             botId: bot.id,
                             revision: controls.revision,
                           });
                         else
                           setConfirm({
                             name: bot.name,
-                            input: { action: "hold", botId: bot.id, revision: controls.revision },
+                            input: {
+                              action: "hold",
+                              ...roomPolicyScope(detail.room),
+                              botId: bot.id,
+                              revision: controls.revision,
+                            },
                           });
                       }
                     : undefined
@@ -458,7 +498,12 @@ export function MatterBotRoomPage({
       return bot ? `${bot.name} @${bot.handle}` : gt`Former member`;
     };
     try {
-      const file = matterRoomTranscript(roomId, detail, author, gt`Attachments`);
+      const file = matterRoomTranscript(
+        roomId,
+        { ...detail, room: { ...detail.room, title } },
+        author,
+        gt`Attachments`,
+      );
       if (file) {
         downloadBlob(new Blob([file.markdown], { type: "text/markdown;charset=utf-8" }), file.name);
         return;
@@ -486,7 +531,7 @@ export function MatterBotRoomPage({
               variant="destructive"
               onClick={() => (owed ? setConfirmArchive(true) : void archive())}
             >
-              {owed ? gt`Archive room…` : gt`Archive room`}
+              {child ? gt`Archive discussion` : owed ? gt`Archive room…` : gt`Archive room`}
             </MenuItem>
           </>
         ) : null}
@@ -614,10 +659,12 @@ export function MatterBotRoomPage({
               <div className="mbr-archived" role="status" data-matter-room-archived="">
                 <ArchiveIcon aria-hidden />
                 <p>
-                  <T>This room is archived. Restore it to send messages.</T>
+                  {child
+                    ? gt`This discussion is archived. Restore it to send messages.`
+                    : gt`This room is archived. Restore it to send messages.`}
                 </p>
                 <Button size="xs" onClick={() => void restore()}>
-                  <T>Restore room</T>
+                  {child ? gt`Restore discussion` : gt`Restore room`}
                 </Button>
               </div>
             </div>
@@ -660,12 +707,16 @@ export function MatterBotRoomPage({
                 <AlertDialogTitle>
                   {confirm?.input.action === "retry"
                     ? gt`Retry ${{ name: confirm.name }}’s reply?`
-                    : gt`Hold ${{ name: confirm?.name ?? "" }} here?`}
+                    : confirm?.input.applyToRoom
+                      ? gt`Hold ${{ name: confirm.name }} in all discussions?`
+                      : gt`Hold ${{ name: confirm?.name ?? "" }} here?`}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {confirm?.input.action === "retry"
                     ? gt`Only this bot gets the message again. It may repeat earlier actions. If the room reaches its limit, the retry waits for Continue.`
-                    : gt`This bot stops working here and loses its waiting replies. After you resume, it answers new messages only. Other chats stay active.`}
+                    : confirm?.input.applyToRoom
+                      ? gt`This bot stops working in all discussions in this room and loses its waiting replies. Resume allows new messages only.`
+                      : gt`This bot stops working here and loses its waiting replies. After you resume, it answers new messages only. Other chats stay active.`}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -678,7 +729,11 @@ export function MatterBotRoomPage({
                     setConfirm(null);
                   }}
                 >
-                  {confirm?.input.action === "retry" ? gt`Retry reply` : gt`Hold here`}
+                  {confirm?.input.action === "retry"
+                    ? gt`Retry reply`
+                    : confirm?.input.applyToRoom
+                      ? gt`Hold in room`
+                      : gt`Hold here`}
                 </Button>
               </AlertDialogFooter>
             </AlertDialogPopup>
@@ -708,9 +763,11 @@ export function MatterBotRoomPage({
             <AlertDialogPopup className="max-w-md" data-matter-room-archive-confirm="">
               <AlertDialogHeader>
                 <AlertDialogTitle>
-                  {working
-                    ? gt`Archive this room while bots are working?`
-                    : gt`Archive this room with replies waiting?`}
+                  {child
+                    ? gt`Archive this discussion?`
+                    : working
+                      ? gt`Archive this room while bots are working?`
+                      : gt`Archive this room with replies waiting?`}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {[
@@ -724,7 +781,7 @@ export function MatterBotRoomPage({
                     working
                       ? gt`Archiving stops that work and drops those replies.`
                       : gt`Archiving drops those replies.`,
-                    gt`The transcript stays, and you can restore the room from Archived rooms.`,
+                    gt`The transcript stays. You can restore it from the archive in Crew.`,
                   ]
                     .filter((line) => line !== null)
                     .join(" ")}
@@ -741,7 +798,11 @@ export function MatterBotRoomPage({
                     void archive(true);
                   }}
                 >
-                  {working ? gt`Stop and archive` : gt`Archive room`}
+                  {working
+                    ? gt`Stop and archive`
+                    : child
+                      ? gt`Archive discussion`
+                      : gt`Archive room`}
                 </Button>
               </AlertDialogFooter>
             </AlertDialogPopup>
@@ -770,17 +831,20 @@ const AVAILABILITY_TONE: Record<RoomAvailability, string | undefined> = {
 
 /** Who is in the room and whether a message reaches them, behind one button at every width. */
 function RoomMembers({
+  linked,
   environmentId,
   roster,
   changing,
   onChange,
 }: {
   environmentId: EnvironmentId;
+  linked: boolean;
   roster: ReturnType<typeof roomRoster<MatterBot>>;
   changing: boolean;
   onChange: ((bot: MatterBot, held: boolean) => void) | undefined;
 }) {
   const gt = useGT();
+  const [open, setOpen] = useState(false);
   const words: Record<RoomAvailability, string> = {
     active: gt`Active`,
     held: gt`On hold`,
@@ -789,7 +853,7 @@ function RoomMembers({
   };
   const count = roster.length;
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         openOnHover
         render={
@@ -853,11 +917,18 @@ function RoomMembers({
                   variant="ghost"
                   disabled={changing}
                   aria-label={
-                    availability === "held"
-                      ? gt`Resume ${{ name: bot.name }} here`
-                      : gt`Hold ${{ name: bot.name }} here`
+                    linked
+                      ? availability === "held"
+                        ? gt`Resume ${{ name: bot.name }} in room`
+                        : gt`Hold ${{ name: bot.name }} in room`
+                      : availability === "held"
+                        ? gt`Resume ${{ name: bot.name }} here`
+                        : gt`Hold ${{ name: bot.name }} here`
                   }
-                  onClick={() => onChange(bot, availability === "held")}
+                  onClick={() => {
+                    if (availability !== "held") setOpen(false);
+                    onChange(bot, availability === "held");
+                  }}
                 >
                   {availability === "held" ? gt`Resume` : gt`Hold`}
                 </Button>
@@ -865,6 +936,11 @@ function RoomMembers({
             </li>
           ))}
         </ul>
+        {linked && (
+          <p className="mbr-roster-note">
+            <T>Hold and Resume apply to all discussions in this room.</T>
+          </p>
+        )}
         {roster.some(
           (member) => member.availability === "retired" || member.availability === "paused",
         ) ? (
@@ -1893,7 +1969,7 @@ function RoomComposer({
       <SquareIcon />
       {/* A narrow notice keeps chat's square stop, so the room's state beside it stays whole. */}
       <span className="@max-[400px]:sr-only">
-        <T>Stop all</T>
+        {room.discussion?.linked ? gt`Stop here` : gt`Stop all`}
       </span>
     </Button>
   );

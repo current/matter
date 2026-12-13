@@ -1,7 +1,7 @@
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type { MatterBotRoomMessage } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { useNativeLayoutMetrics } from "../../../../../native/native-layout-metrics";
@@ -124,6 +124,26 @@ export function RoomPinsSheet(props: {
   readonly onUnpin: (id: string) => void;
 }) {
   const gt = useGT();
+  return (
+    <RoomSheet
+      visible={props.visible}
+      title={gt`Pinned Messages`}
+      onClose={props.onClose}
+      onDismiss={props.onDismiss}
+    >
+      <RoomPinRows {...props} />
+    </RoomSheet>
+  );
+}
+
+export function RoomSheet(props: {
+  readonly visible: boolean;
+  readonly title: string;
+  readonly onClose: () => void;
+  readonly onDismiss: () => void;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
   const margin = useLayoutMargin();
   const layout = useNativeLayoutMetrics();
   const [width, setWidth] = useState<number>();
@@ -150,13 +170,11 @@ export function RoomPinsSheet(props: {
           style={[styles.row, { paddingLeft: margin, paddingRight: margin - 10, minHeight: 56 }]}
         >
           <MText accessibilityRole="header" variant="headline" style={styles.status}>
-            {gt`Pinned Messages`}
+            {props.title}
           </MText>
           <MButton title={gt`Done`} size="small" variant="plain" onPress={props.onClose} />
         </View>
-        <NativeScrollView contentContainerStyle={styles.content}>
-          <RoomPinRows {...props} />
-        </NativeScrollView>
+        <NativeScrollView contentContainerStyle={styles.content}>{props.children}</NativeScrollView>
       </View>
     </Modal>
   );

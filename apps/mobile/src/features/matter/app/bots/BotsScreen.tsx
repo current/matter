@@ -1,3 +1,9 @@
+import {
+  roomMachineLabels,
+  roomArchiveKind,
+  roomGroups,
+  roomNeedsDiscussionArchive,
+} from "@t3tools/client-runtime/matter/room-discussions";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
 import { botNamesakes, botPinKey, pinnedBotsFirst } from "@t3tools/client-runtime/matter/bot-pins";
@@ -63,14 +69,7 @@ export function BotsScreen() {
     ({ environmentId: id }) =>
       available.has(id) && (available.get(id) !== "connected" || readable.has(id)),
   );
-  const labels = new Map(
-    machines.map(({ environmentId, label }) => [
-      environmentId,
-      machines.some((other) => other.environmentId !== environmentId && other.label === label)
-        ? `${label} · ${environmentId.slice(0, 8)}`
-        : label,
-    ]),
-  );
+  const labels = roomMachineLabels(machines);
   const online = new Set(
     machines
       .filter(
@@ -85,6 +84,7 @@ export function BotsScreen() {
   // Rooms live on the machines that host bots; a room needs two bots on one machine.
   const hosts = [...new Set(bots.map((entry) => entry.environmentId))];
   const rooms = useMatterBotRooms(hosts);
+  const archiveKind = roomArchiveKind(rooms.archived.map(({ room }) => room));
   const canRoom = hosts.some(
     (id) =>
       online.has(id) &&
@@ -158,6 +158,8 @@ export function BotsScreen() {
       case "settings":
         return root.navigate("BotRoomSettings", params);
       case "archive":
+        if (roomNeedsDiscussionArchive(entry.room))
+          return Dialog.alert(gt`Archive Room`, gt`Archive the other discussions first.`);
         return Dialog.confirm({
           title: gt`Archive This Room?`,
           message: gt`Its bots stop talking here. Their own chats keep everything they did.`,
@@ -354,17 +356,13 @@ export function BotsScreen() {
               : undefined
           }
         >
-          {[...rooms.rooms]
-            .sort((left, right) =>
-              (right.room.lastMessageAt ?? right.room.createdAt).localeCompare(
-                left.room.lastMessageAt ?? left.room.createdAt,
-              ),
-            )
-            .map((entry) => (
+          {roomGroups(rooms.rooms).map((group) => {
+            const entry = group.main;
+            return (
               <RoomRow
+                group={group}
                 writable={online.has(entry.environmentId) && writable.has(entry.environmentId)}
                 key={`${entry.environmentId}:${entry.room.id}`}
-                entry={entry}
                 members={entry.room.memberIds.flatMap((id) => {
                   const match = roster.bots.find(
                     (bot) => bot.environmentId === entry.environmentId && bot.bot.id === id,
@@ -380,11 +378,18 @@ export function BotsScreen() {
                 }
                 onAction={onRoomAction}
               />
-            ))}
+            );
+          })}
           {canRoom ? <MRow title={gt`New Room`} action accessory="none" onPress={newRoom} /> : null}
           {rooms.archived.length > 0 ? (
             <MRow
-              title={gt`Archived Rooms`}
+              title={
+                archiveKind === "discussions"
+                  ? gt`Archived Discussions`
+                  : archiveKind === "mixed"
+                    ? gt`Room Archive`
+                    : gt`Archived Rooms`
+              }
               value={String(rooms.archived.length)}
               onPress={() => root.navigate("ArchivedBotRooms")}
             />

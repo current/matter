@@ -1,3 +1,4 @@
+import { roomDisplayTitle } from "@t3tools/client-runtime/matter/room-discussions";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
@@ -133,7 +134,7 @@ export function islandBotRooms(environmentId: EnvironmentId, rooms: readonly Mat
               : "idle";
       return {
         key: JSON.stringify(["room", environmentId, room.id]),
-        title: room.title,
+        title: roomDisplayTitle(room),
         state,
         updatedAt: room.lastMessageAt ?? room.createdAt,
         link: {

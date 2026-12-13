@@ -1,5 +1,10 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` and `mbr-*` classes come from the fork stylesheets matter/sidebar.css and matter/bots.css, which load outside Tailwind. */
-import type { BotIdentity, EnvironmentId, MatterBotRoom } from "@t3tools/contracts";
+import {
+  roomArchiveKind,
+  roomGroups,
+  type RoomGroup,
+} from "@t3tools/client-runtime/matter/room-discussions";
+import type { BotIdentity, EnvironmentId } from "@t3tools/contracts";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { ArchiveIcon, UsersIcon } from "lucide-react";
@@ -85,19 +90,24 @@ function HostRooms({
     (list) => (list?.some((room) => room.inFlight > 0) ? 3000 : 12000),
     revision,
   );
-  const archived = useMatterArchivedRooms(environmentId).data ?? [];
+  const archived = useMatterArchivedRooms(environmentId, open).data ?? [];
+  const archiveKind = roomArchiveKind(archived);
   const selected = selectedHost === undefined ? host.primary : selectedHost === environmentId;
   return (
     <>
-      {(rooms.data ?? []).map((room) => (
+      {roomGroups((rooms.data ?? []).map((room) => ({ room, environmentId }))).map((group) => (
         <CrewRoomRow
-          key={room.id}
-          room={room}
+          key={group.main.room.id}
+          group={group}
           bots={bots}
           environmentId={environmentId}
           label={label}
           nowMs={nowMs}
-          active={selected && pathname === `/bots/matter/rooms/${room.id}`}
+          active={
+            selected
+              ? group.rooms.find((room) => pathname === `/bots/matter/rooms/${room.id}`)?.id
+              : undefined
+          }
         />
       ))}
       {archived.length > 0 ? (
@@ -112,7 +122,16 @@ function HostRooms({
             <span className="mfs-av">
               <ArchiveIcon aria-hidden className="size-3.5" />
             </span>
-            <RoomLabel title={gt`Archived rooms`} label={label} />
+            <RoomLabel
+              title={
+                archiveKind === "discussions"
+                  ? gt`Archived discussions`
+                  : archiveKind === "mixed"
+                    ? gt`Room archive`
+                    : gt`Archived rooms`
+              }
+              label={label}
+            />
             <span className="mfs-a">{archived.length}</span>
           </button>
         </li>
@@ -142,45 +161,45 @@ function RoomLabel({ title, label }: { title: string; label: string | null }) {
 function CrewRoomRow({
   environmentId,
   label,
-  room,
+  group,
   bots,
   nowMs,
   active,
 }: {
   environmentId: EnvironmentId;
   label: string | null;
-  room: MatterBotRoom;
+  group: RoomGroup;
   bots: readonly BotIdentity[];
   nowMs: number;
-  active: boolean;
+  active: string | undefined;
 }) {
   const gt = useGT();
+  const room = group.main.room;
   const faces = room.memberIds
     .flatMap((id) => bots.filter((bot) => bot.remoteBotId === id))
     .slice(0, 2);
-  const age = compactAge(room.lastMessageAt, nowMs);
-  const count = room.read?.unreadCount ?? 0;
-  const status =
-    room.inFlight > 0 ? (
-      // The state is a word, as on a working chat; the colour and the age only back it up.
-      // It comes before Paused: a cap can hold some replies while another bot still answers.
-      <>
-        <span className="mfs-st" data-tone="running">
-          <span aria-hidden className="mfs-dot bg-success" />
-          {gt({ context: "bots in a room are answering now" })`Working`}
-        </span>
-        {age ? <span className="mfs-a">{age}</span> : null}
-      </>
-    ) : room.state === "paused" ? (
-      <span className="mfs-need">{gt`Paused`}</span>
-    ) : (
-      <span className="mfs-a">{age}</span>
-    );
+  const age = compactAge(group.rooms[0]?.lastMessageAt ?? null, nowMs);
+  const count = group.unreadCount;
+  const status = group.working ? (
+    // The state is a word, as on a working chat; the colour and the age only back it up.
+    // It comes before Paused: a cap can hold some replies while another bot still answers.
+    <>
+      <span className="mfs-st" data-tone="running">
+        <span aria-hidden className="mfs-dot bg-success" />
+        {gt({ context: "bots in a room are answering now" })`Working`}
+      </span>
+      {age ? <span className="mfs-a">{age}</span> : null}
+    </>
+  ) : group.paused ? (
+    <span className="mfs-need">{gt`Paused`}</span>
+  ) : (
+    <span className="mfs-a">{age}</span>
+  );
   return (
     <li>
       <Link
         to="/bots/matter/rooms/$roomId"
-        params={{ roomId: room.id }}
+        params={{ roomId: active ?? group.target.room.id }}
         search={{ environmentId }}
         aria-current={active ? "page" : undefined}
         className="mfs-row"

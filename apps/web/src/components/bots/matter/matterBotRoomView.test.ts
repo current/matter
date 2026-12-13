@@ -1,3 +1,10 @@
+import {
+  roomMachineLabels,
+  roomArchiveKind,
+  roomGroups,
+  openDiscussions,
+  createdDiscussion,
+} from "@t3tools/client-runtime/matter/room-discussions";
 import { botPinKey, withBotPin } from "@t3tools/client-runtime/matter/bot-pins";
 import {
   EnvironmentId,
@@ -8,6 +15,7 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+  type MatterBotRoom,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
@@ -34,6 +42,71 @@ const message = (id: string, speaker: string, parentId: string | null = null) =>
   id,
   speaker,
   parentId,
+});
+
+it("keeps one roster per host and routes unread counts and restores to the right discussion", () => {
+  const mac = EnvironmentId.make("mac");
+  const other = EnvironmentId.make("other");
+  const labels = roomMachineLabels(
+    [
+      { environmentId: mac, label: "Mac" },
+      { environmentId: other, label: "Mac" },
+    ],
+    { id: mac, label: "Local" },
+  );
+  expect([...labels.values()]).toEqual(["Local · Mac", "other · Mac"]);
+  const main: MatterBotRoom = {
+    id: "main",
+    title: "Nature study",
+    memberIds: ["finch", "heron"],
+    state: "paused",
+    maxMessages: 10,
+    maxRounds: 3,
+    used: 0,
+    inFlight: 0,
+    held: 0,
+    lastSeq: 3,
+    createdAt: "2026-12-10T00:00:00Z",
+    lastMessageAt: "2026-12-13T00:00:00Z",
+    lastMessagePreview: null,
+    archivedAt: null,
+  };
+  const child: MatterBotRoom = {
+    ...main,
+    id: "transport",
+    title: "Transport",
+    inFlight: 1,
+    discussion: { rootId: main.id, roomTitle: main.title, linked: true, hasOpenDiscussions: true },
+    lastMessageAt: "2026-12-11T00:00:00Z",
+    read: { throughSeq: 1, unreadCount: 2, firstUnreadSeq: 2 },
+  };
+  const archived = { ...child, id: "notes", archivedAt: main.lastMessageAt };
+  const rooms = [child, archived, main];
+  const macChild = { environmentId: mac, room: child };
+  const groups = roomGroups([
+    ...rooms.map((room) => ({ environmentId: mac, room })),
+    { environmentId: other, room: main },
+    { environmentId: EnvironmentId.make("orphan"), room: child },
+  ]);
+  expect(groups).toHaveLength(2);
+  expect(groups.find(({ main }) => main.environmentId === mac)).toMatchObject({
+    main: { room: main },
+    target: macChild,
+    unreadCount: 2,
+    working: true,
+  });
+  expect(groups.find(({ main }) => main.environmentId === other)).toMatchObject({
+    target: { room: main },
+    unreadCount: 0,
+    working: false,
+  });
+  expect(openDiscussions(rooms, main.id)).toEqual([main, child]);
+  expect(roomArchiveKind([archived])).toBe("discussions");
+  expect(roomArchiveKind([archived, { ...main, archivedAt: main.lastMessageAt }])).toBe("mixed");
+  expect(createdDiscussion(mac, main.id, macChild)).toBe(child);
+  expect(createdDiscussion(other, main.id, macChild)).toBeNull();
+  expect(createdDiscussion(mac, "other", macChild)).toBeNull();
+  expect(createdDiscussion(mac, main.id, { environmentId: mac, room: archived })).toBeNull();
 });
 
 describe("matterBotRoomDraftRef", () => {

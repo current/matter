@@ -55,10 +55,15 @@ export const layer = Layer.effectDiscard(
           UNIQUE(source_message_id,environment_id,source_thread_id))`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_assignments_by_chat
           ON matter_bot_assignments(environment_id,source_bot_id,source_thread_id,source_project_id,created_at DESC)`;
-        // Rooms: one transcript per room; a delivery records its recipient before it is sent.
+        // Each discussion has its own room ID and deliveries. Only the root has members.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_routing (room_id TEXT PRIMARY KEY, responder TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_readers (room_id TEXT NOT NULL, viewer TEXT NOT NULL, seq INTEGER NOT NULL, PRIMARY KEY (room_id,viewer))`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_rooms (id TEXT PRIMARY KEY, title TEXT NOT NULL, member_ids TEXT NOT NULL, state TEXT NOT NULL, max_messages INTEGER NOT NULL, max_rounds INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, round_base INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, archived_at TEXT)`;
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_discussions (
+          room_id TEXT PRIMARY KEY, root_id TEXT NOT NULL, nonce TEXT UNIQUE NOT NULL,
+          original_title TEXT NOT NULL, original_revision INTEGER NOT NULL, CHECK(room_id != root_id)
+        )`;
+        yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_discussions_by_root ON matter_bot_room_discussions(root_id)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_controls (room_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, held_bot_ids TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_retries (delivery_id TEXT PRIMARY KEY, room_id TEXT NOT NULL, bot_id TEXT NOT NULL, replacement_id TEXT NOT NULL UNIQUE)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_room_messages (id TEXT PRIMARY KEY, room_id TEXT NOT NULL, seq INTEGER NOT NULL, speaker TEXT NOT NULL, text TEXT NOT NULL, parent_id TEXT, depth INTEGER NOT NULL, recipients TEXT NOT NULL, source TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, UNIQUE(room_id,seq))`;

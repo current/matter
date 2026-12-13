@@ -1,3 +1,4 @@
+import type { RoomGroup } from "@t3tools/client-runtime/matter/room-discussions";
 import type { MatterBotWithActivity } from "@t3tools/contracts";
 import { useGT, useLocale } from "gt-react-native";
 import { PlatformColor, Pressable, StyleSheet, useColorScheme, View } from "react-native";
@@ -41,7 +42,7 @@ export function useRoomTime(): (iso: string | null) => string | null {
  * name and its last message, with the room's state in the gutter as a bot's is.
  */
 export function RoomRow(props: {
-  readonly entry: MachineRoom;
+  readonly group: RoomGroup;
   readonly writable: boolean;
   readonly members: ReadonlyArray<MatterBotWithActivity>;
   readonly machine: string | null;
@@ -53,19 +54,21 @@ export function RoomRow(props: {
   const stacked = useAccessibilityTextSize();
   const onTextLayout = useMatterRowTextEdge();
   const time = useRoomTime();
-  const { room } = props.entry;
-  const working = room.inFlight > 0;
+  const { main, target, working, paused } = props.group;
+  const { room } = main;
   const state =
-    room.state === "paused"
+    paused && !working
       ? gt`Paused at its limit`
       : working
         ? gt({ context: "bots in a room are answering" })`Answering…`
         : null;
   // The preview is the message's markdown; the row shows its words without code and bold marks.
-  const preview = room.lastMessagePreview?.replace(/\*\*|`/g, "");
+  const snippet = target.room.lastMessagePreview?.replace(/\*\*|`/g, "");
+  const preview =
+    target.room.id === room.id ? snippet : [target.room.title, snippet].filter(Boolean).join(" · ");
   const lineTwo = state ?? preview ?? props.members.map((bot) => bot.name).join(", ");
-  const count = room.read?.unreadCount ?? 0;
-  const when = count ? gt`${{ count }} new` : time(room.lastMessageAt);
+  const count = props.group.unreadCount;
+  const when = count ? gt`${{ count }} new` : time(target.room.lastMessageAt);
   const label = [room.title, state ?? preview, when, props.machine].filter(Boolean).join(", ");
   const imageColor = dark ? "#FFFFFF" : "#000000";
   const menu = !props.writable
@@ -79,7 +82,7 @@ export function RoomRow(props: {
           attributes: { destructive: true },
         },
       ];
-  const act = (id: string) => props.onAction(props.entry, id as RoomRowAction);
+  const act = (id: string) => props.onAction(main, id as RoomRowAction);
   const ground = dark ? "#1C1C1E" : "#FFFFFF";
   return (
     <AccessibleMenuView
@@ -93,7 +96,7 @@ export function RoomRow(props: {
       ]}
       onAccessibilityAction={(event) =>
         event.nativeEvent.actionName === "activate"
-          ? props.onAction(props.entry, "open")
+          ? props.onAction(target, "open")
           : act(event.nativeEvent.actionName)
       }
       actions={menu}
@@ -104,7 +107,7 @@ export function RoomRow(props: {
     >
       <Pressable
         accessible={false}
-        onPress={() => props.onAction(props.entry, "open")}
+        onPress={() => props.onAction(target, "open")}
         style={({ pressed }) => [styles.row, pressed ? { backgroundColor: PRESSED } : null]}
       >
         <View style={[styles.gutter, { width: Math.round(GUTTER * Math.min(1.6, scale)) }]}>

@@ -1,16 +1,17 @@
 import * as Schema from "effect/Schema";
-import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { EnvironmentId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ChatFileAttachment, ChatImageAttachment } from "./chatAttachment.ts";
 
 /**
- * A room is one conversation between the user and 2–6 native Matter Bots. The server keeps
- * the transcript; every bot answers in its own main thread and its reply is posted back here.
+ * A room shares 2–6 native Matter Bots across one or more discussions. The server keeps
+ * each transcript separate. Every bot answers in its own main thread and its reply is posted back here.
  */
 export const MATTER_BOT_ROOM_MIN_MEMBERS = 2;
 export const MATTER_BOT_ROOM_MAX_MEMBERS = 6;
 export const MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES = 10;
 export const MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS = 3;
 
+const RoomId = Schema.String.check(Schema.isUUID());
 const BotId = Schema.String.check(Schema.isUUID());
 /** For human messages without mentions. A bot id means only that member can answer by default. */
 const DefaultResponder = Schema.Union([
@@ -42,9 +43,18 @@ export const MatterBotRoomReadState = Schema.Struct({
 export type MatterBotRoomReadState = typeof MatterBotRoomReadState.Type;
 
 export const MatterBotRoom = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
+  id: RoomId,
   title: Schema.String,
   memberIds: Schema.Array(BotId),
+  /** Each discussion is addressed by its own room id. Only the root owns the membership and rules. */
+  discussion: Schema.optionalKey(
+    Schema.Struct({
+      rootId: RoomId,
+      roomTitle: Schema.String,
+      linked: Schema.Boolean,
+      hasOpenDiscussions: Schema.Boolean,
+    }),
+  ),
   defaultResponder: Schema.optionalKey(DefaultResponder),
   /** Present on hosts with member holds and targeted retries. Holds never replay missed work. */
   controls: Schema.optionalKey(
@@ -139,7 +149,17 @@ export const MatterBotRoomCreateRequest = Schema.Struct({
 });
 export type MatterBotRoomCreateRequest = typeof MatterBotRoomCreateRequest.Type;
 
+export const MatterBotDiscussionCreateRequest = Schema.Struct({
+  environmentId: EnvironmentId,
+  clientNonce: Schema.String.check(Schema.isUUID()),
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
+  expectedRevision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+});
+export type MatterBotDiscussionCreateRequest = typeof MatterBotDiscussionCreateRequest.Type;
+
 export const MatterBotRoomUpdateRequest = Schema.Struct({
+  /** Required on linked rooms so a client cannot silently change the policy of other discussions. */
+  applyToRoom: Schema.optionalKey(RoomId),
   defaultResponder: Schema.optionalKey(DefaultResponder),
   expectedRevision: Schema.optionalKey(Schema.Int),
   title: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(128))),
@@ -152,6 +172,7 @@ export type MatterBotRoomUpdateRequest = typeof MatterBotRoomUpdateRequest.Type;
 export const MatterBotRoomControlRequest = Schema.Union([
   Schema.Struct({
     action: Schema.Literals(["hold", "resume"]),
+    applyToRoom: Schema.optionalKey(RoomId),
     botId: BotId,
     revision: Schema.Int,
   }),

@@ -1,3 +1,4 @@
+import { roomMachineLabels } from "@t3tools/client-runtime/matter/room-discussions";
 import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
@@ -58,6 +59,7 @@ export function NewRoomSheet() {
     (params?.environmentId as EnvironmentId | undefined) ?? machines[0]?.environmentId ?? null,
   );
   // A device dropping offline must not move a pending room to a different computer.
+  const labels = roomMachineLabels(machines);
   const machine = picked ?? machines[0]?.environmentId ?? null;
   const available = machine !== null && machines.some((entry) => entry.environmentId === machine);
   const host = useBotRequest(
@@ -170,9 +172,7 @@ export function NewRoomSheet() {
               ...(!available ? [{ value: machine, label: gt`Disconnected` }] : []),
               ...machines.map((entry) => ({
                 value: entry.environmentId,
-                label: machines.some((other) => other !== entry && other.label === entry.label)
-                  ? `${entry.label} · ${entry.environmentId.slice(0, 8)}`
-                  : entry.label,
+                label: labels.get(entry.environmentId) ?? entry.label,
               })),
             ]}
             selected={machine}

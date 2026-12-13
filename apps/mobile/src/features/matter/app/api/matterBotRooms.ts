@@ -1,9 +1,11 @@
+import { createdDiscussion } from "@t3tools/client-runtime/matter/room-discussions";
 import { useIsFocused } from "@react-navigation/native";
 import { MatterBotRoomAttachments } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import type {
   EnvironmentId,
+  MatterBotDiscussionCreateRequest,
   MatterBotRoom,
   MatterBotRoomControlRequest,
   MatterBotRoomCreateRequest,
@@ -145,6 +147,11 @@ async function withRoomUploads<A>(
 
 export const matterBotRoomsActions = {
   refresh,
+  list: (environmentId: EnvironmentId) =>
+    matterBotsRequest<{ rooms: readonly MatterBotRoom[] }>(environmentId, {
+      method: "GET",
+      path: BASE,
+    }).then((result) => result.rooms),
   markRead: async (environmentId: EnvironmentId, id: string, throughSeq: number) => {
     const { room } = await matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {
       method: "POST",
@@ -175,6 +182,19 @@ export const matterBotRoomsActions = {
       replaceRoom(environmentId, detail.room);
     }
     return detail;
+  },
+  createDiscussion: async (rootId: string, input: MatterBotDiscussionCreateRequest) => {
+    const result = await matterBotsRequest<MachineRoom>(input.environmentId, {
+      method: "POST",
+      path: roomPath(rootId, "/discussions"),
+      body: input,
+    });
+    const room = createdDiscussion(input.environmentId, rootId, result);
+    if (room && machines.includes(input.environmentId)) {
+      replaceRoom(input.environmentId, room);
+      void refresh();
+    }
+    return room;
   },
   create: async (environmentId: EnvironmentId, input: MatterBotRoomCreateRequest) => {
     const { room } = await matterBotsRequest<{ room: MatterBotRoom }>(environmentId, {

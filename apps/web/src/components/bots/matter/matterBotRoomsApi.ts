@@ -1,4 +1,6 @@
 import type {
+  EnvironmentId,
+  MatterBotDiscussionCreateRequest,
   MatterBotRoom,
   MatterBotRoomContextRequest,
   MatterBotRoomControlRequest,
@@ -27,6 +29,19 @@ export const matterBotRoomsApi = {
       method: "POST",
       body: { throughSeq },
     }),
+  createDiscussion: (
+    config: MatterApiConfig,
+    rootId: string,
+    input: MatterBotDiscussionCreateRequest,
+  ) =>
+    matterApiRequest<{ environmentId: EnvironmentId; room: MatterBotRoom }>(
+      config,
+      path(rootId, "/discussions"),
+      {
+        method: "POST",
+        body: input,
+      },
+    ),
   create: (config: MatterApiConfig, input: MatterBotRoomCreateRequest) =>
     matterApiRequest<{ room: MatterBotRoom }>(config, BASE, { method: "POST", body: input }).then(
       (r) => r.room,
@@ -110,7 +125,7 @@ export function usePolled<A>(
   load: () => Promise<A>,
   intervalMs: (value: A | null) => number,
   /** A change reads again at once, keeping the last value meanwhile. */
-  refresh = 0,
+  refresh: number | string = 0,
 ) {
   const [state, setState] = useState<{ key: string | null; data: A | null; error: unknown }>({
     key: null,

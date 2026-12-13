@@ -38,6 +38,8 @@ export function roomDraftReady(draft: RoomDraft, requireTitle: boolean): boolean
 export function RoomFields(props: {
   readonly draft: RoomDraft;
   readonly routing?: boolean;
+  readonly shared?: boolean;
+  readonly discussion?: boolean;
   readonly bots: ReadonlyArray<MatterBotWithActivity>;
   readonly onChange: (next: Partial<RoomDraft>) => void;
   readonly disabled: boolean;
@@ -54,9 +56,11 @@ export function RoomFields(props: {
         // Who can read a message decides what gets typed: the footer reads at 4.5:1.
         footer={
           <Footer>
-            {props.routing && responder !== "everyone"
-              ? gt`Use @handle to ask one bot or @all to ask all active bots. All members can read the conversation.`
-              : gt`All active bots get a message without an @mention; @handle asks one bot, and bots hand work to each other the same way. Every bot in the room can read the whole conversation, whoever a message is sent to.`}
+            {props.shared
+              ? gt`Members, holds, responders and limits apply to all discussions. Members can read their full history.`
+              : props.routing && responder !== "everyone"
+                ? gt`Use @handle to ask one bot or @all to ask all active bots. All members can read the conversation.`
+                : gt`All active bots get a message without an @mention; @handle asks one bot, and bots hand work to each other the same way. Every bot in the room can read the whole conversation, whoever a message is sent to.`}
           </Footer>
         }
       >
@@ -81,7 +85,7 @@ export function RoomFields(props: {
       </MSection>
       <MSection>
         <FieldRow
-          title={gt({ context: "a room's name" })`Name`}
+          title={props.discussion ? gt`Discussion Name` : gt({ context: "a room's name" })`Name`}
           value={draft.title}
           placeholder={chosen.length > 0 ? chosen.map((bot) => bot.name).join(", ") : gt`Crew`}
           autoCapitalize="sentences"

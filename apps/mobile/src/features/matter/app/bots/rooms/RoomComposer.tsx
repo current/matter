@@ -42,7 +42,15 @@ import {
   roomStackHeights,
 } from "./roomText";
 
+export interface DiscussionDraft {
+  readonly text: string;
+  readonly unsent: readonly string[];
+  readonly quote: MatterBotRoomMessage | null;
+  readonly files: RoomDraftContext["files"];
+}
+
 export interface RoomReplyHandle {
+  park: () => DiscussionDraft | null;
   replyTo: (message: MatterBotRoomMessage) => void;
 }
 
@@ -62,6 +70,7 @@ export function RoomComposer({
   ref,
   ...props
 }: {
+  readonly initial: DiscussionDraft | undefined;
   readonly acceptsContext: boolean;
   readonly onJump: (source: MatterBotRoomMessage) => void;
   readonly ref: Ref<RoomReplyHandle>;
@@ -105,16 +114,16 @@ export function RoomComposer({
   const input = useRef<TextInputInstance>(null);
   const fixList = useRef<ComponentRef<typeof ScrollView>>(null);
   const stack = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [text, setText] = useState("");
-  const uploads = useRoomFiles();
-  const [quote, setQuote] = useState<MatterBotRoomMessage | null>(null);
+  const [text, setText] = useState(props.initial?.text ?? "");
+  const uploads = useRoomFiles(props.initial?.files);
+  const [quote, setQuote] = useState<MatterBotRoomMessage | null>(props.initial?.quote ?? null);
   const contextLocked = useRef(false);
   const contextual = Boolean(quote || uploads.files.length);
-  const [caret, setCaret] = useState(0);
+  const [caret, setCaret] = useState(text.length);
   // Set after a completion, so the field's caret follows the inserted handle.
   const [selection, setSelection] = useState<{ start: number; end: number } | undefined>();
   // A message whose send failed after a follow-up was started: kept above the card, never dropped.
-  const [unsent, setUnsent] = useState<ReadonlyArray<string>>([]);
+  const [unsent, setUnsent] = useState<ReadonlyArray<string>>(props.initial?.unsent ?? []);
   const [noteHeight, setNoteHeight] = useState(60);
   // The heights the stack keeps whole however short the room: read from the rows themselves,
   // since they grow with the text size.
@@ -133,6 +142,11 @@ export function RoomComposer({
   );
   const { active, paused, onHold, unknown, nobody } = routing;
   useImperativeHandle(ref, () => ({
+    park() {
+      if (props.sending || contextLocked.current) return null;
+      const files = uploads.park();
+      return files ? { text, unsent, quote, files } : null;
+    },
     replyTo(message) {
       if (!props.acceptsContext || contextLocked.current) return;
       const author = active.find((bot) => bot.id === message.speaker);

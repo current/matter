@@ -1,5 +1,10 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbr-*` and `mk-*` classes come from the fork stylesheets matter/bots.css and matter/kit.css, which load outside Tailwind. */
 import {
+  roomMachineLabels,
+  roomRoot,
+  roomPolicyScope,
+} from "@t3tools/client-runtime/matter/room-discussions";
+import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
   MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES,
@@ -108,6 +113,7 @@ function NewRoomForm({ initialHost, onDone }: { initialHost: EnvironmentId; onDo
     AuthOrchestrationOperateScope,
   );
   const hosts = environments.filter((host) => writable.has(host.environmentId));
+  const labels = roomMachineLabels(hosts, { id: primaryId, label: gt`Local` });
   const host = hosts.find((item) => item.environmentId === environmentId);
   const prepared = useMatterApiConfig(environmentId);
   const config = host ? prepared : null;
@@ -196,12 +202,14 @@ function NewRoomForm({ initialHost, onDone }: { initialHost: EnvironmentId; onDo
                 }}
               >
                 <SelectTrigger size="sm" aria-label={gt`Runs on`}>
-                  <SelectValue>{host?.label ?? gt`Disconnected`}</SelectValue>
+                  <SelectValue>
+                    {(host && labels.get(host.environmentId)) ?? gt`Disconnected`}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectPopup alignItemWithTrigger={false}>
                   {hosts.map((item) => (
                     <SelectItem key={item.environmentId} value={item.environmentId}>
-                      {item.label}
+                      {labels.get(item.environmentId)}
                     </SelectItem>
                   ))}
                 </SelectPopup>
@@ -482,6 +490,7 @@ export function MatterBotRoomSettingsDialog({
     setSaving(true);
     try {
       await matterBotRoomsApi.update(config, room.id, {
+        ...roomPolicyScope(room),
         title: title.trim(),
         memberIds: members,
         ...(room.defaultResponder !== undefined
@@ -523,7 +532,7 @@ export function MatterBotRoomSettingsDialog({
             <div data-mns-form="" className="flex flex-col gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="matter-room-rename">
-                  <T>Name</T>
+                  {roomRoot(room) === room.id ? gt`Name` : gt`Discussion name`}
                 </Label>
                 <Input
                   id="matter-room-rename"
@@ -532,6 +541,14 @@ export function MatterBotRoomSettingsDialog({
                   onChange={(event) => setTitle(event.target.value)}
                 />
               </div>
+              {room.discussion?.linked && (
+                <p data-mns-form-block="" className="px-3 py-2 text-sm text-muted-foreground">
+                  <T>
+                    Members, holds, responders and limits apply to all discussions. Members can read
+                    their full history.
+                  </T>
+                </p>
+              )}
               <MemberPicker
                 bots={choices}
                 loading={false}

@@ -260,6 +260,10 @@
       "types": "./src/matter/botPresets.ts",
       "default": "./src/matter/botPresets.ts"
     },
+    "./matter/room-discussions": {
+      "types": "./src/matter/roomDiscussions.ts",
+      "default": "./src/matter/roomDiscussions.ts"
+    },
     "./matter/bot-watch": {
       "types": "./src/matter/botWatch.ts",
       "default": "./src/matter/botWatch.ts"

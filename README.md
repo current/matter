@@ -79,6 +79,7 @@ every optional integration is **off by default** in settings → add-ons. disabl
 ### fork extras
 
 - **zen mode on iphone and duo** — in settings → appearance, switch to recent conversations and a bot picker. hold a chat to preview the latest reply. the plus starts a new conversation with the selected bot. leave zen from the chat menu to return to your usual layout.
+- **room discussions** — open a room’s discussion list to start a separate conversation with the same bots. each discussion keeps its own messages, drafts and attachments. membership, reply limits and member holds apply across the room. archive discussions individually and restore them from crew.
 - **missed routines** — review missed runs and failed checks in the bot’s routines. a later recovery keeps the original times. marking a problem reviewed only changes this device and never repeats the work.
 - **import a role** — on mac or web, open new bot → instructions → import role. review a local claude code, gemini cli or markdown file before applying its name and instructions. access and tools stay separate.
 - **retired bots** — restore a bot from its host’s fleet health. it returns paused with its chat, memory, artifacts and settings intact. review access before resuming.
