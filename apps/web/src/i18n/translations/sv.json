@@ -26768,11 +26768,6 @@
   "a375dcd0b23c850d": "Förhandsvisning",
   "1e37ead68eea295e": "Kasta osparade ändringar?",
   "8da2cb2319c96a81": "Kasta",
-  "c0d75430ea181716": [
-    "Ta bort ”",
-    ["title"],
-    "” och alla dess versioner? Det går inte att ångra."
-  ],
   "2081df7208bd1d5b": "Nytt dokument",
   "74f3125aaf9dd82a": "Ny HTML-sida",
   "40350cc95e5d109f": "Ny React-app",
@@ -26793,7 +26788,6 @@
   "a43cd86d312da054": "Ange HTML-kod…",
   "9fc2ea8b30c55ea4": "Ange källkod för React…",
   "b3dd865a998ef4bb": "Exportera",
-  "a9b2f568d1e7bd71": "Ta bort artefakten…",
   "33edc76d6c33d209": "Läs in senaste versionen",
   "e2124751d3f1f96d": "Spara en kopia",
   "ee9ab67d4eb29ab5": "Det gick inte att läsa in den här versionen.",
@@ -27084,7 +27078,6 @@
   "1d6b20329b943e00": "Välj tabell",
   "cecf96fee50b24a3": "Lägg till rad",
   "b268390d8d251ccf": "Lägg till kolumn",
-  "ded255d459177077": "Exportera som CSV",
   "0d38fa156995dfee": "Tabellåtgärder",
   "15eb25ad4fdcbb52": "Ta bort rad",
   "2496b843bfa11ff6": ["Ta bort rad ", ["row"], "…"],
@@ -27525,11 +27518,6 @@
   "685c0877698abc3e": "Kontrollera om några rutiner har ändrats på någon av datorerna. Låt kopian och dess rutiner vara avstängda.",
   "4d308f8d60ad9630": "Kunde inte verifiera kopian. Kontrollera om något har ändrats på någon av datorerna innan du försöker igen.",
   "52bdce1a4d074d5e": "Originalet kan redan vara pausat. Kontrollera båda bottarna och försök igen för att verifiera de senaste filerna.",
-  "f37817003ca30495": [
-    "Båda bottarna är pausade. Granska @",
-    ["handle"],
-    " i Inställningar och slå sedan på Aktiv under Gränser. Låt originalet vara pausat."
-  ],
   "5575c5fd2a0729a5": [
     "Profil, minnesfiler (",
     ["files"],
@@ -27549,15 +27537,6 @@
     ["count"],
     "). Granska behörigheterna för Webbläsare och Skrivbordsappar innan du använder dem på den nya datorn."
   ],
-  "60cb2fd8f1f66a72": [
-    "Konfigurera ",
-    ["servers"],
-    " under Inställningar → Verktyg på ",
-    ["computer"],
-    ". Ge sedan åtkomst under Anslutningar i den nya bottens inställningar."
-  ],
-  "eaf1acfb2afd4a0b": "Den ursprungliga botten hade inga MCP-anslutningar.",
-  "def4053adb5fcf36": "Kontrollera Anslutningar hos den ursprungliga botten och ge åtkomst igen i Inställningar.",
   "d882d9511b3d56fe": [
     "Kontrollerar kopian på ",
     ["computer"],
@@ -27574,8 +27553,6 @@
     ["count"],
     "). Kopiorna får nya datum."
   ],
-  "1380aa44bd717d31": ["Återanslut på måldatorn · ", ["servers"]],
-  "f26c08995948b209": ["Saknas eller är avstängda under Inställningar → Verktyg · ", ["servers"]],
   "b8570f41bcbc1a02": "Behåll länken",
   "5655eaf95aa81b92": "Granska kopian",
   "588da4263aa8103d": "Glöm länken",
@@ -27613,8 +27590,6 @@
   "9e0cd35c981506c2": "Fortsätt flytten…",
   "87b8fbdbdea64174": "Verifierad",
   "a69e4a452bfb1bf5": "Dokument",
-  "4bfe603b7dcac995": "Anslutningar",
-  "b309988e518f2e1a": "Återanslut e-posten och de kanaler i Slack, Telegram, Discord eller iMessage som du använde. Granska webbläsarinloggningar och behörigheter.",
   "1e9090d7aeca1d9a": "Granska de lokala tiderna under Rutiner. Återskapa överhoppade scheman vid behov och aktivera bara de du vill använda.",
   "a4643ec3ae68adb3": "Öppna bottens inställningar",
   "36bc7c779f0db5e2": "Användarnamnet är upptaget. Kontrollera om det finns en tidigare kopia innan du väljer ett annat användarnamn.",
@@ -27622,7 +27597,6 @@
   "91da449790ce46a1": "Versionshistorik",
   "ec7c0efdfa006635": "Chattar, rum, projektfiler, bilagor, delningslänkar och körningshistorik blir kvar här, liksom inloggningar, sessioner, kanaler och behörigheter. Kontrollera om de valda filerna och texten innehåller hemligheter innan du flyttar botten.",
   "25faf0d0cf36aec7": "Kopian använder en maskot i stället för din egen bild.",
-  "160ada8c6df841cf": "Kunde inte lista anslutningarna. Kontrollera den ursprungliga bottens inställningar för att se vilka verktyg som behöver återanslutas.",
   "407b980599c939ed": "Om du glömmer länken avbryts återställningen på den här enheten. Båda bottarna och deras filer blir kvar där de är.",
   "0131f40600540040": "Dokument blir kvar här. För att kopiera mappen behöver du en Linux-bott med Webbläsare och Skrivbordsappar aktiverade.",
   "e909731ef4a9261e": "Återanslut måldatorn för att kopiera Dokument.",
@@ -27884,5 +27858,52 @@
   "59c0fb85ead0d950": "Ange ett namn på 1 till 128 tecken på en enda rad.",
   "27a928a5f56fcb31": "Lägg till instruktioner i Markdown-filens brödtext.",
   "56326b2519c57d6f": "Korta ned instruktionerna till högst 8 000 tecken.",
-  "99c7b95e85bbd775": "Rumsarkiv"
+  "99c7b95e85bbd775": "Rumsarkiv",
+  "219c2a112ea0a0a7": [
+    "Flytta ”",
+    ["title"],
+    "” till papperskorgen? Delade länkar återkallas. Du kan återställa alla versioner från papperskorgen."
+  ],
+  "f57ea5fc5cc3c944": "Flytta till papperskorgen",
+  "7b10a5c02d5da2fd": [
+    "Radera ”",
+    ["title"],
+    "” och alla dess versioner permanent? Den här värden har ingen papperskorg. Det går inte att ångra."
+  ],
+  "4cb6e6f04415aaec": "Flytta till papperskorgen…",
+  "c7e4e5ce5d7fb964": "Ta bort artefakten…",
+  "986d8b7fac55ad3c": "Det gick inte att exportera tabellen till Excel. Prova CSV i stället.",
+  "01033ae96fcdbc73": "Exportera tabell",
+  "4e0d80acb65d66b0": "Excel (.xlsx)",
+  "9d230fd05e5b9b49": ["”", ["title"], "” har återställts."],
+  "dbd2883e289f6953": ["”", ["title"], "” har raderats permanent."],
+  "74dc1726d881d0d2": ["Kunde inte återställa ”", ["title"], "”."],
+  "2a64e55ee5c24f1d": ["Kunde inte radera ”", ["title"], "”."],
+  "e87e6017722b4099": "Kunde inte läsa in papperskorgen.",
+  "49ecdbd1a079e91b": "Radera permanent…",
+  "7de88ea836764584": ["Radera ”", ["title"], "” permanent?"],
+  "afd5ff761625cc9a": "Papperskorg",
+  "357f911911e63243": "Objekten ligger kvar här och räknas in i bottens gränser tills de raderas permanent. Vid återställning får du tillbaka alla versioner. Delade länkar förblir återkallade.",
+  "4fc630d6b2bf647f": "Återställ",
+  "7c292cfd93550c9d": "Papperskorgen är tom",
+  "42f7bb8279a7eef2": "Alla versioner raderas. Det går inte att ångra.",
+  "5cbbcb551c179fcd": [
+    "Båda bottarna är pausade. Öppna först Inställningar för @",
+    ["handle"],
+    " och granska behörigheterna. Slå på Aktiv under Gränser när du är redo. Låt den ursprungliga botten vara pausad."
+  ],
+  "0a222a76f4ee9263": "Det här behöver du återansluta",
+  "95dfe4d05d06b62e": "Det här behöver du återansluta efter flytten",
+  "0826256c37934f91": ["Ge åtkomst till Gmail igen för ", ["addresses"], "."],
+  "7807e0fd28eda713": ["Granska publiceringsbehörigheterna för ", ["names"], "."],
+  "3154808ccf9cb181": "Kontrollerar anslutningar…",
+  "28703acc640cd92d": "Appar som saknas eller är avstängda under Inställningar → Verktyg",
+  "6f1526682b19d44e": "Kontrollera under Inställningar → Verktyg",
+  "f07614c4779504bd": "Att namnen stämmer betyder inte att det är samma konton eller att botten har åtkomst till dem.",
+  "9901abe3973b99a9": "Lägg till appar under Anslutningar efter aktiveringen och granska verktygsbehörigheterna.",
+  "598f921a351773b1": "Se vilka appar du behöver återansluta under Anslutningar för den ursprungliga botten.",
+  "b8cb8ec76e135d66": "Se vilka inkorgar du behöver återansluta i den ursprungliga bottens Gmail-inställningar.",
+  "723621e7abcd155a": "Konfigurera bottens egen inkorg under E-post.",
+  "df9fa6a83e2f02cb": "Återanslut de meddelandekanaler du har använt och kontrollera vilka avsändare som är tillåtna.",
+  "db64866c40d7771c": "Granska åtkomsten till webbläsaren och logga in igen om det behövs."
 }

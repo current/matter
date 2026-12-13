@@ -26935,11 +26935,6 @@
   "a375dcd0b23c850d": "Pré-visualização",
   "1e37ead68eea295e": "Descartar as alterações não salvas?",
   "8da2cb2319c96a81": "Descartar",
-  "c0d75430ea181716": [
-    "Excluir “",
-    ["title"],
-    "” e todas as suas versões? Esta ação não pode ser desfeita."
-  ],
   "2081df7208bd1d5b": "Novo documento",
   "74f3125aaf9dd82a": "Nova página HTML",
   "40350cc95e5d109f": "Novo aplicativo React",
@@ -26960,7 +26955,6 @@
   "a43cd86d312da054": "Digite o código HTML…",
   "9fc2ea8b30c55ea4": "Digite o código-fonte React…",
   "b3dd865a998ef4bb": "Exportar",
-  "a9b2f568d1e7bd71": "Excluir artefato…",
   "33edc76d6c33d209": "Carregar a versão mais recente",
   "e2124751d3f1f96d": "Salvar uma cópia",
   "ee9ab67d4eb29ab5": "Não foi possível carregar esta versão.",
@@ -27252,7 +27246,6 @@
   "1d6b20329b943e00": "Escolher tabela",
   "cecf96fee50b24a3": "Adicionar linha",
   "b268390d8d251ccf": "Adicionar coluna",
-  "ded255d459177077": "Exportar CSV",
   "0d38fa156995dfee": "Ações da tabela",
   "15eb25ad4fdcbb52": "Excluir linha",
   "2496b843bfa11ff6": ["Excluir linha ", ["row"], "…"],
@@ -27697,11 +27690,6 @@
   "685c0877698abc3e": "Verifique se houve alterações nas rotinas dos dois computadores. Mantenha a cópia e as rotinas dela desativadas.",
   "4d308f8d60ad9630": "Não foi possível verificar a cópia. Confira se houve alterações nos dois computadores antes de tentar novamente.",
   "52bdce1a4d074d5e": "O bot original talvez já esteja pausado. Confira os dois bots e tente novamente para verificar os arquivos mais recentes.",
-  "f37817003ca30495": [
-    "Os dois bots estão pausados. Revise @",
-    ["handle"],
-    " em Configurações e habilite a opção “Ativo” em Limites. Mantenha o bot original pausado."
-  ],
   "5575c5fd2a0729a5": [
     "Perfil, arquivos de memória (",
     ["files"],
@@ -27721,15 +27709,6 @@
     ["count"],
     "). Revise as permissões de Navegador e Apps de desktop antes de usá-los no novo computador."
   ],
-  "60cb2fd8f1f66a72": [
-    "Configure ",
-    ["servers"],
-    " em Configurações → Ferramentas no computador ",
-    ["computer"],
-    ". Depois, conceda acesso em Conexões nas configurações do novo bot."
-  ],
-  "eaf1acfb2afd4a0b": "O bot original não tinha conexões MCP.",
-  "def4053adb5fcf36": "Confira as conexões do bot original e conceda acesso novamente em Configurações.",
   "d882d9511b3d56fe": [
     "Verificando a cópia em ",
     ["computer"],
@@ -27746,8 +27725,6 @@
     ["count"],
     "). As cópias recebem novas datas."
   ],
-  "1380aa44bd717d31": ["Reconectar no destino · ", ["servers"]],
-  "f26c08995948b209": ["Ausentes ou desativados em Configurações → Ferramentas · ", ["servers"]],
   "b8570f41bcbc1a02": "Manter vínculo",
   "5655eaf95aa81b92": "Revisar cópia",
   "588da4263aa8103d": "Esquecer vínculo",
@@ -27785,8 +27762,6 @@
   "9e0cd35c981506c2": "Continuar transferência…",
   "87b8fbdbdea64174": "Verificado",
   "a69e4a452bfb1bf5": "Documentos",
-  "4bfe603b7dcac995": "Conexões",
-  "b309988e518f2e1a": "Reconecte o e-mail e os canais do Slack, Telegram, Discord ou iMessage que você usava. Revise os logins no navegador e as permissões.",
   "1e9090d7aeca1d9a": "Confira os horários locais em Rotinas. Recrie os agendamentos ignorados conforme necessário e ative apenas os que quiser.",
   "a4643ec3ae68adb3": "Abrir configurações do bot",
   "36bc7c779f0db5e2": "Este identificador já está em uso. Verifique se já existe uma cópia antes de escolher outro identificador.",
@@ -27794,7 +27769,6 @@
   "91da449790ce46a1": "Histórico de versões",
   "ec7c0efdfa006635": "Chats, salas, arquivos do projeto, anexos, links de compartilhamento e histórico de execuções ficam aqui, assim como logins, sessões, canais e permissões. Antes de mover o bot, verifique se há dados sigilosos nos arquivos selecionados e no texto.",
   "25faf0d0cf36aec7": "A cópia usa um mascote no lugar da sua imagem personalizada.",
-  "160ada8c6df841cf": "Não foi possível listar as conexões. Veja nas configurações do bot original quais ferramentas precisam ser reconectadas.",
   "407b980599c939ed": "Esquecer o vínculo encerra a recuperação neste dispositivo. Os dois bots e seus arquivos permanecerão onde estão.",
   "0131f40600540040": "A pasta Documentos fica aqui. Para copiá-la, é preciso ter um bot Linux com Navegador e Apps de desktop ativados.",
   "e909731ef4a9261e": "Reconecte o computador de destino para copiar a pasta Documentos.",
@@ -28081,5 +28055,52 @@
   "59c0fb85ead0d950": "Use um nome de 1 a 128 caracteres em uma única linha.",
   "27a928a5f56fcb31": "Adicione instruções ao corpo do arquivo Markdown.",
   "56326b2519c57d6f": "Reduza as instruções para no máximo 8.000 caracteres.",
-  "99c7b95e85bbd775": "Arquivo de salas"
+  "99c7b95e85bbd775": "Arquivo de salas",
+  "219c2a112ea0a0a7": [
+    "Mover “",
+    ["title"],
+    "” para a lixeira? Os links compartilhados serão revogados. Você pode restaurar todas as versões da lixeira."
+  ],
+  "f57ea5fc5cc3c944": "Mover para a lixeira",
+  "7b10a5c02d5da2fd": [
+    "Excluir “",
+    ["title"],
+    "” e todas as suas versões permanentemente? Este host não tem lixeira. Não é possível desfazer essa ação."
+  ],
+  "4cb6e6f04415aaec": "Mover para a lixeira…",
+  "c7e4e5ce5d7fb964": "Excluir artefato…",
+  "986d8b7fac55ad3c": "Não foi possível exportar esta tabela para o Excel. Tente usar o formato CSV.",
+  "01033ae96fcdbc73": "Exportar tabela",
+  "4e0d80acb65d66b0": "Excel (.xlsx)",
+  "9d230fd05e5b9b49": ["“", ["title"], "” foi restaurado."],
+  "dbd2883e289f6953": ["“", ["title"], "” foi excluído permanentemente."],
+  "74dc1726d881d0d2": ["Não foi possível restaurar “", ["title"], "”."],
+  "2a64e55ee5c24f1d": ["Não foi possível excluir “", ["title"], "”."],
+  "e87e6017722b4099": "Não foi possível carregar a lixeira.",
+  "49ecdbd1a079e91b": "Excluir permanentemente…",
+  "7de88ea836764584": ["Excluir “", ["title"], "” permanentemente?"],
+  "afd5ff761625cc9a": "Lixeira",
+  "357f911911e63243": "Os itens ficam aqui e contam para os limites deste bot até serem excluídos permanentemente. A restauração recupera todas as versões. Os links compartilhados continuam revogados.",
+  "4fc630d6b2bf647f": "Restaurar",
+  "7c292cfd93550c9d": "A lixeira está vazia",
+  "42f7bb8279a7eef2": "Todas as versões serão excluídas. Não é possível desfazer essa ação.",
+  "5cbbcb551c179fcd": [
+    "Os dois bots estão pausados. Primeiro, abra as configurações de @",
+    ["handle"],
+    " e revise as permissões. Quando estiver tudo pronto, habilite a opção “Ativo” em Limites. Mantenha o bot original pausado."
+  ],
+  "0a222a76f4ee9263": "O que reconectar",
+  "95dfe4d05d06b62e": "O que reconectar após a transferência",
+  "0826256c37934f91": ["Conceda novamente acesso ao Gmail para os endereços ", ["addresses"], "."],
+  "7807e0fd28eda713": ["Revise as permissões de publicação de ", ["names"], "."],
+  "3154808ccf9cb181": "Verificando conexões…",
+  "28703acc640cd92d": "Apps ausentes ou desativados em Configurações → Ferramentas",
+  "6f1526682b19d44e": "Verifique em Configurações → Ferramentas",
+  "f07614c4779504bd": "Nomes iguais não garantem que as contas sejam as mesmas nem que o bot tenha acesso a elas.",
+  "9901abe3973b99a9": "Após a ativação, adicione apps em Conexões e revise as permissões das ferramentas.",
+  "598f921a351773b1": "Na seção Conexões do bot original, veja quais apps precisam ser reconectados.",
+  "b8cb8ec76e135d66": "Nas configurações do Gmail do bot original, veja quais caixas de entrada precisam ser reconectadas.",
+  "723621e7abcd155a": "Configure a caixa de entrada do próprio bot em E-mail.",
+  "df9fa6a83e2f02cb": "Reconecte todos os canais de mensagens que você usava e confira os remetentes permitidos.",
+  "db64866c40d7771c": "Revise o acesso ao navegador e faça login novamente se necessário."
 }

@@ -28567,11 +28567,6 @@
   "a375dcd0b23c850d": "Podgląd",
   "1e37ead68eea295e": "Odrzucić niezapisane zmiany?",
   "8da2cb2319c96a81": "Odrzuć",
-  "c0d75430ea181716": [
-    "Usunąć „",
-    ["title"],
-    "” wraz ze wszystkimi wersjami? Tej operacji nie można cofnąć."
-  ],
   "2081df7208bd1d5b": "Nowy dokument",
   "74f3125aaf9dd82a": "Nowa strona HTML",
   "40350cc95e5d109f": "Nowa aplikacja React",
@@ -28592,7 +28587,6 @@
   "a43cd86d312da054": "Wpisz kod HTML…",
   "9fc2ea8b30c55ea4": "Wpisz kod źródłowy aplikacji React…",
   "b3dd865a998ef4bb": "Eksport",
-  "a9b2f568d1e7bd71": "Usuń artefakt…",
   "33edc76d6c33d209": "Wczytaj najnowszą wersję",
   "e2124751d3f1f96d": "Zapisz kopię",
   "ee9ab67d4eb29ab5": "Nie udało się wczytać tej wersji.",
@@ -28885,7 +28879,6 @@
   "1d6b20329b943e00": "Wybierz tabelę",
   "cecf96fee50b24a3": "Dodaj wiersz",
   "b268390d8d251ccf": "Dodaj kolumnę",
-  "ded255d459177077": "Eksportuj do CSV",
   "0d38fa156995dfee": "Operacje na tabeli",
   "15eb25ad4fdcbb52": "Usuń wiersz",
   "2496b843bfa11ff6": ["Usuń wiersz ", ["row"], "…"],
@@ -29344,11 +29337,6 @@
   "685c0877698abc3e": "Sprawdź, czy na którymś z komputerów zmieniono rutyny. Pozostaw kopię i jej rutyny wyłączone.",
   "4d308f8d60ad9630": "Nie udało się zweryfikować kopii. Przed ponowną próbą sprawdź oba komputery pod kątem zmian.",
   "52bdce1a4d074d5e": "Oryginalny bot może już być wstrzymany. Sprawdź oba boty i spróbuj ponownie, aby zweryfikować najnowsze pliki.",
-  "f37817003ca30495": [
-    "Oba boty są wstrzymane. Sprawdź bota @",
-    ["handle"],
-    " w ustawieniach, a następnie w sekcji „Limity” włącz opcję „Aktywny”. Pozostaw oryginalnego bota wstrzymanego."
-  ],
   "5575c5fd2a0729a5": [
     "Profil, pliki pamięci (",
     ["files"],
@@ -29368,15 +29356,6 @@
     ["count"],
     "). Zanim skorzystasz z przeglądarki i aplikacji desktopowych na nowym komputerze, sprawdź ich uprawnienia."
   ],
-  "60cb2fd8f1f66a72": [
-    "Skonfiguruj ",
-    ["servers"],
-    " w sekcji Ustawienia → Narzędzia na komputerze ",
-    ["computer"],
-    ". Następnie przyznaj dostęp w sekcji „Połączenia” w ustawieniach nowego bota."
-  ],
-  "eaf1acfb2afd4a0b": "Oryginalny bot nie miał połączeń MCP.",
-  "def4053adb5fcf36": "Sprawdź połączenia oryginalnego bota i ponownie przyznaj dostęp w ustawieniach.",
   "d882d9511b3d56fe": [
     "Sprawdzanie kopii na komputerze ",
     ["computer"],
@@ -29393,8 +29372,6 @@
     ["count"],
     "). Kopie otrzymają nowe daty."
   ],
-  "1380aa44bd717d31": ["Po przeniesieniu połącz ponownie · ", ["servers"]],
-  "f26c08995948b209": ["Brakujące lub wyłączone w sekcji Ustawienia → Narzędzia · ", ["servers"]],
   "b8570f41bcbc1a02": "Zachowaj powiązanie",
   "5655eaf95aa81b92": "Sprawdź kopię",
   "588da4263aa8103d": "Usuń powiązanie",
@@ -29432,8 +29409,6 @@
   "9e0cd35c981506c2": "Kontynuuj przenoszenie…",
   "87b8fbdbdea64174": "Zweryfikowano",
   "a69e4a452bfb1bf5": "Dokumenty",
-  "4bfe603b7dcac995": "Połączenia",
-  "b309988e518f2e1a": "Ponownie połącz pocztę i używane kanały w usługach Slack, Telegram, Discord lub iMessage. Sprawdź logowania w przeglądarce i uprawnienia.",
   "1e9090d7aeca1d9a": "Sprawdź godziny według czasu lokalnego w sekcji „Rutyny”. W razie potrzeby odtwórz pominięte harmonogramy i włącz tylko te, których chcesz używać.",
   "a4643ec3ae68adb3": "Otwórz ustawienia bota",
   "36bc7c779f0db5e2": "Ten identyfikator jest zajęty. Zanim wybierzesz inny, sprawdź, czy istnieje wcześniejsza kopia.",
@@ -29441,7 +29416,6 @@
   "91da449790ce46a1": "Historia wersji",
   "ec7c0efdfa006635": "Czaty, pokoje, pliki projektu, załączniki, linki do udostępniania i historia uruchomień pozostaną tutaj wraz z danymi logowania, sesjami, kanałami i uprawnieniami. Przed przeniesieniem sprawdź, czy wybrane pliki i tekst nie zawierają poufnych danych.",
   "25faf0d0cf36aec7": "W kopii zamiast Twojego obrazu pojawi się maskotka.",
-  "160ada8c6df841cf": "Nie udało się pobrać listy połączeń. Sprawdź w ustawieniach oryginalnego bota, które narzędzia trzeba ponownie połączyć.",
   "407b980599c939ed": "Usunięcie powiązania zakończy odzyskiwanie na tym urządzeniu. Oba boty i ich pliki pozostaną na swoich miejscach.",
   "0131f40600540040": "Folder Dokumenty pozostanie tutaj. Kopiowanie wymaga bota w systemie Linux z włączoną przeglądarką i aplikacjami desktopowymi.",
   "e909731ef4a9261e": "Aby skopiować folder Dokumenty, połącz się ponownie z komputerem docelowym.",
@@ -29717,5 +29691,52 @@
   "59c0fb85ead0d950": "Podaj nazwę o długości od 1 do 128 znaków w jednym wierszu.",
   "27a928a5f56fcb31": "Dodaj instrukcje w treści pliku Markdown.",
   "56326b2519c57d6f": "Skróć instrukcje do maksymalnie 8 000 znaków.",
-  "99c7b95e85bbd775": "Archiwum pokoi"
+  "99c7b95e85bbd775": "Archiwum pokoi",
+  "219c2a112ea0a0a7": [
+    "Przenieść „",
+    ["title"],
+    "” do kosza? Udostępnione linki zostaną unieważnione. Możesz przywrócić z kosza wszystkie wersje."
+  ],
+  "f57ea5fc5cc3c944": "Przenieś do kosza",
+  "7b10a5c02d5da2fd": [
+    "Trwale usunąć „",
+    ["title"],
+    "” wraz ze wszystkimi wersjami? Na tym hoście nie ma kosza. Tej czynności nie można cofnąć."
+  ],
+  "4cb6e6f04415aaec": "Przenieś do kosza…",
+  "c7e4e5ce5d7fb964": "Usuń artefakt…",
+  "986d8b7fac55ad3c": "Nie udało się wyeksportować tej tabeli do programu Excel. Spróbuj użyć formatu CSV.",
+  "01033ae96fcdbc73": "Eksportuj tabelę",
+  "4e0d80acb65d66b0": "Excel (.xlsx)",
+  "9d230fd05e5b9b49": ["Przywrócono „", ["title"], "”."],
+  "dbd2883e289f6953": ["Trwale usunięto „", ["title"], "”."],
+  "74dc1726d881d0d2": ["Nie udało się przywrócić „", ["title"], "”."],
+  "2a64e55ee5c24f1d": ["Nie udało się usunąć „", ["title"], "”."],
+  "e87e6017722b4099": "Nie udało się wczytać kosza.",
+  "49ecdbd1a079e91b": "Usuń trwale…",
+  "7de88ea836764584": ["Trwale usunąć „", ["title"], "”?"],
+  "afd5ff761625cc9a": "Kosz",
+  "357f911911e63243": "Elementy pozostają tutaj i wliczają się do limitów tego bota, dopóki nie zostaną trwale usunięte. Przywrócenie obejmuje wszystkie wersje. Udostępnione linki pozostają nieważne.",
+  "4fc630d6b2bf647f": "Przywróć",
+  "7c292cfd93550c9d": "Kosz jest pusty",
+  "42f7bb8279a7eef2": "Wszystkie wersje zostaną usunięte. Tej czynności nie można cofnąć.",
+  "5cbbcb551c179fcd": [
+    "Oba boty są wstrzymane. Najpierw otwórz ustawienia bota @",
+    ["handle"],
+    " i sprawdź uprawnienia. Gdy wszystko będzie gotowe, włącz opcję „Aktywny” w sekcji „Limity”. Nie wznawiaj pracy pierwotnego bota."
+  ],
+  "0a222a76f4ee9263": "Co połączyć ponownie",
+  "95dfe4d05d06b62e": "Co połączyć ponownie po przeniesieniu",
+  "0826256c37934f91": ["Ponownie przyznaj dostęp do Gmaila dla adresów ", ["addresses"], "."],
+  "7807e0fd28eda713": ["Sprawdź uprawnienia do publikowania dla ", ["names"], "."],
+  "3154808ccf9cb181": "Sprawdzanie połączeń…",
+  "28703acc640cd92d": "Brakujące lub wyłączone aplikacje w sekcji Ustawienia → Narzędzia",
+  "6f1526682b19d44e": "Sprawdź w sekcji Ustawienia → Narzędzia",
+  "f07614c4779504bd": "Zgodność nazw nie oznacza, że to te same konta ani że bot ma do nich dostęp.",
+  "9901abe3973b99a9": "Po aktywacji dodaj aplikacje w sekcji „Połączenia” i sprawdź uprawnienia narzędzi.",
+  "598f921a351773b1": "W sekcji „Połączenia” pierwotnego bota sprawdź, które aplikacje trzeba ponownie połączyć.",
+  "b8cb8ec76e135d66": "W ustawieniach Gmaila pierwotnego bota sprawdź, które skrzynki odbiorcze trzeba ponownie połączyć.",
+  "723621e7abcd155a": "W sekcji „E-mail” skonfiguruj własną skrzynkę odbiorczą bota.",
+  "df9fa6a83e2f02cb": "Ponownie połącz wszystkie używane wcześniej kanały komunikacji i sprawdź listę dozwolonych nadawców.",
+  "db64866c40d7771c": "Sprawdź dostęp do przeglądarki i w razie potrzeby zaloguj się ponownie."
 }

@@ -27056,11 +27056,6 @@
   "a375dcd0b23c850d": "Vorschau",
   "1e37ead68eea295e": "Ungespeicherte Änderungen verwerfen?",
   "8da2cb2319c96a81": "Verwerfen",
-  "c0d75430ea181716": [
-    "„",
-    ["title"],
-    "“ und alle zugehörigen Versionen löschen? Das lässt sich nicht rückgängig machen."
-  ],
   "2081df7208bd1d5b": "Neues Dokument",
   "74f3125aaf9dd82a": "Neue HTML-Seite",
   "40350cc95e5d109f": "Neue React-App",
@@ -27081,7 +27076,6 @@
   "a43cd86d312da054": "HTML eingeben…",
   "9fc2ea8b30c55ea4": "React-Quellcode eingeben…",
   "b3dd865a998ef4bb": "Exportieren",
-  "a9b2f568d1e7bd71": "Artefakt löschen…",
   "33edc76d6c33d209": "Neueste Version laden",
   "e2124751d3f1f96d": "Kopie speichern",
   "ee9ab67d4eb29ab5": "Diese Version konnte nicht geladen werden.",
@@ -27373,7 +27367,6 @@
   "1d6b20329b943e00": "Tabelle auswählen",
   "cecf96fee50b24a3": "Zeile hinzufügen",
   "b268390d8d251ccf": "Spalte hinzufügen",
-  "ded255d459177077": "Als CSV exportieren",
   "0d38fa156995dfee": "Tabellenaktionen",
   "15eb25ad4fdcbb52": "Zeile löschen",
   "2496b843bfa11ff6": ["Zeile ", ["row"], " löschen…"],
@@ -27818,11 +27811,6 @@
   "685c0877698abc3e": "Prüfe auf beiden Computern, ob Routinen geändert wurden. Lass die Kopie und ihre Routinen deaktiviert.",
   "4d308f8d60ad9630": "Die Kopie konnte nicht überprüft werden. Prüfe beide Computer auf Änderungen, bevor du es erneut versuchst.",
   "52bdce1a4d074d5e": "Das Original ist möglicherweise schon pausiert. Prüfe beide Bots und versuche es erneut, um die neuesten Dateien zu überprüfen.",
-  "f37817003ca30495": [
-    "Beide Bots sind pausiert. Prüfe @",
-    ["handle"],
-    " in den Einstellungen und schalte dann unter „Limits“ die Option „Aktiv“ ein. Lass das Original pausiert."
-  ],
   "5575c5fd2a0729a5": [
     "Profil, Gedächtnisdateien (",
     ["files"],
@@ -27842,15 +27830,6 @@
     ["count"],
     "). Prüfe die Berechtigungen für „Browser“ und „Desktop-Apps“, bevor du diese auf dem neuen Computer verwendest."
   ],
-  "60cb2fd8f1f66a72": [
-    "Richte ",
-    ["servers"],
-    " auf ",
-    ["computer"],
-    " unter „Einstellungen → Werkzeuge“ ein. Gewähre dann in den Einstellungen des neuen Bots unter „Verbindungen“ Zugriff."
-  ],
-  "eaf1acfb2afd4a0b": "Der ursprüngliche Bot hatte keine MCP-Verbindungen.",
-  "def4053adb5fcf36": "Prüfe die Verbindungen des ursprünglichen Bots und gewähre in den Einstellungen erneut Zugriff.",
   "d882d9511b3d56fe": [
     "Die Kopie auf ",
     ["computer"],
@@ -27866,11 +27845,6 @@
     "Frühere Artefaktversionen einbeziehen (",
     ["count"],
     "). Die Kopien erhalten ein neues Datum."
-  ],
-  "1380aa44bd717d31": ["Auf dem Zielcomputer erneut verbinden · ", ["servers"]],
-  "f26c08995948b209": [
-    "Unter „Einstellungen → Werkzeuge“ nicht vorhanden oder deaktiviert · ",
-    ["servers"]
   ],
   "b8570f41bcbc1a02": "Link behalten",
   "5655eaf95aa81b92": "Kopie prüfen",
@@ -27909,8 +27883,6 @@
   "9e0cd35c981506c2": "Verschieben fortsetzen…",
   "87b8fbdbdea64174": "Überprüft",
   "a69e4a452bfb1bf5": "Dokumente",
-  "4bfe603b7dcac995": "Verbindungen",
-  "b309988e518f2e1a": "Verbinde dein E-Mail-Konto und alle bisher genutzten Kanäle in Slack, Telegram, Discord oder iMessage erneut. Prüfe die Anmeldungen im Browser und die Berechtigungen.",
   "1e9090d7aeca1d9a": "Prüfe unter „Routinen“ die lokalen Uhrzeiten. Erstelle übersprungene Zeitpläne bei Bedarf neu und aktiviere nur die gewünschten.",
   "a4643ec3ae68adb3": "Bot-Einstellungen öffnen",
   "36bc7c779f0db5e2": "Dieser Benutzername ist vergeben. Prüfe, ob es schon eine Kopie gibt, bevor du einen anderen Benutzernamen wählst.",
@@ -27918,7 +27890,6 @@
   "91da449790ce46a1": "Versionsverlauf",
   "ec7c0efdfa006635": "Chats, Räume, Projektdateien, Anhänge, Freigabelinks und der Ausführungsverlauf bleiben hier, ebenso Anmeldungen, Sitzungen, Kanäle und Berechtigungen. Prüfe die ausgewählten Dateien und Texte vor dem Verschieben auf vertrauliche Daten.",
   "25faf0d0cf36aec7": "Die Kopie verwendet anstelle deines eigenen Bildes ein Maskottchen.",
-  "160ada8c6df841cf": "Die Verbindungen konnten nicht aufgelistet werden. Prüfe in den Einstellungen des ursprünglichen Bots, welche Werkzeuge du erneut verbinden musst.",
   "407b980599c939ed": "Wenn du den Link entfernst, ist die Wiederherstellung auf diesem Gerät nicht mehr möglich. Beide Bots und ihre Dateien bleiben, wo sie sind.",
   "0131f40600540040": "„Dokumente“ bleibt hier. Zum Kopieren ist ein Linux-Bot mit aktiviertem Browser und aktivierten Desktop-Apps erforderlich.",
   "e909731ef4a9261e": "Stelle die Verbindung zum Ziel wieder her, um „Dokumente“ zu kopieren.",
@@ -28187,5 +28158,52 @@
   "59c0fb85ead0d950": "Gib einen Namen mit 1 bis 128 Zeichen in einer einzigen Zeile ein.",
   "27a928a5f56fcb31": "Füge die Anweisungen in den Textteil der Markdown-Datei ein.",
   "56326b2519c57d6f": "Kürze die Anweisungen auf höchstens 8.000 Zeichen.",
-  "99c7b95e85bbd775": "Raumarchiv"
+  "99c7b95e85bbd775": "Raumarchiv",
+  "219c2a112ea0a0a7": [
+    "„",
+    ["title"],
+    "“ in den Papierkorb verschieben? Geteilte Links werden widerrufen. Du kannst alle Versionen aus dem Papierkorb wiederherstellen."
+  ],
+  "f57ea5fc5cc3c944": "In den Papierkorb verschieben",
+  "7b10a5c02d5da2fd": [
+    "„",
+    ["title"],
+    "“ und alle zugehörigen Versionen endgültig löschen? Dieser Host hat keinen Papierkorb. Das kann nicht rückgängig gemacht werden."
+  ],
+  "4cb6e6f04415aaec": "In den Papierkorb verschieben…",
+  "c7e4e5ce5d7fb964": "Artefakt löschen…",
+  "986d8b7fac55ad3c": "Diese Tabelle konnte nicht nach Excel exportiert werden. Versuche es stattdessen mit CSV.",
+  "01033ae96fcdbc73": "Tabelle exportieren",
+  "4e0d80acb65d66b0": "Excel (.xlsx)",
+  "9d230fd05e5b9b49": ["„", ["title"], "“ wurde wiederhergestellt."],
+  "dbd2883e289f6953": ["„", ["title"], "“ wurde endgültig gelöscht."],
+  "74dc1726d881d0d2": ["„", ["title"], "“ konnte nicht wiederhergestellt werden."],
+  "2a64e55ee5c24f1d": ["„", ["title"], "“ konnte nicht gelöscht werden."],
+  "e87e6017722b4099": "Der Papierkorb konnte nicht geladen werden.",
+  "49ecdbd1a079e91b": "Endgültig löschen…",
+  "7de88ea836764584": ["„", ["title"], "“ endgültig löschen?"],
+  "afd5ff761625cc9a": "Papierkorb",
+  "357f911911e63243": "Bis zur endgültigen Löschung bleiben die Elemente hier und werden auf die Limits dieses Bots angerechnet. Du stellst immer alle Versionen wieder her. Geteilte Links bleiben ungültig.",
+  "4fc630d6b2bf647f": "Wiederherstellen",
+  "7c292cfd93550c9d": "Der Papierkorb ist leer",
+  "42f7bb8279a7eef2": "Alle Versionen werden gelöscht. Das kann nicht rückgängig gemacht werden.",
+  "5cbbcb551c179fcd": [
+    "Beide Bots sind pausiert. Öffne die Einstellungen für @",
+    ["handle"],
+    " und prüfe zuerst die Berechtigungen. Wenn du bereit bist, schalte unter „Limits“ die Option „Aktiv“ ein. Lass den ursprünglichen Bot pausiert."
+  ],
+  "0a222a76f4ee9263": "Was du erneut verbinden musst",
+  "95dfe4d05d06b62e": "Was du nach dem Verschieben erneut verbinden musst",
+  "0826256c37934f91": ["Gewähre für ", ["addresses"], " erneut Zugriff auf Gmail."],
+  "7807e0fd28eda713": ["Prüfe die Berechtigungen zum Veröffentlichen für ", ["names"], "."],
+  "3154808ccf9cb181": "Verbindungen werden geprüft…",
+  "28703acc640cd92d": "Fehlt oder ist unter „Einstellungen → Werkzeuge“ deaktiviert",
+  "6f1526682b19d44e": "Unter „Einstellungen → Werkzeuge“ prüfen",
+  "f07614c4779504bd": "Gleiche Namen allein bestätigen weder die Konten noch die Zugriffsrechte.",
+  "9901abe3973b99a9": "Füge nach der Aktivierung unter „Verbindungen“ Apps hinzu und prüfe die Berechtigungen der Werkzeuge.",
+  "598f921a351773b1": "Sieh beim ursprünglichen Bot unter „Verbindungen“ nach, welche Apps du erneut verbinden musst.",
+  "b8cb8ec76e135d66": "Sieh in den Gmail-Einstellungen des ursprünglichen Bots nach, welche Postfächer du erneut verbinden musst.",
+  "723621e7abcd155a": "Richte unter „E-Mail“ ein eigenes Postfach für den Bot ein.",
+  "df9fa6a83e2f02cb": "Verbinde alle bisher genutzten Nachrichtenkanäle erneut und prüfe die zugelassenen Absender.",
+  "db64866c40d7771c": "Prüfe den Browserzugriff und melde dich bei Bedarf erneut an."
 }

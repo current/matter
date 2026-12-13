@@ -27084,11 +27084,6 @@
   "a375dcd0b23c850d": "Aperçu",
   "1e37ead68eea295e": "Abandonner les modifications non enregistrées ?",
   "8da2cb2319c96a81": "Abandonner",
-  "c0d75430ea181716": [
-    "Supprimer « ",
-    ["title"],
-    " » et toutes ses versions ? Cette action est irréversible."
-  ],
   "2081df7208bd1d5b": "Nouveau document",
   "74f3125aaf9dd82a": "Nouvelle page HTML",
   "40350cc95e5d109f": "Nouvelle application React",
@@ -27109,7 +27104,6 @@
   "a43cd86d312da054": "Saisissez du code HTML…",
   "9fc2ea8b30c55ea4": "Saisissez le code source React…",
   "b3dd865a998ef4bb": "Exporter",
-  "a9b2f568d1e7bd71": "Supprimer l’artefact…",
   "33edc76d6c33d209": "Charger la dernière version",
   "e2124751d3f1f96d": "Enregistrer une copie",
   "ee9ab67d4eb29ab5": "Impossible de charger cette version.",
@@ -27401,7 +27395,6 @@
   "1d6b20329b943e00": "Choisir un tableau",
   "cecf96fee50b24a3": "Ajouter une ligne",
   "b268390d8d251ccf": "Ajouter une colonne",
-  "ded255d459177077": "Exporter au format CSV",
   "0d38fa156995dfee": "Actions du tableau",
   "15eb25ad4fdcbb52": "Supprimer la ligne",
   "2496b843bfa11ff6": ["Supprimer la ligne ", ["row"], "…"],
@@ -27850,11 +27843,6 @@
   "685c0877698abc3e": "Vérifiez si des routines ont changé sur les deux ordinateurs. Laissez la copie et ses routines désactivées.",
   "4d308f8d60ad9630": "Impossible de vérifier la copie. Vérifiez si des modifications ont été apportées sur les deux ordinateurs avant de réessayer.",
   "52bdce1a4d074d5e": "Le bot d’origine est peut-être déjà en pause. Vérifiez les deux bots et réessayez pour contrôler les derniers fichiers.",
-  "f37817003ca30495": [
-    "Les deux bots sont en pause. Vérifiez @",
-    ["handle"],
-    " dans Paramètres, puis activez l’option « Actif » dans Limites. Laissez le bot d’origine en pause."
-  ],
   "5575c5fd2a0729a5": [
     "Profil, fichiers de mémoire (",
     ["files"],
@@ -27874,15 +27862,6 @@
     ["count"],
     "). Vérifiez les autorisations du navigateur et des applications de bureau avant de les utiliser sur le nouvel ordinateur."
   ],
-  "60cb2fd8f1f66a72": [
-    "Configurez ",
-    ["servers"],
-    " dans Paramètres → Outils sur ",
-    ["computer"],
-    ". Accordez ensuite l’accès dans Connexions, dans les paramètres du nouveau bot."
-  ],
-  "eaf1acfb2afd4a0b": "Le bot d’origine n’avait aucune connexion MCP.",
-  "def4053adb5fcf36": "Vérifiez les connexions du bot d’origine et accordez à nouveau l’accès dans les paramètres.",
   "d882d9511b3d56fe": [
     "Vérification de la copie sur ",
     ["computer"],
@@ -27899,8 +27878,6 @@
     ["count"],
     "). Les copies auront de nouvelles dates."
   ],
-  "1380aa44bd717d31": ["À reconnecter sur l’ordinateur de destination · ", ["servers"]],
-  "f26c08995948b209": ["Absents ou désactivés dans Paramètres → Outils · ", ["servers"]],
   "b8570f41bcbc1a02": "Conserver le lien",
   "5655eaf95aa81b92": "Vérifier la copie",
   "588da4263aa8103d": "Oublier le lien",
@@ -27938,8 +27915,6 @@
   "9e0cd35c981506c2": "Poursuivre le déplacement…",
   "87b8fbdbdea64174": "Vérifié",
   "a69e4a452bfb1bf5": "Documents",
-  "4bfe603b7dcac995": "Connexions",
-  "b309988e518f2e1a": "Reconnectez votre messagerie et les canaux Slack, Telegram, Discord ou iMessage que vous utilisiez. Vérifiez les comptes connectés dans le navigateur et les autorisations.",
   "1e9090d7aeca1d9a": "Vérifiez les heures locales dans Routines. Recréez au besoin les planifications ignorées et activez uniquement celles que vous souhaitez utiliser.",
   "a4643ec3ae68adb3": "Ouvrir les paramètres du bot",
   "36bc7c779f0db5e2": "Cet identifiant est déjà pris. Vérifiez s’il existe une copie antérieure avant de choisir un autre identifiant.",
@@ -27947,7 +27922,6 @@
   "91da449790ce46a1": "Historique des versions",
   "ec7c0efdfa006635": "Les discussions, les salons, les fichiers du projet, les pièces jointes, les liens de partage et l’historique des exécutions restent ici, tout comme les connexions aux comptes, les sessions, les canaux et les autorisations. Avant le déplacement, vérifiez que les fichiers et le texte sélectionnés ne contiennent aucun secret.",
   "25faf0d0cf36aec7": "La copie utilise une mascotte à la place de votre image personnalisée.",
-  "160ada8c6df841cf": "Impossible d’obtenir la liste des connexions. Consultez les paramètres du bot d’origine pour savoir quels outils reconnecter.",
   "407b980599c939ed": "Si vous oubliez le lien, vous ne pourrez plus reprendre le déplacement sur cet appareil. Les deux bots et leurs fichiers resteront à leur emplacement actuel.",
   "0131f40600540040": "Le dossier Documents reste ici. Sa copie nécessite un bot sous Linux avec le navigateur et les applications de bureau activés.",
   "e909731ef4a9261e": "Reconnectez l’ordinateur de destination pour copier le dossier Documents.",
@@ -28228,5 +28202,52 @@
   "59c0fb85ead0d950": "Utilisez un nom de 1 à 128 caractères sur une seule ligne.",
   "27a928a5f56fcb31": "Ajoutez des instructions dans le corps du fichier Markdown.",
   "56326b2519c57d6f": "Limitez les instructions à 8 000 caractères.",
-  "99c7b95e85bbd775": "Archives des salons"
+  "99c7b95e85bbd775": "Archives des salons",
+  "219c2a112ea0a0a7": [
+    "Placer « ",
+    ["title"],
+    " » dans la corbeille ? Les liens de partage seront révoqués. Vous pourrez restaurer toutes les versions depuis la corbeille."
+  ],
+  "f57ea5fc5cc3c944": "Placer dans la corbeille",
+  "7b10a5c02d5da2fd": [
+    "Supprimer définitivement « ",
+    ["title"],
+    " » et toutes ses versions ? Cet hôte n’a pas de corbeille. Cette action est irréversible."
+  ],
+  "4cb6e6f04415aaec": "Placer dans la corbeille…",
+  "c7e4e5ce5d7fb964": "Supprimer l’artefact…",
+  "986d8b7fac55ad3c": "Impossible d’exporter ce tableau vers Excel. Essayez plutôt le format CSV.",
+  "01033ae96fcdbc73": "Exporter le tableau",
+  "4e0d80acb65d66b0": "Excel (.xlsx)",
+  "9d230fd05e5b9b49": ["« ", ["title"], " » a été restauré."],
+  "dbd2883e289f6953": ["« ", ["title"], " » a été supprimé définitivement."],
+  "74dc1726d881d0d2": ["Impossible de restaurer « ", ["title"], " »."],
+  "2a64e55ee5c24f1d": ["Impossible de supprimer « ", ["title"], " »."],
+  "e87e6017722b4099": "Impossible de charger la corbeille.",
+  "49ecdbd1a079e91b": "Supprimer définitivement…",
+  "7de88ea836764584": ["Supprimer définitivement « ", ["title"], " » ?"],
+  "afd5ff761625cc9a": "Corbeille",
+  "357f911911e63243": "Les éléments restent ici et sont pris en compte dans les limites de ce bot jusqu’à leur suppression définitive. La restauration rétablit toutes les versions. Les liens de partage restent révoqués.",
+  "4fc630d6b2bf647f": "Restaurer",
+  "7c292cfd93550c9d": "La corbeille est vide",
+  "42f7bb8279a7eef2": "Toutes les versions seront supprimées. Cette action est irréversible.",
+  "5cbbcb551c179fcd": [
+    "Les deux bots sont en pause. Ouvrez les paramètres de @",
+    ["handle"],
+    " et vérifiez d’abord les autorisations. Quand vous êtes prêt, activez l’option « Actif » dans « Limites ». Laissez le bot d’origine en pause."
+  ],
+  "0a222a76f4ee9263": "Éléments à reconnecter",
+  "95dfe4d05d06b62e": "Éléments à reconnecter après le déplacement",
+  "0826256c37934f91": ["Autorisez à nouveau l’accès à Gmail pour ", ["addresses"], "."],
+  "7807e0fd28eda713": ["Vérifiez les autorisations de publication pour ", ["names"], "."],
+  "3154808ccf9cb181": "Vérification des connexions…",
+  "28703acc640cd92d": "Absent ou désactivé dans Paramètres → Outils",
+  "6f1526682b19d44e": "À vérifier dans Paramètres → Outils",
+  "f07614c4779504bd": "Des noms identiques ne suffisent pas à confirmer les comptes ni les droits d’accès.",
+  "9901abe3973b99a9": "Après l’activation, ajoutez des applications dans Connexions et vérifiez les autorisations des outils.",
+  "598f921a351773b1": "Consultez la rubrique Connexions du bot d’origine pour savoir quelles applications reconnecter.",
+  "b8cb8ec76e135d66": "Consultez les paramètres Gmail du bot d’origine pour savoir quelles boîtes de réception reconnecter.",
+  "723621e7abcd155a": "Configurez la boîte de réception du bot dans E-mail.",
+  "df9fa6a83e2f02cb": "Reconnectez les canaux de messagerie que vous utilisiez et vérifiez les expéditeurs autorisés.",
+  "db64866c40d7771c": "Vérifiez l’accès au navigateur et reconnectez-vous si nécessaire."
 }
