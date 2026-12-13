@@ -1,4 +1,4 @@
-import { parseMatterBotRoomDelivery } from "@t3tools/contracts";
+import { matterRoomThreadBinding, parseMatterBotRoomDelivery } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, UsersIcon } from "lucide-react";
@@ -77,14 +77,16 @@ export function MatterRoomDeliveryRow({ row }: { row: Extract<TimelineRow, { kin
       </div>
       {expanded ? (
         <div className="flex w-full max-w-[80%] items-center justify-end gap-2 pe-1 text-xs tabular-nums">
-          <Link
-            to="/bots/matter/rooms/$roomId"
-            params={{ roomId: delivery.roomId }}
-            search={{ environmentId: ctx.activeThreadEnvironmentId }}
-            className="rounded-sm text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <T>Open room</T>
-          </Link>
+          {ctx.threadRef && matterRoomThreadBinding(ctx.threadRef.threadId) ? null : (
+            <Link
+              to="/bots/matter/rooms/$roomId"
+              params={{ roomId: delivery.roomId }}
+              search={{ environmentId: ctx.activeThreadEnvironmentId }}
+              className="rounded-sm text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <T>Open room</T>
+            </Link>
+          )}
           <TimelineRowTimestamp
             createdAt={row.message.createdAt}
             timestampFormat={ctx.timestampFormat}

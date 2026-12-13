@@ -1,11 +1,14 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  roomDeliveryThreadId,
+  roomDeliveryThreadMatches,
+} from "@t3tools/client-runtime/matter/room-discussions";
 import type {
   EnvironmentThreadShell,
   EnvironmentThreadStructure,
 } from "@t3tools/client-runtime/state/models";
 import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
 import {
-  isMatterBotDirectChat,
   matterBotMainThreadId,
   type EnvironmentId,
   type MatterBot,
@@ -17,44 +20,83 @@ import {
 
 export function roomDeliveryThread(
   environmentId: EnvironmentId,
+  roomId: string,
   bot: Pick<MatterBot, "id" | "mainThreadId" | "enabled" | "archivedAt">,
   delivery: MatterBotRoomDelivery,
 ) {
-  return bot.enabled &&
-    bot.archivedAt === null &&
-    delivery.state === "dispatched" &&
-    delivery.runId &&
-    delivery.botId === bot.id &&
-    bot.mainThreadId === matterBotMainThreadId(bot.id) &&
-    delivery.threadId === bot.mainThreadId
-    ? scopeThreadRef(environmentId, bot.mainThreadId)
-    : null;
+  if (bot.archivedAt !== null) return null;
+  const missed = delivery.state === "interrupted" || delivery.state === "failed";
+  if (!missed && (!bot.enabled || delivery.state !== "dispatched" || !delivery.runId)) return null;
+  const threadId = roomDeliveryThreadId(roomId, bot, delivery);
+  return threadId ? scopeThreadRef(environmentId, threadId) : null;
 }
 
-type Candidate = {
-  readonly thread: ScopedThreadRef;
-  readonly projectId: ProjectId;
-  readonly pending: OrchestrationV2PendingRuntimeRequestSummary;
-};
+export function roomDeliveryStillCurrent(
+  deliveries: readonly MatterBotRoomDelivery[],
+  shown: MatterBotRoomDelivery,
+) {
+  return deliveries.some(
+    (item) =>
+      item.id === shown.id &&
+      item.botId === shown.botId &&
+      item.messageId === shown.messageId &&
+      item.threadId === shown.threadId &&
+      item.runId === shown.runId &&
+      item.state === shown.state,
+  );
+}
 
-// Main also serves other rooms and direct messages. A waiting run may have no activeRunId.
-export function roomDeliveryActivity(
+// Scratch bots have no configured project. Their discussion still has to share Main's actual one.
+export function liveRoomThread(
   thread: ScopedThreadRef | null,
+  roomId: string,
+  botId: string,
   projectId: ProjectId | null,
-  delivery: MatterBotRoomDelivery,
   shell: EnvironmentThreadShell | null,
-): "typing" | Candidate | null {
+  main: EnvironmentThreadShell | null,
+) {
   if (
     !thread ||
     !shell ||
     shell.environmentId !== thread.environmentId ||
     shell.id !== thread.threadId ||
+    shell.source.id !== thread.threadId ||
+    shell.source.projectId !== shell.projectId ||
     (projectId !== null && shell.projectId !== projectId) ||
-    shell.handoff?.state === "departing" ||
-    !isMatterBotDirectChat(shell.source, thread.threadId)
+    !roomDeliveryThreadMatches(shell.source, roomId, botId)
   )
     return null;
-  const { activeRunId, pendingRuntimeRequest: pending, activityRunStatus, status } = shell.source;
+  const mainId = matterBotMainThreadId(botId);
+  const target = { thread, roomId, botId, source: shell.source };
+  if (thread.threadId === mainId) return target;
+  return main?.environmentId === thread.environmentId &&
+    main.id === mainId &&
+    main.source.id === mainId &&
+    main.projectId === shell.projectId &&
+    main.source.projectId === shell.projectId &&
+    roomDeliveryThreadMatches(main.source, roomId, botId)
+    ? target
+    : null;
+}
+
+type Candidate = NonNullable<ReturnType<typeof liveRoomThread>> & {
+  readonly pending: OrchestrationV2PendingRuntimeRequestSummary;
+};
+
+// Main also serves other rooms and direct messages. A waiting run may have no activeRunId.
+export function roomDeliveryActivity(
+  target: ReturnType<typeof liveRoomThread>,
+  delivery: MatterBotRoomDelivery,
+): "typing" | Candidate | null {
+  if (
+    !target ||
+    delivery.state !== "dispatched" ||
+    !delivery.runId ||
+    delivery.botId !== target.botId ||
+    delivery.threadId !== target.thread.threadId
+  )
+    return null;
+  const { activeRunId, pendingRuntimeRequest: pending, activityRunStatus, status } = target.source;
   const active = activeRunId === delivery.runId;
   if (!pending) return active ? "typing" : null;
   const waiting = activeRunId === null && (activityRunStatus ?? status) === "waiting";
@@ -66,12 +108,12 @@ export function roomDeliveryActivity(
     (!active && !waiting)
   )
     return null;
-  return { thread, projectId: shell.projectId, pending };
+  return { ...target, pending };
 }
 
 // Only the request's own item links it to the run. The room can show its kind, never its contents.
 export function roomDeliveryDecision(
-  { thread, projectId, pending }: Candidate,
+  { thread, roomId, botId, source, pending }: Candidate,
   delivery: MatterBotRoomDelivery,
   detail: EnvironmentThreadStructure,
 ) {
@@ -79,9 +121,18 @@ export function roomDeliveryDecision(
   if (
     detail.environmentId !== thread.environmentId ||
     projection.thread.id !== thread.threadId ||
-    projection.thread.projectId !== projectId ||
-    projection.thread.archivedAt !== null ||
-    projection.thread.deletedAt !== null ||
+    projection.thread.projectId !== source.projectId ||
+    !roomDeliveryThreadMatches(
+      {
+        ...projection.thread,
+        updatedAt: source.updatedAt,
+        lastVisitedAt: source.lastVisitedAt ?? null,
+      },
+      roomId,
+      botId,
+    ) ||
+    delivery.botId !== botId ||
+    delivery.state !== "dispatched" ||
     delivery.threadId !== thread.threadId ||
     !delivery.runId
   )

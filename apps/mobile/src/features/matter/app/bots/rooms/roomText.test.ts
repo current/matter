@@ -3,6 +3,7 @@ import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   EnvironmentId,
   matterBotMainThreadId,
+  matterRoomThreadId,
   MessageId,
   NodeId,
   ProjectId,
@@ -25,7 +26,13 @@ import {
   roomStopShortcut,
   sameRoomDraft,
 } from "./roomSubmission";
-import { roomDeliveryActivity, roomDeliveryDecision, roomDeliveryThread } from "./roomDelivery";
+import {
+  liveRoomThread,
+  roomDeliveryActivity,
+  roomDeliveryDecision,
+  roomDeliveryStillCurrent,
+  roomDeliveryThread,
+} from "./roomDelivery";
 import {
   completeMention,
   giveBackDraft,
@@ -579,10 +586,14 @@ it("keeps room post pins local to the exact host and room, even when the post is
   expect(withBotPin(saved, scoped(saved).key("post"), false)).toEqual(other);
 });
 
-describe("room delivery decisions", () => {
+describe.each(["legacy Main", "discussion"])("room delivery decisions in %s", (kind) => {
   const environmentId = EnvironmentId.make("mac");
-  const threadId = matterBotMainThreadId("scout");
-  const bot = { id: "scout", mainThreadId: threadId, enabled: true, archivedAt: null };
+  const roomId = "1836ac96-46ff-4711-956a-79dfa34f2498";
+  const botId = "b75164d7-2850-4141-860a-2398abe66dbd";
+  const mainThreadId = matterBotMainThreadId(botId);
+  const discussionId = matterRoomThreadId(roomId, botId);
+  const threadId = kind === "legacy Main" ? mainThreadId : discussionId;
+  const bot = { id: botId, mainThreadId, enabled: true, archivedAt: null };
   const runId = RunId.make("reply");
   const delivery = {
     id: "delivery",
@@ -592,8 +603,9 @@ describe("room delivery decisions", () => {
     runId,
     state: "dispatched",
   } as const;
-  const ref = roomDeliveryThread(environmentId, bot, delivery);
-  const main = makeRawThreadShell({ id: threadId, status: "waiting" });
+  const ref = roomDeliveryThread(environmentId, roomId, bot, delivery);
+  const main = makeRawThreadShell({ id: mainThreadId });
+  const receiving = { ...main, id: threadId, status: "waiting", lastVisitedAt: null } as const;
   const { projectId, createdAt } = main;
   const request = {
     id: RuntimeRequestId.make("ask"),
@@ -608,24 +620,87 @@ describe("room delivery decisions", () => {
   } as const;
   const activity = (changes: Partial<OrchestrationV2ThreadShell>) =>
     roomDeliveryActivity(
-      ref,
-      projectId,
+      liveRoomThread(
+        ref,
+        roomId,
+        bot.id,
+        projectId,
+        presentThreadShell(environmentId, {
+          ...receiving,
+          pendingRuntimeRequest: request,
+          ...changes,
+        }),
+        presentThreadShell(environmentId, main),
+      ),
       delivery,
-      presentThreadShell(environmentId, { ...main, pendingRuntimeRequest: request, ...changes }),
     );
 
-  it("only considers the host's own Main and a possible blocking request on this run", () => {
+  it("only considers the exact live target and a possible blocking request on this run", () => {
     expect(ref).toEqual({ environmentId, threadId });
-    expect(roomDeliveryThread(environmentId, bot, { ...delivery, state: "pending" })).toBeNull();
-    expect(roomDeliveryThread(environmentId, bot, { ...delivery, threadId: "topic" })).toBeNull();
-    expect(roomDeliveryThread(environmentId, bot, { ...delivery, runId: null })).toBeNull();
+    expect(
+      roomDeliveryThread(environmentId, roomId, bot, { ...delivery, state: "pending" }),
+    ).toBeNull();
+    expect(
+      roomDeliveryThread(environmentId, roomId, bot, { ...delivery, threadId: "topic" }),
+    ).toBeNull();
+    expect(roomDeliveryThread(environmentId, roomId, bot, { ...delivery, runId: null })).toBeNull();
     expect(activity({ activeRunId: runId, pendingRuntimeRequest: null })).toBe("typing");
     expect(activity({ activeRunId: RunId.make("other") })).toBeNull();
     expect(activity({ status: "completed" })).toBeNull();
     expect(activity({ projectId: ProjectId.make("moved") })).toBeNull();
     expect(activity({ pendingRuntimeRequest: { ...request, userOnly: true } })).toBeNull();
     expect(activity({ pendingRuntimeRequest: { ...request, blocking: false } })).toBeNull();
-    expect(activity({})).toEqual({ thread: ref, projectId, pending: request });
+    expect(
+      activity({
+        lineage: {
+          ...main.lineage,
+          parentThreadId: mainThreadId,
+          relationshipToParent: "subagent",
+        },
+      }),
+    ).toBeNull();
+    expect(activity({})).toMatchObject({ thread: ref, roomId, botId, pending: request });
+    const missed = { ...delivery, state: "failed" } as const;
+    expect(roomDeliveryThread(environmentId, roomId, bot, missed)).toEqual(ref);
+    expect(roomDeliveryStillCurrent([missed], delivery)).toBe(false);
+    expect(roomDeliveryStillCurrent([{ ...missed, id: "retry" }], missed)).toBe(false);
+    expect(roomDeliveryStillCurrent([{ ...delivery, runId: "continuation" }], delivery)).toBe(
+      false,
+    );
+    expect(roomDeliveryStillCurrent([{ ...delivery }], delivery)).toBe(true);
+    expect(
+      roomDeliveryThread(environmentId, roomId, bot, { ...missed, threadId: null }),
+    ).toBeNull();
+    const otherHost = EnvironmentId.make("another-mac");
+    expect(
+      liveRoomThread(
+        ref,
+        roomId,
+        botId,
+        null,
+        presentThreadShell(otherHost, receiving),
+        presentThreadShell(environmentId, main),
+      ),
+    ).toBeNull();
+    if (kind === "discussion") {
+      const sibling = "83389f99-aa0b-43c2-a28a-d28e876b7f6c";
+      expect(roomDeliveryThread(environmentId, sibling, bot, delivery)).toBeNull();
+      expect(roomDeliveryThread(environmentId, sibling, bot, missed)).toBeNull();
+      const shell = presentThreadShell(environmentId, receiving);
+      expect(
+        liveRoomThread(ref, roomId, botId, null, shell, presentThreadShell(otherHost, main)),
+      ).toBeNull();
+      expect(
+        liveRoomThread(
+          ref,
+          roomId,
+          botId,
+          null,
+          shell,
+          presentThreadShell(environmentId, { ...main, projectId: ProjectId.make("moved") }),
+        ),
+      ).toBeNull();
+    }
   });
 
   it("matches the request item, live run and exact room prompt before linking to a decision", () => {
@@ -670,7 +745,7 @@ describe("room delivery decisions", () => {
       prompt: "private command",
     } as const;
     const projection = {
-      thread: main,
+      thread: receiving,
       runs: [run],
       runtimeRequests: [request],
       turnItems: [item],
@@ -697,6 +772,22 @@ describe("room delivery decisions", () => {
         projection: { ...projection, ...changes },
       });
     expect(decision({})).toBe("approval");
+    expect(
+      roomDeliveryDecision(
+        candidate,
+        { ...delivery, state: "interrupted" },
+        { environmentId, projection },
+      ),
+    ).toBeNull();
+    expect(
+      decision({
+        thread: {
+          ...receiving,
+          lineage: { ...receiving.lineage, rootThreadId: matterBotMainThreadId("other") },
+        },
+      }),
+    ).toBeNull();
+    expect(decision({ turnItems: [{ ...item, status: "completed" }] })).toBeNull();
     expect(
       roomDeliveryDecision(candidate, delivery, {
         environmentId: EnvironmentId.make("another-mac"),
@@ -730,6 +821,12 @@ describe("room delivery decisions", () => {
     expect(
       roomDeliveryDecision(asking, delivery, { environmentId, projection: questionDetail }),
     ).toBe("question");
+    expect(
+      roomDeliveryDecision(asking, delivery, {
+        environmentId,
+        projection: { ...questionDetail, turnItems: [{ ...input, responseMode: "message" }] },
+      }),
+    ).toBeNull();
     const other = RuntimeRequestId.make("earlier");
     expect(
       roomDeliveryDecision(asking, delivery, {

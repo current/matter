@@ -3,8 +3,11 @@ import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Schema from "effect/Schema";
 import {
   CommandId,
+  MATTER_ROOM_THREAD_PREFIX,
   type MatterBot,
   MatterBotCreateRequest,
+  matterRoomThreadBinding,
+  type OrchestrationV2Run,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -19,7 +22,7 @@ import * as Tasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as Access from "../../McpToolAccess.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Input from "../../McpClientInput.ts";
-import { directChatRun, readActiveRun } from "./activeRun.ts";
+import { directChatRun, discussionRun, readActiveRun } from "./activeRun.ts";
 import { captureRoomFileTurn } from "../../../matter/bots/matterRoomFileTurn.ts";
 import { deliverReplyFile, stageArtifactCopy } from "./replyFile.ts";
 import {
@@ -48,7 +51,10 @@ const caller = Effect.gen(function* () {
   const { thread } = yield* Invocation.requireThreadScope(scope, "Matter Bots");
   const bot = yield* service.botForThread(thread.threadId).pipe(Effect.mapError(failure));
   if (bot && (!bot.enabled || bot.archivedAt)) return yield* deny("This bot is disabled.");
-  return { service, thread, bot, environmentId: scope.environmentId };
+  const binding = matterRoomThreadBinding(thread.threadId);
+  if (thread.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX) && (!bot || binding?.botId !== bot.id))
+    return yield* deny("This discussion is unavailable.");
+  return { service, thread, bot, binding, environmentId: scope.environmentId };
 });
 export const own = caller.pipe(
   Effect.flatMap((c) =>
@@ -57,6 +63,26 @@ export const own = caller.pipe(
       : Effect.fail(deny("This operation requires a bot-owned thread.")),
   ),
 );
+const outsideDiscussion = Effect.gen(function* () {
+  const { thread } = yield* Invocation.McpInvocationContext;
+  if (thread?.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX))
+    return yield* deny("This tool is unavailable in a discussion.");
+});
+const personalBot = outsideDiscussion.pipe(Effect.andThen(own));
+
+const discussionRoom = Effect.fn("MatterBots.discussionRoom")(function* (
+  service: Service.MatterBotService["Service"],
+  bot: MatterBot,
+  roomId: string,
+) {
+  // A zero-length transcript checks membership without loading previews from other rooms.
+  const rooms = yield* service.rooms;
+  const { room } = yield* rooms.read(roomId, 0, 0, bot.id).pipe(Effect.mapError(failure));
+  if (room.id !== roomId || !room.memberIds.includes(bot.id))
+    return yield* deny("Your bot is not a member of this room.");
+  return room;
+});
+
 export const activeBot = Effect.fn("MatterBots.activeBot")(function* (
   service: Service.MatterBotService["Service"],
 ) {
@@ -65,7 +91,14 @@ export const activeBot = Effect.fn("MatterBots.activeBot")(function* (
   const bot = yield* service
     .botForThread(scope.thread.threadId)
     .pipe(Effect.orElseSucceed(() => null));
-  return bot?.enabled && !bot.archivedAt ? bot : null;
+  if (!bot?.enabled || bot.archivedAt) return null;
+  if (!scope.thread.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX)) return bot;
+  const binding = matterRoomThreadBinding(scope.thread.threadId);
+  if (binding?.botId !== bot.id) return null;
+  return yield* discussionRoom(service, bot, binding.roomId).pipe(
+    Effect.as(bot),
+    Effect.orElseSucceed(() => null),
+  );
 });
 
 export const canUseDesktop = (
@@ -120,7 +153,7 @@ const approve = Effect.fn("MatterBots.approve")(function* (
     return yield* deny(answer === "asked" ? "Waiting for your approval." : refused);
 });
 const assignmentCaller = Effect.gen(function* () {
-  const { bot, service, environmentId } = yield* own;
+  const { bot, service, environmentId } = yield* personalBot;
   if (!bot.grants.messageBots || !bot.grants.delegate)
     return yield* deny("This bot needs both messageBots and delegate grants.");
   const run = yield* directChatRun(bot);
@@ -133,8 +166,9 @@ const assignmentCaller = Effect.gen(function* () {
 
 const checkOutboundMessage = Effect.fn("MatterBots.checkOutboundMessage")(function* (
   service: Service.MatterBotService["Service"],
+  verified?: OrchestrationV2Run,
 ) {
-  const run = yield* readActiveRun(yield* loadCaller());
+  const run = verified ?? (yield* readActiveRun(yield* loadCaller()));
   if (!run) return;
   const assignments = yield* service.assignments;
   if (yield* assignments.isAssignedRun(run.threadId, run).pipe(Effect.mapError(failure)))
@@ -144,16 +178,28 @@ const checkOutboundMessage = Effect.fn("MatterBots.checkOutboundMessage")(functi
   return run;
 });
 
+const currentDiscussion = Effect.fn("MatterBots.currentDiscussion")(function* (
+  service: Service.MatterBotService["Service"],
+  bot: MatterBot,
+  roomId: string,
+) {
+  const run = yield* discussionRun(bot, roomId);
+  return { room: yield* discussionRoom(service, bot, roomId), run };
+});
 const roomCaller = Effect.gen(function* () {
   const c = yield* caller;
   if (c.bot && !c.bot.grants.messageBots)
     return yield* deny("This bot needs the messageBots grant.");
-  return { ...c, rooms: yield* c.service.rooms };
+  const discussion =
+    c.binding && c.bot ? yield* currentDiscussion(c.service, c.bot, c.binding.roomId) : null;
+  return { ...c, rooms: yield* c.service.rooms, discussion };
 });
 const memberOf = Effect.fn("MatterBotsMcp.roomMember")(function* (roomId: string) {
   const c = yield* roomCaller;
   if (!c.bot) return c;
-  const mine = yield* c.rooms.roomsFor(c.bot.id).pipe(Effect.mapError(failure));
+  const mine = c.discussion
+    ? [c.discussion.room]
+    : yield* c.rooms.roomsFor(c.bot.id).pipe(Effect.mapError(failure));
   if (!mine.some((room) => room.id === roomId))
     return yield* deny("Your bot is not a member of this room.");
   return c;
@@ -162,11 +208,15 @@ const deliverRoomFile = Effect.fn("MatterBots.deliverRoomFile")(function* (
   input: typeof RoomReplyFileInput.Type,
 ) {
   const { roomId, messageSeq, artifactId, version, text, format } = input;
-  const { bot, rooms, service } = yield* memberOf(roomId);
+  const { bot, rooms, service, discussion } = yield* memberOf(roomId);
   if (!bot) return yield* deny("Only a bot answering this request can return a room file.");
-  const run = yield* directChatRun(bot);
+  const run = discussion?.run ?? (yield* directChatRun(bot));
   const outbound = yield* checkOutboundMessage(service);
-  if (run.threadId !== bot.mainThreadId || outbound?.id !== run.id)
+  if (
+    (discussion ? version !== 1 : run.threadId !== bot.mainThreadId) ||
+    outbound?.id !== run.id ||
+    outbound.activeAttemptId !== run.activeAttemptId
+  )
     return yield* deny("Open the original group request.");
   const proof = yield* captureRoomFileTurn({ botId: bot.id, run, artifactId, version }).pipe(
     Effect.mapError(failure),
@@ -182,11 +232,12 @@ const deliverRoomFile = Effect.fn("MatterBots.deliverRoomFile")(function* (
       });
       yield* restore(
         Effect.gen(function* () {
-          const { bot: live } = yield* own;
-          const current = yield* directChatRun(live);
+          const { bot: live, discussion: latest } = yield* memberOf(roomId);
+          if (!live || live.id !== bot.id)
+            return yield* deny("This room request is no longer active.");
+          const current = latest?.run ?? (yield* directChatRun(live));
           if (
-            live.id !== bot.id ||
-            !live.grants.messageBots ||
+            current.threadId !== run.threadId ||
             current.id !== run.id ||
             current.activeAttemptId !== run.activeAttemptId
           )
@@ -205,7 +256,8 @@ const roomHandlers = {
   matter_room_reply_file: Access.writes(deliverRoomFile),
   matter_room_list: Access.readsAsCaller(() =>
     Effect.gen(function* () {
-      const { bot, rooms } = yield* roomCaller;
+      const { bot, rooms, discussion } = yield* roomCaller;
+      if (discussion) return { rooms: [discussion.room] };
       return {
         rooms: yield* (bot ? rooms.roomsFor(bot.id) : rooms.list()).pipe(Effect.mapError(failure)),
       };
@@ -222,9 +274,9 @@ const roomHandlers = {
   ),
   matter_room_post: Access.writes(({ roomId, text }: { roomId: string; text: string }) =>
     Effect.gen(function* () {
-      const { bot, rooms, service } = yield* memberOf(roomId);
+      const { bot, rooms, service, discussion } = yield* memberOf(roomId);
       if (!bot) return yield* deny("Only a bot that belongs to this room can post to it.");
-      const run = yield* checkOutboundMessage(service);
+      const run = yield* checkOutboundMessage(service, discussion?.run);
       return {
         message: yield* rooms.post(roomId, bot.id, text, run).pipe(Effect.mapError(failure)),
       };
@@ -235,6 +287,7 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   ...roomHandlers,
   matter_bot_list: Access.reads(() =>
     Effect.gen(function* () {
+      yield* outsideDiscussion;
       const service = yield* Service.MatterBotService;
       return {
         bots: (yield* service.list().pipe(Effect.mapError(failure))).map(
@@ -253,6 +306,7 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
     ({ botId }) => [Service.mainThreadIdFor(botId)],
     ({ botId, text }) =>
       Effect.gen(function* () {
+        yield* outsideDiscussion;
         const { bot, thread, service } = yield* caller;
         if (bot && !bot.grants.messageBots)
           return yield* deny("This bot needs the messageBots grant.");
@@ -293,7 +347,7 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   ),
   matter_bot_memory_search: Access.readsAsCaller(({ query }) =>
     Effect.gen(function* () {
-      const { bot, service, environmentId } = yield* own;
+      const { bot, service, environmentId } = yield* personalBot;
       return {
         hits: yield* service.searchMemory(bot, query, environmentId).pipe(Effect.mapError(failure)),
       };
@@ -301,7 +355,7 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   ),
   matter_bot_memory_read: Access.readsAsCaller(({ path }) =>
     Effect.gen(function* () {
-      const { bot } = yield* own;
+      const { bot } = yield* personalBot;
       return yield* (yield* Store.MatterBotStore)
         .readMemory(bot.id, path)
         .pipe(Effect.mapError(failure));
@@ -309,37 +363,37 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   ),
   matter_bot_memory_write: Access.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const { bot } = yield* own;
+      const { bot } = yield* personalBot;
       return yield* (yield* Store.MatterBotStore)
         .writeMemory(bot.id, input)
         .pipe(Effect.mapError(failure));
     }),
   ),
   matter_bot_attach_file: Access.actsAsCaller((input) =>
-    own.pipe(Effect.flatMap(({ bot }) => deliverReplyFile(bot, input))),
+    personalBot.pipe(Effect.flatMap(({ bot }) => deliverReplyFile(bot, input))),
   ),
   matter_bot_artifact_create: Access.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const { bot } = yield* own;
+      const { bot, binding, service } = yield* own;
       const artifacts = yield* Artifacts.MatterBotArtifacts;
-      const { caller } = yield* loadCaller();
+      const runId = binding
+        ? (yield* currentDiscussion(service, bot, binding.roomId)).run.id
+        : (yield* loadCaller()).caller?.activeRunId;
       return {
-        artifact: yield* artifacts
-          .write(bot.id, input, caller?.activeRunId)
-          .pipe(Effect.mapError(failure)),
+        artifact: yield* artifacts.write(bot.id, input, runId).pipe(Effect.mapError(failure)),
       };
     }),
   ),
   matter_bot_artifact_list: Access.readsAsCaller(() =>
     Effect.gen(function* () {
-      const { bot } = yield* own;
+      const { bot } = yield* personalBot;
       const artifacts = yield* Artifacts.MatterBotArtifacts;
       return { artifacts: yield* artifacts.list(bot.id).pipe(Effect.mapError(failure)) };
     }),
   ),
   matter_bot_artifact_read: Access.readsAsCaller(({ artifactId, version }) =>
     Effect.gen(function* () {
-      const { bot } = yield* own;
+      const { bot } = yield* personalBot;
       const artifacts = yield* Artifacts.MatterBotArtifacts;
       return {
         artifact: yield* artifacts.read(bot.id, artifactId, version).pipe(Effect.mapError(failure)),
@@ -348,7 +402,7 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   ),
   matter_bot_artifact_update: Access.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const { bot } = yield* own;
+      const { bot } = yield* personalBot;
       const artifacts = yield* Artifacts.MatterBotArtifacts;
       const { caller } = yield* loadCaller();
       return {
@@ -366,7 +420,7 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   ),
   matter_bot_create: Access.writes((input) =>
     Effect.gen(function* () {
-      const { bot, thread, service, environmentId } = yield* own;
+      const { bot, thread, service, environmentId } = yield* personalBot;
       if (!bot.grants.createBots) return yield* deny("This bot needs the createBots grant.");
       const sessions = Option.getOrUndefined(
         yield* Effect.serviceOption(Input.McpClientInput),
@@ -402,7 +456,7 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   ),
   matter_bot_routine_create: Access.writes((input) =>
     Effect.gen(function* () {
-      const { bot, thread, service } = yield* own;
+      const { bot, thread, service } = yield* personalBot;
       const proposal = yield* Schema.encodeEffect(
         fromJsonStringPretty(MatterBotRoutineCreateRequest),
       )(input).pipe(Effect.mapError(() => deny("Invalid routine proposal.")));

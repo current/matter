@@ -1,10 +1,10 @@
 import * as Schema from "effect/Schema";
-import { EnvironmentId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { EnvironmentId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ChatFileAttachment, ChatImageAttachment } from "./chatAttachment.ts";
 
 /**
  * A room shares 2–6 native Matter Bots across one or more discussions. The server keeps
- * each transcript separate. Every bot answers in its own main thread and its reply is posted back here.
+ * each transcript separate. Each member’s new replies run in a thread dedicated to that discussion.
  */
 export const MATTER_BOT_ROOM_MIN_MEMBERS = 2;
 export const MATTER_BOT_ROOM_MAX_MEMBERS = 6;
@@ -12,6 +12,21 @@ export const MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES = 10;
 export const MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS = 3;
 
 const RoomId = Schema.String.check(Schema.isUUID());
+export const MATTER_ROOM_THREAD_PREFIX = "matter-discussion-";
+
+export const matterRoomThreadId = (roomId: string, botId: string) =>
+  ThreadId.make(`${MATTER_ROOM_THREAD_PREFIX}${roomId}-${botId}`);
+
+const roomUuid = Schema.is(RoomId);
+export function matterRoomThreadBinding(threadId: string) {
+  if (!threadId.startsWith(MATTER_ROOM_THREAD_PREFIX)) return null;
+  const start = MATTER_ROOM_THREAD_PREFIX.length;
+  if (threadId.length !== start + 73 || threadId[start + 36] !== "-") return null;
+  const roomId = threadId.slice(start, start + 36);
+  const botId = threadId.slice(start + 37);
+  return roomUuid(roomId) && roomUuid(botId) ? { roomId, botId } : null;
+}
+
 const BotId = Schema.String.check(Schema.isUUID());
 /** For human messages without mentions. A bot id means only that member can answer by default. */
 const DefaultResponder = Schema.Union([

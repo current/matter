@@ -3,6 +3,7 @@ import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
   MATTER_BOT_UPKEEP_PROMPT,
+  matterRoomThreadId,
   OrchestrationV2DomainEventJson,
   type OrchestrationV2StoredEvent,
   type MatterBot,
@@ -27,6 +28,7 @@ function finished(
   sequence: number,
   id: string,
   cancelled?: "voice" | "queued",
+  threadId = "thread",
 ): OrchestrationV2StoredEvent {
   return {
     sequence,
@@ -34,11 +36,11 @@ function finished(
     event: decodeEvent({
       type: "run.updated",
       id: "event-" + sequence,
-      threadId: "thread",
+      threadId,
       occurredAt: stamp,
       payload: {
         id,
-        threadId: "thread",
+        threadId,
         ordinal: sequence,
         providerInstanceId: "codex",
         modelSelection: { instanceId: "codex", model: "test" },
@@ -64,6 +66,10 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`INSERT INTO matter_bot_router(id,cursor,failed_sequence,failures) VALUES (1,10,11,2)`;
+      const discussion = matterRoomThreadId(
+        "077aa345-c405-4225-9b71-02ec96ef5551",
+        "0e61f4f4-781f-41f3-92b0-03d7649730d2",
+      );
       const records = [
         finished(11, "bad"),
         finished(12, "one"),
@@ -71,7 +77,9 @@ it.effect(
         // Spoken words held and taken back: never a turn, so neither journaled nor counted.
         finished(14, "held", "voice"),
         finished(15, "removed", "queued"),
-        finished(16, "two"),
+        finished(16, "discussion", undefined, discussion),
+        finished(17, "two"),
+        finished(18, "continuation", undefined, discussion),
       ];
       const from: number[] = [],
         journal: string[] = [],
@@ -79,7 +87,7 @@ it.effect(
         takenBack: unknown[] = [];
       const deps = Layer.mergeAll(
         Layer.mock(Events.EventSinkV2)({
-          latestSequence: () => Effect.succeed(16),
+          latestSequence: () => Effect.succeed(18),
           stream: (input) => {
             const after = input?.afterSequence ?? 0;
             if (input?.eventType !== "run.updated") return Stream.empty;
@@ -131,7 +139,7 @@ it.effect(
       yield* follow;
       expect(takenBack).toEqual([["thread", "run:stranded", false]]);
       yield* follow;
-      expect(from).toEqual([10, 16]);
+      expect(from).toEqual([10, 18]);
       expect(journal).toHaveLength(2);
       expect(journal[0]).toContain("t3-thread://v2/host/thread");
       expect(sends).toEqual(["upkeep:two"]);

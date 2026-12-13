@@ -1,5 +1,13 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { AuthOrchestrationReadScope, MatterBot } from "@t3tools/contracts";
+import type {
+  EnvironmentThreadShell,
+  EnvironmentThreadStructure,
+} from "@t3tools/client-runtime/state/models";
+import {
+  AuthOrchestrationReadScope,
+  MatterBot,
+  matterBotMainThreadId,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
@@ -7,6 +15,10 @@ import { useEffect, useState } from "react";
 
 import { matterApiConfigFor, type MatterApiConfig } from "../../addons/matterApi";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
+import { useQuietThreadShell } from "../../state/entities";
+import { useEnvironment } from "../../state/environments";
+import { useEnvironmentShellStatus } from "../../state/shell";
+import { roomHistoryAccess } from "../bots/matter/matterBotRoomView";
 import { useEnvironmentScope, usePreparedConnection } from "../../state/session";
 import { subscribeBotEvents } from "../bots/botsStore";
 import { botChatBelongsTo, topicsForBot } from "../bots/matter/matterBotTopics.logic";
@@ -59,14 +71,33 @@ export async function readMatterBotChat(
   return { link, paused: !bot.enabled || bot.activity === "offline" };
 }
 
-export function useMatterBotChat(thread: EnvironmentThreadShell | null) {
+export function useMatterBotChat(
+  thread: EnvironmentThreadShell | null,
+  discussion: {
+    readonly ref: ScopedThreadRef;
+    readonly canOperate: boolean;
+    readonly botId: string;
+    readonly detail: EnvironmentThreadStructure | null;
+  } | null,
+) {
   const gt = useGT();
-  const target = matterBotChatTarget(thread);
-  const host = target?.main.environmentId ?? null;
+  const target = discussion ? null : matterBotChatTarget(thread);
+  const roomHost = discussion?.ref.environmentId ?? null;
+  const host = roomHost ?? target?.main.environmentId ?? null;
+  const connection = useEnvironment(roomHost)?.connection;
+  const live = useEnvironmentShellStatus(roomHost) === "live";
   const canRead = useEnvironmentScope(host, AuthOrchestrationReadScope);
   const prepared = Option.getOrNull(usePreparedConnection(host));
+  const main = useQuietThreadShell(
+    discussion && canRead
+      ? {
+          environmentId: discussion.ref.environmentId,
+          threadId: matterBotMainThreadId(discussion.botId),
+        }
+      : null,
+  );
   const config =
-    canRead && prepared && prepared.environmentId === host && prepared.httpBaseUrl.trim()
+    target && canRead && prepared && prepared.environmentId === host && prepared.httpBaseUrl.trim()
       ? matterApiConfigFor(prepared)
       : null;
   const revision = useMatterBotsRevision();
@@ -95,16 +126,37 @@ export function useMatterBotChat(thread: EnvironmentThreadShell | null) {
     );
     return { key, chat };
   });
-  if (!target) return { reason: null, link: null, checking: false };
+  if (discussion) {
+    const { ref, canOperate, detail } = discussion;
+    const room = roomHistoryAccess(ref, thread, main, detail, {
+      canRead:
+        canRead &&
+        prepared?.environmentId === ref.environmentId &&
+        !!prepared.httpBaseUrl.trim() &&
+        connection?.phase === "connected" &&
+        !connection.awaitingApproval &&
+        live,
+      canOperate,
+    });
+    return {
+      reason: gt`Send messages in the discussion.`,
+      link: null,
+      checking: false,
+      room,
+    };
+  }
+  if (!target) return { reason: null, link: null, checking: false, room: null };
   const chat = key && !query.error && query.data?.key === key ? query.data.chat : null;
   if (!chat)
     return {
+      room: null,
       checking: query.loading,
       reason: query.loading ? gt`Checking…` : gt`This bot isn't available`,
       link: null,
     };
   return {
     checking: false,
+    room: null,
     reason: chat.paused ? gt`This bot is paused.` : null,
     link: chat.link,
   };

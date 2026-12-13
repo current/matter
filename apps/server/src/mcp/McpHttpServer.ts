@@ -1803,9 +1803,13 @@ const layerToolExposure = Layer.effect(
       Effect.gen(function* () {
         // Deferred search reads registrations directly, bypassing tools/list visibility.
         const bot = Option.isSome(bots) ? yield* MatterBotsHandlers.activeBot(bots.value) : null;
+        const scope = Option.getOrUndefined(
+          yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext),
+        );
         const desktop =
           Option.isSome(bots) && (yield* MatterBotsHandlers.canUseDesktop(bots.value, bot));
         return server.tools
+          .filter(({ tool }) => MatterBotGrants.discussionAllows(scope, bot, tool.name))
           .filter(({ tool }) =>
             tool.name === DesktopTool.name ? desktop : bot !== null || !isBotOnlyTool(tool.name),
           )

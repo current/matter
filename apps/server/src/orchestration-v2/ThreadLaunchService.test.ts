@@ -23,6 +23,7 @@ import {
   GitCommandError,
   matterBotMainThreadId,
   matterBotTopicThreadId,
+  matterRoomThreadId,
   MessageId,
   ProjectId,
   ProviderDriverKind,
@@ -65,7 +66,7 @@ import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import { ClaudeProviderCapabilitiesV2 } from "./Adapters/ClaudeAdapterV2.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
-import { MatterBotTopicLaunch } from "./Orchestrator.ts";
+import { MatterBotTopicLaunch, MatterRoomDelivery } from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -1910,6 +1911,23 @@ it.effect("replays a server-allocated launch", () =>
   }),
 );
 
+const seedBotProject = Effect.gen(function* () {
+  const projects = yield* ProjectStore.ProjectStoreV2;
+  yield* projects.apply({
+    sequence: 1,
+    eventId: EventId.make("event:topic-project"),
+    aggregateKind: "project",
+    aggregateId: projectId,
+    occurredAt: project.createdAt,
+    commandId: null,
+    causationEventId: null,
+    correlationId: null,
+    metadata: {},
+    type: "project.created",
+    payload: { ...project, projectId },
+  });
+});
+
 it.effect(
   "creates a blank bot topic once, with independent settlement and no generic launch access",
   () => {
@@ -1917,7 +1935,6 @@ it.effect(
     return Effect.gen(function* () {
       const launches = yield* ThreadLaunch.ThreadLaunchService;
       const threads = yield* ThreadManagement.ThreadManagementService;
-      const projects = yield* ProjectStore.ProjectStoreV2;
       const mainId = matterBotMainThreadId("99836d71-637d-400f-9794-a7568479742b");
       const topicId = matterBotTopicThreadId("4554ff46-e611-4c26-8c1c-b96ae4f7fb5c");
       const topic = {
@@ -1936,19 +1953,7 @@ it.effect(
       // The launcher's project lookup is a stub. The project must exist at dispatch too.
       yield* launchTopic().pipe(Effect.flip);
       assert.isNull(yield* threads.getThreadShell(topicId));
-      yield* projects.apply({
-        sequence: 1,
-        eventId: EventId.make("event:topic-project"),
-        aggregateKind: "project",
-        aggregateId: projectId,
-        occurredAt: project.createdAt,
-        commandId: null,
-        causationEventId: null,
-        correlationId: null,
-        metadata: {},
-        type: "project.created",
-        payload: { ...project, projectId },
-      });
+      yield* seedBotProject;
 
       yield* threads
         .dispatch({ ...topic, type: "thread.create", branch: null, worktreePath: null })
@@ -2026,6 +2031,221 @@ it.effect(
         commandId: CommandId.make("hide-main"),
       });
       yield* launchTopic().pipe(Effect.flip);
+    }).pipe(Effect.provide(ProjectStore.layer.pipe(Layer.provideMerge(harness.layer))));
+  },
+);
+
+it.effect(
+  "only the matching discussion can provision, deliver and replay a bot's room history",
+  () => {
+    const harness = makeHarness();
+    return Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      yield* seedBotProject;
+      const botId = "99836d71-637d-400f-9794-a7568479742b";
+      const mainId = matterBotMainThreadId(botId);
+      const roomId = "4554ff46-e611-4c26-8c1c-b96ae4f7fb5c";
+      const threadId = matterRoomThreadId(roomId, botId);
+      yield* launches.launch({
+        ...launchInput({ command: "command:main", thread: mainId }),
+        title: "Ada",
+        creationSource: "server",
+      });
+      const room = {
+        ...launchInput({ command: "command:discussion", thread: threadId }),
+        title: "Ada · Design",
+        titleRenamed: true,
+        matterBotTopicOf: mainId,
+        creationSource: "server",
+        runtimeMode: "approval-required",
+      } as const;
+      const open = (input: ThreadLaunch.ThreadLaunchInput = room) =>
+        launches.launch(input).pipe(Effect.provideService(MatterBotTopicLaunch, mainId));
+      const generic = launchInput({ command: room.commandId, thread: threadId });
+      yield* launches.launch(generic).pipe(Effect.flip);
+      yield* launches.launch(room).pipe(Effect.flip);
+      yield* open({ ...room, threadId: matterRoomThreadId(roomId, roomId) }).pipe(Effect.flip);
+      yield* open({ ...room, threadId: ThreadId.make("matter-discussion-invalid") }).pipe(
+        Effect.flip,
+      );
+      yield* open({ ...room, projectId: otherProjectId }).pipe(Effect.flip);
+      yield* open({ ...room, title: "Ada" }).pipe(Effect.flip);
+      yield* open({ ...room, initialMessage: { text: "private", attachments: [] } }).pipe(
+        Effect.flip,
+      );
+      yield* threads
+        .dispatch({ ...generic, type: "thread.create", branch: null, worktreePath: null })
+        .pipe(Effect.flip);
+      assert.isNull(yield* threads.getThreadShell(threadId));
+
+      const first = yield* open();
+      assert.isFalse(first.resumed);
+      assert.equal(first.projection.thread.lineage.rootThreadId, mainId);
+      assert.deepEqual(first.projection.messages, []);
+      assert.deepEqual(first.projection.providerThreads, []);
+      assert.isTrue((yield* open()).resumed);
+      const { threadId: _omitted, ...implicit } = generic;
+      yield* launches.launch(implicit).pipe(Effect.flip);
+      yield* launches.launch({ ...generic, reuseExistingThread: true }).pipe(Effect.flip);
+      yield* threads
+        .dispatch({
+          type: "thread.metadata.update",
+          threadId,
+          commandId: room.commandId,
+          title: "Claimed",
+        })
+        .pipe(Effect.flip);
+      yield* threads
+        .dispatch({
+          type: "thread.metadata.update",
+          threadId,
+          commandId: CommandId.make("command:append"),
+          continuation: { messageId: MessageId.make("private"), text: "private" },
+        })
+        .pipe(Effect.flip);
+      assert.equal(
+        (yield* forkSideChat(threads, threadId, "discussion").pipe(Effect.flip))._tag,
+        "OrchestratorCommandRejectedError",
+      );
+
+      const delivery = (id: string) =>
+        ({
+          threadId,
+          projectId,
+          commandId: CommandId.make(`matter-room:${id}`),
+          messageId: MessageId.make(`matter-room:${id}`),
+          text: "From Design",
+          attachments: [],
+          mode: "queue",
+          createdBy: "system",
+          creationSource: "server",
+        }) as const;
+      const input = delivery("92e9a71f-fdda-4555-90e5-f31989b7988c");
+      const send = (message: ThreadManagement.ThreadManagementSendInput) =>
+        threads
+          .sendToThread(message)
+          .pipe(
+            Effect.provideService(MatterRoomDelivery, { threadId, commandId: message.commandId }),
+          );
+      const forged = {
+        ...input,
+        type: "message.dispatch",
+        dispatchMode: { type: "queue_after_active" },
+      } as const;
+      yield* threads.sendToThread(input).pipe(Effect.flip);
+      yield* threads.dispatch(forged).pipe(Effect.flip);
+      yield* send({ ...input, messageId: MessageId.make("unrelated") }).pipe(Effect.flip);
+      yield* threads
+        .dispatch(
+          ThreadManagement.withCreationProvenance(forged, {
+            createdBy: "user",
+            creationSource: "server",
+          }),
+        )
+        .pipe(Effect.flip);
+      yield* threads.dispatch(forged).pipe(
+        Effect.provideService(MatterRoomDelivery, {
+          threadId: mainId,
+          commandId: input.commandId,
+        }),
+        Effect.flip,
+      );
+      yield* send({ ...input, scheduledTaskId: ScheduledTaskId.make("routine") }).pipe(Effect.flip);
+      yield* send({ ...input, createdBy: "user" }).pipe(Effect.flip);
+      yield* send(delivery("invalid")).pipe(Effect.flip);
+      assert.equal(yield* threads.getMessageCount(threadId), 0);
+      const accepted = yield* send(input);
+      const child = yield* threads
+        .dispatch({
+          type: "delegated_task.request",
+          commandId: CommandId.make("delegate"),
+          parentThreadId: threadId,
+          parentRunId: accepted.run.id,
+          parentNodeId: accepted.run.rootNodeId!,
+          task: "Read another chat",
+          modelSelection,
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+          createdBy: "agent",
+          creationSource: "mcp",
+        })
+        .pipe(Effect.flip);
+      assert.equal(child._tag, "OrchestratorCommandRejectedError");
+      const replay = yield* send(input);
+      assert.isTrue(replay.dispatch.replayed);
+      assert.equal(replay.run.id, accepted.run.id);
+      yield* threads.dispatch(forged).pipe(Effect.flip);
+      const queued = yield* send({
+        ...delivery("299d2135-4c97-4fb2-a499-a03f1ff309a9"),
+        refuseWhileRequestPending: { clearedRemoteTaskIds: [] },
+      });
+      assert.equal(queued.delivery, "queued");
+      yield* threads
+        .dispatch({
+          type: "queued-run.edit",
+          threadId,
+          commandId: CommandId.make("edit"),
+          runId: queued.run.id,
+          text: "private",
+        })
+        .pipe(Effect.flip);
+      yield* threads
+        .dispatch({
+          type: "queued-message.promote-to-steer",
+          threadId,
+          commandId: CommandId.make("promote"),
+          queuedRunId: queued.run.id,
+          targetRunId: accepted.run.id,
+        })
+        .pipe(Effect.flip);
+      yield* threads.dispatch({ type: "thread.stop", threadId, commandId: CommandId.make("stop") });
+      const stopped = yield* threads.getThreadProjection(threadId);
+      assert.deepEqual(
+        stopped.messages.map((message) => message.text),
+        ["From Design", "From Design"],
+      );
+      assert.isTrue(stopped.runs.find((run) => run.id === queued.run.id)?.queueHeld);
+      yield* threads.dispatch({
+        type: "queue.resume",
+        threadId,
+        commandId: CommandId.make("resume"),
+      });
+      const resumed = yield* threads.getThreadProjection(threadId);
+      assert.equal(resumed.runs.find((run) => run.id === queued.run.id)?.status, "starting");
+      assert.equal(resumed.messages.length, 2);
+      yield* threads.dispatch({
+        type: "run.interrupt",
+        threadId,
+        runId: queued.run.id,
+        commandId: CommandId.make("interrupt"),
+      });
+      const continuation = {
+        type: "message.dispatch",
+        threadId,
+        commandId: CommandId.make("continue"),
+        messageId: MessageId.make("continue"),
+        manualContinuationOfRunId: queued.run.id,
+        text: "",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "mobile",
+      } as const;
+      yield* threads.dispatch({ ...continuation, text: "private" }).pipe(Effect.flip);
+      yield* threads.dispatch(continuation);
+      assert.equal(
+        (yield* threads.getThreadProjection(threadId)).runs.at(-1)?.manualContinuationOfRunId,
+        queued.run.id,
+      );
+      assert.equal(yield* threads.getMessageCount(mainId), 0);
+      yield* threads.dispatch({
+        type: "thread.archive",
+        threadId: mainId,
+        commandId: CommandId.make("hide-main"),
+      });
+      yield* open().pipe(Effect.flip);
+      yield* send(input).pipe(Effect.flip);
     }).pipe(Effect.provide(ProjectStore.layer.pipe(Layer.provideMerge(harness.layer))));
   },
 );

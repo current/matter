@@ -1,7 +1,7 @@
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { isWebhookDedupeTemplate } from "@t3tools/contracts";
+import { MATTER_ROOM_THREAD_PREFIX, isWebhookDedupeTemplate } from "@t3tools/contracts";
 import {
   filterSearchableThreads,
   threadTitleMatchesQuery,
@@ -600,6 +600,7 @@ export function scheduledTaskDestinationThreads(
       (thread) =>
         thread.environmentId === target.environmentId &&
         thread.projectId === target.projectId &&
+        !thread.id.startsWith(MATTER_ROOM_THREAD_PREFIX) &&
         thread.id !== target.currentThreadId &&
         threadTitleMatchesQuery(thread.title, target.query),
     )

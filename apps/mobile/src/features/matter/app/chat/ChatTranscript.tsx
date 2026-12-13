@@ -165,6 +165,7 @@ const PIXEL_RATIO = PixelRatio.get();
 
 const NO_SEQUENCE_ATOM = Atom.make(0);
 const NO_STATUS_ATOM = Atom.make("live" as const);
+const NO_ERROR_ATOM = Atom.make<string | null>(null);
 const NO_HISTORY_ATOM = Atom.make(EMPTY_THREAD_HISTORY_META);
 
 /**
@@ -306,6 +307,7 @@ export function ChatTranscript({
   readonly source?: ChatTranscriptSource | null;
   readonly workspaceRoot: string | null;
   readonly canReply: boolean;
+  readonly discussionId?: string | null;
   readonly listRef: RefObject<KeyboardChatScrollViewRef | null>;
   /** The composer's height over the list's end, kept by the composer on the UI thread. */
   readonly contentInsetEndAdjustment: SharedValue<number>;
@@ -373,6 +375,9 @@ export function ChatTranscript({
   );
   const threadStatus = useAtomValue(
     source === null ? environmentThreadDetails.statusAtom(thread) : NO_STATUS_ATOM,
+  );
+  const discussionError = useAtomValue(
+    props.discussionId ? environmentThreadDetails.errorAtom(thread) : NO_ERROR_ATOM,
   );
   const status =
     source === null ? threadStatus : source.gone ? "deleted" : source.loading ? "empty" : "live";
@@ -535,6 +540,10 @@ export function ChatTranscript({
     markdownStyle,
     links,
     canReply: props.canReply,
+    canAnswer:
+      props.canReply ||
+      (props.discussionId != null && status === "live" && discussionError === null),
+    discussionId: props.discussionId ?? null,
     agentName,
     workspaceRoot: props.workspaceRoot,
     onPreview: props.onPreview,
@@ -1190,7 +1199,9 @@ export function ChatTranscript({
                         description={
                           status === "deleted"
                             ? gt`This chat was deleted on its machine.`
-                            : gt`Send a message to start.`
+                            : props.discussionId
+                              ? gt`Send a message in the discussion to start.`
+                              : gt`Send a message to start.`
                         }
                       />
                     )}

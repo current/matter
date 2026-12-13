@@ -1,6 +1,7 @@
 import {
   CommandId,
   MATTER_BOT_UPKEEP_PROMPT,
+  MATTER_ROOM_THREAD_PREFIX,
   RunId,
   ThreadId,
   type OrchestrationV2StoredEvent,
@@ -38,6 +39,11 @@ export const make = Effect.gen(function* () {
     const { event } = stored;
     if (event.type !== "run.updated") return;
     const run = event.payload;
+    if (
+      event.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX) ||
+      run.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX)
+    )
+      return;
     // Removed or promoted queue entries, including held speech, never ran a turn of their own.
     if (run.status === "cancelled" && (run.startedAt === null || run.voiceHold === true)) return;
     const bot = yield* bots.botForThread(event.threadId);
@@ -114,7 +120,11 @@ export const make = Effect.gen(function* () {
     stored: OrchestrationV2StoredEvent,
   ) {
     const { event } = stored;
-    if (event.type !== "runtime-request.updated") return;
+    if (
+      event.type !== "runtime-request.updated" ||
+      event.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX)
+    )
+      return;
     const request = event.payload;
     const pending = request.status === "pending";
     if (

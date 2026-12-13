@@ -5,7 +5,7 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CommandId,
   isMatterBotDirectChat,
-  MatterBotTopicCreateRequest,
+  matterRoomThreadBinding,
   type ChatAttachment,
   type MessageId,
   type ModelSelection,
@@ -71,13 +71,13 @@ import * as Orchestrator from "./Orchestrator.ts";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
+import { liveRoomHistory, reservedRoomThread, validBotTopicTarget } from "./matterRoomThreads.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
 
 // The agent waits for its branch name; a rate-limited provider would hold it for minutes.
 const BRANCH_NAME_TIMEOUT = "20 seconds";
-const isTopicNonce = Schema.is(MatterBotTopicCreateRequest.fields.clientNonce);
 
 export type ThreadLaunchWorkspaceStrategy =
   | { readonly type: "root"; readonly branch?: string | undefined }
@@ -1501,13 +1501,19 @@ const make = Effect.gen(function* () {
     function* (request) {
       const mainId = request.matterBotTopicOf;
       if (
-        mainId !== undefined &&
-        ((yield* Orchestrator.MatterBotTopicLaunch) !== mainId ||
-          !mainId.startsWith("matter-bot-") ||
-          !request.threadId?.startsWith("matter-topic-") ||
-          !isTopicNonce(request.threadId.slice("matter-topic-".length)) ||
-          request.workspaceStrategy.type !== "root" ||
-          request.reuseExistingThread === true)
+        reservedRoomThread(request.delegatedFrom?.threadId) ||
+        reservedRoomThread(request.initialMessage?.senderThreadId) ||
+        (reservedRoomThread(request.threadId) && mainId === undefined) ||
+        (mainId !== undefined &&
+          ((yield* Orchestrator.MatterBotTopicLaunch) !== mainId ||
+            !validBotTopicTarget(request) ||
+            request.workspaceStrategy.type !== "root" ||
+            request.reuseExistingThread === true ||
+            (reservedRoomThread(request.threadId) &&
+              (request.workspaceStrategy.branch !== undefined ||
+                request.generateTitle === true ||
+                request.initialMessage !== undefined ||
+                request.importedNativeThread !== undefined))))
       ) {
         return yield* mapError(
           request,
@@ -1563,6 +1569,15 @@ const make = Effect.gen(function* () {
           (yield* ids.allocate
             .thread({ projectId: input.projectId })
             .pipe(Effect.mapError(mapError(input, "create-thread"))));
+
+        // A retry can recover the reserved id from a receipt even when the caller supplied none.
+        if (reservedRoomThread(candidateThreadId) && mainId === undefined) {
+          return yield* mapError(
+            input,
+            "create-thread",
+            candidateThreadId,
+          )("Send messages from the discussion.");
+        }
 
         if (reusableLaunchReceipt !== undefined) {
           const shell = yield* threads
@@ -1687,10 +1702,13 @@ const make = Effect.gen(function* () {
         }
         // A replay can return an ordinary thread for a topic or vice versa. A workspace
         // change on an existing empty topic has its own metadata claim, never its create receipt.
+        const room = matterRoomThreadBinding(candidateThreadId);
         if (
           mainId !== undefined
             ? committedThread.id !== candidateThreadId ||
-              !isMatterBotDirectChat(committedThread, mainId)
+              !(room
+                ? liveRoomHistory(committedThread, room)
+                : isMatterBotDirectChat(committedThread, mainId))
             : claimed.replayed &&
               threadId.startsWith("matter-topic-") &&
               committedThread.lineage.rootThreadId !== threadId &&

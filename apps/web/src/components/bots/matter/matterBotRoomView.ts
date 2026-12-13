@@ -1,9 +1,18 @@
 import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
-import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/models";
+import {
+  roomDeliveryThreadId,
+  roomDeliveryThreadMatches,
+} from "@t3tools/client-runtime/matter/room-discussions";
+import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
+import type {
+  EnvironmentThreadShell,
+  EnvironmentThreadStructure,
+} from "@t3tools/client-runtime/state/models";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   matterBotMainThreadId,
   matterBotRoomRecipients,
+  matterRoomThreadBinding,
   ThreadId,
   type EnvironmentId,
   type MatterBot,
@@ -15,6 +24,7 @@ import {
   type OrchestrationV2PendingRuntimeRequestSummary,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import { derivePendingUserInputs, type PendingUserInput } from "../../../session-logic";
 import { randomUUID } from "../../../lib/utils";
 
 /**
@@ -28,34 +38,110 @@ export function matterBotRoomDraftRef(
   return scopeThreadRef(environmentId, ThreadId.make(`matter-room:${roomId}`));
 }
 
+type DeliveryBot = Pick<MatterBot, "id" | "mainThreadId" | "projectId" | "enabled" | "archivedAt">;
+
 export function roomDeliveryThread(
   environmentId: EnvironmentId,
-  bot: Pick<MatterBot, "id" | "mainThreadId">,
+  room: Pick<MatterBotRoom, "id" | "memberIds" | "controls">,
+  bot: DeliveryBot,
   delivery: MatterBotRoomDelivery,
+  current: boolean,
 ): ScopedThreadRef | null {
-  return delivery.state === "dispatched" &&
-    delivery.runId &&
-    delivery.botId === bot.id &&
-    bot.mainThreadId === matterBotMainThreadId(bot.id) &&
-    delivery.threadId === bot.mainThreadId
-    ? scopeThreadRef(environmentId, bot.mainThreadId)
+  if (!current || bot.archivedAt || !room.memberIds.includes(bot.id)) return null;
+  if (delivery.state === "dispatched") {
+    if (!delivery.runId || !bot.enabled || room.controls?.heldBotIds.includes(bot.id)) return null;
+  } else if (delivery.state !== "failed" && delivery.state !== "interrupted") return null;
+  const threadId = roomDeliveryThreadId(room.id, bot, delivery);
+  return threadId ? scopeThreadRef(environmentId, threadId) : null;
+}
+
+export function roomDeliveryChat(
+  ref: ScopedThreadRef,
+  roomId: string,
+  botId: string,
+  shell: EnvironmentThreadShell | null,
+  main: EnvironmentThreadShell | null,
+  projectId: MatterBot["projectId"],
+) {
+  const mainId = matterBotMainThreadId(botId);
+  if (
+    !shell ||
+    shell.environmentId !== ref.environmentId ||
+    shell.id !== ref.threadId ||
+    shell.source.id !== ref.threadId ||
+    !roomDeliveryThreadMatches(shell.source, roomId, botId) ||
+    !main ||
+    main.environmentId !== ref.environmentId ||
+    main.id !== mainId ||
+    main.source.id !== mainId ||
+    !roomDeliveryThreadMatches(main.source, roomId, botId) ||
+    main.source.projectId !== main.projectId ||
+    shell.source.projectId !== shell.projectId ||
+    main.projectId !== shell.projectId ||
+    (projectId !== null && projectId !== shell.projectId)
+  )
+    return null;
+  return { ref, roomId, botId, source: shell.source };
+}
+
+type DeliveryChat = NonNullable<ReturnType<typeof roomDeliveryChat>>;
+
+function roomChatMatchesDetail(chat: DeliveryChat, detail: EnvironmentThreadStructure) {
+  const { ref, roomId, botId, source } = chat;
+  const { thread } = detail.projection;
+  return (
+    detail.environmentId === ref.environmentId &&
+    thread.id === ref.threadId &&
+    thread.projectId === source.projectId &&
+    roomDeliveryThreadMatches(
+      {
+        ...thread,
+        updatedAt: source.updatedAt,
+        lastVisitedAt: source.lastVisitedAt ?? null,
+      },
+      roomId,
+      botId,
+    )
+  );
+}
+
+export function roomHistoryAccess(
+  ref: ScopedThreadRef,
+  shell: EnvironmentThreadShell | null,
+  main: EnvironmentThreadShell | null,
+  detail: EnvironmentThreadStructure | null,
+  access: { canRead: boolean; canOperate: boolean },
+) {
+  const binding = matterRoomThreadBinding(ref.threadId);
+  if (!binding || !access.canRead || !detail) return null;
+  const { roomId, botId } = binding;
+  const chat = roomDeliveryChat(ref, roomId, botId, shell, main, null);
+  return chat && roomChatMatchesDetail(chat, detail)
+    ? { roomId, canOperate: access.canOperate }
     : null;
 }
 
-// Main also serves other rooms and direct messages. Its summary has no run id, and
-// activeRunId can be null while a run is waiting. Only the live request's own item ties it to a reply.
+export function roomChatQuestions(questions: readonly PendingUserInput[]) {
+  return derivePendingUserInputs(
+    questions.filter(
+      (question) => question.responseCapability === "live" && question.responseMode !== "message",
+    ),
+  );
+}
+
+// Main can serve several rooms. A waiting run may have no activeRunId, so match the request's own item.
 export function roomDeliveryDecision(
-  ref: ScopedThreadRef,
+  chat: DeliveryChat,
   delivery: MatterBotRoomDelivery,
   summary: OrchestrationV2PendingRuntimeRequestSummary,
   detail: EnvironmentThreadStructure,
 ) {
+  const { ref, botId } = chat;
   const { projection } = detail;
   if (
-    detail.environmentId !== ref.environmentId ||
-    projection.thread.id !== ref.threadId ||
-    projection.thread.archivedAt !== null ||
-    projection.thread.deletedAt !== null ||
+    !roomChatMatchesDetail(chat, detail) ||
+    delivery.state !== "dispatched" ||
+    delivery.botId !== botId ||
     delivery.threadId !== ref.threadId ||
     !delivery.runId ||
     summary.blocking === false ||
@@ -100,8 +186,14 @@ export function roomDeliveryDecision(
     item.questions.length > 0 &&
     item.responseMode !== "message" &&
     !item.questionAnswer
-  )
-    return "question";
+  ) {
+    const { userInputs } = derivePendingThreadRequests(projection);
+    const questions =
+      ref.threadId === matterBotMainThreadId(botId)
+        ? derivePendingUserInputs(userInputs)
+        : roomChatQuestions(userInputs);
+    if (questions[0]?.requestId === request.id) return "question";
+  }
   return null;
 }
 

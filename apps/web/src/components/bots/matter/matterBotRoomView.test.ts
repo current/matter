@@ -10,6 +10,8 @@ import { botPinKey, withBotPin } from "@t3tools/client-runtime/matter/bot-pins";
 import {
   EnvironmentId,
   matterBotMainThreadId,
+  matterRoomThreadId,
+  ProjectId,
   MessageId,
   NodeId,
   ProviderSessionId,
@@ -26,14 +28,20 @@ import { buildUserMessageReplyRecord } from "../../chat/matterMessageReply.matte
 import { roomDictationDraft } from "./useRoomDictation";
 import { matterBotRoomsApi } from "./matterBotRoomsApi";
 import { clearSentRoomDraft, currentRoomDraft } from "./matterRoomUploads";
-import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../../test-fixtures";
+import {
+  makeStreamingTimelineFixture,
+  makeThreadProjectionFixture,
+  makeThreadFixture,
+} from "../../../test-fixtures";
 import { readComposerDraftPrompt, useComposerDraftStore } from "../../../composerDraftStore";
 import {
   completeRoomMention,
   matterBotRoomDraftRef,
   roomAudienceNames,
+  roomDeliveryChat,
   roomDeliveryDecision,
   roomDeliveryThread,
+  roomHistoryAccess,
   roomMentionDismissalAfter,
   roomMentionQuery,
   roomMessageAudience,
@@ -222,134 +230,311 @@ describe("matterBotRoomDraftRef", () => {
   });
 });
 
-it("only flags a live decision on the room delivery, even when Main has another request", () => {
-  const environmentId = EnvironmentId.make("mac");
-  const bot = { id: "scout", mainThreadId: matterBotMainThreadId("scout") };
-  const threadId = bot.mainThreadId;
-  const runId = RunId.make("current");
+const botId = "19cb4c20-876a-4bbd-a64f-3c5a679ca9e1";
+const roomId = "84322cf7-8c57-4d74-96d8-db8699ae1852";
+const rootId = "6043ea56-5aa1-4582-a452-641623d78eb6";
+const room = { id: roomId, memberIds: [botId], discussion: { rootId } };
+const bot = {
+  id: botId,
+  mainThreadId: matterBotMainThreadId(botId),
+  enabled: true,
+  archivedAt: null,
+  projectId: null,
+};
+const lineage = {
+  rootThreadId: bot.mainThreadId,
+  parentThreadId: null,
+  relationshipToParent: null,
+};
+const environmentId = EnvironmentId.make("mac");
+const mainShell = makeThreadFixture({ environmentId, id: bot.mainThreadId, lineage });
+
+it("only links a missed reply to its verified discussion on the current host", () => {
+  const threadId = matterRoomThreadId(room.id, bot.id);
   const delivery = {
     id: "delivery",
-    botId: bot.id,
+    botId,
     messageId: "post",
-    state: "dispatched",
+    state: "failed",
     threadId,
-    runId,
+    runId: "run",
   } as const;
-  const ref = roomDeliveryThread(environmentId, bot, delivery)!;
+  const ref = roomDeliveryThread(environmentId, room, bot, delivery, true)!;
   expect(ref).toEqual({ environmentId, threadId });
-  expect(roomDeliveryThread(environmentId, bot, { ...delivery, state: "held" })).toBeNull();
-  expect(roomDeliveryThread(environmentId, bot, { ...delivery, runId: null })).toBeNull();
-  expect(roomDeliveryThread(environmentId, bot, { ...delivery, threadId: "topic" })).toBeNull();
+  expect(roomDeliveryThread(environmentId, room, bot, delivery, false)).toBeNull();
+  expect(
+    roomDeliveryThread(environmentId, { ...room, memberIds: [] }, bot, delivery, true),
+  ).toBeNull();
+  expect(
+    roomDeliveryThread(
+      environmentId,
+      { ...room, id: "7e529294-b321-4ab5-8085-aa84bda21524" },
+      bot,
+      delivery,
+      true,
+    ),
+  ).toBeNull();
+  expect(
+    roomDeliveryThread(environmentId, room, bot, { ...delivery, threadId: null }, true),
+  ).toBeNull();
+  expect(
+    roomDeliveryThread(
+      environmentId,
+      room,
+      bot,
+      { ...delivery, threadId: matterRoomThreadId(rootId, botId) },
+      true,
+    ),
+  ).toBeNull();
+  expect(
+    roomDeliveryThread(
+      environmentId,
+      room,
+      bot,
+      { ...delivery, threadId: matterRoomThreadId(room.id, rootId) },
+      true,
+    ),
+  ).toBeNull();
+  const shell = makeThreadFixture({ environmentId, id: threadId, lineage });
+  const chat = (target: typeof shell, main = mainShell) =>
+    roomDeliveryChat(ref, room.id, bot.id, target, main, bot.projectId);
+  expect(chat(shell)?.ref).toEqual(ref);
+  expect(chat(mainShell)).toBeNull();
+  expect(chat({ ...shell, environmentId: EnvironmentId.make("other") })).toBeNull();
+  expect(
+    chat(
+      shell,
+      makeThreadFixture({
+        environmentId,
+        id: bot.mainThreadId,
+        projectId: ProjectId.make("other"),
+      }),
+    ),
+  ).toBeNull();
+  expect(
+    chat(
+      makeThreadFixture({
+        environmentId,
+        id: threadId,
+        lineage: { ...lineage, parentThreadId: bot.mainThreadId, relationshipToParent: "fork" },
+      }),
+    ),
+  ).toBeNull();
+  expect(chat(makeThreadFixture({ environmentId, id: threadId }))).toBeNull();
+  expect(
+    roomDeliveryChat(ref, room.id, bot.id, shell, mainShell, ProjectId.make("other")),
+  ).toBeNull();
+});
 
+it("returns to the exact discussion on read access and requires operate to answer or stop", () => {
+  const threadId = matterRoomThreadId(room.id, bot.id);
+  const ref = { environmentId, threadId };
+  const shell = makeThreadFixture({ environmentId, id: threadId, lineage });
   const projection = makeThreadProjectionFixture();
-  const { updatedAt: createdAt, thread } = projection;
-  const run = {
-    id: runId,
-    threadId,
-    ordinal: 1,
-    providerInstanceId: thread.providerInstanceId,
-    modelSelection: thread.modelSelection,
-    providerThreadId: null,
-    userMessageId: MessageId.make("matter-room:delivery"),
-    rootNodeId: null,
-    activeAttemptId: null,
-    status: "waiting",
-    requestedAt: createdAt,
-    startedAt: createdAt,
-    completedAt: null,
-    checkpointId: null,
-    contextHandoffId: null,
-  } as const;
-  const request = {
-    id: RuntimeRequestId.make("ask"),
-    kind: "command",
-    createdAt,
-    nodeId: NodeId.make("node"),
-    providerTurnId: null,
-    nativeRequestRef: null,
-    status: "pending",
-    responseCapability: { type: "live", providerSessionId: ProviderSessionId.make("session") },
-    resolvedAt: null,
-  } as const;
-  const base = {
-    ...makeStreamingTimelineFixture().base("request", runId, 1),
-    threadId,
-    nodeId: request.nodeId,
-    status: "waiting",
-    completedAt: null,
-    requestId: request.id,
-  } as const;
-  const item = {
-    ...base,
-    type: "approval_request",
-    requestKind: request.kind,
-    prompt: "private arguments",
-  } as const;
   const detail = {
     environmentId,
-    projection: {
-      ...projection,
-      thread: { ...thread, id: threadId },
-      runs: [run],
-      runtimeRequests: [request],
-      turnItems: [item],
-    },
+    projection: { ...projection, thread: { ...projection.thread, id: threadId, lineage } },
   };
-  const decision = (changes: Partial<OrchestrationV2ThreadProjection>) =>
-    roomDeliveryDecision(ref, delivery, request, {
-      environmentId,
-      projection: { ...detail.projection, ...changes },
-    });
-  expect(decision({})).toBe("approval");
+  const access = { canRead: true, canOperate: true };
+  expect(roomHistoryAccess(ref, shell, mainShell, detail, access)).toEqual({
+    roomId,
+    canOperate: true,
+  });
   expect(
-    roomDeliveryDecision(ref, delivery, request, {
-      ...detail,
-      environmentId: EnvironmentId.make("other"),
-    }),
+    roomHistoryAccess(ref, shell, mainShell, detail, { ...access, canOperate: false }),
+  ).toEqual({ roomId, canOperate: false });
+  expect(
+    roomHistoryAccess(ref, shell, mainShell, detail, { ...access, canRead: false }),
   ).toBeNull();
-  expect(decision({ thread: { ...thread, id: ThreadId.make("topic") } })).toBeNull();
-  expect(decision({ turnItems: [{ ...item, runId: RunId.make("earlier") }] })).toBeNull();
+  expect(roomHistoryAccess(ref, shell, mainShell, null, access)).toBeNull();
   expect(
-    decision({ runs: [{ ...run, userMessageId: MessageId.make("another-room") }] }),
-  ).toBeNull();
-  expect(decision({ runs: [{ ...run, status: "completed" }] })).toBeNull();
-  expect(decision({ runs: [{ ...run, status: "queued" }] })).toBeNull();
-  expect(
-    decision({ runtimeRequests: [{ ...request, id: RuntimeRequestId.make("other") }] }),
-  ).toBeNull();
-  expect(decision({ runtimeRequests: [{ ...request, status: "resolved" }] })).toBeNull();
-  expect(
-    decision({
-      runtimeRequests: [
-        { ...request, responseCapability: { type: "not_resumable", reason: "restart" } },
-      ],
-    }),
-  ).toBeNull();
-
-  const question = { ...request, kind: "user_input" } as const;
-  const asking = {
-    ...detail.projection,
-    runtimeRequests: [question],
-    turnItems: [
-      {
-        ...base,
-        type: "user_input_request",
-        questions: [{ id: "choice", header: "Choice", question: "Private question", options: [] }],
-      } as const,
-    ],
-  };
-  expect(roomDeliveryDecision(ref, delivery, question, { environmentId, projection: asking })).toBe(
-    "question",
-  );
-  expect(
-    roomDeliveryDecision(
+    roomHistoryAccess(
       ref,
-      delivery,
-      { ...question, blocking: false },
-      { environmentId, projection: asking },
+      shell,
+      mainShell,
+      { ...detail, environmentId: EnvironmentId.make("other") },
+      access,
+    ),
+  ).toBeNull();
+  expect(
+    roomHistoryAccess(
+      ref,
+      shell,
+      mainShell,
+      {
+        ...detail,
+        projection: {
+          ...detail.projection,
+          thread: { ...detail.projection.thread, id: matterRoomThreadId(rootId, bot.id) },
+        },
+      },
+      access,
+    ),
+  ).toBeNull();
+  expect(
+    roomHistoryAccess(
+      { environmentId, threadId: mainShell.id },
+      mainShell,
+      mainShell,
+      detail,
+      access,
     ),
   ).toBeNull();
 });
+
+it.each([bot.mainThreadId, matterRoomThreadId(room.id, bot.id)])(
+  "only flags the room delivery's own live decision on %s",
+  (threadId) => {
+    const runId = RunId.make("current");
+    const delivery = {
+      id: "delivery",
+      botId: bot.id,
+      messageId: "post",
+      state: "dispatched",
+      threadId,
+      runId,
+    } as const;
+    const ref = roomDeliveryThread(environmentId, room, bot, delivery, true)!;
+    expect(ref).toEqual({ environmentId, threadId });
+    expect(
+      roomDeliveryThread(environmentId, room, bot, { ...delivery, state: "held" }, true),
+    ).toBeNull();
+    expect(
+      roomDeliveryThread(environmentId, room, bot, { ...delivery, runId: null }, true),
+    ).toBeNull();
+    expect(
+      roomDeliveryThread(environmentId, room, bot, { ...delivery, threadId: "topic" }, true),
+    ).toBeNull();
+    const shell = makeThreadFixture({ environmentId, id: threadId, lineage });
+    const chat = roomDeliveryChat(ref, room.id, bot.id, shell, mainShell, bot.projectId)!;
+
+    const projection = makeThreadProjectionFixture();
+    const { updatedAt: createdAt, thread } = projection;
+    const run = {
+      id: runId,
+      threadId,
+      ordinal: 1,
+      providerInstanceId: thread.providerInstanceId,
+      modelSelection: thread.modelSelection,
+      providerThreadId: null,
+      userMessageId: MessageId.make("matter-room:delivery"),
+      rootNodeId: null,
+      activeAttemptId: null,
+      status: "waiting",
+      requestedAt: createdAt,
+      startedAt: createdAt,
+      completedAt: null,
+      checkpointId: null,
+      contextHandoffId: null,
+    } as const;
+    const request = {
+      id: RuntimeRequestId.make("ask"),
+      kind: "command",
+      createdAt,
+      nodeId: NodeId.make("node"),
+      providerTurnId: null,
+      nativeRequestRef: null,
+      status: "pending",
+      responseCapability: { type: "live", providerSessionId: ProviderSessionId.make("session") },
+      resolvedAt: null,
+    } as const;
+    const base = {
+      ...makeStreamingTimelineFixture().base("request", runId, 1),
+      threadId,
+      nodeId: request.nodeId,
+      status: "waiting",
+      completedAt: null,
+      requestId: request.id,
+    } as const;
+    const item = {
+      ...base,
+      type: "approval_request",
+      requestKind: request.kind,
+      prompt: "private arguments",
+    } as const;
+    const detail = {
+      environmentId,
+      projection: {
+        ...projection,
+        thread: { ...thread, id: threadId, lineage },
+        runs: [run],
+        runtimeRequests: [request],
+        turnItems: [item],
+      },
+    };
+    const decision = (changes: Partial<OrchestrationV2ThreadProjection>) =>
+      roomDeliveryDecision(chat, delivery, request, {
+        environmentId,
+        projection: { ...detail.projection, ...changes },
+      });
+    expect(decision({})).toBe("approval");
+    expect(decision({ thread: { ...thread, id: threadId } })).toBeNull();
+    expect(
+      decision({ thread: { ...detail.projection.thread, projectId: ProjectId.make("other") } }),
+    ).toBeNull();
+    expect(
+      roomDeliveryDecision(chat, delivery, request, {
+        ...detail,
+        environmentId: EnvironmentId.make("other"),
+      }),
+    ).toBeNull();
+    expect(decision({ thread: { ...thread, id: ThreadId.make("topic") } })).toBeNull();
+    expect(decision({ turnItems: [{ ...item, runId: RunId.make("earlier") }] })).toBeNull();
+    expect(
+      decision({ runs: [{ ...run, userMessageId: MessageId.make("another-room") }] }),
+    ).toBeNull();
+    expect(decision({ runs: [{ ...run, status: "completed" }] })).toBeNull();
+    expect(decision({ runs: [{ ...run, status: "queued" }] })).toBeNull();
+    expect(
+      decision({ runtimeRequests: [{ ...request, id: RuntimeRequestId.make("other") }] }),
+    ).toBeNull();
+    expect(decision({ runtimeRequests: [{ ...request, status: "resolved" }] })).toBeNull();
+    expect(
+      decision({
+        runtimeRequests: [
+          { ...request, responseCapability: { type: "not_resumable", reason: "restart" } },
+        ],
+      }),
+    ).toBeNull();
+
+    const question = { ...request, kind: "user_input" } as const;
+    const asking = {
+      ...detail.projection,
+      runtimeRequests: [question],
+      turnItems: [
+        {
+          ...base,
+          type: "user_input_request",
+          questions: [
+            { id: "choice", header: "Choice", question: "Private question", options: [] },
+          ],
+        } as const,
+      ],
+    };
+    expect(
+      roomDeliveryDecision(chat, delivery, question, { environmentId, projection: asking }),
+    ).toBe("question");
+    const other = RuntimeRequestId.make("first");
+    expect(
+      roomDeliveryDecision(chat, delivery, question, {
+        environmentId,
+        projection: {
+          ...asking,
+          runtimeRequests: [{ ...question, id: other }, question],
+          turnItems: [{ ...asking.turnItems[0]!, requestId: other }, ...asking.turnItems],
+        },
+      }),
+    ).toBeNull();
+    expect(
+      roomDeliveryDecision(
+        chat,
+        delivery,
+        { ...question, blocking: false },
+        { environmentId, projection: asking },
+      ),
+    ).toBeNull();
+  },
+);
 
 describe("roomMentionQuery", () => {
   it("reads the handle being typed at the caret", () => {

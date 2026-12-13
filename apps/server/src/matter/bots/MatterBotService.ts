@@ -10,6 +10,9 @@ import {
   MessageId,
   isListedThreadLineage,
   isMatterBotDirectChat,
+  isMatterRoomThread,
+  matterRoomThreadBinding,
+  matterRoomThreadId,
   matterBotMainThreadId,
   matterBotTopicThreadId,
   MatterBotTopicCreateRequest,
@@ -74,6 +77,19 @@ function isTopic(
     thread.id.startsWith(topicPrefix) &&
     thread.projectId === main.projectId &&
     isMatterBotDirectChat(thread, main.id)
+  );
+}
+
+function isDiscussion(
+  thread: OrchestrationV2ThreadShell,
+  main: OrchestrationV2ThreadShell,
+  botId: string,
+) {
+  const binding = matterRoomThreadBinding(thread.id);
+  return (
+    binding !== null &&
+    thread.projectId === main.projectId &&
+    isMatterRoomThread(thread, binding.roomId, botId)
   );
 }
 
@@ -187,6 +203,7 @@ const make = Effect.gen(function* () {
     let chat = byId.get(threadId);
     while (chat) {
       if (chat.id === main.id) return { kind: "main" } as const;
+      if (isDiscussion(chat, main, bot.id)) return { kind: "topic", threadId: chat.id } as const;
       if (chat.id.startsWith(topicPrefix)) {
         return isTopic(chat, main) && isTopicNonce(chat.id.slice(topicPrefix.length))
           ? ({ kind: "topic", threadId: chat.id } as const)
@@ -213,7 +230,10 @@ const make = Effect.gen(function* () {
     const snapshot = yield* conversationFamily(bot);
     if (!snapshot) return [];
     const { main, family } = snapshot;
-    const roots = [main, ...family.filter((thread) => isTopic(thread, main))];
+    const roots = [
+      main,
+      ...family.filter((thread) => isTopic(thread, main) || isDiscussion(thread, main, bot.id)),
+    ];
     if (!bot.enabled) return roots.map((thread) => ({ thread, activity: "offline" as const }));
 
     // Traverse only nested work, never a listed fork or its descendants. Index once for all topics.
@@ -253,7 +273,7 @@ const make = Effect.gen(function* () {
     return {
       mainThreadId: chats[0]?.thread.id ?? null,
       topics: chats
-        .filter(({ thread }) => thread.id !== bot.mainThreadId)
+        .filter(({ thread }) => thread.id.startsWith(topicPrefix))
         .map(({ thread, activity }) => ({
           threadId: thread.id,
           title: thread.title,
@@ -337,9 +357,11 @@ const make = Effect.gen(function* () {
     if (!bot.enabled) return yield* new MatterBotError({ reason: "disabled" });
     return (yield* mainThreadTarget(bot)).id;
   });
-  const createTopic = Effect.fn("MatterBotService.createTopic")(function* (
+  const openConversation = Effect.fn("MatterBotService.openConversation")(function* (
     id: string,
-    input: Pick<MatterBotTopicCreateRequest, "clientNonce" | "title">,
+    input:
+      | Pick<MatterBotTopicCreateRequest, "clientNonce" | "title">
+      | { roomId: string; title: string },
   ) {
     const bot = yield* get(id);
     if (!bot.enabled) return yield* new MatterBotError({ reason: "disabled" });
@@ -347,18 +369,37 @@ const make = Effect.gen(function* () {
     if (main.id !== mainThreadIdFor(id) || !isMatterBotDirectChat(main, main.id))
       return yield* new MatterBotError({ reason: "thread" });
 
-    const threadId = matterBotTopicThreadId(input.clientNonce);
+    const room = "roomId" in input;
+    const threadId = room
+      ? matterRoomThreadId(input.roomId, id)
+      : matterBotTopicThreadId(input.clientNonce);
+    const matches = (thread: OrchestrationV2ThreadShell | OrchestrationV2AppThread) =>
+      thread.id === threadId &&
+      (room
+        ? thread.projectId === main.projectId &&
+          isMatterRoomThread(thread, input.roomId, id) &&
+          thread.handoff?.state !== "departing"
+        : isTopic(thread, main));
+    if (room && (!matterRoomThreadBinding(threadId) || main.handoff?.state === "departing"))
+      return yield* new MatterBotError({ reason: "thread" });
     const existing = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
-    if (existing && (existing.id !== threadId || !isTopic(existing, main)))
-      return yield* new MatterBotError({ reason: "conflict" });
+    if (existing && !matches(existing)) return yield* new MatterBotError({ reason: "conflict" });
+    // Each subsequent room delivery reuses the history, even after a room or bot rename.
+    if (room && existing) return threadId;
     // Re-enter launch on retries so the receipt, live project and Main are checked under lock.
     const result = yield* launch
       .launch({
-        commandId: CommandId.make(`matter-bot-topic:${id}:${main.projectId}:${input.clientNonce}`),
+        commandId: CommandId.make(
+          room
+            ? `matter-bot-discussion:${id}:${main.projectId}:${input.roomId}`
+            : `matter-bot-topic:${id}:${main.projectId}:${input.clientNonce}`,
+        ),
         threadId,
         matterBotTopicOf: main.id,
         projectId: main.projectId,
-        title: input.title,
+        title: room
+          ? `${bot.name} · ${input.title}`.slice(0, 100).toWellFormed().trim()
+          : input.title,
         titleRenamed: true,
         modelSelection: modelFor(bot),
         runtimeMode: "approval-required",
@@ -372,12 +413,17 @@ const make = Effect.gen(function* () {
     if (
       (existing && !result.resumed) ||
       result.threadId !== threadId ||
-      result.projection.thread.id !== threadId ||
-      !isTopic(result.projection.thread, main)
+      !matches(result.projection.thread)
     )
       return yield* new MatterBotError({ reason: "conflict" });
     return threadId;
   });
+  const createTopic = (
+    id: string,
+    { clientNonce, title }: Pick<MatterBotTopicCreateRequest, "clientNonce" | "title">,
+  ) => openConversation(id, { clientNonce, title });
+  const ensureRoomThread = (id: string, roomId: string, title: string) =>
+    openConversation(id, { roomId, title });
   const create = Effect.fn("MatterBotService.create")(function* (
     input: MatterBotCreateRequest,
     by: MatterBot["createdBy"] = "user",
@@ -781,7 +827,11 @@ const make = Effect.gen(function* () {
     }
   });
   const assignments = yield* Assignments.makeAssignments({ get, modelFor, attributedText });
-  const rooms = yield* Rooms.makeRooms({ all: store.list(true), ensureMainThread });
+  const rooms = yield* Rooms.makeRooms({
+    all: store.list(true),
+    ensureMainThread,
+    ensureRoomThread,
+  });
   return {
     /** The room coordinator; an effect so service mocks need not provide it. */
     rooms: Effect.succeed(rooms),

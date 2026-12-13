@@ -6,6 +6,7 @@ import {
   threadTitleMatchesQuery,
 } from "@t3tools/client-runtime/state/thread-search";
 import {
+  MATTER_ROOM_THREAD_PREFIX,
   trimAsciiWhitespace,
   type EnvironmentId,
   type ThreadId,
@@ -329,6 +330,7 @@ export function ScheduledTaskThreadScreen() {
         (thread) =>
           thread.environmentId === environmentId &&
           thread.projectId === projectId &&
+          !thread.id.startsWith(MATTER_ROOM_THREAD_PREFIX) &&
           thread.id !== threadId &&
           threadTitleMatchesQuery(thread.title, needle),
       )

@@ -1,5 +1,6 @@
 import {
   isMatterBotDirectChat,
+  isMatterRoomThread,
   type MatterBot,
   matterBotMainThreadId,
   OrchestratorMcpFailure,
@@ -30,7 +31,7 @@ export const inactive = () =>
     message: "This tool requires an active reply in this bot's own direct chat.",
   });
 
-export const directChatRun = Effect.fn("MatterBots.directChatRun")(function* (bot: MatterBot) {
+const chatRun = Effect.fn("MatterBots.chatRun")(function* (bot: MatterBot, roomId?: string) {
   const context = yield* loadCaller();
   const { scope, threads, caller } = context;
   const main = bot.mainThreadId;
@@ -47,13 +48,18 @@ export const directChatRun = Effect.fn("MatterBots.directChatRun")(function* (bo
     main !== matterBotMainThreadId(bot.id) ||
     (bot.projectId !== null && bot.projectId !== caller.projectId) ||
     caller.handoff?.state === "departing" ||
-    !isMatterBotDirectChat(caller, main)
+    (roomId === undefined
+      ? !isMatterBotDirectChat(caller, main)
+      : !scope.capabilities.has("orchestration") ||
+        !isMatterRoomThread(caller, roomId, bot.id) ||
+        caller.settledAt !== null ||
+        caller.settledOverride === "settled")
   )
     return yield* inactive();
   if (caller.id !== main) {
     const parent = yield* threads.getThreadShell(main).pipe(Effect.mapError(unavailable));
     if (
-      !caller.id.startsWith("matter-topic-") ||
+      (roomId === undefined && !caller.id.startsWith("matter-topic-")) ||
       !parent ||
       parent.id !== main ||
       parent.projectId !== caller.projectId ||
@@ -79,6 +85,7 @@ export const directChatRun = Effect.fn("MatterBots.directChatRun")(function* (bo
     run.providerThreadId !== caller.activeProviderThreadId ||
     run.providerInstanceId !== scope.thread.providerInstanceId ||
     run.unattended ||
+    (roomId !== undefined && (run.delegatedTaskId || run.delegatedCompletion)) ||
     run.activeAttemptId === null ||
     run.completedAt !== null ||
     (run.status !== "running" && run.status !== "waiting")
@@ -86,3 +93,6 @@ export const directChatRun = Effect.fn("MatterBots.directChatRun")(function* (bo
     return yield* inactive();
   return run;
 });
+
+export const directChatRun = (bot: MatterBot) => chatRun(bot);
+export const discussionRun = (bot: MatterBot, roomId: string) => chatRun(bot, roomId);

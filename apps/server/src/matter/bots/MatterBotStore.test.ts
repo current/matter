@@ -10,6 +10,7 @@ import {
   MATTER_BOT_UPKEEP_PROMPT,
   matterBotMainThreadId,
   matterBotTopicThreadId,
+  matterRoomThreadId,
   ProjectId,
   ProviderInstanceId,
   ThreadId,
@@ -23,6 +24,7 @@ import * as Layer from "effect/Layer";
 
 import * as Config from "../../config.ts";
 import * as Addons from "../../bots/AddonConfigService.ts";
+import { liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
 import { CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES } from "../../provider/CodexDeveloperInstructions.ts";
 import * as Database from "./MatterBotDatabase.ts";
 import * as Store from "./MatterBotStore.ts";
@@ -156,10 +158,10 @@ it.effect("restores one retirement once, preserving memory and identity across r
     );
     const turn = yield* makeTurnContext.pipe(Effect.provideService(Store.MatterBotStore, reopened));
     const lineage = { parentThreadId: null, relationshipToParent: null, rootThreadId: main };
-    const ordinary = turn({ id: main, lineage, projectId }, RunId.make("ordinary"));
+    const ordinary = turn({ ...liveThreadShell(main), projectId }, RunId.make("ordinary"));
     const child = preflight({
+      ...liveThreadShell(ThreadId.make("child")),
       projectId,
-      id: ThreadId.make("child"),
       lineage: { ...lineage, parentThreadId: main, relationshipToParent: "subagent" },
     });
     expect((yield* Effect.flip(child)).reason).toBe("disabled");
@@ -175,7 +177,7 @@ it.effect("restores one retirement once, preserving memory and identity across r
     yield* child;
     expect((yield* ordinary)[0]?.text).toContain("remember this");
     const topic = {
-      id: matterBotTopicThreadId("19cb4c20-876a-4bbd-a64f-3c5a679ca9e1"),
+      ...liveThreadShell(matterBotTopicThreadId("19cb4c20-876a-4bbd-a64f-3c5a679ca9e1")),
       projectId,
       lineage,
     };
@@ -187,7 +189,24 @@ it.effect("restores one retirement once, preserving memory and identity across r
     });
     expect((yield* Effect.flip(turn(moved, RunId.make("moved")))).reason).toBe("thread");
     expect((yield* turn(topic, RunId.make("restored")))[0]?.text).toContain("remember this");
+    const room = {
+      ...topic,
+      id: matterRoomThreadId("bb405b30-ba61-4401-93da-df015df80dbb", bot.id),
+    };
+    yield* preflight(room);
+    for (const invalid of [
+      { ...room, id: ThreadId.make(`${room.id}-broken`) },
+      { ...room, lineage: { ...lineage, rootThreadId: room.id } },
+      { ...room, id: matterRoomThreadId("bb405b30-ba61-4401-93da-df015df80dbb", namesake.id) },
+      { ...room, lineage: { ...lineage, parentThreadId: main } },
+      { ...room, projectId: moved.projectId },
+    ]) {
+      expect((yield* Effect.flip(preflight(invalid))).reason).toBe("thread");
+      expect((yield* Effect.flip(turn(invalid, RunId.make("invalid")))).reason).toBe("thread");
+    }
     const paused = yield* reopened.update(bot.id, { enabled: false });
+    expect((yield* Effect.flip(preflight(room))).reason).toBe("disabled");
+    expect((yield* Effect.flip(turn(room, RunId.make("paused")))).reason).toBe("disabled");
     expect(paused.lastRestore).toEqual({ archivedAt, awaitingResume: false });
     const again = yield* reopened.update(bot.id, { enabled: false, archivedAt });
     expect(again.archivedAt).not.toBe(archivedAt);
@@ -206,7 +225,7 @@ it.effect(
       const id = ThreadId.make("child");
       const root = ThreadId.make("scout-thread");
       const thread = {
-        id,
+        ...liveThreadShell(id),
         projectId: ProjectId.make("scout-project"),
         lineage: {
           parentThreadId: ThreadId.make("parent"),
@@ -270,7 +289,7 @@ it.effect(
       yield* store.appendJournal(bot.id, "2026-12-07", "run:2", "After midnight");
       const upkeepId = MessageId.make(`matter-bot:${bot.id}:upkeep:source`);
       const main = {
-        id: root,
+        ...liveThreadShell(root),
         projectId: thread.projectId,
         lineage: { rootThreadId: root, parentThreadId: null, relationshipToParent: null },
       };

@@ -35,6 +35,8 @@ import {
   isCompactionCommandMessage,
   isDeliveredProviderTurn,
   isMatterBotDirectChat,
+  matterBotMainThreadId,
+  matterRoomThreadBinding,
   isOrchestrationV2WorkActive,
   isProviderNativeSubagentThread,
   MessageId,
@@ -95,6 +97,14 @@ import {
   managedRuntimeModeCeilingMessage,
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import {
+  allowedRoomMessage,
+  blockedRoomCommand,
+  liveRoomHistory,
+  reservedRoomThread,
+  roomSteerRetry,
+  validBotTopicTarget,
+} from "./matterRoomThreads.ts";
 import { threadToolOverridesEqual } from "@t3tools/shared/agentTools";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
@@ -463,6 +473,11 @@ export const MatterBotTopicLaunch = Context.Reference<ThreadId | undefined>(
   "t3/orchestration-v2/MatterBotTopicLaunch",
   { defaultValue: () => undefined },
 );
+
+export const MatterRoomDelivery = Context.Reference<{
+  readonly threadId: ThreadId;
+  readonly commandId: CommandId;
+} | null>("t3/orchestration-v2/MatterRoomDelivery", { defaultValue: () => null });
 
 export interface OrchestratorV2DispatchResult {
   readonly sequence: number;
@@ -2764,6 +2779,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ),
       };
       let projection = yield* readCommandProjection(threadId, recentRuns);
+      // A queue can resume after a restart, without a new dispatch or its delivery scope.
+      if (reservedRoomThread(threadId)) {
+        const room = matterRoomThreadBinding(threadId);
+        if (!room || !liveRoomHistory(projection.thread, room)) return;
+        const mainId = matterBotMainThreadId(room.botId);
+        const main = yield* projectionStore.getThreadShell(mainId);
+        if (
+          !main ||
+          main.id !== mainId ||
+          main.projectId !== projection.thread.projectId ||
+          !isMatterBotDirectChat(main, mainId) ||
+          (main.handoff && main.handoff.state !== "failed")
+        )
+          return;
+      }
       if (
         projection.thread.archivedAt !== null ||
         projection.thread.deletedAt !== null ||
@@ -18131,17 +18161,63 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ),
     );
 
-    if (command.type === "thread.create" && command.matterBotTopicOf !== undefined) {
-      const mainId = command.matterBotTopicOf;
+    const targetId = commandThreadId(command);
+    const room = matterRoomThreadBinding(targetId);
+    const previous =
+      room && command.type === "message.dispatch" && roomSteerRetry(command)
+        ? (yield* projectionStore
+            .getMessagesById(targetId, [command.messageId])
+            .pipe(mapDispatchError(command))).get(command.messageId)
+        : undefined;
+    if (
+      reservedRoomThread(targetId) &&
+      (!room ||
+        (Option.isSome(existingReceipt) && existingReceipt.value.commandType !== command.type) ||
+        (command.type === "message.dispatch" &&
+          !allowedRoomMessage(command, yield* MatterRoomDelivery, previous)) ||
+        (command.type === "thread.metadata.update" &&
+          (command.worktreePath !== undefined || command.branch !== undefined) &&
+          (yield* MatterBotTopicLaunch) !== matterBotMainThreadId(room.botId)))
+    ) {
+      return yield* new OrchestratorCommandRejectedError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Send messages from the discussion.",
+      });
+    }
+    const mainId =
+      command.type === "thread.create"
+        ? command.matterBotTopicOf
+        : (command.type === "message.dispatch" || command.type === "queue.resume") && room
+          ? matterBotMainThreadId(room.botId)
+          : undefined;
+    if (mainId !== undefined) {
       const main = yield* projectionStore.getThreadShell(mainId).pipe(mapDispatchError(command));
-      const project = yield* projects.get(command.projectId).pipe(mapDispatchError(command));
+      const project = main && (yield* projects.get(main.projectId).pipe(mapDispatchError(command)));
+      const topic =
+        room && (command.type !== "thread.create" || Option.isSome(existingReceipt))
+          ? yield* projectionStore.getThreadShell(targetId).pipe(mapDispatchError(command))
+          : undefined;
       if (
         main === null ||
         main.id !== mainId ||
-        main.projectId !== command.projectId ||
         !isMatterBotDirectChat(main, mainId) ||
-        (Option.isNone(existingReceipt) &&
-          !threadToolOverridesEqual(main.toolOverrides, command.toolOverrides)) ||
+        (room && main.handoff && main.handoff.state !== "failed") ||
+        (command.type === "thread.create" &&
+          (main.projectId !== command.projectId ||
+            (Option.isNone(existingReceipt) &&
+              ((room && command.title === main.title) ||
+                !threadToolOverridesEqual(main.toolOverrides, command.toolOverrides))))) ||
+        (room &&
+          topic !== undefined &&
+          (!topic ||
+            topic.projectId !== main.projectId ||
+            !liveRoomHistory(topic, room) ||
+            (command.type === "message.dispatch" &&
+              command.createdBy !== "system" &&
+              topic.latestRunId === null &&
+              topic.activeProviderThreadId === null))) ||
+        project === null ||
         Option.isNone(project) ||
         project.value.deletedAt !== null ||
         project.value.archivedAt !== null ||
@@ -18462,6 +18538,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
   // dispatchCommandWithReceipt owns the dispatch span; this wrapper selects the thread locks.
   const dispatchWithReceipt = Effect.fnUntraced(function* (command: DispatchCommand) {
+    if (blockedRoomCommand(command)) {
+      return yield* new OrchestratorCommandRejectedError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "This history is reserved for its discussion.",
+      });
+    }
     // The latest stable run is the one with a checkpoint. Wait for a just-completed run's capture,
     // outside the locks its commit takes, so a fork right after a turn starts from that turn.
     if (
@@ -18485,6 +18568,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const mainId = command.matterBotTopicOf;
       if (
         (yield* MatterBotTopicLaunch) !== mainId ||
+        !validBotTopicTarget(command) ||
         mainId === command.threadId ||
         command.createdBy !== "user" ||
         command.creationSource !== "server" ||
@@ -18504,6 +18588,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       // Keep Main in the same project and live through the topic's commit.
       return yield* threadDispatch.withLock(mainId, dispatch);
+    }
+    if (command.type === "message.dispatch" || command.type === "queue.resume") {
+      const room = matterRoomThreadBinding(command.threadId);
+      if (room) {
+        const locked = threadDispatch.withLock(matterBotMainThreadId(room.botId), dispatch);
+        return yield* command.type === "queue.resume"
+          ? locked
+          : messageIntake.withLock(command.threadId, locked);
+      }
     }
     if (command.type === "thread.create" && command.importedNativeThread !== undefined) {
       // Separate app thread locks cannot serialize the check and write of a shared provider ID.

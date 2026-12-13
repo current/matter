@@ -50,6 +50,7 @@ import {
 } from "./baseSchemas.ts";
 import { AuthMcpClientAccess } from "./auth.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
+import { MATTER_ROOM_THREAD_PREFIX, matterRoomThreadBinding } from "./matterBotRooms.ts";
 import { ThreadGuestShare } from "./guestShare.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
@@ -259,8 +260,31 @@ export const isListedThreadLineage = (lineage: OrchestrationV2AppThreadLineage):
   lineage.sideChat !== true &&
   lineage.workflowStep !== true;
 
+/** A room owns one delivery history for each participating bot. Root identity alone is insufficient. */
+export function isMatterRoomThread(
+  thread: OrchestrationV2ThreadShell | OrchestrationV2AppThread,
+  roomId: string,
+  botId: string,
+) {
+  const binding = matterRoomThreadBinding(thread.id);
+  return (
+    binding?.botId === botId &&
+    binding.roomId === roomId &&
+    standaloneBotThread(thread, ThreadId.make(`matter-bot-${botId}`))
+  );
+}
+
 /** Main and its independent topics share a root, never a parent or a context transfer. */
 export function isMatterBotDirectChat(
+  thread: OrchestrationV2ThreadShell | OrchestrationV2AppThread,
+  mainThreadId: ThreadId,
+): boolean {
+  return (
+    !thread.id.startsWith(MATTER_ROOM_THREAD_PREFIX) && standaloneBotThread(thread, mainThreadId)
+  );
+}
+
+function standaloneBotThread(
   thread: OrchestrationV2ThreadShell | OrchestrationV2AppThread,
   mainThreadId: ThreadId,
 ): boolean {

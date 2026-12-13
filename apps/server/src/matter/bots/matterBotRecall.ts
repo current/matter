@@ -4,7 +4,7 @@ import type {
   MatterBotRecallHit,
   MatterBotForgetRequest,
 } from "@t3tools/contracts";
-import { ThreadId } from "@t3tools/contracts";
+import { MATTER_ROOM_THREAD_PREFIX, ThreadId } from "@t3tools/contracts";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -33,6 +33,7 @@ export const createRecallTables = Effect.fn("MatterBotRecall.createTables")(func
     INSERT INTO matter_bot_recall(matter_bot_recall,rowid,text) VALUES('delete',old.id,old.text); END`;
 });
 
+const discussionThreads = `${MATTER_ROOM_THREAD_PREFIX}*`;
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
 const refresh = Effect.fn("MatterBotRecall.refresh")(function* (
   sql: SqlClient.SqlClient,
@@ -63,7 +64,8 @@ const refresh = Effect.fn("MatterBotRecall.refresh")(function* (
   }
   for (const path of versions.keys())
     yield* sql`DELETE FROM matter_bot_sources WHERE bot=${bot.id} AND source=${path}`;
-  const family = ownedThreads(sql, bot.mainThreadId);
+  // Health covers the entire family. Personal recall excludes even malformed or archived discussions.
+  const family = sql`${ownedThreads(sql, bot.mainThreadId)} AND thread_id NOT GLOB ${discussionThreads}`;
   // A message may be edited, removed or moved outside this family during projection recovery.
   yield* sql`DELETE FROM matter_bot_sources AS s WHERE bot=${bot.id} AND thread IS NOT NULL AND forgotten=0 AND NOT EXISTS (
     SELECT 1 FROM orchestration_v2_projection_messages m WHERE m.message_id=substr(s.source,9)
@@ -77,7 +79,7 @@ const refresh = Effect.fn("MatterBotRecall.refresh")(function* (
     AND json_valid(m.payload_json) AND length(json_extract(m.payload_json,'$.text'))>0`;
   yield* sql`INSERT INTO matter_bot_passages(source_id,part,text)
     SELECT s.id,0,json_extract(m.payload_json,'$.text') FROM matter_bot_sources s
-    JOIN orchestration_v2_projection_messages m ON m.message_id=substr(s.source,9)
+    JOIN orchestration_v2_projection_messages m ON m.message_id=substr(s.source,9) AND m.thread_id=s.thread
     WHERE s.bot=${bot.id} AND s.thread IS NOT NULL AND s.forgotten=0
     AND NOT EXISTS (SELECT 1 FROM matter_bot_passages p WHERE p.source_id=s.id AND p.part=0)`;
 });
@@ -131,6 +133,7 @@ export const searchRecall = Effect.fn("MatterBotRecall.search")(function* (
       FROM matter_bot_recall JOIN matter_bot_passages p ON p.id=matter_bot_recall.rowid
       JOIN matter_bot_sources s ON s.id=p.source_id
       WHERE matter_bot_recall MATCH ${match} AND s.bot=${bot.id} AND s.forgotten=0 AND s.source!=${"message/" + (excludeMessage ?? "")}
+      AND (s.thread IS NULL OR s.thread NOT GLOB ${discussionThreads})
       -- Only chat versions are timestamps. Journals carry the date in their path and append new lines.
       ORDER BY rank,
         CASE WHEN s.thread IS NOT NULL THEN s.version

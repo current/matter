@@ -114,7 +114,10 @@ export function PendingQuestions() {
   const question = progress.activeQuestion;
   const responding = requests.respondingUserInputId === requestId;
   const live = input.responseCapability !== "not_resumable";
-  const disabled = !live || access !== "granted" || responding || sent;
+  // Message-mode answers start a new turn or steer the running one.
+  const messageReply = transcript.discussionId !== null && input.responseMode === "message";
+  const locked = !live || access !== "granted" || responding || sent;
+  const disabled = locked || messageReply;
   // An answer sent from this card waits out SENT_LABEL_DELAY_MS; one found already answered
   // (the row recycled, or answered by Skip) says Sent at once.
   const showSent = sent && (submitted?.requestId !== requestId || sentShownFor === requestId);
@@ -295,6 +298,8 @@ export function PendingQuestions() {
         <CardNote>
           {gt`The agent that asked has stopped. Stop or restart the chat to continue.`}
         </CardNote>
+      ) : messageReply ? (
+        <CardNote>{gt`Send your reply in the discussion.`}</CardNote>
       ) : access === "denied" ? (
         <CardNote>{gt`This connection can't answer questions.`}</CardNote>
       ) : access === "connecting" ? (
@@ -305,7 +310,7 @@ export function PendingQuestions() {
           <Pressable
             accessibilityRole="button"
             accessibilityHint={gt`Tells the agent you won't answer`}
-            disabled={disabled}
+            disabled={locked}
             hitSlop={8}
             onPress={() => {
               clearAdvance();
@@ -319,7 +324,7 @@ export function PendingQuestions() {
                 }
               });
             }}
-            style={({ pressed }) => [styles.skip, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}
+            style={({ pressed }) => [styles.skip, { opacity: locked ? 0.45 : pressed ? 0.6 : 1 }]}
           >
             <MText variant="body" style={{ color: tint }}>
               {gt({ context: "button, declines to answer the agent's questions" })`Skip`}

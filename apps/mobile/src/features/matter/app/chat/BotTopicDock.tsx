@@ -17,6 +17,7 @@ import { MButton } from "../ui/MButton";
 import { MText } from "../ui/MText";
 import { useLayoutMargin } from "../ui/tokens";
 import { ComposerBackdrop } from "./ChatComposerDock";
+import { useOpenDiscussion } from "./ChatRoomDeliveryRow";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 
 export function BotTopicFamily({
@@ -58,7 +59,8 @@ export function BotTopicUndo({ bottom }: { bottom: number }) {
   return focused ? <ChatsUndoNotice bottom={bottom} margin={margin} /> : null;
 }
 
-export function PausedBotDock({
+export function ReadOnlyBotDock({
+  discussionId,
   shell,
   paused,
   jumpVisible,
@@ -68,6 +70,7 @@ export function PausedBotDock({
 }: {
   shell: EnvironmentThreadShell;
   paused: boolean;
+  discussionId: string | null;
   jumpVisible: boolean;
   onJumpToLatest: () => void;
   canOperate: boolean;
@@ -75,6 +78,7 @@ export function PausedBotDock({
 }) {
   const gt = useGT();
   const paddingBottom = useComposerRestPadding();
+  const openDiscussion = useOpenDiscussion(shell.environmentId);
   const [pending, setPending] = useState(false);
   const interrupt = useAtomCommand(threadEnvironment.interruptTurn);
   const runId = threadRuntimeHasInterruptibleRun(shell.runtime) ? shell.runtime?.activeRunId : null;
@@ -97,25 +101,46 @@ export function PausedBotDock({
         onPress={onJumpToLatest}
         style={{ position: "absolute", bottom: "100%", marginBottom: 16 }}
       />
-      <MText color="secondaryInk" variant="subheadline">
-        {paused ? gt`This bot is paused.` : gt`Bot Unavailable`}
-      </MText>
-      {canOperate && (runId || shell.pendingBackgroundTasks.length > 0) ? (
-        <MButton
-          title={gt`Stop`}
-          variant="tinted"
-          size="small"
-          loading={pending}
-          onPress={() => {
-            if (pending) return;
-            setPending(true);
-            void interrupt({
-              environmentId: shell.environmentId,
-              input: { threadId: shell.id, ...(runId ? { runId } : {}) },
-            }).finally(() => setPending(false));
-          }}
-        />
-      ) : null}
+      <View
+        style={{
+          flexDirection: discussionId ? "row" : "column",
+          flexWrap: "wrap",
+          justifyContent: "center",
+          alignItems: "center",
+          gap: 10,
+          paddingHorizontal: 16,
+        }}
+      >
+        {discussionId ? (
+          <MButton
+            title={gt`Open Discussion`}
+            variant="tinted"
+            size="small"
+            icon="person.2.fill"
+            onPress={() => openDiscussion(discussionId)}
+          />
+        ) : (
+          <MText color="secondaryInk" variant="subheadline">
+            {paused ? gt`This bot is paused.` : gt`Bot Unavailable`}
+          </MText>
+        )}
+        {canOperate && (runId || shell.pendingBackgroundTasks.length > 0) ? (
+          <MButton
+            title={gt`Stop`}
+            variant="tinted"
+            size="small"
+            loading={pending}
+            onPress={() => {
+              if (pending) return;
+              setPending(true);
+              void interrupt({
+                environmentId: shell.environmentId,
+                input: { threadId: shell.id, ...(runId ? { runId } : {}) },
+              }).finally(() => setPending(false));
+            }}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }

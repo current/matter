@@ -2,7 +2,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
+  matterBotMainThreadId,
   matterBotTopicThreadId,
+  matterRoomThreadId,
   ProjectId,
   ProviderInstanceId,
   RunId,
@@ -13,6 +15,7 @@ import * as DateTime from "effect/DateTime";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Addons from "../../bots/AddonConfigService.ts";
+import { liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
 import { buildCodexTurnStartParams } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import { CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES } from "../../provider/CodexDeveloperInstructions.ts";
 import { makeTurnContext } from "./matterBotTurnContext.ts";
@@ -33,7 +36,6 @@ const otherTopic = matterBotTopicThreadId("557dc012-2acc-408e-a99d-1ae8b05db93e"
 const setup = Effect.gen(function* () {
   const store = yield* Store.MatterBotStore;
   const sql = yield* SqlClient.SqlClient;
-  const main = ThreadId.make("main");
   const created = yield* store.create(
     {
       name: "Scout",
@@ -44,17 +46,18 @@ const setup = Effect.gen(function* () {
     },
     "user",
   );
+  const main = matterBotMainThreadId(created.id);
   const bot = yield* store.update(created.id, { mainThreadId: main, usageCap: 1 });
   for (const [id, root] of [
-    ["main", "main"],
-    ["child", "main"],
-    [topic, "main"],
+    [main, main],
+    ["child", main],
+    [topic, main],
     [otherTopic, "other"],
     ["other", "other"],
   ] as const)
     yield* sql`INSERT INTO orchestration_v2_projection_threads(thread_id,project_id,title,default_provider,runtime_mode,interaction_mode,created_at,updated_at,payload_json)
       VALUES(${id},'proj',${id},'test','approval-required','default','now','now',${JSON.stringify({ lineage: { rootThreadId: root } })})`;
-  return { sql, store, bot };
+  return { sql, store, bot, main };
 });
 
 it.effect(
@@ -108,9 +111,84 @@ it.effect(
     }).pipe(Effect.provide(deps)),
 );
 
+it.effect("keeps discussion history and personal memory separate while sharing the daily cap", () =>
+  Effect.gen(function* () {
+    const { sql, store, bot, main } = yield* setup;
+    yield* store.update(bot.id, { usageCap: 3 });
+    yield* (yield* Addons.AddonConfigService).setEnabled({ id: "matter-bots", enabled: true });
+    const discussion = matterRoomThreadId("4314327b-1806-482b-b95b-245110fc2b19", bot.id);
+    const sibling = matterRoomThreadId("0c442a43-3939-4c68-8fcd-46fff8b926b8", bot.id);
+    const lineage = { rootThreadId: main, parentThreadId: null, relationshipToParent: null };
+    const chat = (id: ThreadId) => ({
+      ...liveThreadShell(id),
+      lineage,
+      projectId: ProjectId.make("proj"),
+    });
+    for (const id of [discussion, sibling])
+      yield* sql`INSERT INTO orchestration_v2_projection_threads(thread_id,project_id,title,default_provider,runtime_mode,interaction_mode,created_at,updated_at,payload_json)
+        VALUES(${id},'proj',${id},'test','approval-required','default','now','now',${JSON.stringify({ lineage })})`;
+    for (const [path, content] of [
+      ["IDENTITY.md", "private identity"],
+      ["MEMORY.md", "private memory"],
+    ] as const) {
+      const { file } = yield* store.readMemory(bot.id, path);
+      yield* store.writeMemory(bot.id, { path, content, expectedSha256: file.sha256 });
+    }
+    yield* store.appendJournal(bot.id, "2026-01-01", "run:earlier", "private journal");
+    yield* store.writeMemory(bot.id, {
+      path: "topics/private.md",
+      content: "private file",
+      expectedSha256: null,
+    });
+    yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,role,streaming,created_at,updated_at,payload_json)
+      VALUES ('matter-room:legacy',${main},'user',0,'then','then','{"text":"zircon legacy"}'),
+        ('direct',${topic},'assistant',0,'then','then','{"text":"zircon direct"}'),
+        ('room',${discussion},'user',0,'now','now','{"text":"zircon discussion"}')`;
+    // More than a page of higher-ranking discussion results must not crowd out private hits.
+    for (let i = 0; i < 9; i++)
+      yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,role,streaming,created_at,updated_at,payload_json)
+        VALUES (${"sibling-" + i},${sibling},'assistant',0,'now','now','{"text":"zircon zircon sibling"}')`;
+    const context = yield* makeTurnContext;
+    const incoming = { id: "incoming", text: "zircon" };
+    const run = RunId.make("discussion-run");
+    const role = [
+      {
+        key: `matter_bot_${bot.id}`,
+        text: "<matter_bot>\nScout (@scout)\nReview releases\n</matter_bot>",
+      },
+    ];
+    expect(yield* context(chat(discussion), run, undefined, incoming)).toEqual(role);
+    expect(yield* context(chat(discussion), run)).toEqual(role);
+    expect(yield* sql`SELECT source FROM matter_bot_sources`).toEqual([]);
+    // A stale index from an earlier host must be pruned even if the message version still matches.
+    yield* sql`INSERT INTO matter_bot_sources(bot,source,thread,version) VALUES (${bot.id},'message/room',${discussion},'now')`;
+    yield* sql`INSERT INTO matter_bot_passages(source_id,part,text) SELECT id,0,'zircon discussion' FROM matter_bot_sources`;
+    for (const id of [main, topic]) {
+      const entries = yield* context(chat(id), RunId.make("run:" + id), undefined, incoming);
+      const text = entries.map((entry) => entry.text).join("\n");
+      for (const marker of [
+        "private identity",
+        "private memory",
+        "private journal",
+        "topics/private.md",
+        "zircon legacy",
+        "zircon direct",
+      ])
+        expect(text).toContain(marker);
+      expect(text).not.toMatch(/discussion|sibling/);
+    }
+    expect(
+      yield* sql`SELECT thread FROM matter_bot_sources WHERE thread IN (${discussion},${sibling})`,
+    ).toEqual([]);
+    expect((yield* Effect.flip(context(chat(sibling), RunId.make("over-cap")))).reason).toBe(
+      "limit",
+    );
+  }).pipe(Effect.provide(deps)),
+);
+
 it.effect("recalls the latest project updates even when older matches fill the result limit", () =>
   Effect.gen(function* () {
-    const { sql, store, bot } = yield* setup;
+    const { sql, store, bot, main } = yield* setup;
     yield* store.writeMemory(bot.id, {
       path: "journal/2026-01-01.md",
       expectedSha256: null,
@@ -124,11 +202,11 @@ it.effect("recalls the latest project updates even when older matches fill the r
       content: "Atlas-42 ships on February 10\nAtlas-42 ships on February 18",
     });
     for (const [id, thread, role, date, text] of [
-      ["a", "main", "assistant", "2026-01-02", "Atlas-42 ships on January 28"],
+      ["a", main, "assistant", "2026-01-02", "Atlas-42 ships on January 28"],
       ["z", "child", "assistant", "2026-02-02", "Atlas-42 ships on February 25"],
-      ["count", "main", "assistant", "2026-02-03", "42 Atlas tests"],
+      ["count", main, "assistant", "2026-02-03", "42 Atlas tests"],
       ["private", "other", "assistant", "2026-02-04", "Atlas-42 ships on February 26"],
-      ["question", "main", "user", "2026-02-05", "What's the latest on Beacon?"],
+      ["question", main, "user", "2026-02-05", "What's the latest on Beacon?"],
     ] as const) {
       const at = `${date}T12:00:00.000Z`;
       yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,role,streaming,created_at,updated_at,payload_json)
@@ -149,14 +227,14 @@ it.effect(
   "derives bot health across its family, matches current usage parks and only proposes changes",
   () =>
     Effect.gen(function* () {
-      const { sql, bot } = yield* setup;
+      const { sql, bot, main } = yield* setup;
       const now = yield* DateTime.now;
       const iso = DateTime.formatIso(now),
         old = DateTime.formatIso(DateTime.subtract(now, { hours: 25 }));
       const resume = DateTime.formatIso(DateTime.add(now, { hours: 2 }));
       for (const [id, thread, at] of [
         ["one", "child", iso],
-        ["old", "main", old],
+        ["old", main, old],
         ["foreign", "other", iso],
       ] as const)
         yield* sql`INSERT INTO orchestration_v2_projection_runs(run_id,thread_id,ordinal,provider,status,requested_at,completed_at,payload_json)
@@ -191,7 +269,7 @@ it.effect(
   "keeps sourced recall within Codex limits across Main, topics and workers, excludes echoes and counts runs once",
   () =>
     Effect.gen(function* () {
-      const { sql, store, bot } = yield* setup;
+      const { sql, store, bot, main } = yield* setup;
       yield* store.update(bot.id, { usageCap: null });
       yield* (yield* Addons.AddonConfigService).setEnabled({ id: "matter-bots", enabled: true });
       // The original single note placed the first recall byte at offset 4,714.
@@ -209,12 +287,11 @@ it.effect(
       });
       yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,role,streaming,created_at,updated_at,payload_json)
         VALUES ('incoming',${topic},'user',0,'now','now','{"text":"solenoid incoming echo"}'),
-          ('prior','main','assistant',0,'now','now','{"text":"solenoid from Main"}'),
+          ('prior',${main},'assistant',0,'now','now','{"text":"solenoid from Main"}'),
           ('earlier',${topic},'assistant',0,'now','now','{"text":"solenoid from topic"}'),
           ('long','child','assistant',0,'now','now',${JSON.stringify({ text: "solenoid from an older report " + "界".repeat(460) })}),
           ('private',${otherTopic},'assistant',0,'now','now','{"text":"solenoid from another bot"}')`;
       const context = yield* makeTurnContext;
-      const main = bot.mainThreadId!;
       const lineage = { rootThreadId: main, parentThreadId: null, relationshipToParent: null };
       const worker = {
         id: ThreadId.make("child"),
@@ -226,7 +303,7 @@ it.effect(
       };
       for (const chat of [{ id: topic, lineage }, { id: main, lineage }, worker]) {
         const turn = context(
-          { ...chat, projectId: ProjectId.make("proj") },
+          { ...liveThreadShell(chat.id), lineage: chat.lineage, projectId: ProjectId.make("proj") },
           RunId.make(`run:${chat.id}`),
           undefined,
           {

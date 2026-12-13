@@ -1078,6 +1078,10 @@ it.effect("checks a task's destination thread only when the destination changes"
       for (const [threadId, message] of [
         ["thread:missing", "That thread no longer exists."],
         ["thread:deleted", "That thread no longer exists."],
+        [
+          "matter-discussion-abc",
+          "Choose another chat. Only its discussion can send messages here.",
+        ],
         ["thread:archived", "That thread is archived. Unarchive it or pick another destination."],
         ["thread:other-project", "That thread belongs to a different project."],
       ] as const) {

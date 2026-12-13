@@ -5,6 +5,7 @@ import {
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   isListedThreadLineage,
+  MATTER_ROOM_THREAD_PREFIX,
   matterBotMainThreadId,
   matterBotTopicThreadId,
   type MatterBotActivity,
@@ -39,6 +40,7 @@ type TopicShell = Pick<
 > & { readonly source: Pick<EnvironmentThreadShell["source"], "historyOrigin"> };
 
 export function botChatReadOnly(threadId: string, owner: Owner | null) {
+  if (threadId.startsWith(MATTER_ROOM_THREAD_PREFIX)) return true;
   if (owner) return !owner.bot.enabled;
   // Never arm a composer while a bot route is still waiting for its roster or family.
   return threadId.startsWith("matter-topic-") || threadId.startsWith("matter-bot-");

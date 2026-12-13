@@ -1,4 +1,45 @@
-import type { EnvironmentId, MatterBotRoom } from "@t3tools/contracts";
+import {
+  isMatterBotDirectChat,
+  isMatterRoomThread,
+  matterBotMainThreadId,
+  matterRoomThreadBinding,
+  ThreadId,
+  type EnvironmentId,
+  type MatterBot,
+  type MatterBotRoom,
+  type MatterBotRoomDelivery,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts";
+
+/** Older hosts and already dispatched work may still target Main. Never infer a missing target. */
+export function roomDeliveryThreadId(
+  roomId: string,
+  bot: Pick<MatterBot, "id" | "mainThreadId">,
+  delivery: MatterBotRoomDelivery,
+) {
+  const main = matterBotMainThreadId(bot.id);
+  if (delivery.botId !== bot.id || bot.mainThreadId !== main || !delivery.threadId) return null;
+  if (delivery.threadId === main) return main;
+  const binding = matterRoomThreadBinding(delivery.threadId);
+  return binding?.roomId === roomId && binding.botId === bot.id
+    ? ThreadId.make(delivery.threadId)
+    : null;
+}
+
+export function roomDeliveryThreadMatches(
+  thread: OrchestrationV2ThreadShell | OrchestrationV2AppThread,
+  roomId: string,
+  botId: string,
+) {
+  const main = matterBotMainThreadId(botId);
+  return (
+    thread.handoff?.state !== "departing" &&
+    (thread.id === main
+      ? isMatterBotDirectChat(thread, main)
+      : isMatterRoomThread(thread, roomId, botId))
+  );
+}
 
 interface Entry {
   readonly environmentId: EnvironmentId;

@@ -72,6 +72,7 @@ import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import { DispatchModeLimit, exceededDispatchModeLimit } from "./DispatchModeLimit.ts";
+import { authorizedRoomDelivery, reservedRoomThread } from "./matterRoomThreads.ts";
 import { projectTurnItemForDetail } from "./WireProjection.ts";
 import {
   cancelledBeforeStart,
@@ -112,6 +113,9 @@ export function withCreationProvenance(
     case "message.dispatch": {
       // Only the host starts a turn with nobody there to answer it.
       const { unattended: _unattended, ...rest } = command;
+      // Answers retried by the host use user/server attribution. A client cannot be that sender.
+      if (reservedRoomThread(command.threadId) && provenance.creationSource === "server")
+        return { ...rest, ...provenance, creationSource: "web" };
       return { ...rest, ...provenance };
     }
     case "thread.fork":
@@ -734,6 +738,7 @@ const make = Effect.gen(function* () {
     "orchestrationV2.threadManagement.ensureLegacyTranscript",
     { attributes: routineSpan },
   )(function* (threadId: ThreadId) {
+    if (reservedRoomThread(threadId)) return;
     yield* legacyImporter.ensureTranscript(threadId).pipe(
       Effect.tapError((cause) =>
         Effect.logWarning("Unable to hydrate migrated v1 thread transcript", {
@@ -947,6 +952,20 @@ const make = Effect.gen(function* () {
   const sendToThread: ThreadManagementServiceShape["sendToThread"] = Effect.fn(
     "ThreadManagementService.sendToThread",
   )(function* (input) {
+    // Refuse ordinary sends before they restore a workspace. Dispatch rechecks before replay.
+    if (
+      reservedRoomThread(input.senderThreadId) ||
+      reservedRoomThread(input.linkedSender?.threadId) ||
+      (reservedRoomThread(input.threadId) &&
+        (input.mode !== "queue" ||
+          !authorizedRoomDelivery(input, yield* Orchestrator.MatterRoomDelivery)))
+    ) {
+      return yield* new Orchestrator.OrchestratorCommandRejectedError({
+        commandId: input.commandId,
+        commandType: "message.dispatch",
+        cause: "Send messages from the discussion.",
+      });
+    }
     // A fresh send, or one that asks for a result, never joins a running turn.
     const startsNewTurn = input.freshContext === true || input.outputSchema !== undefined;
     const held = input.refuseWhileRequestPending?.hold === true;

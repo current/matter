@@ -120,6 +120,7 @@ it.effect("only a host operator can restore the specific retirement shown in fle
     const rooms = yield* Rooms.makeRooms({
       all: store.list(true),
       ensureMainThread: () => Effect.die("unexpected thread launch"),
+      ensureRoomThread: () => Effect.die("unexpected discussion launch"),
     }).pipe(Effect.provide(Layer.mock(Threads.ThreadManagementService)({})));
     const call = yield* botHttp(
       Layer.mock(Bots.MatterBotService)({

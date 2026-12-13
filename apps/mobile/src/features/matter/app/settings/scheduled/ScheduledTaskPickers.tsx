@@ -3,7 +3,11 @@ import {
   getTraitSelectChange,
 } from "@t3tools/client-runtime/model-traits";
 import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-task-worktree";
-import { isListedThreadLineage, trimAsciiWhitespace } from "@t3tools/contracts";
+import {
+  MATTER_ROOM_THREAD_PREFIX,
+  isListedThreadLineage,
+  trimAsciiWhitespace,
+} from "@t3tools/contracts";
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
@@ -457,6 +461,7 @@ export function ScheduledTaskThreadScreen() {
       (thread) =>
         thread.environmentId === environmentId &&
         thread.projectId === projectId &&
+        !thread.id.startsWith(MATTER_ROOM_THREAD_PREFIX) &&
         thread.id !== threadId &&
         thread.archivedAt === null &&
         isListedThreadLineage(thread.lineage) &&

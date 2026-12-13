@@ -31,8 +31,11 @@ export function markRequestAnswered(
   });
 }
 
-export function useRequestAnswer(thread: ScopedThreadRef, requestId: string | null): Answer | null {
+export function useRequestAnswer(
+  thread: ScopedThreadRef | null,
+  requestId: string | null,
+): Answer | null {
   return useAtomValue(answeredRequestsAtom, (answers) =>
-    requestId === null ? null : (answers[requestKey(thread, requestId)] ?? null),
+    thread === null || requestId === null ? null : (answers[requestKey(thread, requestId)] ?? null),
   );
 }

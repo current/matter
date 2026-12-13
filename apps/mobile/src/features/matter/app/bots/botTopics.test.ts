@@ -2,6 +2,7 @@ import {
   EnvironmentId,
   matterBotMainThreadId,
   matterBotTopicThreadId,
+  matterRoomThreadId,
   ProjectId,
   ProviderInstanceId,
   type MatterBotTopicCreateRequest,
@@ -95,6 +96,15 @@ it("never falls back to Main for a missing, replaced or moved topic, even withou
   ).toBe(true);
   expect(botChatReadOnly(shell.id, null)).toBe(true);
   expect(botChatReadOnly(shell.id, owner)).toBe(false);
+  const discussion = matterRoomThreadId(
+    "1836ac96-46ff-4711-956a-79dfa34f2498",
+    "b75164d7-2850-4141-860a-2398abe66dbd",
+  );
+  expect(botChatReadOnly(discussion, null)).toBe(true);
+  expect(botChatReadOnly(discussion, owner)).toBe(true);
+  expect(
+    botConversationTarget(owner, discussion, { ...shell, id: discussion }, main),
+  ).toBeUndefined();
   expect(botChatReadOnly("ordinary", null)).toBe(false);
 });
 

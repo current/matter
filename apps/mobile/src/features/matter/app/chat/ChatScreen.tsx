@@ -6,6 +6,9 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   EnvironmentId,
+  MATTER_ROOM_THREAD_PREFIX,
+  matterBotMainThreadId,
+  matterRoomThreadBinding,
   ThreadId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
@@ -14,7 +17,8 @@ import { StyleSheet, View } from "react-native";
 import type { KeyboardChatScrollViewRef } from "react-native-keyboard-controller";
 import { runOnJS, runOnUI, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 
-import { useBotForChat } from "../api/matterBots";
+import { useBotForChat, useMachineBot } from "../api/matterBots";
+import { liveRoomThread } from "../bots/rooms/roomDelivery";
 import { botChatReadOnly } from "../bots/botTopics";
 import { BotChatAssignments } from "../bots/BotChatAssignments";
 import { BotChatArtifacts } from "../bots/BotChatArtifacts";
@@ -27,6 +31,7 @@ import {
 } from "../../../../components/ui/FilePreviewModal";
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { useEnvironmentScope } from "../../../../state/session";
+import { useEnvironmentShellReadiness } from "../../../../state/shell";
 import { useEnvironmentThread } from "../../../../state/threads";
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
 import { COMPOSER_COLLAPSED_CHROME } from "../../../threads/ThreadComposer";
@@ -47,7 +52,7 @@ import { TABLETOP_EDGE_FADE } from "../navigation/TabletopDeck";
 import { useTabletopDeck } from "../navigation/useShellLayout";
 import { useChatGround } from "./chatColors";
 import { useComposerRestPadding } from "../composer/ComposerCard";
-import { BotTopicFamily, BotTopicUndo, PausedBotDock } from "./BotTopicDock";
+import { BotTopicFamily, BotTopicUndo, ReadOnlyBotDock } from "./BotTopicDock";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
 import { ChatDeckBar } from "./ChatDeckBar";
 import { useChatHeader } from "./chatHeader";
@@ -122,6 +127,27 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   const owner = useBotForChat(props.chat, shell);
   const conversations = owner?.bot.topicsSupported === true;
   const readOnly = botChatReadOnly(thread.threadId, owner);
+  const reserved = thread.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX);
+  const binding = matterRoomThreadBinding(thread.threadId);
+  const bot = useMachineBot(thread.environmentId, binding?.botId ?? "")?.bot;
+  const main = useQuietThreadShell(
+    binding
+      ? {
+          environmentId: thread.environmentId,
+          threadId: matterBotMainThreadId(binding.botId),
+        }
+      : null,
+  );
+  const { synced, hasError } = useEnvironmentShellReadiness(binding ? thread.environmentId : null);
+  const discussion =
+    binding &&
+    canRead &&
+    synced &&
+    !hasError &&
+    (!bot || bot.mainThreadId === main?.id) &&
+    liveRoomThread(thread, binding.roomId, binding.botId, bot?.projectId ?? null, shell, main)
+      ? binding.roomId
+      : null;
   const project = useProject(
     shell === null ? null : { environmentId: thread.environmentId, projectId: shell.projectId },
   );
@@ -202,7 +228,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
         !threadRuntimeIsActive(shell.runtime) ? (
           <LatestReplyCapture threadRef={thread} />
         ) : null}
-        {owner || readOnly ? <BotTopicFamily thread={thread} owner={owner} /> : null}
+        {!reserved && (owner || readOnly) ? <BotTopicFamily thread={thread} owner={owner} /> : null}
         {/* The ground is a leaf rather than this view's own fill, so the view stays flat: every
           level above a message counts against the 64 XCTest reads. */}
         <View style={styles.screen}>
@@ -220,6 +246,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                 thread={thread}
                 workspaceRoot={workspaceRoot}
                 canReply={canReply && !readOnly}
+                discussionId={discussion}
                 listRef={listRef}
                 contentInsetEndAdjustment={contentInsetEndAdjustment}
                 openingComposerHeight={openingRoom}
@@ -243,12 +270,13 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
           ) : null}
           {readOnly ? (
             shell && (
-              <PausedBotDock
+              <ReadOnlyBotDock
                 shell={shell}
                 paused={owner?.bot.enabled === false}
+                discussionId={discussion}
                 jumpVisible={deck === 0 && farFromEnd}
                 onJumpToLatest={() => scrollToEnd(true, true)}
-                canOperate={canReply}
+                canOperate={canReply && (!reserved || discussion !== null)}
                 onHeight={(height) => dockHeight.set(height)}
               />
             )

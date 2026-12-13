@@ -4,6 +4,7 @@ import {
   CommandId,
   EventId,
   matterBotMainThreadId,
+  matterRoomThreadId,
   MessageId,
   NodeId,
   type OrchestrationV2ConversationMessage,
@@ -31,7 +32,10 @@ const layer = EventSink.layer.pipe(
   Layer.provideMerge([Sqlite.layerMemory, NodeCrypto.layerDigest]),
 );
 
-const setup = Effect.fn("setup")(function* (status: "running" | "waiting" = "running") {
+const setup = Effect.fn("setup")(function* (
+  status: "running" | "waiting" = "running",
+  roomId?: string,
+) {
   const sink = yield* EventSink.EventSinkV2;
   const store = yield* ProjectionStore.ProjectionStoreV2;
   const artifacts = yield* Artifacts.MatterBotArtifacts;
@@ -39,10 +43,13 @@ const setup = Effect.fn("setup")(function* (status: "running" | "waiting" = "run
   const ids = yield* IdAllocator.IdAllocatorV2;
   const now = yield* DateTime.now;
   const botId = "00000000-0000-4000-8000-000000000001";
-  const threadId = matterBotMainThreadId(botId);
+  const mainId = matterBotMainThreadId(botId);
+  const threadId = roomId ? matterRoomThreadId(roomId, botId) : mainId;
+  const shell = liveThreadShell(threadId);
   const providerThreadId = ProviderThreadId.make("provider:room");
   const { thread } = idleThreadProjection({
-    ...liveThreadShell(threadId),
+    ...shell,
+    lineage: { ...shell.lineage, rootThreadId: mainId },
     activeProviderThreadId: providerThreadId,
   });
   const { providerInstanceId, modelSelection } = thread;
@@ -113,6 +120,13 @@ const setup = Effect.fn("setup")(function* (status: "running" | "waiting" = "run
     createdBy: "system",
     creationSource: "server",
   } as const;
+  if (roomId)
+    yield* store.apply({
+      ...event(),
+      threadId: mainId,
+      type: "thread.created",
+      payload: idleThreadProjection(liveThreadShell(mainId)).thread,
+    });
   yield* sink.write({
     commandId: CommandId.make(userMessageId),
     events: [
@@ -217,6 +231,24 @@ it.effect("refuses mixed input even when an unread steer moved out of the messag
         messageId: id,
         inputIntent: "steer",
       },
+    });
+    expect((yield* Effect.flip(verify)).reason).toBe("forbidden");
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("accepts a dedicated discussion turn only while its bot still has the same Main", () =>
+  Effect.gen(function* () {
+    const { store, event, verify, input } = yield* setup(
+      "running",
+      "96e8b670-f21f-40b0-b9af-b3bd7526aa90",
+    );
+    const mainId = matterBotMainThreadId(input.botId);
+    const main = idleThreadProjection(liveThreadShell(mainId)).thread;
+    yield* store.apply({
+      ...event(),
+      threadId: mainId,
+      type: "thread.archived",
+      payload: { ...main, archivedAt: main.updatedAt },
     });
     expect((yield* Effect.flip(verify)).reason).toBe("forbidden");
   }).pipe(Effect.provide(layer)),

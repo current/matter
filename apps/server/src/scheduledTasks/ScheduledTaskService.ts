@@ -13,6 +13,7 @@ import {
   ScheduledTaskError,
   ScheduledTaskId,
   ThreadId,
+  MATTER_ROOM_THREAD_PREFIX,
   ScheduledTaskWebhookDeliveryId,
   type ScheduledTaskDeleteInput,
   type ScheduledTaskDeleteResult,
@@ -1947,6 +1948,11 @@ export const layer = Layer.effect(
         keptThreadId === existingTask.threadId;
       const threadId =
         botThread ?? (threadMode === "new_thread" || movedOffThread ? null : keptThreadId);
+      if (threadId?.startsWith(MATTER_ROOM_THREAD_PREFIX))
+        return yield* taskError(
+          "Choose another chat. Only its discussion can send messages here.",
+          { taskId: id },
+        );
       // An unchanged destination is not rechecked, so a task on an archived thread stays editable.
       if (
         threadId !== null &&

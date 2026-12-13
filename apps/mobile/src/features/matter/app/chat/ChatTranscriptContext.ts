@@ -25,6 +25,8 @@ export interface ChatTranscriptValue {
     "onLinkPress" | "onImagePress" | "linkCustomization" | "resolveImageSource" | "fileEmbedLabel"
   >;
   readonly canReply: boolean;
+  readonly canAnswer: boolean;
+  readonly discussionId: string | null;
   /** The thread's agent by name ("Claude"), for a steer's "Seen by" receipt. */
   readonly agentName: string | null;
   /** The chat's folder, so work rows can show the files they touch relative to it. */

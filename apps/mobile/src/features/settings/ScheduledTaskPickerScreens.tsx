@@ -7,7 +7,7 @@ import {
   filterSearchableThreads,
   threadTitleMatchesQuery,
 } from "@t3tools/client-runtime/state/thread-search";
-import { trimAsciiWhitespace } from "@t3tools/contracts";
+import { MATTER_ROOM_THREAD_PREFIX, trimAsciiWhitespace } from "@t3tools/contracts";
 import { refSearchMatches } from "@t3tools/shared/git";
 import * as Haptics from "expo-haptics";
 import { useMemo, useState } from "react";
@@ -245,6 +245,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
         (thread) =>
           thread.environmentId === environmentId &&
           thread.projectId === projectId &&
+          !thread.id.startsWith(MATTER_ROOM_THREAD_PREFIX) &&
           thread.id !== threadId &&
           threadTitleMatchesQuery(thread.title, needle),
       )

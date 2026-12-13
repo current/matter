@@ -1,8 +1,14 @@
-import { parseMatterBotRoomDelivery } from "@t3tools/contracts";
+import {
+  AuthOrchestrationReadScope,
+  MATTER_ROOM_THREAD_PREFIX,
+  parseMatterBotRoomDelivery,
+  type EnvironmentId,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { readEnvironmentScope } from "../../../../state/session";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { selectionHaptic, tapHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
@@ -10,6 +16,28 @@ import { MText } from "../ui/MText";
 import { MatterColors, useMatterTint } from "../ui/tokens";
 import { BUBBLE_COLOR } from "./chatColors";
 import { useChatTranscript } from "./ChatTranscriptContext";
+
+export function useOpenDiscussion(environmentId: EnvironmentId) {
+  const root = useMatterRootNavigation();
+  return (roomId: string) => {
+    if (!readEnvironmentScope(environmentId, AuthOrchestrationReadScope)) return;
+    tapHaptic();
+    const state = root.getState();
+    const previous = state?.routes[state.index - 1];
+    if (
+      previous?.name === "BotRoom" &&
+      previous.params &&
+      "environmentId" in previous.params &&
+      "roomId" in previous.params &&
+      previous.params.environmentId === environmentId &&
+      previous.params.roomId === roomId
+    ) {
+      root.goBack();
+      return;
+    }
+    root.navigate("BotRoom", { environmentId, roomId });
+  };
+}
 
 const BUBBLE_MAX_FRACTION = 0.8;
 const LATEST_LINES = 4;
@@ -26,9 +54,9 @@ export function isRoomDelivery(text: string): boolean {
  */
 export function ChatRoomDeliveryRow(props: { readonly text: string }) {
   const gt = useGT();
-  const root = useMatterRootNavigation();
   const tint = useMatterTint();
   const transcript = useChatTranscript();
+  const openDiscussion = useOpenDiscussion(transcript.environmentId);
   const [expanded, setExpanded] = useState(false);
   const row = useRef<ComponentRef<typeof View>>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list once the context has opened
@@ -49,13 +77,9 @@ export function ChatRoomDeliveryRow(props: { readonly text: string }) {
     selectionHaptic();
     setExpanded((open) => !open);
   };
-  const openRoom = () => {
-    tapHaptic();
-    root.navigate("BotRoom", {
-      environmentId: transcript.environmentId,
-      roomId: delivery.roomId,
-    });
-  };
+  const roomId = transcript.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX)
+    ? transcript.discussionId
+    : delivery.roomId;
   const maxWidth = Math.round(transcript.columnWidth * BUBBLE_MAX_FRACTION);
   return (
     <View ref={row} collapsable={false} style={styles.row}>
@@ -63,7 +87,8 @@ export function ChatRoomDeliveryRow(props: { readonly text: string }) {
         accessibilityRole="link"
         accessibilityLabel={gt`${{ from }}. Open room`}
         hitSlop={{ top: 14, bottom: 8, left: 16, right: 12 }}
-        onPress={openRoom}
+        disabled={!roomId}
+        onPress={() => roomId && openDiscussion(roomId)}
         style={({ pressed }) => [styles.from, { maxWidth }, pressed ? styles.pressed : null]}
       >
         <MSymbol name="person.2.fill" size={12} tintColor={tint} />

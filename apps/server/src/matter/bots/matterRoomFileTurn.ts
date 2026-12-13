@@ -3,6 +3,8 @@ import * as NodeCrypto from "node:crypto";
 import {
   CommandId,
   isMatterBotDirectChat,
+  isMatterRoomThread,
+  matterRoomThreadBinding,
   matterBotMainThreadId,
   OrchestrationV2AppThreadJson,
   OrchestrationV2ConversationMessageJson,
@@ -47,7 +49,8 @@ const decodeItem = Schema.decodeUnknownEffect(Schema.fromJsonString(Orchestratio
 
 function liveRoomRun(run: OrchestrationV2Run, botId: string) {
   return (
-    run.threadId === matterBotMainThreadId(botId) &&
+    (run.threadId === matterBotMainThreadId(botId) ||
+      matterRoomThreadBinding(run.threadId)?.botId === botId) &&
     run.userMessageId.startsWith("matter-room:") &&
     (run.status === "running" || run.status === "waiting") &&
     run.completedAt === null &&
@@ -139,10 +142,20 @@ export const verifyRoomFileTurn = Effect.fn("MatterBotRooms.verifyRoomFileTurn")
   const sql = yield* SqlClient.SqlClient;
   const { run, botId, artifactId, version } = proof;
   // Join all user inputs before checking their IDs. A second row in either projection is a steer.
-  const rows = yield* sql<{ thread: string; current: string; message: string; item: string }>`
-    SELECT t.payload_json AS thread, r.payload_json AS current, m.payload_json AS message, i.payload_json AS item
+  const mainId = matterBotMainThreadId(botId);
+  const binding = matterRoomThreadBinding(run.threadId);
+  const rows = yield* sql<{
+    thread: string;
+    main: string;
+    current: string;
+    message: string;
+    item: string;
+  }>`
+    SELECT t.payload_json AS thread, b.payload_json AS main, r.payload_json AS current, m.payload_json AS message, i.payload_json AS item
     FROM orchestration_v2_projection_runs r
     JOIN orchestration_v2_projection_threads t ON t.thread_id=r.thread_id
+    JOIN orchestration_v2_projection_threads b ON b.thread_id=${mainId}
+      AND b.archived_at IS NULL AND b.deleted_at IS NULL
     JOIN orchestration_v2_projection_run_attempts p ON p.run_id=r.run_id AND p.thread_id=t.thread_id
       AND p.attempt_id=${run.activeAttemptId} AND p.status='running'
       AND p.provider_instance_id=r.provider_instance_id AND p.provider_thread_id=r.provider_thread_id
@@ -164,6 +177,7 @@ export const verifyRoomFileTurn = Effect.fn("MatterBotRooms.verifyRoomFileTurn")
   const [row] = rows;
   if (!row || rows.length !== 1) return yield* forbidden();
   const thread = yield* decodeThread(row.thread).pipe(Effect.mapError(storage));
+  const main = binding ? yield* decodeThread(row.main).pipe(Effect.mapError(storage)) : thread;
   const current = yield* decodeRun(row.current).pipe(Effect.mapError(storage));
   const message = yield* decodeMessage(row.message).pipe(Effect.mapError(storage));
   const item = yield* decodeItem(row.item).pipe(Effect.mapError(storage));
@@ -178,7 +192,12 @@ export const verifyRoomFileTurn = Effect.fn("MatterBotRooms.verifyRoomFileTurn")
     current.providerInstanceId !== run.providerInstanceId ||
     current.providerThreadId !== run.providerThreadId ||
     thread.id !== run.threadId ||
-    !isMatterBotDirectChat(thread, run.threadId) ||
+    main.id !== mainId ||
+    !isMatterBotDirectChat(main, mainId) ||
+    main.handoff?.state === "departing" ||
+    (binding !== null &&
+      (!isMatterRoomThread(thread, binding.roomId, botId) ||
+        thread.projectId !== main.projectId)) ||
     thread.handoff?.state === "departing" ||
     thread.settledAt !== null ||
     thread.settledOverride === "settled" ||

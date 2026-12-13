@@ -6,6 +6,11 @@ import {
   MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES,
   MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
   matterBotRoomDefault,
+  isMatterBotDirectChat,
+  isMatterRoomThread,
+  matterBotMainThreadId,
+  matterRoomThreadBinding,
+  matterRoomThreadId,
   MessageId,
   RunId,
   ThreadId,
@@ -39,6 +44,7 @@ import {
   releaseClaimedAttachments,
 } from "../../orchestration-v2/AttachmentClaims.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
+import { MatterRoomDelivery } from "../../orchestration-v2/Orchestrator.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
 import { verifyRoomFileTurn, type RoomFileProof } from "./matterRoomFileTurn.ts";
@@ -53,6 +59,11 @@ import {
 /** What rooms need from MatterBotService; passed in to keep one coordinator per service. */
 export interface RoomBots {
   readonly all: Effect.Effect<readonly MatterBot[], MatterBotError>;
+  readonly ensureRoomThread: (
+    id: string,
+    roomId: string,
+    title: string,
+  ) => Effect.Effect<ThreadId, MatterBotError>;
   readonly ensureMainThread: (id: string) => Effect.Effect<ThreadId, MatterBotError>;
 }
 
@@ -456,14 +467,37 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
   const sendDelivery = Effect.fn("MatterBotRooms.sendDelivery")(function* (delivery: DeliveryRow) {
     const room = yield* roomRow(delivery.room_id);
     const [message] =
-      yield* sql<MessageRow>`SELECT m.*, f.files FROM matter_bot_room_messages m LEFT JOIN matter_bot_room_files f ON f.message_id=m.id WHERE m.id=${delivery.message_id}`;
+      yield* sql<MessageRow>`SELECT m.*, f.files FROM matter_bot_room_messages m LEFT JOIN matter_bot_room_files f ON f.message_id=m.id WHERE m.id=${delivery.message_id} AND m.room_id=${room.id}`;
     const members = yield* membersOf(room);
     const bot = members.find((m) => m.id === delivery.bot_id);
     if (!message || !bot || controlsOf(room).heldBotIds.includes(bot.id))
       return yield* new MatterBotError({ reason: "not_found" });
-    const threadId = yield* bots.ensureMainThread(bot.id);
+    const title = room.root_id === room.id ? room.title : `${room.room_title} · ${room.title}`;
+    const commandId = CommandId.make(`${ROOM_COMMAND_PREFIX}${delivery.id}`);
+    const mainId = matterBotMainThreadId(bot.id);
+    const dedicatedId = matterRoomThreadId(room.id, bot.id);
+    if (
+      delivery.thread_id !== null &&
+      delivery.thread_id !== mainId &&
+      delivery.thread_id !== dedicatedId
+    )
+      return yield* new MatterBotError({ reason: "conflict" });
+    // A previous host may have committed a Main send just before losing its acknowledgement.
+    const legacy = delivery.thread_id === mainId && (yield* threads.hasReceipt(commandId));
+    const threadId = legacy
+      ? yield* bots.ensureMainThread(bot.id)
+      : yield* bots.ensureRoomThread(bot.id, room.id, title);
     const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
-    if (!shell) return yield* new MatterBotError({ reason: "not_found" });
+    if (
+      !shell ||
+      shell.id !== threadId ||
+      shell.handoff?.state === "departing" ||
+      (bot.projectId != null && shell.projectId !== bot.projectId) ||
+      (legacy
+        ? threadId !== mainId || !isMatterBotDirectChat(shell, mainId)
+        : !isMatterRoomThread(shell, room.id, bot.id))
+    )
+      return yield* new MatterBotError({ reason: "thread" });
     const [seen] = yield* sql<{
       seq: number;
     }>`SELECT seq FROM matter_bot_room_seen WHERE room_id=${room.id} AND bot_id=${bot.id}`;
@@ -480,10 +514,10 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
           WHERE room_id=${room.id} AND seq>${since} AND seq<=${message.seq}
         UNION
         SELECT m.parent_id FROM matter_bot_room_messages m JOIN needed ON m.id=needed.id
-          WHERE m.parent_id IS NOT NULL AND m.speaker != 'user'
+          WHERE m.room_id=${room.id} AND m.parent_id IS NOT NULL AND m.speaker != 'user'
       )
       SELECT id,seq,speaker,parent_id,recipients FROM matter_bot_room_messages AS m
-      WHERE id IN (SELECT id FROM needed) AND NOT EXISTS (
+      WHERE m.room_id=${room.id} AND id IN (SELECT id FROM needed) AND NOT EXISTS (
         SELECT 1 FROM matter_bot_room_deliveries d
         WHERE d.message_id=m.id AND d.bot_id=${bot.id} AND d.state IN ('cancelled','cancelling')
       ) ORDER BY seq`;
@@ -511,28 +545,34 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       SELECT m.*, q.seq AS reply_seq, substr(q.text,1,801) AS reply_text, q.speaker AS reply_speaker
       FROM matter_bot_room_messages m
       LEFT JOIN matter_bot_room_messages q ON m.speaker='user' AND q.id=m.parent_id AND q.room_id=m.room_id
-      WHERE m.id IN ${sql.in(ids.slice(-30))} ORDER BY m.seq`;
+      WHERE m.room_id=${room.id} AND m.id IN ${sql.in(ids.slice(-30))} ORDER BY m.seq`;
     const all = yield* bots.all;
-    const commandId = CommandId.make(`${ROOM_COMMAND_PREFIX}${delivery.id}`);
+    const current = all.find((item) => item.id === bot.id && item.enabled && !item.archivedAt);
+    if (
+      !current ||
+      current.mainThreadId !== mainId ||
+      (current.projectId !== null && current.projectId !== shell.projectId)
+    )
+      return yield* new MatterBotError({ reason: "conflict" });
     // A hold or Stop may have cancelled this row while the thread was opening.
     const [pending] = yield* sql<{ id: string }>`UPDATE matter_bot_room_deliveries
-      SET thread_id=${threadId} WHERE id=${delivery.id} AND state='pending' RETURNING id`;
+      SET thread_id=${threadId} WHERE id=${delivery.id} AND state='pending' AND thread_id IS ${delivery.thread_id} RETURNING id`;
     if (!pending) return;
     const sent = yield* threads
       .sendToThread({
         threadId,
         projectId: shell.projectId,
         modelSelection: {
-          instanceId: bot.providerInstanceId,
-          model: bot.model,
-          options: bot.options,
+          instanceId: current.providerInstanceId,
+          model: current.model,
+          options: current.options,
         },
         commandId,
         messageId: MessageId.make(commandId),
         text: deliveryText({
           roomId: room.id,
-          title: room.root_id === room.id ? room.title : `${room.room_title} · ${room.title}`,
-          self: bot,
+          title,
+          self: current,
           members: parseIds(room.member_ids).flatMap((id) => all.filter((b) => b.id === id)),
           messages: window.map((item) => ({
             ...item,
@@ -556,7 +596,11 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
         createdBy: "system",
         creationSource: "server",
       })
-      .pipe(Effect.mapError(threadError));
+      .pipe(
+        Effect.provideService(MatterRoomDelivery, { threadId, commandId }),
+        Effect.mapError(threadError),
+      );
+    if (sent.run.threadId !== threadId) return yield* new MatterBotError({ reason: "conflict" });
     yield* tx(
       Effect.gen(function* () {
         yield* sql`UPDATE matter_bot_room_deliveries
@@ -1072,7 +1116,8 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
     if (
       !bot?.enabled ||
       !bot.grants.messageBots ||
-      bot.mainThreadId !== run.threadId ||
+      bot.mainThreadId !== matterBotMainThreadId(botId) ||
+      (run.threadId !== bot.mainThreadId && run.threadId !== matterRoomThreadId(roomId, botId)) ||
       controls.heldBotIds.includes(botId) ||
       room.state === "stopped"
     )
@@ -1162,7 +1207,13 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
           AND state IN ('pending','dispatched','interrupted','failed') LIMIT 1`.pipe(
           Effect.mapError(storage),
         );
-        if (!delivery || (delivery.thread_id && delivery.thread_id !== run.threadId)) return null;
+        if (
+          !delivery ||
+          delivery.thread_id !== run.threadId ||
+          (run.threadId !== matterBotMainThreadId(delivery.bot_id) &&
+            run.threadId !== matterRoomThreadId(delivery.room_id, delivery.bot_id))
+        )
+          return null;
         if (delivery.state === "failed" && delivery.run_id === run.id) return null;
         const room = yield* roomRow(delivery.room_id).pipe(
           Effect.mapError((e) => (isBotError(e) ? e : storage(e))),
@@ -1384,15 +1435,21 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
             active &&
             (active.room_id !== id ||
               active.bot_id !== botId ||
-              (active.thread_id && active.thread_id !== run?.threadId) ||
+              active.thread_id !== run?.threadId ||
               !["pending", "dispatched", "interrupted", "failed"].includes(active.state))
           )
             return yield* new MatterBotError({ reason: "conflict" });
-          if (byMessage && !active) return yield* new MatterBotError({ reason: "conflict" });
+          const binding = run && matterRoomThreadBinding(run.threadId);
+          if (
+            (byMessage && !active) ||
+            (binding && (!active || binding.roomId !== id || binding.botId !== botId))
+          )
+            return yield* new MatterBotError({ reason: "conflict" });
           const [missed] =
             !active && !room.linked
               ? yield* sql<DeliveryRow>`SELECT * FROM matter_bot_room_deliveries
             WHERE room_id=${id} AND bot_id=${botId} AND state IN ('interrupted','failed')
+              AND thread_id=${matterBotMainThreadId(botId)}
             ORDER BY created_at DESC LIMIT 1`
               : [];
           return yield* speak({

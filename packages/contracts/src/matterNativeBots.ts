@@ -101,7 +101,7 @@ export const MatterBot = Schema.Struct({
   ),
 });
 export type MatterBot = typeof MatterBot.Type;
-/** The main chat for deliveries, routines and room activity on the owning host. */
+/** The main chat for direct deliveries and routines on the owning host. */
 export const matterBotMainThreadId = (id: string) => ThreadId.make(`matter-bot-${id}`);
 
 export const matterBotTopicThreadId = (clientNonce: string) =>

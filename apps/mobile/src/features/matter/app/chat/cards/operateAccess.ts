@@ -9,7 +9,7 @@ export type OperateAccess = "granted" | "denied" | "connecting" | "read-only";
 export function useOperateAccess(environmentId: EnvironmentId): OperateAccess {
   const granted = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
-  const { canReply } = useChatTranscript();
-  if (granted && !canReply) return "read-only";
+  const { canAnswer } = useChatTranscript();
+  if (granted && !canAnswer) return "read-only";
   return granted ? "granted" : denied ? "denied" : "connecting";
 }

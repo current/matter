@@ -1,10 +1,14 @@
 import * as Adapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as SqlClient from "effect/sql/SqlClient";
-import type {
-  MatterBotRecallHit,
-  MessageId,
-  OrchestrationV2AppThread,
-  RunId,
+import {
+  isMatterRoomThread,
+  MATTER_ROOM_THREAD_PREFIX,
+  matterRoomThreadBinding,
+  type MatterBotRecallHit,
+  type MessageId,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2ThreadShell,
+  type RunId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -79,7 +83,15 @@ function quotedRecall(hits: readonly MatterBotRecallHit[]) {
   return text;
 }
 
-type TurnThread = Pick<OrchestrationV2AppThread, "id" | "lineage" | "projectId">;
+type TurnThread = OrchestrationV2AppThread | OrchestrationV2ThreadShell;
+
+function turnBinding(thread: TurnThread) {
+  const id = botIdForThread(thread.id, thread.lineage.rootThreadId);
+  if (!thread.id.startsWith(MATTER_ROOM_THREAD_PREFIX)) return { id, discussion: false };
+  const binding = matterRoomThreadBinding(thread.id);
+  if (!binding || !id || !isMatterRoomThread(thread, binding.roomId, id)) return null;
+  return { id, discussion: true };
+}
 
 // This runs before session startup. Check the owner again when composing the prompt,
 // since pausing or moving can finish while the provider opens.
@@ -87,7 +99,9 @@ export const makeTurnPreflight = Effect.gen(function* () {
   const addons = Option.getOrUndefined(yield* Effect.serviceOption(Addons.AddonConfigService));
   const store = Option.getOrUndefined(yield* Effect.serviceOption(Store.MatterBotStore));
   return Effect.fn("MatterBot.turnPreflight")(function* (thread: TurnThread) {
-    const id = botIdForThread(thread.id, thread.lineage.rootThreadId);
+    const binding = turnBinding(thread);
+    if (!binding) return yield* new Store.MatterBotError({ reason: "thread" });
+    const { id, discussion } = binding;
     if (id === null) return;
     if (!addons || !store || !(yield* addons.isEnabled("matter-bots"))) {
       return yield* new Store.MatterBotError({ reason: "disabled" });
@@ -96,7 +110,10 @@ export const makeTurnPreflight = Effect.gen(function* () {
     if (!bot.enabled || !ownerOf([bot], thread.id, thread.lineage.rootThreadId)) {
       return yield* new Store.MatterBotError({ reason: "disabled" });
     }
-    if (bot.projectId !== null && bot.projectId !== thread.projectId)
+    if (
+      (discussion && bot.mainThreadId !== thread.lineage.rootThreadId) ||
+      (bot.projectId !== null && bot.projectId !== thread.projectId)
+    )
       return yield* new Store.MatterBotError({ reason: "thread" });
   });
 });
@@ -111,15 +128,21 @@ export const makeTurnContext = Effect.gen(function* () {
     upkeepMessageId?: MessageId,
     incoming?: { readonly id: string; readonly text: string },
   ) {
+    const binding = turnBinding(thread);
+    if (!binding) return yield* new Store.MatterBotError({ reason: "thread" });
     const bot =
       addons && store && (yield* addons.isEnabled("matter-bots"))
         ? ownerOf(yield* store.list(true), thread.id, thread.lineage.rootThreadId)
         : null;
     // A prepared bot chat remains reachable through ordinary thread sends with the add-on off.
-    if (!bot && botIdForThread(thread.id, thread.lineage.rootThreadId) === null) return [];
+    if (!bot && binding.id === null) return [];
     if (!store || !bot?.enabled || bot.archivedAt)
       return yield* new Store.MatterBotError({ reason: "disabled" });
-    if (bot.projectId !== null && bot.projectId !== thread.projectId)
+    if (
+      (binding.discussion &&
+        (bot.id !== binding.id || bot.mainThreadId !== thread.lineage.rootThreadId)) ||
+      (bot.projectId !== null && bot.projectId !== thread.projectId)
+    )
       return yield* new Store.MatterBotError({ reason: "thread" });
     if (!sql && bot.usageCap !== null)
       return yield* new Store.MatterBotError({ reason: "storage" });
@@ -131,6 +154,9 @@ export const makeTurnContext = Effect.gen(function* () {
         );
       if (rows.length === 0) return yield* new Store.MatterBotError({ reason: "limit" });
     }
+    const key = `matter_bot_${bot.id}`;
+    const role = clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 3000);
+    if (binding.discussion) return guidanceEntries(key, [role]);
     const paths = yield* store.listMemory(bot.id);
     let journal = paths.filter((p) => p.startsWith("journal/")).at(-1);
     const upkeepPrefix = `matter-bot:${bot.id}:upkeep:`;
@@ -149,8 +175,6 @@ export const makeTurnContext = Effect.gen(function* () {
     const identity = (yield* store.readMemory(bot.id, "IDENTITY.md")).content;
     const memory = (yield* store.readMemory(bot.id, "MEMORY.md")).content;
     const recent = journal ? (yield* store.readMemory(bot.id, journal)).content : "";
-    const key = `matter_bot_${bot.id}`;
-    const role = clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 3000);
     const files = clip(paths.filter((p) => /^(topics|playbooks)\//.test(p)).join("\n"), 1150);
     if (upkeepSource !== undefined) {
       // Codex truncates each note at 4,000 bytes. A long MEMORY.md used to hide the journal path.

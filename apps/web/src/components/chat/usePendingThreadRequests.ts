@@ -4,6 +4,7 @@ import { m } from "~/i18n/messages";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import {
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   type EnvironmentId,
   type ProviderApprovalDecision,
   type RuntimeRequestId,
@@ -66,6 +67,7 @@ import { readEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { roomChatQuestions } from "../bots/matter/matterBotRoomView";
 import { toastManager } from "../ui/toast";
 
 import type { ChatComposerHandle } from "./ChatComposer";
@@ -277,6 +279,7 @@ function makePendingCustomAnswerSetter(input: {
 }
 
 export function usePendingThreadRequests(input: {
+  readonly roomHistory?: boolean;
   readonly environmentId: EnvironmentId;
   readonly activeThreadId: ThreadId | null;
   readonly serverProjection: ThreadStructure | null;
@@ -339,9 +342,13 @@ export function usePendingThreadRequests(input: {
       ? NO_PENDING_APPROVALS
       : derivePendingApprovals(pendingRequests.approvals);
   // Matter: with no question of its own, the thread answers its children's.
-  const matterChildUserInputs = useMatterChildUserInputs(environmentId, activeThreadId);
-  const pendingUserInputs =
-    pendingRequests.userInputs.length === 0
+  const matterChildUserInputs = useMatterChildUserInputs(
+    environmentId,
+    input.roomHistory ? null : activeThreadId,
+  );
+  const pendingUserInputs = input.roomHistory
+    ? roomChatQuestions(pendingRequests.userInputs)
+    : pendingRequests.userInputs.length === 0
       ? matterChildUserInputs
       : derivePendingUserInputs(pendingRequests.userInputs);
   const activePendingUserInput = pendingUserInputs[0] ?? null;
@@ -367,7 +374,11 @@ export function usePendingThreadRequests(input: {
     decision: ProviderApprovalDecision,
     feedback?: string,
   ) => {
-    if (!activeThreadId || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
+    if (
+      !activeThreadId ||
+      (input.roomHistory && !readEnvironmentScope(environmentId, AuthOrchestrationReadScope)) ||
+      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+    )
       return;
     if (
       pendingApprovals.find((approval) => approval.requestId === requestId)?.responseCapability !==
@@ -403,7 +414,11 @@ export function usePendingThreadRequests(input: {
     requestId: RuntimeRequestId,
     answers: Record<string, unknown>,
   ) => {
-    if (!activeThreadId || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
+    if (
+      !activeThreadId ||
+      (input.roomHistory && !readEnvironmentScope(environmentId, AuthOrchestrationReadScope)) ||
+      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+    )
       return;
     const pendingInput = pendingUserInputs.find((input) => input.requestId === requestId);
     if (!pendingInput || pendingInput.responseCapability === "not_resumable") return;
@@ -418,7 +433,9 @@ export function usePendingThreadRequests(input: {
     const prepareAndRespond = async () => {
       const attachmentsByQuestionId = new Map<string, UserInputAttachments[string]>();
       const providerAnswers = { ...answers };
-      const threadDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
+      const threadDraft = input.roomHistory
+        ? null
+        : useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
       const questionDrafts = pendingInput.questions.map((question) => {
         const target = questionAttachmentDraftId(
           environmentId,
@@ -558,15 +575,18 @@ export function usePendingThreadRequests(input: {
       readPendingUserInputDraft(draftScope).activePendingDraftAnswers[questionId]?.customAnswer;
     const currentPrompt =
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.prompt ?? "";
-    const nextPrompt = carryDisplacedCustomAnswerIntoPrompt(currentPrompt, displacedAnswer);
-    const questionTarget = activeThreadId
-      ? questionAttachmentDraftId(
-          environmentId,
-          activeThreadId,
-          activePendingUserInput.requestId,
-          questionId,
-        )
-      : null;
+    const nextPrompt = input.roomHistory
+      ? currentPrompt
+      : carryDisplacedCustomAnswerIntoPrompt(currentPrompt, displacedAnswer);
+    const questionTarget =
+      activeThreadId && !input.roomHistory
+        ? questionAttachmentDraftId(
+            environmentId,
+            activeThreadId,
+            activePendingUserInput.requestId,
+            questionId,
+          )
+        : null;
     // The answer can be attachments alone, so they leave the question with or without text.
     // Without room for them the option is not taken: they would be sent with it.
     const attachmentIds =

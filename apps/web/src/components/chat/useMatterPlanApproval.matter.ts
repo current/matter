@@ -1,4 +1,5 @@
 import type { AtomCommand, AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
+import { matterRoomThreadBinding } from "@t3tools/contracts";
 import type {
   OrchestrationV2PlanArtifact,
   PlanId,
@@ -136,6 +137,8 @@ export function useMatterProposedPlanApprove(plan: ProposedPlan) {
 
   const actionable =
     plan.status === "active" &&
+    threadRef !== null &&
+    !matterRoomThreadBinding(threadRef.threadId) &&
     canOperateThread &&
     !isWorking &&
     !awaitingUser &&

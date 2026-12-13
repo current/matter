@@ -14,7 +14,6 @@ import {
   matterBotRoomRecipients,
   MATTER_ROOM_FILE_LIMIT,
   MessageId,
-  ThreadId,
   type EnvironmentId,
   type MatterBot,
   type MatterBotRoom,
@@ -29,6 +28,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, plural, part as gtPart } from "gt-react";
 import {
   ArchiveIcon,
+  CircleHelpIcon,
   ArrowUpIcon,
   AtSignIcon,
   EllipsisIcon,
@@ -117,7 +117,6 @@ import {
 import { ScrollToEndButton } from "../../chat/TimelineOverlays";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { MatterBotAvatar } from "./MatterBotAvatar";
-import { botChatBelongsTo } from "./matterBotTopics.logic";
 import { MatterBotRoomPins, MatterBotRoomSearch, scrollToRoomPost } from "./MatterBotRoomSearch";
 import { useBotPins } from "./useBotPins";
 import { MatterBotRoomFiles } from "./MatterBotRoomFiles";
@@ -135,6 +134,7 @@ import {
   completeRoomMention,
   matterBotRoomDraftRef,
   roomAudienceNames,
+  roomDeliveryChat,
   roomDeliveryDecision,
   roomDeliveryThread,
   roomMentionDismissalAfter,
@@ -181,11 +181,14 @@ function MatterBotRoomFaces({
   );
 }
 
-function useRoomState(room: MatterBotRoom | undefined) {
+type DecisionListener = (id: string, present: boolean) => void;
+
+function useRoomState(room: MatterBotRoom | undefined, needsYou: boolean) {
   const gt = useGT();
   if (!room) return null;
   if (room.archivedAt) return { label: gt`Archived`, tone: undefined };
   if (room.state === "stopped") return { label: gt`Stopped`, tone: "danger" };
+  if (needsYou) return { label: gt`Needs you`, tone: "warning" };
   // A cap can hold some replies while another bot is still answering: that room is working.
   if (room.inFlight > 0) return { label: gt`Working`, tone: "success" };
   if (room.state === "paused") return { label: gt`Paused`, tone: "warning" };
@@ -246,7 +249,8 @@ function RoomPage({
   const connection = useEnvironment(environmentId)?.connection;
   const connected = connection?.phase === "connected" && !connection.awaitingApproval;
   const live = useEnvironmentShellStatus(environmentId) === "live";
-  const current = canRead && connected && live && room.error === null && bots.error === null;
+  const current =
+    canRead && !!sessionId && connected && live && room.error === null && bots.error === null;
   const memberIds = detail?.room.memberIds ?? [];
   // A retired bot leaves the bot list; the transcript still names it, so read those when one shows up.
   const gone =
@@ -281,7 +285,20 @@ function RoomPage({
   const pagerRef = useRef<RoomPager | null>(null);
   const working = answering.length > 0 || (detail?.room.inFlight ?? 0) > 0;
   const owed = working || held.length > 0 || (detail?.room.held ?? 0) > 0;
-  const state = useRoomState(detail?.room);
+  // The live request check belongs to the delivery row. Reuse it for the header and composer.
+  const [decisions, setDecisions] = useState<ReadonlySet<string>>(() => new Set());
+  const onDecision = useStableCallback((id: string, present: boolean) => {
+    setDecisions((previous) => {
+      if (previous.has(id) === present) return previous;
+      const next = new Set(previous);
+      if (present) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  });
+  const needsYou =
+    current && !!detail?.deliveries.some((d) => d.state === "dispatched" && decisions.has(d.id));
+  const state = useRoomState(detail?.room, needsYou);
   const reload = () => {
     bumpMatterBotRooms();
     setRefresh((value) => value + 1);
@@ -606,6 +623,7 @@ function RoomPage({
       ) : (
         <>
           <RoomTranscript
+            onDecision={onDecision}
             findRoom={findRoom}
             searchInput={searchInput}
             environmentId={environmentId}
@@ -670,6 +688,7 @@ function RoomPage({
               held={held}
               heldIds={heldDeliveries.map((d) => d.id)}
               answering={answering}
+              needsYou={needsYou}
               pagerRef={pagerRef}
               online={connected && live}
               ready={current && bots.data !== null}
@@ -947,6 +966,7 @@ function RoomMembers({
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
 function RoomTranscript({
+  onDecision,
   findRoom,
   searchInput,
   environmentId,
@@ -967,6 +987,7 @@ function RoomTranscript({
 }: {
   environmentId: EnvironmentId;
   config: MatterApiConfig;
+  onDecision: DecisionListener;
   findRoom: RefObject<RoomFind | null>;
   searchInput: RefObject<HTMLInputElement | null>;
   detail: MatterBotRoomDetail;
@@ -1138,15 +1159,6 @@ function RoomTranscript({
       </button>
     );
   };
-  // The bot's chat scrolls to the room's message that started the turn (its id is the delivery's command id).
-  const revealTurn = (delivery: MatterBotRoomDelivery) => {
-    if (!environmentId || !delivery.threadId) return;
-    requestMatterMessageReveal({
-      environmentId,
-      threadId: ThreadId.make(delivery.threadId),
-      messageId: MessageId.make(`matter-room:${delivery.id}`),
-    });
-  };
   const last = messages.at(-1)?.id ?? "";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the newest message in view while the reader is at the bottom
   useLayoutEffect(() => {
@@ -1282,17 +1294,16 @@ function RoomTranscript({
                 const bot = botFor(delivery.botId);
                 return bot ? (
                   <span key={delivery.id} className="mbr-to" data-missed="">
-                    {gt`${{ name: bot.name }} didn't answer.`}{" "}
-                    <Link
-                      to="/bots/matter/$botId"
-                      params={{ botId: bot.id }}
-                      search={{ environmentId }}
-                      onClick={() => revealTurn(delivery)}
-                    >
-                      {delivery.threadId
-                        ? gt`View ${{ name: bot.name }}'s turn`
-                        : gt`Open ${{ name: bot.name }}'s chat`}
-                    </Link>
+                    {delivery.state === "interrupted"
+                      ? gt`${{ name: bot.name }}’s reply was interrupted.`
+                      : gt`${{ name: bot.name }} didn't answer.`}{" "}
+                    <MissedTurnLink
+                      environmentId={environmentId}
+                      room={detail.room}
+                      bot={bot}
+                      delivery={delivery}
+                      current={current}
+                    />
                     {onRetry && bot.enabled && canRetryRoomDelivery(detail.room, delivery) ? (
                       <Button
                         variant="ghost"
@@ -1420,11 +1431,13 @@ function RoomTranscript({
             const bot = members.find((member) => member.id === delivery.botId);
             return bot ? (
               <RoomDelivery
+                onDecision={onDecision}
                 key={delivery.id}
                 environmentId={environmentId}
                 bot={bot}
                 delivery={delivery}
-                current={current && !detail.room.controls?.heldBotIds.includes(bot.id)}
+                room={detail.room}
+                current={current}
                 quote={
                   delivery.messageId === last
                     ? null
@@ -1457,32 +1470,66 @@ function RoomTranscript({
   );
 }
 
-function RoomDelivery({
-  environmentId,
-  bot,
-  delivery,
-  current,
-  quote,
-}: {
+interface DeliveryProps {
   environmentId: EnvironmentId;
+  room: MatterBotRoom;
   bot: Bot;
   delivery: MatterBotRoomDelivery;
   current: boolean;
-  quote: ReactNode;
-}) {
-  const gt = useGT();
-  const ref =
-    current && bot.enabled && !bot.archivedAt
-      ? roomDeliveryThread(environmentId, bot, delivery)
-      : null;
+}
+
+function useRoomDeliveryChat({ environmentId, room, bot, delivery, current }: DeliveryProps) {
+  const ref = roomDeliveryThread(environmentId, room, bot, delivery, current);
   const shell = useQuietThreadShell(ref);
-  const chat =
-    ref && shell?.id === ref.threadId && botChatBelongsTo(shell, ref, bot.projectId)
-      ? shell.source
-      : null;
+  const main = useQuietThreadShell(
+    ref && bot.mainThreadId && ref.threadId !== bot.mainThreadId
+      ? { environmentId, threadId: bot.mainThreadId }
+      : null,
+  );
+  return ref
+    ? roomDeliveryChat(
+        ref,
+        room.id,
+        bot.id,
+        shell,
+        ref.threadId === bot.mainThreadId ? shell : main,
+        bot.projectId,
+      )
+    : null;
+}
+
+function MissedTurnLink(props: DeliveryProps) {
+  const gt = useGT();
+  const chat = useRoomDeliveryChat(props);
+  if (!chat) return null;
+  return (
+    <Link
+      to="/$environmentId/$threadId"
+      params={buildThreadRouteParams(chat.ref)}
+      onClick={() =>
+        requestMatterMessageReveal({
+          ...chat.ref,
+          messageId: MessageId.make(`matter-room:${props.delivery.id}`),
+        })
+      }
+    >
+      {gt`View ${{ name: props.bot.name }}'s turn`}
+    </Link>
+  );
+}
+
+function RoomDelivery(props: DeliveryProps & { quote: ReactNode; onDecision: DecisionListener }) {
+  const gt = useGT();
+  const { bot, delivery, quote, onDecision } = props;
+  const decisionRef = useStableCallback((node: HTMLSpanElement | null) =>
+    onDecision(delivery.id, node !== null),
+  );
+  const target = useRoomDeliveryChat(props);
+  const chat = target?.source;
   const pending = chat?.pendingRuntimeRequest;
-  // Only mount chat detail for a possible decision. All deliveries to Main share that stream.
+  // Only mount chat detail for a possible decision.
   const candidate =
+    target &&
     chat &&
     pending &&
     pending.blocking !== false &&
@@ -1491,19 +1538,14 @@ function RoomDelivery({
     pending.kind !== "dynamic_tool_call" &&
     (chat.activeRunId === delivery.runId ||
       (!chat.activeRunId && (chat.activityRunStatus ?? chat.status) === "waiting"))
-      ? ref
+      ? target.ref
       : null;
   const detail = useQuietThreadProjection(candidate);
   const status = useThreadStatus(candidate);
   const error = useThreadError(candidate);
   const decision =
-    candidate &&
-    pending &&
-    status === "live" &&
-    !error &&
-    detail &&
-    detail.projection.thread.projectId === chat?.projectId
-      ? roomDeliveryDecision(candidate, delivery, pending, detail)
+    target && candidate && pending && status === "live" && !error && detail
+      ? roomDeliveryDecision(target, delivery, pending, detail)
       : null;
   const typing = !!chat && !pending && chat.activeRunId === delivery.runId;
   return (
@@ -1525,6 +1567,7 @@ function RoomDelivery({
             <span
               className="mbr-to flex flex-wrap items-center gap-2"
               data-missed=""
+              ref={decisionRef}
               data-matter-room-needs-you=""
             >
               <span className="mk-pill" data-dot="" data-tone="warning">
@@ -1534,9 +1577,13 @@ function RoomDelivery({
                 to="/$environmentId/$threadId"
                 params={buildThreadRouteParams(candidate)}
                 aria-description={gt`Needs you before it can answer.`}
-                aria-label={gt`Open ${{ name: bot.name }}'s chat`}
+                aria-label={
+                  decision === "approval"
+                    ? gt`Review approval for ${{ name: bot.name }}`
+                    : gt`Answer ${{ name: bot.name }}’s question`
+                }
               >
-                {gt`Open chat`}
+                {decision === "approval" ? gt`Review approval` : gt`Answer question`}
               </Link>
             </span>
           ) : typing ? null : (
@@ -1665,6 +1712,7 @@ function RoomComposer({
   held,
   heldIds,
   answering,
+  needsYou,
   pagerRef,
   allBots,
   members,
@@ -1687,6 +1735,7 @@ function RoomComposer({
   /** The held deliveries behind `held`: a send while paused says it replaces these. */
   heldIds: readonly string[];
   answering: readonly string[];
+  needsYou: boolean;
   pagerRef: { current: RoomPager | null };
   allBots: Bot[];
   /** The members a send can reach. */
@@ -2144,8 +2193,10 @@ function RoomComposer({
     notices.push({
       id: "room",
       variant: "info",
-      icon: <Spinner className="size-3" />,
-      title: gt`Waiting for ${{ names: namesOf(answering, allBots) }}`,
+      icon: needsYou ? <CircleHelpIcon /> : <Spinner className="size-3" />,
+      title: needsYou
+        ? gt`Needs your input`
+        : gt`Waiting for ${{ names: namesOf(answering, allBots) }}`,
       actions: stopAll,
     });
   }

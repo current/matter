@@ -10,8 +10,6 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   canRetryRoomDelivery,
-  matterBotMainThreadId,
-  ThreadId,
   type EnvironmentId,
   type MatterBot,
   type MatterBotRoomControlRequest,
@@ -19,6 +17,8 @@ import {
   type MatterBotRoomDetail,
   type MatterBotRoomMessage,
   type MatterBotWithActivity,
+  type ScopedThreadRef,
+  type ThreadId,
 } from "@t3tools/contracts";
 import { imageMimeType } from "@t3tools/shared/image";
 import { hasRoomTranscript, matterRoomTranscript } from "@t3tools/shared/matterRoomTranscript";
@@ -116,6 +116,7 @@ import {
   type RoomDraftContext,
 } from "../../api/matterBotRooms";
 import {
+  isBotReadCurrent,
   isMatterBotsRequestError,
   isMatterBotsUnreachable,
   matterBotsActions,
@@ -143,7 +144,13 @@ import { describeBotError } from "../botErrors";
 import { RoomDiscussions } from "./RoomDiscussions";
 import { discardRoomFiles } from "./RoomFiles";
 import { RoomComposer, type DiscussionDraft, type RoomReplyHandle } from "./RoomComposer";
-import { roomDeliveryActivity, roomDeliveryDecision, roomDeliveryThread } from "./roomDelivery";
+import {
+  liveRoomThread,
+  roomDeliveryActivity,
+  roomDeliveryDecision,
+  roomDeliveryStillCurrent,
+  roomDeliveryThread,
+} from "./roomDelivery";
 import {
   type RoomSubmission,
   canRetrySubmission,
@@ -411,7 +418,7 @@ function RoomSession({
         : state === "paused"
           ? gt`Paused`
           : room.inFlight > 0
-            ? gt({ context: "bots in a room are answering" })`Answering…`
+            ? gt`Replies pending`
             : child && room.discussion
               ? room.discussion.roomTitle
               : members.map((bot) => `@${bot.handle}`).join(" ");
@@ -1638,11 +1645,45 @@ function RoomLog(props: {
           : []),
     ].join(", ");
   };
-  const openChatOf = (bot: Bot) => {
-    if (bot.mainThreadId === null) return;
+  const openChat = (thread: ScopedThreadRef) => {
     tapHaptic();
-    startOpeningEnvironmentThread(props.environmentId, ThreadId.make(bot.mainThreadId));
-    openLinked({ environmentId: props.environmentId, threadId: bot.mainThreadId });
+    startOpeningEnvironmentThread(thread.environmentId, thread.threadId);
+    openLinked(thread);
+  };
+  const navigation = useMatterNavigation();
+  const sessionId = useEnvironmentSessionId(props.environmentId);
+  const connection = usePreparedConnection(props.environmentId);
+  const openDelivery = useStableCallback(
+    (thread: ScopedThreadRef, delivery: MatterBotRoomDelivery) => {
+      const { environmentId } = thread;
+      const active = navigation.getState();
+      const route = active?.routes[active.index];
+      if (
+        !props.current ||
+        !sessionId ||
+        environmentId !== props.environmentId ||
+        !navigation.isFocused() ||
+        route?.name !== "BotRoom" ||
+        !route.params ||
+        !("roomId" in route.params) ||
+        !("environmentId" in route.params) ||
+        route.params.roomId !== room.id ||
+        route.params.environmentId !== environmentId ||
+        connection._tag !== "Some" ||
+        !isBotReadCurrent(
+          { environmentId, botId: delivery.botId },
+          { sessionId, origin: connection.value.httpBaseUrl },
+        ) ||
+        delivery.threadId !== thread.threadId ||
+        !roomDeliveryStillCurrent(detail.deliveries, delivery)
+      )
+        return;
+      openChat(thread);
+    },
+  );
+  const openChatOf = (bot: Bot) => {
+    if (bot.mainThreadId !== null)
+      openChat({ environmentId: props.environmentId, threadId: bot.mainThreadId });
   };
 
   const quoteFor = (source: MatterBotRoomMessage | null | undefined) =>
@@ -1806,7 +1847,16 @@ function RoomLog(props: {
               const bot = botFor(delivery.botId);
               return bot ? (
                 <View key={delivery.id} style={styles.missedRow}>
-                  <MissedNote bot={bot} onOpen={() => openChatOf(bot)} />
+                  <MissedNote
+                    bot={bot}
+                    roomId={room.id}
+                    delivery={delivery}
+                    environmentId={props.environmentId}
+                    current={
+                      props.current && message.roomId === room.id && room.memberIds.includes(bot.id)
+                    }
+                    onOpen={openDelivery}
+                  />
                   {props.onRetry && bot.enabled && canRetryRoomDelivery(room, delivery) ? (
                     <MButton
                       title={gt`Retry`}
@@ -1831,7 +1881,8 @@ function RoomLog(props: {
             delivery={delivery}
             environmentId={props.environmentId}
             current={props.current && !room.controls?.heldBotIds.includes(bot.id)}
-            onOpen={() => openChatOf(bot)}
+            roomId={room.id}
+            onOpen={openDelivery}
             quote={
               delivery.messageId === messages.at(-1)?.id
                 ? null
@@ -2086,20 +2137,51 @@ function PlainBotMarkdown(props: { readonly markdown: string }) {
   );
 }
 
-/** A bot the room asked that never answered: say so, and offer its own chat to see why. */
-function MissedNote(props: { readonly bot: Bot; readonly onOpen: () => void }) {
+interface DeliveryProps {
+  readonly environmentId: EnvironmentId;
+  readonly roomId: string;
+  readonly bot: Bot;
+  readonly delivery: MatterBotRoomDelivery;
+  readonly current: boolean;
+  readonly onOpen: (thread: ScopedThreadRef, delivery: MatterBotRoomDelivery) => void;
+}
+
+function useDeliveryTarget(props: DeliveryProps) {
+  const { environmentId, roomId, bot, delivery } = props;
+  const thread = props.current ? roomDeliveryThread(environmentId, roomId, bot, delivery) : null;
+  const shell = useQuietThreadShell(thread);
+  const main = useQuietThreadShell(
+    thread && bot.mainThreadId && thread.threadId !== bot.mainThreadId
+      ? { environmentId, threadId: bot.mainThreadId }
+      : null,
+  );
+  return liveRoomThread(thread, roomId, bot.id, bot.projectId, shell, main);
+}
+
+function MissedNote(props: DeliveryProps) {
   const gt = useGT();
   const tint = useMatterTint();
-  // The whole line opens the bot's chat, so the target is the row and not the two words.
+  const target = useDeliveryTarget(props);
+  const missed =
+    props.delivery.state === "interrupted"
+      ? gt`${{ name: props.bot.name }}’s reply was interrupted.`
+      : gt`${{ name: props.bot.name }} didn’t answer`;
+  if (!target)
+    return (
+      <MText variant="footnote" color="secondaryInk" style={styles.missed}>
+        {missed}
+      </MText>
+    );
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={gt`${{ name: props.bot.name }} didn’t answer. Open ${{ name: props.bot.name }}’s chat`}
-      onPress={props.onOpen}
+      accessibilityLabel={missed}
+      accessibilityHint={gt`Open ${{ name: props.bot.name }}’s chat`}
+      onPress={() => props.onOpen(target.thread, props.delivery)}
       style={({ pressed }) => [styles.missed, pressed ? styles.pressedNote : null]}
     >
       <MText variant="footnote" color="secondaryInk" style={styles.center}>
-        {gt`${{ name: props.bot.name }} didn’t answer`}
+        {missed}
         {" · "}
         <MText variant="footnote" weight="600" style={{ color: tint }}>
           {gt`Open Chat`}
@@ -2112,29 +2194,21 @@ function MissedNote(props: { readonly bot: Bot; readonly onOpen: () => void }) {
 const NO_STATUS = Atom.make("empty" as const);
 const NO_ERROR = Atom.make<string | null>(null);
 
-function RoomDeliveryRow(props: {
-  readonly environmentId: EnvironmentId;
-  readonly bot: Bot;
-  readonly delivery: MatterBotRoomDelivery;
-  readonly current: boolean;
-  readonly onOpen: () => void;
-  readonly quote: ReactElement | null;
-}) {
+function RoomDeliveryRow(
+  props: DeliveryProps & {
+    readonly quote: ReactElement | null;
+  },
+) {
   const { bot, delivery } = props;
   const gt = useGT();
   const ground = useChatGround().hex;
   const tint = useMatterTint();
-  const thread = props.current ? roomDeliveryThread(props.environmentId, bot, delivery) : null;
-  const shell = useQuietThreadShell(thread);
-  const activity = roomDeliveryActivity(thread, bot.projectId, delivery, shell);
+  const target = useDeliveryTarget(props);
+  const activity = roomDeliveryActivity(target, delivery);
   const typing = activity === "typing";
-  // All deliveries to Main share one detail subscription, needed only for a possible decision.
   const candidate = activity === "typing" ? null : activity;
   const answered =
-    useRequestAnswer(
-      { environmentId: props.environmentId, threadId: matterBotMainThreadId(bot.id) },
-      candidate?.pending.id ?? null,
-    ) !== null;
+    useRequestAnswer(candidate?.thread ?? null, candidate?.pending.id ?? null) !== null;
   const detail = useQuietThreadStructure(candidate?.thread ?? null);
   const status = useAtomValue(
     candidate ? environmentThreadDetails.statusAtom(candidate.thread) : NO_STATUS,
@@ -2146,6 +2220,9 @@ function RoomDeliveryRow(props: {
     candidate && !answered && detail && status === "live" && error === null
       ? roomDeliveryDecision(candidate, delivery, detail)
       : null;
+  const openDecision = useStableCallback((requestId: string) => {
+    if (decision && candidate?.pending.id === requestId) props.onOpen(candidate.thread, delivery);
+  });
   const label =
     decision === "approval"
       ? gt`Needs approval`
@@ -2177,11 +2254,11 @@ function RoomDeliveryRow(props: {
             <Dot index={1} />
             <Dot index={2} />
           </View>
-        ) : decision ? (
+        ) : decision && candidate ? (
           <Pressable
             accessibilityRole="link"
             accessibilityHint={gt`Open ${{ name: bot.name }}’s chat`}
-            onPress={props.onOpen}
+            onPress={() => openDecision(candidate.pending.id)}
             style={({ pressed }) => [styles.deliveryLink, pressed && styles.pressedNote]}
           >
             <MText variant="subheadline" weight="600">
@@ -2191,7 +2268,7 @@ function RoomDeliveryRow(props: {
               {label}
               {" · "}
               <MText variant="footnote" weight="600" style={{ color: tint }}>
-                {gt`Open Chat`}
+                {decision === "approval" ? gt`Review approval` : gt`Answer question`}
               </MText>
             </MText>
           </Pressable>

@@ -8,6 +8,7 @@ import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import {
   AuthOrchestrationReadScope,
   EnvironmentId,
+  MATTER_ROOM_THREAD_PREFIX,
   ThreadId,
   type OrchestrationV2AppThread,
 } from "@t3tools/contracts";
@@ -397,6 +398,17 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
         : []),
     ]),
   ];
+
+  if (chat.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX)) {
+    return {
+      title,
+      subtitle,
+      git: null,
+      pullRequest: null,
+      more: more.filter((item) => item.id === "zen-mode" || item.id === "next-attention"),
+      parent: null,
+    };
+  }
 
   const shownPr = pr !== null && (pr.state === "open" || pr.state === "merged") ? pr : null;
   const gitItems =

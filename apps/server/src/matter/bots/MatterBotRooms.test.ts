@@ -4,6 +4,9 @@ import {
   ChatAttachmentId,
   EnvironmentId,
   parseMatterBotRoomDelivery,
+  matterBotMainThreadId,
+  matterRoomThreadId,
+  matterRoomThreadBinding,
   ProjectId,
   ThreadId,
   type MatterBot,
@@ -34,6 +37,8 @@ const bot = (id: string, handle: string) =>
     id,
     handle,
     name: handle.toUpperCase(),
+    mainThreadId: matterBotMainThreadId(id),
+    projectId: null,
     enabled: true,
     archivedAt: null,
     providerInstanceId: "replay",
@@ -52,7 +57,17 @@ function harness(bots: readonly MatterBot[] = roster) {
   let replays = false;
   const runs = new Map<string, Threads.ThreadManagementSendInput>();
   const layer = Layer.mock(Threads.ThreadManagementService)({
-    getThreadShell: (id) => Effect.succeed({ ...liveThreadShell(id), projectId }),
+    getThreadShell: (id) => {
+      const shell = liveThreadShell(id);
+      const binding = matterRoomThreadBinding(id);
+      return Effect.succeed({
+        ...shell,
+        projectId,
+        lineage: binding
+          ? { ...shell.lineage, rootThreadId: matterBotMainThreadId(binding.botId) }
+          : shell.lineage,
+      });
+    },
     // Like command receipts: a replayed command id returns its first run and starts nothing.
     sendToThread: (input) =>
       Effect.sync(() => {
@@ -102,11 +117,14 @@ function harness(bots: readonly MatterBot[] = roster) {
   };
   const make = Rooms.makeRooms({
     all: Effect.sync(() => bots),
-    ensureMainThread: (id) => Effect.succeed(ThreadId.make(`matter-bot-${id}`)),
+    ensureMainThread: (id) => Effect.succeed(matterBotMainThreadId(id)),
+    ensureRoomThread: (id, roomId) => Effect.succeed(matterRoomThreadId(roomId, id)),
   }).pipe(Effect.provide(layer));
   /** The run the latest send to `botId` started. */
   const runFor = (botId: string) =>
-    [...runs.keys()].reverse().find((id) => runs.get(id)!.threadId === `matter-bot-${botId}`)!;
+    [...runs.keys()]
+      .reverse()
+      .find((id) => matterRoomThreadBinding(runs.get(id)!.threadId)?.botId === botId)!;
   return {
     sends,
     interrupts,
@@ -241,6 +259,42 @@ it.effect(
     }).pipe(Effect.provide(db)),
 );
 
+it.effect(
+  "replays committed Main receipts there and moves only unaccepted sends to a dedicated history",
+  () =>
+    Effect.gen(function* () {
+      const h = harness();
+      const rooms = yield* h.make;
+      const room = yield* rooms.create({ memberIds: [A, B] });
+      const sql = yield* SqlClient.SqlClient;
+      yield* rooms.send(room.id, "@ana first", nonce());
+      yield* rooms.dispatchPending();
+      const first = h.sends[0]!;
+      const main = matterBotMainThreadId(A);
+      // Restore the shape of an older host after an accepted command and a lost acknowledgement.
+      yield* sql`UPDATE matter_bot_room_deliveries SET state='pending',thread_id=${main},run_id=NULL WHERE bot_id=${A}`;
+      const after = yield* h.make;
+      h.recordReplays();
+      yield* after.dispatchPending();
+      expect(h.sends[1]).toMatchObject({ commandId: first.commandId, threadId: main });
+      const [accepted] = yield* sql<{
+        id: string;
+      }>`SELECT id FROM matter_bot_room_deliveries WHERE bot_id=${A}`;
+      expect(accepted).toBeDefined();
+      const pending = nonce();
+      yield* sql`UPDATE matter_bot_room_deliveries SET state='pending',id=${pending},run_id=NULL WHERE id=${accepted!.id}`;
+      yield* after.dispatchPending();
+      expect(h.sends[2]).toMatchObject({
+        commandId: "matter-room:" + pending,
+        threadId: matterRoomThreadId(room.id, A),
+      });
+      yield* sql`UPDATE matter_bot_room_deliveries SET state='pending',thread_id=${matterRoomThreadId(nonce(), A)}, run_id=NULL WHERE id=${pending}`;
+      yield* after.dispatchPending();
+      expect(h.sends).toHaveLength(3);
+      expect((yield* after.detail(room.id)).deliveries[0]?.state).toBe("failed");
+    }).pipe(Effect.provide(db)),
+);
+
 it.effect("keeps bot replies and per-person read cursors in their original discussion", () =>
   Effect.gen(function* () {
     const h = harness();
@@ -257,6 +311,11 @@ it.effect("keeps bot replies and per-person read cursors in their original discu
     yield* rooms.dispatchPending();
     const secondRun = h.runFor(A);
     expect(secondRun).not.toBe(mainRun);
+    expect(h.sends.map((s) => s.threadId)).toEqual([
+      matterRoomThreadId(id, A),
+      matterRoomThreadId(child.id, A),
+    ]);
+    expect(h.sends[1]!.text).not.toContain("@ana first");
     const restarted = yield* h.make;
     const primary = h.finished(mainRun, "auto main");
     expect(yield* refused(restarted.post(child.id, A, "wrong", primary))).toBe("conflict");
@@ -595,7 +654,7 @@ it.effect("a hand-off brings the ask it answers from before the bot's last turn"
     yield* rooms.onRunFinished(h.finished(h.runFor(A), "@ben read the code back to me"));
     yield* rooms.dispatchPending();
     const toBen = h.sends.at(-1)!;
-    expect(toBen.threadId).toBe(`matter-bot-${B}`);
+    expect(toBen.threadId).toBe(matterRoomThreadId(room.id, B));
     expect(toBen.text).toContain("the user: @ana the launch code is 4471");
     expect(toBen.text).toContain("@ana: @ben read the code back to me");
     expect(toBen.text).not.toContain("roadmap");
@@ -615,7 +674,7 @@ it.effect("a bot addressed later is not handed the turns that went to others", (
     yield* rooms.send(room.id, "@ben what is on the roadmap?", nonce());
     yield* rooms.dispatchPending();
     const toBen = h.sends.at(-1)!;
-    expect(toBen.threadId).toBe(`matter-bot-${B}`);
+    expect(toBen.threadId).toBe(matterRoomThreadId(room.id, B));
     expect(toBen.text).toContain("the user: @ben what is on the roadmap?");
     expect(toBen.text).not.toContain("4471");
     expect(toBen.text).not.toContain("omitted");
@@ -627,20 +686,20 @@ it.effect("a bot addressed later is not handed the turns that went to others", (
     yield* rooms.send(room.id, "@cy and you?", nonce());
     yield* rooms.dispatchPending();
     const toCy = h.sends.at(-1)!;
-    expect(toCy.threadId).toBe(`matter-bot-${C}`);
+    expect(toCy.threadId).toBe(matterRoomThreadId(room.id, C));
     expect(toCy.text).toContain("@ana: Ana: on track");
     expect(toCy.text).not.toContain("4471");
     // Ben hands part of it to Cy: neither that nor Cy's answer reaches Ana's next turn.
     yield* rooms.onRunFinished(h.finished(h.runFor(B), "@cy the changelog is yours"));
     yield* rooms.dispatchPending();
     const handed = h.sends.at(-1)!;
-    expect(handed.threadId).toBe(`matter-bot-${C}`);
+    expect(handed.threadId).toBe(matterRoomThreadId(room.id, C));
     expect(handed.text).toContain("the changelog is yours");
     yield* rooms.onRunFinished(h.finished(h.runFor(C), "Cy: on it"));
     yield* rooms.send(room.id, "@ana anything to add?", nonce());
     yield* rooms.dispatchPending();
     const toAna = h.sends.at(-1)!;
-    expect(toAna.threadId).toBe(`matter-bot-${A}`);
+    expect(toAna.threadId).toBe(matterRoomThreadId(room.id, A));
     expect(toAna.text).toContain("the user: @ana anything to add?");
     expect(toAna.text).not.toContain("changelog");
     expect(toAna.text).not.toContain("Cy: on it");
@@ -667,7 +726,7 @@ it.effect("holds deliveries past the round cap until Continue", () =>
     yield* rooms.dispatchPending();
     expect(detail.room.state).toBe("running");
     expect(h.sends).toHaveLength(3);
-    expect(h.sends[2]!.threadId).toBe(`matter-bot-${A}`);
+    expect(h.sends[2]!.threadId).toBe(matterRoomThreadId(room.id, A));
   }).pipe(Effect.provide(db)),
 );
 
@@ -685,7 +744,7 @@ it.effect("caps messages per human send and a new send supersedes held work", ()
     yield* rooms.dispatchPending();
     detail = yield* rooms.detail(room.id);
     expect(detail.room).toMatchObject({ state: "running", held: 0, used: 1 });
-    expect(h.sends.at(-1)!.threadId).toBe(`matter-bot-${C}`);
+    expect(h.sends.at(-1)!.threadId).toBe(matterRoomThreadId(room.id, C));
   }).pipe(Effect.provide(db)),
 );
 
@@ -1049,7 +1108,7 @@ it.effect(
       expect(detail.deliveries.map((d) => [d.botId, d.state])).toEqual([[A, "interrupted"]]);
       const continuation = h.finished("run:continuation", "Done after restart", {
         restartContinuationOfRunId: original as RunId,
-        threadId: ThreadId.make(`matter-bot-${A}`),
+        threadId: matterRoomThreadId(room.id, A),
       });
       yield* after.onRunFinished(continuation);
       yield* after.onRunFinished(continuation);
@@ -1094,13 +1153,22 @@ it.effect("keeps a missed reply on its message after later messages, until the b
     let detail = yield* rooms.detail(room.id);
     const missed = detail.deliveries.filter((d) => d.state === "failed");
     expect(missed.map((d) => [d.botId, d.messageId])).toEqual([[A, asked.id]]);
-    expect(missed[0]!.threadId).toBe(`matter-bot-${A}`);
+    expect(missed[0]!.threadId).toBe(matterRoomThreadId(room.id, A));
     expect(missed[0]!.runId).toBe(h.runFor(A));
     // Paging past the message leaves its outcome out with it.
     const later = yield* rooms.detail(room.id, detail.messages[0]!.seq);
     expect(later.deliveries).toEqual([]);
-    // Ana answers later from her own chat; the room shows her answer, not the miss.
-    const posted = yield* rooms.post(room.id, A, "Sorry, late: it's the cache");
+    const unrelated = yield* rooms.post(room.id, A, "From my other chat");
+    expect(unrelated.parentId).toBe(detail.messages.at(-1)!.id);
+    expect(
+      (yield* rooms.detail(room.id)).deliveries.filter((d) => d.state === "failed"),
+    ).toHaveLength(1);
+    const posted = yield* rooms.post(
+      room.id,
+      A,
+      "Sorry, late: it's the cache",
+      h.finished(h.runFor(A), ""),
+    );
     expect(posted.parentId).toBe(asked.id);
     detail = yield* rooms.detail(room.id);
     expect(detail.deliveries.filter((d) => d.state === "failed")).toEqual([]);
