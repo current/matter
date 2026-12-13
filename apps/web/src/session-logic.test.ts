@@ -20,6 +20,7 @@ import {
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import type { ThreadRuntimeSummary } from "@t3tools/client-runtime/state/shell";
+import { buildComposerPromptHistoryEntries } from "./components/chat/composerPromptHistory";
 import { deriveMessagesTimelineRows } from "./components/chat/MessagesTimeline.logic";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
@@ -1314,6 +1315,39 @@ describe("HTML renders in the timeline", () => {
 });
 
 describe("incremental v2 timeline entries", () => {
+  it("updates grouping and prompt recall when only the upkeep marker changes", () => {
+    const { visibleTurnItems } = makeStreamingTimelineFixture();
+    const starter = visibleTurnItems[0]!;
+    const later = visibleTurnItems[3]!;
+    if (starter.item.type !== "user_message") throw new Error("Expected a user message");
+    const system = {
+      ...starter,
+      item: { ...starter.item, createdBy: "system" as const, creationSource: "mcp" as const },
+    };
+    const input = { visibleTurnItems: [system, later], optimisticMessages: [] };
+    const plain = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
+    const upkeep = deriveTimelineEntriesFromVisibleTurnItemsWithState(
+      { ...input, visibleTurnItems: [{ ...system, memoryUpkeep: true }, later] },
+      plain,
+    );
+    const edited = deriveTimelineEntriesFromVisibleTurnItemsWithState(input, upkeep);
+    const messages = (timelineEntries: TimelineEntry[]) =>
+      deriveMessagesTimelineRows({
+        timelineEntries,
+        isWorking: false,
+        turnDiffSummaries: [],
+        supportsConversationRollback: false,
+      }).filter((row) => row.kind === "message");
+    const rows = messages(upkeep.entries);
+    expect(rows[0]?.message).toMatchObject({ memoryUpkeep: true, text: starter.item.text });
+    expect(rows[1]?.groupedWithPrevious).toBeFalsy();
+    expect(buildComposerPromptHistoryEntries(rows.map((row) => row.message))).toMatchObject([
+      { id: "live-user" },
+    ]);
+    expect(edited.entries).toEqual(plain.entries);
+    expect(messages(edited.entries)[1]?.groupedWithPrevious).toBe(true);
+  });
+
   it("retains history and attachment previews through decoded streaming updates", () => {
     const fixture = makeStreamingTimelineFixture("Partial");
     const attachment = {

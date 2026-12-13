@@ -68,6 +68,7 @@ export function resolveUserMessagePresentation(message: {
   readonly creationSource?: OrchestrationV2CreationSource;
   readonly scheduledTaskId?: ScheduledTaskId | undefined;
   readonly senderThreadId?: string | undefined;
+  readonly memoryUpkeep?: boolean | undefined;
   readonly context?: { readonly guest?: GuestMessageAttribution | undefined } | undefined;
 }): {
   readonly text: string;
@@ -76,6 +77,7 @@ export function resolveUserMessagePresentation(message: {
   /** Set when `attribution` is "guest". */
   readonly guestName?: string;
   readonly assignmentFrom?: string;
+  readonly memoryUpkeep?: true;
 } {
   if (message.role !== "user") {
     return { text: message.text, attribution: null, scheduledTaskId: undefined };
@@ -95,6 +97,14 @@ export function resolveUserMessagePresentation(message: {
       text: message.text,
       attribution: "automation",
       scheduledTaskId: message.scheduledTaskId,
+    };
+  }
+  if (message.memoryUpkeep && message.createdBy === "system") {
+    return {
+      text: message.text,
+      attribution: "automation",
+      scheduledTaskId: undefined,
+      memoryUpkeep: true,
     };
   }
   const legacyPrefix = LEGACY_AUTOMATION_PREFIX.exec(message.text);

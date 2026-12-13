@@ -8,7 +8,6 @@ import {
   type EnvironmentId,
   isThreadMoveMessage,
   type MessageId,
-  type ScheduledTaskId,
   type ServerProviderSkill,
   ThreadId,
 } from "@t3tools/contracts";
@@ -36,6 +35,7 @@ import {
 import ChatMarkdown from "../ChatMarkdown";
 import {
   ArrowRightIcon,
+  BrainIcon,
   CalendarClockIcon,
   ChevronDownIcon,
   DownloadIcon,
@@ -378,11 +378,9 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
   const gt = useGT();
   const [expanded, setExpanded] = useState(false);
   const revealRef = findRevealRef(() => setExpanded(true));
-  const { text, scheduledTaskId } = resolveUserMessagePresentation(row.message);
-  const summary =
-    useScheduledTaskTitle(ctx.activeThreadEnvironmentId, scheduledTaskId) ??
-    text.trim().split(/\r?\n/, 1)[0] ??
-    "";
+  const presentation = resolveUserMessagePresentation(row.message);
+  const { text, scheduledTaskId } = presentation;
+  const header = useAutomationMessageHeader(ctx.activeThreadEnvironmentId, presentation, text);
 
   const revertTurnCount = row.revertTurnCount;
   const promptLink = promptLinkFor(text);
@@ -406,12 +404,9 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
         )}
         data-user-message-bubble=""
       >
-        <MessageAuthorHeading>{gt`Automation`}</MessageAuthorHeading>
+        <MessageAuthorHeading>{header.label}</MessageAuthorHeading>
         <FoldedMessageHeader
-          icon={CalendarClockIcon}
-          label={gt`Automation`}
-          fitLabel
-          summary={summary}
+          {...header}
           expanded={expanded}
           onToggle={() => setExpanded((value) => !value)}
         />
@@ -473,14 +468,26 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
   );
 }
 
-export function useScheduledTaskTitle(
+export function useAutomationMessageHeader(
   environmentId: EnvironmentId,
-  scheduledTaskId: ScheduledTaskId | undefined,
-): string | undefined {
+  presentation: ReturnType<typeof resolveUserMessagePresentation> | null,
+  text: string,
+) {
+  const gt = useGT();
+  const scheduledTaskId = presentation?.scheduledTaskId;
   const tasksQuery = useEnvironmentQuery(
     scheduledTaskId ? serverEnvironment.scheduledTasksLive({ environmentId, input: {} }) : null,
   );
-  return tasksQuery.data?.tasks.find((task) => task.id === scheduledTaskId)?.title;
+  if (presentation?.memoryUpkeep) {
+    return { icon: BrainIcon, label: gt`Automatic memory upkeep`, fitLabel: true, summary: null };
+  }
+  const title = tasksQuery.data?.tasks.find((task) => task.id === scheduledTaskId)?.title;
+  return {
+    icon: CalendarClockIcon,
+    label: gt`Automation`,
+    fitLabel: true,
+    summary: title ?? text.trim().split(/\r?\n/, 1)[0] ?? "",
+  };
 }
 
 export function FoldedMessageHeader(props: {
@@ -488,7 +495,7 @@ export function FoldedMessageHeader(props: {
   label: string;
   /** A generic label (not a thread title) never truncates, whatever its length in the UI language. */
   fitLabel?: boolean;
-  summary: string;
+  summary: string | null;
   expanded: boolean;
   onToggle: () => void;
 }) {
@@ -501,20 +508,24 @@ export function FoldedMessageHeader(props: {
       onClick={props.onToggle}
       className="flex w-full min-w-0 items-center gap-1.5 rounded-2xl px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring"
     >
-      <Icon className="size-4 shrink-0 stroke-2 text-muted-foreground" />
+      <Icon aria-hidden className="size-4 shrink-0 stroke-2 text-muted-foreground" />
       <span
         className={cn(
-          "shrink-0 text-muted-foreground",
+          "text-muted-foreground",
+          props.summary === null ? "min-w-0 flex-1 wrap-anywhere" : "shrink-0",
           props.fitLabel !== true && "max-w-1/2 truncate",
         )}
       >
         {props.label}
       </span>
       {/* Mentioned macOS paths can be NFD; compose them like the chips in the body. */}
-      <span className="min-w-0 flex-1 truncate">{props.summary.normalize("NFC")}</span>
+      {props.summary !== null ? (
+        <span className="min-w-0 flex-1 truncate">{props.summary.normalize("NFC")}</span>
+      ) : null}
       <ChevronDownIcon
+        aria-hidden
         className={cn(
-          "size-3.5 shrink-0 text-muted-foreground transition-transform",
+          "size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none",
           props.expanded && "rotate-180",
         )}
       />

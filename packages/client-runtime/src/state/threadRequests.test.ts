@@ -4,6 +4,7 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
+  RunId,
   ThreadId,
   type ScopedThreadRef,
   NodeId,
@@ -322,6 +323,62 @@ describe("question history through exact row replacements", () => {
       occurredAt: v2Now,
       payload: item,
     })!;
+
+  it("keeps the host sender through streaming, then defers to an edited run over paged history", () => {
+    const runId = RunId.make("memory");
+    const messageId = MessageId.make("maintenance");
+    const starter = {
+      ...baseItem,
+      id: TurnItemId.make("host"),
+      ordinal: 1,
+      runId,
+      messageId,
+      type: "user_message" as const,
+      createdBy: "system" as const,
+      creationSource: "mcp" as const,
+      inputIntent: "turn_start" as const,
+      text: "Update memory",
+      attachments: [],
+    };
+    const run: OrchestrationV2ThreadProjection["runs"][number] = {
+      id: runId,
+      threadId: starter.threadId,
+      userMessageId: messageId,
+      ordinal: 1,
+      providerInstanceId: v2ThreadShell.providerInstanceId,
+      modelSelection: v2ThreadShell.modelSelection,
+      providerThreadId: null,
+      rootNodeId: null,
+      activeAttemptId: null,
+      status: "running",
+      requestedAt: v2Now,
+      startedAt: v2Now,
+      completedAt: null,
+      checkpointId: null,
+      contextHandoffId: null,
+    };
+    const rows = [
+      localRow(starter, 0),
+      localRow({ ...starter, id: TurnItemId.make("later"), messageId: MessageId.make("later") }, 1),
+      localRow(assistantItem(2), 2),
+    ];
+    const loaded = { ...v2Projection, turnItems: rows.map((r) => r.item), visibleTurnItems: rows };
+    const live = { ...loaded, runs: [{ ...run, unattended: true as const }] };
+    const project = createQuestionHistoryProjector();
+    expect(project(loaded)).toBe(rows);
+    const marked = project(live);
+    expect(marked.map((row) => row.memoryUpkeep)).toEqual([true, undefined, undefined]);
+    const streamed = project(updated(live, assistantItem(2, "Finished")));
+    expect(streamed[0]).toBe(marked[0]);
+    expect(streamed[2]?.item).toMatchObject({ text: "Finished" });
+    expect(project({ ...loaded, visibleTurnItems: marked })).toBe(marked);
+    expect(
+      project({ ...loaded, visibleTurnItems: marked, runs: [run] })[0]?.memoryUpkeep,
+    ).toBeUndefined();
+    expect(
+      project({ ...live, thread: { ...live.thread, id: ThreadId.make("fork") } })[0]?.memoryUpkeep,
+    ).toBeUndefined();
+  });
 
   it("matches a full projection through streamed rows, request changes and answers", () => {
     const question = projection.turnItems[0] as QuestionItem;

@@ -3,7 +3,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { deriveThreadQueueWorkflowState } from "@t3tools/client-runtime/state/thread-workflows";
+import {
+  deriveThreadQueueWorkflowState,
+  type QueuedThreadRun,
+} from "@t3tools/client-runtime/state/thread-workflows";
 import {
   assistantCitationsToPlainText,
   collectAssistantCitations,
@@ -27,7 +30,6 @@ import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-mes
 import { Link } from "@tanstack/react-router";
 import {
   ArrowUpIcon,
-  CalendarClockIcon,
   ChevronDownIcon,
   Clock3Icon,
   MessagesSquareIcon,
@@ -58,7 +60,7 @@ import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { AssistantCitationChip } from "./AssistantCitationChip";
 import { GuestMessageName } from "./guestMessageStyle";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
-import { FoldedMessageHeader, useScheduledTaskTitle } from "./TimelineUserMessageRow";
+import { FoldedMessageHeader, useAutomationMessageHeader } from "./TimelineUserMessageRow";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 
 export interface EditQueuedRunRequest {
@@ -499,8 +501,6 @@ export function QueuedRunsControl({
   );
 }
 
-type QueuedRunMessage = NonNullable<ThreadQueueProjection["messages"][number]>;
-
 function QueuedMessageText({ text }: { readonly text: string }) {
   const parts: ReactNode[] = [];
   let cursor = 0;
@@ -523,7 +523,7 @@ function QueuedMessageText({ text }: { readonly text: string }) {
 /** A queued turn wears its sent form's attribution; only the dashed edge and controls differ. */
 function QueuedMessage(props: {
   readonly environmentId: EnvironmentId;
-  readonly message: QueuedRunMessage | undefined;
+  readonly message: QueuedThreadRun["message"];
   readonly previewText: string;
   readonly thumbnails: ReadonlyArray<ChatImageAttachment>;
   readonly isEditing: boolean;
@@ -542,24 +542,24 @@ function QueuedMessage(props: {
     props.message?.linkedSender ??
     (senderThreadId === undefined ? null : scopeThreadRef(props.environmentId, senderThreadId));
   const [expanded, setExpanded] = useState(false);
-  const taskTitle = useScheduledTaskTitle(props.environmentId, scheduledTaskId);
   const senderShell = useQuietThreadShell(attribution === "agent" ? senderRef : null);
   const linkedSenderEnvironment = useEnvironment(
     props.message?.linkedSender?.environmentId ?? null,
   );
   const senderTitle = senderShell?.title.trim() || props.message?.linkedSender?.title.trim();
   const summaryText =
-    attribution === "automation" || attribution === "agent"
+    (attribution === "automation" && !presentation?.memoryUpkeep) || attribution === "agent"
       ? assistantCitationsToPlainText(props.previewText).trim()
       : "";
+  const automationHeader = useAutomationMessageHeader(
+    props.environmentId,
+    presentation,
+    summaryText,
+  );
+  const previewText = presentation?.memoryUpkeep ? presentation.text : props.previewText;
   const fold =
     attribution === "automation"
-      ? {
-          icon: CalendarClockIcon,
-          label: gt`Automation`,
-          fitLabel: true,
-          summary: taskTitle ?? summaryText.split(/\r?\n/, 1)[0] ?? "",
-        }
+      ? automationHeader
       : attribution === "agent"
         ? {
             icon: MessagesSquareIcon,
@@ -641,7 +641,7 @@ function QueuedMessage(props: {
               </span>
             ) : null}
             {/* In full, like a sent turn: a queued message is read before it is sent. */}
-            {props.previewText ? <QueuedMessageText text={props.previewText} /> : null}
+            {previewText ? <QueuedMessageText text={previewText} /> : null}
           </div>
         ) : null}
       </div>

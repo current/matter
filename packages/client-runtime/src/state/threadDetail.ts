@@ -223,6 +223,7 @@ function sameVisibleTurnItemStructure(before: VisibleTurnItem, after: VisibleTur
       before.visibility === after.visibility &&
       before.sourceThreadId === after.sourceThreadId &&
       before.sourceItemId === after.sourceItemId &&
+      before.memoryUpkeep === after.memoryUpkeep &&
       sameTurnItemStructure(before.item, after.item))
   );
 }

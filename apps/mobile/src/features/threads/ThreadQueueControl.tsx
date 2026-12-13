@@ -77,9 +77,10 @@ type QueuedRunMessage = NonNullable<
 function QueuedRunSender(props: {
   readonly environmentId: EnvironmentId;
   readonly message: QueuedRunMessage;
+  readonly presentation: ReturnType<typeof resolveUserMessagePresentation>;
 }) {
   const gt = useGT();
-  const { attribution, scheduledTaskId } = resolveUserMessagePresentation(props.message);
+  const { attribution, scheduledTaskId, memoryUpkeep } = props.presentation;
   const senderThreadId = attribution === "agent" ? props.message.senderThreadId : undefined;
   // A linked environment's agent sent it from a thread there.
   const linkedSender = attribution === "agent" ? props.message.linkedSender : undefined;
@@ -91,8 +92,9 @@ function QueuedRunSender(props: {
       ? serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} })
       : null,
   );
-  const sender =
-    attribution === "automation"
+  const sender = memoryUpkeep
+    ? { icon: null, label: gt`Automatic memory upkeep` }
+    : attribution === "automation"
       ? {
           icon: "calendar.badge.clock" as const,
           label:
@@ -119,7 +121,7 @@ function QueuedRunSender(props: {
         />
       ) : null}
       <Text
-        numberOfLines={1}
+        numberOfLines={memoryUpkeep ? undefined : 1}
         className="min-w-0 shrink font-t3-medium text-2xs text-foreground-muted"
       >
         {sender.label}
@@ -282,6 +284,7 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
         </Text>
       ) : null}
       {queuedRuns.map(({ run, text, attachments, context, message }, index) => {
+        const presentation = message ? resolveUserMessagePresentation(message) : null;
         const controls = resolveThreadQueueRowControls({
           busy: busyRunId !== null,
           canPromoteToSteer:
@@ -338,7 +341,11 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                 >
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={title}
+                    accessibilityLabel={
+                      presentation?.memoryUpkeep
+                        ? gt`${{ sender: gt`Automatic memory upkeep` }}: ${{ message: title }}`
+                        : title
+                    }
                     accessibilityHint={
                       controls.canEdit
                         ? gt`Opens this message in the composer for editing`
@@ -354,8 +361,12 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                       onPressPreview={setPreviewFile}
                     />
                     <View className="min-w-0 flex-1 gap-0.5">
-                      {message ? (
-                        <QueuedRunSender environmentId={target.environmentId} message={message} />
+                      {message && presentation ? (
+                        <QueuedRunSender
+                          environmentId={target.environmentId}
+                          message={message}
+                          presentation={presentation}
+                        />
                       ) : null}
                       <Text
                         className={

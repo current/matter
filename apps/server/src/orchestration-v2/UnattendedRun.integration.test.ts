@@ -27,6 +27,7 @@ import { ClaudeProviderCapabilitiesV2 } from "./Adapters/ClaudeAdapterV2.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import { encodeThreadHistoryCursor } from "./threadHistoryPaging.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import { UNATTENDED_APPROVAL_DECLINED } from "./RunExecutionService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
@@ -329,6 +330,39 @@ it.live("an unattended turn of a chat in Plan mode runs in the default mode", ()
       assert.equal(upkeep.turn.runtimePolicy.runtimeMode, "approval-required");
       assert.equal(upkeep.turn.runtimePolicy.interactionMode, "default");
       assert.equal(upkeep.turn.runtimePolicy.unattended, true);
+    }),
+  ),
+);
+
+it.live("paged history identifies only the host’s unattended starter", () =>
+  withOrchestrator("full-access", ({ turns, threadId }) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      yield* send(threadId, "upkeep", { unattended: true, createdBy: "system" });
+      yield* endTurn(turns[0]!);
+      yield* send(threadId, "other-system-input", { createdBy: "system" });
+      yield* endTurn(turns[1]!);
+      yield* send(threadId, "next", { createdBy: "user" });
+      const snapshot = yield* orchestrator.getThreadProjection(threadId);
+      const last = snapshot.visibleTurnItems.find(
+        ({ item }) => item.type === "user_message" && item.messageId === "message:next",
+      )!;
+      const cursor = encodeThreadHistoryCursor({
+        snapshotSequence: 0,
+        position: last.position,
+        sourceThreadId: threadId,
+        sourceItemId: last.sourceItemId,
+      });
+      const page = yield* orchestrator.getThreadHistoryPage(threadId, cursor, undefined, true);
+      assert.deepEqual(
+        page.items.flatMap(({ item, memoryUpkeep }) =>
+          item.type === "user_message" ? [[item.messageId, memoryUpkeep]] : [],
+        ),
+        [
+          [MessageId.make("message:upkeep"), true],
+          [MessageId.make("message:other-system-input"), undefined],
+        ],
+      );
     }),
   ),
 );

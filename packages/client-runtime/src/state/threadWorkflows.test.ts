@@ -222,11 +222,26 @@ describe("thread workflows", () => {
           userMessageId: "first",
           activeAttemptId: "attempt",
         },
-        { id: "upkeep", ordinal: 2, status: "queued", userMessageId: "second", unattended: true },
+        {
+          id: "upkeep",
+          threadId: "thread",
+          ordinal: 2,
+          status: "queued",
+          userMessageId: "second",
+          unattended: true,
+        },
       ],
       messages: [
         { id: "first", text: "First" },
-        { id: "second", text: "Tidy your memory", attachments: [] },
+        {
+          id: "second",
+          threadId: "thread",
+          runId: "upkeep",
+          createdBy: "system",
+          role: "user",
+          text: "Tidy your memory",
+          attachments: [],
+        },
       ],
       providerThreads: [
         { id: "provider-thread", appThreadId: "thread", providerSessionId: "session" },
@@ -242,6 +257,10 @@ describe("thread workflows", () => {
     expect(
       state.queuedRuns.map(({ run, stopBlocksPromotion }) => [run.id, stopBlocksPromotion]),
     ).toEqual([["upkeep", true]]);
+    expect(state.queuedRuns[0]?.message).toMatchObject({
+      memoryUpkeep: true,
+      text: "Tidy your memory",
+    });
   });
 
   it("marks queued runs that must start their own turn", () => {

@@ -2402,6 +2402,8 @@ export const OrchestrationV2ProjectedTurnItem = Schema.Struct({
   visibility: Schema.Literals(["local", "inherited", "synthetic"]),
   sourceThreadId: ThreadId,
   sourceItemId: TurnItemId,
+  /** Presentation only. Older history pages omit runs, so the host verifies their starter here. */
+  memoryUpkeep: Schema.optional(Schema.Literal(true)),
   item: OrchestrationV2TurnItem,
 });
 export type OrchestrationV2ProjectedTurnItem = typeof OrchestrationV2ProjectedTurnItem.Type;

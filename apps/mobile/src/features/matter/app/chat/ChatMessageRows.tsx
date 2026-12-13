@@ -115,6 +115,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
               <ChatUserRow
                 messageId={row.item.messageId}
                 origin={row.item}
+                memoryUpkeep={row.entry.memoryUpkeep}
                 itemId={row.item.id}
                 text={row.item.text}
                 context={row.item.context}
@@ -217,6 +218,7 @@ function plainMessageText(text: string): string {
 function ChatUserRow(props: {
   readonly messageId: MessageId;
   readonly origin?: Pick<ChatUserItem, "createdBy" | "creationSource" | "senderThreadId">;
+  readonly memoryUpkeep?: boolean | undefined;
   readonly itemId: TurnItemId | null;
   readonly text: string;
   readonly context: ChatUserItem["context"];
@@ -232,6 +234,7 @@ function ChatUserRow(props: {
   const [expanded, setExpanded] = useState(false);
   const presentation = resolveUserMessagePresentation({
     id: props.messageId,
+    memoryUpkeep: props.memoryUpkeep,
     ...(props.origin
       ? {
           createdBy: props.origin.createdBy,
@@ -248,7 +251,9 @@ function ChatUserRow(props: {
     presentation.attribution === "guest"
       ? (presentation.guestName ?? gt`Guest`)
       : presentation.attribution === "automation"
-        ? gt({ context: "label above a chat message a scheduled task sent" })`Automation`
+        ? presentation.memoryUpkeep
+          ? gt`Automatic memory upkeep`
+          : gt({ context: "label above a chat message a scheduled task sent" })`Automation`
         : presentation.attribution === "agent"
           ? (presentation.assignmentFrom ??
             gt({ context: "label above a chat message another agent sent" })`Agent`)
@@ -326,7 +331,7 @@ function ChatUserRow(props: {
           accessibilityElementsHidden
           variant="footnote"
           color="secondaryLabel"
-          numberOfLines={1}
+          numberOfLines={presentation.memoryUpkeep ? undefined : 1}
           style={styles.caption}
         >
           {sender}

@@ -9657,13 +9657,21 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 thread_id: string;
                 turn_item_id: string;
                 payload_json: string;
+                upkeep_message_id: string | null;
               }>`
-          SELECT item.thread_id, item.turn_item_id, item.payload_json
+          SELECT item.thread_id, item.turn_item_id, item.payload_json,
+            CASE WHEN item.type = 'user_message'
+              AND json_extract(item.payload_json, '$.createdBy') = 'system' THEN (
+                SELECT json_extract(r.payload_json, '$.userMessageId')
+                FROM orchestration_v2_projection_runs AS r
+                WHERE r.run_id = item.run_id AND r.thread_id = item.thread_id
+                  AND json_type(r.payload_json, '$.unattended') = 'true'
+              ) END AS upkeep_message_id
           FROM orchestration_v2_projection_turn_items item JOIN json_each(${sources}) wanted
           ON item.thread_id = json_extract(wanted.value, '$.threadId')
             AND item.turn_item_id = json_extract(wanted.value, '$.id')`;
               const byIdentity = new Map(
-                payloads.map((row) => [`${row.thread_id}:${row.turn_item_id}`, row.payload_json]),
+                payloads.map((row) => [`${row.thread_id}:${row.turn_item_id}`, row]),
               );
               // One synchronous pass: a jump materializes thousands of rows, and a fiber
               // step per row costs more than decoding it.
@@ -9673,12 +9681,18 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     const payload = byIdentity.get(`${row.sourceThreadId}:${row.sourceItemId}`);
                     if (row.synthetic === undefined && payload === undefined)
                       throw new ProjectionStoreReadError({ threadId });
-                    const item = row.synthetic ?? decodeTurnItemPayloadSync(payload);
+                    const item = row.synthetic ?? decodeTurnItemPayloadSync(payload?.payload_json);
                     return {
                       position: row.canonicalPosition,
                       visibility: row.visibility,
                       sourceThreadId: row.sourceThreadId,
                       sourceItemId: row.sourceItemId,
+                      ...(row.visibility === "local" &&
+                      row.synthetic === undefined &&
+                      item.type === "user_message" &&
+                      item.messageId === payload?.upkeep_message_id
+                        ? { memoryUpkeep: true as const }
+                        : {}),
                       item: projectTurnItemForWire(
                         row.item.deferredWork === undefined
                           ? item

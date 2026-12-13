@@ -14,7 +14,10 @@ import type {
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { parseThreadKey, threadKey } from "./entities.ts";
-import { getProjectionArrayReplacementIndex } from "./orchestrationV2Projection.ts";
+import {
+  getProjectionArrayReplacementIndex,
+  replaceProjectionArrayItem,
+} from "./orchestrationV2Projection.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import * as DateTime from "effect/DateTime";
 import type { AtomCommandResult } from "./runtime.ts";
@@ -556,13 +559,38 @@ export function createQuestionHistoryProjector<
 >() {
   type Rows = ReadonlyArray<Row>;
   type Requests = OrchestrationV2ThreadProjection["runtimeRequests"];
+  type Runs = OrchestrationV2ThreadProjection["runs"];
   let previousRows: Rows | undefined;
+  let previousThread: ThreadId | undefined;
+  let previousRuns: Runs | undefined;
+  let runIndex: ReadonlyMap<Runs[number]["id"], Runs[number]> | undefined;
+  const upkeepRows = new WeakMap<Row, Row>();
   let previousRequests: Requests | undefined;
   let previousResult: Rows | undefined;
   let byId = new Map<RuntimeRequestId, Requests[number]>();
   const cache = new WeakMap<Row, { request: Requests[number]; row: Row }>();
   const projectRow = (row: Row): Row => {
     const item = row.item;
+    if (item.type === "user_message" && (item.createdBy === "system" || row.memoryUpkeep)) {
+      runIndex ??= new Map(previousRuns?.map((run) => [run.id, run]));
+      const run = item.runId === null ? undefined : runIndex.get(item.runId);
+      // Paged history can lack the run. An edit or restart with a current run overrides the hint.
+      const upkeep =
+        row.visibility === "local" &&
+        row.sourceThreadId === previousThread &&
+        item.threadId === previousThread &&
+        item.createdBy === "system" &&
+        item.runId !== null &&
+        (run === undefined
+          ? row.memoryUpkeep === true
+          : run.unattended === true &&
+            run.threadId === previousThread &&
+            run.userMessageId === item.messageId);
+      if (upkeep === Boolean(row.memoryUpkeep)) return row;
+      const next = upkeepRows.get(row) ?? { ...row, memoryUpkeep: upkeep || undefined };
+      upkeepRows.set(row, next);
+      return next;
+    }
     if (item.type !== "user_input_request" || item.questionAnswer) return row;
     const request = byId.get(item.requestId);
     if (request?.status !== "resolved" || request.answers === undefined) return row;
@@ -599,21 +627,33 @@ export function createQuestionHistoryProjector<
   return (projection: {
     readonly visibleTurnItems: Rows;
     readonly runtimeRequests: Requests;
+    readonly thread: { readonly id: ThreadId };
+    readonly runs: Runs;
   }): Rows => {
-    const { visibleTurnItems: rows, runtimeRequests: requests } = projection;
+    const { visibleTurnItems: rows, runtimeRequests: requests, thread, runs } = projection;
     const sameRequests = requests === previousRequests;
-    if (rows === previousRows && sameRequests && previousResult) return previousResult;
+    const sameSources = sameRequests && thread.id === previousThread && runs === previousRuns;
+    if (rows === previousRows && sameSources && previousResult) return previousResult;
+    if (runs !== previousRuns) runIndex = undefined;
+    previousThread = thread.id;
+    previousRuns = runs;
     if (!sameRequests) byId = new Map(requests.map((request) => [request.id, request]));
-    // Nothing was overlaid and requests are unchanged, so only an exactly replaced row can differ.
-    const replacedIndex =
-      sameRequests && previousRows !== undefined && previousResult === previousRows
+    // Keep a streaming text update on the one-row path even with a projected answer or sender.
+    const index =
+      sameSources && previousRows
         ? getProjectionArrayReplacementIndex(previousRows, rows)
         : undefined;
-    const unchanged =
-      replacedIndex !== undefined && projectRow(rows[replacedIndex]!) === rows[replacedIndex];
+    if (index !== undefined && previousResult && previousResult[index] === previousRows?.[index]) {
+      const row = projectRow(rows[index]!);
+      previousResult =
+        previousResult === previousRows && row === rows[index]
+          ? rows
+          : replaceProjectionArrayItem(previousResult, index, row);
+    } else {
+      previousResult = projectRows(rows);
+    }
     previousRows = rows;
     previousRequests = requests;
-    previousResult = unchanged ? rows : projectRows(rows);
     return previousResult;
   };
 }
