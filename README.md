@@ -48,7 +48,7 @@ Matter tracks [`pingdotgg/t3code`](https://github.com/pingdotgg/t3code) nightly 
 
 ### dynamic island & hands-free voice
 
-- **macOS notch pill** — floating Dynamic Island for live thread state, quick approvals, and hands-free voice control.
+- **macOS notch pill** — see active threads, answer approvals or use voice. the bots view opens recent chats and rooms. reply to the main chat or stop its current run.
 - **Lilt GLSL Siri Wave** — 1:1 WebGL shaders across the notch pill, composer waveform, and in-thread voice mode.
 - **low-latency voice pipeline** — Deepgram Flux streaming STT, ElevenLabs `eleven_v4_turbo` streaming sentence TTS with full voice tuning, and speech-verified barge-in.
 - **workspace brain & in-thread voice mode** — server-hydrated workspace Q&A and codebase research, plus a ChatGPT-style in-thread voice mode on desktop and iOS.

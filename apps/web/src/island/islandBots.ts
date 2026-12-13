@@ -1,7 +1,24 @@
+import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { BotIdentity, EnvironmentId, MatterBotWithActivity } from "@t3tools/contracts";
+import {
+  MatterBot,
+  MatterBotRoom,
+  MatterBotTopicCreateRequest,
+  matterBotMainThreadId,
+  type BotIdentity,
+  type EnvironmentId,
+  type MatterBotWithActivity,
+} from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { Atom } from "effect/reactivity";
 
 import type { IslandBot, IslandBotCommand } from "../../../../matter/island/types";
+import { matterApiConfigFor } from "../addons/matterApi";
+import { matterBotRoomsApi } from "../components/bots/matter/matterBotRoomsApi";
+import {
+  botChatBelongsTo,
+  botTopicActivity,
+} from "../components/bots/matter/matterBotTopics.logic";
 
 type BotTarget = Pick<
   BotIdentity,
@@ -16,6 +33,116 @@ export function islandBotKey(environmentId: EnvironmentId, bot: BotTarget) {
     bot.remoteBotId,
     bot.defaultConversationId,
   ]);
+}
+
+const isBotId = Schema.is(MatterBot.fields.id);
+const isTopicNonce = Schema.is(MatterBotTopicCreateRequest.fields.clientNonce);
+const isRoom = Schema.is(MatterBotRoom);
+
+export function islandBotHostMatches(environmentId: EnvironmentId, prepared: PreparedConnection) {
+  return (
+    prepared.environmentId === environmentId &&
+    prepared.target.environmentId === environmentId &&
+    (!prepared.descriptor || prepared.descriptor.environmentId === environmentId) &&
+    !!prepared.httpBaseUrl.trim()
+  );
+}
+
+// Rooms have no shell stream. Read once on focus or a room write, dropping the old
+// list immediately when the host, read permission or prepared connection changes.
+export function createIslandBotHost(
+  environmentId: EnvironmentId,
+  access: Atom.Atom<PreparedConnection | null>,
+) {
+  return Atom.make((get) => {
+    const prepared = get(access);
+    if (!prepared || !islandBotHostMatches(environmentId, prepared)) return null;
+    let live = true;
+    get.addFinalizer(() => {
+      live = false;
+    });
+    void matterBotRoomsApi
+      .list(matterApiConfigFor(prepared))
+      .then((rooms) => {
+        if (live) get.setSelf({ prepared, rooms: islandBotRooms(environmentId, rooms) });
+      })
+      .catch(() => undefined);
+    return { prepared, rooms: [] as ReturnType<typeof islandBotRooms> };
+  });
+}
+
+export function islandBotMain(bot: BotTarget, shell: EnvironmentThreadShell | null) {
+  if (
+    !shell ||
+    bot.providerId !== "matter" ||
+    !isBotId(bot.remoteBotId) ||
+    bot.accountScopeId !== shell.environmentId ||
+    bot.defaultConversationId !== matterBotMainThreadId(bot.remoteBotId) ||
+    shell.id !== bot.defaultConversationId ||
+    shell.handoff?.state === "pending"
+  )
+    return false;
+  return botChatBelongsTo(shell, { environmentId: shell.environmentId, threadId: shell.id }, null);
+}
+
+export function islandBotTopic(
+  bot: BotTarget,
+  main: EnvironmentThreadShell,
+  shell: EnvironmentThreadShell,
+) {
+  if (
+    !islandBotMain(bot, main) ||
+    !shell.id.startsWith("matter-topic-") ||
+    !isTopicNonce(shell.id.slice("matter-topic-".length)) ||
+    shell.settledOverride === "settled" ||
+    shell.handoff?.state === "pending" ||
+    !botChatBelongsTo(
+      shell,
+      { environmentId: main.environmentId, threadId: main.id },
+      main.projectId,
+    )
+  )
+    return null;
+  const activity = botTopicActivity(shell);
+  const state = activity === "failed" ? "error" : activity;
+  return {
+    key: JSON.stringify(["topic", main.environmentId, bot.remoteBotId, shell.id]),
+    title: shell.title,
+    state,
+    updatedAt: shell.updatedAt,
+    link: {
+      to: "/bots/matter/$botId",
+      params: { botId: bot.remoteBotId },
+      search: { environmentId: main.environmentId, topic: shell.id },
+    },
+  } as const;
+}
+
+// The rooms endpoint also returns a message preview. Keep only navigation metadata.
+export function islandBotRooms(environmentId: EnvironmentId, rooms: readonly MatterBotRoom[]) {
+  return rooms
+    .filter((room) => isRoom(room) && room.archivedAt === null)
+    .map((room) => {
+      const state =
+        room.state === "stopped"
+          ? "stopped"
+          : room.inFlight > 0
+            ? "working"
+            : room.state === "paused"
+              ? "paused"
+              : "idle";
+      return {
+        key: JSON.stringify(["room", environmentId, room.id]),
+        title: room.title,
+        state,
+        updatedAt: room.lastMessageAt ?? room.createdAt,
+        link: {
+          to: "/bots/matter/rooms/$roomId",
+          params: { roomId: room.id },
+          search: { environmentId },
+        },
+      } as const;
+    });
 }
 
 type BotShell = Pick<
@@ -75,6 +202,7 @@ export function currentBotCommand(
     bot.accountScopeId !== environmentId ||
     action.key !== islandBotKey(environmentId, bot) ||
     fresh.id !== bot.remoteBotId ||
+    fresh.mainThreadId !== matterBotMainThreadId(bot.remoteBotId) ||
     !fresh.enabled ||
     fresh.archivedAt !== null ||
     fresh.signInSite ||

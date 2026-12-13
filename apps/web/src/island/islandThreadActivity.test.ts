@@ -1,5 +1,12 @@
 import {
+  BearerConnectionTarget,
+  type PreparedConnection,
+} from "@t3tools/client-runtime/connection";
+import {
   EnvironmentId,
+  matterBotMainThreadId,
+  matterBotTopicThreadId,
+  type MatterBotRoom,
   MessageId,
   PlanId,
   ProjectId,
@@ -7,10 +14,19 @@ import {
   type OrchestrationV2AppThreadLineage,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { Atom, AtomRegistry } from "effect/reactivity";
+import { describe, expect, it, vi } from "vite-plus/test";
 
-import { makeStreamingTimelineFixture } from "../test-fixtures";
-import { currentBotCommand, islandBotKey, islandBotState } from "./islandBots";
+import { matterBotRoomsApi } from "../components/bots/matter/matterBotRoomsApi";
+import { makeStreamingTimelineFixture, makeThreadFixture } from "../test-fixtures";
+import {
+  createIslandBotHost,
+  currentBotCommand,
+  islandBotKey,
+  islandBotRooms,
+  islandBotState,
+  islandBotTopic,
+} from "./islandBots";
 import {
   deriveIslandThreadActivity,
   describeToolItem,
@@ -224,12 +240,13 @@ describe("deriveIslandThreadActivity", () => {
 
 describe("Island bot commands", () => {
   const environmentId = EnvironmentId.make("remote");
-  const id = ThreadId.make("main-chat");
+  const botId = "c49645f7-7e59-44e8-83c5-c15f065cd6a2";
+  const id = matterBotMainThreadId(botId);
   const projectId = ProjectId.make("original");
   const bot = {
     providerId: "matter",
     accountScopeId: environmentId,
-    remoteBotId: "scout",
+    remoteBotId: botId,
     defaultConversationId: id,
   };
   const fresh = {
@@ -252,6 +269,125 @@ describe("Island bot commands", () => {
   };
   const key = islandBotKey(environmentId, bot);
   const requestId = "island-1";
+
+  it("links only a live direct topic in the same host, family and project, never as Main", () => {
+    const main = makeThreadFixture({ environmentId, projectId, id });
+    const topic = matterBotTopicThreadId("19cb4c20-876a-4bbd-a64f-3c5a679ca9e1");
+    const thread = makeThreadFixture({
+      environmentId,
+      projectId,
+      id: topic,
+      title: "Review",
+      lineage: main.lineage,
+    });
+    const link = islandBotTopic(bot, main, { ...thread, hasPendingApprovals: true });
+    expect(link).toMatchObject({
+      state: "needs-you",
+      link: { to: "/bots/matter/$botId", params: { botId }, search: { environmentId, topic } },
+    });
+    expect(islandBotTopic(bot, main, { ...thread, remoteWorking: true })?.state).toBe("working");
+    expect(islandBotTopic(bot, main, makeThreadFixture({ environmentId, projectId }))).toBeNull();
+    expect(
+      islandBotTopic(bot, main, makeThreadFixture({ environmentId, projectId, id: topic })),
+    ).toBeNull();
+    expect(
+      islandBotTopic(bot, main, { ...thread, environmentId: EnvironmentId.make("local") }),
+    ).toBeNull();
+    expect(islandBotTopic(bot, main, { ...thread, projectId: ProjectId.make("moved") })).toBeNull();
+    expect(islandBotTopic(bot, main, { ...thread, settledOverride: "settled" })).toBeNull();
+    expect(islandBotTopic({ ...bot, accountScopeId: "local" }, main, thread)).toBeNull();
+    const reply = { type: "reply-bot" as const, key: link!.key, requestId, text: "Follow up" };
+    expect(currentBotCommand(reply, environmentId, bot, fresh, main)).toBeNull();
+    const wrong = { ...bot, defaultConversationId: topic };
+    expect(
+      currentBotCommand(
+        { ...reply, key: islandBotKey(environmentId, wrong) },
+        environmentId,
+        wrong,
+        { ...fresh, mainThreadId: topic },
+        thread,
+      ),
+    ).toBeNull();
+  });
+
+  it("drops room metadata on access loss or reconnection and never exposes a message preview", async () => {
+    const local = EnvironmentId.make("local");
+    const connection: PreparedConnection = {
+      environmentId,
+      label: "Remote",
+      httpBaseUrl: "https://remote.example.test",
+      socketUrl: "wss://remote.example.test/ws",
+      httpAuthorization: null,
+      target: new BearerConnectionTarget({
+        environmentId,
+        label: "Remote",
+        connectionId: environmentId,
+      }),
+    };
+    const room: MatterBotRoom = {
+      id: "178739dd-20fd-46b7-8fb2-42bf71643251",
+      title: "Planning",
+      memberIds: [botId, "73a40762-05f5-4c42-8d2e-8065c34dd19a"],
+      state: "paused",
+      maxMessages: 10,
+      maxRounds: 3,
+      used: 2,
+      inFlight: 1,
+      held: 1,
+      lastSeq: 3,
+      lastMessageAt: "2026-12-11T00:00:00Z",
+      lastMessagePreview: "Private room message",
+      createdAt: "2026-12-10T00:00:00Z",
+      archivedAt: null,
+    };
+    const access = Atom.make<PreparedConnection | null>(null);
+    const host = createIslandBotHost(environmentId, access);
+    const registry = AtomRegistry.make();
+    const stale = Promise.withResolvers<MatterBotRoom[]>();
+    const loaded = Promise.withResolvers<void>();
+    using list = vi
+      .spyOn(matterBotRoomsApi, "list")
+      .mockReturnValueOnce(stale.promise)
+      .mockResolvedValue([room, { ...room, archivedAt: room.createdAt }]);
+    try {
+      registry.subscribe(
+        host,
+        (result) => {
+          if (result?.rooms.length) loaded.resolve();
+        },
+        { immediate: true },
+      );
+      expect(registry.get(host)).toBeNull();
+      registry.set(access, { ...connection, environmentId: local });
+      expect(registry.get(host)).toBeNull();
+      expect(list).not.toHaveBeenCalled();
+      registry.set(access, connection);
+      expect(registry.get(host)?.rooms).toEqual([]);
+      registry.set(access, { ...connection, httpBaseUrl: "https://reconnected.example.test" });
+      await loaded.promise;
+      stale.resolve([{ ...room, title: "Old" }]);
+      await stale.promise;
+      const rooms = registry.get(host)?.rooms;
+      expect(rooms).toMatchObject([
+        {
+          title: "Planning",
+          state: "working",
+          link: {
+            to: "/bots/matter/rooms/$roomId",
+            params: { roomId: room.id },
+            search: { environmentId },
+          },
+        },
+      ]);
+      expect(JSON.stringify(rooms)).not.toContain("Private room message");
+      expect(rooms?.[0]?.key).not.toBe(islandBotRooms(local, [room])[0]?.key);
+      registry.set(access, null);
+      expect(registry.get(host)).toBeNull();
+      expect(list).toHaveBeenCalledTimes(2);
+    } finally {
+      registry.dispose();
+    }
+  });
 
   it("never retargets Stop when the run or the host changed", () => {
     const stop = { type: "stop-bot" as const, key, runId, requestId };

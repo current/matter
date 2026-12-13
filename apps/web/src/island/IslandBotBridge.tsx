@@ -5,12 +5,15 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  matterBotMainThreadId,
   ThreadId,
   type BotIdentity,
   type DesktopBridge,
   type EnvironmentId,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
+import * as Option from "effect/Option";
+import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
 import { useEffect, useRef } from "react";
 
@@ -27,26 +30,38 @@ import { BOT_ACTIVITY_LABELS } from "../components/bots/botActivity";
 import { useBotsState } from "../components/bots/botsStore";
 import { matterBotIdentityFace } from "../components/bots/matter/MatterBotIdentityAvatar";
 import { matterBotLink, useMatterBotRoster } from "../components/bots/matter/matterBotHosts";
+import { useMatterBotRoomsRevision } from "../components/bots/matter/matterBotRoomsApi";
 import { matterBotsApi } from "../components/bots/matter/matterBotsApi";
 import { botNeedsAttention } from "../components/sidebar/matter/matterBots.logic";
 import { useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readThreadShell } from "../state/entities";
+import { environmentAtomList, environmentIdsKey } from "../state/environmentAtomList";
 import {
   readEnvironment,
   readPrimaryEnvironmentId,
   usePrimaryEnvironment,
 } from "../state/environments";
 import {
+  environmentSession,
   readEnvironmentScope,
   readPreparedConnection,
+  sessionHasScope,
   useEnvironmentsWithScope,
 } from "../state/session";
-import { liveShellEnvironmentIdsAtom } from "../state/shell";
+import { environmentShell, liveShellEnvironmentIdsAtom } from "../state/shell";
 import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
-import { currentBotCommand, islandBotKey, islandBotState } from "./islandBots";
+import {
+  createIslandBotHost,
+  currentBotCommand,
+  islandBotHostMatches,
+  islandBotKey,
+  islandBotMain,
+  islandBotState,
+  islandBotTopic,
+} from "./islandBots";
 import { getIslandSettings } from "./islandSettingsStore";
 
 function botFace(bot: BotIdentity) {
@@ -57,7 +72,40 @@ function botFace(bot: BotIdentity) {
     : null;
 }
 
-const rank = { "needs-you": 0, working: 1, waiting: 2, error: 3, idle: 4, offline: 5 };
+const islandAccess = Atom.family((id: EnvironmentId) =>
+  Atom.make((get) => {
+    if (
+      get(environmentShell.statusAtom(id)) !== "live" ||
+      !sessionHasScope(get(environmentSession.sessionStateAtom(id)), AuthOrchestrationReadScope)
+    )
+      return null;
+    return Option.getOrNull(get(environmentSession.preparedConnectionValueAtom(id)));
+  }),
+);
+
+const islandHosts = Atom.family((revision: number) =>
+  environmentAtomList(
+    "island-bots:" + revision,
+    Atom.family((id: EnvironmentId) => createIslandBotHost(id, islandAccess(id))),
+  ),
+);
+
+const rank = {
+  "needs-you": 0,
+  working: 1,
+  waiting: 2,
+  paused: 2,
+  error: 3,
+  idle: 4,
+  stopped: 4,
+  offline: 5,
+};
+
+function recentChats<T extends { state: keyof typeof rank; updatedAt: string }>(chats: T[]) {
+  return chats
+    .sort((a, b) => rank[a.state] - rank[b.state] || b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 2);
+}
 
 /** Only mounted while the panel has focus. Crew already owns the shared store and remote rosters. */
 export function IslandBotBridge({
@@ -81,9 +129,41 @@ export function IslandBotBridge({
   const providers = enabledBotProviderAddonIds(useAddonStore());
   const live = useAtomValue(liveShellEnvironmentIdsAtom);
   const canOperate = useEnvironmentsWithScope(native.bots, AuthOrchestrationOperateScope);
+  const hostIds = native.roomHosts
+    .filter((host) => !(host.primary && state.error))
+    .map(({ environmentId }) => environmentId);
+  const roomRevision = useMatterBotRoomsRevision();
+  const hosts = useAtomValue(islandHosts(roomRevision)(environmentIdsKey(hostIds)));
+  const connections = new Map(
+    hosts.flatMap((entry) =>
+      entry ? [[entry.prepared.environmentId, entry.prepared] as const] : [],
+    ),
+  );
   const interrupt = useAtomCommand(threadEnvironment.interruptTurn, { reportFailure: false });
   const targets = new Map<string, { bot: BotIdentity; environmentId: EnvironmentId }>();
   const rows: IslandBot[] = [];
+  const topics: (NonNullable<ReturnType<typeof islandBotTopic>> & { bot: BotIdentity })[] = [];
+  const byMain = new Map<string, EnvironmentThreadShell[]>();
+  for (const shell of mainShells.values()) {
+    if (!shell.id.startsWith("matter-topic-")) continue;
+    const root = threadKey({
+      environmentId: shell.environmentId,
+      threadId: shell.lineage.rootThreadId,
+    });
+    const group = byMain.get(root);
+    if (group) group.push(shell);
+    else byMain.set(root, [shell]);
+  }
+  const labels = {
+    "needs-you": gt`Needs you`,
+    waiting: gt({ context: "bot state" })`Waiting`,
+    offline: gt`Offline`,
+    working: gt`Working`,
+    idle: m(BOT_ACTIVITY_LABELS.idle),
+    error: m(BOT_ACTIVITY_LABELS.error),
+    stopped: gt`Stopped`,
+    paused: gt`Paused`,
+  };
   const add = (
     bot: BotIdentity,
     environmentId: EnvironmentId,
@@ -107,26 +187,37 @@ export function IslandBotBridge({
       botNeedsAttention(bot, state.pending) || !!bot.metadata["signInSite"],
       offline,
     );
-    const writable = !!shell && canOperate.has(environmentId);
-    const label =
-      status === "needs-you"
-        ? gt`Needs you`
-        : status === "waiting"
-          ? gt({ context: "bot state" })`Waiting`
-          : status === "offline"
-            ? gt`Offline`
-            : status === "working"
-              ? gt`Working`
-              : m(BOT_ACTIVITY_LABELS[bot.status]);
+    const main =
+      shell && islandBotMain(bot, shell) && connections.has(environmentId) ? shell : null;
+    let display = status;
+    if (main && status !== "offline") {
+      for (const candidate of byMain.get(threadKey({ environmentId, threadId: main.id })) ?? []) {
+        const topic = islandBotTopic(bot, main, candidate);
+        if (!topic) continue;
+        topics.push({ ...topic, bot });
+        // The roster reports the busiest chat. Keep its command guards while showing Main's own state.
+        if (status === topic.state && !bot.metadata["signInSite"]) {
+          display = islandBotState({ status: "idle" }, main, false, false);
+        }
+      }
+    }
+    const writable = !!main && canOperate.has(environmentId);
+    const paused =
+      !offline && bot.providerId === "matter" && bot.metadata["activity"] === "offline";
+    const label = paused
+      ? labels.paused
+      : status === "idle"
+        ? m(BOT_ACTIVITY_LABELS[bot.status])
+        : labels[display];
     rows.push({
       key,
-      name: bot.name,
+      name: main ? [bot.name, gt`Main`].join(" · ") : bot.name,
       host,
       face: botFace(bot),
-      state: status,
+      state: display,
       label,
       canReply: writable && status === "idle" && bot.status === "idle",
-      runId: writable && status === "working" ? (shell.runtime?.activeRunId ?? null) : null,
+      runId: writable && status === "working" ? (main.runtime?.activeRunId ?? null) : null,
     });
     targets.set(key, { bot, environmentId });
   };
@@ -140,6 +231,24 @@ export function IslandBotBridge({
         add(bot, primary.environmentId, provider.displayName, provider.status.kind !== "connected");
       }
     }
+  }
+  const rooms = hosts.flatMap((entry) => entry?.rooms ?? []);
+  const recent = [...recentChats(topics), ...recentChats(rooms)];
+  const links = new Map<string, (typeof recent)[number]>();
+  for (const chat of recent) {
+    const host = native.roomHosts.find((h) => h.environmentId === chat.link.search.environmentId);
+    if (!host) continue;
+    links.set(chat.key, chat);
+    rows.push({
+      key: chat.key,
+      name: ["bot" in chat ? chat.bot.name : gt`Room`, chat.title].join(" · "),
+      host: host.label ?? primary?.label ?? "Matter",
+      face: "bot" in chat ? botFace(chat.bot) : null,
+      state: chat.state === "paused" ? "waiting" : chat.state === "stopped" ? "idle" : chat.state,
+      label: labels[chat.state],
+      canReply: false,
+      runId: null,
+    });
   }
   rows.sort((a, b) => rank[a.state] - rank[b.state]);
   const disconnected =
@@ -194,8 +303,7 @@ export function IslandBotBridge({
     const prepared = readPreparedConnection(environmentId);
     if (
       !prepared ||
-      prepared.environmentId !== environmentId ||
-      !prepared.httpBaseUrl.trim() ||
+      !islandBotHostMatches(environmentId, prepared) ||
       !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
     )
       return false;
@@ -210,13 +318,9 @@ export function IslandBotBridge({
       !fresh.mainThreadId
     )
       return false;
-    const command = currentBotCommand(
-      action,
-      environmentId,
-      bot,
-      fresh,
-      readThreadShell({ environmentId, threadId: fresh.mainThreadId }),
-    );
+    const main = readThreadShell({ environmentId, threadId: fresh.mainThreadId });
+    if (!islandBotMain(bot, main)) return false;
+    const command = currentBotCommand(action, environmentId, bot, fresh, main);
     if (!command) return false;
     if (command.type === "stop") {
       const result = await interrupt({ environmentId, input: command.input });
@@ -232,13 +336,34 @@ export function IslandBotBridge({
     const action = raw as IslandAction;
     if (action.type === "open-bot") {
       const target = targets.get(action.key);
-      if (!target || !getIslandSettings().enabled) return;
-      const { bot, environmentId } = target;
+      const chat = links.get(action.key);
+      const environmentId = chat?.link.search.environmentId ?? target?.environmentId;
+      if (!environmentId || !getIslandSettings().enabled) return;
       if (
         !readEnvironment(environmentId)?.entry.enabled ||
         !readEnvironmentScope(environmentId, AuthOrchestrationReadScope)
       )
         return;
+      if (chat) {
+        if (
+          readPreparedConnection(environmentId) !== connections.get(environmentId) ||
+          !appAtomRegistry.get(liveShellEnvironmentIdsAtom).has(environmentId) ||
+          (environmentId === readPrimaryEnvironmentId() && !isAddonEnabled("matter-bots"))
+        )
+          return;
+        if ("bot" in chat) {
+          const main = readThreadShell({
+            environmentId,
+            threadId: matterBotMainThreadId(chat.bot.remoteBotId),
+          });
+          const shell = readThreadShell({ environmentId, threadId: chat.link.search.topic });
+          if (!main || !shell || islandBotTopic(chat.bot, main, shell)?.key !== action.key) return;
+        }
+        void navigate(chat.link);
+        return;
+      }
+      if (!target) return;
+      const { bot } = target;
       if (bot.providerId === "matter") {
         void navigate(matterBotLink({ environmentId, remoteBotId: bot.remoteBotId }));
       } else if (environmentId === readPrimaryEnvironmentId()) {
