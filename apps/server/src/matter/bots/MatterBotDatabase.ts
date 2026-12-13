@@ -11,6 +11,20 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
+// Install only for hosts with pinned files. Older schedulers also update last_run_status,
+// but cannot reserve files. Consume the reservation in the same statement as the start.
+export const ensureRoutineInputGuard = (sql: SqlClient.SqlClient) =>
+  sql`CREATE TRIGGER IF NOT EXISTS matter_routine_inputs_require_files
+    AFTER UPDATE OF last_run_status ON scheduled_tasks
+    WHEN NEW.last_run_status='running' AND EXISTS (
+      SELECT 1 FROM matter_routine_inputs WHERE task_id=NEW.task_id AND files_json<>'[]')
+    BEGIN
+      SELECT RAISE(ABORT,'This host cannot run a routine with saved inputs.') WHERE EXISTS (
+        SELECT 1 FROM matter_routine_inputs WHERE task_id=NEW.task_id
+          AND (dispatch_at IS NULL OR dispatch_at IS NOT NEW.last_run_at));
+      UPDATE matter_routine_inputs SET dispatch_at=NULL WHERE task_id=NEW.task_id;
+    END`;
+
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -29,14 +43,9 @@ export const layer = Layer.effectDiscard(
           task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE,
           revision INTEGER NOT NULL, created_at TEXT NOT NULL, bot_id TEXT NOT NULL,
           project_id TEXT NOT NULL, thread_id TEXT NOT NULL, files_json TEXT NOT NULL, dispatch_at TEXT)`;
-        // A downgraded scheduler doesn't know to attach the files. Only a host that reserved
-        // the input revision in this transaction may start a pinned routine.
-        yield* sql`CREATE TRIGGER IF NOT EXISTS matter_routine_inputs_require_files
-          BEFORE UPDATE OF last_run_status ON scheduled_tasks
-          WHEN NEW.last_run_status='running' AND EXISTS (
-            SELECT 1 FROM matter_routine_inputs i WHERE i.task_id=NEW.task_id
-             AND i.files_json<>'[]' AND (i.dispatch_at IS NULL OR i.dispatch_at IS NOT NEW.last_run_at))
-          BEGIN SELECT RAISE(ABORT,'This host cannot run a routine with saved inputs.'); END`;
+        const [pinned] =
+          yield* sql`SELECT 1 FROM matter_routine_inputs WHERE files_json<>'[]' LIMIT 1`;
+        if (pinned) yield* ensureRoutineInputGuard(sql);
         // Routine triggers layered on a scheduled task's own schedule.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_triggers (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, trigger_json TEXT NOT NULL, secret TEXT)`;
         // A new page, extraction rule, bot, Gmail account or query starts a new baseline.

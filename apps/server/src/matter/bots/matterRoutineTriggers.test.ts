@@ -432,6 +432,7 @@ describe("bot routine outcomes", () => {
           const tasks = yield* Tasks.ScheduledTaskService;
           const { task } = yield* tasks.upsert(input, { expected: null, files });
           expect(task.matterInputs).toEqual({ revision: 1, files });
+          const sql = yield* SqlClient.SqlClient;
           yield* library.writeAsOperator("scout", {
             artifactId: doc.id,
             title: "Notes renamed",
@@ -440,6 +441,10 @@ describe("bot routine outcomes", () => {
             content: "# Latest version",
           });
           yield* tasks.runNow({ id: task.id });
+          // A previous host cannot reuse the reservation, even with the exact same timestamp.
+          yield* Effect.flip(
+            sql`UPDATE scheduled_tasks SET last_run_status='running' WHERE task_id=${task.id}`,
+          );
           return task;
         }).pipe(Effect.provide(serviceLayer(first)));
         const second = yield* harness;

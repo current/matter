@@ -119,7 +119,7 @@ const MEDIA_EDGE_CLASS_NAME =
 const BUBBLE_CHIP_CLASS_NAME =
   "[&_[data-slot=context-chip]]:[--context-chip-message-ink:var(--context-chip-message)]";
 
-export function MessageFileCard({
+function MessageFileCard({
   file,
   copyMarkdown,
   inert = false,

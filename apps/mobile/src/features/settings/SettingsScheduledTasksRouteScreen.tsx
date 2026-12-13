@@ -842,15 +842,14 @@ function TaskForm({
     )
       return;
     const liveTask = opened && readTask(environmentId, opened.id);
+    const sameTask = opened?.id === draft.task?.id;
+    const sameInputs = opened?.matterInputs?.revision === liveTask?.matterInputs?.revision;
     if (
-      opened?.id !== draft.task?.id ||
+      !sameTask ||
       savedInputs(opened) ||
       savedInputs(draft.task) ||
       savedInputs(liveTask) ||
-      (opened &&
-        (!liveTask ||
-          opened.createdAt !== liveTask.createdAt ||
-          opened.matterInputs?.revision !== liveTask.matterInputs?.revision))
+      (opened && (!liveTask || opened.createdAt !== liveTask.createdAt || !sameInputs))
     ) {
       Dialog.alert(
         gt`Could not save task`,

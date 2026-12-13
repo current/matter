@@ -18,6 +18,7 @@ import {
   type ThreadManagementSendInput,
 } from "../../orchestration-v2/ThreadManagementService.ts";
 import { sendClaimedToThread } from "../../orchestration-v2/ThreadMessageIntake.ts";
+import { ensureRoutineInputGuard } from "./MatterBotDatabase.ts";
 import { MatterBotService } from "./MatterBotService.ts";
 import { MatterBotArtifacts } from "./artifacts/MatterBotArtifacts.ts";
 import { artifactReplyFile } from "./artifacts/artifactReplyFile.ts";
@@ -28,7 +29,7 @@ type Inputs = NonNullable<ScheduledTask["matterInputs"]>;
 const isInputFiles = Schema.is(MatterRoutineInputFiles);
 const encodeFiles = Schema.encodeSync(Schema.fromJsonString(MatterRoutineInputFiles));
 export const changed = "This routine changed. Reopen it to review its saved inputs.";
-export const unavailable =
+const unavailable =
   "A saved input is unavailable. Replace or remove it in Routines before running again.";
 const invalidTarget = "Saved inputs require a timed routine in the original bot’s main chat.";
 const stagingFailed =
@@ -189,6 +190,7 @@ export const make = Effect.gen(function* () {
   const save = Effect.fn("MatterRoutineInputs.save")(function* (task: ScheduledTask) {
     const inputs = task.matterInputs;
     if (!inputs || !task.botId || !task.threadId) return yield* Effect.fail(invalidTarget);
+    if (inputs.files.length) yield* ensureRoutineInputGuard(sql);
     yield* sql`INSERT INTO matter_routine_inputs(task_id,revision,created_at,bot_id,project_id,thread_id,files_json)
       VALUES(${task.id},${inputs.revision},${task.createdAt},${task.botId},${task.projectId},${task.threadId},${encodeFiles(inputs.files)})
       ON CONFLICT(task_id) DO UPDATE SET revision=excluded.revision,created_at=excluded.created_at,
