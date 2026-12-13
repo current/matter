@@ -251,6 +251,11 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
       const target = yield* im
         .destination(bot.id, threadId, input)
         .pipe(Effect.mapError((e) => sendFailure("iMessage", e, true)));
+      if (iMessageWhere(target) !== p.where)
+        return yield* new CardSendFailed({
+          message: "The recipients changed since this draft was made. Nothing was sent.",
+          uncertain: false,
+        });
       const approved = IMessage.digest(target, p.text);
       // The bridge drops a second send under the same key.
       const key = IMessage.digest(bot.id, threadId, `card:${card.id}:${card.revision}`, approved);
@@ -261,6 +266,12 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
     }
   }
 });
+
+/** Who an iMessage draft goes to, as its card shows it; Send refuses if this has changed. */
+export const iMessageWhere = (target: { participants: readonly string[]; chat: unknown }) => {
+  const where = `${target.participants.join(", ")}${target.chat ? " (original chat)" : ""}`;
+  return where.length > 200 ? `${where.slice(0, 199)}…` : where;
+};
 
 /** Keeps an email draft in the mailbox instead of sending it. */
 export const saveEmailDraft = Effect.fn("MatterBotCards.saveDraft")(function* (

@@ -40,6 +40,15 @@ export const ShowCard = Schema.Union([
   kind("connect", MatterBotConnectPayload),
 ]);
 
+/**
+ * What a send tool returns once it has posted a draft card instead of sending. Optional, so each
+ * tool's older results still decode.
+ */
+export const DraftCardResultFields = {
+  cardId: Schema.optionalKey(MatterBotCardId),
+  matterCard: Schema.optionalKey(MatterBotCardRef),
+};
+
 /** `matterCard` is what makes the chat draw the card in place of this tool's row. */
 export const MatterBotCardPosted = Schema.Struct({
   matterCard: MatterBotCardRef,

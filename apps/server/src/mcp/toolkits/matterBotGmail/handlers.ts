@@ -1,12 +1,11 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
-import { hashToolInput } from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Gmail from "../../../matter/bots/gmail/MatterBotGmailService.ts";
 import type * as Bots from "../../../matter/bots/MatterBotService.ts";
-import * as Input from "../../McpClientInput.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Access from "../../McpToolAccess.ts";
+import * as Cards from "../matterBotCards/handlers.ts";
 import { own } from "../matterBots/handlers.ts";
 import { toolkit } from "./tools.ts";
 
@@ -59,42 +58,28 @@ export const layer = Access.toLayer(toolkit, {
   ),
   matter_bot_gmail_send: Access.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const { bot, thread } = yield* own;
+      const { bot } = yield* own;
       const gmail = yield* Gmail.MatterBotGmailService;
       const { accounts } = yield* gmail.accounts(bot.id).pipe(Effect.mapError(failure));
-      if (
-        !accounts.some(
-          (account) => account.email === input.email.toLowerCase() && account.mode === "send",
-        )
-      )
+      const account = accounts.find(
+        (candidate) => candidate.email === input.email.toLowerCase() && candidate.mode === "send",
+      );
+      if (!account)
         return yield* new OrchestratorMcpFailure({
           code: "capability_denied",
           message: "This bot cannot send from that Gmail account.",
         });
-      const sessions = Option.getOrUndefined(
-        yield* Effect.serviceOption(Input.McpClientInput),
-      )?.sessions;
-      if (!sessions || !(yield* sessions.areApprovalRequestsShown(thread.providerInstanceId))) {
-        return { status: "declined" as const };
-      }
-      const answer = yield* Input.askApproval({
-        key: "matter_bot_gmail_send",
-        state: `matter-bot-gmail/${hashToolInput({ botId: bot.id, threadId: thread.threadId, input })}`,
-        message: [
-          `Allow @${bot.handle} to send this Gmail message?`,
-          "",
-          `From: ${input.email}`,
-          `To: ${input.to}`,
-          `Subject: ${input.subject}`,
-          ...(input.replyToThreadId ? [`Reply to thread: ${input.replyToThreadId}`] : []),
-          "",
-          input.text,
-        ].join("\n"),
+      return yield* Cards.postDraft({
+        kind: "email_draft",
+        payload: {
+          from: { kind: "gmail", email: account.email },
+          to: [input.to],
+          cc: [],
+          subject: input.subject,
+          text: input.text,
+          ...(input.replyToThreadId ? { replyToThreadId: input.replyToThreadId } : {}),
+        },
       });
-      if (answer === "asked") return { status: "pending" as const };
-      if (answer !== "accepted" || (yield* own).bot.id !== bot.id)
-        return { status: "declined" as const };
-      return yield* gmail.send(bot.id, input).pipe(Effect.mapError(failure));
     }),
   ),
 });

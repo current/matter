@@ -1,15 +1,12 @@
 import { expect, it } from "@effect/vitest";
 import { EnvironmentId, ProviderInstanceId, ThreadId, type MatterBot } from "@t3tools/contracts";
-import * as Sessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Ref from "effect/Ref";
 import type * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { McpSchema } from "effect/ai";
+import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Gmail from "../../../matter/bots/gmail/MatterBotGmailService.ts";
 import * as Bots from "../../../matter/bots/MatterBotService.ts";
-import * as Input from "../../McpClientInput.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Access from "../../McpToolAccess.ts";
 import { liveThreadsLayer } from "../../McpToolAccess.testkit.ts";
@@ -41,11 +38,11 @@ const layer = Access.HandlersLayer.layer(Handlers.layer).pipe(
     Layer.mergeAll(
       liveThreadsLayer,
       Layer.succeed(Invocation.McpInvocationContext, scope),
+      Layer.mock(Cards.MatterBotCardService)({}),
       Layer.mock(Bots.MatterBotService)({
         requireEnabled: Effect.void,
         botForThread: (id) => Effect.succeed(id === thread.threadId ? bot : null),
       }),
-      Sessions.layer,
     ),
   ),
 );
@@ -92,76 +89,57 @@ it.effect(
     }).pipe(Effect.provide(layer)),
 );
 
-it.effect(
-  "even full access needs a one-use approval of the exact Gmail message and reply thread",
-  () =>
-    Effect.gen(function* () {
-      const sessions = yield* Sessions.McpProviderSessions;
-      const request = yield* Ref.make<McpSchema.InputRequired | undefined>(undefined);
-      const sent: unknown[] = [];
-      const mail = Layer.mock(Gmail.MatterBotGmailService)({
+it.effect("posts a Gmail send as a draft card of the exact message and sends nothing", () =>
+  Effect.gen(function* () {
+    const created: Cards.CardCreateInput[] = [];
+    const mail = Layer.mergeAll(
+      Layer.mock(Gmail.MatterBotGmailService)({
         accounts: () =>
           Effect.succeed({
             accounts: [
               { email: "work@example.org", mode: "send" as const },
-              { email: "home@example.org", mode: "send" as const },
+              { email: "home@example.org", mode: "draft" as const },
             ],
           }),
-        draft: () => Effect.die("An unapproved send must not save a draft"),
-        send: (id, input) =>
+        draft: () => Effect.die("A send tool must not save a draft"),
+        send: () => Effect.die("A send tool must not send"),
+      }),
+      Layer.mock(Cards.MatterBotCardService)({
+        create: (input) =>
           Effect.sync(() => {
-            sent.push({ id, input });
-            return { status: "sent" as const };
+            created.push(input);
+            return { id: "mbc_000000000002", kind: "email_draft", revision: 1 } as never;
           }),
-      });
-      const fields = {
-        email: "work@example.org",
-        to: "ada@example.org",
-        subject: "Meeting",
-        text: "Friday\nworks.",
-        replyToThreadId: "thread-f:abc",
-      };
-      const send = (
-        requestState?: string,
-        changes: Partial<typeof fields> = {},
-        action = "accept",
-      ) =>
-        call("matter_bot_gmail_send", { ...fields, ...changes }).pipe(
-          Effect.provide(mail),
-          Effect.provideService(Input.McpClientInput, { request, sessions }),
-          Effect.provideService(McpSchema.McpRequestContext, {
-            clientId: 1,
-            protocolVersion: "2026-07-28",
-            clientCapabilities: new McpSchema.ClientCapabilities({ elicitation: {} }),
-            ...(requestState
-              ? { requestState, inputResponses: { matter_bot_gmail_send: { action } } }
-              : {}),
-          }),
-        );
-      expect(yield* send()).toEqual({ status: "declined" });
-      yield* sessions.showsApprovalRequests(thread.providerInstanceId);
-      const ask = Effect.gen(function* () {
-        expect(yield* send()).toEqual({ status: "pending" });
-        return (yield* Ref.get(request))!.requestState!;
-      });
-      expect(yield* send(yield* ask)).toEqual({ status: "declined" });
-      expect(yield* send(yield* ask, {}, "decline")).toEqual({ status: "declined" });
-      const state = yield* ask;
-      const message =
-        "Allow @scout to send this Gmail message?\n\nFrom: work@example.org\nTo: ada@example.org\nSubject: Meeting\nReply to thread: thread-f:abc\n\nFriday\nworks.";
-      yield* sessions.answerApprovalRequests(thread.threadId, message, true);
-      for (const change of [
-        { email: "home@example.org" },
-        { to: "eve@example.org" },
-        { subject: "Other" },
-        { text: "Changed" },
-        { replyToThreadId: "thread-f:other" },
-      ]) {
-        expect(yield* send(state, change)).toEqual({ status: "pending" });
-      }
-      expect(sent).toEqual([]);
-      expect(yield* send(state)).toEqual({ status: "sent" });
-      expect(yield* send(state)).toEqual({ status: "declined" });
-      expect(sent).toEqual([{ id: "owner", input: fields }]);
-    }).pipe(Effect.provide(layer)),
+      }),
+    );
+    const fields = {
+      email: "Work@example.org",
+      to: "ada@example.org",
+      subject: "Meeting",
+      text: "Friday\nworks.",
+      replyToThreadId: "thread-f:abc",
+    };
+    expect(
+      yield* call("matter_bot_gmail_send", { ...fields, email: "home@example.org" }).pipe(
+        Effect.provide(mail),
+      ),
+    ).toMatchObject({ code: "capability_denied" });
+    expect(yield* call("matter_bot_gmail_send", fields).pipe(Effect.provide(mail))).toMatchObject({
+      status: "draft_card",
+      cardId: "mbc_000000000002",
+    });
+    expect(created.map((input) => input.content)).toEqual([
+      {
+        kind: "email_draft",
+        payload: {
+          from: { kind: "gmail", email: "work@example.org" },
+          to: ["ada@example.org"],
+          cc: [],
+          subject: "Meeting",
+          text: "Friday\nworks.",
+          replyToThreadId: "thread-f:abc",
+        },
+      },
+    ]);
+  }).pipe(Effect.provide(layer)),
 );

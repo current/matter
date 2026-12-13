@@ -9,6 +9,7 @@ import * as GmailSources from "../matter/bots/gmail/gmailSources.ts";
 import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
 import * as MatterBotIMessage from "../matter/bots/imessage/MatterBotIMessageService.ts";
 import * as MatterBotCards from "../matter/bots/cards/MatterBotCardService.ts";
+import * as MatterBotCardEffects from "../matter/bots/cards/cardEffects.ts";
 import * as MatterBotSlack from "../matter/bots/slack/MatterBotSlackService.ts";
 import * as MatterBotTelegram from "../matter/bots/telegram/MatterBotTelegramService.ts";
 import * as MatterBotDiscord from "../matter/bots/discord/MatterBotDiscordService.ts";
@@ -572,6 +573,16 @@ export const layerProduction = Layer.mergeAll(
   layerNativeBotSlack,
   layerNativeBotIMessage,
   layerNativeBotCards,
+  MatterBotCardEffects.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        layerNativeBotCards,
+        layerNativeBots,
+        layerScheduledTaskProvided,
+        layerThreadManagementProvided,
+      ),
+    ),
+  ),
   layerNativeBotTelegram,
   layerNativeBotDiscord,
   layerEventSink,

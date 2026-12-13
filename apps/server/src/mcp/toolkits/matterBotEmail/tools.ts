@@ -8,15 +8,18 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Email from "../../../matter/bots/email/MatterBotEmailService.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
+import { DraftCardResultFields } from "../matterBotCards/tools.ts";
 
 const shared = {
   failure: OrchestratorMcpFailure,
   failureMode: "return" as const,
   dependencies: [
+    Cards.MatterBotCardService,
     Email.MatterBotEmailService,
     Service.MatterBotService,
     Threads.ThreadManagementService,
@@ -24,11 +27,13 @@ const shared = {
   ],
 };
 
+/** `draft_card`: posted as a card the user sends from; the other statuses are from older hosts. */
 export const MatterBotEmailSendResult = Schema.Struct({
-  status: Schema.Literals(["sent", "draft", "pending"]),
+  status: Schema.Literals(["sent", "draft", "pending", "draft_card"]),
   messageId: Schema.optionalKey(Schema.String),
   draftId: Schema.optionalKey(Schema.String),
   note: Schema.String,
+  ...DraftCardResultFields,
 });
 
 /** Your own bot's mailbox. Listed while Bot Email is on; each call needs the bot's email grant. */
@@ -65,7 +70,7 @@ export const MatterBotEmailToolkit = Toolkit.make(
   Tool.make("matter_bot_email_send", {
     ...shared,
     description:
-      "Send an email from your own bot's inbox, or send a saved draft by draftId. The user approves the exact message first; if they decline or can't be asked, it stays a draft they can send later.",
+      "Send an email from your own bot's inbox, or a saved draft by draftId. This posts the message as a draft card in your chat and sends nothing: the user edits it if they like and sends it from the card. End your turn after calling it.",
     parameters: Schema.Struct({
       draftId: Schema.optionalKey(TrimmedNonEmptyString),
       to: Schema.optionalKey(MatterBotEmailDraftInput.fields.to),

@@ -2,7 +2,6 @@ import type * as Addons from "../../../bots/AddonConfigService.ts";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Schema from "effect/Schema";
 import {
-  CommandId,
   MATTER_ROOM_THREAD_PREFIX,
   type MatterBot,
   MatterBotCreateRequest,
@@ -17,11 +16,9 @@ import { BotComputer } from "../../../matter/bots/computer/BotComputer.ts";
 import { loadCaller } from "../../threadAccess.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
-import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
-import * as Tasks from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as Access from "../../McpToolAccess.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
-import * as Input from "../../McpClientInput.ts";
+import * as Cards from "../matterBotCards/handlers.ts";
 import { directChatRun, discussionRun, readActiveRun } from "./activeRun.ts";
 import { captureRoomFileTurn } from "../../../matter/bots/matterRoomFileTurn.ts";
 import { deliverReplyFile, stageArtifactCopy } from "./replyFile.ts";
@@ -32,6 +29,11 @@ import {
   type RoomReplyFileInput,
 } from "./tools.ts";
 
+const encodeBotRequest = Schema.encodeEffect(MatterBotCreateRequest);
+const encodeRoutineRequest = Schema.encodeEffect(MatterBotRoutineCreateRequest);
+const encodeRoutineProposal = Schema.encodeEffect(
+  fromJsonStringPretty(MatterBotRoutineCreateRequest),
+);
 const deny = (message: string) =>
   new OrchestratorMcpFailure({ code: "capability_denied", message });
 const failure = (error: Store.MatterBotError) =>
@@ -135,22 +137,83 @@ export const desktopLayer = Access.toLayer(DesktopToolkit, {
   ),
 });
 
-/** Asks the user in the calling thread to approve `proposal` exactly; fails until they do. */
-const approve = Effect.fn("MatterBots.approve")(function* (
-  key: string,
-  state: string,
-  message: string,
-  refused: string,
+const clip = (value: string, max: number) =>
+  value.length > max ? `${value.slice(0, max - 1)}…` : value;
+const SECRET_KEYS = new Set(["secret", "bearerSecret", "secretRef"]);
+/** A schedule or trigger as the card shows it; secrets never reach the chat. */
+const shown = (value: unknown) =>
+  JSON.stringify(value, (key, v) => (SECRET_KEYS.has(key) ? "(hidden)" : v));
+type PreviewRow = { label: string; value: string };
+const ROW_MAX = 4000;
+/** A value in whole, split over rows when long: the user confirms exactly what runs. */
+const rows = (label: string, value: string): PreviewRow[] => {
+  const out: PreviewRow[] = [];
+  for (let at = 0; at < value.length || at === 0; at += ROW_MAX)
+    out.push({
+      label: at === 0 ? label : `${label} (${at / ROW_MAX + 1})`,
+      value: value.slice(at, at + ROW_MAX),
+    });
+  return out;
+};
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const scheduleText = (schedule: (typeof MatterBotRoutineCreateRequest.Type)["schedule"]) => {
+  switch (schedule.type) {
+    case "interval":
+      return schedule.everyMs % 60_000 === 0
+        ? `Every ${schedule.everyMs / 60_000} min`
+        : `Every ${schedule.everyMs / 1000} s`;
+    case "fixed_time":
+      return `At ${schedule.timeOfDay}, ${schedule.weekdays?.length ? schedule.weekdays.map((d) => DAYS[d]).join(", ") : "every day"}`;
+    case "once":
+      return `Once, at ${schedule.runAt}`;
+    default:
+      return `On each webhook request ${shown(schedule)}`;
+  }
+};
+const routinePreview = (input: typeof MatterBotRoutineCreateRequest.Type) => [
+  ...rows("Schedule", scheduleText(input.schedule)),
+  ...(input.matterTrigger ? rows("Trigger", shown(input.matterTrigger)) : []),
+  ...rows("Prompt", input.prompt),
+  { label: "Runs", value: "In this bot's chat, asking before it acts" },
+];
+const hatchPreview = (input: MatterBotCreateRequest) => {
+  const grants = Object.entries(input.grants ?? {})
+    .filter(([, on]) => on === true)
+    .map(([name]) => name);
+  return [
+    { label: "Name", value: input.name },
+    ...(input.handle ? [{ label: "Handle", value: `@${input.handle}` }] : []),
+    ...rows("Model", `${input.providerInstanceId} · ${input.model}`),
+    ...(input.options ? rows("Model options", shown(input.options)) : []),
+    ...rows("Avatar", shown(input.avatar)),
+    { label: "Project", value: input.projectId ?? "None" },
+    { label: "Grants", value: grants.length ? grants.join(", ") : "None" },
+    ...(input.usageCap ? [{ label: "Usage cap", value: `${input.usageCap} turns a day` }] : []),
+    { label: "Starts", value: input.enabled === false ? "Paused" : "On" },
+    ...rows("Role", input.rolePrompt),
+  ];
+};
+const PREVIEW_ROWS_MAX = 20;
+/** A proposal as a confirm card; `effect` runs only when the user confirms it. */
+const proposeOnCard = Effect.fn("MatterBots.proposeOnCard")(function* (
+  title: string,
+  body: string,
+  confirmLabel: string,
+  preview: ReadonlyArray<PreviewRow>,
+  effect: { type: string; input: unknown },
 ) {
-  const { thread } = yield* own;
-  const sessions = Option.getOrUndefined(
-    yield* Effect.serviceOption(Input.McpClientInput),
-  )?.sessions;
-  if (!sessions || !(yield* sessions.areApprovalRequestsShown(thread.providerInstanceId)))
-    return yield* deny("This provider cannot show an approval in the calling thread.");
-  const answer = yield* Input.askApproval({ key, state, message });
-  if (answer !== "accepted")
-    return yield* deny(answer === "asked" ? "Waiting for your approval." : refused);
+  if (preview.length > PREVIEW_ROWS_MAX)
+    return yield* deny("This proposal is too long to show on one card. Shorten it.");
+  const { card, result } = yield* Cards.post(
+    {
+      kind: "confirm",
+      payload: { body, confirmLabel, cancelLabel: "Not now", tone: "default", preview },
+    },
+    clip(title, 200),
+    "Nothing is saved yet. The proposal is a card in your chat and takes effect only if the user confirms it. End your turn now; their answer arrives as a message starting [card].",
+    effect,
+  );
+  return { status: "confirm_card" as const, cardId: card.id, ...result };
 });
 const assignmentCaller = Effect.gen(function* () {
   const { bot, service, environmentId } = yield* personalBot;
@@ -420,89 +483,46 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   ),
   matter_bot_create: Access.writes((input) =>
     Effect.gen(function* () {
-      const { bot, thread, service, environmentId } = yield* personalBot;
+      const { bot, thread, environmentId } = yield* personalBot;
       if (!bot.grants.createBots) return yield* deny("This bot needs the createBots grant.");
-      const sessions = Option.getOrUndefined(
-        yield* Effect.serviceOption(Input.McpClientInput),
-      )?.sessions;
-      if (!sessions || !(yield* sessions.areApprovalRequestsShown(thread.providerInstanceId)))
-        return yield* deny(
-          "This provider cannot show a bot creation approval in the calling thread.",
-        );
-      const proposal = yield* Schema.encodeEffect(fromJsonStringPretty(MatterBotCreateRequest))(
-        input,
-      ).pipe(Effect.mapError(() => deny("Invalid bot proposal.")));
-      const state = `matter-bot-create/${bot.id}/${thread.threadId}/${proposal}`;
-      const answer = yield* Input.askApproval({
-        key: "matter_bot_create",
-        state,
-        message: `Allow @${bot.handle} to create this Matter Bot?\n\n${proposal}`,
-      });
-      if (answer !== "accepted")
-        return yield* deny(
-          answer === "asked"
-            ? "Waiting for your approval."
-            : "Bot creation requires user approval.",
-        );
-      const current = yield* own;
-      if (!current.bot.grants.createBots || current.bot.id !== bot.id)
-        return yield* deny("Bot creation permission changed.");
-      return {
-        bot: yield* service
-          .create(input, { environmentId, threadId: thread.threadId })
-          .pipe(Effect.mapError(failure)),
-      };
+      const request = yield* encodeBotRequest(input).pipe(
+        Effect.mapError(() => deny("Invalid bot proposal.")),
+      );
+      // Nothing is created until the user confirms this exact proposal on the card.
+      return yield* proposeOnCard(
+        `Hatch @${input.handle ?? input.name}?`,
+        `@${bot.handle} wants to create a new Matter Bot. It is created only if you confirm.`,
+        "Create bot",
+        hatchPreview(input),
+        {
+          type: "bot_create",
+          input: { environmentId, threadId: thread.threadId, request },
+        },
+      );
     }),
   ),
   matter_bot_routine_create: Access.writes((input) =>
     Effect.gen(function* () {
-      const { bot, thread, service } = yield* personalBot;
-      const proposal = yield* Schema.encodeEffect(
-        fromJsonStringPretty(MatterBotRoutineCreateRequest),
-      )(input).pipe(Effect.mapError(() => deny("Invalid routine proposal.")));
-      const state = `matter-bot-routine-create/${bot.id}/${thread.threadId}/${proposal}`;
-      yield* approve(
-        "matter_bot_routine_create",
-        state,
-        `Allow @${bot.handle} to add this routine to its chat?\n\n${proposal}`,
-        "A routine needs user approval.",
+      const { bot, thread } = yield* personalBot;
+      const proposal = yield* encodeRoutineProposal(input).pipe(
+        Effect.mapError(() => deny("Invalid routine proposal.")),
       );
-      const current = yield* own;
-      if (current.bot.id !== bot.id) return yield* deny("The calling bot changed.");
-      const mainThreadId = yield* service.ensureMainThread(bot.id).pipe(Effect.mapError(failure));
-      const shell = yield* (yield* Threads.ThreadManagementService)
-        .getThreadShell(mainThreadId)
-        .pipe(Effect.mapError(() => deny("The bot's chat is unavailable.")));
-      if (!shell) return yield* deny("The bot's chat is unavailable.");
-      // One approval makes one routine, however often the tool call is replayed.
+      const request = yield* encodeRoutineRequest(input).pipe(
+        Effect.mapError(() => deny("Invalid routine proposal.")),
+      );
+      // One proposal makes one routine, however often its confirm is replayed.
+      const state = `matter-bot-routine-create/${bot.id}/${thread.threadId}/${proposal}`;
       const digest = yield* Effect.promise(() =>
         crypto.subtle.digest("SHA-256", new TextEncoder().encode(state)),
       );
       const key = Buffer.from(digest).toString("hex").slice(0, 32);
-      const { task } = yield* (yield* Tasks.ScheduledTaskService)
-        .upsert({
-          commandId: CommandId.make(`matter-bot-routine:${key}`),
-          title: input.title,
-          prompt: input.prompt,
-          enabled: true,
-          schedule: input.schedule,
-          projectId: shell.projectId,
-          botId: bot.id,
-          ...(input.matterTrigger ? { matterTrigger: input.matterTrigger } : {}),
-          workspaceStrategy: { type: "root" },
-          modelSelection: { instanceId: bot.providerInstanceId, model: bot.model },
-          runtimeMode: "approval-required",
-          interactionMode: "default",
-          createdBy: "agent",
-          creationSource: "mcp",
-        })
-        .pipe(
-          Effect.mapError(
-            (error) =>
-              new OrchestratorMcpFailure({ code: "invalid_request", message: error.message }),
-          ),
-        );
-      return { task };
+      return yield* proposeOnCard(
+        `Add the routine "${input.title}"?`,
+        `@${bot.handle} wants to add a routine to its chat. It is saved only if you confirm.`,
+        "Add routine",
+        routinePreview(input),
+        { type: "routine_create", input: { key, request } },
+      );
     }),
   ),
 });

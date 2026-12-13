@@ -38,8 +38,9 @@ import * as Artifacts from "../../../matter/bots/artifacts/MatterBotArtifacts.ts
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Store from "../../../matter/bots/MatterBotStore.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
-import * as Tasks from "../../../scheduledTasks/ScheduledTaskService.ts";
+import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
+import { DraftCardResultFields } from "../matterBotCards/tools.ts";
 /** A routine a bot proposes for itself; the user approves this exact value. */
 export const MatterBotRoutineCreateRequest = Schema.Struct({
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(120)),
@@ -87,6 +88,12 @@ const shared = {
     Threads.ThreadManagementService,
     Invocation.McpInvocationContext,
   ],
+};
+/** What a proposal tool returns once it has posted a confirm card. */
+const ProposalCardFields = {
+  status: Schema.optionalKey(Schema.Literal("confirm_card")),
+  note: Schema.optionalKey(Schema.String),
+  ...DraftCardResultFields,
 };
 const artifactTool = {
   ...shared,
@@ -237,18 +244,21 @@ export const MatterBotsToolkit = Toolkit.make(
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_create", {
     ...shared,
+    dependencies: [...shared.dependencies, Cards.MatterBotCardService],
     description:
-      "Hatch a Matter Bot after the user approves its identity, model and grants. Requires your bot's createBots grant.",
+      "Propose a new Matter Bot. This posts a confirm card showing its identity, model and grants, and creates nothing; the bot is created only if the user confirms. End your turn after calling it. Requires your bot's createBots grant.",
     parameters: MatterBotCreateRequest,
-    success: Schema.Struct({ bot: MatterBot }),
+    // `bot` is from older hosts, which created it after an approval prompt.
+    success: Schema.Struct({ bot: Schema.optionalKey(MatterBot), ...ProposalCardFields }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_routine_create", {
     ...shared,
-    dependencies: [...shared.dependencies, Tasks.ScheduledTaskService],
+    dependencies: [...shared.dependencies, Cards.MatterBotCardService],
     description:
-      "Propose a routine in your bot's chat for user approval. For new mail, use a gmail trigger with one address from matter_bot_gmail_accounts. For page or JSON changes, use a watch trigger. Both require an interval of at least 15 minutes. For Matter events, use an event trigger and a webhook schedule without a signature. Ordinary schedules and authenticated webhooks also work.",
+      "Propose a routine in your bot's chat. This posts a confirm card and saves nothing; the routine is added only if the user confirms. End your turn after calling it. For new mail, use a gmail trigger with one address from matter_bot_gmail_accounts. For page or JSON changes, use a watch trigger. Both require an interval of at least 15 minutes. For Matter events, use an event trigger and a webhook schedule without a signature. Ordinary schedules and authenticated webhooks also work.",
     parameters: MatterBotRoutineCreateRequest,
-    success: Schema.Struct({ task: ScheduledTask }),
+    // `task` is from older hosts, which saved it after an approval prompt.
+    success: Schema.Struct({ task: Schema.optionalKey(ScheduledTask), ...ProposalCardFields }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_room_list", {
     ...shared,

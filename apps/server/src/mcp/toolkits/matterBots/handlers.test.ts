@@ -40,7 +40,7 @@ import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Sqlite from "../../../persistence/Sqlite.ts";
 import { PreviewBrowser } from "../../../preview/PreviewBrowser.ts";
-import * as Tasks from "../../../scheduledTasks/ScheduledTaskService.ts";
+import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import { McpClientInput } from "../../McpClientInput.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Access from "../../McpToolAccess.ts";
@@ -67,7 +67,7 @@ const scope = Invocation.McpInvocationContext.of({
   },
 });
 it.effect(
-  "only a bot-owned caller reads and writes its memory and Hatch still requires a grant and human approval",
+  "only a bot-owned caller reads and writes its memory, and Hatch and routines only propose a confirm card",
   () =>
     Effect.gen(function* () {
       const input = yield* decodeCreate({
@@ -79,6 +79,7 @@ it.effect(
       });
       let owner: MatterBot | null = null,
         enabled = true;
+      const created: Cards.CardCreateInput[] = [];
       const layers = Layer.mergeAll(
         Layer.mock(Threads.ThreadManagementService)({
           getThreadShell: (threadId) =>
@@ -89,8 +90,17 @@ it.effect(
           Layer.provide(Config.layerTest(process.cwd(), { prefix: "matter-bot-mcp-" })),
           Layer.provide(NodeServices.layer),
         ),
-        Layer.mock(Tasks.ScheduledTaskService)({
-          upsert: () => Effect.die("A routine was saved without approval."),
+        // Proposals only post a card: no routine or bot service is reachable from the tool.
+        Layer.mock(Cards.MatterBotCardService)({
+          create: (card) =>
+            Effect.sync(() => {
+              created.push(card);
+              return {
+                id: `mbc_00000000000${created.length}`,
+                kind: "confirm",
+                revision: 1,
+              } as never;
+            }),
         }),
         Layer.mock(Service.MatterBotService)({
           botForThread: () => Effect.succeed(owner),
@@ -113,7 +123,7 @@ it.effect(
           | Service.MatterBotService
           | Invocation.McpInvocationContext
           | Threads.ThreadManagementService
-          | Tasks.ScheduledTaskService
+          | Cards.MatterBotCardService
         >();
         const read = toolkit.handle("matter_bot_memory_read", { path: "MEMORY.md" }).pipe(
           Stream.unwrap,
@@ -161,11 +171,12 @@ it.effect(
           message: expect.stringContaining("createBots"),
         });
         owner = { ...owner, grants: { ...owner.grants, createBots: true } };
-        expect(yield* hatch).toMatchObject({
-          code: "capability_denied",
-          message: expect.stringContaining("approval"),
+        expect(yield* hatch).toMatchObject({ status: "confirm_card", cardId: "mbc_000000000001" });
+        expect(created[0]?.effect).toMatchObject({
+          type: "bot_create",
+          input: { environmentId: "host", threadId: "caller", request: { name: "Scout" } },
         });
-        // A routine proposal saves nothing until the user approves it.
+        // A routine proposal saves nothing until the user confirms its card.
         const routine = toolkit
           .handle("matter_bot_routine_create", {
             title: "Watch releases",
@@ -184,8 +195,21 @@ it.effect(
             Effect.provide(deps),
           );
         expect(yield* routine).toMatchObject({
-          code: "capability_denied",
-          message: expect.stringContaining("approval"),
+          status: "confirm_card",
+          cardId: "mbc_000000000002",
+        });
+        expect(created[1]?.effect).toMatchObject({
+          type: "routine_create",
+          input: {
+            key: expect.stringMatching(/^[0-9a-f]{32}$/),
+            request: { title: "Watch releases" },
+          },
+        });
+        expect(created[1]?.content).toMatchObject({
+          kind: "confirm",
+          payload: {
+            preview: expect.arrayContaining([{ label: "Schedule", value: "Every 30 min" }]),
+          },
         });
         enabled = false;
         expect(yield* read).toMatchObject({ code: "provider_unavailable" });

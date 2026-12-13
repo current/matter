@@ -1,16 +1,19 @@
 import { OrchestratorMcpFailure, TrimmedNonEmptyString } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Discord from "../../../matter/bots/discord/MatterBotDiscordService.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
+import { DraftCardResultFields } from "../matterBotCards/tools.ts";
 
 export const MatterBotDiscordPostResult = Schema.Struct({
-  status: Schema.Literals(["posted", "pending", "declined"]),
+  status: Schema.Literals(["posted", "pending", "declined", "draft_card"]),
   conversation: Schema.optionalKey(Schema.String),
   externalId: Schema.optionalKey(Schema.String),
   note: Schema.String,
+  ...DraftCardResultFields,
 });
 
 /** Your own bot posting in Discord. Listed while Bot Discord is on; needs the bot's discord grant. */
@@ -19,13 +22,14 @@ export const MatterBotDiscordToolkit = Toolkit.make(
     failure: OrchestratorMcpFailure,
     failureMode: "return",
     dependencies: [
+      Cards.MatterBotCardService,
       Discord.MatterBotDiscordService,
       Service.MatterBotService,
       Threads.ThreadManagementService,
       Invocation.McpInvocationContext,
     ],
     description:
-      "Post a message in Discord as your own bot, in a conversation that has reached the bot. Your reply to a Discord message is posted for you; use this only to post somewhere else. The user approves the exact message first; nothing is posted if they decline or can't be asked.",
+      "Post a message in Discord as your own bot, in a conversation that has reached the bot. Also the way to answer a Discord message: nothing is posted for you. This posts a draft card in your chat and sends nothing; the user sends it from the card. End your turn after calling it.",
     parameters: Schema.Struct({
       conversation: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
       text: TrimmedNonEmptyString.check(Schema.isMaxLength(40_000)),

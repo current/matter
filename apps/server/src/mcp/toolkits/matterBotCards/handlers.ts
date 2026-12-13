@@ -1,10 +1,11 @@
 import {
+  MatterBotCardContent,
   OrchestratorMcpFailure,
   type MatterBot,
   type MatterBotCard,
-  type MatterBotCardContent,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Access from "../../McpToolAccess.ts";
@@ -57,6 +58,34 @@ export const post = Effect.fn("MatterBotCards.post")(function* (
     })
     .pipe(Effect.mapError(failure));
   return { card, result: { matterCard: ref(card), note } };
+});
+
+const decodeContent = Schema.decodeUnknownEffect(MatterBotCardContent);
+
+/**
+ * A send tool's message, posted as a draft card. The tool call itself sends nothing: only the
+ * user's Send on the card's exact revision does, and a draft that can't become a card fails here.
+ */
+export const postDraft = Effect.fn("MatterBotCards.postDraft")(function* (
+  content: MatterBotCardContent,
+  title?: string,
+) {
+  const checked = yield* decodeContent(content).pipe(
+    Effect.mapError(
+      () =>
+        new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message:
+            "This message can't be drafted as written: check the recipients, the lengths and where it goes. Nothing was sent.",
+        }),
+    ),
+  );
+  const { card, result } = yield* post(
+    checked,
+    title,
+    "Nothing was sent. The draft is a card in your chat; the user reviews it and sends it from there. End your turn now; what they do arrives as a message starting [card].",
+  );
+  return { status: "draft_card" as const, cardId: card.id, ...result };
 });
 
 export const layer = Access.toLayer(MatterBotCardsToolkit, {

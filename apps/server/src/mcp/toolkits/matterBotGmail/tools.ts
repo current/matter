@@ -1,15 +1,18 @@
 import { NonBlankString, OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Gmail from "../../../matter/bots/gmail/MatterBotGmailService.ts";
 import * as Bots from "../../../matter/bots/MatterBotService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
+import { DraftCardResultFields } from "../matterBotCards/tools.ts";
 
 const shared = {
   failure: OrchestratorMcpFailure,
   failureMode: "return" as const,
   dependencies: [
+    Cards.MatterBotCardService,
     Gmail.MatterBotGmailService,
     Bots.MatterBotService,
     Threads.ThreadManagementService,
@@ -100,8 +103,13 @@ export const toolkit = Toolkit.make(
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_gmail_send", {
     ...shared,
-    description: `Send Gmail only on the user's request and approval of this exact message. Never retry uncertain delivery. ${reply}`,
+    description: `Send Gmail only on the user's request. This posts the message as a draft card in your chat and sends nothing: the user sends it from the card. End your turn after calling it. ${reply}`,
     parameters: message,
-    success: Schema.Struct({ status: Schema.Literals(["pending", "declined", "sent"]) }),
+    // `draft_card` is the answer now; the other statuses are from older hosts.
+    success: Schema.Struct({
+      status: Schema.Literals(["pending", "declined", "sent", "draft_card"]),
+      note: Schema.optionalKey(Schema.String),
+      ...DraftCardResultFields,
+    }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
 );

@@ -2,13 +2,7 @@
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import {
-  ProjectId,
-  ThreadId,
-  type MatterBot,
-  type OrchestrationV2Run,
-  type RunId,
-} from "@t3tools/contracts";
+import { ThreadId, type MatterBot } from "@t3tools/contracts";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -16,7 +10,6 @@ import * as Queue from "effect/Queue";
 import * as FileSystem from "effect/FileSystem";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as Config from "../../../config.ts";
-import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Sqlite from "../../../persistence/Sqlite.ts";
 import * as Service from "../MatterBotService.ts";
 import * as Store from "../MatterBotStore.ts";
@@ -53,7 +46,6 @@ const baseHarness = Effect.fn("channelHarness")(function* <A, E>(
   rosterBot: MatterBot,
 ) {
   const state = { bot: rosterBot };
-  const answers = new Map<string, string>();
   const sends = yield* Queue.unbounded<Send>();
   const deps = Layer.mergeAll(
     apiLayer,
@@ -75,30 +67,8 @@ const baseHarness = Effect.fn("channelHarness")(function* <A, E>(
       isEnabled: () => Effect.succeed(true),
       getConfig: () => Effect.succeed({}),
     }),
-    Layer.mock(Threads.ThreadManagementService)({
-      getThreadShell: () => Effect.succeed({ projectId: ProjectId.make("p") } as never),
-      getProjectThreadRecords: (_target, _fields, filter) =>
-        Effect.succeed({
-          turnItems: [
-            {
-              type: "assistant_message",
-              runId: filter?.turnItemRunId,
-              text: answers.get(filter?.turnItemRunId ?? "") ?? "",
-            },
-          ],
-        } as never),
-    }),
   );
-  const finished = (id: string, userMessageId: string, text: string) => {
-    answers.set(id, text);
-    return {
-      id: id as RunId,
-      threadId: ThreadId.make("main"),
-      userMessageId,
-      status: "completed",
-    } as OrchestrationV2Run;
-  };
-  return { sends, finished, deps, state };
+  return { sends, deps, state };
 });
 
 const testLayer = Layer.mergeAll(
@@ -107,7 +77,7 @@ const testLayer = Layer.mergeAll(
 ).pipe(Layer.provideMerge(NodeFileSystem.layer), Layer.provide(NodeServices.layer));
 
 it.live(
-  "Telegram validates tokens, refuses strangers once, dedups and replies to the source chat",
+  "Telegram validates tokens, refuses strangers once, dedups and never posts a reply by itself",
   () =>
     Effect.gen(function* () {
       const fake = yield* FakeTelegram.make();
@@ -212,12 +182,10 @@ it.live(
       expect(delivered.text).toContain("> is the build green?");
       expect(delivered.text).toContain("not from the user");
 
-      const run = h.finished("run-telegram", delivered.messageId, "Yes, it is green.");
-      yield* service.onRunFinished(run);
-      yield* service.onRunFinished(run);
-      const reply = yield* Queue.take(fake.posts);
-      expect(reply).toMatchObject({ chat_id: -100, text: "Yes, it is green." });
-      expect(reply.reply_parameters).toMatchObject({ message_id: 11 });
+      // Nothing goes back by itself: the bot answers with the post tool's draft card.
+      expect(delivered.text).toContain(
+        'Nothing is posted back for you. To answer, call matter_bot_telegram_post with conversation "-100"',
+      );
       expect(yield* Queue.size(fake.posts)).toBe(0);
 
       const posted = yield* service.postAs(BOT, "-100", "A proactive note.");
@@ -240,9 +208,6 @@ it.live(
       expect((yield* Effect.flip(service.postAs(BOT, "-100", "Late post"))).reason).toBe(
         "disabled",
       );
-      expect(
-        yield* service.onRunFinished(h.finished("late", webhookDelivery.messageId, "Late answer")),
-      ).toBe(false);
       expect(yield* Queue.size(fake.posts)).toBe(0);
       expect(yield* Queue.size(h.sends)).toBe(0);
       yield* fake.close;
@@ -250,7 +215,7 @@ it.live(
 );
 
 it.live(
-  "Discord validates tokens, retries posts with backoff, dedups and replies to the source channel",
+  "Discord validates tokens, dedups, never posts a reply by itself and never retries a post",
   () =>
     Effect.gen(function* () {
       const fake = yield* FakeDiscord.make({ failFirstPosts: 1 });
@@ -306,13 +271,21 @@ it.live(
         "From Ada on Discord · a direct message (conversation chan1)",
       );
 
-      const run = h.finished("run-discord", delivered.messageId, "Deployed.");
-      yield* service.onRunFinished(run);
-      yield* service.onRunFinished(run);
-      const reply = yield* Queue.take(fake.posts);
-      expect(reply).toMatchObject({ channelId: "chan1", content: "Deployed." });
-      expect(reply.message_reference).toMatchObject({ message_id: "21" });
+      expect(delivered.text).toContain(
+        'To answer, call matter_bot_discord_post with conversation "chan1"',
+      );
       expect(yield* Queue.size(fake.posts)).toBe(0);
+
+      // A failed post (the user's Send on a card) is reported, not retried: it may have gone out.
+      expect((yield* Effect.flip(service.postAs(BOT, "chan1", "Deployed."))).reason).toBe(
+        "upstream",
+      );
+      expect(yield* Queue.size(fake.posts)).toBe(0);
+      yield* service.postAs(BOT, "chan1", "Deployed.");
+      expect(yield* Queue.take(fake.posts)).toMatchObject({
+        channelId: "chan1",
+        content: "Deployed.",
+      });
       yield* fake.close;
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
 );

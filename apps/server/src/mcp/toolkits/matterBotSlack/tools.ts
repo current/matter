@@ -1,16 +1,20 @@
 import { OrchestratorMcpFailure, TrimmedNonEmptyString } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Slack from "../../../matter/bots/slack/MatterBotSlackService.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
+import { DraftCardResultFields } from "../matterBotCards/tools.ts";
 
+/** `draft_card`: posted as a card the user sends from; the other statuses are from older hosts. */
 export const MatterBotSlackPostResult = Schema.Struct({
-  status: Schema.Literals(["posted", "pending", "declined"]),
+  status: Schema.Literals(["posted", "pending", "declined", "draft_card"]),
   channel: Schema.optionalKey(Schema.String),
   ts: Schema.optionalKey(Schema.String),
   note: Schema.String,
+  ...DraftCardResultFields,
 });
 
 /** Your own bot posting in Slack. Listed while Bot Slack is on; needs the bot's slack grant. */
@@ -19,13 +23,14 @@ export const MatterBotSlackToolkit = Toolkit.make(
     failure: OrchestratorMcpFailure,
     failureMode: "return",
     dependencies: [
+      Cards.MatterBotCardService,
       Slack.MatterBotSlackService,
       Service.MatterBotService,
       Threads.ThreadManagementService,
       Invocation.McpInvocationContext,
     ],
     description:
-      "Post a message in Slack as your own bot, in a channel the Matter app is in (#name or channel id), optionally in a thread (threadTs). Your reply to a Slack message is posted for you; use this only to post somewhere else. The user approves the exact message first; nothing is posted if they decline or can't be asked.",
+      "Post a message in Slack as your own bot, in a channel the Matter app is in (#name or channel id), optionally in a thread (threadTs). Also the way to answer a Slack message: nothing is posted for you. This posts a draft card in your chat and sends nothing; the user sends it from the card. End your turn after calling it.",
     parameters: Schema.Struct({
       channel: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
       text: TrimmedNonEmptyString.check(Schema.isMaxLength(40_000)),

@@ -12,6 +12,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { liveThreadShell } from "../../../mcp/McpToolAccess.testkit.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Sqlite from "../../../persistence/Sqlite.ts";
+import * as IMessage from "../imessage/MatterBotIMessageService.ts";
 import * as Bots from "../MatterBotService.ts";
 import * as Slack from "../slack/MatterBotSlackService.ts";
 import { MatterBotSlackError } from "../slack/SlackApi.ts";
@@ -33,6 +34,7 @@ const bot = {
 const harness = (options: {
   routine?: boolean;
   post?: () => Effect.Effect<unknown, MatterBotSlackError>;
+  participants?: string[];
 }) => {
   const receipts: Array<Pick<Threads.ThreadManagementSendInput, "messageId" | "text" | "mode">> =
     [];
@@ -67,6 +69,12 @@ const harness = (options: {
                 return { ts: "1.2", channel: "C1" };
               }),
             ),
+        }),
+        Layer.mock(IMessage.MatterBotIMessage)({
+          bridge: {} as never,
+          destination: () =>
+            Effect.succeed({ participants: options.participants ?? [], chat: null } as never),
+          send: (_, __, input) => Effect.sync(() => void posts.push(input.text)),
         }),
       ),
     ),
@@ -151,6 +159,25 @@ it.effect("expires a routine's draft into one the user must reopen", () => {
     expect(send.reason).toBe("refused");
     const reopened = yield* cards.act(botId, card.id, request("reopen", 1), "viewer");
     expect(reopened.card).toMatchObject({ state: "open", revision: 2, expiresAt: null });
+    expect(h.posts).toEqual([]);
+  }).pipe(Effect.provide(h.layer));
+});
+
+it.effect("sends no iMessage once its recipients differ from the draft's", () => {
+  const h = harness({ participants: ["+15550100", "+15550111"] });
+  return Effect.gen(function* () {
+    const cards = yield* Cards.MatterBotCardService;
+    const card = yield* cards.create({
+      bot,
+      threadId,
+      content: {
+        kind: "message_draft",
+        payload: { channel: "imessage", handle: "+15550100", where: "+15550100", text: "Hi" },
+      },
+      title: null,
+    });
+    const sent = yield* cards.act(botId, card.id, request("send", 1), "viewer");
+    expect(sent.card).toMatchObject({ state: "failed", result: { error: { uncertain: false } } });
     expect(h.posts).toEqual([]);
   }).pipe(Effect.provide(h.layer));
 });
