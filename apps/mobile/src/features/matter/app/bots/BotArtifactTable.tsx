@@ -9,7 +9,7 @@ import {
   updateTable,
   type ArtifactTable,
 } from "@t3tools/shared/matterArtifactTable";
-import { useGT } from "gt-react-native";
+import { useGT, useLocale } from "gt-react-native";
 import { type Ref, useRef, useState } from "react";
 import { Keyboard, StyleSheet, TextInput, View } from "react-native";
 
@@ -295,6 +295,7 @@ function TableGrid({
   const gt = useGT();
   const tint = useMatterTint();
   const scale = useMatterGlyphScale();
+  const locale = useLocale();
   const [viewport, setViewport] = useState(0);
   const { table, offset } = props;
   const width = Math.max(
@@ -337,7 +338,7 @@ function TableGrid({
         keyboardShouldPersistTaps="handled"
         onLayout={(event) => setViewport(event.nativeEvent.layout.width)}
         data={table.divider.cells}
-        extraData={{ ...props, width, heights, tint, gt }}
+        extraData={{ ...props, width, heights, tint, locale }}
         getFixedItemSize={() => width}
         drawDistance={width * 2}
         keyExtractor={(_, column) => columnName(column)}
