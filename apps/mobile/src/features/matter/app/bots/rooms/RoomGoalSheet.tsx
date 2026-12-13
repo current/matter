@@ -145,7 +145,7 @@ export function RoomGoalSheet(props: {
     const live = () => locked.current === request && current();
     setAction(mode);
     let posting = false;
-    try {
+    const operation = async () => {
       if (mode !== "run") {
         const receipt = await matterBotRoomsActions.receipt(room.id, {
           environmentId,
@@ -186,36 +186,39 @@ export function RoomGoalSheet(props: {
       posting = true;
       const message = await matterBotRoomsActions.runGoal(room.id, input);
       if (live()) posted(message);
-    } catch (error) {
-      if (!live()) return;
-      errorHaptic();
-      if (
-        mode === "run" &&
-        posting &&
-        isMatterBotsRequestError(error) &&
-        error.status >= 400 &&
-        error.status < 500 &&
-        error.status !== 408
-      ) {
-        props.onPending(null);
-        if (error.status === 409) changed();
-        else
+    };
+    return operation()
+      .catch((error: unknown) => {
+        if (!live()) return;
+        errorHaptic();
+        if (
+          mode === "run" &&
+          posting &&
+          isMatterBotsRequestError(error) &&
+          error.status >= 400 &&
+          error.status < 500 &&
+          error.status !== 408
+        ) {
+          props.onPending(null);
+          if (error.status === 409) changed();
+          else
+            Dialog.alert(
+              gt`Couldn’t Run Goal`,
+              gt`Check this discussion and your access before trying again.`,
+            );
+        } else if (!posting) {
           Dialog.alert(
-            gt`Couldn’t Run Goal`,
-            gt`Check this discussion and your access before trying again.`,
+            mode === "run" ? gt`Couldn’t Check This Discussion` : gt`Couldn’t Verify Delivery`,
+            gt`Check the connection and try again.`,
           );
-      } else if (!posting) {
-        Dialog.alert(
-          mode === "run" ? gt`Couldn’t Check This Discussion` : gt`Couldn’t Verify Delivery`,
-          gt`Check the connection and try again.`,
-        );
-      } else {
-        props.onReload();
-      }
-    } finally {
-      if (live()) setAction(null);
-      if (locked.current === request) locked.current = null;
-    }
+        } else {
+          props.onReload();
+        }
+      })
+      .finally(() => {
+        if (live()) setAction(null);
+        if (locked.current === request) locked.current = null;
+      });
   });
   const review = () => {
     if (
