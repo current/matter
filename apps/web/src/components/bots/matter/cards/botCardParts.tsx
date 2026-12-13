@@ -1,0 +1,209 @@
+import type {
+  EnvironmentId,
+  MatterBotCard,
+  MatterBotCardActionName,
+  MatterBotCardKind,
+  MatterBotCardOf,
+} from "@t3tools/contracts";
+import type { useGT } from "gt-react";
+import {
+  CalendarIcon,
+  FileTextIcon,
+  LinkIcon,
+  ListChecksIcon,
+  ListIcon,
+  MailIcon,
+  MessageCircleQuestionIcon,
+  MessageSquareTextIcon,
+  PlugIcon,
+  ShieldQuestionIcon,
+  TableIcon,
+  type LucideIcon,
+} from "lucide-react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+
+import type { BotCardAction, BotCardActOutcome } from "./useBotCard";
+
+type Gt = ReturnType<typeof useGT>;
+
+/** What every kind's view gets from the card shell. */
+export interface BotCardViewProps<K extends MatterBotCardKind> {
+  readonly card: MatterBotCardOf<K>;
+  /** What the user may do now: the card's own actions, none without operate access. */
+  readonly actions: readonly MatterBotCardActionName[];
+  /** The action whose request is out; every button waits for it. */
+  readonly busy: MatterBotCardActionName | null;
+  readonly act: (action: BotCardAction) => Promise<BotCardActOutcome>;
+  readonly botId: string;
+  readonly environmentId: EnvironmentId;
+}
+
+export const KIND_GLYPH: Record<MatterBotCardKind, LucideIcon> = {
+  email_draft: MailIcon,
+  message_draft: MessageSquareTextIcon,
+  choice: MessageCircleQuestionIcon,
+  form: ListIcon,
+  confirm: ShieldQuestionIcon,
+  event: CalendarIcon,
+  table: TableIcon,
+  link: LinkIcon,
+  file: FileTextIcon,
+  checklist: ListChecksIcon,
+  connect: PlugIcon,
+};
+
+export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
+  switch (kind) {
+    case "email_draft":
+      return gt`Email draft`;
+    case "message_draft":
+      return gt`Message draft`;
+    case "choice":
+      return gt({ context: "a card where the user picks an option" })`Question`;
+    case "form":
+      return gt`Form`;
+    case "confirm":
+      return gt({ context: "a card that asks the user to confirm something" })`Confirm`;
+    case "event":
+      return gt({ context: "a calendar event" })`Event`;
+    case "table":
+      return gt`Table`;
+    case "link":
+      return gt({ context: "noun, a web link" })`Link`;
+    case "file":
+      return gt({ context: "noun" })`File`;
+    case "checklist":
+      return gt`Checklist`;
+    case "connect":
+      return gt`Connect a server`;
+  }
+}
+
+const ASKS = new Set<MatterBotCardKind>([
+  "email_draft",
+  "message_draft",
+  "choice",
+  "form",
+  "confirm",
+  "event",
+  "connect",
+]);
+
+export type CardTone = "warning" | "success" | "danger" | "neutral" | "accent";
+
+/** The status pill: what the card waits for, or what became of it. Null shows none. */
+export function cardStatus(
+  card: MatterBotCard,
+  gt: Gt,
+): { readonly label: string; readonly tone: CardTone } | null {
+  const action = card.result?.action;
+  switch (card.state) {
+    case "open":
+      return ASKS.has(card.kind) ? { label: gt`Needs you`, tone: "warning" } : null;
+    case "sending":
+      return { label: gt`Sending…`, tone: "accent" };
+    case "failed":
+      return {
+        label: gt({ context: "status of a send that did not work" })`Failed`,
+        tone: "danger",
+      };
+    case "expired":
+      return { label: gt({ context: "status of a card" })`Expired`, tone: "neutral" };
+    case "superseded":
+      return { label: gt({ context: "status of a card" })`Replaced`, tone: "neutral" };
+    case "dismissed":
+      return action === "discard"
+        ? { label: gt({ context: "status of a draft" })`Discarded`, tone: "neutral" }
+        : action === "cancel"
+          ? { label: gt({ context: "status of a request" })`Cancelled`, tone: "neutral" }
+          : { label: gt({ context: "status of a card" })`Dismissed`, tone: "neutral" };
+    case "done":
+      switch (action) {
+        case "send":
+          return { label: gt({ context: "status of a message" })`Sent`, tone: "success" };
+        case "save_draft":
+          return { label: gt`Saved as draft`, tone: "success" };
+        case "submit":
+          return { label: gt({ context: "status of a question" })`Answered`, tone: "success" };
+        case "confirm":
+          return { label: gt({ context: "status of a request" })`Confirmed`, tone: "success" };
+        case "cancel":
+          return { label: gt({ context: "status of a request" })`Cancelled`, tone: "neutral" };
+        case "add":
+          return { label: gt({ context: "status of a calendar event" })`Added`, tone: "success" };
+        case "suggest_time":
+          return { label: gt`Other time suggested`, tone: "neutral" };
+        case "discard":
+          return { label: gt({ context: "status of a draft" })`Discarded`, tone: "neutral" };
+        case "dismiss":
+          return { label: gt({ context: "status of a card" })`Dismissed`, tone: "neutral" };
+        default:
+          return { label: gt({ context: "status of a card" })`Done`, tone: "success" };
+      }
+  }
+}
+
+export function CardButton({
+  variant = "secondary",
+  busy = false,
+  children,
+  ...props
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type"> & {
+  readonly variant?: "primary" | "secondary" | "danger" | "quiet";
+  readonly busy?: boolean;
+}) {
+  return (
+    <button type="button" data-mbc-button={variant} aria-busy={busy || undefined} {...props}>
+      {children}
+    </button>
+  );
+}
+
+export function CardFooter({
+  children,
+  leading,
+}: {
+  readonly children: ReactNode;
+  readonly leading?: ReactNode;
+}) {
+  return (
+    <footer data-mbc-footer="">
+      {leading ? <div data-mbc-footer-leading="">{leading}</div> : null}
+      <div data-mbc-footer-actions="">{children}</div>
+    </footer>
+  );
+}
+
+/** A labelled line of a card (To, Subject, When). */
+export function CardField({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div data-mbc-field="">
+      <span data-mbc-field-label="">{label}</span>
+      <span data-mbc-field-value="">{children}</span>
+    </div>
+  );
+}
+
+const OPTION_LETTERS = "ABCDEFGHIJKL";
+
+/** The Questions card's lettered keycap. */
+export function OptionKey({ index }: { readonly index: number }) {
+  return (
+    <span data-matter-qp-key="" aria-hidden>
+      {OPTION_LETTERS[index] ?? index + 1}
+    </span>
+  );
+}
+
+/** The option a letter key picks, when focus is not in a field. */
+export function optionIndexForKey(key: string, count: number): number | null {
+  if (key.length !== 1) return null;
+  const index = OPTION_LETTERS.indexOf(key.toUpperCase());
+  return index >= 0 && index < count ? index : null;
+}

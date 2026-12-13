@@ -18,6 +18,8 @@ import { LinkRequestCard } from "./LinkRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 import { subagentGroupTiming } from "./TimelineV2EventRow.logic";
+import { MatterBotCardRow } from "../bots/matter/cards/MatterBotCard";
+import { isMatterBotCardToolItem } from "../bots/matter/cards/matterBotCardEntry";
 import { MATTER_SUBAGENT_ROWS, MatterSubagentGroupHeader } from "./MatterSubagentRows.matter";
 
 export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "event" }> }) {
@@ -30,6 +32,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     ctx.retryableWorkspacePreparationRunIds.has(item.runId)
       ? item.runId
       : null;
+  if (isMatterBotCardToolItem(item)) return <MatterBotCardRow item={item} />;
   if (item.type === "subagent" && (row.subagents?.length ?? 1) > 1) {
     return <V2SubagentGroup key={row.id} row={row} />;
   }

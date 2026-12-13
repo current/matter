@@ -1,0 +1,642 @@
+/* Cards a native Matter Bot posts in its chat (apps/web/src/components/bots/matter/cards/).
+   One card surface at the bubble's width: kind glyph and title, a status pill, the body, and push
+   buttons with the accent default. Choice rows reuse the Questions card's lettered rows and the
+   checklist the Plan card's to-do rows (questions-plan.css), so the card declares their --mq-*
+   inks too. Nothing animates at rest. */
+
+[data-matter-bot-card] {
+  --mq-card: #ffffff;
+  --mq-line: rgb(0 0 0 / 8%);
+  --mq-recess: #f4f4f6;
+  --mq-ink: var(--foreground);
+  --mq-ink-2: color-mix(in srgb, var(--foreground) 62%, transparent);
+  --mq-ink-3: color-mix(in srgb, var(--foreground) 42%, transparent);
+  --mq-row: color-mix(in srgb, var(--foreground) 1.5%, transparent);
+  --mq-row-line: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --mq-row-hover: color-mix(in srgb, var(--foreground) 4%, transparent);
+  --mq-row-on: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --mq-row-on-line: color-mix(in srgb, var(--foreground) 26%, transparent);
+  --mq-key: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --mq-key-hover: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --mq-quiet: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --mq-strong: var(--foreground);
+  --mq-strong-ink: var(--background);
+  --mq-green: #0f9f6e;
+  --mq-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --mbc-push: var(--mla-push, #ffffff);
+  --mbc-push-ring: var(
+    --mla-button-ring,
+    0 0 0 0.5px rgb(0 0 0 / 14%),
+    0 1px 1.5px rgb(20 22 30 / 9%)
+  );
+  --mbc-accent: var(--mla-accent-fill, var(--mk-accent, var(--primary)));
+  --mbc-danger: var(--mla-danger-fill, var(--destructive));
+
+  display: flex;
+  width: min(100%, 36rem);
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--mq-line);
+  border-radius: 12px;
+  background: var(--mq-card);
+  color: var(--mq-ink);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+.dark [data-matter-bot-card] {
+  --mq-card: #1c1c1c;
+  --mq-line: rgb(255 255 255 / 7%);
+  --mq-recess: #101010;
+  --mq-green: #3ccf91;
+  --mbc-push: var(--mla-push, #2a2a2a);
+  --mbc-push-ring: var(
+    --mla-button-ring,
+    inset 0 0.5px 0 rgb(255 255 255 / 8%),
+    0 0 0 0.5px rgb(0 0 0 / 50%)
+  );
+}
+
+/* Custom themes keep their own surfaces. */
+html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-card] {
+  --mq-card: var(--app-theme-surface-raised, var(--card));
+  --mq-line: var(--app-theme-toolbar-border, var(--border));
+  --mq-recess: color-mix(
+    in srgb,
+    var(--app-theme-surface-raised, var(--card)) 45%,
+    var(--background)
+  );
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-header] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+[data-mbc-glyph] {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--mk-accent, var(--primary)) 12%, transparent);
+  color: var(--mk-accent, var(--primary));
+}
+
+[data-matter-bot-card][data-kind="email_draft"] [data-mbc-glyph],
+[data-matter-bot-card][data-kind="message_draft"] [data-mbc-glyph] {
+  background: color-mix(in srgb, var(--mk-warning, #d97706) 14%, transparent);
+  color: var(--mk-warning-ink, var(--mk-warning, #b45309));
+}
+
+[data-matter-bot-card][data-kind="checklist"] [data-mbc-glyph],
+[data-matter-bot-card][data-kind="event"] [data-mbc-glyph] {
+  background: color-mix(in srgb, var(--mq-green) 14%, transparent);
+  color: var(--mq-green);
+}
+
+[data-mbc-glyph] svg {
+  width: 14px;
+  height: 14px;
+}
+
+[data-mbc-heading] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+[data-mbc-title] {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-mbc-subtitle] {
+  overflow: hidden;
+  color: var(--mq-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Above the Native Mac status pill's own rule (kit.css), which resets the tone to the ink. */
+[data-matter-bot-card] [data-mbc-status][data-tone="warning"] {
+  --mk-pill: var(--mk-warning);
+}
+[data-matter-bot-card] [data-mbc-status][data-tone="success"] {
+  --mk-pill: var(--mk-success);
+}
+[data-matter-bot-card] [data-mbc-status][data-tone="danger"] {
+  --mk-pill: var(--mk-danger);
+}
+[data-matter-bot-card] [data-mbc-status][data-tone="accent"] {
+  --mk-pill: var(--mk-accent);
+}
+[data-matter-bot-card] [data-mbc-status][data-tone="neutral"] {
+  --mk-pill: color-mix(in srgb, var(--foreground) 55%, transparent);
+}
+[data-mbc-status] {
+  flex: none;
+}
+
+/* ── Notices ───────────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-notice] {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+[data-mbc-notice="warning"] {
+  background: color-mix(in srgb, var(--mk-warning, #d97706) 12%, transparent);
+  color: var(--mk-warning-ink, var(--foreground));
+}
+
+[data-mbc-notice="danger"] {
+  background: color-mix(in srgb, var(--mk-danger, var(--destructive)) 11%, transparent);
+  color: var(--destructive-foreground, var(--foreground));
+}
+
+[data-mbc-note] {
+  color: var(--mq-ink-2);
+  font-size: 12.5px;
+}
+
+[data-mbc-skeleton] {
+  height: 40px;
+  border-radius: 8px;
+  background: var(--mq-recess);
+}
+
+/* ── Body ──────────────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-body] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+[data-mbc-form] {
+  gap: 8px;
+}
+
+[data-mbc-field] {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 10px;
+}
+
+[data-mbc-field-label] {
+  width: 64px;
+  flex: none;
+  color: var(--mq-ink-3);
+  font-size: 12.5px;
+}
+
+[data-mbc-field-value] {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+[data-mbc-chips] {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+[data-mbc-chips] .mk-chip {
+  height: 22px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-mbc-text] {
+  max-height: 20rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+[data-matter-bot-card][data-kind="email_draft"] [data-mbc-text] {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--mq-recess);
+}
+
+[data-mbc-question] {
+  font-weight: 500;
+  white-space: pre-wrap;
+}
+
+[data-mbc-meta],
+[data-mbc-help],
+[data-mbc-hint] {
+  color: var(--mq-ink-3);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+[data-mbc-recommended] {
+  margin-inline-start: 6px;
+  color: var(--mq-green);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+[data-mbc-group] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--mq-recess);
+}
+
+[data-mbc-group] [data-mbc-field-label] {
+  width: 96px;
+}
+
+/* Form rows: label beside a short field, stacked above a long one. */
+[data-mbc-input-row] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+[data-mbc-input-row][data-stacked] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+[data-mbc-input-row][data-stacked] [data-mbc-field-label] {
+  width: auto;
+}
+
+[data-mbc-required] {
+  margin-inline-start: 6px;
+  color: var(--mq-ink-3);
+  font-size: 11.5px;
+}
+
+[data-mbc-check-row] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+[data-mbc-check-row] [data-mbc-field-label] {
+  width: auto;
+  color: var(--mq-ink);
+  font-size: 13.5px;
+}
+
+[data-mbc-select] select {
+  width: 100%;
+  height: 28px;
+  padding-inline: 8px;
+  border: 1px solid var(--input, var(--mq-line));
+  border-radius: 8px;
+  background: var(--background);
+  color: inherit;
+  font: inherit;
+}
+
+/* Choice rows sit in the card; the Questions card's own spacing comes from its section. */
+[data-matter-bot-card] [data-matter-qp-options] {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+[data-mbc-enter] {
+  margin-inline-start: 6px;
+  opacity: 0.7;
+}
+
+/* ── Table ─────────────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-table-scroll] {
+  overflow-x: auto;
+  border-radius: 8px;
+  background: var(--mq-recess);
+}
+
+[data-mbc-table] {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+[data-mbc-table] :is(th, td) {
+  padding: 5px 10px;
+  text-align: start;
+  vertical-align: top;
+}
+
+[data-mbc-table] th {
+  color: var(--mq-ink-3);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+[data-mbc-table] tbody tr + tr td,
+[data-mbc-table] tbody tr:first-child td {
+  box-shadow: inset 0 0.5px 0 var(--mq-row-line);
+}
+
+[data-mbc-table] [data-numeric] {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+[data-mbc-table] a {
+  color: var(--mk-accent, var(--primary));
+  text-decoration: none;
+}
+
+[data-mbc-more] {
+  align-self: flex-start;
+  border-radius: 6px;
+  color: var(--mk-accent, var(--primary));
+  font-size: 12.5px;
+}
+
+[data-mbc-more]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* ── Link and file ─────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-link],
+[data-mbc-file] {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--mq-recess);
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+:is(a[data-mbc-link], button[data-mbc-file]):hover {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--mq-recess));
+}
+
+:is(a[data-mbc-link], button[data-mbc-file]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+[data-mbc-link] > svg,
+[data-mbc-file-open] {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--mq-ink-3);
+}
+
+[data-mbc-link-text],
+[data-mbc-file-text] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+[data-mbc-link-description],
+[data-mbc-file-name] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-mbc-link-host],
+[data-mbc-file-detail] {
+  overflow: hidden;
+  color: var(--mq-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-mbc-file-glyph] {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--mk-accent, var(--primary)) 12%, transparent);
+  color: var(--mk-accent, var(--primary));
+}
+
+[data-mbc-file-glyph] svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ── Checklist ─────────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-checklist-head] {
+  display: flex;
+}
+
+[data-mbc-checklist-head] [data-matter-plan-count] {
+  margin-inline-start: 0;
+  color: var(--mq-ink-3);
+  font-size: 12.5px;
+}
+
+[data-matter-bot-card] [data-matter-plan-steps] {
+  margin-top: 0;
+}
+
+[data-mbc-step-text] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+[data-mbc-step-detail] {
+  color: var(--mq-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-mbc-step="active"] [data-matter-plan-step-text] {
+  color: var(--mq-ink);
+  font-weight: 500;
+}
+
+[data-mbc-step="active"] [data-matter-plan-step-mark] circle {
+  stroke: var(--mk-accent, var(--primary));
+  stroke-dasharray: none;
+  stroke-width: 1.6;
+}
+
+[data-mbc-step="skipped"] [data-matter-plan-step-text] {
+  color: var(--mq-ink-3);
+}
+
+[data-mbc-step="failed"] [data-matter-plan-step-mark] circle {
+  fill: var(--mk-danger, var(--destructive));
+  stroke: var(--mk-danger, var(--destructive));
+  stroke-dasharray: none;
+}
+
+[data-mbc-step="failed"] [data-matter-plan-step-mark] path {
+  stroke: var(--mq-card);
+  stroke-linecap: round;
+  stroke-width: 1.6;
+}
+
+/* ── Footer and push buttons ───────────────────────────────────────────────────────────── */
+
+[data-mbc-footer] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+[data-mbc-footer-leading] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-mbc-footer-actions] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+[data-mbc-button] {
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding-inline: 12px;
+  border-radius: 6px;
+  background: var(--mbc-push);
+  box-shadow: var(--mbc-push-ring);
+  color: var(--mq-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-mbc-button]:active:not(:disabled) {
+  background: color-mix(in srgb, var(--mbc-push) 86%, var(--foreground));
+}
+
+[data-mbc-button]:focus-visible {
+  outline: 2px solid var(--mla-focus, var(--ring));
+  outline-offset: 1px;
+}
+
+[data-mbc-button]:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+[data-mbc-button][aria-busy="true"] {
+  cursor: progress;
+}
+
+[data-mbc-button="primary"],
+[data-mbc-button="danger"] {
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 18%),
+    0 0 0 0.5px rgb(0 0 0 / 12%),
+    0 1px 1px rgb(0 0 0 / 10%);
+  color: #fff;
+}
+
+[data-mbc-button="primary"] {
+  background: var(--mbc-accent);
+}
+
+[data-mbc-button="danger"] {
+  background: var(--mbc-danger);
+}
+
+/* Darker only, so white words gain contrast while held. */
+[data-mbc-button="primary"]:active:not(:disabled) {
+  background: color-mix(in srgb, var(--mbc-accent) 84%, black);
+}
+
+[data-mbc-button="danger"]:active:not(:disabled) {
+  background: color-mix(in srgb, var(--mbc-danger) 84%, black);
+}
+
+[data-mbc-button="quiet"] {
+  padding-inline: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--mq-ink-2);
+}
+
+[data-mbc-button="quiet"]:hover:not(:disabled) {
+  background: var(--mq-quiet);
+  color: var(--mq-ink);
+}
+
+[data-mbc-button] svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ── Receipt ───────────────────────────────────────────────────────────────────────────── */
+
+/* What the user did on a card, where their message would be: one quiet line at the end edge. */
+[data-matter-bot-card-receipt] {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-mbc-receipt-time] {
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}

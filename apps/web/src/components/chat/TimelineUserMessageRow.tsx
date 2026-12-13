@@ -95,6 +95,8 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { MatterWorkflowOpening } from "./MatterWorkflowOpening.matter";
 import { isMatterRoomDelivery, MatterRoomDeliveryRow } from "./MatterRoomDeliveryRow.matter";
+import { isMatterBotCardReceipt } from "../bots/matter/cards/matterBotCardEntry";
+import { MatterBotCardReceiptRow } from "../bots/matter/cards/MatterBotCardReceipt";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import {
@@ -356,6 +358,8 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
     />
   ) : resolveUserMessagePresentation(row.message).attribution === "automation" ? (
     <AutomationMessageRow row={row} />
+  ) : isMatterBotCardReceipt(row.message.id) ? (
+    <MatterBotCardReceiptRow row={row} />
   ) : isMatterRoomDelivery(row.message.text) ? (
     <MatterRoomDeliveryRow row={row} />
   ) : (

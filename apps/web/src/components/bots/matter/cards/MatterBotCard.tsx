@@ -1,0 +1,250 @@
+/* oxlint-disable shadcn/no-unknown-classes -- `mk-chip` and `mk-pill` come from the Matter kit stylesheet (matter/kit.css), which loads outside Tailwind. */
+import {
+  matterBotCardActions,
+  type EnvironmentId,
+  type MatterBotCard as Card,
+  type MatterBotCardActionName,
+  type MatterBotCardRef,
+  type OrchestrationV2TurnItem,
+} from "@t3tools/contracts";
+import { useGT } from "gt-react";
+import { use, useState } from "react";
+
+import { useMatterApiConfig, type MatterApiConfig } from "../../../../addons/matterApi";
+import { useQuietThreadShell } from "../../../../state/entities";
+import { TimelineRowCtx } from "../../../chat/timelineRowContext";
+import { cardStatus, KIND_GLYPH, kindLabel, type BotCardViewProps } from "./botCardParts";
+import { ChecklistCard } from "./ChecklistCard";
+import { ChoiceCard } from "./ChoiceCard";
+import { ConfirmCard } from "./ConfirmCard";
+import { ConnectCard } from "./ConnectCard";
+import { EmailDraftCard } from "./EmailDraftCard";
+import { EventCard } from "./EventCard";
+import { FileCard } from "./FileCard";
+import { FormCard } from "./FormCard";
+import { LinkCard } from "./LinkCard";
+import { matterBotCardOfItem, matterBotIdOfChat } from "./matterBotCardEntry";
+import { MessageDraftCard } from "./MessageDraftCard";
+import { TableCard } from "./TableCard";
+import { actOnBotCard, useBotCard, type BotCardAction } from "./useBotCard";
+
+/** The bot and host a card in this chat belongs to. */
+export function useBotCardHost() {
+  const ctx = use(TimelineRowCtx);
+  const shell = useQuietThreadShell(ctx.threadRef);
+  const environmentId = ctx.threadRef?.environmentId ?? ctx.activeThreadEnvironmentId;
+  const config = useMatterApiConfig(environmentId);
+  return {
+    config,
+    environmentId,
+    botId: matterBotIdOfChat(ctx.threadRef, shell?.lineage.rootThreadId),
+    canOperate: ctx.canOperateThread,
+  };
+}
+
+/** A card tool's row in the timeline, drawn as its card. */
+export function MatterBotCardRow({ item }: { readonly item: OrchestrationV2TurnItem }) {
+  const ref = matterBotCardOfItem(item);
+  return ref ? <MatterBotCard cardRef={ref} /> : null;
+}
+
+export function MatterBotCard({ cardRef }: { readonly cardRef: MatterBotCardRef }) {
+  const gt = useGT();
+  const host = useBotCardHost();
+  const { card, load } = useBotCard(host.config, host.botId, cardRef.cardId);
+  if (card && host.config && host.botId)
+    return (
+      <LiveCard
+        card={card}
+        config={host.config}
+        botId={host.botId}
+        environmentId={host.environmentId}
+        canOperate={host.canOperate}
+      />
+    );
+  const Glyph = KIND_GLYPH[cardRef.kind];
+  const note =
+    load === "missing"
+      ? gt`This card is no longer on the bot's computer.`
+      : load === "error" || !host.config || !host.botId
+        ? gt`Couldn't load this card.`
+        : null;
+  return (
+    <section
+      data-matter-bot-card=""
+      data-kind={cardRef.kind}
+      data-load={load}
+      aria-label={kindLabel(cardRef.kind, gt)}
+      aria-busy={note === null || undefined}
+    >
+      <header data-mbc-header="">
+        <span data-mbc-glyph="" aria-hidden>
+          <Glyph />
+        </span>
+        <span data-mbc-heading="">
+          <span data-mbc-title="">{kindLabel(cardRef.kind, gt)}</span>
+        </span>
+      </header>
+      {note ? <p data-mbc-note="">{note}</p> : <div data-mbc-skeleton="" aria-hidden />}
+    </section>
+  );
+}
+
+function LiveCard({
+  card,
+  config,
+  botId,
+  environmentId,
+  canOperate,
+}: {
+  readonly card: Card;
+  readonly config: MatterApiConfig;
+  readonly botId: string;
+  readonly environmentId: EnvironmentId;
+  readonly canOperate: boolean;
+}) {
+  const gt = useGT();
+  const [busy, setBusy] = useState<MatterBotCardActionName | null>(null);
+  const [notice, setNotice] = useState<{
+    readonly revision: number;
+    readonly text: string;
+    readonly tone: "warning" | "danger";
+  } | null>(null);
+  const actions = canOperate && card.state !== "sending" ? matterBotCardActions(card) : [];
+  const act = async (action: BotCardAction) => {
+    setBusy(action.action);
+    setNotice(null);
+    const outcome = await actOnBotCard(config, card, action);
+    setBusy(null);
+    if (outcome.kind === "conflict")
+      setNotice({
+        revision: outcome.card.revision,
+        tone: "warning",
+        text: gt`This changed. Check it before you act.`,
+      });
+    else if (outcome.kind === "refused")
+      setNotice({
+        revision: card.revision,
+        tone: "danger",
+        text: outcome.detail ?? gt`This can't be done now.`,
+      });
+    else if (outcome.kind === "failed")
+      setNotice({
+        revision: card.revision,
+        tone: "danger",
+        text: gt`Couldn't reach the bot's computer. Check the card before you try again.`,
+      });
+    return outcome;
+  };
+  const status = cardStatus(card, gt);
+  const Glyph = KIND_GLYPH[card.kind];
+  const title = card.title?.trim() || defaultTitle(card) || kindLabel(card.kind, gt);
+  const error = card.state === "failed" ? card.result?.error : undefined;
+  // A notice belongs to the revision it was about; a newer one from the bot replaces it.
+  const shownNotice = notice && notice.revision >= card.revision ? notice : null;
+  const props = { actions, busy, act, botId, environmentId };
+  return (
+    <section
+      data-matter-bot-card=""
+      data-kind={card.kind}
+      data-state={card.state}
+      aria-label={`${kindLabel(card.kind, gt)}: ${title}`}
+      aria-busy={busy !== null || card.state === "sending" || undefined}
+    >
+      <header data-mbc-header="">
+        <span data-mbc-glyph="" aria-hidden>
+          <Glyph />
+        </span>
+        <span data-mbc-heading="">
+          <span data-mbc-title="" dir="auto">
+            {title}
+          </span>
+          {subtitle(card, gt) ? (
+            <span data-mbc-subtitle="" dir="auto">
+              {subtitle(card, gt)}
+            </span>
+          ) : null}
+        </span>
+        {status ? (
+          <span
+            className="mk-pill"
+            data-dot=""
+            data-mbc-status=""
+            data-tone={status.tone}
+            data-matter-status={card.state}
+          >
+            {status.label}
+          </span>
+        ) : null}
+      </header>
+      {error ? (
+        <p data-mbc-notice="danger" role="status">
+          {error.uncertain
+            ? gt`This may have gone out. Check before you send it again.`
+            : gt`Couldn't send: ${{ reason: error.message }}`}
+        </p>
+      ) : null}
+      {shownNotice ? (
+        <p data-mbc-notice={shownNotice.tone} role="status">
+          {shownNotice.text}
+        </p>
+      ) : null}
+      <CardBody card={card} {...props} />
+    </section>
+  );
+}
+
+function defaultTitle(card: Card): string | null {
+  switch (card.kind) {
+    case "email_draft":
+      return card.payload.subject.trim() || null;
+    case "link":
+      return card.payload.siteName ?? null;
+    case "connect":
+      return card.payload.server;
+    default:
+      return null;
+  }
+}
+
+function subtitle(card: Card, gt: ReturnType<typeof useGT>): string | null {
+  switch (card.kind) {
+    case "email_draft": {
+      const from = card.payload.from;
+      return gt`from ${{ address: from.kind === "agentmail" ? from.address : from.email }}`;
+    }
+    case "message_draft":
+      return card.payload.where;
+    default:
+      return null;
+  }
+}
+
+type ShellProps = Omit<BotCardViewProps<Card["kind"]>, "card">;
+
+function CardBody({ card, ...props }: { readonly card: Card } & ShellProps) {
+  switch (card.kind) {
+    case "email_draft":
+      return <EmailDraftCard card={card} {...props} />;
+    case "message_draft":
+      return <MessageDraftCard card={card} {...props} />;
+    case "choice":
+      return <ChoiceCard card={card} {...props} />;
+    case "form":
+      return <FormCard card={card} {...props} />;
+    case "confirm":
+      return <ConfirmCard card={card} {...props} />;
+    case "event":
+      return <EventCard card={card} {...props} />;
+    case "table":
+      return <TableCard card={card} {...props} />;
+    case "link":
+      return <LinkCard card={card} {...props} />;
+    case "file":
+      return <FileCard card={card} {...props} />;
+    case "checklist":
+      return <ChecklistCard card={card} {...props} />;
+    case "connect":
+      return <ConnectCard card={card} {...props} />;
+  }
+}
