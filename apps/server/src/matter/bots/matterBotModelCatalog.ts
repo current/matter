@@ -38,7 +38,7 @@ function model(
 
 const commonOptions = new Set(["reasoningEffort", "effort", "thinking", "fastMode", "verbosity"]);
 
-export function botModelCatalog(
+function botModelCatalog(
   providers: readonly ServerProvider[],
   cwd: string,
   selection: ModelSelection,
