@@ -1,4 +1,4 @@
-import { useAtomMount } from "@effect/atom-react";
+import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { StackActions } from "@react-navigation/native";
 import type {
   NativeStackHeaderItem,
@@ -11,26 +11,52 @@ import {
   AuthOrchestrationReadScope,
   EnvironmentId,
   type MatterBotActivity,
+  type MatterBotTopics,
+  type ModelSelection,
+  type OrchestrationV2ThreadProjection,
   type ThreadId,
 } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+import { AtomRegistry } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { type ReactElement, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, useColorScheme, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import * as Dialog from "../../../../components/ui/Dialog";
+import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { appAtomRegistry } from "../../../../state/atom-registry";
-import { useThreadShells } from "../../../../state/entities";
+import {
+  useEnvironmentServerConfig,
+  useProject,
+  useThreadShells,
+} from "../../../../state/entities";
 import { useEnvironmentPresentation } from "../../../../state/presentation";
+import { getQueuedRunEdit } from "../../../../state/queued-run-edit";
 import { useEnvironmentQuery } from "../../../../state/query";
+import { serverEnvironment } from "../../../../state/server";
 import {
   readEnvironmentScope,
   useEnvironmentScope,
   useEnvironmentSessionId,
 } from "../../../../state/session";
-import { useEnvironmentShellReadiness } from "../../../../state/shell";
-import { threadFamilies } from "../../../../state/threads";
+import { environmentShell, useEnvironmentShellReadiness } from "../../../../state/shell";
+import {
+  environmentThreads,
+  environmentThreadShells,
+  threadEnvironment,
+  threadFamilies,
+} from "../../../../state/threads";
+import { useAtomCommand } from "../../../../state/use-atom-command";
+import {
+  getComposerDraftSnapshot,
+  releaseComposerDraftModelSelection,
+  useComposerDraftSettings,
+} from "../../../../state/use-composer-drafts";
+import { threadHasQueuedMessages, useQueuedThreadKeys } from "../../../../state/use-thread-outbox";
 import { useThreadListActions } from "../../../home/useThreadListActions";
 import { useThreadQueuedCount } from "../../../threads/ThreadQueueControl";
 import {
@@ -46,14 +72,22 @@ import {
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
 import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MCheckmark, MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
-import { useLayoutMargin, useMatterTintFill } from "../ui/tokens";
+import { MSymbol } from "../ui/MSymbol";
+import { useLayoutMargin, useMatterTint, useMatterTintFill } from "../ui/tokens";
 import { describeBotError } from "./botErrors";
 import { BotStatusMark, useBotStateWords } from "./BotRow";
+import {
+  botTopicDefault,
+  needsBotDefault,
+  sameTopicDefault,
+  type BotTopicDefault,
+} from "./botTopicDefault";
 import { activeConversation, conversationActivity, isBotConversation } from "./botTopics";
 import { useRoomTime } from "./rooms/RoomRow";
 import { useBotRequest } from "./useBotRequest";
@@ -168,6 +202,15 @@ function Conversations({
     shells.filter((shell) => isBotConversation(entry, shell)).map((shell) => [shell.id, shell]),
   );
   const main = direct.get(mainId);
+  const config = useEnvironmentServerConfig(environmentId);
+  const project = useProject(main ? { environmentId, projectId: main.projectId } : null);
+  const workspaceRoot = project?.archivedAt ? undefined : project?.workspaceRoot;
+  const queuedKeys = useQueuedThreadKeys();
+  const changing = useAtomValue(threadEnvironment.pendingThreadIdsAtom(environmentId));
+  const setModel = useAtomCommand(threadEnvironment.setModelSelection, {
+    label: "use bot default",
+    reportFailure: false,
+  });
   const list = useBotRequest(
     () => matterBotsActions.topics(entry),
     true,
@@ -270,6 +313,116 @@ function Conversations({
     if (archive && params.currentThreadId === threadId) open(mainId);
   });
 
+  const stillAvailable = useStableCallback(
+    (
+      reviewed: BotTopicDefault,
+      previousBot: MachineBot["bot"],
+      topics: MatterBotTopics,
+      projection: OrchestrationV2ThreadProjection,
+    ) => {
+      const { threadId } = reviewed;
+      const key = scopedThreadKey(environmentId, threadId);
+      const shell = appAtomRegistry.get(
+        environmentThreadShells.threadShellAtom({ environmentId, threadId }),
+      );
+      const root = appAtomRegistry.get(
+        environmentThreadShells.threadShellAtom({ environmentId, threadId: mainId }),
+      );
+      if (
+        !canChange() ||
+        appAtomRegistry.get(environmentShell.statusAtom(environmentId)) !== "live" ||
+        !root ||
+        root.projectId !== project?.id ||
+        // refreshBot publishes a new roster entry. Never dispatch from a pre-refresh render.
+        bot === previousBot ||
+        !family.successResult ||
+        !shell ||
+        !list.value?.topics.some((item) => item.threadId === threadId) ||
+        threadHasQueuedMessages(key) ||
+        getQueuedRunEdit(key) ||
+        appAtomRegistry.get(threadEnvironment.pendingThreadIdsAtom(environmentId)).has(threadId)
+      )
+        return false;
+      return sameTopicDefault(
+        reviewed,
+        botTopicDefault(
+          entry,
+          root,
+          shell,
+          topics.topics.find((item) => item.threadId === threadId),
+          appAtomRegistry.get(serverEnvironment.configValueAtom(environmentId)),
+          workspaceRoot,
+          projection,
+        ),
+      );
+    },
+  );
+
+  const applyDefault = useStableCallback(
+    async (reviewed: BotTopicDefault, pick: ModelSelection | undefined) => {
+      if (!canChange() || pending !== null) return;
+      const { threadId, modelSelection } = reviewed;
+      const key = scopedThreadKey(environmentId, threadId);
+      const failure = gt`Couldn’t Use Bot Default`;
+      setPending(threadId);
+      const apply = async () => {
+        // Recheck the account and direct membership after the alert. Only this topic needs live detail.
+        const [, topics] = await Promise.all([
+          matterBotsActions.refreshBot(environmentId, bot.id),
+          matterBotsActions.topics(entry),
+        ]);
+        if (!visible()) return;
+        if (!topics.topics.some((item) => item.threadId === threadId)) {
+          list.reload();
+          Dialog.alert(failure, gt`This conversation is no longer available.`);
+          return;
+        }
+        const detail = await Effect.runPromise(
+          AtomRegistry.toStreamResult(
+            appAtomRegistry,
+            environmentThreads.stateAtom(environmentId, threadId),
+          ).pipe(
+            Stream.filter(
+              (state) =>
+                state.status === "live" || state.status === "deleted" || Option.isSome(state.error),
+            ),
+            Stream.runHead,
+            Effect.timeout("15 seconds"),
+          ),
+        );
+        const state = Option.getOrNull(detail);
+        const projection =
+          state?.status === "live" && Option.isNone(state.error)
+            ? Option.getOrNull(state.data)
+            : null;
+        if (!visible()) return;
+        if (
+          !projection ||
+          !stillAvailable(reviewed, bot, topics, projection) ||
+          getComposerDraftSnapshot(key).modelSelection !== pick
+        ) {
+          Dialog.alert(
+            failure,
+            gt`The conversation or bot changed, or the model is unavailable. Check the conversation and try again.`,
+          );
+          list.reload();
+          return;
+        }
+        const result = await setModel({ environmentId, input: { threadId, modelSelection } });
+        if (result._tag === "Success") {
+          if (pick) releaseComposerDraftModelSelection(key, pick);
+          if (visible()) successHaptic();
+        } else if (visible()) {
+          Dialog.alert(failure, gt`Check the conversation and try again.`);
+        }
+      };
+      await apply().catch((error: unknown) => {
+        if (visible()) Dialog.alert(failure, describeBotError(error, gt));
+      });
+      setPending(null);
+    },
+  );
+
   if (list.error || family.error || (family.successResult && !main)) {
     return (
       <MGroupedScreen>
@@ -330,6 +483,15 @@ function Conversations({
         archived={settled}
         onOpen={open}
         onArchive={writable ? changeArchive : undefined}
+        target={
+          writable &&
+          family.successResult &&
+          !changing.has(shell.id) &&
+          !queuedKeys.has(scopedThreadKey(environmentId, shell.id))
+            ? botTopicDefault(entry, main, shell, topic, config, workspaceRoot)
+            : null
+        }
+        onDefault={applyDefault}
       />,
     );
   }
@@ -394,6 +556,8 @@ function ConversationRow(props: {
   archived: boolean;
   pending: string | null;
   onOpen: (threadId: ThreadId) => void;
+  target?: BotTopicDefault | null;
+  onDefault?: (target: BotTopicDefault, pick: ModelSelection | undefined) => void;
   onArchive?: ((threadId: ThreadId, archive: boolean) => void) | undefined;
 }) {
   const gt = useGT();
@@ -404,6 +568,15 @@ function ConversationRow(props: {
     selected ? { environmentId: shell.environmentId, threadId: shell.id } : null,
   );
   const canArchive = onArchive && (archived || (!activeConversation(activity) && queued === 0));
+  const tint = useMatterTint();
+  const scheme = useColorScheme();
+  const { target, onDefault } = props;
+  const pick = useComposerDraftSettings(
+    target ? scopedThreadKey(shell.environmentId, shell.id) : null,
+  ).modelSelection;
+  const canReset = target && onDefault && queued === 0 && needsBotDefault(target, pick);
+  const archiveTitle = archived ? gt`Restore` : gt({ context: "verb, thread action" })`Settle`;
+  const defaultTitle = gt`Use Bot Default`;
   const subtitle = [
     selected ? gt`Current` : null,
     words,
@@ -429,9 +602,49 @@ function ConversationRow(props: {
       onPress={() => props.onOpen(shell.id)}
       disabled={props.pending !== null}
       accessory={
-        canArchive ? (
+        props.pending === shell.id ? (
+          "spinner"
+        ) : canArchive && canReset ? (
+          <AccessibleMenuView
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={gt`Options for ${{ title: props.title }}`}
+            accessibilityState={{ disabled: props.pending !== null }}
+            themeVariant={scheme === "dark" ? "dark" : "light"}
+            shouldOpenOnLongPress={false}
+            isAnchoredToRight
+            actions={
+              props.pending !== null
+                ? []
+                : [
+                    {
+                      id: "default",
+                      title: defaultTitle,
+                      subtitle: target.label,
+                      image: "arrow.counterclockwise",
+                    },
+                    { id: "archive", title: archiveTitle, image: "archivebox" },
+                  ]
+            }
+            onPressAction={({ nativeEvent }) => {
+              if (props.pending !== null) return;
+              if (nativeEvent.event === "archive") onArchive(shell.id, !archived);
+              if (nativeEvent.event === "default")
+                Dialog.confirm({
+                  title: gt`Use Bot Default?`,
+                  message: gt`Switch “${{ title: props.title }}” to ${{ model: target.label }} and the bot’s current model settings? Your draft and chat history will stay in this conversation. Other conversations won’t change.`,
+                  confirmText: defaultTitle,
+                  onConfirm: () => onDefault(target, pick),
+                });
+            }}
+          >
+            <View style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+              <MSymbol name="ellipsis.circle" size={22} tintColor={tint} />
+            </View>
+          </AccessibleMenuView>
+        ) : canArchive ? (
           <MButton
-            title={archived ? gt`Restore` : gt({ context: "verb, thread action" })`Settle`}
+            title={archiveTitle}
             accessibilityLabel={
               archived
                 ? gt`Restore ${{ title: props.title }}`
@@ -439,7 +652,6 @@ function ConversationRow(props: {
             }
             variant="plain"
             size="small"
-            loading={props.pending === shell.id}
             disabled={props.pending !== null}
             onPress={() => onArchive(shell.id, !archived)}
           />

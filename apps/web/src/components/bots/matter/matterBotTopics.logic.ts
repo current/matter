@@ -1,8 +1,10 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
+  isLiveSubagentShell,
   isMatterBotDirectChat,
   matterBotMainThreadId,
   matterBotTopicThreadId,
+  type MatterBot,
   type MatterBotActivity,
   type MatterBotTopic,
   type MatterBotTopicCreateRequest,
@@ -10,6 +12,9 @@ import {
   type ProjectId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import { createModelSelection, draftModelPickMatchesThread } from "@t3tools/shared/model";
+import type { ComposerThreadDraftState } from "../../../composerDraftStore";
+import { draftModelSelectionApplies, threadHasStarted } from "../../../lib/chatThreadActions";
 
 export function botChatBelongsTo(
   shell: EnvironmentThreadShell,
@@ -77,4 +82,54 @@ export function botTopicActivity(
     return "working";
   if (shell.source.status === "failed") return "failed";
   return reported;
+}
+
+export function botTopicModelChange(
+  main: ScopedThreadRef,
+  projectId: ProjectId,
+  bot: Pick<
+    MatterBot,
+    | "id"
+    | "mainThreadId"
+    | "projectId"
+    | "enabled"
+    | "archivedAt"
+    | "providerInstanceId"
+    | "model"
+    | "options"
+  >,
+  row: MatterBotTopic,
+  shell: EnvironmentThreadShell | null,
+  draft: Pick<
+    ComposerThreadDraftState,
+    "activeProvider" | "modelSelectionByProvider" | "modelSelectionExplicit"
+  > | null,
+) {
+  if (
+    !bot.enabled ||
+    bot.archivedAt !== null ||
+    bot.mainThreadId !== main.threadId ||
+    matterBotMainThreadId(bot.id) !== main.threadId ||
+    (bot.projectId !== null && bot.projectId !== projectId) ||
+    !shell ||
+    shell.id !== row.threadId ||
+    !shell.id.startsWith("matter-topic-") ||
+    !botChatBelongsTo(shell, main, projectId) ||
+    shell.handoff?.state === "pending" ||
+    row.archived ||
+    shell.settledOverride === "settled" ||
+    shell.archivedAt !== null ||
+    isLiveSubagentShell(shell.source) ||
+    (row.activity !== "idle" && row.activity !== "failed")
+  )
+    return null;
+  const activity = botTopicActivity(shell, row);
+  if (activity !== "idle" && activity !== "failed") return null;
+
+  const current =
+    draft?.activeProvider && draftModelSelectionApplies(draft, threadHasStarted(shell))
+      ? (draft.modelSelectionByProvider[draft.activeProvider] ?? shell.modelSelection)
+      : shell.modelSelection;
+  const target = createModelSelection(bot.providerInstanceId, bot.model, bot.options);
+  return draftModelPickMatchesThread(current, target) ? null : { current, target };
 }

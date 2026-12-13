@@ -21,7 +21,7 @@ import {
   PlusIcon,
   Undo2Icon,
 } from "lucide-react";
-import { useContext, useRef, useState } from "react";
+import { useContext, useRef, useState, type ReactNode } from "react";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { useThreadActions } from "../../../hooks/useThreadActions";
@@ -34,6 +34,7 @@ import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { Spinner } from "../../ui/spinner";
+import { MatterBotTopicDefault } from "./MatterBotTopicDefault";
 import { matterBotErrorMessage, matterBotsApi, useMatterBotsQuery } from "./matterBotsApi";
 import {
   botChatBelongsTo,
@@ -97,6 +98,7 @@ export function useBotChats(
     botChatBelongsTo(shell, main, mainShell.projectId);
   const refresh = () => setAttempt((value) => value + 1);
   return {
+    bot,
     mainShell,
     mainReady,
     selected,
@@ -131,34 +133,73 @@ interface ChatsProps {
 export function MatterBotChats(props: ChatsProps) {
   const gt = useGT();
   const { chats, topic } = props;
+  const [review, setReview] = useState<string | null>(null);
+  const reset =
+    props.writable &&
+    chats.bot &&
+    chats.threadRef &&
+    chats.shell &&
+    chats.mainShell &&
+    chats.selected &&
+    chats.selected.threadId === topic ? (
+      <MatterBotTopicDefault
+        main={props.main}
+        projectId={chats.mainShell.projectId}
+        bot={chats.bot}
+        row={chats.selected}
+        shell={chats.shell}
+        refreshing={chats.loading}
+        review={review}
+        onReview={(id) => {
+          chats.setOpen(false);
+          setReview(id);
+        }}
+      />
+    ) : null;
   const title =
     topic === undefined ? gt`Main` : chats.shell?.title || chats.selected?.title || gt`Chats`;
   const hint = gt`Chats · ${{ title }}`;
   return (
-    <Popover
-      open={chats.open}
-      onOpenChange={(open) => {
-        if (open) chats.refresh();
-        chats.setOpen(open);
-      }}
-    >
-      <PopoverTrigger
-        render={<Button variant="ghost" size="compact" aria-label={hint} title={hint} />}
+    <>
+      <Popover
+        open={chats.open}
+        onOpenChange={(open) => {
+          if (open) {
+            setReview(null);
+            chats.refresh();
+          }
+          chats.setOpen(open);
+        }}
       >
-        <MessagesSquareIcon />
-        <span className="max-w-36 truncate @max-[46rem]/bot-toolbar:max-w-24 @max-[31rem]/bot-toolbar:hidden">
-          {title}
-        </span>
-        <ChevronDownIcon className="@max-[26rem]/bot-toolbar:hidden" />
-      </PopoverTrigger>
-      <PopoverPopup align="start" width="md" padding="compact" touchBackdrop>
-        {chats.open && <ChatList {...props} />}
-      </PopoverPopup>
-    </Popover>
+        <PopoverTrigger
+          render={<Button variant="ghost" size="compact" aria-label={hint} title={hint} />}
+        >
+          <MessagesSquareIcon />
+          <span className="max-w-36 truncate @max-[46rem]/bot-toolbar:max-w-24 @max-[31rem]/bot-toolbar:hidden">
+            {title}
+          </span>
+          <ChevronDownIcon className="@max-[26rem]/bot-toolbar:hidden" />
+        </PopoverTrigger>
+        <PopoverPopup align="start" width="md" padding="compact" touchBackdrop>
+          {chats.open && <ChatList {...props} reset={reset} />}
+        </PopoverPopup>
+      </Popover>
+      {!chats.open && review !== null && reset}
+    </>
   );
 }
 
-function ChatList({ chats, main, config, botId, writable, topic, onSelect, label }: ChatsProps) {
+function ChatList({
+  chats,
+  main,
+  config,
+  botId,
+  writable,
+  topic,
+  onSelect,
+  label,
+  reset,
+}: ChatsProps & { reset: ReactNode }) {
   const gt = useGT();
   const { settleThread, unsettleThread } = useThreadActions();
   const [search, setSearch] = useState("");
@@ -283,6 +324,7 @@ function ChatList({ chats, main, config, botId, writable, topic, onSelect, label
           <div className="p-2 text-xs text-muted-foreground">{gt`No matching chats`}</div>
         ) : null}
       </div>
+      {!busy && chats.selected && matches(chats.selected) && reset}
     </div>
   );
 }

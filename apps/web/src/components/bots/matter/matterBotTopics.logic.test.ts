@@ -3,12 +3,14 @@ import {
   matterBotMainThreadId,
   matterBotTopicThreadId,
   ProjectId,
+  ProviderInstanceId,
 } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 import { makeThreadFixture } from "../../../test-fixtures";
 import {
   botChatBelongsTo,
   botTopicActivity,
+  botTopicModelChange,
   createdBotTopic,
   topicsForBot,
 } from "./matterBotTopics.logic";
@@ -31,6 +33,25 @@ const thread = makeThreadFixture({
   lineage: { rootThreadId: main.threadId, parentThreadId: null, relationshipToParent: null },
 });
 
+const row = {
+  threadId: id,
+  title: request.title,
+  archived: false,
+  activity: "idle" as const,
+  updatedAt: thread.updatedAt,
+};
+
+const bot = {
+  id: botId,
+  mainThreadId: main.threadId,
+  projectId,
+  enabled: true,
+  archivedAt: null,
+  providerInstanceId: thread.modelSelection.instanceId,
+  model: thread.modelSelection.model,
+  options: [],
+};
+
 it("accepts a create receipt only for the same host and attempt, never Main", () => {
   expect(createdBotTopic(request, { environmentId, threadId: id })).toBe(id);
   expect(createdBotTopic(request, { environmentId: other, threadId: id })).toBeNull();
@@ -44,13 +65,6 @@ it("accepts a create receipt only for the same host and attempt, never Main", ()
 });
 
 it("rejects another computer's list and stale links to a different family or project", () => {
-  const row = {
-    threadId: id,
-    title: request.title,
-    archived: false,
-    activity: "idle" as const,
-    updatedAt: thread.updatedAt,
-  };
   const data = {
     environmentId,
     mainThreadId: main.threadId,
@@ -88,4 +102,61 @@ it("blocks archiving for pending work even when the host last reported idle", ()
     botTopicActivity({ ...thread, source: { ...thread.source, status: "queued" } }, idle),
   ).toBe("waiting");
   expect(botTopicActivity(thread, { ...idle, activity: "needs-you" })).toBe("needs-you");
+});
+
+it("compares the next send with the bot’s exact account and options without overriding a draft", () => {
+  const started = { ...thread, itemCount: 1 };
+  const otherPick = { ...thread.modelSelection, instanceId: ProviderInstanceId.make("second") };
+  const draft = {
+    activeProvider: otherPick.instanceId,
+    modelSelectionByProvider: { [otherPick.instanceId]: otherPick },
+  };
+  expect(botTopicModelChange(main, projectId, bot, row, thread, draft)).toEqual({
+    current: otherPick,
+    target: thread.modelSelection,
+  });
+  expect(botTopicModelChange(main, projectId, bot, row, started, draft)).toBeNull();
+  const explicit = { ...draft, modelSelectionExplicit: true };
+  expect(botTopicModelChange(main, projectId, bot, row, started, explicit)?.current).toEqual(
+    otherPick,
+  );
+  const switched = { ...bot, providerInstanceId: otherPick.instanceId };
+  expect(botTopicModelChange(main, projectId, switched, row, started, explicit)).toBeNull();
+  const options = [{ id: "reasoningEffort", value: "high" }];
+  expect(
+    botTopicModelChange(main, projectId, { ...switched, options }, row, started, explicit)?.target,
+  ).toEqual({ ...otherPick, options });
+  expect(
+    botTopicModelChange(
+      main,
+      projectId,
+      bot,
+      row,
+      { ...thread, modelSelection: { ...thread.modelSelection, options } },
+      null,
+    )?.target,
+  ).toEqual(thread.modelSelection);
+});
+
+it("limits a model change to the selected idle direct topic on the bot’s host and project", () => {
+  const changed = { ...bot, model: "new-model" };
+  const change = (shell: typeof thread, topic = row) =>
+    botTopicModelChange(main, projectId, changed, topic, shell, null);
+  expect(change(thread)?.target.model).toBe(changed.model);
+  expect(change({ ...thread, id: main.threadId }, { ...row, threadId: main.threadId })).toBeNull();
+  expect(change({ ...thread, id: matterBotTopicThreadId("another") })).toBeNull();
+  expect(change({ ...thread, environmentId: other })).toBeNull();
+  expect(change({ ...thread, projectId: ProjectId.make("other") })).toBeNull();
+  expect(change({ ...thread, hasPendingUserInput: true })).toBeNull();
+  expect(
+    change({ ...thread, source: { ...thread.source, activityRunStatus: "starting" } }),
+  ).toBeNull();
+  expect(change({ ...thread, settledOverride: "settled" })).toBeNull();
+  expect(change(thread, { ...row, archived: true })).toBeNull();
+  expect(
+    botTopicModelChange(main, projectId, { ...changed, enabled: false }, row, thread, null),
+  ).toBeNull();
+  expect(
+    botTopicModelChange(main, projectId, changed, { ...row, activity: "working" }, thread, null),
+  ).toBeNull();
 });

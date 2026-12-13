@@ -3,10 +3,15 @@ import {
   matterBotMainThreadId,
   matterBotTopicThreadId,
   ProjectId,
+  ProviderInstanceId,
   type MatterBotTopicCreateRequest,
+  type OrchestrationV2ThreadProjection,
+  type ServerConfig,
 } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
+import { makeThreadShellFixture } from "../../../../test-fixtures";
+import { botTopicDefault, needsBotDefault, sameTopicDefault } from "./botTopicDefault";
 import {
   botChatReadOnly,
   botConversationTarget,
@@ -121,4 +126,139 @@ it("retries the same trimmed name with its original nonce only on its own host u
   ).rejects.toThrow();
   expect((await create(owner, "Notes", reply)).threadId).toBe(matterBotTopicThreadId("1"));
   expect((await create(owner, "Notes", reply)).threadId).toBe(matterBotTopicThreadId("3"));
+});
+
+function defaultFixture() {
+  const providerInstanceId = ProviderInstanceId.make("studio");
+  const options = [
+    { id: "effort", value: "high" },
+    { id: "fastMode", value: false },
+  ];
+  const account = {
+    instanceId: providerInstanceId,
+    driver: "codex",
+    displayName: "Studio",
+    enabled: true,
+    installed: true,
+    status: "ready",
+    auth: { status: "authenticated" },
+    models: [{ slug: "writer", name: "Writer", isCustom: false, capabilities: null }],
+  };
+  const config = { providers: [account] } as unknown as ServerConfig;
+  const entry = {
+    environmentId,
+    bot: { ...bot, archivedAt: null, providerInstanceId, model: "writer", options },
+  };
+  const chat = makeThreadShellFixture({
+    environmentId,
+    projectId,
+    id: shell.id,
+    lineage: shell.lineage,
+    providerInstanceId: ProviderInstanceId.make("personal"),
+    modelSelection: { instanceId: ProviderInstanceId.make("personal"), model: "writer" },
+  });
+  const main = { ...chat, id: mainThreadId };
+  const topic = {
+    threadId: chat.id,
+    title: chat.title,
+    archived: false,
+    activity: "idle" as const,
+    updatedAt: chat.updatedAt,
+  };
+  const projection = {
+    thread: { ...chat.source, lineage: chat.lineage },
+    runs: [],
+    runtimeRequests: [],
+    providerThreads: [],
+    providerSessions: [],
+  } as unknown as OrchestrationV2ThreadProjection;
+  return { config, entry, chat, main, topic, projection };
+}
+
+it("restores the exact bot account and options and refuses a changed pick after review", () => {
+  const { entry, main, chat, topic, config, projection } = defaultFixture();
+  const reviewed = botTopicDefault(entry, main, chat, topic, config, "/notes")!;
+  expect(reviewed.threadId).toBe(chat.id);
+  expect(reviewed.label).toBe("Studio · Writer");
+  expect(reviewed.modelSelection).toEqual({
+    instanceId: "studio",
+    model: "writer",
+    options: entry.bot.options,
+  });
+  const restored = { ...reviewed, previous: reviewed.modelSelection };
+  expect(needsBotDefault(restored, undefined)).toBe(false);
+  expect(needsBotDefault(restored, chat.modelSelection)).toBe(true);
+  expect(
+    needsBotDefault({ ...restored, previous: { ...restored.previous, options: [] } }, undefined),
+  ).toBe(true);
+  const current = botTopicDefault(entry, main, chat, topic, config, "/notes", projection);
+  expect(sameTopicDefault(reviewed, current)).toBe(true);
+  const changed = { ...entry, bot: { ...entry.bot, options: [{ id: "effort", value: "low" }] } };
+  expect(
+    sameTopicDefault(
+      reviewed,
+      botTopicDefault(changed, main, chat, topic, config, "/notes", projection),
+    ),
+  ).toBe(false);
+  expect(
+    sameTopicDefault(reviewed, {
+      ...reviewed,
+      previous: { ...chat.modelSelection, model: "edited" },
+    }),
+  ).toBe(false);
+  expect(sameTopicDefault(reviewed, { ...reviewed, threadId: mainThreadId })).toBe(false);
+});
+
+it("requires an available default and an idle, direct topic on its bot’s machine", () => {
+  const { entry, main, chat, topic, config, projection } = defaultFixture();
+  const resolve = (input: Partial<ReturnType<typeof defaultFixture>>) =>
+    botTopicDefault(
+      input.entry ?? entry,
+      main,
+      input.chat ?? chat,
+      topic,
+      input.config ?? config,
+      "/notes",
+      input.projection ?? projection,
+    );
+  expect(resolve({ entry: { ...entry, bot: { ...entry.bot, enabled: false } } })).toBeNull();
+  expect(resolve({ chat: { ...chat, hasPendingUserInput: true } })).toBeNull();
+  expect(resolve({ chat: { ...chat, environmentId: otherHost } })).toBeNull();
+  expect(resolve({ config: { ...config, providers: [] } })).toBeNull();
+  const account = config.providers[0]!;
+  const duplicate = { ...account, instanceId: ProviderInstanceId.make("studio-alt") };
+  expect(resolve({ config: { ...config, providers: [account, duplicate] } })?.label).toBe(
+    "Studio (studio) · Writer",
+  );
+  expect(
+    resolve({
+      config: { ...config, providers: [{ ...account, availability: "unavailable" }] },
+    }),
+  ).toBeNull();
+  expect(resolve({ entry: { ...entry, bot: { ...entry.bot, model: "missing" } } })).toBeNull();
+  expect(
+    botTopicDefault(entry, main, main, { ...topic, threadId: mainThreadId }, config, "/notes"),
+  ).toBeNull();
+  expect(botTopicDefault(entry, main, chat, undefined, config, "/notes")).toBeNull();
+  expect(
+    botTopicDefault(entry, main, chat, { ...topic, activity: "working" }, config, "/notes"),
+  ).toBeNull();
+  expect(
+    resolve({
+      projection: {
+        ...projection,
+        runtimeRequests: [
+          { status: "pending" },
+        ] as unknown as OrchestrationV2ThreadProjection["runtimeRequests"],
+      },
+    }),
+  ).toBeNull();
+  expect(
+    resolve({
+      projection: {
+        ...projection,
+        runs: [{ status: "queued" }] as unknown as OrchestrationV2ThreadProjection["runs"],
+      },
+    }),
+  ).toBeNull();
 });
