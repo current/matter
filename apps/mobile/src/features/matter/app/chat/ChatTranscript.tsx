@@ -568,6 +568,7 @@ export function ChatTranscript({
     markdownStyle,
     links,
     canReply: props.canReply,
+    pdfBotId: props.canReply && !readOnlyReactions ? (reactionTarget?.botId ?? null) : null,
     canAnswer:
       props.canReply ||
       (props.discussionId != null && status === "live" && discussionError === null),

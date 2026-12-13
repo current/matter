@@ -28468,5 +28468,22 @@
   "9fe72a0837681781": "Réagir au message",
   "bca36e6e774eab9d": ["Retirer la réaction ", ["emoji"]],
   "8748c5d75a58f27c": ["Réagir avec ", ["emoji"]],
-  "0bcc3782c933f7d4": ["Réactions ", ["emoji"], ", ", ["count"]]
+  "0bcc3782c933f7d4": ["Réactions ", ["emoji"], ", ", ["count"]],
+  "7e9336ef8b998884": "Impossible d’ajouter le texte de la page au brouillon",
+  "f273ee3a851335bf": "Ce PDF n’autorise pas la copie de texte.",
+  "e0b963facc7203e1": "Cette page ne contient aucun texte sélectionnable.",
+  "ab3b96cfda39b57f": "Cette page ne contient aucun texte sélectionnable. Essayez une autre page ou utilisez un PDF traité par reconnaissance de texte.",
+  "f707ac34b7a64fd2": [
+    "Cette page dépasse la limite de ",
+    ["limit"],
+    " caractères. Copiez un extrait plus court."
+  ],
+  "28a38a735c0034b3": "Le texte de cette page est trop long pour le brouillon. Raccourcissez votre message et réessayez.",
+  "cf69f70805341c5f": "La conversation ou le brouillon a changé. Rouvrez le PDF et réessayez.",
+  "b839f702984e8401": "Impossible de lire cette page. Essayez une autre page ou enregistrez le PDF.",
+  "007b0ed250a47c4f": "Lecture de la page…",
+  "1841ae8b0014b09a": "Ajouter le texte de la page au brouillon",
+  "a652a0c568407def": ["Extrait du PDF ", ["name"], ", page ", ["page"]],
+  "14830ada2af74486": "Ouvrir Ordinateur",
+  "f898c158e92980b8": "Masquer le raccourci Ordinateur"
 }

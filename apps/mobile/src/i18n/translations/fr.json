@@ -17987,5 +17987,17 @@
   "29382ac14b5a289f": ["Retirer ", ["emoji"]],
   "8748c5d75a58f27c": ["Réagir avec ", ["emoji"]],
   "39cd13e0167b3dca": "Impossible de charger les réactions.",
-  "09fe7fc924e27d48": "Impossible de modifier la réaction"
+  "09fe7fc924e27d48": "Impossible de modifier la réaction",
+  "ed4cbfb5f6033eae": "Citer une page du PDF…",
+  "7bff3d493e580fca": "Page précédente",
+  "e99021f5aa4465bb": "Numéro de page",
+  "8172483464b4db75": ["sur ", ["count"]],
+  "1972be4d0acc54ce": "Page suivante",
+  "cefeebfe7a892baa": "Aller",
+  "39708fddbffd7da8": "Impossible de lire cette page. Le PDF est peut-être protégé ou la page contient trop de texte.",
+  "1c33d02350f25f84": "Il n’y a pas assez de place dans ce brouillon pour cette page.",
+  "ae1bd3e4a2ed99df": "Lecture du PDF…",
+  "304cc6dffbbddec7": "Saisissez un numéro de page et touchez Aller.",
+  "e0b963facc7203e1": "Cette page ne contient aucun texte sélectionnable.",
+  "a652a0c568407def": ["Extrait du PDF ", ["name"], ", page ", ["page"]]
 }

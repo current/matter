@@ -52,6 +52,7 @@ import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
 import { MatterBotChats, useBotChats } from "./MatterBotChats";
 import { botTopicActivity } from "./matterBotTopics.logic";
 import { MatterBotComputer } from "./MatterBotComputer";
+import { MatterBotComputerLink } from "./MatterBotComputerLink";
 import { BotComputerChatContext } from "./useBotDocuments";
 import { MatterBotWorkspace } from "./MatterBotWorkspace";
 import { MatterBotFiles } from "./MatterBotFiles";
@@ -572,6 +573,26 @@ export function MatterBotPage({
             >
               {threadRef && shellLive ? (
                 <MatterBotChat key={scopedThreadKey(threadRef)} threadRef={threadRef}>
+                  {shownTab === "chat" &&
+                  prepared &&
+                  sessionId &&
+                  canEdit &&
+                  !unavailable &&
+                  bot.enabled &&
+                  bot.grants.browser &&
+                  !paused &&
+                  !origin &&
+                  !talk?.active &&
+                  !signInSite &&
+                  !chats.open &&
+                  activity !== "needs-you" ? (
+                    <MatterBotComputerLink
+                      key={owner.generation}
+                      threadRef={threadRef}
+                      runId={chats.shell?.runtime?.activeRunId ?? null}
+                      onOpen={() => setTab("computer")}
+                    />
+                  ) : null}
                   {shownTab === "chat" &&
                   sessionId &&
                   !paused &&

@@ -17930,5 +17930,17 @@
   "29382ac14b5a289f": ["Quitar ", ["emoji"]],
   "8748c5d75a58f27c": ["Reaccionar con ", ["emoji"]],
   "39cd13e0167b3dca": "No se pudieron cargar las reacciones.",
-  "09fe7fc924e27d48": "No se pudo actualizar la reacción"
+  "09fe7fc924e27d48": "No se pudo actualizar la reacción",
+  "ed4cbfb5f6033eae": "Citar una página del PDF…",
+  "7bff3d493e580fca": "Página anterior",
+  "e99021f5aa4465bb": "Número de página",
+  "8172483464b4db75": ["de ", ["count"]],
+  "1972be4d0acc54ce": "Página siguiente",
+  "cefeebfe7a892baa": "Ir",
+  "39708fddbffd7da8": "No se pudo leer esta página. Puede que el PDF esté protegido o que la página contenga demasiado texto.",
+  "1c33d02350f25f84": "No hay espacio suficiente en este borrador para la página.",
+  "ae1bd3e4a2ed99df": "Leyendo el PDF…",
+  "304cc6dffbbddec7": "Introduce un número de página y toca Ir.",
+  "e0b963facc7203e1": "Esta página no tiene texto seleccionable.",
+  "a652a0c568407def": ["Fragmento del PDF ", ["name"], ", página ", ["page"]]
 }

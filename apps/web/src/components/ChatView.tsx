@@ -3742,6 +3742,48 @@ export default function ChatView(props: ChatViewProps) {
   const onExpandDraftImage = useStableCallback((preview: ExpandedImagePreview) => {
     openExpandedImagePreview(routeThreadKey, preview);
   });
+  const canAddPdfText =
+    embedded &&
+    (!isElectron || isMacPlatform(navigator.platform)) &&
+    isServerThread &&
+    !roomHistory &&
+    !!botChat.link &&
+    serverThreadShell !== null &&
+    serverThreadShell.settledOverride !== "settled" &&
+    serverThreadShell.handoff?.state !== "pending" &&
+    !serverThreadShell.hasPendingUserInput &&
+    !serverThreadShell.hasPendingApprovals &&
+    !botSendBlocked &&
+    canOperateThread &&
+    !activeEnvironmentUnavailable &&
+    threadStatus === "live" &&
+    !threadSyncError &&
+    !isRevertingCheckpoint &&
+    !queuedRunEdit.isEditing &&
+    !composerSendHeld &&
+    pendingApprovals.length === 0 &&
+    pendingUserInputs.length === 0 &&
+    composerDraftTargetKey === routeThreadKey &&
+    activeThreadKey === routeThreadKey;
+  const readPdfDraft = useStableCallback(() => {
+    const editor = composerRef.current;
+    if (
+      !canAddPdfText ||
+      currentRouteThreadKeyRef.current !== routeThreadKey ||
+      sendInFlightRef.current ||
+      !editor ||
+      editor.getAttachmentTargetKey() !== routeThreadKey ||
+      editor.hasPendingAttachments() ||
+      editor.isVoiceInputActive() ||
+      editor.getSendContext().answeringPendingUserInput
+    )
+      return null;
+    const revision = useComposerDraftStore.getState().getComposerDraft(routeThreadRef);
+    const prompt = promptRef.current;
+    return (revision?.prompt ?? "") === prompt && editor.readSnapshot().value === prompt
+      ? { editor, revision, prompt }
+      : null;
+  });
   const canAttachPreviewFile =
     !roomHistory &&
     canOperateThread &&
@@ -4291,6 +4333,7 @@ export default function ChatView(props: ChatViewProps) {
               <WorkspaceMutationIdContext value={workspaceMutationId}>
                 <ThreadTimeline
                   embedded={!hasWorkspacePanels}
+                  readPdfDraft={canAddPdfText ? readPdfDraft : null}
                   pendingApprovals={pendingApprovals}
                   heldApprovalRequestIds={roomHistory ? undefined : heldApprovalRequestIds}
                   respondingRequestIds={respondingRequestIds}

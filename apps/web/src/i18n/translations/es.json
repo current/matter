@@ -28341,5 +28341,22 @@
   "9fe72a0837681781": "Reaccionar al mensaje",
   "bca36e6e774eab9d": ["Quitar la reacción ", ["emoji"]],
   "8748c5d75a58f27c": ["Reaccionar con ", ["emoji"]],
-  "0bcc3782c933f7d4": ["Reacciones con ", ["emoji"], ", ", ["count"]]
+  "0bcc3782c933f7d4": ["Reacciones con ", ["emoji"], ", ", ["count"]],
+  "7e9336ef8b998884": "No se pudo añadir el texto de la página al borrador",
+  "f273ee3a851335bf": "Este PDF no permite copiar texto.",
+  "e0b963facc7203e1": "Esta página no tiene texto seleccionable.",
+  "ab3b96cfda39b57f": "Esta página no tiene texto seleccionable. Prueba con otra página o usa un PDF con reconocimiento de texto.",
+  "f707ac34b7a64fd2": [
+    "Esta página supera el límite de ",
+    ["limit"],
+    " caracteres. Copia un fragmento más corto."
+  ],
+  "28a38a735c0034b3": "El texto de esta página no cabe en el borrador. Acorta el mensaje e inténtalo de nuevo.",
+  "cf69f70805341c5f": "El chat o el borrador ha cambiado. Vuelve a abrir el PDF e inténtalo de nuevo.",
+  "b839f702984e8401": "No se pudo leer esta página. Prueba con otra página o guarda el PDF.",
+  "007b0ed250a47c4f": "Leyendo la página…",
+  "1841ae8b0014b09a": "Añadir el texto de la página al borrador",
+  "a652a0c568407def": ["Fragmento del PDF ", ["name"], ", página ", ["page"]],
+  "14830ada2af74486": "Abrir Ordenador",
+  "f898c158e92980b8": "Ocultar el acceso directo a Ordenador"
 }

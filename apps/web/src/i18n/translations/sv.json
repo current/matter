@@ -28120,5 +28120,22 @@
   "9fe72a0837681781": "Reagera på meddelandet",
   "bca36e6e774eab9d": ["Ta bort reaktionen ", ["emoji"]],
   "8748c5d75a58f27c": ["Reagera med ", ["emoji"]],
-  "0bcc3782c933f7d4": ["Reaktioner med ", ["emoji"], ", ", ["count"]]
+  "0bcc3782c933f7d4": ["Reaktioner med ", ["emoji"], ", ", ["count"]],
+  "7e9336ef8b998884": "Det gick inte att lägga till sidans text i utkastet",
+  "f273ee3a851335bf": "Det är inte tillåtet att kopiera text från den här PDF-filen.",
+  "e0b963facc7203e1": "Det finns ingen text att markera på den här sidan.",
+  "ab3b96cfda39b57f": "Det finns ingen text att markera på den här sidan. Prova en annan sida eller använd en PDF-fil med textigenkänning.",
+  "f707ac34b7a64fd2": [
+    "Den här sidan överskrider gränsen på ",
+    ["limit"],
+    " tecken. Kopiera ett kortare utdrag."
+  ],
+  "28a38a735c0034b3": "Den här sidan får inte plats i utkastet. Korta ned meddelandet och försök igen.",
+  "cf69f70805341c5f": "Chatten eller utkastet har ändrats. Öppna PDF-filen på nytt och försök igen.",
+  "b839f702984e8401": "Det gick inte att läsa den här sidan. Prova en annan sida eller spara PDF-filen.",
+  "007b0ed250a47c4f": "Läser sidan…",
+  "1841ae8b0014b09a": "Lägg till sidans text i utkastet",
+  "a652a0c568407def": ["Utdrag ur PDF-filen ", ["name"], ", sida ", ["page"]],
+  "14830ada2af74486": "Öppna datorn",
+  "f898c158e92980b8": "Dölj genvägen till datorn"
 }

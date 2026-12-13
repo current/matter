@@ -28420,5 +28420,22 @@
   "9fe72a0837681781": "Auf Nachricht reagieren",
   "bca36e6e774eab9d": ["Reaktion ", ["emoji"], " entfernen"],
   "8748c5d75a58f27c": ["Mit ", ["emoji"], " reagieren"],
-  "0bcc3782c933f7d4": ["Reaktionen mit ", ["emoji"], " – ", ["count"]]
+  "0bcc3782c933f7d4": ["Reaktionen mit ", ["emoji"], " – ", ["count"]],
+  "7e9336ef8b998884": "Seitentext konnte nicht zum Entwurf hinzugefügt werden",
+  "f273ee3a851335bf": "Diese PDF-Datei lässt das Kopieren von Text nicht zu.",
+  "e0b963facc7203e1": "Diese Seite enthält keinen auswählbaren Text.",
+  "ab3b96cfda39b57f": "Diese Seite enthält keinen auswählbaren Text. Versuche es mit einer anderen Seite oder einer PDF-Datei mit Texterkennung.",
+  "f707ac34b7a64fd2": [
+    "Diese Seite überschreitet das Limit von ",
+    ["limit"],
+    " Zeichen. Kopiere einen kürzeren Ausschnitt."
+  ],
+  "28a38a735c0034b3": "Diese Seite passt nicht in den Entwurf. Kürze deine Nachricht und versuche es erneut.",
+  "cf69f70805341c5f": "Der Chat oder der Entwurf hat sich geändert. Öffne die PDF-Datei erneut und versuche es noch einmal.",
+  "b839f702984e8401": "Diese Seite konnte nicht gelesen werden. Versuche es mit einer anderen Seite oder speichere die PDF-Datei.",
+  "007b0ed250a47c4f": "Seite wird gelesen…",
+  "1841ae8b0014b09a": "Seitentext zum Entwurf hinzufügen",
+  "a652a0c568407def": ["PDF-Auszug aus ", ["name"], ", Seite ", ["page"]],
+  "14830ada2af74486": "Computer öffnen",
+  "f898c158e92980b8": "Kurzbefehl für „Computer“ ausblenden"
 }

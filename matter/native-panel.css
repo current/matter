@@ -774,6 +774,7 @@ html[data-matter-native] [data-matter-viewer-bar] {
 html[data-matter-native]
   [data-matter-viewer-bar]
   :is([data-slot="button"], [data-slot="toggle"]):not(
+    [data-matter-viewer-label],
     :has(+ [data-matter-zoom-label]),
     [data-matter-zoom-label],
     [data-matter-zoom-label] + *
@@ -805,9 +806,11 @@ html[data-matter-native] [data-matter-viewer-bar] > [data-slot="button"]:last-ch
   margin-inline-end: 4px;
 }
 /* As NSToolbar does, the PDF bar keeps its controls on one row and lets the page counter give
-   way first: it ellipsizes rather than letting the zoom track wrap or clip. */
+   way first. When quoting a PDF, a long translated action can wrap below the zoom track. */
 html[data-matter-native]
-  [data-matter-viewer-bar]:has(> [data-matter-zoom-label][data-slot="button"]) {
+  [data-matter-viewer-bar]:has(> [data-matter-zoom-label][data-slot="button"]):not(
+    :has(> [data-matter-viewer-label])
+  ) {
   flex-wrap: nowrap;
 }
 html[data-matter-native]

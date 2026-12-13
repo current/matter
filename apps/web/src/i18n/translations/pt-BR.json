@@ -28317,5 +28317,22 @@
   "9fe72a0837681781": "Reagir à mensagem",
   "bca36e6e774eab9d": ["Remover a reação ", ["emoji"]],
   "8748c5d75a58f27c": ["Reagir com ", ["emoji"]],
-  "0bcc3782c933f7d4": ["Reações com ", ["emoji"], ", ", ["count"]]
+  "0bcc3782c933f7d4": ["Reações com ", ["emoji"], ", ", ["count"]],
+  "7e9336ef8b998884": "Não foi possível adicionar o texto da página ao rascunho",
+  "f273ee3a851335bf": "Este PDF não permite copiar texto.",
+  "e0b963facc7203e1": "Esta página não tem texto selecionável.",
+  "ab3b96cfda39b57f": "Esta página não tem texto selecionável. Tente outra página ou use um PDF com reconhecimento de texto.",
+  "f707ac34b7a64fd2": [
+    "Esta página excede o limite de ",
+    ["limit"],
+    " caracteres. Copie um trecho mais curto."
+  ],
+  "28a38a735c0034b3": "O texto desta página não cabe no rascunho. Encurte a mensagem e tente novamente.",
+  "cf69f70805341c5f": "O chat ou o rascunho mudou. Abra o PDF de novo e tente novamente.",
+  "b839f702984e8401": "Não foi possível ler esta página. Tente outra página ou salve o PDF.",
+  "007b0ed250a47c4f": "Lendo a página…",
+  "1841ae8b0014b09a": "Adicionar o texto da página ao rascunho",
+  "a652a0c568407def": ["Trecho do PDF ", ["name"], ", página ", ["page"]],
+  "14830ada2af74486": "Abrir Computador",
+  "f898c158e92980b8": "Ocultar atalho do Computador"
 }

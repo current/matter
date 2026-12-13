@@ -11,11 +11,24 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { PasswordResponses, TextLayer, type PDFDocumentProxy } from "pdfjs-dist";
-import { msg, useGT, plural, part } from "gt-react";
+import { PasswordResponses, PermissionFlag, TextLayer, type PDFDocumentProxy } from "pdfjs-dist";
+import { msg, useGT, plural, part, T } from "gt-react";
 import { m } from "~/i18n/messages";
-import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon, XIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  MinusIcon,
+  PlusIcon,
+  TextQuoteIcon,
+  XIcon,
+} from "lucide-react";
+import { Spinner } from "~/components/ui/spinner";
+import { toastManager } from "~/components/ui/toast";
+import { useStableCallback } from "~/hooks/useStableCallback";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { addPdfPageToDraft, PDF_PAGE_TEXT_LIMIT, type PdfPageDraft } from "./pdfPageDraft";
 import { Button } from "~/components/ui/button";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import { cn } from "~/lib/utils";
 import { resolveShortcutCommand } from "~/keybindings";
@@ -257,7 +270,118 @@ function PdfPage(props: {
   );
 }
 
+function PdfDraftAction({
+  pdf,
+  page,
+  draft,
+  isCurrent,
+  pdfName,
+}: {
+  pdf: PDFDocumentProxy;
+  pdfName: string;
+  page: number;
+  draft: PdfPageDraft;
+  isCurrent: () => boolean;
+}) {
+  const gt = useGT();
+  const view = useOwnerWindow();
+  const request = useRef<AbortController | null>(null);
+  const [adding, setAdding] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel the page read when its toolbar action leaves the active preview
+  useLayoutEffect(() => () => request.current?.abort(), []);
+  const add = () => {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    const { signal } = controller;
+    const document = view.document;
+    const focus = document.activeElement;
+    const cancel = () => controller.abort();
+    focus?.addEventListener("blur", cancel, { signal });
+    view.addEventListener("blur", cancel, { signal });
+    document.addEventListener("visibilitychange", cancel, { signal });
+    const current = () =>
+      !signal.aborted &&
+      document.hasFocus() &&
+      !document.hidden &&
+      document.activeElement === focus &&
+      isCurrent();
+    setAdding(true);
+    void addPdfPageToDraft(
+      () => (current() ? draft.read() : null),
+      pdfName,
+      page,
+      async () => {
+        const permissions = await pdf.getPermissions();
+        signal.throwIfAborted();
+        if (permissions && !permissions.has(PermissionFlag.COPY)) return "restricted";
+        const visible = await pdf.getPage(page);
+        signal.throwIfAborted();
+        return (await visible.getTextContent()).items;
+      },
+    )
+      .catch(() => "failed" as const)
+      .then((result) => {
+        const show = current();
+        controller.abort();
+        request.current = null;
+        setAdding(false);
+        if (result === "added") {
+          draft.onAdded();
+          return;
+        }
+        if (!show) return;
+        toastManager.add({
+          type: "error",
+          title: gt`Could not add page text to draft`,
+          description:
+            result === "restricted"
+              ? gt`This PDF doesn’t allow copying text.`
+              : result === "empty"
+                ? pdf.numPages === 1
+                  ? gt`This page has no selectable text.`
+                  : gt`This page has no selectable text. Try another page or use a PDF with text recognition.`
+                : result === "too-long"
+                  ? gt`This page exceeds the ${{ limit: PDF_PAGE_TEXT_LIMIT }} character limit. Copy a shorter excerpt instead.`
+                  : result === "draft-full"
+                    ? gt`This page won't fit in the draft. Shorten your message and try again.`
+                    : result === "changed"
+                      ? gt`The chat or draft changed. Reopen the PDF and try again.`
+                      : gt`Could not read this page. Try another page or save the PDF.`,
+        });
+      });
+  };
+  const label = adding ? gt`Reading page…` : gt`Add page text to draft`;
+  return (
+    <SharedTooltipTrigger
+      label={label}
+      render={
+        <Button
+          type="button"
+          size="compact"
+          variant="ghost"
+          data-matter-viewer-label=""
+          aria-label={label}
+          aria-disabled={adding || undefined}
+          onClick={adding ? undefined : add}
+        >
+          {adding ? (
+            <Spinner size="sm" />
+          ) : (
+            <TextQuoteIcon aria-hidden className="hidden size-3.5 @min-[23rem]/pdf-actions:block" />
+          )}
+          <span className="@min-[35rem]/pdf-actions:hidden">
+            {adding ? label : <T>Add to draft</T>}
+          </span>
+          <span className="hidden @min-[35rem]/pdf-actions:inline">{label}</span>
+        </Button>
+      }
+    />
+  );
+}
+
 export default function PdfViewer(props: {
+  pageDraft?: PdfPageDraft | null;
   src: string;
   title: string;
   isLocalFile?: boolean | undefined;
@@ -417,6 +541,10 @@ export default function PdfViewer(props: {
   const scrollTop = resized ? pdfResizedScrollTop(ratios, scrolled, width) : scrolled.top;
   const current = currentPdfPage(offsets, ratios.length, scrollTop);
   const visible = visiblePdfPages(ratios, offsets, scrollTop, viewport.height);
+  const isCurrentPage = useStableCallback(() => {
+    const node = scroll.current;
+    return !!node && currentPdfPage(offsets, ratios.length, node.scrollTop) === current;
+  });
   // Stable callbacks let page canvases survive scroll and find updates.
   const [onSize] = useState(
     () => (index: number, ratio: number) =>
@@ -594,16 +722,23 @@ export default function PdfViewer(props: {
       {ready ? (
         <div
           data-matter-viewer-bar=""
-          className="flex min-h-10 shrink-0 flex-wrap items-center gap-y-1 border-b border-border/60 px-1 py-1 text-xs"
+          className="@container/pdf-actions flex min-h-10 shrink-0 flex-wrap items-center gap-y-1 border-b border-border/60 px-1 py-1 text-xs"
         >
           <span className="mr-auto px-1 whitespace-nowrap tabular-nums" aria-live="polite">
-            {gt`${plural(
-              { count: pdf.numPages },
-              {
-                one: part`${{ current: String(current + 1) }} / ${{ count: pdf.numPages }} page`,
-                other: part`${{ current: String(current + 1) }} / ${{ count: pdf.numPages }} pages`,
-              },
-            )}`}
+            {props.pageDraft && (
+              <span className="@min-[24rem]/pdf-actions:hidden" aria-hidden>
+                {current + 1}/{pdf.numPages}
+              </span>
+            )}
+            <span className={props.pageDraft ? "@max-[24rem]/pdf-actions:sr-only" : undefined}>
+              {gt`${plural(
+                { count: pdf.numPages },
+                {
+                  one: part`${{ current: String(current + 1) }} / ${{ count: pdf.numPages }} page`,
+                  other: part`${{ current: String(current + 1) }} / ${{ count: pdf.numPages }} pages`,
+                },
+              )}`}
+            </span>
           </span>
           <FileSurfaceAction
             label={gt`Previous page`}
@@ -647,6 +782,16 @@ export default function PdfViewer(props: {
           >
             <PlusIcon className="size-3.5" />
           </FileSurfaceAction>
+          {props.pageDraft ? (
+            <PdfDraftAction
+              key={current}
+              pdf={pdf}
+              page={current + 1}
+              pdfName={props.title}
+              draft={props.pageDraft}
+              isCurrent={isCurrentPage}
+            />
+          ) : null}
           {props.actions}
         </div>
       ) : null}

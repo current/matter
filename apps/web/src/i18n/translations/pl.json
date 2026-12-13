@@ -29963,5 +29963,22 @@
   "9fe72a0837681781": "Zareaguj na wiadomość",
   "bca36e6e774eab9d": ["Usuń reakcję ", ["emoji"]],
   "8748c5d75a58f27c": ["Zareaguj za pomocą ", ["emoji"]],
-  "0bcc3782c933f7d4": ["Reakcje ", ["emoji"], ", ", ["count"]]
+  "0bcc3782c933f7d4": ["Reakcje ", ["emoji"], ", ", ["count"]],
+  "7e9336ef8b998884": "Nie udało się dodać tekstu strony do wersji roboczej",
+  "f273ee3a851335bf": "Ten plik PDF nie zezwala na kopiowanie tekstu.",
+  "e0b963facc7203e1": "Na tej stronie nie ma tekstu do zaznaczenia.",
+  "ab3b96cfda39b57f": "Na tej stronie nie ma tekstu do zaznaczenia. Spróbuj na innej stronie lub użyj pliku PDF z rozpoznanym tekstem.",
+  "f707ac34b7a64fd2": [
+    "Ta strona przekracza limit ",
+    ["limit"],
+    " znaków. Skopiuj krótszy fragment."
+  ],
+  "28a38a735c0034b3": "Ta strona nie zmieści się w wersji roboczej. Skróć wiadomość i spróbuj ponownie.",
+  "cf69f70805341c5f": "Czat lub wersja robocza uległy zmianie. Otwórz ponownie plik PDF i spróbuj jeszcze raz.",
+  "b839f702984e8401": "Nie udało się odczytać tej strony. Spróbuj na innej stronie lub zapisz plik PDF.",
+  "007b0ed250a47c4f": "Odczytywanie strony…",
+  "1841ae8b0014b09a": "Dodaj tekst strony do wersji roboczej",
+  "a652a0c568407def": ["Fragment pliku PDF ", ["name"], ", strona ", ["page"]],
+  "14830ada2af74486": "Otwórz komputer",
+  "f898c158e92980b8": "Ukryj skrót do komputera"
 }

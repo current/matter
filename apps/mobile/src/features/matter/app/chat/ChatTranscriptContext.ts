@@ -26,6 +26,7 @@ export interface ChatTranscriptValue {
     "onLinkPress" | "onImagePress" | "linkCustomization" | "resolveImageSource" | "fileEmbedLabel"
   >;
   readonly canReply: boolean;
+  readonly pdfBotId: string | null;
   readonly reactions: MessageReactions | null;
   readonly canAnswer: boolean;
   readonly discussionId: string | null;

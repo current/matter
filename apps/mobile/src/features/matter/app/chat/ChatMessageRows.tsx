@@ -226,7 +226,7 @@ function plainMessageText(text: string): string {
 function ChatUserRow(props: {
   readonly messageId: MessageId;
   readonly reactable?: boolean;
-  readonly origin?: Pick<ChatUserItem, "createdBy" | "creationSource" | "senderThreadId">;
+  readonly origin?: ChatUserItem;
   readonly memoryUpkeep?: boolean | undefined;
   readonly itemId: TurnItemId | null;
   readonly text: string;
@@ -328,6 +328,11 @@ function ChatUserRow(props: {
         <ChatAttachments
           environmentId={transcript.environmentId}
           attachments={props.attachments}
+          quoteSource={
+            props.reactable && props.origin && transcript.pdfBotId
+              ? { botId: transcript.pdfBotId, item: props.origin }
+              : null
+          }
           width={Math.min(bubbleWidth, 300)}
           align="trailing"
           onPreview={transcript.onPreview}
@@ -705,6 +710,9 @@ function ChatAssistantRow(props: {
           <ChatAttachments
             environmentId={transcript.environmentId}
             attachments={item.attachments ?? []}
+            quoteSource={
+              props.reactable && transcript.pdfBotId ? { botId: transcript.pdfBotId, item } : null
+            }
             width={Math.min(transcript.columnWidth, 360)}
             align="leading"
             onPreview={transcript.onPreview}

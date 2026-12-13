@@ -17773,5 +17773,17 @@
   "29382ac14b5a289f": ["Ta bort ", ["emoji"]],
   "8748c5d75a58f27c": ["Reagera med ", ["emoji"]],
   "39cd13e0167b3dca": "Det gick inte att hämta reaktionerna.",
-  "09fe7fc924e27d48": "Det gick inte att uppdatera reaktionen"
+  "09fe7fc924e27d48": "Det gick inte att uppdatera reaktionen",
+  "ed4cbfb5f6033eae": "Citera PDF-sida…",
+  "7bff3d493e580fca": "Föregående sida",
+  "e99021f5aa4465bb": "Sidnummer",
+  "8172483464b4db75": ["av ", ["count"]],
+  "1972be4d0acc54ce": "Nästa sida",
+  "cefeebfe7a892baa": "Gå",
+  "39708fddbffd7da8": "Det gick inte att läsa den här sidan. PDF-filen kan vara skyddad eller så innehåller sidan för mycket text.",
+  "1c33d02350f25f84": "Det finns inte tillräckligt med plats för sidan i det här utkastet.",
+  "ae1bd3e4a2ed99df": "Läser PDF-filen…",
+  "304cc6dffbbddec7": "Ange ett sidnummer och tryck på Gå.",
+  "e0b963facc7203e1": "Det finns ingen text att markera på den här sidan.",
+  "a652a0c568407def": ["Utdrag ur PDF-filen ", ["name"], ", sida ", ["page"]]
 }

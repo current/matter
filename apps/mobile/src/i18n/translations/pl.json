@@ -19001,5 +19001,17 @@
   "29382ac14b5a289f": ["Usuń ", ["emoji"]],
   "8748c5d75a58f27c": ["Zareaguj za pomocą ", ["emoji"]],
   "39cd13e0167b3dca": "Nie udało się wczytać reakcji.",
-  "09fe7fc924e27d48": "Nie udało się zmienić reakcji"
+  "09fe7fc924e27d48": "Nie udało się zmienić reakcji",
+  "ed4cbfb5f6033eae": "Cytuj stronę PDF…",
+  "7bff3d493e580fca": "Poprzednia strona",
+  "e99021f5aa4465bb": "Numer strony",
+  "8172483464b4db75": ["z ", ["count"]],
+  "1972be4d0acc54ce": "Następna strona",
+  "cefeebfe7a892baa": "Przejdź",
+  "39708fddbffd7da8": "Nie udało się odczytać tej strony. Plik PDF może być chroniony lub strona może zawierać za dużo tekstu.",
+  "1c33d02350f25f84": "W tej wersji roboczej nie ma dość miejsca na tę stronę.",
+  "ae1bd3e4a2ed99df": "Odczytywanie pliku PDF…",
+  "304cc6dffbbddec7": "Wpisz numer strony i stuknij „Przejdź”.",
+  "e0b963facc7203e1": "Na tej stronie nie ma tekstu do zaznaczenia.",
+  "a652a0c568407def": ["Fragment pliku PDF ", ["name"], ", strona ", ["page"]]
 }

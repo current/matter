@@ -18014,5 +18014,17 @@
   "29382ac14b5a289f": [["emoji"], " entfernen"],
   "8748c5d75a58f27c": ["Mit ", ["emoji"], " reagieren"],
   "39cd13e0167b3dca": "Reaktionen konnten nicht geladen werden.",
-  "09fe7fc924e27d48": "Reaktion konnte nicht aktualisiert werden"
+  "09fe7fc924e27d48": "Reaktion konnte nicht aktualisiert werden",
+  "ed4cbfb5f6033eae": "PDF-Seite zitieren…",
+  "7bff3d493e580fca": "Vorherige Seite",
+  "e99021f5aa4465bb": "Seitenzahl",
+  "8172483464b4db75": ["von ", ["count"]],
+  "1972be4d0acc54ce": "Nächste Seite",
+  "cefeebfe7a892baa": "Los",
+  "39708fddbffd7da8": "Diese Seite konnte nicht gelesen werden. Möglicherweise ist die PDF-Datei geschützt oder die Seite enthält zu viel Text.",
+  "1c33d02350f25f84": "Im Entwurf ist nicht genug Platz für diese Seite.",
+  "ae1bd3e4a2ed99df": "PDF wird gelesen…",
+  "304cc6dffbbddec7": "Gib eine Seitenzahl ein und tippe auf „Los“.",
+  "e0b963facc7203e1": "Diese Seite enthält keinen auswählbaren Text.",
+  "a652a0c568407def": ["PDF-Auszug aus ", ["name"], ", Seite ", ["page"]]
 }

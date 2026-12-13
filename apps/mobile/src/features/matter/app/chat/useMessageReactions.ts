@@ -37,7 +37,7 @@ import {
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { errorHaptic, selectionHaptic } from "../ui/haptics";
 
-const reactionHost = Atom.family((id: EnvironmentId) =>
+export const liveChatHost = Atom.family((id: EnvironmentId) =>
   Atom.make((get) => {
     const session = get(environmentSession.sessionStateAtom(id));
     const connection = get(environmentSession.preparedConnectionValueAtom(id));
@@ -91,7 +91,7 @@ export function useMessageReactions(
   const navigation = useMatterNavigation();
   const focused = useIsFocused();
   const active = useAppActive();
-  const host = useAtomValue(target ? reactionHost(environmentId) : noHost);
+  const host = useAtomValue(target ? liveChatHost(environmentId) : noHost);
   const expired = useDeadlinePassed(host?.expires ?? null);
   const botId = target && "botId" in target ? target.botId : null;
   const available = useCurrentBotAvailable(environmentId, botId);
@@ -128,7 +128,7 @@ export function useMessageReactions(
       !navigation.isFocused()
     )
       return false;
-    const live = appAtomRegistry.get(reactionHost(environmentId));
+    const live = appAtomRegistry.get(liveChatHost(environmentId));
     if (
       !live ||
       live.sessionId !== host.sessionId ||

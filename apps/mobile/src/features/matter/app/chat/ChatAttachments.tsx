@@ -6,6 +6,7 @@ import { useGT, useMessages } from "gt-react-native";
 import { useRef } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
+import { supportsPdfPageText } from "../../../../../modules/t3-native-controls";
 import type {
   FilePreviewItem,
   FilePreviewSource,
@@ -26,6 +27,8 @@ import {
   chatMenuAccessibilityActions,
   type ChatMessageMenuItem,
 } from "./ChatMessageMenu";
+import { ChatPdfQuote, type PdfQuoteSource } from "./ChatPdfQuote";
+import { isQuotablePdf } from "./chatPdfQuoteSession";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -46,6 +49,7 @@ function isImage(attachment: ChatAttachment): boolean {
 export function ChatAttachments(props: {
   readonly environmentId: EnvironmentId;
   readonly attachments: ReadonlyArray<ChatAttachment>;
+  readonly quoteSource?: PdfQuoteSource | null;
   readonly highlightedId?: string | null;
   /** The widest the images may draw; a lone image fills it. */
   readonly width: number;
@@ -93,17 +97,31 @@ export function ChatAttachments(props: {
           ))}
         </View>
       ) : null}
-      {files.map((file) => (
-        <ChatAttachmentFile
-          key={file.id}
-          highlighted={file.id === props.highlightedId}
-          environmentId={props.environmentId}
-          attachment={file}
-          width={props.width}
-          messageActions={props.messageActions}
-          onPreview={props.onPreview}
-        />
-      ))}
+      {files.map((file) => {
+        const renderFile = (onQuote?: () => void) => (
+          <ChatAttachmentFile
+            key={file.id}
+            highlighted={file.id === props.highlightedId}
+            environmentId={props.environmentId}
+            attachment={file}
+            width={props.width}
+            messageActions={props.messageActions}
+            onPreview={props.onPreview}
+            onQuote={onQuote}
+          />
+        );
+        return supportsPdfPageText && props.quoteSource && isQuotablePdf(file) ? (
+          <ChatPdfQuote
+            key={file.id}
+            environmentId={props.environmentId}
+            source={props.quoteSource}
+            file={file}
+            renderFile={renderFile}
+          />
+        ) : (
+          renderFile()
+        );
+      })}
     </View>
   );
 }
@@ -172,6 +190,7 @@ function ChatAttachmentImage(props: {
 }
 
 function ChatAttachmentFile(props: {
+  readonly onQuote: (() => void) | undefined;
   readonly highlighted: boolean;
   readonly environmentId: EnvironmentId;
   readonly attachment: ChatAttachment;
@@ -195,6 +214,7 @@ function ChatAttachmentFile(props: {
   const menu = useAttachmentMenu(
     { name: attachment.name, mimeType, environmentId: props.environmentId, resource },
     props.messageActions,
+    props.onQuote,
   );
   const extension = attachment.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toUpperCase();
   const detail = [
@@ -244,6 +264,7 @@ function ChatAttachmentFile(props: {
 function useAttachmentMenu(
   source: MediaActionsSource | undefined,
   messageActions: readonly ChatMessageMenuItem[],
+  onQuote?: () => void,
 ): ChatMessageMenuItem[] {
   const gt = useGT();
   const media = useMediaActions(source);
@@ -260,6 +281,13 @@ function useAttachmentMenu(
       ...(action.disabled ? { disabled: true } : {}),
     });
   }
+  if (onQuote)
+    items.push({
+      id: "quote-pdf",
+      title: gt`Quote PDF Page…`,
+      symbol: "text.quote",
+      onPress: onQuote,
+    });
   return items;
 }
 

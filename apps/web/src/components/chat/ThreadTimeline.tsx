@@ -17,6 +17,8 @@ import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { MatterDirectReactions } from "./MatterDirectReactions.matter";
 import { MessagesTimeline } from "./MessagesTimeline";
+import { ThreadTimelinePdf } from "./ThreadTimelinePdf.matter";
+import type { ReadPdfDraft } from "../files/pdfPageDraft";
 
 /**
  * The timeline with the streamed text. ChatView reads the thread through its quiet
@@ -26,6 +28,7 @@ import { MessagesTimeline } from "./MessagesTimeline";
  */
 export function ThreadTimeline({
   embedded,
+  readPdfDraft,
   threadDetailRef,
   entriesInput,
   draftEntries,
@@ -35,6 +38,7 @@ export function ThreadTimeline({
   ...timelineProps
 }: Omit<ComponentProps<typeof MessagesTimeline>, "timelineEntries"> & {
   embedded: boolean;
+  readPdfDraft?: ReadPdfDraft | null;
   /** Null until the thread's detail may load; see resolveThreadDetailRef. */
   threadDetailRef: ScopedThreadRef | null;
   entriesInput: Omit<TimelineEntriesInput, "visibleTurnItems">;
@@ -70,7 +74,12 @@ export function ThreadTimeline({
   }, [activeThreadKey, detailLoading, entries]);
   const props = { ...timelineProps, syncing, timelineEntries: displayedEntries };
   const timeline = embedded ? (
-    <EmbeddedTimeline key={props.routeThreadKey} {...props} />
+    <EmbeddedTimeline
+      key={props.routeThreadKey}
+      {...props}
+      thread={threadDetailRef}
+      readDraft={!syncing && !detailLoading && !draftEntries ? (readPdfDraft ?? null) : null}
+    />
   ) : (
     <MessagesTimeline {...props} />
   );
@@ -96,13 +105,31 @@ export function ThreadTimeline({
 }
 
 // Embedded chats have no right panel. Keep the preview mounted if its row scrolls out of view.
-function EmbeddedTimeline(props: ComponentProps<typeof MessagesTimeline>) {
+function EmbeddedTimeline({
+  thread,
+  readDraft,
+  ...props
+}: ComponentProps<typeof MessagesTimeline> & {
+  thread: ScopedThreadRef | null;
+  readDraft: ReadPdfDraft | null;
+}) {
   const [file, setFile] = useState<ChatFileAttachment | null>(null);
   const environmentId = props.activeThreadEnvironmentId;
   const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   if (file && !canRead) setFile(null);
   const kind = file && filePreviewKind(file);
   const close = () => setFile(null);
+  const preview = file && (
+    <AttachmentFilePreview
+      key={file.id}
+      name={file.name}
+      sizeBytes={file.sizeBytes}
+      mimeType={file.mimeType}
+      asset={{ environmentId, attachmentId: file.id }}
+      sourceOnly={kind === "markdown" || kind === "html"}
+      onClose={close}
+    />
+  );
   return (
     <>
       <MessagesTimeline {...props} onFileOpen={setFile} />
@@ -118,15 +145,20 @@ function EmbeddedTimeline(props: ComponentProps<typeof MessagesTimeline>) {
             showCloseButton={false}
           >
             <DialogTitle className="sr-only">{file.name}</DialogTitle>
-            <AttachmentFilePreview
-              key={file.id}
-              name={file.name}
-              sizeBytes={file.sizeBytes}
-              mimeType={file.mimeType}
-              asset={{ environmentId, attachmentId: file.id }}
-              sourceOnly={kind === "markdown" || kind === "html"}
-              onClose={close}
-            />
+            {kind === "pdf" && thread && thread.environmentId === environmentId ? (
+              <ThreadTimelinePdf
+                key={file.id}
+                entries={props.timelineEntries}
+                thread={thread}
+                file={file}
+                readDraft={readDraft}
+                onAdded={close}
+              >
+                {preview}
+              </ThreadTimelinePdf>
+            ) : (
+              preview
+            )}
           </DialogPopup>
         </Dialog>
       ) : null}

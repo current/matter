@@ -1,5 +1,7 @@
 import AVFoundation
+import Darwin
 import ExpoModulesCore
+import PDFKit
 import Photos
 import Security
 import UIKit
@@ -127,6 +129,19 @@ public final class T3NativeControlsModule: Module {
       try self.presentFile(url: url, title: title, sourceIdentifier: sourceIdentifier,
                            identifier: identifier, promise: promise)
     }.runOnQueue(.main)
+
+    AsyncFunction("readPdfPageText") { (uri: String, page: Double) -> [String: Any] in
+      guard let page = Int(exactly: page), page > 0,
+        let cache = self.appContext?.config.cacheDirectory,
+        let data = Self.previewPDFData(uri: uri, cache: cache),
+        let document = PDFDocument(data: data),
+        !document.isEncrypted, !document.isLocked, document.allowsCopying,
+        page <= document.pageCount, let pdfPage = document.page(at: page - 1)
+      else { throw URLError(.cannotDecodeContentData) }
+      let text = pdfPage.string ?? ""
+      guard text.utf16.count <= 12_000 else { throw URLError(.dataLengthExceedsMaximum) }
+      return ["pageCount": document.pageCount, "text": text]
+    }.runOnQueue(DispatchQueue(label: "T3NativeControls.pdfPageText", qos: .userInitiated))
 
     // A nil URL is still resolving in JS and arrives later through updateFile.
     AsyncFunction("presentFiles") { (urls: [URL?], titles: [String], selectedIndex: Int, sourceIdentifiers: [String], identifier: String, promise: Promise) in
@@ -392,6 +407,46 @@ public final class T3NativeControlsModule: Module {
     let file = try makeFilePresentation(sourceIdentifier: sourceIdentifier, identifier: identifier, promise: promise)
     guard let presenter = appContext?.utilities?.currentViewController() else { file.dismiss(); return }
     file.present(url: url, title: title, from: presenter)
+  }
+
+  private static func previewPDFData(uri: String, cache: URL) -> Data? {
+    guard uri.hasPrefix("file:///"), let url = URL(string: uri, encodingInvalidCharacters: false),
+      url.isFileURL, url.query == nil, url.fragment == nil
+    else { return nil }
+
+    // Match downloadAttachmentForPreview's exact cache layout before touching the filesystem.
+    let root = "t3-attachment-downloads"
+    let folder = url.deletingLastPathComponent().lastPathComponent
+    let name = url.lastPathComponent
+    guard url.path(percentEncoded: false) == "\(cache.path)/\(root)/\(folder)/\(name)",
+      folder.range(of: #"\A[0-9]+-[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\z"#,
+                   options: .regularExpression) != nil,
+      !name.isEmpty, name != ".", name != "..",
+      name.rangeOfCharacter(from: CharacterSet(charactersIn: "/\\\0")) == nil
+    else { return nil }
+
+    // Pin each component without following links, then check and read the same descriptor.
+    let directoryFlags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+    let cacheFD = open(cache.path, directoryFlags)
+    guard cacheFD >= 0 else { return nil }
+    defer { close(cacheFD) }
+    let rootFD = openat(cacheFD, root, directoryFlags)
+    guard rootFD >= 0 else { return nil }
+    defer { close(rootFD) }
+    let folderFD = openat(rootFD, folder, directoryFlags)
+    guard folderFD >= 0 else { return nil }
+    defer { close(folderFD) }
+    let fd = openat(folderFD, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+    guard fd >= 0 else { return nil }
+    defer { close(fd) }
+    var info = stat()
+    guard fstat(fd, &info) == 0, info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG),
+      info.st_nlink == 1,
+      info.st_size > 0, info.st_size <= 8 * 1024 * 1024,
+      let data = try? FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+        .read(upToCount: Int(info.st_size) + 1), data.count == Int(info.st_size)
+    else { return nil }
+    return data
   }
 
   private func dismissFilePresentation(identifier: String) {
