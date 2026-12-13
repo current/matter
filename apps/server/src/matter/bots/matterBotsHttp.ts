@@ -13,6 +13,7 @@ import {
   MatterBotUpdateRequest,
   MatterBotRestoreRequest,
   MatterBotTopicCreateRequest,
+  MatterBotApplyTopicModels,
   type MatterBotFleetHealthResponse,
   MatterBotMessageRequest,
   MatterBotMemoryWriteRequest,
@@ -77,6 +78,7 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           if (!(yield* bots.enabled)) return json({ error: "disabled" }, 404);
           const session = yield* suffix === "/rooms/:id/replies" ||
+          suffix === "/:id/topic-models" ||
           (method === "POST" &&
             (suffix === "/:id/reminders" ||
               suffix === "/:id/routines/retry" ||
@@ -204,6 +206,18 @@ export const layer = Layer.unwrap(
             threadId,
             assignments,
           } satisfies MatterBotAssignments);
+        }),
+      ),
+      route("GET", "/:id/topic-models", (id, { viewer }) =>
+        bots.topicModels(environmentId, viewer, id).pipe(Effect.map((result) => json(result))),
+      ),
+      route("POST", "/:id/topic-models", (id, { viewer }) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(
+            Schema.decodeUnknownEffect(MatterBotApplyTopicModels, { onExcessProperty: "error" }),
+          );
+          if (!input) return INVALID_REQUEST;
+          return json(yield* bots.applyTopicModels(environmentId, viewer, id, input));
         }),
       ),
       route("GET", "/:id/topics", (id) =>

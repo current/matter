@@ -82,7 +82,9 @@ const botHttp = Effect.fn("botHttp")(function* (service: Layer.Layer<Bots.Matter
                   scopes:
                     headers.authorization === "reader"
                       ? ["orchestration:read"]
-                      : ["orchestration:read", "orchestration:operate"],
+                      : headers.authorization === "write-only"
+                        ? ["orchestration:operate"]
+                        : ["orchestration:read", "orchestration:operate"],
                 }),
         }),
       ),
@@ -266,6 +268,26 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
       };
       const releases = matterBotTopicThreadId(first.clientNonce);
       const docs = matterBotTopicThreadId(second.clientNonce);
+      const models = bot.id + "/topic-models";
+      const reviewed = { threadId: releases, token: "a".repeat(64) };
+      const change = {
+        environmentId,
+        botId: bot.id,
+        clientNonce: first.clientNonce,
+        topics: [reviewed],
+      };
+      for (const scope of ["reader", "write-only"]) {
+        expect((yield* call(scope, models)).status).toBe(403);
+        expect((yield* call(scope, models, change)).status).toBe(403);
+      }
+      for (const patch of [
+        { environmentId: "other" },
+        { botId: second.clientNonce },
+        { topics: [reviewed, reviewed] },
+        { topics: [] },
+        { modelSelection: { instanceId: "other", model: "test" } },
+      ])
+        expect((yield* call("operator", models, { ...change, ...patch })).status).toBe(400);
       expect((yield* call("reader", path, first)).status).toBe(403);
       expect((yield* call("operator", path, { ...first, environmentId: "other" })).status).toBe(
         409,
@@ -339,6 +361,7 @@ it.effect("creates fresh topics once on the owning host and keeps their activity
       });
       expect(yield* bots.withActivity(bot)).toMatchObject({
         topicsSupported: true,
+        topicModelsSupported: true,
         activity: "needs-you",
       });
       shells.set(worker.id, {

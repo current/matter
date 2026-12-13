@@ -7,6 +7,11 @@ import {
   ScheduledTaskId,
 } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
+import {
+  localTopicStatus,
+  matchesTopicReview,
+  topicModelReceipt,
+} from "./matterBotTopicModels.logic";
 import { directReactionId } from "./matterBotReactions.logic";
 import { makeStreamingTimelineFixture, makeThreadFixture } from "../../../test-fixtures";
 import {
@@ -160,6 +165,96 @@ it("limits a model change to the selected idle direct topic on the bot’s host 
   ).toBeNull();
   expect(
     botTopicModelChange(main, projectId, changed, { ...row, activity: "working" }, thread, null),
+  ).toBeNull();
+});
+
+it("reviews exact saved options on one host and leaves pending work and explicit draft picks alone", () => {
+  const target = { ...thread.modelSelection, options: [{ id: "reasoningEffort", value: "high" }] };
+  const selection = { ...target, options: [{ id: "reasoningEffort", value: "low" }] };
+  const topic = {
+    threadId: id,
+    token: "a".repeat(64),
+    title: row.title,
+    selection,
+    status: "eligible" as const,
+  };
+  const data = {
+    environmentId,
+    botId,
+    projectId,
+    mainThreadId: main.threadId,
+    target,
+    topics: [topic],
+  };
+  const profile = { ...bot, options: target.options };
+  expect(matchesTopicReview(data, main, projectId, profile)).toBe(true);
+  expect(matchesTopicReview(data, main, projectId, bot)).toBe(false);
+  expect(matchesTopicReview({ ...data, environmentId: other }, main, projectId, profile)).toBe(
+    false,
+  );
+  expect(matchesTopicReview({ ...data, topics: [topic, topic] }, main, projectId, profile)).toBe(
+    false,
+  );
+  expect(
+    matchesTopicReview(
+      { ...data, topics: [{ ...topic, threadId: main.threadId }] },
+      main,
+      projectId,
+      profile,
+    ),
+  ).toBe(false);
+
+  const draft = {
+    activeProvider: selection.instanceId,
+    modelSelectionByProvider: { [selection.instanceId]: selection },
+    prompt: "Unsent",
+    attachments: [{ name: "notes.txt" }],
+  };
+  expect(localTopicStatus(topic, target, false, draft)).toBe("eligible");
+  expect(localTopicStatus(topic, target, true, draft)).toBe("pending");
+  expect(localTopicStatus(topic, target, false, { ...draft, modelSelectionExplicit: true })).toBe(
+    "draft",
+  );
+  expect(
+    localTopicStatus(
+      topic,
+      { ...target, instanceId: ProviderInstanceId.make("other") },
+      false,
+      null,
+    ),
+  ).toBe("review");
+  expect(localTopicStatus({ ...topic, status: "busy" }, target, false, null)).toBe("busy");
+});
+
+it("accepts mixed outcomes only for exactly the submitted chats and attempt", () => {
+  const second = matterBotTopicThreadId("84322cf7-8c57-4d74-96d8-db8699ae1852");
+  const context = { environmentId, botId, clientNonce: request.clientNonce };
+  const apply = {
+    ...context,
+    topics: [
+      { threadId: id, token: "a".repeat(64) },
+      { threadId: second, token: "b".repeat(64) },
+    ],
+  };
+  const updated = { threadId: id, status: "updated" as const };
+  const changed = { threadId: second, status: "changed" as const };
+  const receipt = { ...context, results: [changed, updated] };
+  expect(topicModelReceipt(apply, receipt)).toEqual(
+    new Map([
+      [id, "updated"],
+      [second, "changed"],
+    ]),
+  );
+  expect(topicModelReceipt(apply, { ...receipt, botId: "other" })).toBeNull();
+  expect(topicModelReceipt(apply, { ...receipt, environmentId: other })).toBeNull();
+  expect(topicModelReceipt(apply, { ...receipt, clientNonce: "other" })).toBeNull();
+  expect(topicModelReceipt(apply, { ...receipt, results: [updated] })).toBeNull();
+  expect(topicModelReceipt(apply, { ...receipt, results: [updated, updated] })).toBeNull();
+  expect(
+    topicModelReceipt(apply, {
+      ...receipt,
+      results: [updated, { ...changed, threadId: main.threadId }],
+    }),
   ).toBeNull();
 });
 

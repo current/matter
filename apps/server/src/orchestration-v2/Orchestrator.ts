@@ -98,6 +98,11 @@ import {
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import {
+  type BotModelReview,
+  matchesBotModelReview,
+  readBotModelState,
+} from "./matterBotModelChange.ts";
+import {
   allowedRoomMessage,
   blockedRoomCommand,
   liveRoomHistory,
@@ -188,7 +193,12 @@ import {
   isBufferedProviderNotification,
   isUndeliveredMailboxSteer,
 } from "./NotificationMailbox.ts";
-import { EventSinkRequestPending, EventSinkV2, EventSinkWriteError } from "./EventSink.ts";
+import {
+  EventSinkBotModelRefused,
+  EventSinkRequestPending,
+  EventSinkV2,
+  EventSinkWriteError,
+} from "./EventSink.ts";
 import {
   decideGuestMessageSend,
   guestShareAfterCancelledSend,
@@ -221,6 +231,7 @@ import {
   type ProjectionRecordFilter,
   type ProjectionRecords,
   type ProjectionCheckpointContext,
+  type ProjectionThreadProviderContext,
   type OlderSettledThreadsListing,
   type ActiveShellIndexEntry,
   type ActiveThreadListEntry,
@@ -277,6 +288,7 @@ export class OrchestratorDispatchError extends Schema.TaggedError<OrchestratorDi
 const isDispatchError = Schema.is(OrchestratorDispatchError);
 const isEventSinkWriteError = Schema.is(EventSinkWriteError);
 const isRequestPending = Schema.is(EventSinkRequestPending);
+const isBotModelRefused = Schema.is(EventSinkBotModelRefused);
 
 /** What a message marked `refuseWhileRequestPending` was refused for, if it was. */
 export function dispatchRefusedForRequest(error: unknown): EventSinkRequestPending | null {
@@ -473,6 +485,24 @@ export const MatterBotTopicLaunch = Context.Reference<ThreadId | undefined>(
   "t3/orchestration-v2/MatterBotTopicLaunch",
   { defaultValue: () => undefined },
 );
+
+export const MatterBotModelChange = Context.Reference<BotModelReview | null>(
+  "t3/orchestration-v2/MatterBotModelChange",
+  { defaultValue: () => null },
+);
+
+function refuseBotModelChange(command: DispatchCommand, reason: "changed" | "busy") {
+  return reason === "busy"
+    ? new OrchestratorProviderSelectionBusyError({
+        commandId: command.commandId,
+        threadId: commandThreadId(command),
+      })
+    : new OrchestratorCommandRejectedError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "The reviewed bot model change is no longer applicable.",
+      });
+}
 
 export const MatterRoomDelivery = Context.Reference<{
   readonly threadId: ThreadId;
@@ -4831,16 +4861,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     >,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+    reviewed?: ProjectionThreadProviderContext,
   ) {
-    const thread = yield* projectionStore.getThread(command.threadId).pipe(
-      Effect.mapError(
-        (cause) =>
-          new OrchestratorProjectionError({
-            threadId: command.threadId,
-            cause,
-          }),
-      ),
-    );
+    const thread =
+      reviewed?.thread ??
+      (yield* projectionStore.getThread(command.threadId).pipe(
+        Effect.mapError(
+          (cause) =>
+            new OrchestratorProjectionError({
+              threadId: command.threadId,
+              cause,
+            }),
+        ),
+      ));
     if (thread.deletedAt !== null) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,
@@ -5241,14 +5274,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.type === "thread.settle" ||
       workspaceSessionsDetach;
     const providerContext = needsProviderState
-      ? yield* projectionStore
+      ? (reviewed ??
+        (yield* projectionStore
           .getThreadProviderContext(
             command.threadId,
             command.type === "thread.model-selection.set" || command.type === "provider.switch"
               ? command.modelSelection.instanceId
               : undefined,
           )
-          .pipe(mapDispatchError(command))
+          .pipe(mapDispatchError(command))))
       : null;
     const providerSwitchPlan =
       command.type === "thread.model-selection.set" || command.type === "provider.switch"
@@ -5268,7 +5302,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 projection: providerContext!,
                 targetModelSelection: command.modelSelection,
               })
-              .pipe(mapDispatchError(command));
+              .pipe(
+                mapDispatchError(command),
+                Effect.mapError((error) =>
+                  reviewed ? refuseBotModelChange(command, "changed") : error,
+                ),
+              );
+            if (
+              reviewed &&
+              (plan.instanceChanged ||
+                plan.releaseProviderSessionIds.length > 0 ||
+                (reviewed.thread.activeProviderThreadId === null
+                  ? plan.transition.type !== "create_with_handoff"
+                  : plan.transition.type !== "switch_model_in_session"))
+            )
+              return yield* refuseBotModelChange(command, "changed");
             if (plan.instanceChanged || plan.releaseProviderSessionIds.length > 0) {
               const projection = yield* loadProjectionForCommand(command, ["runs"], {
                 turnItemTypes: [],
@@ -6215,6 +6263,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     if (
       command.type === "thread.model-selection.set" &&
+      !reviewed &&
       providerSwitchPlan !== null &&
       !providerSwitchPlan.instanceChanged &&
       providerSwitchPlan.releaseProviderSessionIds.length === 0
@@ -17510,6 +17559,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     command: DispatchCommand,
     cascadeIds: ReadonlyArray<ThreadId>,
     pendingRestartStop: PendingRestartStop | undefined,
+    reviewed?: ProjectionThreadProviderContext,
   ): Effect.fn.Return<
     {
       readonly events: ReadonlyArray<OrchestrationV2DomainEvent>;
@@ -17729,7 +17779,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.interaction-mode.set":
       case "thread.model-selection.set":
       case "provider.switch":
-        yield* dispatchThreadMutation(command, events, effects);
+        yield* dispatchThreadMutation(command, events, effects, reviewed);
         break;
       case "thread.metadata.update": {
         const continuation = metadataUpdateContinuation(command);
@@ -18230,8 +18280,40 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
       }
     }
+    const review =
+      command.type === "thread.model-selection.set" ? yield* MatterBotModelChange : null;
     if (Option.isSome(existingReceipt)) {
-      return yield* replayCommandReceipt(command, existingReceipt.value);
+      const replay = yield* replayCommandReceipt(command, existingReceipt.value);
+      if (review) {
+        const event = replay.storedEvents[0]?.event;
+        if (
+          existingReceipt.value.commandType !== command.type ||
+          replay.storedEvents.length !== 1 ||
+          event?.type !== "thread.model-selection-updated" ||
+          event.payload.id !== review.threadId ||
+          event.payload.projectId !== review.projectId ||
+          !isMatterBotDirectChat(event.payload, review.mainThreadId) ||
+          !modelSelectionsEqual(event.payload.modelSelection, review.target)
+        )
+          return yield* refuseBotModelChange(command, "changed");
+      }
+      return replay;
+    }
+    const reviewed = review
+      ? yield* readBotModelState(review, projectionStore, projects).pipe(mapDispatchError(command))
+      : undefined;
+    if (reviewed === "changed" || reviewed === "busy")
+      return yield* refuseBotModelChange(command, reviewed);
+    if (reviewed) {
+      for (const session of reviewed.providerSessions) {
+        if (
+          session.status !== "stopped" &&
+          session.status !== "error" &&
+          (yield* sessionHasBackgroundWork(session, reviewed.providerThreads))
+        ) {
+          return yield* refuseBotModelChange(command, "busy");
+        }
+      }
     }
 
     // Recheck under the lock; the user may have raised modes since sender preflight.
@@ -18264,7 +18346,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
     }
 
-    const plan = yield* dispatchOnce(command, cascadeIds, pendingRestartStop).pipe(
+    const plan = yield* dispatchOnce(command, cascadeIds, pendingRestartStop, reviewed).pipe(
       Effect.tap((planned) => refuseAboveRuntimeModeCeiling(command, planned.events)),
       Effect.filterOrFail(
         (planned) =>
@@ -18295,6 +18377,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ),
       Effect.catch((cause) =>
         Effect.gen(function* () {
+          if (review) return yield* cause;
           // Refusals depend on modes the user can change; a recorded rejection would block the retry.
           if (
             cause._tag === "OrchestratorThreadAboveModeLimitError" ||
@@ -18402,6 +18485,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         threadId: commandThreadId(command),
         commandType: command.type,
         acceptedAt,
+        ...(review && reviewed ? { matterBotModelChange: { review, expected: reviewed } } : {}),
         events:
           cancelledTask === undefined
             ? plan.events
@@ -18436,14 +18520,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           : {}),
       })
       .pipe(
-        Effect.mapError(
-          (cause) =>
-            new OrchestratorDispatchError({
-              commandId: command.commandId,
-              commandType: command.type,
-              cause,
-            }),
-        ),
+        Effect.mapError((cause) => {
+          if (review && isEventSinkWriteError(cause)) {
+            if (isBotModelRefused(cause.cause))
+              return refuseBotModelChange(command, cause.cause.reason);
+            if (isRequestPending(cause.cause)) return refuseBotModelChange(command, "busy");
+          }
+          return new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause,
+          });
+        }),
       );
 
     if (committed.receipt.status === "rejected") {
@@ -18463,6 +18551,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandThreadId: commandThreadId(command),
       });
     }
+    if (review && !committed.committed) return yield* refuseBotModelChange(command, "changed");
     if (
       command.type === "queue.resume" ||
       command.type === "queued-run.start" ||
@@ -18538,6 +18627,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
   // dispatchCommandWithReceipt owns the dispatch span; this wrapper selects the thread locks.
   const dispatchWithReceipt = Effect.fnUntraced(function* (command: DispatchCommand) {
+    const review = yield* MatterBotModelChange;
+    if (review !== null && !matchesBotModelReview(command, review))
+      return yield* refuseBotModelChange(command, "changed");
     if (blockedRoomCommand(command)) {
       return yield* new OrchestratorCommandRejectedError({
         commandId: command.commandId,
@@ -18564,6 +18656,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       commandThreadId(command),
       dispatchWithReceiptEffect(command),
     );
+    if (review) {
+      const locked =
+        review.mainThreadId === review.threadId
+          ? dispatch
+          : threadDispatch.withLock(review.mainThreadId, dispatch);
+      return yield* messageIntake.withLock(review.threadId, locked);
+    }
     if (command.type === "thread.create" && command.matterBotTopicOf !== undefined) {
       const mainId = command.matterBotTopicOf;
       if (

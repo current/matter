@@ -1,3 +1,4 @@
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { SessionStore } from "../../auth/SessionStore.ts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import {
@@ -59,6 +60,7 @@ import * as Store from "./MatterBotStore.ts";
 import * as Database from "./MatterBotDatabase.ts";
 import * as Assignments from "./MatterBotAssignments.ts";
 import { messageReactions, type ReactionChange } from "./matterBotReactions.ts";
+import { makeTopicModels } from "./matterBotTopicModels.ts";
 import { makeReminders } from "./MatterBotReminders.ts";
 import * as Rooms from "./MatterBotRooms.ts";
 import { MatterBotError } from "./MatterBotStore.ts";
@@ -336,6 +338,7 @@ const make = Effect.gen(function* () {
       ...bot,
       ...(computer ? { signInSite: computer.site } : {}),
       topicsSupported: true,
+      topicModelsSupported: true,
       activity: computer ? "needs-you" : activity,
     } satisfies MatterBotWithActivity;
   });
@@ -861,6 +864,9 @@ const make = Effect.gen(function* () {
       yield* Deferred.await(signal).pipe(Effect.timeoutOption("5 seconds"));
     }
   });
+  // A confirmed batch must share a stable profile with its review, including through a pause or restore.
+  const profiles = yield* KeyedLock.make<string>();
+  const models = yield* makeTopicModels({ get, familyOf: conversationFamily, modelFor });
   const assignments = yield* Assignments.makeAssignments({ get, modelFor, attributedText });
   const reminders = yield* makeReminders(get);
   const rooms = yield* Rooms.makeRooms({
@@ -886,9 +892,13 @@ const make = Effect.gen(function* () {
     retired,
     withActivity,
     create,
-    update,
-    archive,
-    restore,
+    update: (id: string, patch: MatterBotUpdateRequest) => profiles.withLock(id, update(id, patch)),
+    archive: (id: string) => profiles.withLock(id, archive(id)),
+    restore: (id: string, expectedArchivedAt: string) =>
+      profiles.withLock(id, restore(id, expectedArchivedAt)),
+    topicModels: models.review,
+    applyTopicModels: (...args: Parameters<typeof models.apply>) =>
+      profiles.withLock(args[2], models.apply(...args)),
     botForThread,
     ownerForThread,
     computerOrigin,

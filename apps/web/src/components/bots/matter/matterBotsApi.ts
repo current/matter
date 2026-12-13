@@ -2,6 +2,9 @@ import {
   MatterBotVoiceRefusal,
   MatterBotAssignments,
   MatterBotTopics,
+  MatterBotTopicModels,
+  MatterBotTopicModelsResult,
+  type MatterBotApplyTopicModels,
   type ThreadId,
   type MatterBotTopicCreateRequest,
   ScopedThreadRef,
@@ -59,6 +62,16 @@ export const matterBotsApi = {
     matterApiRequest<unknown>(config, path(id, "/topics"), { signal }).then(
       Schema.decodeUnknownSync(MatterBotTopics),
     ),
+  topicModels: (config: MatterApiConfig, id: string, signal: AbortSignal) =>
+    matterApiRequest<unknown>(config, path(id, "/topic-models"), {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    }).then(Schema.decodeUnknownSync(MatterBotTopicModels)),
+  applyTopicModels: (config: MatterApiConfig, input: MatterBotApplyTopicModels) =>
+    matterApiRequest<unknown>(config, path(input.botId, "/topic-models"), {
+      method: "POST",
+      body: input,
+      signal: AbortSignal.timeout(60_000),
+    }).then(Schema.decodeUnknownSync(MatterBotTopicModelsResult)),
   createTopic: (config: MatterApiConfig, id: string, input: MatterBotTopicCreateRequest) =>
     matterApiRequest<unknown>(config, path(id, "/topics"), {
       method: "POST",

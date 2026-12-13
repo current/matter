@@ -28528,5 +28528,50 @@
   "6ff844ebcf3becce": "Les deux versions seront conservées dans l’historique. Les liens qui suivent les modifications afficheront l’intégralité de votre brouillon.",
   "e8724cb904e41754": "Chargement de la dernière version…",
   "084b2644a10b0e78": "Impossible de charger la dernière version. Votre brouillon est toujours là.",
-  "05cdbd08a5304fe1": "Comparer avec la dernière version"
+  "05cdbd08a5304fe1": "Comparer avec la dernière version",
+  "4bd465533fea8f09": "Vérifier les modèles des discussions…",
+  "df441972ad7a7b62": "Très élevé",
+  "e676221d358778ce": [["name"], " ", ["setting"]],
+  "e90910ac73effb35": "Options par défaut",
+  "c124532dcac9105f": "Choisir les discussions",
+  "4beca993956cc147": "Mise à jour",
+  "aae96c12bf2fe42f": "Modification non confirmée. Rouvrez cette fenêtre pour vérifier.",
+  "c0353e6125478ec0": "Modifiée depuis la vérification",
+  "9ba458883a9f43a8": "Utilise déjà le modèle par défaut du bot",
+  "1f9916a58001c724": "Envoi ou modification en attente sur cet appareil",
+  "d09c7e1ed714c63e": "Modèle personnalisé dans un brouillon",
+  "48268dfebff7c5c0": "En cours de traitement ou en attente",
+  "c5f591b3b66eb852": "Compte différent ou vérification individuelle nécessaire",
+  "8e4718c779c60cce": "Closes",
+  "709a1d1b4650d016": "Résultats de la mise à jour des modèles de discussion",
+  "bfea4dd5bc63e4db": "Vérifier les modèles des discussions",
+  "4f0b1a58f6490bf8": [["name"], " sur ", ["host"]],
+  "e35b53c1dbe4d379": [
+    "Mise à jour confirmée pour ",
+    ["updated"],
+    " des ",
+    ["total"],
+    " discussions sélectionnées."
+  ],
+  "ceb2ef525f1e8a72": [
+    "Changez en une seule fois le modèle enregistré pour un maximum de ",
+    ["limit"],
+    " discussions privées. La discussion principale, les salons et les messages resteront inchangés."
+  ],
+  "42c5a8dc5a255fbf": "Discussion sans titre",
+  "553b6ca4dea977db": "Application…",
+  "0e33c1ce4119066b": "Appliquer le modèle par défaut du bot",
+  "513718c1281c3b95": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fichier d’entrée enregistré"],
+        "other": [["count"], " fichiers d’entrée enregistrés"]
+      }
+    ]
+  ],
+  "7a8733ef659bff87": "Modèle par défaut du bot",
+  "f8a43b66e471c997": "Impossible de vérifier le bot ou ses discussions. Rouvrez cette fenêtre pour actualiser les données.",
+  "055e56d4bda4f145": "Aucune discussion privée en dehors de la discussion principale."
 }

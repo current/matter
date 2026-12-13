@@ -21,6 +21,7 @@ import * as ThreadViewers from "./ThreadViewers.ts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
@@ -42,6 +43,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 import { RemoteLaunches } from "../peer/remoteLaunches.ts";
+import { botChatBusy, type BotModelReview, readBotModelState } from "./matterBotModelChange.ts";
 
 export class EventSinkWriteError extends Schema.TaggedError<EventSinkWriteError>()(
   "EventSinkWriteError",
@@ -83,6 +85,11 @@ export class EventSinkRequestPending extends Schema.TaggedError<EventSinkRequest
     requestId: Schema.optional(RuntimeRequestId),
     threadId: Schema.optional(ThreadId),
   },
+) {}
+
+export class EventSinkBotModelRefused extends Schema.TaggedError<EventSinkBotModelRefused>()(
+  "EventSinkBotModelRefused",
+  { reason: Schema.Literals(["busy", "changed"]) },
 ) {}
 
 export const EventSinkV2Error = Schema.Union([EventSinkWriteError, EventSinkStreamError]);
@@ -246,6 +253,10 @@ export interface EventSinkV2Shape {
     readonly refuseWhileRequestPendingIn?: {
       readonly threadId: ThreadId;
       readonly clearedRemoteTaskIds: ReadonlyArray<NodeId>;
+    };
+    readonly matterBotModelChange?: {
+      readonly review: BotModelReview;
+      readonly expected: ProjectionStore.ProjectionThreadProviderContext;
     };
   }) => Effect.Effect<
     {
@@ -885,12 +896,47 @@ const layerBase: Layer.Layer<
             }
           }
 
-          if (input.refuseWhileRequestPendingIn !== undefined) {
-            const guard = input.refuseWhileRequestPendingIn;
+          const change = input.matterBotModelChange;
+          if (input.refuseWhileRequestPendingIn !== undefined || change !== undefined) {
+            const guard = input.refuseWhileRequestPendingIn ?? {
+              threadId: input.threadId,
+              clearedRemoteTaskIds: [],
+            };
             const family = yield* Effect.flatten(
               projectionStore.readShellSnapshot({ familyOf: guard.threadId }),
             );
-            const owned = [...ownedThreadIds(guard.threadId, family.threads)];
+            const ids = ownedThreadIds(guard.threadId, family.threads);
+            const owned = [...ids];
+            if (change !== undefined) {
+              const state = yield* readBotModelState(
+                change.review,
+                projectionStore,
+                projectStore,
+                family.threads,
+              );
+              // A child can hold a queued message, and a restart continuation can be waiting
+              // in the outbox before it has a run. Neither has to appear in a shell.
+              const pending = yield* sql`
+                SELECT 1 FROM orchestration_v2_projection_runs
+                WHERE thread_id IN ${sql.in(owned)} AND status = 'queued'
+                UNION ALL
+                SELECT 1 FROM orchestration_v2_effect_outbox
+                WHERE thread_id IN ${sql.in(owned)} AND status IN ('pending', 'running')
+                LIMIT 1
+              `;
+              if (
+                state === "busy" ||
+                pending.length ||
+                family.threads.some((thread) => ids.has(thread.id) && botChatBusy(thread))
+              ) {
+                return yield* new EventSinkBotModelRefused({ reason: "busy" });
+              }
+              // A model event carries the entire thread. Don't overwrite a racing edit or plan
+              // against a provider session that was replaced during the adapter check.
+              if (state === "changed" || !Equal.equals(state, change.expected)) {
+                return yield* new EventSinkBotModelRefused({ reason: "changed" });
+              }
+            }
             const requests = yield* readPendingRequests(sql, owned);
             const waiting = requestWaitingIn(guard.threadId, family.threads, { requests });
             if (waiting !== null) return yield* new EventSinkRequestPending(waiting);

@@ -30023,5 +30023,52 @@
   "6ff844ebcf3becce": "Po zapisaniu obie wersje pozostaną w historii. Linki uwzględniające zmiany będą prowadzić do pełnej treści Twojego szkicu.",
   "e8724cb904e41754": "Wczytywanie najnowszej wersji…",
   "084b2644a10b0e78": "Nie udało się wczytać najnowszej wersji. Twój szkic jest nadal dostępny.",
-  "05cdbd08a5304fe1": "Porównaj z najnowszą wersją"
+  "05cdbd08a5304fe1": "Porównaj z najnowszą wersją",
+  "4bd465533fea8f09": "Sprawdź modele czatów…",
+  "df441972ad7a7b62": "Bardzo wysoki",
+  "e676221d358778ce": [["name"], " ", ["setting"]],
+  "e90910ac73effb35": "Opcje domyślne",
+  "c124532dcac9105f": "Wybierz czaty",
+  "4beca993956cc147": "Zaktualizowano",
+  "aae96c12bf2fe42f": "Brak potwierdzenia. Otwórz ponownie, aby sprawdzić.",
+  "c0353e6125478ec0": "Zmiana od ostatniego sprawdzenia",
+  "9ba458883a9f43a8": "Czat już używa domyślnych ustawień bota",
+  "1f9916a58001c724": "Wiadomość na tym urządzeniu czeka na wysłanie lub zapisanie zmian",
+  "d09c7e1ed714c63e": "W wersji roboczej wybrano własny model",
+  "48268dfebff7c5c0": "Czat jest zajęty lub czeka w kolejce",
+  "c5f591b3b66eb852": "Inne konto lub konieczność osobnego sprawdzenia",
+  "8e4718c779c60cce": "Dokończone",
+  "709a1d1b4650d016": "Wyniki sprawdzania modeli czatów",
+  "bfea4dd5bc63e4db": "Sprawdź modele czatów",
+  "4f0b1a58f6490bf8": [["name"], " na ", ["host"]],
+  "e35b53c1dbe4d379": [
+    "Potwierdzono zmiany w ",
+    ["updated"],
+    " z ",
+    ["total"],
+    " wybranych czatów."
+  ],
+  "ceb2ef525f1e8a72": [
+    "Zmień jednorazowo zapisany model dla maksymalnie ",
+    ["limit"],
+    " czatów prywatnych. Czat Main, pokoje i wiadomości pozostaną bez zmian."
+  ],
+  "42c5a8dc5a255fbf": "Czat bez tytułu",
+  "553b6ca4dea977db": "Zastosowywanie…",
+  "0e33c1ce4119066b": "Zastosuj domyślne ustawienia bota",
+  "513718c1281c3b95": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " zapisany plik wejściowy"],
+        "other": [["count"], " zapisanych plików wejściowych"],
+        "few": [["count"], " zapisane pliki wejściowe"],
+        "many": [["count"], " zapisanych plików wejściowych"]
+      }
+    ]
+  ],
+  "7a8733ef659bff87": "Domyślne ustawienia bota",
+  "f8a43b66e471c997": "Nie udało się zweryfikować bota lub jego czatów. Otwórz ponownie, aby odświeżyć widok.",
+  "055e56d4bda4f145": "Poza czatem Main nie ma czatów prywatnych."
 }

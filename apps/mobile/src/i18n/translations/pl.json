@@ -18487,13 +18487,6 @@
   "2218413ca73a61fd": ["Opcje rozmowy „", ["title"], "”"],
   "173e8583607c52fe": "Eksportuj rozmowę…",
   "0147e5e8630254f1": "Użyć domyślnych ustawień bota?",
-  "136274b309e5fa01": [
-    "Przełączyć rozmowę „",
-    ["title"],
-    "” na model ",
-    ["model"],
-    " z bieżącymi ustawieniami modelu bota? Szkic i historia czatu pozostaną w tej rozmowie. Pozostałe rozmowy się nie zmienią."
-  ],
   "7f2c81bf240ca118": "Szukaj botów",
   "381d5cfa91653687": [
     "Połącz się ponownie z komputerem ",
@@ -19058,5 +19051,55 @@
   "bdce278047fe7abf": "Nowa wersja nie zostanie utworzona.",
   "fec6ada733a912a2": "Obie wersje pozostaną w historii. Linki uwzględniające przyszłe zmiany mogą prowadzić do Twojej nowej wersji.",
   "c36b241257877c9c": "Porównaj z najnowszą wersją",
-  "5d068094177ea2f3": "Porównaj z najnowszą wersją"
+  "5d068094177ea2f3": "Porównaj z najnowszą wersją",
+  "b447d6cc43e835b5": "Wł.",
+  "e676221d358778ce": [["name"], " ", ["setting"]],
+  "e90910ac73effb35": "Opcje domyślne",
+  "1860b588a8687385": "Sprawdzanie zapisanych modeli…",
+  "e6d2ac241acd03a1": "Nie udało się zweryfikować modeli rozmów",
+  "6cdd31aef76450ec": "Sprawdź ponownie zapisane ustawienia przed zastosowaniem zmian.",
+  "900b39ae642100a8": "Wróć do rozmów",
+  "d5738a872218b182": [
+    "Zaktualizowano: ",
+    ["updated"],
+    ", pominięto: ",
+    ["skipped"],
+    ", bez potwierdzenia: ",
+    ["uncertain"]
+  ],
+  "b4b3c11cf94edbae": [
+    "Wybierz maksymalnie ",
+    ["limit"],
+    " rozmów prywatnych. Czat Main i pokoje pozostaną bez zmian."
+  ],
+  "3cc57920929710d0": "Zmienią się tylko zapisany model i jego opcje. Wiadomości, wersje robocze i załączniki pozostaną na miejscu.",
+  "6f49b69d335eb968": [["name"], " na ", ["machine"]],
+  "0e25cf9d8abce3de": "Domyślne ustawienia bota",
+  "63bca945aaf88c61": "Wyniki",
+  "eb92e630fb19b3cd": ["Gotowe (", ["count"], ")"],
+  "4a8339d7730d319e": "Bieżące ustawienia",
+  "3c95081b5935959f": "Brak rozmów gotowych do zmiany",
+  "fca7854baeb712f3": ["Sprawdź wybór (", ["count"], ")"],
+  "553b6ca4dea977db": "Zastosowywanie…",
+  "22c87c17b0e5ecb0": ["Zastosuj domyślne ustawienia bota (", ["count"], ")"],
+  "6d9f88673726a71b": "Zmień wybór",
+  "82234799563f9fcf": ["Pominięte (", ["count"], ")"],
+  "5d91deb6e6c5cb88": "Gotowe",
+  "f6ebb9af4ae4c932": "Ustawienia są już zgodne",
+  "48268dfebff7c5c0": "Czat jest zajęty lub czeka w kolejce",
+  "2d07bb7d09b25d04": "Sprawdź konto lub model w tej rozmowie",
+  "15ca31c0cfcd3d36": "Model lub rozmowa są niedostępne",
+  "c0353e6125478ec0": "Zmiana od ostatniego sprawdzenia",
+  "7c79b5fa5ad6a65c": "Brak potwierdzenia. Otwórz ponownie podsumowanie, aby sprawdzić.",
+  "2343112d95a1be37": "W wersji roboczej wybrano inny model",
+  "6b2074e05bdebbce": "Inna wybrana rozmowa uległa zmianie. Sprawdź wybór ponownie.",
+  "1f9916a58001c724": "Wiadomość na tym urządzeniu czeka na wysłanie lub zapisanie zmian",
+  "9b14188e1b360f12": [
+    "Czy w rozmowie “",
+    ["title"],
+    "” przełączyć się na model ",
+    ["model"],
+    " i zastosować bieżące ustawienia modelu bota? Ten wybór zastąpi model wybrany w wersji roboczej. Tekst, załączniki i historia czatu pozostaną w tej rozmowie."
+  ],
+  "d9bab39b59a59b84": "Sprawdź modele rozmów"
 }

@@ -28180,5 +28180,50 @@
   "6ff844ebcf3becce": "När du sparar finns båda versionerna kvar i historiken. Länkar som uppdateras vid ändringar visar hela ditt utkast.",
   "e8724cb904e41754": "Läser in den senaste versionen…",
   "084b2644a10b0e78": "Det gick inte att läsa in den senaste versionen. Ditt utkast finns kvar.",
-  "05cdbd08a5304fe1": "Jämför med senaste versionen"
+  "05cdbd08a5304fe1": "Jämför med senaste versionen",
+  "4bd465533fea8f09": "Granska chattmodeller…",
+  "df441972ad7a7b62": "Extra hög",
+  "e676221d358778ce": [["name"], " ", ["setting"]],
+  "e90910ac73effb35": "Standardalternativ",
+  "c124532dcac9105f": "Välj chattar",
+  "4beca993956cc147": "Uppdaterad",
+  "aae96c12bf2fe42f": "Obekräftat. Öppna igen för att kontrollera.",
+  "c0353e6125478ec0": "Ändrad sedan granskningen",
+  "9ba458883a9f43a8": "Använder redan bottens standardinställningar",
+  "1f9916a58001c724": "En sändning eller redigering väntar på den här enheten",
+  "d09c7e1ed714c63e": "Eget modellval i ett utkast",
+  "48268dfebff7c5c0": "Upptagen eller i kö",
+  "c5f591b3b66eb852": "Annat konto eller behöver granskas separat",
+  "8e4718c779c60cce": "Arkiverad",
+  "709a1d1b4650d016": "Resultat för chattmodeller",
+  "bfea4dd5bc63e4db": "Granska chattmodeller",
+  "4f0b1a58f6490bf8": [["name"], " på ", ["host"]],
+  "e35b53c1dbe4d379": [
+    "Ändringar har bekräftats för ",
+    ["updated"],
+    " av ",
+    ["total"],
+    " valda chattar."
+  ],
+  "ceb2ef525f1e8a72": [
+    "Byt sparad modell för upp till ",
+    ["limit"],
+    " privata chattar på en gång. Main, rum och meddelanden påverkas inte."
+  ],
+  "42c5a8dc5a255fbf": "Chatt utan titel",
+  "553b6ca4dea977db": "Tillämpar…",
+  "0e33c1ce4119066b": "Använd bottens standardinställningar",
+  "513718c1281c3b95": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sparad indatafil"],
+        "other": [["count"], " sparade indatafiler"]
+      }
+    ]
+  ],
+  "7a8733ef659bff87": "Bottens standardinställningar",
+  "f8a43b66e471c997": "Det gick inte att verifiera botten eller dess chattar. Öppna igen för att uppdatera.",
+  "055e56d4bda4f145": "Det finns inga privata chattar utöver Main."
 }

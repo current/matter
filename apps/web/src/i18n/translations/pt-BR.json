@@ -28377,5 +28377,50 @@
   "6ff844ebcf3becce": "Ao salvar, as duas versões ficarão no histórico. Os links que acompanham as alterações mostrarão seu rascunho inteiro.",
   "e8724cb904e41754": "Carregando a versão mais recente…",
   "084b2644a10b0e78": "Não foi possível carregar a versão mais recente. Seu rascunho continua aqui.",
-  "05cdbd08a5304fe1": "Comparar com a versão mais recente"
+  "05cdbd08a5304fe1": "Comparar com a versão mais recente",
+  "4bd465533fea8f09": "Revisar modelos dos chats…",
+  "df441972ad7a7b62": "Muito alto",
+  "e676221d358778ce": [["name"], " ", ["setting"]],
+  "e90910ac73effb35": "Opções padrão",
+  "c124532dcac9105f": "Escolher chats",
+  "4beca993956cc147": "Atualizou",
+  "aae96c12bf2fe42f": "Alteração não confirmada. Abra novamente para verificar.",
+  "c0353e6125478ec0": "Chat alterado desde a revisão",
+  "9ba458883a9f43a8": "Já usa o modelo padrão do bot",
+  "1f9916a58001c724": "Envio ou edição pendente neste dispositivo",
+  "d09c7e1ed714c63e": "Modelo personalizado em um rascunho",
+  "48268dfebff7c5c0": "Em andamento ou na fila",
+  "c5f591b3b66eb852": "Conta diferente ou revisão individual necessária",
+  "8e4718c779c60cce": "Concluídos",
+  "709a1d1b4650d016": "Resultados da atualização dos modelos dos chats",
+  "bfea4dd5bc63e4db": "Revisar modelos dos chats",
+  "4f0b1a58f6490bf8": [["name"], " em ", ["host"]],
+  "e35b53c1dbe4d379": [
+    "Atualização confirmada em ",
+    ["updated"],
+    " de ",
+    ["total"],
+    " chats selecionados."
+  ],
+  "ceb2ef525f1e8a72": [
+    "Altere de uma só vez o modelo salvo de até ",
+    ["limit"],
+    " chats privados. O chat principal, as salas e as mensagens continuarão como estão."
+  ],
+  "42c5a8dc5a255fbf": "Chat sem título",
+  "553b6ca4dea977db": "Aplicando…",
+  "0e33c1ce4119066b": "Aplicar modelo padrão do bot",
+  "513718c1281c3b95": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arquivo de entrada salvo"],
+        "other": [["count"], " arquivos de entrada salvos"]
+      }
+    ]
+  ],
+  "7a8733ef659bff87": "Modelo padrão do bot",
+  "f8a43b66e471c997": "Não foi possível verificar o bot ou seus chats. Abra novamente para atualizar os dados.",
+  "055e56d4bda4f145": "Não há outros chats privados além do principal."
 }

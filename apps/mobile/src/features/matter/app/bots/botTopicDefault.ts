@@ -1,3 +1,7 @@
+import {
+  formatModelSelectionEffort,
+  readSelectedEffortValue,
+} from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   resolveActiveThreadRun,
@@ -121,12 +125,22 @@ export function botTopicDefault(
   const label = provider.models.some((item) => item.slug !== model.slug && item.name === model.name)
     ? `${model.name} (${model.slug})`
     : model.name;
+  const modelSelection = {
+    instanceId: bot.providerInstanceId,
+    model: bot.model,
+    options: bot.options,
+  };
+  const effort =
+    formatModelSelectionEffort(modelSelection, provider.models) ??
+    readSelectedEffortValue(modelSelection);
   return {
     threadId: shell.id,
     title: shell.title,
     previous: shell.modelSelection,
-    modelSelection: { instanceId: bot.providerInstanceId, model: bot.model, options: bot.options },
-    label: [account, option.subtitle, label].filter(Boolean).join(" · "),
+    modelSelection,
+    label: [account, option.subtitle, [label, effort].filter(Boolean).join(" ")]
+      .filter(Boolean)
+      .join(", "),
   };
 }
 

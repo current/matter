@@ -1,6 +1,12 @@
-import type { ModelSelection, ProviderOptionDescriptor } from "@t3tools/contracts";
+import type {
+  ModelSelection,
+  ProviderOptionDescriptor,
+  ServerProviderModel,
+} from "@t3tools/contracts";
+import { modelShortName } from "@t3tools/provider-core/modelShortName";
 import {
   buildProviderOptionSelectionsFromDescriptors,
+  formatModelSlugName,
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
   isClaudeUltrathinkPrompt,
@@ -104,6 +110,49 @@ export function getTraitSelectChange(
     modelOptions: buildProviderOptionSelectionsFromDescriptors(
       replaceDescriptorCurrentValue(selected.descriptors, descriptor.id, value),
     ),
+  };
+}
+
+/** Explain the saved selection, including options the current picker no longer offers. */
+export function describeSavedModel(
+  selection: ModelSelection,
+  models: readonly ServerProviderModel[] = [],
+) {
+  const model = models.find((item) => item.slug === selection.model);
+  const full = formatModelSlugName(model?.name || selection.model);
+  const short = modelShortName(full, []) ?? full;
+  const ambiguous = models.some((item) => {
+    if (item.slug === selection.model) return false;
+    const name = formatModelSlugName(item.name);
+    return (modelShortName(name, []) ?? name) === short;
+  });
+  const descriptors = model?.capabilities?.optionDescriptors ?? [];
+  const choices = selection.options ?? [];
+  const reasoning = descriptors.find(isReasoningSelect);
+  const effort =
+    choices.find(({ id }) => id === reasoning?.id) ??
+    choices.find(
+      ({ id, value }) => REASONING_EFFORT_OPTION_IDS.includes(id) && typeof value === "string",
+    );
+  const level = typeof effort?.value === "string" ? effort.value : null;
+  const label =
+    level &&
+    (effort?.id === reasoning?.id
+      ? reasoning?.options.find((choice) => choice.id === level)?.label
+      : null);
+  return {
+    name: ambiguous ? `${full} (${selection.model})` : short,
+    effort: label || level,
+    options: choices
+      .filter((item) => !level || item !== effort)
+      .map(({ id, value }) => {
+        const descriptor = descriptors.find((item) => item.id === id);
+        const choice =
+          descriptor?.type === "select"
+            ? descriptor.options.find((item) => item.id === value)?.label
+            : null;
+        return { name: descriptor?.label ?? id, value: choice ?? value };
+      }),
   };
 }
 

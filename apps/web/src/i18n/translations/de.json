@@ -28480,5 +28480,50 @@
   "6ff844ebcf3becce": "Beim Speichern bleiben beide Versionen im Verlauf erhalten. Links, die Änderungen übernehmen, zeigen deinen gesamten Entwurf.",
   "e8724cb904e41754": "Neueste Version wird geladen…",
   "084b2644a10b0e78": "Die neueste Version konnte nicht geladen werden. Dein Entwurf ist noch da.",
-  "05cdbd08a5304fe1": "Mit neuester Version vergleichen"
+  "05cdbd08a5304fe1": "Mit neuester Version vergleichen",
+  "4bd465533fea8f09": "Chatmodelle überprüfen…",
+  "df441972ad7a7b62": "Sehr hoch",
+  "e676221d358778ce": [["name"], " ", ["setting"]],
+  "e90910ac73effb35": "Standardoptionen",
+  "c124532dcac9105f": "Chats auswählen",
+  "4beca993956cc147": "Aktualisiert",
+  "aae96c12bf2fe42f": "Unbestätigt. Zur Überprüfung erneut öffnen.",
+  "c0353e6125478ec0": "Seit der Überprüfung geändert",
+  "9ba458883a9f43a8": "Verwendet bereits die Bot-Standardeinstellungen",
+  "1f9916a58001c724": "Auf diesem Gerät steht noch ein Sendevorgang oder eine Bearbeitung aus",
+  "d09c7e1ed714c63e": "Eigenes Modell im Entwurf",
+  "48268dfebff7c5c0": "Beschäftigt oder in der Warteschlange",
+  "c5f591b3b66eb852": "Anderes Konto oder Einzelprüfung erforderlich",
+  "8e4718c779c60cce": "Archiviert",
+  "709a1d1b4650d016": "Ergebnisse für Chatmodelle",
+  "bfea4dd5bc63e4db": "Chatmodelle überprüfen",
+  "4f0b1a58f6490bf8": [["name"], " auf ", ["host"]],
+  "e35b53c1dbe4d379": [
+    "Änderungen für ",
+    ["updated"],
+    " von ",
+    ["total"],
+    " ausgewählten Chats bestätigt."
+  ],
+  "ceb2ef525f1e8a72": [
+    "Ändere das gespeicherte Modell einmalig für bis zu ",
+    ["limit"],
+    " private Chats. Main, Räume und Nachrichten bleiben unverändert."
+  ],
+  "42c5a8dc5a255fbf": "Unbenannter Chat",
+  "553b6ca4dea977db": "Wird angewendet…",
+  "0e33c1ce4119066b": "Bot-Standardeinstellungen übernehmen",
+  "513718c1281c3b95": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " gespeicherte Eingabedatei"],
+        "other": [["count"], " gespeicherte Eingabedateien"]
+      }
+    ]
+  ],
+  "7a8733ef659bff87": "Bot-Standardeinstellungen",
+  "f8a43b66e471c997": "Der Bot oder seine Chats konnten nicht überprüft werden. Zum Aktualisieren erneut öffnen.",
+  "055e56d4bda4f145": "Außer Main gibt es keine privaten Chats."
 }

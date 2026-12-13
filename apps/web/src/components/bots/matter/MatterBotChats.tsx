@@ -18,6 +18,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   MessagesSquareIcon,
+  SlidersHorizontalIcon,
   PlusIcon,
   Undo2Icon,
 } from "lucide-react";
@@ -28,13 +29,14 @@ import { useThreadActions } from "../../../hooks/useThreadActions";
 import { randomUUID } from "../../../lib/utils";
 import { useQuietThreadShell, waitForThreadShell } from "../../../state/entities";
 import { useEnvironmentQuery } from "../../../state/query";
-import { readEnvironmentScope } from "../../../state/session";
+import { readEnvironmentScope, useEnvironmentSessionId } from "../../../state/session";
 import { threadFamilies } from "../../../state/threads";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../../ui/popover";
 import { Spinner } from "../../ui/spinner";
 import { MatterBotTopicDefault } from "./MatterBotTopicDefault";
+import { MatterBotTopicModelsDialog } from "./MatterBotTopicModelsDialog";
 import { MatterBotTranscript } from "./MatterBotTranscript";
 import { matterBotErrorMessage, matterBotsApi, useMatterBotsQuery } from "./matterBotsApi";
 import {
@@ -135,6 +137,32 @@ export function MatterBotChats(props: ChatsProps) {
   const gt = useGT();
   const { chats, topic } = props;
   const [review, setReview] = useState<string | null>(null);
+  const [modelsReview, setModelsReview] = useState<string | null>(null);
+  const sessionId = useEnvironmentSessionId(props.main.environmentId);
+  const bot = chats.bot;
+  const projectId = chats.mainShell?.projectId;
+  const modelsKey =
+    props.writable &&
+    sessionId &&
+    projectId &&
+    bot?.topicModelsSupported === true &&
+    bot.enabled &&
+    !bot.archivedAt &&
+    bot.id === props.botId &&
+    bot.mainThreadId === props.main.threadId
+      ? JSON.stringify([
+          props.main,
+          props.config.baseUrl,
+          sessionId,
+          projectId,
+          bot.id,
+          bot.lastRestore,
+          bot.providerInstanceId,
+          bot.model,
+          bot.options,
+        ])
+      : null;
+  if (modelsReview && modelsReview !== modelsKey) setModelsReview(null);
   const reset =
     props.writable &&
     chats.bot &&
@@ -182,10 +210,35 @@ export function MatterBotChats(props: ChatsProps) {
           <ChevronDownIcon className="@max-[26rem]/bot-toolbar:hidden" />
         </PopoverTrigger>
         <PopoverPopup align="start" width="md" padding="compact" touchBackdrop>
-          {chats.open && <ChatList {...props} reset={reset} currentTitle={title} />}
+          {chats.open && (
+            <ChatList
+              {...props}
+              reset={reset}
+              currentTitle={title}
+              reviewModels={
+                modelsKey
+                  ? () => {
+                      chats.setOpen(false);
+                      setModelsReview(modelsKey);
+                    }
+                  : null
+              }
+            />
+          )}
         </PopoverPopup>
       </Popover>
       {!chats.open && review !== null && reset}
+      {modelsKey && modelsReview === modelsKey && bot && projectId && sessionId && (
+        <MatterBotTopicModelsDialog
+          main={props.main}
+          projectId={projectId}
+          bot={bot}
+          sessionId={sessionId}
+          config={props.config}
+          onClose={() => setModelsReview(null)}
+          onRefresh={chats.retry}
+        />
+      )}
     </>
   );
 }
@@ -201,7 +254,8 @@ function ChatList({
   label,
   reset,
   currentTitle,
-}: ChatsProps & { reset: ReactNode; currentTitle: string }) {
+  reviewModels,
+}: ChatsProps & { reset: ReactNode; currentTitle: string; reviewModels: (() => void) | null }) {
   const gt = useGT();
   const { settleThread, unsettleThread } = useThreadActions();
   const [search, setSearch] = useState("");
@@ -327,6 +381,14 @@ function ChatList({
         ) : null}
       </div>
       {!busy && chats.selected && matches(chats.selected) && reset}
+      {!busy && !needle && reviewModels && (
+        <div className="flex border-t pt-2">
+          <Button size="xs" variant="ghost" onClick={reviewModels}>
+            <SlidersHorizontalIcon />
+            <T>Review chat models…</T>
+          </Button>
+        </div>
+      )}
       {!busy &&
         !needle &&
         chats.bot?.id === botId &&

@@ -179,6 +179,62 @@ export const MatterBotTopics = Schema.Struct({
 });
 export type MatterBotTopics = typeof MatterBotTopics.Type;
 
+export const MATTER_BOT_MODEL_BATCH = 32;
+const topicModelRequestRow = Schema.Struct({
+  threadId: ThreadId,
+  token: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
+});
+const topicModelTarget = Schema.Struct({
+  instanceId: ProviderInstanceId,
+  model: TrimmedNonEmptyString,
+  options: Schema.optionalKey(ProviderOptionSelections),
+});
+const topicModelContext = { environmentId: EnvironmentId, botId: MatterBot.fields.id };
+export const MatterBotTopicModels = Schema.Struct({
+  ...topicModelContext,
+  mainThreadId: Schema.NullOr(ThreadId),
+  projectId: Schema.NullOr(ProjectId),
+  target: topicModelTarget,
+  topics: Schema.Array(
+    Schema.Struct({
+      ...topicModelRequestRow.fields,
+      title: Schema.String,
+      selection: topicModelTarget,
+      status: Schema.Literals(["eligible", "current", "busy", "archived", "review", "unavailable"]),
+    }),
+  ),
+});
+export type MatterBotTopicModels = typeof MatterBotTopicModels.Type;
+export const MatterBotApplyTopicModels = Schema.Struct({
+  ...topicModelContext,
+  clientNonce: Schema.String.check(Schema.isUUID()),
+  topics: Schema.Array(topicModelRequestRow).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(MATTER_BOT_MODEL_BATCH),
+  ),
+});
+export type MatterBotApplyTopicModels = typeof MatterBotApplyTopicModels.Type;
+export const MatterBotTopicModelsResult = Schema.Struct({
+  ...topicModelContext,
+  clientNonce: MatterBotApplyTopicModels.fields.clientNonce,
+  results: Schema.Array(
+    Schema.Struct({
+      threadId: ThreadId,
+      status: Schema.Literals([
+        "updated",
+        "current",
+        "busy",
+        "archived",
+        "review",
+        "unavailable",
+        "changed",
+        "unconfirmed",
+      ]),
+    }),
+  ),
+});
+export type MatterBotTopicModelsResult = typeof MatterBotTopicModelsResult.Type;
+
 export const MATTER_BOT_ASSIGNMENT_INTRO =
   "Please reply here with your final answer to this assignment.\n\n";
 export const MatterBotAssignmentStatus = Schema.Literals([
@@ -365,6 +421,7 @@ export const MatterBotWithActivity = Schema.Struct({
   activity: MatterBotActivity,
   signInSite: Schema.optionalKey(Schema.String),
   topicsSupported: Schema.optionalKey(Schema.Boolean),
+  topicModelsSupported: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterBotWithActivity = typeof MatterBotWithActivity.Type;
 export const MatterBotMessageResult = Schema.Struct({

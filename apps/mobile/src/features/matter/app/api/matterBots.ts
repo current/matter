@@ -2,6 +2,7 @@ import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
+  AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   matterBotMainThreadId,
   MatterBotFleetHealthResponse,
@@ -15,6 +16,9 @@ import type {
   EnvironmentId,
   MatterBot,
   MatterBotActivity,
+  MatterBotTopicModels,
+  ProjectId,
+  ThreadId,
   MatterBotCreateRequest,
   MatterBotEmailMessageSummary,
   MatterBotEmailStatus,
@@ -45,6 +49,12 @@ import {
   checkedBotTopics,
   isBotTopic,
 } from "../bots/botTopics";
+import {
+  checkedTopicModels,
+  checkedTopicModelResults,
+  topicModelIdentity,
+  topicModelRequest,
+} from "./matterBotTopicModels";
 import { useMachinesJson, type MachineValue } from "./matterHttp";
 
 export const MATTER_BOTS_ADDON_ID = "matter-bots";
@@ -286,6 +296,7 @@ function replaceBot(environmentId: EnvironmentId, bot: MatterBot) {
   const next = {
     ...bot,
     ...(existing?.topicsSupported === true ? { topicsSupported: true } : {}),
+    ...(existing?.topicModelsSupported === true ? { topicModelsSupported: true } : {}),
     activity: existing?.activity ?? ("idle" as const),
     ...(bot.enabled && bot.grants.browser && existing?.signInSite
       ? { signInSite: existing.signInSite }
@@ -333,6 +344,32 @@ async function refreshBot(environmentId: EnvironmentId, id: string) {
   });
 }
 
+export function currentModelOwner(
+  entry: MachineBot,
+  sessionId: string,
+  prepared: PreparedConnection,
+) {
+  const { environmentId, bot } = entry;
+  const current = state.bots.find(
+    (item) => item.environmentId === environmentId && item.bot.id === bot.id,
+  );
+  return (
+    !!current &&
+    current.machineLabel === entry.machineLabel &&
+    bot.enabled &&
+    bot.archivedAt === null &&
+    topicModelIdentity(current) === topicModelIdentity(entry) &&
+    isBotReadCurrent(
+      { environmentId, botId: bot.id },
+      { sessionId, origin: prepared.httpBaseUrl },
+    ) &&
+    Option.getOrNull(
+      appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(environmentId)),
+    ) === prepared &&
+    readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+  );
+}
+
 export const matterBotsActions = {
   refresh,
   refreshBot,
@@ -376,6 +413,44 @@ export const matterBotsActions = {
       path: botPath(entry.bot.id) + "/topics",
     });
     return checkedBotTopics(entry, decodeTopics(result));
+  },
+  topicModels: async (
+    entry: MachineBot,
+    projectId: ProjectId,
+    signal: AbortSignal,
+    allowed: () => boolean,
+  ) => {
+    if (signal.aborted || !allowed()) throw new Error("Model review expired");
+    const value = await send<unknown>(entry.environmentId, {
+      method: "GET",
+      path: botPath(entry.bot.id) + "/topic-models",
+      signal,
+      allowed,
+    });
+    if (signal.aborted || !allowed()) throw new Error("Model review expired");
+    return checkedTopicModels(entry, projectId, value);
+  },
+  applyTopicModels: async (
+    review: MatterBotTopicModels,
+    ids: readonly ThreadId[],
+    signal: AbortSignal,
+    allowed: () => boolean,
+  ) => {
+    if (signal.aborted || !allowed()) throw new Error("Model review expired");
+    const body = topicModelRequest(review, ids, uuidv4());
+    let sent = false;
+    const value = await send<unknown>(body.environmentId, {
+      method: "POST",
+      path: botPath(body.botId) + "/topic-models",
+      body,
+      signal,
+      allowed: () => {
+        if (sent || signal.aborted || !allowed()) return false;
+        sent = true;
+        return true;
+      },
+    });
+    return checkedTopicModelResults(body, value);
   },
   createTopic: (entry: MachineBot, title: string) =>
     createTopic(entry, title, (body) =>

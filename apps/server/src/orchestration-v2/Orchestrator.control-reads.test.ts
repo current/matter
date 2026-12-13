@@ -1,9 +1,12 @@
 import * as NodeSqlite from "node:sqlite";
 
 import { assert, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
 import {
   CommandId,
   EnvironmentId,
+  matterBotMainThreadId,
+  matterBotTopicThreadId,
   MessageId,
   EventId,
   NodeId,
@@ -89,6 +92,59 @@ const makeTestLayer = (
   );
 const layerTest = makeTestLayer();
 
+const attachModelSession = Effect.fn("test.attachModelSession")(function* (threadId: ThreadId) {
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const now = yield* DateTime.now;
+  const sessionId = ProviderSessionId.make("session:instance-switch");
+  const providerThreadId = ProviderThreadId.make("provider-thread:instance-switch");
+  yield* projections.apply({
+    id: EventId.make("instance-switch:session"),
+    type: "provider-session.attached",
+    threadId,
+    occurredAt: now,
+    payload: {
+      id: sessionId,
+      driver: adapter.driver,
+      providerInstanceId: instanceId,
+      status: "ready",
+      cwd: "/repo",
+      model: modelSelection.model,
+      capabilities: CodexProviderCapabilitiesV2,
+      createdAt: now,
+      updatedAt: now,
+      lastError: null,
+    },
+  });
+  yield* projections.apply({
+    id: EventId.make("instance-switch:provider-thread"),
+    type: "provider-thread.updated",
+    threadId,
+    occurredAt: now,
+    payload: {
+      id: providerThreadId,
+      driver: adapter.driver,
+      providerInstanceId: instanceId,
+      providerSessionId: sessionId,
+      appThreadId: threadId,
+      ownerNodeId: null,
+      nativeThreadRef: {
+        driver: adapter.driver,
+        nativeId: "native:instance-switch",
+        strength: "strong",
+      },
+      nativeConversationHeadRef: null,
+      status: "idle",
+      firstRunOrdinal: 1,
+      lastRunOrdinal: 1,
+      handoffIds: [],
+      forkedFrom: null,
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  return providerThreadId;
+});
+
 it.effect.each(
   (["provider.switch", "thread.model-selection.set"] as const).flatMap((type) =>
     [
@@ -105,8 +161,6 @@ it.effect.each(
     const outbox = yield* EffectOutbox.EffectOutboxV2;
     const threadId = ThreadId.make("thread:instance-switch");
     const now = yield* DateTime.now;
-    const sessionId = ProviderSessionId.make("session:instance-switch");
-    const providerThreadId = ProviderThreadId.make("provider-thread:instance-switch");
     const runId = RunId.make("run:instance-switch");
     const nodeId = NodeId.make("node:instance-switch");
     const attemptId = RunAttemptId.make("attempt:instance-switch");
@@ -124,51 +178,7 @@ it.effect.each(
       createdBy: "user",
       creationSource: "web",
     });
-    yield* projections.apply({
-      id: EventId.make("instance-switch:session"),
-      type: "provider-session.attached",
-      threadId,
-      occurredAt: now,
-      payload: {
-        id: sessionId,
-        driver: adapter.driver,
-        providerInstanceId: instanceId,
-        status: "ready",
-        cwd: "/repo",
-        model: modelSelection.model,
-        capabilities: CodexProviderCapabilitiesV2,
-        createdAt: now,
-        updatedAt: now,
-        lastError: null,
-      },
-    });
-    yield* projections.apply({
-      id: EventId.make("instance-switch:provider-thread"),
-      type: "provider-thread.updated",
-      threadId,
-      occurredAt: now,
-      payload: {
-        id: providerThreadId,
-        driver: adapter.driver,
-        providerInstanceId: instanceId,
-        providerSessionId: sessionId,
-        appThreadId: threadId,
-        ownerNodeId: null,
-        nativeThreadRef: {
-          driver: adapter.driver,
-          nativeId: "native:instance-switch",
-          strength: "strong",
-        },
-        nativeConversationHeadRef: null,
-        status: "idle",
-        firstRunOrdinal: 1,
-        lastRunOrdinal: 1,
-        handoffIds: [],
-        forkedFrom: null,
-        createdAt: now,
-        updatedAt: now,
-      },
-    });
+    const providerThreadId = yield* attachModelSession(threadId);
     if (active) {
       yield* projections.apply({
         id: EventId.make("instance-switch:run"),
@@ -2598,14 +2608,18 @@ const raiseRequest = (threadId: ThreadId, name: string, kind: "command" | "user_
     });
   });
 
-/** Gives the thread a run that still goes, or one that failed: only a live one's chat asks. */
-const giveRun = (threadId: ThreadId, name: string, status: "running" | "failed", ordinal = 1) =>
+const giveRun = (
+  threadId: ThreadId,
+  name: string,
+  status: "running" | "failed" | "queued",
+  ordinal = 1,
+) =>
   Effect.gen(function* () {
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const now = yield* DateTime.now;
     yield* projections.apply({
       id: EventId.make(`run-${name}-${status}`),
-      type: status === "running" ? "run.created" : "run.updated",
+      type: status === "failed" ? "run.updated" : "run.created",
       threadId,
       occurredAt: now,
       payload: {
@@ -2620,13 +2634,210 @@ const giveRun = (threadId: ThreadId, name: string, status: "running" | "failed",
         activeAttemptId: null,
         status,
         requestedAt: now,
-        startedAt: now,
-        completedAt: status === "running" ? null : now,
+        startedAt: status === "queued" ? null : now,
+        completedAt: status === "failed" ? now : null,
+        ...(status === "queued" ? { queueHeld: true } : {}),
         checkpointId: null,
         contextHandoffId: null,
       },
     });
   });
+
+it.effect("guards a reviewed bot topic through commit without changing ordinary model picks", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projects = yield* ProjectStore.ProjectStoreV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const sink = yield* EventSink.EventSinkV2;
+    const outbox = yield* EffectOutbox.EffectOutboxV2;
+    const now = yield* DateTime.now;
+    const updatedAt = DateTime.formatIso(now);
+    const mainThreadId = matterBotMainThreadId("99836d71-637d-400f-9794-a7568479742b");
+    const threadId = matterBotTopicThreadId("4554ff46-e611-4c26-8c1c-b96ae4f7fb5c");
+    const projectId = ProjectId.make("project:bot-models");
+    yield* projects.apply({
+      sequence: 1,
+      eventId: EventId.make("event:bot-model-project"),
+      aggregateKind: "project",
+      aggregateId: projectId,
+      occurredAt: updatedAt,
+      commandId: null,
+      causationEventId: null,
+      correlationId: null,
+      metadata: {},
+      type: "project.created",
+      payload: {
+        projectId,
+        title: "Bots",
+        workspaceRoot: "/repo",
+        defaultModelSelection: null,
+        scripts: [],
+        createdAt: updatedAt,
+        updatedAt,
+      },
+    });
+    const main = {
+      type: "thread.create",
+      commandId: CommandId.make("create-bot-main"),
+      threadId: mainThreadId,
+      projectId,
+      title: "Bot",
+      modelSelection,
+      runtimeMode: "approval-required",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "server",
+    } as const;
+    yield* orchestrator.dispatch(main);
+    const createTopic = (id: ThreadId) =>
+      orchestrator
+        .dispatch({
+          ...main,
+          commandId: CommandId.make(`create-${id}`),
+          threadId: id,
+          matterBotTopicOf: mainThreadId,
+        })
+        .pipe(Effect.provideService(Orchestrator.MatterBotTopicLaunch, mainThreadId));
+    yield* createTopic(threadId);
+
+    const target = { ...modelSelection, options: [{ id: "effort", value: "high" }] };
+    const commandId = CommandId.make("review-topic");
+    const review = {
+      commandId,
+      threadId,
+      mainThreadId,
+      projectId,
+      updatedAt,
+      previous: modelSelection,
+      target,
+    };
+    const command = {
+      type: "thread.model-selection.set",
+      commandId,
+      threadId,
+      modelSelection: target,
+    } as const;
+    const apply = orchestrator.dispatch(command);
+    const guarded = apply.pipe(Effect.provideService(Orchestrator.MatterBotModelChange, review));
+    for (const mismatch of [
+      { commandId: CommandId.make("unrelated") },
+      { updatedAt: "2001-01-01T00:00:00.000Z" },
+      { previous: { ...modelSelection, model: "other" } },
+      { target: { ...target, options: [] } },
+      { projectId: ProjectId.make("project:other") },
+    ]) {
+      const error = yield* apply.pipe(
+        Effect.provideService(Orchestrator.MatterBotModelChange, { ...review, ...mismatch }),
+        Effect.flip,
+      );
+      assert.equal(error._tag, "OrchestratorCommandRejectedError");
+    }
+    const changed = yield* guarded;
+    assert.deepEqual(
+      changed.storedEvents.map((event) => event.event.type),
+      ["thread.model-selection-updated"],
+    );
+    assert.deepEqual(yield* outbox.listByCommandId(commandId), []);
+    assert.equal((yield* guarded).replayed, true);
+    const collision = yield* apply.pipe(
+      Effect.provideService(Orchestrator.MatterBotModelChange, {
+        ...review,
+        projectId: ProjectId.make("project:other"),
+      }),
+      Effect.flip,
+    );
+    assert.equal(collision._tag, "OrchestratorCommandRejectedError");
+    assert.deepEqual((yield* projections.getThread(mainThreadId)).modelSelection, modelSelection);
+
+    const held = matterBotTopicThreadId("861781d6-4d8b-4205-bb75-d696f5bbabbb");
+    yield* createTopic(held);
+    yield* giveRun(held, "held-model", "queued");
+    assert.equal((yield* projections.getThreadShell(held))?.status, "idle");
+    const heldId = CommandId.make("held-topic");
+    const blocked = yield* orchestrator
+      .dispatch({ ...command, commandId: heldId, threadId: held })
+      .pipe(
+        Effect.provideService(Orchestrator.MatterBotModelChange, {
+          ...review,
+          threadId: held,
+          commandId: heldId,
+        }),
+        Effect.flip,
+      );
+    assert.equal(blocked._tag, "OrchestratorProviderSelectionBusyError");
+    assert.deepEqual((yield* projections.getThread(held)).modelSelection, modelSelection);
+
+    const resetId = CommandId.make("reset-topic");
+    const reset = orchestrator.dispatch({ ...command, commandId: resetId, modelSelection });
+    const guardedReset = reset.pipe(
+      Effect.provideService(Orchestrator.MatterBotModelChange, {
+        ...review,
+        commandId: resetId,
+        previous: target,
+        target: modelSelection,
+      }),
+    );
+    yield* attachModelSession(threadId);
+    using _restart = vi
+      .spyOn(adapter, "planSelectionTransition")
+      .mockReturnValueOnce(Effect.succeed({ type: "restart_session" as const }));
+    assert.equal((yield* Effect.flip(guardedReset))._tag, "OrchestratorCommandRejectedError");
+    assert.deepEqual((yield* projections.getThread(threadId)).modelSelection, target);
+    assert.deepEqual(
+      (yield* guardedReset).storedEvents.map(({ event }) => event.type),
+      ["thread.model-selection-updated"],
+    );
+    assert.deepEqual(yield* outbox.listByCommandId(resetId), []);
+
+    const recoveryId = CommandId.make("recover-topic");
+    yield* outbox.enqueue([
+      {
+        id: "continue-topic",
+        commandId: recoveryId,
+        threadId,
+        request: { type: "provider-runtime.continue", sourceRunId: RunId.make("prior") },
+      },
+    ]);
+    const waitingId = CommandId.make("waiting-topic");
+    const waiting = yield* orchestrator.dispatch({ ...command, commandId: waitingId }).pipe(
+      Effect.provideService(Orchestrator.MatterBotModelChange, {
+        ...review,
+        commandId: waitingId,
+      }),
+      Effect.flip,
+    );
+    assert.equal(waiting._tag, "OrchestratorProviderSelectionBusyError");
+    yield* outbox.cancelUnsettled({
+      threadId,
+      effectTypes: ["provider-runtime.continue"],
+      reason: "test",
+    });
+
+    const racingId = CommandId.make("race-topic");
+    const racing = orchestrator.dispatch({ ...command, commandId: racingId });
+    const commit = sink.commitCommand;
+    using _race = vi
+      .spyOn(sink, "commitCommand")
+      .mockImplementationOnce((input) =>
+        raiseRequest(threadId, "during-model-change", "command").pipe(
+          Effect.provideService(ProjectionStore.ProjectionStoreV2, projections),
+          Effect.orDie,
+          Effect.andThen(commit(input)),
+        ),
+      );
+    const refusal = yield* racing.pipe(
+      Effect.provideService(Orchestrator.MatterBotModelChange, { ...review, commandId: racingId }),
+      Effect.flip,
+    );
+    assert.equal(refusal._tag, "OrchestratorProviderSelectionBusyError");
+    assert.deepEqual((yield* projections.getThread(threadId)).modelSelection, modelSelection);
+    assert.deepEqual(yield* outbox.listByCommandId(racingId), []);
+    yield* racing;
+    assert.deepEqual((yield* projections.getThread(threadId)).modelSelection, target);
+  }).pipe(Effect.provide(layerTest)),
+);
 
 it.effect("refuses a message marked so while the thread waits on a request, as it takes it", () =>
   Effect.gen(function* () {

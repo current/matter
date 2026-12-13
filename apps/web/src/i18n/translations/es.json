@@ -28401,5 +28401,50 @@
   "6ff844ebcf3becce": "Al guardar, ambas versiones se conservarán en el historial. Los enlaces que se actualizan con cada cambio mostrarán tu borrador completo.",
   "e8724cb904e41754": "Cargando la última versión…",
   "084b2644a10b0e78": "No se pudo cargar la última versión. Tu borrador sigue aquí.",
-  "05cdbd08a5304fe1": "Comparar con la última versión"
+  "05cdbd08a5304fe1": "Comparar con la última versión",
+  "4bd465533fea8f09": "Revisar los modelos de los chats…",
+  "df441972ad7a7b62": "Muy alto",
+  "e676221d358778ce": [["name"], " ", ["setting"]],
+  "e90910ac73effb35": "Opciones predeterminadas",
+  "c124532dcac9105f": "Elegir chats",
+  "4beca993956cc147": "Actualizado",
+  "aae96c12bf2fe42f": "Cambio sin confirmar. Vuelve a abrir esta ventana para comprobarlo.",
+  "c0353e6125478ec0": "El chat cambió desde la revisión",
+  "9ba458883a9f43a8": "Ya usa el modelo predeterminado del bot",
+  "1f9916a58001c724": "Envío o edición pendiente en este dispositivo",
+  "d09c7e1ed714c63e": "Modelo personalizado en un borrador",
+  "48268dfebff7c5c0": "En curso o en cola",
+  "c5f591b3b66eb852": "La cuenta es distinta o se requiere una revisión individual",
+  "8e4718c779c60cce": "Archivado",
+  "709a1d1b4650d016": "Resultados de la actualización de los modelos de los chats",
+  "bfea4dd5bc63e4db": "Revisar los modelos de los chats",
+  "4f0b1a58f6490bf8": [["name"], " en ", ["host"]],
+  "e35b53c1dbe4d379": [
+    "Se confirmó la actualización de ",
+    ["updated"],
+    " de los ",
+    ["total"],
+    " chats seleccionados."
+  ],
+  "ceb2ef525f1e8a72": [
+    "Cambia de una sola vez el modelo guardado de hasta ",
+    ["limit"],
+    " chats privados. El chat principal, las salas y los mensajes seguirán igual."
+  ],
+  "42c5a8dc5a255fbf": "Chat sin título",
+  "553b6ca4dea977db": "Aplicando…",
+  "0e33c1ce4119066b": "Aplicar el modelo predeterminado del bot",
+  "513718c1281c3b95": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " archivo de entrada guardado"],
+        "other": [["count"], " archivos de entrada guardados"]
+      }
+    ]
+  ],
+  "7a8733ef659bff87": "Modelo predeterminado del bot",
+  "f8a43b66e471c997": "No se pudo verificar el bot o sus chats. Vuelve a abrir esta ventana para actualizar los datos.",
+  "055e56d4bda4f145": "No hay más chats privados aparte del principal."
 }
