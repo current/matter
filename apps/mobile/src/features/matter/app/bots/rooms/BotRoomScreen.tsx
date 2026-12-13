@@ -458,26 +458,29 @@ function RoomSession({
         stale();
         return false;
       }
+      const updateReplies = async () => {
+        try {
+          await matterBotRoomsActions.replies(environmentId, params.roomId, action, revision);
+          if (!allowed(target)) return false;
+          detail.reload();
+          return true;
+        } catch (error) {
+          if (!allowed(target)) return false;
+          errorHaptic();
+          if (isMatterBotsRequestError(error) && error.status === 409) stale();
+          else
+            Dialog.alert(
+              action === "stop" ? gt`Couldn’t Stop the Room` : gt`Couldn’t Continue`,
+              describeBotError(error, gt),
+            );
+          return false;
+        }
+      };
       acting.current = true;
       tapHaptic();
-      try {
-        await matterBotRoomsActions.replies(environmentId, params.roomId, action, revision);
-        if (!allowed(target)) return false;
-        detail.reload();
-        return true;
-      } catch (error) {
-        if (!allowed(target)) return false;
-        errorHaptic();
-        if (isMatterBotsRequestError(error) && error.status === 409) stale();
-        else
-          Dialog.alert(
-            action === "stop" ? gt`Couldn’t Stop the Room` : gt`Couldn’t Continue`,
-            describeBotError(error, gt),
-          );
-        return false;
-      } finally {
+      return updateReplies().finally(() => {
         acting.current = false;
-      }
+      });
     },
   );
   const computersKey = JSON.stringify(
@@ -1061,9 +1064,13 @@ function RoomPage(props: {
     (attempt: RoomSubmission) =>
       allowed() && pending.includes(attempt) && canRetrySubmission(attempt, detail, props.members),
   );
-  const finish = () => {
-    sendingNow.current = false;
-    setSending(false);
+  const whileSending = <T,>(operation: () => Promise<T>) => {
+    sendingNow.current = true;
+    setSending(true);
+    return operation().finally(() => {
+      sendingNow.current = false;
+      setSending(false);
+    });
   };
   const forget = (attempt: RoomSubmission) => {
     props.setPending((prev) => prev.filter((item) => item !== attempt));
@@ -1121,75 +1128,71 @@ function RoomPage(props: {
         context,
         roster: roomRosterKey(detail, props.members),
       };
-      sendingNow.current = true;
-      setSending(true);
-      try {
-        const message = await matterBotRoomsActions.send(environmentId, attempt, () =>
-          sendAllowed(attempt),
-        );
-        if (!message) {
-          if (allowed())
+      return whileSending(async () => {
+        try {
+          const message = await matterBotRoomsActions.send(environmentId, attempt, () =>
+            sendAllowed(attempt),
+          );
+          if (!message) {
+            if (allowed())
+              Dialog.alert(
+                gt`Not Sent: This Room’s Bots Changed`,
+                gt`Check who your message reaches now, then send it again.`,
+              );
+            return "failed";
+          }
+          if (legacy) legacy.sent(unsent);
+          if (props.allowed(scope)) sentMessage(message);
+          return "sent";
+        } catch (error) {
+          const rejected =
+            isMatterBotsRequestError(error) &&
+            error.status >= 400 &&
+            error.status < 500 &&
+            error.status !== 408;
+          if (!legacy && !rejected && !isRoomUploadError(error)) {
+            props.setPending((prev) => [...prev, attempt]);
+            if (props.allowed(scope)) errorHaptic();
+            return "unconfirmed";
+          }
+          if (!props.allowed(scope)) return "failed";
+          errorHaptic();
+          if (isRoomUploadError(error)) {
             Dialog.alert(
-              gt`Not Sent: This Room’s Bots Changed`,
-              gt`Check who your message reaches now, then send it again.`,
+              gt`Upload Failed`,
+              gt`Check the connection or remove the attachment and try again.`,
             );
+          } else if (isMatterBotsRequestError(error) && error.status === 409) {
+            void matterBotsActions.refresh();
+            props.onChanged();
+            if (error.code === "replies_waiting")
+              Dialog.alert(
+                gt`Not Sent: Replies Are Waiting`,
+                gt`The room paused with replies waiting. Your message replaces them: send it again, or Continue first.`,
+              );
+            else
+              Dialog.alert(
+                gt`Not Sent: This Room’s Bots Changed`,
+                gt`Check who your message reaches now, then send it again.`,
+              );
+          } else if (rejected) {
+            Dialog.alert(gt`Couldn’t Send`, describeBotError(error, gt));
+          } else {
+            Dialog.alert(
+              gt`Delivery Unconfirmed`,
+              gt`Check the conversation before trying again. Update Matter on this computer to check delivery.`,
+            );
+          }
           return "failed";
         }
-        legacy?.sent(unsent);
-        if (props.allowed(scope)) sentMessage(message);
-        return "sent";
-      } catch (error) {
-        const rejected =
-          isMatterBotsRequestError(error) &&
-          error.status >= 400 &&
-          error.status < 500 &&
-          error.status !== 408;
-        if (!legacy && !rejected && !isRoomUploadError(error)) {
-          props.setPending((prev) => [...prev, attempt]);
-          if (props.allowed(scope)) errorHaptic();
-          return "unconfirmed";
-        }
-        if (!props.allowed(scope)) return "failed";
-        errorHaptic();
-        if (isRoomUploadError(error)) {
-          Dialog.alert(
-            gt`Upload Failed`,
-            gt`Check the connection or remove the attachment and try again.`,
-          );
-        } else if (isMatterBotsRequestError(error) && error.status === 409) {
-          void matterBotsActions.refresh();
-          props.onChanged();
-          if (error.code === "replies_waiting")
-            Dialog.alert(
-              gt`Not Sent: Replies Are Waiting`,
-              gt`The room paused with replies waiting. Your message replaces them: send it again, or Continue first.`,
-            );
-          else
-            Dialog.alert(
-              gt`Not Sent: This Room’s Bots Changed`,
-              gt`Check who your message reaches now, then send it again.`,
-            );
-        } else if (rejected) {
-          Dialog.alert(gt`Couldn’t Send`, describeBotError(error, gt));
-        } else {
-          Dialog.alert(
-            gt`Delivery Unconfirmed`,
-            gt`Check the conversation before trying again. Update Matter on this computer to check delivery.`,
-          );
-        }
-        return "failed";
-      } finally {
-        finish();
-      }
+      });
     },
   );
   const recover = useStableCallback(
     async (attempt: RoomSubmission, mode: "check" | "retry" | "reconnect") => {
       if (!allowed() || sendingNow.current || !pending.includes(attempt) || !detail.replyRevision)
         return;
-      sendingNow.current = true;
-      setSending(true);
-      try {
+      const checkReceipt = async () => {
         const receipt = await matterBotRoomsActions
           .receipt(room.id, {
             environmentId,
@@ -1235,7 +1238,8 @@ function RoomPage(props: {
         forget(attempt);
         successHaptic();
         Dialog.alert(gt`Message Posted`, attempt.text);
-      } catch (error) {
+      };
+      return whileSending(checkReceipt).catch((error: unknown) => {
         if (mode === "reconnect" || !allowed()) return;
         props.onChanged();
         void matterBotsActions.refresh();
@@ -1247,9 +1251,7 @@ function RoomPage(props: {
               ? gt`Check the latest recipients and waiting replies before trying again.`
               : gt`Check the connection and try again.`,
         );
-      } finally {
-        finish();
-      }
+      });
     },
   );
   const reconnect = useRef(false);
