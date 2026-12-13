@@ -8,7 +8,7 @@ import type { EnvironmentId, ScheduledTask } from "@t3tools/contracts";
 import { msg } from "gt-react";
 import type { MessageResolver } from "../../../i18n/messages";
 
-export const watchTurnLabels = {
+const watchTurnLabels = {
   dispatching: msg("Sending to chat"),
   dispatch_failed: msg("Couldn’t start task"),
   accepted: msg("Task accepted · Awaiting reply"),
