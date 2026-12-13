@@ -28205,5 +28205,32 @@
   "3688e8d69e50a600": "Remover arquivo de entrada",
   "f699d9e1598c96b0": "Salve a rotina para remover os arquivos de entrada. As cópias que já estão no chat continuarão lá.",
   "c24360cfd1733be0": "Cada execução copia estas versões para o chat principal do bot. Quem pode ler o chat também pode ler as cópias.",
-  "0e2db51e4fa384e0": "Adicionar arquivo de entrada"
+  "0e2db51e4fa384e0": "Adicionar arquivo de entrada",
+  "108bb034afad3a27": "Download iniciado",
+  "b77de8e09603f2d4": "Baixar ZIP",
+  "0ae2eeba2cb6e1c6": [
+    "Escolha arquivos da pasta Documentos de ",
+    ["name"],
+    " em ",
+    ["host"],
+    ". Os originais ficam no computador."
+  ],
+  "e38daec44d711515": "Um arquivo mudou ou outra pessoa assumiu o controle do computador. Atualize a pasta Documentos e escolha os arquivos novamente.",
+  "785ebb3d43783305": "Não foi possível confirmar o acesso. Confira quem está no controle e reabra a pasta Documentos.",
+  "8b669ea3a3f80b52": [
+    "Até ",
+    ["count"],
+    " arquivos, com 8 MB por arquivo e ",
+    ["total"],
+    " MB no total."
+  ],
+  "8241200f5c4b2a64": "Não é possível incluir no ZIP",
+  "55caf7adef05e117": ["Seleção: ", ["count"], " · ", ["size"]],
+  "ba90174d6195143c": "Alguns arquivos têm o mesmo nome. Selecione apenas um por nome.",
+  "81d15f9bd2e085d6": "O ZIP é muito grande. Selecione menos arquivos.",
+  "d1f5148da9f63761": "Não foi possível baixar o ZIP. Verifique a conexão e tente novamente.",
+  "1e998f51d9849e5f": "Atualizar Documentos",
+  "44efb3045fac788d": "Cancelar download",
+  "6c8cf26057ea4ba2": "Preparando o ZIP…",
+  "6acf0e549c027d38": "Baixar ZIP…"
 }

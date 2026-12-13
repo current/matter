@@ -28308,5 +28308,32 @@
   "3688e8d69e50a600": "Eingabedatei entfernen",
   "f699d9e1598c96b0": "Speichere die Routine, um die Eingabedateien zu entfernen. Bereits im Chat vorhandene Kopien bleiben dort.",
   "c24360cfd1733be0": "Bei jedem Durchlauf werden diese Versionen in den Hauptchat des Bots kopiert. Wer den Chat lesen kann, kann auch die Kopien lesen.",
-  "0e2db51e4fa384e0": "Eingabedatei hinzufügen"
+  "0e2db51e4fa384e0": "Eingabedatei hinzufügen",
+  "108bb034afad3a27": "Download gestartet",
+  "b77de8e09603f2d4": "ZIP-Datei herunterladen",
+  "0ae2eeba2cb6e1c6": [
+    "Wähle Dateien aus dem Ordner „Dokumente“ von ",
+    ["name"],
+    " auf ",
+    ["host"],
+    " aus. Die Originale bleiben auf dem Computer."
+  ],
+  "e38daec44d711515": "Eine Datei wurde geändert oder jemand anderes hat die Steuerung übernommen. Aktualisiere „Dokumente“ und wähle die Dateien erneut aus.",
+  "785ebb3d43783305": "Der Zugriff konnte nicht bestätigt werden. Prüfe, wer den Computer steuert, und öffne „Dokumente“ erneut.",
+  "8b669ea3a3f80b52": [
+    "Bis zu ",
+    ["count"],
+    " Dateien mit je maximal 8 MB und insgesamt höchstens ",
+    ["total"],
+    " MB."
+  ],
+  "8241200f5c4b2a64": "Für ZIP-Dateien nicht verfügbar",
+  "55caf7adef05e117": [["count"], " ausgewählt · ", ["size"]],
+  "ba90174d6195143c": "Einige Dateien haben denselben Namen. Wähle für jeden Namen nur eine Datei aus.",
+  "81d15f9bd2e085d6": "Die ZIP-Datei ist zu groß. Wähle weniger Dateien aus.",
+  "d1f5148da9f63761": "Die ZIP-Datei konnte nicht heruntergeladen werden. Prüfe die Verbindung und versuche es erneut.",
+  "1e998f51d9849e5f": "Dokumente aktualisieren",
+  "44efb3045fac788d": "Download abbrechen",
+  "6c8cf26057ea4ba2": "ZIP-Datei wird vorbereitet…",
+  "6acf0e549c027d38": "ZIP-Datei herunterladen…"
 }

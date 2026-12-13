@@ -29847,5 +29847,32 @@
   "3688e8d69e50a600": "Usuń plik wejściowy",
   "f699d9e1598c96b0": "Zapisz rutynę, aby usunąć pliki wejściowe. Kopie, które są już na czacie, pozostaną tam.",
   "c24360cfd1733be0": "Przy każdym uruchomieniu te wersje są kopiowane do głównego czatu bota. Każdy, kto może czytać czat, może też czytać kopie.",
-  "0e2db51e4fa384e0": "Dodaj plik wejściowy"
+  "0e2db51e4fa384e0": "Dodaj plik wejściowy",
+  "108bb034afad3a27": "Rozpoczęto pobieranie",
+  "b77de8e09603f2d4": "Pobierz archiwum ZIP",
+  "0ae2eeba2cb6e1c6": [
+    "Wybierz pliki z folderu „Dokumenty” bota ",
+    ["name"],
+    " na komputerze ",
+    ["host"],
+    ". Oryginały pozostaną na komputerze."
+  ],
+  "e38daec44d711515": "Plik uległ zmianie lub ktoś inny przejął kontrolę nad komputerem. Odśwież folder „Dokumenty” i ponownie wybierz pliki.",
+  "785ebb3d43783305": "Nie udało się potwierdzić dostępu. Sprawdź, kto steruje komputerem, i ponownie otwórz folder „Dokumenty”.",
+  "8b669ea3a3f80b52": [
+    "Do ",
+    ["count"],
+    " plików, maksymalnie 8 MB każdy i ",
+    ["total"],
+    " MB łącznie."
+  ],
+  "8241200f5c4b2a64": "Nie można dodać do archiwum ZIP",
+  "55caf7adef05e117": ["Wybrano ", ["count"], " · ", ["size"]],
+  "ba90174d6195143c": "Niektóre pliki mają tę samą nazwę. Dla każdej nazwy wybierz tylko jeden plik.",
+  "81d15f9bd2e085d6": "Archiwum ZIP jest za duże. Wybierz mniej plików.",
+  "d1f5148da9f63761": "Nie udało się pobrać archiwum ZIP. Sprawdź połączenie i spróbuj ponownie.",
+  "1e998f51d9849e5f": "Odśwież folder Dokumenty",
+  "44efb3045fac788d": "Anuluj pobieranie",
+  "6c8cf26057ea4ba2": "Przygotowywanie archiwum ZIP…",
+  "6acf0e549c027d38": "Pobierz archiwum ZIP…"
 }

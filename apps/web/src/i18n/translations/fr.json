@@ -28356,5 +28356,32 @@
   "3688e8d69e50a600": "Retirer le fichier d’entrée",
   "f699d9e1598c96b0": "Enregistrez la routine pour retirer les fichiers d’entrée. Les copies déjà présentes dans la discussion y resteront.",
   "c24360cfd1733be0": "Chaque exécution copie ces versions dans la discussion principale du bot. Toute personne pouvant lire la discussion peut lire les copies.",
-  "0e2db51e4fa384e0": "Ajouter un fichier d’entrée"
+  "0e2db51e4fa384e0": "Ajouter un fichier d’entrée",
+  "108bb034afad3a27": "Téléchargement lancé",
+  "b77de8e09603f2d4": "Télécharger le ZIP",
+  "0ae2eeba2cb6e1c6": [
+    "Choisissez des fichiers dans le dossier Documents de ",
+    ["name"],
+    " sur ",
+    ["host"],
+    ". Les originaux restent sur l’ordinateur."
+  ],
+  "e38daec44d711515": "Un fichier a changé ou quelqu’un d’autre a pris la main sur l’ordinateur. Actualisez le dossier Documents et choisissez à nouveau les fichiers.",
+  "785ebb3d43783305": "Impossible de confirmer l’accès. Vérifiez qui a la main et rouvrez le dossier Documents.",
+  "8b669ea3a3f80b52": [
+    "Jusqu’à ",
+    ["count"],
+    " fichiers, 8 Mo par fichier et ",
+    ["total"],
+    " Mo au total."
+  ],
+  "8241200f5c4b2a64": "Ajout au ZIP impossible",
+  "55caf7adef05e117": ["Sélection : ", ["count"], " · ", ["size"]],
+  "ba90174d6195143c": "Certains fichiers portent le même nom. Sélectionnez un seul fichier par nom.",
+  "81d15f9bd2e085d6": "Le ZIP est trop volumineux. Sélectionnez moins de fichiers.",
+  "d1f5148da9f63761": "Impossible de télécharger le ZIP. Vérifiez la connexion et réessayez.",
+  "1e998f51d9849e5f": "Actualiser le dossier Documents",
+  "44efb3045fac788d": "Annuler le téléchargement",
+  "6c8cf26057ea4ba2": "Préparation du ZIP…",
+  "6acf0e549c027d38": "Télécharger le ZIP…"
 }

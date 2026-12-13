@@ -17684,5 +17684,31 @@
         "other": [["count"], " arquivos de entrada salvos"]
       }
     ]
-  ]
+  ],
+  "2231c7849a26b46f": "Não foi possível compartilhar o ZIP",
+  "cbb7ffc4607db5c5": "Os arquivos mudaram. Confira a lista atualizada e selecione os arquivos novamente.",
+  "2ba1e36509486cf6": "O ZIP é muito grande. Selecione menos arquivos e tente novamente.",
+  "e8d67bbca04840a6": "Selecionar arquivos para o ZIP",
+  "b5c6488c7ed28d34": "Aguarde o computador se reconectar ou o outro dispositivo devolver o controle antes de enviar arquivos ou compartilhar um ZIP.",
+  "3b27dfee9ddd7fe3": [
+    "Selecione até ",
+    ["maxFiles"],
+    " arquivos sem ultrapassar ",
+    ["totalLimit"],
+    " no total."
+  ],
+  "6fb6fd7e3b9121f6": "Alguns nomes são muito parecidos. Selecione apenas um arquivo por nome.",
+  "55caf7adef05e117": ["Seleção: ", ["count"], " · ", ["size"]],
+  "73e08be6ba27e780": "Compartilhar ZIP",
+  "56d952ea506fb0c0": [["bot"], " em ", ["machine"]],
+  "effbe9d6893d49b4": [
+    "Escolha até ",
+    ["maxFiles"],
+    " arquivos, com limite de ",
+    ["fileLimit"],
+    " por arquivo e ",
+    ["totalLimit"],
+    " no total."
+  ],
+  "8241200f5c4b2a64": "Não é possível incluir no ZIP"
 }

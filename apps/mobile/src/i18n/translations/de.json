@@ -17802,5 +17802,31 @@
         "other": [["count"], " gespeicherte Eingabedateien"]
       }
     ]
-  ]
+  ],
+  "2231c7849a26b46f": "ZIP-Datei konnte nicht geteilt werden",
+  "cbb7ffc4607db5c5": "Die Dateien haben sich geändert. Prüfe die aktualisierte Liste und wähle die Dateien erneut aus.",
+  "2ba1e36509486cf6": "Die ZIP-Datei ist zu groß. Wähle weniger Dateien aus und versuche es erneut.",
+  "e8d67bbca04840a6": "Dateien für die ZIP-Datei auswählen",
+  "b5c6488c7ed28d34": "Warte vor dem Hochladen von Dateien oder dem Teilen einer ZIP-Datei, bis der Computer wieder verbunden ist oder das andere Gerät die Steuerung zurückgibt.",
+  "3b27dfee9ddd7fe3": [
+    "Wähle bis zu ",
+    ["maxFiles"],
+    " Dateien mit insgesamt höchstens ",
+    ["totalLimit"],
+    " aus."
+  ],
+  "6fb6fd7e3b9121f6": "Einige Dateinamen sind zu ähnlich. Wähle für jeden Namen nur eine Datei aus.",
+  "55caf7adef05e117": [["count"], " ausgewählt · ", ["size"]],
+  "73e08be6ba27e780": "ZIP-Datei teilen",
+  "56d952ea506fb0c0": [["bot"], " auf ", ["machine"]],
+  "effbe9d6893d49b4": [
+    "Wähle bis zu ",
+    ["maxFiles"],
+    " Dateien aus, jeweils höchstens ",
+    ["fileLimit"],
+    " und insgesamt höchstens ",
+    ["totalLimit"],
+    "."
+  ],
+  "8241200f5c4b2a64": "Für ZIP-Dateien nicht verfügbar"
 }

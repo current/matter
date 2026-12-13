@@ -18796,5 +18796,31 @@
         "many": [["count"], " zapisanych plików wejściowych"]
       }
     ]
-  ]
+  ],
+  "2231c7849a26b46f": "Nie udało się udostępnić archiwum ZIP",
+  "cbb7ffc4607db5c5": "Pliki uległy zmianie. Przejrzyj zaktualizowaną listę i ponownie wybierz pliki.",
+  "2ba1e36509486cf6": "Archiwum ZIP jest za duże. Wybierz mniej plików i spróbuj ponownie.",
+  "e8d67bbca04840a6": "Wybierz pliki do archiwum ZIP",
+  "b5c6488c7ed28d34": "Przed przesłaniem plików lub udostępnieniem archiwum ZIP poczekaj, aż komputer ponownie się połączy lub drugie urządzenie odda kontrolę.",
+  "3b27dfee9ddd7fe3": [
+    "Wybierz do ",
+    ["maxFiles"],
+    " plików o łącznym rozmiarze do ",
+    ["totalLimit"],
+    "."
+  ],
+  "6fb6fd7e3b9121f6": "Niektóre nazwy są zbyt podobne. Dla każdej nazwy wybierz tylko jeden plik.",
+  "55caf7adef05e117": ["Wybrano ", ["count"], " · ", ["size"]],
+  "73e08be6ba27e780": "Udostępnij archiwum ZIP",
+  "56d952ea506fb0c0": [["bot"], " na komputerze ", ["machine"]],
+  "effbe9d6893d49b4": [
+    "Wybierz do ",
+    ["maxFiles"],
+    " plików, maksymalnie ",
+    ["fileLimit"],
+    " każdy i ",
+    ["totalLimit"],
+    " łącznie."
+  ],
+  "8241200f5c4b2a64": "Nie można dodać do archiwum ZIP"
 }

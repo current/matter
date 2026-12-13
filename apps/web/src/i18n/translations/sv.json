@@ -28008,5 +28008,32 @@
   "3688e8d69e50a600": "Ta bort indatafil",
   "f699d9e1598c96b0": "Spara för att ta bort indatafilerna. Kopior som redan finns i chatten blir kvar där.",
   "c24360cfd1733be0": "Vid varje körning kopieras de här versionerna till bottens huvudchatt. Alla som kan läsa chatten kan också läsa kopiorna.",
-  "0e2db51e4fa384e0": "Lägg till indatafil"
+  "0e2db51e4fa384e0": "Lägg till indatafil",
+  "108bb034afad3a27": "Nedladdningen har startat",
+  "b77de8e09603f2d4": "Hämta ZIP-fil",
+  "0ae2eeba2cb6e1c6": [
+    "Välj filer från mappen Dokument för ",
+    ["name"],
+    " på ",
+    ["host"],
+    ". Originalen finns kvar på datorn."
+  ],
+  "e38daec44d711515": "En fil har ändrats eller så har någon annan tagit över styrningen av datorn. Uppdatera Dokument och välj filerna igen.",
+  "785ebb3d43783305": "Det gick inte att bekräfta åtkomsten. Kontrollera vem som styr datorn och öppna Dokument igen.",
+  "8b669ea3a3f80b52": [
+    "Högst ",
+    ["count"],
+    " filer, högst 8 MB per fil och ",
+    ["total"],
+    " MB totalt."
+  ],
+  "8241200f5c4b2a64": "Kan inte läggas till i ZIP-filen",
+  "55caf7adef05e117": ["Antal valda: ", ["count"], " · ", ["size"]],
+  "ba90174d6195143c": "Vissa filer har samma namn. Välj bara en fil per namn.",
+  "81d15f9bd2e085d6": "ZIP-filen är för stor. Välj färre filer.",
+  "d1f5148da9f63761": "Det gick inte att hämta ZIP-filen. Kontrollera anslutningen och försök igen.",
+  "1e998f51d9849e5f": "Uppdatera Dokument",
+  "44efb3045fac788d": "Avbryt nedladdning",
+  "6c8cf26057ea4ba2": "Förbereder ZIP-fil…",
+  "6acf0e549c027d38": "Hämta ZIP-fil…"
 }
