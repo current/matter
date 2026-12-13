@@ -1,4 +1,11 @@
-import type { ProjectId, ScheduledTask } from "@t3tools/contracts";
+import {
+  matterBotMainThreadId,
+  ProjectId,
+  ProviderInstanceId,
+  ScheduledTaskId,
+  ThreadId,
+  type ScheduledTask,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { scheduleDraftForTask } from "../../../../settings/scheduledTaskDraft";
@@ -11,8 +18,16 @@ import {
   sameMatterTriggerDraft,
   watchIntervalMinutes,
 } from "./matterRoutineTriggerDraft";
+import {
+  chooseInput,
+  hasRoutineInputs,
+  inputSaveRequest,
+  isMainDestination,
+  routineChanged,
+  savedInputsMatch,
+} from "./routineInputs";
 
-const project = "project-1" as ProjectId;
+const project = ProjectId.make("project-1");
 const blank = matterTriggerDraft(null);
 
 describe("matterRoutineTriggerDraft", () => {
@@ -197,5 +212,102 @@ describe("matterRoutineTriggerDraft", () => {
     expect(routineScheduleToSave("watch", { ...cleared, mode: "interval" }, signedWebhook)).toEqual(
       { type: "interval", everyMs: 15 * 60_000 },
     );
+  });
+});
+
+describe("saved inputs for timed bot routines", () => {
+  const file = { artifactId: "4bfcc96d-cec7-40a1-b7a8-82f28c23f52c", version: 2 };
+  const next = { ...file, version: 3 };
+  const main = matterBotMainThreadId("coach");
+  const task = {
+    id: ScheduledTaskId.make("brief"),
+    botId: "coach",
+    title: "Brief",
+    prompt: "Review these notes",
+    enabled: false,
+    schedule: { type: "interval", everyMs: 60_000 },
+    projectId: project,
+    threadId: main,
+    workspaceStrategy: { type: "root" },
+    modelSelection: { instanceId: ProviderInstanceId.make("replay"), model: "fixture" },
+    runtimeMode: "approval-required",
+    interactionMode: "default",
+    createdBy: "user",
+    creationSource: "mobile",
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-02T00:00:00.000Z",
+    nextRunAt: null,
+    lastRunAt: null,
+    lastRunStatus: "never",
+    lastRunError: null,
+    runCount: 0,
+  } satisfies ScheduledTask;
+  const pinned = { ...task, matterInputs: { revision: 1, files: [file] } };
+  const cleared = { ...task, matterInputs: { revision: 2, files: [] } };
+
+  it("pins a personal bot to its actual Main project and never infers bot ownership from a chat", () => {
+    const bot = { id: task.botId, projectId: null, mainThreadId: main, archivedAt: null };
+    const chat = { id: main, projectId: project, archivedAt: null, deletedAt: null };
+    expect(isMainDestination(bot, chat, task)).toBe(true);
+    expect(isMainDestination(bot, chat, { ...task, botId: null })).toBe(false);
+    expect(isMainDestination(bot, { ...chat, projectId: ProjectId.make("moved") }, task)).toBe(
+      false,
+    );
+    expect(isMainDestination({ ...bot, mainThreadId: ThreadId.make("new") }, chat, task)).toBe(
+      false,
+    );
+    expect(
+      inputSaveRequest({ ...task, threadId: ThreadId.make("other") }, task.botId, pinned, [file]),
+    ).toBeNull();
+    expect(
+      inputSaveRequest(
+        { ...task, schedule: { type: "webhook", signature: null } },
+        task.botId,
+        pinned,
+        [file],
+      ),
+    ).toBeNull();
+  });
+
+  it("preserves selection order, only updates a version on explicit replacement and caps unique files", () => {
+    const files = [file, ...["b", "c", "d"].map((artifactId) => ({ artifactId, version: 1 }))];
+    expect(chooseInput([file], null, next)).toEqual([file]);
+    expect(chooseInput(files, null, { artifactId: "e", version: 1 })).toEqual(files);
+    expect(chooseInput(files, "b", next)).toEqual(files);
+    expect(chooseInput(files, file.artifactId, next)).toEqual([next, ...files.slice(1)]);
+  });
+
+  it("rejects stale or malformed bindings and verifies the exact versions returned, including a clear", () => {
+    const create = inputSaveRequest({ ...task, id: undefined }, task.botId, null, [file])!;
+    expect(create.expected).toBeNull();
+    expect(create.task.enabled).toBe(false);
+    expect(savedInputsMatch(create, pinned)).toBe(true);
+    const first = inputSaveRequest(task, task.botId, task, [file])!;
+    expect(first.expected).toEqual({
+      createdAt: task.createdAt,
+      updatedAt: task.updatedAt,
+      revision: 0,
+    });
+    expect(first.task.requireExisting).toBe(true);
+    expect(savedInputsMatch(first, pinned)).toBe(true);
+    expect(savedInputsMatch(first, task)).toBe(false);
+    expect(
+      savedInputsMatch(first, { ...pinned, matterInputs: { revision: 1, files: [next] } }),
+    ).toBe(false);
+    const broken = { ...task, matterInputs: { revision: 1, invalid: true, files: [] } };
+    expect(hasRoutineInputs(broken)).toBe(true);
+    expect(inputSaveRequest(task, task.botId, broken, [file])).toBeNull();
+    const clear = inputSaveRequest(task, task.botId, broken, [])!;
+    expect(savedInputsMatch(clear, broken)).toBe(false);
+    expect(savedInputsMatch(clear, { ...cleared, matterInputs: { revision: 1, files: [] } })).toBe(
+      false,
+    );
+    expect(savedInputsMatch(clear, cleared)).toBe(true);
+    expect(hasRoutineInputs(cleared)).toBe(false);
+    expect(inputSaveRequest(task, task.botId, cleared, [file])?.expected?.revision).toBe(2);
+    expect(routineChanged(task, cleared)).toBe(true);
+    expect(routineChanged(pinned, broken)).toBe(true);
+    expect(routineChanged(pinned, { ...pinned, createdAt: task.updatedAt })).toBe(true);
+    expect(routineChanged(pinned, { ...pinned, updatedAt: task.createdAt })).toBe(true);
   });
 });

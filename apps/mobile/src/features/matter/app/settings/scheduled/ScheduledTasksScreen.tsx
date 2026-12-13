@@ -23,9 +23,14 @@ import { AppState, Pressable, PlatformColor, StyleSheet, useColorScheme, View } 
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../../components/EnvironmentMachineSymbol";
 import * as Dialog from "../../../../../components/ui/Dialog";
 import { tryCopyTextWithHaptic } from "../../../../../lib/copyTextWithHaptic";
+import { appAtomRegistry } from "../../../../../state/atom-registry";
 import { useEnvironmentQuery } from "../../../../../state/query";
 import { serverEnvironment } from "../../../../../state/server";
-import { readEnvironmentScope, usePreparedConnection } from "../../../../../state/session";
+import {
+  readEnvironmentScope,
+  useEnvironmentSessionId,
+  usePreparedConnection,
+} from "../../../../../state/session";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
 import { useScheduledTaskEditor } from "../../../../settings/scheduled-task-editor";
 import { editDraft } from "../../../../settings/scheduledTaskDraft";
@@ -47,6 +52,8 @@ import { MText } from "../../ui/MText";
 import { MatterSpace, useMatterTint } from "../../ui/tokens";
 import { MNoteRow } from "../kit/MSettingsRows";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
+import { currentInputTarget } from "./RoutineInputsSection";
+import { hasRoutineInputs, routineChanged } from "./routineInputs";
 import { describeSchedule, scheduledRoutineStatus } from "./scheduledTaskFormat";
 
 const PRESSED = PlatformColor("systemGray4");
@@ -321,6 +328,11 @@ function EnvironmentTasks(props: {
     label: "scheduled task rotate webhook token",
     reportFailure: false,
   });
+  const navigation = useMatterNavigation();
+  const sessionId = useEnvironmentSessionId(environmentId);
+  const inputPermission = useAtomValue(
+    serverEnvironment.upsertScheduledTaskWithInputs.permissionAtom(environmentId),
+  );
   const preparedConnection = usePreparedConnection(environmentId);
   const httpBaseUrl =
     preparedConnection._tag === "Some" ? preparedConnection.value.httpBaseUrl : null;
@@ -351,6 +363,32 @@ function EnvironmentTasks(props: {
           : null;
       if (resolved?.copyable) void tryCopyTextWithHaptic(resolved.address);
       return;
+    }
+    if (action === "run" && task.botId) {
+      if (!navigation.isFocused()) return;
+      const snapshot = appAtomRegistry.get(
+        serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+      );
+      const current =
+        snapshot._tag === "Success" ? snapshot.value.tasks.find((row) => row.id === task.id) : null;
+      if (
+        !current ||
+        routineChanged(task, current) ||
+        (hasRoutineInputs(task) &&
+          (task.matterInputs?.invalid ||
+            !sessionId ||
+            !httpBaseUrl ||
+            !currentInputTarget(
+              { environmentId, botId: task.botId, sessionId, origin: httpBaseUrl },
+              true,
+            )))
+      ) {
+        Dialog.alert(
+          gt`Could Not Run Task`,
+          gt`Reopen the routine to check its saved inputs and connection.`,
+        );
+        return;
+      }
     }
     if (action === "run")
       return operate(async () => {
@@ -460,6 +498,16 @@ function EnvironmentTasks(props: {
           task={task}
           summary={summaryLine(task)}
           canOperate={canOperate}
+          canRun={
+            !hasRoutineInputs(task) ||
+            (!!task.botId &&
+              !task.matterInputs?.invalid &&
+              !!sessionId &&
+              !!httpBaseUrl &&
+              tasks.isSuccess &&
+              inputPermission &&
+              props.environment.serverConfig.environment.capabilities.matterRoutineInputs === true)
+          }
           canCopy={
             task.schedule.type === "webhook" &&
             task.webhook !== undefined &&
@@ -476,6 +524,7 @@ function TaskRow(props: {
   readonly task: ScheduledTask;
   readonly summary: string;
   readonly canOperate: boolean;
+  readonly canRun: boolean;
   readonly canCopy: boolean;
   readonly onAction: (action: TaskAction) => void;
 }) {
@@ -504,7 +553,7 @@ function TaskRow(props: {
                 id: "run",
                 title: gmail ? gt`Check Now` : gt`Run Now`,
                 image: "play",
-                attributes: locked,
+                attributes: props.canRun ? locked : { disabled: true },
               },
             ]),
         {
@@ -554,14 +603,17 @@ function TaskRow(props: {
   ];
   const onPressAction = ({ nativeEvent }: { nativeEvent: { event: string } }) => {
     const action = nativeEvent.event;
-    if (action === "run" && routine?.confirmRun) {
+    if (action === "run" && !props.canRun) return;
+    if (action === "run" && (routine?.confirmRun || hasRoutineInputs(task))) {
       return Dialog.confirm({
         title: gmail
           ? gt`Check “${{ title: task.title }}” now?`
           : gt`Run “${{ title: task.title }}” now?`,
-        message: gmail
-          ? gt`Checking Gmail can start a new run. The bot may repeat work it already started.`
-          : gt`The bot may have completed part of this task. A new run could repeat that work.`,
+        message: hasRoutineInputs(task)
+          ? gt`This run will copy the saved versions into the bot’s main chat. Anyone who can read the chat can read the copies. The bot may repeat work it already started.`
+          : gmail
+            ? gt`Checking Gmail can start a new run. The bot may repeat work it already started.`
+            : gt`The bot may have completed part of this task. A new run could repeat that work.`,
         confirmText: gmail ? gt`Check Now` : gt`Run Now`,
         onConfirm: () => props.onAction("run"),
       });

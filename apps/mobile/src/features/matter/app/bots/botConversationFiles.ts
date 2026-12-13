@@ -34,7 +34,7 @@ export interface BotConversationFile {
   mimeType: string;
   sizeBytes: number;
   at: number;
-  source: "upload" | "attachment" | "linked" | "created" | "changed";
+  source: "upload" | "routine" | "attachment" | "linked" | "created" | "changed";
   environmentId: ScopedThreadRef["environmentId"];
   threadId: ScopedThreadRef["threadId"];
   resource: Extract<AssetResource, { _tag: "attachment" | "media-file" }>;
@@ -188,7 +188,12 @@ export function botConversationFiles(
         sizeBytes,
         location: "",
         at: DateTime.toEpochMillis(item.completedAt ?? item.updatedAt),
-        source: item.type === "assistant_message" ? "attachment" : "upload",
+        source:
+          item.type === "assistant_message"
+            ? "attachment"
+            : item.type === "user_message" && item.scheduledTaskId
+              ? "routine"
+              : "upload",
         resource: {
           _tag: "attachment",
           attachmentId: id,

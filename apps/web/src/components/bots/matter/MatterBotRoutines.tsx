@@ -30,7 +30,6 @@ import { useMatterBotsQuery, useMatterBotsRevision } from "./matterBotsApi";
 import type { BotRoutineStarter } from "./matterRoutineTriggerDraft";
 import { useOpenWatchChat } from "./useOpenWatchChat";
 
-const NO_SCOPE = {};
 const ignoreScope = () => {};
 
 type Starter = BotRoutineStarter & { readonly description: string };
@@ -47,7 +46,11 @@ export function MatterBotRoutines({
 }) {
   return (
     // The task rows and editor read the Settings scope; a bot's routines are never filtered.
-    <SettingsScopeProvider search={NO_SCOPE} onChange={ignoreScope} singleEnvironment>
+    <SettingsScopeProvider
+      search={{ machine: environmentId }}
+      onChange={ignoreScope}
+      singleEnvironment
+    >
       <BotRoutineList
         key={JSON.stringify([environmentId, bot.id, mainThreadId])}
         environmentId={environmentId}

@@ -346,8 +346,15 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
 export const sendToThread = Effect.fn("ThreadMessageIntake.sendToThread")(function* (
   input: ThreadManagement.ThreadManagementSendInput,
 ) {
-  const threads = yield* ThreadManagement.ThreadManagementService;
   const claimed = yield* AttachmentClaims.claimPendingAttachments(input);
+  return yield* sendClaimedToThread(input, claimed);
+});
+
+export const sendClaimedToThread = Effect.fn("ThreadMessageIntake.sendClaimedToThread")(function* (
+  input: ThreadManagement.ThreadManagementSendInput,
+  claimed: AttachmentClaims.ClaimedAttachments,
+) {
+  const threads = yield* ThreadManagement.ThreadManagementService;
   return yield* threads.sendToThread({ ...input, attachments: claimed.attachments }).pipe(
     Effect.tap((result) => releaseUnusedClaims(claimed.claimedPaths, result.message.attachments)),
     Effect.tapError((error) =>

@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  matterBotMainThreadId,
   ProjectId,
   ProviderInstanceId,
   ScheduledTaskId,
@@ -17,6 +18,9 @@ import {
   matchesScheduledTaskScope,
   replacesRoutineTrigger,
   routineBindingChanged,
+  routineInputRequest,
+  routineInputsConfirmed,
+  timedRoutineTarget,
   routineScheduleMatchesTrigger,
   routineScheduleFromDraft,
   routineTriggerDraft,
@@ -257,6 +261,74 @@ describe("global routine edits", () => {
     ...watch,
     matterTrigger: { type: "gmail", email: "work@example.test", query: "from:billing" },
   } as const;
+
+  it("offers saved inputs only for timed routines in the bot’s own main chat and project", () => {
+    const threadId = matterBotMainThreadId(bot.id);
+    const main = { id: threadId, projectId: bot.projectId };
+    const timed = { ...routine, threadId };
+    const target = scheduledTaskBot(timed);
+    const draft = taskToDraft(timed);
+    expect(timedRoutineTarget(null, target, main, draft, "schedule")).toBe(true);
+    expect(timedRoutineTarget(timed, target, main, draft, "schedule")).toBe(true);
+    expect(timedRoutineTarget({ ...timed, botId: null }, target, main, draft, "schedule")).toBe(
+      false,
+    );
+    expect(
+      timedRoutineTarget(timed, target, { ...main, projectId: second.id }, draft, "schedule"),
+    ).toBe(false);
+    expect(
+      timedRoutineTarget(
+        routine,
+        bot,
+        { ...main, id: bot.threadId },
+        taskToDraft(routine),
+        "schedule",
+      ),
+    ).toBe(false);
+    expect(timedRoutineTarget({ ...watch, threadId }, target, main, draft, "schedule")).toBe(false);
+    expect(timedRoutineTarget(timed, target, main, draft, "watch")).toBe(false);
+    expect(
+      timedRoutineTarget(timed, target, main, { ...draft, scheduleMode: "webhook" }, "schedule"),
+    ).toBe(false);
+  });
+
+  it("pins the opened revision across first use, removal, repair and stale edits", () => {
+    const file = { artifactId: "241ed42c-58b8-4491-91d1-de832eea057e", version: 2 };
+    const pinned = { ...routine, matterInputs: { revision: 1, files: [file] } };
+    const cleared = { ...routine, matterInputs: { revision: 2, files: [] } };
+    const broken = { ...cleared, matterInputs: { ...cleared.matterInputs, invalid: true } };
+    const input = { ...routine, schedule: watch.schedule, requireExisting: true };
+    const expected = { createdAt: routine.createdAt, updatedAt: routine.updatedAt, revision: 0 };
+    expect(routineInputRequest(null, input, [file])?.expected).toBeNull();
+    expect(routineInputRequest(routine, input, [file])?.expected).toEqual(expected);
+    expect(routineInputRequest(cleared, input, [])).toBeNull();
+    expect(routineInputRequest(cleared, input, [file])?.expected).toEqual({
+      ...expected,
+      revision: 2,
+    });
+    expect(routineInputRequest(broken, input, [])).toMatchObject({
+      files: [],
+      expected: { revision: 2 },
+    });
+    const remove = routineInputRequest(pinned, input, [])!;
+    expect(remove.expected).toEqual({ ...expected, revision: 1 });
+    expect(routineInputsConfirmed(remove, cleared)).toBe(true);
+    expect(routineInputsConfirmed(remove, routine)).toBe(false);
+    expect(routineInputsConfirmed(remove, broken)).toBe(false);
+    const save = routineInputRequest(pinned, input, [file])!;
+    expect(routineInputsConfirmed(save, pinned)).toBe(true);
+    expect(routineInputsConfirmed(save, { ...pinned, botId: "other" })).toBe(false);
+    expect(
+      routineInputsConfirmed(save, {
+        ...pinned,
+        matterInputs: { revision: 2, files: [{ ...file, version: 3 }] },
+      }),
+    ).toBe(false);
+    expect(routineBindingChanged(routine, cleared)).toBe(true);
+    expect(
+      routineBindingChanged(pinned, { ...pinned, createdAt: "2026-09-20T00:00:00.000Z" }),
+    ).toBe(true);
+  });
 
   it("keeps the owner, watched target, filters and event project on a title edit", () => {
     const dormantMail = {

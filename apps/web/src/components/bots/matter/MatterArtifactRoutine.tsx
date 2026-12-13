@@ -13,7 +13,6 @@ export const ArtifactOwnerContext = createContext<{
   returnToChat: () => void;
 } | null>(null);
 
-const scope = {};
 const ignore = () => {};
 
 export function MatterArtifactRoutine({
@@ -59,7 +58,7 @@ export function MatterArtifactRoutine({
       row.prompt.startsWith(marker),
   );
   return (
-    <SettingsScopeProvider search={scope} onChange={ignore} singleEnvironment>
+    <SettingsScopeProvider search={{ machine: environmentId }} onChange={ignore} singleEnvironment>
       <ScheduledTaskEditorDialog
         initialEnvironmentId={environmentId}
         task={task ?? null}

@@ -333,6 +333,7 @@ function ThreadFiles({
 
   const sources = {
     upload: gt`Uploaded file`,
+    routine: gt`Routine input`,
     attachment: gt`From bot`,
     created: gt`Created by bot`,
     changed: gt`Workspace change`,

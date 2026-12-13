@@ -2551,6 +2551,12 @@ export function createServerEnvironmentAtoms<R, E>(
       scheduler: configScheduler,
       concurrency: configConcurrency,
     }),
+    upsertScheduledTaskWithInputs: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:scheduled-task:upsert-with-inputs",
+      tag: WS_METHODS.scheduledTasksUpsertWithInputs,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
     setScheduledTaskEnabled: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:scheduled-task:set-enabled",
       tag: WS_METHODS.scheduledTasksSetEnabled,

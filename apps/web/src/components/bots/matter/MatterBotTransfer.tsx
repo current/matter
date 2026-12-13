@@ -752,6 +752,7 @@ function RoutineReview({
 }) {
   const gt = useGT();
   const reasons: Record<NonNullable<RoutineReviewItem["omitted"]>, string> = {
+    inputs: gt`Saved inputs are tied to specific file versions on the original bot`,
     chat: gt`Different chat`,
     project: gt`Different project`,
     policy: gt`Blocked by policy`,

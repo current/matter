@@ -20,6 +20,7 @@ import {
 import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
 import {
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   clampManagedRuntimeMode,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   managedRuntimeModeDenial,
@@ -37,7 +38,7 @@ import { resolvePastedPath } from "@t3tools/shared/path";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import { Text, TextInput, View } from "nitro-ui-renderer";
@@ -93,6 +94,8 @@ import {
   weekdayLabel,
 } from "./scheduledTaskForm.ts";
 import {
+  inputLabel,
+  savedInputs,
   routineBindingChanged,
   routineContext,
   routineScheduleError,
@@ -115,6 +118,11 @@ const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
 
 const tasksAtom = (environmentId: EnvironmentId) =>
   serverEnvironment.scheduledTasksLive({ environmentId, input: {} });
+
+function readTask(environmentId: EnvironmentId, id: ScheduledTask["id"]) {
+  const result = appAtomRegistry.get(tasksAtom(environmentId));
+  return result._tag === "Success" ? result.value.tasks.find((task) => task.id === id) : undefined;
+}
 
 /** apps/mobile's failure alert: interrupted commands stay quiet. */
 function alertFailure(title: string, result: AtomCommandResult<unknown, unknown>): void {
@@ -180,6 +188,7 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
   const environmentId = props.target.environmentId;
   const result = useAtomValue(tasksAtom(environmentId));
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const data = AsyncResult.getOrElse(result, () => null);
   const tasks = data?.tasks ?? [];
   const status =
@@ -213,8 +222,23 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
             ),
         confirmTitle: gmail ? m(msg("Check Now")) : m(msg("Run Now")),
       });
-      if (!confirmed || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
+      if (!confirmed) return;
     }
+    const live = readTask(environmentId, task.id);
+    if (
+      !live ||
+      live.createdAt !== task.createdAt ||
+      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+    )
+      return;
+    if (
+      (savedInputs(task) || savedInputs(live)) &&
+      (action !== "toggle" ||
+        !task.enabled ||
+        !live.enabled ||
+        !readEnvironmentScope(environmentId, AuthOrchestrationReadScope))
+    )
+      return;
     const input = { id: task.id };
     const outcome =
       action === "run"
@@ -252,77 +276,99 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
           {...(result._tag === "Failure" ? { tone: "danger" as const } : {})}
         />
       )}
-      {tasks.map((task) => (
-        <View
-          key={task.id}
-          layout={{
-            flexDirection: "row",
-            alignItems: "flex-start",
-            gap: 4,
-            paddingLeft: 18,
-            paddingRight: 10,
-            paddingTop: 12,
-            paddingBottom: 12,
-          }}
-        >
-          <Pressable onPress={() => edit(task)} layout={{ flex: 1, gap: 4 }}>
-            <Text fontSize={17} color={theme.foreground} numberOfLines={1} iosRenderer="label">
-              {task.title}
-            </Text>
-            <Text fontSize={14} color={theme.secondary} numberOfLines={task.matterTrigger ? 3 : 2}>
-              {taskSummary(task, data?.timeZone, props.now, m, locale)}
-            </Text>
-            {task.botId ? (
-              <RoutineStatus task={task} />
-            ) : task.blockedByPolicy ? (
-              <Text fontSize={14} color={theme.secondary} numberOfLines={2}>
-                {task.blockedByPolicy}
-              </Text>
-            ) : null}
-            {!task.botId && task.lastRunError ? (
-              <Text fontSize={14} color={theme.danger} numberOfLines={2}>
-                {m(msg`Last run failed: ${{ error: task.lastRunError }}`)}
-              </Text>
-            ) : null}
-          </Pressable>
-          <EllipsisMenu
-            accessibilityTitle={m(msg`Actions for ${{ title: task.title }}`)}
-            items={[
-              { id: "edit", title: m(msg("Edit")) },
-              {
-                id: "toggle",
-                title: task.enabled ? m(msg("Pause")) : m(msg("Resume")),
-                disabled: !canOperate,
-              },
-              ...(task.schedule.type === "webhook" ||
-              (task.matterTrigger?.type === "gmail" && !task.enabled)
-                ? []
-                : [
-                    {
-                      id: "run",
-                      title:
-                        task.matterTrigger?.type === "gmail"
-                          ? m(msg("Check Now"))
-                          : m(msg("Run now")),
-                      disabled: !canOperate,
-                    },
-                  ]),
-              { id: "delete", title: m(msg("Delete")), destructive: true, disabled: !canOperate },
-            ]}
-            onSelect={(id) => {
-              if (id === "edit") edit(task);
-              else if (id === "delete") {
-                void showAlert(m(msg("Delete task?")), task.title, [
-                  { title: m(msg("Cancel")), style: "cancel" },
-                  { title: m(msg("Delete")), style: "destructive" },
-                ]).then((choice) => {
-                  if (choice === 1) void act(task, "delete");
-                });
-              } else if (id === "toggle" || id === "run") void act(task, id);
+      {tasks.map((task) => {
+        const inputs = savedInputs(task);
+        return (
+          <View
+            key={task.id}
+            layout={{
+              flexDirection: "row",
+              alignItems: "flex-start",
+              gap: 4,
+              paddingLeft: 18,
+              paddingRight: 10,
+              paddingTop: 12,
+              paddingBottom: 12,
             }}
-          />
-        </View>
-      ))}
+          >
+            <Pressable onPress={() => edit(task)} layout={{ flex: 1, gap: 4 }}>
+              <Text fontSize={17} color={theme.foreground} numberOfLines={1} iosRenderer="label">
+                {task.title}
+              </Text>
+              <Text
+                fontSize={14}
+                color={theme.secondary}
+                numberOfLines={task.matterTrigger ? 3 : 2}
+              >
+                {taskSummary(task, data?.timeZone, props.now, m, locale)}
+              </Text>
+              {inputs ? (
+                <Text
+                  fontSize={14}
+                  color={inputs.invalid ? theme.danger : theme.secondary}
+                  numberOfLines={0}
+                >
+                  {inputLabel(inputs, m)}
+                </Text>
+              ) : null}
+              {task.botId ? (
+                <RoutineStatus task={task} />
+              ) : task.blockedByPolicy ? (
+                <Text fontSize={14} color={theme.secondary} numberOfLines={2}>
+                  {task.blockedByPolicy}
+                </Text>
+              ) : null}
+              {!task.botId && task.lastRunError ? (
+                <Text fontSize={14} color={theme.danger} numberOfLines={2}>
+                  {m(msg`Last run failed: ${{ error: task.lastRunError }}`)}
+                </Text>
+              ) : null}
+            </Pressable>
+            <EllipsisMenu
+              accessibilityTitle={m(msg`Actions for ${{ title: task.title }}`)}
+              items={[
+                { id: "edit", title: inputs ? m(msg("View")) : m(msg("Edit")) },
+                {
+                  id: "toggle",
+                  title: task.enabled ? m(msg("Pause")) : m(msg("Resume")),
+                  disabled: !canOperate || (!!inputs && (!task.enabled || !canRead)),
+                },
+                ...(inputs ||
+                task.schedule.type === "webhook" ||
+                (task.matterTrigger?.type === "gmail" && !task.enabled)
+                  ? []
+                  : [
+                      {
+                        id: "run",
+                        title:
+                          task.matterTrigger?.type === "gmail"
+                            ? m(msg("Check Now"))
+                            : m(msg("Run now")),
+                        disabled: !canOperate,
+                      },
+                    ]),
+                {
+                  id: "delete",
+                  title: m(msg("Delete")),
+                  destructive: true,
+                  disabled: !canOperate || !!inputs,
+                },
+              ]}
+              onSelect={(id) => {
+                if (id === "edit") edit(task);
+                else if (id === "delete") {
+                  void showAlert(m(msg("Delete task?")), task.title, [
+                    { title: m(msg("Cancel")), style: "cancel" },
+                    { title: m(msg("Delete")), style: "destructive" },
+                  ]).then((choice) => {
+                    if (choice === 1) void act(task, "delete");
+                  });
+                } else if (id === "toggle" || id === "run") void act(task, id);
+              }}
+            />
+          </View>
+        );
+      })}
       {canOperate ? (
         <ActionRow
           key="new"
@@ -394,6 +440,7 @@ export function ScheduledTaskScreen() {
     <ScheduledTaskEditor
       key={`${environmentId}:${task?.id ?? "new"}`}
       initialEnvironmentId={environmentId}
+      timeZone={data.timeZone}
       task={task}
     />
   );
@@ -504,6 +551,7 @@ function defaultProjectForEnvironment(
 
 function ScheduledTaskEditor(props: {
   readonly initialEnvironmentId: EnvironmentId;
+  readonly timeZone: string | undefined;
   readonly task: ScheduledTask | null;
 }) {
   const m = useMessages();
@@ -512,7 +560,7 @@ function ScheduledTaskEditor(props: {
   const navigation = useNavigation<Navigation>();
   const targets = useAtomValue(settingsTargetsAtom);
   const allProjects = useAtomValue(environmentProjects.projectsAtom);
-  const sessionKey = `${props.initialEnvironmentId}:${props.task?.id ?? "new"}`;
+  const sessionKey = useId();
 
   // Initialize the shared editor session once per task so sub-pickers (branch, thread, model)
   // read and update the same draft across navigation pushes.
@@ -564,6 +612,7 @@ function ScheduledTaskEditor(props: {
   const task = props.task;
   const trigger = openedTask?.matterTrigger;
   const routine = openedTask?.botId || trigger ? openedTask : null;
+  const inputs = savedInputs(task);
   const bindingChanged = openedTask && task && routineBindingChanged(openedTask, task);
   const eventProjectId = trigger?.type === "event" ? trigger.projectId : null;
   const eventProject = eventProjectId
@@ -662,11 +711,9 @@ function ScheduledTaskEditor(props: {
 
   const save = async () => {
     const currentSession = readScheduledTaskEditorSession();
-    const currentDraft = currentSession?.key === sessionKey ? currentSession.draft : draft;
-    const currentEnvId =
-      !openedTask && currentSession?.key === sessionKey
-        ? currentSession.environmentId
-        : environmentId;
+    if (currentSession?.key !== sessionKey) return;
+    const currentDraft = currentSession.draft;
+    const currentEnvId = openedTask ? environmentId : currentSession.environmentId;
     if (
       !canOperate ||
       submissionPending.current ||
@@ -675,16 +722,20 @@ function ScheduledTaskEditor(props: {
       automaticBaseRefLoading
     )
       return;
-    const latest =
-      task &&
-      AsyncResult.getOrElse(appAtomRegistry.get(tasksAtom(currentEnvId)), () => null)?.tasks.find(
-        (entry) => entry.id === task.id,
-      );
+    const latest = task && readTask(environmentId, task.id);
     if (openedTask && !latest) {
       void showAlert(m(msg("Could not save task")), m(msg("This task no longer exists.")));
       return;
     }
-    if (openedTask && latest && routineBindingChanged(openedTask, latest)) {
+    if (
+      savedInputs(openedTask) ||
+      savedInputs(currentDraft.task) ||
+      savedInputs(latest) ||
+      currentDraft.task?.id !== openedTask?.id ||
+      (openedTask &&
+        latest &&
+        (openedTask.createdAt !== latest.createdAt || routineBindingChanged(openedTask, latest)))
+    ) {
       void showAlert(
         m(msg("Could not save task")),
         m(msg("This routine changed. Reopen it to edit the latest settings.")),
@@ -806,14 +857,54 @@ function ScheduledTaskEditor(props: {
       { environmentId: currentEnvId, input },
       { reportFailure: false },
     );
+    if (readScheduledTaskEditorSession()?.key !== sessionKey) return;
     setSaving(false);
     if (result._tag === "Failure") {
       submissionPending.current = false;
       alertFailure(m(msg("Could not save task")), result);
       return;
     }
-    navigation.goBack();
+    if (navigation.isFocused()) navigation.goBack();
   };
+
+  if (!inputs && (savedInputs(openedTask) || savedInputs(draft.task))) {
+    return (
+      <SettingsPage>
+        <Note tone="danger">
+          {m(msg("This routine changed. Reopen it to edit the latest settings."))}
+        </Note>
+      </SettingsPage>
+    );
+  }
+  if (inputs && task) {
+    return (
+      <SettingsPage>
+        <GroupedSection>
+          <TextBlock
+            title={task.title}
+            lines={[describeSchedule(task, props.timeZone, m, locale), task.prompt]}
+          />
+          <TextBlock
+            lines={[inputLabel(inputs, m)]}
+            {...(inputs.invalid ? { tone: "danger" as const } : {})}
+          />
+        </GroupedSection>
+        {!inputs.invalid ? (
+          <Note>
+            {m(
+              msg(
+                "Each run copies the saved versions into the bot’s main chat. Anyone who can read that chat can read the copies.",
+              ),
+            )}
+          </Note>
+        ) : null}
+        <Note>
+          {m(msg("To make changes, open this routine in Matter’s main Routines editor."))}
+        </Note>
+        <RoutineStatus task={task} editor />
+      </SettingsPage>
+    );
+  }
 
   const scheduleOptions = [
     { value: "fixed_time" as const, label: m(msg("At a time")) },

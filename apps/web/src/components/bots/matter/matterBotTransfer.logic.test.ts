@@ -4,6 +4,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   type ScheduledTask,
+  ScheduledTaskId,
   type ScheduledTaskUpsertInput,
   ThreadId,
 } from "@t3tools/contracts";
@@ -12,6 +13,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { readLocalStorageValue, writeLocalStorageValue } from "../../../hooks/useLocalStorage";
 import {
   moveMatterBot,
+  routineOmission,
   transferAppNames,
   transferAppReview,
   TransferCheckpoint,
@@ -61,7 +63,7 @@ const destination = {
 const file = { path: "MEMORY.md", sha256: "current" };
 const copyId = "17be091d-d20a-4492-a5c3-f90116ad3810";
 const item = {
-  id: "doc",
+  id: "dcce366a-300e-4373-aedf-f8e444e8ae56",
   botId: bot.id,
   version: 3,
   title: "Report",
@@ -78,7 +80,7 @@ const regular = {
   projectId: bot.projectId,
   schedule: { type: "interval", everyMs: 900000 },
   title: "Brief",
-  prompt: "Update Matter artifact doc. Brief me",
+  prompt: `Update Matter artifact ${item.id}. Brief me`,
 };
 function hosts(
   fault?:
@@ -155,6 +157,15 @@ function hosts(
     }
     return selected;
   };
+  const routines = [
+    regular,
+    { ...regular, matterTrigger: { type: "gmail", email: "school@example.org" } },
+    { ...regular, schedule: { type: "webhook" } },
+    { ...regular, schedule: { type: "once", runAt: "2026-12-30T00:00:00Z" } },
+    { ...regular, threadId: "another" },
+    { ...regular, projectId: "another" },
+    { ...regular, prompt: "Update Matter artifact deleted. Brief me" },
+  ] as ScheduledTask[];
   const move = (selected?: TransferDocuments) =>
     moveMatterBot({
       source,
@@ -165,15 +176,7 @@ function hosts(
       handle: bot.handle,
       projectId: ProjectId.make("remote"),
       selection: { instanceId: ProviderInstanceId.make("remote"), model: "remote" },
-      routines: [
-        regular,
-        { ...regular, matterTrigger: { type: "gmail", email: "school@example.org" } },
-        { ...regular, schedule: { type: "webhook" } },
-        { ...regular, schedule: { type: "once", runAt: "2026-12-30T00:00:00Z" } },
-        { ...regular, threadId: "another" },
-        { ...regular, projectId: "another" },
-        { ...regular, prompt: "Update Matter artifact deleted. Brief me" },
-      ] as ScheduledTask[],
+      routines,
       scratchId: null,
       includeHistory,
       onStaged: () => {},
@@ -320,7 +323,7 @@ function hosts(
       if (fault === "lost-artifact") throw new Error("lost reply");
       return Response.json({ artifact: revisions[0] });
     }
-    if (pathname.endsWith("/doc")) {
+    if (pathname.endsWith(`/${item.id}`)) {
       const revision = Number(searchParams.get("version"));
       return Response.json({
         artifact: {
@@ -383,6 +386,7 @@ function hosts(
     fetch,
     computer,
     move,
+    routines,
     documents,
     originalsOnDisk,
     copies,
@@ -420,6 +424,43 @@ it("copies private work with fresh bot and project bindings, no permissions or l
     }),
   );
 });
+
+it.each([false, true])(
+  "skips whole routines with saved or broken inputs even on retry (history: %s)",
+  async (includeHistory) => {
+    const h = hosts("lost-routine", includeHistory);
+    using _fetch = h.fetch;
+    const base = h.routines[0]!;
+    const pinned = {
+      ...base,
+      id: ScheduledTaskId.make("pinned"),
+      matterInputs: { revision: 1, files: [{ artifactId: item.id, version: 2 }] },
+    };
+    const disabled = { ...pinned, id: ScheduledTaskId.make("disabled"), enabled: false };
+    const broken = {
+      ...base,
+      id: ScheduledTaskId.make("broken"),
+      matterInputs: { revision: 1, files: [], invalid: true },
+    };
+    const cleared = {
+      ...base,
+      id: ScheduledTaskId.make("cleared"),
+      matterInputs: { revision: 2, files: [] },
+    };
+    for (const task of [pinned, disabled, broken]) {
+      expect(routineOmission(task, bot, true, undefined)).toBe("inputs");
+    }
+    expect(routineOmission(cleared, bot, true, undefined)).toBeNull();
+    h.routines.push(pinned, disabled, broken, cleared);
+    await expect(h.move()).rejects.toThrow();
+    await expect(h.retry()).resolves.toBe("target");
+    expect(h.saveRoutine.mock.calls.map(([input]) => input.id)).toEqual([
+      "scheduled-task:move:target:daily",
+      "scheduled-task:move:target:cleared",
+    ]);
+    expect(h.state()).toMatchObject({ posts: 1, enabled: false, created: { enabled: false } });
+  },
+);
 
 it.each([
   "disconnect",
@@ -492,7 +533,7 @@ it.each([false, true])(
     await expect(h.move()).rejects.toThrow();
     expect(h.state().enabled).toBe(true);
     expect(h.revisions.length).toBe(2);
-    expect(h.state().checkpoint?.history).toEqual([{ id: "doc", version: 3 }]);
+    expect(h.state().checkpoint?.history).toEqual([{ id: item.id, version: 3 }]);
     if (locked) {
       h.revisions[1]!.botAccessVersion = 2;
       await expect(h.retry()).rejects.toThrow();
@@ -669,6 +710,20 @@ it("refuses to replace a routine someone enabled on the staged bot", async () =>
   using _fetch = h.fetch;
   await expect(h.move()).rejects.toThrow();
   await expect(h.retry("active-routine")).rejects.toThrow();
+  expect(h.state().enabled).toBe(true);
+  expect(h.saveRoutine).toHaveBeenCalledTimes(1);
+});
+
+it("does not accept a staged routine that gained saved inputs after a lost reply", async () => {
+  const h = hosts("lost-routine");
+  using _fetch = h.fetch;
+  await expect(h.move()).rejects.toThrow();
+  const saved = [...h.saved.values()][0]!;
+  h.saved.set(saved.id, {
+    ...saved,
+    matterInputs: { revision: 1, files: [{ artifactId: copyId, version: 1 }] },
+  });
+  await expect(h.retry()).rejects.toThrow();
   expect(h.state().enabled).toBe(true);
   expect(h.saveRoutine).toHaveBeenCalledTimes(1);
 });

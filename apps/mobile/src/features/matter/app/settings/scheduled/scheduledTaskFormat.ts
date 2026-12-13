@@ -1,6 +1,6 @@
 import type { ScheduledTask, ScheduledTaskThreadMode } from "@t3tools/contracts";
 import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
-import { msg } from "gt-react-native";
+import { msg, part, plural } from "gt-react-native";
 
 import type { MessageResolver } from "../../../../../i18n/messages";
 import { formatScheduledTaskInterval } from "../../../../settings/scheduledTaskPresentation";
@@ -74,6 +74,25 @@ export function timeOfDayFromDate(date: Date): string {
 }
 
 export function describeSchedule(
+  task: ScheduledTask,
+  timeZone: string | undefined,
+  resolve: MessageResolver,
+  locale: string,
+): string {
+  const schedule = scheduleLabel(task, timeZone, resolve, locale);
+  if (!task.botId) return schedule;
+  const count = task.matterInputs?.files.length ?? 0;
+  const inputs = task.matterInputs?.invalid
+    ? resolve(msg("Saved inputs need attention"))
+    : count
+      ? resolve(
+          msg`${plural({ count }, { one: part`${{ count }} saved input`, other: part`${{ count }} saved inputs` })}`,
+        )
+      : null;
+  return inputs ? [schedule, inputs].join(" · ") : schedule;
+}
+
+function scheduleLabel(
   task: ScheduledTask,
   timeZone: string | undefined,
   resolve: MessageResolver,

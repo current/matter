@@ -5,6 +5,7 @@ import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { findRevealRef } from "./markdownFindContext";
 import {
+  AuthOrchestrationReadScope,
   type EnvironmentId,
   isThreadMoveMessage,
   type MessageId,
@@ -17,6 +18,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironment, useEnvironmentMachines } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { useEnvironmentScope } from "../../state/session";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -27,6 +29,7 @@ import {
   selectMessageImageResources,
 } from "../../session-logic";
 import {
+  type ChatAttachment,
   type ChatFileAttachment,
   isFileAttachment,
   isImageAttachment,
@@ -44,6 +47,7 @@ import {
   MessagesSquareIcon,
   MonitorUpIcon,
   Redo2Icon,
+  PaperclipIcon,
   PencilIcon,
   LinkIcon,
 } from "lucide-react";
@@ -209,6 +213,35 @@ export function MessageFileCard({
           </SharedTooltipTrigger>
         </>
       )}
+    </div>
+  );
+}
+
+export function MessageFileCards({ attachments }: { attachments: readonly ChatAttachment[] }) {
+  const ctx = use(TimelineRowCtx);
+  const environmentId = ctx.threadRef?.environmentId ?? null;
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
+  const files = new Map(attachments.map((attachment) => [attachment.id, attachment]));
+  return (
+    <div
+      className="flex w-fit max-w-full flex-col gap-1 rounded-2xl bg-message text-message-foreground"
+      data-matter-file-cards=""
+    >
+      {Array.from(files.values(), (attachment) => {
+        const { id, name, mimeType, sizeBytes } = attachment;
+        const isFile = isFileAttachment(attachment);
+        return (
+          <MessageFileCard
+            key={id}
+            file={isFile ? attachment : { type: "file", id, name, mimeType, sizeBytes }}
+            inert={
+              !canRead ||
+              environmentId !== ctx.activeThreadEnvironmentId ||
+              (!isFile && !isImageAttachment(attachment))
+            }
+          />
+        );
+      })}
     </div>
   );
 }
@@ -379,8 +412,13 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
   const [expanded, setExpanded] = useState(false);
   const revealRef = findRevealRef(() => setExpanded(true));
   const presentation = resolveUserMessagePresentation(row.message);
-  const { text, scheduledTaskId } = presentation;
-  const header = useAutomationMessageHeader(ctx.activeThreadEnvironmentId, presentation, text);
+  const { text } = presentation;
+  const header = useAutomationMessageHeader(
+    ctx.activeThreadEnvironmentId,
+    presentation,
+    text,
+    expanded,
+  );
 
   const revertTurnCount = row.revertTurnCount;
   const promptLink = promptLinkFor(text);
@@ -407,6 +445,7 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
         <MessageAuthorHeading>{header.label}</MessageAuthorHeading>
         <FoldedMessageHeader
           {...header}
+          attachmentCount={row.message.attachments?.length ?? 0}
           expanded={expanded}
           onToggle={() => setExpanded((value) => !value)}
         />
@@ -419,6 +458,11 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
             data-thread-find-text="true"
           >
             <UserMessageBody text={text} skills={ctx.skills} markdownCwd={ctx.markdownCwd} />
+            {row.message.attachments?.length ? (
+              <div className="mt-2">
+                <MessageFileCards attachments={row.message.attachments} />
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -426,10 +470,10 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
       {expanded ? (
         <div className="flex w-full max-w-[80%] items-center justify-end pe-1 text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100">
           <div className="flex shrink-0 items-center gap-2">
-            {scheduledTaskId ? (
+            {header.taskId ? (
               <Link
                 to="/settings/scheduled-tasks"
-                search={{ environmentId: ctx.activeThreadEnvironmentId, taskId: scheduledTaskId }}
+                search={{ environmentId: ctx.activeThreadEnvironmentId, taskId: header.taskId }}
                 className="rounded-sm text-xs text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <T>Open automation</T>
@@ -472,6 +516,7 @@ export function useAutomationMessageHeader(
   environmentId: EnvironmentId,
   presentation: ReturnType<typeof resolveUserMessagePresentation> | null,
   text: string,
+  expanded: boolean,
 ) {
   const gt = useGT();
   const scheduledTaskId = presentation?.scheduledTaskId;
@@ -479,14 +524,21 @@ export function useAutomationMessageHeader(
     scheduledTaskId ? serverEnvironment.scheduledTasksLive({ environmentId, input: {} }) : null,
   );
   if (presentation?.memoryUpkeep) {
-    return { icon: BrainIcon, label: gt`Automatic memory upkeep`, fitLabel: true, summary: null };
+    return {
+      icon: BrainIcon,
+      label: gt`Automatic memory upkeep`,
+      fitLabel: true,
+      summary: null,
+      taskId: undefined,
+    };
   }
-  const title = tasksQuery.data?.tasks.find((task) => task.id === scheduledTaskId)?.title;
+  const task = tasksQuery.data?.tasks.find((candidate) => candidate.id === scheduledTaskId);
   return {
     icon: CalendarClockIcon,
     label: gt`Automation`,
     fitLabel: true,
-    summary: title ?? text.trim().split(/\r?\n/, 1)[0] ?? "",
+    taskId: task?.id,
+    summary: task?.title ?? (expanded ? null : (text.trim().split(/\r?\n/, 1)[0] ?? "")),
   };
 }
 
@@ -495,6 +547,7 @@ export function FoldedMessageHeader(props: {
   label: string;
   /** A generic label (not a thread title) never truncates, whatever its length in the UI language. */
   fitLabel?: boolean;
+  attachmentCount?: number;
   summary: string | null;
   expanded: boolean;
   onToggle: () => void;
@@ -521,6 +574,15 @@ export function FoldedMessageHeader(props: {
       {/* Mentioned macOS paths can be NFD; compose them like the chips in the body. */}
       {props.summary !== null ? (
         <span className="min-w-0 flex-1 truncate">{props.summary.normalize("NFC")}</span>
+      ) : null}
+      {props.attachmentCount ? (
+        <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground tabular-nums">
+          <PaperclipIcon aria-hidden className="size-3.5" />
+          <span className="sr-only">
+            <T>Attachments</T>{" "}
+          </span>
+          {props.attachmentCount}
+        </span>
       ) : null}
       <ChevronDownIcon
         aria-hidden

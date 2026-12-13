@@ -8,6 +8,10 @@ import {
 } from "@t3tools/client-runtime/state/thread-search";
 import {
   EnvironmentId,
+  matterBotMainThreadId,
+  type MatterRoutineInput,
+  type ScheduledTaskUpsertInput,
+  type ScheduledTaskWithInputsUpsertInput,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
   type ProjectId,
   ScheduledTaskId,
@@ -339,11 +343,79 @@ export function scheduledTaskBot(task: ScheduledTask | null) {
 export function routineBindingChanged(opened: ScheduledTask, live: ScheduledTask) {
   if (!opened.botId && !live.botId && !opened.matterTrigger && !live.matterTrigger) return false;
   return (
+    opened.createdAt !== live.createdAt ||
+    scheduledTaskThreadMode(opened) !== scheduledTaskThreadMode(live) ||
+    !Equal.equals(opened.matterInputs, live.matterInputs) ||
     opened.botId !== live.botId ||
     opened.projectId !== live.projectId ||
     opened.threadId !== live.threadId ||
     !Equal.equals(opened.matterTrigger, live.matterTrigger) ||
     !Equal.equals(opened.schedule, live.schedule)
+  );
+}
+
+export function timedRoutineTarget(
+  task: ScheduledTask | null,
+  bot: ReturnType<typeof scheduledTaskBot>,
+  thread: Pick<EnvironmentThreadShell, "id" | "projectId"> | null,
+  draft: Pick<DraftState, "threadId" | "projectId" | "threadMode" | "scheduleMode">,
+  kind: MatterTriggerDraft["kind"],
+) {
+  return !!(
+    bot &&
+    bot.threadId === matterBotMainThreadId(bot.id) &&
+    thread?.id === bot.threadId &&
+    thread.projectId === bot.projectId &&
+    draft.threadId === bot.threadId &&
+    draft.threadMode === "continue" &&
+    draft.projectId === bot.projectId &&
+    kind === "schedule" &&
+    draft.scheduleMode !== "webhook" &&
+    (!task ||
+      (task.botId === bot.id &&
+        task.threadId === bot.threadId &&
+        task.projectId === bot.projectId &&
+        !task.matterTrigger &&
+        task.schedule.type !== "webhook"))
+  );
+}
+
+export function routineInputRequest(
+  opened: ScheduledTask | null,
+  task: ScheduledTaskUpsertInput,
+  files: readonly MatterRoutineInput[],
+): ScheduledTaskWithInputsUpsertInput | null {
+  if (!files.length && !opened?.matterInputs?.files.length && !opened?.matterInputs?.invalid)
+    return null;
+  return {
+    task,
+    files,
+    expected: opened
+      ? {
+          createdAt: opened.createdAt,
+          updatedAt: opened.updatedAt,
+          revision: opened.matterInputs?.revision ?? 0,
+        }
+      : null,
+  };
+}
+
+export function routineInputsConfirmed(
+  { task, files, expected }: ScheduledTaskWithInputsUpsertInput,
+  saved: ScheduledTask,
+) {
+  return (
+    (!expected || (saved.id === task.id && saved.createdAt === expected.createdAt)) &&
+    saved.botId === task.botId &&
+    saved.projectId === task.projectId &&
+    saved.threadId === task.threadId &&
+    !saved.matterTrigger &&
+    saved.schedule.type !== "webhook" &&
+    !!saved.matterInputs &&
+    !saved.matterInputs.invalid &&
+    saved.matterInputs.revision > 0 &&
+    saved.matterInputs.revision >= (expected?.revision ?? 0) &&
+    Equal.equals(saved.matterInputs.files, files)
   );
 }
 

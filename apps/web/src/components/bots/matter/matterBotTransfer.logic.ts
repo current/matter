@@ -67,12 +67,17 @@ export function transferPostingChannels({ grants }: MatterBot) {
 
 const artifactMarker = /^Update Matter artifact ([a-zA-Z0-9-]+)\./;
 
+function hasRoutineInputs({ matterInputs }: ScheduledTask) {
+  return !!matterInputs && (matterInputs.invalid === true || matterInputs.files.length > 0);
+}
+
 export function routineOmission(
   task: ScheduledTask,
   bot: MatterBot,
   hasProject: boolean,
   artifacts: readonly MatterBotArtifact[] | undefined,
 ) {
+  if (hasRoutineInputs(task)) return "inputs";
   if (task.botId !== bot.id || !bot.mainThreadId || task.threadId !== bot.mainThreadId)
     return "chat";
   if (bot.projectId !== null && bot.projectId !== task.projectId) return "project";
@@ -272,6 +277,7 @@ function verifyRoutine(saved: ScheduledTask, input: ScheduledTaskUpsertInput) {
     saved.id === input.id &&
       saved.enabled === false &&
       !saved.matterTrigger &&
+      !hasRoutineInputs(saved) &&
       saved.lastRunStatus === "never" &&
       saved.botId === input.botId &&
       saved.threadId === input.threadId &&

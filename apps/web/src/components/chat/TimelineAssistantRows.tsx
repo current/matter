@@ -6,19 +6,13 @@ import {
   readAloudHighlightRoot,
 } from "../../speech/readAloudHighlight";
 import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsights";
-import { AuthOrchestrationReadScope, MessageId, TurnItemId } from "@t3tools/contracts";
+import { MessageId, TurnItemId } from "@t3tools/contracts";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import { agentWorkingDirectories } from "@t3tools/client-runtime/workspace-basename-lookup";
 import { T, useGT, useMessages } from "gt-react";
 import { use, useState } from "react";
-import {
-  type ChatAttachment,
-  type ChatMessage,
-  isFileAttachment,
-  isImageAttachment,
-} from "../../types";
-import { useEnvironmentScope } from "../../state/session";
-import { MessageFileCard } from "./TimelineUserMessageRow";
+import type { ChatMessage } from "../../types";
+import { MessageFileCards } from "./TimelineUserMessageRow";
 import ChatMarkdown from "../ChatMarkdown";
 import { GitForkIcon, ReplyIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
@@ -39,35 +33,6 @@ import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-
-function AssistantAttachments({ attachments }: { attachments: readonly ChatAttachment[] }) {
-  const ctx = use(TimelineRowCtx);
-  const environmentId = ctx.threadRef?.environmentId ?? null;
-  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
-  const files = new Map(attachments.map((attachment) => [attachment.id, attachment]));
-  return (
-    <div
-      className="flex w-fit max-w-full flex-col gap-1 rounded-2xl bg-message text-message-foreground"
-      data-matter-file-cards=""
-    >
-      {Array.from(files.values(), (attachment) => {
-        const { id, name, mimeType, sizeBytes } = attachment;
-        const isFile = isFileAttachment(attachment);
-        return (
-          <MessageFileCard
-            key={id}
-            file={isFile ? attachment : { type: "file", id, name, mimeType, sizeBytes }}
-            inert={
-              !canRead ||
-              environmentId !== ctx.activeThreadEnvironmentId ||
-              (!isFile && !isImageAttachment(attachment))
-            }
-          />
-        );
-      })}
-    </div>
-  );
-}
 
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
@@ -135,7 +100,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
         </div>
         {hasAttachments ? (
           <div className={messageText.trim() ? "mt-2" : undefined}>
-            <AssistantAttachments attachments={attachments} />
+            <MessageFileCards attachments={attachments} />
           </div>
         ) : null}
         {!row.showAssistantMeta && row.projectedItem?.item.status === "interrupted" ? (

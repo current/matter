@@ -17,6 +17,7 @@ import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   clampManagedRuntimeMode,
+  isMatterBotDirectChat,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
   resolveEnvironmentMachineKind,
   trimAsciiWhitespace,
@@ -50,13 +51,22 @@ import type { ComposerEditorSelection } from "../../../../../components/Composer
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../../components/EnvironmentMachineSymbol";
 import * as Dialog from "../../../../../components/ui/Dialog";
 import { useBarInset } from "../../../../../components/ui/useBarInset";
+import { useDeadlinePassed } from "../../../../../lib/clock";
+import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { buildModelOptions } from "../../../../../lib/modelOptions";
 import { withImplicitFastModeSelection } from "../../../../../lib/providerOptions";
+import { appAtomRegistry } from "../../../../../state/atom-registry";
 import { useEnvironmentServerConfig } from "../../../../../state/entities";
+import { connectedEnvironmentIdsAtom } from "../../../../../state/presentation";
 import { useEnvironmentQuery } from "../../../../../state/query";
 import { usePaginatedBranches } from "../../../../../state/queries";
 import { serverEnvironment } from "../../../../../state/server";
-import { readEnvironmentScope, useEnvironmentScope } from "../../../../../state/session";
+import {
+  environmentSession,
+  readEnvironmentScope,
+  useEnvironmentScope,
+  usePreparedConnection,
+} from "../../../../../state/session";
 import { useEnvironmentShellReadiness, useShellRemovedThread } from "../../../../../state/shell";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
 import {
@@ -83,7 +93,7 @@ import {
 } from "../../../../settings/settings-environment-filter";
 import { resolveNewTaskBranchLabel } from "../../../../threads/new-task-context-presentation";
 import { useVoiceInputController } from "../../../../voice-input/useVoiceInputController";
-import { useMatterBots } from "../../api/matterBots";
+import { isBotReadCurrent, useMatterBots } from "../../api/matterBots";
 import { routineAlreadyExists, routineChat } from "../../bots/botRoutineStarters";
 import { useMatterNavigation, useMatterRoute } from "../../navigation/matterRoutes";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
@@ -105,7 +115,6 @@ import {
 import { WebhookSections } from "./ScheduledTaskWebhookSections";
 import { MatterRoutineTriggerSections, MatterWebhookOptionsSection } from "./matterRoutineTrigger";
 import {
-  gmailBindingChanged,
   matterTriggerDraft,
   matterTriggerError,
   matterTriggerFromDraft,
@@ -122,6 +131,16 @@ import {
   timeOfDayDate,
   timeOfDayFromDate,
 } from "./scheduledTaskFormat";
+import { currentInputTarget, RoutineInputsSection } from "./RoutineInputsSection";
+import {
+  inputSaveRequest,
+  hasRoutineInputs,
+  isMainDestination,
+  routineChanged,
+  sameFiles,
+  savedInputsMatch,
+  type InputFiles,
+} from "./routineInputs";
 import { useScheduledTaskProjects } from "./scheduledTaskProjects";
 
 type Navigation = ReturnType<typeof useMatterNavigation<ScheduledTaskSheetParamList>>;
@@ -168,7 +187,7 @@ export function ScheduledTaskScreen() {
     draftForEnvironment,
   } = useScheduledTaskEditor();
   const { availableTargets } = useSettingsEnvironmentFilter();
-  const saved = useRef(false);
+  const saved = useRef<string | null>(null);
 
   const ownerKey = editor ? `${voiceOwnerKey}:${editor.environmentId}` : null;
   const [trigger, setTrigger] = useState<{
@@ -179,7 +198,16 @@ export function ScheduledTaskScreen() {
   const originalTrigger = matterTriggerDraft(editor?.draft.task ?? routine ?? null);
   const triggerDraft = trigger?.ownerKey === ownerKey ? trigger.draft : originalTrigger;
   const triggerChanged = !sameMatterTriggerDraft(triggerDraft, originalTrigger);
-  const dirty = hasChanges || triggerChanged || saving;
+  const [inputEdit, setInputEdit] = useState<{ ownerKey: string | null; files: InputFiles } | null>(
+    null,
+  );
+  const initialInputs = editor?.draft.task?.matterInputs;
+  const editedFiles = inputEdit?.ownerKey === ownerKey ? inputEdit.files : null;
+  const files = editedFiles ?? initialInputs?.files ?? [];
+  const inputsChanged =
+    editedFiles !== null &&
+    (!!initialInputs?.invalid || !sameFiles(files, initialInputs?.files ?? []));
+  const dirty = hasChanges || triggerChanged || inputsChanged || saving;
 
   const linkEnvironmentId = params?.environmentId ? (params.environmentId as EnvironmentId) : null;
   const linkTasks = useEnvironmentQuery(
@@ -192,7 +220,7 @@ export function ScheduledTaskScreen() {
     linkedTask !== null &&
     (editor?.environmentId !== linkEnvironmentId ||
       editor?.draft.task?.id !== linkedTask.id ||
-      (!dirty && gmailBindingChanged(editor.draft.task, linkedTask)));
+      (!dirty && routineChanged(editor.draft.task, linkedTask)));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a link can open a task before its machine's list has loaded; the draft is seeded once it arrives
   useEffect(() => {
     if (!linkPending || linkEnvironmentId === null || linkedTask === null) return;
@@ -241,7 +269,7 @@ export function ScheduledTaskScreen() {
   }, [navigation, dirty]);
 
   usePreventRemove(dirty, ({ data }) => {
-    if (saved.current) {
+    if (saved.current === voiceOwnerKey) {
       navigation.dispatch(data.action);
       return;
     }
@@ -256,6 +284,7 @@ export function ScheduledTaskScreen() {
       confirmText: gt`Discard Changes`,
       destructive: true,
       onConfirm: () => {
+        if (readEditor() !== editor || !navigation.isFocused()) return;
         if (voiceInput.isBusy) voiceInput.cancel();
         discardScheduledTaskEditor();
         navigation.dispatch(data.action);
@@ -314,12 +343,19 @@ export function ScheduledTaskScreen() {
       availableTargets={availableTargets}
       draft={editor.draft}
       routine={routine}
+      routineHost={"routineHost" in editor ? editor.routineHost : undefined}
       readDraft={() => {
         const current = readEditor();
         return current?.environmentId === editor.environmentId ? current.draft : null;
       }}
       saving={saving}
       setSaving={setSaving}
+      files={files}
+      inputsChanged={inputsChanged}
+      setFiles={(next) => {
+        if (!saving && readEditor() === editor && navigation.isFocused())
+          setInputEdit({ ownerKey, files: next });
+      }}
       trigger={triggerDraft}
       setTrigger={(update) => {
         if (!saving) setTrigger({ ownerKey, draft: update(triggerDraft) });
@@ -350,7 +386,7 @@ export function ScheduledTaskScreen() {
           );
       }}
       onSaved={() => {
-        saved.current = true;
+        saved.current = voiceOwnerKey;
         markScheduledTaskEditorSaved();
         successHaptic();
         if (navigation.isFocused()) navigation.goBack();
@@ -401,9 +437,13 @@ function TaskForm(props: {
   readonly availableTargets: readonly SettingsTarget[];
   readonly draft: ScheduledTaskDraft;
   readonly routine: ScheduledTaskEditor["routine"];
+  readonly routineHost: ScheduledTaskEditor["routineHost"];
   readonly readDraft: () => ScheduledTaskDraft | null;
   readonly saving: boolean;
   readonly setSaving: (saving: boolean) => void;
+  readonly files: InputFiles;
+  readonly inputsChanged: boolean;
+  readonly setFiles: (files: InputFiles) => void;
   readonly trigger: MatterTriggerDraft;
   readonly setTrigger: (update: (current: MatterTriggerDraft) => MatterTriggerDraft) => void;
   readonly dictationPending: boolean;
@@ -453,6 +493,13 @@ function TaskForm(props: {
     label: "scheduled task upsert",
     reportFailure: false,
   });
+  const upsertWithInputs = useAtomCommand(serverEnvironment.upsertScheduledTaskWithInputs, {
+    label: "scheduled task with inputs upsert",
+    reportFailure: false,
+  });
+  const canWriteInputs = useAtomValue(
+    serverEnvironment.upsertScheduledTaskWithInputs.permissionAtom(environmentId),
+  );
   const submissionPending = useRef(false);
   const [showErrors, setShowErrors] = useState(false);
   // A save that fails brings its first error into view: Save sits in the bar, and the error may
@@ -527,14 +574,14 @@ function TaskForm(props: {
   const isBotRoutine =
     !!routine || draft.task?.botId != null || draft.task?.matterTrigger?.type === "gmail";
   const roster = useMatterBots();
-  const bot = routine
-    ? roster.bots.find(
-        (entry) => entry.environmentId === environmentId && entry.bot.id === routine.botId,
-      )?.bot
+  const botId = routine?.botId ?? draft.task?.botId;
+  const bot = botId
+    ? roster.bots.find((entry) => entry.environmentId === environmentId && entry.bot.id === botId)
+        ?.bot
     : null;
-  const targetId = routine ? environmentId : null;
+  const targetId = botId ? environmentId : null;
   const { synced } = useEnvironmentShellReadiness(targetId);
-  const removed = useShellRemovedThread(targetId, routine?.threadId ?? null);
+  const removed = useShellRemovedThread(targetId, draft.threadId);
   const canRead = useEnvironmentScope(targetId, AuthOrchestrationReadScope);
   const canSeeAccounts = useEnvironmentScope(targetId, AuthSettingsWriteScope);
   const duplicate =
@@ -564,7 +611,67 @@ function TaskForm(props: {
       boundThread.projectId !== routine.projectId ||
       !projects.some((project) => project.id === routine.projectId && project.archivedAt == null));
   const bindingChanged =
-    draft.task !== null && live !== undefined && gmailBindingChanged(draft.task, live);
+    draft.task !== null && live !== undefined && routineChanged(draft.task, live);
+  const { files, inputsChanged } = props;
+  const withInputs = hasRoutineInputs(draft.task) || files.length > 0;
+  const invalidInputs = !!draft.task?.matterInputs?.invalid;
+  const timed =
+    props.trigger.kind === "schedule" &&
+    draft.schedule.mode !== "webhook" &&
+    !draft.task?.matterTrigger &&
+    draft.task?.schedule.type !== "webhook";
+  const supported = config?.environment.capabilities.matterRoutineInputs === true;
+  const session = useAtomValue(environmentSession.sessionStateValueAtom(environmentId));
+  const expired = useDeadlinePassed(session?.expiresAt?.epochMilliseconds ?? null);
+  const prepared = usePreparedConnection(targetId);
+  const connected = useAtomValue(connectedEnvironmentIdsAtom, (ids) => ids.includes(environmentId));
+  const origin =
+    prepared._tag === "Some" && prepared.value.environmentId === environmentId
+      ? prepared.value.httpBaseUrl
+      : null;
+  const host =
+    botId && session?.sessionId && origin
+      ? { environmentId, botId, sessionId: session.sessionId, origin }
+      : null;
+  const [openedHost, setOpenedHost] = useState(
+    props.routineHost && botId ? { environmentId, botId, ...props.routineHost } : host,
+  );
+  if (!openedHost && host) setOpenedHost(host);
+  const hostChanged =
+    !!openedHost &&
+    !!host &&
+    (openedHost.sessionId !== host.sessionId ||
+      openedHost.origin !== host.origin ||
+      openedHost.botId !== host.botId);
+  const canUseHost = !!host && !hostChanged && !expired && connected && canRead;
+  const validDestination =
+    canUseHost &&
+    !environmentUnavailable &&
+    tasks.isSuccess &&
+    synced &&
+    !removed &&
+    !roster.failedIds.includes(environmentId) &&
+    isMainDestination(bot, boundThread, routine ?? draft.task) &&
+    boundThread &&
+    draft.threadId === boundThread.id &&
+    isMatterBotDirectChat(
+      "source" in boundThread ? boundThread.source : boundThread,
+      boundThread.id,
+    ) &&
+    draft.projectId === boundThread.projectId &&
+    projects.some((project) => project.id === draft.projectId && project.archivedAt == null);
+  const inputTarget =
+    validDestination && supported && timed && !unavailable && !taskMissing && !bindingChanged
+      ? host
+      : null;
+  const needsPause = files.length > 0 && bot?.enabled === false && draft.enabled;
+  const inputUnavailable = !supported
+    ? gt`Update this machine to edit saved inputs.`
+    : !inputTarget
+      ? gt`Saved inputs need a connection to the bot’s main chat.`
+      : needsPause
+        ? gt`This bot is paused. Turn off the routine to save inputs.`
+        : null;
   const status =
     live?.botId &&
     draft.task?.createdAt === live.createdAt &&
@@ -579,11 +686,18 @@ function TaskForm(props: {
   const editable = !saving && !dictationPending && !environmentUnavailable;
   const saveDisabled =
     !canOperate ||
+    (!!botId && !canUseHost) ||
+    (isBotRoutine && supported && !tasks.isSuccess) ||
     saving ||
     dictationPending ||
     taskMissing ||
     !!duplicate ||
     !!unavailable ||
+    (withInputs &&
+      (!inputTarget ||
+        needsPause ||
+        !canWriteInputs ||
+        (invalidInputs && (!inputsChanged || files.length !== 0)))) ||
     bindingChanged ||
     environmentUnavailable ||
     automaticBaseRefLoading ||
@@ -602,6 +716,7 @@ function TaskForm(props: {
     routine?.matterTrigger?.type === "event" ? DEFAULT_SCHEDULE : null,
   );
   const setTriggerKind = (kind: MatterTriggerKind) => {
+    if (withInputs) return;
     props.setTrigger((current) => ({ ...current, kind }));
     if (kind === "schedule") {
       const before = scheduleBeforeTrigger.current;
@@ -686,10 +801,37 @@ function TaskForm(props: {
   };
   const errors = showErrors ? validate(draft) : NO_ERRORS;
 
+  // The subscription can deliver this save before its RPC returns, or still show the original.
+  const matchesLiveTask = useStableCallback((savedTask: ScheduledTask) => {
+    const latest = liveTask(savedTask.id);
+    if (!latest) return draft.task === null;
+    return (
+      !routineChanged(savedTask, latest) ||
+      (draft.task !== null && !routineChanged(draft.task, latest))
+    );
+  });
+  const currentSave = useStableCallback(
+    (submitted: ScheduledTaskDraft, selected: InputFiles) =>
+      !!host &&
+      canUseHost &&
+      !environmentUnavailable &&
+      !taskMissing &&
+      (!withInputs || validDestination) &&
+      props.readDraft() === submitted &&
+      sameFiles(files, selected) &&
+      navigation.isFocused() &&
+      isBotReadCurrent(host, host) &&
+      readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) &&
+      (routine?.matterTrigger?.type !== "gmail" ||
+        readEnvironmentScope(environmentId, AuthSettingsWriteScope)),
+  );
   const save = async () => {
     const current = props.readDraft();
     if (
       !current ||
+      !navigation.isFocused() ||
+      (isBotRoutine && current !== draft) ||
+      (botId && !currentSave(current, files)) ||
       (routine &&
         (current.task !== null ||
           current.threadId !== routine.threadId ||
@@ -701,6 +843,22 @@ function TaskForm(props: {
       saveDisabled
     )
       return;
+    if (isBotRoutine && (withInputs || supported)) {
+      const latest = appAtomRegistry.get(
+        serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+      );
+      const existing =
+        latest._tag === "Success"
+          ? latest.value.tasks.find((task) => task.id === current.task?.id)
+          : null;
+      if (
+        latest._tag !== "Success" ||
+        (current.task && (!existing || routineChanged(current.task, existing))) ||
+        (routine && routineAlreadyExists(routine, routine.botId, latest.value.tasks))
+      )
+        return;
+      if (withInputs && (!inputTarget || !currentInputTarget(inputTarget, true))) return;
+    }
     const found = validate(current);
     const schedule = scheduleToSave(current);
     if (
@@ -757,16 +915,45 @@ function TaskForm(props: {
           }
         : {}),
     };
+    const inputSave =
+      withInputs && inputTarget
+        ? inputSaveRequest(input, inputTarget.botId, current.task, files)
+        : null;
+    if (withInputs && !inputSave) return;
     submissionPending.current = true;
     props.setSaving(true);
-    const result = await upsert({ environmentId, input });
+    const result = inputSave
+      ? await upsertWithInputs({ environmentId, input: inputSave })
+      : await upsert({ environmentId, input });
+    if (!props.readDraft()) return;
     props.setSaving(false);
+    submissionPending.current = false;
+    if (
+      (botId && !currentSave(current, files)) ||
+      (inputSave && (!inputTarget || !currentInputTarget(inputTarget, true)))
+    )
+      return;
     if (result._tag === "Failure") {
-      submissionPending.current = false;
       if (!isAtomCommandInterrupted(result)) {
         errorHaptic();
-        Dialog.alert(gt`Could Not Save Task`, String(squashAtomCommandFailure(result)));
+        Dialog.alert(
+          gt`Could Not Save Task`,
+          inputSave
+            ? gt`Check the saved inputs and reopen the routine if it changed on another device.`
+            : String(squashAtomCommandFailure(result)),
+        );
       }
+      return;
+    }
+    if (
+      inputSave &&
+      (!savedInputsMatch(inputSave, result.value.task) || !matchesLiveTask(result.value.task))
+    ) {
+      errorHaptic();
+      Dialog.alert(
+        gt`Couldn’t Verify Saved Inputs`,
+        gt`Reopen the routine to check which versions were saved.`,
+      );
       return;
     }
     props.onSaved();
@@ -836,7 +1023,7 @@ function TaskForm(props: {
   );
   const starts = (
     <>
-      {isBotRoutine ? (
+      {isBotRoutine && !withInputs ? (
         <MatterRoutineTriggerSections
           task={tasks.data ? (live ?? draft.task) : draft.task}
           draft={props.trigger}
@@ -885,7 +1072,7 @@ function TaskForm(props: {
                   ]
                 : []),
               { value: "interval" as const, label: gt`Interval` },
-              ...(webhookDenial === undefined || draft.schedule.mode === "webhook"
+              ...(!withInputs && (webhookDenial === undefined || draft.schedule.mode === "webhook")
                 ? [{ value: "webhook" as const, label: gt`Webhook` }]
                 : []),
             ]}
@@ -1001,13 +1188,18 @@ function TaskForm(props: {
           importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
         >
           {taskMissing ||
+          hostChanged ||
           bindingChanged ||
           environmentUnavailable ||
           !canOperate ||
           duplicate ||
           unavailable ? (
             <MSection>
-              {duplicate ? (
+              {hostChanged ? (
+                <MNoteRow symbol="exclamationmark.triangle.fill" tone="orange">
+                  {gt`The connection changed. Reopen this routine before saving.`}
+                </MNoteRow>
+              ) : duplicate ? (
                 <MNoteRow symbol="exclamationmark.triangle.fill" tone="orange">
                   {gt`This routine already exists. Open it from Routines to make changes.`}
                 </MNoteRow>
@@ -1054,6 +1246,20 @@ function TaskForm(props: {
             {props.promptRow}
             {isBotRoutine ? null : enabledRow}
           </MSection>
+
+          {withInputs ||
+          (!hostChanged && botId && timed && supported && canOperate && canWriteInputs) ? (
+            <RoutineInputsSection
+              key={JSON.stringify([inputTarget, canWriteInputs])}
+              target={inputTarget}
+              files={files}
+              invalid={invalidInputs}
+              cleared={inputsChanged && files.length === 0}
+              disabled={saving || !canOperate || !canWriteInputs}
+              unavailable={hostChanged ? null : inputUnavailable}
+              onChange={props.setFiles}
+            />
+          ) : null}
 
           {status && (status.warning || status.activity || status.next) ? (
             <MSection header={gt`Status`}>

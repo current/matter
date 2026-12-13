@@ -10,6 +10,20 @@ import { msg } from "gt-i18n";
 
 import type { MessageResolver } from "../../i18n/messages.ts";
 
+export function savedInputs(task: ScheduledTask | null | undefined) {
+  const inputs = task?.matterInputs;
+  return inputs && (inputs.invalid || inputs.files.length > 0) ? inputs : null;
+}
+
+export function inputLabel(
+  inputs: NonNullable<ScheduledTask["matterInputs"]>,
+  resolve: MessageResolver,
+) {
+  return inputs.invalid
+    ? resolve(msg("Saved inputs need repair"))
+    : resolve(msg`Saved inputs · ${{ count: inputs.files.length }}`);
+}
+
 // The server retains the bot, thread, thread mode and trigger when omitted on edit.
 export function routineContext(task: ScheduledTask) {
   return {
@@ -23,6 +37,7 @@ export function routineContext(task: ScheduledTask) {
 
 export function routineBindingChanged(opened: ScheduledTask, live: ScheduledTask) {
   if (opened === live) return false;
+  if (!Equal.equals(opened.matterInputs, live.matterInputs)) return true;
   if (!opened.botId && !live.botId && !opened.matterTrigger && !live.matterTrigger) return false;
   return (
     opened.botId !== live.botId ||

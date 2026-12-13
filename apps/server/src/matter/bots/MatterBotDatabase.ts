@@ -1,9 +1,10 @@
 import { createRecallTables } from "./matterBotRecall.ts";
 import { gmailBaseline } from "./gmail/matterRoutineGmail.ts";
-import type {
-  MatterRoutineGmailTrigger,
-  MatterRoutineWatchTrigger,
-  ScheduledTask,
+import {
+  MatterRoutineInputFiles,
+  type MatterRoutineGmailTrigger,
+  type MatterRoutineWatchTrigger,
+  type ScheduledTask,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -23,6 +24,19 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_finished_runs (bot_id TEXT NOT NULL, run_id TEXT PRIMARY KEY, upkeep INTEGER NOT NULL)`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_finished_runs_by_bot ON matter_bot_finished_runs(bot_id,upkeep)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_routines (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, bot_id TEXT NOT NULL)`;
+        // Files are version references, including when a deleted artifact needs replacing.
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_inputs (
+          task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE,
+          revision INTEGER NOT NULL, created_at TEXT NOT NULL, bot_id TEXT NOT NULL,
+          project_id TEXT NOT NULL, thread_id TEXT NOT NULL, files_json TEXT NOT NULL, dispatch_at TEXT)`;
+        // A downgraded scheduler doesn't know to attach the files. Only a host that reserved
+        // the input revision in this transaction may start a pinned routine.
+        yield* sql`CREATE TRIGGER IF NOT EXISTS matter_routine_inputs_require_files
+          BEFORE UPDATE OF last_run_status ON scheduled_tasks
+          WHEN NEW.last_run_status='running' AND EXISTS (
+            SELECT 1 FROM matter_routine_inputs i WHERE i.task_id=NEW.task_id
+             AND i.files_json<>'[]' AND (i.dispatch_at IS NULL OR i.dispatch_at IS NOT NEW.last_run_at))
+          BEGIN SELECT RAISE(ABORT,'This host cannot run a routine with saved inputs.'); END`;
         // Routine triggers layered on a scheduled task's own schedule.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_triggers (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, trigger_json TEXT NOT NULL, secret TEXT)`;
         // A new page, extraction rule, bot, Gmail account or query starts a new baseline.
@@ -90,6 +104,11 @@ const watchTurn = (sql: SqlClient.SqlClient, problem: boolean) =>
 /** Fork columns for a `scheduled_tasks` select. */
 export const routineColumns = (sql: SqlClient.SqlClient) =>
   sql`(SELECT bot_id FROM matter_bot_routines WHERE task_id = scheduled_tasks.task_id) AS matter_bot_id,
+      (SELECT json_object('revision',i.revision,'files',i.files_json,'matches',
+          i.created_at=scheduled_tasks.created_at AND i.project_id=scheduled_tasks.project_id
+          AND i.thread_id IS scheduled_tasks.thread_id AND
+          i.bot_id IS (SELECT b.bot_id FROM matter_bot_routines b WHERE b.task_id=i.task_id))
+        FROM matter_routine_inputs i WHERE i.task_id=scheduled_tasks.task_id) AS matter_inputs_json,
       (SELECT trigger_json FROM matter_routine_triggers WHERE task_id = scheduled_tasks.task_id) AS matter_trigger_json,
       (SELECT secret IS NOT NULL FROM matter_routine_triggers WHERE task_id = scheduled_tasks.task_id) AS matter_trigger_secret,
       (SELECT json_object('checkedAt',checked_at,'changedAt',changed_at,'preview',substr(value,1,280),'failures',failures,'error',error)
@@ -98,6 +117,7 @@ export const routineColumns = (sql: SqlClient.SqlClient) =>
       ${watchTurn(sql, true)} AS matter_watch_problem`;
 
 export interface RoutineColumns {
+  readonly matter_inputs_json?: string | null;
   readonly matter_trigger_json?: string | null;
   readonly matter_trigger_secret?: number | null;
   readonly matter_watch_json?: string | null;
@@ -114,6 +134,18 @@ const parse = (text: string | null | undefined): unknown => {
   }
 };
 
+const isInputFiles = Schema.is(MatterRoutineInputFiles);
+function routineInputs(json: string): NonNullable<ScheduledTask["matterInputs"]> {
+  const row = parse(json) as { revision?: number; files?: string; matches?: number } | undefined;
+  const files = parse(row?.files);
+  const revision = row?.revision;
+  if (!Number.isSafeInteger(revision) || !revision || revision < 1)
+    return { revision: 0, files: [], invalid: true };
+  if (!isInputFiles(files) || (files.length > 0 && row?.matches !== 1))
+    return { revision, files: [], invalid: true };
+  return { revision, files };
+}
+
 /** Task fields from the fork columns; the task schema validates them. */
 export const decodeRoutineColumns = (row: RoutineColumns) => {
   const trigger = parse(row.matter_trigger_json) as Record<string, unknown> | undefined;
@@ -126,6 +158,9 @@ export const decodeRoutineColumns = (row: RoutineColumns) => {
     ...(lastProblem ? { lastProblem } : {}),
   };
   return {
+    ...(row.matter_inputs_json != null
+      ? { matterInputs: routineInputs(row.matter_inputs_json) }
+      : {}),
     ...(trigger
       ? {
           matterTrigger:

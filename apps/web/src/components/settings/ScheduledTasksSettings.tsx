@@ -40,6 +40,7 @@ import {
 import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-task-worktree";
 import {
+  isMatterBotDirectChat,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
   MAX_WEBHOOK_FILTERS,
   MIN_SCHEDULED_TASK_INTERVAL_MS,
@@ -65,9 +66,11 @@ import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { formatDateTimeTimestamp, formatShortTimestamp } from "../../timestampFormat";
+import { useMatterRoutineInputs } from "../bots/matter/MatterRoutineInputs";
 import { botWatchOutcome } from "../bots/matter/botWatchOutcome";
 import { ScheduledRelativeLabel } from "./ScheduledRelativeLabel";
 import {
+  readEnvironment,
   useEnvironment,
   useEnvironmentHttpBaseUrl,
   type EnvironmentPresentation,
@@ -89,7 +92,11 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ConnectionStatusDot, connectionPhaseDotClassName } from "../ConnectionStatusDot";
-import { AuthOrchestrationOperateScope, clampManagedRuntimeMode } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  clampManagedRuntimeMode,
+} from "@t3tools/contracts";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { ManagedNotice } from "../ManagedPolicy";
@@ -104,6 +111,9 @@ import {
   moveDraftToThread,
   replacesRoutineTrigger,
   routineBindingChanged,
+  routineInputRequest,
+  routineInputsConfirmed,
+  timedRoutineTarget,
   routineScheduleMatchesTrigger,
   routineScheduleFromDraft,
   routineTriggerDraft,
@@ -890,6 +900,7 @@ export function ScheduledTaskRow({
   const isGmail = task.matterTrigger?.type === "gmail";
   const matterLabel = useMatterRoutineLabel(task);
   const routine = useRoutineStatus(task);
+  const count = task.matterInputs?.files.length ?? 0;
   const evidence = showRoutineStatus && routine?.evidence;
   const toggle = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
     label: "scheduled task enabled",
@@ -900,15 +911,29 @@ export function ScheduledTaskRow({
   const remove = useAtomCommand(serverEnvironment.deleteScheduledTask, {
     label: "scheduled task delete",
   });
+  const canRun = useStableCallback((before: ScheduledTask) => {
+    if (!before.matterInputs && !task.matterInputs) return true;
+    if (routineBindingChanged(before, task) || task.matterInputs?.invalid) return false;
+    if (!task.matterInputs?.files.length) return true;
+    const host = readEnvironment(environmentId);
+    return (
+      host?.connection.phase === "connected" &&
+      host.serverConfig?.environment.capabilities.matterRoutineInputs === true &&
+      readEnvironmentScope(environmentId, AuthOrchestrationReadScope)
+    );
+  });
   const act = async (action: "toggle" | "run" | "delete") => {
     if (busy || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
-    if (action === "run" && routine?.confirmRun) {
+    if (action === "run" && (count > 0 || routine?.confirmRun)) {
       const title = isGmail
         ? gt`Check “${{ title: task.title }}” now?`
         : gt`Run “${{ title: task.title }}” now?`;
-      const warning = isGmail
-        ? gt`Checking Gmail can start a new run. The bot may repeat work it already started.`
-        : gt`The bot may have completed part of this task. A new run could repeat that work.`;
+      const warning =
+        count > 0
+          ? gt`This run will copy the saved versions into the bot’s main chat. Anyone who can read the chat can read the copies. The bot may repeat work it already started.`
+          : isGmail
+            ? gt`Checking Gmail can start a new run. The bot may repeat work it already started.`
+            : gt`The bot may have completed part of this task. A new run could repeat that work.`;
       const message = `${title}\n${warning}`;
       const confirmed =
         (await requestConfirmDialog(message, {
@@ -923,6 +948,7 @@ export function ScheduledTaskRow({
         window.confirm(message);
       if (!confirmed) return;
     }
+    if ((action === "run" || (action === "toggle" && !task.enabled)) && !canRun(task)) return;
     setBusy(true);
     const result =
       action === "toggle"
@@ -974,6 +1000,11 @@ export function ScheduledTaskRow({
               gt`Not scheduled`
             )}
           </span>
+          {task.matterInputs?.invalid ? (
+            <span className="text-destructive">{gt`Saved inputs need attention`}</span>
+          ) : count ? (
+            <span>{gt`${plural({ count }, { one: part`${{ count }} saved input`, other: part`${{ count }} saved inputs` })}`}</span>
+          ) : null}
           {!evidence && task.lastRunStatus !== "never" ? (
             <Badge variant={statusVariant(task.lastRunStatus)}>
               {messages(RUN_STATUS_LABELS[task.lastRunStatus])}
@@ -992,7 +1023,7 @@ export function ScheduledTaskRow({
         <div className="flex items-center gap-2">
           <Switch
             checked={task.enabled}
-            disabled={busy || !canOperate}
+            disabled={busy || !canOperate || (!task.enabled && task.matterInputs?.invalid)}
             aria-label={gt`Enable ${{ title: task.title }}`}
             onCheckedChange={() => void act("toggle")}
           />
@@ -1020,7 +1051,10 @@ export function ScheduledTaskRow({
                   <T>Deliveries</T>
                 </MenuItem>
               ) : isGmail && !task.enabled ? null : (
-                <MenuItem onClick={() => void act("run")}>
+                <MenuItem
+                  disabled={task.matterInputs?.invalid === true}
+                  onClick={() => void act("run")}
+                >
                   <PlayIcon />
                   {isGmail ? gt`Check now` : <T>Run now</T>}
                 </MenuItem>
@@ -1652,6 +1686,9 @@ function ScheduledTaskEditorForm({
   const upsertTask = useAtomCommand(serverEnvironment.upsertScheduledTask, {
     label: "scheduled task upsert",
   });
+  const upsertWithInputs = useAtomCommand(serverEnvironment.upsertScheduledTaskWithInputs, {
+    label: "scheduled task with saved inputs",
+  });
   const webhookDenial = managedCapabilityDenial(
     useManagedPolicy(environmentId),
     "webhookTasks",
@@ -1709,6 +1746,8 @@ function ScheduledTaskEditorForm({
     )
     .sort((left, right) => Number(right.pinnedAt != null) - Number(left.pinnedAt != null));
   const submissionPending = useRef(false);
+  const form = useRef<HTMLFieldSetElement>(null);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const editingTaskMissing =
     draft.editingId !== null &&
     tasksQuery.data !== null &&
@@ -1783,6 +1822,30 @@ function ScheduledTaskEditorForm({
     environmentId,
     draft.threadId ? (draft.threadId as ThreadId) : null,
   );
+  const timed =
+    timedRoutineTarget(task, bot, boundThread, draft, matter.kind) &&
+    boundThread !== null &&
+    boundThread.handoff?.state !== "departing" &&
+    isMatterBotDirectChat(
+      "source" in boundThread ? boundThread.source : boundThread,
+      boundThread.id,
+    );
+  const inputs = useMatterRoutineInputs({
+    environmentId,
+    task,
+    botId: timed ? bot?.id : undefined,
+    supported: environment?.serverConfig?.environment.capabilities.matterRoutineInputs === true,
+    stale: !!task && task.updatedAt !== liveTask?.updatedAt,
+    available:
+      timed &&
+      connected &&
+      canOperate &&
+      !tasksQuery.error &&
+      !editingTaskMissing &&
+      !routineError &&
+      !unconfirmed,
+    saving,
+  });
   // Bound runs use the thread's current model, so the locked picker shows that one.
   const shownSelection = draft.threadId
     ? (boundThread?.modelSelection ?? null)
@@ -1810,6 +1873,8 @@ function ScheduledTaskEditorForm({
 
   const canSave =
     canOperate &&
+    inputs.canSave &&
+    !unconfirmed &&
     !saving &&
     !editingTaskMissing &&
     routineError === null &&
@@ -1818,11 +1883,17 @@ function ScheduledTaskEditorForm({
     !automaticBaseRefLoading &&
     !webhookBlocked;
   const canSubmit = useStableCallback(
-    () => canSave && readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
+    () =>
+      form.current !== null &&
+      canSave &&
+      readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) &&
+      (!inputs.required || inputs.isCurrent()),
   );
   const submit = async () => {
     if (submissionPending.current || !canSubmit()) return;
-    const selection = bot && task ? task.modelSelection : activeSelection;
+    const selection = bot
+      ? (task?.modelSelection ?? boundThread?.modelSelection ?? null)
+      : activeSelection;
     if (
       !draft.title.trim() ||
       !draft.prompt.trim() ||
@@ -1935,9 +2006,21 @@ function ScheduledTaskEditorForm({
         return;
       }
     }
+    const request = routineInputRequest(task, input, inputs.files);
     setSaving(true);
-    const result = await upsertTask({ environmentId, input });
+    const result = request
+      ? await upsertWithInputs({ environmentId, input: request })
+      : await upsertTask({ environmentId, input });
+    if (!form.current) return;
     setSaving(false);
+    if (
+      request &&
+      (!inputs.isCurrent() ||
+        (result._tag === "Success" && !routineInputsConfirmed(request, result.value.task)))
+    ) {
+      setUnconfirmed(true);
+      return;
+    }
     if (result._tag === "Failure") {
       submissionPending.current = false;
       if (!isAtomCommandInterrupted(result)) {
@@ -1975,8 +2058,9 @@ function ScheduledTaskEditorForm({
       <DialogPanel>
         {/* Fieldsets default to min-width: min-content, which lets one wide control widen the form past the dialog. */}
         <fieldset
+          ref={form}
           data-mns-form=""
-          disabled={saving || routineError !== null}
+          disabled={saving || unconfirmed || routineError !== null}
           className="min-w-0 space-y-5"
         >
           {!connected ? (
@@ -2230,6 +2314,7 @@ function ScheduledTaskEditorForm({
             />
           </Field>
 
+          {inputs.field}
           <Field label={gt`Model`}>
             <div data-mns-pickers="" className="flex flex-wrap items-center gap-1.5">
               <ProviderModelPicker
@@ -2281,7 +2366,7 @@ function ScheduledTaskEditorForm({
             </Field>
           ) : null}
 
-          {isRoutine ? (
+          {isRoutine && !inputs.required ? (
             <ScheduleGroup>
               {matter.kind !== "gmail" && (
                 <MatterRoutineTriggerKindPicker
@@ -2350,6 +2435,13 @@ function ScheduledTaskEditorForm({
             </ScheduleGroup>
           ) : null}
           <ScheduleGroup hidden={matter.kind !== "schedule" || (isRoutine && !bot)}>
+            {inputs.required ? (
+              <p role="status" className="text-xs text-muted-foreground">
+                {task?.matterInputs?.files.length || task?.matterInputs?.invalid
+                  ? gt`Save without inputs before switching triggers.`
+                  : gt`Remove saved inputs to switch to a different trigger.`}
+              </p>
+            ) : null}
             {task?.schedule.type === "interval" &&
             task.schedule.everyMs < MIN_SCHEDULED_TASK_INTERVAL_MS ? (
               <p className="text-sm text-muted-foreground" role="status">
@@ -2411,7 +2503,10 @@ function ScheduledTaskEditorForm({
                 </Toggle>
                 <Toggle
                   value="webhook"
-                  disabled={webhookDenial !== undefined && draft.scheduleMode !== "webhook"}
+                  disabled={
+                    inputs.required ||
+                    (webhookDenial !== undefined && draft.scheduleMode !== "webhook")
+                  }
                 >
                   <T>On webhook</T>
                 </Toggle>
@@ -2737,6 +2832,11 @@ function ScheduledTaskEditorForm({
         </fieldset>
       </DialogPanel>
 
+      {unconfirmed ? (
+        <p role="alert" className="px-5 text-sm text-destructive">
+          <T>Couldn’t confirm the saved inputs. Close and check the routine before trying again.</T>
+        </p>
+      ) : null}
       <DialogFooter>
         <DialogClose
           data-mns-cancel=""

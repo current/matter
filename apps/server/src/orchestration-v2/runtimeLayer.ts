@@ -1,3 +1,4 @@
+import * as MatterBotArtifacts from "../matter/bots/artifacts/MatterBotArtifacts.ts";
 import * as MatterBotDatabase from "../matter/bots/MatterBotDatabase.ts";
 import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
 import * as MatterBotService from "../matter/bots/MatterBotService.ts";
@@ -371,7 +372,7 @@ const layerNativeBots = MatterBotService.layer.pipe(
   ),
 );
 const layerScheduledTaskProvided = ScheduledTaskService.layer.pipe(
-  Layer.provide(layerNativeBots),
+  Layer.provide(Layer.merge(layerNativeBots, MatterBotArtifacts.layer)),
   Layer.provide(
     Layer.mergeAll(
       layerThreadLaunchProvided,

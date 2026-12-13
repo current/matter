@@ -1276,6 +1276,18 @@ describe("MessagesTimeline automation prompts", () => {
     expect(link?.getAttribute("href")).toContain(`taskId=${TASK_ID}`);
     expect(screen.buttons(/copy/i)).not.toHaveLength(0);
   });
+
+  it("keeps a completed one-time prompt readable without linking to a removed task", async () => {
+    setup();
+    await using screen = await renderTimeline([
+      message(AUTOMATION_PROMPT, { scheduledTaskId: TASK_ID }),
+    ]);
+    const row = screen.button(/^Automation/);
+    await click(row);
+    expect(screen.text()).toContain("Label every new issue and close duplicates.");
+    expect(screen.text()).not.toContain("Open automation");
+    expect(row.textContent).toBe("Automation");
+  });
 });
 
 const SENDER_THREAD_ID = ThreadId.make("thread-sender");

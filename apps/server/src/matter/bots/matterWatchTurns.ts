@@ -88,6 +88,7 @@ export const make = Effect.fn("MatterWatchTurns.make")(function* (
       WHERE task_id=${task.id} AND bot_id=${task.botId ?? null} AND project_id=${task.projectId}
         AND thread_id=${task.threadId} AND target=${target}
         AND created_at=${task.createdAt} AND updated_at=${task.updatedAt}
+        AND COALESCE((SELECT revision FROM matter_routine_inputs i WHERE i.task_id=${task.id}),0)=${task.matterInputs?.revision ?? 0}
       ON CONFLICT(message_id) DO UPDATE SET status='dispatching',settled_at=NULL,
         started_at=excluded.started_at,task_updated_at=excluded.task_updated_at
         WHERE status='dispatch_failed'

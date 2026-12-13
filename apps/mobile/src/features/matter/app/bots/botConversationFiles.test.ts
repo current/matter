@@ -5,6 +5,7 @@ import {
   MessageId,
   NodeId,
   RunId,
+  ScheduledTaskId,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
@@ -90,6 +91,17 @@ it("keeps captured bytes distinct from same-named host files and rejects unrelat
       }),
       row({
         ...base,
+        type: "user_message",
+        messageId: MessageId.make("morning"),
+        scheduledTaskId: ScheduledTaskId.make("morning"),
+        createdBy: "user",
+        creationSource: "mobile",
+        inputIntent: "turn_start",
+        text: "Run my morning brief",
+        attachments: [{ ...attachment, id: "pinned" }],
+      }),
+      row({
+        ...base,
         type: "user_input_request",
         requestId: RuntimeRequestId.make("question"),
         questions: [],
@@ -112,6 +124,7 @@ it("keeps captured bytes distinct from same-named host files and rejects unrelat
   expect(workAnchorId).toBeUndefined();
   expect(files.map((file) => [file.key, file.source, file.environmentId])).toEqual([
     ["attachment:upload", "upload", environmentId],
+    ["attachment:pinned", "routine", environmentId],
     ["attachment:answer", "upload", environmentId],
     ["attachment:bot", "attachment", environmentId],
     ["path:/repo/report.pdf", "linked", environmentId],

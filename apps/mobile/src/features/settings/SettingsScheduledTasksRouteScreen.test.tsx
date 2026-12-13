@@ -4,9 +4,10 @@ import {
   ProjectId,
   ProviderInstanceId,
   ScheduledTaskId,
+  ThreadId,
   type ScheduledTask,
 } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -16,7 +17,7 @@ const { Children, mocks } = vi.hoisted(() => ({
   mocks: {
     upsert: vi.fn(),
     alert: vi.fn(),
-    tasks: [] as ScheduledTask[],
+    setEnabled: vi.fn(),
     timePicker: null as {
       value: Date;
       onValueChange: (event: unknown, selected: Date) => void;
@@ -34,6 +35,7 @@ vi.mock("react-native", () => ({
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ isFocused: () => false }),
   usePreventRemove: () => {},
+  useFocusEffect: () => {},
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("@expo/ui/community/datetime-picker", () => ({
@@ -73,7 +75,7 @@ vi.mock("./components/ScheduledTaskPromptField", () => ({ ScheduledTaskPromptFie
 vi.mock("../layout/workspace/useSelectWorkspaceDetail", () => ({
   useSelectWorkspaceDetail: () => vi.fn(),
 }));
-vi.mock("../../state/threads", () => ({ threadFamilies: {} }));
+vi.mock("../../state/threads", () => ({ threadFamilies: { familyAtom: () => null } }));
 vi.mock("../../lib/copyTextWithHaptic", () => ({ tryCopyTextWithHaptic: vi.fn() }));
 vi.mock("../voice-input/useVoiceInputController", () => ({
   useVoiceInputController: () => ({ blocksSubmission: false }),
@@ -133,18 +135,20 @@ vi.mock("../../lib/modelOptions", () => ({
 }));
 vi.mock("../../state/session", () => ({
   readEnvironmentScope: () => true,
+  useEnvironmentScope: () => true,
   usePreparedConnection: () => ({ _tag: "None" }),
 }));
 vi.mock("../../state/server", () => ({
   serverEnvironment: {
-    scheduledTasksLive: () => ({}),
+    scheduledTasksLive: () => tasksAtom,
+    setScheduledTaskEnabled: mocks.setEnabled,
     upsertScheduledTask: { permissionAtom: () => Atom.make(true) },
   },
 }));
-vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: () => ({ data: { tasks: mocks.tasks, threads: [] } }),
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: (command: unknown) =>
+    command === mocks.setEnabled ? mocks.setEnabled : mocks.upsert,
 }));
-vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => mocks.upsert }));
 vi.mock("../../state/queries", () => ({
   usePaginatedBranches: () => ({ refs: [], data: null, error: null }),
 }));
@@ -154,9 +158,14 @@ import { editDraft } from "./scheduledTaskDraft";
 import {
   scheduledTaskEditorSessionAtom,
   startScheduledTaskEditor,
+  updateScheduledTaskEditor,
 } from "./scheduled-task-editor-state";
-import { SettingsScheduledTaskEditRouteScreen } from "./SettingsScheduledTasksRouteScreen";
+import {
+  SettingsScheduledTaskEditRouteScreen,
+  SettingsScheduledTasksRouteScreen,
+} from "./SettingsScheduledTasksRouteScreen";
 
+const tasksAtom = Atom.make(AsyncResult.success({ tasks: [] as ScheduledTask[] }));
 let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
@@ -192,7 +201,8 @@ beforeEach(() => {
     lastRunError: null,
     runCount: 0,
   };
-  mocks.tasks = [task];
+  mocks.setEnabled.mockReset().mockResolvedValue({ _tag: "Success" });
+  appAtomRegistry.set(tasksAtom, AsyncResult.success({ tasks: [task] }));
   const draft = editDraft(task);
   startScheduledTaskEditor({
     environmentId: EnvironmentId.make("environment"),
@@ -234,6 +244,92 @@ describe("scheduled task batched edits", () => {
       }),
     });
   });
+  it("blocks a stale save before React sees new inputs and allows only a pause from the list", async () => {
+    const task = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current?.draft.task;
+    if (!task) throw new Error("Missing task");
+    const pinned = {
+      ...task,
+      botId: "bot",
+      threadId: ThreadId.make("main"),
+      matterInputs: {
+        revision: 1,
+        files: [{ artifactId: "00be5e5e-5cd1-441a-b13d-452655440001", version: 3 }],
+      },
+    };
+    act(() => {
+      appAtomRegistry.set(tasksAtom, AsyncResult.success({ tasks: [pinned] }));
+      button("Save changes").click();
+    });
+    expect(mocks.upsert).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Saved inputs · 1");
+    expect(container.textContent).not.toContain("Save changes");
+
+    act(() =>
+      updateScheduledTaskEditor(
+        (editor) =>
+          editor && {
+            ...editor,
+            draft: { ...editor.draft, task: null },
+          },
+        null,
+      ),
+    );
+    expect(container.textContent).not.toContain("Create task");
+    act(() =>
+      root.render(
+        <RegistryContext.Provider value={appAtomRegistry}>
+          <SettingsScheduledTasksRouteScreen />
+        </RegistryContext.Provider>,
+      ),
+    );
+    await act(async () => button("Select Pause").click());
+    expect(mocks.setEnabled).toHaveBeenCalledExactlyOnceWith({
+      environmentId: "environment",
+      input: { id: "task", enabled: false },
+    });
+    expect(container.textContent).not.toContain("Run now");
+
+    const paused = { ...task, enabled: false };
+    act(() => appAtomRegistry.set(tasksAtom, AsyncResult.success({ tasks: [paused] })));
+    await act(async () => {
+      appAtomRegistry.set(
+        tasksAtom,
+        AsyncResult.success({ tasks: [{ ...pinned, enabled: false }] }),
+      );
+      button("Select Resume").click();
+      button("Select Run now").click();
+    });
+    expect(mocks.setEnabled).toHaveBeenCalledTimes(1);
+    expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+
+  it("keeps an invalid draft read-only across a clear until the cleared task is reopened", async () => {
+    const editor = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current;
+    if (!editor?.draft.task) throw new Error("Missing task");
+    const invalid = {
+      ...editor.draft.task,
+      botId: "bot",
+      threadId: ThreadId.make("main"),
+      matterInputs: { revision: 1, files: [], invalid: true },
+    };
+    const cleared = { ...invalid, matterInputs: { revision: 2, files: [] } };
+    act(() => {
+      appAtomRegistry.set(tasksAtom, AsyncResult.success({ tasks: [invalid] }));
+      startScheduledTaskEditor({ ...editor, draft: editDraft(invalid) });
+    });
+    expect(container.textContent).toContain("Saved inputs need repair");
+    expect(container.textContent).toContain("Routines");
+    expect(container.textContent).not.toContain("Save changes");
+    act(() => appAtomRegistry.set(tasksAtom, AsyncResult.success({ tasks: [cleared] })));
+    expect(container.textContent).not.toContain("Save changes");
+    act(() => startScheduledTaskEditor({ ...editor, draft: editDraft(cleared) }));
+    await act(async () => button("Save changes").click());
+    expect(mocks.upsert).toHaveBeenCalledExactlyOnceWith({
+      environmentId: "environment",
+      input: expect.objectContaining({ id: "task", requireExisting: true }),
+    });
+  });
+
   it("keeps a fixed time on a DST spring-forward day in the phone's zone", () => {
     const editor = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current;
     if (!editor) throw new Error("Missing editor");

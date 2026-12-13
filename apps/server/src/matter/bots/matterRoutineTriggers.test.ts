@@ -5,6 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Clock from "effect/Clock";
 import { describe, expect, it } from "@effect/vitest";
 import {
+  matterBotMainThreadId,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -35,6 +36,9 @@ import * as Registry from "../../provider/ProviderRegistry.ts";
 import * as Tasks from "../../scheduledTasks/ScheduledTaskService.ts";
 import * as Scheduler from "../../scheduling/Scheduler.ts";
 import * as Secrets from "../../secrets/SecretRequests.ts";
+import * as Config from "../../config.ts";
+import { resolveAttachmentPath } from "../../attachmentStore.ts";
+import * as Artifacts from "./artifacts/MatterBotArtifacts.ts";
 import * as Database from "./MatterBotDatabase.ts";
 import * as Bots from "./MatterBotService.ts";
 import * as Gmail from "./gmail/MatterBotGmailService.ts";
@@ -162,7 +166,7 @@ describe("email matching", () => {
 });
 
 const projectId = ProjectId.make("project:routines");
-const botThread = ThreadId.make("thread:scout");
+const botThread = matterBotMainThreadId("scout");
 const base = {
   title: "Watch",
   prompt: "Tell me what changed.",
@@ -179,6 +183,7 @@ const base = {
 const harness = Effect.gen(function* () {
   const tick = yield* Ref.make<Effect.Effect<void> | null>(null);
   const prompts = yield* Ref.make<string[]>([]);
+  const sends: Threads.ThreadManagementSendInput[] = [];
   const rejectLaunch = yield* Ref.make(false);
   const command = yield* Ref.make("");
   const turns = new Map<string, { id: string; status: string }>();
@@ -235,7 +240,10 @@ const harness = Effect.gen(function* () {
               yield* Ref.set(command, input.commandId);
               if (yield* Ref.get(rejectLaunch)) return yield* Effect.die("Dispatch failed");
               yield* Ref.update(prompts, (all) => [...all, input.text]);
-              return {} as Threads.ThreadManagementSendResult;
+              sends.push(input);
+              return {
+                message: { attachments: input.attachments },
+              } as Threads.ThreadManagementSendResult;
             }),
         }),
         Layer.mock(Secrets.SecretRequests)({}),
@@ -247,7 +255,7 @@ const harness = Effect.gen(function* () {
     ),
     Layer.fresh,
   );
-  return { tick, prompts, layer, rejectLaunch, command, turns, outcomes };
+  return { tick, prompts, sends, layer, rejectLaunch, command, turns, outcomes };
 });
 
 const runDue = (tick: Ref.Ref<Effect.Effect<void> | null>) =>
@@ -381,6 +389,193 @@ describe("bot routine outcomes", () => {
     );
 
   const routine = { ...base, id, botId: "scout", schedule: inboxWatch.schedule } as const;
+
+  const inputTestLayer = Layer.merge(
+    Artifacts.layer,
+    Config.layerTest(process.cwd(), { prefix: "matter-inputs-" }),
+  ).pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(layerReaderDatabase, NodeServices.layer, PlatformCrypto.layer),
+    ),
+  );
+
+  it.effect(
+    "keeps exact copies of a timed routine's saved versions through edits, restart and Trash",
+    () =>
+      Effect.gen(function* () {
+        const { attachmentsDir } = yield* Config.ServerConfig;
+        const fs = yield* FileSystem.FileSystem;
+        const library = yield* Artifacts.MatterBotArtifacts;
+        const doc = yield* library.createProtected("scout", {
+          title: "Notes",
+          kind: "doc",
+          content: "# First version",
+        });
+        const app = yield* library.write("scout", {
+          title: "Plan",
+          kind: "html",
+          content: "<h1>Check</h1>",
+        });
+        const files = [
+          { artifactId: doc.id, version: 1 },
+          { artifactId: app.id, version: 1 },
+        ];
+        const input = {
+          ...base,
+          botId: "scout",
+          threadId: botThread,
+          threadMode: "continue",
+          schedule: inboxWatch.schedule,
+        } as const;
+        const first = yield* harness;
+        const task = yield* Effect.gen(function* () {
+          const tasks = yield* Tasks.ScheduledTaskService;
+          const { task } = yield* tasks.upsert(input, { expected: null, files });
+          expect(task.matterInputs).toEqual({ revision: 1, files });
+          yield* library.writeAsOperator("scout", {
+            artifactId: doc.id,
+            title: "Notes renamed",
+            expectedVersion: 1,
+            expectedAccessVersion: doc.botAccessVersion ?? 0,
+            content: "# Latest version",
+          });
+          yield* tasks.runNow({ id: task.id });
+          return task;
+        }).pipe(Effect.provide(serviceLayer(first)));
+        const second = yield* harness;
+        yield* Effect.gen(function* () {
+          const tasks = yield* Tasks.ScheduledTaskService;
+          yield* pollInbox(second);
+          const [a] = first.sends;
+          const [b] = second.sends;
+          expect(a?.attachments[0]?.id).not.toBe(b?.attachments[0]?.id);
+          yield* library.trash("scout", app.id, 1);
+          for (const sent of [a!, b!]) {
+            expect(sent).toMatchObject({ text: base.prompt, threadId: botThread, mode: "queue" });
+            expect(sent.attachments.map((f) => f.name)).toEqual([
+              "Notes v1.md",
+              "Plan v1.html.txt",
+            ]);
+            const bytes = yield* Effect.forEach(sent.attachments, (attachment) =>
+              fs.readFileString(resolveAttachmentPath({ attachmentsDir, attachment })!),
+            );
+            expect(bytes).toEqual(["# First version", "<h1>Check</h1>"]);
+          }
+          yield* TestClock.adjust(1);
+          const blocked = (yield* tasks.runNow({ id: task.id })).task;
+          expect(blocked.enabled).toBe(false);
+          expect(blocked.lastRunError).toContain("saved input");
+          expect(second.sends).toHaveLength(1);
+          expect(yield* fs.readDirectory(attachmentsDir)).toHaveLength(4);
+          yield* Effect.flip(tasks.setEnabled({ id: task.id, enabled: true }));
+          const edit = { ...input, id: task.id, enabled: false, requireExisting: true };
+          const expected = { createdAt: task.createdAt, updatedAt: blocked.updatedAt, revision: 1 };
+          const cleared = yield* tasks.upsert(edit, { expected, files: [] });
+          expect(cleared.task.matterInputs).toEqual({ revision: 2, files: [] });
+          yield* Effect.flip(tasks.upsert(edit, { expected, files: files.slice(0, 1) }));
+          expect((yield* tasks.list()).tasks[0]?.matterInputs?.files).toEqual([]);
+        }).pipe(Effect.provide(serviceLayer(second)));
+      }).pipe(Effect.provide(inputTestLayer)),
+  );
+
+  it.effect("discards staged copies if an input is trashed before the run reaches chat", () =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      const fs = yield* FileSystem.FileSystem;
+      const { attachmentsDir } = yield* Config.ServerConfig;
+      const library = yield* Artifacts.MatterBotArtifacts;
+      const doc = yield* library.write("scout", {
+        title: "Brief",
+        kind: "doc",
+        content: "private",
+      });
+      const input = {
+        ...base,
+        botId: "scout",
+        threadId: botThread,
+        threadMode: "continue",
+        schedule: inboxWatch.schedule,
+      } as const;
+      const task = yield* Effect.gen(function* () {
+        const tasks = yield* Tasks.ScheduledTaskService;
+        const { task } = yield* tasks.upsert(input, {
+          expected: null,
+          files: [{ artifactId: doc.id, version: 1 }],
+        });
+        return (yield* tasks.runNow({ id: task.id })).task;
+      }).pipe(
+        Effect.provide(serviceLayer(h)),
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          open: (path, options) =>
+            fs
+              .open(path, options)
+              .pipe(Effect.tap(() => library.trash("scout", doc.id, 1).pipe(Effect.orDie))),
+        }),
+      );
+      expect(h.sends).toHaveLength(0);
+      expect(task.lastRunError).toContain("saved input");
+      expect(task.enabled).toBe(false);
+      expect(yield* fs.readDirectory(attachmentsDir)).toEqual([]);
+    }).pipe(Effect.provide(inputTestLayer)),
+  );
+
+  it.effect(
+    "blocks foreign, missing and duplicate files and prevents ordinary updates from rewriting pinned routines",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness;
+        const library = yield* Artifacts.MatterBotArtifacts;
+        const doc = yield* library.write("scout", { title: "Map", kind: "doc", content: "north" });
+        const foreign = yield* library.write("other", {
+          title: "Map",
+          kind: "doc",
+          content: "south",
+        });
+        const ref = { artifactId: doc.id, version: 1 };
+        const input = {
+          ...base,
+          botId: "scout",
+          threadId: botThread,
+          threadMode: "continue",
+          schedule: inboxWatch.schedule,
+        } as const;
+        yield* Effect.gen(function* () {
+          const tasks = yield* Tasks.ScheduledTaskService;
+          for (const files of [
+            [ref, ref],
+            [{ ...ref, version: 2 }],
+            [ref, { artifactId: foreign.id, version: 1 }],
+          ]) {
+            yield* Effect.flip(tasks.upsert(input, { expected: null, files }));
+          }
+          const selection = { expected: null, files: [ref] };
+          yield* Effect.flip(
+            tasks.upsert({ ...input, projectId: ProjectId.make("different") }, selection),
+          );
+          yield* Effect.flip(tasks.upsert({ ...input, botId: null }, selection));
+          yield* Effect.flip(
+            tasks.upsert({ ...input, matterTrigger: watch.matterTrigger }, selection),
+          );
+          expect((yield* tasks.list()).tasks).toEqual([]);
+          const { task } = yield* tasks.upsert(input, selection);
+          // A previous host binary tries to start the run without reserving any files.
+          const sql = yield* SqlClient.SqlClient;
+          yield* Effect.flip(
+            sql`UPDATE scheduled_tasks SET last_run_status='running',last_run_at=${start} WHERE task_id=${task.id}`,
+          );
+          const edit = { ...input, id: task.id, requireExisting: true };
+          yield* Effect.flip(tasks.upsert({ ...edit, prompt: "Changed" }));
+          yield* Effect.flip(tasks.upsert({ ...edit, botId: null }));
+          yield* Effect.flip(tasks.upsert({ ...edit, threadId: null, unbindThread: true }));
+          expect((yield* tasks.list()).tasks[0]?.prompt).toBe(base.prompt);
+          yield* tasks.delete({ id: task.id });
+          expect(
+            (yield* tasks.upsert({ ...input, id: edit.id })).task.matterInputs,
+          ).toBeUndefined();
+        }).pipe(Effect.provide(serviceLayer(h)));
+      }).pipe(Effect.provide(inputTestLayer)),
+  );
 
   it.effect(
     "keeps distinct missed slots beside completed turns through restart and a later on-time run",
@@ -898,7 +1093,7 @@ describe("bot routine outcomes", () => {
           WHEN NEW.last_run_status='running' BEGIN
           INSERT INTO orchestration_command_receipts
             (command_id,aggregate_kind,aggregate_id,command_type,accepted_at,result_sequence,status)
-          VALUES ('scheduled-task:routine:scout:0:manual','thread','thread:scout',
+          VALUES ('scheduled-task:routine:scout:0:manual','thread','matter-bot-scout',
             'message.dispatch',NEW.last_run_at,1,'accepted'); END`;
         yield* sql`CREATE TRIGGER fail_reporting BEFORE UPDATE OF last_run_status ON scheduled_tasks
           WHEN NEW.last_run_status='succeeded' BEGIN SELECT RAISE(ABORT,'report failed'); END`;

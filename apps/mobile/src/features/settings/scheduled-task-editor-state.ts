@@ -11,6 +11,7 @@ export type ScheduledTaskEditor = {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
   readonly draft: ScheduledTaskDraft;
+  readonly routineHost?: { readonly sessionId: string; readonly origin: string };
   /** The original bot binding and trigger for a suggested routine, before it has a task ID. */
   readonly routine?: Pick<ScheduledTask, "title" | "prompt" | "matterTrigger"> & {
     readonly botId: string;

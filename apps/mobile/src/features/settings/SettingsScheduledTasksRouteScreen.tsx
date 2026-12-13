@@ -4,10 +4,11 @@ import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
   clampManagedRuntimeMode,
   resolveProjectProviderInstanceEnabled,
 } from "@t3tools/contracts";
-import { readEnvironmentScope } from "../../state/session";
+import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import type {
   EnvironmentId,
   ProjectId,
@@ -69,6 +70,7 @@ import { withImplicitFastModeSelection } from "../../lib/providerOptions";
 import { useProjects, useEnvironmentServerConfig } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { usePaginatedBranches } from "../../state/queries";
+import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { resolveNewTaskBranchLabel } from "../threads/new-task-context-presentation";
@@ -96,6 +98,7 @@ import {
 import {
   discardScheduledTaskEditor,
   markScheduledTaskEditorSaved,
+  scheduledTaskEditorSessionAtom,
 } from "./scheduled-task-editor-state";
 import {
   formatNextScheduledTaskRun,
@@ -124,6 +127,24 @@ const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
   continue: msg("One thread, same conversation"),
   fresh_session: msg("One thread, fresh session"),
 };
+
+function savedInputs(task: ScheduledTask | null | undefined) {
+  const inputs = task?.matterInputs;
+  return inputs && (inputs.invalid || inputs.files.length > 0) ? inputs : null;
+}
+
+function inputLabel(inputs: NonNullable<ScheduledTask["matterInputs"]>, resolve: MessageResolver) {
+  return inputs.invalid
+    ? resolve(msg("Saved inputs need repair"))
+    : resolve(msg`Saved inputs · ${{ count: inputs.files.length }}`);
+}
+
+function readTask(environmentId: EnvironmentId, id: ScheduledTask["id"]) {
+  const result = appAtomRegistry.get(
+    serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
+  );
+  return result._tag === "Success" ? result.value.tasks.find((task) => task.id === id) : undefined;
+}
 
 function describeSchedule(
   task: ScheduledTask,
@@ -620,7 +641,7 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
   });
   return (
     <SettingsScreen
-      title={title}
+      title={savedInputs(editor?.draft.task) ? gt`Routine` : title}
       // Native Back pops before removal guards; a bar action lets the guard run first.
       guardBack={preventRemove}
     >
@@ -635,7 +656,7 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
       >
         {editor ? (
           <TaskForm
-            key={editor.environmentId}
+            key={ownerKey}
             environmentId={editor.environmentId}
             environmentLabel={
               availableTargets.find((target) => target.environmentId === editor.environmentId)
@@ -784,10 +805,13 @@ function TaskForm({
   const submissionPending = useRef(false);
   const [timePickerOpen, setTimePickerOpen] = useState(false);
   const [runAtPicker, setRunAtPicker] = useState<"date" | "time" | null>(null);
-  const taskMissing =
-    draft.task !== null &&
-    tasks.data !== null &&
-    !tasks.data.tasks.some((task) => task.id === draft.task?.id);
+  const opened = useAtomValue(scheduledTaskEditorSessionAtom)?.initial?.draft.task;
+  const live = tasks.data?.tasks.find((task) => task.id === opened?.id);
+  const taskMissing = opened != null && tasks.data !== null && !live;
+  const displayed = live ?? opened ?? draft.task;
+  const inputs = savedInputs(displayed);
+  const inputsChanged =
+    opened && live && opened.matterInputs?.revision !== live.matterInputs?.revision;
   const runAtZone = scheduleTimeZoneLabel(tasks.data?.timeZone);
   const environmentUnavailable = !availableTargets.some(
     (target) => target.environmentId === environmentId,
@@ -817,8 +841,24 @@ function TaskForm({
       automaticBaseRefLoading
     )
       return;
+    const liveTask = opened && readTask(environmentId, opened.id);
+    if (
+      opened?.id !== draft.task?.id ||
+      savedInputs(opened) ||
+      savedInputs(draft.task) ||
+      savedInputs(liveTask) ||
+      (opened &&
+        (!liveTask ||
+          opened.createdAt !== liveTask.createdAt ||
+          opened.matterInputs?.revision !== liveTask.matterInputs?.revision))
+    ) {
+      Dialog.alert(
+        gt`Could not save task`,
+        gt`This routine changed. Reopen it to edit the latest settings.`,
+      );
+      return;
+    }
     // Preserve signatures edited on other clients by sending the task's current value.
-    const liveTask = tasks.data?.tasks.find((task) => task.id === draft.task?.id);
     const schedule = scheduleFromDraft(
       draft.schedule.mode === "webhook" && liveTask?.schedule.type === "webhook"
         ? { ...draft.schedule, signature: liveTask.schedule.signature }
@@ -901,6 +941,7 @@ function TaskForm({
     submissionPending.current = true;
     setSaving(true);
     const result = await upsert({ environmentId, input });
+    if (!readEditor()) return;
     setSaving(false);
     if (result._tag === "Failure") {
       submissionPending.current = false;
@@ -909,6 +950,55 @@ function TaskForm({
     }
     onSaved();
   };
+
+  if (!inputs && (inputsChanged || savedInputs(opened) || savedInputs(draft.task))) {
+    return (
+      <Text className="px-2 text-base text-danger-foreground">
+        <T>This routine changed. Reopen it to edit the latest settings.</T>
+      </Text>
+    );
+  }
+  if (inputs && displayed) {
+    if (taskMissing)
+      return (
+        <Text className="px-2 text-base text-danger-foreground">
+          <T>This task no longer exists.</T>
+        </Text>
+      );
+    return (
+      <View className="gap-3">
+        <SettingsSection>
+          <View className="gap-1 p-4">
+            <Text textRole="body" className="text-foreground">
+              {displayed.title}
+            </Text>
+            <Text
+              className={
+                inputs.invalid ? "text-sm text-danger-foreground" : "text-sm text-foreground-muted"
+              }
+            >
+              {inputLabel(inputs, m)}
+            </Text>
+            <Text className="text-sm text-foreground-muted">
+              {describeSchedule(displayed, tasks.data?.timeZone, m, locale)}
+            </Text>
+            <Text className="text-base text-foreground">{displayed.prompt}</Text>
+          </View>
+        </SettingsSection>
+        {!inputs.invalid ? (
+          <Text className="px-2 text-sm text-foreground-muted">
+            <T>
+              Each run copies the saved versions into the bot’s main chat. Anyone who can read that
+              chat can read the copies.
+            </T>
+          </Text>
+        ) : null}
+        <Text className="px-2 text-sm text-foreground-muted">
+          <T>To make changes, open this routine in Matter’s main Routines editor.</T>
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View className="gap-5">
@@ -1588,6 +1678,7 @@ function EnvironmentTasks({
   const canOperate = useAtomValue(
     serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
   );
+  const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const setEnabled = useAtomCommand(serverEnvironment.setScheduledTaskEnabled, {
     label: "scheduled task enabled",
     reportFailure: false,
@@ -1608,7 +1699,21 @@ function EnvironmentTasks({
   };
 
   const act = async (task: ScheduledTask, action: "run" | "toggle" | "delete") => {
-    if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
+    const live = readTask(environmentId, task.id);
+    if (
+      !live ||
+      live.createdAt !== task.createdAt ||
+      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+    )
+      return;
+    if (
+      (savedInputs(task) || savedInputs(live)) &&
+      (action !== "toggle" ||
+        !task.enabled ||
+        !live.enabled ||
+        !readEnvironmentScope(environmentId, AuthOrchestrationReadScope))
+    )
+      return;
     const result =
       action === "run"
         ? await runNow({ environmentId, input: { id: task.id } })
@@ -1649,107 +1754,127 @@ function EnvironmentTasks({
           {projectIds === null ? gt`No scheduled tasks yet.` : gt`No tasks in this project.`}
         </Text>
       ) : (
-        visibleTasks?.map((task, index) => (
-          <View
-            key={task.id}
-            className={
-              index === 0
-                ? "flex-row items-start gap-1 px-4 py-3"
-                : "flex-row items-start gap-1 border-t border-border-subtle px-4 py-3"
-            }
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={gt`Edit ${{ title: task.title }}`}
-              onPress={() => {
-                onEdit(task);
-              }}
-              className="min-w-0 flex-1 gap-1 active:opacity-70"
-            >
-              <Text textRole="body" className="text-foreground" numberOfLines={1}>
-                {task.title}
-              </Text>
-              <Text className="text-sm text-foreground-muted" numberOfLines={2}>
-                {!task.enabled
-                  ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · Paused`
-                  : task.nextRunAt
-                    ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
-                    : describeSchedule(task, tasks.data?.timeZone, m, locale)}
-              </Text>
-              {task.blockedByPolicy ? (
-                <Text className="text-sm text-foreground-muted" numberOfLines={2}>
-                  {task.blockedByPolicy}
-                </Text>
-              ) : null}
-              {task.lastRunError ? (
-                <Text className="text-sm text-danger-foreground" numberOfLines={2}>
-                  <T>
-                    Last run failed: <Var>{task.lastRunError}</Var>
-                  </T>
-                </Text>
-              ) : null}
-            </Pressable>
-            <Menu
-              actions={[
-                { id: "edit", title: gt`Edit` },
-                ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
-                  ? [{ id: "thread", title: gt`Open thread` }]
-                  : []),
-                {
-                  id: "toggle",
-                  title: task.enabled ? gt`Pause` : gt`Resume`,
-                  attributes: { disabled: !canOperate },
-                },
-                ...(task.schedule.type === "webhook"
-                  ? []
-                  : [{ id: "run", title: gt`Run now`, attributes: { disabled: !canOperate } }]),
-                {
-                  id: "delete",
-                  title: gt`Delete`,
-                  attributes: { destructive: true, disabled: !canOperate },
-                },
-              ]}
-              onPressAction={({ nativeEvent }) => {
-                const action = nativeEvent.event;
-                if (action === "edit") {
-                  onEdit(task);
-                } else if (action === "thread" && task.threadId !== null) {
-                  selectDetail({
-                    name: "Thread",
-                    params: {
-                      environmentId: String(environmentId),
-                      threadId: String(task.threadId),
-                    },
-                  });
-                } else if (action === "delete") {
-                  Dialog.alert(gt`Delete task?`, task.title, [
-                    { text: gt`Cancel`, style: "cancel" },
-                    {
-                      text: gt`Delete`,
-                      style: "destructive",
-                      onPress: () => void act(task, "delete"),
-                    },
-                  ]);
-                } else if (action === "toggle" || action === "run") {
-                  void act(task, action);
-                }
-              }}
+        visibleTasks?.map((task, index) => {
+          const inputs = savedInputs(task);
+          return (
+            <View
+              key={task.id}
+              className={
+                index === 0
+                  ? "flex-row items-start gap-1 px-4 py-3"
+                  : "flex-row items-start gap-1 border-t border-border-subtle px-4 py-3"
+              }
             >
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={gt`Actions for ${{ title: task.title }}`}
-                className="h-11 w-11 items-center justify-center"
+                accessibilityLabel={
+                  inputs
+                    ? gt`View ${{ title: task.title }} · ${{ inputs: inputLabel(inputs, m) }}`
+                    : gt`Edit ${{ title: task.title }}`
+                }
+                onPress={() => {
+                  onEdit(task);
+                }}
+                className="min-w-0 flex-1 gap-1 active:opacity-70"
               >
-                <SymbolView
-                  name="ellipsis"
-                  size={18}
-                  tintColorClassName="accent-icon"
-                  type="monochrome"
-                />
+                <Text textRole="body" className="text-foreground" numberOfLines={1}>
+                  {task.title}
+                </Text>
+                <Text className="text-sm text-foreground-muted" numberOfLines={2}>
+                  {!task.enabled
+                    ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · Paused`
+                    : task.nextRunAt
+                      ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · ${{ nextRun: formatNextScheduledTaskRun(task.nextRunAt, now, m) }}`
+                      : describeSchedule(task, tasks.data?.timeZone, m, locale)}
+                </Text>
+                {inputs ? (
+                  <Text
+                    className={
+                      inputs.invalid
+                        ? "text-sm text-danger-foreground"
+                        : "text-sm text-foreground-muted"
+                    }
+                  >
+                    {inputLabel(inputs, m)}
+                  </Text>
+                ) : null}
+                {task.blockedByPolicy ? (
+                  <Text className="text-sm text-foreground-muted" numberOfLines={2}>
+                    {task.blockedByPolicy}
+                  </Text>
+                ) : null}
+                {task.lastRunError ? (
+                  <Text className="text-sm text-danger-foreground" numberOfLines={2}>
+                    <T>
+                      Last run failed: <Var>{task.lastRunError}</Var>
+                    </T>
+                  </Text>
+                ) : null}
               </Pressable>
-            </Menu>
-          </View>
-        ))
+              <Menu
+                actions={[
+                  { id: "edit", title: inputs ? gt`View` : gt`Edit` },
+                  ...(task.threadId !== null && scheduledTaskThreadMode(task) !== "new_thread"
+                    ? [{ id: "thread", title: gt`Open thread` }]
+                    : []),
+                  {
+                    id: "toggle",
+                    title: task.enabled ? gt`Pause` : gt`Resume`,
+                    attributes: {
+                      disabled: !canOperate || (!!inputs && (!task.enabled || !canRead)),
+                    },
+                  },
+                  ...(inputs || task.schedule.type === "webhook"
+                    ? []
+                    : [{ id: "run", title: gt`Run now`, attributes: { disabled: !canOperate } }]),
+                  {
+                    id: "delete",
+                    title: gt`Delete`,
+                    attributes: { destructive: true, disabled: !canOperate || !!inputs },
+                  },
+                ]}
+                onPressAction={({ nativeEvent }) => {
+                  const action = nativeEvent.event;
+                  if (action === "edit") {
+                    onEdit(task);
+                  } else if (action === "thread" && task.threadId !== null) {
+                    selectDetail({
+                      name: "Thread",
+                      params: {
+                        environmentId: String(environmentId),
+                        threadId: String(task.threadId),
+                      },
+                    });
+                  } else if (action === "delete") {
+                    Dialog.alert(gt`Delete task?`, task.title, [
+                      { text: gt`Cancel`, style: "cancel" },
+                      {
+                        text: gt`Delete`,
+                        style: "destructive",
+                        onPress: () => void act(task, "delete"),
+                      },
+                    ]);
+                  } else if (action === "toggle" || action === "run") {
+                    void act(task, action);
+                  }
+                }}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={gt`Actions for ${{ title: task.title }}`}
+                  className="h-11 w-11 items-center justify-center"
+                >
+                  <SymbolView
+                    name="ellipsis"
+                    size={18}
+                    tintColorClassName="accent-icon"
+                    type="monochrome"
+                  />
+                </Pressable>
+              </Menu>
+            </View>
+          );
+        })
       )}
     </SettingsSection>
   );

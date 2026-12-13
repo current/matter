@@ -136,6 +136,7 @@ function ThreadFiles({ threadRef, botId, onReveal }: FilesProps) {
   const kind = file && filePreviewKind(file);
   const sources = {
     upload: gt`Uploaded file`,
+    routine: gt`Routine input`,
     attachment: gt`From bot`,
     created: gt`Created by bot`,
     changed: gt`Workspace change`,

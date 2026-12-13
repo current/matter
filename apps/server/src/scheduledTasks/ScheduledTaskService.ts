@@ -1,6 +1,7 @@
 import * as WatchTurns from "../matter/bots/matterWatchTurns.ts";
 import * as MatterBotDatabase from "../matter/bots/MatterBotDatabase.ts";
 import { makeRoutineAccess } from "../matter/bots/matterBotRoutines.ts";
+import * as RoutineInputs from "../matter/bots/matterRoutineInputs.ts";
 import * as Incidents from "../matter/bots/matterRoutineIncidents.ts";
 import * as MatterRoutineTriggers from "../matter/bots/matterRoutineTriggers.ts";
 import {
@@ -297,6 +298,7 @@ export class ScheduledTaskService extends Context.Service<
     readonly subscribeList: () => Stream.Stream<ScheduledTaskListResult, ScheduledTaskError>;
     readonly upsert: (
       input: ScheduledTaskUpsertInput,
+      selection?: RoutineInputs.Selection,
     ) => Effect.Effect<ScheduledTaskMutationResult, ScheduledTaskError>;
     readonly setEnabled: (
       input: ScheduledTaskSetEnabledInput,
@@ -539,6 +541,7 @@ export const layer = Layer.effect(
     const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const botRoutines = yield* makeRoutineAccess;
+    const routineInputs = yield* RoutineInputs.make;
     const routineTriggers = yield* MatterRoutineTriggers.makeRoutineTriggers;
     const serviceScope = yield* Effect.scope;
     const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
@@ -568,7 +571,7 @@ export const layer = Layer.effect(
         : managedPolicyDeniedMessage(webhookPolicyOrganization, "webhook tasks");
     const presentTask = (task: ScheduledTask): ScheduledTask => {
       const presented =
-        task.lastRunError === MISSED_OCCURRENCE_ERROR
+        task.lastRunError === MISSED_OCCURRENCE_ERROR || RoutineInputs.problem(task.lastRunError)
           ? task
           : WatchTurns.withWatchOutcome(task, task.lastRunError === HELD_OCCURRENCE_ERROR);
       return webhookPolicyBlock !== undefined && task.schedule.type === "webhook"
@@ -735,9 +738,12 @@ export const layer = Layer.effect(
         readonly secretChanged: boolean;
       },
       /** Matter: the trigger's bearer token; undefined keeps the stored one. */
-      matterSecret?: string | null,
+      matterSecret: string | null | undefined,
+      prior: ScheduledTask | null,
+      selection?: RoutineInputs.Selection,
     ) =>
-      sql<{ task_id: string }>`
+      routineInputs.checkSave(task, prior, selection).pipe(
+        Effect.andThen(sql<{ task_id: string }>`
         INSERT INTO scheduled_tasks (
           task_id,
           title,
@@ -832,17 +838,20 @@ export const layer = Layer.effect(
             ELSE scheduled_tasks.webhook_secret
           END
         RETURNING task_id
-      `.pipe(
+      `),
         Effect.tap((rows) =>
           rows.length
             ? MatterBotDatabase.saveRoutineBinding(sql, task, matterSecret).pipe(
+                Effect.andThen(selection ? routineInputs.save(task) : Effect.void),
                 Effect.andThen(Incidents.clearRebound(sql, task)),
               )
             : Effect.void,
         ),
         sql.withTransaction,
         Effect.mapError((cause) =>
-          taskError("Could not save schedule task.", { taskId: task.id, cause }),
+          typeof cause === "string"
+            ? taskError(cause, { taskId: task.id })
+            : taskError("Could not save schedule task.", { taskId: task.id, cause }),
         ),
         Effect.flatMap((rows) =>
           rows.length > 0
@@ -1187,6 +1196,19 @@ export const layer = Layer.effect(
             threadId: null,
             dispatchFailed: false,
           };
+        const withFiles = RoutineInputs.hasInputs(active);
+        if (
+          (active.matterInputs?.revision ?? 0) !== (task.matterInputs?.revision ?? 0) ||
+          (withFiles &&
+            (active.createdAt !== task.createdAt ||
+              active.updatedAt !== task.updatedAt ||
+              !active.botId ||
+              !active.threadId ||
+              active.matterTrigger ||
+              active.schedule.type === "webhook"))
+        ) {
+          return yield* taskError(RoutineInputs.changed, { taskId: active.id });
+        }
         const parsedNextRunAt =
           active.nextRunAt === null ? Option.none() : DateTime.make(active.nextRunAt);
         if (
@@ -1331,6 +1353,8 @@ export const layer = Layer.effect(
                   DateTime.toEpochMillis(slot) > DateTime.toEpochMillis(parsedNextRunAt.value)
                 )
                   yield* Incidents.missed(sql, active, startedAtIso);
+                if (withFiles)
+                  yield* sql`UPDATE matter_routine_inputs SET dispatch_at=${startedAtIso} WHERE task_id=${active.id}`;
                 yield* markRunning(active.id, startedAtIso, webhook?.deliveryId);
                 // Recovery must distinguish this delivery from other windows waiting on the same task.
                 if (webhook)
@@ -1359,37 +1383,58 @@ export const layer = Layer.effect(
           threadId: ThreadId,
           projectId: ProjectId,
           retries: number,
-        ): ReturnType<typeof threadManagement.sendToThread> =>
-          threadManagement
-            .sendToThread({
-              projectId,
-              commandId,
-              threadId,
-              messageId,
-              scheduledTaskId: active.id,
-              ...(botModelSelection && { modelSelection: botModelSelection }),
-              text: prompt,
-              attachments: [],
-              mode: "queue",
-              ...(threadMode === "fresh_session" ? { freshContext: true } : {}),
-              createdBy: active.createdBy,
-              creationSource: active.creationSource,
-            })
-            .pipe(
-              Effect.catchTags({
-                ThreadManagementThreadNotFoundError: (error) =>
-                  retries === 0
-                    ? Effect.fail(error)
-                    : threadManagement.getThreadShell(threadId).pipe(
-                        Effect.orElseSucceed(() => null),
-                        Effect.flatMap((shell) =>
-                          shell === null || shell.projectId === projectId
-                            ? Effect.fail(error)
-                            : sendBound(threadId, shell.projectId, retries - 1),
-                        ),
+        ): ReturnType<typeof routineInputs.send> => {
+          const message: ThreadManagementService.ThreadManagementSendInput = {
+            projectId,
+            commandId,
+            threadId,
+            messageId,
+            scheduledTaskId: active.id,
+            ...(botModelSelection && { modelSelection: botModelSelection }),
+            text: prompt,
+            attachments: [],
+            mode: "queue",
+            ...(threadMode === "fresh_session" ? { freshContext: true } : {}),
+            createdBy: active.createdBy,
+            creationSource: active.creationSource,
+          };
+          if (withFiles) {
+            const current = Effect.gen(function* () {
+              if ((yield* checkDestination) !== null) return false;
+              const live = yield* findTask(active.id, false);
+              return (
+                !!live &&
+                live.createdAt === active.createdAt &&
+                live.updatedAt === startedAtIso &&
+                live.lastRunAt === startedAtIso &&
+                live.lastRunStatus === "running" &&
+                live.enabled === active.enabled &&
+                live.botId === active.botId &&
+                live.projectId === active.projectId &&
+                live.threadId === active.threadId &&
+                !live.matterTrigger &&
+                !live.matterInputs?.invalid &&
+                live.matterInputs?.revision === active.matterInputs?.revision
+              );
+            }).pipe(Effect.orElseSucceed(() => false));
+            return routineInputs.send(active, message, current);
+          }
+          return threadManagement.sendToThread(message).pipe(
+            Effect.catchTags({
+              ThreadManagementThreadNotFoundError: (error) =>
+                retries === 0
+                  ? Effect.fail(error)
+                  : threadManagement.getThreadShell(threadId).pipe(
+                      Effect.orElseSucceed(() => null),
+                      Effect.flatMap((shell) =>
+                        shell === null || shell.projectId === projectId
+                          ? Effect.fail(error)
+                          : sendBound(threadId, shell.projectId, retries - 1),
                       ),
-              }),
-            );
+                    ),
+            }),
+          );
+        };
 
         // Capture defects and interrupts too so dispatch failures still reach markCompleted.
         const result =
@@ -1436,11 +1481,14 @@ export const layer = Layer.effect(
         if (webhook !== undefined && runSucceeded) yield* Ref.set(webhook.dispatched, true);
         const completedAt = yield* localNow;
         const lastRunStatus = runSucceeded ? ("succeeded" as const) : ("failed" as const);
+        const inputFailure =
+          !runSucceeded && withFiles
+            ? RoutineInputs.problem(Cause.squash<unknown>(result.cause))
+            : null;
         const lastRunError = runSucceeded
           ? null
-          : botTurn
-            ? "Could not dispatch the routine."
-            : dispatchErrorMessage(result.cause);
+          : (inputFailure ??
+            (botTurn ? "Could not dispatch the routine." : dispatchErrorMessage(result.cause)));
         const threadId = runSucceeded ? result.value : null;
         const moved = result._tag === "Failure" && threadMovedAway(result.cause);
         // One transaction, so an edit cannot land between reading the schedule and
@@ -1453,12 +1501,16 @@ export const layer = Layer.effect(
           const scheduleSource = current ?? task;
           // A save that pointed the task at another thread mid-run is not refused by this move.
           const movedOff = moved && scheduleSource.threadId === active.threadId;
+          const blocked =
+            movedOff ||
+            (inputFailure !== null &&
+              scheduleSource.matterInputs?.revision === active.matterInputs?.revision);
           const completed: ScheduledTask = {
             ...scheduleSource,
-            enabled: scheduleSource.enabled && !movedOff,
+            enabled: scheduleSource.enabled && !blocked,
             updatedAt: iso(completedAt),
             lastRunAt: startedAtIso,
-            nextRunAt: movedOff
+            nextRunAt: blocked
               ? null
               : nextRunAfterRun({ ...scheduleSource, lastRunAt: startedAtIso }, completedAt),
             lastRunStatus,
@@ -1483,7 +1535,7 @@ export const layer = Layer.effect(
             status: lastRunStatus,
             error: lastRunError,
             startedAtIso,
-            disable: movedOff,
+            disable: blocked,
             pendingOutcome: threadId === null || botTurn ? null : { threadId, messageId },
           });
           let written = false;
@@ -1846,7 +1898,7 @@ export const layer = Layer.effect(
 
     const upsert: ScheduledTaskService["Service"]["upsert"] = Effect.fn(
       "ScheduledTaskService.upsert",
-    )(function* (input) {
+    )(function* (input, selection) {
       // A webhook task the policy blocks can still be edited while it is off.
       if (input.enabled && input.schedule.type === "webhook" && webhookPolicyBlock !== undefined) {
         return yield* taskError(
@@ -1874,12 +1926,17 @@ export const layer = Layer.effect(
       // keep their run history, and so real load failures propagate instead
       // of silently resetting an existing row.
       const existingTask = yield* findTask(id);
+      const inputError = RoutineInputs.selectionError(input, existingTask, selection);
+      if (inputError) return yield* taskError(inputError, { taskId: id });
       const botId = input.botId === undefined ? existingTask?.botId : input.botId;
-      const botThread = botId
-        ? yield* botRoutines
-            .bind(botId)
-            .pipe(Effect.mapError((reason) => taskError(reason, { taskId: id })))
-        : null;
+      // A file selection must point to an existing main chat. Never create one to validate a pick.
+      const botThread = selection
+        ? input.threadId
+        : botId
+          ? yield* botRoutines
+              .bind(botId)
+              .pipe(Effect.mapError((reason) => taskError(reason, { taskId: id })))
+          : null;
       const threadMode = botThread ? "continue" : resolveThreadMode(input, existingTask);
       const keptThreadId =
         input.threadId ?? (input.unbindThread === true ? null : (existingTask?.threadId ?? null));
@@ -2002,6 +2059,14 @@ export const layer = Layer.effect(
         threadMode,
         ...(botId ? { botId } : {}),
         ...(matter.trigger ? { matterTrigger: matter.trigger } : {}),
+        ...(selection
+          ? {
+              matterInputs: {
+                revision: (existingTask?.matterInputs?.revision ?? 0) + 1,
+                files: selection.files,
+              },
+            }
+          : {}),
         workspaceStrategy,
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,
@@ -2025,6 +2090,8 @@ export const layer = Layer.effect(
         threadId === null && input.unbindThread === true ? (existingTask?.threadId ?? null) : null,
         webhook,
         matter.secret,
+        existingTask,
+        selection,
       );
       yield* notifyChanged;
       return { task: (yield* findTask(id)) ?? task };
@@ -2041,6 +2108,11 @@ export const layer = Layer.effect(
         webhookPolicyBlock !== undefined
       ) {
         return yield* taskError(webhookPolicyBlock, { taskId: input.id });
+      }
+      if (input.enabled && RoutineInputs.hasInputs(existing) && existing.matterInputs) {
+        yield* routineInputs
+          .read({ ...existing, enabled: true }, existing.matterInputs)
+          .pipe(Effect.mapError((reason) => taskError(reason, { taskId: existing.id })));
       }
       const modeDenial =
         input.enabled && existing.threadId === null
@@ -2064,6 +2136,8 @@ export const layer = Layer.effect(
               next_run_at = ${next},
               updated_at = ${iso(now)}
           WHERE task_id = ${input.id}
+            AND created_at=${existing.createdAt}
+            AND (${input.enabled ? 1 : 0}=0 OR COALESCE((SELECT revision FROM matter_routine_inputs WHERE task_id=${input.id}),0)=${existing.matterInputs?.revision ?? 0})
           RETURNING task_id
         `.pipe(
         Effect.mapError((cause) =>

@@ -4,6 +4,7 @@ import {
   CommandId,
   ForwardCompatibleArray,
   IsoDateTime,
+  NonNegativeInt,
   ProjectId,
   ScheduledTaskId,
   SecretRef,
@@ -16,6 +17,7 @@ import {
   MatterRoutineTriggerInput,
   MatterRoutineWatchState,
 } from "./matterRoutineTriggers.ts";
+import { MatterBotArtifact } from "./matterBotArtifacts.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import {
   OrchestrationV2Actor,
@@ -257,6 +259,29 @@ export function scheduledTaskThreadMode(
   return task.threadMode ?? (task.threadId === null ? "new_thread" : "continue");
 }
 
+export const MATTER_ROUTINE_INPUT_LIMIT = 4;
+
+export const MatterRoutineInput = Schema.Struct({
+  artifactId: MatterBotArtifact.fields.id,
+  version: MatterBotArtifact.fields.version,
+});
+export type MatterRoutineInput = typeof MatterRoutineInput.Type;
+
+export const MatterRoutineInputFiles = Schema.Array(MatterRoutineInput).check(
+  Schema.isMaxLength(MATTER_ROUTINE_INPUT_LIMIT),
+  Schema.makeFilter(
+    (files) =>
+      new Set(files.map((file) => file.artifactId)).size === files.length ||
+      "Choose each artifact only once.",
+  ),
+);
+
+const MatterRoutineInputs = Schema.Struct({
+  revision: NonNegativeInt,
+  files: MatterRoutineInputFiles,
+  invalid: Schema.optionalKey(Schema.Boolean),
+});
+
 export const ScheduledTask = Schema.Struct({
   id: ScheduledTaskId,
   title: TrimmedNonEmptyString,
@@ -270,6 +295,7 @@ export const ScheduledTask = Schema.Struct({
   matterTrigger: Schema.optionalKey(MatterRoutineTrigger),
   matterWatch: Schema.optionalKey(MatterRoutineWatchState),
   matterIncident: Schema.optionalKey(MatterRoutineIncident),
+  matterInputs: Schema.optionalKey(MatterRoutineInputs),
   threadMode: Schema.optional(ScheduledTaskThreadMode),
   workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy,
   modelSelection: ModelSelection,
@@ -330,6 +356,20 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   creationSource: Schema.optional(OrchestrationV2CreationSource),
 });
 export type ScheduledTaskUpsertInput = typeof ScheduledTaskUpsertInput.Type;
+
+/** A separate method keeps hosts that ignore new fields from saving a routine without its files. */
+export const ScheduledTaskWithInputsUpsertInput = Schema.Struct({
+  task: ScheduledTaskUpsertInput,
+  files: MatterRoutineInputFiles,
+  expected: Schema.NullOr(
+    Schema.Struct({
+      createdAt: IsoDateTime,
+      updatedAt: IsoDateTime,
+      revision: NonNegativeInt,
+    }),
+  ),
+});
+export type ScheduledTaskWithInputsUpsertInput = typeof ScheduledTaskWithInputsUpsertInput.Type;
 
 export const ScheduledTaskSetEnabledInput = Schema.Struct({
   id: ScheduledTaskId,

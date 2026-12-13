@@ -36,7 +36,7 @@ export type MatterBotFile = {
   mimeType: string;
   sizeBytes: number;
   location: string;
-  source: "upload" | "attachment" | "linked" | "created" | "changed";
+  source: "upload" | "routine" | "attachment" | "linked" | "created" | "changed";
   asset: { environmentId: ScopedThreadRef["environmentId"] } & (
     | { attachmentId: string }
     | { resource: HostFile }
@@ -266,7 +266,12 @@ export function matterBotFiles(
         name: attachment.name,
         sizeBytes: attachment.sizeBytes,
         mimeType: attachment.mimeType,
-        source: item.type === "assistant_message" ? "attachment" : "upload",
+        source:
+          item.type === "assistant_message"
+            ? "attachment"
+            : item.type === "user_message" && item.scheduledTaskId
+              ? "routine"
+              : "upload",
         location: "",
         asset: { environmentId, attachmentId: attachment.id },
       });

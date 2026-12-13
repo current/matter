@@ -535,7 +535,6 @@ function QueuedMessage(props: {
   const gt = useGT();
   const presentation = props.message ? resolveUserMessagePresentation(props.message) : null;
   const attribution = presentation?.attribution ?? null;
-  const scheduledTaskId = presentation?.scheduledTaskId;
   const senderThreadId = props.message?.senderThreadId;
   // A linked environment's agent sent it from a thread there.
   const senderRef =
@@ -555,6 +554,7 @@ function QueuedMessage(props: {
     props.environmentId,
     presentation,
     summaryText,
+    expanded,
   );
   const previewText = presentation?.memoryUpkeep ? presentation.text : props.previewText;
   const fold =
@@ -659,13 +659,13 @@ function QueuedMessage(props: {
                 <T>Open thread</T>
               </InlineButton>
             ) : null}
-            {scheduledTaskId ? (
+            {automationHeader.taskId ? (
               <InlineButton
                 tone="muted"
                 render={
                   <Link
                     to="/settings/scheduled-tasks"
-                    search={{ environmentId: props.environmentId, taskId: scheduledTaskId }}
+                    search={{ environmentId: props.environmentId, taskId: automationHeader.taskId }}
                   />
                 }
               >

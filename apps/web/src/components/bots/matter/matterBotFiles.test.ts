@@ -4,6 +4,7 @@ import {
   MessageId,
   ProjectId,
   RunId,
+  ScheduledTaskId,
   matterBotMainThreadId,
   matterBotTopicThreadId,
   ThreadId,
@@ -191,6 +192,11 @@ it("filters replies by format independently of source and saved artifact kind", 
   const files = matterBotFiles(
     ref,
     [
+      row(0, {
+        type: "user_message",
+        scheduledTaskId: ScheduledTaskId.make("morning"),
+        attachments: [{ ...csv, id: "pinned", name: "Survey v1.csv" }],
+      }),
       row(1, { type: "user_message", attachments: [csv] }),
       row(2, {
         type: "assistant_message",
@@ -219,6 +225,7 @@ it("filters replies by format independently of source and saved artifact kind", 
   expect(botFileFormat({ name: "download", mimeType: "text/csv; charset=utf-8" })).toBe("CSV");
   expect(files.filter((file) => matchesBotFileFilter(file, "bot", "file:CSV"))).toMatchObject([
     { source: "attachment", name: "Wetland log v1.csv" },
+    { source: "routine", name: "Survey v1.csv" },
   ]);
   expect(files.filter((file) => matchesBotFileFilter(file, "uploads", "file:CSV"))).toMatchObject([
     { source: "upload" },

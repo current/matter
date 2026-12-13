@@ -16,14 +16,25 @@ import { useProject } from "../../../../state/entities";
 import { useEnvironmentPresentation } from "../../../../state/presentation";
 import { useEnvironmentQuery } from "../../../../state/query";
 import { serverEnvironment } from "../../../../state/server";
-import { useEnvironmentScope, useEnvironmentSessionId } from "../../../../state/session";
+import {
+  readEnvironmentScope,
+  useEnvironmentScope,
+  useEnvironmentSessionId,
+  usePreparedConnection,
+} from "../../../../state/session";
 import { useEnvironmentShellReadiness, useShellRemovedThread } from "../../../../state/shell";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { useScheduledTaskThread } from "../../../settings/scheduled-task-editor";
 import { startScheduledTaskEditor } from "../../../settings/scheduled-task-editor-state";
+import { editDraft } from "../../../settings/scheduledTaskDraft";
 import { requestThreadMessageJump } from "../../../threads/threadMessageJump";
 import { botGmail } from "../api/matterBotConnections";
-import { matterBotsActions, useMachineBot, useMatterBots } from "../api/matterBots";
+import {
+  isBotReadCurrent,
+  matterBotsActions,
+  useMachineBot,
+  useMatterBots,
+} from "../api/matterBots";
 import {
   useMatterNavigation,
   useMatterRoute,
@@ -107,7 +118,24 @@ export function BotRoutinesSheet() {
   const { synced } = useEnvironmentShellReadiness(environmentId);
   const connected = canRead && presentation?.connection.phase === "connected";
   const config = presentation?.serverConfig;
-  const key = JSON.stringify([environmentId, params.botId, session, connected]);
+  const prepared = usePreparedConnection(environmentId);
+  const origin =
+    prepared._tag === "Some" && prepared.value.environmentId === environmentId
+      ? prepared.value.httpBaseUrl
+      : null;
+  const routineHost = session && origin ? { sessionId: session, origin } : null;
+  const key = JSON.stringify([environmentId, params.botId, session, origin, connected]);
+  const currentHost = useStableCallback(
+    (expected: string) =>
+      !!(
+        key === expected &&
+        entry &&
+        connected &&
+        routineHost &&
+        navigation.isFocused() &&
+        isBotReadCurrent({ environmentId: entry.environmentId, botId: entry.bot.id }, routineHost)
+      ),
+  );
   const routines = useBotRequest(
     async () => {
       if (environmentId === null) return null;
@@ -158,11 +186,21 @@ export function BotRoutinesSheet() {
         : null,
       schedule: describeSchedule(task, live.data?.timeZone, m, locale),
       next: routineNext(task, !!entry?.bot.enabled, m),
-      openRoutine: () =>
+      openRoutine: () => {
+        if (!currentHost(key) || !routineHost) return;
+        if (entry && live.isSuccess && task.botId === entry.bot.id) {
+          startScheduledTaskEditor({
+            environmentId: entry.environmentId,
+            environmentLabel: entry.machineLabel,
+            routineHost,
+            draft: editDraft(task),
+          });
+        }
         navigation.navigate("BotRoutine", {
           screen: "ScheduledTask",
           params: { environmentId: params.environmentId, taskId: task.id },
-        }),
+        });
+      },
     };
   });
   const threadId = entry?.bot.mainThreadId ?? null;
@@ -194,6 +232,44 @@ export function BotRoutinesSheet() {
     showGmail && environmentId !== null,
     JSON.stringify([key, showGmail]),
   );
+  const starters =
+    entry && target && tasks && routineHost
+      ? routineStarters(
+          entry.bot,
+          managedCapabilityDenial(config?.managedPolicy, "webhookTasks", m) === undefined,
+          showGmail ? (grants.value ?? []) : [],
+          m,
+        ).filter((starter) => !routineAlreadyExists(starter, entry.bot.id, tasks))
+      : [];
+  const openStarter = useStableCallback((expected: string, selected: (typeof starters)[number]) => {
+    if (
+      !entry ||
+      !target ||
+      !routineHost ||
+      !currentHost(expected) ||
+      !readEnvironmentScope(entry.environmentId, AuthOrchestrationOperateScope)
+    )
+      return;
+    const starter = starters.find(
+      (item) => item.kind === selected.kind && item.title === selected.title,
+    );
+    if (
+      !starter ||
+      (starter.kind === "gmail" &&
+        !readEnvironmentScope(entry.environmentId, AuthSettingsWriteScope))
+    )
+      return;
+    startScheduledTaskEditor({
+      environmentId: entry.environmentId,
+      environmentLabel: entry.machineLabel,
+      routineHost,
+      ...routineDraft(entry.bot, target, starter),
+    });
+    navigation.navigate("BotRoutine", {
+      screen: "ScheduledTask",
+      params: { environmentId: entry.environmentId },
+    });
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refresh the HTTP fallback when the editor closes without a live subscription
   useEffect(() => {
     if (!live.isSuccess) return navigation.addListener("focus", reload);
@@ -289,15 +365,6 @@ export function BotRoutinesSheet() {
     );
   }
   const name = entry?.bot.name ?? "";
-  const starters =
-    entry && target && tasks
-      ? routineStarters(
-          entry.bot,
-          managedCapabilityDenial(config?.managedPolicy, "webhookTasks", m) === undefined,
-          showGmail ? (grants.value ?? []) : [],
-          m,
-        ).filter((starter) => !routineAlreadyExists(starter, entry.bot.id, tasks))
-      : [];
   if (rows.length === 0 && !target) {
     return (
       <MGroupedScreen>
@@ -396,17 +463,7 @@ export function BotRoutinesSheet() {
               detailColor="secondaryInk"
               accessory="chevron"
               accessibilityHint={gt`Opens a routine for review.`}
-              onPress={() => {
-                startScheduledTaskEditor({
-                  environmentId: entry.environmentId,
-                  environmentLabel: entry.machineLabel,
-                  ...routineDraft(entry.bot, target, starter),
-                });
-                navigation.navigate("BotRoutine", {
-                  screen: "ScheduledTask",
-                  params: { environmentId: entry.environmentId },
-                });
-              }}
+              onPress={() => openStarter(key, starter)}
             />
           ))}
         </MSection>

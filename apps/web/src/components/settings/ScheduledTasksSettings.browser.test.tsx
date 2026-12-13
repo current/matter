@@ -1,9 +1,11 @@
 import { RegistryContext } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import {
   DEFAULT_UNIFIED_SETTINGS,
   EnvironmentId,
+  matterBotMainThreadId,
   ProjectId,
   ProviderInstanceId,
   ProviderDriverKind,
@@ -24,6 +26,20 @@ import { ConfirmDialogHost } from "../ConfirmDialogHost";
 
 const environmentId = EnvironmentId.make("laptop");
 const projectId = ProjectId.make("project");
+const prepared = { environmentId, httpBaseUrl: "https://laptop.test", httpAuthorization: null };
+const main = {
+  id: matterBotMainThreadId("project-lead"),
+  projectId,
+  title: "Main",
+  lineage: {
+    rootThreadId: matterBotMainThreadId("project-lead"),
+    parentThreadId: null,
+    relationshipToParent: null,
+  },
+  archivedAt: null,
+  deletedAt: null,
+  forkedFrom: null,
+};
 const task: ScheduledTask = {
   id: ScheduledTaskId.make("nightly"),
   title: "Review issues",
@@ -51,6 +67,7 @@ const task: ScheduledTask = {
 const threadFamilyRead = {
   snapshotSequence: 1,
   threads: [
+    main,
     {
       id: task.threadId,
       title: "Fix login bug",
@@ -69,6 +86,8 @@ const state = vi.hoisted(() => ({
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
   settings: null as unknown as UnifiedSettings,
   upsert: vi.fn(),
+  upsertWithInputs: vi.fn(),
+  artifacts: vi.fn(),
 }));
 const secondaryId = EnvironmentId.make("secondary");
 const permissions = new Map<string, Atom.Writable<boolean>>();
@@ -93,6 +112,8 @@ function setup() {
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]);
   state.settings = DEFAULT_UNIFIED_SETTINGS;
   state.upsert.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
+  state.upsertWithInputs.mockReset();
+  state.artifacts.mockReset();
   permissions.clear();
   taskLists.clear();
   permissions.set(environmentId, Atom.make(true));
@@ -107,7 +128,19 @@ function secondaryEnvironment() {
 vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
   readEnvironmentScope: () => true,
+  useEnvironmentScope: () => true,
+  useEnvironmentSessionId: () => "session",
+  usePreparedConnection: (() => Option.some(prepared)) as never,
+  readPreparedConnection: (() => prepared) as never,
 }));
+
+vi.mock(import("../bots/matter/matterBotArtifactsApi"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    matterBotArtifactsApi: { ...actual.matterBotArtifactsApi, list: state.artifacts },
+  };
+});
 
 function environment() {
   return {
@@ -119,7 +152,11 @@ function environment() {
       ? {
           environment: {
             platform: "linux",
-            capabilities: { oneTimeSchedules: true, matterGmailWatchQuery: true },
+            capabilities: {
+              oneTimeSchedules: true,
+              matterGmailWatchQuery: true,
+              matterRoutineInputs: true,
+            },
           },
         }
       : null,
@@ -165,6 +202,11 @@ vi.mock(import("../../state/server"), async (original) => {
       providersValueAtom: (() => state.providers) as never,
       scheduledTasksLive: (({ environmentId }: { environmentId: string }) =>
         taskList(environmentId)) as never,
+      upsertScheduledTaskWithInputs: {
+        ...actual.serverEnvironment.upsertScheduledTaskWithInputs,
+        run: state.upsertWithInputs,
+        permissionAtom: (id: string | null) => permissions.get(id ?? "")!,
+      },
       upsertScheduledTask: {
         ...actual.serverEnvironment.upsertScheduledTask,
         run: state.upsert,
@@ -195,6 +237,7 @@ vi.mock(import("../../state/query"), async (original) => ({
 }));
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
+  readEnvironment: environment as never,
   useEnvironment: ((id: EnvironmentId) =>
     id === secondaryId ? secondaryEnvironment() : environment()) as never,
 }));
@@ -319,6 +362,59 @@ describe("ScheduledTasksSettings", () => {
       );
     },
   );
+  it("keeps the original version on a global edit and refuses a host that silently advances it", async () => {
+    setupEffortTask();
+    const file = { artifactId: "241ed42c-58b8-4491-91d1-de832eea057e", version: 2 };
+    const routine = {
+      ...task,
+      botId: "project-lead",
+      threadId: main.id,
+      enabled: false,
+      matterInputs: { revision: 7, files: [file] },
+    };
+    state.tasks = [routine];
+    state.artifacts.mockResolvedValue([
+      {
+        id: file.artifactId,
+        botId: routine.botId,
+        title: "Brief",
+        kind: "doc",
+        version: 4,
+        createdAt: task.createdAt,
+        updatedAt: task.updatedAt,
+      },
+    ]);
+    state.upsertWithInputs.mockReturnValue(
+      Effect.succeed({
+        task: { ...routine, matterInputs: { revision: 8, files: [{ ...file, version: 4 }] } },
+      }),
+    );
+    await using _screen = await render(<ScheduledTasksSettings taskId={task.id} />);
+    await expect.element(page.getByText("Brief", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("Version 2", { exact: true })).toBeVisible();
+    await userEvent.fill(page.getByRole("textbox", { name: "Name" }), "Weekly review");
+    await page.getByRole("button", { name: "Save routine" }).click();
+    await expect.element(page.getByText(/Couldn’t confirm the saved inputs/)).toBeVisible();
+    expect(state.upsertWithInputs).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      environmentId,
+      input: {
+        task: expect.objectContaining({
+          id: task.id,
+          requireExisting: true,
+          botId: routine.botId,
+          projectId,
+          threadId: main.id,
+          title: "Weekly review",
+          enabled: false,
+        }),
+        files: [file],
+        expected: { createdAt: task.createdAt, updatedAt: task.updatedAt, revision: 7 },
+      },
+    });
+    expect(state.upsert).not.toHaveBeenCalled();
+    expect(state.run).not.toHaveBeenCalled();
+  });
+
   it("keeps a page watch on its host when a schedule conversion is cancelled", async () => {
     setupEffortTask();
     const watch = {

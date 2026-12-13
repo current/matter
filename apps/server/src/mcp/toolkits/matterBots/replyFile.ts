@@ -1,20 +1,8 @@
-import {
-  ChatAttachmentId,
-  ChatFileAttachment,
-  type MatterBot,
-  OrchestratorMcpFailure,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { type MatterBot, OrchestratorMcpFailure, type ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import { PendingUploadOwners } from "../../../assets/PendingUploadOwners.ts";
-import {
-  attachmentFileExtension,
-  createAttachmentId,
-  resolveAttachmentPath,
-} from "../../../attachmentStore.ts";
-import { ServerConfig } from "../../../config.ts";
+import { stageArtifactFile } from "../../../matter/bots/artifacts/stageArtifactFile.ts";
 import { MatterBotArtifacts } from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
 import { readArtifactPdf } from "../../../matter/bots/artifacts/artifactPdfFile.ts";
 import { artifactReplyFile } from "../../../matter/bots/artifacts/artifactReplyFile.ts";
@@ -28,7 +16,6 @@ import { directChatRun, inactive } from "./activeRun.ts";
 import type { BotReplyFileInput } from "./tools.ts";
 
 type Input = typeof BotReplyFileInput.Type;
-const isFile = Schema.is(ChatFileAttachment);
 const isSupported = Schema.is(McpAttachmentInput);
 const invalid = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });
@@ -109,28 +96,7 @@ export const stageArtifactCopy = Effect.fn("MatterBots.stageArtifactCopy")(funct
   const file = yield* prepareArtifact(bot.id, artifactId, version, format).pipe(
     Effect.interruptible,
   );
-  const id = createAttachmentId(destination, attachmentFileExtension(file.name));
-  if (!id) return yield* unavailable();
-  const attachment: ChatFileAttachment = {
-    type: "file",
-    id: ChatAttachmentId.make(id),
-    name: file.name,
-    mimeType: file.mimeType,
-    sizeBytes: file.bytes.byteLength,
-  };
-  if (!isFile(attachment)) return yield* unavailable();
-  const { attachmentsDir } = yield* ServerConfig;
-  const path = resolveAttachmentPath({ attachmentsDir, attachment });
-  if (!path) return yield* unavailable();
-  const fs = yield* FileSystem.FileSystem;
-  yield* fs.makeDirectory(attachmentsDir, { recursive: true }).pipe(Effect.mapError(unavailable));
-  const rollback = Claims.releaseClaimedAttachments([path]);
-  yield* fs.open(path, { flag: "wx", mode: 0o600 }).pipe(
-    Effect.flatMap((handle) => handle.writeAll(file.bytes).pipe(Effect.onError(() => rollback))),
-    Effect.scoped,
-    Effect.mapError(unavailable),
-  );
-  return { attachment, rollback };
+  return yield* stageArtifactFile(destination, file).pipe(Effect.mapError(unavailable));
 });
 
 export const deliverReplyFile = Effect.fn("MatterBots.deliverReplyFile")(function* (
