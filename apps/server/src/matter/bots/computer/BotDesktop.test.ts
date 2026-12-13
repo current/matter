@@ -198,6 +198,55 @@ it("labels only registered pages, follows their selected popups and returns to a
   disconnect();
 });
 
+it("sends live bot pointer positions only on the current page and viewer lease", async () => {
+  const first = page();
+  const second = page();
+  const context = Object.assign(new NodeEvents.EventEmitter(), { pages: () => [first, second] });
+  const surface = botBrowser(context as unknown as BrowserContext);
+  const target = second as unknown as Page;
+  expect(surface.cursor(target)).toBeUndefined();
+  const points: unknown[] = [];
+  const watch = () =>
+    surface.subscribe((point) => {
+      if (point) points.push(point);
+    });
+  const off = watch();
+  expect(surface.cursor(first as unknown as Page)).toBeUndefined();
+  const frame = new Uint8Array([1, 2]);
+  const start = second.screencast.start.mock.calls[0]![0];
+  start.onFrame({ data: frame });
+  const point = surface.cursor(target)!;
+  const { header } = surface.snapshot();
+  const { active, revision } = JSON.parse(header);
+  point(12.25, 400, "move");
+  point(12.25, 400, "click");
+  point(-1, 2, "click");
+  point(1280, 799, "click");
+  point(1, Number.NaN, "move");
+  expect(points).toEqual([
+    { active, revision, phase: "move", x: 12.25, y: 400 },
+    { active, revision, phase: "click", x: 12.25, y: 400 },
+  ]);
+  expect(surface.snapshot()).toEqual({ header, frame, closed: false });
+  second.emit("framenavigated", second.mainFrame());
+  point(99, 42, "click");
+  const afterNavigation = surface.cursor(target)!;
+  surface.handoff();
+  expect(surface.cursor(target)).toBeUndefined();
+  surface.focus(target);
+  afterNavigation(99, 42, "click");
+  const beforeDisconnect = surface.cursor(target)!;
+  const restarted = Promise.withResolvers<Capture>();
+  second.screencast.start.mockImplementationOnce(async (next) => restarted.resolve(next));
+  await second.screencast.start.mock.results[0]!.value;
+  off();
+  const close = watch();
+  (await restarted.promise).onFrame({ data: frame });
+  beforeDisconnect(99, 42, "click");
+  expect(points.slice(2)).toEqual([{ phase: "clear" }]);
+  close();
+});
+
 it("keeps manual selection independent of bot origin and ignores late opens across handoff", async () => {
   const main = page();
   const manual = page();

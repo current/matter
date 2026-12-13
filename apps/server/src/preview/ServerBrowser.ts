@@ -96,6 +96,7 @@ import * as PreviewManager from "./Manager.ts";
 import * as ServerBrowserPage from "./ServerBrowserPage.ts";
 import * as PreviewBrowser from "./PreviewBrowser.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
+import type { BotBrowser } from "../matter/bots/computer/BotBrowser.ts";
 import { BotComputer } from "../matter/bots/computer/BotComputer.ts";
 import { signInSite } from "../matter/bots/computer/login.ts";
 import { presentAsChrome, ServerBrowserContexts } from "./ServerBrowserContexts.ts";
@@ -516,6 +517,7 @@ interface ServerTab {
   readonly onFileChooser: (chooser: FileChooser) => void;
 
   readonly computerId: string | undefined;
+  botCursor?: BotBrowser["cursor"];
   readonly isolatedContext: boolean;
 
   readonly desktop: { readonly close: () => Promise<void> } | null;
@@ -1828,6 +1830,7 @@ const make = Effect.gen(function* () {
     if (binding) {
       if (binding.origin) binding.surface.bindOrigin(page, binding.origin);
       binding.surface.focus(page);
+      tab.botCursor = binding.surface.cursor;
     }
     page.on("close", () => dropTab(tab, true));
     page.on("crash", () => reopenCrashedTab(tab));
@@ -2986,9 +2989,10 @@ const make = Effect.gen(function* () {
     });
 
   let pointerSequence = 0;
-  const pointerFor =
-    (tab: ServerTab): ServerBrowserPage.PointerReporter =>
-    async ({ x, y }, phase) => {
+  const pointerFor = (tab: ServerTab): ServerBrowserPage.PointerReporter => {
+    const point = tab.botCursor?.(tab.page);
+    return async ({ x, y }, phase) => {
+      point?.(x, y, phase);
       const encoder = tab.recording?.encoder;
       const hasActiveViewer = [...tab.viewers].some((viewer) => !viewer.paused);
 
@@ -3019,6 +3023,7 @@ const make = Effect.gen(function* () {
       show("click");
       await sleepUntil(Date.now() + AGENT_CURSOR_CLICK_LEAD_MS);
     };
+  };
 
   const recordAction = <A>(tab: ServerTab, action: string, run: () => Promise<A>): Promise<A> => {
     const event: {

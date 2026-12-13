@@ -111,12 +111,16 @@ interface Tab {
   origin?: number;
 }
 
+export type BotPointer =
+  | { phase: "clear" }
+  | { active: number; revision: number; phase: "move" | "click"; x: number; y: number };
+
 /** One view of the bot's active page. Background pages never stream, even with several viewers. */
 export function botBrowser(context: BrowserContext) {
   const pages = new Map<Page, Tab>();
   const topics = new Map<string, number>();
   const titles = new Map<Page, { text: string }>();
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(pointer?: BotPointer) => void>();
   let sequence = 0;
   let generation = 0;
   let control: "bot" | symbol | undefined;
@@ -128,8 +132,30 @@ export function botBrowser(context: BrowserContext) {
   let header = "";
   let syncing = false;
   let closed = false;
-  const notify = () => {
-    for (const listener of listeners) listener();
+  const notify = (point?: BotPointer) => {
+    for (const listener of listeners) listener(point);
+  };
+  // A locator can resolve after the user has taken control or a different document has loaded.
+  const cursor = (page: Page) => {
+    const tab = pages.get(page);
+    const cast = recording;
+    if (!tab || control !== "bot" || selected !== page || cast?.page !== page) return;
+    const lease = generation;
+    const pageRevision = revision;
+    return (x: number, y: number, phase: "move" | "click") => {
+      if (
+        lease !== generation ||
+        revision !== pageRevision ||
+        recording !== cast ||
+        selected !== page ||
+        !frame ||
+        closed ||
+        page.isClosed() ||
+        !(x >= 0 && x < botViewport.width && y >= 0 && y < botViewport.height)
+      )
+        return;
+      notify({ active: tab.id, revision, phase, x, y });
+    };
   };
   const readTitle = async (page: Page) => {
     const entry = { text: titles.get(page)?.text ?? "" };
@@ -236,6 +262,7 @@ export function botBrowser(context: BrowserContext) {
   const handoff = () => {
     control = undefined;
     generation++;
+    notify({ phase: "clear" });
   };
   const select = (page: Page | undefined, owner: typeof control) => {
     const tab = page && pages.get(page);
@@ -309,7 +336,7 @@ export function botBrowser(context: BrowserContext) {
   context.once("close", shutdown);
   for (const page of context.pages()) register(page);
   focus([...pages.keys()].at(-1));
-  const subscribe = (listener: () => void) => {
+  const subscribe = (listener: (point?: BotPointer) => void) => {
     listeners.add(listener);
     if (listeners.size === 1) announce();
     else listener();
@@ -457,6 +484,7 @@ export function botBrowser(context: BrowserContext) {
   };
   return {
     bindOrigin,
+    cursor,
     handoff,
     focus,
     subscribe,

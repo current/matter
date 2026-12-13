@@ -12,6 +12,9 @@ export const browserChrome = `
 #nav output{font-size:12px;color:light-dark(#a52222,#ffab9c)}
 #screen>div:first-child{position:absolute;inset:0;display:flex;align-items:safe center;justify-content:safe center;overflow:auto}
 #screen canvas{display:block;flex:none;touch-action:none;background:white;outline:none}
+#bot-pointer{position:absolute;top:0;left:0;width:0;height:0;pointer-events:none;user-select:none}
+#bot-pointer svg{position:absolute;left:-2px;top:-2px;fill:#151515;stroke:white;stroke-width:1.5;stroke-linejoin:round;filter:drop-shadow(0 1px 1.5px #0008)}
+#bot-click{position:absolute;inset:-15px;border:2px solid #0a84ff;border-radius:50%;box-shadow:0 0 0 1px #fffc,0 1px 4px #0004;opacity:0}
 #empty{position:absolute;inset:0;display:grid;place-items:center;background:var(--bar);pointer-events:none;font-size:14px;opacity:.96}
 @media(pointer:coarse){#nav button,#nav select{height:38px;min-width:34px}#site{font-size:16px;height:38px}}
 @media(max-width:720px){
@@ -29,7 +32,10 @@ export const browserChrome = `
 <span id="origin" hidden></span><select id="tabs" hidden></select>
 <button id="new"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20"><path d="M10 3v14M3 10h14"/></svg></button>
 <button id="close"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20"><path d="m5 5 10 10M5 15 15 5"/></svg></button>
-</nav>`;
+</nav>
+<span id="bot-pointer" aria-hidden="true" hidden><span id="bot-click"></span>
+<svg width="19" height="24" viewBox="0 0 19 24"><path d="M2 2v17l4.4-4.2 3.3 7.3 3.8-1.7-3.3-7.1H17Z"/></svg>
+</span>`;
 
 export const browserScript = String.raw`
 function tabOrigin(origin){
@@ -60,16 +66,60 @@ class BrowserView extends EventTarget {
     blank.id="empty";
     blank.textContent=params.get("new") || "New tab";
     for(const control of nav.querySelectorAll("button,input,select"))control.disabled=true;
-    element.append(scroll,blank);
+    const marker=get("bot-pointer"), ring=get("bot-click");
+    element.append(scroll,blank,marker);
     scroll.append(canvas);
     canvas.width=1280;canvas.height=800;
     canvas.tabIndex=0;
     const ctx=canvas.getContext("2d",{alpha:false});
     let active, host="", ready=false, painted=false, painting=0, pointer=null;
+    let revision=0, paintedRevision=0, botPoint, fade, pulse;
+    const reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const clearBotPointer=()=>{
+      botPoint=null;
+      marker.hidden=true;
+      fade?.cancel();
+      pulse?.cancel();
+    };
+    this.clearBotPointer=clearBotPointer;
+    // The canvas parent must stay the scroller. Keep the marker outside its scroll bounds.
+    const positionBotPointer=()=>{
+      if(!botPoint)return;
+      const box=canvas.getBoundingClientRect(), bounds=element.getBoundingClientRect();
+      const x=box.left-bounds.left+botPoint.x*box.width/canvas.width;
+      const y=box.top-bounds.top+botPoint.y*box.height/canvas.height;
+      const width=scroll.clientWidth, height=scroll.clientHeight;
+      marker.hidden=!box.width || !box.height || x<0 || y<0 || x>=width || y>=height;
+      const flipX=width-x<18?-1:1, flipY=height-y<23?-1:1;
+      marker.style.transform="translate("+x+"px,"+y+"px) scale("+flipX+","+flipY+")";
+    };
+    const showBotPointer=({phase,active:id,revision:target,x,y})=>{
+      if(phase==="clear")return clearBotPointer();
+      if(!this.viewOnly || document.hidden || !painted || !revision || paintedRevision!==revision ||
+        !Number.isSafeInteger(id) || id<=0 || id!==active || target!==revision || (phase!=="move" && phase!=="click") ||
+        !Number.isFinite(x) || x<0 || x>=canvas.width || !Number.isFinite(y) || y<0 || y>=canvas.height)return;
+      botPoint={x,y};
+      positionBotPointer();
+      fade?.cancel();
+      pulse?.cancel();
+      const reduced=reducedMotion?.matches;
+      if(phase==="click"){
+        pulse=ring.animate(reduced ? [{opacity:1},{opacity:1}] : [
+          {opacity:1,transform:"scale(.65)"},{opacity:0,transform:"scale(1.25)"}
+        ],{duration:420,easing:"ease-out"});
+      }
+      fade=marker.animate([{opacity:1},{opacity:0}],{delay:1200,duration:reduced?0:180,fill:"forwards"});
+      fade.onfinish=event=>{if(event.target===fade)clearBotPointer()};
+    };
+    scroll.addEventListener("scroll",positionBotPointer);
+    window.addEventListener("blur",clearBotPointer);
+    window.addEventListener("pagehide",clearBotPointer);
+    document.addEventListener("visibilitychange",clearBotPointer);
     const fit=()=>{
       const factor=this.scaleViewport?Math.min(element.clientWidth/canvas.width,element.clientHeight/canvas.height):1;
       canvas.style.width=canvas.width*factor+"px";
       canvas.style.height=canvas.height*factor+"px";
+      positionBotPointer();
     };
     new ResizeObserver(fit).observe(element);
     this.fit=fit;
@@ -86,6 +136,8 @@ class BrowserView extends EventTarget {
     };
     const fail=()=>{problem.hidden=false;problem.textContent="⚠";};
     socket.addEventListener("close",()=>{
+      clearBotPointer();
+      paintedRevision=0;
       painting++;
       pointer=null;
       tabs.replaceChildren();
@@ -97,7 +149,7 @@ class BrowserView extends EventTarget {
     });
     socket.addEventListener("message",async event=>{
       if(typeof event.data!=="string"){
-        const current=painting;
+        const current=painting, frameRevision=revision;
         const img=new Image();
         const uri=URL.createObjectURL(event.data);
         try {
@@ -107,6 +159,7 @@ class BrowserView extends EventTarget {
             ctx.drawImage(img,0,0,canvas.width,canvas.height);
             if(!painted)cancelGesture();
             painted=true;
+            paintedRevision=frameRevision;
             if(!ready){ready=true;this.dispatchEvent(new Event("connect"));}
           }
         } catch {fail()}
@@ -114,6 +167,7 @@ class BrowserView extends EventTarget {
         return;
       }
       const response=JSON.parse(event.data);
+      if(response.type==="pointer")return showBotPointer(response);
       if(response.type==="problem"){fail();return;}
       if(response.type==="phoneResult"){this.phoneResult?.(response);return;}
       if(response.type!=="tabs") return;
@@ -128,12 +182,15 @@ class BrowserView extends EventTarget {
       }
       const current=response.tabs.find(tab=>tab.id===active);
       host=current?.host || "";
-      if(phoneText){
-        const revision=active && host && Number.isSafeInteger(response.revision) && response.revision>0 ? response.revision : 0;
-        if(revision!==this.phoneRevision){
-          this.phoneRevision=revision;
-          this.dispatchEvent(new Event("phoneTarget"));
-        }
+      const nextRevision=active && host && Number.isSafeInteger(response.revision) && response.revision>0 ? response.revision : 0;
+      if(changed || revision!==nextRevision){
+        clearBotPointer();
+        paintedRevision=0;
+        revision=nextRevision;
+      }
+      if(phoneText && revision!==this.phoneRevision){
+        this.phoneRevision=revision;
+        this.dispatchEvent(new Event("phoneTarget"));
       }
       blank.hidden=Boolean(host);
       problem.hidden=true;
@@ -231,6 +288,8 @@ class BrowserView extends EventTarget {
     };
     this.sendKey=(code,key)=>key?send("key",{key}):send("text",{value:String.fromCodePoint(code&0xffffff)});
   }
+  set viewOnly(value){this.watching=value;if(!value)this.clearBotPointer();}
+  get viewOnly(){return this.watching;}
   set scaleViewport(value){this.scaled=value;this.fit();}
   get scaleViewport(){return this.scaled;}
 }

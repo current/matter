@@ -4,7 +4,7 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { HttpServerResponse, type HttpServerRequest } from "effect/http";
-import type { BotBrowser } from "./BotBrowser.ts";
+import type { BotBrowser, BotPointer } from "./BotBrowser.ts";
 
 const decode = new TextDecoder("utf-8", { fatal: true });
 const encodeReply = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
@@ -46,7 +46,10 @@ export const streamBotBrowser = Effect.fn("BotComputer.streamBrowser")(function*
   const phone =
     controls && phoneText ? { lock: Semaphore.makeUnsafe(1), ids: new Set<string>() } : null;
   if (controls) yield* Effect.addFinalizer(() => Effect.promise(controls.release));
-  const changed = () => {
+  // Each watch stream keeps only the newest point. Nothing carries over to the next viewer.
+  let pendingPoint: BotPointer | undefined;
+  const changed = (point?: BotPointer) => {
+    if (!control && point) pendingPoint = point;
     Queue.offerUnsafe(changes, undefined);
   };
   yield* Effect.acquireRelease(
@@ -60,6 +63,8 @@ export const streamBotBrowser = Effect.fn("BotComputer.streamBrowser")(function*
   const congested = () => incoming.socket.writableLength > 4 * 1024 * 1024;
   const flush = Effect.gen(function* () {
     const { header, frame, closed } = surface.snapshot();
+    const point = pendingPoint;
+    pendingPoint = undefined;
     if (closed || congested()) return yield* Effect.interrupt;
     if (problem) {
       problem = false;
@@ -69,6 +74,7 @@ export const streamBotBrowser = Effect.fn("BotComputer.streamBrowser")(function*
       lastHeader = header;
       yield* writer.write(header);
     }
+    if (point) yield* writer.write(encodeReply({ type: "pointer", ...point }));
     // One unacknowledged image per device. Slower viewers skip intermediates without stalling others.
     if (!inFlight && frame && lastFrame !== frame) {
       lastFrame = frame;
