@@ -2,6 +2,7 @@ import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  MatterBotArtifactAccessRequest,
   MatterBotArtifactCreateRequest,
   type MatterBotArtifactDetail,
   MatterBotArtifactRestoreRequest,
@@ -9,7 +10,7 @@ import {
   type MatterBotArtifactShareResult,
   type MatterBotArtifactShareStatus,
   MatterBotArtifactTrashRequest,
-  MatterBotArtifactUpdateRequest,
+  MatterBotArtifactOperatorUpdateRequest,
 } from "@t3tools/contracts";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
@@ -35,6 +36,8 @@ import { readerResponse } from "./artifactReader.ts";
 
 const base = "/api/mattr/native-bots/:id/artifacts";
 const item = `${base}/:artifactId` as const;
+const protectedCreate = `${base}/protected` as const;
+const botAccess = `${item}/bot-access` as const;
 const pdf = `${item}/pdf` as const;
 const share = `${item}/share` as const;
 const trashItems = `${base}/trash/items` as const;
@@ -44,12 +47,25 @@ const reader = "/api/mattr/shared-artifact";
 const status: Partial<Record<MatterBotError["reason"], number>> = {
   disabled: 404,
   not_found: 404,
+  forbidden: 403,
   invalid_request: 400,
   conflict: 409,
   limit: 429,
 };
-const decodeCreate = Schema.decodeUnknownEffect(MatterBotArtifactCreateRequest);
-const decodeUpdate = Schema.decodeUnknownEffect(MatterBotArtifactUpdateRequest);
+const contentOnly = {
+  botReadOnly: Schema.optionalKey(Schema.Never),
+  botAccessVersion: Schema.optionalKey(Schema.Never),
+  expectedAccessVersion: Schema.optionalKey(Schema.Never),
+};
+const decodeCreate = Schema.decodeUnknownEffect(
+  Schema.Struct({ ...MatterBotArtifactCreateRequest.fields, ...contentOnly }),
+);
+const decodeUpdate = Schema.decodeUnknownEffect(
+  Schema.Struct({ ...contentOnly, ...MatterBotArtifactOperatorUpdateRequest.fields }),
+);
+const decodeAccess = Schema.decodeUnknownEffect(MatterBotArtifactAccessRequest, {
+  onExcessProperty: "error",
+});
 const decodeShare = Schema.decodeUnknownEffect(MatterBotArtifactShareRequest);
 const decodeTrash = Schema.decodeUnknownEffect(MatterBotArtifactTrashRequest);
 const decodeRestore = Schema.decodeUnknownEffect(MatterBotArtifactRestoreRequest);
@@ -83,6 +99,8 @@ export const layer = Layer.unwrap(
       path:
         | typeof base
         | typeof item
+        | typeof protectedCreate
+        | typeof botAccess
         | typeof pdf
         | typeof share
         | typeof trashItems
@@ -103,7 +121,13 @@ export const layer = Layer.unwrap(
               AuthAccessWriteScope,
               AuthOrchestrationReadScope,
             );
-          } else if (path === trashItems || path === trash || path === restore) {
+          } else if (
+            path === trashItems ||
+            path === trash ||
+            path === restore ||
+            path === protectedCreate ||
+            path === botAccess
+          ) {
             yield* authenticate(AuthOrchestrationReadScope, AuthOrchestrationOperateScope);
           } else {
             yield* authenticate(
@@ -124,6 +148,20 @@ export const layer = Layer.unwrap(
           }),
           catchAuthErrors,
         ),
+      );
+    const create = (path: typeof base | typeof protectedCreate) =>
+      route("POST", path, (botId) =>
+        Effect.gen(function* () {
+          const input = yield* readJson(decodeCreate);
+          if (!input) return INVALID_REQUEST;
+          const artifact = yield* path === protectedCreate
+            ? artifacts.createProtected(botId, input)
+            : artifacts.writeAsOperator(botId, input);
+          return json(
+            { artifact: yield* withExport({ ...artifact, content: input.content }) },
+            201,
+          );
+        }),
       );
     return Layer.mergeAll(
       HttpRouter.add(
@@ -164,17 +202,16 @@ export const layer = Layer.unwrap(
       route("GET", base, (botId) =>
         artifacts
           .listWithTurns(botId)
-          .pipe(Effect.map((artifacts) => json({ artifacts, canTrash: true }))),
+          .pipe(Effect.map((artifacts) => json({ artifacts, canTrash: true, canProtect: true }))),
       ),
-      route("POST", base, (botId) =>
+      create(base),
+      create(protectedCreate),
+      route("PUT", botAccess, (botId, artifactId) =>
         Effect.gen(function* () {
-          const input = yield* readJson(decodeCreate);
+          const input = yield* readJson(decodeAccess);
           if (!input) return INVALID_REQUEST;
-          const artifact = yield* artifacts.write(botId, input);
-          return json(
-            { artifact: yield* withExport({ ...artifact, content: input.content }) },
-            201,
-          );
+          const artifact = yield* artifacts.setBotAccess(botId, artifactId, input);
+          return json({ artifact: yield* withExport(artifact) });
         }),
       ),
       route("GET", trashItems, (botId) =>
@@ -242,7 +279,7 @@ export const layer = Layer.unwrap(
         Effect.gen(function* () {
           const input = yield* readJson(decodeUpdate);
           if (!input) return INVALID_REQUEST;
-          const artifact = yield* artifacts.write(botId, { ...input, artifactId });
+          const artifact = yield* artifacts.writeAsOperator(botId, { ...input, artifactId });
           return json({ artifact: yield* withExport({ ...artifact, content: input.content }) });
         }),
       ),

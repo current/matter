@@ -208,6 +208,7 @@ export function ArtifactRow({
         {config ? <ArtifactExcerpt key={item.version} item={item} config={config} /> : null}
         <span className="text-xs text-muted-foreground">
           {config ? kind : gt`Latest artifact`} · {gt`Version ${{ version: item.version }}`}
+          {item.botReadOnly ? <> · {gt`Read-only for bot`}</> : null}
           {config ? (
             <>
               {" "}

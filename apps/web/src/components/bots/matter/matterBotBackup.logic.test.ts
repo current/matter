@@ -95,7 +95,9 @@ function metadata(path: string, content: string) {
   };
 }
 
-function host() {
+function host(access?: Pick<MatterBotArtifactDetail, "botReadOnly" | "botAccessVersion">) {
+  const sourceItem = { ...original, ...access };
+  const targetItem = access ? { ...copy, ...access, botAccessVersion: 0 } : copy;
   const mocks = new DisposableStack();
   mocks.use(vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected request")));
   const controller = new AbortController();
@@ -153,21 +155,23 @@ function host() {
         return metadata(path, content);
       }),
   );
-  mocks.use(
-    vi
-      .spyOn(matterBotArtifactsApi, "list")
-      .mockImplementation(async (_, id) => (id === sourceId ? [original] : artifacts.slice())),
+  const library = mocks.use(
+    vi.spyOn(matterBotArtifactsApi, "library").mockImplementation(async (_, id) => ({
+      canTrash: true,
+      canProtect: !!access,
+      artifacts: id === sourceId ? [sourceItem] : artifacts.slice(),
+    })),
   );
   const add = mocks.use(
     vi.spyOn(matterBotArtifactsApi, "create").mockImplementation(async () => {
-      artifacts.push(copy);
-      return copy;
+      artifacts.push(targetItem);
+      return targetItem;
     }),
   );
   const revision = mocks.use(
     vi
       .spyOn(matterBotArtifactsApi, "read")
-      .mockImplementation(async (_, id) => (id === sourceId ? original : copy)),
+      .mockImplementation(async (_, id) => (id === sourceId ? sourceItem : targetItem)),
   );
   return {
     input,
@@ -179,6 +183,7 @@ function host() {
     write,
     files,
     artifacts,
+    library,
     add,
     revision,
     capture: () => captureBotBackup(config, source, input.signal),
@@ -206,6 +211,49 @@ it("copies only portable fields and the current revision into a fresh paused bot
   expect(Array.from(h.files, ([path, content]) => ({ path, content }))).toEqual(archive.memory);
   expect(h.add).toHaveBeenCalledWith(config, targetId, archive.artifacts[0]);
   expect(h.revision).toHaveBeenLastCalledWith(config, targetId, copy.id, h.input.signal, 1);
+});
+
+it("carries only the current lock into a backup and starts a new protected copy at revision zero", async () => {
+  using h = host({ botReadOnly: true, botAccessVersion: 3 });
+  h.library.mockResolvedValueOnce({ artifacts: [original], canTrash: true, canProtect: true });
+  await expect(h.capture()).rejects.toThrow();
+  expect(h.read).not.toHaveBeenCalled();
+  h.revision.mockResolvedValueOnce({ ...original, botReadOnly: true, botAccessVersion: 5 });
+  await expect(h.capture()).rejects.toThrow();
+  const snapshot = await h.capture();
+  const locked = { ...archive.artifacts[0]!, botReadOnly: true };
+  expect(snapshot.artifacts).toEqual([locked]);
+  await expect(restoreBotBackup({ ...h.input, archive: snapshot })).resolves.toBe(targetId);
+  expect(h.add).toHaveBeenCalledWith(config, targetId, locked);
+});
+
+it("omits access metadata for an unlocked artifact so a legacy host can restore it", async () => {
+  using h = host({ botReadOnly: false, botAccessVersion: 2 });
+  expect((await h.capture()).artifacts).toStrictEqual(archive.artifacts);
+});
+
+it("refuses a known legacy host before creating a protected copy and stops on an unprotected reply", async () => {
+  using h = host({ botReadOnly: true, botAccessVersion: 1 });
+  const input = { ...h.input, archive: await h.capture() };
+  h.library.mockResolvedValueOnce({ artifacts: [], canTrash: true, canProtect: false });
+  await expect(restoreBotBackup(input)).rejects.toThrow();
+  expect(h.create).not.toHaveBeenCalled();
+  h.add.mockResolvedValueOnce(copy);
+  await expect(restoreBotBackup(input)).rejects.toThrow();
+  expect(h.add).toHaveBeenCalledTimes(1);
+  expect(h.input.onCreated).toHaveBeenCalledWith(targetId);
+});
+
+it("withholds restore success if access changed after the saved revision was verified", async () => {
+  using h = host({ botReadOnly: true, botAccessVersion: 1 });
+  const input = { ...h.input, archive: await h.capture() };
+  h.revision.mockImplementationOnce(async () => {
+    const saved = h.artifacts[0]!;
+    h.artifacts[0] = { ...saved, botAccessVersion: 2 };
+    return saved;
+  });
+  await expect(restoreBotBackup(input)).rejects.toThrow();
+  expect(h.add).toHaveBeenCalledTimes(1);
 });
 
 it("refuses an oversized inventory before fetching any file bodies", async () => {

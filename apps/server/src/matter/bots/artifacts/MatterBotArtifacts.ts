@@ -2,10 +2,11 @@ import {
   MATTER_BOT_MAX_ARTIFACTS,
   MATTER_BOT_MAX_ARTIFACT_VERSIONS,
   type MatterBotArtifact,
+  type MatterBotArtifactAccessRequest,
   type MatterBotArtifactCreateRequest,
   type MatterBotArtifactDetail,
   type MatterBotArtifactTurn,
-  type MatterBotArtifactUpdateRequest,
+  type MatterBotArtifactOperatorUpdateRequest,
   type MatterBotTrashedArtifact,
 } from "@t3tools/contracts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
@@ -20,6 +21,25 @@ import { MatterBotError } from "../MatterBotStore.ts";
 const maxContentBytes = 256 * 1024;
 const maxHistoryBytes = 64 * 1024 * 1024;
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
+
+type WriteInput =
+  | MatterBotArtifactCreateRequest
+  | (MatterBotArtifactOperatorUpdateRequest & { readonly artifactId: string });
+
+type AccessRow = { protectedVersion: number | null; botAccessVersion: number };
+function withAccess<T extends AccessRow>({ protectedVersion, ...row }: T) {
+  return { ...row, botReadOnly: protectedVersion !== null };
+}
+
+// SQLite counts Unicode code points. Read one extra to distinguish an exact fit from a cut.
+function turnExcerpt(text: string) {
+  const points = Array.from(text);
+  if (points.length <= 180) return text;
+  const prefix = points.slice(0, 179).join("").trimEnd();
+  const line = prefix.lastIndexOf("\n");
+  const end = line >= 90 ? prefix.slice(0, line) : prefix.replace(/\s+\S*$/u, "");
+  return (end.trimEnd() || prefix) + "…";
+}
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -58,15 +78,39 @@ const make = Effect.gen(function* () {
         run_id TEXT NOT NULL, version INTEGER NOT NULL, position INTEGER NOT NULL,
         PRIMARY KEY(artifact_id,run_id)
       )`;
+      // A single policy follows the ID through trash and restore, including on downgraded hosts.
+      yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_artifact_access (
+        artifact_id TEXT PRIMARY KEY NOT NULL, protected_version INTEGER, access_version INTEGER NOT NULL
+      )`;
+      yield* sql`CREATE TRIGGER IF NOT EXISTS matter_bot_artifact_remove_access
+        AFTER DELETE ON matter_bot_artifacts
+        WHEN NOT EXISTS (SELECT 1 FROM matter_bot_artifact_trash WHERE id=OLD.id)
+        BEGIN DELETE FROM matter_bot_artifact_access WHERE artifact_id=OLD.id; END`;
+      yield* sql`CREATE TRIGGER IF NOT EXISTS matter_bot_artifact_purge_access
+        AFTER DELETE ON matter_bot_artifact_trash
+        WHEN NOT EXISTS (SELECT 1 FROM matter_bot_artifacts WHERE id=OLD.id)
+        BEGIN DELETE FROM matter_bot_artifact_access WHERE artifact_id=OLD.id; END`;
+      // NULL permits bot edits. Only an operator can advance protected_version with the content.
+      // Older servers cannot distinguish the caller, so they must refuse either kind of edit.
+      yield* sql`CREATE TRIGGER IF NOT EXISTS matter_bot_artifact_guard_version
+        BEFORE UPDATE OF version ON matter_bot_artifacts
+        WHEN EXISTS (SELECT 1 FROM matter_bot_artifact_access
+          WHERE artifact_id=OLD.id AND protected_version<>NEW.version)
+        BEGIN SELECT RAISE(ABORT,'Protected artifact'); END`;
     }),
   );
 
-  const fields = sql`a.id, a.bot_id AS botId, a.kind, a.created_at AS createdAt,
+  const accessFields = sql`p.protected_version AS protectedVersion, COALESCE(p.access_version,0) AS botAccessVersion`;
+  const accessJoin = sql`LEFT JOIN matter_bot_artifact_access p ON p.artifact_id=a.id`;
+  const fields = sql`${accessFields}, a.id, a.bot_id AS botId, a.kind, a.created_at AS createdAt,
     v.version, v.title, v.updated_at AS updatedAt`;
   const list = Effect.fn("MatterBotArtifacts.list")(function* (botId: string) {
-    return yield* sql<MatterBotArtifact>`SELECT ${fields} FROM matter_bot_artifacts a
+    const rows = yield* sql<
+      MatterBotArtifact & AccessRow
+    >`SELECT ${fields} FROM matter_bot_artifacts a ${accessJoin}
       JOIN matter_bot_artifact_versions v ON v.artifact_id=a.id AND v.version=a.version
       WHERE a.bot_id=${botId} ORDER BY v.updated_at DESC, a.id`.pipe(Effect.mapError(storage));
+    return rows.map(withAccess);
   });
   const listWithTurns = Effect.fn("MatterBotArtifacts.listWithTurns")(function* (botId: string) {
     const items = yield* list(botId);
@@ -74,7 +118,7 @@ const make = Effect.gen(function* () {
     // Bound the transcript metadata independently of the library and revision sizes.
     const rows = yield* sql<MatterBotArtifactTurn & { id: string }>`
       SELECT a.id, t.run_id AS runId, t.version, v.title,
-        CASE WHEN a.kind = 'doc' THEN substr(v.content,1,180) ELSE '' END AS excerpt
+        CASE WHEN a.kind = 'doc' THEN substr(v.content,1,181) ELSE '' END AS excerpt
       FROM matter_bot_artifacts a
       JOIN matter_bot_artifact_turns t ON t.artifact_id=a.id
       JOIN matter_bot_artifact_versions v ON v.artifact_id=a.id AND v.version=t.version
@@ -82,7 +126,7 @@ const make = Effect.gen(function* () {
     const byId = new Map<string, MatterBotArtifactTurn[]>();
     for (const { id, ...turn } of rows) {
       const entries = byId.get(id) ?? [];
-      entries.push(turn);
+      entries.push({ ...turn, excerpt: turnExcerpt(turn.excerpt) });
       byId.set(id, entries);
     }
     return items.map((item) => (byId.has(item.id) ? { ...item, turns: byId.get(item.id)! } : item));
@@ -92,13 +136,35 @@ const make = Effect.gen(function* () {
     id: string,
     version?: number,
   ) {
-    const [artifact] = yield* sql<MatterBotArtifactDetail>`SELECT ${fields}, v.content
-      FROM matter_bot_artifacts a JOIN matter_bot_artifact_versions v
+    const [artifact] = yield* sql<MatterBotArtifactDetail & AccessRow>`SELECT ${fields}, v.content
+      FROM matter_bot_artifacts a ${accessJoin} JOIN matter_bot_artifact_versions v
       ON v.artifact_id=a.id AND v.version=COALESCE(${version ?? null},a.version)
       WHERE a.bot_id=${botId} AND a.id=${id}`.pipe(Effect.mapError(storage));
     if (!artifact) return yield* new MatterBotError({ reason: "not_found" });
-    return artifact;
+    return withAccess(artifact);
   });
+
+  const setBotAccess = Effect.fn("MatterBotArtifacts.setBotAccess")(
+    function* (botId: string, id: string, input: MatterBotArtifactAccessRequest) {
+      const artifact = yield* read(botId, id);
+      if (
+        artifact.version !== input.expectedVersion ||
+        artifact.botAccessVersion !== input.expectedAccessVersion
+      ) {
+        return yield* new MatterBotError({ reason: "conflict" });
+      }
+      const { botReadOnly } = input;
+      if (artifact.botReadOnly === botReadOnly) return artifact;
+      const botAccessVersion = artifact.botAccessVersion + 1;
+      yield* sql`INSERT INTO matter_bot_artifact_access(artifact_id,protected_version,access_version)
+        VALUES(${id},${botReadOnly ? artifact.version : null},${botAccessVersion})
+        ON CONFLICT(artifact_id) DO UPDATE SET protected_version=excluded.protected_version,
+          access_version=excluded.access_version`;
+      return { ...artifact, botReadOnly, botAccessVersion };
+    },
+    sql.withTransaction,
+    Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
+  );
 
   const changedOrMissing = Effect.fn("MatterBotArtifacts.changedOrMissing")(function* (
     botId: string,
@@ -108,12 +174,11 @@ const make = Effect.gen(function* () {
       yield* sql`SELECT 1 FROM matter_bot_artifacts WHERE bot_id=${botId} AND id=${id}`;
     return yield* new MatterBotError({ reason: exists ? "conflict" : "not_found" });
   });
-  const write = Effect.fn("MatterBotArtifacts.write")(
+  const save = Effect.fn("MatterBotArtifacts.write")(
     function* (
       botId: string,
-      input:
-        | MatterBotArtifactCreateRequest
-        | (MatterBotArtifactUpdateRequest & { readonly artifactId: string }),
+      input: WriteInput,
+      mode: "bot" | "operator" | "protected-create",
       runId?: string | null,
     ) {
       const { title, content } = input;
@@ -129,6 +194,29 @@ const make = Effect.gen(function* () {
       const updatedAt = DateTime.formatIso(yield* DateTime.now);
       const creating = "kind" in input;
       const id = creating ? yield* randomUuidV4 : input.artifactId;
+      let access = { botReadOnly: mode === "protected-create", botAccessVersion: 0 };
+      if (!creating) {
+        const [row] =
+          yield* sql<AccessRow>`SELECT ${accessFields} FROM matter_bot_artifacts a ${accessJoin}
+          WHERE a.bot_id=${botId} AND a.id=${id}`;
+        if (!row) return yield* new MatterBotError({ reason: "not_found" });
+        access = withAccess(row);
+        if (
+          mode === "operator" &&
+          input.expectedAccessVersion !== undefined &&
+          input.expectedAccessVersion !== access.botAccessVersion
+        ) {
+          return yield* new MatterBotError({ reason: "conflict" });
+        }
+        if (access.botReadOnly) {
+          if (mode !== "operator") return yield* new MatterBotError({ reason: "forbidden" });
+          yield* sql`UPDATE matter_bot_artifact_access SET protected_version=${input.expectedVersion + 1}
+            WHERE artifact_id=${id}`;
+        }
+      } else if (access.botReadOnly) {
+        yield* sql`INSERT INTO matter_bot_artifact_access(artifact_id,protected_version,access_version)
+          VALUES(${id},1,0)`;
+      }
       const returning = sql`RETURNING kind, created_at AS createdAt, version`;
       type Head = Pick<MatterBotArtifact, "kind" | "createdAt" | "version">;
       const [head] = yield* creating
@@ -158,11 +246,17 @@ const make = Effect.gen(function* () {
           VALUES(${id},${runId},${head.version})
           ON CONFLICT(artifact_id,run_id) DO UPDATE SET version=excluded.version`;
       }
-      return { id, botId, ...head, title, updatedAt };
+      return { id, botId, ...head, title, updatedAt, ...access };
     },
     sql.withTransaction,
     Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
   );
+
+  const write = (botId: string, input: WriteInput, runId?: string | null) =>
+    save(botId, input, "bot", runId);
+  const writeAsOperator = (botId: string, input: WriteInput) => save(botId, input, "operator");
+  const createProtected = (botId: string, input: MatterBotArtifactCreateRequest) =>
+    save(botId, input, "protected-create");
 
   const remove = Effect.fn("MatterBotArtifacts.remove")(
     function* (botId: string, id: string, expectedVersion: number) {
@@ -175,13 +269,14 @@ const make = Effect.gen(function* () {
   );
 
   const listTrash = Effect.fn("MatterBotArtifacts.listTrash")(function* (botId: string) {
-    return yield* sql<MatterBotTrashedArtifact>`
+    const rows = yield* sql<MatterBotTrashedArtifact & AccessRow>`
       SELECT ${fields}, a.trash_id AS trashId, a.trashed_at AS trashedAt
-      FROM matter_bot_artifact_trash a
+      FROM matter_bot_artifact_trash a ${accessJoin}
       JOIN matter_bot_trashed_versions v ON v.artifact_id=a.id AND v.version=a.version
       WHERE a.bot_id=${botId} ORDER BY a.trashed_at DESC, a.rowid DESC`.pipe(
       Effect.mapError(storage),
     );
+    return rows.map(withAccess);
   });
 
   const trash = Effect.fn("MatterBotArtifacts.trash")(
@@ -233,18 +328,33 @@ const make = Effect.gen(function* () {
         SELECT CASE WHEN live.rowid IS NULL THEN t.position END, t.artifact_id,t.run_id,t.version
         FROM matter_bot_trashed_turns t LEFT JOIN matter_bot_artifact_turns live ON live.rowid=t.position
         WHERE t.artifact_id=${id} ORDER BY live.rowid IS NOT NULL, t.position`;
-      const [artifact] = yield* sql<MatterBotArtifact>`SELECT ${fields} FROM matter_bot_artifacts a
+      const [artifact] = yield* sql<
+        MatterBotArtifact & AccessRow
+      >`SELECT ${fields} FROM matter_bot_artifacts a ${accessJoin}
         JOIN matter_bot_artifact_versions v ON v.artifact_id=a.id AND v.version=a.version
         WHERE a.bot_id=${botId} AND a.id=${id}`;
       if (!artifact) return yield* new MatterBotError({ reason: "not_found" });
       yield* purge(botId, id, trashId);
-      return artifact;
+      return withAccess(artifact);
     },
     sql.withTransaction,
     Effect.catchTags({ SqlError: (cause) => Effect.fail(storage(cause)) }),
   );
 
-  return { list, listWithTurns, read, write, remove, listTrash, trash, restore, purge };
+  return {
+    list,
+    listWithTurns,
+    read,
+    write,
+    writeAsOperator,
+    createProtected,
+    setBotAccess,
+    remove,
+    listTrash,
+    trash,
+    restore,
+    purge,
+  };
 });
 
 export class MatterBotArtifacts extends Context.Service<

@@ -82,6 +82,7 @@ function ArtifactCard({ item, turn }: TurnCard) {
                 ? gt`HTML page`
                 : gt`React app`}{" "}
             · {gt`Version ${{ version: turn.version }}`}
+            {item.botReadOnly ? <> · {gt`Read-only for bot`}</> : null}
           </span>
         </span>
         <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />

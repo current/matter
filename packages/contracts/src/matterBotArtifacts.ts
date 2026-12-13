@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { IsoDateTime, PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { IsoDateTime, NonNegativeInt, PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 export const MATTER_BOT_MAX_ARTIFACTS = 128;
 export const MATTER_BOT_MAX_ARTIFACT_VERSIONS = 1024;
@@ -24,6 +24,8 @@ const metadata = {
   version: PositiveInt,
   createdAt: Schema.String,
   updatedAt: Schema.String,
+  botReadOnly: Schema.optionalKey(Schema.Boolean),
+  botAccessVersion: Schema.optionalKey(NonNegativeInt),
 };
 
 export const MatterBotArtifact = Schema.Struct({
@@ -59,6 +61,20 @@ export const MatterBotArtifactUpdateRequest = Schema.Struct({
   expectedVersion: PositiveInt,
 });
 export type MatterBotArtifactUpdateRequest = typeof MatterBotArtifactUpdateRequest.Type;
+
+export const MatterBotArtifactOperatorUpdateRequest = Schema.Struct({
+  ...MatterBotArtifactUpdateRequest.fields,
+  expectedAccessVersion: Schema.optionalKey(NonNegativeInt),
+});
+export type MatterBotArtifactOperatorUpdateRequest =
+  typeof MatterBotArtifactOperatorUpdateRequest.Type;
+
+export const MatterBotArtifactAccessRequest = Schema.Struct({
+  expectedVersion: PositiveInt,
+  expectedAccessVersion: NonNegativeInt,
+  botReadOnly: Schema.Boolean,
+});
+export type MatterBotArtifactAccessRequest = typeof MatterBotArtifactAccessRequest.Type;
 
 export const MatterBotArtifactShareRequest = Schema.Struct({
   expectedVersion: PositiveInt,

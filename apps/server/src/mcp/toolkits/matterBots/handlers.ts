@@ -354,7 +354,13 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
       return {
         artifact: yield* artifacts
           .write(bot.id, input, caller?.activeRunId)
-          .pipe(Effect.mapError(failure)),
+          .pipe(
+            Effect.mapError((error) =>
+              error.reason === "forbidden"
+                ? deny("This artifact is read-only for bots. You can suggest edits in chat.")
+                : failure(error),
+            ),
+          ),
       };
     }),
   ),

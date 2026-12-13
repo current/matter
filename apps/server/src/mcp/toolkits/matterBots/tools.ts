@@ -208,7 +208,7 @@ export const MatterBotsToolkit = Toolkit.make(
   Tool.make("matter_bot_artifact_update", {
     ...artifactTool,
     description:
-      "Save a new version of this bot's artifact with its full title and content. Pass the version you read as expectedVersion. On conflict, read again and reconcile the edits.",
+      "Save a new version of this bot's artifact with its full title and content. Pass the version you read as expectedVersion. If botReadOnly is true, suggest edits in chat instead. On conflict, read again and reconcile the edits.",
     parameters: Schema.Struct({
       artifactId: MatterBotArtifact.fields.id,
       ...MatterBotArtifactUpdateRequest.fields,

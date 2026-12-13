@@ -29,7 +29,7 @@ import { artifactIcons } from "./artifactIcons";
 import { addBotArtifactFeedbackToDraft } from "./botDocumentDraft";
 import { useBotRequest } from "./useBotRequest";
 
-type Revision = MatterBotArtifactTurn & Pick<MatterBotArtifact, "id" | "kind">;
+type Revision = MatterBotArtifactTurn & Pick<MatterBotArtifact, "id" | "kind" | "botReadOnly">;
 const Revisions = createContext<{
   owner: ArtifactOwner & ScopedThreadRef;
   revise: ((revision: Revision) => void) | null;
@@ -38,10 +38,10 @@ const Revisions = createContext<{
 
 function indexRevisions(artifacts: readonly MatterBotArtifact[]) {
   const byRun = new Map<string, Revision[]>();
-  for (const { id, kind, turns } of artifacts) {
+  for (const { id, kind, turns, botReadOnly } of artifacts) {
     for (const turn of turns ?? []) {
       const existing = byRun.get(turn.runId) ?? [];
-      existing.push({ ...turn, id, kind });
+      existing.push({ ...turn, id, kind, ...(botReadOnly ? { botReadOnly: true } : {}) });
       byRun.set(turn.runId, existing);
     }
   }
@@ -144,7 +144,7 @@ function ArtifactLink({
   return (
     <View>
       <ArtifactVersion owner={owner} revision={revision} />
-      {revise ? (
+      {revise && !revision.botReadOnly ? (
         <View style={{ alignSelf: "flex-start", marginTop: 6 }}>
           <MButton
             variant="plain"
@@ -167,7 +167,9 @@ function ArtifactVersion({ owner, revision }: { owner: ArtifactOwner; revision: 
   const { id, kind, version, title, excerpt } = revision;
   const type = kind === "doc" ? gt`Document` : kind === "html" ? gt`HTML Page` : gt`React App`;
   const preview = kind === "doc" ? extractReplyExcerpt(excerpt).trim() : "";
-  const detail = [type, gt`Version ${{ version }}`].join(" · ");
+  const detail = [type, gt`Version ${{ version }}`, revision.botReadOnly && gt`Read-only for bot`]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <Pressable
       accessibilityRole="button"

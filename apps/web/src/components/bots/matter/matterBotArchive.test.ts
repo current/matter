@@ -31,7 +31,7 @@ const archive = {
     { path: "playbooks/a.b.md", content: "Read the notes" },
     { path: "journal/2026-12-12.md", content: "☃" },
   ],
-  artifacts: [doc, { ...doc, kind: "html" }, { ...doc, kind: "react" }],
+  artifacts: [doc, { ...doc, kind: "html", botReadOnly: true }, { ...doc, kind: "react" }],
 } satisfies BotArchive;
 
 it("round-trips Unicode with a fresh salt and IV and a fixed-size envelope", async () => {
@@ -94,6 +94,8 @@ it("rejects non-portable fields at every level and invalid profile data", async 
     { profile: { ...profile, avatar: { ...profile.avatar, url: "https://example.test" } } },
     { memory: [...notes, { path: "topics/a.md", content: "", sha256: "" }] },
     { artifacts: [{ ...doc, id: "existing" }] },
+    { artifacts: [{ ...doc, botReadOnly: false }] },
+    { artifacts: [{ ...doc, botReadOnly: true, botAccessVersion: 3 }] },
   ]) {
     expect(() => validateBotArchive({ ...archive, ...value })).toThrow();
   }

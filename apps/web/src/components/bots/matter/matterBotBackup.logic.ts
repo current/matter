@@ -3,7 +3,6 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import {
   MatterBot,
   type MatterBotArtifact,
-  type MatterBotArtifactCreateRequest,
   MatterBotArtifactDetail,
   MatterBotCreateRequest,
   matterBotMainThreadId,
@@ -20,7 +19,14 @@ import { MatterApiError, type MatterApiConfig } from "../../../addons/matterApi"
 import { type BotArchive, validateBotArchive } from "./matterBotArchive";
 import { matterBotArtifactsApi } from "./matterBotArtifactsApi";
 import { matterBotsApi } from "./matterBotsApi";
-import { canMoveBot, transferInventory } from "./matterBotTransfer.logic";
+import {
+  canMoveBot,
+  checkProtectionSupport,
+  hasInitialAccess,
+  sameArtifactCopies,
+  sameArtifactRevision,
+  transferInventory,
+} from "./matterBotTransfer.logic";
 
 const maxBytes = 32 * 1024 * 1024;
 const isBot = Schema.is(MatterBot);
@@ -56,18 +62,6 @@ async function readFile(
   return content;
 }
 
-function sameRevision(a: MatterBotArtifact, b: MatterBotArtifact) {
-  return (
-    a.id === b.id &&
-    a.botId === b.botId &&
-    a.version === b.version &&
-    a.kind === b.kind &&
-    a.title === b.title &&
-    a.createdAt === b.createdAt &&
-    a.updatedAt === b.updatedAt
-  );
-}
-
 export async function captureBotBackup(
   config: MatterApiConfig,
   bot: MatterBotWithActivity,
@@ -87,7 +81,7 @@ export async function captureBotBackup(
   check(inventory.files.length <= 512);
   const { name, avatar, rolePrompt, usageCap } = bot;
   const memory: BotArchive["memory"][number][] = [];
-  const artifacts: MatterBotArtifactCreateRequest[] = [];
+  const artifacts: BotArchive["artifacts"][number][] = [];
   const archive = {
     version: 1,
     createdAt: new Date().toISOString(),
@@ -126,9 +120,14 @@ export async function captureBotBackup(
     signal.throwIfAborted();
     const detail = await matterBotArtifactsApi.read(config, bot.id, item.id, signal, item.version);
     signal.throwIfAborted();
-    check(isArtifact(detail) && sameRevision(detail, item));
+    check(isArtifact(detail) && sameArtifactRevision(detail, item));
     const { title, kind, content } = detail;
-    append(artifacts, { title, kind, content });
+    append(artifacts, {
+      title,
+      kind,
+      content,
+      ...(detail.botReadOnly ? { botReadOnly: true as const } : {}),
+    });
   }
   signal.throwIfAborted();
   check(Equal.equals(inventory, await transferInventory(config, bot.id, signal)));
@@ -187,6 +186,8 @@ export async function restoreBotBackup({
     });
   }
 
+  const needsProtection = artifacts.some((item) => item.botReadOnly);
+  if (needsProtection) await checkProtectionSupport(config, signal, active);
   const target = await matterBotsApi.create(config, input);
   const { id } = target;
   check(isBotId(id) && !existing.some((bot) => bot.id === id));
@@ -226,6 +227,7 @@ export async function restoreBotBackup({
   }
   verifyProfile(target);
   const initial = await transferInventory(config, id, signal);
+  check(!needsProtection || initial.canProtect);
   const seeds = new Map([
     ["IDENTITY.md", `# ${input.name}\n\n${input.rolePrompt}\n`],
     ["MEMORY.md", "# Memory\n"],
@@ -255,21 +257,22 @@ export async function restoreBotBackup({
 
   if (artifacts.length) await verifyTarget();
   const copies = new Map<string, MatterBotArtifact>();
-  for (const { title, kind, content } of artifacts) {
+  for (const draft of artifacts) {
     signal.throwIfAborted();
-    const created = await matterBotArtifactsApi.create(config, id, { title, kind, content });
+    const created = await matterBotArtifactsApi.create(config, id, draft);
     signal.throwIfAborted();
     check(
       isArtifact(created) &&
         created.botId === id &&
         !copies.has(created.id) &&
         created.version === 1 &&
-        created.title === title &&
-        created.kind === kind &&
-        created.content === content,
+        created.title === draft.title &&
+        created.kind === draft.kind &&
+        created.content === draft.content &&
+        hasInitialAccess(created, draft.botReadOnly === true, initial.canProtect),
     );
     const saved = await matterBotArtifactsApi.read(config, id, created.id, signal, 1);
-    check(sameRevision(created, saved) && saved.content === content);
+    check(sameArtifactRevision(created, saved) && saved.content === draft.content);
     copies.set(created.id, created);
   }
   signal.throwIfAborted();
@@ -277,11 +280,7 @@ export async function restoreBotBackup({
   check(
     stored.files.length === memory.length &&
       stored.files.every((file) => Equal.equals(verified.get(file.path), file)) &&
-      stored.artifacts.length === copies.size &&
-      stored.artifacts.every((item) => {
-        const copy = copies.get(item.id);
-        return !!copy && sameRevision(copy, item);
-      }),
+      sameArtifactCopies(stored, copies),
   );
   await verifyTarget();
   return id;

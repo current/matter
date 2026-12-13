@@ -13,7 +13,7 @@ export type BotArchive = {
   readonly profile: Pick<MatterBot, "name" | "avatar" | "rolePrompt" | "usageCap">;
   readonly projectRequired: boolean;
   readonly memory: readonly { readonly path: string; readonly content: string }[];
-  readonly artifacts: readonly MatterBotArtifactCreateRequest[];
+  readonly artifacts: readonly (MatterBotArtifactCreateRequest & { readonly botReadOnly?: true })[];
 };
 
 const encoder = new TextEncoder();
@@ -46,7 +46,12 @@ const archiveSchema = Schema.Struct({
       content: MatterBotMemoryWriteRequest.fields.content,
     }),
   ),
-  artifacts: Schema.Array(MatterBotArtifactCreateRequest),
+  artifacts: Schema.Array(
+    Schema.Struct({
+      ...MatterBotArtifactCreateRequest.fields,
+      botReadOnly: Schema.optionalKey(Schema.Literal(true)),
+    }),
+  ),
 });
 const decodeArchive = Schema.decodeUnknownOption(Schema.toType(archiveSchema), {
   onExcessProperty: "error",

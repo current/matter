@@ -1,7 +1,9 @@
 import {
   MatterBotArtifact,
   type MatterBotArtifactCreateRequest,
-  type MatterBotArtifactDetail,
+  MatterBotArtifactDetail,
+  type MatterBotArtifactAccessRequest,
+  type MatterBotArtifactOperatorUpdateRequest,
   type MatterBotArtifactShare,
   type MatterBotArtifactShareRequest,
   MatterBotArtifactShareResult,
@@ -24,6 +26,7 @@ type DetailResponse = { artifact: MatterBotArtifactDetail; canTrash?: true };
 
 const isTrashList = Schema.is(Schema.Array(MatterBotTrashedArtifact));
 const isArtifact = Schema.is(MatterBotArtifact);
+const isDetail = Schema.is(MatterBotArtifactDetail);
 const isShareStatus = Schema.is(MatterBotArtifactShareStatus);
 const isCreatedShare = Schema.is(MatterBotArtifactShareResult);
 
@@ -53,14 +56,18 @@ function path(botId: string, id?: string, version?: number) {
 }
 
 async function library(config: MatterApiConfig, botId: string, signal: AbortSignal) {
-  const result = await matterApiRequest<{ artifacts: MatterBotArtifact[]; canTrash?: true }>(
-    config,
-    path(botId),
-    { signal },
-  );
+  const result = await matterApiRequest<{
+    artifacts: MatterBotArtifact[];
+    canTrash?: true;
+    canProtect?: true;
+  }>(config, path(botId), { signal });
   // Some older hosts answer unknown routes with a bot record.
   return Array.isArray(result.artifacts)
-    ? { artifacts: result.artifacts, canTrash: result.canTrash === true }
+    ? {
+        artifacts: result.artifacts,
+        canTrash: result.canTrash === true,
+        canProtect: result.canProtect === true,
+      }
     : null;
 }
 
@@ -184,11 +191,71 @@ export const matterBotArtifactsApi = {
     );
     if (result.ok !== true) throw new Error("Invalid artifact deletion response");
   },
-  async create(config: MatterApiConfig, botId: string, draft: MatterBotArtifactCreateRequest) {
-    const { artifact } = await matterApiRequest<DetailResponse>(config, path(botId), {
+  async create(
+    config: MatterApiConfig,
+    botId: string,
+    draft: MatterBotArtifactCreateRequest & { readonly botReadOnly?: boolean },
+  ) {
+    const { botReadOnly, kind, title, content } = draft;
+    // A host that predates protection could silently drop a new field on ordinary creation.
+    const target = botReadOnly ? `${path(botId)}/protected` : path(botId);
+    const { artifact } = await matterApiRequest<DetailResponse>(config, target, {
       method: "POST",
-      body: draft,
+      body: { kind, title, content },
     });
+    if (
+      botReadOnly &&
+      (!isDetail(artifact) ||
+        artifact.botId !== botId ||
+        artifact.botReadOnly !== true ||
+        artifact.botAccessVersion !== 0 ||
+        artifact.version !== 1 ||
+        artifact.kind !== kind ||
+        artifact.title !== title.trim() ||
+        artifact.content !== content)
+    ) {
+      throw new Error("This host could not confirm artifact protection");
+    }
+    return artifact;
+  },
+  async changeBotAccess(
+    config: MatterApiConfig,
+    botId: string,
+    current: MatterBotArtifactDetail,
+    botReadOnly: boolean,
+  ) {
+    if (
+      current.botId !== botId ||
+      current.botAccessVersion === undefined ||
+      current.botReadOnly === undefined ||
+      current.botReadOnly === botReadOnly
+    )
+      throw new Error("Artifact access is unavailable");
+    const { artifact } = await matterApiRequest<DetailResponse>(
+      config,
+      `${path(botId, current.id)}/bot-access`,
+      {
+        method: "PUT",
+        body: {
+          expectedVersion: current.version,
+          expectedAccessVersion: current.botAccessVersion,
+          botReadOnly,
+        } satisfies MatterBotArtifactAccessRequest,
+      },
+    );
+    if (
+      !isDetail(artifact) ||
+      artifact.id !== current.id ||
+      artifact.botId !== botId ||
+      artifact.kind !== current.kind ||
+      artifact.version !== current.version ||
+      artifact.title !== current.title ||
+      artifact.content !== current.content ||
+      artifact.botReadOnly !== botReadOnly ||
+      artifact.botAccessVersion !== current.botAccessVersion + 1
+    ) {
+      throw new Error("This host could not confirm artifact access");
+    }
     return artifact;
   },
   async update(
@@ -196,10 +263,16 @@ export const matterBotArtifactsApi = {
     botId: string,
     current: MatterBotArtifact,
     draft: ArtifactDraft,
+    expectedAccessVersion?: number,
   ) {
     const { artifact } = await matterApiRequest<DetailResponse>(config, path(botId, current.id), {
       method: "PUT",
-      body: { title: draft.title, content: draft.content, expectedVersion: current.version },
+      body: {
+        title: draft.title,
+        content: draft.content,
+        expectedVersion: current.version,
+        ...(expectedAccessVersion !== undefined ? { expectedAccessVersion } : {}),
+      } satisfies MatterBotArtifactOperatorUpdateRequest,
     });
     return artifact;
   },

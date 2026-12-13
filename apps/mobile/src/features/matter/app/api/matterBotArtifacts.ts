@@ -7,6 +7,7 @@ import {
   MatterBotArtifactShareResult,
   MatterBotArtifactShareStatus,
   MatterBotTrashedArtifact,
+  type MatterBotArtifactAccessRequest,
   type MatterBotArtifactCreateRequest,
   type MatterBotArtifactShareRequest,
   type MatterBotArtifactUpdateRequest,
@@ -131,6 +132,39 @@ export const botArtifacts = {
     });
     return detail(reply, owner, id, version);
   },
+  async setBotAccess(owner: ArtifactOwner, file: MatterBotArtifactDetail, botReadOnly: boolean) {
+    if (
+      !isBotId(owner.botId) ||
+      file.botId !== owner.botId ||
+      !isArtifactId(file.id) ||
+      file.botReadOnly === undefined ||
+      file.botReadOnly === botReadOnly ||
+      file.botAccessVersion === undefined
+    ) {
+      throw new ArtifactsUnavailable();
+    }
+    const body: MatterBotArtifactAccessRequest = {
+      expectedVersion: file.version,
+      expectedAccessVersion: file.botAccessVersion,
+      botReadOnly,
+    };
+    const reply = await matterBotsRequest<unknown>(owner.environmentId, {
+      method: "PUT",
+      path: `${item(owner, file.id)}/bot-access`,
+      body,
+    });
+    const updated = detail(reply, owner, file.id, file.version);
+    if (
+      updated.kind !== file.kind ||
+      updated.title !== file.title ||
+      updated.content !== file.content ||
+      updated.botReadOnly !== botReadOnly ||
+      updated.botAccessVersion !== file.botAccessVersion + 1
+    ) {
+      throw new ArtifactsUnavailable();
+    }
+    return updated;
+  },
   async pdf(owner: ArtifactOwner, file: MatterBotArtifactDetail, signal: AbortSignal) {
     if (
       signal.aborted ||
@@ -207,13 +241,25 @@ export const botArtifacts = {
     });
     if (!isOk(reply)) throw new ArtifactsUnavailable();
   },
-  async create(owner: ArtifactOwner, body: MatterBotArtifactCreateRequest) {
+  async create(owner: ArtifactOwner, body: MatterBotArtifactCreateRequest, botReadOnly = false) {
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {
       method: "POST",
-      path: library(owner),
+      path: botReadOnly ? `${library(owner)}/protected` : library(owner),
       body,
     });
-    return detail(reply, owner);
+    const created = detail(reply, owner);
+    if (
+      botReadOnly &&
+      (created.botReadOnly !== true ||
+        created.botAccessVersion !== 0 ||
+        created.version !== 1 ||
+        created.kind !== body.kind ||
+        created.title !== body.title ||
+        created.content !== body.content)
+    ) {
+      throw new ArtifactsUnavailable();
+    }
+    return created;
   },
   async update(owner: ArtifactOwner, id: string, body: MatterBotArtifactUpdateRequest) {
     const reply = await matterBotsRequest<unknown>(owner.environmentId, {

@@ -8,6 +8,8 @@ import {
   DownloadIcon,
   EllipsisIcon,
   HistoryIcon,
+  LockKeyholeIcon,
+  LockKeyholeOpenIcon,
   Trash2Icon,
 } from "lucide-react";
 import { lazy, Suspense, use, useRef, useState, type ReactNode } from "react";
@@ -31,6 +33,7 @@ import { Input } from "../../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
 import type { ArtifactEdit } from "./matterArtifactDraft";
 import { MatterArtifactPreview } from "./MatterArtifactPreview";
 import { artifactFile, MatterBotArtifactShare } from "./MatterBotArtifactShare";
@@ -110,7 +113,18 @@ export function MatterBotArtifactEditor({
     id && !saved && opened ? JSON.stringify([id, reload]) : null,
     (signal) => matterBotArtifactsApi.detail(config, botId, id!, signal),
   );
-  const current = saved ?? (read.loading || read.error ? null : (read.data?.artifact ?? null));
+  const loaded = saved ?? (read.loading || read.error ? null : (read.data?.artifact ?? null));
+  // A policy change doesn't create a content revision. A library refresh may have newer access.
+  const listed = loaded && items?.find((item) => item.id === loaded.id && item.botId === botId);
+  const current =
+    loaded &&
+    listed?.botAccessVersion !== undefined &&
+    listed.botReadOnly !== undefined &&
+    loaded.botAccessVersion !== undefined &&
+    listed.botAccessVersion > loaded.botAccessVersion
+      ? { ...loaded, botAccessVersion: listed.botAccessVersion, botReadOnly: listed.botReadOnly }
+      : loaded;
+  const protectedFromBot = current?.botReadOnly ?? draft?.base?.botReadOnly ?? false;
   const canTrash = libraryCanTrash === true || read.data?.canTrash === true;
   const [version, setVersion] = useState<number | null>(
     "id" in selection ? (selection.version ?? null) : null,
@@ -135,7 +149,12 @@ export function MatterBotArtifactEditor({
       return;
     }
     const base = current
-      ? { id: current.id, updatedAt: current.updatedAt, version: current.version }
+      ? {
+          id: current.id,
+          updatedAt: current.updatedAt,
+          version: current.version,
+          ...(protectedFromBot ? { botReadOnly: true } : {}),
+        }
       : null;
     setDraft({ ...(draft ?? { kind, base }), ...value });
   };
@@ -149,8 +168,7 @@ export function MatterBotArtifactEditor({
   const showPreview = split || mode === "preview";
   const [tableIndex, setTableIndex] = useState(0);
   const [error, setError] = useState<unknown>(null);
-  const newer =
-    current && items?.find((item) => item.id === current.id && item.version > current.version);
+  const newer = current && listed && listed.version > current.version;
   const conflict =
     isMatterBotConflict(error) ||
     !!newer ||
@@ -198,7 +216,11 @@ export function MatterBotArtifactEditor({
       const artifact =
         current && action === "save"
           ? await matterBotArtifactsApi.update(config, botId, current, input)
-          : await matterBotArtifactsApi.create(config, botId, { ...input, kind });
+          : await matterBotArtifactsApi.create(config, botId, {
+              ...input,
+              kind,
+              ...(protectedFromBot ? { botReadOnly: true } : {}),
+            });
       setId(artifact.id);
       setSaved(artifact);
       setVersion(null);
@@ -216,6 +238,57 @@ export function MatterBotArtifactEditor({
     setBusy(false);
   };
   const editorTitle = useRef<HTMLHeadingElement>(null);
+  const changeAllowed =
+    current?.id === id &&
+    current?.botId === botId &&
+    current.botAccessVersion !== undefined &&
+    current.botReadOnly !== undefined &&
+    canEdit &&
+    canRemove &&
+    visible &&
+    !dirty &&
+    !historical &&
+    !conflict &&
+    !missing;
+  const stillAllowed = useStableCallback(
+    (snapshot: MatterBotArtifactDetail, baseUrl: string) =>
+      editorTitle.current !== null &&
+      changeAllowed &&
+      config.baseUrl === baseUrl &&
+      snapshot.id === current?.id &&
+      snapshot.botId === current.botId &&
+      snapshot.version === current.version &&
+      snapshot.botAccessVersion === current.botAccessVersion &&
+      snapshot.botReadOnly === current.botReadOnly,
+  );
+  const changeAccess = async () => {
+    if (!current || !changeAllowed || busy) return;
+    setBusy(true);
+    const allow = current.botReadOnly;
+    const message = allow
+      ? gt`Allow this bot and its routines to edit “${{ title: current.title }}” again?`
+      : gt`Protect “${{ title: current.title }}” from bot edits? The bot and its routines can still read it. People with edit access can make changes.`;
+    const confirmed = await (requestConfirmDialog(message, {
+      confirmLabel: allow ? gt`Allow bot edits` : gt`Protect`,
+      initialFocus: "cancel",
+    }) ?? window.confirm(message));
+    if (confirmed && stillAllowed(current, config.baseUrl)) {
+      try {
+        const result = await matterBotArtifactsApi.changeBotAccess(config, botId, current, !allow);
+        setSaved(result);
+        setError(null);
+        onSaved();
+      } catch (cause) {
+        if (isMatterBotConflict(cause)) {
+          setSaved(null);
+          setReload((n) => n + 1);
+          setError(gt`This artifact changed. Review the latest settings before trying again.`);
+          onSaved();
+        } else setError(gt`Couldn’t change bot access. Reopen the artifact and try again.`);
+      }
+    }
+    setBusy(false);
+  };
   const canRemoveCurrent =
     canRemove && canEdit && !historical && current?.id === id && current?.botId === botId;
   const removable = canRemoveCurrent && !dirty && !conflict && !missing;
@@ -289,7 +362,7 @@ export function MatterBotArtifactEditor({
         }
       }}
     >
-      {scheduling && owner?.projectId && current && canEdit ? (
+      {scheduling && owner?.projectId && current && canEdit && !protectedFromBot ? (
         <MatterArtifactRoutine
           artifact={current}
           threadRef={owner.threadRef}
@@ -313,12 +386,36 @@ export function MatterBotArtifactEditor({
         <h2 ref={editorTitle} className="min-w-0 flex-1 truncate text-sm font-medium">
           {heading}
         </h2>
+        {protectedFromBot ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <span
+                  role="img"
+                  aria-label={gt`Read-only for bot`}
+                  className="flex shrink-0 text-muted-foreground"
+                />
+              }
+            >
+              <LockKeyholeIcon aria-hidden className="size-3.5" />
+            </TooltipTrigger>
+            <TooltipPopup>{gt`Read-only for bot`}</TooltipPopup>
+          </Tooltip>
+        ) : null}
         {dirty ? (
           <span className="text-xs text-muted-foreground" role="status">
             <T>Edited</T>
           </span>
         ) : null}
-        {owner && current && canEdit && !historical && !missing && !busy && !dirty && !conflict ? (
+        {owner &&
+        current &&
+        canEdit &&
+        !protectedFromBot &&
+        !historical &&
+        !missing &&
+        !busy &&
+        !dirty &&
+        !conflict ? (
           <MatterArtifactFeedback
             threadRef={owner.threadRef}
             artifact={current}
@@ -355,7 +452,18 @@ export function MatterBotArtifactEditor({
               <EllipsisIcon />
             </MenuTrigger>
             <MenuPopup align="end">
-              {owner?.projectId && current && canEdit && !historical ? (
+              {current &&
+              canEdit &&
+              canRemove &&
+              !historical &&
+              current.botAccessVersion !== undefined &&
+              current.botReadOnly !== undefined ? (
+                <MenuItem disabled={busy || !changeAllowed} onClick={() => void changeAccess()}>
+                  {protectedFromBot ? <LockKeyholeOpenIcon /> : <LockKeyholeIcon />}
+                  {protectedFromBot ? gt`Allow bot edits…` : gt`Protect from bot edits…`}
+                </MenuItem>
+              ) : null}
+              {owner?.projectId && current && canEdit && !protectedFromBot && !historical ? (
                 <MenuItem
                   disabled={busy || dirty || conflict || missing}
                   onClick={() => setScheduling(true)}

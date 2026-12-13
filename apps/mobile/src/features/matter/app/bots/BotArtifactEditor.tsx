@@ -20,6 +20,7 @@ import {
   useState,
 } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   AppState,
   Keyboard,
@@ -35,8 +36,10 @@ import * as Dialog from "../../../../components/ui/Dialog";
 import { writeGeneratedAttachmentFile } from "../../../../lib/attachmentDownload";
 import { useDeadlinePassed } from "../../../../lib/clock";
 import { useStableCallback } from "../../../../lib/useStableCallback";
+import { useEnvironmentPresentation } from "../../../../state/presentation";
 import {
   environmentSession,
+  readEnvironmentScope,
   useEnvironmentScope,
   usePreparedConnection,
 } from "../../../../state/session";
@@ -88,7 +91,7 @@ function useArtifactConnection({ environmentId }: ArtifactOwner) {
     : null;
 }
 
-function usePdfCopy(
+function useArtifactTarget(
   { environmentId, botId, threadId }: ArtifactOwner,
   shown: MatterBotArtifactDetail | null,
   connection: ReturnType<typeof useArtifactConnection>,
@@ -96,14 +99,12 @@ function usePdfCopy(
   const bot = useMachineBot(environmentId, botId);
   const target = useBotConversationTarget(bot, threadId);
   const roster = useMatterBots();
-  return shown?.kind === "doc" &&
-    shown.canExportPdf === true &&
-    shown.botId === botId &&
+  return shown?.botId === botId &&
     connection &&
     bot &&
     (threadId === undefined || target !== undefined) &&
     !roster.failedIds.includes(environmentId)
-    ? { pdf: shown, ...connection }
+    ? connection
     : null;
 }
 
@@ -148,7 +149,7 @@ async function shareArtifactCopy(
 }
 
 export function BotArtifactEditor() {
-  const { params } = useMatterRoute<ArtifactStackParams, "Artifact">();
+  const { params, key: routeKey } = useMatterRoute<ArtifactStackParams, "Artifact">();
   const { owner, id } = params;
   const connection = useArtifactConnection(owner);
   // Keep edits through a transient disconnect, but never carry a document to a different session.
@@ -156,6 +157,7 @@ export function BotArtifactEditor() {
   const [reader, setReader] = useState(scope);
   if (scope !== null && scope !== reader) setReader(scope);
   const key = JSON.stringify([
+    routeKey,
     reader,
     owner.environmentId,
     owner.botId,
@@ -275,7 +277,38 @@ function Editor(
     JSON.stringify([owner.environmentId, owner.botId, savedId, version]),
   );
   const shown = version === null ? current : previous.value;
-  const pdfCopy = usePdfCopy(owner, shown, props.connection);
+  // Historical reads carry the current policy, even when the content is older.
+  const policy = version === null ? props.initial : previous.value;
+  if (
+    current &&
+    policy?.id === current.id &&
+    policy.botReadOnly !== undefined &&
+    policy.botAccessVersion !== undefined &&
+    current.botAccessVersion !== undefined &&
+    current.botReadOnly !== undefined &&
+    policy.botAccessVersion > current.botAccessVersion
+  ) {
+    setCurrent({
+      ...current,
+      botReadOnly: policy.botReadOnly,
+      botAccessVersion: policy.botAccessVersion,
+    });
+  }
+  const target = useArtifactTarget(owner, shown, props.connection);
+  const pdfCopy =
+    shown?.kind === "doc" && shown.canExportPdf === true && target
+      ? { pdf: shown, ...target }
+      : null;
+  const { presentation } = useEnvironmentPresentation(owner.environmentId);
+  const canManage = operate && target !== null && presentation?.connection.phase === "connected";
+  const accessFile =
+    canManage &&
+    !editing &&
+    version === null &&
+    current?.botReadOnly !== undefined &&
+    current.botAccessVersion !== undefined
+      ? current
+      : null;
   const [exportingPdf, setExportingPdf] = useState(false);
   const kind = current?.kind ?? props.kind;
   const dirty =
@@ -295,6 +328,7 @@ function Editor(
           : gt`React App`;
 
   const showVersion = useStableCallback((number: number | null) => {
+    if (pending.current && !sharing.current) return;
     setTableIndex(null);
     setVersion(number);
   });
@@ -322,6 +356,18 @@ function Editor(
       },
     );
   };
+  const canManageSnapshot = useStableCallback(
+    (file: MatterBotArtifactDetail, expectedDraft: Draft | null) =>
+      mounted.current &&
+      (expectedDraft === null ? accessFile : current) === file &&
+      draft === expectedDraft &&
+      canManage &&
+      target !== null &&
+      navigation.isFocused() &&
+      AppState.currentState === "active" &&
+      isBotReadCurrent(owner, target) &&
+      readEnvironmentScope(owner.environmentId, AuthOrchestrationOperateScope),
+  );
   const save = useStableCallback(() => {
     if (!canSave || !draft) return;
     const input = { title: draft.title.trim(), content: draft.content };
@@ -332,7 +378,10 @@ function Editor(
           ? gt`This bot has reached its artifact storage limit.`
           : describeBotError(error, gt),
       );
-    const create = () => perform(() => botArtifacts.create(owner, { ...input, kind }), failed);
+    const create = () => {
+      if (current && !canManageSnapshot(current, draft)) return;
+      perform(() => botArtifacts.create(owner, { ...input, kind }, current?.botReadOnly), failed);
+    };
     if (!current) return create();
     perform(
       () => botArtifacts.update(owner, current.id, { ...input, expectedVersion: current.version }),
@@ -344,11 +393,13 @@ function Editor(
           return failed(error);
         }
         const conflict = error.status === 409;
-        const reload = () =>
+        const reload = () => {
+          if (!canManageSnapshot(current, draft)) return;
           perform(
             () => botArtifacts.read(owner, current.id),
             (error) => Dialog.alert(gt`Couldn’t Open the File`, describeBotError(error, gt)),
           );
+        };
         Dialog.alert(
           conflict ? gt`Changed Since You Opened It` : gt`This artifact is no longer available.`,
           conflict ? gt`Loading the newer version will discard your edits.` : undefined,
@@ -377,6 +428,60 @@ function Editor(
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Switching drafts, revisions or tables also invalidates an in-flight export.
   }, [shown, draft, tableIndex, operate, pdfCopy?.origin, pdfCopy?.sessionId]);
+  const confirmAccess = useStableCallback((file: MatterBotArtifactDetail) => {
+    if (pending.current || !canManageSnapshot(file, null)) return;
+    const protect = !file.botReadOnly;
+    const change = async (reload: boolean) => {
+      if (pending.current || !canManageSnapshot(file, null)) return;
+      pending.current = true;
+      setBusy(true);
+      try {
+        const updated = reload
+          ? await botArtifacts.read(owner, file.id)
+          : await botArtifacts.setBotAccess(owner, file, protect);
+        if (!canManageSnapshot(file, null)) return;
+        if (updated.version !== file.version) setTableIndex(null);
+        setCurrent(updated);
+        if (!reload) {
+          successHaptic();
+          AccessibilityInfo.announceForAccessibility(
+            protect ? gt`Read-only for bot` : gt`Bot edits allowed`,
+          );
+        }
+      } catch (error) {
+        if (!canManageSnapshot(file, null)) return;
+        errorHaptic();
+        if (!reload && isMatterBotsRequestError(error) && error.status === 409) {
+          Dialog.confirm({
+            title: gt`Changed Since You Opened It`,
+            message: gt`Reload to see the latest version and bot access.`,
+            confirmText: gt`Reload`,
+            onConfirm: () => void change(true),
+          });
+        } else {
+          Dialog.alert(
+            reload ? gt`Couldn’t Open the File` : gt`Couldn’t Change Bot Access`,
+            isMatterBotsRequestError(error) && error.status === 404
+              ? gt`This artifact is no longer available.`
+              : describeBotError(error, gt),
+          );
+        }
+      } finally {
+        pending.current = false;
+        setBusy(false);
+      }
+    };
+    Dialog.confirm({
+      title: protect
+        ? gt`Protect “${{ title: file.title }}” from Bot Edits?`
+        : gt`Allow Bot Edits to “${{ title: file.title }}”?`,
+      message: protect
+        ? gt`The bot and its routines can still read all versions of this artifact. People with edit access can change it.`
+        : gt`The bot and its routines can edit this artifact again. People with edit access can still change it.`,
+      confirmText: protect ? gt`Protect from Bot Edits` : gt`Allow Bot Edits`,
+      onConfirm: () => void change(false),
+    });
+  });
   const shareCopy = useStableCallback(async (copy: Copy, expected = shown) => {
     if (
       !mounted.current ||
@@ -489,6 +594,7 @@ function Editor(
         items.push({
           type: "menu",
           label: gt`Jump to Section`,
+          disabled: busy,
           accessibilityLabel: history.length
             ? gt`Sections and Version History`
             : gt`Jump to Section`,
@@ -512,16 +618,28 @@ function Editor(
         items.push({
           type: "menu",
           label: gt`Version History`,
+          disabled: busy,
           icon: { type: "sfSymbol", name: "clock.arrow.circlepath" },
           menu: { title: gt`Version History`, items: history },
         });
       }
       if (shown && props.connection) {
         const file = artifactFile(shown);
+        const accessActions: NativeStackHeaderItemMenuAction[] = accessFile
+          ? [
+              {
+                type: "action",
+                label: accessFile.botReadOnly ? gt`Allow Bot Edits` : gt`Protect from Bot Edits`,
+                icon: { type: "sfSymbol", name: accessFile.botReadOnly ? "lock.open" : "lock" },
+                onPress: () => confirmAccess(accessFile),
+              },
+            ]
+          : [];
         items.push({
           type: "menu",
           label: exportingPdf ? gt`Exporting PDF…` : gt`Share`,
-          disabled: exportingPdf,
+          ...(accessFile && !exportingPdf ? { accessibilityLabel: gt`Share and Bot Access` } : {}),
+          disabled: exportingPdf || busy,
           icon: { type: "sfSymbol", name: exportingPdf ? "hourglass" : "square.and.arrow.up" },
           menu: {
             title: gt`Version ${{ version: shown.version }}`,
@@ -578,6 +696,7 @@ function Editor(
                     },
                   ]
                 : []),
+              ...accessActions,
             ],
           },
         });
@@ -586,7 +705,7 @@ function Editor(
         items.push({
           type: "button",
           label: gt`Edit`,
-          disabled: exportingPdf,
+          disabled: exportingPdf || busy,
           onPress: edit,
         });
       }
@@ -607,6 +726,8 @@ function Editor(
     operate,
     props.connection,
     owner,
+    accessFile,
+    confirmAccess,
     shareCopy,
     pdfCopy,
     exportingPdf,
@@ -667,18 +788,22 @@ function Editor(
     ) : null;
   const code =
     kind !== "doc" ? { fontFamily: markdown.monoFontFamily, fontSize: 15, letterSpacing: 0 } : null;
+  const protection = current?.botReadOnly ? gt`Read-only for bot` : null;
   if (draft) {
     return (
       <MGroupedScreen keyboard scrollRef={form}>
         <MSection
           captionInk={tooLong ? MatterColors.errorInk : MatterColors.secondaryInk}
-          header={
+          header={[
+            protection,
             tooLong
               ? gt`Keep the content under 256 KB.`
               : version !== null
                 ? gt`Saving version ${{ version }} creates a new version.`
-                : undefined
-          }
+                : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         >
           <TextInput
             autoFocus={!current && !props.starter}
@@ -727,6 +852,7 @@ function Editor(
     <SavedRevision
       key={`${shown.id}:${shown.version}`}
       shown={shown}
+      protection={protection}
       latestVersion={version !== null && current ? current.version : null}
       operate={operate}
       onLatest={() => showVersion(null)}
@@ -751,6 +877,7 @@ function Editor(
 
 function SavedRevision(props: {
   readonly shown: MatterBotArtifactDetail;
+  readonly protection: string | null;
   readonly latestVersion: number | null;
   readonly operate: boolean;
   readonly onLatest: () => void;
@@ -762,10 +889,14 @@ function SavedRevision(props: {
   const { shown, latestVersion } = props;
   const [preview, setPreview] = useState<ReturnType<typeof prepareArtifactPreview> | null>(null);
   const [showSource, setShowSource] = useState(false);
-  const versionLabel =
+  const versionLabel = [
     latestVersion !== null
       ? gt`Version ${{ version: shown.version }} of ${{ count: latestVersion }}`
-      : gt`Version ${{ version: shown.version }}`;
+      : gt`Version ${{ version: shown.version }}`,
+    props.protection,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   if (preview && typeof preview === "object") {
     return (
       <BotArtifactPreview

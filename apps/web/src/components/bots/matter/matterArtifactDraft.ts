@@ -6,7 +6,7 @@ import type { ArtifactDraft } from "./matterBotArtifactsApi";
 
 export interface ArtifactEdit extends ArtifactDraft {
   kind: MatterBotArtifact["kind"];
-  base: Pick<MatterBotArtifact, "id" | "updatedAt" | "version"> | null;
+  base: Pick<MatterBotArtifact, "id" | "updatedAt" | "version" | "botReadOnly"> | null;
   issue?: "conflict" | "not_found";
 }
 

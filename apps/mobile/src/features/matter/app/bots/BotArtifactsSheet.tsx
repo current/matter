@@ -341,6 +341,7 @@ function ArtifactLibrary() {
                     subtitle={[
                       kind === "doc" ? gt`Document` : kind === "html" ? "HTML" : "React",
                       gt`Version ${{ version }}`,
+                      ...(item.botReadOnly ? [gt`Read-only for bot`] : []),
                       new Date(updatedAt).toLocaleString([], {
                         dateStyle: "medium",
                         timeStyle: "short",

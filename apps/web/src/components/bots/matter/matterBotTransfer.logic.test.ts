@@ -59,6 +59,7 @@ const destination = {
   config: { baseUrl: "https://cloud.test", headers: {} },
 };
 const file = { path: "MEMORY.md", sha256: "current" };
+const copyId = "17be091d-d20a-4492-a5c3-f90116ad3810";
 const item = {
   id: "doc",
   botId: bot.id,
@@ -66,6 +67,8 @@ const item = {
   title: "Report",
   kind: "doc",
   content: "text",
+  createdAt: "2026-01-01",
+  updatedAt: "2026-01-02",
 };
 const regular = {
   id: "daily",
@@ -86,6 +89,10 @@ function hosts(
     | "removed"
     | "missing"
     | "legacy"
+    | "legacy-target"
+    | "empty-legacy-target"
+    | "changed-source-access"
+    | "late-access"
     | "invalid-count"
     | "lost-artifact"
     | "lost-version"
@@ -107,6 +114,7 @@ function hosts(
     | "active-routine",
   includeHistory = false,
   original = bot,
+  access?: { botReadOnly: boolean; botAccessVersion: number },
 ) {
   let enabled = true;
   let created: MatterBotWithActivity | undefined;
@@ -118,7 +126,7 @@ function hosts(
     { ...item, title: "Second report", content: "week two", version: 2 },
     item,
   ];
-  const revisions: Array<typeof item> = [];
+  const revisions: Array<typeof item & { botReadOnly?: boolean; botAccessVersion?: number }> = [];
   let report = false;
   let checkpoint: TransferCheckpoint | undefined;
   let posts = 0;
@@ -275,32 +283,58 @@ function hosts(
       const hasJournal = remote ? journal : !enabled && fault === "late-journal";
       return Response.json({ files: [{ ...file, sha256 }, ...(hasJournal ? [entry] : [])] });
     }
-    if (pathname.endsWith("/artifacts")) {
+    if (remote && pathname.endsWith("/native-bots") && !body)
+      return Response.json({ bots: fault === "empty-legacy-target" ? [] : [{ id: "existing" }] });
+    if (pathname.endsWith("/artifacts") || pathname.endsWith("/artifacts/protected")) {
       if (!remote && fault === "missing") return new Response(null, { status: 404 });
       if (!remote && fault === "legacy") return Response.json({ bot });
       if (!remote && fault === "invalid-count")
         return Response.json({ artifacts: [{ ...item, version: Number.MAX_SAFE_INTEGER }] });
-      if (!remote) return Response.json({ artifacts: [item] });
-      if (!body)
+      if (!remote)
+        return Response.json({ artifacts: [{ ...item, ...access }], canProtect: !!access });
+      const canProtect = !!access && fault !== "legacy-target" && fault !== "empty-legacy-target";
+      if (!body) {
+        const latest = revisions.at(-1);
         return Response.json({
-          artifacts: report && fault !== "removed" ? [revisions.at(-1)] : [],
+          canProtect,
+          artifacts:
+            report && fault !== "removed"
+              ? [fault === "late-access" ? { ...latest, botAccessVersion: 2 } : latest]
+              : [],
         });
+      }
       const first = includeHistory ? originals[0]! : item;
+      expect(pathname.endsWith("/protected")).toBe(access?.botReadOnly === true);
       expect(body).toEqual({ kind: first.kind, title: first.title, content: first.content });
-      revisions.push({ ...first, botId: "target", id: "copy", version: 1 });
+      revisions.push({
+        ...first,
+        botId: "target",
+        id: copyId,
+        version: 1,
+        ...(canProtect
+          ? { botReadOnly: pathname.endsWith("/protected"), botAccessVersion: 0 }
+          : {}),
+      });
       report = true;
       artifactPosts++;
       if (fault === "lost-artifact") throw new Error("lost reply");
-      return Response.json({ artifact: { id: "copy" } });
+      return Response.json({ artifact: revisions[0] });
     }
     if (pathname.endsWith("/doc")) {
       const revision = Number(searchParams.get("version"));
-      return Response.json({ artifact: originals[revision - 1] });
+      return Response.json({
+        artifact: {
+          ...originals[revision - 1],
+          ...access,
+          ...(fault === "changed-source-access" ? { botAccessVersion: 5 } : {}),
+        },
+      });
     }
-    if (pathname.endsWith("/copy")) {
+    if (pathname.endsWith(`/${copyId}`)) {
       if (body) {
         expect(init?.method).toBe("PUT");
         expect(body.expectedVersion).toEqual(revisions.length);
+        expect(body.expectedAccessVersion).toBe(revisions.at(-1)?.botAccessVersion);
         const next = {
           ...revisions.at(-1)!,
           version: revisions.length + 1,
@@ -382,7 +416,7 @@ it("copies private work with fresh bot and project bindings, no permissions or l
       projectId: "remote",
       enabled: false,
       runtimeMode: "approval-required",
-      prompt: "Update Matter artifact copy. Brief me",
+      prompt: `Update Matter artifact ${copyId}. Brief me`,
     }),
   );
 });
@@ -445,23 +479,82 @@ it("moves a bot without Computer access without asking for a desktop", async () 
   expect(h.fetch.mock.calls.some(([url]) => String(url).endsWith("/computer"))).toBe(false);
 });
 
-it("resumes opted-in history after a lost revision response without repeating a write", async () => {
-  const h = hosts("lost-version", true);
+it.each([false, true])(
+  "resumes history after a lost revision response without repeating a write (protected: %s)",
+  async (locked) => {
+    const h = hosts(
+      "lost-version",
+      true,
+      bot,
+      locked ? { botReadOnly: true, botAccessVersion: 3 } : undefined,
+    );
+    using _fetch = h.fetch;
+    await expect(h.move()).rejects.toThrow();
+    expect(h.state().enabled).toBe(true);
+    expect(h.revisions.length).toBe(2);
+    expect(h.state().checkpoint?.history).toEqual([{ id: "doc", version: 3 }]);
+    if (locked) {
+      h.revisions[1]!.botAccessVersion = 2;
+      await expect(h.retry()).rejects.toThrow();
+      h.revisions[1]!.botAccessVersion = 0;
+    }
+    await expect(h.retry("different-version")).rejects.toThrow();
+    expect(h.state().enabled).toBe(true);
+    expect(h.revisions.length).toBe(2);
+    await expect(h.retry()).resolves.toBe("target");
+    expect(h.revisions.map(({ version, title, content }) => [version, title, content])).toEqual([
+      [1, "First report", "week one"],
+      [2, "Second report", "week two"],
+      [3, "Report", "text"],
+    ]);
+    expect(h.state()).toMatchObject({ posts: 1, artifactPosts: 1, enabled: false });
+    if (locked) {
+      for (const revision of h.revisions)
+        expect(revision).toMatchObject({ botReadOnly: true, botAccessVersion: 0 });
+    }
+  },
+);
+
+it("checks destination support before writing private work, including on a host with no bots", async () => {
+  const h = hosts("legacy-target", false, bot, { botReadOnly: true, botAccessVersion: 1 });
   using _fetch = h.fetch;
   await expect(h.move()).rejects.toThrow();
-  expect(h.state().enabled).toBe(true);
-  expect(h.revisions.length).toBe(2);
-  expect(h.state().checkpoint?.history).toEqual([{ id: "doc", version: 3 }]);
-  await expect(h.retry("different-version")).rejects.toThrow();
-  expect(h.state().enabled).toBe(true);
-  expect(h.revisions.length).toBe(2);
+  expect(h.state().posts).toBe(0);
+  await expect(h.retry("empty-legacy-target")).rejects.toThrow();
+  expect(h.state()).toMatchObject({ enabled: true, posts: 1, memoryWrites: 0, artifactPosts: 0 });
+});
+
+it("allows a newly writable artifact to move to an older destination", async () => {
+  const h = hosts("legacy-target", false, bot, { botReadOnly: false, botAccessVersion: 2 });
+  using _fetch = h.fetch;
+  await expect(h.move()).resolves.toBe("target");
+  expect(h.state().artifactPosts).toBe(1);
+});
+
+it("checks current access even on a historical read and rechecks the copy before pausing", async () => {
+  const h = hosts("changed-source-access", true, bot, { botReadOnly: true, botAccessVersion: 3 });
+  using _fetch = h.fetch;
+  await expect(h.move()).rejects.toThrow();
+  expect(h.state().artifactPosts).toBe(0);
+  await expect(h.retry("late-access")).rejects.toThrow();
+  expect(h.state()).toMatchObject({ enabled: true, artifactPosts: 1 });
+});
+
+it("binds a lost create to the reviewed source access and refuses a writable orphan on retry", async () => {
+  const access = { botReadOnly: true, botAccessVersion: 1 };
+  const h = hosts("lost-artifact", false, bot, access);
+  using _fetch = h.fetch;
+  await expect(h.move()).rejects.toThrow();
+  expect(h.state().checkpoint?.artifacts).toEqual([]);
+  access.botAccessVersion = 3;
+  await expect(h.retry()).rejects.toThrow();
+  access.botAccessVersion = 1;
+  h.revisions[0]!.botReadOnly = false;
+  await expect(h.retry()).rejects.toThrow();
+  expect(h.state()).toMatchObject({ enabled: true, posts: 1, artifactPosts: 1 });
+  h.revisions[0]!.botReadOnly = true;
   await expect(h.retry()).resolves.toBe("target");
-  expect(h.revisions.map(({ version, title, content }) => [version, title, content])).toEqual([
-    [1, "First report", "week one"],
-    [2, "Second report", "week two"],
-    [3, "Report", "text"],
-  ]);
-  expect(h.state()).toMatchObject({ posts: 1, artifactPosts: 1, enabled: false });
+  expect(h.state().artifactPosts).toBe(1);
 });
 
 it.each(["disconnect", "lost-artifact", "lost-routine", "lost-pause"] as const)(
@@ -483,7 +576,7 @@ it.each(["disconnect", "lost-artifact", "lost-routine", "lost-pause"] as const)(
     expect(h.saveRoutine).toHaveBeenCalledTimes(1);
     expect([...h.saved.values()][0]).toMatchObject({
       enabled: false,
-      prompt: "Update Matter artifact copy. Brief me",
+      prompt: `Update Matter artifact ${copyId}. Brief me`,
     });
   },
 );
@@ -557,7 +650,7 @@ it("leaves matching app names to check and only flags missing or disabled apps o
 });
 
 it("can reopen a checkpoint without retaining content, grants or connection details", async () => {
-  const h = hosts("lost-routine");
+  const h = hosts("lost-routine", false, bot, { botReadOnly: true, botAccessVersion: 1 });
   using _fetch = h.fetch;
   await expect(h.move()).rejects.toThrow();
   const checkpoint = h.state().checkpoint!;

@@ -340,6 +340,26 @@ it.effect("binds each artifact call to the live owner, including edits after a b
       expect(
         yield* call("matter_bot_artifact_read", { artifactId: artifact.id, version: 1 }),
       ).toMatchObject({ artifact: { content: "<Chart />" } });
+
+      yield* library.setBotAccess("scout", artifact.id, {
+        expectedVersion: 2,
+        expectedAccessVersion: 0,
+        botReadOnly: true,
+      });
+      expect(yield* call("matter_bot_artifact_list", {})).toMatchObject({
+        artifacts: [{ id: artifact.id, botReadOnly: true }],
+      });
+      expect(yield* read).toMatchObject({ artifact: { botReadOnly: true, content: "<Plot />" } });
+      expect(
+        yield* call("matter_bot_artifact_update", {
+          artifactId: artifact.id,
+          title: "Revised",
+          content: "<Changed />",
+          expectedVersion: 2,
+          botReadOnly: false,
+        }),
+      ).toMatchObject({ code: "capability_denied", message: expect.stringContaining("read-only") });
+      expect(yield* read).toMatchObject({ artifact: { version: 2, content: "<Plot />" } });
     }).pipe(Effect.provide(layer));
   }),
 );

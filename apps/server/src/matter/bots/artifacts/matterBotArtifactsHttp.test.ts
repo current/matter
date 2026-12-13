@@ -27,6 +27,7 @@ import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as Sqlite from "../../../persistence/Sqlite.ts";
 import * as Bots from "../MatterBotService.ts";
 import { MatterBotError } from "../MatterBotStore.ts";
+import * as Artifacts from "./MatterBotArtifacts.ts";
 import * as Http from "./matterBotArtifactsHttp.ts";
 
 const auth = Layer.mock(Auth.EnvironmentAuth)({
@@ -108,7 +109,7 @@ const setup = Effect.gen(function* () {
 
 const decode = Schema.decodeUnknownSync(Schema.Struct({ artifact: MatterBotArtifactDetail }));
 const base = "scout/artifacts";
-const first = { kind: "html", title: "Report", content: "  <script>throw 1</script>\n" };
+const first = { kind: "html", title: "Report", content: "  <script>throw 1</script>\n" } as const;
 const edit = { title: "Report revised", content: "Revision 2", expectedVersion: 1 };
 
 it.effect(
@@ -210,6 +211,7 @@ it.effect("keeps immutable revisions and only accepts one competing edit or a cu
     expect(yield* Effect.promise(() => list.json())).toEqual({
       artifacts: [metadata],
       canTrash: true,
+      canProtect: true,
     });
     const previous = yield* request("GET", `${path}?version=1`);
     expect(yield* Effect.promise(() => previous.json())).toEqual({ artifact, canTrash: true });
@@ -273,13 +275,139 @@ const decodeTrash = Schema.decodeUnknownSync(
 );
 const body = (response: Response) => Effect.promise(() => response.json());
 
+it.effect("checks both revisions and applies current bot access across saved versions", () =>
+  Effect.gen(function* () {
+    const artifacts = yield* Artifacts.MatterBotArtifacts;
+    const created = yield* artifacts.write("scout", first);
+    expect(created).toMatchObject({ botReadOnly: false, botAccessVersion: 0 });
+    const path = `${base}/${created.id}`;
+    // Simulate opening an existing library from before access metadata was supported.
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`DROP TABLE matter_bot_artifact_access`;
+    const { request, operate, open } = yield* setup;
+    expect(decode(yield* body(yield* request("GET", path))).artifact).toEqual({
+      ...created,
+      content: first.content,
+    });
+    const access = `${path}/bot-access`;
+    const update = { ...edit, artifactId: created.id };
+    const lock = { expectedVersion: 1, expectedAccessVersion: 0, botReadOnly: true };
+    const link = decodeLink(
+      yield* body(yield* request("POST", `${path}/share`, { expectedVersion: 1 }, "manager")),
+    );
+    const locked = { ...created, content: first.content, botReadOnly: true, botAccessVersion: 1 };
+    yield* TestClock.adjust("1 minute");
+    const competing = yield* Effect.all(
+      [operate("PUT", access, lock), operate("PUT", access, lock)],
+      { concurrency: "unbounded" },
+    );
+    expect(competing.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(yield* body(competing.find((r) => r.status === 200)!)).toEqual({ artifact: locked });
+    expect(
+      yield* body(yield* operate("PUT", access, { ...lock, expectedAccessVersion: 1 })),
+    ).toEqual({ artifact: locked });
+    expect((yield* open(link.path)).status).toBe(200);
+    expect((yield* Effect.flip(artifacts.write("scout", update))).reason).toBe("forbidden");
+    expect((yield* Effect.flip(artifacts.write("scout", update, "run"))).reason).toBe("forbidden");
+    expect((yield* Effect.flip(artifacts.write("other", update))).reason).toBe("not_found");
+    expect(yield* sql`SELECT version FROM matter_bot_artifact_versions`).toEqual([{ version: 1 }]);
+    expect(yield* sql`SELECT * FROM matter_bot_artifact_turns`).toEqual([]);
+    expect((yield* request("PUT", path, { ...edit, botReadOnly: false })).status).toBe(400);
+    expect((yield* request("PUT", path, { ...edit, expectedVersion: 2 })).status).toBe(409);
+    expect((yield* request("PUT", path, { ...edit, expectedAccessVersion: 0 })).status).toBe(409);
+    expect((yield* request("PUT", path, { ...edit, expectedAccessVersion: -1 })).status).toBe(400);
+    const saved = decode(
+      yield* body(yield* request("PUT", path, { ...edit, expectedAccessVersion: 1 })),
+    ).artifact;
+    expect(saved).toMatchObject({
+      title: edit.title,
+      version: 2,
+      botReadOnly: true,
+      botAccessVersion: 1,
+    });
+    expect(yield* artifacts.read("scout", created.id, 1)).toEqual(locked);
+    const unlock = { expectedVersion: 2, expectedAccessVersion: 1, botReadOnly: false };
+    expect((yield* operate("PUT", access, { ...unlock, expectedVersion: 1 })).status).toBe(409);
+    expect((yield* operate("PUT", access, { ...unlock, expectedAccessVersion: 0 })).status).toBe(
+      409,
+    );
+    expect(yield* body(yield* operate("PUT", access, unlock))).toEqual({
+      artifact: { ...saved, botReadOnly: false, botAccessVersion: 2 },
+    });
+    expect(yield* artifacts.read("scout", created.id, 1)).toEqual({
+      ...locked,
+      botReadOnly: false,
+      botAccessVersion: 2,
+    });
+    expect(yield* artifacts.write("scout", { ...update, expectedVersion: 2 })).toMatchObject({
+      version: 3,
+      botReadOnly: false,
+      botAccessVersion: 2,
+    });
+  }).pipe(Effect.provide(Artifacts.layer), Effect.provide(Sqlite.layerMemory)),
+);
+
+it.effect("reserves protected creation and access changes for operators of the owning bot", () =>
+  Effect.gen(function* () {
+    const { request, operate, sql } = yield* setup;
+    const paused = "paused/artifacts";
+    const create = `${paused}/protected`;
+    const unlock = { expectedVersion: 1, expectedAccessVersion: 0, botReadOnly: false };
+    expect((yield* operate("POST", paused, { ...first, botReadOnly: true })).status).toBe(400);
+    const response = yield* operate("POST", create, first);
+    expect(response.status).toBe(201);
+    const { artifact } = decode(yield* body(response));
+    expect(artifact).toMatchObject({
+      ...first,
+      version: 1,
+      botReadOnly: true,
+      botAccessVersion: 0,
+    });
+    const path = `${paused}/${artifact.id}`;
+    const access = `${path}/bot-access`;
+    const artifacts = yield* Artifacts.MatterBotArtifacts;
+    expect(
+      (yield* Effect.flip(artifacts.write("paused", { ...edit, artifactId: artifact.id }))).reason,
+    ).toBe("forbidden");
+    for (const scope of ["reader", "writer"]) {
+      expect((yield* request("POST", create, first, scope)).status).toBe(403);
+      expect((yield* request("PUT", access, unlock, scope)).status).toBe(403);
+    }
+    for (const id of ["off", "retired"]) {
+      expect((yield* operate("POST", `${id}/artifacts/protected`, first)).status).toBe(404);
+      expect(
+        (yield* operate("PUT", `${id}/artifacts/${artifact.id}/bot-access`, unlock)).status,
+      ).toBe(404);
+    }
+    expect((yield* operate("PUT", `${base}/${artifact.id}/bot-access`, unlock)).status).toBe(404);
+    expect((yield* operate("PUT", access, { ...unlock, expectedAccessVersion: -1 })).status).toBe(
+      400,
+    );
+    expect((yield* operate("PUT", access, { ...unlock, botReadOnly: "false" })).status).toBe(400);
+    const restarted = yield* setup;
+    expect(yield* body(yield* restarted.request("GET", paused))).toMatchObject({
+      artifacts: [{ botReadOnly: true, botAccessVersion: 0 }],
+      canProtect: true,
+    });
+    // Older servers advance the content head without recording operator authorization.
+    const legacyEdit = sql`UPDATE matter_bot_artifacts SET version=version+1, history_bytes=history_bytes+1
+      WHERE bot_id='paused' AND id=${artifact.id} AND version=1 RETURNING version`;
+    expect((yield* Effect.flip(legacyEdit))._tag).toBe("SqlError");
+    expect(decode(yield* body(yield* restarted.request("GET", path))).artifact).toEqual(artifact);
+    expect((yield* restarted.operate("PUT", access, unlock)).status).toBe(200);
+    expect(yield* legacyEdit).toEqual([{ version: 2 }]);
+    expect((yield* request("DELETE", `${path}?version=2`)).status).toBe(200);
+    expect(yield* sql`SELECT * FROM matter_bot_artifact_access`).toEqual([]);
+  }).pipe(Effect.provide(Artifacts.layer), Effect.provide(Sqlite.layerMemory)),
+);
+
 it.effect(
   "moves all revisions and turns out of the active library and restores them without links",
   () =>
     Effect.gen(function* () {
       const { sql, request, operate, open } = yield* setup;
       const { artifact } = decode(
-        yield* body(yield* request("POST", base, { ...first, kind: "doc" })),
+        yield* body(yield* operate("POST", `${base}/protected`, { ...first, kind: "doc" })),
       );
       const path = `${base}/${artifact.id}`;
       const share = `${path}/share`;
@@ -296,18 +424,30 @@ it.effect(
       expect((yield* open(link.path)).status).toBe(200);
       const input = { expectedVersion: 2 };
       expect(yield* body(yield* operate("POST", `${path}/trash`, input))).toEqual({ ok: true });
-      expect(yield* body(yield* request("GET", base))).toEqual({ artifacts: [], canTrash: true });
+      expect(yield* body(yield* request("GET", base))).toEqual({
+        artifacts: [],
+        canTrash: true,
+        canProtect: true,
+      });
       expect(yield* sql`SELECT * FROM matter_bot_artifact_versions`).toEqual([]);
       expect(yield* sql`SELECT * FROM matter_bot_artifact_turns`).toEqual([]);
       expect((yield* request("GET", path)).status).toBe(404);
       expect((yield* request("GET", `${path}?version=1`)).status).toBe(404);
       expect((yield* request("PUT", path, { ...edit, ...input })).status).toBe(404);
+      expect(
+        (yield* operate("PUT", `${path}/bot-access`, {
+          ...input,
+          expectedAccessVersion: 0,
+          botReadOnly: false,
+        })).status,
+      ).toBe(404);
       expect((yield* request("DELETE", `${path}?version=2`)).status).toBe(404);
       expect((yield* request("POST", share, input, "manager")).status).toBe(404);
       expect((yield* open(link.path)).status).toBe(404);
 
       const list = `${base}/trash/items`;
       const { items } = decodeTrash(yield* body(yield* operate("GET", list)));
+      expect(items[0]).toMatchObject({ botReadOnly: true, botAccessVersion: 0 });
       expect(items).toEqual([
         { ...metadata, trashId: expect.any(String), trashedAt: "1970-01-01T01:00:00.000Z" },
       ]);
@@ -417,13 +557,14 @@ it.effect("charges trash against count and history limits until permanent deleti
   Effect.gen(function* () {
     const { sql, request, operate } = yield* setup;
     const add = () => request("POST", base, first);
-    const { artifact } = decode(yield* body(yield* add()));
+    const { artifact } = decode(yield* body(yield* operate("POST", `${base}/protected`, first)));
     const { artifact: second } = decode(yield* body(yield* add()));
     const trash = (id: string) => operate("POST", `${base}/${id}/trash`, { expectedVersion: 1 });
     yield* sql`UPDATE matter_bot_artifacts SET history_bytes=67108864 WHERE id=${artifact.id}`;
     yield* sql`INSERT INTO matter_bot_artifact_turns VALUES(${artifact.id},'run',1)`;
     yield* trash(artifact.id);
     expect((yield* add()).status).toBe(429);
+    expect((yield* operate("POST", `${base}/protected`, first)).status).toBe(429);
     expect((yield* request("PUT", `${base}/${second.id}`, edit)).status).toBe(429);
     expect((yield* request("POST", "other/artifacts", first)).status).toBe(201);
     yield* TestClock.adjust("365 days");
@@ -435,6 +576,7 @@ it.effect("charges trash against count and history limits until permanent deleti
     expect(items.map((item) => item.id)).toEqual([second.id, artifact.id]);
     const purge = `${base}/${artifact.id}/trash?trashId=${items[1]!.trashId}`;
     expect((yield* restarted.operate("DELETE", purge)).status).toBe(200);
+    expect(yield* sql`SELECT * FROM matter_bot_artifact_access`).toEqual([]);
     expect(
       yield* sql`SELECT * FROM matter_bot_trashed_versions WHERE artifact_id=${artifact.id}`,
     ).toEqual([]);

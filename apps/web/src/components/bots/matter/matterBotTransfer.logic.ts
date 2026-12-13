@@ -143,6 +143,16 @@ export const TransferCheckpoint = Schema.Struct({
   history: Schema.optionalKey(
     Schema.Array(Schema.Struct({ id: Schema.String, version: Schema.Number })),
   ),
+  access: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        version: Schema.Number,
+        botReadOnly: Schema.Boolean,
+        botAccessVersion: Schema.Int,
+      }),
+    ),
+  ),
   artifacts: Schema.Array(Schema.Struct({ sourceId: Schema.String, copyId: Schema.String })),
 });
 export type TransferCheckpoint = typeof TransferCheckpoint.Type;
@@ -156,27 +166,75 @@ function sameFiles(a: readonly MatterBotMemoryFile[], b: readonly MatterBotMemor
   return a.length === b.length && b.every((file) => expected.get(file.path) === file.sha256);
 }
 
+function sameAccess(a: MatterBotArtifact, b: MatterBotArtifact) {
+  return a.botReadOnly === b.botReadOnly && a.botAccessVersion === b.botAccessVersion;
+}
+
+function validAccess({ botReadOnly, botAccessVersion }: MatterBotArtifact, canProtect: boolean) {
+  if (botReadOnly === undefined && botAccessVersion === undefined) return !canProtect;
+  return (
+    typeof botReadOnly === "boolean" &&
+    botAccessVersion !== undefined &&
+    Number.isSafeInteger(botAccessVersion) &&
+    botAccessVersion >= 0
+  );
+}
+
+export function sameArtifactRevision(a: MatterBotArtifact, b: MatterBotArtifact) {
+  return (
+    a.id === b.id &&
+    a.botId === b.botId &&
+    a.version === b.version &&
+    a.kind === b.kind &&
+    a.title === b.title &&
+    a.createdAt === b.createdAt &&
+    a.updatedAt === b.updatedAt &&
+    sameAccess(a, b)
+  );
+}
+
+// A new copy starts at access revision zero, even when the original has been toggled.
+export function hasInitialAccess(copy: MatterBotArtifact, readOnly: boolean, canProtect: boolean) {
+  if (!canProtect && !readOnly && copy.botReadOnly === undefined)
+    return copy.botAccessVersion === undefined;
+  return copy.botReadOnly === readOnly && copy.botAccessVersion === 0;
+}
+
+export async function checkProtectionSupport(
+  config: MatterApiConfig,
+  signal: AbortSignal,
+  active?: readonly MatterBot[],
+) {
+  // The capability is advertised per library. An empty host can only be checked after staging.
+  const [example] = active ?? (await matterBotsApi.list(config, signal));
+  if (example)
+    check((await matterBotArtifactsApi.library(config, example.id, signal))?.canProtect === true);
+  signal.throwIfAborted();
+}
+
 async function library(config: MatterApiConfig, id: string, signal: AbortSignal) {
-  const items = await matterBotArtifactsApi.list(config, id, signal);
+  const result = await matterBotArtifactsApi.library(config, id, signal);
   // A missing route or an older host returning the bot itself cannot prove an empty library.
+  check(result !== null);
+  const { artifacts: items, canProtect } = result;
   check(
-    items !== null &&
-      items.length <= MATTER_BOT_MAX_ARTIFACTS &&
+    items.length <= MATTER_BOT_MAX_ARTIFACTS &&
       new Set(items.map((item) => item.id)).size === items.length &&
       items.every(
         (item) =>
           item.botId === id &&
           !!item.id &&
+          validAccess(item, canProtect) &&
           Number.isSafeInteger(item.version) &&
           item.version > 0 &&
           item.version <= MATTER_BOT_MAX_ARTIFACT_VERSIONS,
       ),
   );
-  return items;
+  return { artifacts: items, canProtect };
 }
 
 export async function transferInventory(config: MatterApiConfig, id: string, signal: AbortSignal) {
-  const [files, artifacts] = await Promise.all([
+  const [files, collection] = await Promise.all([
     matterBotsApi.memoryFiles(config, id),
     library(config, id, signal),
   ]);
@@ -185,10 +243,25 @@ export async function transferInventory(config: MatterApiConfig, id: string, sig
       files.every((file) => !!file.path && !!file.sha256) &&
       new Set(files.map((file) => file.path)).size === files.length,
   );
-  return { files, artifacts };
+  return { files, ...collection };
 }
 
 type Inventory = Awaited<ReturnType<typeof transferInventory>>;
+
+export function sameArtifactCopies(
+  stored: Inventory,
+  copies: ReadonlyMap<string, MatterBotArtifact>,
+) {
+  return (
+    stored.artifacts.length === copies.size &&
+    stored.artifacts.every((item) => {
+      const saved = copies.get(item.id);
+      return (
+        !!saved && (!saved.botReadOnly || stored.canProtect) && sameArtifactRevision(saved, item)
+      );
+    })
+  );
+}
 
 function sameInventory(a: Inventory, b: Inventory) {
   return sameFiles(a.files, b.files) && Equal.equals(a.artifacts, b.artifacts);
@@ -263,13 +336,20 @@ async function copyArtifact(
   item: MatterBotArtifact,
   history: boolean,
   initial: MatterBotArtifact | undefined,
+  canProtect: boolean,
   signal: AbortSignal,
   onCreated: (copyId: string) => void,
   onRevision: () => void,
 ) {
   const versions = history ? item.version : 1;
-  let copyId = initial?.id;
-  if (initial) check(initial.kind === item.kind && initial.version <= versions);
+  const readOnly = item.botReadOnly === true;
+  let copy = initial;
+  if (initial)
+    check(
+      initial.kind === item.kind &&
+        initial.version <= versions &&
+        hasInitialAccess(initial, readOnly, canProtect),
+    );
   for (let version = 1; version <= versions; version++) {
     const sourceVersion = history ? version : item.version;
     const original = await matterBotArtifactsApi.read(
@@ -284,35 +364,55 @@ async function copyArtifact(
         original.id === item.id &&
         original.version === sourceVersion &&
         original.kind === item.kind &&
-        (sourceVersion !== item.version || original.title === item.title) &&
+        sameAccess(original, item) &&
+        (sourceVersion !== item.version || sameArtifactRevision(original, item)) &&
         typeof original.title === "string" &&
         typeof original.content === "string",
     );
     const { title, content, kind } = original;
-    if (!copyId) {
+    if (!copy) {
       check(version === 1);
-      copyId = (await matterBotArtifactsApi.create(to, targetId, { title, kind, content })).id;
-      check(!!copyId);
-    } else if (version > (initial?.version ?? 0)) {
-      await matterBotArtifactsApi.update(
+      copy = await matterBotArtifactsApi.create(to, targetId, {
+        title,
+        kind,
+        content,
+        ...(readOnly ? { botReadOnly: true } : {}),
+      });
+      check(!!copy.id);
+    } else if (version > copy.version) {
+      const updated = await matterBotArtifactsApi.update(
         to,
         targetId,
-        { ...item, botId: targetId, id: copyId, version: version - 1 },
+        copy,
         { title, content },
+        copy.botAccessVersion,
       );
+      check(updated.id === copy.id);
+      copy = updated;
     }
-    const saved = await matterBotArtifactsApi.read(to, targetId, copyId, signal, version);
+    const { content: storedContent, ...saved } = await matterBotArtifactsApi.read(
+      to,
+      targetId,
+      copy.id,
+      signal,
+      version,
+    );
     check(
       saved.botId === targetId &&
-        saved.id === copyId &&
+        saved.id === copy.id &&
         saved.version === version &&
-        saved.content === content &&
+        storedContent === content &&
         saved.title === title &&
-        saved.kind === kind,
+        saved.kind === kind &&
+        hasInitialAccess(saved, readOnly, canProtect) &&
+        (version < (initial?.version ?? 0) || sameArtifactRevision(copy, saved)),
     );
-    if (version === 1) onCreated(copyId);
+    if (version === copy.version) copy = saved;
+    if (version === 1) onCreated(copy.id);
     onRevision();
   }
+  check(!!copy);
+  return copy;
 }
 
 export type TransferStep =
@@ -398,10 +498,20 @@ export async function moveMatterBot({
   check(!reviewed || sameInventory(reviewed, inventory));
   const { files, artifacts } = inventory;
   const history = artifacts.map(({ id, version }) => ({ id, version }));
+  const needsProtection = artifacts.some((item) => item.botReadOnly);
+  const access = artifacts.flatMap(({ id, version, botReadOnly, botAccessVersion }) =>
+    botReadOnly === undefined || botAccessVersion === undefined
+      ? []
+      : [{ id, version, botReadOnly, botAccessVersion }],
+  );
   if (resume) {
     check(Equal.equals(documents, resume.documents ?? []));
     check(includeHistory === !!resume.history);
     if (resume.history) check(Equal.equals(resume.history, history));
+    if (resume.access) check(Equal.equals(resume.access, access));
+    else check(access.every((item) => !item.botReadOnly && item.botAccessVersion === 0));
+  } else if (needsProtection) {
+    await checkProtectionSupport(to, signal);
   }
   if (documents.length) {
     onStep?.("documents");
@@ -449,6 +559,7 @@ export async function moveMatterBot({
       memory,
       ...(documents.length ? { documents } : {}),
       ...(includeHistory ? { history } : {}),
+      ...(access.length ? { access } : {}),
       artifacts: Array.from(artifactIds, ([sourceId, copyId]) => ({ sourceId, copyId })),
     });
   if (!resume) {
@@ -476,6 +587,7 @@ export async function moveMatterBot({
   verifyProfile(target);
   onStep?.("artifacts");
   const initial = await transferInventory(to, target.id, signal);
+  check(!needsProtection || initial.canProtect);
   const initialById = new Map(initial.artifacts.map((item) => [item.id, item]));
   const known = new Set(artifactIds.values());
   const unmatched = initial.artifacts.filter((item) => !known.has(item.id));
@@ -491,23 +603,23 @@ export async function moveMatterBot({
   await copyMemory(from, to, bot, target, files, initial.files, resume);
   if (resume) remember();
   onStep?.("artifacts");
-  const copied = new Map<string, number>();
+  const copied = new Map<string, MatterBotArtifact>();
   const total = artifacts.reduce((sum, item) => sum + (includeHistory ? item.version : 1), 0);
   let verified = 0;
   for (const item of artifacts) {
     const existing = artifactIds.get(item.id);
     const prior = existing ? initialById.get(existing) : unmatched.pop();
     check(!existing || !!prior);
-    await copyArtifact(
+    const copy = await copyArtifact(
       from,
       to,
       target.id,
       item,
       includeHistory,
       prior,
+      initial.canProtect,
       signal,
       (copyId) => {
-        copied.set(copyId, includeHistory ? item.version : 1);
         if (!existing) {
           artifactIds.set(item.id, copyId);
           remember();
@@ -518,6 +630,7 @@ export async function moveMatterBot({
         if (includeHistory) onRevision?.(verified, total);
       },
     );
+    copied.set(copy.id, copy);
   }
   check(
     !unmatched.length && copied.size === artifacts.length && artifactIds.size === artifacts.length,
@@ -584,8 +697,7 @@ export async function moveMatterBot({
         (copy.voice ?? null) === (bot.voice ?? null) &&
         sameFiles(files, stored.files) &&
         sameInventory(inventory, latest) &&
-        stored.artifacts.length === copied.size &&
-        stored.artifacts.every((item) => item.version === copied.get(item.id)),
+        sameArtifactCopies(stored, copied),
     );
   };
   await verifyTransfer();

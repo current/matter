@@ -150,6 +150,59 @@ describe("artifact sharing", () => {
     content: "Private text",
     canExportPdf: true,
   };
+
+  it("never falls back to an unprotected copy when recovering a protected draft", async () => {
+    const send = vi.mocked(matterBotsRequest).mockClear();
+    const input = { title: doc.title, kind: doc.kind, content: "Recovered edits" };
+    send.mockResolvedValueOnce({
+      artifact: { ...doc, ...input, version: 1, botReadOnly: false, botAccessVersion: 0 },
+    });
+    await expect(botArtifacts.create(owner, input, true)).rejects.toThrow();
+    expect(send).toHaveBeenCalledExactlyOnceWith(owner.environmentId, {
+      method: "POST",
+      path: `/api/mattr/native-bots/${owner.botId}/artifacts/protected`,
+      body: input,
+    });
+  });
+
+  it("changes bot access only for the selected file and both confirmed versions", async () => {
+    const send = vi.mocked(matterBotsRequest).mockClear();
+    const original = { ...doc, botReadOnly: false, botAccessVersion: 0 };
+    const locked = { ...doc, botReadOnly: true, botAccessVersion: 1 };
+    await expect(botArtifacts.setBotAccess(owner, doc, true)).rejects.toThrow();
+    await expect(
+      botArtifacts.setBotAccess(owner, { ...original, botId: "other" }, true),
+    ).rejects.toThrow();
+    expect(send).not.toHaveBeenCalled();
+
+    send.mockResolvedValueOnce({ artifact: locked });
+    const saved = await botArtifacts.setBotAccess(owner, original, true);
+    expect(saved).toEqual(locked);
+    expect(send).toHaveBeenLastCalledWith(owner.environmentId, {
+      method: "PUT",
+      path: `/api/mattr/native-bots/${owner.botId}/artifacts/${doc.id}/bot-access`,
+      body: { expectedVersion: 3, expectedAccessVersion: 0, botReadOnly: true },
+    });
+    const unlocked = { ...original, botAccessVersion: 2 };
+    for (const artifact of [
+      original,
+      { ...unlocked, version: 4 },
+      { ...unlocked, botReadOnly: true },
+      { ...unlocked, id: owner.botId },
+      { ...unlocked, title: "Other file" },
+    ]) {
+      send.mockResolvedValueOnce({ artifact });
+      await expect(botArtifacts.setBotAccess(owner, saved, false)).rejects.toThrow();
+    }
+    send.mockResolvedValueOnce({ artifact: unlocked });
+    await expect(botArtifacts.setBotAccess(owner, saved, false)).resolves.toEqual(unlocked);
+    expect(send.mock.lastCall?.[1].body).toEqual({
+      expectedVersion: 3,
+      expectedAccessVersion: 1,
+      botReadOnly: false,
+    });
+  });
+
   const headers = { "content-type": "application/pdf" };
   const pdf = "%PDF-1.7\n%%EOF\n";
   function respond(response: Response) {
