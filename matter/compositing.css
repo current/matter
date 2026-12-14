@@ -23,3 +23,12 @@ button[class*="will-change-[scale]"]:not(:hover, :focus-visible, :active) {
 [data-animation-idle] {
   animation-name: none !important;
 }
+
+/* Chromium treats a composited rotation's bounds as unbounded, so everything painted after a
+   running Timeline spinner was overlap-tested against it on every frame (Layerize took about 3 ms
+   a frame in a streaming chat). Clipping its status to its own box, which the arc never leaves,
+   halves that. */
+.mts .mlf-st:has(> .mts-spin) {
+  overflow: clip;
+  overflow-clip-margin: 3px;
+}
