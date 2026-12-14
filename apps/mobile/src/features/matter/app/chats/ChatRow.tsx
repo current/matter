@@ -1,3 +1,4 @@
+import { ChatTile } from "../drawer/DrawerRows";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -19,7 +20,6 @@ import ReanimatedSwipeable, {
 } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 
-import { ProjectFavicon } from "../../../../components/ProjectFavicon";
 import { ProviderIcon } from "../../../../components/ProviderIcon";
 import { matterTimelineStateLabel } from "../../timeline/matterTimelineCopy";
 import { preloadChat } from "../navigation/useOpenChat";
@@ -111,14 +111,7 @@ function ChatRowView(props: ChatRowProps) {
   const trailing = label ? `${label} ${time}`.trim() : time;
   const iconSize = compact ? 22 : ICON_SLOT;
   const leading = props.project ? (
-    <ProjectFavicon
-      environmentId={props.project.environmentId}
-      faviconPath={props.project.faviconPath}
-      projectIcon={props.project.projectIcon}
-      projectTitle={props.project.title}
-      workspaceRoot={props.project.workspaceRoot}
-      size={iconSize}
-    />
+    <ChatTile project={props.project} size={iconSize} />
   ) : (
     <ProviderIcon provider={item.driver ?? undefined} size={iconSize} />
   );

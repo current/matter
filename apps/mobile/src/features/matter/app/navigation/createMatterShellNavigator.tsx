@@ -174,10 +174,15 @@ function MatterShellNavigator({
   const focused = state.routes[state.index]!;
   const onHome = descriptors[focused.key]!.options.home === true;
   const zen = zenMode && onHome;
-  // Bot Mode is one page under its bar at every width: no sidebar, drawer or nav.
+  // The Glass Bar is the whole navigation: no drawer or nav. Where a sidebar is pinned (the Duo as a
+  // book or flat sideways, an iPad) its menu stays open as that sidebar; upright, closed or on a
+  // phone it floats over one page.
   const botMode = botBar !== null;
+  const barPinned =
+    botMode && layout.split && !(layout.collapsible && layout.hinge?.axis === "horizontal");
+  const barFloats = botMode && !barPinned;
   // When the Duo stands like a book its hinge still separates the two pages.
-  const wide = layout.split && !botMode && (!zen || layout.fold > 0);
+  const wide = layout.split && (!botMode || barPinned) && (!zen || layout.fold > 0);
   const navShows = tabs && !wide && !botMode;
   // Wherever the Duo puts its vertical bar beside a page (folded on its left, else on the right),
   // the bar takes each page's bar items (the page reaches under it), and the shell's Search and
@@ -209,7 +214,7 @@ function MatterShellNavigator({
   // Held as a book the Duo's sidebar folds to its icon rail and back from its own toggle.
   // Half-open as a book it fills the left page regardless.
   const [bookFolded, setBookFolded] = useState(false);
-  const railed = wide && layout.collapsible && (upright || bookFolded);
+  const railed = wide && !botMode && layout.collapsible && (upright || bookFolded);
   const sidebarWidth = railed ? SIDEBAR_RAIL_WIDTH : layout.sidebarWidth;
   const sidebarEdge = useSharedValue(0);
   // The disc's glyph bends with the fold as it does with the drawer: open beside the full sidebar.
@@ -307,7 +312,7 @@ function MatterShellNavigator({
   }, [mountNext, prewarmNext]);
 
   const menuMotion =
-    pageDrawer || upright ? drawer : wide && layout.collapsible ? sidebarFold : null;
+    pageDrawer || upright ? drawer : wide && !botMode && layout.collapsible ? sidebarFold : null;
   // The page's own menu disc opens a phone's drawer; the Duo's vertical bar carries it as a bar
   // item, and a pinned sidebar or rail carries its toggle itself.
   const menuDisc = menuMotion?.kind === "drawer" && !verticalBar && !upright ? menuMotion : null;
@@ -320,7 +325,7 @@ function MatterShellNavigator({
   useLayoutEffect(() => {
     if (railGround !== null) screen.setOptions({ contentStyle: { backgroundColor: railGround } });
   }, [screen, railGround]);
-  const inPage = !botMode && chatOpensInPage({ wide, tabs });
+  const inPage = (!botMode || barPinned) && chatOpensInPage({ wide, tabs });
   const homeRoute = state.routes.find((route) => route.name === "HomeTab");
   const selected = homeChat(state.routes);
   const chat = inPage ? (selected ?? null) : null;
@@ -506,7 +511,7 @@ function MatterShellNavigator({
     }
     const active = index === state.index;
     // In the Duo's tabletop pose a section ends at the crease, over the deck's bar.
-    const reserved = navShows ? nav.reserved : botMode ? BOT_BAR_RESERVED : deck;
+    const reserved = navShows ? nav.reserved : barFloats ? BOT_BAR_RESERVED : deck;
     // A section's own first page has the menu button; a page pushed on it has Back there.
     const firstPage = (route.state?.index ?? 0) === 0;
     const menu =
@@ -517,7 +522,7 @@ function MatterShellNavigator({
         style={[styles.fill, styles.grouped, { paddingBottom: reserved }]}
       >
         <PageHomeContext value={!unsettled.has(route.key)}>{render()}</PageHomeContext>
-        {navShows || botMode ? (
+        {navShows || barFloats ? (
           <View
             pointerEvents="none"
             style={[
@@ -651,7 +656,7 @@ function MatterShellNavigator({
         <MatterKeyCommands>
           <PushRevealDrawer
             motion={drawer}
-            drawer={wide || (pageDrawer && !overlayDrawer) ? sidebar : null}
+            drawer={barPinned ? botBar : wide || (pageDrawer && !overlayDrawer) ? sidebar : null}
             overlay={
               overlayDrawer ? <SidebarOverlayContext value>{sidebar}</SidebarOverlayContext> : null
             }
@@ -669,7 +674,9 @@ function MatterShellNavigator({
             edge={sidebarEdge}
             radius={layout.pageRadius}
             rail={
-              verticalBar && layout.rail !== null && railGround !== null
+              // The Glass Bar's pages reach under the Duo's bar too, so UIKit folds their bars'
+              // empty item row into it and the large title rises to the top, as in Files.
+              (verticalBar || barFloats) && layout.rail !== null && railGround !== null
                 ? { side: layout.rail, width: layout.railWidth, color: railGround }
                 : null
             }
@@ -689,7 +696,6 @@ function MatterShellNavigator({
             }
           >
             <ShellBarItemsContext value={shellBar}>{scenes}</ShellBarItemsContext>
-            {botBar}
             {navShows ? (
               <MatterBottomNav
                 items={state.routes.map((route) => {
@@ -709,6 +715,9 @@ function MatterShellNavigator({
             ) : null}
           </PushRevealDrawer>
         </MatterKeyCommands>
+        {/* Outside the page, which clips, so the open menu's blur covers the whole window, the
+            Duo's vertical bar included. */}
+        {barFloats ? botBar : null}
         {barTabs && layout.rail ? (
           <DuoActionRail
             side={layout.rail}

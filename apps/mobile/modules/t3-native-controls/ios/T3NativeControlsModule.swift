@@ -76,8 +76,14 @@ public final class T3NativeControlsModule: Module {
       Prop("selectedBot") { (view: T3BotBarView, value: String) in view.model.selectedBot = value }
       Prop("avatar") { (view: T3BotBarView, value: [String: Any]?) in view.model.avatar = BotBarFace(value) }
       Prop("sectionSymbol") { (view: T3BotBarView, value: String) in view.model.sectionSymbol = value }
+      Prop("primarySymbol") { (view: T3BotBarView, value: String) in view.model.primarySymbol = value }
       Prop("labels") { (view: T3BotBarView, value: [String: String]) in view.model.labels = value }
       Prop("column") { (view: T3BotBarView, value: Double) in view.model.column = CGFloat(value) }
+      Prop("columnCenter") { (view: T3BotBarView, value: Double) in view.model.columnCenter = CGFloat(value) }
+      Prop("mark") { (view: T3BotBarView, value: String?) in
+        view.model.mark = value.map(BotBarSVG.path)
+      }
+      Prop("pinned") { (view: T3BotBarView, value: Bool) in view.model.pinned = value }
       Prop("closeToken") { (view: T3BotBarView, value: Int) in view.closeToken = value }
       Prop("appearance") { (view: T3BotBarView, value: String) in view.appearance = value }
     }

@@ -57,9 +57,9 @@ import { withSteadyClock } from "../ui/steadyClock";
 import { MatterSpace, PAGE_COLUMN, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { HomeGreeting } from "./HomeGreeting";
 import { homeComposerRise, homeComposerTabsLift } from "./homeLayout";
+import { BOT_BAR_EDGE_FADE, BOT_BAR_RESERVED } from "../botmode/botModeLayout";
 import { MenuDisc } from "./MenuDisc";
 import { ZenChatPage } from "../zen/ZenPage";
-import { BotModeLanding } from "../botmode/BotModeLanding";
 import { ZenLanding } from "./ZenLanding";
 import { pageSlideLayout, usePageSlideShift } from "../navigation/PageSlideLayout";
 
@@ -232,9 +232,7 @@ function HomeContent() {
           onFade={home.fade}
           onLeft={home.left}
         >
-          {chrome.botMode ? (
-            <BotModeLanding />
-          ) : chrome.zen ? (
+          {chrome.zen ? (
             <ZenLanding>
               <HomePage />
             </ZenLanding>
@@ -363,7 +361,12 @@ function HomePage() {
   const keyboard = useReanimatedKeyboardAnimation();
   const composerInset = useComposerBottomInset();
   const restPadding = useComposerRestPadding();
-  const tabsLift = chrome.tabs ? homeComposerTabsLift(chrome.nav.reserved, restPadding) : 0;
+  // The composer rests above whatever floats at the foot: the Tab Bar's nav or the Glass Bar.
+  const tabsLift = chrome.tabs
+    ? homeComposerTabsLift(chrome.nav.reserved, restPadding)
+    : chrome.botMode && !chrome.sidebar
+      ? homeComposerTabsLift(BOT_BAR_RESERVED - BOT_BAR_EDGE_FADE, restPadding)
+      : 0;
   const headerBottom = use(WindowTopInset) + MatterSpace.hit;
   // The composer grows with text size and with what's typed; the greeting keeps above it.
   const [composerHeight, setComposerHeight] = useState(() => lastComposerHeight);

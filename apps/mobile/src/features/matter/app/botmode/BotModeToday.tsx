@@ -1,4 +1,5 @@
 import { useGT } from "gt-react-native";
+import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -12,7 +13,11 @@ import { BOT_BAR_RESERVED } from "./botModeLayout";
 import type { BotModeContext } from "./useBotModeData";
 
 /** The day brief of every machine this device can read, on a page of its own. */
-export function BotModeToday(props: { readonly context: BotModeContext }) {
+export function BotModeToday(props: {
+  readonly context: BotModeContext;
+  /** Under a native large title (the Glass Bar's Bots page): this leads the page instead. */
+  readonly header?: ReactNode;
+}) {
   const gt = useGT();
   const { hosts, online, readable, labels, bots, generation } = props.context;
   const insets = useSafeAreaInsets();
@@ -22,14 +27,17 @@ export function BotModeToday(props: { readonly context: BotModeContext }) {
   );
   return (
     <NativeScrollView
-      contentInsetAdjustmentBehavior="never"
+      contentInsetAdjustmentBehavior={props.header ? "automatic" : "never"}
       style={styles.fill}
-      contentContainerStyle={{ paddingTop: insets.top, paddingBottom: BOT_BAR_RESERVED }}
+      contentContainerStyle={{
+        paddingTop: props.header ? 0 : insets.top,
+        paddingBottom: props.header ? 24 : BOT_BAR_RESERVED,
+      }}
       refreshControl={
         <RefreshControl refreshing={props.context.refreshing} onRefresh={props.context.refresh} />
       }
     >
-      <BotModeTitle title={gt`Today`} inset={margin} />
+      {props.header ?? <BotModeTitle title={gt`Today`} inset={margin} />}
       {machines.length === 0 ? (
         <MEmptyState
           page

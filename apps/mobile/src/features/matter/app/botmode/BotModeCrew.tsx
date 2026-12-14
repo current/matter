@@ -1,6 +1,6 @@
 import type { MatterBotActivity } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -25,7 +25,7 @@ import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors } from "../ui/tokens";
+import { MatterColors, usePageMargins } from "../ui/tokens";
 import { BOT_BAR_RESERVED } from "./botModeLayout";
 import type { BotModeBot } from "./botModeTypes";
 import type { BotModeContext } from "./useBotModeData";
@@ -108,7 +108,11 @@ function estimate(bot: BotModeBot | null, width: number) {
 }
 
 /** Bot Mode's home: the crew as a gallery of big faces, each opening its bot's main chat. */
-export function BotModeCrew(props: { readonly context: BotModeContext }) {
+export function BotModeCrew(props: {
+  readonly context: BotModeContext;
+  /** Under a native large title (the Glass Bar's Bots page): this leads the page instead. */
+  readonly header?: ReactNode;
+}) {
   const gt = useGT();
   const { context } = props;
   const { data, roster, machines, online, writable } = context;
@@ -118,6 +122,12 @@ export function BotModeCrew(props: { readonly context: BotModeContext }) {
   const root = useMatterRootNavigation();
   const openChat = useOpenChat();
   const [width, setWidth] = useState(0);
+  // Under a page's own header (the Glass Bar's Bots) the grid keeps the page's margins, as its
+  // title and segmented control do; Bot Mode's full-bleed gallery keeps its own.
+  const pageMargins = usePageMargins();
+  const side = props.header
+    ? { left: pageMargins.left, right: pageMargins.right }
+    : { left: MARGIN, right: MARGIN };
 
   const act = (bot: BotModeBot, action: CrewAction) => {
     const { environmentId, bot: value } = bot.entry;
@@ -228,7 +238,7 @@ export function BotModeCrew(props: { readonly context: BotModeContext }) {
     .join(" · ");
 
   const count = columnsFor(width);
-  const cardWidth = width > 0 ? (width - 2 * MARGIN - GAP * (count - 1)) / count : 0;
+  const cardWidth = width > 0 ? (width - side.left - side.right - GAP * (count - 1)) / count : 0;
   const tiles: (BotModeBot | null)[] = [...data.crew, ...(data.canAddBot ? [null] : [])];
   const columns = Array.from({ length: count }, (_, place) => ({
     id: `column-${place}`,
@@ -243,18 +253,26 @@ export function BotModeCrew(props: { readonly context: BotModeContext }) {
 
   return (
     <NativeScrollView
-      contentInsetAdjustmentBehavior="never"
-      style={[styles.fill, { backgroundColor: ground.hex }]}
-      contentContainerStyle={{ paddingTop: insets.top, paddingBottom: BOT_BAR_RESERVED }}
+      contentInsetAdjustmentBehavior={props.header ? "automatic" : "never"}
+      style={[
+        styles.fill,
+        { backgroundColor: props.header ? MatterColors.groupedBackground : ground.hex },
+      ]}
+      contentContainerStyle={{
+        paddingTop: props.header ? 0 : insets.top,
+        paddingBottom: props.header ? 24 : BOT_BAR_RESERVED,
+      }}
       refreshControl={
         <RefreshControl refreshing={context.refreshing} onRefresh={context.refresh} />
       }
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
     >
-      <BotModeTitle title={gt`Crew`} subtitle={empty ? null : subtitle} inset={MARGIN} />
+      {props.header ?? (
+        <BotModeTitle title={gt`Crew`} subtitle={empty ? null : subtitle} inset={MARGIN} />
+      )}
       {empty ??
         (cardWidth > 0 ? (
-          <View style={styles.grid}>
+          <View style={[styles.grid, { paddingLeft: side.left, paddingRight: side.right }]}>
             {columns.map((column) => (
               <View key={column.id} style={styles.column}>
                 {column.tiles.map((tile) =>
@@ -395,7 +413,7 @@ function NewBotTile(props: { readonly width: number; readonly onPress: () => voi
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   loading: { paddingVertical: 96, alignItems: "center" },
-  grid: { flexDirection: "row", paddingHorizontal: MARGIN, gap: GAP, alignItems: "flex-start" },
+  grid: { flexDirection: "row", gap: GAP, alignItems: "flex-start" },
   column: { flex: 1, gap: GAP },
   card: { borderRadius: RADIUS, borderCurve: "continuous", overflow: "hidden" },
   pressed: { opacity: 0.85 },

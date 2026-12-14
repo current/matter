@@ -14,6 +14,8 @@ import { useRemoteConnectionStatus } from "../../../../state/use-remote-environm
 import { useMatterNavigation, type SettingsStackParamList } from "../navigation/matterRoutes";
 import { useLargeTitle } from "../navigation/matterScreenOptions";
 import { useShellChrome } from "../navigation/shellChrome";
+import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
+import { BarSettingsHero } from "../barnav/BarSettingsHero";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
@@ -41,6 +43,8 @@ interface SettingsEntry {
 }
 
 /** Settings, grouped as the system's own app is, with a search field for every page. */
+const BAR_HERO_ROWS = new Set(["SettingsEnvironments", "SettingsUsage"]);
+
 export function SettingsScreen() {
   const gt = useGT();
   const navigation = useMatterNavigation<SettingsStackParamList>();
@@ -61,6 +65,8 @@ export function SettingsScreen() {
   const build = Application.nativeBuildVersion;
   const cloud = hasCloudPublicConfig();
   const noMachine = availableTargets.length === 0;
+  // Under the Glass Bar, Machines and Usage lead the page as cards, so their rows step aside.
+  const bar = useMatterNavigationMode().bot;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the search field is the native bar's, set through the navigator's options
   useLayoutEffect(() => {
@@ -312,13 +318,24 @@ export function SettingsScreen() {
           <AccountRow onPress={() => navigation.navigate("MatterConnect")} />
         </MSection>
       ) : null}
-      {shown.map((section, index) => (
+      {bar ? (
+        <BarSettingsHero onMachines={() => open("Machines")} onUsage={() => open("Usage")} />
+      ) : null}
+      {(bar
+        ? shown
+            .map((section) => ({
+              ...section,
+              rows: section.rows.filter((entry) => !BAR_HERO_ROWS.has(entry.id)),
+            }))
+            .filter((section) => section.rows.length > 0)
+        : shown
+      ).map((section, index) => (
         <MSection
           key={section.title ?? index}
           header={section.title}
           iconInset
           footer={
-            index === 2 && noMachine
+            noMachine && section.rows.some((entry) => entry.id === "SettingsProviderAccounts")
               ? gt`Connect a machine to change its agent and code settings.`
               : undefined
           }

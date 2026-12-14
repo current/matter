@@ -32,6 +32,8 @@ import { BotRoutinesSheet } from "./BotRoutinesSheet";
 import { BotSettingsSheet } from "./BotSettingsSheet";
 import { BotTopicsSheet } from "./BotTopicsSheet";
 import { BotsScreen } from "./BotsScreen";
+import { BarBotsScreen } from "../barnav/BarBotsScreen";
+import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
 import { NewBotSheet } from "./NewBotSheet";
 import { ArchivedRoomsSheet } from "./rooms/ArchivedRoomsSheet";
 import { BotRoomScreen } from "./rooms/BotRoomScreen";
@@ -85,11 +87,12 @@ const BotsStack = createV5StackNavigator<MatterBotsStackParamList>();
 export function MatterBotsTab() {
   const gt = useGT();
   const large = useLargeTitle();
+  const { bot } = useMatterNavigationMode();
   return (
     <BotsStack.Navigator screenLayout={pageSlideLayout}>
       <BotsStack.Screen
         name="Bots"
-        component={BotsScreen}
+        component={bot ? BarBotsScreen : BotsScreen}
         options={rootPageOptions(gt`Bots`, large)}
       />
     </BotsStack.Navigator>

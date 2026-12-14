@@ -36,6 +36,8 @@ import {
 } from "./ChatsListParts";
 import { useChatRowActions } from "./chatRowActions";
 import { useChatsFilter, useChatsTimeline } from "./useChatsTimeline";
+import { splitNowEntries } from "../barnav/barChats";
+import { BarNowCards } from "../barnav/BarNowCards";
 
 /**
  * Chats, newest state first; a chat pushes over the page. `header` scrolls with the list above
@@ -44,6 +46,8 @@ import { useChatsFilter, useChatsTimeline } from "./useChatsTimeline";
  */
 export function ChatsScreen(props: {
   readonly header?: ReactElement;
+  /** The Glass Bar's page: what needs you or runs leads as cards; the bar holds the sections. */
+  readonly cards?: boolean;
   readonly onOpen?: ((chat: ChatParams) => void) | null;
   readonly selected?: ChatParams | null;
 }) {
@@ -59,7 +63,8 @@ export function ChatsScreen(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's menu is a native UIMenu, set through the navigator's options
   useLayoutEffect(() => {
     // Hosted in the drawer, the list is under another page's bar; only the Chats page sets it.
-    if (route.name !== "Chats") return;
+    // Under the Glass Bar, the bar's menu holds these sections.
+    if (route.name !== "Chats" || props.cards) return;
     navigation.setOptions({
       unstable_headerRightItems: () => [
         {
@@ -122,7 +127,7 @@ export function ChatsScreen(props: {
         },
       ],
     });
-  }, [navigation, root, gt, route.name, hasBots, hasAside]);
+  }, [navigation, root, gt, route.name, hasBots, hasAside, props.cards]);
 
   const open = (chat: ChatParams) => {
     startOpeningEnvironmentThread(chat.environmentId as EnvironmentId, chat.threadId as ThreadId);
@@ -147,6 +152,7 @@ export function ChatsScreen(props: {
         sidebar={props.onOpen != null && isRegularShell(window)}
         ground={ground}
         footer={inDrawer ? insets.bottom : 0}
+        cards={props.cards === true}
       />
       <ChatsUndoNotice bottom={noticeBottom} margin={margin} />
     </View>
@@ -161,13 +167,16 @@ function ChatsList(props: {
   readonly sidebar: boolean;
   readonly ground: ColorValue;
   readonly footer: number;
+  readonly cards: boolean;
 }) {
   const gt = useGT();
   const margins = usePageMargins();
   const reach = useUnderBarReach();
   const filter = useChatsFilter();
   const timeline = useChatsTimeline(filter.scope);
-  const { entries, nowMs, projectByKey, empty, shellByKey, archived } = timeline;
+  const { nowMs, projectByKey, empty, shellByKey, archived } = timeline;
+  const split = props.cards ? splitNowEntries(timeline.entries) : null;
+  const entries = split ? split.rest : timeline.entries;
   const { connectionState } = useWorkspaceConnectionState();
   const rowActions = useChatRowActions();
   const selectedKey = props.selected
@@ -193,6 +202,14 @@ function ChatsList(props: {
           <>
             {props.header}
             {offline ? <OfflineNotice /> : null}
+            {split ? (
+              <BarNowCards
+                entries={split.now}
+                projectByKey={projectByKey}
+                margins={margins}
+                onOpen={openEntry}
+              />
+            ) : null}
             {empty ? null : <ChatsFilterLine filter={filter} margins={margins} />}
           </>
         }

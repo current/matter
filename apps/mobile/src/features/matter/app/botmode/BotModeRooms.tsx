@@ -4,6 +4,7 @@ import {
   roomNeedsDiscussionArchive,
 } from "@t3tools/client-runtime/matter/room-discussions";
 import { useGT } from "gt-react-native";
+import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -22,7 +23,11 @@ import { BOT_BAR_RESERVED } from "./botModeLayout";
 import type { BotModeContext } from "./useBotModeData";
 
 /** The rooms as the Bots roster lists them, on a page of their own. */
-export function BotModeRooms(props: { readonly context: BotModeContext }) {
+export function BotModeRooms(props: {
+  readonly context: BotModeContext;
+  /** Under a native large title (the Glass Bar's Bots page): this leads the page instead. */
+  readonly header?: ReactNode;
+}) {
   const gt = useGT();
   const { context } = props;
   const { roster, machines, online, writable, bots, hosts, rooms } = context;
@@ -135,14 +140,17 @@ export function BotModeRooms(props: { readonly context: BotModeContext }) {
 
   return (
     <NativeScrollView
-      contentInsetAdjustmentBehavior="never"
+      contentInsetAdjustmentBehavior={props.header ? "automatic" : "never"}
       style={styles.fill}
-      contentContainerStyle={{ paddingTop: insets.top, paddingBottom: BOT_BAR_RESERVED }}
+      contentContainerStyle={{
+        paddingTop: props.header ? 0 : insets.top,
+        paddingBottom: props.header ? 24 : BOT_BAR_RESERVED,
+      }}
       refreshControl={
         <RefreshControl refreshing={context.refreshing} onRefresh={context.refresh} />
       }
     >
-      <BotModeTitle title={gt`Rooms`} inset={margin} />
+      {props.header ?? <BotModeTitle title={gt`Rooms`} inset={margin} />}
       {body}
     </NativeScrollView>
   );

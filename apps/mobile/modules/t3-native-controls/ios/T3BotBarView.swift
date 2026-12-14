@@ -35,6 +35,8 @@ struct BotBarRow: Identifiable, Equatable {
   let selected: Bool
   let emphasized: Bool
   let face: BotBarFace?
+  /// A project's tile colour (a UIKit system colour name or hex): the symbol is drawn white on it.
+  let tint: Color?
 
   init?(_ raw: [String: Any]) {
     guard let id = raw["id"] as? String, let title = raw["title"] as? String else { return nil }
@@ -46,19 +48,30 @@ struct BotBarRow: Identifiable, Equatable {
     selected = raw["selected"] as? Bool ?? false
     emphasized = raw["emphasized"] as? Bool ?? false
     face = BotBarFace(raw["face"])
+    tint = (raw["tint"] as? String).map { Color(BotBarSVG.color($0)) }
   }
 
   static func list(_ raw: [[String: Any]]) -> [BotBarRow] { raw.compactMap(BotBarRow.init) }
 }
 
 enum BotBarSVG {
-  /// The mascots' bodies use absolute M, L, C, Q and Z only.
+  /// The project tiles' colours, by the UIKit names JS shares with the rest of the app.
+  static let systemColors: [String: UIColor] = [
+    "systemRed": .systemRed, "systemOrange": .systemOrange, "systemYellow": .systemYellow,
+    "systemGreen": .systemGreen, "systemMint": .systemMint, "systemTeal": .systemTeal,
+    "systemCyan": .systemCyan, "systemBlue": .systemBlue, "systemIndigo": .systemIndigo,
+    "systemPurple": .systemPurple, "systemPink": .systemPink, "systemBrown": .systemBrown,
+    "systemGray": .systemGray,
+  ]
+
+  /// The mascots' bodies and the Matter mark use absolute M, L, H, V, C, S, Q and Z only.
   static func path(_ d: String) -> Path {
     var path = Path()
     let scanner = Scanner(string: d)
     scanner.charactersToBeSkipped = CharacterSet(charactersIn: " ,\n\t")
-    let commands = CharacterSet(charactersIn: "MLCQZ")
+    let commands = CharacterSet(charactersIn: "MLHVCSQZ")
     var command: Character = "M"
+    var lastControl: CGPoint?
     func number() -> CGFloat? { scanner.scanDouble().map { CGFloat($0) } }
     func point() -> CGPoint? {
       guard let x = number(), let y = number() else { return nil }
@@ -70,16 +83,34 @@ enum BotBarSVG {
       if let next = scanner.scanCharacters(from: commands)?.last { command = next }
       switch command {
       case "M":
+        lastControl = nil
         guard let to = point() else { return path }
         path.move(to: to)
         command = "L"
       case "L":
+        lastControl = nil
         guard let to = point() else { return path }
         path.addLine(to: to)
+      case "H":
+        lastControl = nil
+        guard let x = number() else { return path }
+        path.addLine(to: CGPoint(x: x, y: path.currentPoint?.y ?? 0))
+      case "V":
+        lastControl = nil
+        guard let y = number() else { return path }
+        path.addLine(to: CGPoint(x: path.currentPoint?.x ?? 0, y: y))
       case "C":
         guard let c1 = point(), let c2 = point(), let to = point() else { return path }
         path.addCurve(to: to, control1: c1, control2: c2)
+        lastControl = c2
+      case "S":
+        guard let c2 = point(), let to = point() else { return path }
+        let current = path.currentPoint ?? to
+        let c1 = lastControl.map { CGPoint(x: 2 * current.x - $0.x, y: 2 * current.y - $0.y) } ?? current
+        path.addCurve(to: to, control1: c1, control2: c2)
+        lastControl = c2
       case "Q":
+        lastControl = nil
         guard let c = point(), let to = point() else { return path }
         path.addQuadCurve(to: to, control: c)
       default:
@@ -90,6 +121,7 @@ enum BotBarSVG {
   }
 
   static func color(_ hex: String) -> UIColor {
+    if let system = systemColors[hex] { return system }
     var text = hex.trimmingCharacters(in: .whitespaces)
     if text.hasPrefix("#") { text.removeFirst() }
     guard text.count == 6, let value = UInt32(text, radix: 16) else { return .gray }
@@ -108,8 +140,8 @@ enum BotBarSVG {
 enum BotBarMotion {
   static let open = Animation.spring(duration: 0.6, bounce: 0.1)
   static let close = Animation.spring(duration: 0.35, bounce: 0)
-  /// Rows wait for the panel to reach its size, then sharpen top to bottom.
-  static let rowsDelay = 0.2
+  /// Rows start sharpening top to bottom while the panel still grows, so it never shows empty.
+  static let rowsDelay = 0.08
   static let rowsStagger = 0.03
   static let rowIn = Animation.easeOut(duration: 0.3)
   static let rowOut = Animation.easeIn(duration: 0.08)
@@ -136,10 +168,31 @@ final class BotBarModel: ObservableObject {
   @Published var selectedBot = ""
   @Published var avatar: BotBarFace?
   @Published var sectionSymbol = "crew"
+  /// The capsule's middle button: Ask a bot (its glyph) or New Chat with the Agent (a pencil).
+  @Published var primarySymbol = "bot"
   @Published var labels: [String: String] = [:]
   @Published var keyboard: CGFloat = 0
   @Published var topInset: CGFloat = 0
+  @Published var bottomInset: CGFloat = 0
+  /// Wide postures (the Duo as a book, an iPad): the menu stays open as the sidebar, the bar docked
+  /// at its foot.
+  @Published var pinned = false {
+    didSet {
+      guard pinned != oldValue else { return }
+      if pinned {
+        open = false
+        rowsShown = true
+      } else {
+        rowsShown = open
+        query = ""
+      }
+    }
+  }
   @Published var column: CGFloat = 440
+  /// The column's centre, when it isn't the view's (the Duo's left page as a book); 0 centres it.
+  @Published var columnCenter: CGFloat = 0
+  /// The Agent's mark, drawn on the avatar disc when no bot is chosen (SVG path, even-odd).
+  @Published var mark: Path?
   var emit: (_ type: String, _ id: String) -> Void = { _, _ in }
 
   func label(_ key: String) -> String { labels[key] ?? "" }
@@ -205,8 +258,12 @@ struct BotBarMetrics {
   let topInset: CGFloat
   let natural: CGFloat
   let open: Bool
+  var center: CGFloat = 0
 
-  private var x0: CGFloat { (size.width - column) / 2 }
+  private var x0: CGFloat {
+    let mid = center > 0 ? center : size.width / 2
+    return min(max(0, mid - column / 2), max(0, size.width - column))
+  }
   private var barTop: CGFloat { size.height - Self.bottom - Self.height }
   /// The field rides the keyboard once it is up.
   private var fieldTop: CGFloat {
@@ -351,10 +408,28 @@ struct BotBarSymbol: View {
   }
 }
 
+/// The Agent's mark: Matter's cube, its speech cutout punched through.
+struct BotBarMarkView: View {
+  let path: Path
+
+  var body: some View {
+    Canvas { context, size in
+      let bounds = path.boundingRect
+      guard bounds.width > 0, bounds.height > 0 else { return }
+      let scale = min(size.width / bounds.width, size.height / bounds.height)
+      let dx = (size.width - bounds.width * scale) / 2 - bounds.minX * scale
+      let dy = (size.height - bounds.height * scale) / 2 - bounds.minY * scale
+      let transform = CGAffineTransform(translationX: dx, y: dy).scaledBy(x: scale, y: scale)
+      context.fill(path.applying(transform), with: .foreground, style: FillStyle(eoFill: true))
+    }
+  }
+}
+
 /// A face on its own tile, as the reference's thumbnails sit beside a recent board.
 struct BotBarFaceTile: View {
   let face: BotBarFace?
   let symbol: String
+  var tint: Color? = nil
   let side: CGFloat
   @Environment(\.colorScheme) private var scheme
 
@@ -364,6 +439,12 @@ struct BotBarFaceTile: View {
         RoundedRectangle(cornerRadius: side * 0.27, style: .continuous)
           .fill(face.color.opacity(scheme == .dark ? 0.3 : 0.22))
         BotBarFaceView(face: face).padding(side * 0.12)
+      } else if let tint {
+        // A project's tile, as Settings draws its own: a white symbol on the project's colour.
+        RoundedRectangle(cornerRadius: side * 0.27, style: .continuous).fill(tint)
+        Image(systemName: symbol.isEmpty ? "folder.fill" : symbol)
+          .font(.system(size: side * 0.5, weight: .semibold))
+          .foregroundStyle(.white)
       } else {
         RoundedRectangle(cornerRadius: side * 0.27, style: .continuous)
           .fill(Color.primary.opacity(0.14))
@@ -449,10 +530,21 @@ struct BotBarRoot: View {
   }
 
   var body: some View {
+    Group {
+      if model.pinned { pinnedBody } else { floatingBody }
+    }
+    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    .onChange(of: model.focusSearch) { _, focus in searchFocused = focus }
+    .onChange(of: searchFocused) { _, focus in model.focusSearch = focus }
+    .onChange(of: model.query) { _, query in model.emit("query", query) }
+  }
+
+  private var floatingBody: some View {
     GeometryReader { geometry in
       let metrics = BotBarMetrics(
         size: geometry.size, column: min(model.column, geometry.size.width),
-        keyboard: model.keyboard, topInset: model.topInset, natural: natural, open: model.open)
+        keyboard: model.keyboard, topInset: model.topInset, natural: natural, open: model.open,
+        center: model.columnCenter)
       ZStack(alignment: .topLeading) {
         backdrop
         softEdge
@@ -461,11 +553,95 @@ struct BotBarRoot: View {
       }
     }
     .ignoresSafeArea()
-    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-    .onChange(of: model.focusSearch) { _, focus in searchFocused = focus }
-    .onChange(of: searchFocused) { _, focus in model.focusSearch = focus }
-    .onChange(of: model.query) { _, query in model.emit("query", query) }
     .sensoryFeedback(.impact(weight: .light), trigger: model.open)
+  }
+
+  // MARK: Pinned
+
+  /// The open menu as a sidebar column: search on top, the sections and recent chats under it,
+  /// and the bar's disc and primary capsule docked at its foot, as they float on a phone.
+  private var pinnedBody: some View {
+    VStack(spacing: 0) {
+      pinnedSearch
+        .padding(.horizontal, 12)
+        .padding(.top, model.topInset + 8)
+        .padding(.bottom, 6)
+      ScrollView {
+        menuRows
+          .padding(.top, 4)
+          .padding(.bottom, 12)
+      }
+      .scrollIndicators(.hidden)
+      .scrollDismissesKeyboard(.interactively)
+      pinnedFoot
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .padding(.bottom, max(12, model.bottomInset))
+    }
+    .ignoresSafeArea()
+  }
+
+  private var pinnedSearch: some View {
+    HStack(spacing: 8) {
+      Image(systemName: "magnifyingglass")
+        .font(.system(size: 17, weight: .semibold))
+        .foregroundStyle(quiet)
+        .frame(width: 23.5)
+        .accessibilityHidden(true)
+      TextField(
+        "", text: $model.query,
+        prompt: Text(model.label("placeholder")).foregroundStyle(quiet)
+      )
+      .focused($searchFocused)
+      .font(.body)
+      .foregroundStyle(ink)
+      .tint(ink)
+      .submitLabel(.search)
+      .autocorrectionDisabled()
+      .textInputAutocapitalization(.never)
+      .onSubmit { model.emit("submit", "") }
+      .accessibilityLabel(model.label("search"))
+      if !model.query.isEmpty {
+        Button {
+          model.query = ""
+        } label: {
+          Image(systemName: "xmark.circle.fill")
+            .font(.system(size: 17))
+            .foregroundStyle(faint)
+            .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(model.label("clear"))
+      }
+    }
+    .padding(.leading, 10)
+    .padding(.trailing, model.query.isEmpty ? 14 : 0)
+    .frame(minHeight: 44)
+    .background(ink.opacity(dark ? 0.1 : 0.06), in: Capsule())
+  }
+
+  private var pinnedFoot: some View {
+    HStack(spacing: BotBarMetrics.gap) {
+      avatar
+      Button {
+        model.emit("ask", "")
+      } label: {
+        HStack(spacing: 9.5) {
+          BotBarSymbol(name: model.primarySymbol, size: 19)
+          Text(model.label("ask"))
+            .font(.body.weight(.medium))
+            .lineLimit(1)
+        }
+        .foregroundStyle(ink)
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, minHeight: BotBarMetrics.height)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .botBarGlass(
+        tint: dark ? Color.black.opacity(0.12) : Color.white.opacity(0.08),
+        interactive: true, radius: BotBarMetrics.radius)
+    }
   }
 
   private var backdrop: some View {
@@ -543,6 +719,10 @@ struct BotBarRoot: View {
         if let face = model.avatar {
           Circle().fill(face.color.opacity(dark ? 0.3 : 0.24)).padding(7)
           BotBarFaceView(face: face).padding(15)
+        } else if let mark = model.mark {
+          BotBarMarkView(path: mark)
+            .foregroundStyle(ink)
+            .frame(width: 24, height: 24)
         } else {
           Image(systemName: "person.crop.circle.fill")
             .font(.system(size: 30))
@@ -573,8 +753,9 @@ struct BotBarRoot: View {
 
   private func capsulePiece(_ metrics: BotBarMetrics) -> some View {
     ZStack(alignment: .top) {
-      // The menu's surface: a veil over the glass, so rows stay legible on any page.
-      (dark ? Color.white.opacity(0.085) : Color.white.opacity(0.5))
+      // The menu's surface: a light veil over the glass, so rows stay legible on any page while
+      // the blurred page still shows through, as the reference's panel does.
+      (dark ? Color.white.opacity(0.07) : Color.white.opacity(0.26))
         .opacity(model.open ? 1 : 0)
       menu(metrics)
         .frame(width: metrics.panelWidth, height: metrics.panelHeight, alignment: .top)
@@ -588,8 +769,9 @@ struct BotBarRoot: View {
     }
     .frame(width: metrics.capsule.width, height: metrics.capsule.height, alignment: .top)
     .clipShape(RoundedRectangle(cornerRadius: BotBarMetrics.radius, style: .continuous))
+    // One tint, open or shut: a glass whose tint changes mid-morph is rebuilt flat until it lands.
     .botBarGlass(
-      tint: dark ? Color.black.opacity(0.12) : Color.white.opacity(0.3),
+      tint: dark ? Color.black.opacity(0.12) : Color.white.opacity(0.08),
       interactive: !model.open, radius: BotBarMetrics.radius)
   }
 
@@ -607,7 +789,7 @@ struct BotBarRoot: View {
       Button {
         model.emit("ask", "")
       } label: {
-        BotBarSymbol(name: "bot", size: 19)
+        BotBarSymbol(name: model.primarySymbol, size: 19)
           .foregroundStyle(quiet)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .contentShape(Rectangle())
@@ -630,39 +812,10 @@ struct BotBarRoot: View {
 
   private func menu(_ metrics: BotBarMetrics) -> some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        if model.searching {
-          if model.results.isEmpty {
-            Text(model.label("empty"))
-              .font(.body)
-              .foregroundStyle(quiet)
-              .frame(maxWidth: .infinity, minHeight: rowHeight * 2)
-          }
-          ForEach(Array(model.results.enumerated()), id: \.element.id) { index, row in
-            item(row, index: index, type: "result", tile: true)
-          }
-        } else {
-          ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
-            item(row, index: index, type: "select", tile: false)
-          }
-          if !model.recents.isEmpty {
-            Text(model.label("recents"))
-              .font(.subheadline)
-              .foregroundStyle(faint)
-              .padding(.leading, 22.5)
-              .padding(.top, 22.5)
-              .padding(.bottom, 7.5)
-              .accessibilityAddTraits(.isHeader)
-              .modifier(RowReveal(shown: model.rowsShown, index: model.rows.count))
-            ForEach(Array(model.recents.enumerated()), id: \.element.id) { index, row in
-              item(row, index: model.rows.count + 1 + index, type: "recent", tile: true)
-            }
-          }
-        }
-      }
-      // The selected row's pill sits as far from the panel's top as from its sides.
-      .padding(.top, 9.5)
-      .padding(.bottom, 12)
+      menuRows
+        // The selected row's pill sits as far from the panel's top as from its sides.
+        .padding(.top, 9.5)
+        .padding(.bottom, 12)
     }
     .scrollIndicators(.hidden)
     .scrollDismissesKeyboard(.interactively)
@@ -676,6 +829,39 @@ struct BotBarRoot: View {
         ], startPoint: .top, endPoint: .bottom))
   }
 
+  private var menuRows: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if model.searching {
+        if model.results.isEmpty {
+          Text(model.label("empty"))
+            .font(.body)
+            .foregroundStyle(quiet)
+            .frame(maxWidth: .infinity, minHeight: rowHeight * 2)
+        }
+        ForEach(Array(model.results.enumerated()), id: \.element.id) { index, row in
+          item(row, index: index, type: "result", tile: true)
+        }
+      } else {
+        ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
+          item(row, index: index, type: "select", tile: false)
+        }
+        if !model.recents.isEmpty {
+          Text(model.label("recents"))
+            .font(.subheadline)
+            .foregroundStyle(faint)
+            .padding(.leading, 22.5)
+            .padding(.top, 22.5)
+            .padding(.bottom, 7.5)
+            .accessibilityAddTraits(.isHeader)
+            .modifier(RowReveal(shown: model.rowsShown, index: model.rows.count))
+          ForEach(Array(model.recents.enumerated()), id: \.element.id) { index, row in
+            item(row, index: model.rows.count + 1 + index, type: "recent", tile: true)
+          }
+        }
+      }
+    }
+  }
+
   private func item(_ row: BotBarRow, index: Int, type: String, tile: Bool) -> some View {
     let bright = row.selected || row.emphasized
     return Button {
@@ -685,7 +871,7 @@ struct BotBarRoot: View {
       HStack(spacing: 9.5) {
         Group {
           if tile {
-            BotBarFaceTile(face: row.face, symbol: row.symbol, side: 23.5)
+            BotBarFaceTile(face: row.face, symbol: row.symbol, tint: row.tint, side: 23.5)
           } else {
             BotBarSymbol(name: row.symbol, size: 19)
           }
@@ -758,7 +944,7 @@ struct BotBarRoot: View {
 
       Image(systemName: "magnifyingglass")
         .font(.system(size: 19, weight: .semibold))
-        .foregroundStyle(model.open ? ink : .white)
+        .foregroundStyle(model.open || !dark ? ink : .white)
         .frame(width: BotBarMetrics.height, height: BotBarMetrics.height)
         // Open, the glyph sits on the rows' icon column.
         .offset(x: model.open ? 3.75 : 0)
@@ -766,14 +952,21 @@ struct BotBarRoot: View {
         .allowsHitTesting(false)
     }
     .frame(width: metrics.search.width, height: BotBarMetrics.height, alignment: .leading)
+    .background(
+      // The shut disc's dark fill fades into the field's light one with the morph's own spring;
+      // the glass under it keeps one tint, so nothing switches mid-way. Shut, light mode still
+      // lets the page through it.
+      ZStack {
+        (dark ? Color.black.opacity(0.22) : Color.white.opacity(0.3))
+          .opacity(model.open ? 1 : 0)
+        // Shut in light mode the disc is the same clear glass as the avatar and the capsule.
+        Color.black.opacity(dark ? 0.1 : 0)
+          .opacity(model.open ? 0 : 1)
+      }
+    )
     .contentShape(Rectangle())
     .clipShape(RoundedRectangle(cornerRadius: BotBarMetrics.radius, style: .continuous))
-    .botBarGlass(
-      tint: model.open
-        ? (dark ? Color.black.opacity(0.34) : Color.white.opacity(0.42))
-        : Color.black.opacity(dark ? 0.12 : 0.72),
-      interactive: !model.open, radius: BotBarMetrics.radius
-    )
+    .botBarGlass(tint: nil, interactive: !model.open, radius: BotBarMetrics.radius)
     .onTapGesture { model.setOpen(true, search: true) }
     .accessibilityElement(children: model.open ? .contain : .ignore)
     .accessibilityLabel(model.open ? "" : model.label("search"))
@@ -842,6 +1035,7 @@ final class T3BotBarView: ExpoView {
     super.layoutSubviews()
     host.view.frame = bounds
     if model.topInset != safeAreaInsets.top { model.topInset = safeAreaInsets.top }
+    if model.bottomInset != safeAreaInsets.bottom { model.bottomInset = safeAreaInsets.bottom }
   }
 
   override func safeAreaInsetsDidChange() {
@@ -872,17 +1066,17 @@ final class T3BotBarView: ExpoView {
 
   /// Shut, only the bar takes touches: the page under the rest of this view scrolls as usual.
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-    if !model.open {
+    if !model.open && !model.pinned {
       let metrics = BotBarMetrics(
         size: bounds.size, column: min(model.column, bounds.width), keyboard: 0, topInset: 0,
-        natural: 0, open: false)
+        natural: 0, open: false, center: model.columnCenter)
       guard metrics.bar.insetBy(dx: -6, dy: -6).contains(point) else { return nil }
     }
     return super.hitTest(point, with: event)
   }
 
   override var accessibilityViewIsModal: Bool {
-    get { model.open }
+    get { model.open && !model.pinned }
     set {}
   }
 
@@ -893,7 +1087,7 @@ final class T3BotBarView: ExpoView {
   }
 
   @objc private func keyboardChanged(_ note: Notification) {
-    guard window != nil else { return }
+    guard window != nil, !model.pinned else { return }
     let hiding = note.name == UIResponder.keyboardWillHideNotification
     let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero
     let overlap = hiding ? 0 : max(0, bounds.maxY - convert(end, from: nil).minY)

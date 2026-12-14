@@ -22,7 +22,8 @@ export function setBotModePage(page: BotModePage) {
   if (state.page !== page) set({ ...state, page });
 }
 
-export function setBotModeBot(botKey: string) {
+/** A bot by key, or null for the Glass Bar's Agent. */
+export function setBotModeBot(botKey: string | null) {
   if (state.botKey !== botKey) set({ ...state, botKey });
 }
 

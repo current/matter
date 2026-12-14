@@ -234,7 +234,7 @@ function projectTint(project: EnvironmentProject): ColorValue {
  * `bubble.left.fill` without a project). In dark mode a favicon on a light square takes the symbol
  * tile, since it would outshine the titles. Picked emoji or letters stay; generated monograms don't.
  */
-function ChatTile(props: {
+export function ChatTile(props: {
   readonly project: EnvironmentProject | undefined;
   readonly size: number;
 }) {

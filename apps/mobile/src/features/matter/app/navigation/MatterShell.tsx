@@ -19,7 +19,7 @@ import { useMatterWidgetFeed } from "../widgets/widgetFeed";
 import { useAsideAddonMachines } from "../aside/asideApi";
 import { useLoadAsideMachines } from "../aside/asideStore";
 import { asidePage, MatterAsideTab } from "../aside/routes";
-import { BotModeBar } from "../botmode/BotModeBar";
+import { AppBar } from "../barnav/AppBar";
 import { botsPage, MatterBotsTab } from "../bots/routes";
 import { MatterCanvasTab } from "../canvas/routes";
 import { ChatsScreen } from "../chats/ChatsScreen";
@@ -60,6 +60,8 @@ const SearchStack = createV5StackNavigator<SearchStackParamList>();
 /** The drawer's list as a page of its own: search, then every chat. */
 function ChatsList() {
   const margins = usePageMargins();
+  // Under the Glass Bar the bar holds search, and what is alive leads as cards.
+  if (useMatterNavigationMode().bot) return <ChatsScreen cards />;
   return (
     <ChatsScreen
       header={
@@ -197,20 +199,23 @@ export function MatterShell() {
   // The stored choice is read in a moment; until then the shell waits rather than flip.
   if (!mode.loaded) return null;
   const tabs = !wide && !mode.zen && !mode.bot && mode.value === "tabs";
+  // The Glass Bar lands on Chats, a section of its own; Home is its New Chat.
+  const bar = mode.bot;
   return (
     <ShellSafeArea>
       <Shell.Navigator
         sidebar={<MatterDrawer />}
         tabs={tabs}
         zenMode={mode.zen}
-        botBar={mode.bot ? <BotModeBar /> : null}
+        botBar={bar ? <AppBar /> : null}
+        initialRouteName={bar ? "ChatsTab" : "HomeTab"}
       >
         <Shell.Screen
           name="HomeTab"
           component={HomeScreen}
           options={{ title: gt`Home`, icon: "house", selectedIcon: "house.fill", home: true }}
         />
-        {tabs ? (
+        {tabs || bar ? (
           <Shell.Screen
             name="ChatsTab"
             component={ChatsTab}
