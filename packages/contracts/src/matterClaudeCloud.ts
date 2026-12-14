@@ -76,7 +76,7 @@ export const CLAUDE_CLOUD_CLI_PERMISSION_MODE: Readonly<
 export const ClaudeCloudPromptAnswering = Schema.Literals(["allow", "ask"]);
 export type ClaudeCloudPromptAnswering = typeof ClaudeCloudPromptAnswering.Type;
 
-export const CLAUDE_CLOUD_DEFAULT_PROMPT_ANSWERING: ClaudeCloudPromptAnswering = "allow";
+const CLAUDE_CLOUD_DEFAULT_PROMPT_ANSWERING: ClaudeCloudPromptAnswering = "allow";
 
 /** A cloud session's permission mode as the session reports it (claude.ai can set any of them). */
 export const ClaudeCloudPermissionMode = Schema.Literals([
