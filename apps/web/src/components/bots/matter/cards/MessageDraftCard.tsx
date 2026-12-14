@@ -1,9 +1,25 @@
+import { matterBotCardActions } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { useState } from "react";
+import { Maximize2Icon } from "lucide-react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
+import { useMatterApiConfig } from "../../../../addons/matterApi";
 import { Textarea } from "../../../ui/textarea";
 import { CardButton, CardFooter, type BotCardViewProps } from "./botCardParts";
 import { CardRuleNote, CardSendRules, useSendRules } from "./CardSendRules";
+import {
+  caretOffsetAt,
+  DraftEditorDialog,
+  onDraftEditKey,
+  focusEditStart,
+  focusField,
+  focusedField,
+  isEditClick,
+  isNarrowCard,
+  type FieldFocus,
+} from "./draftEditing";
+import { actOnBotCard } from "./useBotCard";
 
 const CHANNEL_NAMES = {
   slack: "Slack",
@@ -11,6 +27,12 @@ const CHANNEL_NAMES = {
   discord: "Discord",
   imessage: "iMessage",
 } as const;
+
+interface Notice {
+  readonly revision: number;
+  readonly tone: "warning" | "danger";
+  readonly text: string;
+}
 
 /** A chat message (Slack, Telegram, Discord, iMessage) the user reads, edits and sends. */
 export function MessageDraftCard({
@@ -21,42 +43,174 @@ export function MessageDraftCard({
   environmentId,
 }: BotCardViewProps<"message_draft">) {
   const gt = useGT();
+  const config = useMatterApiConfig(environmentId);
   const [editing, setEditing] = useState<string | null>(null);
   const rules = useSendRules(card, environmentId);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const dialogFocus = useRef<FieldFocus>({ field: "text", caret: "end" });
+  const returnFocus = useRef<FieldFocus | null>(null);
   const can = (action: (typeof actions)[number]) => actions.includes(action);
-  const waiting = busy !== null;
+  const waiting = busy !== null || sending;
+  const editable = can("edit") && !waiting;
   const channel = CHANNEL_NAMES[card.payload.channel];
   const where = card.payload.where;
+  const shownNotice = notice && notice.revision >= card.revision ? notice : null;
+  const sendLabel =
+    card.state === "failed"
+      ? gt({ context: "button that sends a message again" })`Send again`
+      : gt({ context: "verb, button that sends a message" })`Send`;
+
+  const begin = (focus: FieldFocus) => {
+    if (!editable) return;
+    setNotice(null);
+    if (isNarrowCard(bodyRef.current)) {
+      dialogFocus.current = focus;
+      setEditing(card.payload.text);
+      setDialogOpen(true);
+      return;
+    }
+    flushSync(() => setEditing(card.payload.text));
+    focusField(bodyRef.current, focus);
+  };
+
+  const end = () => {
+    flushSync(() => {
+      setEditing(null);
+      setDialogOpen(false);
+    });
+    focusEditStart(bodyRef.current);
+  };
 
   if (editing !== null) {
-    const save = async () => {
+    const ready = editing.trim().length > 0 && !waiting;
+    const canSend = can("send");
+    const save = async (then: "keep" | "send") => {
+      if (!ready) return;
+      if (then === "send") setSending(true);
       const outcome = await act({ action: "edit", draft: { text: editing } });
-      if (outcome.kind === "ok" || outcome.kind === "conflict") setEditing(null);
+      // A newer revision from the bot ends the edit: the user reviews it before writing over it.
+      if (outcome.kind === "ok" || outcome.kind === "conflict") end();
+      if (
+        then === "send" &&
+        outcome.kind === "ok" &&
+        config &&
+        matterBotCardActions(outcome.card).includes("send")
+      ) {
+        const sent = await actOnBotCard(config, outcome.card, { action: "send" });
+        if (sent.kind === "conflict")
+          setNotice({
+            revision: sent.card.revision,
+            tone: "warning",
+            text: gt`This changed. Check it before you act.`,
+          });
+        else if (sent.kind === "refused")
+          setNotice({
+            revision: outcome.card.revision,
+            tone: "danger",
+            text: sent.detail ?? gt`This can't be done now.`,
+          });
+        else if (sent.kind === "failed")
+          setNotice({
+            revision: outcome.card.revision,
+            tone: "danger",
+            text: gt`Couldn't reach the bot's computer. Check the card before you try again.`,
+          });
+      }
+      setSending(false);
     };
+    const field = (layout: "inline" | "dialog") => (
+      <Textarea
+        aria-label={gt`Message`}
+        data-mbc-edit-field="text"
+        value={editing}
+        onChange={(event) => setEditing(event.target.value)}
+        readOnly={waiting}
+        rows={layout === "dialog" ? 14 : 4}
+        dir="auto"
+      />
+    );
     return (
       <>
-        <div data-mbc-body="" data-mbc-form="">
-          <Textarea
-            aria-label={gt`Message`}
-            value={editing}
-            onChange={(event) => setEditing(event.target.value)}
-            rows={4}
-            dir="auto"
-          />
+        <div
+          data-mbc-body=""
+          data-mbc-form=""
+          data-mbc-editor="inline"
+          ref={bodyRef}
+          onKeyDown={(event) => onDraftEditKey(event, () => void save("keep"), end)}
+        >
+          {field("inline")}
+          <p data-mbc-meta="" dir="auto">{gt`To ${{ where }} on ${{ channel }}`}</p>
         </div>
-        <CardFooter>
-          <CardButton disabled={waiting} onClick={() => setEditing(null)}>
+        <CardFooter
+          leading={
+            <CardButton
+              data-mbc-icon=""
+              aria-label={gt`Open in editor`}
+              title={gt`Open in editor`}
+              disabled={waiting}
+              onClick={() => {
+                dialogFocus.current = focusedField(bodyRef.current) ?? {
+                  field: "text",
+                  caret: "end",
+                };
+                setDialogOpen(true);
+              }}
+            >
+              <Maximize2Icon aria-hidden />
+            </CardButton>
+          }
+        >
+          <CardButton disabled={waiting} onClick={end}>
             {gt({ context: "button that stops editing a draft" })`Cancel`}
           </CardButton>
           <CardButton
-            variant="primary"
-            disabled={waiting || editing.trim().length === 0}
-            busy={busy === "edit"}
-            onClick={() => void save()}
+            variant={canSend ? "secondary" : "primary"}
+            disabled={!ready}
+            busy={busy === "edit" && !sending}
+            onClick={() => void save("keep")}
           >
             {gt({ context: "button that saves an edited draft" })`Save`}
           </CardButton>
+          {canSend ? (
+            <CardButton
+              variant="primary"
+              disabled={!ready}
+              busy={sending}
+              onClick={() => void save("send")}
+            >
+              {sendLabel}
+            </CardButton>
+          ) : null}
         </CardFooter>
+        <DraftEditorDialog
+          open={dialogOpen}
+          title={gt`Message draft`}
+          description={gt`To ${{ where }} on ${{ channel }}`}
+          focus={() => dialogFocus.current}
+          onClose={(focus) => {
+            returnFocus.current = focus;
+            setDialogOpen(false);
+          }}
+          afterClose={() => {
+            const back = returnFocus.current;
+            returnFocus.current = null;
+            const inline = bodyRef.current?.closest("[data-mbc-editor='inline']") ?? null;
+            if (inline && focusField(inline, back ?? { field: "text", caret: "end" })) return true;
+            return focusEditStart(bodyRef.current);
+          }}
+          onCancel={end}
+          onSave={() => void save("keep")}
+          onSend={canSend ? () => void save("send") : null}
+          problem={editing.trim().length === 0 ? gt`Write a message.` : null}
+          canSave={ready}
+          busy={sending ? "send" : busy === "edit" ? "save" : null}
+          sendLabel={sendLabel}
+        >
+          {field("dialog")}
+        </DraftEditorDialog>
       </>
     );
   }
@@ -64,8 +218,21 @@ export function MessageDraftCard({
   const anyAction = can("discard") || can("edit") || can("send") || can("reopen");
   return (
     <>
-      <div data-mbc-body="">
-        <div data-mbc-text="" dir="auto" data-thread-find-text="true">
+      <div data-mbc-body="" ref={bodyRef}>
+        {shownNotice ? (
+          <p data-mbc-notice={shownNotice.tone} role="status">
+            {shownNotice.text}
+          </p>
+        ) : null}
+        <div
+          data-mbc-text=""
+          dir="auto"
+          data-thread-find-text="true"
+          data-mbc-editable={editable || undefined}
+          onClick={(event) => {
+            if (isEditClick(event)) begin({ field: "text", caret: caretOffsetAt(event) });
+          }}
+        >
           {card.payload.text}
         </div>
         <p data-mbc-meta="" dir="auto">{gt`To ${{ where }} on ${{ channel }}`}</p>
@@ -97,7 +264,11 @@ export function MessageDraftCard({
             </CardButton>
           ) : null}
           {can("edit") ? (
-            <CardButton disabled={waiting} onClick={() => setEditing(card.payload.text)}>
+            <CardButton
+              data-mbc-edit-start=""
+              disabled={waiting}
+              onClick={() => begin({ field: "text", caret: "end" })}
+            >
               {gt({ context: "verb, button that edits a draft" })`Edit`}
             </CardButton>
           ) : null}
@@ -105,12 +276,10 @@ export function MessageDraftCard({
             <CardButton
               variant="primary"
               disabled={waiting}
-              busy={busy === "send"}
+              busy={busy === "send" || sending}
               onClick={() => void act({ action: "send", ...rules.flags })}
             >
-              {card.state === "failed"
-                ? gt({ context: "button that sends a message again" })`Send again`
-                : gt({ context: "verb, button that sends a message" })`Send`}
+              {sendLabel}
             </CardButton>
           ) : null}
         </CardFooter>

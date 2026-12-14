@@ -28833,7 +28833,6 @@
   "bb7d022fc2bbcb08": "Ouvrir les connexions",
   "3bf8893c930b62d9": "Ajoutez un destinataire.",
   "9b3c1c683b316311": "Gmail envoie à un seul destinataire.",
-  "b329369c375cd781": "Vérifiez les adresses.",
   "9fd0773a99a74aaf": "Rédigez un message.",
   "80c46a422aaabfea": "À",
   "51f56145b18a8f34": "Cc",
@@ -28956,5 +28955,26 @@
     "Désormais, les réponses dans ",
     ["labels"],
     " sont publiées sans confirmation"
-  ]
+  ],
+  "e61559372146ea3c": ["Un e-mail peut contenir jusqu’à ", ["count"], " fichiers."],
+  "1ff8e8a4d8c6535c": [
+    "Trop volumineux pour cet e-mail : il reste ",
+    ["left"],
+    " sur ",
+    ["size"],
+    "."
+  ],
+  "66ecf8ddfd4df053": ["Impossible de récupérer ", ["name"], " depuis l’ordinateur du bot."],
+  "fbc655951e0e2eca": "Cci",
+  "3d8b00185be725a7": "Objet",
+  "36c1e00679b62c78": "Envoi des fichiers en cours…",
+  "f1568687a70fe90f": "Ajouter des destinataires en Cc",
+  "854e3c9465690b5e": "Ajouter des destinataires en Cci",
+  "ff7c7195a201eb9d": "Ajouter des fichiers…",
+  "71094ea152e44692": ["Vérifiez ", ["address"], "."],
+  "d0e893e4abf30cd4": ["Les fichiers peuvent totaliser jusqu’à ", ["size"], "."],
+  "7bda3c6d614257c8": "Pièces jointes",
+  "38db11fb96043769": ["Enregistrer ", ["name"]],
+  "14b26505f2f787b5": "Échec de l’envoi",
+  "054c00f18854a608": ["Envoi de ", ["size"], "…"]
 }

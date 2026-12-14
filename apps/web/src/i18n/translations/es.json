@@ -28707,7 +28707,6 @@
   "bb7d022fc2bbcb08": "Abrir conexiones",
   "3bf8893c930b62d9": "Añade un destinatario.",
   "9b3c1c683b316311": "Gmail envía a un solo destinatario.",
-  "b329369c375cd781": "Revisa las direcciones.",
   "9fd0773a99a74aaf": "Escribe un mensaje.",
   "80c46a422aaabfea": "Para",
   "51f56145b18a8f34": "CC",
@@ -28834,5 +28833,26 @@
     "A partir de ahora, las respuestas en ",
     ["labels"],
     " se publican sin preguntar"
-  ]
+  ],
+  "e61559372146ea3c": ["Un correo puede llevar hasta ", ["count"], " archivos."],
+  "1ff8e8a4d8c6535c": [
+    "Demasiado grande para este correo: quedan ",
+    ["left"],
+    " de ",
+    ["size"],
+    "."
+  ],
+  "66ecf8ddfd4df053": ["No se pudo obtener ", ["name"], " del ordenador del bot."],
+  "fbc655951e0e2eca": "CCO",
+  "3d8b00185be725a7": "Asunto",
+  "36c1e00679b62c78": "Esperando a que se suban los archivos…",
+  "f1568687a70fe90f": "Añadir destinatarios en CC",
+  "854e3c9465690b5e": "Añadir destinatarios en CCO",
+  "ff7c7195a201eb9d": "Añadir archivos…",
+  "71094ea152e44692": ["Revisa ", ["address"], "."],
+  "d0e893e4abf30cd4": ["Los archivos pueden sumar hasta ", ["size"], "."],
+  "7bda3c6d614257c8": "Adjuntos",
+  "38db11fb96043769": ["Guardar ", ["name"]],
+  "14b26505f2f787b5": "No se pudo subir",
+  "054c00f18854a608": ["Subiendo ", ["size"], "…"]
 }

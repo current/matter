@@ -4,7 +4,8 @@
    checklist the Plan card's to-do rows (questions-plan.css), so the card declares their --mq-*
    inks too. Nothing animates at rest. */
 
-[data-matter-bot-card] {
+/* The large draft editor (a dialog, portaled outside the card) shares the card's inks and buttons. */
+:is([data-matter-bot-card], [data-mbc-editor-dialog]) {
   --mq-card: #ffffff;
   --mq-line: rgb(0 0 0 / 8%);
   --mq-recess: #f4f4f6;
@@ -34,7 +35,9 @@
   );
   --mbc-accent: var(--mla-accent-fill, var(--mk-accent, var(--primary)));
   --mbc-danger: var(--mla-danger-fill, var(--destructive));
+}
 
+[data-matter-bot-card] {
   display: flex;
   width: min(100%, 36rem);
   flex-direction: column;
@@ -48,7 +51,7 @@
   line-height: 20px;
 }
 
-.dark [data-matter-bot-card] {
+.dark :is([data-matter-bot-card], [data-mbc-editor-dialog]) {
   --mq-card: #1c1c1c;
   --mq-line: rgb(255 255 255 / 7%);
   --mq-recess: #101010;
@@ -66,7 +69,7 @@
 }
 
 /* Custom themes keep their own surfaces. */
-html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-card] {
+html[data-theme-id]:not([data-theme-id=""]) :is([data-matter-bot-card], [data-mbc-editor-dialog]) {
   --mq-card: var(--app-theme-surface-raised, var(--card));
   --mq-line: var(--app-theme-toolbar-border, var(--border));
   --mq-recess: color-mix(
@@ -728,6 +731,156 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
 [data-mbc-button] svg {
   width: 14px;
   height: 14px;
+}
+
+/* ── Draft editing ─────────────────────────────────────────────────────────────────────── */
+
+/* An open draft's words edit where they are: a text cursor, and on hover the kit field's edge. */
+[data-mbc-editable] {
+  cursor: text;
+}
+
+[data-mbc-field-value] > [data-mbc-editable]:not([data-mbc-chips]) {
+  display: inline-block;
+}
+
+[data-mbc-field-value] > [data-mbc-editable] {
+  max-width: calc(100% + 12px);
+  margin: -2px -6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+[data-matter-bot-card][data-kind="message_draft"] [data-mbc-text][data-mbc-editable] {
+  margin: -4px -8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+@media (hover: hover) {
+  [data-mbc-editable]:hover {
+    background: var(--mq-row-hover);
+    box-shadow: inset 0 0 0 1px var(--mk-field-line-hover, var(--mq-row-on-line));
+  }
+
+  [data-matter-bot-card][data-kind="email_draft"] [data-mbc-text][data-mbc-editable]:hover {
+    background: var(--mq-recess);
+  }
+}
+
+[data-mbc-edit-rows] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Mail's Cc and Bcc: quiet words at the To field's end until the user wants them. */
+[data-mbc-reveal] {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+[data-mbc-reveal] > button {
+  height: 24px;
+  padding-inline: 6px;
+  border-radius: 6px;
+  color: var(--mq-ink-2);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+[data-mbc-reveal] > button:hover {
+  background: var(--mq-quiet);
+  color: var(--mq-ink);
+}
+
+[data-mbc-reveal] > button:focus-visible {
+  outline: 2px solid var(--mla-focus, var(--ring));
+  outline-offset: 1px;
+}
+
+/* In the dialog's grouped form the To row keeps its reveal words at its own end. */
+html[data-matter-native] [data-mbc-editor-dialog] [data-mns-form] > [data-mbc-edit-row="to"] {
+  grid-template-columns: var(--mns-form-label) minmax(0, 1fr) auto;
+}
+
+html[data-matter-native]
+  [data-mbc-editor-dialog]
+  [data-mns-form]
+  > [data-mbc-edit-row]
+  > [data-mbc-reveal] {
+  grid-column: auto;
+}
+
+[data-mbc-editor="dialog"] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+}
+
+[data-mbc-editor="dialog"] [data-slot="textarea"] {
+  max-height: min(60vh, 40rem);
+}
+
+[data-mbc-dialog-problem] {
+  align-self: center;
+  margin-inline-end: auto;
+}
+
+[data-mbc-edit-files] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+[data-mbc-edit-files-bar] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-mbc-attachments] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-mbc-attachment] [data-mbc-file] {
+  gap: 8px;
+  padding: 5px 6px 5px 8px;
+}
+
+[data-mbc-attachment] [data-mbc-file-glyph] {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+[data-mbc-attachment] [data-mbc-file-glyph] svg {
+  width: 13px;
+  height: 13px;
+}
+
+[data-mbc-attachment] button[data-mbc-file][aria-busy="true"] {
+  cursor: progress;
+}
+
+[data-mbc-upload="busy"] [data-mbc-file-text] {
+  color: var(--mq-ink-2);
+}
+
+[data-mbc-upload="failed"] [data-mbc-file-detail] {
+  color: var(--destructive-foreground, var(--destructive));
 }
 
 /* ── Receipt ───────────────────────────────────────────────────────────────────────────── */

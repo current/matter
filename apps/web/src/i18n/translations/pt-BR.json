@@ -28670,7 +28670,6 @@
   "bb7d022fc2bbcb08": "Abrir conexões",
   "3bf8893c930b62d9": "Adicione um destinatário.",
   "9b3c1c683b316311": "O Gmail envia para um único destinatário.",
-  "b329369c375cd781": "Verifique os endereços.",
   "9fd0773a99a74aaf": "Escreva uma mensagem.",
   "80c46a422aaabfea": "Para",
   "51f56145b18a8f34": "Cc",
@@ -28797,5 +28796,20 @@
     "A partir de agora, as respostas em ",
     ["labels"],
     " são publicadas sem perguntar"
-  ]
+  ],
+  "e61559372146ea3c": ["Um e-mail pode levar até ", ["count"], " arquivos."],
+  "1ff8e8a4d8c6535c": ["Grande demais para este e-mail: restam ", ["left"], " de ", ["size"], "."],
+  "66ecf8ddfd4df053": ["Não foi possível obter ", ["name"], " do computador do bot."],
+  "fbc655951e0e2eca": "Cco",
+  "3d8b00185be725a7": "Assunto",
+  "36c1e00679b62c78": "Aguardando o envio dos arquivos…",
+  "f1568687a70fe90f": "Adicionar destinatários em Cc",
+  "854e3c9465690b5e": "Adicionar destinatários em Cco",
+  "ff7c7195a201eb9d": "Adicionar arquivos…",
+  "71094ea152e44692": ["Confira ", ["address"], "."],
+  "d0e893e4abf30cd4": ["Os arquivos podem somar até ", ["size"], "."],
+  "7bda3c6d614257c8": "Anexos",
+  "38db11fb96043769": ["Salvar ", ["name"]],
+  "14b26505f2f787b5": "Não foi possível enviar",
+  "054c00f18854a608": ["Enviando ", ["size"], "…"]
 }
