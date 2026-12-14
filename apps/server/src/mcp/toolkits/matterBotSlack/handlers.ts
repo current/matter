@@ -2,6 +2,7 @@ import type * as Addons from "../../../bots/AddonConfigService.ts";
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
+import { MatterBotSlackService } from "../../../matter/bots/slack/MatterBotSlackService.ts";
 import * as Access from "../../McpToolAccess.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Cards from "../matterBotCards/handlers.ts";
@@ -31,13 +32,20 @@ export const layer = Access.toLayer(MatterBotSlackToolkit, {
   matter_bot_slack_post: Access.actsAsCaller((input) =>
     Effect.gen(function* () {
       yield* own;
+      const slack = yield* Effect.serviceOption(MatterBotSlackService);
+      const label =
+        slack._tag === "Some"
+          ? yield* slack.value.labelOf(input.channel).pipe(Effect.orElseSucceed(() => null))
+          : null;
       return yield* Cards.postDraft({
         kind: "message_draft",
         payload: {
           channel: "slack",
           conversation: input.channel,
           ...(input.threadTs ? { threadTs: input.threadTs } : {}),
-          where: whereOf(input.channel, input.threadTs),
+          where: label
+            ? `${label}${input.threadTs ? " (in a thread)" : ""}`
+            : whereOf(input.channel, input.threadTs),
           text: input.text,
         },
       });

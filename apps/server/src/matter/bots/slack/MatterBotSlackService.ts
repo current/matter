@@ -78,7 +78,9 @@ interface EventRow {
 const deliveryNonce = (eventId: string) =>
   `slack:${NodeCrypto.createHash("sha256").update(eventId).digest("hex").slice(0, 32)}`;
 
-/** What the bot reads for a Slack message. The text is the sender's words, not the user's. */
+/** What the bot reads for a Slack message. The text is the sender's words, not the user's.
+ * Chats parse its header back (`@t3tools/client-runtime/matter/channel-delivery`): keep them in step.
+ */
 function slackDeliveryText(input: {
   sender: string;
   where: string;
@@ -595,6 +597,22 @@ export const make = Effect.gen(function* () {
       });
     return found.id;
   });
+  /** What a draft card calls a conversation: "#launch", or the person for a DM; never a Slack id. */
+  const labelOf = Effect.fn("MatterBotSlack.labelOf")(function* (channel: string) {
+    const token = (yield* readTokens).botToken;
+    if (!token) return null;
+    const id = yield* resolveChannel(token, channel).pipe(Effect.orElseSucceed(() => channel));
+    return yield* cachedName(
+      `l:${id}`,
+      Effect.gen(function* () {
+        const conversation = yield* api.conversation(token, id);
+        if (conversation.is_im && conversation.user)
+          return yield* senderOf(token, conversation.user);
+        return yield* whereOf(token, id);
+      }),
+    ).pipe(Effect.orElseSucceed(() => null));
+  });
+
   /** The channel id a draft's target posts to, resolved as a send would. */
   const channelIdOf = Effect.fn("MatterBotSlack.channelIdOf")(function* (target: string) {
     yield* requireEnabled;
@@ -739,6 +757,7 @@ export const make = Effect.gen(function* () {
     onRunFinished,
     postAs,
     channelIdOf,
+    labelOf,
     watch,
     connect,
   };

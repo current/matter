@@ -87,7 +87,7 @@ export function MatterBotSendRules({
         rule.kind === "auto_reply"
           ? rule.threadTs
             ? gt`Answers in a thread in ${{ where: rule.label }}`
-            : gt`Answers in ${{ where: rule.label }}`
+            : gt`Answers to ${{ where: rule.label }}`
           : gt`Sends to ${{ recipient: rule.label }}`
       }
       description={ruleDescription(rule, botName, gt)}

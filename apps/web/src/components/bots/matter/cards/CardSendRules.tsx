@@ -61,14 +61,14 @@ export function CardSendRules({
   const count = recipients.length;
   const allowLabel =
     card.kind === "message_draft" && card.payload.channel !== "imessage"
-      ? gt`From now on, post in ${{ where: first }} without asking`
+      ? gt`From now on, send messages to ${{ where: first }} without asking`
       : count > 1
         ? gt`From now on, send to these ${{ count }} addresses without asking`
         : gt`From now on, send to ${{ recipient: first }} without asking`;
   const autoLabel =
     card.kind === "message_draft" && card.payload.channel === "slack" && card.payload.threadTs
-      ? gt`From now on, answer in this thread without asking`
-      : gt`From now on, answer in ${{ where: card.kind === "message_draft" ? card.payload.where : "" }} without asking`;
+      ? gt`From now on, answer new messages in this thread without asking`
+      : gt`From now on, answer new messages from ${{ where: card.kind === "message_draft" ? card.payload.where : "" }} without asking`;
   return (
     <div data-mbc-rules="">
       {shown.alwaysAllow ? (
@@ -118,6 +118,7 @@ function ManageRules({
       to="/bots/matter/$botId"
       params={{ botId: card.botId }}
       search={{ environmentId, tab: "settings" }}
+      hash="bot-sends"
       data-mbc-inline-link=""
     >
       {gt({ context: "link that opens a bot's sending rules" })`Manage…`}
@@ -161,7 +162,7 @@ export function CardRuleNote({
           card.payload.channel === "slack" &&
           card.payload.threadTs
             ? gt`From now on, answers in this thread post without asking`
-            : gt`From now on, answers in ${{ labels: names(replies) }} post without asking`}{" "}
+            : gt`From now on, answers to ${{ labels: names(replies) }} post without asking`}{" "}
           {allowed.length ? null : <ManageRules card={card} environmentId={environmentId} />}
         </p>
       ) : null}

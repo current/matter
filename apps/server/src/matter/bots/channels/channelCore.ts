@@ -189,6 +189,7 @@ export function chunkMarkdown(text: string, limit: number): string[] {
   return chunks;
 }
 
+/** Chats parse this header back (`@t3tools/client-runtime/matter/channel-delivery`): keep them in step. */
 function deliveryText(input: {
   label: string;
   sender: string;

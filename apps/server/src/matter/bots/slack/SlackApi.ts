@@ -41,6 +41,8 @@ export interface SlackConversation {
   readonly id: string;
   readonly name?: string;
   readonly is_im?: boolean;
+  /** For a DM, the person on the other side. */
+  readonly user?: string;
   readonly is_mpim?: boolean;
   readonly is_private?: boolean;
   readonly is_member?: boolean;

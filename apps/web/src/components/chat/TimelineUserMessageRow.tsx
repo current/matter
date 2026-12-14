@@ -98,6 +98,10 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { MatterWorkflowOpening } from "./MatterWorkflowOpening.matter";
 import { isMatterRoomDelivery, MatterRoomDeliveryRow } from "./MatterRoomDeliveryRow.matter";
+import {
+  isMatterChannelDelivery,
+  MatterChannelDeliveryRow,
+} from "./MatterChannelDeliveryRow.matter";
 import { isMatterBotCardReceipt } from "../bots/matter/cards/matterBotCardEntry";
 import { MatterBotCardReceiptRow } from "../bots/matter/cards/MatterBotCardReceipt";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
@@ -421,6 +425,8 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
     <MatterBotCardReceiptRow row={row} />
   ) : isMatterRoomDelivery(row.message.text) ? (
     <MatterRoomDeliveryRow row={row} />
+  ) : isMatterChannelDelivery(row.message.text) ? (
+    <MatterChannelDeliveryRow row={row} />
   ) : (
     <UserTimelineRow row={row} />
   );

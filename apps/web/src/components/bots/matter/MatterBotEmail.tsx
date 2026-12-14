@@ -29,7 +29,12 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../ui/menu";
 import { Spinner } from "../../ui/spinner";
 import { toastManager } from "../../ui/toast";
 import { matterBotEmailApi, senderName, splitAddresses } from "./matterBotEmailApi";
-import { matterBotErrorMessage, useMatterBotsQuery } from "./matterBotsApi";
+import {
+  bumpMatterBots,
+  matterBotErrorMessage,
+  matterBotsApi,
+  useMatterBotsQuery,
+} from "./matterBotsApi";
 
 type Selection =
   | { kind: "message"; id: string }
@@ -110,6 +115,26 @@ export function MatterBotEmail({
   };
   const [creating, setCreating] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [allowing, setAllowing] = useState(false);
+  // Without the email grant mail still arrives, but the bot can't draft a reply.
+  const allowEmail = async () => {
+    if (bot.grants.email) return;
+    setAllowing(true);
+    try {
+      await matterBotsApi.update(config, bot.id, {
+        grants: { ...bot.grants, email: true },
+        expectedGrants: bot.grants,
+      });
+    } catch (error) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not let ${{ name: bot.name }} draft email`,
+        description: matterBotErrorMessage(error),
+      });
+    }
+    bumpMatterBots();
+    setAllowing(false);
+  };
 
   if (status.error && !status.data)
     return <EmailMessage warning title={matterBotErrorMessage(status.error)} />;
@@ -136,6 +161,7 @@ export function MatterBotEmail({
       setCreating(true);
       try {
         await matterBotEmailApi.createInbox(config, bot.id);
+        await allowEmail();
         refresh();
       } catch (error) {
         toastManager.add({
@@ -243,6 +269,20 @@ export function MatterBotEmail({
             {copied ? <CheckIcon /> : <CopyIcon />}
           </Button>
         </div>
+        {bot.grants.email ? null : (
+          <div className="mbp-mail-grant flex flex-col items-start gap-1.5 px-3 pb-2 text-muted-foreground text-xs">
+            <p>{gt`${{ name: bot.name }} can read this mail but can't draft replies.`}</p>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={allowing}
+              onClick={() => void allowEmail()}
+            >
+              {allowing ? <Spinner className="size-3" /> : null}
+              <T>Allow email drafts</T>
+            </Button>
+          </div>
+        )}
         {draftList.length || (drafts.error && !drafts.data) ? (
           <div className="mbp-files-group">
             <h3>

@@ -17,6 +17,8 @@ export interface FakeSlackOptions {
   readonly botToken?: string;
   readonly appToken?: string;
   readonly users?: Readonly<Record<string, string>>;
+  /** A DM's other person, by channel id, as conversations.info reports it. */
+  readonly dmUsers?: Readonly<Record<string, string>>;
   readonly channels?: ReadonlyArray<{ id: string; name: string; is_private?: boolean }>;
   /** The app the socket says hello from; set it apart from the bot token's app (A1) to mismatch. */
   readonly socketAppId?: string;
@@ -122,6 +124,7 @@ export const make = Effect.fn("FakeSlack.make")(function* (
             id,
             name: known?.name,
             is_im: id.startsWith("D"),
+            ...(id.startsWith("D") && options.dmUsers?.[id] ? { user: options.dmUsers[id] } : {}),
             is_mpim: id.startsWith("G") && !known,
           },
         };

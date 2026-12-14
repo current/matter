@@ -16,7 +16,9 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 const apiUrl = Config.String("MATTER_AGENTMAIL_API_URL").pipe(
   Config.withDefault("https://api.agentmail.to/v0"),
 );
-export const AGENTMAIL_WS = "wss://ws.agentmail.to/v0";
+export const agentMailWsUrl = Config.String("MATTER_AGENTMAIL_WS_URL").pipe(
+  Config.withDefault("wss://ws.agentmail.to/v0"),
+);
 
 export class MatterBotEmailError extends Schema.TaggedError<MatterBotEmailError>()(
   "MatterBotEmailError",

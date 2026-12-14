@@ -54,7 +54,6 @@ function botModelCatalog(
     !isProviderAvailable(provider) ||
     !provider.installed ||
     provider.modelsRetained ||
-    provider.modelsIncomplete ||
     provider.status === "error" ||
     provider.status === "disabled" ||
     provider.auth.status === "unauthenticated"

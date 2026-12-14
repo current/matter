@@ -34,8 +34,7 @@ export function newBotModelAvailability(
       !entry.installed ||
       !provider.enabled ||
       provider.auth.status === "unauthenticated" ||
-      provider.modelsRetained ||
-      provider.modelsIncomplete
+      provider.modelsRetained
     )
       continue;
     const visible = new Set(models.get(entry.instanceId)?.map((item) => item.slug));

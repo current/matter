@@ -108,7 +108,7 @@ export const botStarters = {
       label: msg("Plan my day"),
       icon: "list",
       prompt:
-        "If you don't have calendar access, ask me when I'm free. Ask what's on my plate today, then help me pick three priorities and make a realistic schedule.",
+        "Ask what's on my plate today, then help me pick three priorities and make a realistic schedule. If you can't see my calendar, ask me when I'm free.",
     },
     {
       label: msg("Draft a reply"),

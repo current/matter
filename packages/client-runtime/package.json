@@ -266,6 +266,10 @@
       "types": "./src/matter/botAppSearch.ts",
       "default": "./src/matter/botAppSearch.ts"
     },
+    "./matter/channel-delivery": {
+      "types": "./src/matter/channelDelivery.ts",
+      "default": "./src/matter/channelDelivery.ts"
+    },
     "./matter/bot-pins": {
       "types": "./src/matter/botPins.ts",
       "default": "./src/matter/botPins.ts"

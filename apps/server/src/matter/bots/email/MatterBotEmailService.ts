@@ -52,7 +52,9 @@ const kb = (bytes: number) =>
       ? `${Math.round(bytes / 1024)} KB`
       : `${(bytes / 1048576).toFixed(1)} MB`;
 
-/** What the bot reads when mail arrives. The body is the sender's words, not the user's. */
+/** What the bot reads when mail arrives. The body is the sender's words, not the user's.
+ * Chats parse its header back (`@t3tools/client-runtime/matter/channel-delivery`): keep them in step.
+ */
 function emailDeliveryText(
   address: string,
   message: ReturnType<typeof Api.messageOf>,
@@ -550,13 +552,26 @@ export const make = Effect.gen(function* () {
         : row.attached_at;
       let pageToken: string | undefined;
       for (let page = 0; page < CATCH_UP_PAGES; page++) {
-        const result = yield* api.listMessages(key, row.inbox_id, {
-          limit: 50,
-          after: since,
-          ascending: true,
-          labels: ["received"],
-          ...(pageToken ? { pageToken } : {}),
-        });
+        // An inbox deleted on AgentMail's side must not stop live mail for the others.
+        const result = yield* api
+          .listMessages(key, row.inbox_id, {
+            limit: 50,
+            after: since,
+            ascending: true,
+            labels: ["received"],
+            ...(pageToken ? { pageToken } : {}),
+          })
+          .pipe(
+            Effect.catchTags({
+              MatterBotEmailError: (e) =>
+                e.reason === "not_found"
+                  ? Effect.logWarning("Bot email inbox is gone from AgentMail", {
+                      inboxId: row.inbox_id,
+                    }).pipe(Effect.as(null))
+                  : Effect.fail(e),
+            }),
+          );
+        if (!result) break;
         for (const m of result.messages)
           if (
             m.timestamp >= row.attached_at &&
@@ -596,7 +611,7 @@ export const make = Effect.gen(function* () {
   const connect = (current: { key: string; inboxes: string[] }) =>
     Effect.scoped(
       Effect.gen(function* () {
-        const socket = yield* Socket.makeWebSocket(AGENTMAIL_WS_URL, {
+        const socket = yield* Socket.makeWebSocket(yield* Api.agentMailWsUrl, {
           openTimeout: "20 seconds",
           headers: { Authorization: `Bearer ${current.key}` },
         });
@@ -645,7 +660,11 @@ export const make = Effect.gen(function* () {
       const result = yield* Effect.result(connect(current));
       if (result._tag === "Failure")
         yield* Effect.logWarning("Bot email connection ended", {
-          reason: String(result.failure).slice(0, 200),
+          reason: String(
+            isEmailError(result.failure)
+              ? (result.failure.detail ?? result.failure.reason)
+              : result.failure,
+          ).slice(0, 200),
         });
       // A connection that held for a minute was healthy; start the backoff over.
       failures = (yield* Clock.currentTimeMillis) - started > 60_000 ? 0 : failures + 1;
@@ -679,7 +698,6 @@ export const make = Effect.gen(function* () {
   };
 });
 
-const AGENTMAIL_WS_URL = Api.AGENTMAIL_WS;
 // As in voiceAssistantFluxWs: keep `ws` from emitting an unhandled error while still connecting.
 const webSocketConstructor = Layer.effect(
   Socket.WebSocketConstructor,

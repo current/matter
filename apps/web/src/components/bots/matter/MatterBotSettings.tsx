@@ -12,15 +12,16 @@ import {
   type MatterBotWithActivity,
   type ModelSelection,
 } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { botModelChangePreview, visibleBotGrants } from "@t3tools/shared/matterBotGrantsCopy";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { useNowMinute } from "../../../hooks/useNowMinute";
+import { observeResize } from "../../../lib/observeResize";
 import { isProviderInstancePickerReady } from "../../../providerInstances";
 import { useProjects, useQuietThreadShell } from "../../../state/entities";
 import { useEnvironment } from "../../../state/environments";
@@ -106,6 +107,27 @@ export function MatterBotSettings({
   const project = useProjects().find(
     (entry) => entry.environmentId === environmentId && entry.id === bot.projectId,
   );
+
+  // A card's Manage… link lands here. Rows above load after navigation, so the section stays
+  // pinned to the top while the page above it settles, until the reader scrolls or 1.5 s pass.
+  const toSends = useLocation({ select: (location) => location.hash === "bot-sends" });
+  const scrolledToSends = useRef(false);
+  const sendsRef = (node: HTMLDivElement | null) => {
+    if (!node || !toSends || scrolledToSends.current) return;
+    scrolledToSends.current = true;
+    const page = node.parentElement;
+    const scroller = node.closest<HTMLElement>("[data-settings-page-scroll]");
+    if (!page || !scroller) return;
+    const unobserve = observeResize(page, () => node.scrollIntoView({ block: "start" }));
+    const stop = () => {
+      unobserve();
+      scroller.removeEventListener("wheel", stop);
+      scroller.removeEventListener("touchstart", stop);
+    };
+    scroller.addEventListener("wheel", stop, { passive: true });
+    scroller.addEventListener("touchstart", stop, { passive: true });
+    window.setTimeout(stop, 1500);
+  };
 
   const patch = async (change: MatterBotUpdateRequest) => {
     setSaving(true);
@@ -315,15 +337,17 @@ export function MatterBotSettings({
             )}
           </SettingsSection>
 
-          <SettingsSection title={gt`Sends without asking`}>
-            <MatterBotSendRules
-              config={config}
-              environmentId={environmentId}
-              botId={bot.id}
-              botName={bot.name}
-              connected={connected}
-            />
-          </SettingsSection>
+          <div ref={sendsRef} className="scroll-mt-4">
+            <SettingsSection title={gt`Sends without asking`}>
+              <MatterBotSendRules
+                config={config}
+                environmentId={environmentId}
+                botId={bot.id}
+                botName={bot.name}
+                connected={connected}
+              />
+            </SettingsSection>
+          </div>
 
           <MatterBotConnections config={config} bot={bot} />
           <MatterBotGmailSection config={config} environmentId={environmentId} bot={bot} />
