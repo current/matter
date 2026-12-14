@@ -7,10 +7,8 @@ import {
 import type { ClaudeCloudRemoteSession } from "@t3tools/contracts";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { PlusIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
-import { openClaudeCloudDialog } from "../../../addons/claudeCloudApi";
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { CLAUDE_CLOUD_STATE_LABELS } from "../../cloud/claudeCloudCopy";
 import {
@@ -21,8 +19,7 @@ import { rankCloudSessions } from "../../cloud/claudeCloudTranscript.logic";
 import { useCloudRunChats } from "../../cloud/useMatterCloudRuns.matter";
 import { ClaudeAI } from "../../Icons";
 import { compactAge } from "./matterFinalSidebar.logic";
-
-const PREVIEW_LIMIT = 4;
+import { CREW_NEST_LIMIT, MatterCrewParent } from "./MatterCrewParent";
 
 const DOT_COLOR: Readonly<Record<ClaudeCloudRemoteSession["state"], string>> = {
   running: "var(--mfs-success)",
@@ -32,19 +29,22 @@ const DOT_COLOR: Readonly<Record<ClaudeCloudRemoteSession["state"], string>> = {
   archived: "transparent",
 };
 
-/** Every cloud session on the user's claude.ai accounts, while the add-on is on. */
-export function useClaudeCloudCrewSessions(enabled: boolean) {
+/**
+ * Every cloud session on the user's claude.ai accounts, while the add-on is on. The rail reads at
+ * the background pace; the list page (`background` false) at a page's.
+ */
+export function useClaudeCloudCrewSessions(enabled: boolean, background = true) {
   const config = useMatterApiConfig();
   const state = useClaudeCloudSessionsState();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the server's cloud session list fresh while the rail shows it
   useEffect(() => {
     if (!enabled || config === null) return;
-    return retainClaudeCloudSessions(config, { background: true });
-  }, [enabled, config]);
+    return retainClaudeCloudSessions(config, { background });
+  }, [enabled, config, background]);
   return enabled ? state : null;
 }
 
-/** Crew → Claude Cloud: a row that starts a session, then the sessions themselves. */
+/** Crew → Claude Cloud: one row that opens the session list, over the sessions at work. */
 export function MatterCloudCrew({
   sessions,
   nowMs,
@@ -53,61 +53,46 @@ export function MatterCloudCrew({
   nowMs: number;
 }) {
   const gt = useGT();
-  const [showAll, setShowAll] = useState(false);
+  const pathname = useLocation({ select: (location) => location.pathname });
   const chatFor = useCloudRunChats();
   const ranked = rankCloudSessions(sessions);
+  const working = ranked.filter(
+    (session) => session.state === "running" || session.state === "needs_input",
+  );
+  const unread = ranked.filter(
+    (session) => session.unread && (session.state === "idle" || session.state === "failed"),
+  ).length;
   // A run a live chat launched waits on that chat's agent, like a subagent: never on the user.
-  const waiting = ranked.filter((session) => matterCloudRunNeedsUser(session, chatFor)).length;
-  const live =
-    ranked.filter((session) => session.state === "running" || session.state === "needs_input")
-      .length - waiting;
-  const visible = showAll ? ranked : ranked.slice(0, PREVIEW_LIMIT);
-  const hidden = ranked.length - visible.length;
+  const waiting = working.filter((session) => matterCloudRunNeedsUser(session, chatFor)).length;
+  const nested = working.slice(0, CREW_NEST_LIMIT);
+  const more = working.length - nested.length;
+  const openSession = (id: string) => pathname === `/cloud/${encodeURIComponent(id)}`;
+  const active =
+    pathname === "/cloud" ||
+    (pathname.startsWith("/cloud/") && !nested.some((session) => openSession(session.id)));
   return (
-    <li data-matter-cloud-crew="">
-      <div className="mfs-row">
-        <button
-          type="button"
-          className="mfs-hit"
-          aria-label={gt`New cloud session`}
-          onClick={() => openClaudeCloudDialog({ mode: "launch" })}
-        />
+    <MatterCrewParent
+      id="crew:cloud"
+      to="/cloud"
+      kind="cloud"
+      icon={
         <span className="mfs-av" data-cloud="">
           <ClaudeAI aria-hidden />
         </span>
-        <span className="mfs-t">{gt`Claude Cloud`}</span>
-        {waiting > 0 ? (
-          <span className="mfs-a" data-tone="needs">
-            {gt`${{ count: waiting }} need you`}
-          </span>
-        ) : live > 0 ? (
-          <span className="mfs-a" data-tone="running">
-            {gt`${{ count: live }} live`}
-          </span>
-        ) : null}
-        <PlusIcon aria-hidden className="size-3.5 text-(--mfs-muted)" />
-      </div>
-      {ranked.length > 0 ? (
-        <ul className="mfs-tree" aria-label={gt`Claude Cloud sessions`}>
-          {visible.map((session) => (
-            <CloudSessionRow key={session.id} session={session} nowMs={nowMs} chatFor={chatFor} />
-          ))}
-          {hidden > 0 ? (
-            <li>
-              <div className="mfs-sub">
-                <button
-                  type="button"
-                  className="mfs-hit"
-                  aria-label={gt`Show ${{ count: hidden }} more cloud sessions`}
-                  onClick={() => setShowAll(true)}
-                />
-                <span className="mfs-t mfs-more">{gt`${{ count: hidden }} more`}</span>
-              </div>
-            </li>
-          ) : null}
-        </ul>
-      ) : null}
-    </li>
+      }
+      title={gt`Claude Cloud`}
+      active={active}
+      waiting={waiting}
+      running={working.length - waiting}
+      unread={unread}
+      nested={nested.length}
+      more={more}
+      foldLabel={gt`Claude Cloud sessions at work`}
+    >
+      {nested.map((session) => (
+        <CloudSessionRow key={session.id} session={session} nowMs={nowMs} chatFor={chatFor} />
+      ))}
+    </MatterCrewParent>
   );
 }
 

@@ -382,6 +382,96 @@ button.mfs-lab:hover {
   flex: none;
 }
 
+/* The label, then + and … at its trailing edge, centred on the label's line. */
+.mfs-crew-head {
+  display: flex;
+  align-items: flex-end;
+}
+
+.mfs-crew-head .mfs-lab {
+  min-width: 0;
+  flex: 1;
+}
+
+.mfs-crew-acts {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-bottom: 4px;
+  padding-right: 2px;
+}
+
+.mfs-crew-act {
+  display: flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--mfs-muted);
+}
+
+.mfs-crew-act svg {
+  width: 14px;
+  height: 14px;
+}
+
+.mfs-crew-act:hover,
+.mfs-crew-act[data-popup-open] {
+  background: var(--mfs-hover);
+  color: var(--mfs-fg);
+}
+
+/* A parent row's disclosure: a chevron at its trailing edge, shown on the row's hover or focus. */
+.mfs-row > .mfs-fold {
+  display: flex;
+  width: 0;
+  height: 18px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin-left: -8px;
+  overflow: hidden;
+  border-radius: 5px;
+  color: var(--mfs-muted);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mfs-fold svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+.mfs-row:is(:hover, :focus-within) > .mfs-fold {
+  width: 18px;
+  margin-left: -2px;
+  margin-right: -5px;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mfs-fold:hover {
+  background: var(--mfs-hover);
+  color: var(--mfs-fg);
+}
+
+.mfs-fold[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mfs-fold svg {
+    transition: rotate 140ms ease;
+  }
+}
+
+/* Crew's trees hang from an 18px mark and close up on the next row. */
+.mfs-crew .mfs-tree {
+  margin: 0 0 0 17px;
+}
+
 .mfs-av {
   display: flex;
   width: 18px;
@@ -394,6 +484,11 @@ button.mfs-lab:hover {
 }
 
 .mfs-av[data-cloud] {
+  /* A 16px tile, as the bot faces draw, in the 18px slot. */
+  width: 16px;
+  height: 16px;
+  margin: 1px;
+  border-radius: 4px;
   background: var(--mfs-claude);
   color: #fff;
 }

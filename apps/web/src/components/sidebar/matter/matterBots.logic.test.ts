@@ -197,6 +197,17 @@ describe("crewRows", () => {
       ["River @fieldwork", true],
       ["River", false],
     ]);
+    const lone = { ...river, remoteBotId: "lone", name: "Juniper" };
+    expect(
+      crewRows([river, other, lone], [], "mac", []).rows.map(({ bot, sharesName }) => [
+        bot.accountScopeId + ":" + bot.name,
+        sharesName,
+      ]),
+    ).toEqual([
+      ["linux:River", true],
+      ["mac:River", true],
+      ["linux:Juniper", false],
+    ]);
   });
   it("lifts working and unread Bots and keeps the rest in order", () => {
     const ranked = crewRows(

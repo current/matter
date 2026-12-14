@@ -68,6 +68,14 @@ export function crewRows<T extends BotIdentity & { readonly disconnected?: boole
         name: bot.name,
       })),
   );
+  // Crew names a bot's computer or provider only to tell it from a same-named bot elsewhere.
+  const nameOf = (bot: T) => bot.name.trim().normalize().toLowerCase();
+  const places = new Map<string, Set<string>>();
+  for (const bot of bots) {
+    const where = places.get(nameOf(bot)) ?? new Set<string>();
+    where.add(JSON.stringify([bot.providerId, bot.accountScopeId]));
+    places.set(nameOf(bot), where);
+  }
   const ranked = bots.map((bot) => {
     const key = botKey(bot, primaryId);
     const handle = bot.metadata["handle"];
@@ -78,6 +86,7 @@ export function crewRows<T extends BotIdentity & { readonly disconnected?: boole
         namesakes.has(key) && typeof handle === "string" && handle
           ? `${bot.name} @${handle}`
           : bot.name,
+      sharesName: (places.get(nameOf(bot))?.size ?? 0) > 1,
       paused:
         bot.providerId === "matter" && !bot.disconnected && bot.metadata["activity"] === "offline",
       needsYou: !bot.disconnected && (inboxNeeds(bot) ?? botNeedsAttention(bot, pending)),

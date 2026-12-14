@@ -5,11 +5,11 @@ import {
   type RoomGroup,
 } from "@t3tools/client-runtime/matter/room-discussions";
 import type { BotIdentity, EnvironmentId } from "@t3tools/contracts";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ArchiveIcon, UsersIcon } from "lucide-react";
+import { ArchiveIcon, ChevronRightIcon, PlusIcon, UsersIcon } from "lucide-react";
 
-import { useState } from "react";
 import { useEnvironments } from "../../../state/environments";
 import type { useMatterBotRoster } from "../../bots/matter/matterBotHosts";
 import { useMatterApiConfig } from "../../../addons/matterApi";
@@ -19,51 +19,51 @@ import {
 } from "../../bots/matter/MatterBotArchivedRooms";
 import { MatterBotAvatar } from "../../bots/matter/MatterBotAvatar";
 import { matterBotIdentityFace } from "../../bots/matter/MatterBotIdentityAvatar";
-import { openMatterNewRoom } from "../../bots/matter/MatterBotRoomSettings";
 import {
   matterBotRoomsApi,
   useMatterBotRoomsRevision,
   usePolled,
 } from "../../bots/matter/matterBotRoomsApi";
+import { openMatterNewRoom } from "../../bots/matter/MatterBotRoomSettings";
 import { compactAge } from "./matterFinalSidebar.logic";
+import { MatterMenuItem } from "./MatterRailParts";
 
 type RoomHosts = ReturnType<typeof useMatterBotRoster>["roomHosts"];
+type RoomHost = RoomHosts[number];
 
-export function MatterCrewRooms({ hosts, nowMs }: { hosts: RoomHosts; nowMs: number }) {
+function useRoomHostLabel(hosts: RoomHosts) {
   const gt = useGT();
   const { environments } = useEnvironments();
-  const first = hosts.find((host) => host.writable && host.bots.length >= 2);
+  return (host: RoomHost) =>
+    hosts.length > 1 || !host.primary
+      ? (host.label ??
+        environments.find((item) => item.environmentId === host.environmentId)?.label ??
+        gt`This computer`)
+      : null;
+}
+
+function useHostRooms(host: RoomHost, intervalMs: number) {
+  const config = useMatterApiConfig(host.environmentId);
+  const revision = useMatterBotRoomsRevision();
+  const rooms = usePolled(
+    config ? `crew-rooms:${host.environmentId}` : null,
+    () => matterBotRoomsApi.list(config!),
+    (list) => (list?.some((room) => room.inFlight > 0) ? 3000 : intervalMs),
+    revision,
+  );
+  return roomGroups(
+    (rooms.data ?? []).map((room) => ({ room, environmentId: host.environmentId })),
+  );
+}
+
+/** Crew lists a room only while it has news, replies under way or held, or is open. */
+export function MatterCrewRooms({ hosts, nowMs }: { hosts: RoomHosts; nowMs: number }) {
+  const labelOf = useRoomHostLabel(hosts);
   return (
     <>
       {hosts.map((host) => (
-        <HostRooms
-          key={host.environmentId}
-          host={host}
-          label={
-            hosts.length > 1 || !host.primary
-              ? (host.label ??
-                environments.find((item) => item.environmentId === host.environmentId)?.label ??
-                gt`This computer`)
-              : null
-          }
-          nowMs={nowMs}
-        />
+        <HostRooms key={host.environmentId} host={host} label={labelOf(host)} nowMs={nowMs} />
       ))}
-      {first ? (
-        <li>
-          <button
-            type="button"
-            className="mfs-row"
-            data-matter-new-room-row=""
-            onClick={() => openMatterNewRoom(first.environmentId)}
-          >
-            <span className="mfs-av">
-              <UsersIcon aria-hidden className="size-3.5" />
-            </span>
-            <span className="mfs-t">{gt`New room`}</span>
-          </button>
-        </li>
-      ) : null}
     </>
   );
 }
@@ -73,77 +73,162 @@ function HostRooms({
   label,
   nowMs,
 }: {
-  host: RoomHosts[number];
+  host: RoomHost;
   label: string | null;
   nowMs: number;
 }) {
-  const gt = useGT();
-  const { environmentId, bots, writable } = host;
-  const [open, setOpen] = useState(false);
-  const config = useMatterApiConfig(environmentId);
-  const revision = useMatterBotRoomsRevision();
+  const { environmentId, bots } = host;
   const selectedHost = useLocation({ select: (location) => location.search.environmentId });
   const pathname = useLocation({ select: (location) => location.pathname });
-  const rooms = usePolled(
-    config ? `crew-rooms:${environmentId}` : null,
-    () => matterBotRoomsApi.list(config!),
-    (list) => (list?.some((room) => room.inFlight > 0) ? 3000 : 12000),
-    revision,
-  );
-  const archived = useMatterArchivedRooms(environmentId, open).data ?? [];
-  const archiveKind = roomArchiveKind(archived);
+  const groups = useHostRooms(host, 12000);
   const selected = selectedHost === undefined ? host.primary : selectedHost === environmentId;
   return (
     <>
-      {roomGroups((rooms.data ?? []).map((room) => ({ room, environmentId }))).map((group) => (
-        <CrewRoomRow
+      {groups.map((group) => {
+        const active = selected
+          ? group.rooms.find((room) => pathname === `/bots/matter/rooms/${room.id}`)?.id
+          : undefined;
+        if (!active && group.unreadCount === 0 && !group.working && !group.paused) return null;
+        return (
+          <CrewRoomRow
+            key={group.main.room.id}
+            group={group}
+            bots={bots}
+            environmentId={environmentId}
+            label={label}
+            nowMs={nowMs}
+            active={active}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/** Crew's … menu → Rooms: every room, by computer, and each computer's archive. */
+export function MatterCrewRoomsMenu({
+  hosts,
+  onArchived,
+}: {
+  hosts: RoomHosts;
+  onArchived: (host: RoomHost) => void;
+}) {
+  const gt = useGT();
+  const labelOf = useRoomHostLabel(hosts);
+  return (
+    <MenuPrimitive.SubmenuRoot>
+      <MenuPrimitive.SubmenuTrigger className="mk-menu-item">
+        <UsersIcon aria-hidden />
+        <span className="mk-menu-text">{gt`Rooms`}</span>
+        <ChevronRightIcon aria-hidden className="mk-menu-sub" />
+      </MenuPrimitive.SubmenuTrigger>
+      <MenuPrimitive.Portal>
+        <MenuPrimitive.Positioner
+          side="inline-end"
+          align="start"
+          alignOffset={-4}
+          sideOffset={2}
+          className="z-[130]"
+        >
+          <MenuPrimitive.Popup className="mk-menu outline-none [-webkit-app-region:no-drag]">
+            {hosts.map((host, index) => (
+              <HostRoomsMenu
+                key={host.environmentId}
+                host={host}
+                label={labelOf(host)}
+                first={index === 0}
+                onArchived={() => onArchived(host)}
+              />
+            ))}
+          </MenuPrimitive.Popup>
+        </MenuPrimitive.Positioner>
+      </MenuPrimitive.Portal>
+    </MenuPrimitive.SubmenuRoot>
+  );
+}
+
+function HostRoomsMenu({
+  host,
+  label,
+  first,
+  onArchived,
+}: {
+  host: RoomHost;
+  label: string | null;
+  first: boolean;
+  onArchived: () => void;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const groups = useHostRooms(host, 12000);
+  const archived = useMatterArchivedRooms(host.environmentId, false).data ?? [];
+  const archiveKind = roomArchiveKind(archived);
+  return (
+    <>
+      {first ? null : <div className="mk-menu-sep" />}
+      {label ? <div className="mk-menu-label">{label}</div> : null}
+      {groups.length === 0 ? (
+        host.writable && host.bots.length >= 2 ? (
+          <MatterMenuItem
+            icon={<PlusIcon aria-hidden />}
+            label={gt`New room`}
+            onClick={() => openMatterNewRoom(host.environmentId)}
+          />
+        ) : (
+          <div className="mk-menu-item" data-disabled="">
+            <span className="mk-menu-text">{gt`No rooms yet`}</span>
+          </div>
+        )
+      ) : null}
+      {groups.map((group) => (
+        <MatterMenuItem
           key={group.main.room.id}
-          group={group}
-          bots={bots}
-          environmentId={environmentId}
-          label={label}
-          nowMs={nowMs}
-          active={
-            selected
-              ? group.rooms.find((room) => pathname === `/bots/matter/rooms/${room.id}`)?.id
-              : undefined
+          label={group.main.room.title}
+          hint={
+            group.unreadCount > 0 ? (
+              <span className="mk-menu-hint">{gt`${{ count: group.unreadCount }} new`}</span>
+            ) : undefined
+          }
+          onClick={() =>
+            void navigate({
+              to: "/bots/matter/rooms/$roomId",
+              params: { roomId: group.target.room.id },
+              search: { environmentId: host.environmentId },
+            })
           }
         />
       ))}
       {archived.length > 0 ? (
-        <li>
-          <button
-            type="button"
-            className="mfs-row"
-            data-matter-archived-rooms-row=""
-            style={label ? { height: "auto", minHeight: 40 } : undefined}
-            onClick={() => setOpen(true)}
-          >
-            <span className="mfs-av">
-              <ArchiveIcon aria-hidden className="size-3.5" />
-            </span>
-            <RoomLabel
-              title={
-                archiveKind === "discussions"
-                  ? gt`Archived discussions`
-                  : archiveKind === "mixed"
-                    ? gt`Room archive`
-                    : gt`Archived rooms`
-              }
-              label={label}
-            />
-            <span className="mfs-a">{archived.length}</span>
-          </button>
-        </li>
+        <MatterMenuItem
+          icon={<ArchiveIcon aria-hidden />}
+          label={
+            archiveKind === "discussions"
+              ? gt`Archived discussions`
+              : archiveKind === "mixed"
+                ? gt`Room archive`
+                : gt`Archived rooms`
+          }
+          hint={<span className="mk-menu-hint">{archived.length}</span>}
+          onClick={onArchived}
+        />
       ) : null}
-      <MatterArchivedRoomsSheet
-        rooms={archived}
-        isOpen={open}
-        setOpen={setOpen}
-        environmentId={environmentId}
-        writable={writable}
-      />
     </>
+  );
+}
+
+/** One computer's archived rooms, opened from the Rooms menu. */
+export function MatterCrewArchivedRooms({ host, close }: { host: RoomHost; close: () => void }) {
+  const archived = useMatterArchivedRooms(host.environmentId, true).data ?? [];
+  return (
+    <MatterArchivedRoomsSheet
+      rooms={archived}
+      isOpen
+      setOpen={(open) => {
+        if (!open) close();
+      }}
+      environmentId={host.environmentId}
+      writable={host.writable}
+    />
   );
 }
 

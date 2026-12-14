@@ -23,7 +23,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { useMatch, useRouter } from "@tanstack/react-router";
+import { useLocation, useMatch, useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
@@ -116,6 +116,10 @@ export function useMatterSidebarModel(): MatterSidebarModel {
   const nowMinute = useNowMinute();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const routeTarget = useShownThreadRouteTarget().shownTarget;
+  // Crew's own pages select their Crew row, not the thread they opened over.
+  const crewPage = useLocation({
+    select: ({ pathname }) => /^\/(cloud|aside)\/?$|^\/bots\/inbox$/.test(pathname),
+  });
   // Bot pages have their own thread. The previous thread is only the backdrop to return to on close.
   const botPage = useMatch({
     from: "/_chat/bots/matter/$botId",
@@ -333,7 +337,7 @@ export function useMatterSidebarModel(): MatterSidebarModel {
       ? selectedBotChat
         ? scopedThreadKey(scopeThreadRef(selectedBotChat.environmentId, selectedBotChat.id))
         : null
-      : routeTarget?.kind === "server"
+      : routeTarget?.kind === "server" && !crewPage
         ? scopedThreadKey(routeTarget.threadRef)
         : null,
     nowMs,

@@ -62,10 +62,14 @@ const DECISION_KINDS = new Set<MatterBotCardKind>([
   "time_slots",
 ]);
 
-/** A card that waits on the user: an open ask, a pick, or a send that failed. */
+/**
+ * A card that waits on the user: an open ask, a pick, or a send that failed. The host's own memory
+ * cards (`learned`, `memory`) only show what happened and never wait.
+ */
 export const matterBotCardWaitsOnUser = (
   card: Pick<MatterBotCard, "kind" | "state" | "payload">,
 ): boolean => {
+  if (card.kind === "learned" || card.kind === "memory") return false;
   if (card.state === "failed") return true;
   if (card.state !== "open") return false;
   if (DECISION_KINDS.has(card.kind)) return true;

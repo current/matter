@@ -6,18 +6,23 @@ import { Link, linkOptions, useLocation, useNavigate } from "@tanstack/react-rou
 import { useGT, useMessages } from "gt-react";
 import {
   ActivityIcon,
+  BotIcon,
   CalendarDaysIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronDownIcon,
+  EllipsisIcon,
+  GlobeIcon,
   InboxIcon,
   PlusIcon,
   RadioIcon,
   SettingsIcon,
   UnplugIcon,
+  UsersIcon,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 
+import { openClaudeCloudDialog } from "../../../addons/claudeCloudApi";
 import { matterApiConfigFor, useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../../contextMenuSource";
@@ -45,6 +50,8 @@ import {
 import { useBotInbox } from "../../bots/matter/inbox/botInbox";
 import { useBotDayHosts } from "../../bots/matter/useBotDayHosts";
 import { useBotPins } from "../../bots/matter/useBotPins";
+import { openMatterNewRoom } from "../../bots/matter/MatterBotRoomSettings";
+import { ClaudeAI } from "../../Icons";
 import { ProviderInstanceIcon, providerTextColor } from "../../chat/ProviderInstanceIcon";
 import {
   getDesktopUpdateDownloadedVersion,
@@ -52,7 +59,7 @@ import {
 } from "../../desktopUpdate.logic";
 import { T3Wordmark } from "../../T3Wordmark";
 import { renderClosingPositioner } from "../../ui/closing-positioner";
-import { Dialog, DialogHeader, DialogPopup, DialogTitle, DialogTrigger } from "../../ui/dialog";
+import { Dialog, DialogHeader, DialogPopup, DialogTitle } from "../../ui/dialog";
 import { SidebarUpdatePill } from "../SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../updateEverythingRun";
 import { useUpdateEverything } from "../useUpdateEverything";
@@ -60,7 +67,7 @@ import { crewRows, hostDotTone, shortHostLabel } from "./matterBots.logic";
 import { compactAge } from "./matterFinalSidebar.logic";
 import { MatterAsideCrew, useAsideCrewSessions } from "./MatterAsideCrew";
 import { MatterCloudCrew, useClaudeCloudCrewSessions } from "./MatterCloudCrew";
-import { MatterCrewRooms } from "./MatterCrewRooms";
+import { MatterCrewArchivedRooms, MatterCrewRooms, MatterCrewRoomsMenu } from "./MatterCrewRooms";
 import { useMatterInboxProjectFilter, useMatterTimelineSubagents } from "./matterSidebarStore";
 import { PinGlyph, StarGlyph } from "./MatterTimelineIcons";
 
@@ -303,7 +310,7 @@ function CrewBotRow({
   setPinned: (key: string, pinned: boolean) => void;
   nowMs: number;
 }) {
-  const { bot, displayName, paused, needsYou, pinned, key, primary } = row;
+  const { bot, displayName, paused, needsYou, pinned, key, primary, sharesName } = row;
   const navigate = useNavigate();
   const gt = useGT();
   const m = useMessages();
@@ -317,7 +324,8 @@ function CrewBotRow({
         (search.environmentId === undefined ? primaryId : search.environmentId) ===
           native.environmentId),
   });
-  const hostLabel = native?.hostLabel;
+  // The computer is named only to tell this bot from a same-named one elsewhere.
+  const hostLabel = sharesName ? native?.hostLabel : undefined;
   const hostId = native?.environmentId.slice(0, 8);
   const suffix = hostId && hostLabel?.endsWith(" · " + hostId) ? " · " + hostId : "";
   const unread = bot.unreadCount > 0;
@@ -402,8 +410,14 @@ function CrewBotRow({
       <UnplugIcon aria-hidden size={13} absoluteStrokeWidth strokeWidth={1.5} />
       {activity}
     </span>
-  ) : needsYou ? (
+  ) : needsYou && site ? (
     <span className="mfs-need">{need}</span>
+  ) : needsYou ? (
+    // The Needs you row above says the word; the bot's row marks itself like a waiting chat.
+    <span className="mfs-st" data-tone="needs">
+      <span aria-hidden className="mfs-dot" style={{ background: "var(--mfs-warning)" }} />
+      {age}
+    </span>
   ) : paused ? (
     <span className="mfs-a">{activity}</span>
   ) : bot.status === "working" ? (
@@ -475,57 +489,157 @@ function CrewBotRow({
 
 const MatterBotDayBrief = lazy(() => import("../../bots/matter/MatterBotDayBrief"));
 
-function CrewToday({
+type CrewHosts = ReturnType<typeof useCrewBots>["native"]["roomHosts"];
+
+function CrewTodayDialog({
   hosts,
+  roster,
   nowMs,
+  open,
+  setOpen,
 }: {
-  hosts: ReturnType<typeof useCrewBots>["native"]["roomHosts"];
+  hosts: ReturnType<typeof useBotDayHosts>;
+  roster: CrewHosts;
   nowMs: number;
+  open: boolean;
+  setOpen: (open: boolean) => void;
 }) {
   const gt = useGT();
-  const available = useBotDayHosts(hosts, nowMs);
-  const [open, setOpen] = useState(false);
-  if (!available.length) {
-    if (open) setOpen(false);
-    return null;
-  }
   return (
-    <li>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <div className="mfs-row" data-active={open ? "" : undefined}>
-          <DialogTrigger
-            render={<button type="button" className="mfs-hit" />}
-            aria-label={gt`Today`}
-          />
-          <span className="mfs-av">
-            <CalendarDaysIcon aria-hidden className="size-3.5" />
-          </span>
-          <span className="mfs-t">{gt`Today`}</span>
-        </div>
-        {open ? (
-          <DialogPopup>
-            <Suspense
-              fallback={
-                <DialogHeader>
-                  <DialogTitle>{gt`Loading…`}</DialogTitle>
-                </DialogHeader>
-              }
-            >
-              <MatterBotDayBrief
-                hosts={available}
-                roster={hosts}
-                nowMs={nowMs}
-                close={() => setOpen(false)}
-              />
-            </Suspense>
-          </DialogPopup>
-        ) : null}
-      </Dialog>
-    </li>
+    <Dialog open={open && hosts.length > 0} onOpenChange={setOpen}>
+      {open && hosts.length > 0 ? (
+        <DialogPopup>
+          <Suspense
+            fallback={
+              <DialogHeader>
+                <DialogTitle>{gt`Loading…`}</DialogTitle>
+              </DialogHeader>
+            }
+          >
+            <MatterBotDayBrief
+              hosts={hosts}
+              roster={roster}
+              nowMs={nowMs}
+              close={() => setOpen(false)}
+            />
+          </Suspense>
+        </DialogPopup>
+      ) : null}
+    </Dialog>
   );
 }
 
-/** Crew: Bots, Claude Cloud and Aside as standing teammates. Absent while no such add-on is on. */
+/** Crew's header: + starts a bot, a room or a session; … holds the pages Crew no longer lists. */
+function CrewHeaderMenus({
+  crew,
+  cloud,
+  aside,
+  today,
+  nowMs,
+}: {
+  crew: ReturnType<typeof useCrewBots>;
+  cloud: boolean;
+  aside: boolean;
+  today: boolean;
+  nowMs: number;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const { roomHosts, openNewBot } = crew.native;
+  const roomHost = roomHosts.find((host) => host.writable && host.bots.length >= 2);
+  const dayHosts = useBotDayHosts(roomHosts, nowMs);
+  const [todayOpen, setTodayOpen] = useState(false);
+  const [archivedHost, setArchivedHost] = useState<CrewHosts[number] | null>(null);
+  const bots = roomHosts.length > 0;
+  const addsBots = openNewBot !== undefined || roomHost !== undefined;
+  return (
+    <span className="mfs-crew-acts">
+      {addsBots || cloud || aside ? (
+        <MenuPrimitive.Root>
+          <MenuPrimitive.Trigger className="mfs-crew-act" aria-label={gt`New in Crew`}>
+            <PlusIcon aria-hidden />
+          </MenuPrimitive.Trigger>
+          <MatterMenuPopup align="end">
+            {openNewBot ? (
+              <MatterMenuItem
+                icon={<BotIcon aria-hidden />}
+                label={gt`New bot`}
+                onClick={openNewBot}
+              />
+            ) : null}
+            {roomHost ? (
+              <MatterMenuItem
+                icon={<UsersIcon aria-hidden />}
+                label={gt`New room`}
+                onClick={() => openMatterNewRoom(roomHost.environmentId)}
+              />
+            ) : null}
+            {addsBots && (cloud || aside) ? <div className="mk-menu-sep" /> : null}
+            {cloud ? (
+              <MatterMenuItem
+                icon={<ClaudeAI aria-hidden className="fill-current" />}
+                label={gt`New cloud session`}
+                onClick={() => openClaudeCloudDialog({ mode: "launch" })}
+              />
+            ) : null}
+            {aside ? (
+              <MatterMenuItem
+                icon={<GlobeIcon aria-hidden />}
+                label={gt`New Aside chat`}
+                onClick={() => void navigate({ to: "/aside/new" })}
+              />
+            ) : null}
+          </MatterMenuPopup>
+        </MenuPrimitive.Root>
+      ) : null}
+      {bots ? (
+        <MenuPrimitive.Root>
+          <MenuPrimitive.Trigger className="mfs-crew-act" aria-label={gt`More Crew pages`}>
+            <EllipsisIcon aria-hidden />
+          </MenuPrimitive.Trigger>
+          <MatterMenuPopup align="end">
+            {today && dayHosts.length > 0 ? (
+              <MatterMenuItem
+                icon={<CalendarDaysIcon aria-hidden />}
+                label={gt`Today`}
+                onClick={() => setTodayOpen(true)}
+              />
+            ) : null}
+            <MatterMenuItem
+              icon={<InboxIcon aria-hidden />}
+              label={gt`Bot inbox`}
+              hint={
+                crew.inboxCount > 0 ? (
+                  <span className="mk-menu-hint">{crew.inboxCount}</span>
+                ) : undefined
+              }
+              onClick={() => void navigate({ to: "/bots/inbox" })}
+            />
+            <MatterMenuItem
+              icon={<ActivityIcon aria-hidden />}
+              label={gt`Fleet health`}
+              onClick={() => void navigate({ to: "/bots/matter/health" })}
+            />
+            <div className="mk-menu-sep" />
+            <MatterCrewRoomsMenu hosts={roomHosts} onArchived={setArchivedHost} />
+          </MatterMenuPopup>
+        </MenuPrimitive.Root>
+      ) : null}
+      <CrewTodayDialog
+        hosts={dayHosts}
+        roster={roomHosts}
+        nowMs={nowMs}
+        open={todayOpen}
+        setOpen={setTodayOpen}
+      />
+      {archivedHost ? (
+        <MatterCrewArchivedRooms host={archivedHost} close={() => setArchivedHost(null)} />
+      ) : null}
+    </span>
+  );
+}
+
+/** The inbox's one row: only while something waits on the user. */
 function CrewInboxRow({ count }: { count: number }) {
   const gt = useGT();
   const active = useLocation({ select: ({ pathname }) => pathname === "/bots/inbox" });
@@ -535,19 +649,20 @@ function CrewInboxRow({ count }: { count: number }) {
         to="/bots/inbox"
         className="mfs-row"
         aria-current={active ? "page" : undefined}
-        aria-label={count > 0 ? gt`Inbox, ${{ count }} waiting` : gt`Inbox`}
-        data-unread={count > 0 ? "" : undefined}
+        aria-label={gt`Needs you: ${{ count }} in the bot inbox`}
+        data-unread=""
       >
         <span className="mfs-av">
           <InboxIcon aria-hidden className="size-3.5" />
         </span>
-        <span className="mfs-t">{gt`Inbox`}</span>
-        {count > 0 ? <span className="mfs-need">{count}</span> : null}
+        <span className="mfs-t">{gt`Needs you`}</span>
+        <span className="mfs-need">{count}</span>
       </Link>
     </li>
   );
 }
 
+/** Crew: Bots, Claude Cloud and Aside as standing teammates. Absent while no such add-on is on. */
 export function MatterCrew({
   crew,
   needsOnly,
@@ -559,23 +674,35 @@ export function MatterCrew({
 }) {
   const gt = useGT();
   const cloudEnabled = useIsAddonEnabled("claude-cloud");
+  const asideEnabled = useIsAddonEnabled("aside");
   const cloud = useClaudeCloudCrewSessions(cloudEnabled);
-  const aside = useAsideCrewSessions(useIsAddonEnabled("aside"));
+  const aside = useAsideCrewSessions(asideEnabled);
   const { roomHosts, openNewBot } = crew.native;
   const [projectFilter] = useMatterInboxProjectFilter();
-  const showFleet = !needsOnly && roomHosts.length > 0;
+  const bots = roomHosts.length > 0;
   const visible = needsOnly ? crew.rows.filter((row) => row.needsYou) : crew.rows;
   if (
     visible.length === 0 &&
-    (needsOnly || (cloud === null && aside === null && !showFleet && !openNewBot))
+    crew.inboxCount === 0 &&
+    (needsOnly || (cloud === null && aside === null && !bots && !openNewBot))
   )
     return null;
   return (
     <section className="mfs-crew" aria-label={gt`Crew`}>
-      <h3 className="mfs-lab">{gt`Crew`}</h3>
+      <div className="mfs-crew-head">
+        <h3 className="mfs-lab">{gt`Crew`}</h3>
+        {needsOnly ? null : (
+          <CrewHeaderMenus
+            crew={crew}
+            cloud={cloudEnabled}
+            aside={asideEnabled}
+            today={projectFilter === null}
+            nowMs={nowMs}
+          />
+        )}
+      </div>
       <ul>
-        {showFleet || crew.inboxCount > 0 ? <CrewInboxRow count={crew.inboxCount} /> : null}
-        {showFleet && projectFilter === null ? <CrewToday hosts={roomHosts} nowMs={nowMs} /> : null}
+        {crew.inboxCount > 0 ? <CrewInboxRow count={crew.inboxCount} /> : null}
         {visible.map((row) => (
           <CrewBotRow
             key={row.key}
@@ -585,32 +712,7 @@ export function MatterCrew({
             nowMs={nowMs}
           />
         ))}
-        {showFleet ? (
-          <li>
-            <Link to="/bots/matter/health" className="mfs-row">
-              <span className="mfs-av">
-                <ActivityIcon aria-hidden className="size-3.5" />
-              </span>
-              <span className="mfs-t">{gt`Fleet health`}</span>
-            </Link>
-          </li>
-        ) : null}
-        {showFleet ? <MatterCrewRooms hosts={roomHosts} nowMs={nowMs} /> : null}
-        {!needsOnly && openNewBot ? (
-          <li>
-            <button
-              type="button"
-              className="mfs-row"
-              data-matter-new-bot-row=""
-              onClick={openNewBot}
-            >
-              <span className="mfs-av">
-                <PlusIcon aria-hidden className="size-3.5" />
-              </span>
-              <span className="mfs-t">{gt`New bot`}</span>
-            </button>
-          </li>
-        ) : null}
+        {!needsOnly && bots ? <MatterCrewRooms hosts={roomHosts} nowMs={nowMs} /> : null}
         {!needsOnly && cloud !== null ? (
           <MatterCloudCrew sessions={cloud.sessions ?? []} nowMs={nowMs} />
         ) : null}

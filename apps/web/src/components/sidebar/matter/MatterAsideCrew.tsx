@@ -7,8 +7,8 @@ import {
 import type { AsideChild, AsideSession } from "@t3tools/contracts";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { GlobeIcon, PlusIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { GlobeIcon } from "lucide-react";
+import { useEffect } from "react";
 
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { ASIDE_ACTIVITY_LABELS } from "../../aside/asideChat.logic";
@@ -20,8 +20,7 @@ import {
   useAsideSessionsState,
 } from "../../aside/asideStore";
 import { compactAge } from "./matterFinalSidebar.logic";
-
-const PREVIEW_LIMIT = 4;
+import { CREW_NEST_LIMIT, MatterCrewParent } from "./MatterCrewParent";
 
 const DOT_COLOR: Readonly<Record<AsideSession["activity"], string>> = {
   running: "var(--mfs-success)",
@@ -42,7 +41,7 @@ export function useAsideCrewSessions(enabled: boolean) {
   return enabled ? state : null;
 }
 
-/** Crew → Aside: a row that starts a chat, then the most recent chats with their live subagents. */
+/** Crew → Aside: one row that opens the chat list, over the chats at work and their subagents. */
 export function MatterAsideCrew({
   sessions,
   nowMs,
@@ -52,97 +51,66 @@ export function MatterAsideCrew({
 }) {
   const gt = useGT();
   const { error } = useAsideSessionsState();
-  const [showAll, setShowAll] = useState(false);
-  const ranked = groupAsideSessions(sessions, useAsideReportedChildren());
-  const waiting = ranked.filter((group) => group.activity === "needs_input").length;
-  const live = ranked.filter((group) => group.activity === "running").length;
+  const seen = useAsideSeen();
   const pathname = useAsidePathname();
-  // The open chat keeps its row when the list is folded, as an older chat opened from elsewhere.
-  const open = ranked.findIndex(
+  const ranked = groupAsideSessions(sessions, useAsideReportedChildren());
+  const working = ranked.filter(
+    (group) => group.activity === "running" || group.activity === "needs_input",
+  );
+  const unread = ranked.filter(
+    (group) =>
+      group.activity !== "running" &&
+      group.activity !== "needs_input" &&
+      isAsideUnread({ ...group.session, activity: group.activity }, seen[group.session.id] ?? null),
+  ).length;
+  const waiting = working.filter((group) => group.activity === "needs_input").length;
+  const nested = working.slice(0, CREW_NEST_LIMIT);
+  const more = working.length - nested.length;
+  const nestedOpen = nested.some(
     (group) =>
       isAsidePage(pathname, group.session.id) ||
       group.liveChildren.some((child) => isAsidePage(pathname, child.id)),
   );
-  const visible = showAll
-    ? ranked
-    : open >= PREVIEW_LIMIT
-      ? [...ranked.slice(0, PREVIEW_LIMIT), ranked[open]!]
-      : ranked.slice(0, PREVIEW_LIMIT);
-  const hidden = ranked.length - visible.length;
-  const expanded = showAll && ranked.length > PREVIEW_LIMIT;
+  const active =
+    pathname === "/aside" ||
+    (pathname.startsWith("/aside/") && pathname !== "/aside/new" && !nestedOpen);
   return (
-    <li data-matter-aside-crew="">
-      <Link to="/aside/new" className="mfs-row" aria-label={gt`New Aside chat`}>
+    <MatterCrewParent
+      id="crew:aside"
+      to="/aside"
+      kind="aside"
+      icon={
         <span className="mfs-av">
-          <GlobeIcon aria-hidden className="size-3.5" />
+          <GlobeIcon aria-hidden className="size-4" />
         </span>
-        <span className="mfs-t">{gt`Aside`}</span>
-        {waiting > 0 ? (
-          <span className="mfs-a" data-tone="needs">
-            {gt`${{ count: waiting }} need you`}
-          </span>
-        ) : live > 0 ? (
-          <span className="mfs-a" data-tone="running">
-            {gt`${{ count: live }} live`}
-          </span>
-        ) : null}
-        <PlusIcon aria-hidden className="size-3.5 text-(--mfs-muted)" />
-      </Link>
-      {error !== null ? (
-        <div className="mfs-sub">
-          <button
-            type="button"
-            className="mfs-hit"
-            aria-label={gt`Retry`}
-            onClick={() => void refreshAsideList()}
-          />
-          <span className="mfs-t">{error}</span>
-          <span className="mfs-st" data-tone="needs">{gt`Retry`}</span>
-        </div>
-      ) : null}
-      {ranked.length > 0 ? (
-        <ul className="mfs-tree" aria-label={gt`Aside chats`}>
-          {expanded ? <AsideFoldRow onFold={() => setShowAll(false)} /> : null}
-          {visible.map((group) => (
-            <AsideSessionRow key={group.session.id} group={group} nowMs={nowMs} />
-          ))}
-          {hidden > 0 ? (
-            <li>
-              <div className="mfs-sub">
-                <button
-                  type="button"
-                  className="mfs-hit"
-                  aria-label={gt`Show ${{ count: hidden }} more Aside chats`}
-                  aria-expanded={false}
-                  onClick={() => setShowAll(true)}
-                />
-                <span className="mfs-t mfs-more">{gt`${{ count: hidden }} more`}</span>
-              </div>
-            </li>
-          ) : null}
-          {expanded ? <AsideFoldRow onFold={() => setShowAll(false)} /> : null}
-        </ul>
-      ) : null}
-    </li>
-  );
-}
-
-/** Folds an expanded list back to its most recent chats; it leads and ends the expanded group. */
-function AsideFoldRow({ onFold }: { onFold: () => void }) {
-  const gt = useGT();
-  return (
-    <li data-aside-show-fewer="">
-      <div className="mfs-sub">
-        <button
-          type="button"
-          className="mfs-hit"
-          aria-label={gt`Show fewer Aside chats`}
-          aria-expanded
-          onClick={onFold}
-        />
-        <span className="mfs-t mfs-more">{gt`Show fewer`}</span>
-      </div>
-    </li>
+      }
+      title={gt`Aside`}
+      active={active}
+      waiting={waiting}
+      running={working.length - waiting}
+      unread={unread}
+      nested={nested.length}
+      more={more}
+      foldLabel={gt`Aside chats at work`}
+      notice={
+        error !== null ? (
+          <div className="mfs-sub">
+            <button
+              type="button"
+              className="mfs-hit"
+              aria-label={gt`Retry`}
+              onClick={() => void refreshAsideList()}
+            />
+            <span className="mfs-t">{error}</span>
+            <span className="mfs-st" data-tone="needs">{gt`Retry`}</span>
+          </div>
+        ) : null
+      }
+    >
+      {nested.map((group) => (
+        <AsideSessionRow key={group.session.id} group={group} nowMs={nowMs} />
+      ))}
+    </MatterCrewParent>
   );
 }
 

@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { BotIcon, InboxIcon, UsersIcon } from "lucide-react";
+import { ActivityIcon, BotIcon, InboxIcon, UsersIcon } from "lucide-react";
 
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../../CommandPalette.logic";
 import { useNowMinute } from "../../../hooks/useNowMinute";
@@ -14,7 +14,7 @@ import { useBotInbox } from "./inbox/botInbox";
 import { openMatterBotQuickChat } from "./inbox/MatterBotQuickChat";
 import { useBotPins } from "./useBotPins";
 
-/** "New bot", the bots' inbox and "Message <bot>" for each Matter Bot, while the add-on is on. */
+/** "New bot", the bots' inbox, Fleet health and "Message <bot>" for each Matter Bot, while the add-on is on. */
 export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
   const gt = useGT();
   const navigate = useNavigate();
@@ -54,6 +54,16 @@ export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
       icon: <InboxIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/bots/inbox" });
+      },
+    });
+    items.push({
+      kind: "action",
+      value: "action:matter-bot-fleet-health",
+      searchTerms: ["fleet", "health", "bots", "status", "crew", "computers"],
+      title: gt`Fleet health`,
+      icon: <ActivityIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/bots/matter/health" });
       },
     });
   }

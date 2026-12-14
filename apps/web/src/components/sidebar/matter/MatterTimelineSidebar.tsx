@@ -3,7 +3,6 @@ import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { MatterCloudRun } from "@t3tools/client-runtime/matter/cloud-runs";
 import type { ServerProvider } from "@t3tools/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import * as Schema from "effect/Schema";
 import { useGT, plural, part } from "gt-react";
 import { CheckIcon, FolderPlusIcon, LayersIcon, SettingsIcon } from "lucide-react";
 import {
@@ -17,7 +16,6 @@ import {
 
 import { openCommandPalette } from "../../../commandPaletteBus";
 import { openContextMenuFromKeyboard } from "../../../contextMenuSource";
-import { useLocalStorage } from "../../../hooks/useLocalStorage";
 import { shortcutLabelForCommand } from "../../../keybindings";
 import { observeResize } from "../../../lib/observeResize";
 import { readLocalApi } from "../../../localApi";
@@ -122,20 +120,18 @@ import {
   timelineSectionRows,
   timelineSubagentRows,
 } from "./matterThreadNavigation.logic";
+import { useTimelineFolds } from "./matterTimelineFolds";
 import { useMatterThreadShortcuts } from "./useMatterThreadShortcuts";
 import { useMatterNoActivity } from "./useMatterNoActivity";
 import { DesignGlyph, MatterDesignNavItem } from "../../matterDesign/matterDesignEntry";
 
 const ALL_ACTIVITY = "__all__";
 const NO_ROWS: ReadonlyArray<MatterThreadItem> = [];
-const FOLDS_STORAGE_KEY = "mattr:sidebar:timeline-folds:v1";
 const METER_LIMIT = 5;
-const Folds = Schema.Record(Schema.String, Schema.Boolean);
-const NO_FOLDS: Readonly<Record<string, boolean>> = {};
 const NO_CLOUD_RUNS: ReadonlyMap<string, ReadonlyArray<MatterCloudRun>> = new Map();
 const NO_SUBAGENT_COUNTS: ReadonlyMap<string, number> = new Map();
 const ROW_FOCUS_STOPS =
-  "button.mts-hit, button.mts-fold, button.mlf-elsewhere, button.mlf-show-more, button.mfs-hit, a.mfs-row";
+  "button.mts-hit, button.mts-fold, button.mlf-elsewhere, button.mlf-show-more, button.mfs-hit, a.mfs-hit, a.mfs-row";
 
 const PR_GLYPH: Record<MatterPullRequestState, typeof PullRequestOpenGlyph> = {
   open: PullRequestOpenGlyph,
@@ -880,10 +876,7 @@ export function MatterTimelineSidebar({
   const [storedProjectFilter, setProjectFilter] = useMatterInboxProjectFilter();
   const [sort, setSort] = useMatterTimelineSort();
   const [showSubagents, setShowSubagents] = useMatterTimelineSubagents();
-  const [folds, setFolds] = useLocalStorage<
-    Readonly<Record<string, boolean>>,
-    Readonly<Record<string, boolean>>
-  >(FOLDS_STORAGE_KEY, NO_FOLDS, Folds);
+  const [folds, setFolds] = useTimelineFolds();
   const [filter, setFilter] = useState<MatterListFilter>("all");
   const [expandedSubagents, setExpandedSubagents] = useState<ReadonlySet<string>>(new Set());
   const [fallbackReveal] = useState<SidebarRouteReveal>(() => ({
