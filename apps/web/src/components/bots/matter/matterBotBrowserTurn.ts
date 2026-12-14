@@ -1,13 +1,8 @@
 import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/models";
 import type { RunId, ScopedThreadRef } from "@t3tools/contracts";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
-import { useGT } from "gt-react";
-import { MonitorIcon, XIcon } from "lucide-react";
-import { useState } from "react";
 
-import { useQuietThreadProjection, useThreadError, useThreadStatus } from "../../../state/entities";
-import { Button } from "../../ui/button";
-
+/** The run, when it is live and has used the browser (`preview_open`, `preview_act` or `preview_navigate`). */
 export function browserTurn(
   detail: EnvironmentThreadStructure,
   ref: ScopedThreadRef,
@@ -48,50 +43,4 @@ export function browserTurn(
     );
   });
   return match ? runId : null;
-}
-
-export function MatterBotComputerLink({
-  threadRef,
-  runId,
-  onOpen,
-}: {
-  threadRef: ScopedThreadRef;
-  runId: RunId | null;
-  onOpen: () => void;
-}) {
-  const detail = useQuietThreadProjection(threadRef);
-  const status = useThreadStatus(threadRef);
-  const error = useThreadError(threadRef);
-  if (!detail || status !== "live" || error) return null;
-  return <ComputerLink run={browserTurn(detail, threadRef, runId)} onOpen={onOpen} />;
-}
-
-function ComputerLink({ run, onOpen }: { run: RunId | null; onOpen: () => void }) {
-  const gt = useGT();
-  // A call already present on entry or reconnect counts as seen. Opening Computer can wake it.
-  const [seen, setSeen] = useState(run);
-  if (!run || seen === run) return null;
-  return (
-    <div className="flex items-center gap-0.5 px-3 pt-1">
-      <Button
-        variant="ghost-muted"
-        size="compact"
-        onClick={() => {
-          setSeen(run);
-          onOpen();
-        }}
-      >
-        <MonitorIcon aria-hidden />
-        {gt`Open Computer`}
-      </Button>
-      <Button
-        variant="ghost-muted"
-        size="icon-xs"
-        aria-label={gt`Dismiss Computer shortcut`}
-        onClick={() => setSeen(run)}
-      >
-        <XIcon aria-hidden />
-      </Button>
-    </div>
-  );
 }

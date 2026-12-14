@@ -26270,8 +26270,6 @@
   "74f17ae01b3c5212": "Machine indisponible",
   "ffac4fe85d39ad16": "Hôte du bot",
   "33e32de1ca11997e": "Mettez l’ordinateur en veille avant de changer la route du navigateur.",
-  "14830ada2af74486": "Ouvrir Ordinateur",
-  "f898c158e92980b8": "Masquer le raccourci Ordinateur",
   "185661458654035f": ["Connecter une application à ", ["name"]],
   "edf3a16bbfcd128a": [
     "Serveurs MCP configurés sur ",
@@ -26909,6 +26907,7 @@
   "1e253ee53c2a8432": "Échec",
   "97263cf2d596fa32": "Éteint",
   "8f8a14b76775ab7e": ["Impossible d'enregistrer ", ["name"]],
+  "32ee88d07db157b3": "Impossible d’envoyer ta note",
   "a10fec440b3ac1e4": [["name"], " est en pause"],
   "57c10e93b88bd579": "Ordinateur indisponible",
   "c6634b89cd0cfc2d": "Réactivez le bot pour voir son ordinateur.",
@@ -29477,6 +29476,14 @@
   "af7a21af622d5e0e": "Rechercher dans la mémoire et les chats",
   "8de319351dc323f4": "Rien dans la mémoire ni dans les chats ne correspond.",
   "189f0ba3e3edc4ca": "Résultats de recherche",
+  "cd3361cdece794c5": ["Se connecter à ", ["site"]],
+  "70035e940327f75a": ["Connecté à ", ["site"]],
+  "46fa0fb049a96da2": [
+    "Prends la main sur le navigateur de ",
+    ["name"],
+    ", connecte-toi, puis rends-la-lui."
+  ],
+  "3e306b0da5d5d839": [["name"], " a retrouvé son ordinateur."],
   "38218d50a3429a12": "Un autre appareil a le contrôle",
   "44463f8aeb97396f": "Aucune page ouverte",
   "c71681d1aae665e8": "via une machine indisponible",

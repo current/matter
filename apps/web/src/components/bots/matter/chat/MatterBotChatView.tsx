@@ -5,7 +5,11 @@ import { ComposerHandleContext } from "../../../../composerHandleContext";
 import ChatView from "../../../ChatView";
 import { BackgroundThreadContext } from "../../../chat/backgroundThread";
 import { useOpenThreadPage } from "../../../workflows/WorkflowThreadPane";
-import { MatterBotChatPresentationCtx, type MatterBotChatIdentity } from "./botChatPresentation";
+import {
+  MatterBotChatPresentationCtx,
+  MatterBotLiveComputerCtx,
+  type MatterBotChatIdentity,
+} from "./botChatPresentation";
 
 /**
  * A native bot's chat: upstream's ChatView, drawn as a messenger. The presentation context turns
@@ -16,11 +20,14 @@ export function MatterBotChatView({
   threadRef,
   bot,
   activity,
+  liveComputer = null,
   children,
 }: {
   threadRef: ScopedThreadRef;
   bot: MatterBotChatIdentity;
   activity: MatterBotActivity;
+  /** Shown under the typing row while a run uses the bot's computer (its live thumbnail). */
+  liveComputer?: ReactNode;
   /** Strips shown above the transcript (computer link, assignments). */
   children?: ReactNode;
 }) {
@@ -45,16 +52,18 @@ export function MatterBotChatView({
       <MatterBotChatPresentationCtx
         value={{ bot, activity, openSteps, toggleSteps, showAllSteps: false }}
       >
-        <BackgroundThreadContext value>
-          <ComposerHandleContext value={null}>
-            <ChatView
-              environmentId={threadRef.environmentId}
-              threadId={threadRef.threadId}
-              routeKind="server"
-              embedded={{ hostRef: threadRef, openToolDiff: openFull, runShellCommand: openFull }}
-            />
-          </ComposerHandleContext>
-        </BackgroundThreadContext>
+        <MatterBotLiveComputerCtx value={liveComputer}>
+          <BackgroundThreadContext value>
+            <ComposerHandleContext value={null}>
+              <ChatView
+                environmentId={threadRef.environmentId}
+                threadId={threadRef.threadId}
+                routeKind="server"
+                embedded={{ hostRef: threadRef, openToolDiff: openFull, runShellCommand: openFull }}
+              />
+            </ComposerHandleContext>
+          </BackgroundThreadContext>
+        </MatterBotLiveComputerCtx>
       </MatterBotChatPresentationCtx>
     </div>
   );

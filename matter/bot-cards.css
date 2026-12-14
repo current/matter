@@ -2965,3 +2965,38 @@ button[data-mbc-row-title] {
     clip-path: none;
   }
 }
+
+/* The computer's sign-in banner spans the chat's column, as the composer does, and waits in the
+   warning tone until the bot has its computer back. */
+[data-matter-bot-card][data-matter-sign-in] {
+  width: 100%;
+  padding: 10px 12px;
+}
+
+[data-matter-bot-card][data-matter-sign-in][data-state="open"] {
+  border-color: color-mix(in srgb, var(--mk-warning, #d97706) 40%, transparent);
+}
+
+[data-matter-bot-card][data-matter-sign-in] [data-mbc-glyph] svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* The × lands its glyph on the same inset as the push button's edge on the other state. */
+[data-matter-bot-card][data-matter-sign-in] [data-mbc-dismiss] {
+  margin-inline-end: -8px;
+}
+
+[data-matter-bot-card][data-matter-sign-in][data-state="open"] [data-mbc-glyph] {
+  background: color-mix(in srgb, var(--mk-warning, #d97706) 14%, transparent);
+  color: var(--mk-warning-ink, var(--mk-warning, #b45309));
+}
+
+[data-matter-bot-card][data-matter-sign-in][data-state="done"] [data-mbc-glyph] {
+  background: color-mix(in srgb, var(--mq-green) 14%, transparent);
+  color: var(--mq-green);
+}
+
+[data-matter-bot-card][data-matter-sign-in] [data-mbc-subtitle] {
+  white-space: normal;
+}

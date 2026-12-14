@@ -5,8 +5,12 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
-import type { BrowserContext, Frame, LaunchOptions, Page } from "playwright-core";
+import { MATTER_DESKTOP_FILE_BYTES, MatterDesktopFilename } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import type { BrowserContext, Download, Frame, LaunchOptions, Page } from "playwright-core";
+import { MatterBotError } from "../MatterBotStore.ts";
 import { botBrowser, botViewport, type BotBrowser } from "./BotBrowser.ts";
+import { putDesktopDocument } from "./desktopDocuments.ts";
 
 const require = NodeModule.createRequire(import.meta.url);
 const install = "/opt/matter-bot-chrome";
@@ -117,6 +121,7 @@ export async function launchBotDesktop(
   directory: string,
   proxy?: LaunchOptions["proxy"],
   signInHost?: string | null,
+  documents?: () => Promise<string>,
 ) {
   const display = startDisplay();
   let context: BrowserContext | undefined;
@@ -155,6 +160,7 @@ export async function launchBotDesktop(
       ...(proxy ? { proxy } : {}),
     });
     context.once("close", display.stop);
+    if (documents) keepDownloads(context, documents);
     void display.exited.then(() => close().catch(() => undefined));
     if (signInHost) await focusSignIn(context, signInHost);
     if (display.ended() || context.isClosed())
@@ -170,6 +176,7 @@ export async function launchBotBrowser(
   executablePath: string,
   proxy?: LaunchOptions["proxy"],
   signInHost?: string | null,
+  documents?: () => Promise<string>,
 ) {
   const { chromium } = require("playwright-core") as typeof import("playwright-core");
   await NodeFSP.mkdir(directory, { mode: 0o700, recursive: true });
@@ -189,6 +196,7 @@ export async function launchBotBrowser(
     ...(proxy ? { proxy } : {}),
   });
   const close = () => within(context.close(), 10_000, "The bot browser did not close.");
+  if (documents) keepDownloads(context, documents);
   try {
     const surface = botBrowser(context);
     if (signInHost) await focusSignIn(context, signInHost, surface);
@@ -199,4 +207,41 @@ export async function launchBotBrowser(
     throw error;
   }
 }
+const isDocumentName = Schema.is(MatterDesktopFilename);
+const isBotError = Schema.is(MatterBotError);
+
+async function keepDownload(download: Download, documents: () => Promise<string>) {
+  const suggested = download.suggestedFilename().trim();
+  const path = await download.path();
+  // Only the kinds of file Documents holds; anything else stays in Playwright's temporary folder.
+  if (!isDocumentName(suggested) || (await NodeFSP.stat(path)).size > MATTER_DESKTOP_FILE_BYTES)
+    return;
+  const data = (await NodeFSP.readFile(path)).toString("base64");
+  const dir = await documents();
+  const dot = suggested.lastIndexOf(".");
+  for (let copy = 1; copy <= 20; copy++) {
+    const name =
+      copy === 1 ? suggested : `${suggested.slice(0, dot)} (${copy})${suggested.slice(dot)}`;
+    try {
+      return await putDesktopDocument(dir, { name, data });
+    } catch (error) {
+      if (!(isBotError(error) && error.reason === "conflict")) throw error;
+    }
+  }
+}
+
+/**
+ * Files the bot's browser downloads go to its Documents, which its Computer lists and the user
+ * can export or drop into a draft. Playwright would otherwise keep them in a temporary folder
+ * that nobody can reach and that goes when the browser closes.
+ */
+function keepDownloads(context: BrowserContext, documents: () => Promise<string>) {
+  const watch = (page: Page) =>
+    page.on("download", (download) => {
+      void keepDownload(download, documents).catch(() => undefined);
+    });
+  for (const page of context.pages()) watch(page);
+  context.on("page", watch);
+}
+
 export type BotDesktop = Awaited<ReturnType<typeof launchBotDesktop | typeof launchBotBrowser>>;

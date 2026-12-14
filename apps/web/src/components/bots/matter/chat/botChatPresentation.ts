@@ -1,6 +1,6 @@
 import type { MatterBotActivity, MatterBotAvatar } from "@t3tools/contracts";
 import type { useGT } from "gt-react";
-import { createContext } from "react";
+import { createContext, type ReactNode } from "react";
 
 /** The bot a chat belongs to, as its messages and status rows draw it. */
 export interface MatterBotChatIdentity {
@@ -25,6 +25,9 @@ export interface MatterBotChatPresentation {
  * one-line hooks and draw the messenger look; everywhere else it is null and nothing changes.
  */
 export const MatterBotChatPresentationCtx = createContext<MatterBotChatPresentation | null>(null);
+
+/** A live picture of the bot's computer, drawn under the typing row while a run uses it. */
+export const MatterBotLiveComputerCtx = createContext<ReactNode>(null);
 
 /** The site the bot's browser is on during the live run, for "Rex is browsing acme.com…". */
 export const MatterBotLiveHostCtx = createContext<string | null>(null);

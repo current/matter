@@ -243,7 +243,11 @@ it.effect(
       const computer = yield* start;
       expect((yield* Effect.scoped(computer.attach(bot.id, "other", true))).url).toBe("watch");
       expect((yield* Effect.scoped(computer.attach(bot.id, owner, false))).url).toBe("watch");
-      expect(launch.mock.calls[1]).toEqual([launch.mock.calls[0]![0], undefined, "example.org"]);
+      expect(launch.mock.calls[1]?.slice(0, 3)).toEqual([
+        launch.mock.calls[0]![0],
+        undefined,
+        "example.org",
+      ]);
       expect((yield* Effect.flip(computer.run(bot, Effect.void))).reason).toBe("humanControl");
       expect((yield* Effect.flip(computer.desktop(bot))).reason).toBe("conflict");
       const parked = yield* bots

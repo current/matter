@@ -26136,8 +26136,6 @@
   "74f17ae01b3c5212": "Máquina no disponible",
   "ffac4fe85d39ad16": "Host del bot",
   "33e32de1ca11997e": "Pon el ordenador en reposo antes de cambiar la ruta del navegador.",
-  "14830ada2af74486": "Abrir Ordenador",
-  "f898c158e92980b8": "Ocultar el acceso directo a Ordenador",
   "185661458654035f": ["Conectar una app a ", ["name"]],
   "edf3a16bbfcd128a": [
     "Servidores MCP configurados en ",
@@ -26767,6 +26765,7 @@
   "1e253ee53c2a8432": "Falló",
   "97263cf2d596fa32": "Apagado",
   "8f8a14b76775ab7e": ["No se pudo guardar ", ["name"]],
+  "32ee88d07db157b3": "No se pudo enviar tu nota",
   "a10fec440b3ac1e4": [["name"], " está en pausa"],
   "57c10e93b88bd579": "Ordenador no disponible",
   "c6634b89cd0cfc2d": "Reanuda el bot para ver su ordenador.",
@@ -29368,6 +29367,14 @@
   "af7a21af622d5e0e": "Buscar en la memoria y los chats",
   "8de319351dc323f4": "Nada en la memoria ni en los chats coincide.",
   "189f0ba3e3edc4ca": "Resultados de la búsqueda",
+  "cd3361cdece794c5": ["Inicia sesión en ", ["site"]],
+  "70035e940327f75a": ["Sesión iniciada en ", ["site"]],
+  "46fa0fb049a96da2": [
+    "Toma el control del navegador de ",
+    ["name"],
+    ", inicia sesión y devuélveselo."
+  ],
+  "3e306b0da5d5d839": [["name"], " vuelve a tener su ordenador."],
   "38218d50a3429a12": "Otro dispositivo tiene el control",
   "44463f8aeb97396f": "Ninguna página abierta",
   "c71681d1aae665e8": "a través de una máquina no disponible",

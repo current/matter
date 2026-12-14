@@ -11,7 +11,11 @@ import {
 } from "../../../chat/timelineRowContext";
 import { formatWorkingTimerNow } from "../../../chat/TimelineWorkGroupRows.logic";
 import { MatterBotAvatar } from "../MatterBotAvatar";
-import { MatterBotChatPresentationCtx, MatterBotLiveHostCtx } from "./botChatPresentation";
+import {
+  MatterBotChatPresentationCtx,
+  MatterBotLiveComputerCtx,
+  MatterBotLiveHostCtx,
+} from "./botChatPresentation";
 import { botRowInfo } from "./botChatRows";
 
 type GT = ReturnType<typeof useGT>;
@@ -59,6 +63,7 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
   const presentation = use(MatterBotChatPresentationCtx);
   const phase = use(MatterAiStatusPhaseCtx);
   const host = use(MatterBotLiveHostCtx);
+  const computer = use(MatterBotLiveComputerCtx);
   const { activeThreadEnvironmentId } = use(TimelineRowCtx);
   const { awaitingUser } = use(TimelineRowActivityCtx);
   if (!presentation) return null;
@@ -106,6 +111,7 @@ export function BotTypingRow({ row }: { row: Extract<TimelineRow, { kind: "worki
             )}
           />
         ) : null}
+        {computer && !needsYou ? <div className="basis-full pt-1.5">{computer}</div> : null}
       </div>
     </div>
   );

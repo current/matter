@@ -26234,8 +26234,6 @@
   "74f17ae01b3c5212": "Nicht verfügbarer Rechner",
   "ffac4fe85d39ad16": "Bot-Host",
   "33e32de1ca11997e": "Versetze den Computer in den Ruhezustand, bevor du die Browserroute änderst.",
-  "14830ada2af74486": "Computer öffnen",
-  "f898c158e92980b8": "Kurzbefehl für „Computer“ ausblenden",
   "185661458654035f": ["Eine App mit ", ["name"], " verbinden"],
   "edf3a16bbfcd128a": [
     "Auf ",
@@ -26847,6 +26845,7 @@
   "1e253ee53c2a8432": "Fehlgeschlagen",
   "97263cf2d596fa32": "Aus",
   "8f8a14b76775ab7e": [["name"], " konnte nicht gesichert werden"],
+  "32ee88d07db157b3": "Deine Notiz konnte nicht gesendet werden",
   "a10fec440b3ac1e4": [["name"], " ist pausiert"],
   "57c10e93b88bd579": "Computer nicht verfügbar",
   "c6634b89cd0cfc2d": "Setze den Bot fort, um seinen Computer zu sehen.",
@@ -29421,6 +29420,14 @@
   "af7a21af622d5e0e": "Gedächtnis und Chats durchsuchen",
   "8de319351dc323f4": "Nichts im Gedächtnis oder in Chats passt.",
   "189f0ba3e3edc4ca": "Suchergebnisse",
+  "cd3361cdece794c5": ["Bei ", ["site"], " anmelden"],
+  "70035e940327f75a": ["Angemeldet bei ", ["site"]],
+  "46fa0fb049a96da2": [
+    "Übernimm die Steuerung von ",
+    ["name"],
+    "s Browser, melde dich an und gib sie dann zurück."
+  ],
+  "3e306b0da5d5d839": [["name"], " hat seinen Computer zurück."],
   "38218d50a3429a12": "Ein anderes Gerät hat die Steuerung",
   "44463f8aeb97396f": "Keine Seite geöffnet",
   "c71681d1aae665e8": "über ein nicht verfügbares Gerät",

@@ -15,7 +15,7 @@ import {
   useThreadError,
   useThreadStatus,
 } from "../../../../state/entities";
-import { browserTurn } from "../MatterBotComputerLink";
+import { browserTurn } from "../matterBotBrowserTurn";
 import { pointerPercent } from "./matterBotStage.logic";
 import { matterBotStageApi, useOnScreen, usePoll } from "./matterBotStageData";
 

@@ -41,9 +41,11 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Folders from "../../project/ManagedProjectFolders.ts";
 import {
@@ -677,6 +679,7 @@ const make = Effect.gen(function* () {
       | "imessage"
       | "telegram"
       | "discord"
+      | "computer"
       | { threadId: ThreadId; label: string },
     nonce?: string,
     /**
@@ -731,7 +734,8 @@ const make = Effect.gen(function* () {
           from === "slack" ||
           from === "imessage" ||
           from === "telegram" ||
-          from === "discord"
+          from === "discord" ||
+          from === "computer"
             ? "queue"
             : "auto",
         // Nobody is there for upkeep: it runs supervised whatever the chat's mode, and what it
@@ -745,7 +749,8 @@ const make = Effect.gen(function* () {
                 from === "slack" ||
                 from === "imessage" ||
                 from === "telegram" ||
-                from === "discord"
+                from === "discord" ||
+                from === "computer"
               ? "system"
               : "agent",
         creationSource: from === "user" ? "server" : "mcp",
@@ -821,10 +826,13 @@ const make = Effect.gen(function* () {
     return true;
   });
   const computerChanges = new Map<string, Deferred.Deferred<void>>();
+  // Crew's Needs you and the page's sign-in card follow the hold, not the roster's next poll.
+  const holdChanges = yield* PubSub.sliding<string>(16);
   const computerChanged = Effect.fn("MatterBotService.computerChanged")(function* (id: string) {
     const signal = computerChanges.get(id);
     computerChanges.delete(id);
     if (signal) yield* Deferred.succeed(signal, undefined);
+    yield* PubSub.publish(holdChanges, id);
   });
   const computerState = Effect.fn("MatterBotService.computerState")(function* (id: string) {
     const read = sql<{
@@ -864,6 +872,27 @@ const make = Effect.gen(function* () {
       if (!(yield* computerHold(id))) return;
       yield* Deferred.await(signal).pipe(Effect.timeoutOption("5 seconds"));
     }
+  });
+  /**
+   * A person signed in on the bot's computer and gave it back. A run blocked on the hold goes on
+   * by itself; a bot that ended its turn asking for the sign-in is told, so the task goes on.
+   */
+  const computerSignedIn = Effect.fn("MatterBotService.computerSignedIn")(function* (
+    id: string,
+    site: string,
+    nonce: string,
+  ) {
+    const bot = yield* get(id);
+    if (!bot.enabled) return;
+    const { id: threadId } = yield* mainThreadTarget(bot);
+    const shell = yield* threads.getThreadShell(threadId).pipe(Effect.mapError(threadError));
+    if (shell?.activeRunId) return;
+    yield* message(
+      id,
+      `[computer] The user signed in to ${site} and gave control back.`,
+      "computer",
+      nonce,
+    );
   });
   // A confirmed batch must share a stable profile with its review, including through a pause or restore.
   const profiles = yield* KeyedLock.make<string>();
@@ -929,6 +958,8 @@ const make = Effect.gen(function* () {
     computerState,
     desktopAppsAvailable,
     computerChanged,
+    computerHoldChanges: Stream.fromPubSub(holdChanges),
+    computerSignedIn,
     enabled,
     requireEnabled,
   };

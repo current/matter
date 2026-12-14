@@ -117,12 +117,17 @@ export function usePoll(
  * Polls every 5 seconds while `active`. Take over itself happens in the stage
  * (`MatterBotStageComputer`'s `takeOverRequest`), which owns the viewer's lease.
  */
-export function useMatterBotComputerHold(config: MatterApiConfig, botId: string, active = true) {
+export function useMatterBotComputerHold(
+  config: MatterApiConfig | null,
+  botId: string,
+  active = true,
+) {
   const [hold, setHold] = useState<{
     readonly site: string | null;
     readonly controller: MatterBotComputerState["controller"];
   } | null>(null);
-  usePoll(active, 5000, async (signal) => {
+  usePoll(active && config !== null, 5000, async (signal) => {
+    if (!config) return;
     const state = await matterBotStageApi.state(config, botId, signal);
     if (signal.aborted) return;
     setHold((current) =>

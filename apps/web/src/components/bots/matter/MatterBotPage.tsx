@@ -51,7 +51,6 @@ import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
 import { MatterBotChats, useBotChats } from "./MatterBotChats";
 import { botTopicActivity } from "./matterBotTopics.logic";
 import { MatterBotComputer } from "./MatterBotComputer";
-import { MatterBotComputerLink } from "./MatterBotComputerLink";
 import { BotComputerChatContext } from "./useBotDocuments";
 import { MatterBotFiles } from "./MatterBotFiles";
 import { botArtifactOrigin, type BotArtifactPanel } from "./matterBotFiles.logic";
@@ -76,7 +75,14 @@ import {
   useMatterBotsRevision,
 } from "./matterBotsApi";
 import { MatterBotActivityTrail } from "./stage/MatterBotActivityTrail";
-import { MatterBotStageComputer } from "./stage/MatterBotStageComputer";
+import { MatterBotRunComputerThumbnail } from "./stage/MatterBotComputerThumbnail";
+import { MatterBotSignInCard } from "./stage/MatterBotSignInCard";
+import { useMatterBotComputerHold } from "./stage/matterBotStageData";
+import {
+  MatterBotStageComputer,
+  requestMatterBotTakeOver,
+  type MatterBotTakeOverRequest,
+} from "./stage/MatterBotStageComputer";
 import { toastManager } from "../../ui/toast";
 
 /**
@@ -148,6 +154,7 @@ export function MatterBotPage({
   const [stage, setStage] = useBotStageState(hostId, botId);
   // A stage left on Computer comes back closed: only asking for the computer may start a viewer.
   const [computerAsked, setComputerAsked] = useState(false);
+  const [takeOverRequest, setTakeOverRequest] = useState<MatterBotTakeOverRequest>();
   const [libraryView, setLibraryView] = useState<BotLibraryView>("artifacts");
   const [artifactPanel, setArtifactPanel] = useState<BotArtifactPanel>(null);
   const canRead = useEnvironmentScope(hostId, AuthOrchestrationReadScope);
@@ -174,7 +181,20 @@ export function MatterBotPage({
     hostId && mainThreadId === matterBotMainThreadId(botId)
       ? { environmentId: hostId, threadId: mainThreadId }
       : null;
-  const signInSite = live ? live.signInSite : bot?.signInSite;
+  const listedSignIn = live ? live.signInSite : bot?.signInSite;
+  // The bot list hears of a sign-in that clears mid-run only at its next refresh; the computer's
+  // own state says so within a poll, so the card turns to Signed in right after Give back.
+  const hold = useMatterBotComputerHold(config, botId, !!listedSignIn);
+  const signInSite = hold?.site === null ? undefined : listedSignIn;
+  // A sign-in that comes up while the page is open brings the computer up beside the chat.
+  const [lastSignIn, setLastSignIn] = useState(signInSite);
+  if (lastSignIn !== signInSite) {
+    setLastSignIn(signInSite);
+    if (signInSite && !lastSignIn) {
+      setComputerAsked(true);
+      setStage({ open: true, segment: "computer" });
+    }
+  }
   const unavailable = !connected || !canRead || !!query.error;
   const chats = useBotChats(
     unavailable ? null : config,
@@ -301,6 +321,27 @@ export function MatterBotPage({
       },
       replace: true,
     });
+  const computerReachable = Boolean(
+    ready &&
+    prepared &&
+    sessionId &&
+    canEdit &&
+    !unavailable &&
+    ready.bot.enabled &&
+    ready.bot.grants.browser &&
+    !paused,
+  );
+  // "Give back with a note…": control is back first, then the note goes to the bot's chat.
+  const sendNote = (noteConfig: MatterApiConfig, id: string, note: string) =>
+    matterBotsApi.message(noteConfig, id, note).then(
+      () => undefined,
+      (error: unknown) =>
+        toastManager.add({
+          type: "error",
+          title: gt`Could not send your note`,
+          description: matterBotErrorMessage(error),
+        }),
+    );
   const show = (next: MatterBotTab, nextTopic: string | undefined) => {
     // A computer opened by its link stays open once the link's tab is gone.
     if (tab === "computer" && next !== "computer") {
@@ -495,6 +536,8 @@ export function MatterBotPage({
                 sessionId={sessionId}
                 config={ready.config}
                 bot={ready.bot}
+                takeOverRequest={takeOverRequest}
+                onGiveBackWithNote={(note) => void sendNote(ready.config, ready.bot.id, note)}
                 onSettings={() => setTab("settings")}
                 onResume={resumeBot}
               />
@@ -547,24 +590,31 @@ export function MatterBotPage({
           threadRef={threadRef}
           bot={ready.bot}
           activity={activity}
+          liveComputer={
+            computerReachable &&
+            !(stageOpen && stageSegment === "computer") &&
+            !talk?.active &&
+            !signInSite ? (
+              <MatterBotRunComputerThumbnail
+                key={owner.generation}
+                threadRef={threadRef}
+                runId={chats.shell?.runtime?.activeRunId ?? null}
+                config={ready.config}
+                bot={ready.bot}
+                onOpen={() => openStage("computer")}
+              />
+            ) : null
+          }
         >
-          {!stageOpen &&
-          prepared &&
-          sessionId &&
-          canEdit &&
-          !unavailable &&
-          ready.bot.enabled &&
-          ready.bot.grants.browser &&
-          !paused &&
-          !talk?.active &&
-          !signInSite &&
-          !chats.open &&
-          activity !== "needs-you" ? (
-            <MatterBotComputerLink
-              key={owner.generation}
-              threadRef={threadRef}
-              runId={chats.shell?.runtime?.activeRunId ?? null}
-              onOpen={() => openStage("computer")}
+          {computerReachable ? (
+            <MatterBotSignInCard
+              botName={ready.bot.name}
+              site={signInSite ?? null}
+              hidden={stageOpen && stageSegment === "computer"}
+              onTakeOver={() => {
+                setTakeOverRequest(requestMatterBotTakeOver());
+                openStage("computer");
+              }}
             />
           ) : null}
           {!(stageOpen && stageSegment === "computer") &&

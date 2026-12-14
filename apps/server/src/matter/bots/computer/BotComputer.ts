@@ -238,10 +238,11 @@ const make = Effect.gen(function* () {
             proxy?.close();
             proxy = null;
           };
+          const documents = () => desktopDocumentsDirectory(config.stateDir, id);
           try {
             const host = executable
-              ? await launchBotBrowser(directory, executable, proxy?.options, site)
-              : await launchBotDesktop(directory, proxy?.options, site);
+              ? await launchBotBrowser(directory, executable, proxy?.options, site, documents)
+              : await launchBotDesktop(directory, proxy?.options, site, documents);
             if (!proxy) return host;
             host.context.once("close", closeProxy);
             return { ...host, close: () => host.close().finally(closeProxy) };
@@ -389,7 +390,7 @@ const make = Effect.gen(function* () {
     take: boolean,
     recover?: string,
   ) {
-    return yield* locked(id)(
+    const signedIn = yield* locked(id)(
       Effect.gen(function* () {
         yield* allowed(id);
         const current = yield* state(id);
@@ -404,7 +405,7 @@ const make = Effect.gen(function* () {
         } else if (current.controller !== null && current.controller !== session)
           return yield* new MatterBotError({ reason: "conflict" });
         if ((take && current.controller === session) || (!take && current.controller === null))
-          return;
+          return null;
         yield* haltViews(id);
         disconnected.delete(id);
         yield* sql`INSERT INTO matter_bot_computers(bot_id,controller) VALUES(${id},${take ? session : null})
@@ -430,8 +431,19 @@ const make = Effect.gen(function* () {
           controller: sessionDigest(take ? session : (current.controller ?? session)),
           ...(take || !held ? {} : { heldMs: Math.max(0, now - held.at), signInSite: held.site }),
         });
+        // The stored site outlives a restart; the in-memory hold does not.
+        const site = take ? null : (current.site ?? held?.site ?? null);
+        return site ? { site, at: now } : null;
       }).pipe(Effect.uninterruptible),
     );
+    if (signedIn)
+      yield* bots
+        .computerSignedIn(id, signedIn.site, `signin:${signedIn.at}`)
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("bot computer sign-in notice failed", { id, cause }),
+          ),
+        );
   });
   const supportsEgress = (peer: EnvironmentId) =>
     peers.resolve(peer).pipe(
@@ -691,10 +703,14 @@ const make = Effect.gen(function* () {
       );
     const live = active.get(id);
     if (held && live && "surface" in live.desktop) live.desktop.surface.handoff();
+    if (held) yield* bots.computerChanged(id);
   });
   const checkSignIn = Effect.fnUntraced(
     function* (id: string, desktop: BotDesktop) {
-      for (const page of desktop.context.pages()) {
+      // Only the page the bot works in: a sign-in form left in a background tab would raise the
+      // hold again right after Give back, though the bot's own tab is signed in.
+      const current = "surface" in desktop ? desktop.surface.current() : undefined;
+      for (const page of current ? [current] : desktop.context.pages()) {
         const site = yield* Effect.tryPromise({
           try: () => signInSite(page),
           catch: (cause) => new MatterBotError({ reason: "thread", cause }),
