@@ -46,6 +46,7 @@ import { stackedThreadToast, toastManager } from "../../ui/toast";
 import { useSidebarMobile } from "../../ui/sidebar";
 import { attachListedAncestors, type MatterChildItem } from "./matterFinalSidebar.logic";
 import {
+  matterBotChat,
   toMatterThreadItem,
   withDescendantWork,
   withNativeSubagentWork,
@@ -231,6 +232,18 @@ export function useMatterSidebarModel(): MatterSidebarModel {
 
   const openThread = (item: MatterThreadItem) => {
     closeMobile();
+    const botChat = matterBotChat(item);
+    if (botChat !== null) {
+      void router.navigate({
+        to: "/bots/matter/$botId",
+        params: { botId: botChat.botId },
+        search: {
+          environmentId: item.ref.environmentId,
+          ...(botChat.topic === null ? {} : { topic: botChat.topic }),
+        },
+      });
+      return;
+    }
     void router.navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(item.ref),

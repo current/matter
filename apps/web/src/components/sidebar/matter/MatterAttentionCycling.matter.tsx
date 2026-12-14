@@ -16,6 +16,7 @@ import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../../CommandPal
 import { matterBotLink, type NativeCrewBot } from "../../bots/matter/matterBotHosts";
 import { toastManager } from "../../ui/toast";
 import { indexChildrenByParent, parentsWithNeedsChild } from "./matterFinalSidebar.logic";
+import { matterBotChat, type MatterThreadItem } from "./matterSidebar.logic";
 import { useMatterTimelineSort } from "./matterSidebarStore";
 import { type MatterSidebarModel, useMatterSidebarModel } from "./useMatterSidebarModel";
 
@@ -47,15 +48,21 @@ export function openNextAttentionThread(
     ? JSON.stringify([computers.environmentId, computers.activePath])
     : null;
   const active = current && routes.has(current) ? current : model.activeThreadKey;
-  const queue = [
-    ...routes.keys(),
-    ...matterAttentionQueue(model.items, { needsChildParents, sort }),
-  ];
+  // A bot's conversations queue under the chat its page opens, once each.
+  const itemByKey = new Map(model.items.map((item) => [item.key, item]));
+  const chats = new Map<string, MatterThreadItem>();
+  for (const key of matterAttentionQueue(model.items, { needsChildParents, sort })) {
+    const item = itemByKey.get(key);
+    if (item === undefined) continue;
+    const chatKey = matterBotChat(item)?.key ?? key;
+    if (!chats.has(chatKey)) chats.set(chatKey, item);
+  }
+  const queue = [...routes.keys(), ...chats.keys()];
   const nextKey = nextAttentionKey(queue, active);
   const bot = nextKey && routes.get(nextKey);
   if (bot && nextKey !== active) return computers?.open(bot);
-  const next = model.items.find((item) => item.key === nextKey);
-  if (next === undefined || next.key === active) {
+  const next = nextKey === null || nextKey === active ? undefined : chats.get(nextKey);
+  if (next === undefined) {
     toastManager.add({
       id: "matter-attention-cycle",
       type: "info",

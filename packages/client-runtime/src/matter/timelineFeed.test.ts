@@ -67,6 +67,8 @@ describe("buildTimelineSections", () => {
         item("pinned", { pinned: true }),
         item("asks", { attention: "needs", needsKind: "approval" }),
         item("failed unread", { failed: true, unread: true }),
+        // A bot's chat is listed by its Crew row, never as a thread.
+        item("matter-bot-rex", { attention: "needs", needsKind: "approval", botId: "rex" }),
       ],
       options,
     );

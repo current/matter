@@ -1,8 +1,9 @@
 // @effect-diagnostics globalDate:off - Timeline sections follow the device's local calendar days, outside an Effect runtime.
-import type {
-  ProviderDriverKind,
-  ProviderInteractionMode,
-  ScopedThreadRef,
+import {
+  matterBotFamilyBotId,
+  type ProviderDriverKind,
+  type ProviderInteractionMode,
+  type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
@@ -66,6 +67,8 @@ export interface MatterThreadItem {
   readonly worktreePath: string | null;
   /** Goal threads carry a small target glyph. */
   readonly interactionMode?: ProviderInteractionMode;
+  /** The Matter Bot whose conversation this is; its Crew row lists it, never the Timeline. */
+  readonly botId?: string | null;
 }
 
 /**
@@ -173,6 +176,7 @@ export function buildMatterThreadItem(
     branch: thread.branch ?? null,
     worktreePath: thread.worktreePath ?? null,
     interactionMode: thread.interactionMode,
+    botId: matterBotFamilyBotId(thread),
   };
 }
 
@@ -442,10 +446,9 @@ function sortMatterPinned<T extends MatterThreadItem>(items: ReadonlyArray<T>): 
 }
 
 /**
- * The feed in reading order. State leads: everything waiting on you, then pinned (which keeps its
- * place while it runs), then everything else working, whatever its age. The rest follows by local
- * day, then by rolling week and month, then by calendar month, and snoozed and settled threads
- * close the list, so nothing put away vanishes. Empty sections are left out.
+ * The feed in reading order: waiting on you, pinned, working, then by day, week and month, with
+ * snoozed and settled threads last so nothing put away vanishes. Empty sections are left out, and
+ * so are bots' conversations: their Crew row carries their state.
  */
 export function buildTimelineSections<T extends MatterThreadItem>(
   items: ReadonlyArray<T>,
@@ -470,6 +473,7 @@ export function buildTimelineSections<T extends MatterThreadItem>(
     else bucket.push(item);
   };
   for (const item of items) {
+    if (item.botId != null) continue;
     const raisesHand = timelineRaisesHand(item, needsChildParents);
     if (options.projectFilter !== null && item.projectKey !== options.projectFilter) continue;
     if (options.filter === "needs" && !raisesHand) continue;
@@ -537,6 +541,7 @@ export function buildTimelineSections<T extends MatterThreadItem>(
 /**
  * What attention cycling visits, in order: the Needs you section as the Timeline shows it, then
  * finished chats nobody has opened yet, newest first. Settled and snoozed chats are left out.
+ * Bots' conversations stay queued, though no section lists them; each client opens them as the bot.
  */
 export function matterAttentionQueue(
   items: ReadonlyArray<MatterThreadItem>,

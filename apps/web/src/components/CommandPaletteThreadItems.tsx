@@ -39,6 +39,7 @@ import { buildThreadRouteParams } from "../threadRoutes";
 import { formatRelativeTimeLabel } from "../timestampFormat";
 import type { SidebarThreadSummary } from "../types";
 import { buildThreadActionItems, ITEM_ICON_CLASS } from "./CommandPalette.logic";
+import { matterBotPaletteChats } from "./bots/matter/matterBotPaletteChats";
 import { useEnvironmentLookups, useProjectLookups } from "./CommandPaletteLookups";
 import { ThreadCommandSubtitle } from "./ThreadCommandSubtitle";
 import {
@@ -231,9 +232,11 @@ export function useCommandPaletteThreadItems(input: {
       params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
     });
   });
-  const threadItems = useThreadActionItems({ activeThread, runThread });
+  const allThreadItems = useThreadActionItems({ activeThread, runThread });
+  const botChats = matterBotPaletteChats(useVisibleThreadShells());
+  const threadItems = allThreadItems.filter((item) => !botChats.has(item.value));
 
-  const itemByValue = new Map(threadItems.map((item) => [item.value, item]));
+  const itemByValue = new Map(allThreadItems.map((item) => [item.value, item]));
   const itemForMatch = (match: EnvironmentThreadSearchMatch) =>
     itemByValue.get(`thread:${match.environmentId}:${match.threadId}`);
   const rankedMessageItems = rankMessageMatches(
@@ -262,6 +265,8 @@ export function useCommandPaletteThreadItems(input: {
         },
         // Opens the thread with find on the word at the matched message, so it is in view.
         run: async () => {
+          const botChat = botChats.get(item.value);
+          if (botChat) return void (await navigate(botChat));
           await item.run();
           openThreadFindOnQuery(
             scopedThreadKey(scopeThreadRef(match.environmentId, match.threadId)),
