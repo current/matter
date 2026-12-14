@@ -247,7 +247,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
           if (rect) flexSiblings.push({ key: id, rect });
         }
       }
-      setGeometry({
+      const next: Geometry = {
         selection: measured,
         hover:
           target && !selection.some((item) => selectionKey(item) === selectionKey(target))
@@ -268,7 +268,9 @@ export const CanvasOverlay = memo(function CanvasOverlay({
               : "0px",
           ]),
         ),
-      });
+      };
+      // A camera save or a provider render re-measures the same boxes: keep them, render nothing.
+      setGeometry((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
     });
     return () => cancelAnimationFrame(id);
   }, [
