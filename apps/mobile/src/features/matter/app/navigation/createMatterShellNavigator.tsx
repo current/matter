@@ -674,9 +674,10 @@ function MatterShellNavigator({
             edge={sidebarEdge}
             radius={layout.pageRadius}
             rail={
-              // The Glass Bar's pages reach under the Duo's bar too, so UIKit folds their bars'
-              // empty item row into it and the large title rises to the top, as in Files.
-              (verticalBar || barFloats) && layout.rail !== null && railGround !== null
+              // The Glass Bar's pages reach under the Duo's bar too, floating or beside its pinned
+              // sidebar, so UIKit folds their bars' empty item row into it and the large title
+              // rises to the top, level with the sidebar's search, as in Files.
+              (verticalBar || botMode) && layout.rail !== null && railGround !== null
                 ? { side: layout.rail, width: layout.railWidth, color: railGround }
                 : null
             }

@@ -136,17 +136,19 @@ enum BotBarSVG {
 // MARK: - Motion
 
 /// Fitted to the reference at 60 fps: the open covers most of its distance in 200 ms and settles
-/// by about 630 ms; the close lands in about 330 ms with no overshoot.
+/// by about 630 ms; the close plays the morph back in about 400 ms with no overshoot.
 enum BotBarMotion {
   static let open = Animation.spring(duration: 0.6, bounce: 0.1)
-  static let close = Animation.spring(duration: 0.35, bounce: 0)
-  /// Rows start sharpening top to bottom while the panel still grows, so it never shows empty.
-  static let rowsDelay = 0.08
-  static let rowsStagger = 0.03
-  static let rowIn = Animation.easeOut(duration: 0.3)
-  static let rowOut = Animation.easeIn(duration: 0.08)
+  static let close = Animation.spring(duration: 0.4, bounce: 0)
+  /// Rows land with the panel's shape, top to bottom, so it never shows empty.
+  static let rowsStagger = 0.01
+  static let rowIn = Animation.easeOut(duration: 0.16)
+  static let rowOut = Animation.easeIn(duration: 0.1)
   static let blurIn = 0.5
-  static let blurOut = 0.3
+  static let blurOut = 0.4
+  /// When each spring has all but settled: glass only changes how it answers touch at rest.
+  static let openSettles = 0.65
+  static let closeSettles = 0.45
 }
 
 // MARK: - Model
@@ -154,11 +156,18 @@ enum BotBarMotion {
 @MainActor
 final class BotBarModel: ObservableObject {
   @Published var open = false
+  /// Whether the glass answers touch. Liquid Glass whose configuration changes mid-morph is
+  /// rebuilt at its final shape, which held the panel and then cut it, so this changes at rest.
+  @Published var glassLive = true
+  private var settle: DispatchWorkItem?
   /// The rows follow the panel: in after it arrives, out before it leaves.
   @Published var rowsShown = false
   /// Reduce Motion: the bar dips out, changes shape unseen, and comes back.
   @Published var dip = 1.0
   @Published var focusSearch = false
+  /// The panel's rows and field exist only while the menu is open, so a field it closed on never
+  /// takes the keyboard back and VoiceOver never finds them behind the shut bar.
+  @Published var panelLive = false
   @Published var query = ""
   @Published var rows: [BotBarRow] = []
   @Published var recents: [BotBarRow] = []
@@ -206,27 +215,58 @@ final class BotBarModel: ObservableObject {
     }
     let reduced = UIAccessibility.isReduceMotionEnabled
     if next {
+      settle?.cancel()
+      panelLive = true
       if reduced {
-        dipThrough { self.open = true; self.rowsShown = true }
+        dipThrough { self.open = true; self.rowsShown = true; self.glassLive = false }
       } else {
         withAnimation(BotBarMotion.open) { open = true }
-        rowsShown = true
+        // A frame after the rows mount, so they fade in with the morph rather than appear whole.
+        DispatchQueue.main.async { [weak self] in
+          guard let self, self.open else { return }
+          self.rowsShown = true
+        }
+        settleGlass(after: BotBarMotion.openSettles)
       }
-      focusSearch = search
+      // Once the field is in the hierarchy.
+      if search { DispatchQueue.main.async { [weak self] in self?.focusSearch = true } }
     } else {
-      focusSearch = false
+      // Through UIKit, so the keyboard slides away with the morph: SwiftUI's own focus change
+      // dismissed it in one frame and held the panel while it did.
+      if focusSearch {
+        UIApplication.shared.sendAction(
+          #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+      }
       if reduced {
-        dipThrough { self.open = false; self.rowsShown = false; self.query = "" }
+        dipThrough {
+          self.open = false
+          self.rowsShown = false
+          self.query = ""
+          self.glassLive = true
+          self.panelLive = false
+        }
       } else {
         rowsShown = false
         withAnimation(BotBarMotion.close) { open = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-          guard let self, !self.open else { return }
-          self.query = ""
-        }
+        settleGlass(after: BotBarMotion.closeSettles)
       }
     }
     if notify { emit("open", next ? "1" : "0") }
+  }
+
+  private func settleGlass(after delay: Double) {
+    settle?.cancel()
+    let work = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      self.glassLive = !self.open
+      if !self.open {
+        self.query = ""
+        self.focusSearch = false
+        self.panelLive = false
+      }
+    }
+    settle = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
   }
 
   private func dipThrough(_ change: @escaping () -> Void) {
@@ -249,7 +289,7 @@ struct BotBarMetrics {
   static let bottom: CGFloat = 21
   static let gap: CGFloat = 6
   static let panelSide: CGFloat = 21
-  static let panelMax: CGFloat = 437
+  static let panelMax: CGFloat = 640
   static let radius: CGFloat = 30
 
   let size: CGSize
@@ -306,15 +346,48 @@ private extension View {
     frame(width: rect.width, height: rect.height).position(x: rect.midX, y: rect.midY)
   }
 
-  /// Liquid Glass, or the chrome material before iOS 26.
+  /// The composer card's material (`GlassMaterial.tsx`): regular Liquid Glass, or the chrome
+  /// material before iOS 26, lit by a hairline rim and soft bands along its top and foot.
   @ViewBuilder
-  func botBarGlass(tint: Color?, interactive: Bool, radius: CGFloat) -> some View {
+  func botBarGlass(interactive: Bool, radius: CGFloat) -> some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     if #available(iOS 26.0, *) {
-      glassEffect(Glass.clear.tint(tint).interactive(interactive), in: shape)
+      overlay(BotBarRim(radius: radius))
+        .glassEffect(Glass.regular.interactive(interactive), in: shape)
     } else {
-      background(.ultraThinMaterial, in: shape)
+      overlay(BotBarRim(radius: radius)).background(.ultraThinMaterial, in: shape)
     }
+  }
+}
+
+/// `GlassMaterial`'s edge: in light a white band ~3.5pt deep along the top and ~4.5pt along the
+/// foot over a 0.5pt rim; in dark a faint lit rim.
+struct BotBarRim: View {
+  let radius: CGFloat
+  @Environment(\.colorScheme) private var scheme
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    let dark = scheme == .dark
+    ZStack {
+      VStack(spacing: 0) {
+        LinearGradient(
+          colors: [.white.opacity(dark ? 0.1 : 1), .white.opacity(0)], startPoint: .top,
+          endPoint: .bottom
+        )
+        .frame(height: dark ? 2.5 : 6.5)
+        Spacer(minLength: 0)
+        LinearGradient(
+          colors: [.white.opacity(0), .white.opacity(dark ? 0.04 : 1)], startPoint: .top,
+          endPoint: .bottom
+        )
+        .frame(height: dark ? 3 : 7.5)
+      }
+      .clipShape(shape)
+      shape.strokeBorder(dark ? Color.white.opacity(0.12) : Color.black.opacity(0.2), lineWidth: 0.5)
+    }
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 }
 
@@ -398,12 +471,13 @@ struct BotBarFaceView: View {
 struct BotBarSymbol: View {
   let name: String
   var size: CGFloat = 19
+  var weight: Font.Weight = .semibold
 
   var body: some View {
     switch name {
     case "crew": BotBarGridGlyph().frame(width: size, height: size)
     case "bot": BotBarBotGlyph().frame(width: size * 1.26, height: size * 1.26)
-    default: Image(systemName: name).font(.system(size: size * 0.9, weight: .semibold))
+    default: Image(systemName: name).font(.system(size: size * 0.9, weight: weight))
     }
   }
 }
@@ -499,13 +573,14 @@ struct BotBarBackdrop: UIViewRepresentable {
 
 private struct RowPress: ButtonStyle {
   let ink: Color
+  let inset: CGFloat
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .background(
         RoundedRectangle(cornerRadius: 22, style: .continuous)
           .fill(ink.opacity(configuration.isPressed ? 0.12 : 0))
-          .padding(.horizontal, 9.5))
+          .padding(.horizontal, inset))
   }
 }
 
@@ -519,6 +594,14 @@ struct BotBarRoot: View {
   private var ink: Color { dark ? .white : Color(white: 0.08) }
   private var quiet: Color { ink.opacity(dark ? 0.62 : 0.6) }
   private var faint: Color { ink.opacity(dark ? 0.6 : 0.5) }
+  /// The pills' inset from the panel's sides; pinned, the search field's and the foot's edge.
+  private var pill: CGFloat { model.pinned ? 12 : 9.5 }
+  /// UIKit's iOS 26 sidebar ground, as Files and Messages draw it: the grouped pages beside it share
+  /// secondarySystemBackground's grey in light, so the column would not read as its own.
+  private var sidebarGround: Color {
+    dark ? Color(red: 24 / 255, green: 29 / 255, blue: 32 / 255)
+      : Color(red: 234 / 255, green: 239 / 255, blue: 242 / 255)
+  }
 
   /// The menu's own height: its rows, the header and the recents, as the reference stacks them.
   private var natural: CGFloat {
@@ -578,6 +661,7 @@ struct BotBarRoot: View {
         .padding(.top, 8)
         .padding(.bottom, max(12, model.bottomInset))
     }
+    .background(sidebarGround)
     .ignoresSafeArea()
   }
 
@@ -638,9 +722,7 @@ struct BotBarRoot: View {
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .botBarGlass(
-        tint: dark ? Color.black.opacity(0.12) : Color.white.opacity(0.08),
-        interactive: true, radius: BotBarMetrics.radius)
+      .botBarGlass(interactive: true, radius: BotBarMetrics.radius)
     }
   }
 
@@ -652,11 +734,16 @@ struct BotBarRoot: View {
     .contentShape(Rectangle())
     .onTapGesture { model.setOpen(false) }
     .allowsHitTesting(model.open)
-    .accessibilityElement()
-    .accessibilityLabel(model.label("close"))
-    .accessibilityAddTraits(.isButton)
-    .accessibilityHidden(!model.open)
-    .accessibilityAction { model.setOpen(false) }
+    .accessibilityHidden(true)
+    .overlay {
+      if model.open {
+        Color.clear
+          .accessibilityElement()
+          .accessibilityLabel(model.label("close"))
+          .accessibilityAddTraits(.isButton)
+          .accessibilityAction { model.setOpen(false) }
+      }
+    }
   }
 
   /// What scrolls under the closed bar blurs and fades out, as it does under a system tab bar.
@@ -731,7 +818,10 @@ struct BotBarRoot: View {
       }
       .frame(width: BotBarMetrics.height, height: BotBarMetrics.height)
       .contentShape(Circle())
-      .botBarGlass(tint: nil, interactive: true, radius: BotBarMetrics.radius)
+      .botBarGlass(interactive: true, radius: BotBarMetrics.radius)
+      // The UIKit button hosting the label reads its name from here, not from the menu.
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(model.label("avatar"))
       // The menu's label is hosted in a UIKit button, which drops effects set outside it.
       .scaleEffect(model.open ? 0.6 : 1)
       .blur(radius: model.open ? 6 : 0)
@@ -757,10 +847,12 @@ struct BotBarRoot: View {
       // the blurred page still shows through, as the reference's panel does.
       (dark ? Color.white.opacity(0.07) : Color.white.opacity(0.26))
         .opacity(model.open ? 1 : 0)
-      menu(metrics)
-        .frame(width: metrics.panelWidth, height: metrics.panelHeight, alignment: .top)
-        .allowsHitTesting(model.open)
-        .accessibilityHidden(!model.open)
+      if model.panelLive {
+        menu(metrics)
+          .frame(width: metrics.panelWidth, height: metrics.panelHeight, alignment: .top)
+          .allowsHitTesting(model.open)
+          .accessibilityHidden(!model.open)
+      }
       barGlyphs
         .frame(width: metrics.capsule.width, height: BotBarMetrics.height)
         .opacity(model.open ? 0 : 1)
@@ -769,10 +861,9 @@ struct BotBarRoot: View {
     }
     .frame(width: metrics.capsule.width, height: metrics.capsule.height, alignment: .top)
     .clipShape(RoundedRectangle(cornerRadius: BotBarMetrics.radius, style: .continuous))
-    // One tint, open or shut: a glass whose tint changes mid-morph is rebuilt flat until it lands.
-    .botBarGlass(
-      tint: dark ? Color.black.opacity(0.12) : Color.white.opacity(0.08),
-      interactive: !model.open, radius: BotBarMetrics.radius)
+    // One configuration through the morph: glass whose tint or interactivity changes mid-morph is
+    // rebuilt at its final shape.
+    .botBarGlass(interactive: model.glassLive, radius: BotBarMetrics.radius)
   }
 
   /// Three equal targets across the capsule; their glyphs ride its top edge as it grows.
@@ -789,8 +880,8 @@ struct BotBarRoot: View {
       Button {
         model.emit("ask", "")
       } label: {
-        BotBarSymbol(name: model.primarySymbol, size: 19)
-          .foregroundStyle(quiet)
+        // The primary action, as heavy as the filled section glyph beside it.
+        BotBarSymbol(name: model.primarySymbol, size: 19, weight: .bold)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .contentShape(Rectangle())
       }
@@ -824,7 +915,7 @@ struct BotBarRoot: View {
       LinearGradient(
         stops: [
           .init(color: .black, location: 0),
-          .init(color: .black, location: 1 - 44 / max(44, metrics.panelHeight)),
+          .init(color: .black, location: 1 - 24 / max(24, metrics.panelHeight)),
           .init(color: .clear, location: 1),
         ], startPoint: .top, endPoint: .bottom))
   }
@@ -849,7 +940,8 @@ struct BotBarRoot: View {
           Text(model.label("recents"))
             .font(.subheadline)
             .foregroundStyle(faint)
-            .padding(.leading, 22.5)
+            // On the icons' edge: the glyphs' own side bearing makes up the rest.
+            .padding(.leading, 20.5)
             .padding(.top, 22.5)
             .padding(.bottom, 7.5)
             .accessibilityAddTraits(.isHeader)
@@ -897,9 +989,9 @@ struct BotBarRoot: View {
       .background(
         RoundedRectangle(cornerRadius: 22, style: .continuous)
           .fill(ink.opacity(row.selected ? (dark ? 0.16 : 0.08) : 0))
-          .padding(.horizontal, 9.5))
+          .padding(.horizontal, pill))
     }
-    .buttonStyle(RowPress(ink: ink))
+    .buttonStyle(RowPress(ink: ink, inset: pill))
     .accessibilityAddTraits(row.selected ? .isSelected : [])
     .modifier(RowReveal(shown: model.rowsShown, index: index))
   }
@@ -908,39 +1000,7 @@ struct BotBarRoot: View {
 
   private func searchPiece(_ metrics: BotBarMetrics) -> some View {
     ZStack(alignment: .leading) {
-      HStack(spacing: 8) {
-        TextField(
-          "", text: $model.query,
-          prompt: Text(model.label("placeholder")).foregroundStyle(quiet)
-        )
-        .focused($searchFocused)
-        .font(.body)
-        .foregroundStyle(ink)
-        .tint(ink)
-        .submitLabel(.search)
-        .autocorrectionDisabled()
-        .textInputAutocapitalization(.never)
-        .onSubmit { model.emit("submit", "") }
-        .accessibilityLabel(model.label("search"))
-        if !model.query.isEmpty {
-          Button {
-            model.query = ""
-          } label: {
-            Image(systemName: "xmark.circle.fill")
-              .font(.system(size: 18))
-              .foregroundStyle(faint)
-              .frame(width: 44, height: 44)
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel(model.label("clear"))
-        }
-      }
-      .padding(.leading, 55)
-      .padding(.trailing, model.query.isEmpty ? 20 : 6)
-      .frame(width: metrics.panelWidth, height: BotBarMetrics.height)
-      .modifier(RowReveal(shown: model.rowsShown, index: 2))
-      .allowsHitTesting(model.open)
-      .accessibilityHidden(!model.open)
+      if model.panelLive { searchField(metrics) }
 
       Image(systemName: "magnifyingglass")
         .font(.system(size: 19, weight: .semibold))
@@ -953,29 +1013,60 @@ struct BotBarRoot: View {
     }
     .frame(width: metrics.search.width, height: BotBarMetrics.height, alignment: .leading)
     .background(
-      // The shut disc's dark fill fades into the field's light one with the morph's own spring;
-      // the glass under it keeps one tint, so nothing switches mid-way. Shut, light mode still
-      // lets the page through it.
-      ZStack {
-        (dark ? Color.black.opacity(0.22) : Color.white.opacity(0.3))
-          .opacity(model.open ? 1 : 0)
-        // Shut in light mode the disc is the same clear glass as the avatar and the capsule.
-        Color.black.opacity(dark ? 0.1 : 0)
-          .opacity(model.open ? 0 : 1)
-      }
+      // Shut, the disc is the same glass as the avatar and the capsule; the field's veil fades in
+      // with the morph's own spring over glass that keeps one configuration.
+      (dark ? Color.black.opacity(0.22) : Color.white.opacity(0.3))
+        .opacity(model.open ? 1 : 0)
     )
     .contentShape(Rectangle())
     .clipShape(RoundedRectangle(cornerRadius: BotBarMetrics.radius, style: .continuous))
-    .botBarGlass(tint: nil, interactive: !model.open, radius: BotBarMetrics.radius)
+    .botBarGlass(interactive: model.glassLive, radius: BotBarMetrics.radius)
     .onTapGesture { model.setOpen(true, search: true) }
     .accessibilityElement(children: model.open ? .contain : .ignore)
     .accessibilityLabel(model.open ? "" : model.label("search"))
     .accessibilityAddTraits(model.open ? [] : .isButton)
     .accessibilityAction { model.setOpen(true, search: true) }
   }
+
+  private func searchField(_ metrics: BotBarMetrics) -> some View {
+    HStack(spacing: 8) {
+      TextField(
+        "", text: $model.query,
+        prompt: Text(model.label("placeholder")).foregroundStyle(quiet)
+      )
+      .focused($searchFocused)
+      .font(.body)
+      .foregroundStyle(ink)
+      .tint(ink)
+      .submitLabel(.search)
+      .autocorrectionDisabled()
+      .textInputAutocapitalization(.never)
+      .onSubmit { model.emit("submit", "") }
+      .accessibilityLabel(model.label("search"))
+      if !model.query.isEmpty {
+        Button {
+          model.query = ""
+        } label: {
+          Image(systemName: "xmark.circle.fill")
+            .font(.system(size: 18))
+            .foregroundStyle(faint)
+            .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(model.label("clear"))
+      }
+    }
+    .padding(.leading, 55)
+    .padding(.trailing, model.query.isEmpty ? 20 : 6)
+    .frame(width: metrics.panelWidth, height: BotBarMetrics.height)
+    .modifier(RowReveal(shown: model.rowsShown, index: 2))
+    .allowsHitTesting(model.open)
+    .accessibilityHidden(!model.open)
+  }
 }
 
-/// A row comes in from a blur with a small rise, after the rows above it, and goes at once.
+/// A row fades in with a small rise as the panel takes shape, just after the rows above it, and
+/// fades out as it shrinks back.
 private struct RowReveal: ViewModifier {
   let shown: Bool
   let index: Int
@@ -984,14 +1075,12 @@ private struct RowReveal: ViewModifier {
     let reduced = UIAccessibility.isReduceMotionEnabled
     content
       .opacity(shown ? 1 : 0)
-      .blur(radius: shown || reduced ? 0 : 7)
-      .offset(y: shown || reduced ? 0 : 7)
+      .offset(y: shown || reduced ? 0 : 6)
       .animation(
         reduced
           ? nil
           : shown
-            ? BotBarMotion.rowIn.delay(
-              BotBarMotion.rowsDelay + BotBarMotion.rowsStagger * Double(min(index, 12)))
+            ? BotBarMotion.rowIn.delay(BotBarMotion.rowsStagger * Double(min(index, 12)))
             : BotBarMotion.rowOut,
         value: shown)
   }
@@ -1036,6 +1125,22 @@ final class T3BotBarView: ExpoView {
     host.view.frame = bounds
     if model.topInset != safeAreaInsets.top { model.topInset = safeAreaInsets.top }
     if model.bottomInset != safeAreaInsets.bottom { model.bottomInset = safeAreaInsets.bottom }
+    DispatchQueue.main.async { [weak self] in self?.nameMenuButton() }
+  }
+
+  /// The avatar's menu is a UIKit button SwiftUI hosts under the labelled node; it takes no name
+  /// of its own, so accessibility audits list it as an unlabelled button.
+  private func nameMenuButton() {
+    var pending: [UIView] = [host.view]
+    while let view = pending.popLast() {
+      if let button = view as? UIButton {
+        if button.accessibilityLabel != model.label("avatar") {
+          button.accessibilityLabel = model.label("avatar")
+        }
+        return
+      }
+      pending.append(contentsOf: view.subviews)
+    }
   }
 
   override func safeAreaInsetsDidChange() {
@@ -1093,12 +1198,17 @@ final class T3BotBarView: ExpoView {
     let overlap = hiding ? 0 : max(0, bounds.maxY - convert(end, from: nil).minY)
     let duration =
       (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25
-    guard overlap != model.keyboard else { return }
-    if UIAccessibility.isReduceMotionEnabled || duration == 0 {
-      model.keyboard = overlap
-    } else {
-      // The keyboard's own curve is a critically damped spring of about this response.
-      withAnimation(.spring(response: 0.42, dampingFraction: 1)) { model.keyboard = overlap }
+    // Applied after UIKit's keyboard animation block: a change made inside it held the morph,
+    // then cut it. Shut, the bar doesn't depend on the keyboard, so nothing animates.
+    DispatchQueue.main.async { [model] in
+      guard overlap != model.keyboard else { return }
+      if !model.open || UIAccessibility.isReduceMotionEnabled || duration == 0 {
+        model.keyboard = overlap
+      } else {
+        // The keyboard's own curve is a critically damped spring of about this response.
+        withAnimation(.spring(response: 0.42, dampingFraction: 1)) { model.keyboard = overlap }
+      }
     }
   }
 }
+
