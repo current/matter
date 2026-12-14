@@ -96,6 +96,7 @@ describe("claudeCloudControl", () => {
     expect(bash("git push -u origin claude/fix-tests")).toBe(true);
     expect(bash("git push origin HEAD")).toBe(true);
     expect(bash("curl -sSL https://example.com/install.json")).toBe(true);
+    expect(bash("curl -sSf -X GET https://example.com/health")).toBe(true);
     expect(allows("WebFetch", { url: "https://docs.example.com", prompt: "Summarize" })).toBe(true);
   });
 
@@ -130,6 +131,9 @@ describe("claudeCloudControl", () => {
       "curl -d '{\"a\":1}' https://api.example.com",
       "curl --data-binary @file https://api.example.com",
       "curl -F file=@a.zip https://upload.example.com",
+      "curl --json '{\"a\":1}' https://api.example.com",
+      "curl -sd x=1 https://api.example.com",
+      "curl -sX POST https://api.example.com",
       "wget --post-data=x=1 https://example.com",
       "echo hi | mail -s hello ops@example.com",
       "ssh deploy@prod 'systemctl restart web'",

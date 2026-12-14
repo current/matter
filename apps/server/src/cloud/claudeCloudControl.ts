@@ -109,9 +109,11 @@ const OUTWARD_COMMANDS: ReadonlyArray<RegExp> = [
   /\bkubectl\s+(?:apply|delete|create|replace|patch)\b/,
   /\bhelm\s+(?:install|upgrade|uninstall|delete)\b/,
   new RegExp(
-    String.raw`\b(?:curl|wget|http|https|xh)\b[^\n;&|]*(?:\s(?:-X|--request)[\s=]*${WRITE_METHOD}\b|\s--method=${WRITE_METHOD}\b|\s(?:-d|-F|-T|--data\S*|--form\S*|--upload-file|--post-data|--post-file)(?:[\s=]|$))`,
+    String.raw`\b(?:curl|wget|http|https|xh)\b[^\n;&|]*(?:\s(?:-[A-Za-z]*X|--request)[\s=]*${WRITE_METHOD}\b|\s--method=${WRITE_METHOD}\b|\s(?:-d|-F|-T|--data\S*|--form\S*|--json|--upload-file|--post-data|--post-file)(?:[\s=]|$))`,
     "i",
   ),
+  // Short flags run together (`-sd`, `-fsSF`); case matters here, so `-sSf` (fail on error) reads.
+  /\b(?:curl|xh)\b[^\n;&|]*\s-[A-Za-z]*[dFT](?:[\s=]|$)/,
   /\b(?:mail|mailx|sendmail|mutt)\b/,
   /\bssh\b/,
   /\bscp\b/,
