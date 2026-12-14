@@ -9,8 +9,9 @@
   --mq-line: rgb(0 0 0 / 8%);
   --mq-recess: #f4f4f6;
   --mq-ink: var(--foreground);
-  --mq-ink-2: color-mix(in srgb, var(--foreground) 62%, transparent);
-  --mq-ink-3: color-mix(in srgb, var(--foreground) 42%, transparent);
+  --mq-ink-2: color-mix(in srgb, var(--foreground) 74%, transparent);
+  /* Labels name the fields, so they keep 4.5:1 on the card and its wells (Native Mac's tertiary ink). */
+  --mq-ink-3: color-mix(in srgb, var(--foreground) 62%, transparent);
   --mq-row: color-mix(in srgb, var(--foreground) 1.5%, transparent);
   --mq-row-line: color-mix(in srgb, var(--foreground) 9%, transparent);
   --mq-row-hover: color-mix(in srgb, var(--foreground) 4%, transparent);
@@ -19,6 +20,8 @@
   --mq-key: color-mix(in srgb, var(--foreground) 7%, transparent);
   --mq-key-hover: color-mix(in srgb, var(--foreground) 12%, transparent);
   --mq-quiet: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --mq-idle: color-mix(in srgb, var(--foreground) 14%, transparent);
+  --mq-idle-ink: color-mix(in srgb, var(--foreground) 42%, transparent);
   --mq-strong: var(--foreground);
   --mq-strong-ink: var(--background);
   --mq-green: #0f9f6e;
@@ -36,7 +39,7 @@
   width: min(100%, 36rem);
   flex-direction: column;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border: 1px solid var(--mq-line);
   border-radius: 12px;
   background: var(--mq-card);
@@ -50,6 +53,10 @@
   --mq-line: rgb(255 255 255 / 7%);
   --mq-recess: #101010;
   --mq-green: #3ccf91;
+  --mq-ink-2: color-mix(in srgb, var(--foreground) 70%, transparent);
+  --mq-ink-3: color-mix(in srgb, var(--foreground) 56%, transparent);
+  --mq-idle: color-mix(in srgb, var(--foreground) 34%, transparent);
+  --mq-idle-ink: color-mix(in srgb, var(--background) 72%, transparent);
   --mbc-push: var(--mla-push, #2a2a2a);
   --mbc-push-ring: var(
     --mla-button-ring,
@@ -117,7 +124,7 @@ html[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-card] {
 [data-mbc-title] {
   overflow: hidden;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -198,6 +205,17 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
   gap: 8px;
 }
 
+/* Form labels are questions, too long for the 64px label column: an answer sits under its label. */
+[data-mbc-form] [data-mbc-field] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+
+[data-mbc-form] [data-mbc-field-label] {
+  width: auto;
+}
+
 /* A form wraps its body and footer, so it repeats the card's column rhythm. */
 [data-matter-bot-card] > form {
   display: flex;
@@ -214,7 +232,8 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
 }
 
 [data-mbc-field-label] {
-  width: 64px;
+  min-width: 64px;
+  max-width: 40%;
   flex: none;
   color: var(--mq-ink-3);
   font-size: 12.5px;
@@ -283,10 +302,6 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
   background: var(--mq-recess);
 }
 
-[data-mbc-group] [data-mbc-field-label] {
-  width: 96px;
-}
-
 /* Form rows: label beside a short field, stacked above a long one. */
 [data-mbc-input-row] {
   display: flex;
@@ -338,7 +353,7 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
 /* Choice rows sit in the card; the Questions card's own spacing comes from its section. */
 [data-matter-bot-card] [data-matter-qp-options] {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   margin-top: 4px;
 }
 
@@ -362,7 +377,7 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
 }
 
 [data-mbc-table] :is(th, td) {
-  padding: 5px 10px;
+  padding: 5px 12px;
   text-align: start;
   vertical-align: top;
 }
@@ -590,6 +605,13 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
   opacity: 0.5;
 }
 
+[data-mbc-button]:is([data-mbc-button="primary"], [data-mbc-button="danger"]):disabled {
+  background: var(--mq-idle);
+  box-shadow: none;
+  color: var(--mq-idle-ink);
+  opacity: 1;
+}
+
 [data-mbc-button][aria-busy="true"] {
   cursor: progress;
 }
@@ -625,6 +647,21 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
   background: transparent;
   box-shadow: none;
   color: var(--mq-ink-2);
+}
+
+[data-mbc-footer-leading] > [data-mbc-button="quiet"]:first-child {
+  margin-inline-start: -8px;
+}
+
+/* An icon-only action is a square push button, as Native Mac draws More. */
+[data-mbc-button][data-mbc-icon] {
+  width: 24px;
+  padding-inline: 0;
+}
+
+[data-mbc-button][data-mbc-icon] svg {
+  width: 16px;
+  height: 16px;
 }
 
 [data-mbc-button="quiet"]:hover:not(:disabled) {

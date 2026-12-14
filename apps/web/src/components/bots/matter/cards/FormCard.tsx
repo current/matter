@@ -65,7 +65,7 @@ export function FormCard({ card, actions, busy, act }: BotCardViewProps<"form">)
   if (answered || !open) {
     const shown = answered ?? {};
     return (
-      <div data-mbc-body="">
+      <div data-mbc-body="" data-mbc-form="">
         {fields.map((field) => {
           const value = shown[field.name];
           return (

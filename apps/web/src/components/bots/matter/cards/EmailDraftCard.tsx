@@ -156,7 +156,7 @@ export function EmailDraftCard({ card, actions, busy, act }: BotCardViewProps<"e
               <Menu>
                 <MenuTrigger
                   render={
-                    <CardButton variant="quiet" aria-label={gt`More actions`} disabled={waiting} />
+                    <CardButton data-mbc-icon="" aria-label={gt`More actions`} disabled={waiting} />
                   }
                 >
                   <EllipsisIcon aria-hidden />
