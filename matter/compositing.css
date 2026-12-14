@@ -15,3 +15,11 @@ button[class*="will-change-[scale]"]:not(:hover, :focus-visible, :active) {
 :root {
   --animate-spin: spin 1s steps(24) infinite;
 }
+
+/* An animation observeVisibleAnimation holds paused (off screen, hidden window, reduced motion)
+   is dropped instead: Chrome keeps a paused transform animation on a compositor layer, and the
+   rows painted over each spinner then took layers of their own (a sidebar with 70 running chats
+   held over 130). Nothing shows the dropped frame; a spinner restarts when it scrolls back. */
+[data-animation-idle] {
+  animation-name: none !important;
+}
