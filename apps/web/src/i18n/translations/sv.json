@@ -48551,5 +48551,177 @@
       "rating"
     ],
     " av 5"
+  ],
+  "4564d4e6ad2a3182": "Pågår",
+  "763a4be2d24d3a4c": "Slut",
+  "19d5d598f94b1b88": "Uppskjuten",
+  "af29c9a5aee37a59": "Inställd",
+  "cc952e959d3a5468": "Ställning",
+  "3b30731f261f2936": "Borta",
+  "8f3c3b77cd7a2cec": "Hemma",
+  "8fde92e91bab5ee8": "Ställning per period",
+  "1a4910342d8e0fd3": "Lag",
+  "9e689642d94a03ff": "T",
+  "38ab9296e1a7e849": "Arena",
+  "f6de198638ee793d": "Notering",
+  "e5e11d39aae824a2": [
+    "Öppna ",
+    [
+      "site"
+    ]
+  ],
+  "4188ef53a7b02ef1": "Bilder",
+  "aa7d8b8b3f843e11": [
+    [
+      "alt"
+    ],
+    " och ",
+    [
+      "count"
+    ],
+    " till"
+  ],
+  "a7dd1e7f532c64e1": [
+    [
+      "number"
+    ],
+    " av ",
+    [
+      "count"
+    ]
+  ],
+  "3aebe557ae208ade": "Föregående bild",
+  "41a0d055b46b80d8": "Nästa bild",
+  "197655ee40d5423a": "Öppna sidan",
+  "afc525c6cb43d1dd": "Platser",
+  "423afffde48e80b6": "Kurs",
+  "00e600c2e19d6ded": "Match",
+  "83105c56434634f5": "Bilder",
+  "8f22235754379768": "Recept",
+  "2109ff3569dd053a": "Bokning",
+  "be9545bb02a694a4": [
+    [
+      "away"
+    ],
+    " @ ",
+    [
+      "home"
+    ]
+  ],
+  "14747ed0cc457eeb": "Bordsbokning",
+  "6497033f03a8fbde": "Hotellvistelse",
+  "b6f82223896217dd": "Hyrbil",
+  "aebe99fc984b1f7a": "Biljetter",
+  "6e11267225867242": "Aktivitet",
+  "51e79e5becf69bbd": "Bekvämligheter",
+  "2ae9cc7b1d916b40": "Meny",
+  "204909826abd07c2": "Boka",
+  "6a0b44130f4bfa26": "Vald",
+  "69589e9efef20014": "Välj",
+  "c57a687da929c8e8": "Platser",
+  "ef7caa5d161ad2ad": "Inget av dessa",
+  "5ffd64820b848813": "Föregående produkter",
+  "ac915f2cf33abe35": "Fler produkter",
+  "e7cdf17a22da8626": "Visa i butiken",
+  "beb780eadea0e407": "Detaljer",
+  "944abcfb10c4e10d": "Köp hos",
+  "4430e3c6e4aa25a9": "I lager",
+  "ced2e7500031b5ef": "Slut i lager",
+  "a853534920366893": [
+    "Visa hos ",
+    [
+      "seller"
+    ]
+  ],
+  "b384394e5688dffd": "Visa",
+  "044ddbd6b75a72f9": "Marknaden öppen",
+  "c350708d84be7674": "Marknaden stängd",
+  "a0b8bff7fe96b4e0": "Förhandel",
+  "74a5217a1bb37b65": "Efterhandel",
+  "ba60062b4dbcf61a": "upp",
+  "f923541a08f4c838": "ner",
+  "e66ece95ade0d410": "oförändrad",
+  "0e9f4bad01e14e74": "stigande",
+  "2b7535fe6eee5595": "fallande",
+  "e5fe09b94bff5566": "stabilt",
+  "9eb3c400bafa7f76": [
+    "Kursdiagram för ",
+    [
+      "symbol"
+    ],
+    ", ",
+    [
+      "range"
+    ],
+    ", ",
+    [
+      "trend"
+    ]
+  ],
+  "23c9b9d3ea3e69a1": [
+    "kl. ",
+    [
+      "time"
+    ]
+  ],
+  "7f58e6e112acdb4e": "Period",
+  "c089bede94ea26c5": [
+    "Öppna ",
+    [
+      "site"
+    ]
+  ],
+  "0826d6231e95f439": "Ingredienser",
+  "91172d7becd133ac": [
+    [
+      "done"
+    ],
+    " av ",
+    [
+      "count"
+    ]
+  ],
+  "c7c11761c383d7e5": "Färre ingredienser",
+  "56f302c81ebf30d1": [
+    "Alla ",
+    [
+      "count"
+    ],
+    " ingredienser"
+  ],
+  "bfcc0cf37cb4e990": "Steg",
+  "53414cd42ca56ece": "Färre steg",
+  "c8109251cde88546": [
+    "Alla ",
+    [
+      "count"
+    ],
+    " steg"
+  ],
+  "20261abc024f561d": "Kopiera ingredienser",
+  "050c4e71d8107044": "Öppna receptet",
+  "3649a73f17530ffb": "Bekräftad",
+  "8e82dcc9d0e41330": "Väntande",
+  "0601f1b4b27ad428": "Väntelista",
+  "f799fac28eea917d": "Avbokad",
+  "baea751cc03464aa": [
+    [
+      "time"
+    ],
+    " lokal tid"
+  ],
+  "a194a362b5dc8d69": "Gäster",
+  "1106b0d3d4ec3eb1": "Anteckningar",
+  "64f9e34ee7579062": "Visa bokningen",
+  "1a1203287957a5a8": "Bilder",
+  "10ce08c6b3681bfc": [
+    "Bild ",
+    [
+      "number"
+    ],
+    " av ",
+    [
+      "count"
+    ]
   ]
 }

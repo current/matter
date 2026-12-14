@@ -12,10 +12,16 @@ import {
   MatterBotFilePayload,
   MatterBotFlightPayload,
   MatterBotFormPayload,
+  MatterBotGamePayload,
+  MatterBotImagesPayload,
   MatterBotLinkPayload,
   MatterBotMetricsPayload,
   MatterBotPlacePayload,
+  MatterBotPlacesPayload,
   MatterBotProductPayload,
+  MatterBotQuotePayload,
+  MatterBotRecipePayload,
+  MatterBotReservationPayload,
   MatterBotShipmentPayload,
   MatterBotTablePayload,
   MatterBotTimeSlotsPayload,
@@ -56,6 +62,12 @@ export const ShowCard = Schema.Union([
   kind("contact", MatterBotContactPayload),
   kind("metrics", MatterBotMetricsPayload),
   kind("comparison", MatterBotComparisonPayload),
+  kind("places", MatterBotPlacesPayload),
+  kind("quote", MatterBotQuotePayload),
+  kind("game", MatterBotGamePayload),
+  kind("images", MatterBotImagesPayload),
+  kind("recipe", MatterBotRecipePayload),
+  kind("reservation", MatterBotReservationPayload),
 ]);
 
 /**
@@ -103,7 +115,7 @@ export const MatterBotCardsToolkit = Toolkit.make(
       Invocation.McpInvocationContext,
     ],
     description:
-      "Show a result as a card in your chat instead of prose whenever one fits: `weather` (now, high/low, forecast), `place` (a business: hours, phone, directions), `product` (items to buy, prices; `pickable` asks which one), `shipment` (package tracking), `flight` (legs, times, status), `contact` (a person or business to reach), `metrics` (1–6 numbers with changes), `comparison` (2–4 options side by side), `table`, `event` (a meeting to add to a calendar), `link` (a page, with its title and image), `file` (one of your artifacts or Documents), `checklist` (progress you update with matter_bot_card_update) or `connect` (an MCP server the user must connect). Fill only what you know; image URLs must be https. The user sees it at once; keep working.",
+      "Show a result as a card in your chat instead of prose whenever one fits: `weather` (now, high/low, forecast), `place` (a business: hours, phone, directions), `places` (several restaurants, hotels or shops), `product` (items to buy with prices, offers and specs; `layout: carousel` for tiles), `shipment` (package tracking), `flight` (legs, times, status), `contact` (a person or business to reach), `metrics` (1–6 numbers with changes), `comparison` (2–4 options side by side), `quote` (a stock, fund or coin with its chart), `game` (a score or fixture), `images` (pictures you found), `recipe`, `reservation` (a booking the user has), `table`, `event` (a meeting to add to a calendar), `link` (a page, with its title and image), `file` (one of your artifacts or Documents), `checklist` (progress you update with matter_bot_card_update) or `connect` (an MCP server the user must connect). `pickable` on product, places or comparison asks the user to pick one. Fill only what you know; image URLs must be https. The user sees it at once; keep working.",
     parameters: Schema.Struct({ title: Title, card: ShowCard }),
     success: MatterBotCardPosted,
   })

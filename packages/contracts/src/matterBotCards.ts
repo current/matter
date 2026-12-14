@@ -35,6 +35,12 @@ export const MatterBotCardKind = Schema.Literals([
   "time_slots",
   "metrics",
   "comparison",
+  "places",
+  "quote",
+  "game",
+  "images",
+  "recipe",
+  "reservation",
 ]);
 export type MatterBotCardKind = typeof MatterBotCardKind.Type;
 
@@ -376,8 +382,12 @@ export const MatterBotWeatherPayload = Schema.Struct({
 });
 export type MatterBotWeatherPayload = typeof MatterBotWeatherPayload.Type;
 
-/** A business or point of interest. Clients link out to maps and never load map tiles. */
-export const MatterBotPlacePayload = Schema.Struct({
+const Coordinates = Schema.Struct({
+  lat: Schema.Number.check(Schema.isBetween({ minimum: -90, maximum: 90 })),
+  lon: Schema.Number.check(Schema.isBetween({ minimum: -180, maximum: 180 })),
+});
+
+const placeFields = {
   name: label(200),
   category: Schema.optionalKey(text(80)),
   rating: Schema.optionalKey(Rating),
@@ -385,12 +395,7 @@ export const MatterBotPlacePayload = Schema.Struct({
   /** 1–4, as $–$$$$. */
   priceLevel: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4 }))),
   address: Schema.optionalKey(text(500)),
-  coordinates: Schema.optionalKey(
-    Schema.Struct({
-      lat: Schema.Number.check(Schema.isBetween({ minimum: -90, maximum: 90 })),
-      lon: Schema.Number.check(Schema.isBetween({ minimum: -180, maximum: 180 })),
-    }),
-  ),
+  coordinates: Schema.optionalKey(Coordinates),
   openNow: Schema.optionalKey(Schema.Boolean),
   /** "Closes 9 PM", "Opens tomorrow at 8 AM". */
   openNote: Schema.optionalKey(text(120)),
@@ -402,8 +407,38 @@ export const MatterBotPlacePayload = Schema.Struct({
   phone: Schema.optionalKey(text(40)),
   website: Schema.optionalKey(HttpUrl),
   imageUrl: Schema.optionalKey(HttpsUrl),
-});
+  /** A stay or a table: "$189 a night", "Tasting menu $95". The bot writes it in the user's words. */
+  priceText: Schema.optionalKey(text(60)),
+  amenities: Schema.optionalKey(Schema.Array(label(40)).check(Schema.isMaxLength(12))),
+  /** Where the user books or reserves; the bot never books. */
+  bookingUrl: Schema.optionalKey(HttpUrl),
+  menuUrl: Schema.optionalKey(HttpUrl),
+};
+
+/** A business or point of interest. Clients link out to maps and never load map tiles. */
+export const MatterBotPlacePayload = Schema.Struct(placeFields);
 export type MatterBotPlacePayload = typeof MatterBotPlacePayload.Type;
+
+export const MatterBotPlace = Schema.Struct({ id: OptionId, ...placeFields });
+export type MatterBotPlace = typeof MatterBotPlace.Type;
+
+/** Several places (restaurants, hotels, shops) to compare; each opens in full. */
+export const MatterBotPlacesPayload = Schema.Struct({
+  items: Schema.Array(MatterBotPlace).check(Schema.isMinLength(1), Schema.isMaxLength(10)),
+  pickable: Schema.optionalKey(Schema.Boolean),
+});
+export type MatterBotPlacesPayload = typeof MatterBotPlacesPayload.Type;
+
+export const MatterBotProductOffer = Schema.Struct({
+  seller: label(120),
+  price: Schema.optionalKey(Amount),
+  currency: Schema.optionalKey(Currency),
+  url: Schema.optionalKey(HttpUrl),
+  inStock: Schema.optionalKey(Schema.Boolean),
+  /** "Free delivery Tue", "Pickup today". */
+  note: Schema.optionalKey(text(120)),
+});
+export type MatterBotProductOffer = typeof MatterBotProductOffer.Type;
 
 export const MatterBotProduct = Schema.Struct({
   id: OptionId,
@@ -418,13 +453,23 @@ export const MatterBotProduct = Schema.Struct({
   rating: Schema.optionalKey(Rating),
   reviewCount: Schema.optionalKey(NonNegativeInt),
   note: Schema.optionalKey(text(300)),
+  /** More pictures for the product's own view, after `imageUrl`. */
+  images: Schema.optionalKey(Schema.Array(HttpsUrl).check(Schema.isMaxLength(8))),
+  description: Schema.optionalKey(text(2000)),
+  specs: Schema.optionalKey(Schema.Array(MatterBotCardPreviewRow).check(Schema.isMaxLength(20))),
+  /** Where else it sells and for how much. */
+  offers: Schema.optionalKey(Schema.Array(MatterBotProductOffer).check(Schema.isMaxLength(8))),
 });
 export type MatterBotProduct = typeof MatterBotProduct.Type;
 
-/** Products found for the user. `pickable` lets the user pick one; nothing is ever bought. */
+/**
+ * Products found for the user; each opens in full. `pickable` lets the user pick one; nothing is
+ * ever bought. `carousel` lays them out as tiles in a row.
+ */
 export const MatterBotProductPayload = Schema.Struct({
   items: Schema.Array(MatterBotProduct).check(Schema.isMinLength(1), Schema.isMaxLength(12)),
   pickable: Schema.optionalKey(Schema.Boolean),
+  layout: Schema.optionalKey(Schema.Literals(["list", "carousel"])),
 });
 export type MatterBotProductPayload = typeof MatterBotProductPayload.Type;
 
@@ -599,6 +644,140 @@ export const MatterBotComparisonPayload = Schema.Struct({
 });
 export type MatterBotComparisonPayload = typeof MatterBotComparisonPayload.Type;
 
+/** A stock, fund, index, currency pair or coin, with its price history per range. */
+export const MatterBotQuotePayload = Schema.Struct({
+  symbol: label(24),
+  name: Schema.optionalKey(text(120)),
+  exchange: Schema.optionalKey(text(40)),
+  price: finite,
+  currency: Schema.optionalKey(Currency),
+  change: Schema.optionalKey(finite),
+  changePercent: Schema.optionalKey(finite),
+  marketState: Schema.optionalKey(Schema.Literals(["open", "closed", "pre", "post"])),
+  asOf: Schema.optionalKey(Instant),
+  /** One line per range ("1D", "1M", "1Y"), oldest point first. */
+  series: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        label: label(12),
+        points: Schema.Array(finite).check(Schema.isMinLength(2), Schema.isMaxLength(400)),
+        /** A level drawn dashed across the chart: the previous close on a 1D range. */
+        baseline: Schema.optionalKey(finite),
+        /** Under the chart's ends: "9:30 AM" and "4 PM", or "Dec 2025" and "Dec 2026". */
+        start: Schema.optionalKey(text(16)),
+        end: Schema.optionalKey(text(16)),
+      }),
+    ).check(Schema.isMaxLength(6)),
+  ),
+  /** Open, day range, market cap, P/E: the bot's own labels and values. */
+  stats: Schema.optionalKey(Schema.Array(MatterBotCardPreviewRow).check(Schema.isMaxLength(12))),
+  url: Schema.optionalKey(HttpUrl),
+});
+export type MatterBotQuotePayload = typeof MatterBotQuotePayload.Type;
+
+export const MatterBotGameTeam = Schema.Struct({
+  name: label(80),
+  /** "MIN", "GB". */
+  short: Schema.optionalKey(text(8)),
+  /** Text, so a cricket total ("245/6") or a shootout ("2 (4)") fits. */
+  score: Schema.optionalKey(text(16)),
+  /** "10–4". */
+  record: Schema.optionalKey(text(24)),
+  logoUrl: Schema.optionalKey(HttpsUrl),
+  winner: Schema.optionalKey(Schema.Boolean),
+});
+export type MatterBotGameTeam = typeof MatterBotGameTeam.Type;
+
+/** One game or match: home team second, as scoreboards list them. */
+export const MatterBotGamePayload = Schema.Struct({
+  league: Schema.optionalKey(text(60)),
+  status: Schema.Literals(["scheduled", "live", "final", "postponed", "cancelled"]),
+  startsAt: Schema.optionalKey(Instant),
+  /** "Q3 4:12", "73'", "Top 7th". */
+  clock: Schema.optionalKey(text(40)),
+  venue: Schema.optionalKey(text(120)),
+  teams: Schema.Array(MatterBotGameTeam).check(Schema.isMinLength(2), Schema.isMaxLength(2)),
+  /** A line score: period labels, then each team's row in `teams` order. */
+  periods: Schema.optionalKey(
+    Schema.Struct({
+      labels: Schema.Array(label(8)).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
+      scores: Schema.Array(Schema.Array(text(8)).check(Schema.isMaxLength(20))).check(
+        Schema.isMinLength(2),
+        Schema.isMaxLength(2),
+      ),
+    }),
+  ),
+  note: Schema.optionalKey(text(200)),
+  url: Schema.optionalKey(HttpUrl),
+});
+export type MatterBotGamePayload = typeof MatterBotGamePayload.Type;
+
+export const MatterBotImage = Schema.Struct({
+  url: HttpsUrl,
+  /** Read aloud and shown when the picture fails. */
+  alt: label(300),
+  caption: Schema.optionalKey(text(300)),
+  /** The site it came from. */
+  source: Schema.optionalKey(text(120)),
+  pageUrl: Schema.optionalKey(HttpUrl),
+});
+export type MatterBotImage = typeof MatterBotImage.Type;
+
+/** Pictures the bot found, as a grid that opens one at a time. */
+export const MatterBotImagesPayload = Schema.Struct({
+  items: Schema.Array(MatterBotImage).check(Schema.isMinLength(1), Schema.isMaxLength(12)),
+});
+export type MatterBotImagesPayload = typeof MatterBotImagesPayload.Type;
+
+/** A recipe: the user ticks ingredients off on their own device. */
+export const MatterBotRecipePayload = Schema.Struct({
+  name: label(200),
+  imageUrl: Schema.optionalKey(HttpsUrl),
+  description: Schema.optionalKey(text(500)),
+  /** "4 servings". */
+  servings: Schema.optionalKey(text(40)),
+  /** "Prep" "15 min", "Total" "1 hr". */
+  times: Schema.optionalKey(Schema.Array(MatterBotCardPreviewRow).check(Schema.isMaxLength(4))),
+  ingredients: Schema.Array(
+    Schema.Struct({ text: label(200), group: Schema.optionalKey(text(60)) }),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(60)),
+  steps: Schema.Array(label(1000)).check(Schema.isMinLength(1), Schema.isMaxLength(40)),
+  source: Schema.optionalKey(text(120)),
+  sourceUrl: Schema.optionalKey(HttpUrl),
+});
+export type MatterBotRecipePayload = typeof MatterBotRecipePayload.Type;
+
+export const MatterBotReservationType = Schema.Literals([
+  "restaurant",
+  "hotel",
+  "car",
+  "event",
+  "activity",
+  "other",
+]);
+export type MatterBotReservationType = typeof MatterBotReservationType.Type;
+
+/** A booking the user already has (a table, a stay, a rental car, tickets). The bot never books. */
+export const MatterBotReservationPayload = Schema.Struct({
+  type: MatterBotReservationType,
+  name: label(200),
+  status: Schema.optionalKey(Schema.Literals(["confirmed", "pending", "waitlisted", "cancelled"])),
+  start: DateOrInstant,
+  end: Schema.optionalKey(DateOrInstant),
+  timeZone: Schema.optionalKey(TimeZone),
+  partySize: Schema.optionalKey(PositiveInt),
+  confirmation: Schema.optionalKey(text(60)),
+  address: Schema.optionalKey(text(500)),
+  coordinates: Schema.optionalKey(Coordinates),
+  phone: Schema.optionalKey(text(40)),
+  url: Schema.optionalKey(HttpUrl),
+  imageUrl: Schema.optionalKey(HttpsUrl),
+  /** Room type, car class, seats: the bot's own labels and values. */
+  details: Schema.optionalKey(Schema.Array(MatterBotCardPreviewRow).check(Schema.isMaxLength(12))),
+  notes: Schema.optionalKey(text(1000)),
+});
+export type MatterBotReservationPayload = typeof MatterBotReservationPayload.Type;
+
 export const MatterBotCardActionName = Schema.Literals([
   /** Drafts: replace the content with the user's edit (a new revision). */
   "edit",
@@ -608,7 +787,7 @@ export const MatterBotCardActionName = Schema.Literals([
   "save_draft",
   /** Drafts: drop it. */
   "discard",
-  /** Choice, form and time slots: the user's answer. Product and comparison: the user's pick. */
+  /** Choice, form and time slots: the user's answer. Product, places, comparison: the pick. */
   "submit",
   "confirm",
   "cancel",
@@ -676,7 +855,7 @@ export const MatterBotCardResult = Schema.Struct({
   action: MatterBotCardActionName,
   revision: PositiveInt,
   at: Schema.String,
-  /** Choice; a pick (product, comparison, time slot). Time slots: none means none of these. */
+  /** Choice; a pick (product, places, comparison, time slot). Time slots: none, none of these. */
   ids: Schema.optionalKey(Schema.Array(OptionId)),
   other: Schema.optionalKey(text(2000)),
   /** Form. */
@@ -739,6 +918,12 @@ export const MatterBotCard = Schema.Union([
   card("time_slots", MatterBotTimeSlotsPayload),
   card("metrics", MatterBotMetricsPayload),
   card("comparison", MatterBotComparisonPayload),
+  card("places", MatterBotPlacesPayload),
+  card("quote", MatterBotQuotePayload),
+  card("game", MatterBotGamePayload),
+  card("images", MatterBotImagesPayload),
+  card("recipe", MatterBotRecipePayload),
+  card("reservation", MatterBotReservationPayload),
 ]);
 export type MatterBotCard = typeof MatterBotCard.Type;
 export type MatterBotCardOf<K extends MatterBotCardKind> = Extract<MatterBotCard, { kind: K }>;
@@ -765,6 +950,12 @@ export const MatterBotCardContent = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("time_slots"), payload: MatterBotTimeSlotsPayload }),
   Schema.Struct({ kind: Schema.Literal("metrics"), payload: MatterBotMetricsPayload }),
   Schema.Struct({ kind: Schema.Literal("comparison"), payload: MatterBotComparisonPayload }),
+  Schema.Struct({ kind: Schema.Literal("places"), payload: MatterBotPlacesPayload }),
+  Schema.Struct({ kind: Schema.Literal("quote"), payload: MatterBotQuotePayload }),
+  Schema.Struct({ kind: Schema.Literal("game"), payload: MatterBotGamePayload }),
+  Schema.Struct({ kind: Schema.Literal("images"), payload: MatterBotImagesPayload }),
+  Schema.Struct({ kind: Schema.Literal("recipe"), payload: MatterBotRecipePayload }),
+  Schema.Struct({ kind: Schema.Literal("reservation"), payload: MatterBotReservationPayload }),
 ]);
 export type MatterBotCardContent = typeof MatterBotCardContent.Type;
 
@@ -886,6 +1077,7 @@ export const matterBotCardActions = (
       return ["submit", "dismiss"];
     case "product":
     case "comparison":
+    case "places":
       return isPickable(card.payload) ? ["submit", "dismiss"] : ["dismiss"];
     case "confirm":
       return ["confirm", "cancel"];

@@ -14,6 +14,8 @@ import type {
   MatterBotContactPayload,
   MatterBotFlightStatus,
   MatterBotPlacePayload,
+  MatterBotRecipePayload,
+  MatterBotReservationPayload,
   MatterBotShipmentPayload,
   MatterBotWeatherCondition,
 } from "@t3tools/contracts";
@@ -191,6 +193,36 @@ export function sparklinePoints(
     .join(" ");
 }
 
+/**
+ * A price chart's line and the area under it, as SVG path data, in a `width`×`height` box, plus
+ * the height of a `baseline` (the previous close) on the same scale, which widens to include it.
+ */
+export function chartPaths(
+  values: ReadonlyArray<number>,
+  width: number,
+  height: number,
+  pad = 2,
+  baseline?: number,
+): { readonly line: string; readonly area: string; readonly baselineY: number | null } {
+  if (values.length < 2) return { line: "", area: "", baselineY: null };
+  const scale = baseline === undefined ? values : [...values, baseline];
+  const min = Math.min(...scale);
+  const max = Math.max(...scale);
+  const span = max - min || 1;
+  const yOf = (value: number) =>
+    max === min ? height / 2 : pad + (1 - (value - min) / span) * (height - pad * 2);
+  const step = (width - pad * 2) / (values.length - 1);
+  const points = values.map((value, index) => `${round(pad + index * step)},${round(yOf(value))}`);
+  const line = `M${points.join(" L")}`;
+  const firstX = points[0]!.split(",")[0];
+  const lastX = points.at(-1)!.split(",")[0];
+  return {
+    line,
+    area: `${line} L${lastX},${height} L${firstX},${height} Z`,
+    baselineY: baseline === undefined ? null : round(yOf(baseline)),
+  };
+}
+
 const round = (value: number) => Math.round(value * 100) / 100;
 
 const offsetMinutes = (date: Date, timeZone: string): number | null => {
@@ -318,3 +350,74 @@ export const cardFileName = (title: string, fallback: string, extension: string)
       .replace(/^-+|-+$/g, "")
       .slice(0, 60) || fallback
   }.${extension}`;
+
+const icsStamp = (date: Date) =>
+  date
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
+
+const isCalendarDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+/** `DTSTART;VALUE=DATE:20261215` for a calendar day, `DTSTART:20261215T190000Z` for an instant. */
+function icsWhen(name: string, value: string): string | null {
+  if (isCalendarDay(value)) return `${name};VALUE=DATE:${value.replace(/-/g, "")}`;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : `${name}:${icsStamp(date)}`;
+}
+
+/**
+ * A booking as an .ics file. A stay's check-out day is its exclusive end, as calendars read
+ * all-day events; an end of the other kind than the start is left out, since both must match.
+ */
+export function reservationIcs(
+  id: string,
+  payload: MatterBotReservationPayload,
+  now: Date = new Date(),
+): string {
+  const start = icsWhen("DTSTART", payload.start);
+  const end =
+    payload.end && isCalendarDay(payload.end) === isCalendarDay(payload.start)
+      ? icsWhen("DTEND", payload.end)
+      : null;
+  const description = [
+    payload.confirmation ? `Confirmation: ${payload.confirmation}` : null,
+    payload.partySize ? `Party: ${payload.partySize}` : null,
+    ...(payload.details ?? []).map((row) => `${row.label}: ${row.value}`),
+    payload.notes ?? null,
+  ].filter((line): line is string => Boolean(line && line.trim()));
+  return [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Matter//Bot card//EN",
+    "BEGIN:VEVENT",
+    `UID:${id}@matter`,
+    `DTSTAMP:${icsStamp(now)}`,
+    ...(start ? [start] : []),
+    ...(end ? [end] : []),
+    `SUMMARY:${vText(payload.name)}`,
+    ...(payload.address ? [`LOCATION:${vText(payload.address)}`] : []),
+    ...(description.length > 0 ? [`DESCRIPTION:${vText(description.join("\n"))}`] : []),
+    ...(payload.url ? [`URL:${payload.url}`] : []),
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+  ].join("\r\n");
+}
+
+/** A recipe's ingredients as plain lines, each group under its name, for a shopping list. */
+export function recipeIngredientsText(
+  payload: Pick<MatterBotRecipePayload, "ingredients">,
+): string {
+  const lines: string[] = [];
+  let group: string | undefined;
+  for (const item of payload.ingredients) {
+    if (item.group && item.group !== group) {
+      if (lines.length > 0) lines.push("");
+      lines.push(item.group);
+    }
+    group = item.group;
+    lines.push(`- ${item.text}`);
+  }
+  return lines.join("\n");
+}

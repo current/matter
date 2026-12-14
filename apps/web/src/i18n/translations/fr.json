@@ -48415,5 +48415,177 @@
       "rating"
     ],
     " sur 5"
+  ],
+  "4564d4e6ad2a3182": "En direct",
+  "763a4be2d24d3a4c": "Terminé",
+  "19d5d598f94b1b88": "Reporté",
+  "af29c9a5aee37a59": "Annulé",
+  "cc952e959d3a5468": "Score",
+  "3b30731f261f2936": "Extérieur",
+  "8f3c3b77cd7a2cec": "Domicile",
+  "8fde92e91bab5ee8": "Score par période",
+  "1a4910342d8e0fd3": "Équipe",
+  "9e689642d94a03ff": "T",
+  "38ab9296e1a7e849": "Lieu",
+  "f6de198638ee793d": "Remarque",
+  "e5e11d39aae824a2": [
+    "Ouvrir ",
+    [
+      "site"
+    ]
+  ],
+  "4188ef53a7b02ef1": "Images",
+  "aa7d8b8b3f843e11": [
+    [
+      "alt"
+    ],
+    " et ",
+    [
+      "count"
+    ],
+    " de plus"
+  ],
+  "a7dd1e7f532c64e1": [
+    [
+      "number"
+    ],
+    " sur ",
+    [
+      "count"
+    ]
+  ],
+  "3aebe557ae208ade": "Image précédente",
+  "41a0d055b46b80d8": "Image suivante",
+  "197655ee40d5423a": "Ouvrir la page",
+  "afc525c6cb43d1dd": "Lieux",
+  "423afffde48e80b6": "Cotation",
+  "00e600c2e19d6ded": "Match",
+  "83105c56434634f5": "Images",
+  "8f22235754379768": "Recette",
+  "2109ff3569dd053a": "Réservation",
+  "be9545bb02a694a4": [
+    [
+      "away"
+    ],
+    " chez ",
+    [
+      "home"
+    ]
+  ],
+  "14747ed0cc457eeb": "Réservation de table",
+  "6497033f03a8fbde": "Séjour à l’hôtel",
+  "b6f82223896217dd": "Voiture de location",
+  "aebe99fc984b1f7a": "Billets",
+  "6e11267225867242": "Activité",
+  "51e79e5becf69bbd": "Équipements",
+  "2ae9cc7b1d916b40": "Menu",
+  "204909826abd07c2": "Réserver",
+  "6a0b44130f4bfa26": "Choisi",
+  "69589e9efef20014": "Choisir",
+  "c57a687da929c8e8": "Lieux",
+  "ef7caa5d161ad2ad": "Aucune de ces options",
+  "5ffd64820b848813": "Produits précédents",
+  "ac915f2cf33abe35": "Plus de produits",
+  "e7cdf17a22da8626": "Voir en boutique",
+  "beb780eadea0e407": "Caractéristiques",
+  "944abcfb10c4e10d": "Où acheter",
+  "4430e3c6e4aa25a9": "En stock",
+  "ced2e7500031b5ef": "En rupture de stock",
+  "a853534920366893": [
+    "Voir sur ",
+    [
+      "seller"
+    ]
+  ],
+  "b384394e5688dffd": "Voir",
+  "044ddbd6b75a72f9": "Marché ouvert",
+  "c350708d84be7674": "Marché fermé",
+  "a0b8bff7fe96b4e0": "Pré-ouverture",
+  "74a5217a1bb37b65": "Après clôture",
+  "ba60062b4dbcf61a": "en hausse",
+  "f923541a08f4c838": "en baisse",
+  "e66ece95ade0d410": "inchangé",
+  "0e9f4bad01e14e74": "ascendant",
+  "2b7535fe6eee5595": "descendant",
+  "e5fe09b94bff5566": "stable",
+  "9eb3c400bafa7f76": [
+    "Graphique du cours de ",
+    [
+      "symbol"
+    ],
+    ", ",
+    [
+      "range"
+    ],
+    ", ",
+    [
+      "trend"
+    ]
+  ],
+  "23c9b9d3ea3e69a1": [
+    "à ",
+    [
+      "time"
+    ]
+  ],
+  "7f58e6e112acdb4e": "Période",
+  "c089bede94ea26c5": [
+    "Ouvrir ",
+    [
+      "site"
+    ]
+  ],
+  "0826d6231e95f439": "Ingrédients",
+  "91172d7becd133ac": [
+    [
+      "done"
+    ],
+    " sur ",
+    [
+      "count"
+    ]
+  ],
+  "c7c11761c383d7e5": "Moins d’ingrédients",
+  "56f302c81ebf30d1": [
+    "Voir les ",
+    [
+      "count"
+    ],
+    " ingrédients"
+  ],
+  "bfcc0cf37cb4e990": "Étapes",
+  "53414cd42ca56ece": "Moins d’étapes",
+  "c8109251cde88546": [
+    "Voir les ",
+    [
+      "count"
+    ],
+    " étapes"
+  ],
+  "20261abc024f561d": "Copier les ingrédients",
+  "050c4e71d8107044": "Ouvrir la recette",
+  "3649a73f17530ffb": "Confirmée",
+  "8e82dcc9d0e41330": "En attente",
+  "0601f1b4b27ad428": "Liste d’attente",
+  "f799fac28eea917d": "Annulée",
+  "baea751cc03464aa": [
+    [
+      "time"
+    ],
+    " heure locale"
+  ],
+  "a194a362b5dc8d69": "Personnes",
+  "1106b0d3d4ec3eb1": "Notes",
+  "64f9e34ee7579062": "Voir la réservation",
+  "1a1203287957a5a8": "Photos",
+  "10ce08c6b3681bfc": [
+    "Photo ",
+    [
+      "number"
+    ],
+    " sur ",
+    [
+      "count"
+    ]
   ]
 }

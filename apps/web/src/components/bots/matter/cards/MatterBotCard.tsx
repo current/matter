@@ -25,12 +25,18 @@ import { EventCard } from "./EventCard";
 import { FileCard } from "./FileCard";
 import { FlightCard } from "./FlightCard";
 import { FormCard } from "./FormCard";
+import { GameCard } from "./GameCard";
+import { ImagesCard } from "./ImagesCard";
 import { LinkCard } from "./LinkCard";
 import { matterBotCardOfItem, matterBotIdOfChat } from "./matterBotCardEntry";
 import { MessageDraftCard } from "./MessageDraftCard";
 import { MetricsCard } from "./MetricsCard";
 import { PlaceCard } from "./PlaceCard";
+import { PlacesCard } from "./PlacesCard";
 import { ProductCard } from "./ProductCard";
+import { QuoteCard } from "./QuoteCard";
+import { RecipeCard } from "./RecipeCard";
+import { ReservationCard } from "./ReservationCard";
 import { ShipmentCard } from "./ShipmentCard";
 import { TableCard } from "./TableCard";
 import { TimeSlotsCard } from "./TimeSlotsCard";
@@ -147,7 +153,7 @@ function LiveCard({
   };
   const status = cardStatus(card, gt);
   const Glyph = KIND_GLYPH[card.kind];
-  const title = card.title?.trim() || defaultTitle(card) || kindLabel(card.kind, gt);
+  const title = card.title?.trim() || defaultTitle(card, gt) || kindLabel(card.kind, gt);
   const error = card.state === "failed" ? card.result?.error : undefined;
   // A notice belongs to the revision it was about; a newer one from the bot replaces it.
   const shownNotice = notice && notice.revision >= card.revision ? notice : null;
@@ -203,7 +209,7 @@ function LiveCard({
   );
 }
 
-function defaultTitle(card: Card): string | null {
+function defaultTitle(card: Card, gt: ReturnType<typeof useGT>): string | null {
   switch (card.kind) {
     case "email_draft":
       return card.payload.subject.trim() || null;
@@ -215,7 +221,19 @@ function defaultTitle(card: Card): string | null {
       return card.payload.place;
     case "place":
     case "contact":
+    case "recipe":
+    case "reservation":
       return card.payload.name;
+    case "quote":
+      return card.payload.name ?? card.payload.symbol;
+    case "game": {
+      const [away, home] = card.payload.teams;
+      return away && home
+        ? gt({
+            context: "a game's two teams, the visitors first",
+          })`${{ away: away.name }} at ${{ home: home.name }}`
+        : null;
+    }
     case "shipment":
       return card.payload.item ?? card.payload.carrier ?? null;
     case "flight": {
@@ -258,7 +276,37 @@ function subtitle(card: Card, gt: ReturnType<typeof useGT>): string | null {
       return card.payload.passenger ?? null;
     case "metrics":
       return card.payload.caption ?? null;
+    case "quote":
+      return (
+        [card.payload.name ? card.payload.symbol : null, card.payload.exchange]
+          .filter(Boolean)
+          .join(" · ") || null
+      );
+    case "game":
+      return card.payload.league ?? null;
+    case "reservation":
+      return reservationTypeLabel(card.payload.type, gt);
     default:
+      return null;
+  }
+}
+
+function reservationTypeLabel(
+  type: Extract<Card, { kind: "reservation" }>["payload"]["type"],
+  gt: ReturnType<typeof useGT>,
+): string | null {
+  switch (type) {
+    case "restaurant":
+      return gt({ context: "a restaurant booking" })`Table reservation`;
+    case "hotel":
+      return gt({ context: "a hotel booking" })`Hotel stay`;
+    case "car":
+      return gt`Rental car`;
+    case "event":
+      return gt({ context: "a booking for a show or game" })`Tickets`;
+    case "activity":
+      return gt({ context: "a booked tour or class" })`Activity`;
+    case "other":
       return null;
   }
 }
@@ -307,5 +355,17 @@ function CardBody({ card, ...props }: { readonly card: Card } & ShellProps) {
       return <MetricsCard card={card} {...props} />;
     case "comparison":
       return <ComparisonCard card={card} {...props} />;
+    case "places":
+      return <PlacesCard card={card} {...props} />;
+    case "quote":
+      return <QuoteCard card={card} {...props} />;
+    case "game":
+      return <GameCard card={card} {...props} />;
+    case "images":
+      return <ImagesCard card={card} {...props} />;
+    case "recipe":
+      return <RecipeCard card={card} {...props} />;
+    case "reservation":
+      return <ReservationCard card={card} {...props} />;
   }
 }

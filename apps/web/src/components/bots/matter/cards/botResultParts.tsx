@@ -3,6 +3,15 @@ import { CheckIcon, CopyIcon, StarIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { useCopyToClipboard } from "../../../../hooks/useCopyToClipboard";
+import {
+  Dialog,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogPanel,
+  DialogPopup,
+  DialogTitle,
+} from "../../../ui/dialog";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../../ui/tooltip";
 
 /**
@@ -14,16 +23,24 @@ export function RemoteImage({
   ratio,
   fallback,
   label,
+  fit = "cover",
 }: {
   readonly src: string | undefined;
   readonly ratio: string;
   readonly fallback?: ReactNode;
   readonly label?: string;
+  /** `contain` shows a whole product or photo on the card's own surface. */
+  readonly fit?: "cover" | "contain";
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const shown = src !== undefined && src.startsWith("https://") && failed !== src;
   return (
-    <span data-mbc-image="" data-empty={shown ? undefined : ""} style={{ aspectRatio: ratio }}>
+    <span
+      data-mbc-image=""
+      data-empty={shown ? undefined : ""}
+      data-fit={fit === "contain" ? "contain" : undefined}
+      style={{ aspectRatio: ratio }}
+    >
       {shown ? (
         <img
           src={src}
@@ -124,3 +141,100 @@ export function CardLinkButton({
     </a>
   );
 }
+
+/** One large picture with the rest as thumbnails under it; a single picture shows alone. */
+export function Gallery({
+  images,
+  label,
+  fallback,
+  ratio = "4 / 3",
+}: {
+  readonly images: readonly string[];
+  readonly label: string;
+  readonly fallback: ReactNode;
+  readonly ratio?: string;
+}) {
+  const gt = useGT();
+  const [index, setIndex] = useState(0);
+  const shown = images[Math.min(index, images.length - 1)];
+  return (
+    <div data-mbc-gallery="">
+      <RemoteImage src={shown} ratio={ratio} label={label} fallback={fallback} fit="contain" />
+      {images.length > 1 ? (
+        <div data-mbc-thumbs="" role="group" aria-label={gt`Pictures`}>
+          {images.map((src, i) => (
+            <button
+              key={src}
+              type="button"
+              data-mbc-thumb=""
+              aria-pressed={i === index}
+              aria-label={gt`Picture ${{ number: i + 1 }} of ${{ count: images.length }}`}
+              onClick={() => setIndex(i)}
+            >
+              <RemoteImage src={src} ratio="1" fit="contain" />
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The full view of one thing a card lists (a product, a place). It renders outside the card, so
+ * `data-mbc-detail` gives it the card's inks and blocks.
+ */
+/**
+ * A detail dialog opens on its default (primary) button, as a macOS sheet does, else on the dialog
+ * itself, never on the first link in its body. Only one detail dialog is open at a time.
+ */
+export const focusDetailDefault = () => {
+  const popup = [...document.querySelectorAll<HTMLElement>("[data-mbc-detail][data-open]")].at(-1);
+  return (
+    popup?.querySelector<HTMLElement>('[data-mbc-button="primary"]:not(:disabled)') ?? popup ?? true
+  );
+};
+
+export function CardDetail({
+  open,
+  onOpenChange,
+  title,
+  description,
+  footer,
+  children,
+}: {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly title: string;
+  readonly description?: ReactNode;
+  readonly footer?: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogPopup data-mbc-detail="" className="max-w-xl" initialFocus={focusDetailDefault}>
+        <DialogHeader>
+          <DialogTitle dir="auto">{title}</DialogTitle>
+          {description ? (
+            <DialogDescription render={<div data-mbc-detail-meta="" />}>
+              {description}
+            </DialogDescription>
+          ) : null}
+        </DialogHeader>
+        <DialogPanel>
+          <div data-mbc-detail-body="">{children}</div>
+        </DialogPanel>
+        {footer ? <DialogFooter data-mbc-detail-footer="">{footer}</DialogFooter> : null}
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+/** Pictures without repeats, the main one first. */
+export const uniqueImages = (...sources: ReadonlyArray<string | undefined | readonly string[]>) => [
+  ...new Set(
+    sources
+      .flatMap((source) => (typeof source === "string" ? [source] : (source ?? [])))
+      .filter((src) => src.startsWith("https://")),
+  ),
+];

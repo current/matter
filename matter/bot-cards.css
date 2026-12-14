@@ -2,10 +2,11 @@
    One card surface at the bubble's width: kind glyph and title, a status pill, the body, and push
    buttons with the accent default. Choice rows reuse the Questions card's lettered rows and the
    checklist the Plan card's to-do rows (questions-plan.css), so the card declares their --mq-*
-   inks too. Nothing animates at rest. */
+   inks too. Product and place details open in a dialog outside the card, so `data-mbc-detail`
+   shares its tokens. Nothing animates at rest. */
 
 /* The large draft editor (a dialog, portaled outside the card) shares the card's inks and buttons. */
-:is([data-matter-bot-card], [data-mbc-editor-dialog]) {
+:is([data-matter-bot-card], [data-mbc-editor-dialog], [data-mbc-detail]) {
   --mq-card: #ffffff;
   --mq-line: rgb(0 0 0 / 8%);
   --mq-recess: #f4f4f6;
@@ -56,7 +57,7 @@
   line-height: 20px;
 }
 
-.dark :is([data-matter-bot-card], [data-mbc-editor-dialog]) {
+.dark :is([data-matter-bot-card], [data-mbc-editor-dialog], [data-mbc-detail]) {
   --mq-card: #1c1c1c;
   --mq-line: rgb(255 255 255 / 7%);
   --mq-recess: #101010;
@@ -77,7 +78,7 @@
 }
 
 /* Custom themes keep their own surfaces. */
-html[data-theme-id]:not([data-theme-id=""]) :is([data-matter-bot-card], [data-mbc-editor-dialog]) {
+html[data-theme-id]:not([data-theme-id=""]) :is([data-matter-bot-card], [data-mbc-editor-dialog], [data-mbc-detail]) {
   --mq-card: var(--app-theme-surface-raised, var(--card));
   --mq-line: var(--app-theme-toolbar-border, var(--border));
   --mq-recess: color-mix(
@@ -1030,11 +1031,25 @@ html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-editor="dialog"] tex
 
 /* ── Result parts: images, ratings, copy, fields ───────────────────────────────────────── */
 
+/* One label column per list: each field is a subgrid row, so a long label moves every value. */
 [data-mbc-fields] {
-  display: flex;
+  display: grid;
   min-width: 0;
-  flex-direction: column;
-  gap: 6px;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: 6px 10px;
+}
+
+[data-mbc-fields] > * {
+  grid-column: 1 / -1;
+}
+
+[data-mbc-fields] > [data-mbc-field] {
+  display: grid;
+  grid-template-columns: subgrid;
+}
+
+[data-mbc-fields] > [data-mbc-field] > [data-mbc-field-label] {
+  max-width: none;
 }
 
 [data-mbc-stack] {
@@ -1155,19 +1170,21 @@ html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-editor="dialog"] tex
   fill: currentColor;
 }
 
-[data-matter-bot-card] .mk-pill:is([data-mbc-open="open"], [data-mbc-tone="success"]) {
+:is([data-matter-bot-card], [data-mbc-detail])
+  .mk-pill:is([data-mbc-open="open"], [data-mbc-tone="success"]) {
   --mk-pill: var(--mk-success);
 }
-[data-matter-bot-card] .mk-pill:is([data-mbc-open="closed"], [data-mbc-tone="danger"]) {
+:is([data-matter-bot-card], [data-mbc-detail])
+  .mk-pill:is([data-mbc-open="closed"], [data-mbc-tone="danger"]) {
   --mk-pill: var(--mk-danger);
 }
-[data-matter-bot-card] .mk-pill[data-mbc-tone="warning"] {
+:is([data-matter-bot-card], [data-mbc-detail]) .mk-pill[data-mbc-tone="warning"] {
   --mk-pill: var(--mk-warning);
 }
-[data-matter-bot-card] .mk-pill[data-mbc-tone="accent"] {
+:is([data-matter-bot-card], [data-mbc-detail]) .mk-pill[data-mbc-tone="accent"] {
   --mk-pill: var(--mk-accent);
 }
-[data-matter-bot-card] .mk-pill[data-mbc-tone="neutral"] {
+:is([data-matter-bot-card], [data-mbc-detail]) .mk-pill[data-mbc-tone="neutral"] {
   --mk-pill: color-mix(in srgb, var(--foreground) 55%, transparent);
 }
 
@@ -1184,6 +1201,23 @@ html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-editor="dialog"] tex
 [data-mbc-picked] svg {
   width: 13px;
   height: 13px;
+}
+
+/* Narrow: the tinted row and the card's Picked pill already say it, so the row keeps the check. */
+@container mbc (max-width: 400px) {
+  [data-mbc-picked-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Product rows put the price level with the title's first line, picture and text on one top edge. */
+[data-mbc-row][data-mbc-product] {
+  align-items: flex-start;
 }
 
 /* ── Weather ───────────────────────────────────────────────────────────────────────────── */
@@ -1310,16 +1344,24 @@ html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-editor="dialog"] tex
 
 /* ── Place ─────────────────────────────────────────────────────────────────────────────── */
 
-/* The picture fills the label column (64px and the fields' 10px gap), so its text starts on the values. */
-[data-mbc-summary] {
-  display: flex;
-  min-width: 0;
+/* A row of the fields grid: the picture sits in the label column, so its text starts on the values
+   however long the labels run. Without a picture the text takes the whole row. */
+[data-mbc-fields] > [data-mbc-summary] {
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 10px;
 }
 
 [data-mbc-summary] > [data-mbc-image] {
   width: 64px;
+}
+
+[data-mbc-summary] > [data-mbc-summary-text] {
+  grid-column: 1 / -1;
+}
+
+[data-mbc-summary] > [data-mbc-image] + [data-mbc-summary-text] {
+  grid-column: 2;
 }
 
 [data-mbc-summary-text] {
@@ -1417,6 +1459,12 @@ html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-editor="dialog"] tex
 
 [data-mbc-row][data-selected] {
   background: color-mix(in srgb, var(--mk-accent, var(--primary)) 9%, transparent);
+}
+
+/* A selected row's tint replaces the separators on both its edges, as in a source list. */
+[data-mbc-row][data-selected]::before,
+[data-mbc-row][data-selected] + [data-mbc-row]::before {
+  display: none;
 }
 
 [data-mbc-row] > [data-mbc-image] {
@@ -2013,4 +2061,788 @@ html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-editor="dialog"] tex
   [data-mbc-compare-stack] [data-mbc-field-label] {
     min-width: 88px;
   }
+}
+
+/* ── Rows that open in full (products, places) ─────────────────────────────────────────── */
+
+/* The title is the row's button; its overlay takes clicks on the whole row, under the Pick button. */
+[data-mbc-row-open] {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+button[data-mbc-row-title] {
+  font-weight: 500;
+}
+
+[data-mbc-row-open]::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+[data-mbc-row-open]:focus-visible {
+  outline: none;
+}
+
+:is([data-mbc-row], [data-mbc-tile]):has([data-mbc-row-open]:hover) {
+  background: var(--mq-row-hover);
+}
+
+:is([data-mbc-row], [data-mbc-tile]):has([data-mbc-row-open]:focus-visible) {
+  outline: 2px solid var(--mla-focus, var(--ring));
+  outline-offset: -2px;
+}
+
+:is([data-mbc-row-actions], [data-mbc-tile-actions]) {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── Carousel (products as tiles) ──────────────────────────────────────────────────────── */
+
+[data-mbc-carousel-wrap] {
+  position: relative;
+  min-width: 0;
+}
+
+[data-mbc-carousel] {
+  display: flex;
+  min-width: 0;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+[data-mbc-tile] {
+  position: relative;
+  display: flex;
+  width: 152px;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--mq-recess);
+  scroll-snap-align: start;
+}
+
+[data-mbc-tile]:has([data-mbc-row-open]:hover) {
+  background: color-mix(in srgb, var(--mq-recess), var(--foreground) 4%);
+}
+
+[data-mbc-tile][data-selected] {
+  background: color-mix(in srgb, var(--mk-accent, var(--primary)) 9%, var(--mq-recess));
+}
+
+[data-mbc-tile] > [data-mbc-image] {
+  width: 100%;
+  background: var(--mq-card);
+}
+
+/* The first row keeps two title lines, so a one-line title starts where a two-line one does and
+   every tile's price, store and rating line up. */
+[data-mbc-tile-text] {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  align-content: start;
+  gap: 2px;
+  grid-template-rows: minmax(36px, auto);
+}
+
+[data-mbc-tile-text] > [data-mbc-tile-name] {
+  align-self: start;
+}
+
+[data-mbc-tile-name] {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+[data-mbc-tile] [data-mbc-row-meta] {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+[data-mbc-tile] [data-mbc-row-meta] > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-mbc-tile] [data-mbc-price] {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+}
+
+[data-mbc-tile-actions] > * {
+  width: 100%;
+  justify-content: center;
+}
+
+[data-mbc-carousel-arrow] {
+  position: absolute;
+  z-index: 2;
+  top: 62px;
+  display: flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mbc-push);
+  box-shadow:
+    var(--mbc-push-ring),
+    0 2px 8px rgb(0 0 0 / 14%);
+  color: var(--mq-ink);
+  cursor: pointer;
+}
+
+[data-mbc-carousel-arrow="start"] {
+  inset-inline-start: 4px;
+}
+
+[data-mbc-carousel-arrow="end"] {
+  inset-inline-end: 4px;
+}
+
+[data-mbc-carousel-arrow]:focus-visible {
+  outline: 2px solid var(--mla-focus, var(--ring));
+  outline-offset: 1px;
+}
+
+[data-mbc-carousel-arrow] svg {
+  width: 15px;
+  height: 15px;
+}
+
+:dir(rtl) [data-mbc-carousel-arrow] svg {
+  transform: scaleX(-1);
+}
+
+/* ── Detail dialog ─────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-detail-body] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+  container: mbc / inline-size;
+  color: var(--mq-ink);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+[data-mbc-detail-meta] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+[data-mbc-image][data-fit="contain"] img {
+  object-fit: contain;
+}
+
+[data-mbc-gallery] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-mbc-gallery] > [data-mbc-image] {
+  width: 100%;
+  border-radius: 10px;
+}
+
+[data-mbc-thumbs] {
+  display: flex;
+  gap: 6px;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+[data-mbc-thumb] {
+  width: 52px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+[data-mbc-thumb] > [data-mbc-image] {
+  width: 100%;
+}
+
+[data-mbc-thumb][aria-pressed="true"] {
+  outline: 2px solid var(--mk-accent, var(--primary));
+  outline-offset: 1px;
+}
+
+[data-mbc-thumb]:focus-visible {
+  outline: 2px solid var(--mla-focus, var(--ring));
+  outline-offset: 1px;
+}
+
+[data-mbc-detail-price] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-mbc-detail-price] [data-mbc-price] {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 20px;
+  line-height: 26px;
+}
+
+[data-mbc-detail-price] [data-mbc-old-price] {
+  font-size: 13px;
+}
+
+[data-mbc-detail-text] {
+  margin: 0;
+  color: var(--mq-ink-2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+:is([data-mbc-detail-section], [data-mbc-recipe-section]) {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-mbc-detail-heading] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  color: var(--mq-ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+[data-mbc-detail-heading] [data-mbc-subtle] {
+  font-weight: 400;
+}
+
+[data-mbc-offers] [data-mbc-row] + [data-mbc-row]::before {
+  inset-inline-start: 12px;
+}
+
+[data-mbc-row-end][data-inline] {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+[data-mbc-row-end][data-inline] [data-mbc-button] {
+  height: 24px;
+}
+
+[data-mbc-stock="in"] {
+  color: var(--mq-green-ink);
+}
+
+/* ── Quote ─────────────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-quote-head] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+[data-mbc-quote-price] {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 32px;
+}
+
+[data-mbc-quote-head] [data-mbc-delta] {
+  font-size: 13.5px;
+}
+
+[data-mbc-quote-head] [data-mbc-delta] svg {
+  width: 13px;
+  height: 13px;
+}
+
+[data-mbc-quote-head] [data-mbc-subtle] {
+  flex-basis: 100%;
+}
+
+[data-mbc-chart] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-mbc-chart-svg] {
+  display: block;
+  width: 100%;
+  height: 96px;
+  overflow: visible;
+  color: var(--mq-ink-3);
+}
+
+[data-mbc-chart-svg][data-tone="good"] {
+  color: var(--mq-green);
+}
+
+[data-mbc-chart-svg][data-tone="bad"] {
+  color: var(--mk-danger, var(--destructive));
+}
+
+[data-mbc-chart-line] {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+}
+
+[data-mbc-chart-area] {
+  fill: currentColor;
+  opacity: 0.1;
+}
+
+[data-mbc-chart-baseline] {
+  stroke: var(--mq-ink-3);
+  stroke-dasharray: 2 3;
+  stroke-width: 1;
+}
+
+[data-mbc-chart-axis] {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -4px;
+  color: var(--mq-ink-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+}
+
+[data-mbc-range] > .mk-seg {
+  display: flex;
+}
+
+[data-mbc-stats] {
+  grid-template-columns: fit-content(22%) minmax(0, 1fr) fit-content(22%) minmax(0, 1fr);
+}
+
+[data-mbc-stats] > [data-mbc-field] {
+  grid-column: span 2;
+}
+
+[data-mbc-stats] > [data-mbc-field]:nth-child(2n) {
+  padding-inline-start: 6px;
+}
+
+@container mbc (max-width: 400px) {
+  [data-mbc-stats] {
+    grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  }
+
+  [data-mbc-stats] > [data-mbc-field]:nth-child(2n) {
+    padding-inline-start: 0;
+  }
+}
+
+/* ── Game ──────────────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-game-status] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--mq-ink-2);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+[data-mbc-scoreboard] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 0;
+  margin: 0;
+  border-radius: 8px;
+  background: var(--mq-recess);
+  list-style: none;
+}
+
+[data-mbc-team] {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+
+[data-mbc-team] + [data-mbc-team]::before {
+  position: absolute;
+  top: 0;
+  inset-inline: 52px 12px;
+  border-top: 0.5px solid var(--mq-row-line);
+  content: "";
+}
+
+[data-mbc-team] > [data-mbc-image] {
+  width: 28px;
+  border-radius: 6px;
+}
+
+[data-mbc-team] > [data-mbc-image]:not([data-empty]) {
+  background: transparent;
+}
+
+[data-mbc-team-text] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+[data-mbc-team-name] {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-mbc-team-score] {
+  flex: none;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+[data-mbc-team][data-dimmed] :is([data-mbc-team-name], [data-mbc-team-score]) {
+  color: var(--mq-ink-3);
+  font-weight: 500;
+}
+
+[data-mbc-line-score] tbody th {
+  font-weight: 500;
+  text-align: start;
+}
+
+/* Period columns hug their numbers so the total ends on the scoreboard's 12px trailing inset. */
+[data-mbc-line-score] :is(th, td)[data-numeric] {
+  width: 1%;
+  min-width: 28px;
+  padding-inline: 6px;
+  text-align: end;
+}
+
+[data-mbc-line-score] :is(th, td):first-child {
+  width: auto;
+  padding-inline-start: 12px;
+}
+
+[data-mbc-line-score] :is(th, td):last-child {
+  padding-inline-end: 12px;
+}
+
+/* One hairline per row, inset 12px at both ends; outranks the table's full-width cell lines. */
+[data-mbc-table][data-mbc-line-score] tbody tr > :is(th, td) {
+  box-shadow: none;
+  background: linear-gradient(var(--mq-row-line), var(--mq-row-line)) 0 0 / 100% 0.5px no-repeat;
+}
+
+[data-mbc-table][data-mbc-line-score] tbody tr > :is(th, td):first-child {
+  background-position: 12px 0;
+}
+
+[data-mbc-table][data-mbc-line-score] tbody tr > :is(th, td):last-child {
+  background-size: calc(100% - 12px) 0.5px;
+}
+
+[data-mbc-table][data-mbc-line-score] tbody tr > :is(th, td):first-child:last-child {
+  background-size: calc(100% - 24px) 0.5px;
+}
+
+[data-mbc-total] {
+  font-weight: 600;
+}
+
+/* ── Images ────────────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-images] {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  gap: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+}
+
+[data-mbc-images][data-layout="one"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-mbc-images][data-layout="two"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+[data-mbc-image-button] {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: zoom-in;
+}
+
+[data-mbc-image-button] > [data-mbc-image] {
+  width: 100%;
+}
+
+[data-mbc-image-button]:focus-visible {
+  outline: 2px solid var(--mla-focus, var(--ring));
+  outline-offset: 1px;
+}
+
+[data-mbc-image-more] {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 48%);
+  color: #fff;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+[data-mbc-viewer] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  color: var(--mq-ink);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+/* The head row sits level with the dialog's close button, so the picture never runs under it. */
+[data-mbc-viewer-head] {
+  display: flex;
+  min-height: 60px;
+  align-items: center;
+  padding: 0 52px 0 20px;
+}
+
+[data-mbc-viewer-stage] {
+  position: relative;
+  margin: 0 20px;
+}
+
+[data-mbc-viewer-stage] > [data-mbc-image] {
+  width: 100%;
+  max-height: 70vh;
+  border-radius: 10px;
+}
+
+[data-mbc-viewer-nav] {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mbc-push);
+  box-shadow:
+    var(--mbc-push-ring),
+    0 2px 8px rgb(0 0 0 / 16%);
+  color: var(--mq-ink);
+  cursor: pointer;
+  translate: 0 -50%;
+}
+
+[data-mbc-viewer-nav="previous"] {
+  inset-inline-start: 10px;
+}
+
+[data-mbc-viewer-nav="next"] {
+  inset-inline-end: 10px;
+}
+
+[data-mbc-viewer-nav]:focus-visible {
+  outline: 2px solid var(--mla-focus, var(--ring));
+  outline-offset: 1px;
+}
+
+[data-mbc-viewer-nav] svg {
+  width: 16px;
+  height: 16px;
+}
+
+:dir(rtl) [data-mbc-viewer-nav] svg {
+  transform: scaleX(-1);
+}
+
+[data-mbc-viewer-foot] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px 20px;
+}
+
+[data-mbc-viewer-text] {
+  min-width: 0;
+  flex: 1;
+  color: var(--mq-ink);
+  font-size: 13.5px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* ── Recipe ────────────────────────────────────────────────────────────────────────────── */
+
+[data-matter-bot-card][data-kind="recipe"] [data-mbc-body] > [data-mbc-image] {
+  width: 100%;
+  max-height: 180px;
+  border-radius: 10px;
+}
+
+/* A section break: more room above each heading than under it, so it groups with its own list. */
+[data-mbc-recipe-section] {
+  gap: 6px;
+  padding-top: 10px;
+}
+
+[data-mbc-ingredients] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+[data-mbc-ingredient-group] {
+  display: block;
+  margin: 6px 0 2px;
+  color: var(--mq-ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+[data-mbc-ingredients] > li:first-child [data-mbc-ingredient-group] {
+  margin-top: 0;
+}
+
+/* Checkbox (16px) plus gap lands the text on the steps' 32px text column. */
+[data-mbc-ingredient] {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 3px 0;
+  cursor: pointer;
+}
+
+[data-mbc-ingredient] > [data-slot="checkbox"] {
+  margin-top: 2px;
+}
+
+[data-mbc-ingredients] > li[data-checked] [data-mbc-ingredient] > span {
+  color: var(--mq-ink-3);
+}
+
+[data-mbc-steps] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  counter-reset: mbc-step;
+  list-style: none;
+}
+
+[data-mbc-steps] > li {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  counter-increment: mbc-step;
+  grid-template-columns: 22px minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+[data-mbc-steps] > li::before {
+  display: flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--mq-key);
+  color: var(--mq-ink-2);
+  content: counter(mbc-step);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* ── Reservation ───────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-reservation-when] {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+[data-mbc-reservation-when][data-cancelled] {
+  color: var(--mq-ink-3);
+  text-decoration: line-through;
 }

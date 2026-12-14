@@ -419,5 +419,29 @@ it.effect("takes one time from the card, and tells the bot when the user picks n
       `matter-card:${asked.id}:1:dismiss`,
     ]);
     expect(h.receipts[1]?.text).toContain("The user picked none of these.");
+
+    const places = yield* cards.create({
+      bot,
+      threadId,
+      content: {
+        kind: "places",
+        payload: {
+          pickable: true,
+          items: [
+            { id: "owamni", name: "Owamni" },
+            { id: "spoon", name: "Spoon and Stable" },
+          ],
+        },
+      },
+      title: null,
+    });
+    const placePicked = yield* cards.act(
+      botId,
+      places.id,
+      { ...request("submit", 1), actionId: "place-picked", ids: ["spoon"] },
+      "viewer",
+    );
+    expect(placePicked.card).toMatchObject({ state: "done", result: { ids: ["spoon"] } });
+    expect(h.receipts[2]?.text).toContain("Spoon and Stable");
   }).pipe(Effect.provide(h.layer));
 });

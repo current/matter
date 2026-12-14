@@ -13,7 +13,9 @@ import {
   CloudSunIcon,
   Columns3Icon,
   ContactRoundIcon,
+  CookingPotIcon,
   FileTextIcon,
+  ImagesIcon,
   LinkIcon,
   ListChecksIcon,
   ListIcon,
@@ -27,6 +29,9 @@ import {
   ShieldQuestionIcon,
   ShoppingBagIcon,
   TableIcon,
+  TicketIcon,
+  TrendingUpIcon,
+  TrophyIcon,
   type LucideIcon,
 } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
@@ -68,6 +73,12 @@ export const KIND_GLYPH: Record<MatterBotCardKind, LucideIcon> = {
   time_slots: CalendarClockIcon,
   metrics: ChartColumnIcon,
   comparison: Columns3Icon,
+  places: MapPinIcon,
+  quote: TrendingUpIcon,
+  game: TrophyIcon,
+  images: ImagesIcon,
+  recipe: CookingPotIcon,
+  reservation: TicketIcon,
 };
 
 export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
@@ -112,6 +123,18 @@ export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
       return gt({ context: "numbers the bot reports" })`Metrics`;
     case "comparison":
       return gt`Comparison`;
+    case "places":
+      return gt({ context: "noun, a list of businesses or points of interest" })`Places`;
+    case "quote":
+      return gt({ context: "noun, a stock or coin price" })`Quote`;
+    case "game":
+      return gt({ context: "noun, a sports game or match" })`Game`;
+    case "images":
+      return gt({ context: "noun, pictures" })`Images`;
+    case "recipe":
+      return gt({ context: "noun, a cooking recipe" })`Recipe`;
+    case "reservation":
+      return gt({ context: "noun, a booking the user has" })`Reservation`;
   }
 }
 
@@ -163,7 +186,12 @@ export function cardStatus(
         case "submit":
           if (card.kind === "time_slots" && (card.result?.ids ?? []).length === 0)
             return { label: gt`None of these`, tone: "neutral" };
-          if (card.kind === "product" || card.kind === "comparison" || card.kind === "time_slots")
+          if (
+            card.kind === "product" ||
+            card.kind === "places" ||
+            card.kind === "comparison" ||
+            card.kind === "time_slots"
+          )
             return {
               label: gt({ context: "status of a card the user picked from" })`Picked`,
               tone: "success",

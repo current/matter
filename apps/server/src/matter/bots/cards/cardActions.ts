@@ -139,17 +139,25 @@ export type AnswerCard =
   | MatterBotCardOf<"form">
   | MatterBotCardOf<"time_slots">
   | MatterBotCardOf<"product">
+  | MatterBotCardOf<"places">
   | MatterBotCardOf<"comparison">;
 export const isAnswerCard = (card: MatterBotCard): card is AnswerCard =>
   card.kind === "choice" ||
   card.kind === "form" ||
   card.kind === "time_slots" ||
   card.kind === "product" ||
+  card.kind === "places" ||
   card.kind === "comparison";
 
-/** A product or comparison card that asks the user to pick one. */
+const pickOptions = (
+  card: MatterBotCardOf<"product"> | MatterBotCardOf<"places"> | MatterBotCardOf<"comparison">,
+): ReadonlyArray<{ readonly id: string; readonly name: string }> =>
+  card.kind === "comparison" ? card.payload.options : card.payload.items;
+
+/** A product, places or comparison card that asks the user to pick one. */
 export const isPickCard = (card: MatterBotCard) =>
-  (card.kind === "product" || card.kind === "comparison") && card.payload.pickable === true;
+  (card.kind === "product" || card.kind === "places" || card.kind === "comparison") &&
+  card.payload.pickable === true;
 
 /** The user's answer to a choice, form or time slots, or their pick, checked against the card. */
 export const answerOf = (
@@ -166,9 +174,8 @@ export const answerOf = (
       return refuse("That time isn't on this card.");
     return Effect.succeed({ ids, ...(note ? { other: note } : {}) });
   }
-  if (card.kind === "product" || card.kind === "comparison") {
-    const options: ReadonlyArray<{ readonly id: string }> =
-      card.kind === "product" ? card.payload.items : card.payload.options;
+  if (card.kind === "product" || card.kind === "places" || card.kind === "comparison") {
+    const options = pickOptions(card);
     const [id, ...more] = request.ids ?? [];
     if (card.payload.pickable !== true) return refuse("This card isn't asking for a pick.");
     if (!id || more.length > 0 || request.other) return refuse("Pick one.");
@@ -485,10 +492,9 @@ export const receiptText = (
             return `The user said none of these times work${result?.other ? `: ${quote(result.other, 600)}` : "."}`;
           return `The user picked ${slot.id}: ${slot.start}${slot.end ? ` to ${slot.end}` : ""} (event time zone ${card.payload.timeZone}).`;
         }
-        if (card.kind === "product" || card.kind === "comparison") {
+        if (card.kind === "product" || card.kind === "places" || card.kind === "comparison") {
           const id = result?.ids?.[0] ?? "";
-          const options: ReadonlyArray<{ readonly id: string; readonly name: string }> =
-            card.kind === "product" ? card.payload.items : card.payload.options;
+          const options = pickOptions(card);
           return `The user picked ${id} (${quote(options.find((o) => o.id === id)?.name ?? id, 200)}).`;
         }
         if (card.kind === "choice") {

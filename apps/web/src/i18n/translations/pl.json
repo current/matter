@@ -56083,5 +56083,177 @@
       "rating"
     ],
     " na 5"
+  ],
+  "4564d4e6ad2a3182": "Na żywo",
+  "763a4be2d24d3a4c": "Koniec",
+  "19d5d598f94b1b88": "Przełożony",
+  "af29c9a5aee37a59": "Odwołany",
+  "cc952e959d3a5468": "Wynik",
+  "3b30731f261f2936": "Goście",
+  "8f3c3b77cd7a2cec": "Gospodarze",
+  "8fde92e91bab5ee8": "Wyniki częściowe",
+  "1a4910342d8e0fd3": "Drużyna",
+  "9e689642d94a03ff": "R",
+  "38ab9296e1a7e849": "Miejsce",
+  "f6de198638ee793d": "Uwaga",
+  "e5e11d39aae824a2": [
+    "Otwórz ",
+    [
+      "site"
+    ]
+  ],
+  "4188ef53a7b02ef1": "Obrazy",
+  "aa7d8b8b3f843e11": [
+    [
+      "alt"
+    ],
+    " i ",
+    [
+      "count"
+    ],
+    " więcej"
+  ],
+  "a7dd1e7f532c64e1": [
+    [
+      "number"
+    ],
+    " z ",
+    [
+      "count"
+    ]
+  ],
+  "3aebe557ae208ade": "Poprzedni obraz",
+  "41a0d055b46b80d8": "Następny obraz",
+  "197655ee40d5423a": "Otwórz stronę",
+  "afc525c6cb43d1dd": "Miejsca",
+  "423afffde48e80b6": "Notowanie",
+  "00e600c2e19d6ded": "Mecz",
+  "83105c56434634f5": "Obrazy",
+  "8f22235754379768": "Przepis",
+  "2109ff3569dd053a": "Rezerwacja",
+  "be9545bb02a694a4": [
+    [
+      "away"
+    ],
+    " @ ",
+    [
+      "home"
+    ]
+  ],
+  "14747ed0cc457eeb": "Rezerwacja stolika",
+  "6497033f03a8fbde": "Pobyt w hotelu",
+  "b6f82223896217dd": "Wynajem samochodu",
+  "aebe99fc984b1f7a": "Bilety",
+  "6e11267225867242": "Aktywność",
+  "51e79e5becf69bbd": "Udogodnienia",
+  "2ae9cc7b1d916b40": "Menu",
+  "204909826abd07c2": "Zarezerwuj",
+  "6a0b44130f4bfa26": "Wybrano",
+  "69589e9efef20014": "Wybierz",
+  "c57a687da929c8e8": "Miejsca",
+  "ef7caa5d161ad2ad": "Żadne z nich",
+  "5ffd64820b848813": "Poprzednie produkty",
+  "ac915f2cf33abe35": "Więcej produktów",
+  "e7cdf17a22da8626": "Zobacz w sklepie",
+  "beb780eadea0e407": "Szczegóły",
+  "944abcfb10c4e10d": "Gdzie kupić",
+  "4430e3c6e4aa25a9": "Dostępny",
+  "ced2e7500031b5ef": "Niedostępny",
+  "a853534920366893": [
+    "Zobacz w ",
+    [
+      "seller"
+    ]
+  ],
+  "b384394e5688dffd": "Zobacz",
+  "044ddbd6b75a72f9": "Rynek otwarty",
+  "c350708d84be7674": "Rynek zamknięty",
+  "a0b8bff7fe96b4e0": "Przed sesją",
+  "74a5217a1bb37b65": "Po sesji",
+  "ba60062b4dbcf61a": "wzrost",
+  "f923541a08f4c838": "spadek",
+  "e66ece95ade0d410": "bez zmian",
+  "0e9f4bad01e14e74": "rosnący",
+  "2b7535fe6eee5595": "malejący",
+  "e5fe09b94bff5566": "stabilny",
+  "9eb3c400bafa7f76": [
+    "Wykres ceny ",
+    [
+      "symbol"
+    ],
+    ", ",
+    [
+      "range"
+    ],
+    ", ",
+    [
+      "trend"
+    ]
+  ],
+  "23c9b9d3ea3e69a1": [
+    "stan na ",
+    [
+      "time"
+    ]
+  ],
+  "7f58e6e112acdb4e": "Zakres wykresu",
+  "c089bede94ea26c5": [
+    "Otwórz ",
+    [
+      "site"
+    ]
+  ],
+  "0826d6231e95f439": "Składniki",
+  "91172d7becd133ac": [
+    [
+      "done"
+    ],
+    " z ",
+    [
+      "count"
+    ]
+  ],
+  "c7c11761c383d7e5": "Mniej składników",
+  "56f302c81ebf30d1": [
+    "Wszystkie składniki (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "bfcc0cf37cb4e990": "Kroki",
+  "53414cd42ca56ece": "Mniej kroków",
+  "c8109251cde88546": [
+    "Wszystkie kroki (",
+    [
+      "count"
+    ],
+    ")"
+  ],
+  "20261abc024f561d": "Kopiuj składniki",
+  "050c4e71d8107044": "Otwórz przepis",
+  "3649a73f17530ffb": "Potwierdzona",
+  "8e82dcc9d0e41330": "Oczekuje",
+  "0601f1b4b27ad428": "Lista oczekujących",
+  "f799fac28eea917d": "Anulowana",
+  "baea751cc03464aa": [
+    [
+      "time"
+    ],
+    " czasu lokalnego"
+  ],
+  "a194a362b5dc8d69": "Liczba osób",
+  "1106b0d3d4ec3eb1": "Notatki",
+  "64f9e34ee7579062": "Zobacz rezerwację",
+  "1a1203287957a5a8": "Zdjęcia",
+  "10ce08c6b3681bfc": [
+    "Zdjęcie ",
+    [
+      "number"
+    ],
+    " z ",
+    [
+      "count"
+    ]
   ]
 }

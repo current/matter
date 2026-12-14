@@ -48641,5 +48641,176 @@
       "rating"
     ],
     " out of 5"
+  ],
+  "4564d4e6ad2a3182": "Live",
+  "763a4be2d24d3a4c": "Final",
+  "19d5d598f94b1b88": "Postponed",
+  "af29c9a5aee37a59": "Cancelled",
+  "cc952e959d3a5468": "Score",
+  "3b30731f261f2936": "Away",
+  "8f3c3b77cd7a2cec": "Home",
+  "8fde92e91bab5ee8": "Line score",
+  "1a4910342d8e0fd3": "Team",
+  "9e689642d94a03ff": "T",
+  "38ab9296e1a7e849": "Venue",
+  "f6de198638ee793d": "Note",
+  "e5e11d39aae824a2": [
+    "Open ",
+    [
+      "site"
+    ]
+  ],
+  "4188ef53a7b02ef1": "Images",
+  "aa7d8b8b3f843e11": [
+    [
+      "alt"
+    ],
+    ", and ",
+    [
+      "count"
+    ],
+    " more"
+  ],
+  "a7dd1e7f532c64e1": [
+    [
+      "number"
+    ],
+    " of ",
+    [
+      "count"
+    ]
+  ],
+  "3aebe557ae208ade": "Previous image",
+  "41a0d055b46b80d8": "Next image",
+  "197655ee40d5423a": "Open page",
+  "afc525c6cb43d1dd": "Places",
+  "423afffde48e80b6": "Quote",
+  "00e600c2e19d6ded": "Game",
+  "83105c56434634f5": "Images",
+  "8f22235754379768": "Recipe",
+  "2109ff3569dd053a": "Reservation",
+  "be9545bb02a694a4": [
+    [
+      "away"
+    ],
+    " at ",
+    [
+      "home"
+    ]
+  ],
+  "14747ed0cc457eeb": "Table reservation",
+  "6497033f03a8fbde": "Hotel stay",
+  "b6f82223896217dd": "Rental car",
+  "aebe99fc984b1f7a": "Tickets",
+  "6e11267225867242": "Activity",
+  "51e79e5becf69bbd": "Amenities",
+  "2ae9cc7b1d916b40": "Menu",
+  "204909826abd07c2": "Book",
+  "6a0b44130f4bfa26": "Picked",
+  "69589e9efef20014": "Pick",
+  "c57a687da929c8e8": "Places",
+  "ef7caa5d161ad2ad": "None of these",
+  "5ffd64820b848813": "Earlier products",
+  "ac915f2cf33abe35": "More products",
+  "e7cdf17a22da8626": "View in store",
+  "beb780eadea0e407": "Details",
+  "944abcfb10c4e10d": "Where to buy",
+  "4430e3c6e4aa25a9": "In stock",
+  "ced2e7500031b5ef": "Out of stock",
+  "a853534920366893": [
+    "View at ",
+    [
+      "seller"
+    ]
+  ],
+  "b384394e5688dffd": "View",
+  "044ddbd6b75a72f9": "Market open",
+  "c350708d84be7674": "Market closed",
+  "a0b8bff7fe96b4e0": "Pre-market",
+  "74a5217a1bb37b65": "After hours",
+  "ba60062b4dbcf61a": "up",
+  "f923541a08f4c838": "down",
+  "e66ece95ade0d410": "unchanged",
+  "0e9f4bad01e14e74": "rising",
+  "2b7535fe6eee5595": "falling",
+  "e5fe09b94bff5566": "flat",
+  "9eb3c400bafa7f76": [
+    [
+      "symbol"
+    ],
+    " price chart, ",
+    [
+      "range"
+    ],
+    ", ",
+    [
+      "trend"
+    ]
+  ],
+  "23c9b9d3ea3e69a1": [
+    "as of ",
+    [
+      "time"
+    ]
+  ],
+  "7f58e6e112acdb4e": "Chart range",
+  "c089bede94ea26c5": [
+    "Open ",
+    [
+      "site"
+    ]
+  ],
+  "0826d6231e95f439": "Ingredients",
+  "91172d7becd133ac": [
+    [
+      "done"
+    ],
+    " of ",
+    [
+      "count"
+    ]
+  ],
+  "c7c11761c383d7e5": "Fewer ingredients",
+  "56f302c81ebf30d1": [
+    "All ",
+    [
+      "count"
+    ],
+    " ingredients"
+  ],
+  "bfcc0cf37cb4e990": "Steps",
+  "53414cd42ca56ece": "Fewer steps",
+  "c8109251cde88546": [
+    "All ",
+    [
+      "count"
+    ],
+    " steps"
+  ],
+  "20261abc024f561d": "Copy ingredients",
+  "050c4e71d8107044": "Open recipe",
+  "3649a73f17530ffb": "Confirmed",
+  "8e82dcc9d0e41330": "Pending",
+  "0601f1b4b27ad428": "Waitlisted",
+  "f799fac28eea917d": "Cancelled",
+  "baea751cc03464aa": [
+    [
+      "time"
+    ],
+    " there"
+  ],
+  "a194a362b5dc8d69": "Guests",
+  "1106b0d3d4ec3eb1": "Notes",
+  "64f9e34ee7579062": "View booking",
+  "1a1203287957a5a8": "Pictures",
+  "10ce08c6b3681bfc": [
+    "Picture ",
+    [
+      "number"
+    ],
+    " of ",
+    [
+      "count"
+    ]
   ]
 }

@@ -48625,5 +48625,178 @@
       "rating"
     ],
     " von 5 Sternen"
+  ],
+  "4564d4e6ad2a3182": "Live",
+  "763a4be2d24d3a4c": "Beendet",
+  "19d5d598f94b1b88": "Verschoben",
+  "af29c9a5aee37a59": "Abgesagt",
+  "cc952e959d3a5468": "Spielstand",
+  "3b30731f261f2936": "Auswärts",
+  "8f3c3b77cd7a2cec": "Heim",
+  "8fde92e91bab5ee8": "Spielverlauf",
+  "1a4910342d8e0fd3": "Team",
+  "9e689642d94a03ff": "G",
+  "38ab9296e1a7e849": "Spielort",
+  "f6de198638ee793d": "Hinweis",
+  "e5e11d39aae824a2": [
+    [
+      "site"
+    ],
+    " öffnen"
+  ],
+  "4188ef53a7b02ef1": "Bilder",
+  "aa7d8b8b3f843e11": [
+    [
+      "alt"
+    ],
+    " und ",
+    [
+      "count"
+    ],
+    " weitere"
+  ],
+  "a7dd1e7f532c64e1": [
+    [
+      "number"
+    ],
+    " von ",
+    [
+      "count"
+    ]
+  ],
+  "3aebe557ae208ade": "Vorheriges Bild",
+  "41a0d055b46b80d8": "Nächstes Bild",
+  "197655ee40d5423a": "Seite öffnen",
+  "afc525c6cb43d1dd": "Orte",
+  "423afffde48e80b6": "Kurs",
+  "00e600c2e19d6ded": "Spiel",
+  "83105c56434634f5": "Bilder",
+  "8f22235754379768": "Rezept",
+  "2109ff3569dd053a": "Reservierung",
+  "be9545bb02a694a4": [
+    [
+      "away"
+    ],
+    " bei ",
+    [
+      "home"
+    ]
+  ],
+  "14747ed0cc457eeb": "Tischreservierung",
+  "6497033f03a8fbde": "Hotelaufenthalt",
+  "b6f82223896217dd": "Mietwagen",
+  "aebe99fc984b1f7a": "Tickets",
+  "6e11267225867242": "Aktivität",
+  "51e79e5becf69bbd": "Ausstattung",
+  "2ae9cc7b1d916b40": "Speisekarte",
+  "204909826abd07c2": "Buchen",
+  "6a0b44130f4bfa26": "Ausgewählt",
+  "69589e9efef20014": "Auswählen",
+  "c57a687da929c8e8": "Orte",
+  "ef7caa5d161ad2ad": "Nichts davon",
+  "5ffd64820b848813": "Vorherige Produkte",
+  "ac915f2cf33abe35": "Weitere Produkte",
+  "e7cdf17a22da8626": "Im Shop ansehen",
+  "beb780eadea0e407": "Details",
+  "944abcfb10c4e10d": "Erhältlich bei",
+  "4430e3c6e4aa25a9": "Auf Lager",
+  "ced2e7500031b5ef": "Nicht vorrätig",
+  "a853534920366893": [
+    "Bei ",
+    [
+      "seller"
+    ],
+    " ansehen"
+  ],
+  "b384394e5688dffd": "Ansehen",
+  "044ddbd6b75a72f9": "Markt geöffnet",
+  "c350708d84be7674": "Markt geschlossen",
+  "a0b8bff7fe96b4e0": "Vorbörslich",
+  "74a5217a1bb37b65": "Nachbörslich",
+  "ba60062b4dbcf61a": "gestiegen",
+  "f923541a08f4c838": "gesunken",
+  "e66ece95ade0d410": "unverändert",
+  "0e9f4bad01e14e74": "steigend",
+  "2b7535fe6eee5595": "fallend",
+  "e5fe09b94bff5566": "seitwärts",
+  "9eb3c400bafa7f76": [
+    "Kurschart für ",
+    [
+      "symbol"
+    ],
+    ", ",
+    [
+      "range"
+    ],
+    ", ",
+    [
+      "trend"
+    ]
+  ],
+  "23c9b9d3ea3e69a1": [
+    "Stand ",
+    [
+      "time"
+    ]
+  ],
+  "7f58e6e112acdb4e": "Zeitraum",
+  "c089bede94ea26c5": [
+    [
+      "site"
+    ],
+    " öffnen"
+  ],
+  "0826d6231e95f439": "Zutaten",
+  "91172d7becd133ac": [
+    [
+      "done"
+    ],
+    " von ",
+    [
+      "count"
+    ]
+  ],
+  "c7c11761c383d7e5": "Weniger Zutaten",
+  "56f302c81ebf30d1": [
+    "Alle ",
+    [
+      "count"
+    ],
+    " Zutaten"
+  ],
+  "bfcc0cf37cb4e990": "Schritte",
+  "53414cd42ca56ece": "Weniger Schritte",
+  "c8109251cde88546": [
+    "Alle ",
+    [
+      "count"
+    ],
+    " Schritte"
+  ],
+  "20261abc024f561d": "Zutaten kopieren",
+  "050c4e71d8107044": "Rezept öffnen",
+  "3649a73f17530ffb": "Bestätigt",
+  "8e82dcc9d0e41330": "Ausstehend",
+  "0601f1b4b27ad428": "Warteliste",
+  "f799fac28eea917d": "Storniert",
+  "baea751cc03464aa": [
+    [
+      "time"
+    ],
+    " Ortszeit"
+  ],
+  "a194a362b5dc8d69": "Gäste",
+  "1106b0d3d4ec3eb1": "Notizen",
+  "64f9e34ee7579062": "Buchung ansehen",
+  "1a1203287957a5a8": "Bilder",
+  "10ce08c6b3681bfc": [
+    "Bild ",
+    [
+      "number"
+    ],
+    " von ",
+    [
+      "count"
+    ]
   ]
 }

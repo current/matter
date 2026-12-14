@@ -47,9 +47,12 @@ function receiptText(
             }).format(start),
           }}`;
       }
-      if ((card?.kind === "product" || card?.kind === "comparison") && result) {
+      if (
+        (card?.kind === "product" || card?.kind === "places" || card?.kind === "comparison") &&
+        result
+      ) {
         const options: ReadonlyArray<{ readonly id: string; readonly name: string }> =
-          card.kind === "product" ? card.payload.items : card.payload.options;
+          card.kind === "comparison" ? card.payload.options : card.payload.items;
         const name = options.find((option) => option.id === result.ids?.[0])?.name;
         if (name) return gt`You picked ${{ choice: name }}`;
       }
@@ -71,7 +74,7 @@ function receiptText(
     case "suggest_time":
       return gt`You suggested another time`;
     case "dismiss":
-      return (card?.kind === "product" || card?.kind === "comparison") &&
+      return (card?.kind === "product" || card?.kind === "places" || card?.kind === "comparison") &&
         card.payload.pickable === true
         ? gt`You picked none of these`
         : gt({ context: "status of a card the user waved away" })`Dismissed`;
