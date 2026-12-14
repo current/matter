@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off - Card times are formatted for the viewer's clock.
 import { chartPaths, formatPrice } from "@t3tools/client-runtime/matter/bot-cards";
 import { useGT } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon, MinusIcon } from "lucide-react";

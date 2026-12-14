@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - reservationIcs takes a plain Date stamp, as the client passes.
+// oxlint-disable effecttsgo/global-date -- reservationIcs takes a plain Date stamp, as the client passes.
 import { describe, expect, it } from "vite-plus/test";
 
 import {
