@@ -33,7 +33,13 @@ import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors } from "../../ui/tokens";
 import { MatterBotAvatar } from "../../bots/avatar/MatterBotAvatar";
-import { BOT_AVATAR_SIZE, BotGroupTailContext, useBotChat } from "../bot/BotChatContext";
+import {
+  BOT_AVATAR_SIZE,
+  BOT_GUTTER,
+  BOT_WORK_INDENT,
+  BotGroupTailContext,
+  useBotChat,
+} from "../bot/BotChatContext";
 import { BOT_GROUP_GAP_MS } from "../bot/botChatRows";
 import { botStatusLine } from "../bot/botChatCopy";
 import { useChatGround } from "../chatColors";
@@ -317,7 +323,14 @@ function LiveStatus(props: {
             />
           </View>
         )}
-        <View style={[styles.glyphLane, { width: lane, height: lane }]}>
+        <View
+          style={[
+            styles.glyphLane,
+            { width: lane, height: lane },
+            // A bot's glyph sits on its bubbles' text edge, as its activity lines do.
+            bot === null ? null : { marginLeft: BOT_WORK_INDENT - BOT_GUTTER },
+          ]}
+        >
           <Animated.View key={phase} entering={swapIn} exiting={swapOut} style={styles.layer}>
             {phase === "input" ? (
               <View style={[styles.dot, { width: glyph * 0.6, height: glyph * 0.6 }]} />

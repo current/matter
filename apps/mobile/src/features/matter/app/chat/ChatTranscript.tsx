@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { BotGroupTailContext } from "./bot/BotChatContext";
+import { ACCESSIBILITY_FONT_SCALE, BotGroupTailContext } from "./bot/BotChatContext";
 import {
   SEND_TO_TOP_ANCHOR_OFFSET,
   pinnedMessageTop,
@@ -34,6 +34,7 @@ import {
   PixelRatio,
   StyleSheet,
   View,
+  useWindowDimensions,
   type LayoutChangeEvent,
 } from "react-native";
 import {
@@ -124,6 +125,7 @@ import {
 import {
   arrivedRowKeys,
   buildChatTranscriptRows,
+  leadAtWindowStart,
   openingFirstIndex,
   reactionMessageId,
   reuseChatRows,
@@ -529,12 +531,33 @@ export function ChatTranscript({
     [awaitsSlide, drawerOffset],
   );
   const holdsRows = awaitsSlide && rows.length > 0;
-  const windowed = holdsRows ? NO_ROWS : firstIndex > 0 ? rows.slice(firstIndex) : rows;
+  const windowed = holdsRows
+    ? NO_ROWS
+    : firstIndex > 0
+      ? leadAtWindowStart(rows.slice(firstIndex))
+      : rows;
   const [shown, setShown] = useState<ReadonlyArray<ShownRow>>([]);
   const nextShown = withLeavingRows(shown, windowed);
   if (!sameShown(shown, nextShown)) setShown(nextShown);
 
-  const markdownStyle = useChatMarkdownStyle();
+  const chatMarkdownStyle = useChatMarkdownStyle();
+  const { fontScale } = useWindowDimensions();
+  // A bot's bubbles keep Messages' leading: Body's 22pt on 17pt text, and about 1.2 times the text
+  // at accessibility sizes, where the chat's own, scaled with the text, opens the lines by half again.
+  const markdownStyle =
+    botChat !== null &&
+    chatMarkdownStyle.fontSize !== undefined &&
+    chatMarkdownStyle.lineHeight !== undefined
+      ? {
+          ...chatMarkdownStyle,
+          lineHeight: Math.min(
+            chatMarkdownStyle.lineHeight,
+            fontScale > ACCESSIBILITY_FONT_SCALE
+              ? chatMarkdownStyle.fontSize * 1.2
+              : Math.round((chatMarkdownStyle.fontSize * 22) / 17),
+          ),
+        }
+      : chatMarkdownStyle;
   const providers = useRemoteEnvironmentRuntime(thread.environmentId)?.serverConfig?.providers;
   const agentDriver = providers?.find(
     (provider) => provider.instanceId === shell?.modelSelection.instanceId,

@@ -1,6 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useBotForChat } from "../api/matterBots";
-import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -225,8 +223,6 @@ export function SidebarSectionHeader(props: {
 const NO_FAVICON = Atom.make<string | null>(null);
 
 const TILE_GLYPH = "#FFFFFF";
-/** secondarySystemBackground, the sidebar's ground, which a bot's eyes are cut from. */
-const SIDEBAR_GROUND = { light: "#F2F2F7", dark: "#1C1C1E" } as const;
 const NO_PROJECT_TINT = PlatformColor("systemGray");
 
 function projectTint(project: EnvironmentProject): ColorValue {
@@ -472,8 +468,6 @@ function DrawerChatRowView(props: {
   const gutter = gutterWidth(scale);
   const tile = tileSize(scale);
   const tiled = !nested && !grouped;
-  // A bot's own chat leads with the bot, as everywhere else it speaks.
-  const owner = useBotForChat(item.ref, props.shell ?? null);
   const timeText = time ? (
     <MText variant="footnote" color="secondaryLabel" tabular numberOfLines={1}>
       {time}
@@ -524,18 +518,7 @@ function DrawerChatRowView(props: {
           </View>
           {tiled ? (
             <View style={stacked ? styles.rowTileTop : styles.rowTile}>
-              {owner === null ? (
-                <ChatTile project={props.project} size={tile} />
-              ) : (
-                <MatterBotAvatar
-                  avatar={owner.bot.avatar}
-                  identity={owner.bot.id}
-                  size={tile}
-                  activity="idle"
-                  motion="static"
-                  ground={dark ? SIDEBAR_GROUND.dark : SIDEBAR_GROUND.light}
-                />
-              )}
+              <ChatTile project={props.project} size={tile} />
             </View>
           ) : null}
           <View style={styles.body}>

@@ -51,6 +51,7 @@ export function BotActivityLine(props: { readonly group: ChatWorkGroup }) {
         selectionHaptic();
         transcript.onToggleGroup(group.key, !group.open);
       }}
+      hitSlop={ROW_SLOP}
       style={({ pressed }) => [styles.row, { gap, opacity: pressed ? 0.55 : 1 }]}
     >
       <View style={[styles.glyph, { width: lane }]}>
@@ -74,11 +75,18 @@ export function BotActivityLine(props: { readonly group: ChatWorkGroup }) {
   );
 }
 
+// The line sits close to the bubbles around it, as one turn; the slop keeps its 44pt target.
+const ROW_HEIGHT = 22;
+const ROW_SLOP = {
+  top: (MatterSpace.hit - ROW_HEIGHT) / 2,
+  bottom: (MatterSpace.hit - ROW_HEIGHT) / 2,
+};
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: MatterSpace.hit,
+    minHeight: ROW_HEIGHT,
     alignSelf: "flex-start",
     maxWidth: "100%",
   },

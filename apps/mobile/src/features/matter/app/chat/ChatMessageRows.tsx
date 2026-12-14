@@ -23,7 +23,15 @@ import {
   type ComponentRef,
   type ReactNode,
 } from "react";
-import { Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import {
+  type LayoutChangeEvent,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
@@ -46,8 +54,19 @@ import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMessageScope.matter";
 import { DisclosureChevron, useAccessibilityLines } from "./DisclosureChevron";
 import { BotActivityLine } from "./bot/BotActivityLine";
-import { BOT_GUTTER, BUBBLE_INSET_X, BUBBLE_INSET_Y, useBotChat } from "./bot/BotChatContext";
-import { bubbleMeasureRuns, glueLinkSeparators, huggedBubbleTextWidth } from "./bot/botChatRows";
+import {
+  ACCESSIBILITY_FONT_SCALE,
+  BOT_BUBBLE_INSET_X,
+  BOT_BUBBLE_INSET_Y,
+  BOT_GUTTER,
+  BOT_WORK_INDENT,
+  BUBBLE_INSET_X,
+  BUBBLE_INSET_Y,
+  SENDER_NAME_INSET,
+  useBotChat,
+} from "./bot/BotChatContext";
+import { BubbleFit, fittedBubbleWidth, forgetBubbleFit, ProseFit } from "./bot/BubbleFit";
+import { bubbleMeasureRuns, canFitBubble, glueLinkSeparators } from "./bot/botChatRows";
 import { BotMessageFrame } from "./bot/BotMessageFrame";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { WORK_GLYPH_WEIGHT, workStepGlyph } from "./cards/workGlyph";
@@ -98,6 +117,11 @@ const BOT_BUBBLE_TRAILING = 24;
 /** A bot chat's bubbles stop here on a wide page, as Messages' do, so lines stay readable. */
 const BOT_BUBBLE_MAX = 400;
 
+/** At accessibility sizes a bot chat's bubbles take the column, or a line would hold a word. */
+function botBubbleMax(fontScale: number): number {
+  return fontScale > ACCESSIBILITY_FONT_SCALE ? Number.POSITIVE_INFINITY : BOT_BUBBLE_MAX;
+}
+
 const NO_TEXT_ATOM = Atom.make<string | null>(null);
 
 /** One transcript row. Only a streaming reply re-renders per token; every other row is stable. */
@@ -105,14 +129,21 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
   const { row } = props;
   const { margin, columnWidth, environmentId, threadId } = useChatTranscript();
   const bot = useBotChat();
+  const { fontScale } = useWindowDimensions();
   const frame = { paddingHorizontal: margin };
   const column = { width: columnWidth, alignSelf: "center" as const };
   // A bot's lines and steps start past its avatar column, on its bubbles' edge.
   const botIndent = bot === null ? null : styles.botIndent;
+  const workIndent = bot === null ? null : styles.botWorkIndent;
+  // A bot's steps nest under its activity line, their glyph on the line's words.
+  const lane = useWorkLane();
+  const stepIndent = bot === null ? null : { paddingLeft: BOT_WORK_INDENT + lane.lane + lane.gap };
+  // A bot chat keeps Messages' rhythm: a run from one sender sits close, a new sender stands apart.
+  const userFrame = bot === null ? styles.userFrame : styles.botUserFrame;
   switch (row.kind) {
     case "user":
       return (
-        <View style={[frame, styles.userFrame]}>
+        <View style={[frame, userFrame]}>
           <View style={column}>
             {isRoomDelivery(row.item.text) ? (
               <ChatRoomDeliveryRow text={row.item.text} />
@@ -144,7 +175,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
       );
     case "pending":
       return (
-        <View style={[frame, styles.userFrame]}>
+        <View style={[frame, userFrame]}>
           <View style={column}>
             <ChatUserRow
               messageId={row.message.messageId as MessageId}
@@ -165,13 +196,18 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
         <View
           style={[
             frame,
-            styles.assistantFrame,
-            // Its work is hidden: a turn's gap where the header was keeps back-to-back replies apart.
-            // A bot group opens a new speaker's turn, as far from the message above as a reply is.
-            (row.groups.length > 0 && !row.groups.some((group) => group.open)) ||
-            (bot !== null && row.botLead === true)
-              ? styles.assistantAfterHiddenWork
-              : null,
+            bot !== null
+              ? row.botLead === true
+                ? styles.botLeadFrame
+                : styles.botRunFrame
+              : [
+                  styles.assistantFrame,
+                  // Its work is hidden: a turn's gap where the header was keeps back-to-back
+                  // replies apart.
+                  row.groups.length > 0 && !row.groups.some((group) => group.open)
+                    ? styles.assistantAfterHiddenWork
+                    : null,
+                ],
           ]}
         >
           <View style={column}>
@@ -183,7 +219,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
                 groups={row.groups}
               />
             ) : (
-              <BotMessageFrame bot={bot} lead={row.botLead === true}>
+              <BotMessageFrame bot={bot} lead={row.botLead === true} last={row.botLast === true}>
                 <ChatAssistantRow
                   reactable={reactionMessageId(row.entry, threadId) !== null}
                   item={row.item}
@@ -193,8 +229,11 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
                     speaker: bot.name,
                     maxTextWidth: Math.max(
                       120,
-                      Math.min(columnWidth - BOT_GUTTER - BOT_BUBBLE_TRAILING, BOT_BUBBLE_MAX) -
-                        2 * BUBBLE_INSET_X,
+                      Math.min(
+                        columnWidth - BOT_GUTTER - BOT_BUBBLE_TRAILING,
+                        botBubbleMax(fontScale),
+                      ) -
+                        2 * BOT_BUBBLE_INSET_X,
                     ),
                   }}
                 />
@@ -223,7 +262,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
     case "work-group":
       return (
         <View style={frame}>
-          <View style={[column, botIndent]}>
+          <View style={[column, workIndent]}>
             {bot === null ? (
               <ChatWorkGroupHeader group={row.group} />
             ) : (
@@ -234,8 +273,10 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
       );
     case "work":
       return (
-        <View style={[frame, row.last ? styles.workLast : null]}>
-          <View style={[column, botIndent]}>
+        <View
+          style={[frame, row.last ? (bot === null ? styles.workLast : styles.botStepLast) : null]}
+        >
+          <View style={[column, stepIndent]}>
             <ChatWorkRow entry={row.entry} />
           </View>
         </View>
@@ -306,10 +347,12 @@ function ChatUserRow(props: {
   const bubbleText = plainMessageText(
     matterReplyBubbleText(presentation.text, props.context),
   ).trim();
+  const { height: windowHeight, fontScale } = useWindowDimensions();
   const tinted = useBotChat() !== null;
+  const insetX = tinted ? BOT_BUBBLE_INSET_X : BUBBLE_INSET_X;
   const bubbleWidth = Math.min(
     Math.round(transcript.columnWidth * BUBBLE_MAX_FRACTION),
-    tinted ? BOT_BUBBLE_MAX : Number.POSITIVE_INFINITY,
+    tinted ? botBubbleMax(fontScale) : Number.POSITIVE_INFINITY,
   );
   const long =
     bubbleText.length > BUBBLE_FOLD_CHARS || bubbleText.split("\n").length > BUBBLE_FOLD_LINES;
@@ -340,26 +383,34 @@ function ChatUserRow(props: {
         }
       : null,
   );
-  const { height: windowHeight, fontScale } = useWindowDimensions();
   const scale = Math.max(fontScale, 1);
   // Chosen from the whole text, not a layout pass, so the menu's SwiftUI view never switches type.
   const tall = textExceedsHeight(bubbleText, {
-    width: bubbleWidth - BUBBLE_INSET_X * 2,
+    width: bubbleWidth - insetX * 2,
     fontSize: transcript.markdownStyle.fontSize * scale,
     lineHeight: transcript.markdownStyle.lineHeight * scale,
     limit: windowHeight * TALL_FRACTION,
   });
   // The lifted bubble takes the width the bubble has at rest.
   const [shownWidth, setShownWidth] = useState(bubbleWidth);
-  // Wrapped text keeps its full width, so the bubble hugs its widest measured line instead.
-  const [widest, setWidest] = useState<{ readonly key: string; readonly width: number } | null>(
-    null,
-  );
-  const widestKey = `${fontScale}:${bubbleWidth}:${bubbleText}`;
+  // Wrapped text keeps its full width, so the bubble hugs its widest line's ink instead: the text
+  // keeps the width it wrapped at (its lines end on the space they broke at), and the lines are
+  // measured again without those spaces, so the bubble ends as far past the ink as it starts.
+  const [wrapped, setWrapped] = useState<{
+    readonly key: string;
+    readonly lines: string;
+    readonly textWidth: number;
+    readonly ink: number | null;
+  } | null>(null);
+  const wrapKey = `${fontScale}:${bubbleWidth}:${bubbleText}`;
+  const wrap = !long && wrapped !== null && wrapped.key === wrapKey ? wrapped : null;
   const huggedWidth =
-    !long && widest !== null && widest.key === widestKey
-      ? Math.min(bubbleWidth, widest.width + BUBBLE_INSET_X * 2)
-      : undefined;
+    wrap === null
+      ? undefined
+      : Math.min(
+          bubbleWidth,
+          (wrap.ink === null ? wrap.textWidth : Math.ceil(wrap.ink * 3) / 3) + insetX * 2,
+        );
   const caption =
     props.pending === null || props.pending.acknowledged
       ? null
@@ -371,6 +422,32 @@ function ChatUserRow(props: {
   return (
     <View style={styles.userRow}>
       <MatterReplyHighlight messageId={props.messageId} />
+      {wrap !== null && wrap.ink === null ? (
+        <Text
+          key={fontScale}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+          style={[
+            styles.measure,
+            {
+              fontSize: transcript.markdownStyle.fontSize,
+              lineHeight: transcript.markdownStyle.lineHeight,
+              fontFamily: transcript.markdownStyle.fontFamily,
+            },
+          ]}
+          onTextLayout={(event) => {
+            const ink = Math.max(0, ...event.nativeEvent.lines.map((line) => line.width));
+            setWrapped((current) =>
+              current?.key === wrap.key && current.lines === wrap.lines
+                ? { ...current, ink: Math.min(ink, current.textWidth) }
+                : current,
+            );
+          }}
+        >
+          {wrap.lines}
+        </Text>
+      ) : null}
       {props.attachments.length > 0 ? (
         <ChatAttachments
           environmentId={transcript.environmentId}
@@ -389,19 +466,27 @@ function ChatUserRow(props: {
         />
       ) : null}
       {presentation.assignmentFrom ? (
-        <View accessibilityElementsHidden style={styles.assignment}>
+        <View
+          accessibilityElementsHidden
+          style={[styles.assignment, tinted ? styles.botSender : null]}
+        >
           <MSymbol name="bubble.left" size={13} weight="medium" color="secondaryLabel" />
-          <MText variant="footnote" weight="600" color="secondaryLabel" numberOfLines={1}>
+          <MText
+            variant={tinted ? "caption1" : "footnote"}
+            weight="600"
+            color="secondaryLabel"
+            numberOfLines={1}
+          >
             {presentation.assignmentFrom}
           </MText>
         </View>
       ) : sender !== null ? (
         <MText
           accessibilityElementsHidden
-          variant="footnote"
+          variant={tinted ? "caption1" : "footnote"}
           color="secondaryLabel"
           numberOfLines={presentation.memoryUpkeep ? undefined : 1}
-          style={styles.caption}
+          style={[styles.caption, tinted ? styles.botSender : null]}
         >
           {sender}
         </MText>
@@ -447,13 +532,13 @@ function ChatUserRow(props: {
             style={[
               styles.bubble,
               { maxWidth: bubbleWidth, width: huggedWidth },
-              tinted ? { backgroundColor: tintBubble } : null,
+              tinted ? [styles.botUserBubble, { backgroundColor: tintBubble }] : null,
             ]}
           >
             <Text
-              // Fabric re-measures scaled text only when a prop changes, so a live text size
-              // change would leave the bubble at its old size.
-              key={fontScale}
+              // Fabric re-measures scaled text only when a prop changes, and reports no new lines when
+              // only its bubble's width does, so a live text size or window change remounts it.
+              key={`${fontScale}:${bubbleWidth}`}
               style={[
                 styles.bubbleText,
                 {
@@ -462,15 +547,17 @@ function ChatUserRow(props: {
                   fontFamily: transcript.markdownStyle.fontFamily,
                 },
                 tinted ? { color: MatterColors.white } : null,
+                wrap === null ? null : { width: wrap.textWidth },
               ]}
               {...(folded ? { numberOfLines: BUBBLE_FOLD_LINES - 2 } : {})}
               onTextLayout={(event) => {
                 const lines = event.nativeEvent.lines;
-                if (lines.length < 2) return;
+                if (lines.length < 2 || long) return;
                 // React Native's own Text needs the space a line broke at to keep its last word.
-                const width = Math.ceil(Math.max(...lines.map((line) => line.width))) + 1;
-                if (widest?.key !== widestKey || widest.width !== width)
-                  setWidest({ key: widestKey, width });
+                const textWidth = Math.ceil(Math.max(...lines.map((line) => line.width))) + 1;
+                const text = lines.map((line) => line.text.trimEnd()).join("\n");
+                if (wrapped?.key !== wrapKey || wrapped.textWidth !== textWidth)
+                  setWrapped({ key: wrapKey, lines: text, textWidth, ink: null });
               }}
             >
               {bubbleText}
@@ -706,31 +793,49 @@ function ChatAssistantRow(props: {
       .split("\n")
       .every((line) => line.includes("|"));
   const { card } = useChatGround();
+  // A bubble hugs its text, as Messages fits its bubbles: a line the markdown view measures
+  // itself, and a wrapped reply its longest line, once a hidden copy has found it.
+  const textWidth = bubble === undefined ? transcript.columnWidth : bubble.maxTextWidth;
+  const outerWidth = bubble === undefined ? textWidth : textWidth + 2 * BOT_BUBBLE_INSET_X;
+  const [shownWidth, setShownWidth] = useState<number | null>(null);
   const { fontScale } = useWindowDimensions();
-  const fontSize = transcript.markdownStyle.fontSize ?? 17;
-  // A reply hugs its longest measured line; until the measure lands (and while it streams) a
-  // generous guess stands in, so the bubble never wraps a word it would have fit.
-  const [measured, setMeasured] = useState<{
-    readonly text: string;
-    readonly scale: number;
-    readonly width: number | null;
+  const fitKey = `${fontScale}:${textWidth}:${text}`;
+  const [fit, setFit] = useState<{ readonly key: string; readonly width: number } | null>(null);
+  const fitWidth =
+    bubble === undefined || item.streaming
+      ? undefined
+      : (fittedBubbleWidth(fitKey) ?? (fit?.key === fitKey ? fit.width : undefined));
+  // The reply's own view lays out at the fit; were it ever to wrap one more line there than at the
+  // full width, the bubble goes back to the full width.
+  const [fullHeight, setFullHeight] = useState<{
+    readonly key: string;
+    readonly height: number;
   } | null>(null);
-  const measureRuns = bubble !== undefined && !item.streaming ? bubbleMeasureRuns(text) : null;
-  const measure = measureRuns !== null;
-  const measuredWidth =
-    measure && measured !== null && measured.text === text && measured.scale === fontScale
-      ? measured.width
-      : undefined;
-  const textWidth =
-    bubble === undefined
-      ? transcript.columnWidth
-      : measuredWidth !== undefined
-        ? (measuredWidth ?? bubble.maxTextWidth)
-        : (huggedBubbleTextWidth(text, {
-            fontSize: fontSize * Math.max(fontScale, 1),
-            maxWidth: bubble.maxTextWidth,
-          }) ?? bubble.maxTextWidth);
-  const outerWidth = bubble === undefined ? textWidth : textWidth + 2 * BUBBLE_INSET_X;
+  const [unfit, setUnfit] = useState<string | null>(null);
+  const keptFit = unfit === fitKey ? undefined : fitWidth;
+  // Only a reply that took the full width wraps; a shorter one already hugs its line.
+  const fitting =
+    bubble !== undefined &&
+    !item.streaming &&
+    fitWidth === undefined &&
+    shownWidth !== null &&
+    shownWidth >= textWidth - 1 &&
+    canFitBubble(text);
+  // At accessibility sizes inline code breaks mid-token by the markdown view's own rules, so only
+  // its own layout can fit it.
+  const measureRuns = fitting ? bubbleMeasureRuns(text) : null;
+  const proseRuns =
+    fontScale > ACCESSIBILITY_FONT_SCALE && measureRuns?.some((run) => run.code)
+      ? null
+      : measureRuns;
+  const markdownBody = (
+    <ChatAssistantMarkdown
+      markdown={text}
+      tableBleed={bubble === undefined ? transcript.tableBleed : 0}
+      {...(bubble === undefined ? {} : { bubbleTextWidth: textWidth })}
+      {...(toggleSteps === null ? {} : { onTextPress: toggleSteps })}
+    />
+  );
   const plain = stripReplyMarkdownToPlainText(text);
   const source = chatPreviewSource(text, item.streaming);
   const parsed = chatPreviewRuns(source);
@@ -742,50 +847,31 @@ function ChatAssistantRow(props: {
   return (
     <View>
       <MatterReplyHighlight messageId={item.messageId} />
-      {measure && bubble !== undefined ? (
-        <Text
-          // Fabric re-measures scaled text only when a prop changes.
-          key={fontScale}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          pointerEvents="none"
-          style={[
-            styles.measure,
-            {
-              width: bubble.maxTextWidth,
-              fontSize,
-              lineHeight: transcript.markdownStyle.lineHeight,
-              fontFamily: transcript.markdownStyle.fontFamily,
-            },
-          ]}
-          onTextLayout={(event) => {
-            const { lines } = event.nativeEvent;
-            const widest = Math.max(0, ...lines.map((line) => wrappedLineWidth(line, fontSize)));
-            const width = widest > 0 ? Math.ceil(widest) + 1 : null;
-            setMeasured({
-              text,
-              scale: fontScale,
-              width: width !== null && width < bubble.maxTextWidth ? width : null,
-            });
+      {fitting && proseRuns !== null ? (
+        <ProseFit
+          fitKey={fitKey}
+          maxWidth={textWidth}
+          runs={proseRuns}
+          textStyle={{
+            fontSize: transcript.markdownStyle.fontSize,
+            lineHeight: transcript.markdownStyle.lineHeight,
+            fontFamily: transcript.markdownStyle.fontFamily,
           }}
+          // The markdown view sets inline code at 0.9 of the text's size (EnrichedMarkdownText).
+          codeStyle={{
+            fontFamily: transcript.markdownStyle.monoFontFamily,
+            fontSize: (transcript.markdownStyle.fontSize ?? 17) * 0.9,
+          }}
+          onFit={(width) => setFit({ key: fitKey, width })}
+        />
+      ) : fitting ? (
+        <BubbleFit
+          fitKey={fitKey}
+          maxWidth={textWidth}
+          onFit={(width) => setFit({ key: fitKey, width })}
         >
-          {measureRuns?.map((run) => (
-            <Text
-              key={run.at}
-              // The markdown view sets inline code at 0.9 of the text's size (EnrichedMarkdownText).
-              style={
-                run.code
-                  ? {
-                      fontFamily: transcript.markdownStyle.monoFontFamily,
-                      fontSize: fontSize * 0.9,
-                    }
-                  : undefined
-              }
-            >
-              {run.text}
-            </Text>
-          ))}
-        </Text>
+          {markdownBody}
+        </BubbleFit>
       ) : null}
       {hasText ? (
         // With no bubble to lift, a reply's text lifts on the platter. It offers Reply once finished.
@@ -793,15 +879,33 @@ function ChatAssistantRow(props: {
           items={menu}
           preview={{
             runs,
-            width: textWidth,
+            width: bubble === undefined ? textWidth : Math.min(shownWidth ?? textWidth, textWidth),
             fontSize: transcript.markdownStyle.fontSize,
             fontFamily: transcript.markdownStyle.fontFamily,
           }}
-          style={{ width: outerWidth }}
+          style={bubble === undefined ? { width: outerWidth } : { maxWidth: outerWidth }}
         >
           <View
+            {...(bubble === undefined
+              ? {}
+              : {
+                  onLayout: (event: LayoutChangeEvent) => {
+                    const { width, height } = event.nativeEvent.layout;
+                    setShownWidth(Math.ceil(width) - 2 * BOT_BUBBLE_INSET_X);
+                    if (keptFit === undefined) setFullHeight({ key: fitKey, height });
+                    else if (fullHeight?.key === fitKey && height > fullHeight.height + 0.5) {
+                      forgetBubbleFit(fitKey);
+                      setUnfit(fitKey);
+                    }
+                  },
+                })}
             style={[
-              { width: outerWidth },
+              bubble === undefined
+                ? { width: outerWidth }
+                : {
+                    maxWidth: outerWidth,
+                    ...(keptFit === undefined ? {} : { width: keptFit + 2 * BOT_BUBBLE_INSET_X }),
+                  },
               bubble !== undefined
                 ? [styles.botBubble, { backgroundColor: BUBBLE_COLOR }]
                 : tableCard
@@ -834,12 +938,13 @@ function ChatAssistantRow(props: {
                 })}
           >
             <MatterStreamingMessageScope streaming={item.streaming} imageWidth={textWidth}>
-              <ChatAssistantMarkdown
-                markdown={text}
-                tableBleed={bubble === undefined ? transcript.tableBleed : 0}
-                {...(bubble === undefined ? {} : { bubbleTextWidth: textWidth })}
-                {...(toggleSteps === null ? {} : { onTextPress: toggleSteps })}
-              />
+              {keptFit === undefined ? (
+                markdownBody
+              ) : (
+                // A point of room past the ink, inside the bubble's padding, so the view never
+                // wraps a line the measure fit.
+                <View style={styles.fitSlack}>{markdownBody}</View>
+              )}
             </MatterStreamingMessageScope>
             {tableCard && bubble === undefined ? <TableEdgeFades bleed={0} /> : null}
           </View>
@@ -938,22 +1043,6 @@ function useMessageMenu(
 
 /** Past this share of the window a message no longer lifts whole; its opening lines lift instead. */
 const TALL_FRACTION = 0.5;
-
-/** A bubble's padding beside its text. */
-/** Under any interface font's space, so taking it off a wrapped line never rewraps a word. */
-const SPACE_EM_FLOOR = 0.22;
-
-/**
- * A wrapped line's measured width counts the space it broke at; the markdown view a reply draws in
- * doesn't need it, so its bubble hugs the ink.
- */
-function wrappedLineWidth(
-  line: { readonly width: number; readonly text: string },
-  fontSize: number,
-) {
-  const trailing = line.text.length - line.text.trimEnd().length;
-  return Math.max(0, line.width - trailing * fontSize * SPACE_EM_FLOOR);
-}
 
 export function ChatAssistantMarkdown(props: {
   readonly markdown: string;
@@ -1223,8 +1312,14 @@ const styles = StyleSheet.create({
   userFrame: { paddingTop: 14, paddingBottom: 6 },
   assistantFrame: { paddingTop: 6, paddingBottom: 10 },
   assistantAfterHiddenWork: { paddingTop: 18 },
+  botUserFrame: { paddingTop: 14, paddingBottom: 2 },
+  botLeadFrame: { paddingTop: 14, paddingBottom: 2 },
+  botRunFrame: { paddingTop: 2, paddingBottom: 2 },
   cardFrame: { paddingVertical: 6 },
   workLast: { paddingBottom: 6 },
+  // A step's row is taller than its line: the last gives the difference back, so the next bubble
+  // sits as close below the steps as the line sits below the bubble before them.
+  botStepLast: { marginBottom: -3 },
   userRow: { alignItems: "flex-end", gap: 6 },
   bubble: {
     backgroundColor: BUBBLE_COLOR,
@@ -1237,6 +1332,8 @@ const styles = StyleSheet.create({
   foldButton: { alignSelf: "flex-start", paddingTop: 6 },
   assignment: { paddingRight: 4, flexDirection: "row", alignItems: "center", gap: 5 },
   caption: { paddingRight: 4 },
+  // In a bot's chat the sender sits just over its bubble, mirroring the bot's name.
+  botSender: { paddingRight: SENDER_NAME_INSET, marginBottom: -4 },
   replyHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -1254,12 +1351,15 @@ const styles = StyleSheet.create({
   details: { paddingVertical: 4 },
   tableCard: { borderRadius: 16, overflow: "hidden" },
   botIndent: { paddingLeft: BOT_GUTTER },
+  botWorkIndent: { paddingLeft: BOT_WORK_INDENT },
+  fitSlack: { marginRight: -1 },
   measure: { position: "absolute", top: 0, left: 0, opacity: 0 },
+  botUserBubble: { paddingHorizontal: BOT_BUBBLE_INSET_X, paddingVertical: BOT_BUBBLE_INSET_Y },
   botBubble: {
     borderRadius: 20,
     borderCurve: "continuous",
-    paddingHorizontal: BUBBLE_INSET_X,
-    paddingVertical: BUBBLE_INSET_Y,
+    paddingHorizontal: BOT_BUBBLE_INSET_X,
+    paddingVertical: BOT_BUBBLE_INSET_Y,
     overflow: "hidden",
   },
   tableFade: { position: "absolute", top: 0, bottom: 0 },

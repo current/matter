@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  advanceBubbleFit,
+  bubbleInkLines,
   bubbleMeasureRuns,
+  bubbleFitProbes,
+  type BubbleFitSearch,
+  canFitBubble,
   decodeBotActivity,
   encodeBotActivity,
   glueLinkSeparators,
-  huggedBubbleTextWidth,
   isMatterBotCardItem,
-  isPlainBubbleText,
+  startBubbleFit,
 } from "./botChatRows";
 
 describe("isMatterBotCardItem", () => {
@@ -37,55 +41,60 @@ describe("bot activity", () => {
   });
 });
 
-describe("huggedBubbleTextWidth", () => {
-  const metrics = { fontSize: 17, maxWidth: 260 };
-  it("hugs a short plain reply", () => {
-    const width = huggedBubbleTextWidth("Done! Sent it.", metrics);
-    expect(width).toBeGreaterThan(80);
-    expect(width).toBeLessThan(160);
-  });
-  it("takes the full width for long or formatted replies", () => {
-    expect(huggedBubbleTextWidth("word ".repeat(40), metrics)).toBeNull();
-    expect(huggedBubbleTextWidth("- a list", metrics)).toBeNull();
-    expect(huggedBubbleTextWidth("Two\nlines", metrics)).toBeNull();
-    expect(huggedBubbleTextWidth("See [this](https://x.dev)", metrics)).toBeNull();
-  });
-  it("hugs plain replies that open with a number or name an issue", () => {
-    expect(isPlainBubbleText("3 files changed.")).toBe(true);
-    expect(isPlainBubbleText("Fixed in issue #42.")).toBe(true);
-    expect(isPlainBubbleText("1. First")).toBe(false);
-    expect(isPlainBubbleText("# Title")).toBe(false);
-    expect(isPlainBubbleText("> quoted")).toBe(false);
-  });
-});
-
-describe("bubbleMeasureRuns", () => {
-  it("splits inline code out of plain prose", () => {
-    expect(bubbleMeasureRuns("Changed most on local `main`, 226 files.")).toEqual([
-      { text: "Changed most on local ", code: false, at: 0 },
-      { text: "main", code: true, at: 22 },
-      { text: ", 226 files.", code: false, at: 28 },
-    ]);
-    expect(bubbleMeasureRuns("Done!")).toEqual([{ text: "Done!", code: false, at: 0 }]);
-    // A reply opening on code has no empty run sharing its offset (the runs are keyed by it).
-    expect(bubbleMeasureRuns("`docs/` has 37.")).toEqual([
-      { text: "docs/", code: true, at: 0 },
-      { text: " has 37.", code: false, at: 7 },
-    ]);
-  });
-
-  it("leaves formatted replies to the full width", () => {
-    expect(bubbleMeasureRuns("- one\n- two")).toBeNull();
-    expect(bubbleMeasureRuns("```\ncode\n```")).toBeNull();
-    expect(bubbleMeasureRuns("**bold** reply")).toBeNull();
-  });
-});
-
 describe("glueLinkSeparators", () => {
   it("keeps a separator on the link chip before it, never at a line's start", () => {
     expect(glueLinkSeparators("[a.md](file:///a.md) · [b.md](file:///b.md)")).toBe(
       "[a.md](file:///a.md)\u2060· [b.md](file:///b.md)",
     );
     expect(glueLinkSeparators("plain · words")).toBe("plain · words");
+  });
+});
+
+describe("bubble fit", () => {
+  // A reply whose longest line is 211pt: narrower, it wraps to a third line.
+  const layout = (width: number) => ({ width, height: width >= 211 ? 44 : 66 });
+
+  it("finds the longest line within half a point", () => {
+    let search: BubbleFitSearch | number = startBubbleFit(300);
+    let frames = 0;
+    while (typeof search !== "number") {
+      search = advanceBubbleFit(search, bubbleFitProbes(search).map(layout));
+      frames += 1;
+    }
+    expect(search).toBeGreaterThanOrEqual(211);
+    expect(search).toBeLessThanOrEqual(211.7);
+    expect(frames).toBeLessThanOrEqual(6);
+  });
+
+  it("keeps code, tables and images at the full width", () => {
+    expect(canFitBubble("Done, and the list:\n- one\n- two")).toBe(true);
+    expect(canFitBubble("```\ncode\n```")).toBe(false);
+    expect(canFitBubble("| a | b |\n| - | - |")).toBe(false);
+    expect(canFitBubble("![shot](a.png)")).toBe(false);
+    expect(canFitBubble("- [a.md](file:///a.md) · [b.md](file:///b.md)")).toBe(false);
+  });
+});
+
+describe("bubble ink lines", () => {
+  it("splits inline code out of plain prose", () => {
+    expect(bubbleMeasureRuns("Changed most on local `main`, 226 files.")).toEqual([
+      { text: "Changed most on local ", code: false },
+      { text: "main", code: true },
+      { text: ", 226 files.", code: false },
+    ]);
+    expect(bubbleMeasureRuns("- one\n- two")).toBeNull();
+    expect(bubbleMeasureRuns("**bold** reply")).toBeNull();
+  });
+
+  it("drops the space each line broke at and keeps code runs whole", () => {
+    const runs = bubbleMeasureRuns("Changed most on local `main`, 226 files.") ?? [];
+    expect(bubbleInkLines(runs, ["Changed most on ", "local main, 226 files."])).toEqual([
+      [{ text: "Changed most on", code: false }],
+      [
+        { text: "local ", code: false },
+        { text: "main", code: true },
+        { text: ", 226 files.", code: false },
+      ],
+    ]);
   });
 });

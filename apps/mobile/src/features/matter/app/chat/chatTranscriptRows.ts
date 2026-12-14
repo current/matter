@@ -74,8 +74,10 @@ export type ChatRow =
       readonly final: boolean;
       /** With work details hidden, its turn's work, which a tap on it unfolds or folds. */
       readonly groups: ReadonlyArray<ChatWorkGroup>;
-      /** In a bot chat, the first of a run of the bot's messages: it carries the avatar and name. */
+      /** In a bot chat, the first of a run of the bot's messages: it carries the name. */
       readonly botLead?: boolean;
+      /** In a bot chat, the last of a run of the bot's messages: it carries the avatar. */
+      readonly botLast?: boolean;
     }
   | { readonly kind: "card"; readonly key: string; readonly entry: ChatTurnEntry }
   | { readonly kind: "work-group"; readonly key: string; readonly group: ChatWorkGroup }
@@ -302,8 +304,8 @@ export function buildChatTranscriptRows(
 
 /**
  * A bot chat's rows: the live run's line hides while folded, since the status line stands in for
- * it, and each run of the bot's messages leads with its avatar and name. A message the reader
- * sends, or a long pause, starts a new run.
+ * it, and each run of the bot's messages leads with its name and ends on its avatar, as Messages
+ * sets a group chat. A message the reader sends, or a long pause, starts a new run.
  */
 function botRows(
   rows: ReadonlyArray<ChatRow>,
@@ -325,7 +327,34 @@ function botRows(
     return [{ ...row, botLead }];
   });
   tail.ms = lastBotMs;
+  let continues = false;
+  for (let index = shown.length - 1; index >= 0; index--) {
+    const row = shown[index];
+    if (row === undefined) continue;
+    if (row.kind === "user" || row.kind === "pending") continues = false;
+    if (row.kind !== "assistant") continue;
+    shown[index] = { ...row, botLast: !continues };
+    continues = row.botLead !== true;
+  }
   return shown;
+}
+
+const windowLeads = new WeakMap<ChatRow, ChatRow>();
+
+/**
+ * A bot chat's window that opens mid-run names the bot over its first bubble, since the run's
+ * lead is out of view. The copy is kept per row, so the window keeps its rows' identities.
+ */
+export function leadAtWindowStart(rows: ReadonlyArray<ChatRow>): ReadonlyArray<ChatRow> {
+  // A run whose work shows above its first message keeps its name above the window, never between them.
+  const row = rows.find((each) => each.kind !== "card");
+  if (row === undefined || row.kind !== "assistant" || row.botLead !== false) return rows;
+  let lead = windowLeads.get(row);
+  if (lead === undefined) {
+    lead = { ...row, botLead: true };
+    windowLeads.set(row, lead);
+  }
+  return rows.map((each) => (each === row ? (lead ?? each) : each));
 }
 
 function markEarlierSteers(rows: ChatRow[]): ReadonlyArray<ChatRow> {

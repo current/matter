@@ -18,13 +18,26 @@ export function useBotChat(): BotChatPresentation | null {
   return use(BotChatContext);
 }
 
-/** The avatar beside a bot's messages, and the gutter its activity lines and steps share. */
+/** The avatar beside a bot's messages, and the gutter its bubbles and cards start past. */
 export const BOT_AVATAR_SIZE = 28;
 export const BOT_AVATAR_GAP = 8;
 export const BOT_GUTTER = BOT_AVATAR_SIZE + BOT_AVATAR_GAP;
 /** A message bubble's text inset, which the avatar and name beside a bot's bubble line up with. */
 export const BUBBLE_INSET_X = 14;
 export const BUBBLE_INSET_Y = 9;
+/** A bot chat's bubbles keep Messages' tighter insets, so a one-line bubble is about 36pt tall. */
+export const BOT_BUBBLE_INSET_X = 12;
+export const BOT_BUBBLE_INSET_Y = 7;
+/** A sender's name starts on its bubble's text edge, as Messages sets a group chat's. */
+export const SENDER_NAME_INSET = BOT_BUBBLE_INSET_X;
+/**
+ * Where a bot's activity lines and steps start: their glyph on its bubbles' text edge, so the
+ * name, the words and the work read down one column (the glyph sits 1pt inside its lane).
+ */
+/** Text scaled past this is at an accessibility size (AX1 is 28pt over Large's 17pt). */
+export const ACCESSIBILITY_FONT_SCALE = 1.5;
+
+export const BOT_WORK_INDENT = BOT_GUTTER + BOT_BUBBLE_INSET_X - 1;
 
 /** The presentation by value: the roster hands a new bot object on every refresh. */
 export function useBotChatPresentation(

@@ -253,18 +253,24 @@ function Attachments(props: {
 interface InlineRow {
   /** 1 while the card is one row (the controls beside the field), 0 as two; springs between. */
   readonly progress: SharedValue<number>;
+  /** Whether the row rests inline, so the field is only as wide as the room between its buttons. */
+  readonly on: boolean;
   readonly onWrap: (wraps: boolean) => void;
+  /** Whether even the short placeholder outgrows the inline field (the largest text sizes). */
+  readonly onCramped: (cramped: boolean) => void;
 }
 
 /**
  * A bot's chat keeps an empty draft to one row, as Messages does: + before the field, the mic and
  * Voice Mode after it. Once the text wraps the card takes its two rows until the draft is cleared,
- * so a line that fits the wider field never flips it back.
+ * so a line that fits the wider field never flips it back. At the largest text sizes, where even
+ * the short placeholder can't fit between the buttons, it keeps its two rows.
  */
 function useInlineRow(controller: ComposerController, pad: boolean, ghost: boolean): InlineRow {
   const bot = useBotChat();
   const reduced = useReducedMotion();
   const [wrapped, setWrapped] = useState(false);
+  const [cramped, setCramped] = useState(false);
   const empty = controller.draft.text.length === 0;
   if (wrapped && empty) setWrapped(false);
   const { chips, voice } = controller;
@@ -280,6 +286,7 @@ function useInlineRow(controller: ComposerController, pad: boolean, ghost: boole
     !ghost &&
     !dictating &&
     !wrapped &&
+    !cramped &&
     chips.mode === null &&
     chips.model === null &&
     chips.compact === null;
@@ -290,9 +297,11 @@ function useInlineRow(controller: ComposerController, pad: boolean, ghost: boole
   }, [on, reduced, progress]);
   return {
     progress,
+    on,
     onWrap: (wraps) => {
       if (wraps && on) setWrapped(true);
     },
+    onCramped: setCramped,
   };
 }
 
@@ -347,16 +356,18 @@ function EditorRow(props: {
     bot === null
       ? gt({ context: "composer" })`Ask Matter anything`
       : gt({ context: "composer placeholder in a bot's chat" })`Message ${{ name: bot.name }}`;
+  const shortPlaceholder =
+    bot === null
+      ? gt({ context: "composer placeholder at the largest text sizes" })`Ask Matter`
+      : gt({
+          context: "composer placeholder in a bot's chat at the largest text sizes",
+        })`Message`;
   const placeholder =
     approvalPlaceholder ??
     (props.voice
       ? gt({ context: "composer placeholder while Voice Mode runs in the chat" })`Type`
       : placeholderWraps
-        ? bot === null
-          ? gt({ context: "composer placeholder at the largest text sizes" })`Ask Matter`
-          : gt({
-              context: "composer placeholder in a bot's chat at the largest text sizes",
-            })`Message`
+        ? shortPlaceholder
         : fullPlaceholder);
   const field = useFieldHeight(editor.height - editorClip * 2);
   const measuresPlaceholder =
@@ -424,7 +435,13 @@ function EditorRow(props: {
           pointerEvents="none"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={[styles.measure, { left: metrics.textInset, right: metrics.textInset }]}
+          // Measured in the field it shows in: inline, between + and the mic.
+          style={[
+            styles.measure,
+            props.inline.on
+              ? { left: inlineLeft, right: inlineRight }
+              : { left: metrics.textInset, right: metrics.textInset },
+          ]}
         >
           <MText
             allowFontScaling={false}
@@ -432,6 +449,23 @@ function EditorRow(props: {
             onTextLayout={(event) => setPlaceholderWraps(event.nativeEvent.lines.length > 1)}
           >
             {fullPlaceholder}
+          </MText>
+        </View>
+      ) : null}
+      {measuresPlaceholder && bot !== null ? (
+        // Always measured inline, so taking two rows never makes it fit and flip back.
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.measure, { left: inlineLeft, right: inlineRight }]}
+        >
+          <MText
+            allowFontScaling={false}
+            style={metrics.text}
+            onTextLayout={(event) => props.inline.onCramped(event.nativeEvent.lines.length > 1)}
+          >
+            {shortPlaceholder}
           </MText>
         </View>
       ) : null}
