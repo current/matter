@@ -172,6 +172,48 @@ const defaultTitle = (prompt: string) => {
   return firstLine.length > 60 ? `${firstLine.slice(0, 59)}…` : firstLine || "Matter task";
 };
 
+/** Ids of the messages that report a session to its chat start with this. */
+export const claudeCloudReportIdPrefix = (sessionId: string) => `claude-cloud-report:${sessionId}:`;
+
+/**
+ * Cancels this session's reports still queued in the chat. A busy chat reads queued messages only
+ * once its turn ends, so a newer report, a follow-up or an archive would otherwise leave it
+ * reading stale ones, one turn each.
+ */
+export const withdrawQueuedReports = Effect.fn("ClaudeCloudService.withdrawQueuedReports")(
+  function* (
+    threads: ThreadManagementService.ThreadManagementServiceShape,
+    threadId: ThreadId,
+    sessionId: string,
+    /** The report about to be sent: a retry of it must find it still queued. */
+    keepMessageId?: string,
+  ) {
+    const prefix = claudeCloudReportIdPrefix(sessionId);
+    const { runs } = yield* threads.getThreadRecords(threadId, ["runs"]);
+    const stale = runs.filter(
+      (run) =>
+        run.status === "queued" &&
+        run.userMessageId.startsWith(prefix) &&
+        run.userMessageId !== keepMessageId,
+    );
+    yield* Effect.forEach(
+      stale,
+      (run) =>
+        threads.dispatch({
+          type: "queued-run.cancel",
+          commandId: CommandId.make(`claude-cloud-report-withdraw:${run.id}`),
+          threadId,
+          runId: run.id,
+        }),
+      { discard: true },
+    );
+  },
+  // The report may have started meanwhile; a stale message beats a failed report.
+  Effect.catchCause((cause) =>
+    Effect.logWarning("Claude Cloud couldn't withdraw a queued report.", { cause }),
+  ),
+);
+
 /** Finds the new session in what `claude --cloud` printed, preferring its claude.ai link. */
 export const findLaunchedSessionId = (output: string): string | null =>
   SESSION_URL_IN_OUTPUT.exec(output)?.[1] ?? SESSION_ID_IN_OUTPUT.exec(output)?.[1] ?? null;
@@ -246,6 +288,8 @@ export class ClaudeCloudService extends Context.Service<
       projectId?: ProjectId,
     ) => Effect.Effect<ReadonlyArray<TrackedClaudeCloudSession>, ClaudeCloudError>;
     readonly forgetSession: (sessionId: string) => Effect.Effect<boolean, ClaudeCloudError>;
+    /** Cancels the session's reports still queued in its chat; the caller acted on it. */
+    readonly withdrawQueuedReports: (sessionId: string) => Effect.Effect<void>;
     /** Records what the source thread was last told about a session. */
     readonly recordReportedState: (
       sessionId: string,
@@ -1061,6 +1105,7 @@ export const make = Effect.gen(function* () {
         // A follow-up starts a new run, so its end is reported again.
         reportedState: null,
       });
+      yield* withdrawQueuedReportsOf(id);
     }
     return { sessionId: id, reply } satisfies ClaudeCloudFollowUpResult;
   });
@@ -1191,6 +1236,14 @@ export const make = Effect.gen(function* () {
     return true;
   });
 
+  const withdrawQueuedReportsOf = Effect.fn("ClaudeCloudService.withdrawQueuedReportsOf")(
+    function* (sessionId: string) {
+      const tracked = (yield* loadSessions).find((session) => session.id === sessionId);
+      const threadId = tracked?.sourceThreadId ?? null;
+      if (threadId !== null) yield* withdrawQueuedReports(threads, threadId, sessionId);
+    },
+  );
+
   const recordReportedState = (sessionId: string, state: ClaudeCloudSessionState | null) =>
     patchSession(sessionId, { reportedState: state }).pipe(Effect.asVoid);
 
@@ -1270,6 +1323,7 @@ export const make = Effect.gen(function* () {
     teleportToWorktree,
     listSessions,
     forgetSession,
+    withdrawQueuedReports: withdrawQueuedReportsOf,
     recordReportedState,
     listClaudeAccounts,
     currentSettings,

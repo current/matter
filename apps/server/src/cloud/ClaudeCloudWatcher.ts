@@ -277,12 +277,14 @@ export const layer = Layer.effectDiscard(
           .pipe(Effect.orElseSucceed(() => null));
         // An archived or hidden chat no longer owns the run: the user does, on its page.
         if (shell !== null && shell.archivedAt === null && shell.settledAt === null) {
-          const key = `${session.id}:${decision.state}:${remote.updatedAt}`;
+          // Only the newest report waits in a busy chat; older ones would be read stale.
+          const id = `${ClaudeCloudService.claudeCloudReportIdPrefix(session.id)}${decision.state}:${remote.updatedAt}`;
+          yield* ClaudeCloudService.withdrawQueuedReports(threads, shell.id, session.id, id);
           yield* threads.sendToThread({
             projectId: shell.projectId,
-            commandId: CommandId.make(`claude-cloud-report:${key}`),
+            commandId: CommandId.make(id),
             threadId: shell.id,
-            messageId: MessageId.make(`claude-cloud-report:${key}`),
+            messageId: MessageId.make(id),
             text: decision.text,
             attachments: [],
             mode: "queue",
@@ -292,6 +294,13 @@ export const layer = Layer.effectDiscard(
         }
       }
       if (decision.kind === "none") return;
+      if (decision.state === "archived" && session.sourceThreadId !== null) {
+        yield* ClaudeCloudService.withdrawQueuedReports(
+          threads,
+          session.sourceThreadId,
+          session.id,
+        );
+      }
       yield* cloud.recordReportedState(session.id, decision.state);
       seenRunning.delete(session.id);
     });

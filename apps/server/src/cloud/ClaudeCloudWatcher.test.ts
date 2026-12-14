@@ -1,12 +1,23 @@
 import {
   type ClaudeCloudRemoteSession,
+  type OrchestrationV2ServerCommand,
+  type OrchestrationV2ThreadShell,
+  ProjectId,
   ProviderInstanceId,
   ThreadId,
   type TrackedClaudeCloudSession,
+  claudeCloudSettingsFromConfig,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import { TestClock } from "effect/testing";
 
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ClaudeCloudService from "./ClaudeCloudService.ts";
+import * as ClaudeCloudSessionsApi from "./ClaudeCloudSessionsApi.ts";
+import * as ClaudeCloudWatcher from "./ClaudeCloudWatcher.ts";
 import {
   claudeCloudReport,
   FINAL_REPLY_MAX_CHARS,
@@ -197,4 +208,97 @@ describe("claudeCloudReport", () => {
   it("stops watching an archived run without messaging the chat", () => {
     expect(report(tracked(), { state: "archived" })).toEqual({ kind: "record", state: "archived" });
   });
+});
+
+describe("ClaudeCloudWatcher.layer", () => {
+  it.effect("leaves only the newest report of a run waiting in a busy chat", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(CREATED + 30 * MINUTE);
+      let session = tracked();
+      let current = remote({ state: "needs_input", updatedAt: iso(CREATED + 29 * MINUTE) });
+      // The chat is busy, so each report waits in its queue as a run of its own.
+      const runs: Array<{ id: string; status: string; userMessageId: string }> = [];
+      const commands: Array<OrchestrationV2ServerCommand> = [];
+      const chat = {
+        id: ThreadId.make("thread:chat"),
+        projectId: ProjectId.make("project"),
+        archivedAt: null,
+        settledAt: null,
+      } as unknown as OrchestrationV2ThreadShell;
+
+      yield* Layer.build(ClaudeCloudWatcher.layer).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.mock(ClaudeCloudService.ClaudeCloudService)({
+              currentSettings: Effect.sync(() => ({
+                enabled: true,
+                settings: claudeCloudSettingsFromConfig({ promptAnswering: "ask" }),
+              })),
+              listSessions: () => Effect.sync(() => [session]),
+              recordReportedState: (_id, state) =>
+                Effect.sync(() => {
+                  session = { ...session, reportedState: state };
+                }),
+            }),
+            Layer.mock(ClaudeCloudSessionsApi.ClaudeCloudSessionsApi)({
+              getSession: () => Effect.sync(() => current),
+              getTranscript: () =>
+                Effect.fail(
+                  new ClaudeCloudService.ClaudeCloudError({
+                    code: "cli_failed",
+                    message: "offline",
+                  }),
+                ),
+            }),
+            Layer.mock(ThreadManagementService.ThreadManagementService)({
+              getThreadShell: () => Effect.succeed(chat),
+              sendToThread: (input) =>
+                Effect.sync(() => {
+                  runs.push({
+                    id: `run-${runs.length + 1}`,
+                    status: "queued",
+                    userMessageId: input.messageId,
+                  });
+                  return { delivery: "queued" } as never;
+                }),
+              getThreadRecords: () => Effect.sync(() => ({ runs }) as never),
+              dispatch: (command) =>
+                Effect.sync(() => {
+                  commands.push(command);
+                  const run = runs.find(
+                    (entry) => command.type === "queued-run.cancel" && entry.id === command.runId,
+                  );
+                  if (run !== undefined) run.status = "cancelled";
+                  return {} as never;
+                }),
+            }),
+          ),
+        ),
+      );
+
+      // The minute's check reports the question; the run is then read every few seconds.
+      yield* TestClock.adjust("60 seconds");
+      expect(runs.map((run) => run.status)).toEqual(["queued"]);
+      expect(session.reportedState).toBe("needs_input");
+
+      // The chat's agent answers elsewhere and the run finishes before the chat reads the question.
+      current = remote({ state: "idle", updatedAt: iso(CREATED + 30 * MINUTE) });
+      yield* TestClock.adjust("5 seconds");
+
+      expect(runs).toEqual([
+        {
+          id: "run-1",
+          status: "cancelled",
+          userMessageId: `claude-cloud-report:cse_abc:needs_input:${iso(CREATED + 29 * MINUTE)}`,
+        },
+        {
+          id: "run-2",
+          status: "queued",
+          userMessageId: `claude-cloud-report:cse_abc:idle:${iso(CREATED + 30 * MINUTE)}`,
+        },
+      ]);
+      expect(commands.map((command) => command.type)).toEqual(["queued-run.cancel"]);
+      expect(session.reportedState).toBe("idle");
+    }).pipe(Effect.scoped),
+  );
 });

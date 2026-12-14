@@ -1366,6 +1366,8 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
       { conflictOk: true },
     );
     yield* markTranscriptStale(id);
+    // Whoever archives it is done with the run; a report still queued in its chat is stale.
+    if (input.archived) yield* cloud.withdrawQueuedReports(id);
   });
 
   // Request ids posted from this process; the journal on disk covers restarts.

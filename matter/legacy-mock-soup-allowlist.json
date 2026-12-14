@@ -35,6 +35,7 @@
   "apps/mobile/src/lib/matterAudioCues.test.ts",
   "apps/server/src/cloud/ClaudeCloudService.test.ts",
   "apps/server/src/cloud/ClaudeCloudSessionsApi.test.ts",
+  "apps/server/src/cloud/ClaudeCloudWatcher.test.ts",
   "apps/server/src/matter/bots/MatterBotAssignments.test.ts",
   "apps/server/src/matter/bots/MatterBotDatabase.test.ts",
   "apps/server/src/matter/bots/MatterBotEventRouter.test.ts",
