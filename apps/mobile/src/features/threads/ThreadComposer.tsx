@@ -1048,7 +1048,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     perfProbe?.key();
                     if (isSubmissionLocked) return;
                     if (props.canOperateThread) {
-                      prewarmThreadSession(props.environmentId, props.selectedThread.id);
+                      prewarmThreadSession(props.environmentId, {
+                        threadId: props.selectedThread.id,
+                      });
                     }
                     // Mobile has no Tab key; a leading space has no other use in an empty draft.
                     if (

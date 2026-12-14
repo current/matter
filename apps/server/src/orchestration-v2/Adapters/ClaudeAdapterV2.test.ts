@@ -1820,6 +1820,92 @@ describe("ClaudeAdapterV2 provider installation gate", () => {
       assert.equal(opens, 1);
     }).pipe(Effect.provide(layerAdapterTest)),
   );
+  it.effect("a prewarm during a turn's process open waits and opens nothing", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      let opens = 0;
+      const openStarted = yield* Deferred.make<void>();
+      const releaseOpen = yield* Deferred.make<void>();
+      const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+        instanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
+        settings: DEFAULT_CLAUDE_SETTINGS,
+        environment: {},
+        attachmentsDir: yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-warm-" }),
+        fileSystem,
+        path: yield* Path.Path,
+        random: yield* SecureRandom.SecureRandom,
+        idAllocator: yield* IdAllocator.IdAllocatorV2,
+        queryRunner: {
+          allocateSessionId: Effect.succeed("native-thread-claude-warm"),
+          open: () =>
+            Effect.gen(function* () {
+              opens++;
+              yield* Deferred.succeed(openStarted, undefined);
+              yield* Deferred.await(releaseOpen);
+              return {
+                messages: Stream.never,
+                offer: () => Effect.void,
+                setModel: () => Effect.void,
+                applyFlagSettings: () => Effect.void,
+                setPermissionMode: () => Effect.void,
+                renameSession: () => Effect.void,
+                backgroundTasks: () => Effect.succeed(false),
+                mcpServerStatus: Effect.succeed([]),
+                readMcpResource: () => Effect.die("unexpected MCP resource read"),
+                callMcpTool: () => Effect.die("unexpected MCP tool call"),
+                mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
+                mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
+                reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
+                listPermissionRules: Effect.die("unexpected permission rules read"),
+                stopTask: () => Effect.void,
+                interrupt: Effect.void,
+                close: Effect.void,
+              } satisfies ClaudeAdapterV2.ClaudeAgentSdkQuerySession;
+            }),
+          forkSession: () => Effect.die("unused"),
+          subagentLaunchToolUseId: () => Effect.succeed(null),
+          subagentModel: () => Effect.succeed(null),
+          assertComplete: Effect.void,
+        },
+      });
+      const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        cwd: yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-warm-cwd-" }),
+      });
+      const threadId = ThreadId.make("thread-claude-warm");
+      const runtime = yield* adapter.openSession({
+        threadId,
+        providerSessionId: ProviderSessionId.make("provider-session-claude-warm"),
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        runtimePolicy,
+      });
+      const providerThread = yield* runtime.ensureThread({
+        threadId,
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        runtimePolicy,
+      });
+      const turn = makeClaudeTestTurnInput({
+        threadId,
+        providerThread,
+        now: yield* DateTime.now,
+        attemptId: RunAttemptId.make("attempt-claude-warm"),
+        text: "Hello",
+        attachments: [],
+        runtimePolicy,
+      });
+
+      const sending = yield* Effect.forkChild(runtime.startTurn(turn));
+      yield* Deferred.await(openStarted);
+      const prewarming = yield* Effect.forkChild(runtime.prewarmThread!(turn));
+      // Let the prewarm run as far as it can while the turn's open is still in flight.
+      for (let step = 0; step < 100; step++) yield* Effect.yieldNow;
+      yield* Deferred.succeed(releaseOpen, undefined);
+      yield* Fiber.join(sending);
+      yield* Fiber.join(prewarming);
+      assert.equal(opens, 1);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
 });
 
 describe("ClaudeAdapterV2 user tools", () => {

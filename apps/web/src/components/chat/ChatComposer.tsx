@@ -170,6 +170,7 @@ import {
 } from "./MatterComposerModeControl.matter";
 import type { MatterPlanImplementation } from "@t3tools/client-runtime/matter/interaction-mode";
 import { deriveMatterComposerInteractionMode } from "./matterInteractionMode.matter";
+import { prewarmThreadSession } from "./matterSessionPrewarm.matter";
 import { useMatterGooeyVoiceSetting } from "../../matterGooeyVoice";
 import { ReadAloudBar } from "./ReadAloudBar";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
@@ -2039,6 +2040,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     onTypingGuardDraftChange();
     if (textChanged) pendingPromptHistoryRef.current = null;
+    if (textChanged && props.isServerThread === true && activeThreadId !== null && canOperateThread)
+      prewarmThreadSession(environmentId, {
+        threadId: activeThreadId,
+        modelSelection: selectedModelSelection,
+        interactionMode: matterMode.mode,
+      });
     promptRef.current = nextPrompt;
     setPrompt(nextPrompt);
     if (promptHistoryPositionRef.current?.position.recalled !== nextPrompt) {

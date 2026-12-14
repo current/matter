@@ -391,7 +391,6 @@ import { MatterThreadRibbon } from "./chat/MatterThreadRibbon.matter";
 import { MatterSmoothHeight } from "./chat/MatterSmoothHeight.matter";
 import { MatterWhisperPill } from "./chat/MatterWhisperPill.matter";
 import { MatterThreadPhoneCall } from "./chat/MatterPhoneCallRow.matter";
-import { matterSessionPrewarmProps } from "./chat/matterSessionPrewarm.matter";
 import { MatterComposerLimitBand } from "./chat/MatterComposerLimitBand.matter";
 import { useMatterSendToTopEnabled } from "./chat/matterSendToTop.matter";
 import {
@@ -4572,11 +4571,6 @@ export default function ChatView(props: ChatViewProps) {
                       <ComposerSurface.Shell
                         data-matter-composer=""
                         contextRow={showComposerContextStrip}
-                        {...matterSessionPrewarmProps(
-                          environmentId,
-                          isServerThread && !roomHistory ? threadId : null,
-                          canOperateThread,
-                        )}
                       >
                         <MatterSmoothHeight>
                           {hasWorkspacePanels &&

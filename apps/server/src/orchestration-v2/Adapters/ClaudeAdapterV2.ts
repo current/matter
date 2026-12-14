@@ -7095,7 +7095,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         // waits for it, since `setModel` lands before the selection records it.
         const selectionApplyLock = yield* Semaphore.make(1);
         const awaitSelectionApply = selectionApplyLock.withPermits(1)(Effect.void);
-        // A send waits for a prewarm's process open, then reuses that process.
+        // Prewarms and turns open processes one at a time, so a send reuses a prewarm's process.
         const prewarmLock = yield* Semaphore.make(1);
         // Members can finish after the launching turn; retain state to emit each transition once.
         const workflowMemberStates = yield* Ref.make(
@@ -16012,9 +16012,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     );
             const [querySession] = yield* Effect.all(
               [
-                prewarmLock
-                  .withPermits(1)(Effect.void)
-                  .pipe(Effect.andThen(openQuery(turnInput, nativeThreadId, queryPolicy))),
+                prewarmLock.withPermits(1)(openQuery(turnInput, nativeThreadId, queryPolicy)),
                 promptUuid !== null && !needsSkillsBeforeMessage ? loadTurnSkills : Effect.void,
               ],
               { concurrency: "unbounded" },
@@ -17309,6 +17307,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   const turnInput = ProviderAdapter.prewarmTurnInput(prewarmInput);
                   const queryPolicy = yield* queryPolicyForTurn(turnInput);
                   yield* openQuery(turnInput, nativeThreadId, queryPolicy);
+                  // The process is ready, so a send must not read as still resuming.
+                  yield* reportStartupPhase(undefined);
                 }),
               );
             },

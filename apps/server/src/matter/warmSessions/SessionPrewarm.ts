@@ -1,24 +1,22 @@
-import type { ThreadId } from "@t3tools/contracts";
+import type { MatterSessionPrewarmInput, ThreadId } from "@t3tools/contracts";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 
-import { CLAUDE_PROVIDER } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProviderSessionManager from "../../orchestration-v2/ProviderSessionManager.ts";
 import * as RuntimePolicy from "../../orchestration-v2/RuntimePolicy.ts";
+import * as HostResources from "../../resourceTelemetry/HostResources.ts";
+import { planPrewarm } from "./prewarmPlan.ts";
 
-/** Repeated focus or typing in one chat warms it once in this window. */
+/** Repeated typing in one chat warms it once in this window. */
 const PREWARM_COOLDOWN_MS = 60 * 1000;
-const WORKING_RUN_STATUSES: ReadonlySet<string> = new Set([
-  "preparing",
-  "starting",
-  "running",
-  "waiting",
-]);
+/** Each prewarm spawns a CLI and its MCP servers; a burst across chats opens at most this many. */
+const MAX_PREWARMS_IN_FLIGHT = 2;
 
 export class SessionPrewarm extends Context.Service<
   SessionPrewarm,
@@ -27,7 +25,7 @@ export class SessionPrewarm extends Context.Service<
      * Opens the thread's provider session and process in the background, as its next send would,
      * so that send attaches to a warm one. Never starts a turn; a no-op where nothing would warm.
      */
-    readonly prewarm: (threadId: ThreadId) => Effect.Effect<void>;
+    readonly prewarm: (input: MatterSessionPrewarmInput) => Effect.Effect<void>;
   }
 >()("t3/matter/warmSessions/SessionPrewarm") {}
 
@@ -36,103 +34,101 @@ const make = Effect.gen(function* () {
   const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
   const runtimePolicy = yield* RuntimePolicy.RuntimePolicyV2;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
+  const hostResources = yield* Effect.serviceOption(HostResources.HostResources);
   const scope = yield* Effect.scope;
   const lastPrewarmMs = new Map<ThreadId, number>();
+  let inFlight = 0;
 
-  const warm = Effect.fn("SessionPrewarm.warm")(function* (threadId: ThreadId) {
+  const warm = Effect.fn("SessionPrewarm.warm")(function* (request: MatterSessionPrewarmInput) {
+    const threadId = request.threadId;
     const records = yield* projectionStore.getThreadRecords(threadId, [
       "runs",
       "providerThreads",
       "providerSessions",
       "providerTurns",
     ]);
-    const { thread } = records;
-    if (thread.archivedAt !== null || thread.deletedAt !== null) return;
-    if (records.runs.some((run) => WORKING_RUN_STATUSES.has(run.status))) return;
-    const providerThread = records.providerThreads.find(
-      (candidate) => candidate.id === thread.activeProviderThreadId,
-    );
-    // Only a healthy conversation the next send resumes as is; recovery paths stay with turn start.
-    // Claude is the one driver whose turns pay a process start, so only it opens ahead.
-    if (
-      providerThread === undefined ||
-      providerThread.nativeThreadRef?.driver !== CLAUDE_PROVIDER ||
-      providerThread.providerSessionId === null ||
-      providerThread.nativeThreadRef == null ||
-      providerThread.nativeThreadRef.nativeId == null ||
-      providerThread.status === "error" ||
-      providerThread.nativeMetadata?.claudeMissingConversationId !== undefined ||
-      providerThread.providerInstanceId !== thread.modelSelection.instanceId
-    ) {
-      return;
-    }
-    const providerSessionId = providerThread.providerSessionId;
-    const provider = (yield* providerRegistry.getProviders).find(
-      (candidate) => candidate.instanceId === thread.modelSelection.instanceId,
-    );
-    if (
-      provider === undefined ||
-      !provider.enabled ||
-      provider.auth.status === "unauthenticated" ||
-      exhaustedUsageWindow(provider, yield* Clock.currentTimeMillis, thread.modelSelection.model)
-    ) {
-      return;
-    }
-    const providerTurns = records.providerTurns.filter(
-      (turn) => turn.providerThreadId === providerThread.id,
-    );
-    if (providerTurns.length === 0) return;
-    const policy = yield* runtimePolicy.resolve({
-      thread,
-      modelSelection: thread.modelSelection,
+    const providers = yield* providerRegistry.getProviders;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const plan = planPrewarm({
+      records,
+      request,
+      accountUsable: (selection) => {
+        const provider = providers.find(
+          (candidate) => candidate.instanceId === selection.instanceId,
+        );
+        return (
+          provider !== undefined &&
+          provider.enabled &&
+          provider.auth.status !== "unauthenticated" &&
+          !exhaustedUsageWindow(provider, nowMs, selection.model)
+        );
+      },
     });
-    const resumeFromSession = records.providerSessions.find(
-      (session) => session.id === providerSessionId,
-    );
+    if (plan.kind === "skip") return;
+    // A live session is warm already, or a turn is using it.
+    if (yield* providerSessions.isLive(plan.providerSessionId)) return;
+    const thread = { ...records.thread, interactionMode: plan.interactionMode };
+    const policy = yield* runtimePolicy.resolve({ thread, modelSelection: plan.modelSelection });
     const session = yield* providerSessions.open({
       threadId,
-      providerSessionId,
-      modelSelection: thread.modelSelection,
+      providerSessionId: plan.providerSessionId,
+      modelSelection: plan.modelSelection,
       runtimePolicy: policy,
-      expectedDriver: providerThread.nativeThreadRef.driver,
-      ...(resumeFromSession === undefined ? {} : { resumeFromSession }),
-      initialNativeThreadId: providerThread.nativeThreadRef.nativeId,
-      ...(providerThread.nativeMetadata?.itemIdentityVersion === undefined
+      expectedDriver: plan.driver,
+      ...(plan.resumeFromSession === undefined
+        ? {}
+        : { resumeFromSession: plan.resumeFromSession }),
+      initialNativeThreadId: plan.nativeThreadId,
+      ...(plan.providerThread.nativeMetadata?.itemIdentityVersion === undefined
         ? {}
         : {
-            initialProviderItemIdentityVersion: providerThread.nativeMetadata.itemIdentityVersion,
+            initialProviderItemIdentityVersion:
+              plan.providerThread.nativeMetadata.itemIdentityVersion,
           }),
     });
     if (session.prewarmThread === undefined) return;
     const loaded = yield* session.resumeThread({
-      providerThread,
+      providerThread: plan.providerThread,
       threadId,
-      modelSelection: thread.modelSelection,
+      modelSelection: plan.modelSelection,
       runtimePolicy: policy,
     });
     yield* session.prewarmThread({
       appThread: thread,
       threadId,
       providerThread: loaded,
-      providerTurnOrdinal: providerTurns.length + 1,
+      providerTurnOrdinal: plan.providerTurnCount + 1,
       nativeThreadHasTurns: true,
-      modelSelection: thread.modelSelection,
+      modelSelection: plan.modelSelection,
       runtimePolicy: policy,
     });
   });
 
-  const prewarm = Effect.fn("SessionPrewarm.prewarm")(function* (threadId: ThreadId) {
+  const prewarm = Effect.fn("SessionPrewarm.prewarm")(function* (
+    request: MatterSessionPrewarmInput,
+  ) {
+    if (inFlight >= MAX_PREWARMS_IN_FLIGHT) return;
     const nowMs = yield* Clock.currentTimeMillis;
-    const last = lastPrewarmMs.get(threadId);
+    const last = lastPrewarmMs.get(request.threadId);
     if (last !== undefined && nowMs - last < PREWARM_COOLDOWN_MS) return;
-    lastPrewarmMs.set(threadId, nowMs);
+    // A speculative process is only worth its memory while the host has memory to spare.
+    if (
+      Option.isSome(hostResources) &&
+      (yield* hostResources.value.readPressure).memory !== "none"
+    ) {
+      return;
+    }
+    if (inFlight >= MAX_PREWARMS_IN_FLIGHT) return;
+    inFlight++;
+    lastPrewarmMs.set(request.threadId, nowMs);
     for (const [id, at] of lastPrewarmMs) {
       if (nowMs - at >= PREWARM_COOLDOWN_MS) lastPrewarmMs.delete(id);
     }
-    yield* warm(threadId).pipe(
+    yield* warm(request).pipe(
       Effect.catchCause((cause) =>
-        Effect.logDebug("matter.session-prewarm.failed", { threadId, cause }),
+        Effect.logDebug("matter.session-prewarm.failed", { threadId: request.threadId, cause }),
       ),
+      Effect.ensuring(Effect.sync(() => inFlight--)),
       Effect.forkIn(scope),
     );
   });

@@ -1,4 +1,8 @@
-import { MATTER_SESSION_PREWARM_WS_METHODS, type EnvironmentId } from "@t3tools/contracts";
+import {
+  MATTER_SESSION_PREWARM_WS_METHODS,
+  type EnvironmentId,
+  type MatterSessionPrewarmInput,
+} from "@t3tools/contracts";
 import type { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -8,8 +12,8 @@ import { createEnvironmentRpcCommand } from "../state/runtime.ts";
 const SESSION_PREWARM_RESEND_MS = 30 * 1000;
 
 /**
- * Asks a thread's server to open its provider session before a send (composer focus or typing),
- * so the send skips a cold provider start. Fire and forget.
+ * Asks a thread's server to open its provider session before a send, when the user changes the
+ * chat's draft text, so the send skips a cold provider start. Fire and forget.
  */
 export function createSessionPrewarmCommand<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
@@ -23,9 +27,9 @@ export function createSessionPrewarmCommand<R, E>(
 /** True when this thread was not asked for within the resend window, and records the ask. */
 export function createSessionPrewarmGate(now: () => number = Date.now) {
   const sentAt = new Map<string, number>();
-  return (environmentId: EnvironmentId, threadId: string): boolean => {
+  return (environmentId: EnvironmentId, input: MatterSessionPrewarmInput): boolean => {
     const nowMs = now();
-    const key = `${environmentId}\u0000${threadId}`;
+    const key = `${environmentId}\u0000${input.threadId}\u0000${input.modelSelection?.instanceId ?? ""}\u0000${input.modelSelection?.model ?? ""}\u0000${input.interactionMode ?? ""}`;
     const last = sentAt.get(key);
     if (last !== undefined && nowMs - last < SESSION_PREWARM_RESEND_MS) return false;
     for (const [other, at] of sentAt) {

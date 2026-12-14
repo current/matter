@@ -453,6 +453,7 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
     readonly backgroundTasksEndWithProcess?: boolean;
     readonly canResumeAfterRestart?: boolean;
     readonly runtimeIdleTimeoutMs?: number;
+    readonly runtimeDriver?: ProviderDriverKind;
     readonly hangSessionScopeClose?: boolean;
     readonly startTurn?: Effect.Effect<void, ProviderAdapter.ProviderAdapterProtocolError>;
     readonly interruptTurn?: Effect.Effect<void>;
@@ -543,7 +544,7 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
 
         return {
           instanceId: ProviderInstanceId.make("codex"),
-          driver: CODEX_DRIVER,
+          driver: options.runtimeDriver ?? CODEX_DRIVER,
           providerSessionId: input.providerSessionId,
           ...(options.normalizeThreadLoadModelSelection === undefined
             ? {}
@@ -663,6 +664,7 @@ function layerTest(input: {
   readonly backgroundTasksEndWithProcess?: boolean;
   readonly canResumeAfterRestart?: boolean;
   readonly runtimeIdleTimeoutMs?: number;
+  readonly runtimeDriver?: ProviderDriverKind;
   readonly hangSessionScopeClose?: boolean;
   readonly startTurn?: Effect.Effect<void, ProviderAdapter.ProviderAdapterProtocolError>;
   readonly interruptTurn?: Effect.Effect<void>;
@@ -729,6 +731,7 @@ function layerTest(input: {
       ...(input.runtimeIdleTimeoutMs === undefined
         ? {}
         : { runtimeIdleTimeoutMs: input.runtimeIdleTimeoutMs }),
+      ...(input.runtimeDriver === undefined ? {} : { runtimeDriver: input.runtimeDriver }),
       ...(input.hangSessionScopeClose === undefined
         ? {}
         : { hangSessionScopeClose: input.hangSessionScopeClose }),
@@ -1432,7 +1435,13 @@ it.effect(
 );
 
 it.effect.each([
-  { resume: "native resume", supportsNativeResume: true, minutes: 45 },
+  { resume: "native resume", supportsNativeResume: true, minutes: 2 },
+  {
+    resume: "native resume on Claude",
+    supportsNativeResume: true,
+    runtimeDriver: ProviderDriverKind.make("claudeAgent"),
+    minutes: 45,
+  },
   { resume: "no native resume", supportsNativeResume: false, minutes: 30 },
   {
     resume: "turn resume but no restart resume",
@@ -1449,7 +1458,7 @@ it.effect.each([
   },
 ])(
   "ProviderSessionManagerV2 releases an idle session with $resume after $minutes minutes",
-  ({ supportsNativeResume, canResumeAfterRestart, runtimeIdleTimeoutMs, minutes }) =>
+  ({ supportsNativeResume, canResumeAfterRestart, runtimeIdleTimeoutMs, runtimeDriver, minutes }) =>
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
       const capabilities = {
@@ -1482,6 +1491,7 @@ it.effect.each([
             capabilities,
             ...(canResumeAfterRestart === undefined ? {} : { canResumeAfterRestart }),
             ...(runtimeIdleTimeoutMs === undefined ? {} : { runtimeIdleTimeoutMs }),
+            ...(runtimeDriver === undefined ? {} : { runtimeDriver }),
           }),
         ),
       );
@@ -1527,7 +1537,11 @@ it.effect(
         for (const providerSessionId of providerSessionIds.slice(1)) {
           assert.isTrue(yield* manager.isLive(providerSessionId));
         }
-      }).pipe(Effect.provide(layerTest({ state, capabilities })));
+      }).pipe(
+        Effect.provide(
+          layerTest({ state, capabilities, runtimeDriver: ProviderDriverKind.make("claudeAgent") }),
+        ),
+      );
     }),
 );
 

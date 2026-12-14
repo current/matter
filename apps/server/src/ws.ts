@@ -2721,9 +2721,7 @@ export const layerWsRpc = (
 
       const handlers = ServerWsRpcGroup.of({
         [MATTER_SESSION_PREWARM_WS_METHODS.prewarm]: (input) =>
-          Option.isSome(sessionPrewarm)
-            ? sessionPrewarm.value.prewarm(input.threadId)
-            : Effect.void,
+          Option.isSome(sessionPrewarm) ? sessionPrewarm.value.prewarm(input) : Effect.void,
         ...makeMatterDesignRpcHandlers({
           stateDir: config.stateDir,
           projectExists: (id) => projectService.getShell(id).pipe(Effect.map(Option.isSome)),

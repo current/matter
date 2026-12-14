@@ -102,12 +102,14 @@ import { withoutNativePromptSuggestions } from "../matter/composerPredictions/na
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as HostResources from "../resourceTelemetry/HostResources.ts";
 import {
+  WARM_DRIVERS,
   WARM_GRACE_MS,
   WARM_IDLE_TIMEOUT_MS,
   WARM_SWEEP_INTERVAL_MS,
   planWarmEvictions,
 } from "../matter/warmSessions/warmSessionPolicy.ts";
 
+const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 // A runtime that cannot restore its session comes back as a summary of the thread, so it stays longer.
 const NO_RESUME_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const DEFAULT_MAX_IDLE_PIN_MS = 4 * 60 * 60 * 1000;
@@ -842,17 +844,27 @@ export const layerWithOptions = (
       const canResume = (runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime) =>
         runtime.canResumeAfterRestart ??
         runtime.providerSession.capabilities.turns.supportsNativeResume === true;
+      const keepsWarm = (runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime) =>
+        canResume(runtime) && WARM_DRIVERS.has(runtime.driver);
       const idleTimeoutFor = (runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime) =>
         Math.max(
           1,
           options.idleTimeoutMs ??
             runtime.idleTimeoutMs ??
-            (canResume(runtime) ? WARM_IDLE_TIMEOUT_MS : NO_RESUME_IDLE_TIMEOUT_MS),
+            (keepsWarm(runtime)
+              ? WARM_IDLE_TIMEOUT_MS
+              : canResume(runtime)
+                ? DEFAULT_IDLE_TIMEOUT_MS
+                : NO_RESUME_IDLE_TIMEOUT_MS),
         );
       const warmPolicy = options.idleTimeoutMs === undefined;
       const hostResources = yield* Effect.serviceOption(HostResources.HostResources);
       /** When each session last went idle or saw activity, for the warm limit's LRU order. */
       const lastActiveMs = new Map<string, number>();
+      /** Sessions a prewarm opened that no turn has used yet: the warm limit closes them first. */
+      const prewarmedKeys = new Set<string>();
+      /** The idle generation a warm eviction left; unchanged next sweep, the release did not happen. */
+      const evictedGeneration = new Map<string, number>();
       const maxIdlePinMs = Math.max(0, options.maxIdlePinMs ?? DEFAULT_MAX_IDLE_PIN_MS);
       interface PreparedMcpCredential {
         readonly mcpCredentialId: string | undefined;
@@ -2474,6 +2486,7 @@ export const layerWithOptions = (
           providerSessionId,
           Effect.gen(function* () {
             const key = sessionKey(providerSessionId);
+            prewarmedKeys.delete(key);
             const marked = yield* Ref.modify(sessions, (current) => {
               const entry = current.get(key);
               if (entry === undefined || entry.runtime !== runtime) {
@@ -3212,13 +3225,12 @@ export const layerWithOptions = (
           ...(runtime.prewarmThread === undefined
             ? {}
             : {
+                // Leaves the session's activity alone, so a speculative open never outranks real use.
                 prewarmThread: (input: ProviderAdapter.ProviderAdapterV2PrewarmInput) =>
-                  agentFeedbackMode.pipe(
+                  Effect.sync(() => prewarmedKeys.add(sessionKey(providerSessionId))).pipe(
+                    Effect.andThen(agentFeedbackMode),
                     Effect.flatMap((agentFeedback) =>
                       runtime.prewarmThread!({ ...input, agentFeedback }),
-                    ),
-                    Effect.ensuring(
-                      observeActivity(providerSessionId, touchActivity(providerSessionId)),
                     ),
                   ),
               }),
@@ -3730,26 +3742,34 @@ export const layerWithOptions = (
       // Idle sessions past the warm limit close least recently used first, sooner under memory pressure.
       const sweepWarmSessions = Effect.gen(function* () {
         const current = yield* Ref.get(sessions);
-        for (const key of lastActiveMs.keys()) {
-          if (!current.has(key)) lastActiveMs.delete(key);
+        for (const tracked of [lastActiveMs, evictedGeneration]) {
+          for (const key of tracked.keys()) if (!current.has(key)) tracked.delete(key);
         }
+        for (const key of prewarmedKeys) if (!current.has(key)) prewarmedKeys.delete(key);
         const nowMs = yield* Clock.currentTimeMillis;
-        // Pinned sessions hold background work; sessions that cannot resume would lose context.
+        // Pinned sessions hold background work; other drivers close on their own short timeout.
         const idle = [...current.entries()].flatMap(([key, entry]) =>
           entry.busyTurns.size === 0 &&
           entry.idleFiber !== null &&
           entry.pinnedSinceMs === null &&
-          canResume(entry.runtime)
+          evictedGeneration.get(key) !== entry.idleGeneration &&
+          keepsWarm(entry.runtime)
             ? [
                 {
                   id: entry.runtime.providerSessionId,
                   lastActiveMs: lastActiveMs.get(key) ?? nowMs,
+                  prewarmed: prewarmedKeys.has(key),
                 },
               ]
             : [],
         );
-        // Nothing past its grace period can close, so skip sampling the host.
-        if (!idle.some((session) => nowMs - session.lastActiveMs >= WARM_GRACE_MS)) return;
+        // Nothing prewarmed or past its grace period can close, so skip sampling the host.
+        if (
+          !idle.some(
+            (session) => session.prewarmed || nowMs - session.lastActiveMs >= WARM_GRACE_MS,
+          )
+        )
+          return;
         const memory = Option.isSome(hostResources)
           ? (yield* hostResources.value.readPressure).memory
           : "none";
@@ -3764,6 +3784,15 @@ export const layerWithOptions = (
           evictions,
           (providerSessionId) =>
             scheduleIdleReleaseInternal(providerSessionId, { evict: true }).pipe(
+              Effect.andThen(
+                Ref.get(sessions).pipe(
+                  Effect.map((latest) => {
+                    const key = sessionKey(providerSessionId);
+                    const entry = latest.get(key);
+                    if (entry !== undefined) evictedGeneration.set(key, entry.idleGeneration);
+                  }),
+                ),
+              ),
               Effect.catchCause((cause) =>
                 Effect.logWarning("orchestration-v2.driver-session.warm-evict-failed", {
                   providerSessionId,

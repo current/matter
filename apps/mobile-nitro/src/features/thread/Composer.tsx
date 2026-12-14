@@ -1541,7 +1541,9 @@ export function Composer(props: {
                   setDraft(state.text);
                   setComposerDraftText(composerKey, state.text);
                   if (canOperate) {
-                    prewarmThreadSession(props.threadRef.environmentId, props.threadRef.threadId);
+                    prewarmThreadSession(props.threadRef.environmentId, {
+                      threadId: props.threadRef.threadId,
+                    });
                   }
                   track(state.text, { start: state.selectionStart, end: state.selectionEnd });
                   editor.current?.setChips(state.text, chipsFor(state.text));

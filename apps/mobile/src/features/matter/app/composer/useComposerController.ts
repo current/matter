@@ -261,7 +261,10 @@ export function useComposerController(input: {
       environmentId !== null &&
       source.threadId !== null
     ) {
-      prewarmThreadSession(environmentId, source.threadId);
+      prewarmThreadSession(environmentId, {
+        threadId: source.threadId,
+        ...(modelSelection === null ? {} : { modelSelection }),
+      });
     }
   };
   const composerMenu = useComposerCommandMenu({

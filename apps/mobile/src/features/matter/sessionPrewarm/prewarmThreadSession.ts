@@ -3,7 +3,7 @@ import {
   createSessionPrewarmGate,
 } from "@t3tools/client-runtime/matter/session-prewarm";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, MatterSessionPrewarmInput } from "@t3tools/contracts";
 
 import { connectionAtomRuntime } from "../../../connection/runtime";
 import { appAtomRegistry } from "../../../state/atom-registry";
@@ -12,12 +12,15 @@ const prewarmCommand = createSessionPrewarmCommand(connectionAtomRuntime);
 const shouldSend = createSessionPrewarmGate();
 
 /** Typing in a chat's composer opens its provider session ahead of the send. Fire and forget. */
-export function prewarmThreadSession(environmentId: EnvironmentId, threadId: ThreadId) {
-  if (!shouldSend(environmentId, threadId)) return;
+export function prewarmThreadSession(
+  environmentId: EnvironmentId,
+  input: MatterSessionPrewarmInput,
+) {
+  if (!shouldSend(environmentId, input)) return;
   void runAtomCommand(
     appAtomRegistry,
     prewarmCommand,
-    { environmentId, input: { threadId } },
+    { environmentId, input },
     { reportFailure: false },
   );
 }
