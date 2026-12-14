@@ -248,6 +248,10 @@
       "types": "./src/voice-input/index.ts",
       "default": "./src/voice-input/index.ts"
     },
+    "./matter/bot-cards": {
+      "types": "./src/matter/bot-cards/index.ts",
+      "default": "./src/matter/bot-cards/index.ts"
+    },
     "./matter/bot-avatar": {
       "types": "./src/matter/bot-avatar/index.ts",
       "default": "./src/matter/bot-avatar/index.ts"

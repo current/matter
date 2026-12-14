@@ -60,13 +60,45 @@ export const MatterBotEmailDraftSource = Schema.Union([
 ]);
 export type MatterBotEmailDraftSource = typeof MatterBotEmailDraftSource.Type;
 
+/** Email attachments go out in one AgentMail request of at most 6 MB, base64 included. */
+export const MATTER_BOT_EMAIL_ATTACHMENT_MAX_COUNT = 10;
+export const MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES = 4_000_000;
+
+/**
+ * A file on an email draft. The host keeps its bytes under the card by `id` (their SHA-256), so
+ * the file the user saw is the one that goes out.
+ */
+export const MatterBotEmailDraftAttachment = Schema.Struct({
+  id: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
+  name: label(255),
+  contentType: text(255),
+  size: Schema.Int.check(
+    Schema.isBetween({ minimum: 0, maximum: MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES }),
+  ),
+});
+export type MatterBotEmailDraftAttachment = typeof MatterBotEmailDraftAttachment.Type;
+
+const EmailAttachments = Schema.Array(MatterBotEmailDraftAttachment).check(
+  Schema.isMaxLength(MATTER_BOT_EMAIL_ATTACHMENT_MAX_COUNT),
+);
+
+/** What a draft's transport can carry. Gmail sends to exactly one `to`, with nothing else. */
+export const matterBotEmailDraftSupports = (from: MatterBotEmailDraftSource) =>
+  from.kind === "agentmail"
+    ? { maxTo: 50, cc: true, bcc: true, attachments: true }
+    : { maxTo: 1, cc: false, bcc: false, attachments: false };
+
 /** An email the user reviews, edits and sends. Gmail takes exactly one `to` and no `cc`. */
 export const MatterBotEmailDraftPayload = Schema.Struct({
   from: MatterBotEmailDraftSource,
   to: Schema.Array(EmailAddress).check(Schema.isMinLength(1), Schema.isMaxLength(50)),
   cc: Schema.Array(EmailAddress).check(Schema.isMaxLength(50)),
+  /** AgentMail only; absent on drafts from older hosts. */
+  bcc: Schema.optionalKey(Schema.Array(EmailAddress).check(Schema.isMaxLength(50))),
   subject: text(998),
   text: text(100_000),
+  /** AgentMail only. */
+  attachments: Schema.optionalKey(EmailAttachments),
   /** AgentMail: the message this answers. */
   inReplyTo: Schema.optionalKey(text(512)),
   /** Gmail: the thread this answers. */
@@ -422,11 +454,16 @@ export const readMatterBotCardRef = (value: unknown): MatterBotCardRef | undefin
     ? { cardId: value.cardId, kind: value.kind, revision: value.revision }
     : undefined;
 
-/** The user's edit of a draft. Email drafts take every field; message drafts take `text`. */
+/**
+ * The user's edit of a draft. Email drafts take every field (`attachments` lists the files to
+ * keep, each uploaded to or already on this card); message drafts take `text`.
+ */
 export const MatterBotCardDraftEdit = Schema.Struct({
   to: Schema.optionalKey(Schema.Array(EmailAddress).check(Schema.isMaxLength(50))),
   cc: Schema.optionalKey(Schema.Array(EmailAddress).check(Schema.isMaxLength(50))),
+  bcc: Schema.optionalKey(Schema.Array(EmailAddress).check(Schema.isMaxLength(50))),
   subject: Schema.optionalKey(text(998)),
+  attachments: Schema.optionalKey(EmailAttachments),
   text: NonBlankString.check(Schema.isMaxLength(100_000)),
 });
 export type MatterBotCardDraftEdit = typeof MatterBotCardDraftEdit.Type;
@@ -459,6 +496,24 @@ export const MatterBotCardActionRequest = Schema.Struct({
   autoReply: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterBotCardActionRequest = typeof MatterBotCardActionRequest.Type;
+
+/**
+ * `POST …/cards/:cardId/attachments`: a file the user adds to an open email draft. It joins the
+ * draft only with the next `edit` that lists it; `GET …/attachments/:id` returns a file's bytes.
+ */
+export const MatterBotCardAttachmentUpload = Schema.Struct({
+  name: label(255),
+  contentType: text(255),
+  contentBase64: Schema.String.check(
+    Schema.isMaxLength(Math.ceil(MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES / 3) * 4),
+  ),
+});
+export type MatterBotCardAttachmentUpload = typeof MatterBotCardAttachmentUpload.Type;
+
+export const MatterBotCardAttachmentResponse = Schema.Struct({
+  attachment: MatterBotEmailDraftAttachment,
+});
+export type MatterBotCardAttachmentResponse = typeof MatterBotCardAttachmentResponse.Type;
 
 export const MatterBotCardResponse = Schema.Struct({ card: MatterBotCard });
 export type MatterBotCardResponse = typeof MatterBotCardResponse.Type;
