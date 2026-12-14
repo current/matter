@@ -43,6 +43,11 @@ import * as McpInvocationContext from "../../apps/server/src/mcp/McpInvocationCo
 import { advertisedJsonSchema } from "../../apps/server/src/mcp/advertisedJsonSchema.ts";
 import * as Contracts from "@t3tools/contracts";
 import {
+  CLAUDE_CLOUD_ADDON_ID,
+  CLAUDE_CLOUD_DEFAULT_SETTINGS,
+  claudeCloudAgentInstructions,
+} from "@t3tools/contracts";
+import {
   EnvironmentId,
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
   PullRequestState,
@@ -83,6 +88,7 @@ import {
   MatterBotsToolkit,
 } from "../../apps/server/src/mcp/toolkits/matterBots/tools.ts";
 import { GrokBotToolkit } from "../../apps/server/src/mcp/toolkits/grokBot/tools.ts";
+import { ClaudeCloudToolkit } from "../../apps/server/src/mcp/toolkits/claudeCloud/tools.ts";
 import { matterDesignPrimer } from "../../apps/server/src/mcp/toolkits/matterDesign/guide.ts";
 import {
   MatterDesignImageToolkit,
@@ -413,6 +419,8 @@ export const McpToolUseCase = Schema.Struct({
     matterBotTurn: Schema.optional(
       Schema.Struct({ name: Schema.String, handle: Schema.String, rolePrompt: Schema.String }),
     ),
+    /** The Claude Cloud add-on is on: T3 lists the claude_cloud_* tools and appends its note. */
+    claudeCloud: Schema.optional(Schema.Boolean),
     /** delegate_task `role` for a delegated child. T3 builds the child's first message from it. */
     delegateRole: Schema.optional(OrchestratorMcpTaskRole),
     context: Schema.optional(Schema.String),
@@ -595,16 +603,22 @@ const matterBotsSourceTools: ReadonlyArray<Tool.Any> = [
   ...Object.values(MatterBotSlackToolkit.tools),
 ];
 const grokBotSourceTools: ReadonlyArray<Tool.Any> = Object.values(GrokBotToolkit.tools);
+// Claude Cloud's tools, listed only while its add-on is on (`setup.claudeCloud`).
+const claudeCloudSourceTools: ReadonlyArray<Tool.Any> = Object.values(ClaudeCloudToolkit.tools);
 // McpHttpServer decodes arguments with each tool's JSON codec, which drops undeclared keys.
 const t3InputDecoders = new Map(
-  [...t3SourceTools, ...designSourceTools, ...grokBotSourceTools, ...matterBotsSourceTools].map(
-    (tool) => [
-      tool.name,
-      Schema.decodeUnknownOption(
-        Schema.toCodecJson(tool.parametersSchema as Schema.Codec<unknown, unknown>),
-      ),
-    ],
-  ),
+  [
+    ...t3SourceTools,
+    ...designSourceTools,
+    ...grokBotSourceTools,
+    ...matterBotsSourceTools,
+    ...claudeCloudSourceTools,
+  ].map((tool) => [
+    tool.name,
+    Schema.decodeUnknownOption(
+      Schema.toCodecJson(tool.parametersSchema as Schema.Codec<unknown, unknown>),
+    ),
+  ]),
 );
 const toApiTool = (tool: Tool.Any): ApiTool => ({
   name: `${T3_PREFIX}${tool.name}`,
@@ -615,10 +629,21 @@ const t3Tools: ReadonlyArray<ApiTool> = t3SourceTools.map(toApiTool);
 const designTools: ReadonlyArray<ApiTool> = designSourceTools.map(toApiTool);
 const matterBotsTools = matterBotsSourceTools.map(toApiTool);
 const grokBotTools: ReadonlyArray<ApiTool> = grokBotSourceTools.map(toApiTool);
+const claudeCloudTools: ReadonlyArray<ApiTool> = claudeCloudSourceTools.map(toApiTool);
 // Matter's Tasks board is always on, so every session gets its note, as MatterTasksService adds it.
 setMatterTasksInstructions(true);
 /** Matter appends the add-on's primer to a session's runtime instructions while it is on. */
-const withMatterDesign = <A>(on: boolean | undefined, build: () => A): A => {
+const withMatterDesign = <A>(on: boolean | undefined, build: () => A, cloud?: boolean): A => {
+  if (cloud === true) {
+    setAddonRuntimeInstructions(CLAUDE_CLOUD_ADDON_ID, () =>
+      claudeCloudAgentInstructions(CLAUDE_CLOUD_DEFAULT_SETTINGS),
+    );
+    try {
+      return withMatterDesign(on, build);
+    } finally {
+      setAddonRuntimeInstructions(CLAUDE_CLOUD_ADDON_ID, null);
+    }
+  }
   if (on !== true) return build();
   setAddonRuntimeInstructions(MATTER_DESIGN_ADDON_ID, () => matterDesignPrimer("mcp-tool-use"));
   try {
@@ -691,12 +716,14 @@ const visibleT3Tools = (options: {
   readonly design?: boolean;
   readonly matterBots?: boolean;
   readonly grokBot?: boolean;
+  readonly claudeCloud?: boolean;
 }) =>
   [
     ...t3Tools,
     ...(options.design === true ? designTools : []),
     ...(options.matterBots === true ? matterBotsTools : []),
     ...(options.grokBot === true ? grokBotTools : []),
+    ...(options.claudeCloud === true ? claudeCloudTools : []),
   ].filter(
     (tool) =>
       !(options.arm === "raw" && forgeToolNames.has(tool.name)) &&
@@ -837,6 +864,7 @@ export const buildBase = (
     /** The Grok Bot add-on is on: its tools are listed. */
     readonly matterBots?: boolean;
     readonly grokBot?: boolean;
+    readonly claudeCloud?: boolean;
   },
 ) => {
   const t3 = visibleT3Tools(options);
@@ -863,8 +891,16 @@ export const buildBase = (
   const append = options.nativeSubagent
     ? ""
     : forArm(
-        withMatterDesign(options.design, () =>
-          t3SystemAppend(model, options.deviceAccess, options.browserAccess, options.agentFeedback),
+        withMatterDesign(
+          options.design,
+          () =>
+            t3SystemAppend(
+              model,
+              options.deviceAccess,
+              options.browserAccess,
+              options.agentFeedback,
+            ),
+          options.claudeCloud,
         ),
         options.arm,
       );
@@ -944,6 +980,7 @@ const buildCodexBase = (
     /** The Grok Bot add-on is on: its tools are listed. */
     readonly matterBots?: boolean;
     readonly grokBot?: boolean;
+    readonly claudeCloud?: boolean;
   },
 ): Base => {
   const t3 = visibleT3Tools(options);
@@ -977,15 +1014,18 @@ const buildCodexBase = (
     if (item.role === "assistant") return [];
     return [JSON.parse(clean(JSON.stringify(item))) as Block];
   });
-  const context = withMatterDesign(options.design, () =>
-    buildCodexAdditionalContext(
-      {
-        model: options.model,
-        reasoningEffort: effort,
-        agentFeedback: options.agentFeedback ?? "off",
-      },
-      { browser: options.browserAccess ?? true, device: options.deviceAccess ?? true },
-    ),
+  const context = withMatterDesign(
+    options.design,
+    () =>
+      buildCodexAdditionalContext(
+        {
+          model: options.model,
+          reasoningEffort: effort,
+          agentFeedback: options.agentFeedback ?? "off",
+        },
+        { browser: options.browserAccess ?? true, device: options.deviceAccess ?? true },
+      ),
+    options.claudeCloud,
   );
   input.push(
     ...Object.entries(context).map(([key, entry]) =>
@@ -3637,6 +3677,7 @@ const main = Effect.gen(function* () {
     design = false,
     grokBot = false,
     matterBots = false,
+    claudeCloud = false,
   ): Effect.Effect<Base, Schema.SchemaError> =>
     codex
       ? decodeCodexCapture(template).pipe(
@@ -3654,6 +3695,7 @@ const main = Effect.gen(function* () {
               design,
               grokBot,
               matterBots,
+              claudeCloud,
             }),
           ),
         )
@@ -3672,6 +3714,7 @@ const main = Effect.gen(function* () {
               design,
               grokBot,
               matterBots,
+              claudeCloud,
             });
             return role === "native-subagent"
               ? Effect.promise(() =>
@@ -3682,15 +3725,24 @@ const main = Effect.gen(function* () {
         );
   // Codex has no native subagents; its cases with that role run as top-level threads.
   const baseKey = ({ setup }: McpToolUseCase) =>
-    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.forge !== false}:${setup.world?.agentFeedback ?? "off"}:${setup.matterDesign === true}:${setup.grokBot === true}:${setup.matterBots === true}`;
+    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.forge !== false}:${setup.world?.agentFeedback ?? "off"}:${setup.matterDesign === true}:${setup.grokBot === true}:${setup.matterBots === true}:${setup.claudeCloud === true}`;
   const base = yield* buildFor("top", true, true, true);
-  const bases = new Map<string, Base>([["top:true:true:true:off:false:false:false", base]]);
+  const bases = new Map<string, Base>([["top:true:true:true:off:false:false:false:false", base]]);
   for (const testCase of selected) {
     const key = baseKey(testCase);
     if (bases.has(key)) continue;
-    const [role, device, browser, forge, feedback, design, grokBot, matterBots] = key.split(
-      ":",
-    ) as [McpToolUseCase["setup"]["role"], string, string, string, string, string, string, string];
+    const [role, device, browser, forge, feedback, design, grokBot, matterBots, claudeCloud] =
+      key.split(":") as [
+        McpToolUseCase["setup"]["role"],
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
     bases.set(
       key,
       yield* buildFor(
@@ -3702,6 +3754,7 @@ const main = Effect.gen(function* () {
         design === "true",
         grokBot === "true",
         matterBots === "true",
+        claudeCloud === "true",
       ),
     );
   }

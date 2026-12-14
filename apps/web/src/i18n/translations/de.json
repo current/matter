@@ -12110,6 +12110,7 @@
   "3c6c746fd9d96b14": "In der Warteschlange",
   "25da730aa6ca43c3": "Stoppen",
   "1b7c524fccf06537": "Ihre Eingabe erforderlich",
+  "925fecff9a6e6b84": "Wartet auf diesen Chat",
   "622a159ad0eabdcb": "Läuft",
   "a3db5fd6c4b955ec": "Zurück",
   "f141f9037150876c": [
@@ -14103,6 +14104,7 @@
   "32123a037f15a892": "Navigationspfad für Claude Cloud",
   "e3b3f00659500163": "Diese Cloud-Sitzung ist nicht verfügbar",
   "e085b3ddb83f3614": "Sie wurde möglicherweise gelöscht oder keines Ihrer Claude-Konten kann sie lesen.",
+  "aec42e88d40f3847": "Wartet auf seinen Chat",
   "6bc16c2986fda4d3": "Link kopiert",
   "6b76028bebc47b27": "Sitzung konnte nicht gestoppt werden",
   "b5f02b00bbd475e4": "Session archived",
@@ -28908,6 +28910,7 @@
   "82791c3e27e430dd": "Neue Cloud-Sitzung",
   "f5c5a485a6fc3b0d": "Claude Cloud-Sitzungen",
   "a03eca148e9b33c6": ["", ["count"], " weitere Cloud-Sitzungen anzeigen"],
+  "491d3127d3709f08": [["title"], ", Cloud-Lauf, wartet auf diesen Chat"],
   "5db54b5fdcb3701e": [["title"], ", Cloud-Lauf, arbeitet seit ", ["duration"]],
   "b33170f529f000d0": "Dieser Computer",
   "99c7b95e85bbd775": "Raumarchiv",

@@ -481,6 +481,7 @@ describe("MatterTimelineSidebar", () => {
             sourceThreadId: ThreadId.make(working.title),
             instanceId: "claudeAgent",
             needsAction: null,
+            waitsOn: null,
             startedAt: new Date(NOW_MS - 12 * 60_000).toISOString(),
             updatedAt: new Date(NOW_MS).toISOString(),
           },

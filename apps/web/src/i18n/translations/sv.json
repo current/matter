@@ -11956,6 +11956,7 @@
   "3c6c746fd9d96b14": "I kö",
   "25da730aa6ca43c3": "Stoppa",
   "1b7c524fccf06537": "Behöver dig",
+  "925fecff9a6e6b84": "Väntar på den här chatten",
   "622a159ad0eabdcb": "Pågår",
   "a3db5fd6c4b955ec": "Tillbaka",
   "f141f9037150876c": [
@@ -13903,6 +13904,7 @@
   "32123a037f15a892": "Navigeringssökväg för Claude Cloud",
   "e3b3f00659500163": "Molnsessionen är inte tillgänglig",
   "e085b3ddb83f3614": "Den kan ha tagits bort eller så kan inget av dina Claude-konton läsa den.",
+  "aec42e88d40f3847": "Väntar på sin chatt",
   "6bc16c2986fda4d3": "Länken kopierades",
   "6b76028bebc47b27": "Kunde inte stoppa sessionen",
   "b5f02b00bbd475e4": "Session archived",
@@ -28612,6 +28614,7 @@
   "82791c3e27e430dd": "Ny molnsession",
   "f5c5a485a6fc3b0d": "Claude Cloud-sessioner",
   "a03eca148e9b33c6": ["Visa ", ["count"], " molnsessioner till"],
+  "491d3127d3709f08": [["title"], ", molnkörning, väntar på den här chatten"],
   "5db54b5fdcb3701e": [["title"], ", molnkörning, har arbetat i ", ["duration"]],
   "b33170f529f000d0": "Den här datorn",
   "99c7b95e85bbd775": "Rumsarkiv",

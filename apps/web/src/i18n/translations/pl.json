@@ -12981,6 +12981,7 @@
   "3c6c746fd9d96b14": "W kolejce",
   "25da730aa6ca43c3": "Zatrzymaj",
   "1b7c524fccf06537": "Potrzebuje Ciebie",
+  "925fecff9a6e6b84": "Czeka na ten czat",
   "622a159ad0eabdcb": "Uruchomione",
   "a3db5fd6c4b955ec": "Wstecz",
   "f141f9037150876c": [
@@ -15008,6 +15009,7 @@
   "32123a037f15a892": "Claude Cloud okruszka chlebowa",
   "e3b3f00659500163": "Ta sesja w chmurze nie jest dostępna",
   "e085b3ddb83f3614": "Może został usunięty, albo żadne z twoich kont Claude nie może go odczytać.",
+  "aec42e88d40f3847": "Czeka na swój czat",
   "6bc16c2986fda4d3": "Skopiowane łącze",
   "6b76028bebc47b27": "Nie mogłem zatrzymać sesji.",
   "b5f02b00bbd475e4": "Session archived",
@@ -30466,6 +30468,7 @@
   "82791c3e27e430dd": "Nowa sesja w chmurze",
   "f5c5a485a6fc3b0d": "Claude Cloud sesje",
   "a03eca148e9b33c6": ["Pokaż więcej sesji w chmurze ", ["count"]],
+  "491d3127d3709f08": [["title"], ", przebieg w chmurze, czeka na ten czat"],
   "5db54b5fdcb3701e": [["title"], ", bieg w chmurze, praca dla ", ["duration"]],
   "b33170f529f000d0": "Ten komputer",
   "99c7b95e85bbd775": "Archiwum pokoi",

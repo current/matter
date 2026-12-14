@@ -12083,6 +12083,7 @@
   "3c6c746fd9d96b14": "En file d’attente",
   "25da730aa6ca43c3": "Arrêter",
   "1b7c524fccf06537": "Requiert votre attention",
+  "925fecff9a6e6b84": "En attente de ce chat",
   "622a159ad0eabdcb": "En cours",
   "a3db5fd6c4b955ec": "Retour",
   "f141f9037150876c": [
@@ -14052,6 +14053,7 @@
   "32123a037f15a892": "Fil d’Ariane de Claude Cloud",
   "e3b3f00659500163": "Cette session cloud est indisponible",
   "e085b3ddb83f3614": "La session a peut-être été supprimée, ou aucun de vos comptes Claude ne peut la lire.",
+  "aec42e88d40f3847": "En attente de son chat",
   "6bc16c2986fda4d3": "Lien copié",
   "6b76028bebc47b27": "Impossible d’arrêter la session",
   "b5f02b00bbd475e4": "Session archived",
@@ -28957,6 +28959,7 @@
   "82791c3e27e430dd": "Nouvelle session cloud",
   "f5c5a485a6fc3b0d": "Sessions Claude Cloud",
   "a03eca148e9b33c6": ["Afficher ", ["count"], " autres sessions cloud"],
+  "491d3127d3709f08": [["title"], ", exécution cloud, en attente de ce chat"],
   "5db54b5fdcb3701e": [["title"], ", exécution cloud, travaille depuis ", ["duration"]],
   "b33170f529f000d0": "Cet ordinateur",
   "99c7b95e85bbd775": "Archives des salons",

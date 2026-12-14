@@ -2,11 +2,13 @@ import {
   deriveMatterCloudRuns,
   type MatterCloudRun,
 } from "@t3tools/client-runtime/matter/cloud-runs";
-import { CLAUDE_CLOUD_ADDON_ID } from "@t3tools/contracts";
+import { CLAUDE_CLOUD_ADDON_ID, type ThreadId } from "@t3tools/contracts";
 import { useEffect } from "react";
 
 import { useMatterApiConfig } from "../../addons/matterApi";
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
+import { useQuietThreadShells } from "../../state/entities";
+import { usePrimaryEnvironmentId } from "../../state/environments";
 import {
   nudgeClaudeCloudRuns,
   retainClaudeCloudRunWatch,
@@ -28,7 +30,28 @@ export function useMatterCloudRuns(): ReadonlyArray<MatterCloudRun> {
     if (!enabled || config === null) return;
     return retainClaudeCloudRunWatch(config);
   }, [enabled, config]);
-  return enabled ? deriveMatterCloudRuns(state.sessions) : NO_RUNS;
+  const isLiveChat = useIsLiveCloudChat();
+  return enabled ? deriveMatterCloudRuns(state.sessions, isLiveChat) : NO_RUNS;
+}
+
+/**
+ * Whether a chat on the primary environment (where cloud sessions live) can still own a cloud
+ * run: listed, and neither archived nor hidden. Its runs then wait on its agent, not on the user.
+ */
+export function useIsLiveCloudChat(): (threadId: ThreadId) => boolean {
+  const environmentId = usePrimaryEnvironmentId();
+  const shells = useQuietThreadShells();
+  const live = new Set(
+    shells
+      .filter(
+        (shell) =>
+          shell.environmentId === environmentId &&
+          shell.archivedAt === null &&
+          shell.settledAt === null,
+      )
+      .map((shell) => shell.id),
+  );
+  return (threadId) => live.has(threadId);
 }
 
 /** Re-reads once whenever a chat's `runKey` changes: its run started or ended. */

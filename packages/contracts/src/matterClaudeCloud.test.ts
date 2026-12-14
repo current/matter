@@ -41,6 +41,7 @@ describe("claude-cloud add-on", () => {
       delegationRules: "Only e2e suites.",
       autoPushBeforeLaunch: true,
       permissionLevel: "approval-required",
+      promptAnswering: "allow",
     });
     expect(
       claudeCloudSettingsFromConfig({
@@ -48,9 +49,14 @@ describe("claude-cloud add-on", () => {
         agentDelegationMode: "sometimes",
         delegationRules: 42,
         autoPushBeforeLaunch: "yes",
-        permissionLevel: "full-access",
+        permissionLevel: "everything",
+        promptAnswering: "sometimes",
       }),
     ).toEqual(CLAUDE_CLOUD_DEFAULT_SETTINGS);
+    expect(claudeCloudSettingsFromConfig({ permissionLevel: "full-access" }).permissionLevel).toBe(
+      "full-access",
+    );
+    expect(CLAUDE_CLOUD_DEFAULT_SETTINGS.promptAnswering).toBe("allow");
     expect(CLAUDE_CLOUD_DEFAULT_SETTINGS.permissionLevel).toBe("auto");
   });
 
@@ -105,6 +111,9 @@ describe("claude-cloud add-on", () => {
     });
     expect(ask).toContain("userApproved: true");
     expect(ask).toContain("The user's delegation rules: Only suites over five minutes.");
-    expect(ask.split("\n")).toHaveLength(5);
+    expect(ask.split("\n")).toHaveLength(6);
+    // Agents own the runs they launch, as a subagent's parent does.
+    expect(auto).toContain("You own the runs you launch");
+    expect(auto).toContain("`claude_cloud_respond`");
   });
 });

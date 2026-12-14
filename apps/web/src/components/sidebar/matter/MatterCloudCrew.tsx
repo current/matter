@@ -1,5 +1,9 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
-import type { ClaudeCloudRemoteSession } from "@t3tools/contracts";
+import {
+  matterCloudRunNeedsUser,
+  matterCloudRunWaitsOn,
+} from "@t3tools/client-runtime/matter/cloud-runs";
+import type { ClaudeCloudRemoteSession, ThreadId } from "@t3tools/contracts";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { PlusIcon } from "lucide-react";
@@ -13,6 +17,7 @@ import {
   useClaudeCloudSessionsState,
 } from "../../cloud/claudeCloudStore";
 import { rankCloudSessions } from "../../cloud/claudeCloudTranscript.logic";
+import { useIsLiveCloudChat } from "../../cloud/useMatterCloudRuns.matter";
 import { ClaudeAI } from "../../Icons";
 import { compactAge } from "./matterFinalSidebar.logic";
 
@@ -48,9 +53,13 @@ export function MatterCloudCrew({
 }) {
   const gt = useGT();
   const [showAll, setShowAll] = useState(false);
+  const isLiveChat = useIsLiveCloudChat();
   const ranked = rankCloudSessions(sessions);
-  const waiting = ranked.filter((session) => session.state === "needs_input").length;
-  const live = ranked.filter((session) => session.state === "running").length;
+  // A run a live chat launched waits on that chat's agent, like a subagent: never on the user.
+  const waiting = ranked.filter((session) => matterCloudRunNeedsUser(session, isLiveChat)).length;
+  const live =
+    ranked.filter((session) => session.state === "running" || session.state === "needs_input")
+      .length - waiting;
   const visible = showAll ? ranked : ranked.slice(0, PREVIEW_LIMIT);
   const hidden = ranked.length - visible.length;
   return (
@@ -80,7 +89,12 @@ export function MatterCloudCrew({
       {ranked.length > 0 ? (
         <ul className="mfs-tree" aria-label={gt`Claude Cloud sessions`}>
           {visible.map((session) => (
-            <CloudSessionRow key={session.id} session={session} nowMs={nowMs} />
+            <CloudSessionRow
+              key={session.id}
+              session={session}
+              nowMs={nowMs}
+              isLiveChat={isLiveChat}
+            />
           ))}
           {hidden > 0 ? (
             <li>
@@ -101,16 +115,30 @@ export function MatterCloudCrew({
   );
 }
 
-function CloudSessionRow({ session, nowMs }: { session: ClaudeCloudRemoteSession; nowMs: number }) {
+function CloudSessionRow({
+  session,
+  nowMs,
+  isLiveChat,
+}: {
+  session: ClaudeCloudRemoteSession;
+  nowMs: number;
+  isLiveChat: (threadId: ThreadId) => boolean;
+}) {
   const gt = useGT();
   const m = useMessages();
   const pathname = useLocation({ select: (location) => location.pathname });
   const active = pathname === `/cloud/${encodeURIComponent(session.id)}`;
-  const needsYou = session.state === "needs_input";
-  const label = m(CLAUDE_CLOUD_STATE_LABELS[session.state]);
+  const waitsOn = matterCloudRunWaitsOn(session, isLiveChat);
+  const needsYou = waitsOn === "user";
+  const label =
+    waitsOn === "agent" ? gt`Waiting on its chat` : m(CLAUDE_CLOUD_STATE_LABELS[session.state]);
   const trailing = needsYou ? (
     <span className="mfs-st" data-tone="needs">
       {gt`Needs you`}
+    </span>
+  ) : waitsOn === "agent" ? (
+    <span className="mfs-st" data-tone="running">
+      {gt`Waiting`}
     </span>
   ) : session.state === "failed" ? (
     <span className="mfs-st" data-tone="failed">
@@ -134,7 +162,13 @@ function CloudSessionRow({ session, nowMs }: { session: ClaudeCloudRemoteSession
         aria-label={`${session.title}, ${label}`}
       >
         <span className="mfs-pm">
-          <span aria-hidden className="mfs-dot" style={{ background: DOT_COLOR[session.state] }} />
+          <span
+            aria-hidden
+            className="mfs-dot"
+            style={{
+              background: DOT_COLOR[waitsOn === "agent" ? "running" : session.state],
+            }}
+          />
         </span>
         <span className="mfs-t">{session.title}</span>
         {trailing}

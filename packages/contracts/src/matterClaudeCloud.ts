@@ -239,6 +239,7 @@ export function claudeCloudAgentInstructions(settings: ClaudeCloudAddonSettings)
     "<claude_cloud>",
     "Claude Cloud runs work on a cloud VM so this machine keeps its battery and stays cool: `claude_cloud_launch` starts a session from the pushed branch (commit first; uncommitted edits stay here), `claude_cloud_send` messages it, `claude_cloud_teleport` pulls it into a local worktree thread.",
     `Before a long build, a full test suite, a Docker run or a broad refactor, call \`claude_cloud_status\` and follow \`advice.level\`: prefer_cloud, offload that work; cloud_ok, offload only jobs that take ten minutes or more; prefer_local or unavailable, run it here. Keep work local when it needs this machine: local databases or services, simulators, macOS or iOS builds, local secrets, or a dev server the user is watching. ${consent}${preference}`,
+    "You own the runs you launch, as a subagent's parent does: Matter messages you when one finishes, asks something or fails. Answer its questions and prompts yourself (`claude_cloud_respond`, `claude_cloud_send`), review and land its branch or bring it back (`claude_cloud_teleport`), then archive it (`claude_cloud_archive`). Ask the user only for decisions that are truly theirs, such as destructive or outward-facing actions.",
     ...(rules === "" ? [] : [`The user's delegation rules: ${rules}`]),
     "</claude_cloud>",
   ].join("\n");

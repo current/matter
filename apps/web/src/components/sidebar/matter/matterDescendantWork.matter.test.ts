@@ -137,7 +137,7 @@ describe("descendant work", () => {
     expect(lifted).toMatchObject({ attention: "needs", needsKind: "approval" });
   });
 
-  it("shows an idle chat as running while a cloud run it started runs", () => {
+  it("shows an idle chat as running while a cloud run it started runs or waits on it", () => {
     const work = matterCloudRunWork(
       deriveMatterCloudRuns([
         cloudSession("cse_build", "running", "2026-03-10T14:50:00.000Z"),
@@ -147,9 +147,10 @@ describe("descendant work", () => {
     );
     const since = workingDescendantSince([parent], work);
     const [lifted] = withDescendantWork([parent], since);
+    // A run waiting on the chat's own agent is still the chat's work, like a pending subagent.
     expect(lifted).toMatchObject({
       attention: "running",
-      runningSince: "2026-03-10T14:50:00.000Z",
+      runningSince: "2026-03-10T14:30:00.000Z",
     });
   });
 

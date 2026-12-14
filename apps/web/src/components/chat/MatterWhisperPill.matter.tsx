@@ -288,7 +288,7 @@ function LineageRow(props: {
 /** A Claude Cloud run this chat started: opens its session page; only claude.ai can stop it. */
 function CloudRunLineageRow({ run }: { readonly run: MatterCloudRun }) {
   const gt = useGT();
-  const needsInput = run.state === "needs_input";
+  const needsInput = run.waitsOn === "user";
   return (
     <li data-matter-lineage-row data-kind="cloud" data-state={run.state}>
       <Link
@@ -311,7 +311,7 @@ function CloudRunLineageRow({ run }: { readonly run: MatterCloudRun }) {
           </span>
         ) : (
           <span data-matter-lineage-row-meta>
-            <T>Running</T>
+            {run.waitsOn === "agent" ? <T>Waiting on this chat</T> : <T>Running</T>}
           </span>
         )}
         <span data-matter-lineage-row-time>
@@ -439,7 +439,7 @@ export function MatterLineagePopoverContent(
     useMatterLineageStops({ ...props, rows });
   const queuedCount = rows.filter((row) => row.waitingForAccount).length;
   const runningCount = rows.length + cloudRuns.length - queuedCount;
-  const needsYouCount = cloudRuns.filter((run) => run.state === "needs_input").length;
+  const needsYouCount = cloudRuns.filter((run) => run.waitsOn === "user").length;
   const drilldownTitle = useMatterLineageViewTitle(props.view === "main" ? "previous" : props.view);
 
   if (props.view !== "main") {
@@ -858,7 +858,7 @@ function LiveLine(props: {
 
 function LiveCloudLine({ run }: { readonly run: MatterCloudRun }) {
   const gt = useGT();
-  const needsInput = run.state === "needs_input";
+  const needsInput = run.waitsOn === "user";
   return (
     <li data-matter-live-line data-kind="cloud" data-state={run.state}>
       <div data-matter-live-line-main>
@@ -877,7 +877,13 @@ function LiveCloudLine({ run }: { readonly run: MatterCloudRun }) {
           <CloudIcon aria-hidden data-matter-live-glyph />
           <span data-matter-live-line-title>{run.title}</span>
           <span data-matter-live-line-step data-tone={needsInput ? "needs" : undefined}>
-            {needsInput ? <T>Needs you</T> : <T>Running</T>}
+            {needsInput ? (
+              <T>Needs you</T>
+            ) : run.waitsOn === "agent" ? (
+              <T>Waiting on this chat</T>
+            ) : (
+              <T>Running</T>
+            )}
           </span>
           <span data-matter-live-line-time>
             <WhisperRowTimer startedAtMs={Date.parse(run.startedAt)} />
@@ -994,7 +1000,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   const needsYouCount =
     approvals.length +
     new Set(questions.map((entry) => entry.thread.threadId)).size +
-    cloudRuns.filter((run) => run.state === "needs_input").length;
+    cloudRuns.filter((run) => run.waitsOn === "user").length;
   const requested = new Set([
     ...approvals.map((entry) => scopedThreadKey(entry.thread)),
     ...questions.map((entry) => scopedThreadKey(entry.thread)),
@@ -1019,7 +1025,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   const othersRunning =
     linesWithoutApproval.length -
     queuedCount +
-    cloudRuns.filter((run) => run.state !== "needs_input").length;
+    cloudRuns.filter((run) => run.waitsOn !== "user").length;
   const serverLabel =
     servers.length > 0
       ? gt`Servers on ports ${{ ports: servers.map((server) => server.port).join(", ") }}`
@@ -1077,7 +1083,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
 
   if (!expanded) {
     const cloudLead =
-      cloudRuns.find((run) => run.state === "needs_input") ??
+      cloudRuns.find((run) => run.waitsOn === "user") ??
       (rows.length === 0 ? cloudRuns[0] : undefined);
     const questionLead = questions[0];
     const lead = cloudLead === undefined && questionLead === undefined ? (rows[0] ?? null) : null;
@@ -1128,7 +1134,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
                 <span
                   data-matter-whisper-avatar
                   data-cloud=""
-                  data-needs={cloudRuns.some((run) => run.state === "needs_input") || undefined}
+                  data-needs={cloudRuns.some((run) => run.waitsOn === "user") || undefined}
                   style={{ zIndex: 0 }}
                 >
                   <CloudIcon />
@@ -1154,9 +1160,15 @@ export function MatterWhisperPill(props: LineageThreadProps) {
                 <span data-matter-live-line-title>{cloudLead.title}</span>
                 <span
                   data-matter-live-line-step
-                  data-tone={cloudLead.state === "needs_input" ? "needs" : undefined}
+                  data-tone={cloudLead.waitsOn === "user" ? "needs" : undefined}
                 >
-                  {cloudLead.state === "needs_input" ? <T>Needs you</T> : <T>Running</T>}
+                  {cloudLead.waitsOn === "user" ? (
+                    <T>Needs you</T>
+                  ) : cloudLead.waitsOn === "agent" ? (
+                    <T>Waiting on this chat</T>
+                  ) : (
+                    <T>Running</T>
+                  )}
                 </span>
               </>
             ) : (

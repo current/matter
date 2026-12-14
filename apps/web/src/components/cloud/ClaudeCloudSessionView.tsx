@@ -13,6 +13,10 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
 import {
+  matterCloudRunNeedsUser,
+  matterCloudRunWaitsOn,
+} from "@t3tools/client-runtime/matter/cloud-runs";
+import {
   ArchiveIcon,
   CircleAlertIcon,
   CloudDownloadIcon,
@@ -99,6 +103,7 @@ import {
 } from "./claudeCloudStore";
 import { ClaudeCloudTimeline } from "./ClaudeCloudTimeline";
 import { MatterCloudSourceChip } from "./MatterCloudSourceChip.matter";
+import { useIsLiveCloudChat } from "./useMatterCloudRuns.matter";
 import {
   cloudEchoMessage,
   cloudSessionSource,
@@ -249,16 +254,24 @@ function CloudSessionMeta({
   sending: boolean;
 }) {
   const m = useMessages();
+  const gt = useGT();
   const { account, model } = useCloudSessionLabels(session);
+  const isLiveChat = useIsLiveCloudChat();
   const state = sending && session.state === "idle" ? "running" : session.state;
+  // A run its chat launched waits on that chat's agent, as a subagent does, not on the user.
+  const waitsOnChat = matterCloudRunWaitsOn({ ...session, state }, isLiveChat) === "agent";
   // Repository, branch and model already sit in the composer, so the header keeps only the state.
   const details = [cloudSessionSource(session), model, account].filter((part): part is string =>
     Boolean(part),
   );
   const badge = (
-    <Badge variant={CLAUDE_CLOUD_STATE_BADGE[state]} data-claude-cloud-header-state={state}>
+    <Badge
+      variant={waitsOnChat ? CLAUDE_CLOUD_STATE_BADGE.running : CLAUDE_CLOUD_STATE_BADGE[state]}
+      data-claude-cloud-header-state={state}
+      data-claude-cloud-waits-on={waitsOnChat ? "agent" : undefined}
+    >
       <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
-      {m(CLAUDE_CLOUD_STATE_LABELS[state])}
+      {waitsOnChat ? gt`Waiting on its chat` : m(CLAUDE_CLOUD_STATE_LABELS[state])}
     </Badge>
   );
   if (details.length === 0) return badge;
@@ -430,6 +443,7 @@ function CloudSessionBody({
   const [restoring, setRestoring] = useState(false);
 
   const state = session?.state ?? null;
+  const isLiveChat = useIsLiveCloudChat();
   const archived = state === "archived";
   const waiting = pendingCloudEchoes(echoes, transcript.rows);
   // A sent message the transcript hasn't shown yet is about to start a turn.
@@ -627,7 +641,7 @@ function CloudSessionBody({
           optimisticMessages={optimisticMessages}
           isWorking={isWorking}
           workStartedAt={workStartedAt}
-          awaitingUser={state === "needs_input"}
+          awaitingUser={session !== null && matterCloudRunNeedsUser(session, isLiveChat)}
         >
           {({ scrollToEnd }) => (
             <CloudComposer

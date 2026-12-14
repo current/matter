@@ -7,7 +7,13 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 
-import { claudeCloudReport, liveSessions, watchedSessions } from "./ClaudeCloudWatcher.ts";
+import {
+  claudeCloudReport,
+  FINAL_REPLY_MAX_CHARS,
+  finalReplyText,
+  liveSessions,
+  watchedSessions,
+} from "./ClaudeCloudWatcher.ts";
 
 const CREATED_ISO = "2026-11-27T12:00:00.000Z";
 const CREATED = Date.parse(CREATED_ISO);
@@ -101,12 +107,25 @@ describe("liveSessions", () => {
 });
 
 describe("claudeCloudReport", () => {
-  it("tells the chat a finished run's summary, branch and how to merge it", () => {
-    const decision = report(tracked(), { state: "idle" });
+  it("wakes the launching chat with the run's reply, branch, and the tools to act and wrap up", () => {
+    const decision = claudeCloudReport({
+      session: tracked(),
+      remote: remote({ state: "idle" }),
+      seenRunning: true,
+      now: CREATED + 30 * MINUTE,
+      finalReply: `Fixed both waits. ${"x".repeat(FINAL_REPLY_MAX_CHARS)}`,
+    });
     expect(decision.kind).toBe("send");
     if (decision.kind !== "send") return;
     expect(decision.state).toBe("idle");
-    expect(decision.text).toContain('"Run the e2e suite" finished.');
+    expect(decision.text).toContain('"Run the e2e suite" (sessionId cse_abc) finished its turn.');
+    expect(decision.text).toContain("<cloud_reply>\nFixed both waits.");
+    expect(decision.text).toContain("(cut; read the rest on the session page)");
+    expect(decision.text.length).toBeLessThan(FINAL_REPLY_MAX_CHARS + 1_500);
+    for (const tool of ["claude_cloud_send", "claude_cloud_teleport", "claude_cloud_archive"]) {
+      expect(decision.text).toContain(tool);
+    }
+    expect(decision.text).toContain("you own it like a subagent");
     expect(decision.text).toContain("All 412 tests pass");
     expect(decision.text).toContain("git fetch origin claude/e2e-fixes");
     expect(decision.text).toContain("https://claude.ai/code/cse_abc");
@@ -157,6 +176,16 @@ describe("claudeCloudReport", () => {
     expect(decision.kind === "send" && decision.text).toContain(
       "claude_cloud_respond (sessionId cse_abc, requestId req-q)",
     );
+    expect(decision.kind === "send" && decision.text).toContain("claude_cloud_stop");
+  });
+
+  it("takes the run's newest top-level reply as its final reply", () => {
+    const message = (text: string, parentItemId: string | null = null) =>
+      ({ type: "assistant_message", text, parentItemId }) as never;
+    expect(finalReplyText([message("first"), message("last"), message("sub", "tool-1")])).toBe(
+      "last",
+    );
+    expect(finalReplyText([])).toBeNull();
   });
 
   it("doesn't call a just-launched run finished before it was seen running", () => {

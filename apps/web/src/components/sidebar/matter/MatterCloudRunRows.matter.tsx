@@ -14,7 +14,8 @@ import { CloudGlyph } from "./MatterTimelineIcons";
 function useCloudRunRow(run: MatterCloudRun, nowMs: number) {
   const gt = useGT();
   const pathname = useLocation({ select: (location) => location.pathname });
-  const needsInput = run.state === "needs_input";
+  // Only a run no live chat owns needs the user; one waiting on its chat's agent reads as work.
+  const needsInput = run.waitsOn === "user";
   const age = compactAge(run.startedAt, nowMs);
   return {
     active: pathname === `/cloud/${encodeURIComponent(run.id)}`,
@@ -23,7 +24,9 @@ function useCloudRunRow(run: MatterCloudRun, nowMs: number) {
     status: needsInput ? gt`Needs you` : age,
     label: needsInput
       ? gt`${{ title: run.title }}, cloud run, needs you`
-      : gt`${{ title: run.title }}, cloud run, working for ${{ duration: age }}`,
+      : run.waitsOn === "agent"
+        ? gt`${{ title: run.title }}, cloud run, waiting on this chat`
+        : gt`${{ title: run.title }}, cloud run, working for ${{ duration: age }}`,
   };
 }
 

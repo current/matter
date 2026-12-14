@@ -3,6 +3,7 @@ import {
   type ClaudeCloudRemoteSession,
   type ClaudeCloudSessionState,
   CommandId,
+  type OrchestrationV2TurnItem,
   MessageId,
   type TrackedClaudeCloudSession,
   claudeCloudAllowsPromptsFor,
@@ -81,6 +82,16 @@ export const promptWatchedSessions = (
       settledAt.get(session.id) !== lastActivity(session),
   );
 
+/** The run's last reply to the user: its newest top-level assistant message. */
+export const finalReplyText = (items: ReadonlyArray<OrchestrationV2TurnItem>): string | null => {
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    const item = items[index]!;
+    if (item.type === "assistant_message" && item.parentItemId === null && item.text.trim() !== "")
+      return item.text;
+  }
+  return null;
+};
+
 export type ClaudeCloudReport =
   | { readonly kind: "none" }
   | { readonly kind: "record"; readonly state: ClaudeCloudSessionState | null }
@@ -88,15 +99,39 @@ export type ClaudeCloudReport =
 
 const quote = (title: string) => `"${title.replaceAll('"', "'")}"`;
 
-const finishedText = (remote: ClaudeCloudRemoteSession) => {
-  const lines = [`[Claude Cloud] ${quote(remote.title)} finished.`];
+/** The run's final reply, as much as the parent chat needs to act on it. */
+export const FINAL_REPLY_MAX_CHARS = 4_000;
+
+const replyLines = (reply: string | null | undefined) => {
+  const text = reply?.trim() ?? "";
+  if (text === "") return [];
+  const cut =
+    text.length > FINAL_REPLY_MAX_CHARS
+      ? `${text.slice(0, FINAL_REPLY_MAX_CHARS).trimEnd()}… (cut; read the rest on the session page)`
+      : text;
+  return ["Its final reply:", "<cloud_reply>", cut, "</cloud_reply>"];
+};
+
+const ownership =
+  "You launched this run, so you own it like a subagent: act on it yourself, and ask the user only for decisions that are truly theirs (destructive or outward-facing).";
+
+const wrapUp = (remote: ClaudeCloudRemoteSession) =>
+  `When it's done, archive it with claude_cloud_archive (sessionId ${remote.id}).`;
+
+const finishedText = (remote: ClaudeCloudRemoteSession, reply: string | null | undefined) => {
+  const lines = [
+    `[Claude Cloud] ${quote(remote.title)} (sessionId ${remote.id}) finished its turn.`,
+  ];
   if (remote.summary !== null) lines.push(remote.summary);
   lines.push(
+    ...replyLines(reply),
     "",
+    ownership,
     remote.branch === null
-      ? `Its work is in the cloud session; check where it pushed: ${remote.url}`
-      : `Its work is on branch \`${remote.branch}\`. Bring it in: \`git fetch origin ${remote.branch}\`, review the diff, then merge it into this checkout (or review its pull request if it opened one). Session: ${remote.url}`,
-    "Don't redo this work locally.",
+      ? "Its work is in the cloud session; check where it pushed."
+      : `Its work is on branch \`${remote.branch}\`. Review and land it: \`git fetch origin ${remote.branch}\`, review the diff, then merge it into this checkout (or review its pull request if it opened one), or bring it back as a local thread with claude_cloud_teleport.`,
+    `If it ended on a question or needs more, reply with claude_cloud_send (sessionId ${remote.id}). ${wrapUp(remote)} Don't redo its work locally.`,
+    `Session: ${remote.url}`,
   );
   return lines.join("\n");
 };
@@ -131,21 +166,28 @@ const requestLines = (request: ClaudeCloudPendingRequest, sessionId: string) => 
 const needsInputText = (
   remote: ClaudeCloudRemoteSession,
   request: ClaudeCloudPendingRequest | null,
+  reply: string | null | undefined,
 ) =>
   [
-    `[Claude Cloud] ${quote(remote.title)} is waiting for input${request === null ? `: ${remote.needsAction ?? remote.summary ?? "it asked a question"}.` : "."}`,
+    `[Claude Cloud] ${quote(remote.title)} (sessionId ${remote.id}) is waiting for input${request === null ? `: ${remote.needsAction ?? remote.summary ?? "it asked a question"}.` : "."}`,
+    ...replyLines(reply),
     ...(request === null
       ? [
-          `Answer its open prompt with claude_cloud_respond (sessionId ${remote.id}), or send a message with claude_cloud_send; otherwise ask the user.`,
+          `Answer its open prompt with claude_cloud_respond (sessionId ${remote.id}), or reply with claude_cloud_send.`,
         ]
       : requestLines(request, remote.id)),
-    `Session: ${remote.url}`,
+    "",
+    ownership,
+    `To end it instead, stop it with claude_cloud_stop and archive it with claude_cloud_archive. Session: ${remote.url}`,
   ].join("\n");
 
-const failedText = (remote: ClaudeCloudRemoteSession) =>
+const failedText = (remote: ClaudeCloudRemoteSession, reply: string | null | undefined) =>
   [
-    `[Claude Cloud] ${quote(remote.title)} stopped with an error${remote.summary === null ? "." : `: ${remote.summary}`}`,
-    `Decide whether to retry it here or in a new cloud session. Session: ${remote.url}`,
+    `[Claude Cloud] ${quote(remote.title)} (sessionId ${remote.id}) stopped with an error${remote.summary === null ? "." : `: ${remote.summary}`}`,
+    ...replyLines(reply),
+    "",
+    ownership,
+    `Decide whether to retry it (claude_cloud_send to the same session, or a new claude_cloud_launch) or do it here, then archive it with claude_cloud_archive. Session: ${remote.url}`,
   ].join("\n");
 
 /** What to tell the source thread about a session's latest state, if anything. */
@@ -156,6 +198,8 @@ export const claudeCloudReport = (input: {
   readonly now: number;
   /** The prompt it waits on, when read. */
   readonly pendingRequest?: ClaudeCloudPendingRequest | null;
+  /** The run's last reply text, when read. */
+  readonly finalReply?: string | null;
 }): ClaudeCloudReport => {
   const { session, remote } = input;
   const reported = session.reportedState ?? null;
@@ -175,10 +219,10 @@ export const claudeCloudReport = (input: {
       }
       const text =
         remote.state === "idle"
-          ? finishedText(remote)
+          ? finishedText(remote, input.finalReply)
           : remote.state === "needs_input"
-            ? needsInputText(remote, input.pendingRequest ?? null)
-            : failedText(remote);
+            ? needsInputText(remote, input.pendingRequest ?? null, input.finalReply)
+            : failedText(remote, input.finalReply);
       return { kind: "send", state: remote.state, text };
     }
   }
@@ -205,28 +249,31 @@ export const layer = Layer.effectDiscard(
       pendingRequest: ClaudeCloudPendingRequest | null | undefined,
     ) {
       if (remote.state === "running") seenRunning.add(session.id);
-      let request = pendingRequest;
-      if (remote.state === "needs_input" && request === undefined) {
-        request = yield* sessionsApi
-          .getTranscript({ sessionId: session.id, instanceId: session.instanceId })
-          .pipe(
-            Effect.map((transcript) => transcript.pendingRequest),
-            Effect.orElseSucceed(() => null),
-          );
-      }
-      const decision = claudeCloudReport({
+      const facts = {
         session,
         remote,
         seenRunning: seenRunning.has(session.id),
         now: yield* Clock.currentTimeMillis,
-        pendingRequest: request ?? null,
-      });
+      };
+      let decision = claudeCloudReport({ ...facts, pendingRequest: pendingRequest ?? null });
       if (decision.kind === "none") return;
+      if (decision.kind === "send") {
+        // Read the transcript once, so the chat gets the run's reply and what it waits on.
+        const transcript = yield* sessionsApi
+          .getTranscript({ sessionId: session.id, instanceId: session.instanceId })
+          .pipe(Effect.orElseSucceed(() => null));
+        decision = claudeCloudReport({
+          ...facts,
+          pendingRequest: pendingRequest ?? transcript?.pendingRequest ?? null,
+          finalReply: transcript === null ? null : finalReplyText(transcript.turnItems),
+        });
+      }
       if (decision.kind === "send" && session.sourceThreadId !== null) {
         const shell = yield* threads
           .getThreadShell(session.sourceThreadId)
           .pipe(Effect.orElseSucceed(() => null));
-        if (shell !== null) {
+        // An archived or hidden chat no longer owns the run: the user does, on its page.
+        if (shell !== null && shell.archivedAt === null && shell.settledAt === null) {
           const key = `${session.id}:${decision.state}:${remote.updatedAt}`;
           yield* threads.sendToThread({
             projectId: shell.projectId,
@@ -241,6 +288,7 @@ export const layer = Layer.effectDiscard(
           });
         }
       }
+      if (decision.kind === "none") return;
       yield* cloud.recordReportedState(session.id, decision.state);
       seenRunning.delete(session.id);
     });

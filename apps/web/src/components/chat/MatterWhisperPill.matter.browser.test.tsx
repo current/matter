@@ -262,6 +262,8 @@ describe("MatterWhisperPill", () => {
       sourceThreadId: threadId,
       instanceId: "claudeAgent",
       needsAction: null,
+      // The user launched it, so a waiting run is theirs to answer.
+      waitsOn: state === "needs_input" ? "user" : null,
       startedAt: new Date(NOW - 7 * 60_000).toISOString(),
       updatedAt: new Date(NOW).toISOString(),
     });

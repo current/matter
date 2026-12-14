@@ -12011,6 +12011,7 @@
   "3c6c746fd9d96b14": "En cola",
   "25da730aa6ca43c3": "Detener",
   "1b7c524fccf06537": "Requiere tu atención",
+  "925fecff9a6e6b84": "Esperando a este chat",
   "622a159ad0eabdcb": "En ejecución",
   "a3db5fd6c4b955ec": "Atrás",
   "f141f9037150876c": [
@@ -13962,6 +13963,7 @@
   "32123a037f15a892": "Ruta de navegación de Claude Cloud",
   "e3b3f00659500163": "Esta sesión en la nube no está disponible",
   "e085b3ddb83f3614": "Es posible que se haya eliminado o que ninguna de tus cuentas de Claude pueda leerla.",
+  "aec42e88d40f3847": "Esperando a su chat",
   "6bc16c2986fda4d3": "Enlace copiado",
   "6b76028bebc47b27": "No se ha podido detener la sesión",
   "b5f02b00bbd475e4": "Session archived",
@@ -28840,6 +28842,7 @@
   "82791c3e27e430dd": "Nueva sesión en la nube",
   "f5c5a485a6fc3b0d": "Sesiones de Claude Cloud",
   "a03eca148e9b33c6": ["Mostrar ", ["count"], " sesiones más en la nube"],
+  "491d3127d3709f08": [["title"], ", ejecución en la nube, esperando a este chat"],
   "5db54b5fdcb3701e": [["title"], ", ejecución en la nube, trabajando desde hace ", ["duration"]],
   "b33170f529f000d0": "Este ordenador",
   "99c7b95e85bbd775": "Archivo de salas",

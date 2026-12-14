@@ -4,8 +4,11 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   deriveMatterCloudRuns,
   groupMatterCloudRuns,
+  matterCloudRunNeedsUser,
   matterCloudRunNudgeKey,
+  matterCloudRunOwnerChat,
   matterCloudRunsForThread,
+  matterCloudRunWaitsOn,
   matterCloudRunWork,
   shouldWatchMatterCloudRuns,
   type MatterCloudRunSession,
@@ -109,14 +112,40 @@ describe("groupMatterCloudRuns", () => {
 });
 
 describe("matterCloudRunWork", () => {
-  it("counts only running runs as work under their chat", () => {
-    const runs = deriveMatterCloudRuns([
-      session("cse_a", { createdAt: "2026-11-27T10:00:00.000Z" }),
-      session("cse_b", { state: "needs_input" }),
-    ]);
+  it("keeps the chat busy while its run works or waits on its agent, not on the user", () => {
+    const isLive = (threadId: ThreadId) => threadId === CHAT;
+    const runs = deriveMatterCloudRuns(
+      [
+        session("cse_a", { createdAt: "2026-11-27T10:00:00.000Z" }),
+        session("cse_b", { state: "needs_input", createdAt: "2026-11-27T09:00:00.000Z" }),
+        session("cse_c", { state: "needs_input", source: OTHER }),
+      ],
+      isLive,
+    );
     expect(matterCloudRunWork(runs, (threadId) => `env:${threadId}`)).toEqual([
       { parentKey: "env:chat", since: "2026-11-27T10:00:00.000Z" },
+      { parentKey: "env:chat", since: "2026-11-27T09:00:00.000Z" },
     ]);
+  });
+});
+
+describe("matterCloudRunWaitsOn", () => {
+  it("leaves a waiting run to the chat that launched it while that chat lives, else to the user", () => {
+    const isLive = (threadId: ThreadId) => threadId === CHAT;
+    const waiting = { state: "needs_input" } as const;
+    const tracked = (source: ThreadId | null, teleported: ThreadId | null = null) => ({
+      ...waiting,
+      tracked: { sourceThreadId: source, teleportedThreadId: teleported },
+    });
+    expect(matterCloudRunWaitsOn(tracked(CHAT), isLive)).toBe("agent");
+    expect(matterCloudRunNeedsUser(tracked(CHAT), isLive)).toBe(false);
+    // Launched by the user, its chat archived or gone, brought back, or never tracked.
+    expect(matterCloudRunWaitsOn(tracked(null), isLive)).toBe("user");
+    expect(matterCloudRunWaitsOn(tracked(OTHER), isLive)).toBe("user");
+    expect(matterCloudRunWaitsOn(tracked(CHAT, OTHER), isLive)).toBe("user");
+    expect(matterCloudRunNeedsUser({ ...waiting, tracked: null }, isLive)).toBe(true);
+    expect(matterCloudRunWaitsOn({ state: "running", tracked: null }, isLive)).toBeNull();
+    expect(matterCloudRunOwnerChat({ ...tracked(CHAT), state: "running" }, isLive)).toBe(CHAT);
   });
 });
 
