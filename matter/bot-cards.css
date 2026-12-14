@@ -26,6 +26,10 @@
   --mq-strong: var(--foreground);
   --mq-strong-ink: var(--background);
   --mq-green: #0f9f6e;
+  /* Words in a status colour take the theme's darker inks in light mode, for 4.5:1 on the wells. */
+  --mq-green-ink: var(--success-foreground, #047857);
+  --mq-link-ink: var(--info-foreground, #1d4ed8);
+  --mq-warning-ink: var(--mk-warning-ink, #9a5200);
   --mq-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --mbc-push: var(--mla-push, #ffffff);
   --mbc-push-ring: var(
@@ -43,6 +47,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px 16px;
+  container: mbc / inline-size;
   border: 1px solid var(--mq-line);
   border-radius: 12px;
   background: var(--mq-card);
@@ -56,6 +61,9 @@
   --mq-line: rgb(255 255 255 / 7%);
   --mq-recess: #101010;
   --mq-green: #3ccf91;
+  --mq-green-ink: var(--mq-green);
+  --mq-link-ink: var(--mk-accent, var(--primary));
+  --mq-warning-ink: var(--mk-warning, #d97706);
   --mq-ink-2: color-mix(in srgb, var(--foreground) 70%, transparent);
   --mq-ink-3: color-mix(in srgb, var(--foreground) 56%, transparent);
   --mq-idle: color-mix(in srgb, var(--foreground) 34%, transparent);
@@ -291,7 +299,7 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
 
 [data-mbc-recommended] {
   margin-inline-start: 6px;
-  color: var(--mq-green);
+  color: var(--mq-green-ink);
   font-size: 11.5px;
   font-weight: 500;
 }
@@ -458,14 +466,14 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
 }
 
 [data-mbc-table] a {
-  color: var(--mk-accent, var(--primary));
+  color: var(--mq-link-ink);
   text-decoration: none;
 }
 
 [data-mbc-more] {
   align-self: flex-start;
   border-radius: 6px;
-  color: var(--mk-accent, var(--primary));
+  color: var(--mq-link-ink);
   font-size: 12.5px;
 }
 
@@ -500,7 +508,7 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
   outline-offset: 1px;
 }
 
-[data-mbc-link] > svg,
+[data-mbc-link-row] > svg,
 [data-mbc-file-open] {
   width: 14px;
   height: 14px;
@@ -516,11 +524,78 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
   flex-direction: column;
 }
 
-[data-mbc-link-description],
+[data-mbc-link]:not([data-rich]) [data-mbc-link-description],
 [data-mbc-file-name] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A link is a well: an optional preview image above the row the old link card drew. */
+[data-mbc-link] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+[data-mbc-link-row] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+}
+
+[data-mbc-link][data-rich] [data-mbc-link-row] {
+  align-items: flex-start;
+  padding-block: 10px;
+}
+
+[data-mbc-link][data-rich] [data-mbc-link-row] > svg {
+  margin-top: 2px;
+}
+
+[data-mbc-link] > [data-mbc-image] {
+  border-radius: 0;
+  box-shadow: inset 0 -0.5px 0 var(--mq-row-line);
+}
+
+[data-mbc-link-row] > [data-mbc-image] {
+  width: 28px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--mk-accent, var(--primary)) 12%, transparent);
+  color: var(--mk-accent, var(--primary));
+}
+
+/* A favicon is drawn for a light page: keep it on white, inset, in both schemes. */
+[data-mbc-link-row] > [data-mbc-image]:not([data-empty]) {
+  background: #fff;
+  box-shadow: inset 0 0 0 0.5px var(--mq-row-line);
+}
+
+[data-mbc-link-row] > [data-mbc-image]:not([data-empty]) img {
+  padding: 4px;
+  object-fit: contain;
+}
+
+[data-mbc-link-title] {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 500;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+[data-mbc-link][data-rich] [data-mbc-link-description] {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--mq-ink-2);
+  font-size: 12.5px;
+  line-height: 18px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 [data-mbc-link-host],
@@ -951,4 +1026,991 @@ html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-editor="dialog"] tex
 [data-mbc-receipt-time] {
   font-variant-numeric: tabular-nums;
   white-space: pre;
+}
+
+/* ── Result parts: images, ratings, copy, fields ───────────────────────────────────────── */
+
+[data-mbc-fields] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+[data-mbc-stack] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+[data-mbc-subtle] {
+  color: var(--mq-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-mbc-inline-link] {
+  color: var(--mq-link-ink);
+  text-decoration: none;
+}
+
+[data-mbc-inline-link]:hover {
+  text-decoration: underline;
+}
+
+[data-mbc-inline-link]:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--mla-focus, var(--ring));
+  outline-offset: 1px;
+}
+
+[data-mbc-mono] {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-mbc-copy-row] {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-mbc-copy-row] [data-mbc-field-label] {
+  width: auto;
+  min-width: 0;
+  max-width: none;
+}
+
+[data-mbc-copy] {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  color: var(--mq-ink-3);
+}
+
+[data-mbc-copy]:hover {
+  background: var(--mq-quiet);
+  color: var(--mq-ink);
+}
+
+[data-mbc-copy]:focus-visible {
+  outline: 2px solid var(--mla-focus, var(--ring));
+  outline-offset: 1px;
+}
+
+[data-mbc-copy] svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* A remote picture keeps its box while it loads or when it fails. */
+[data-mbc-image] {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  flex: none;
+  border-radius: 8px;
+  background: var(--mq-recess);
+}
+
+[data-mbc-image] img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+[data-mbc-image][data-empty] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--mq-quiet);
+  color: var(--mq-ink-3);
+}
+
+[data-mbc-image][data-empty] svg {
+  width: 16px;
+  height: 16px;
+}
+
+[data-mbc-rating] {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--mq-ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+[data-mbc-rating] svg {
+  width: 12px;
+  height: 12px;
+  color: var(--mk-warning, #d97706);
+  fill: currentColor;
+}
+
+[data-matter-bot-card] .mk-pill:is([data-mbc-open="open"], [data-mbc-tone="success"]) {
+  --mk-pill: var(--mk-success);
+}
+[data-matter-bot-card] .mk-pill:is([data-mbc-open="closed"], [data-mbc-tone="danger"]) {
+  --mk-pill: var(--mk-danger);
+}
+[data-matter-bot-card] .mk-pill[data-mbc-tone="warning"] {
+  --mk-pill: var(--mk-warning);
+}
+[data-matter-bot-card] .mk-pill[data-mbc-tone="accent"] {
+  --mk-pill: var(--mk-accent);
+}
+[data-matter-bot-card] .mk-pill[data-mbc-tone="neutral"] {
+  --mk-pill: color-mix(in srgb, var(--foreground) 55%, transparent);
+}
+
+[data-mbc-picked] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mq-green-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+[data-mbc-picked] svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* ── Weather ───────────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-weather-now] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+[data-mbc-weather-glyph] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--mq-ink-2);
+}
+
+[data-mbc-weather-now] > [data-mbc-weather-glyph] svg {
+  width: 34px;
+  height: 34px;
+}
+
+[data-mbc-weather-glyph][data-condition="clear"] {
+  color: var(--mk-warning, #d97706);
+}
+
+[data-mbc-weather-glyph]:is(
+  [data-condition="drizzle"],
+  [data-condition="rain"],
+  [data-condition="heavy_rain"],
+  [data-condition="thunderstorm"]
+) {
+  color: var(--mk-accent, var(--primary));
+}
+
+[data-mbc-weather-temp] {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-start;
+  font-size: 36px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 40px;
+}
+
+[data-mbc-weather-unit] {
+  margin-top: 4px;
+  margin-inline-start: 1px;
+  color: var(--mq-ink-3);
+  font-size: 14px;
+  letter-spacing: 0;
+  line-height: 18px;
+}
+
+[data-mbc-weather-text] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+[data-mbc-weather-condition] {
+  font-weight: 500;
+}
+
+[data-mbc-weather-range] {
+  color: var(--mq-ink-3);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  white-space: pre-wrap;
+}
+
+[data-mbc-forecast] {
+  display: grid;
+  grid-auto-columns: minmax(52px, 1fr);
+  grid-auto-flow: column;
+  overflow-x: auto;
+  padding: 8px 4px;
+  border-radius: 8px;
+  background: var(--mq-recess);
+}
+
+[data-mbc-forecast-item] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding-inline: 4px;
+}
+
+[data-mbc-forecast-label] {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--mq-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-mbc-forecast-item] [data-mbc-weather-glyph] svg {
+  width: 18px;
+  height: 18px;
+}
+
+[data-mbc-forecast-temp] {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+[data-mbc-forecast-precip] {
+  color: var(--mq-link-ink);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  white-space: pre;
+}
+
+/* ── Place ─────────────────────────────────────────────────────────────────────────────── */
+
+/* The picture fills the label column (64px and the fields' 10px gap), so its text starts on the values. */
+[data-mbc-summary] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+[data-mbc-summary] > [data-mbc-image] {
+  width: 64px;
+}
+
+[data-mbc-summary-text] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+[data-mbc-summary-line] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--mq-ink-2);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+[data-mbc-hours] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  white-space: normal;
+}
+
+[data-mbc-hours-row] {
+  display: grid;
+  grid-template-columns: minmax(5.5em, max-content) 1fr;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-mbc-hours] [data-mbc-more] {
+  margin-top: 2px;
+}
+
+/* ── Rows (products) ──────────────────────────────────────────────────────────────────── */
+
+[data-mbc-rows] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  border-radius: 8px;
+  background: var(--mq-recess);
+}
+
+[data-mbc-row] {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+
+/* Hairlines start at the text, as macOS insets a list's separators past its icons. */
+[data-mbc-row] + [data-mbc-row]::before {
+  position: absolute;
+  top: 0;
+  inset-inline: 80px 12px;
+  border-top: 0.5px solid var(--mq-row-line);
+  content: "";
+}
+
+[data-mbc-row]:first-child {
+  border-start-start-radius: 8px;
+  border-start-end-radius: 8px;
+}
+
+[data-mbc-row]:last-child {
+  border-end-start-radius: 8px;
+  border-end-end-radius: 8px;
+}
+
+[data-mbc-rows] [data-mbc-image]:not([data-empty]) {
+  background: var(--mq-card);
+}
+
+[data-mbc-row-link] {
+  color: inherit;
+  text-decoration: none;
+}
+
+[data-mbc-row-link]:hover {
+  text-decoration: underline;
+}
+
+[data-mbc-row-link]:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--mla-focus, var(--ring));
+  outline-offset: 1px;
+}
+
+[data-mbc-row][data-selected] {
+  background: color-mix(in srgb, var(--mk-accent, var(--primary)) 9%, transparent);
+}
+
+[data-mbc-row] > [data-mbc-image] {
+  width: 56px;
+}
+
+[data-mbc-row-text] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-mbc-row-title] {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+[data-mbc-row-meta] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  color: var(--mq-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-mbc-row-note] {
+  color: var(--mq-ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-mbc-row-end] {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+[data-mbc-price] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+[data-mbc-old-price] {
+  color: var(--mq-ink-3);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+[data-mbc-row-actions] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Narrow: price and actions drop under the text, on its edge, with the picture beside both. */
+@container mbc (max-width: 400px) {
+  [data-mbc-row][data-mbc-product] {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: start;
+    gap: 8px 12px;
+  }
+
+  [data-mbc-product] > [data-mbc-image] {
+    grid-row: 1 / span 2;
+  }
+
+  [data-mbc-product] [data-mbc-row-end] {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  [data-mbc-product] [data-mbc-price] {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+  }
+}
+
+/* ── Shipment ──────────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-shipment-head] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+[data-mbc-shipment-stage] {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+[data-mbc-shipment-head][data-stage="delivered"] [data-mbc-shipment-stage] {
+  color: var(--mq-green-ink);
+}
+
+[data-mbc-shipment-head][data-stage="exception"] [data-mbc-shipment-stage] {
+  color: var(--destructive-foreground, var(--mk-danger, var(--destructive)));
+}
+
+[data-mbc-shipment-eta] {
+  color: var(--mq-ink-2);
+  font-size: 12.5px;
+}
+
+[data-mbc-stepper] {
+  --mbc-step: var(--mk-accent, var(--primary));
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 2px 0 4px;
+}
+
+[data-mbc-shipment-head][data-stage="delivered"] + [data-mbc-stepper] {
+  --mbc-step: var(--mq-green);
+}
+
+[data-mbc-stepper] > li {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+/* The track runs from the previous dot to this one, in the step's colour once it is reached. */
+[data-mbc-stepper] > li + li::before {
+  position: absolute;
+  top: 4.25px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--mq-idle);
+  content: "";
+  inset-inline: calc(-50% + 9px) calc(50% + 9px);
+}
+
+[data-mbc-stepper] > li:is([data-mbc-step-state="done"], [data-mbc-step-state="current"])::before {
+  background: var(--mbc-step);
+}
+
+[data-mbc-stepper-dot] {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--mq-idle);
+}
+
+[data-mbc-step-state="done"] [data-mbc-stepper-dot] {
+  background: var(--mbc-step);
+  box-shadow: none;
+}
+
+[data-mbc-step-state="current"] [data-mbc-stepper-dot] {
+  background: var(--mq-card);
+  box-shadow:
+    inset 0 0 0 2.5px var(--mbc-step),
+    0 0 0 3px color-mix(in srgb, var(--mbc-step) 18%, transparent);
+}
+
+[data-mbc-step-state="failed"] [data-mbc-stepper-dot] {
+  background: var(--mk-danger, var(--destructive));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mk-danger, var(--destructive)) 18%, transparent);
+}
+
+[data-mbc-stepper-label] {
+  max-width: 100%;
+  color: var(--mq-ink-3);
+  font-size: 11.5px;
+  line-height: 14px;
+  overflow-wrap: anywhere;
+}
+
+[data-mbc-step-state="done"] [data-mbc-stepper-label] {
+  color: var(--mq-ink-2);
+}
+
+[data-mbc-step-state="current"] [data-mbc-stepper-label] {
+  color: var(--mq-ink);
+  font-weight: 500;
+}
+
+/* ── Flight ────────────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-flight-legs] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-mbc-flight-leg] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--mq-recess);
+}
+
+[data-mbc-flight-head] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+[data-mbc-flight-number] {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-mbc-flight-route] {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+[data-mbc-flight-end] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+[data-mbc-flight-end][data-align="end"] {
+  align-items: flex-end;
+  text-align: end;
+}
+
+[data-mbc-flight-code] {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 28px;
+}
+
+[data-mbc-flight-time] {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+[data-mbc-flight-end][data-align="end"] [data-mbc-flight-time] {
+  justify-content: flex-end;
+}
+
+[data-mbc-flight-new] {
+  color: var(--mq-warning-ink);
+}
+
+[data-mbc-flight-old] {
+  color: var(--mq-ink-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+[data-mbc-flight-route][data-cancelled] [data-mbc-flight-code] {
+  color: var(--mq-ink-3);
+}
+
+[data-mbc-flight-route][data-cancelled] [data-mbc-flight-time] {
+  color: var(--mq-ink-3);
+  text-decoration: line-through;
+}
+
+/* Narrow: a changed time stacks over the one it replaces, on both ends. */
+@container mbc (max-width: 400px) {
+  [data-mbc-flight-time] {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  [data-mbc-flight-end][data-align="end"] [data-mbc-flight-time] {
+    align-items: flex-end;
+  }
+}
+
+[data-mbc-flight-line] {
+  display: grid;
+  width: clamp(56px, 18cqi, 120px);
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  padding-top: 7px;
+  color: var(--mq-ink-3);
+}
+
+[data-mbc-flight-line] > span:not([data-mbc-flight-duration]) {
+  height: 1px;
+  background: var(--mq-row-line);
+}
+
+[data-mbc-flight-line] svg {
+  width: 14px;
+  height: 14px;
+}
+
+[data-mbc-flight-duration] {
+  grid-column: 1 / -1;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* ── Metrics ───────────────────────────────────────────────────────────────────────────── */
+
+/* Rows fill evenly: four tiles are two by two, five and six are rows of three. */
+[data-mbc-metrics] {
+  --mbc-cols: 3;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(var(--mbc-cols), minmax(0, 1fr));
+  gap: 8px;
+}
+
+[data-mbc-metrics]:is([data-count="1"]) {
+  --mbc-cols: 1;
+}
+
+[data-mbc-metrics]:is([data-count="2"], [data-count="4"]) {
+  --mbc-cols: 2;
+}
+
+@container mbc (max-width: 400px) {
+  [data-mbc-metrics]:not([data-count="1"]) {
+    --mbc-cols: 2;
+  }
+}
+
+[data-mbc-metric] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--mq-recess);
+}
+
+[data-mbc-metric-label] {
+  overflow: hidden;
+  color: var(--mq-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-mbc-metric-value] {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 3px;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+}
+
+[data-mbc-metric-unit] {
+  color: var(--mq-ink-3);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+[data-mbc-metric-meta] {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+[data-mbc-delta] {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--mq-ink-2);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+[data-mbc-delta] svg {
+  width: 12px;
+  height: 12px;
+}
+
+[data-mbc-delta][data-tone="good"] {
+  color: var(--mq-green-ink);
+}
+
+[data-mbc-spark][data-tone="good"] {
+  color: var(--mq-green);
+}
+
+:is([data-mbc-delta], [data-mbc-spark])[data-tone="bad"] {
+  color: var(--destructive-foreground, var(--mk-danger, var(--destructive)));
+}
+
+[data-mbc-spark] {
+  width: 100%;
+  height: 24px;
+  margin-top: 4px;
+  color: var(--mq-ink-3);
+}
+
+[data-mbc-spark] polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ── Comparison ────────────────────────────────────────────────────────────────────────── */
+
+[data-mbc-table-scroll]:focus-visible {
+  outline: 2px solid var(--mla-focus, var(--ring));
+  outline-offset: 1px;
+}
+
+[data-mbc-compare] :is(thead th, td) {
+  min-width: 120px;
+}
+
+[data-mbc-compare] thead th {
+  padding-block: 10px 8px;
+  color: var(--mq-ink);
+  vertical-align: top;
+  white-space: normal;
+}
+
+[data-mbc-compare] :is(th, td)[data-selected] {
+  background: color-mix(in srgb, var(--mk-accent, var(--primary)) 9%, transparent);
+}
+
+[data-mbc-compare] tbody th[scope="row"] {
+  width: 1%;
+  color: var(--mq-ink-3);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+[data-mbc-compare] tbody tr td,
+[data-mbc-compare] tbody tr th {
+  box-shadow: inset 0 0.5px 0 var(--mq-row-line);
+}
+
+[data-mbc-compare] tbody tr[data-mbc-compare-pick] :is(td, th) {
+  padding-block: 8px 10px;
+}
+
+[data-mbc-compare-head] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+[data-mbc-compare-head] > [data-mbc-image] {
+  width: 100%;
+  max-width: 140px;
+  margin-bottom: 4px;
+}
+
+[data-mbc-compare-name] {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+[data-mbc-compare-name] [data-mbc-inline-link] {
+  color: inherit;
+}
+
+[data-mbc-compare-head] [data-mbc-recommended] {
+  margin-inline-start: 0;
+}
+
+[data-mbc-yes],
+[data-mbc-no] {
+  display: inline-flex;
+  color: var(--mq-green);
+}
+
+[data-mbc-no] {
+  color: var(--mq-ink-3);
+}
+
+:is([data-mbc-yes], [data-mbc-no]) svg {
+  width: 14px;
+  height: 14px;
+}
+
+[data-mbc-points] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-mbc-points] > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+[data-mbc-points] svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  margin-top: 3px;
+  color: var(--mq-ink-3);
+}
+
+[data-mbc-points][data-kind="pro"] svg {
+  color: var(--mq-green);
+}
+
+[data-mbc-compare-stack] {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-mbc-compare-stack] > li {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--mq-recess);
+}
+
+[data-mbc-compare-stack] > li[data-selected] {
+  background: color-mix(in srgb, var(--mk-accent, var(--primary)) 9%, var(--mq-recess));
+}
+
+[data-mbc-compare-stack] [data-mbc-compare-head] > [data-mbc-image] {
+  max-width: 160px;
+}
+
+[data-mbc-compare-stack-pick] {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@container mbc (max-width: 440px) {
+  [data-mbc-compare-wide] {
+    display: none;
+  }
+
+  [data-mbc-compare-stack] {
+    display: flex;
+  }
+
+  [data-mbc-compare-stack] [data-mbc-field-label] {
+    min-width: 88px;
+  }
 }

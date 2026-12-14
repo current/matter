@@ -1,9 +1,21 @@
+// oxlint-disable effecttsgo/global-date -- Card times are formatted for the viewer's clock.
+/**
+ * Pure rules the bot result cards share across clients: which glyph a forecast takes, where a
+ * shipment stands, how a slot reads in two zones, what a contact saves as. Copy stays per client.
+ */
 import {
   MATTER_BOT_EMAIL_ATTACHMENT_MAX_COUNT,
   MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES,
   matterBotEmailDraftSupports,
   type MatterBotEmailDraftAttachment,
   type MatterBotEmailDraftSource,
+} from "@t3tools/contracts";
+import type {
+  MatterBotContactPayload,
+  MatterBotFlightStatus,
+  MatterBotPlacePayload,
+  MatterBotShipmentPayload,
+  MatterBotWeatherCondition,
 } from "@t3tools/contracts";
 
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
@@ -74,3 +86,235 @@ export const attachmentBytesLeft = (
     0,
     MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES - files.reduce((sum, f) => sum + f.size, 0),
   );
+
+/** A weather glyph by meaning; each client maps it to its own symbol set. */
+export type WeatherGlyph =
+  | "sun"
+  | "moon"
+  | "cloud-sun"
+  | "cloud-moon"
+  | "cloud"
+  | "fog"
+  | "drizzle"
+  | "rain"
+  | "heavy-rain"
+  | "thunderstorm"
+  | "snow"
+  | "sleet"
+  | "hail"
+  | "wind";
+
+export function weatherGlyph(condition: MatterBotWeatherCondition, isDay = true): WeatherGlyph {
+  switch (condition) {
+    case "clear":
+      return isDay ? "sun" : "moon";
+    case "partly_cloudy":
+      return isDay ? "cloud-sun" : "cloud-moon";
+    case "cloudy":
+      return "cloud";
+    case "heavy_rain":
+      return "heavy-rain";
+    default:
+      return condition;
+  }
+}
+
+export type CardStepState = "done" | "current" | "upcoming" | "failed";
+export type CardTone = "success" | "warning" | "danger" | "accent" | "neutral";
+
+const SHIPMENT_STAGES = ["ordered", "shipped", "out_for_delivery", "delivered"] as const;
+export type ShipmentStep = (typeof SHIPMENT_STAGES)[number];
+
+/**
+ * The stepper: stages reached are done, the current one is current; an exception fails the
+ * stage after the last one reached.
+ */
+export function shipmentSteps(
+  payload: Pick<MatterBotShipmentPayload, "stage" | "reached">,
+): ReadonlyArray<{ readonly stage: ShipmentStep; readonly state: CardStepState }> {
+  const exception = payload.stage === "exception";
+  const at = SHIPMENT_STAGES.indexOf(
+    exception ? (payload.reached ?? "ordered") : (payload.stage as ShipmentStep),
+  );
+  return SHIPMENT_STAGES.map((stage, index) => ({
+    stage,
+    state:
+      index < at || (index === at && (stage === "delivered" || exception))
+        ? "done"
+        : index === at
+          ? "current"
+          : exception && index === at + 1
+            ? "failed"
+            : "upcoming",
+  }));
+}
+
+export function flightStatusTone(status: MatterBotFlightStatus | undefined): CardTone | null {
+  switch (status) {
+    case undefined:
+      return null;
+    case "on_time":
+    case "landed":
+      return "success";
+    case "delayed":
+    case "diverted":
+      return "warning";
+    case "cancelled":
+      return "danger";
+    case "boarding":
+    case "departed":
+      return "accent";
+    case "scheduled":
+      return "neutral";
+  }
+}
+
+/** The polyline of a sparkline in a `width`×`height` box, inset by `pad` so the stroke shows. */
+export function sparklinePoints(
+  values: ReadonlyArray<number>,
+  width: number,
+  height: number,
+  pad = 1.5,
+): string {
+  if (values.length < 2) return "";
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const step = (width - pad * 2) / (values.length - 1);
+  return values
+    .map((value, index) => {
+      const x = pad + index * step;
+      // A flat series sits in the middle rather than on the floor.
+      const y = max === min ? height / 2 : pad + (1 - (value - min) / span) * (height - pad * 2);
+      return `${round(x)},${round(y)}`;
+    })
+    .join(" ");
+}
+
+const round = (value: number) => Math.round(value * 100) / 100;
+
+const offsetMinutes = (date: Date, timeZone: string): number | null => {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).formatToParts(date);
+    const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+    const local = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
+    return Math.round((local - Math.floor(date.getTime() / 60_000) * 60_000) / 60_000);
+  } catch {
+    return null;
+  }
+};
+
+/** Whether two zones read the same clock at this instant (so the event's zone needs no mention). */
+export function sameClock(date: Date, a: string, b: string): boolean {
+  if (a === b) return true;
+  const left = offsetMinutes(date, a);
+  return left !== null && left === offsetMinutes(date, b);
+}
+
+/** `2026-12-15` as a local calendar day; any other value as the instant it names. */
+export function parseCardDate(
+  value: string,
+): { readonly date: Date; readonly dateOnly: boolean } | null {
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const date = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : { date, dateOnly: day !== null };
+}
+
+/** Apple Maps directions to a place: by coordinates when known, else by name and address. */
+export function placeDirectionsUrl(
+  place: Pick<MatterBotPlacePayload, "name" | "address" | "coordinates">,
+): string {
+  const params = new URLSearchParams();
+  if (place.coordinates) {
+    params.set("daddr", `${place.coordinates.lat},${place.coordinates.lon}`);
+    params.set("q", place.name);
+  } else {
+    params.set("daddr", [place.name, place.address].filter(Boolean).join(", "));
+  }
+  return `https://maps.apple.com/?${params.toString()}`;
+}
+
+/** A `tel:` link for a number as written; null when it has no digits. */
+export function telUrl(phone: string): string | null {
+  const dial = phone.replace(/[^\d+*#]/g, "");
+  return /\d/.test(dial) ? `tel:${dial}` : null;
+}
+
+/** "$$" for a price level of 2. */
+export const priceLevelText = (level: number) => "$".repeat(Math.max(1, Math.min(4, level)));
+
+/** A price in its currency, in the viewer's locale; a bare number without one. */
+export function formatPrice(amount: number, currency: string | undefined, locale?: string): string {
+  if (currency) {
+    try {
+      return new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
+    } catch {
+      // An unknown code falls through to the plain number with the code after it.
+      return `${amount.toLocaleString(locale)} ${currency}`;
+    }
+  }
+  return amount.toLocaleString(locale, { maximumFractionDigits: 2 });
+}
+
+const vText = (value: string) =>
+  value.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
+
+/** vCard 3.0, which Contacts on macOS and iOS, Outlook and Google all import. */
+export function contactVCard(contact: MatterBotContactPayload): string {
+  const business = contact.kind === "business";
+  const [first, ...rest] = contact.name.trim().split(/\s+/);
+  const family = business ? "" : (rest.pop() ?? "");
+  const given = business ? "" : [first, ...rest].join(" ");
+  const lines = [
+    "BEGIN:VCARD",
+    "VERSION:3.0",
+    `FN:${vText(contact.name)}`,
+    `N:${vText(family)};${vText(business ? "" : given)};;;`,
+    ...(business || contact.org
+      ? [`ORG:${vText(business ? contact.name : (contact.org ?? ""))}`]
+      : []),
+    ...(contact.role ? [`TITLE:${vText(contact.role)}`] : []),
+    ...(contact.emails ?? []).map((email) => `EMAIL;TYPE=INTERNET:${email}`),
+    ...(contact.phones ?? []).map((phone) => `TEL;TYPE=VOICE:${vText(phone)}`),
+    ...(contact.address ? [`ADR:;;${vText(contact.address)};;;;`] : []),
+    ...(contact.website ? [`URL:${contact.website}`] : []),
+    ...(contact.notes ? [`NOTE:${vText(contact.notes)}`] : []),
+    ...(business ? ["X-ABShowAs:COMPANY"] : []),
+    "END:VCARD",
+    "",
+  ];
+  return lines.join("\r\n");
+}
+
+/** The contact as plain lines, for the clipboard. */
+export function contactText(contact: MatterBotContactPayload): string {
+  return [
+    contact.name,
+    [contact.role, contact.kind === "business" ? undefined : contact.org]
+      .filter(Boolean)
+      .join(", "),
+    ...(contact.emails ?? []),
+    ...(contact.phones ?? []),
+    contact.address,
+    contact.website,
+  ]
+    .filter((line): line is string => Boolean(line && line.trim()))
+    .join("\n");
+}
+
+/** A file name from a title: letters, digits, dots and dashes. */
+export const cardFileName = (title: string, fallback: string, extension: string) =>
+  `${
+    title
+      .replace(/[^\p{L}\p{N}.-]+/gu, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || fallback
+  }.${extension}`;

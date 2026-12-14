@@ -349,3 +349,75 @@ it.effect("a send rule covers an email only when it names every recipient, Bcc i
     expect(h.posts).toEqual(["email to ada@example.org"]);
   }).pipe(Effect.provide(h.layer));
 });
+
+it.effect("takes one time from the card, and tells the bot when the user picks no product", () => {
+  const h = harness({});
+  return Effect.gen(function* () {
+    const cards = yield* Cards.MatterBotCardService;
+    const slots = yield* cards.create({
+      bot,
+      threadId,
+      content: {
+        kind: "time_slots",
+        payload: {
+          timeZone: "America/Chicago",
+          slots: [{ id: "tue", start: "2026-12-15T15:00:00Z", end: "2026-12-15T15:30:00Z" }],
+        },
+      },
+      title: null,
+    });
+    const unknown = yield* cards
+      .act(
+        botId,
+        slots.id,
+        { ...request("submit", 1), actionId: "slot-unknown", ids: ["wed"] },
+        "viewer",
+      )
+      .pipe(Effect.flip);
+    expect(unknown.reason).toBe("refused");
+    const picked = yield* cards.act(
+      botId,
+      slots.id,
+      { ...request("submit", 1), actionId: "slot-picked", ids: ["tue"] },
+      "viewer",
+    );
+    expect(picked.card).toMatchObject({ state: "done", result: { ids: ["tue"] } });
+    expect(h.receipts[0]?.text).toContain(
+      "picked tue: 2026-12-15T15:00:00Z to 2026-12-15T15:30:00Z (event time zone America/Chicago)",
+    );
+
+    const items = [
+      { id: "a", name: "Kettle A" },
+      { id: "b", name: "Kettle B" },
+    ];
+    const shown = yield* cards.create({
+      bot,
+      threadId,
+      content: { kind: "product", payload: { items } },
+      title: null,
+    });
+    yield* cards.act(
+      botId,
+      shown.id,
+      { ...request("dismiss", 1), actionId: "shown-dismiss" },
+      "viewer",
+    );
+    const asked = yield* cards.create({
+      bot,
+      threadId,
+      content: { kind: "product", payload: { items, pickable: true } },
+      title: null,
+    });
+    yield* cards.act(
+      botId,
+      asked.id,
+      { ...request("dismiss", 1), actionId: "asked-dismiss" },
+      "viewer",
+    );
+    expect(h.receipts.map((r) => r.messageId)).toEqual([
+      `matter-card:${slots.id}:1:submit`,
+      `matter-card:${asked.id}:1:dismiss`,
+    ]);
+    expect(h.receipts[1]?.text).toContain("The user picked none of these.");
+  }).pipe(Effect.provide(h.layer));
+});

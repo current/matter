@@ -7,16 +7,25 @@ import type {
 } from "@t3tools/contracts";
 import type { useGT } from "gt-react";
 import {
+  CalendarClockIcon,
   CalendarIcon,
+  ChartColumnIcon,
+  CloudSunIcon,
+  Columns3Icon,
+  ContactRoundIcon,
   FileTextIcon,
   LinkIcon,
   ListChecksIcon,
   ListIcon,
   MailIcon,
+  MapPinIcon,
   MessageCircleQuestionIcon,
   MessageSquareTextIcon,
+  PackageIcon,
+  PlaneIcon,
   PlugIcon,
   ShieldQuestionIcon,
+  ShoppingBagIcon,
   TableIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -50,6 +59,15 @@ export const KIND_GLYPH: Record<MatterBotCardKind, LucideIcon> = {
   file: FileTextIcon,
   checklist: ListChecksIcon,
   connect: PlugIcon,
+  weather: CloudSunIcon,
+  place: MapPinIcon,
+  product: ShoppingBagIcon,
+  shipment: PackageIcon,
+  flight: PlaneIcon,
+  contact: ContactRoundIcon,
+  time_slots: CalendarClockIcon,
+  metrics: ChartColumnIcon,
+  comparison: Columns3Icon,
 };
 
 export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
@@ -76,6 +94,24 @@ export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
       return gt`Checklist`;
     case "connect":
       return gt`Connect a server`;
+    case "weather":
+      return gt`Weather`;
+    case "place":
+      return gt({ context: "a business or point of interest on a map" })`Place`;
+    case "product":
+      return gt({ context: "an item for sale" })`Product`;
+    case "shipment":
+      return gt({ context: "a package being delivered" })`Shipment`;
+    case "flight":
+      return gt({ context: "an airline flight" })`Flight`;
+    case "contact":
+      return gt({ context: "noun, a person or business to reach" })`Contact`;
+    case "time_slots":
+      return gt`Pick a time`;
+    case "metrics":
+      return gt({ context: "numbers the bot reports" })`Metrics`;
+    case "comparison":
+      return gt`Comparison`;
   }
 }
 
@@ -87,6 +123,7 @@ const ASKS = new Set<MatterBotCardKind>([
   "confirm",
   "event",
   "connect",
+  "time_slots",
 ]);
 
 export type CardTone = "warning" | "success" | "danger" | "neutral" | "accent";
@@ -124,6 +161,13 @@ export function cardStatus(
         case "save_draft":
           return { label: gt`Saved as draft`, tone: "success" };
         case "submit":
+          if (card.kind === "time_slots" && (card.result?.ids ?? []).length === 0)
+            return { label: gt`None of these`, tone: "neutral" };
+          if (card.kind === "product" || card.kind === "comparison" || card.kind === "time_slots")
+            return {
+              label: gt({ context: "status of a card the user picked from" })`Picked`,
+              tone: "success",
+            };
           return { label: gt({ context: "status of a question" })`Answered`, tone: "success" };
         case "confirm":
           return { label: gt({ context: "status of a request" })`Confirmed`, tone: "success" };

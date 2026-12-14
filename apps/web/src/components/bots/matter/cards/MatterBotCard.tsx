@@ -16,16 +16,25 @@ import { TimelineRowCtx } from "../../../chat/timelineRowContext";
 import { cardStatus, KIND_GLYPH, kindLabel, type BotCardViewProps } from "./botCardParts";
 import { ChecklistCard } from "./ChecklistCard";
 import { ChoiceCard } from "./ChoiceCard";
+import { ComparisonCard } from "./ComparisonCard";
 import { ConfirmCard } from "./ConfirmCard";
 import { ConnectCard } from "./ConnectCard";
+import { ContactCard } from "./ContactCard";
 import { EmailDraftCard } from "./EmailDraftCard";
 import { EventCard } from "./EventCard";
 import { FileCard } from "./FileCard";
+import { FlightCard } from "./FlightCard";
 import { FormCard } from "./FormCard";
 import { LinkCard } from "./LinkCard";
 import { matterBotCardOfItem, matterBotIdOfChat } from "./matterBotCardEntry";
 import { MessageDraftCard } from "./MessageDraftCard";
+import { MetricsCard } from "./MetricsCard";
+import { PlaceCard } from "./PlaceCard";
+import { ProductCard } from "./ProductCard";
+import { ShipmentCard } from "./ShipmentCard";
 import { TableCard } from "./TableCard";
+import { TimeSlotsCard } from "./TimeSlotsCard";
+import { WeatherCard } from "./WeatherCard";
 import { actOnBotCard, useBotCard, type BotCardAction } from "./useBotCard";
 
 /** The bot and host a card in this chat belongs to. */
@@ -202,6 +211,21 @@ function defaultTitle(card: Card): string | null {
       return card.payload.siteName ?? null;
     case "connect":
       return card.payload.server;
+    case "weather":
+      return card.payload.place;
+    case "place":
+    case "contact":
+      return card.payload.name;
+    case "shipment":
+      return card.payload.item ?? card.payload.carrier ?? null;
+    case "flight": {
+      const { legs } = card.payload;
+      const [first] = legs;
+      if (!first) return null;
+      return legs.length === 1
+        ? [first.airline, first.flightNumber].filter(Boolean).join(" ")
+        : `${first.from.airport} → ${legs.at(-1)?.to.airport ?? first.to.airport}`;
+    }
     default:
       return null;
   }
@@ -215,6 +239,25 @@ function subtitle(card: Card, gt: ReturnType<typeof useGT>): string | null {
     }
     case "message_draft":
       return card.payload.where;
+    case "weather": {
+      const { source, observedAt } = card.payload;
+      const at = observedAt ? new Date(observedAt) : null;
+      const time =
+        at && !Number.isNaN(at.getTime())
+          ? new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(at)
+          : null;
+      return (
+        [source, time ? gt({ context: "when weather was observed" })`as of ${{ time }}` : null]
+          .filter(Boolean)
+          .join(" · ") || null
+      );
+    }
+    case "contact":
+      return [card.payload.role, card.payload.org].filter(Boolean).join(" · ") || null;
+    case "flight":
+      return card.payload.passenger ?? null;
+    case "metrics":
+      return card.payload.caption ?? null;
     default:
       return null;
   }
@@ -246,5 +289,23 @@ function CardBody({ card, ...props }: { readonly card: Card } & ShellProps) {
       return <ChecklistCard card={card} {...props} />;
     case "connect":
       return <ConnectCard card={card} {...props} />;
+    case "weather":
+      return <WeatherCard card={card} {...props} />;
+    case "place":
+      return <PlaceCard card={card} {...props} />;
+    case "product":
+      return <ProductCard card={card} {...props} />;
+    case "shipment":
+      return <ShipmentCard card={card} {...props} />;
+    case "flight":
+      return <FlightCard card={card} {...props} />;
+    case "contact":
+      return <ContactCard card={card} {...props} />;
+    case "time_slots":
+      return <TimeSlotsCard card={card} {...props} />;
+    case "metrics":
+      return <MetricsCard card={card} {...props} />;
+    case "comparison":
+      return <ComparisonCard card={card} {...props} />;
   }
 }

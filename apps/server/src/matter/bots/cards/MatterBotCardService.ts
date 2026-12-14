@@ -44,6 +44,8 @@ import {
   CardActionRefused,
   CardSendFailed,
   answerOf,
+  isAnswerCard,
+  isPickCard,
   editDraft,
   isDraftCard,
   receiptText,
@@ -494,7 +496,7 @@ const make = Effect.gen(function* () {
             return { outcome: "ok" as const, card: next };
           }
           case "submit": {
-            if (card.kind !== "choice" && card.kind !== "form")
+            if (!isAnswerCard(card))
               return yield* new MatterBotCardError({
                 reason: "refused",
                 message: "Nothing to submit.",
@@ -575,7 +577,9 @@ const make = Effect.gen(function* () {
               request.action === "dismiss" &&
               card.kind !== "choice" &&
               card.kind !== "form" &&
-              card.kind !== "event";
+              card.kind !== "time_slots" &&
+              card.kind !== "event" &&
+              !isPickCard(card);
             if (!quiet) yield* tell(next, request.action);
             return { outcome: "ok" as const, card: next };
           }

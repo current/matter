@@ -32,6 +32,27 @@ function receiptText(
       return gt`You reopened this draft`;
     case "submit": {
       const result = card?.result?.revision === revision ? card.result : null;
+      if (card?.kind === "time_slots" && result) {
+        const slot = card.payload.slots.find((candidate) => candidate.id === result.ids?.[0]);
+        if (!slot) return gt`You said none of these times work`;
+        const start = new Date(slot.start);
+        if (!Number.isNaN(start.getTime()))
+          return gt`You picked ${{
+            time: new Intl.DateTimeFormat(undefined, {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+            }).format(start),
+          }}`;
+      }
+      if ((card?.kind === "product" || card?.kind === "comparison") && result) {
+        const options: ReadonlyArray<{ readonly id: string; readonly name: string }> =
+          card.kind === "product" ? card.payload.items : card.payload.options;
+        const name = options.find((option) => option.id === result.ids?.[0])?.name;
+        if (name) return gt`You picked ${{ choice: name }}`;
+      }
       if (card?.kind === "choice" && result) {
         const labels = card.payload.options
           .filter((option) => result.ids?.includes(option.id))
@@ -50,7 +71,10 @@ function receiptText(
     case "suggest_time":
       return gt`You suggested another time`;
     case "dismiss":
-      return gt({ context: "status of a card the user waved away" })`Dismissed`;
+      return (card?.kind === "product" || card?.kind === "comparison") &&
+        card.payload.pickable === true
+        ? gt`You picked none of these`
+        : gt({ context: "status of a card the user waved away" })`Dismissed`;
   }
 }
 

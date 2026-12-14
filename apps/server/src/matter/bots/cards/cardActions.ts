@@ -134,11 +134,48 @@ export const editDraft = (
   );
 };
 
-/** The user's answer to a choice or form, checked against what it asked. */
+export type AnswerCard =
+  | MatterBotCardOf<"choice">
+  | MatterBotCardOf<"form">
+  | MatterBotCardOf<"time_slots">
+  | MatterBotCardOf<"product">
+  | MatterBotCardOf<"comparison">;
+export const isAnswerCard = (card: MatterBotCard): card is AnswerCard =>
+  card.kind === "choice" ||
+  card.kind === "form" ||
+  card.kind === "time_slots" ||
+  card.kind === "product" ||
+  card.kind === "comparison";
+
+/** A product or comparison card that asks the user to pick one. */
+export const isPickCard = (card: MatterBotCard) =>
+  (card.kind === "product" || card.kind === "comparison") && card.payload.pickable === true;
+
+/** The user's answer to a choice, form or time slots, or their pick, checked against the card. */
 export const answerOf = (
-  card: MatterBotCardOf<"choice"> | MatterBotCardOf<"form">,
+  card: AnswerCard,
   request: MatterBotCardActionRequest,
 ): Effect.Effect<Pick<MatterBotCardResult, "ids" | "other" | "values">, CardActionRefused> => {
+  if (card.kind === "time_slots") {
+    // One slot, or none of them (with or without a note).
+    const ids = [...new Set(request.ids ?? [])];
+    const note = request.other?.trim() ?? "";
+    if (ids.length > 1) return refuse("Pick one time.");
+    if (ids.length === 1 && note) return refuse("Pick a time or say none of them work.");
+    if (ids.some((id) => !card.payload.slots.some((slot) => slot.id === id)))
+      return refuse("That time isn't on this card.");
+    return Effect.succeed({ ids, ...(note ? { other: note } : {}) });
+  }
+  if (card.kind === "product" || card.kind === "comparison") {
+    const options: ReadonlyArray<{ readonly id: string }> =
+      card.kind === "product" ? card.payload.items : card.payload.options;
+    const [id, ...more] = request.ids ?? [];
+    if (card.payload.pickable !== true) return refuse("This card isn't asking for a pick.");
+    if (!id || more.length > 0 || request.other) return refuse("Pick one.");
+    if (!options.some((option) => option.id === id))
+      return refuse("That option isn't on this card.");
+    return Effect.succeed({ ids: [id] });
+  }
   if (card.kind === "choice") {
     const ids = [...new Set(request.ids ?? [])];
     const other = request.other?.trim() ?? "";
@@ -442,6 +479,18 @@ export const receiptText = (
       case "discard":
         return "The user discarded the draft. Nothing was sent.";
       case "submit":
+        if (card.kind === "time_slots") {
+          const slot = card.payload.slots.find((s) => s.id === result?.ids?.[0]);
+          if (!slot)
+            return `The user said none of these times work${result?.other ? `: ${quote(result.other, 600)}` : "."}`;
+          return `The user picked ${slot.id}: ${slot.start}${slot.end ? ` to ${slot.end}` : ""} (event time zone ${card.payload.timeZone}).`;
+        }
+        if (card.kind === "product" || card.kind === "comparison") {
+          const id = result?.ids?.[0] ?? "";
+          const options: ReadonlyArray<{ readonly id: string; readonly name: string }> =
+            card.kind === "product" ? card.payload.items : card.payload.options;
+          return `The user picked ${id} (${quote(options.find((o) => o.id === id)?.name ?? id, 200)}).`;
+        }
         if (card.kind === "choice") {
           const labels = (result?.ids ?? []).map(
             (id) => `${id} (${card.payload.options.find((o) => o.id === id)?.label ?? id})`,
@@ -464,7 +513,7 @@ export const receiptText = (
       case "suggest_time":
         return `The user suggested another time: ${quote(result?.note ?? "", 600)}.`;
       case "dismiss":
-        return "The user dismissed the card.";
+        return isPickCard(card) ? "The user picked none of these." : "The user dismissed the card.";
       default:
         return `The user chose ${action}.`;
     }

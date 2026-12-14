@@ -1,30 +1,47 @@
-import { ExternalLinkIcon } from "lucide-react";
+import { useGT } from "gt-react";
+import { ExternalLinkIcon, LinkIcon } from "lucide-react";
 
 import type { BotCardViewProps } from "./botCardParts";
+import { hostOf, RemoteImage } from "./botResultParts";
 
-/** A page the bot points to; opens in the browser. */
+/** A page the bot points to, as a preview of what it read there; opens in the browser. */
 export function LinkCard({ card }: BotCardViewProps<"link">) {
-  const { url, description } = card.payload;
-  let host = url;
-  try {
-    host = new URL(url).host;
-  } catch {
-    // The contract checks the scheme; a URL the browser can't parse shows as written.
-  }
+  const gt = useGT();
+  const { url, description, title, imageUrl, faviconUrl } = card.payload;
+  const host = hostOf(url);
+  const rich = Boolean(title || imageUrl);
   return (
     <div data-mbc-body="">
-      <a data-mbc-link="" href={url} target="_blank" rel="noopener noreferrer">
-        <span data-mbc-link-text="">
-          {description ? (
-            <span data-mbc-link-description="" dir="auto">
-              {description}
-            </span>
+      <a
+        data-mbc-link=""
+        data-rich={rich ? "" : undefined}
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={gt`${{ title: title ?? description ?? host }}, opens ${{ host }}`}
+      >
+        {imageUrl ? <RemoteImage src={imageUrl} ratio="1.91 / 1" /> : null}
+        <span data-mbc-link-row="">
+          {faviconUrl ? (
+            <RemoteImage src={faviconUrl} ratio="1" fallback={<LinkIcon aria-hidden />} />
           ) : null}
-          <span data-mbc-link-host="" dir="ltr">
-            {host}
+          <span data-mbc-link-text="">
+            {title ? (
+              <span data-mbc-link-title="" dir="auto">
+                {title}
+              </span>
+            ) : null}
+            {description ? (
+              <span data-mbc-link-description="" dir="auto">
+                {description}
+              </span>
+            ) : null}
+            <span data-mbc-link-host="" dir="ltr">
+              {host}
+            </span>
           </span>
+          <ExternalLinkIcon aria-hidden />
         </span>
-        <ExternalLinkIcon aria-hidden />
       </a>
     </div>
   );

@@ -262,6 +262,10 @@
       "types": "./src/matter/bot-avatar/index.ts",
       "default": "./src/matter/bot-avatar/index.ts"
     },
+    "./matter/bot-cards": {
+      "types": "./src/matter/bot-cards/index.ts",
+      "default": "./src/matter/bot-cards/index.ts"
+    },
     "./matter/bot-app-search": {
       "types": "./src/matter/botAppSearch.ts",
       "default": "./src/matter/botAppSearch.ts"

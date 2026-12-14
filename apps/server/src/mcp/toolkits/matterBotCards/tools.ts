@@ -4,13 +4,22 @@ import {
   MatterBotCardRef,
   MatterBotChecklistPayload,
   MatterBotChoicePayload,
+  MatterBotComparisonPayload,
   MatterBotConfirmPayload,
   MatterBotConnectPayload,
+  MatterBotContactPayload,
   MatterBotEventPayload,
   MatterBotFilePayload,
+  MatterBotFlightPayload,
   MatterBotFormPayload,
   MatterBotLinkPayload,
+  MatterBotMetricsPayload,
+  MatterBotPlacePayload,
+  MatterBotProductPayload,
+  MatterBotShipmentPayload,
   MatterBotTablePayload,
+  MatterBotTimeSlotsPayload,
+  MatterBotWeatherPayload,
   OrchestratorMcpFailure,
   PositiveInt,
   TrimmedNonEmptyString,
@@ -30,6 +39,7 @@ export const AskCard = Schema.Union([
   kind("choice", MatterBotChoicePayload),
   kind("form", MatterBotFormPayload),
   kind("confirm", MatterBotConfirmPayload),
+  kind("time_slots", MatterBotTimeSlotsPayload),
 ]);
 export const ShowCard = Schema.Union([
   kind("table", MatterBotTablePayload),
@@ -38,6 +48,14 @@ export const ShowCard = Schema.Union([
   kind("file", MatterBotFilePayload),
   kind("checklist", MatterBotChecklistPayload),
   kind("connect", MatterBotConnectPayload),
+  kind("weather", MatterBotWeatherPayload),
+  kind("place", MatterBotPlacePayload),
+  kind("product", MatterBotProductPayload),
+  kind("shipment", MatterBotShipmentPayload),
+  kind("flight", MatterBotFlightPayload),
+  kind("contact", MatterBotContactPayload),
+  kind("metrics", MatterBotMetricsPayload),
+  kind("comparison", MatterBotComparisonPayload),
 ]);
 
 /**
@@ -69,7 +87,7 @@ export const MatterBotCardsToolkit = Toolkit.make(
       Invocation.McpInvocationContext,
     ],
     description:
-      "Ask the user something as a card in your chat instead of in prose: `choice` (2–12 options, one or several, optional free answer), `form` (up to 20 fields; never ask for passwords or keys) or `confirm` (yes/no before you act, with an optional preview). Then end your turn: the answer arrives as a message starting `[card <kind> <id>]`. An email or chat message is not a question: when the user asks you to write, draft or send one, even to see or approve it first, call its send tool (matter_bot_email_send, matter_bot_gmail_send, matter_bot_slack_post, …) instead of writing it out in chat or asking `confirm`. It posts an editable draft card and sends nothing; that card is the approval.",
+      "Ask the user something as a card in your chat instead of in prose: `choice` (2–12 options, one or several, optional free answer), `form` (up to 20 fields; never ask for passwords or keys), `confirm` (yes/no before you act, with an optional preview) or `time_slots` (times to pick from, as instants with the event's time zone). Then end your turn: the answer arrives as a message starting `[card <kind> <id>]`. An email or chat message is not a question: when the user asks you to write, draft or send one, even to see or approve it first, call its send tool (matter_bot_email_send, matter_bot_gmail_send, matter_bot_slack_post, …) instead of writing it out in chat or asking `confirm`. It posts an editable draft card and sends nothing; that card is the approval.",
     parameters: Schema.Struct({ title: Title, card: AskCard }),
     success: MatterBotCardPosted,
   })
@@ -85,7 +103,7 @@ export const MatterBotCardsToolkit = Toolkit.make(
       Invocation.McpInvocationContext,
     ],
     description:
-      "Show something as a card in your chat: `table` (columns and up to 200 rows), `event` (a meeting to add to a calendar), `link`, `file` (one of your artifacts or Documents), `checklist` (progress you update with matter_bot_card_update) or `connect` (an MCP server you need the user to connect). The user sees it at once; keep working.",
+      "Show a result as a card in your chat instead of prose whenever one fits: `weather` (now, high/low, forecast), `place` (a business: hours, phone, directions), `product` (items to buy, prices; `pickable` asks which one), `shipment` (package tracking), `flight` (legs, times, status), `contact` (a person or business to reach), `metrics` (1–6 numbers with changes), `comparison` (2–4 options side by side), `table`, `event` (a meeting to add to a calendar), `link` (a page, with its title and image), `file` (one of your artifacts or Documents), `checklist` (progress you update with matter_bot_card_update) or `connect` (an MCP server the user must connect). Fill only what you know; image URLs must be https. The user sees it at once; keep working.",
     parameters: Schema.Struct({ title: Title, card: ShowCard }),
     success: MatterBotCardPosted,
   })

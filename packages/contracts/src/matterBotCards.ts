@@ -4,7 +4,12 @@
  * `GET /api/mattr/native-bots/:botId/cards` and its `/events` stream (keep the higher revision).
  */
 import * as Schema from "effect/Schema";
-import { NonBlankString, PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  NonBlankString,
+  NonNegativeInt,
+  PositiveInt,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 
 export const MatterBotCardId = Schema.String.check(Schema.isPattern(/^mbc_[a-z0-9]{12,40}$/));
 export type MatterBotCardId = typeof MatterBotCardId.Type;
@@ -21,6 +26,15 @@ export const MatterBotCardKind = Schema.Literals([
   "file",
   "checklist",
   "connect",
+  "weather",
+  "place",
+  "product",
+  "shipment",
+  "flight",
+  "contact",
+  "time_slots",
+  "metrics",
+  "comparison",
 ]);
 export type MatterBotCardKind = typeof MatterBotCardKind.Type;
 
@@ -52,6 +66,8 @@ const EmailAddress = Schema.String.check(
 );
 const HttpUrl = Schema.String.check(Schema.isMaxLength(2048), Schema.isPattern(/^https?:\/\/\S+$/));
 const OptionId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,40}$/));
+/** Remote images: https only, drawn by the client with no referrer and never fetched by the host. */
+const HttpsUrl = Schema.String.check(Schema.isMaxLength(2048), Schema.isPattern(/^https:\/\/\S+$/));
 
 /** Where an email goes out from: the bot's AgentMail inbox, or a Gmail account granted to it. */
 export const MatterBotEmailDraftSource = Schema.Union([
@@ -240,10 +256,14 @@ export const MatterBotTablePayload = Schema.Struct({
 });
 export type MatterBotTablePayload = typeof MatterBotTablePayload.Type;
 
+/** A link preview. The bot fills what it read from the page; clients never fetch it. */
 export const MatterBotLinkPayload = Schema.Struct({
   url: HttpUrl,
   description: Schema.optionalKey(text(1000)),
   siteName: Schema.optionalKey(text(200)),
+  title: Schema.optionalKey(text(300)),
+  imageUrl: Schema.optionalKey(HttpsUrl),
+  faviconUrl: Schema.optionalKey(HttpsUrl),
 });
 export type MatterBotLinkPayload = typeof MatterBotLinkPayload.Type;
 
@@ -288,6 +308,297 @@ export const MatterBotConnectPayload = Schema.Struct({
 });
 export type MatterBotConnectPayload = typeof MatterBotConnectPayload.Type;
 
+// ── Result cards: what a bot found, shown in place of prose ──────────────────────────────────
+
+const finite = Schema.Number.check(Schema.isFinite());
+const Rating = Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 5 }));
+const Percent = Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
+const Amount = Schema.Number.check(Schema.isGreaterThanOrEqualTo(0));
+const Currency = Schema.String.check(Schema.isPattern(/^[A-Z]{3}$/));
+const TimeZone = label(64);
+/** An ISO 8601 instant: a date-time with `Z` or an offset. */
+const Instant = Schema.String.check(
+  Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/),
+);
+/** An ISO 8601 date (`2026-12-15`) or instant. */
+const DateOrInstant = Schema.String.check(
+  Schema.isPattern(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2}))?$/),
+);
+
+export const MatterBotWeatherCondition = Schema.Literals([
+  "clear",
+  "partly_cloudy",
+  "cloudy",
+  "fog",
+  "drizzle",
+  "rain",
+  "heavy_rain",
+  "thunderstorm",
+  "snow",
+  "sleet",
+  "hail",
+  "wind",
+]);
+export type MatterBotWeatherCondition = typeof MatterBotWeatherCondition.Type;
+
+/** Display only. Temperatures are in `unit`; `forecast` is hourly or daily, labelled by the bot. */
+export const MatterBotWeatherPayload = Schema.Struct({
+  place: label(200),
+  unit: Schema.Literals(["c", "f"]),
+  now: Schema.optionalKey(
+    Schema.Struct({
+      temp: finite,
+      condition: MatterBotWeatherCondition,
+      /** The bot's words for it ("Light rain"); clients name the condition otherwise. */
+      summary: Schema.optionalKey(text(120)),
+      feelsLike: Schema.optionalKey(finite),
+      /** False at night: clear skies draw a moon. */
+      isDay: Schema.optionalKey(Schema.Boolean),
+    }),
+  ),
+  high: Schema.optionalKey(finite),
+  low: Schema.optionalKey(finite),
+  forecast: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        /** "3 PM", "Tue". */
+        label: label(40),
+        condition: MatterBotWeatherCondition,
+        temp: Schema.optionalKey(finite),
+        high: Schema.optionalKey(finite),
+        low: Schema.optionalKey(finite),
+        precipChance: Schema.optionalKey(Percent),
+      }),
+    ).check(Schema.isMaxLength(12)),
+  ),
+  source: Schema.optionalKey(text(120)),
+  observedAt: Schema.optionalKey(Instant),
+});
+export type MatterBotWeatherPayload = typeof MatterBotWeatherPayload.Type;
+
+/** A business or point of interest. Clients link out to maps and never load map tiles. */
+export const MatterBotPlacePayload = Schema.Struct({
+  name: label(200),
+  category: Schema.optionalKey(text(80)),
+  rating: Schema.optionalKey(Rating),
+  reviewCount: Schema.optionalKey(NonNegativeInt),
+  /** 1–4, as $–$$$$. */
+  priceLevel: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4 }))),
+  address: Schema.optionalKey(text(500)),
+  coordinates: Schema.optionalKey(
+    Schema.Struct({
+      lat: Schema.Number.check(Schema.isBetween({ minimum: -90, maximum: 90 })),
+      lon: Schema.Number.check(Schema.isBetween({ minimum: -180, maximum: 180 })),
+    }),
+  ),
+  openNow: Schema.optionalKey(Schema.Boolean),
+  /** "Closes 9 PM", "Opens tomorrow at 8 AM". */
+  openNote: Schema.optionalKey(text(120)),
+  hours: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ days: label(40), hours: label(80) })).check(
+      Schema.isMaxLength(14),
+    ),
+  ),
+  phone: Schema.optionalKey(text(40)),
+  website: Schema.optionalKey(HttpUrl),
+  imageUrl: Schema.optionalKey(HttpsUrl),
+});
+export type MatterBotPlacePayload = typeof MatterBotPlacePayload.Type;
+
+export const MatterBotProduct = Schema.Struct({
+  id: OptionId,
+  name: label(300),
+  url: Schema.optionalKey(HttpUrl),
+  imageUrl: Schema.optionalKey(HttpsUrl),
+  store: Schema.optionalKey(text(120)),
+  price: Schema.optionalKey(Amount),
+  /** The price before a sale; shown struck through when higher than `price`. */
+  oldPrice: Schema.optionalKey(Amount),
+  currency: Schema.optionalKey(Currency),
+  rating: Schema.optionalKey(Rating),
+  reviewCount: Schema.optionalKey(NonNegativeInt),
+  note: Schema.optionalKey(text(300)),
+});
+export type MatterBotProduct = typeof MatterBotProduct.Type;
+
+/** Products found for the user. `pickable` lets the user pick one; nothing is ever bought. */
+export const MatterBotProductPayload = Schema.Struct({
+  items: Schema.Array(MatterBotProduct).check(Schema.isMinLength(1), Schema.isMaxLength(12)),
+  pickable: Schema.optionalKey(Schema.Boolean),
+});
+export type MatterBotProductPayload = typeof MatterBotProductPayload.Type;
+
+export const MatterBotShipmentStage = Schema.Literals([
+  "ordered",
+  "shipped",
+  "out_for_delivery",
+  "delivered",
+  "exception",
+]);
+export type MatterBotShipmentStage = typeof MatterBotShipmentStage.Type;
+
+export const MatterBotShipmentEvent = Schema.Struct({
+  text: label(300),
+  at: Schema.optionalKey(Instant),
+  location: Schema.optionalKey(text(200)),
+});
+export type MatterBotShipmentEvent = typeof MatterBotShipmentEvent.Type;
+
+/**
+ * A package on its way. `exception` (held, returned, failed delivery) keeps `reached`, the last
+ * stage it got to, so the stepper shows where it stopped.
+ */
+export const MatterBotShipmentPayload = Schema.Struct({
+  stage: MatterBotShipmentStage,
+  reached: Schema.optionalKey(Schema.Literals(["ordered", "shipped", "out_for_delivery"])),
+  carrier: Schema.optionalKey(text(80)),
+  trackingNumber: Schema.optionalKey(text(80)),
+  /** What is in it ("AirPods Pro"). */
+  item: Schema.optionalKey(text(200)),
+  eta: Schema.optionalKey(DateOrInstant),
+  lastEvent: Schema.optionalKey(MatterBotShipmentEvent),
+  trackingUrl: Schema.optionalKey(HttpUrl),
+});
+export type MatterBotShipmentPayload = typeof MatterBotShipmentPayload.Type;
+
+export const MatterBotFlightEnd = Schema.Struct({
+  /** IATA or ICAO. */
+  airport: Schema.String.check(Schema.isPattern(/^[A-Z0-9]{3,4}$/)),
+  city: Schema.optionalKey(text(80)),
+  /** Scheduled. Shown in `timeZone`, the airport's own. */
+  time: Instant,
+  /** A new time when delayed or early. */
+  estimated: Schema.optionalKey(Instant),
+  timeZone: Schema.optionalKey(TimeZone),
+  terminal: Schema.optionalKey(text(20)),
+  gate: Schema.optionalKey(text(20)),
+});
+export type MatterBotFlightEnd = typeof MatterBotFlightEnd.Type;
+
+export const MatterBotFlightStatus = Schema.Literals([
+  "scheduled",
+  "on_time",
+  "delayed",
+  "boarding",
+  "departed",
+  "landed",
+  "cancelled",
+  "diverted",
+]);
+export type MatterBotFlightStatus = typeof MatterBotFlightStatus.Type;
+
+export const MatterBotFlightLeg = Schema.Struct({
+  airline: Schema.optionalKey(text(80)),
+  flightNumber: label(12),
+  from: MatterBotFlightEnd,
+  to: MatterBotFlightEnd,
+  status: Schema.optionalKey(MatterBotFlightStatus),
+  seat: Schema.optionalKey(text(12)),
+});
+export type MatterBotFlightLeg = typeof MatterBotFlightLeg.Type;
+
+export const MatterBotFlightPayload = Schema.Struct({
+  legs: Schema.Array(MatterBotFlightLeg).check(Schema.isMinLength(1), Schema.isMaxLength(8)),
+  confirmation: Schema.optionalKey(text(20)),
+  passenger: Schema.optionalKey(text(120)),
+});
+export type MatterBotFlightPayload = typeof MatterBotFlightPayload.Type;
+
+/** A person or business to reach. Save downloads a vCard; nothing is written to Contacts. */
+export const MatterBotContactPayload = Schema.Struct({
+  name: label(200),
+  kind: Schema.optionalKey(Schema.Literals(["person", "business"])),
+  role: Schema.optionalKey(text(120)),
+  org: Schema.optionalKey(text(120)),
+  emails: Schema.optionalKey(Schema.Array(EmailAddress).check(Schema.isMaxLength(10))),
+  phones: Schema.optionalKey(Schema.Array(label(40)).check(Schema.isMaxLength(10))),
+  address: Schema.optionalKey(text(500)),
+  website: Schema.optionalKey(HttpUrl),
+  notes: Schema.optionalKey(text(2000)),
+});
+export type MatterBotContactPayload = typeof MatterBotContactPayload.Type;
+
+/**
+ * Times to pick from. Each slot is an instant; `timeZone` is where the thing happens. Clients
+ * show the viewer's own zone and name the event's when it differs. The answer is one slot, or
+ * none of them with an optional note.
+ */
+export const MatterBotTimeSlotsPayload = Schema.Struct({
+  question: Schema.optionalKey(text(2000)),
+  timeZone: TimeZone,
+  slots: Schema.Array(
+    Schema.Struct({
+      id: OptionId,
+      start: Instant,
+      end: Schema.optionalKey(Instant),
+      note: Schema.optionalKey(text(200)),
+    }),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(12)),
+  location: Schema.optionalKey(text(500)),
+});
+export type MatterBotTimeSlotsPayload = typeof MatterBotTimeSlotsPayload.Type;
+
+export const MatterBotMetric = Schema.Struct({
+  label: label(80),
+  value: Schema.Union([finite, label(40)]),
+  unit: Schema.optionalKey(text(20)),
+  delta: Schema.optionalKey(
+    Schema.Struct({
+      /** "+12%", "−3 ms". */
+      text: label(24),
+      direction: Schema.Literals(["up", "down", "flat"]),
+      tone: Schema.optionalKey(Schema.Literals(["good", "bad", "neutral"])),
+    }),
+  ),
+  /** Oldest first; drawn as a small line. */
+  spark: Schema.optionalKey(
+    Schema.Array(finite).check(Schema.isMinLength(2), Schema.isMaxLength(60)),
+  ),
+  note: Schema.optionalKey(text(120)),
+});
+export type MatterBotMetric = typeof MatterBotMetric.Type;
+
+export const MatterBotMetricsPayload = Schema.Struct({
+  items: Schema.Array(MatterBotMetric).check(Schema.isMinLength(1), Schema.isMaxLength(6)),
+  caption: Schema.optionalKey(text(500)),
+});
+export type MatterBotMetricsPayload = typeof MatterBotMetricsPayload.Type;
+
+export const MatterBotComparisonOption = Schema.Struct({
+  id: OptionId,
+  name: label(120),
+  subtitle: Schema.optionalKey(text(200)),
+  imageUrl: Schema.optionalKey(HttpsUrl),
+  url: Schema.optionalKey(HttpUrl),
+  /** By row key. A boolean draws a check or a dash. */
+  values: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Union([text(200), finite, Schema.Boolean])),
+  ),
+  pros: Schema.optionalKey(Schema.Array(label(200)).check(Schema.isMaxLength(8))),
+  cons: Schema.optionalKey(Schema.Array(label(200)).check(Schema.isMaxLength(8))),
+});
+export type MatterBotComparisonOption = typeof MatterBotComparisonOption.Type;
+
+/** Options side by side. `pickable` lets the user pick one, which goes to the bot. */
+export const MatterBotComparisonPayload = Schema.Struct({
+  summary: Schema.optionalKey(text(1000)),
+  rows: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        key: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_]{1,40}$/)),
+        label: label(80),
+      }),
+    ).check(Schema.isMaxLength(12)),
+  ),
+  options: Schema.Array(MatterBotComparisonOption).check(
+    Schema.isMinLength(2),
+    Schema.isMaxLength(4),
+  ),
+  recommendedId: Schema.optionalKey(OptionId),
+  pickable: Schema.optionalKey(Schema.Boolean),
+});
+export type MatterBotComparisonPayload = typeof MatterBotComparisonPayload.Type;
+
 export const MatterBotCardActionName = Schema.Literals([
   /** Drafts: replace the content with the user's edit (a new revision). */
   "edit",
@@ -297,7 +608,7 @@ export const MatterBotCardActionName = Schema.Literals([
   "save_draft",
   /** Drafts: drop it. */
   "discard",
-  /** Choice and form: the user's answer. */
+  /** Choice, form and time slots: the user's answer. Product and comparison: the user's pick. */
   "submit",
   "confirm",
   "cancel",
@@ -365,7 +676,7 @@ export const MatterBotCardResult = Schema.Struct({
   action: MatterBotCardActionName,
   revision: PositiveInt,
   at: Schema.String,
-  /** Choice. */
+  /** Choice; a pick (product, comparison, time slot). Time slots: none means none of these. */
   ids: Schema.optionalKey(Schema.Array(OptionId)),
   other: Schema.optionalKey(text(2000)),
   /** Form. */
@@ -419,6 +730,15 @@ export const MatterBotCard = Schema.Union([
   card("file", MatterBotFilePayload),
   card("checklist", MatterBotChecklistPayload),
   card("connect", MatterBotConnectPayload),
+  card("weather", MatterBotWeatherPayload),
+  card("place", MatterBotPlacePayload),
+  card("product", MatterBotProductPayload),
+  card("shipment", MatterBotShipmentPayload),
+  card("flight", MatterBotFlightPayload),
+  card("contact", MatterBotContactPayload),
+  card("time_slots", MatterBotTimeSlotsPayload),
+  card("metrics", MatterBotMetricsPayload),
+  card("comparison", MatterBotComparisonPayload),
 ]);
 export type MatterBotCard = typeof MatterBotCard.Type;
 export type MatterBotCardOf<K extends MatterBotCardKind> = Extract<MatterBotCard, { kind: K }>;
@@ -436,6 +756,15 @@ export const MatterBotCardContent = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("file"), payload: MatterBotFilePayload }),
   Schema.Struct({ kind: Schema.Literal("checklist"), payload: MatterBotChecklistPayload }),
   Schema.Struct({ kind: Schema.Literal("connect"), payload: MatterBotConnectPayload }),
+  Schema.Struct({ kind: Schema.Literal("weather"), payload: MatterBotWeatherPayload }),
+  Schema.Struct({ kind: Schema.Literal("place"), payload: MatterBotPlacePayload }),
+  Schema.Struct({ kind: Schema.Literal("product"), payload: MatterBotProductPayload }),
+  Schema.Struct({ kind: Schema.Literal("shipment"), payload: MatterBotShipmentPayload }),
+  Schema.Struct({ kind: Schema.Literal("flight"), payload: MatterBotFlightPayload }),
+  Schema.Struct({ kind: Schema.Literal("contact"), payload: MatterBotContactPayload }),
+  Schema.Struct({ kind: Schema.Literal("time_slots"), payload: MatterBotTimeSlotsPayload }),
+  Schema.Struct({ kind: Schema.Literal("metrics"), payload: MatterBotMetricsPayload }),
+  Schema.Struct({ kind: Schema.Literal("comparison"), payload: MatterBotComparisonPayload }),
 ]);
 export type MatterBotCardContent = typeof MatterBotCardContent.Type;
 
@@ -528,9 +857,16 @@ export const MatterBotCardEvent = Schema.Struct({
 });
 export type MatterBotCardEvent = typeof MatterBotCardEvent.Type;
 
+const isPickable = (payload: unknown) =>
+  typeof payload === "object" &&
+  payload !== null &&
+  (payload as { readonly pickable?: unknown }).pickable === true;
+
 /** The actions a card offers in its current state. A host refuses any other. */
 export const matterBotCardActions = (
-  card: Pick<MatterBotCard, "kind" | "state" | "origin" | "result">,
+  card: Pick<MatterBotCard, "kind" | "state" | "origin" | "result"> & {
+    readonly payload?: unknown;
+  },
 ): readonly MatterBotCardActionName[] => {
   if (card.state === "expired")
     return card.kind === "email_draft" || card.kind === "message_draft" ? ["reopen"] : [];
@@ -546,7 +882,11 @@ export const matterBotCardActions = (
       return ["send", "edit", "discard"];
     case "choice":
     case "form":
+    case "time_slots":
       return ["submit", "dismiss"];
+    case "product":
+    case "comparison":
+      return isPickable(card.payload) ? ["submit", "dismiss"] : ["dismiss"];
     case "confirm":
       return ["confirm", "cancel"];
     case "event":
