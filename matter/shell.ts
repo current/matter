@@ -1,6 +1,7 @@
 import type { Plugin } from "vite-plus";
 
 import { isMatterHighlightsSource, scopeMatterHighlights } from "./highlights";
+import { bucketSelectorLists } from "./selectorBuckets";
 
 // Loads the Matter shell stylesheet after the app's own CSS, from the web entry, so no upstream
 // file imports it. The UI font and composer appearance calls go first in the entry's body (imports
@@ -31,6 +32,19 @@ export function matterShellPlugin(): Plugin[] {
       transform(code, id) {
         if (process.env.VITEST || !isMatterHighlightsSource(id)) return null;
         return { code: scopeMatterHighlights(code).css, map: null };
+      },
+    },
+    {
+      name: "matter:selector-buckets",
+      // On the minified bundle, so it sees every rule as the browser will.
+      apply: "build",
+      generateBundle(_options, bundle) {
+        if (process.env.VITEST) return;
+        for (const file of Object.values(bundle)) {
+          if (file.type !== "asset" || !file.fileName.endsWith(".css")) continue;
+          if (typeof file.source !== "string") continue;
+          file.source = bucketSelectorLists(file.source).css;
+        }
       },
     },
   ];
