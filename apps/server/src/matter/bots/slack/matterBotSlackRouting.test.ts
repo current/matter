@@ -5,6 +5,7 @@ import {
   parseSocketFrame,
   plainSlackText,
   routeSlackMessage,
+  slackMessageWords,
   withoutAddress,
   type RouteContext,
   type SlackMessageEvent,
@@ -107,6 +108,11 @@ describe("Slack text", () => {
     expect(withoutAddress("rexy: hi", "rex")).toBe("rexy: hi");
     expect(withoutAddress("ask @rex later", "rex")).toBe("ask @rex later");
     expect(withoutAddress("rex:", "rex")).toBe("rex:");
+    expect(slackMessageWords("<@UAPP> rex: what time?", "UAPP", "rex")).toBe("what time?");
+    // A teammate whose name reads like the handle is a mention, not the address.
+    expect(
+      slackMessageWords("<@UREX> can you check?", "UAPP", "rex", new Map([["UREX", "Rex"]])),
+    ).toBe("@Rex can you check?");
   });
 
   it("splits a long reply at line breaks", () => {

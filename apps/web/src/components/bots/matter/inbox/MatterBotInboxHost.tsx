@@ -54,13 +54,23 @@ const FRESH_MS = 30_000;
 const replyKey = (environmentId: EnvironmentId, reply: MatterBotInboxReply) =>
   `${environmentId}:${reply.runId}`;
 
-/** The bot's chat (or its quick chat) is on screen and in front, on this computer. */
-function watching(router: AnyRouter, primaryId: EnvironmentId | null, bot: NativeCrewBot) {
+/** The item's chat (the bot's page, its quick chat, or the chat that asks) is in front. */
+function watching(
+  router: AnyRouter,
+  primaryId: EnvironmentId | null,
+  chat: { readonly bot: NativeCrewBot; readonly botId: string; readonly threadId: ThreadId },
+) {
   if (document.visibilityState !== "visible" || !document.hasFocus()) return false;
+  const { bot } = chat;
   if (isMatterBotQuickChatOpen(bot)) return true;
   const { pathname, search } = router.state.location;
   const shown = (search as { environmentId?: string }).environmentId ?? primaryId;
-  return pathname === `/bots/matter/${bot.remoteBotId}` && shown === bot.environmentId;
+  if (pathname === `/bots/matter/${bot.remoteBotId}` && shown === bot.environmentId) return true;
+  // A room delivery, subagent or other chat under the bot, open on its own route.
+  const link = botInboxChatLink(chat);
+  return (
+    link.to === "/$environmentId/$threadId" && router.buildLocation(link).pathname === pathname
+  );
 }
 
 function BotNotifier() {
@@ -88,8 +98,16 @@ function BotNotifier() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bots' badge shows only while the window is in the background
   useEffect(() => {
     const apply = () => setNotificationBadge(matterBotBadgeBase());
+    // Desktop notification modes clear the badge on focus already (ThreadNotificationCoordinator).
+    const clear = () => {
+      if (!hasDesktopNotifications(getClientSettings().notificationMode)) apply();
+    };
     window.addEventListener("blur", apply);
-    return () => window.removeEventListener("blur", apply);
+    window.addEventListener("focus", clear);
+    return () => {
+      window.removeEventListener("blur", apply);
+      window.removeEventListener("focus", clear);
+    };
   }, []);
 
   const present = (input: {
@@ -158,7 +176,7 @@ function BotNotifier() {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- turns new inbox items and replies into OS notifications, sounds and toasts
   useEffect(() => {
-    const keys = new Set(inbox.items.map((item) => item.key));
+    const keys = new Set(inbox.items.map((item) => item.id));
     for (const [key, notification] of shown.current) {
       if (key.startsWith("reply:") || keys.has(key)) continue;
       notification.close();
@@ -170,17 +188,17 @@ function BotNotifier() {
         ? primed.current.has(item.environmentId)
         : Date.parse(item.createdAt) >= openedAt - FRESH_MS;
     for (const item of awake) {
-      if (seen.current.has(item.key)) continue;
+      if (seen.current.has(item.id)) continue;
       if (inbox.hosts.get(item.environmentId)?.status !== "ready") continue;
-      seen.current.add(item.key);
-      if (!fresh(item) || watching(router, primaryId, item.bot)) continue;
+      seen.current.add(item.id);
+      if (!fresh(item) || watching(router, primaryId, item)) continue;
       if (onInbox && document.hasFocus()) continue;
       present({
-        key: item.key,
+        key: item.id,
         kind: "input",
         title: gt`${{ name: item.bot.name }} needs you`,
         body: botInboxItemTitle(item, gt),
-        open: () => void router.navigate({ to: "/bots/inbox", search: { item: item.key } }),
+        open: () => void router.navigate({ to: "/bots/inbox", search: { item: item.id } }),
       });
     }
     for (const [environmentId, host] of inbox.hosts) {
@@ -199,20 +217,15 @@ function BotNotifier() {
             entry.remoteBotId === reply.botId &&
             !entry.disconnected,
         );
-        if (!bot || watching(router, primaryId, bot)) continue;
+        if (!bot) continue;
+        const chat = { bot, botId: reply.botId, threadId: ThreadId.make(reply.threadId) };
+        if (watching(router, primaryId, chat)) continue;
         present({
           key: `reply:${key}`,
           kind: "completion",
           title: bot.name,
           body: reply.excerpt ?? gt`Replied`,
-          open: () =>
-            void router.navigate(
-              botInboxChatLink({
-                bot,
-                botId: reply.botId,
-                threadId: ThreadId.make(reply.threadId),
-              }),
-            ),
+          open: () => void router.navigate(botInboxChatLink(chat)),
         });
       }
     }

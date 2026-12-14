@@ -24,7 +24,9 @@ import { useBotInboxHosts } from "./botInboxStore";
 
 /** One thing a bot waits on the user for, on one computer. */
 export type BotInboxItem = {
-  /** The snooze key, and the item's identity in the list. */
+  /** The item's identity across computers: its computer and its key. */
+  readonly id: string;
+  /** The snooze key, unique on its computer. */
   readonly key: string;
   readonly environmentId: EnvironmentId;
   readonly botId: string;
@@ -47,6 +49,8 @@ export type BotInboxItem = {
     }
   | { readonly kind: "signin"; readonly site: string }
 );
+
+const botInboxItemId = (environmentId: EnvironmentId, key: string) => `${environmentId}/${key}`;
 
 const inboxBotKey = (item: Pick<BotInboxItem, "environmentId" | "botId">) =>
   botPinKey(item.environmentId, item.botId);
@@ -117,11 +121,13 @@ function buildBotInboxItems(input: {
     return until && Date.parse(until) > input.nowMs ? until : null;
   };
   for (const [environmentId, host] of input.hosts) {
-    for (const card of host.inbox?.cards ?? []) {
+    // After a failed read the cards are what the host said before; the page says it can't be read.
+    for (const card of host.status === "ready" ? (host.inbox?.cards ?? []) : []) {
       const bot = botByKey.get(botPinKey(environmentId, card.botId));
       if (!bot) continue;
       const key = `card:${card.id}`;
       items.push({
+        id: botInboxItemId(environmentId, key),
         key,
         kind: "card",
         card,
@@ -150,6 +156,7 @@ function buildBotInboxItems(input: {
       const key = `request:${chat.id}:${approval.requestId}`;
       items.push({
         ...base,
+        id: botInboxItemId(chat.environmentId, key),
         key,
         kind: "approval",
         approval,
@@ -162,6 +169,7 @@ function buildBotInboxItems(input: {
       const key = `request:${chat.id}:${request.requestId}`;
       items.push({
         ...base,
+        id: botInboxItemId(chat.environmentId, key),
         key,
         kind: "question",
         input: request,
@@ -174,8 +182,11 @@ function buildBotInboxItems(input: {
   for (const bot of botByKey.values()) {
     const site = bot.metadata["signInSite"];
     if (typeof site !== "string" || !site) continue;
-    const key = `signin:${bot.remoteBotId}`;
+    // Per hold, so a snooze of one sign-in never quiets the next (older hosts send no time).
+    const at = bot.metadata["signInAt"];
+    const key = `signin:${bot.remoteBotId}${typeof at === "string" && at ? `:${at}` : ""}`;
     items.push({
+      id: botInboxItemId(bot.environmentId, key),
       key,
       kind: "signin",
       site,

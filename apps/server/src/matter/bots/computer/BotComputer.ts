@@ -698,7 +698,7 @@ const make = Effect.gen(function* () {
     )
       return;
     const [held] =
-      yield* sql`INSERT INTO matter_bot_computers(bot_id,site) VALUES(${id},${site}) ON CONFLICT(bot_id) DO UPDATE SET site=excluded.site WHERE controller IS NULL RETURNING bot_id`.pipe(
+      yield* sql`INSERT INTO matter_bot_computers(bot_id,site,site_at) VALUES(${id},${site},${DateTime.formatIso(yield* DateTime.now)}) ON CONFLICT(bot_id) DO UPDATE SET site=excluded.site, site_at=COALESCE(CASE WHEN site IS NULL THEN NULL ELSE site_at END, excluded.site_at) WHERE controller IS NULL RETURNING bot_id`.pipe(
         Effect.mapError(storage),
       );
     const live = active.get(id);

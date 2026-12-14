@@ -70,7 +70,7 @@ export const layer = Layer.unwrap(
       const active = (yield* store.list()).filter((bot) => bot.enabled);
       const waiting: MatterBotCard[] = [];
       for (const bot of active) {
-        for (const card of yield* cards.list(bot.id).pipe(Effect.orElseSucceed(() => [])))
+        for (const card of yield* cards.listOpen(bot.id).pipe(Effect.orElseSucceed(() => [])))
           if (matterBotCardWaitsOnUser(card)) waiting.push(card);
       }
       waiting.sort((a, b) => b.createdAt.localeCompare(a.createdAt));

@@ -83,6 +83,12 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_events (id INTEGER PRIMARY KEY CHECK(id=1), cursor INTEGER NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_pull_requests (pr_key TEXT PRIMARY KEY NOT NULL, state TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_computers (bot_id TEXT PRIMARY KEY, controller TEXT, site TEXT, egress_environment TEXT)`;
+        // When the current sign-in hold began, so a snooze of one hold never quiets the next.
+        const computerColumns = yield* sql<{
+          name: string;
+        }>`PRAGMA table_info(matter_bot_computers)`;
+        if (!computerColumns.some((column) => column.name === "site_at"))
+          yield* sql`ALTER TABLE matter_bot_computers ADD COLUMN site_at TEXT`;
         // The source message survives hiding and rollback. Purging its chat drops the receipt.
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_assignments (
           id TEXT PRIMARY KEY, environment_id TEXT NOT NULL,

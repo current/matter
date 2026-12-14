@@ -192,6 +192,24 @@ export function withoutAddress(text: string, handle: string): string {
   return rest.trim() ? rest : text;
 }
 
+/**
+ * What the bot reads: the raw text without a textual address to it, then as plain words. The
+ * address is matched before Slack's mentions are rendered, as `namedBot` matches it, so a
+ * teammate's mention that renders as `@<handle>` is never taken for the address.
+ */
+export function slackMessageWords(
+  text: string,
+  botUserId: string,
+  handle: string,
+  names: ReadonlyMap<string, string> = new Map(),
+): string {
+  return plainSlackText(
+    withoutAddress(text.replace(mentionPattern(botUserId), ""), handle),
+    botUserId,
+    names,
+  );
+}
+
 /** Splits a reply into posts Slack accepts, at paragraph or line breaks where it can. */
 export function chunkMarkdown(text: string, limit: number): string[] {
   const chunks: string[] = [];

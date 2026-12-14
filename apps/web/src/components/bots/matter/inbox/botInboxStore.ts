@@ -21,6 +21,9 @@ export interface HostInbox {
   readonly environmentId: EnvironmentId;
   readonly config: MatterApiConfig;
   readonly status: "loading" | "ready" | "error";
+  /** Why the last read failed: no answer, or a host too old to have the inbox. */
+  readonly failure: "unreachable" | "outdated" | null;
+  /** The last inbox read; after a failed read it is what the host said before, not now. */
   readonly inbox: MatterBotInbox | null;
 }
 
@@ -83,13 +86,19 @@ function read(entry: Entry): Promise<void> {
           answerWithinMs: ANSWER_MS,
           ...(signal ? { signal } : {}),
         });
+        if (response.status === 404) {
+          void response.body?.cancel().catch(() => {});
+          if (signal?.aborted) return;
+          update(entry, { status: "error", failure: "outdated" });
+          continue;
+        }
         if (!response.ok) throw new Error(`inbox_${response.status}`);
         const inbox = decodeInbox(await response.json());
         if (signal?.aborted) return;
-        update(entry, { status: "ready", inbox });
+        update(entry, { status: "ready", failure: null, inbox });
       } catch {
         if (signal?.aborted) return;
-        if (entry.host.status !== "ready") update(entry, { status: "error" });
+        update(entry, { status: "error", failure: "unreachable" });
       }
     } while (entry.again && !signal?.aborted);
   })().finally(() => {
@@ -155,7 +164,7 @@ export function retainBotInbox(environmentId: EnvironmentId, config: MatterApiCo
   }
   if (!entry) {
     entry = {
-      host: { environmentId, config, status: "loading", inbox: null },
+      host: { environmentId, config, status: "loading", failure: null, inbox: null },
       retainers: 0,
       controller: null,
       reading: null,

@@ -278,6 +278,21 @@ const make = Effect.gen(function* () {
     return cards;
   });
 
+  /** Every card of a bot that could still wait on the user, uncapped, newest first. */
+  const listOpen = Effect.fn("MatterBotCards.listOpen")(function* (botId: string) {
+    const rows = yield* sql<CardRow>`SELECT * FROM matter_bot_cards
+      WHERE bot_id=${botId} AND state IN ('open', 'failed') ORDER BY created_at DESC`.pipe(
+      Effect.mapError(storage),
+    );
+    const bot = yield* bots.get(botId).pipe(Effect.orElseSucceed(() => undefined));
+    const cards: MatterBotCard[] = [];
+    for (const row of rows) {
+      const card = rowToCard(row);
+      if (card) cards.push(yield* settle(card, bot).pipe(Effect.mapError(storage)));
+    }
+    return cards;
+  });
+
   /**
    * The bot changes an open card it posted, against the revision it last saw. A draft keeps who
    * it is from and where it goes: a new target is a new card.
@@ -951,6 +966,7 @@ const make = Effect.gen(function* () {
     readAttachment,
     get,
     list,
+    listOpen,
     act,
     sendByRule,
     settleConnect,

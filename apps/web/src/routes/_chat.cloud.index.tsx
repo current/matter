@@ -1,3 +1,4 @@
+import { matterCloudRunWaitsOn } from "@t3tools/client-runtime/matter/cloud-runs";
 import { CLAUDE_CLOUD_ADDON_ID, type ClaudeCloudSessionState } from "@t3tools/contracts";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
@@ -8,6 +9,7 @@ import { CloudDisabled } from "../components/cloud/CloudDisabled";
 import { CLAUDE_CLOUD_STATE_LABELS } from "../components/cloud/claudeCloudCopy";
 import { refreshClaudeCloudSessions } from "../components/cloud/claudeCloudStore";
 import { rankCloudSessions } from "../components/cloud/claudeCloudTranscript.logic";
+import { useCloudRunChats } from "../components/cloud/useMatterCloudRuns.matter";
 import {
   type MatterSessionListItem,
   MatterSessionListPage,
@@ -27,24 +29,31 @@ function CloudSessionsPage() {
   const m = useMessages();
   const navigate = useNavigate();
   const state = useClaudeCloudCrewSessions(true, false);
+  const chatFor = useCloudRunChats();
   const items =
     state?.sessions == null
       ? null
-      : rankCloudSessions(state.sessions).map((session) => ({
-          key: session.id,
-          title: session.title,
-          state: STATE[session.state],
-          stateLabel: m(CLAUDE_CLOUD_STATE_LABELS[session.state]),
-          meta: [session.repository, session.branch].filter(Boolean).join(" · ") || null,
-          updatedAt: session.updatedAt,
-          unread: session.unread,
-          open: () =>
-            void navigate({
-              to: "/cloud/$sessionId",
-              params: { sessionId: session.id },
-              search: { instanceId: session.instanceId },
-            }),
-        }));
+      : rankCloudSessions(state.sessions).map((session) => {
+          // A run a live chat launched waits on that chat's agent, as Crew says: it is at work.
+          const onChat = matterCloudRunWaitsOn(session, chatFor) === "agent";
+          return {
+            key: session.id,
+            title: session.title,
+            state: onChat ? ("running" as const) : STATE[session.state],
+            stateLabel: onChat
+              ? gt`Waiting on its chat`
+              : m(CLAUDE_CLOUD_STATE_LABELS[session.state]),
+            meta: [session.repository, session.branch].filter(Boolean).join(" · ") || null,
+            updatedAt: session.updatedAt,
+            unread: session.unread,
+            open: () =>
+              void navigate({
+                to: "/cloud/$sessionId",
+                params: { sessionId: session.id },
+                search: { instanceId: session.instanceId },
+              }),
+          };
+        });
   return (
     <MatterSessionListPage
       label={gt`Claude Cloud`}

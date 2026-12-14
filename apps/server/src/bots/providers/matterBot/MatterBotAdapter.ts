@@ -7,6 +7,7 @@ import {
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";
+import * as Queue from "effect/Queue";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as EventSink from "../../../orchestration-v2/EventSink.ts";
@@ -67,6 +68,7 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
                 activity: bot.activity,
                 ...(bot.primary ? { primary: true } : {}),
                 ...(bot.signInSite ? { signInSite: bot.signInSite } : {}),
+                ...(bot.signInAt ? { signInAt: bot.signInAt } : {}),
                 environmentId,
                 conversationUrl,
                 mainThreadId: bot.mainThreadId,
@@ -92,6 +94,8 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
       // once, as in the chat, and a run in a bot's chats starting or ending changes Working, not
       // at the next poll (up to 30 s while nothing works).
       const runStatus = new Map<string, string>();
+      // Holds one wake-up, so a burst of changes during a read queues at most one more read.
+      const changed = yield* Queue.sliding<void>(1);
       yield* events.latestSequence().pipe(
         Effect.flatMap((afterSequence) =>
           Stream.mergeAll(
@@ -103,10 +107,13 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
                   if (event.type !== "run.updated") return Effect.succeed(false);
                   const { id, status } = event.payload;
                   if (runStatus.get(id) === status) return Effect.succeed(false);
-                  if (Threads.isTerminalRunStatus(status)) runStatus.delete(id);
-                  else runStatus.set(id, status);
                   return bots.botForThread(event.threadId).pipe(
-                    Effect.map((bot) => bot !== null),
+                    Effect.map((bot) => {
+                      if (bot === null) return false;
+                      if (Threads.isTerminalRunStatus(status)) runStatus.delete(id);
+                      else runStatus.set(id, status);
+                      return true;
+                    }),
                     Effect.orElseSucceed(() => false),
                   );
                 }),
@@ -115,10 +122,15 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
             { concurrency: "unbounded" },
           ).pipe(
             Stream.merge(bots.computerHoldChanges),
-            Stream.runForEach(() => refresh.pipe(Effect.ignore)),
+            Stream.runForEach(() => Queue.offer(changed, undefined)),
           ),
         ),
         Effect.ignore,
+        Effect.forkScoped,
+      );
+      yield* Queue.take(changed).pipe(
+        Effect.andThen(refresh.pipe(Effect.ignore)),
+        Effect.forever,
         Effect.forkScoped,
       );
       return {

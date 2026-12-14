@@ -39,9 +39,8 @@ import {
   chunkMarkdown,
   mentionedUsers,
   parseSocketFrame,
-  plainSlackText,
-  withoutAddress,
   routeSlackMessage,
+  slackMessageWords,
   threadKey,
   type SlackMessageEvent,
 } from "./matterBotSlackRouting.ts";
@@ -431,9 +430,11 @@ export const make = Effect.gen(function* () {
         const text = slackDeliveryText({
           sender: yield* senderOf(token, row.user_id),
           where: yield* whereOf(token, row.channel),
-          text: withoutAddress(
-            plainSlackText(row.text, botUserId, yield* namesOf(token, row.text, botUserId)),
+          text: slackMessageWords(
+            row.text,
+            botUserId,
             bot.handle,
+            yield* namesOf(token, row.text, botUserId),
           ),
           channel: row.channel,
           threadTs: row.reply_thread_ts,

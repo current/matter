@@ -458,6 +458,8 @@ export const MatterBotWithActivity = Schema.Struct({
   ...MatterBot.fields,
   activity: MatterBotActivity,
   signInSite: Schema.optionalKey(Schema.String),
+  /** When the current sign-in hold began: one hold's identity. Absent on older hosts. */
+  signInAt: Schema.optionalKey(Schema.String),
   topicsSupported: Schema.optionalKey(Schema.Boolean),
   topicModelsSupported: Schema.optionalKey(Schema.Boolean),
   /** Its computer's primary bot: it leads lists and new conversations. Absent: not primary. */

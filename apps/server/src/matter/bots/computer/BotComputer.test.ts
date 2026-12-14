@@ -286,7 +286,7 @@ it.effect("discards a sign-in callback that arrives while its bot is paused", ()
 
 it.effect("detects a sign-in even on a failed action and leaves it cleared after Give back", () =>
   Effect.gen(function* () {
-    const { start, withBrowser } = yield* setup;
+    const { start, withBrowser, bots } = yield* setup;
     const bot = yield* withBrowser("Scout");
     using _launch = vi.spyOn(Desktop, "launchBotDesktop").mockResolvedValue(desktop());
     using _signIn = vi.spyOn(Login, "signInSite").mockResolvedValue("example.org");
@@ -294,6 +294,8 @@ it.effect("detects a sign-in even on a failed action and leaves it cleared after
     const action = computer.desktop(bot).pipe(Effect.andThen(Effect.fail("navigation failed")));
     expect(yield* Effect.flip(computer.run(bot, action))).toBe("navigation failed");
     expect((yield* computer.state(bot.id)).site).toBe("example.org");
+    const first = (yield* bots.withActivity(bot)).signInAt;
+    expect(first).toBeDefined();
     yield* computer.changeControl(bot.id, owner, true);
     yield* computer.changeControl(bot.id, owner, false);
     yield* computer.signIn(bot.id, "example.org");
@@ -301,6 +303,10 @@ it.effect("detects a sign-in even on a failed action and leaves it cleared after
     expect((yield* computer.state(bot.id)).site).toBeNull();
     yield* computer.run(bot, Effect.void);
     expect((yield* computer.state(bot.id)).site).toBe("example.org");
+    // A new hold is a new item: a snooze of the first must not quiet it.
+    const second = (yield* bots.withActivity(bot)).signInAt;
+    expect(second).toBeDefined();
+    expect(second).not.toBe(first);
   }),
 );
 

@@ -334,6 +334,8 @@ function CrewBotRow({
   const canEdit = native !== null && !native.disconnected && writable.has(native.environmentId);
   // The public roster only confirms browser access when a sign-in is pending.
   const computer = canEdit && bot.status !== "offline" && !!site;
+  // A snoozed sign-in quiets the row like any snoozed inbox item; the menu still offers the computer.
+  const shownSite = needsYou ? site : null;
   const select = useStableCallback((action: CrewBotAction) => {
     if (action === "pin" || action === "unpin") return setPinned(key, action === "pin");
     if (!native || native.disconnected) return;
@@ -397,7 +399,7 @@ function CrewBotRow({
     );
     if (action && target.isConnected) select(action);
   };
-  const need = site ? gt`Sign in needed on ${{ site }}` : gt`Needs you`;
+  const need = shownSite ? gt`Sign in needed on ${{ site: shownSite }}` : gt`Needs you`;
   const activity = native?.disconnected
     ? gt`Disconnected`
     : needsYou
@@ -410,7 +412,7 @@ function CrewBotRow({
       <UnplugIcon aria-hidden size={13} absoluteStrokeWidth strokeWidth={1.5} />
       {activity}
     </span>
-  ) : needsYou && site ? (
+  ) : shownSite ? (
     <span className="mfs-need">{need}</span>
   ) : needsYou ? (
     // The Needs you row above says the word; the bot's row marks itself like a waiting chat.
@@ -455,12 +457,12 @@ function CrewBotRow({
         onKeyDown={openContextMenuFromKeyboard}
         data-unread={unread || needsYou ? "" : undefined}
         className="mfs-row"
-        style={site || hostLabel ? { height: "auto", minHeight: 40 } : undefined}
+        style={shownSite || hostLabel ? { height: "auto", minHeight: 40 } : undefined}
       >
         <span className="mfs-av">
           <BotAvatar bot={bot} size={16} activity={bot.status} still />
         </span>
-        {site || hostLabel ? (
+        {shownSite || hostLabel ? (
           <span className="min-w-0 flex-1 py-1 leading-tight">
             <span className="block truncate">{displayName}</span>
             {hostLabel ? (
@@ -471,7 +473,7 @@ function CrewBotRow({
                 {suffix ? <span className="shrink-0 whitespace-pre">{suffix}</span> : null}
               </span>
             ) : null}
-            {site ? <span className="mfs-need block truncate">{need}</span> : null}
+            {shownSite ? <span className="mfs-need block truncate">{need}</span> : null}
           </span>
         ) : (
           <span className="mfs-t">{displayName}</span>
@@ -481,7 +483,7 @@ function CrewBotRow({
         ) : pinned ? (
           <PinGlyph className="mts-pin" />
         ) : null}
-        {site ? null : status}
+        {shownSite ? null : status}
       </Link>
     </li>
   );

@@ -353,7 +353,8 @@ const make = Effect.gen(function* () {
       bot.enabled && bot.grants.browser
         ? yield* sql<{
             site: string;
-          }>`SELECT site FROM matter_bot_computers WHERE bot_id=${bot.id} AND site IS NOT NULL`.pipe(
+            site_at: string | null;
+          }>`SELECT site, site_at FROM matter_bot_computers WHERE bot_id=${bot.id} AND site IS NOT NULL`.pipe(
             Effect.mapError(threadError),
           )
         : [];
@@ -361,6 +362,7 @@ const make = Effect.gen(function* () {
     return {
       ...bot,
       ...(computer ? { signInSite: computer.site } : {}),
+      ...(computer?.site_at ? { signInAt: computer.site_at } : {}),
       ...(primary ? { primary: true as const } : {}),
       topicsSupported: true,
       topicModelsSupported: true,

@@ -8,7 +8,7 @@ import {
 import { Link, linkOptions, useNavigate } from "@tanstack/react-router";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react";
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -23,6 +23,7 @@ import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../../../state/use-orchestration-command";
 import { buildThreadRouteParams } from "../../../../threadRoutes";
 import { MatterContentUnavailableGlyph } from "../../../matter/nativeMac/MatterContentUnavailableGlyph";
+import { Alert, AlertDescription } from "../../../ui/alert";
 import { Button } from "../../../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../ui/empty";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../../ui/menu";
@@ -32,7 +33,7 @@ import { CardButton, CardFooterExtra, kindLabel, OptionKey } from "../cards/botC
 import { LiveCard } from "../cards/MatterBotCard";
 import { matterBotLink, useMatterBotRoster } from "../matterBotHosts";
 import { useBotsState } from "../../botsStore";
-import { type BotInboxItem, useBotInbox } from "./botInbox";
+import { type BotInboxItem, type BotInboxModel, useBotInbox } from "./botInbox";
 import { snoozeBotInboxItem } from "./botInboxStore";
 import { compactAge } from "@t3tools/client-runtime/matter/timeline-feed";
 
@@ -120,6 +121,25 @@ const menuOpen = () =>
     popup.checkVisibility(),
   );
 
+/** One line per computer whose inbox couldn't be read: its items aren't shown. */
+function hostProblems(inbox: BotInboxModel, gt: Gt): string[] {
+  return [...inbox.hosts.values()].flatMap((host) => {
+    if (host.status !== "error") return [];
+    const name = inbox.bots.find((bot) => bot.environmentId === host.environmentId)?.hostLabel;
+    if (host.failure === "outdated")
+      return [
+        name
+          ? gt`${{ name }} needs a newer Matter to show its bots here.`
+          : gt`Your bots' computer needs a newer Matter to show them here.`,
+      ];
+    return [
+      name
+        ? gt`Couldn't reach ${{ name }}, so its bots aren't shown.`
+        : gt`Couldn't reach your bots' computer, so its bots aren't shown.`,
+    ];
+  });
+}
+
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
@@ -132,32 +152,40 @@ export function MatterBotInbox({ focusKey }: { readonly focusKey?: string | unde
   const awake = inbox.items.filter((item) => item.snoozedUntil === null);
   const snoozed = inbox.items.filter((item) => item.snoozedUntil !== null);
   const [picked, setPicked] = useState<string | null>(focusKey ?? null);
+  // A notification click while the page is open names another item.
+  const [followedKey, setFollowedKey] = useState(focusKey);
+  if (followedKey !== focusKey) {
+    setFollowedKey(focusKey);
+    if (focusKey) setPicked(focusKey);
+  }
+  const rootRef = useRef<HTMLDivElement>(null);
+  const problems = hostProblems(inbox, gt);
   const [showSnoozed, setShowSnoozed] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const visible = showSnoozed ? [...awake, ...snoozed] : awake;
   // Mail-like, one row is always open; answering or snoozing it opens its neighbour.
-  const selected = visible.find((item) => item.key === picked) ?? visible[0] ?? null;
+  const selected = visible.find((item) => item.id === picked) ?? visible[0] ?? null;
   const hosts = new Set(inbox.items.map((item) => item.environmentId)).size;
 
   const navigate = useNavigate();
-  const select = (key: string) => {
-    setPicked(key);
+  const select = (id: string) => {
+    setPicked(id);
     requestAnimationFrame(() =>
       listRef.current
-        ?.querySelector<HTMLElement>(`[data-mbi-key="${CSS.escape(key)}"] [data-mbi-row]`)
+        ?.querySelector<HTMLElement>(`[data-mbi-key="${CSS.escape(id)}"] [data-mbi-row]`)
         ?.focus({ preventScroll: false }),
     );
   };
   const snooze = (item: BotInboxItem, until: string | null) => {
-    if (until !== null && item.key === selected?.key) {
+    if (until !== null && item.id === selected?.id) {
       const index = visible.indexOf(item);
-      setPicked(visible[index + 1]?.key ?? visible[index - 1]?.key ?? null);
+      setPicked(visible[index + 1]?.id ?? visible[index - 1]?.id ?? null);
     }
     void snoozeBotInboxItem(item.environmentId, item.key, until);
   };
   const runPrimary = (item: BotInboxItem) => {
     const detail = listRef.current?.querySelector<HTMLElement>(
-      `[data-mbi-key="${CSS.escape(item.key)}"] [data-mbi-detail]`,
+      `[data-mbi-key="${CSS.escape(item.id)}"] [data-mbi-detail]`,
     );
     const primary = detail?.querySelector<HTMLButtonElement>(
       '[data-mbc-button="primary"]:not(:disabled), [data-mbi-primary]:not(:disabled)',
@@ -171,23 +199,33 @@ export function MatterBotInbox({ focusKey }: { readonly focusKey?: string | unde
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (isTyping(event.target) || menuOpen()) return;
+      // Only the page's own keys: never behind a dialog (quick chat) or from elsewhere in the app.
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.closest("[role=dialog], [role=alertdialog], dialog")) return;
+      if (target && target !== document.body && !rootRef.current?.contains(target)) return;
       const index = selected ? visible.indexOf(selected) : -1;
       if (event.key === "j" || event.key === "ArrowDown") {
         const next = visible[Math.min(visible.length - 1, index + 1)];
-        if (next) select(next.key);
+        if (next) select(next.id);
       } else if (event.key === "k" || event.key === "ArrowUp") {
         const next = visible[Math.max(0, index - 1)];
-        if (next) select(next.key);
+        if (next) select(next.id);
       } else if (event.key === "e" && selected) {
         void navigate(botInboxChatLink(selected));
       } else if (event.key === "s" && selected && selected.snoozedUntil === null) {
         snooze(selected, snoozeUntil("hour", Date.now()));
       } else if (event.key === "Enter" && selected) {
-        const target = event.target as HTMLElement | null;
         // A focused button or link inside a row does its own thing.
         if (target?.closest("button, a") && !target.hasAttribute("data-mbi-row")) return;
-        if (picked !== selected.key) setPicked(selected.key);
-        runPrimary(selected);
+        // On another row's header Enter opens that row, as in Mail; only the open row acts.
+        const rowId = target?.hasAttribute("data-mbi-row")
+          ? target.closest<HTMLElement>("[data-mbi-key]")?.dataset["mbiKey"]
+          : undefined;
+        if (rowId && rowId !== selected.id) setPicked(rowId);
+        else {
+          if (picked !== selected.id) setPicked(selected.id);
+          runPrimary(selected);
+        }
       } else return;
       event.preventDefault();
     };
@@ -200,10 +238,18 @@ export function MatterBotInbox({ focusKey }: { readonly focusKey?: string | unde
       <Empty className="flex-1" data-matter-content-unavailable="">
         <EmptyHeader>
           <MatterContentUnavailableGlyph kind="inbox" />
-          <EmptyTitle>{inbox.loading ? gt`Checking your bots…` : gt`Nothing needs you`}</EmptyTitle>
+          <EmptyTitle>
+            {inbox.loading
+              ? gt`Checking your bots…`
+              : problems.length > 0 && problems.length === inbox.hosts.size
+                ? gt`Couldn't check your bots`
+                : gt`Nothing needs you`}
+          </EmptyTitle>
           {inbox.loading ? null : (
             <EmptyDescription>
-              {gt`Drafts, approvals and questions from your bots show up here.`}
+              {problems.length > 0
+                ? problems.join(" ")
+                : gt`Drafts, approvals and questions from your bots show up here.`}
             </EmptyDescription>
           )}
         </EmptyHeader>
@@ -211,7 +257,12 @@ export function MatterBotInbox({ focusKey }: { readonly focusKey?: string | unde
     );
 
   return (
-    <div data-mla-settings="" data-matter-bot-inbox="" className="min-h-0 flex-1 overflow-y-auto">
+    <div
+      ref={rootRef}
+      data-mla-settings=""
+      data-matter-bot-inbox=""
+      className="min-h-0 flex-1 overflow-y-auto"
+    >
       <WorkspacePageContainer width="readable" className="max-w-2xl gap-5">
         <div data-mbi-toolbar="">
           <p data-mbi-summary="">
@@ -227,18 +278,24 @@ export function MatterBotInbox({ focusKey }: { readonly focusKey?: string | unde
             {gt`snooze`}
           </p>
         </div>
+        {problems.length > 0 ? (
+          <Alert variant="warning" size="compact">
+            <TriangleAlertIcon />
+            <AlertDescription>{problems.join(" ")}</AlertDescription>
+          </Alert>
+        ) : null}
         <div ref={listRef} className="contents">
           {awake.length > 0 ? (
             <ul data-mbi-group="" aria-label={gt`Needs you`}>
               {awake.map((item) => (
                 <InboxRow
-                  key={item.key}
+                  key={item.id}
                   item={item}
                   nowMs={nowMs}
-                  selected={selected?.key === item.key}
+                  selected={selected?.id === item.id}
                   canOperate={writable.has(item.environmentId)}
                   config={inbox.hosts.get(item.environmentId)?.config ?? null}
-                  onSelect={() => select(item.key)}
+                  onSelect={() => select(item.id)}
                   onSnooze={(until) => snooze(item, until)}
                 />
               ))}
@@ -260,13 +317,13 @@ export function MatterBotInbox({ focusKey }: { readonly focusKey?: string | unde
                 <ul data-mbi-group="" aria-label={gt`Snoozed`}>
                   {snoozed.map((item) => (
                     <InboxRow
-                      key={item.key}
+                      key={item.id}
                       item={item}
                       nowMs={nowMs}
-                      selected={selected?.key === item.key}
+                      selected={selected?.id === item.id}
                       canOperate={writable.has(item.environmentId)}
                       config={inbox.hosts.get(item.environmentId)?.config ?? null}
-                      onSelect={() => select(item.key)}
+                      onSelect={() => select(item.id)}
                       onSnooze={(until) => snooze(item, until)}
                     />
                   ))}
@@ -308,7 +365,7 @@ function InboxRow({
   readonly onSnooze: (until: string | null) => void;
 }) {
   const gt = useGT();
-  const detailId = `mbi-${item.key}`;
+  const detailId = `mbi-${item.id}`;
   const detail = itemDetail(item);
   const age = item.kind === "signin" ? "" : compactAge(item.createdAt, nowMs);
   const failed = item.kind === "card" && item.card.state === "failed";
@@ -324,7 +381,7 @@ function InboxRow({
   return (
     <li
       data-mbi-item=""
-      data-mbi-key={item.key}
+      data-mbi-key={item.id}
       data-selected={selected ? "" : undefined}
       data-snoozed={item.snoozedUntil ? "" : undefined}
     >
