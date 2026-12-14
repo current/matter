@@ -193,8 +193,10 @@ function HostCalendar({ config, environmentId, bot, host }: CalendarProps & { ho
       if (next && typeof next === "object" && "accounts" in next)
         state.setData(next as typeof state.data & object);
       bumpMatterBots();
+      setBusy(null);
       return true;
     } catch (error) {
+      setBusy(null);
       toastManager.add({
         type: "error",
         title:
@@ -209,8 +211,6 @@ function HostCalendar({ config, environmentId, bot, host }: CalendarProps & { ho
       });
       if (calendarErrorCode(error) === "not_found") setReloads((count) => count + 1);
       return false;
-    } finally {
-      setBusy(null);
     }
   };
 
