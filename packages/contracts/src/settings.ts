@@ -46,6 +46,7 @@ import {
 import { ModelSelection } from "./modelSelection.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
+import { MatterSharedMcpScope } from "./matterSharedMcp.ts";
 import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
 import {
   BrowserRecordingFrameRate,
@@ -1680,6 +1681,12 @@ export const ServerSettings = Schema.Struct({
   ),
   /** Beta: agents reach HTTP MCP servers T3 signed in to through T3, which adds the sign-in. */
   mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Matter: run one copy of each shareable stdio MCP server per machine or project, reached over HTTP. */
+  matterSharedMcpEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Matter: per-server sharing, by server name; a name left out takes the suggested scope. */
+  matterSharedMcpScopes: Schema.Record(Schema.String, MatterSharedMcpScope).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
   /** MCP servers whose sign-in notice the user turned off; new threads no longer show it. */
   dismissedMcpSignIns: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
@@ -2397,6 +2404,8 @@ export const ServerSettingsPatch = Schema.Struct({
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),
   mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
+  matterSharedMcpEnabled: Schema.optionalKey(Schema.Boolean),
+  matterSharedMcpScopes: Schema.optionalKey(Schema.Record(Schema.String, MatterSharedMcpScope)),
   dismissedMcpSignIns: Schema.optionalKey(Schema.Array(Schema.String)),
   disabledAgentMcpServers: Schema.optionalKey(Schema.Array(Schema.String)),
   setAgentMcpServerOff: Schema.optionalKey(

@@ -69,6 +69,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
 import { botIdForThread } from "../matter/bots/connections/botConnectionPolicy.ts";
 import * as McpGateway from "../mcp/McpGateway.ts";
+import * as MatterSharedMcp from "../matter/sharedMcp/MatterSharedMcp.ts";
 import { agentTools, resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import {
   environmentReferenceNames,
@@ -866,6 +867,23 @@ export const layerWithOptions = (
       const isMcpCredentialReserved = (threadId: ThreadId, mcpCredentialId: string) =>
         (mcpCredentialReservations.get(mcpReservationKey(threadId, mcpCredentialId)) ?? 0) > 0;
       const mcpGateway = yield* Effect.serviceOption(McpGateway.McpGateway);
+      const matterSharedMcp = yield* Effect.serviceOption(MatterSharedMcp.MatterSharedMcp);
+      const sharedMcpProjectRoot = (threadId: ThreadId) =>
+        projectionStore
+          .getThreadShell(threadId)
+          .pipe(
+            Effect.flatMap((thread) =>
+              thread === null || Option.isNone(projectService)
+                ? Effect.undefined
+                : projectService.value
+                    .getById(thread.projectId)
+                    .pipe(
+                      Effect.map(
+                        Option.match({ onNone: () => undefined, onSome: (p) => p.workspaceRoot }),
+                      ),
+                    ),
+            ),
+          );
       /** Labs: points servers T3 signed in to at /mcp/up/<name>; anything else is unchanged. */
       const routeThroughGateway = Effect.fn("ProviderSessionManagerV2.routeThroughGateway")(
         function* (
@@ -878,16 +896,30 @@ export const layerWithOptions = (
           },
           tools: McpProviderSessionTools,
           enabled: boolean,
+          driver: ProviderDriverKind,
         ) {
-          if (Option.isNone(mcpGateway)) return tools;
-          return yield* mcpGateway.value.route({
-            enabled,
-            providerInstanceId,
+          const routed = Option.isNone(mcpGateway)
+            ? tools
+            : yield* mcpGateway.value.route({
+                enabled,
+                providerInstanceId,
+                threadId,
+                credentialId: credential.providerSessionId,
+                endpoint: credential.endpoint,
+                authorizationHeader: credential.authorizationHeader,
+                tools,
+              });
+          // Matter: shareable stdio servers go to one copy per machine or project.
+          if (Option.isNone(matterSharedMcp) || Option.isNone(serverSettings)) return routed;
+          return yield* matterSharedMcp.value.route({
             threadId,
+            driver,
             credentialId: credential.providerSessionId,
             endpoint: credential.endpoint,
             authorizationHeader: credential.authorizationHeader,
-            tools,
+            tools: routed,
+            settings: serverSettings.value.getSettings.pipe(Effect.orElseSucceed(() => undefined)),
+            projectRoot: sharedMcpProjectRoot(threadId).pipe(Effect.orElseSucceed(() => undefined)),
           });
         },
       );
@@ -977,6 +1009,7 @@ export const layerWithOptions = (
                       existing,
                       tools,
                       gatewayEnabled,
+                      driver,
                     ),
                   });
                 }).pipe(
@@ -1018,6 +1051,7 @@ export const layerWithOptions = (
                 credential.config,
                 tools,
                 gatewayEnabled,
+                driver,
               ),
               hasPendingWake: projectionStore
                 .getThreadRecords(threadId, ["runs", "subagents"])

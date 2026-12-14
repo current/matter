@@ -154,6 +154,8 @@ import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import * as McpServerIcons from "./mcp/McpServerIcons.ts";
 import * as McpSignInNotices from "./mcp/McpSignInNotices.ts";
 import * as McpGatewayHttp from "./mcp/McpGatewayHttp.ts";
+import * as MatterSharedMcp from "./matter/sharedMcp/MatterSharedMcp.ts";
+import * as MatterSharedMcpHttp from "./matter/sharedMcp/MatterSharedMcpHttp.ts";
 import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import * as DeviceHubProxy from "./device/DeviceHubProxy.ts";
@@ -1065,6 +1067,7 @@ const layerMakeRoutes = Layer.mergeAll(
     MatterDelegationQueue.layer,
     SpeechSynthesisStreams.speechSynthesisAudioRouteLayer,
   ),
+  MatterSharedMcpHttp.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   McpGatewayHttp.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -1506,6 +1509,8 @@ const layerMakeServer = Layer.unwrap(
           Layer.provideMerge(McpClientOAuth.layer.pipe(Layer.provide(ServerSecretStore.layer))),
         ),
       ),
+      // One shared-server host for the sessions routed to it and the /mcp/shared route.
+      Layer.provideMerge(MatterSharedMcp.layer),
       Layer.provideMerge(AgentMcpServers.layer),
       Layer.provideMerge(McpServerIcons.layer),
       Layer.provideMerge(McpSessionRegistry.layer.pipe(Layer.provide(layerServerEnvironment))),

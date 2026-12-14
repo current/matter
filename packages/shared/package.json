@@ -171,6 +171,10 @@
       "types": "./src/notebookOutput.ts",
       "import": "./src/notebookOutput.ts"
     },
+    "./matterSharedMcp": {
+      "types": "./src/matterSharedMcp.ts",
+      "import": "./src/matterSharedMcp.ts"
+    },
     "./matterBotCardOutput": {
       "types": "./src/matterBotCardOutput.ts",
       "import": "./src/matterBotCardOutput.ts"

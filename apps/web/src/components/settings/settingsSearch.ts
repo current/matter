@@ -800,6 +800,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
   },
   {
+    id: "matter-shared-mcp",
+    title: msg("Shared MCP servers"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [msg("beta mcp server share shared memory process stdio gcloud aws playwright")],
+  },
+  {
     id: "simlock-hosts",
     title: msg("Simlock device hosts (alpha)"),
     to: "/settings/labs",

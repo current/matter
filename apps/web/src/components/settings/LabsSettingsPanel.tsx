@@ -1,4 +1,5 @@
 import { msg } from "gt-react";
+import { MatterSharedMcpSettings } from "./MatterSharedMcpSettings";
 import {
   backgroundCompactionDescription,
   managedCapabilityDenial,
@@ -51,6 +52,7 @@ export function LabsSettingsPanel() {
         <WorkflowSkippedRunsRow />
         <BackgroundCompactionRow />
         <McpGatewayRow />
+        <MatterSharedMcpSettings />
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />
         <AgentFeedbackRow />
