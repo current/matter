@@ -6,7 +6,7 @@ import { environmentCatalog } from "../../../connection/catalog";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useClientSettings } from "../../../hooks/useSettings";
 import { useNowMinute } from "../../../hooks/useNowMinute";
 import { formatDayAwareTimestamp } from "../../../timestampFormat";
@@ -188,49 +188,38 @@ function HostHealth({ host, reload }: { host: EnvironmentPresentation; reload: n
               ))}
           </>
         )}
-      </SettingsSection>
-      {health?.map((bot) => (
-        <SettingsSection key={bot.botId} title={bot.name}>
-          <SettingsRow
-            title={gt`Last run`}
-            description={bot.lastRun ? when(bot.lastRun.at) : undefined}
-            control={
-              bot.lastRun ? (
-                <Pill tone={outcomeTone(bot.lastRun.outcome)}>
-                  {runOutcome(bot.lastRun.outcome, gt)}
-                </Pill>
-              ) : (
-                <Value>{gt`No runs yet`}</Value>
-              )
-            }
-          />
-          <SettingsRow
-            title={gt`Failures in 24 hours`}
-            control={<Value>{bot.failures24h}</Value>}
-          />
-          <SettingsRow
-            title={gt`Turns today (UTC)`}
-            control={
-              <Value>
-                {bot.cap === null
-                  ? gt`${{ count: bot.turns }} · No cap`
-                  : gt`${{ count: bot.turns }} of ${{ cap: bot.cap }}`}
-              </Value>
-            }
-          />
-          <SettingsRow
-            title={gt`Waiting for usage reset`}
-            control={<Value>{bot.parked.length}</Value>}
-          />
-          {bot.parked.map((r) => (
+        {health?.map((bot) => (
+          <Fragment key={bot.botId}>
             <SettingsRow
-              key={r.id}
-              title={r.title}
-              description={gt`Resumes ${{ time: when(r.resume) }}`}
+              title={bot.name}
+              description={[
+                bot.lastRun ? gt`Last run ${{ time: when(bot.lastRun.at) }}` : gt`No runs yet`,
+                gt`${{ count: bot.failures24h }} failed in 24 hours`,
+                bot.cap === null
+                  ? gt`${{ count: bot.turns }} turns today (UTC), no cap`
+                  : gt`${{ count: bot.turns }} of ${{ cap: bot.cap }} turns today (UTC)`,
+                ...(bot.parked.length
+                  ? [gt`${{ count: bot.parked.length }} waiting for a usage reset`]
+                  : []),
+              ].join(" · ")}
+              control={
+                bot.lastRun ? (
+                  <Pill tone={outcomeTone(bot.lastRun.outcome)}>
+                    {runOutcome(bot.lastRun.outcome, gt)}
+                  </Pill>
+                ) : null
+              }
             />
-          ))}
-        </SettingsSection>
-      ))}
+            {bot.parked.map((r) => (
+              <SettingsRow
+                key={r.id}
+                title={gt`${{ name: bot.name }} · ${{ routine: r.title }}`}
+                description={gt`Resumes ${{ time: when(r.resume) }}`}
+              />
+            ))}
+          </Fragment>
+        ))}
+      </SettingsSection>
       {fresh && Boolean(health?.length) && health && (
         <SettingsSection title={gt`Suggestions`}>
           {!health.some((b) => b.suggestions.length) && (
