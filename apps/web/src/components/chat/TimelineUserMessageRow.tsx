@@ -103,6 +103,10 @@ import {
   MatterChannelDeliveryRow,
 } from "./MatterChannelDeliveryRow.matter";
 import { isMatterBotCardReceipt } from "../bots/matter/cards/matterBotCardEntry";
+import {
+  isMatterBotComputerNote,
+  MatterBotComputerReceipt,
+} from "../bots/matter/stage/MatterBotComputerReceipt";
 import { MatterBotCardReceiptRow } from "../bots/matter/cards/MatterBotCardReceipt";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
@@ -423,6 +427,8 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
     <AutomationMessageRow row={row} />
   ) : isMatterBotCardReceipt(row.message.id) ? (
     <MatterBotCardReceiptRow row={row} />
+  ) : isMatterBotComputerNote(row.message) ? (
+    <MatterBotComputerReceipt row={row} />
   ) : isMatterRoomDelivery(row.message.text) ? (
     <MatterRoomDeliveryRow row={row} />
   ) : isMatterChannelDelivery(row.message.text) ? (

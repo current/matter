@@ -346,7 +346,7 @@ function StepLabel({ step, botName }: { step: MatterBotComputerStep; botName: st
 }
 
 /** "2 minutes", "1.5 hours", in the reader's language. */
-export function formatHeld(ms: number) {
+function formatHeld(ms: number) {
   const { unit, value } = heldDuration(ms);
   return new Intl.NumberFormat(undefined, { style: "unit", unit, unitDisplay: "long" }).format(
     value,

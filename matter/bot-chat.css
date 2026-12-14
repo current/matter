@@ -280,9 +280,21 @@
   background: var(--mbc-bubble-edge);
 }
 
-[data-matter-bot-activity="failed"] .mbc-activity-glyph,
-[data-matter-bot-activity="failed"] .mbc-activity-text {
-  color: var(--mk-danger, var(--destructive));
+/* As the work log marks a failed step: a faint error glyph, the words in their usual ink. */
+[data-matter-bot-activity="failed"] .mbc-activity-glyph {
+  color: color-mix(in srgb, var(--tool-error-icon) 40%, transparent);
+}
+
+/* The host's give-back note (MatterBotComputerReceipt): its glyph on the face column, its words on
+   the bot's content edge, and the same space under it as over it, so it sits between turns. */
+[data-matter-bot-computer-receipt] {
+  padding-block-end: 26px;
+}
+html[data-matter-native]
+  [data-matter-bot-computer-receipt]
+  [data-matter-system-divider]
+  > :not([data-matter-system-divider-rule]) {
+  padding-inline-start: max(var(--mnl-text), calc(var(--mbc-gutter) + 4px));
 }
 
 .mbc-activity-text {

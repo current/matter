@@ -26833,6 +26833,9 @@
   "e53f04e0866e0e29": "Temas",
   "7004330220e2e132": "Guías",
   "4749543bd73eebe5": "Diario",
+  "18478bfa246dd76e": [["botName"], " terminó un turno en ", ["chat"]],
+  "6d4e809bd3ae5641": ["El turno de ", ["botName"], " en ", ["chat"], " falló"],
+  "2f9db49aa9ddf3a2": ["El turno de ", ["botName"], " en ", ["chat"], " se detuvo"],
   "3035d407e58cfa82": ["¿Descartar los cambios en ", ["path"], "?"],
   "ab9986fd0bdecd0c": ["No se pudo guardar ", ["path"]],
   "66eb91ba3d374533": "Usa un nombre como topics/deploys o playbooks/release",
@@ -29505,38 +29508,7 @@
     ["name"],
     " y devolviste el control"
   ],
-  "d6a51eedd6967c51": [
-    "Otro dispositivo inició sesión en ",
-    ["site"],
-    " en el ordenador de ",
-    ["name"],
-    " y devolvió el control"
-  ],
-  "c9749cdbac60061b": [
-    "Controlaste el ordenador de ",
-    ["name"],
-    " durante ",
-    ["held"],
-    " en ",
-    ["site"]
-  ],
-  "79880585156e712a": [
-    "Otro dispositivo controló el ordenador de ",
-    ["name"],
-    " durante ",
-    ["held"],
-    " en ",
-    ["site"]
-  ],
-  "3580303c3048d6be": ["Controlaste el ordenador de ", ["name"], " durante ", ["held"]],
-  "370b68ff8a56a1f6": [
-    "Otro dispositivo controló el ordenador de ",
-    ["name"],
-    " durante ",
-    ["held"]
-  ],
-  "eafd50bd26eb4c5e": ["Devolviste el ordenador de ", ["name"]],
-  "406b7670e9769401": ["Otro dispositivo devolvió el ordenador de ", ["name"]],
+  "3adb12384fb122e6": ["Iniciaste sesión en ", ["site"], " y devolviste el control"],
   "628dd97474d101b8": ["Abrir el ordenador de ", ["name"], ", que muestra ", ["host"]],
   "aa1e798abc8cc7a3": "En reposo",
   "13de75e54231d1f7": "En vivo",

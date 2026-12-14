@@ -72,13 +72,26 @@ async function latestVersion(config: MatterApiConfig, botId: string, path: strin
   }
 }
 
+const RUN_LINE = /^(.*) \((completed|failed|cancelled|interrupted|rolled_back)\)$/;
+
+type MemoryExcerpt =
+  | { readonly kind: "run"; readonly chat: string; readonly status: string }
+  | { readonly kind: "text"; readonly text: string };
+
 // Journals append a line per run. Other files have no per-line history, so show a current excerpt.
-function memoryExcerpt(content: string): string {
+function memoryExcerpt(content: string): MemoryExcerpt | null {
   const lines = content.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/);
-  const line = lines.findLast((value) => value.trim() && !/^\s*#/.test(value));
-  if (!line) return "";
-  const text = replaceThreadLinks(line.trim().replace(/^[-*+] +/, ""), (_, label) => label ?? "");
-  return text.length > 140 ? text.slice(0, 139) + "…" : text;
+  const line = lines.findLast((value) => value.trim() && !/^\s*#/.test(value))?.trim();
+  if (!line) return null;
+  const text = replaceThreadLinks(line.replace(/^[-*+] +/, ""), (_, label) => label ?? "");
+  // The host's run line (MatterBotEventRouter): a link to the chat, then how the run ended.
+  const run = line.startsWith("- [") ? RUN_LINE.exec(text) : null;
+  if (run?.[1] && run[2]) return { kind: "run", chat: run[1], status: run[2] };
+  const plain = text
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(\*\*|__|`)/g, "")
+    .trim();
+  return { kind: "text", text: plain.length > 140 ? plain.slice(0, 139) + "…" : plain };
 }
 
 function recentFiles(files: readonly MatterBotMemoryFile[]) {
@@ -98,11 +111,13 @@ function RecentMemoryFile({
   botId,
   file,
   active,
+  botName,
   savedContent,
   onOpen,
 }: {
   config: MatterApiConfig;
   botId: string;
+  botName: string;
   file: MatterBotMemoryFile;
   active: boolean;
   savedContent: string | undefined;
@@ -116,16 +131,21 @@ function RecentMemoryFile({
     : preview.data?.file.sha256 === file.sha256 && !preview.error
       ? preview.data.content
       : undefined;
-  const excerpt = content && file.bytes <= 64 * 1024 ? memoryExcerpt(content) : "";
+  const gt = useGT();
+  const found = content && file.bytes <= 64 * 1024 ? memoryExcerpt(content) : null;
+  const chat = found?.kind === "run" && found.chat !== botName ? found.chat : gt`Main`;
+  const excerpt =
+    found?.kind === "run"
+      ? found.status === "completed"
+        ? gt`${{ botName }} finished a turn in ${{ chat }}`
+        : found.status === "failed"
+          ? gt`${{ botName }}’s turn in ${{ chat }} failed`
+          : gt`${{ botName }}’s turn in ${{ chat }} was stopped`
+      : (found?.text ?? "");
   const date = new Date(file.updatedAt);
   return (
     <li>
-      <button
-        type="button"
-        className="mbp-mail"
-        aria-current={active ? "true" : undefined}
-        onClick={() => void onOpen(file.path)}
-      >
+      <button type="button" className="mbp-mail" onClick={() => void onOpen(file.path)}>
         <span className="mbp-mail-who">{file.path}</span>
         {excerpt ? (
           <span className="line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
@@ -377,6 +397,7 @@ export function MatterBotMemory({
                   key={file.path}
                   config={config}
                   botId={bot.id}
+                  botName={bot.name}
                   file={file}
                   active={path === file.path}
                   savedContent={
@@ -430,7 +451,8 @@ export function MatterBotMemory({
                         ? gt`Edited`
                         : gt`Saved`}
               </span>
-              {canEdit ? (
+              {/* Nothing to save: the status alone, as a document window shows it. */}
+              {canEdit && (dirty || saving || doc.sha === null) ? (
                 <>
                   <Button
                     size="xs"

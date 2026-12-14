@@ -168,6 +168,11 @@ export function workEntryHost(entry: WorkLogEntry): string | null {
   return null;
 }
 
+/** The run id upstream gives the fold of a run's work after a steer (MessagesTimeline.logic). */
+function botSteerRunId(runId: RunId, steerEntryId: string): RunId {
+  return `${runId}:steer:${steerEntryId}` as RunId;
+}
+
 /** Each run's summary, from its work entries (folded runs keep theirs out of the rows). */
 export function summarizeBotRuns(
   entries: ReadonlyArray<TimelineEntry>,
@@ -192,18 +197,29 @@ export function summarizeBotRuns(
     if (run.endedAt === null || at > run.endedAt) run.endedAt = at;
     return run;
   };
+  // A steer splits its run: what follows it is summed under the key of upstream's "Continued"
+  // fold, so that line says what the run did after the steer instead of repeating the run's line.
+  const steered = new Map<RunId, RunId>();
+  const keyOf = (runId: RunId) => steered.get(runId) ?? runId;
   for (const timelineEntry of entries) {
     if (timelineEntry.kind === "message") {
-      const runId = timelineEntry.message.runId;
-      if (runId && timelineEntry.message.role === "assistant") {
-        touch(runId, timelineEntry.message.updatedAt ?? timelineEntry.createdAt);
+      const { message } = timelineEntry;
+      const runId = message.runId;
+      if (!runId) continue;
+      if (message.role === "assistant") {
+        touch(keyOf(runId), message.updatedAt ?? timelineEntry.createdAt);
+      } else if (
+        message.role === "user" &&
+        (message.inputIntent === "steer" || message.inputIntent === "promoted_queued_to_steer")
+      ) {
+        steered.set(runId, botSteerRunId(runId, timelineEntry.id));
       }
       continue;
     }
     if (timelineEntry.kind !== "work") continue;
     const entry = timelineEntry.entry;
-    const runId = entry.runId;
-    if (!runId) continue;
+    if (!entry.runId) continue;
+    const runId = keyOf(entry.runId);
     const run = touch(runId, entry.createdAt);
     const verb = verbOf(entry);
     if (verb) run.counts[verb] = (run.counts[verb] ?? 0) + 1;
@@ -308,16 +324,19 @@ export function presentBotChatRows(
     out.push(typing);
     typing = null;
   };
+  // A turn can hold several runs' folds (a wake, a steer): steps follow the fold above them.
+  let fold: FoldRow | null = null;
   for (const [index, row] of rows.entries()) {
     if (row.kind === "message" && row.message.role === "user") {
       flushTyping();
       key = row.message.id;
       botAt = null;
+      fold = null;
     }
     const segment = segmentOf(key);
+    if (row.kind === "turn-fold") fold = row;
     const shown =
-      presentation.showAllSteps ||
-      (segment.fold ? segment.fold.expanded : presentation.openSteps.has(key));
+      presentation.showAllSteps || (fold ? fold.expanded : presentation.openSteps.has(key));
 
     if (row.kind === "turn-fold") {
       const summary = summaries.get(row.runId);

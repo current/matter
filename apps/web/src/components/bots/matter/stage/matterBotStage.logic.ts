@@ -14,11 +14,6 @@ export function filterTrailSteps(
   return steps.filter((step) => isMatterBotControlStep(step.kind) === (filter === "control"));
 }
 
-/** Give-backs are the receipts a chat shows where control returned to the bot. */
-export function computerReceipts(steps: readonly MatterBotComputerStep[]) {
-  return steps.filter((step) => step.kind === "give-back");
-}
-
 /** Whole minutes, rounded up so "held for 0 minutes" never shows. Hours past 90 minutes. */
 export function heldDuration(ms: number): { unit: "minute" | "hour"; value: number } {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));

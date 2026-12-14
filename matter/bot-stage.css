@@ -627,51 +627,6 @@
   pointer-events: none;
 }
 
-/* ---------- Hand-back receipt ---------- */
-
-/* A lifecycle row, as the work log draws them: glyph on the lane, words on the text column, time
-   at the end. */
-.mbs-receipt {
-  display: flex;
-  width: 100%;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 2px;
-  border-radius: 6px;
-  color: var(--mk-muted);
-  font-size: 13px;
-  line-height: 20px;
-  text-align: start;
-}
-
-button.mbs-receipt:hover {
-  background: var(--mk-hover);
-}
-
-button.mbs-receipt:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-}
-
-.mbs-receipt-lane {
-  display: grid;
-  width: 24px;
-  height: 20px;
-  flex: none;
-  place-items: center;
-}
-
-.mbs-receipt-glyph {
-  width: var(--mnl-glyph, 14px);
-  height: var(--mnl-glyph, 14px);
-}
-
-.mbs-receipt-text {
-  min-width: 0;
-  flex: 1;
-  overflow-wrap: anywhere;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .mbs-capture-hint {
     transition: none;

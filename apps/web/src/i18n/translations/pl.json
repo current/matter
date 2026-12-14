@@ -28464,6 +28464,9 @@
   "e53f04e0866e0e29": "Tematy",
   "7004330220e2e132": "Procedury",
   "4749543bd73eebe5": "Dziennik",
+  "18478bfa246dd76e": [["botName"], " zakończył turę w ", ["chat"]],
+  "6d4e809bd3ae5641": ["Tura bota ", ["botName"], " w ", ["chat"], " nie powiodła się"],
+  "2f9db49aa9ddf3a2": ["Tura bota ", ["botName"], " w ", ["chat"], " została zatrzymana"],
   "3035d407e58cfa82": ["Odrzucić zmiany w ", ["path"], "?"],
   "ab9986fd0bdecd0c": ["Nie udało się zapisać ", ["path"]],
   "66eb91ba3d374533": "Użyj nazwy w rodzaju topics/deploys lub playbooks/release",
@@ -31127,33 +31130,7 @@
     ["name"],
     " i oddałeś kontrolę"
   ],
-  "d6a51eedd6967c51": [
-    "Inne urządzenie zalogowało się do ",
-    ["site"],
-    " na komputerze bota ",
-    ["name"],
-    " i oddało kontrolę"
-  ],
-  "c9749cdbac60061b": [
-    "Sterowałeś komputerem bota ",
-    ["name"],
-    " przez ",
-    ["held"],
-    " na ",
-    ["site"]
-  ],
-  "79880585156e712a": [
-    "Inne urządzenie sterowało komputerem bota ",
-    ["name"],
-    " przez ",
-    ["held"],
-    " na ",
-    ["site"]
-  ],
-  "3580303c3048d6be": ["Sterowałeś komputerem bota ", ["name"], " przez ", ["held"]],
-  "370b68ff8a56a1f6": ["Inne urządzenie sterowało komputerem bota ", ["name"], " przez ", ["held"]],
-  "eafd50bd26eb4c5e": ["Oddałeś komputer bota ", ["name"]],
-  "406b7670e9769401": ["Inne urządzenie oddało komputer bota ", ["name"]],
+  "3adb12384fb122e6": ["Zalogowałeś się w ", ["site"], " i oddałeś kontrolę"],
   "628dd97474d101b8": ["Otwórz komputer bota ", ["name"], ", pokazuje ", ["host"]],
   "aa1e798abc8cc7a3": "Uśpiony",
   "13de75e54231d1f7": "Na żywo",

@@ -72,6 +72,19 @@ describe("presentBotChatRows", () => {
     expect(ids(present(open))).toEqual(["row:u1", "turn-fold:run-1", "w1", "row:a1"]);
   });
 
+  it("shows each fold's steps by that fold, when a turn holds two (a steer, a wake)", () => {
+    const steer = { ...fold(true), id: "turn-fold:run-1:steer:s1" } as Row;
+    const rows = [user("u1"), fold(false), work("w1"), reply("a1"), steer, work("w2"), reply("a2")];
+    expect(ids(present(rows))).toEqual([
+      "row:u1",
+      "turn-fold:run-1",
+      "row:a1",
+      "turn-fold:run-1:steer:s1",
+      "w2",
+      "row:a2",
+    ]);
+  });
+
   it("keeps bot cards in the chat with their run folded", () => {
     const rows = [user("u1"), work("w1"), work("card", "mcp__t3__matter_bot_card_email"), working];
     expect(ids(present(rows))).toEqual(["row:u1", "bot-steps:u1", "card", "working"]);

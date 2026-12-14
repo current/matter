@@ -119,17 +119,19 @@ html[data-matter-native] [data-matter-bot-stage-bar] {
 
 /* ---------- Sheets over the chat ---------- */
 
-/* A section looks as it did as a page: on the page's ground, edge to edge. */
-[data-slot="sheet-popup"][data-matter-bot-sheet] {
-  background: var(--background);
-}
+/* The kit's sheet material (kit-overlays.css); the title over the bot's name, as a dialog's
+   header stacks its title over its description. */
 [data-matter-bot-sheet] > [data-slot="sheet-header"] {
-  flex-direction: row;
   flex-shrink: 0;
-  align-items: baseline;
-  gap: 8px;
+  gap: 2px;
   padding-block: 14px 12px;
+  /* On the source list's text edge, so the title and the files below start together. */
+  padding-inline-start: 16px;
   border-bottom: 1px solid var(--mk-line);
+}
+/* The editor's last button ends on the close button's edge. */
+[data-matter-bot-sheet] .mbp-editor-head {
+  padding-inline-end: 16px;
 }
 [data-matter-bot-sheet] [data-slot="sheet-description"] {
   min-width: 0;

@@ -2,13 +2,13 @@ import type { MatterBotRecallHit } from "@t3tools/contracts";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
 import { useGT } from "gt-react";
-import { EraserIcon, XIcon } from "lucide-react";
+import { EraserIcon, SearchIcon, XIcon } from "lucide-react";
 import { useDebouncedValue } from "../../../state/queries";
 import { useRef, useState } from "react";
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { Button } from "../../ui/button";
-import { Input } from "../../ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../../ui/input-group";
 import { toastManager } from "../../ui/toast";
 import {
   matterBotErrorMessage,
@@ -80,37 +80,45 @@ export function MatterBotRecall({
           : gt`No matching entries`;
   return (
     <section className="space-y-2 px-2 pb-2">
+      {/* The work pages' filled toolbar search field (native-pages-work.css). */}
       <form
-        className="flex items-center gap-1"
+        data-matter-work-toolbar=""
         onSubmit={(e) => {
           e.preventDefault();
           setAttempt((n) => n + 1);
         }}
       >
-        <Input
-          type="search"
-          ref={input}
-          size="sm"
-          maxLength={2000}
-          aria-label={gt`Search files and chats`}
-          placeholder={gt`Search files and chats`}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        {draft && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={gt`Clear search`}
-            onClick={() => {
-              setDraft("");
-              input.current?.focus();
-            }}
-          >
-            <XIcon />
-          </Button>
-        )}
+        <InputGroup>
+          <InputGroupAddon>
+            <SearchIcon aria-hidden />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            ref={input}
+            size="sm"
+            maxLength={2000}
+            aria-label={gt`Search files and chats`}
+            placeholder={gt`Search files and chats`}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          {draft && (
+            <InputGroupAddon align="inline-end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={gt`Clear search`}
+                onClick={() => {
+                  setDraft("");
+                  input.current?.focus();
+                }}
+              >
+                <XIcon />
+              </Button>
+            </InputGroupAddon>
+          )}
+        </InputGroup>
       </form>
       <div role="status" className={results?.length ? "sr-only" : "text-xs"}>
         {status}

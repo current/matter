@@ -26475,6 +26475,9 @@
   "e53f04e0866e0e29": "Topics",
   "7004330220e2e132": "Playbooks",
   "4749543bd73eebe5": "Journal",
+  "18478bfa246dd76e": [["botName"], " finished a turn in ", ["chat"]],
+  "6d4e809bd3ae5641": [["botName"], "’s turn in ", ["chat"], " failed"],
+  "2f9db49aa9ddf3a2": [["botName"], "’s turn in ", ["chat"], " was stopped"],
   "3035d407e58cfa82": ["Discard your changes to ", ["path"], "?"],
   "ab9986fd0bdecd0c": ["Could not save ", ["path"]],
   "66eb91ba3d374533": "Use a name like topics/deploys or playbooks/release",
@@ -29044,26 +29047,7 @@
     ["name"],
     "’s computer and gave control back"
   ],
-  "d6a51eedd6967c51": [
-    "Another device signed in to ",
-    ["site"],
-    " on ",
-    ["name"],
-    "’s computer and gave control back"
-  ],
-  "c9749cdbac60061b": ["You controlled ", ["name"], "’s computer for ", ["held"], " on ", ["site"]],
-  "79880585156e712a": [
-    "Another device controlled ",
-    ["name"],
-    "’s computer for ",
-    ["held"],
-    " on ",
-    ["site"]
-  ],
-  "3580303c3048d6be": ["You controlled ", ["name"], "’s computer for ", ["held"]],
-  "370b68ff8a56a1f6": ["Another device controlled ", ["name"], "’s computer for ", ["held"]],
-  "eafd50bd26eb4c5e": ["You gave ", ["name"], "’s computer back"],
-  "406b7670e9769401": ["Another device gave ", ["name"], "’s computer back"],
+  "3adb12384fb122e6": ["You signed in to ", ["site"], " and gave control back"],
   "628dd97474d101b8": ["Open ", ["name"], "’s computer, showing ", ["host"]],
   "aa1e798abc8cc7a3": "Asleep",
   "13de75e54231d1f7": "Live",

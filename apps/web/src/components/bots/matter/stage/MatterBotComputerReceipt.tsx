@@ -1,93 +1,46 @@
-/* oxlint-disable shadcn/no-unknown-classes -- the `mbs-*` and `mk-*` classes come from the fork stylesheets matter/bot-stage.css and matter/kit.css, which load outside Tailwind. */
-import type { MatterBotComputerStep } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { HandIcon } from "lucide-react";
-import { useState } from "react";
+import { use } from "react";
 
-import type { MatterApiConfig } from "../../../../addons/matterApi";
-import { formatHeld } from "./MatterBotActivityTrail";
-import { computerReceipts } from "./matterBotStage.logic";
-import { matterBotStageApi, usePoll } from "./matterBotStageData";
+import { formatShortTimestamp } from "../../../../timestampFormat";
+import { TimelineSystemDivider } from "../../../chat/TimelineSystemDivider";
+import { TimelineRowCtx, type TimelineRow } from "../../../chat/timelineRowContext";
+import { MatterBotChatPresentationCtx } from "../chat/botChatPresentation";
 
-/**
- * Give-backs since `since` (ISO), oldest first, for a chat to place in its timeline by `at`.
- * Polls every 10 seconds while `active`. Control changes are per bot, not per chat.
- */
-export function useMatterBotComputerReceipts(
-  config: MatterApiConfig,
-  botId: string,
-  since: string | undefined,
-  active = true,
-) {
-  const [receipts, setReceipts] = useState<readonly MatterBotComputerStep[]>([]);
-  usePoll(active, 10_000, async (signal) => {
-    const { steps } = await matterBotStageApi.steps(
-      config,
-      botId,
-      { kinds: "control", since },
-      signal,
-    );
-    if (signal.aborted) return;
-    const next = computerReceipts(steps);
-    setReceipts((current) =>
-      current.length === next.length && current.at(-1)?.id === next.at(-1)?.id ? current : next,
-    );
-  });
-  return receipts;
+const NOTE_PREFIX = "[computer] ";
+const SIGNED_IN = /^\[computer\] The user signed in to (.+) and gave control back\.$/;
+
+/** The host's note to a bot that the user gave its computer back (`MatterBotService.computerSignedIn`). */
+export function isMatterBotComputerNote(message: { readonly id: string; readonly text: string }) {
+  return message.id.startsWith("matter-bot:") && message.text.startsWith(NOTE_PREFIX);
 }
 
 /**
- * Compact row where control went back: "You controlled Rex’s computer for 2 minutes on bank.com".
- * Usage: for each step from `useMatterBotComputerReceipts`, `<MatterBotComputerReceipt step botName onOpen />`.
+ * Where control of the bot's computer came back, as a receipt line in its chat rather than a
+ * message from the user: "You signed in to bank.com on Rex’s computer and gave control back".
  */
 export function MatterBotComputerReceipt({
-  step,
-  botName,
-  onOpen,
+  row,
 }: {
-  step: MatterBotComputerStep;
-  botName: string;
-  onOpen?: (() => void) | undefined;
+  readonly row: Extract<TimelineRow, { kind: "message" }>;
 }) {
   const gt = useGT();
-  const held = step.heldMs === undefined ? null : formatHeld(step.heldMs);
-  const site = step.signInSite ?? step.host;
-  const who = step.by === "you";
-  const text = step.signInSite
-    ? who
-      ? gt`You signed in to ${{ site: step.signInSite }} on ${{ name: botName }}’s computer and gave control back`
-      : gt`Another device signed in to ${{ site: step.signInSite }} on ${{ name: botName }}’s computer and gave control back`
-    : held && site
-      ? who
-        ? gt`You controlled ${{ name: botName }}’s computer for ${{ held }} on ${{ site }}`
-        : gt`Another device controlled ${{ name: botName }}’s computer for ${{ held }} on ${{ site }}`
-      : held
-        ? who
-          ? gt`You controlled ${{ name: botName }}’s computer for ${{ held }}`
-          : gt`Another device controlled ${{ name: botName }}’s computer for ${{ held }}`
-        : who
-          ? gt`You gave ${{ name: botName }}’s computer back`
-          : gt`Another device gave ${{ name: botName }}’s computer back`;
-  const time = new Date(step.at).toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-  const body = (
-    <>
-      <span className="mbs-receipt-lane">
-        <HandIcon aria-hidden className="mbs-receipt-glyph" />
-      </span>
-      <span className="mbs-receipt-text">{text}</span>
-      <time dateTime={step.at} className="mbs-time">
-        {time}
-      </time>
-    </>
-  );
-  return onOpen ? (
-    <button type="button" className="mbs-receipt" onClick={onOpen}>
-      {body}
-    </button>
-  ) : (
-    <div className="mbs-receipt">{body}</div>
+  const ctx = use(TimelineRowCtx);
+  const name = use(MatterBotChatPresentationCtx)?.bot.name;
+  const site = SIGNED_IN.exec(row.message.text)?.[1];
+  // A note worded some other way still reads as the host's line, without its tag.
+  const label = !site
+    ? row.message.text.slice(NOTE_PREFIX.length)
+    : name
+      ? gt`You signed in to ${{ site }} on ${{ name }}’s computer and gave control back`
+      : gt`You signed in to ${{ site }} and gave control back`;
+  return (
+    <div data-matter-bot-computer-receipt="">
+      <TimelineSystemDivider
+        label={label}
+        icon={HandIcon}
+        detail={formatShortTimestamp(row.message.createdAt, ctx.timestampFormat) || null}
+      />
+    </div>
   );
 }

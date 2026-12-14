@@ -994,6 +994,15 @@ a.mbr-who:hover {
     flex-shrink: 0;
     border-right: 0;
     border-bottom: 1px solid var(--mk-line);
+    /* Rows scrolled under the editor fade out rather than end cut through a line. */
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+  }
+  /* One column: the editor's words start on the list's text edge. */
+  .mbp-memory .mbp-editor-head {
+    padding-inline-start: 16px;
+  }
+  .mbp-memory .mbp-text {
+    padding-inline: 16px;
   }
 }
 

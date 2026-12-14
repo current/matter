@@ -26975,6 +26975,9 @@
   "e53f04e0866e0e29": "Sujets",
   "7004330220e2e132": "Procédures",
   "4749543bd73eebe5": "Journal",
+  "18478bfa246dd76e": [["botName"], " a terminé un tour dans ", ["chat"]],
+  "6d4e809bd3ae5641": ["Le tour de ", ["botName"], " dans ", ["chat"], " a échoué"],
+  "2f9db49aa9ddf3a2": ["Le tour de ", ["botName"], " dans ", ["chat"], " a été arrêté"],
   "3035d407e58cfa82": ["Abandonner vos modifications de ", ["path"], " ?"],
   "ab9986fd0bdecd0c": ["Impossible d'enregistrer ", ["path"]],
   "66eb91ba3d374533": "Utilisez un nom comme topics/deploys ou playbooks/release",
@@ -29617,38 +29620,7 @@
     ["name"],
     " et avez rendu la main"
   ],
-  "d6a51eedd6967c51": [
-    "Un autre appareil s’est connecté à ",
-    ["site"],
-    " sur l’ordinateur de ",
-    ["name"],
-    " et a rendu la main"
-  ],
-  "c9749cdbac60061b": [
-    "Vous avez contrôlé l’ordinateur de ",
-    ["name"],
-    " pendant ",
-    ["held"],
-    " sur ",
-    ["site"]
-  ],
-  "79880585156e712a": [
-    "Un autre appareil a contrôlé l’ordinateur de ",
-    ["name"],
-    " pendant ",
-    ["held"],
-    " sur ",
-    ["site"]
-  ],
-  "3580303c3048d6be": ["Vous avez contrôlé l’ordinateur de ", ["name"], " pendant ", ["held"]],
-  "370b68ff8a56a1f6": [
-    "Un autre appareil a contrôlé l’ordinateur de ",
-    ["name"],
-    " pendant ",
-    ["held"]
-  ],
-  "eafd50bd26eb4c5e": ["Vous avez rendu l’ordinateur de ", ["name"]],
-  "406b7670e9769401": ["Un autre appareil a rendu l’ordinateur de ", ["name"]],
+  "3adb12384fb122e6": ["Vous vous êtes connecté à ", ["site"], " et avez rendu la main"],
   "628dd97474d101b8": ["Ouvrir l’ordinateur de ", ["name"], ", qui affiche ", ["host"]],
   "aa1e798abc8cc7a3": "En veille",
   "13de75e54231d1f7": "En direct",

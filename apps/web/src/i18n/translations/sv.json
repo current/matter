@@ -26639,6 +26639,9 @@
   "e53f04e0866e0e29": "Ämnen",
   "7004330220e2e132": "Spelböcker",
   "4749543bd73eebe5": "Journal",
+  "18478bfa246dd76e": [["botName"], " avslutade en omgång i ", ["chat"]],
+  "6d4e809bd3ae5641": [["botName"], "s omgång i ", ["chat"], " misslyckades"],
+  "2f9db49aa9ddf3a2": [["botName"], "s omgång i ", ["chat"], " stoppades"],
   "3035d407e58cfa82": ["Kassera dina ändringar i ", ["path"], "?"],
   "ab9986fd0bdecd0c": ["Det gick inte att spara ", ["path"]],
   "66eb91ba3d374533": "Använd ett namn som topics/deploys eller playbooks/release",
@@ -29266,26 +29269,7 @@
     ["name"],
     "s dator och lämnade tillbaka kontrollen"
   ],
-  "d6a51eedd6967c51": [
-    "En annan enhet loggade in på ",
-    ["site"],
-    " på ",
-    ["name"],
-    "s dator och lämnade tillbaka kontrollen"
-  ],
-  "c9749cdbac60061b": ["Du styrde ", ["name"], "s dator i ", ["held"], " på ", ["site"]],
-  "79880585156e712a": [
-    "En annan enhet styrde ",
-    ["name"],
-    "s dator i ",
-    ["held"],
-    " på ",
-    ["site"]
-  ],
-  "3580303c3048d6be": ["Du styrde ", ["name"], "s dator i ", ["held"]],
-  "370b68ff8a56a1f6": ["En annan enhet styrde ", ["name"], "s dator i ", ["held"]],
-  "eafd50bd26eb4c5e": ["Du lämnade tillbaka ", ["name"], "s dator"],
-  "406b7670e9769401": ["En annan enhet lämnade tillbaka ", ["name"], "s dator"],
+  "3adb12384fb122e6": ["Du loggade in på ", ["site"], " och lämnade tillbaka kontrollen"],
   "628dd97474d101b8": ["Öppna ", ["name"], "s dator, visar ", ["host"]],
   "aa1e798abc8cc7a3": "Viloläge",
   "13de75e54231d1f7": "Live",

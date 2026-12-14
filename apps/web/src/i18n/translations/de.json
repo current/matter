@@ -26913,6 +26913,9 @@
   "e53f04e0866e0e29": "Themen",
   "7004330220e2e132": "Anleitungen",
   "4749543bd73eebe5": "Journal",
+  "18478bfa246dd76e": [["botName"], " hat eine Runde in ", ["chat"], " beendet"],
+  "6d4e809bd3ae5641": ["Die Runde von ", ["botName"], " in ", ["chat"], " ist fehlgeschlagen"],
+  "2f9db49aa9ddf3a2": ["Die Runde von ", ["botName"], " in ", ["chat"], " wurde gestoppt"],
   "3035d407e58cfa82": ["Änderungen an ", ["path"], " verwerfen?"],
   "ab9986fd0bdecd0c": [["path"], " konnte nicht gesichert werden"],
   "66eb91ba3d374533": "Verwende einen Namen wie topics/deploys oder playbooks/release",
@@ -29558,41 +29561,11 @@
     ["site"],
     " angemeldet und die Steuerung zurückgegeben"
   ],
-  "d6a51eedd6967c51": [
-    "Ein anderes Gerät hat sich auf dem Computer von ",
-    ["name"],
-    " bei ",
+  "3adb12384fb122e6": [
+    "Du hast dich bei ",
     ["site"],
     " angemeldet und die Steuerung zurückgegeben"
   ],
-  "c9749cdbac60061b": [
-    "Du hast den Computer von ",
-    ["name"],
-    " ",
-    ["held"],
-    " lang auf ",
-    ["site"],
-    " gesteuert"
-  ],
-  "79880585156e712a": [
-    "Ein anderes Gerät hat den Computer von ",
-    ["name"],
-    " ",
-    ["held"],
-    " lang auf ",
-    ["site"],
-    " gesteuert"
-  ],
-  "3580303c3048d6be": ["Du hast den Computer von ", ["name"], " ", ["held"], " lang gesteuert"],
-  "370b68ff8a56a1f6": [
-    "Ein anderes Gerät hat den Computer von ",
-    ["name"],
-    " ",
-    ["held"],
-    " lang gesteuert"
-  ],
-  "eafd50bd26eb4c5e": ["Du hast den Computer von ", ["name"], " zurückgegeben"],
-  "406b7670e9769401": ["Ein anderes Gerät hat den Computer von ", ["name"], " zurückgegeben"],
   "628dd97474d101b8": ["Computer von ", ["name"], " öffnen, zeigt ", ["host"]],
   "aa1e798abc8cc7a3": "Ruhezustand",
   "13de75e54231d1f7": "Live",
