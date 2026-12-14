@@ -12,7 +12,7 @@ import {
   type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { BotIcon, ChevronRightIcon, GlobeIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -26,8 +26,7 @@ import { observeVisibleAnimation } from "../../lib/visibleAnimation";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 
-/** Tests keep upstream's avatar rows. */
-export const MATTER_SUBAGENT_ROWS = import.meta.env.MODE !== "test";
+export { MATTER_SUBAGENT_ROWS } from "./matterSubagentRowsMode.matter";
 
 type Status = OrchestrationV2TurnItem["status"];
 
@@ -167,10 +166,27 @@ function HeaderMark(props: {
 }
 
 /** A batch's counts after its label: "· 2 running · 1 done", none once every agent is done. */
-export function MatterSubagentTally(props: { readonly statuses: ReadonlyArray<Status> }) {
+export function MatterSubagentTally(props: {
+  readonly statuses: ReadonlyArray<Status>;
+  /** Children waiting on an approval or an answer. */
+  readonly needYou?: number | undefined;
+}) {
   const gt = useGT();
   const counts = matterSubagentCounts(props.statuses);
+  const needYou = props.needYou ?? 0;
   const parts = [
+    needYou > 0
+      ? {
+          tone: "attention",
+          text: gt`${plural(
+            { count: needYou },
+            {
+              one: part`${{ count: needYou }} needs you`,
+              other: part`${{ count: needYou }} need you`,
+            },
+          )}`,
+        }
+      : null,
     counts.running > 0 ? { tone: "running", text: gt`${{ count: counts.running }} running` } : null,
     counts.failed > 0 ? { tone: "failed", text: gt`${{ count: counts.failed }} failed` } : null,
     counts.done > 0 ? { tone: "done", text: gt`${{ count: counts.done }} done` } : null,
@@ -199,6 +215,7 @@ export function MatterSubagentGroupHeader(props: {
     readonly status: Status;
   }>;
   readonly label: string;
+  readonly needYou?: number | undefined;
   readonly elapsed: ReactNode;
 }) {
   const statuses = props.agents.map(({ status }) => status);
@@ -226,7 +243,7 @@ export function MatterSubagentGroupHeader(props: {
       </span>
       <span data-matter-subagent-heading>
         <span data-matter-wl-verb>{props.label}</span>
-        <MatterSubagentTally statuses={statuses} />
+        <MatterSubagentTally statuses={statuses} needYou={props.needYou} />
         <ChevronRightIcon aria-hidden data-matter-subagent-chevron className="size-3.5" />
       </span>
       <span data-matter-wl-duration>{props.elapsed}</span>

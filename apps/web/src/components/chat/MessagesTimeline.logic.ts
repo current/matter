@@ -91,6 +91,7 @@ import {
   formatSearchToolLabel,
 } from "@t3tools/shared/toolActivityCopy";
 import { isHostPath } from "@t3tools/shared/path";
+import { MATTER_SUBAGENT_ROWS } from "./matterSubagentRowsMode.matter";
 
 export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
   if (entry.kind === "message") {
@@ -2066,7 +2067,8 @@ export function deriveMessagesTimelineRows(
     const agents = { running: live };
     if (active) workingAgents = { ...agents, groupId, expanded: !collapsed };
     else agentsByRun.set(runId, agents);
-    const count = running.length + settled.length - INLINE_AGENT_LIMIT;
+    // Matter folds a whole batch into one row, so none hides behind "Show more".
+    const count = MATTER_SUBAGENT_ROWS ? 0 : running.length + settled.length - INLINE_AGENT_LIMIT;
     const listId = `agents:${runId}`;
     const expanded = input.expandedWorkGroupIds?.has(listId) ?? false;
     if (collapsed || (count > 0 && !expanded)) {

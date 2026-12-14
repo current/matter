@@ -10,6 +10,8 @@ import { SecretRequestCard } from "./SecretRequestCard";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 import { MatterBotCardRow } from "../bots/matter/cards/MatterBotCard";
 import { isMatterBotCardToolItem } from "../bots/matter/cards/matterBotCardEntry";
+import { MATTER_SUBAGENT_ROWS } from "./MatterSubagentRows.matter";
+import { MatterSubagentBatch } from "./MatterSubagentBatch.matter";
 
 export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "event" }> }) {
   const ctx = use(TimelineRowCtx);
@@ -23,6 +25,8 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       ? item.runId
       : null;
   if (isMatterBotCardToolItem(item)) return <MatterBotCardRow item={item} />;
+  if (MATTER_SUBAGENT_ROWS && (row.subagents?.length ?? 1) > 1)
+    return <MatterSubagentBatch row={row} />;
   if (item.type === "subagent") {
     const disclosure = row.agentDisclosure;
     const Chevron = disclosure?.expanded ? ChevronUpIcon : ChevronDownIcon;

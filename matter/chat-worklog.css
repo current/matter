@@ -225,6 +225,13 @@
 [data-matter-subagent-count][data-tone="failed"] {
   color: var(--destructive);
 }
+[data-matter-subagent-count][data-tone="attention"] {
+  color: var(--warning);
+}
+/* Amber words fail contrast on white; light mode takes the darker warning ink. */
+html:not(.dark) [data-matter-subagent-count][data-tone="attention"] {
+  color: var(--mk-warning-ink);
+}
 
 /* Like the "Worked for" fold: the chevron follows the label and turns down while open. */
 [data-matter-subagent-chevron] {

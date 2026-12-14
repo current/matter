@@ -11725,6 +11725,16 @@
   "af243337a4545a6c": "Failed",
   "857c2e071f7d14c7": "Stopped",
   "32608a6fee155058": "Idle",
+  "eb61a3b5f74c6a29": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " needs you"],
+        "other": [["count"], " need you"]
+      }
+    ]
+  ],
   "fcec2af28d2309e2": [["count"], " running"],
   "498919a0542a5d2b": "Goal",
   "d39fd068b71cf9ef": "Done so far",
