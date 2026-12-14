@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import {
+  matterBotCardActions,
   matterBotMainThreadId,
   RunId,
   type MatterBot,
@@ -17,6 +18,7 @@ import * as Email from "../email/MatterBotEmailService.ts";
 import * as Bots from "../MatterBotService.ts";
 import * as Slack from "../slack/MatterBotSlackService.ts";
 import { MatterBotSlackError } from "../slack/SlackApi.ts";
+import { CardSendFailed } from "./cardActions.ts";
 import { listRules, revokeRule, saveRule } from "./cardRules.ts";
 import { createCardTables } from "./cardStore.ts";
 import * as Cards from "./MatterBotCardService.ts";
@@ -503,5 +505,57 @@ it.effect("a learned card keeps, forgets and undoes its lines without telling th
     expect(undone.card).toMatchObject({ state: "open", revision: 5 });
     expect(undone.card.kind === "learned" && undone.card.payload.items[0]?.state).toBe("open");
     expect(h.receipts).toEqual([]);
+  }).pipe(Effect.provide(h.layer));
+});
+
+it.effect("adds a bound event only on Add, once, and never offers it again when unsure", () => {
+  const h = harness({});
+  const added: string[] = [];
+  const event = {
+    kind: "event" as const,
+    payload: {
+      start: "2026-12-16T15:00:00Z",
+      end: "2026-12-16T15:30:00Z",
+      timeZone: "America/New_York",
+      attendees: ["sam@example.test"],
+      calendar: { id: "google:me@example.test", label: "me@example.test" },
+    },
+  };
+  const effect = { type: "calendar_add", input: { calendarId: "google:me@example.test" } };
+  return Effect.gen(function* () {
+    const cards = yield* Cards.MatterBotCardService;
+    let fail = false;
+    yield* cards.registerEffect("calendar_add", (_raw, card) =>
+      fail
+        ? Effect.fail(new CardSendFailed({ message: "No answer.", uncertain: true }))
+        : Effect.sync(() => {
+            added.push(card.title ?? "");
+            return '{"id":"evt1","url":"https://calendar.google.com/event?eid=evt1"}';
+          }),
+    );
+    const card = yield* cards.create({ bot, threadId, content: event, title: "Sync", effect });
+    const done = yield* cards.act(botId, card.id, request("add", 1), "viewer");
+    expect(done.card).toMatchObject({
+      state: "done",
+      result: {
+        action: "add",
+        externalId: "evt1",
+        url: "https://calendar.google.com/event?eid=evt1",
+      },
+    });
+    yield* cards.act(botId, card.id, request("add", 1), "viewer");
+    expect(added).toEqual(["Sync"]);
+    expect(h.receipts[0]?.text).toContain("added the event to me@example.test, which invites");
+
+    fail = true;
+    const unsure = yield* cards.create({ bot, threadId, content: event, title: "Sync", effect });
+    const failed = yield* cards.act(
+      botId,
+      unsure.id,
+      { ...request("add", 1), actionId: "act-add-unsure" },
+      "viewer",
+    );
+    expect(failed.card).toMatchObject({ state: "failed", result: { error: { uncertain: true } } });
+    expect(matterBotCardActions(failed.card)).toEqual(["dismiss"]);
   }).pipe(Effect.provide(h.layer));
 });

@@ -1,4 +1,5 @@
 import {
+  MATTER_BOT_CALENDAR_CONNECT_SERVER,
   parseMatterBotCardReceiptId,
   type MatterBotCard,
   type MatterBotCardActionName,
@@ -66,11 +67,20 @@ function receiptText(
       return gt`You answered`;
     }
     case "confirm":
-      return gt`You confirmed`;
+      if (card?.kind !== "connect") return gt`You confirmed`;
+      return card.payload.server.trim().toLowerCase() === MATTER_BOT_CALENDAR_CONNECT_SERVER
+        ? gt`You shared a calendar`
+        : gt`You connected it`;
     case "cancel":
       return gt`You cancelled`;
-    case "add":
-      return gt`You added this to your calendar`;
+    case "add": {
+      if (card?.kind !== "event") return gt`You added this to your calendar`;
+      if (card.result?.revision === revision && card.result.error) return gt`You tried to add this`;
+      const calendar = card.payload.calendar?.label;
+      return calendar
+        ? gt`You added this to ${{ calendar }}`
+        : gt`You downloaded this for your calendar`;
+    }
     case "suggest_time":
       return gt`You suggested another time`;
     case "dismiss":

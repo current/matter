@@ -45,6 +45,7 @@ import { toastManager } from "../../ui/toast";
 import { parseTurnCap, turnCapDay, turnCapState } from "./botTurnCap";
 import { MatterBotAvatarPicker } from "./MatterBotAvatarPicker";
 import { MatterBotConnections } from "./MatterBotConnections";
+import { MatterBotCalendarSection } from "./MatterBotCalendar";
 import { MatterBotGmailSection } from "./MatterBotGmail";
 import { matterBotConnectionsApi } from "./matterBotConnectionsApi";
 import { gmailAccess, matterBotGmailApi } from "./matterBotGmailApi";
@@ -351,6 +352,7 @@ export function MatterBotSettings({
 
           <MatterBotConnections config={config} bot={bot} />
           <MatterBotGmailSection config={config} environmentId={environmentId} bot={bot} />
+          <MatterBotCalendarSection config={config} environmentId={environmentId} bot={bot} />
           <MatterBotIMessageSection key={config.baseUrl + bot.id} config={config} id={bot.id} />
           {slackOn ? <MatterBotSlackSection config={config} bot={bot} /> : null}
           {telegramOn ? (

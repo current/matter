@@ -71,7 +71,10 @@ function downloadIcs(name: string, body: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
-/** A proposed meeting: add it to the calendar (as an .ics file), or suggest another time. */
+/**
+ * A proposed meeting: add it to the calendar it names (guests get its invitation), or as an .ics
+ * file when it names none; or suggest another time.
+ */
 export function EventCard({ card, actions, busy, act }: BotCardViewProps<"event">) {
   const gt = useGT();
   const { payload } = card;
@@ -106,6 +109,11 @@ export function EventCard({ card, actions, busy, act }: BotCardViewProps<"event"
             {payload.description}
           </div>
         ) : null}
+        {payload.calendar ? (
+          <CardField label={gt({ context: "the calendar an event goes on" })`Calendar`}>
+            <span dir="ltr">{payload.calendar.label}</span>
+          </CardField>
+        ) : null}
         {card.result?.action === "suggest_time" && card.result.note ? (
           <CardField label={gt`You suggested`}>
             <span dir="auto">{card.result.note}</span>
@@ -128,6 +136,13 @@ export function EventCard({ card, actions, busy, act }: BotCardViewProps<"event"
           </label>
         ) : null}
       </div>
+      {card.state === "done" && card.result?.action === "add" && card.result.url ? (
+        <CardFooter>
+          <a data-mbc-button="secondary" href={card.result.url} target="_blank" rel="noreferrer">
+            {gt`Open in calendar`}
+          </a>
+        </CardFooter>
+      ) : null}
       {actions.length > 0 ? (
         suggesting !== null ? (
           <CardFooter>
@@ -169,11 +184,14 @@ export function EventCard({ card, actions, busy, act }: BotCardViewProps<"event"
                 disabled={waiting}
                 busy={busy === "add"}
                 onClick={() => {
-                  downloadIcs(title, eventIcs(card.id, title, payload));
+                  // Bound to a calendar, the host creates it; otherwise the user's app opens a file.
+                  if (!payload.calendar) downloadIcs(title, eventIcs(card.id, title, payload));
                   void act({ action: "add" });
                 }}
               >
-                {gt`Add to calendar`}
+                {payload.calendar && payload.attendees.length > 0
+                  ? gt`Add and invite`
+                  : gt`Add to calendar`}
               </CardButton>
             ) : null}
           </CardFooter>

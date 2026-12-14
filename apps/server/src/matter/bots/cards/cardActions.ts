@@ -536,11 +536,16 @@ export const receiptText = (
           )
           .join("; ")}.`;
       case "confirm":
+        if (card.kind === "connect") return `The user connected it.${summary ? ` ${summary}` : ""}`;
         return `The user confirmed.${summary ? ` ${summary}` : ""}`;
       case "cancel":
         return "The user cancelled.";
       case "add":
-        return "The user added the event to their calendar.";
+        if (result?.error)
+          return `Adding the event failed: ${result.error.message}${result.error.uncertain ? " It may have been added; don't add it again." : ""}`;
+        return card.kind === "event" && card.payload.calendar
+          ? `The user added the event to ${card.payload.calendar.label}${card.payload.attendees.length ? ", which invites the guests" : ""}.`
+          : "The user downloaded the event to add to their calendar.";
       case "suggest_time":
         return `The user suggested another time: ${quote(result?.note ?? "", 600)}.`;
       case "dismiss":

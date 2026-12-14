@@ -113,7 +113,12 @@ export const layer = Access.toLayer(MatterBotCardsToolkit, {
   ),
   matter_bot_show: Access.actsAsCaller((input) =>
     post(
-      input.card,
+      // Only matter_bot_calendar_propose binds an event to a calendar, after checking access.
+      input.card.kind === "event"
+        ? (({ calendar: _ignored, ...payload }) => ({ kind: "event" as const, payload }))(
+            input.card.payload,
+          )
+        : input.card,
       input.title,
       "pickable" in input.card.payload && input.card.payload.pickable === true
         ? "Shown in your chat. If you need the user's pick to go on, end your turn now; it arrives as a message starting [card]."

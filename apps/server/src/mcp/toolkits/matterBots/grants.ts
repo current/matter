@@ -64,6 +64,7 @@ const discussionPermission = (target: string): boolean | "owner" | keyof MatterB
   if (target.startsWith("matter_bot_"))
     return target === "matter_bot_artifact_create" ||
       target.startsWith("matter_bot_gmail_") ||
+      target.startsWith("matter_bot_calendar_") ||
       target === "matter_bot_imessage_send"
       ? "owner"
       : false;

@@ -110,6 +110,8 @@ import { BotComputer } from "../matter/bots/computer/BotComputer.ts";
 import { DesktopTool, DesktopToolkit, MatterBotsToolkit } from "./toolkits/matterBots/tools.ts";
 import * as GmailHandlers from "./toolkits/matterBotGmail/handlers.ts";
 import * as GmailTools from "./toolkits/matterBotGmail/tools.ts";
+import * as CalendarHandlers from "./toolkits/matterBotCalendar/handlers.ts";
+import * as CalendarTools from "./toolkits/matterBotCalendar/tools.ts";
 import * as MatterBotEmailHandlers from "./toolkits/matterBotEmail/handlers.ts";
 import { MatterBotEmailToolkit } from "./toolkits/matterBotEmail/tools.ts";
 import * as IMessageTools from "./toolkits/matterBotIMessage/tools.ts";
@@ -1794,7 +1796,8 @@ const isBotOnlyTool = (name: string) =>
   name === "matter_room_reply_file" ||
   name.startsWith("matter_bot_artifact_") ||
   Object.hasOwn(MatterBotCardsToolkit.tools, name) ||
-  Object.hasOwn(GmailTools.toolkit.tools, name);
+  Object.hasOwn(GmailTools.toolkit.tools, name) ||
+  Object.hasOwn(CalendarTools.toolkit.tools, name);
 
 const layerToolExposure = Layer.effect(
   McpToolExposure.McpToolExposure,
@@ -2200,6 +2203,16 @@ export const layer = layerMcpTransport(
       ),
     ),
     toolkitRegistration(GmailTools.toolkit, GmailHandlers.layer).pipe(
+      Layer.provide(
+        McpServer.visibility(
+          Effect.gen(function* () {
+            const visible = GmailHandlers.visible(yield* MatterBotService);
+            return ({ method }) => (method === "tools/list" ? visible : Effect.succeed(true));
+          }),
+        ).layer,
+      ),
+    ),
+    toolkitRegistration(CalendarTools.toolkit, CalendarHandlers.layer).pipe(
       Layer.provide(
         McpServer.visibility(
           Effect.gen(function* () {

@@ -247,6 +247,11 @@ export const MatterBotEventPayload = Schema.Struct({
   location: Schema.optionalKey(text(500)),
   attendees: Schema.Array(EmailAddress).check(Schema.isMaxLength(50)),
   description: Schema.optionalKey(text(8000)),
+  /**
+   * The calendar Add creates the event in, set only by `matter_bot_calendar_propose`; without it
+   * Add downloads an .ics file. The host checks the bot's access again on the click.
+   */
+  calendar: Schema.optionalKey(Schema.Struct({ id: label(200), label: label(320) })),
 });
 export type MatterBotEventPayload = typeof MatterBotEventPayload.Type;
 
@@ -834,7 +839,7 @@ export const MatterBotCardActionName = Schema.Literals([
   "submit",
   "confirm",
   "cancel",
-  /** Event: added to the user's calendar (or downloaded as .ics). */
+  /** Event: created in the bound calendar, or downloaded as .ics without one. */
   "add",
   /** Event: the user proposes another time in words. */
   "suggest_time",
@@ -913,6 +918,8 @@ export const MatterBotCardResult = Schema.Struct({
   note: Schema.optionalKey(text(2000)),
   /** A send: the channel's id for what went out, when it gave one. */
   externalId: Schema.optionalKey(text(512)),
+  /** Add: the created event's page in its calendar, when the calendar gave one. */
+  url: Schema.optionalKey(HttpsUrl),
   /** Save draft: the mailbox draft's id. */
   draftId: Schema.optionalKey(text(512)),
   /** A failed send. `uncertain`: it may have gone out, so check before sending again. */
@@ -1114,6 +1121,10 @@ export const matterBotCardActions = (
   if (card.kind === "learned" && card.state === "done") return ["undo"];
   if (card.state === "expired")
     return card.kind === "email_draft" || card.kind === "message_draft" ? ["reopen"] : [];
+  if (card.state === "failed" && card.kind === "event")
+    return card.result?.error?.uncertain === true
+      ? ["dismiss"]
+      : ["add", "suggest_time", "dismiss"];
   if (card.state === "failed")
     return card.result?.error?.uncertain === true
       ? ["edit", "discard"]

@@ -90,6 +90,7 @@ export * from "./matterBotRooms.ts";
 export * from "./matterBotReactions.ts";
 export * from "./matterBotEmail.ts";
 export * from "./matterBotGmail.ts";
+export * from "./matterBotCalendar.ts";
 export * from "./matterPhone.ts";
 export * from "./matterBotConnections.ts";
 export * from "./matterBotSlack.ts";

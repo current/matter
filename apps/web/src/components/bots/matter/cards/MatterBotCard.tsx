@@ -1,5 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- `mk-chip` and `mk-pill` come from the Matter kit stylesheet (matter/kit.css), which loads outside Tailwind. */
 import {
+  MATTER_BOT_CALENDAR_CONNECT_SERVER,
   matterBotCardActions,
   type EnvironmentId,
   type MatterBotCard as Card,
@@ -153,7 +154,12 @@ function LiveCard({
     return outcome;
   };
   const status = cardStatus(card, gt);
-  const Glyph = KIND_GLYPH[card.kind];
+  // A calendar request reads as the same family as the time and event cards that follow it.
+  const Glyph =
+    card.kind === "connect" &&
+    card.payload.server.trim().toLowerCase() === MATTER_BOT_CALENDAR_CONNECT_SERVER
+      ? KIND_GLYPH.event
+      : KIND_GLYPH[card.kind];
   const title = card.title?.trim() || defaultTitle(card, gt) || kindLabel(card.kind, gt);
   const error = card.state === "failed" ? card.result?.error : undefined;
   // A notice belongs to the revision it was about; a newer one from the bot replaces it.
@@ -195,9 +201,13 @@ function LiveCard({
       </header>
       {error ? (
         <p data-mbc-notice="danger" role="status">
-          {error.uncertain
-            ? gt`This may have gone out. Check before you send it again.`
-            : gt`Couldn't send: ${{ reason: error.message }}`}
+          {card.kind === "event"
+            ? error.uncertain
+              ? gt`The calendar may already have it. Check before you add it again.`
+              : gt`Couldn't add: ${{ reason: error.message }}`
+            : error.uncertain
+              ? gt`This may have gone out. Check before you send it again.`
+              : gt`Couldn't send: ${{ reason: error.message }}`}
         </p>
       ) : null}
       {shownNotice ? (
@@ -216,8 +226,12 @@ function defaultTitle(card: Card, gt: ReturnType<typeof useGT>): string | null {
       return card.payload.subject.trim() || null;
     case "link":
       return card.payload.siteName ?? null;
-    case "connect":
-      return card.payload.server;
+    case "connect": {
+      const server = card.payload.server;
+      return server.trim().toLowerCase() === MATTER_BOT_CALENDAR_CONNECT_SERVER
+        ? gt`Connect your calendar`
+        : gt`Connect ${{ server }}`;
+    }
     case "weather":
       return card.payload.place;
     case "place":

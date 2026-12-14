@@ -169,7 +169,12 @@ export function cardStatus(
     case "open":
       return ASKS.has(card.kind) ? { label: gt`Needs you`, tone: "warning" } : null;
     case "sending":
-      return { label: gt`Sending…`, tone: "accent" };
+      return card.kind === "event"
+        ? {
+            label: gt({ context: "status of a calendar event being created" })`Adding…`,
+            tone: "accent",
+          }
+        : { label: gt`Sending…`, tone: "accent" };
     case "failed":
       return {
         label: gt({ context: "status of a send that did not work" })`Failed`,
@@ -206,7 +211,12 @@ export function cardStatus(
             };
           return { label: gt({ context: "status of a question" })`Answered`, tone: "success" };
         case "confirm":
-          return { label: gt({ context: "status of a request" })`Confirmed`, tone: "success" };
+          return card.kind === "connect"
+            ? {
+                label: gt({ context: "status of a connection request" })`Connected`,
+                tone: "success",
+              }
+            : { label: gt({ context: "status of a request" })`Confirmed`, tone: "success" };
         case "cancel":
           return { label: gt({ context: "status of a request" })`Cancelled`, tone: "neutral" };
         case "add":

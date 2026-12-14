@@ -156,10 +156,16 @@ const make = Effect.gen(function* () {
     if (!card) continue;
     const at = yield* now;
     const result: MatterBotCardResult = {
-      action: "send",
+      action: card.kind === "event" ? "add" : "send",
       revision: card.revision,
       at,
-      error: { message: "Matter stopped while sending.", uncertain: true },
+      error: {
+        message:
+          card.kind === "event"
+            ? "Matter stopped while adding the event."
+            : "Matter stopped while sending.",
+        uncertain: true,
+      },
     };
     yield* sql`UPDATE matter_bot_cards SET state='failed', result_json=${resultJson(result)}, updated_at=${at} WHERE id=${card.id}`;
   }
@@ -299,9 +305,17 @@ const make = Effect.gen(function* () {
           return yield* conflict(
             "A draft keeps its sender and destination; post a new one instead.",
           );
+        // An event keeps the calendar its proposal bound; a bot can't name another one.
+        const payload =
+          card.kind === "event" && input.content.kind === "event"
+            ? (({ calendar: _ignored, ...rest }) => ({
+                ...rest,
+                ...(card.payload.calendar ? { calendar: card.payload.calendar } : {}),
+              }))(input.content.payload)
+            : input.content.payload;
         const next = {
           ...card,
-          payload: input.content.payload,
+          payload,
           title: input.title === undefined ? card.title : input.title,
           revision: card.revision + 1,
           editedBy: "bot",
@@ -648,10 +662,57 @@ const make = Effect.gen(function* () {
             // The bot isn't told: nothing here asks it anything, and a memory card is no question.
             return { outcome: "ok" as const, card: next };
           }
+          case "add": {
+            // An event bound to a calendar is created there; without one, Add was an .ics download.
+            const handler = effect?.type === "calendar_add" ? effects.get(effect.type) : undefined;
+            if (!effect || card.kind !== "event" || !card.payload.calendar) {
+              const next = { ...card, state: "done", result: base, updatedAt: at } as MatterBotCard;
+              yield* commit(next);
+              yield* tell(next, "add");
+              return { outcome: "ok" as const, card: next };
+            }
+            if (!handler)
+              return yield* new MatterBotCardError({
+                reason: "refused",
+                message: "This host can't add events.",
+              });
+            // Recorded first, so a restart mid-add reads as uncertain and never adds twice.
+            yield* commit({ ...card, state: "sending", updatedAt: at } as MatterBotCard);
+            const ran = yield* handler(effect.input, card, bot).pipe(Effect.result);
+            const done = yield* now;
+            const added =
+              ran._tag === "Success" ? Option.getOrUndefined(decodeAdded(ran.success)) : undefined;
+            const next = {
+              ...card,
+              state: ran._tag === "Success" ? "done" : "failed",
+              result:
+                ran._tag === "Success"
+                  ? {
+                      ...base,
+                      at: done,
+                      ...(added?.id ? { externalId: added.id } : {}),
+                      ...(added?.url ? { url: added.url } : {}),
+                    }
+                  : {
+                      ...base,
+                      at: done,
+                      error: { message: ran.failure.message, uncertain: ran.failure.uncertain },
+                    },
+              updatedAt: done,
+            } as MatterBotCard;
+            yield* write(next).pipe(Effect.mapError(storage));
+            yield* PubSub.publish(changes, next);
+            yield* tell(next, "add");
+            return { outcome: "ok" as const, card: next };
+          }
           default: {
-            // discard, cancel, add, dismiss: the card closes with no send.
-            const state = request.action === "add" ? "done" : "dismissed";
-            const next = { ...card, state, result: base, updatedAt: at } as MatterBotCard;
+            // discard, cancel, dismiss: the card closes with no send.
+            const next = {
+              ...card,
+              state: "dismissed",
+              result: base,
+              updatedAt: at,
+            } as MatterBotCard;
             yield* commit(next);
             // Dismissing a card that only shows something is not news to the bot.
             const quiet =
@@ -786,6 +847,44 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /**
+   * The user made the connection a bot's open connect cards ask for: each closes as done and the
+   * bot is told, so it can carry on. Cards for other servers stay open.
+   */
+  const settleConnect = Effect.fn("MatterBotCards.settleConnect")(function* (
+    botId: string,
+    server: string,
+    summary: string,
+  ) {
+    const rows =
+      yield* sql<CardRow>`SELECT * FROM matter_bot_cards WHERE bot_id=${botId} AND kind='connect' AND state='open'`.pipe(
+        Effect.mapError(storage),
+      );
+    for (const row of rows) {
+      const stored = rowToCard(row);
+      if (stored?.kind !== "connect" || stored.payload.server.trim().toLowerCase() !== server)
+        continue;
+      yield* lock.withLock(
+        stored.id,
+        Effect.gen(function* () {
+          const { card } = yield* read(botId, stored.id).pipe(Effect.mapError(storage));
+          if (card.state !== "open") return;
+          const at = yield* now;
+          const next = {
+            ...card,
+            state: "done",
+            result: { action: "confirm", revision: card.revision, at },
+            updatedAt: at,
+          } as MatterBotCard;
+          yield* write(next).pipe(Effect.mapError(storage));
+          yield* PubSub.publish(changes, next);
+          yield* journal(next, "confirm", journalLine(next, "confirm"));
+          yield* tell(next, "confirm", summary);
+        }),
+      );
+    }
+  });
+
   /** Keeps a file for a draft the bot is about to post. */
   const storeFile = Effect.fn("MatterBotCards.storeFile")(function* (
     botId: string,
@@ -854,6 +953,7 @@ const make = Effect.gen(function* () {
     list,
     act,
     sendByRule,
+    settleConnect,
     /** Registers what a confirm card's `effect.type` does when the user confirms it. */
     registerEffect: (type: string, handler: CardEffectHandler) =>
       Effect.sync(() => {
@@ -887,6 +987,16 @@ const journalLine = (card: MatterBotCard, action: MatterBotCardActionRequest["ac
     : "";
   return `${head} ${text}${saved}`;
 };
+
+/** What the calendar effect reports for a created event. */
+const decodeAdded = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      id: Schema.optionalKey(Schema.String),
+      url: Schema.optionalKey(Schema.String),
+    }),
+  ),
+);
 
 const refused = (error: CardActionRefused) =>
   new MatterBotCardError({ reason: "refused", message: error.message });

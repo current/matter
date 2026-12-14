@@ -6,6 +6,9 @@ import * as MatterRoutineEvents from "../matter/bots/MatterRoutineEvents.ts";
 import * as MatterBotEmail from "../matter/bots/email/MatterBotEmailService.ts";
 import * as MatterBotGmail from "../matter/bots/gmail/MatterBotGmailService.ts";
 import * as GmailSources from "../matter/bots/gmail/gmailSources.ts";
+import * as MatterBotCalendar from "../matter/bots/calendar/MatterBotCalendarService.ts";
+import * as CalendarSources from "../matter/bots/calendar/calendarSources.ts";
+import * as CalendarCardEffect from "../matter/bots/calendar/calendarCardEffect.ts";
 import * as MatterBotConnections from "../matter/bots/connections/MatterBotConnections.ts";
 import * as MatterBotIMessage from "../matter/bots/imessage/MatterBotIMessageService.ts";
 import * as MatterBotCards from "../matter/bots/cards/MatterBotCardService.ts";
@@ -544,6 +547,17 @@ const layerNativeBotCards = MatterBotCards.layer.pipe(
     ),
   ),
 );
+export const layerBotCalendar = MatterBotCalendar.layer.pipe(
+  Layer.provide(CalendarSources.layer),
+  Layer.provide(
+    Layer.mergeAll(MatterBotStore.layer, MatterBotAddons.layer, MatterBotConnections.layer),
+  ),
+  // The same cards instance, so granting access can close the bot's connect card.
+  Layer.provide(layerNativeBotCards),
+  Layer.provide(layerLeaves),
+  Layer.provide(layerProjectService),
+);
+
 export const layerProduction = Layer.mergeAll(
   layerNativeBots,
   layerBotReminders,
@@ -561,6 +575,10 @@ export const layerProduction = Layer.mergeAll(
         layerThreadManagementProvided,
       ),
     ),
+  ),
+  layerBotCalendar,
+  CalendarCardEffect.layer.pipe(
+    Layer.provide(Layer.mergeAll(layerNativeBotCards, layerBotCalendar)),
   ),
   layerNativeBotTelegram,
   layerNativeBotDiscord,
