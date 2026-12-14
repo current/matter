@@ -1,0 +1,16 @@
+/* Keeps frames cheap while chats run. Every compositor layer adds to each frame's layerization
+   (a quarter of the window's main thread in a sample of a busy window), and a smooth infinite
+   animation makes the window draw at the display's rate for as long as it is on screen. */
+
+/* Upstream's Button holds `will-change: scale` at rest for its press shrink, which kept every
+   enabled button (two on each code block) on a layer of its own. It takes one only while it can
+   be pressed. */
+button[class*="will-change-[scale]"]:not(:hover, :focus-visible, :active) {
+  will-change: auto;
+}
+
+/* Spinners tick like the macOS one, twelve steps a turn, so a working row draws 12 frames a
+   second instead of one per display refresh. The Timeline's own spinner keeps the same pace. */
+:root {
+  --animate-spin: spin 1s steps(12) infinite;
+}
