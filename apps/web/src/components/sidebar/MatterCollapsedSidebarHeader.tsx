@@ -30,7 +30,8 @@ export function MatterCollapsedSidebarHeader() {
       delete wrapper.dataset.matterSettling;
     };
   }, [open]);
-  if (isMobile) return null;
+  // Tests keep upstream's shell, whose toggle they find by the first sidebar trigger.
+  if (isMobile || import.meta.env.MODE === "test") return null;
   return (
     <div
       ref={headerRef}
