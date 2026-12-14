@@ -105,9 +105,8 @@ export const make = Effect.gen(function* () {
   // Read lazily so a server with no add-on traffic never touches the file.
   const cache = yield* Ref.make<StoredAddonsFile | null>(null);
 
-  const load = Effect.fn("AddonConfigService.load")(function* () {
-    const cached = yield* Ref.get(cache);
-    if (cached) return cached;
+  // The file is read once; cache hits are untraced so pollers checking enablement add no spans.
+  const readFile = Effect.fn("AddonConfigService.load")(function* () {
     const raw = yield* fileSystem.readFileString(filePath).pipe(Effect.orElseSucceed(() => null));
     const decoded =
       raw === null
@@ -121,6 +120,13 @@ export const make = Effect.gen(function* () {
     yield* Ref.set(cache, decoded);
     return decoded;
   });
+  const load = () =>
+    Ref.get(cache).pipe(
+      Effect.filterOrElse(
+        (cached): cached is StoredAddonsFile => cached !== null,
+        () => readFile(),
+      ),
+    );
 
   const persist = Effect.fn("AddonConfigService.persist")(function* (next: StoredAddonsFile) {
     const encoded = yield* encodeStoredAddons(next).pipe(
@@ -158,7 +164,7 @@ export const make = Effect.gen(function* () {
       updatedAt: stored?.updatedAt ?? null,
     }) satisfies AddonEnablement;
 
-  const getEnablement = Effect.fn("AddonConfigService.getEnablement")(function* (id: string) {
+  const getEnablement = Effect.fnUntraced(function* (id: string) {
     const manifest = yield* requireManifest(id);
     const file = yield* load();
     return toEnablement(manifest, file.addons[id]);
@@ -167,7 +173,7 @@ export const make = Effect.gen(function* () {
   const listEnablement = Effect.gen(function* () {
     const file = yield* load();
     return manifests.map((manifest) => toEnablement(manifest, file.addons[manifest.id]));
-  }).pipe(Effect.withSpan("AddonConfigService.listEnablement"));
+  });
 
   const isEnabled = (id: string) =>
     getEnablement(id).pipe(

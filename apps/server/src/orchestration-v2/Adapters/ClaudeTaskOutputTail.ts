@@ -34,6 +34,10 @@ export function claudeTaskOutputRoot(
   return path.resolve(cwd ?? ".", base, `claude-${uid}`);
 }
 
+// A session's tasks all live in one project folder; once found, later tasks skip the listing.
+const projectBySession = new Map<string, string>();
+const MAX_REMEMBERED_SESSIONS = 256;
+
 const locate = Effect.fn("ClaudeTaskOutputTail.locate")(function* (input: {
   readonly root: string;
   readonly sessionId: string;
@@ -41,16 +45,23 @@ const locate = Effect.fn("ClaudeTaskOutputTail.locate")(function* (input: {
 }) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const candidateIn = (project: string) =>
+    path.join(input.root, project, input.sessionId, "tasks", `${input.taskId}.output`);
+  const exists = (candidate: string) =>
+    fileSystem.exists(candidate).pipe(Effect.orElseSucceed(() => false));
+  const sessionKey = `${input.root}\0${input.sessionId}`;
+  const known = projectBySession.get(sessionKey);
+  // A session keeps its project folder, so a retry waits on that one file.
+  if (known !== undefined) {
+    const candidate = candidateIn(known);
+    return (yield* exists(candidate)) ? Option.some(candidate) : Option.none<string>();
+  }
   const projects = yield* fileSystem.readDirectory(input.root).pipe(Effect.orElseSucceed(() => []));
   for (const project of projects) {
-    const candidate = path.join(
-      input.root,
-      project,
-      input.sessionId,
-      "tasks",
-      `${input.taskId}.output`,
-    );
-    if (yield* fileSystem.exists(candidate).pipe(Effect.orElseSucceed(() => false))) {
+    const candidate = candidateIn(project);
+    if (yield* exists(candidate)) {
+      if (projectBySession.size >= MAX_REMEMBERED_SESSIONS) projectBySession.clear();
+      projectBySession.set(sessionKey, project);
       return Option.some(candidate);
     }
   }

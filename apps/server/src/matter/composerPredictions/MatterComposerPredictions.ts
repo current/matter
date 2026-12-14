@@ -280,12 +280,23 @@ const make = Effect.gen(function* () {
 
 export const layerCoordinator = Layer.effect(MatterComposerPredictions, make);
 
+// Every other event is a no-op in `observe`; skipping them keeps its span off each transcript delta.
+const OBSERVED_EVENT_TYPES: ReadonlySet<OrchestrationV2DomainEvent["type"]> = new Set([
+  "run.created",
+  "run.updated",
+  "runtime-request.updated",
+  "thread.archived",
+  "thread.deleted",
+]);
+
 const layerEventFeed = Layer.effectDiscard(
   Effect.gen(function* () {
     const predictions = yield* MatterComposerPredictions;
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     yield* forkParked(
-      Stream.runForEach(orchestrator.streamDomainEvents, predictions.observe).pipe(
+      orchestrator.streamDomainEvents.pipe(
+        Stream.filter((event) => OBSERVED_EVENT_TYPES.has(event.type)),
+        Stream.runForEach(predictions.observe),
         Effect.catchCause((cause) =>
           Effect.logWarning("Matter composer predictions stopped following runs", cause),
         ),

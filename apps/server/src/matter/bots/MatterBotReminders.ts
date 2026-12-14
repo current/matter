@@ -100,6 +100,7 @@ export const makeReminders = Effect.fn("MatterBotReminders.make")(function* (
 
   // Startup checks once. After that a save can bring the next check forward.
   let wakeAt = 0;
+  const IDLE_RECHECK_MS = 10 * 60_000;
   const request = Effect.fn("MatterBotReminders.request")(function* (
     environmentId: EnvironmentId,
     botId: string,
@@ -199,10 +200,12 @@ export const makeReminders = Effect.fn("MatterBotReminders.make")(function* (
     return events.length > 0;
   });
 
-  const runDue = Effect.fn("MatterBotReminders.runDue")(function* () {
-    const now = yield* Clock.currentTimeMillis;
-    if (now < wakeAt) return;
-    wakeAt = now + 60_000;
+  // The scheduler ticks every 5 s; a tick before the next known due time stays untraced.
+  const runDue = () =>
+    Effect.flatMap(Clock.currentTimeMillis, (now) => (now < wakeAt ? Effect.void : readDue(now)));
+  const readDue = Effect.fn("MatterBotReminders.runDue")(function* (now: number) {
+    // Every write here resets wakeAt, so this is only a backstop for an empty or far-off table.
+    wakeAt = now + IDLE_RECHECK_MS;
     const batch = yield* sql<Due & { checkAt: number }>`
       SELECT id,bot_id AS botId, project_id AS projectId,revision,due_at AS dueAt,text,check_at AS checkAt
       FROM matter_bot_reminders WHERE check_at IS NOT NULL ORDER BY check_at LIMIT 16`;

@@ -80,13 +80,41 @@ export function limitSwitchCommand(
   };
 }
 
-// Events that can make a thread a candidate or change its command; streaming items cannot.
+const LIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
+  "preparing",
+  "queued",
+  "starting",
+  "running",
+  "waiting",
+]);
+
+const UNRELATED_THREAD_EVENTS: ReadonlySet<string> = new Set([
+  "thread.visited",
+  "thread.visit-recorded",
+  "thread.marked-unread",
+  "thread.pinned",
+  "thread.unpinned",
+  "thread.pin-reordered",
+  "thread.active-reordered",
+  "thread.tags-updated",
+  "thread.guest-share-updated",
+  "thread.pull-request-synced",
+  "thread.pull-request-link-updated",
+  "thread.issue-synced",
+]);
+
+// Events that can make a thread a candidate or change its command; streaming items cannot. A live
+// run's progress updates only supersede a candidate, which the next recorded wake-up rechecks.
 const affectsLimitRecovery = (event: OrchestrationV2DomainEvent) =>
-  event.type.startsWith("thread.") ||
+  (event.type.startsWith("thread.") && !UNRELATED_THREAD_EVENTS.has(event.type)) ||
   event.type === "run.created" ||
-  event.type === "run.updated" ||
+  (event.type === "run.updated" && !LIVE_RUN_STATUSES.has(event.payload.status)) ||
   event.type === "runtime-request.updated" ||
-  event.type.startsWith("provider-session.") ||
+  event.type === "provider-session.attached" ||
+  event.type === "provider-session.detached" ||
+  (event.type === "provider-session.updated" &&
+    event.payload.status !== "starting" &&
+    event.payload.status !== "running") ||
   (event.type === "turn-item.updated" && event.payload.type === "error");
 
 const makeSweep = Effect.gen(function* () {

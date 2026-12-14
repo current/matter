@@ -25,7 +25,6 @@ import * as FiberSet from "effect/FiberSet";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -49,6 +48,10 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as PendingSettleScripts from "./PendingSettleScripts.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { QUIET_AFTER_MS, QUIET_SYNC_INTERVAL_MS } from "./PullRequestSyncReactor.ts";
+
+const FULL_SWEEP_MIN_DELAY_MS = 60_000;
+// Matches the quiet pull request reads a full sweep makes, so backing off skips none of them.
+const FULL_SWEEP_MAX_DELAY_MS = QUIET_SYNC_INTERVAL_MS;
 
 export interface SettlementPullRequest {
   readonly state: "open" | "closed" | "merged";
@@ -742,6 +745,10 @@ export const make = Effect.gen(function* () {
     fullSweepPending = false;
     return runSweep(null);
   });
+  // An idle server's full sweeps find nothing new, so the interval backs off to 5 minutes until a
+  // thread event (which also sweeps that thread at once) shows work again.
+  let fullSweepDelay = FULL_SWEEP_MIN_DELAY_MS;
+  let activitySinceFullSweep = false;
   const enqueueFullSweep = () =>
     Effect.suspend(() => {
       if (fullSweepPending) return Effect.void;
@@ -768,6 +775,7 @@ export const make = Effect.gen(function* () {
     );
   const enqueueThread = (threadId: ThreadId) =>
     Effect.suspend(() => {
+      activitySinceFullSweep = true;
       const state = threadSweepStates.get(threadId);
       if (state === "running") threadSweepStates.set(threadId, "rerun");
       if (state !== undefined) return Effect.void;
@@ -916,9 +924,11 @@ export const make = Effect.gen(function* () {
   const processEvent = (event: OrchestrationV2DomainEvent) => {
     switch (event.type) {
       case "thread.settled":
+        activitySinceFullSweep = true;
         return cleanUpSettledThread(event.threadId).pipe(Effect.andThen(enqueueFullSweep()));
       case "thread.archived":
       case "thread.deleted":
+        activitySinceFullSweep = true;
         return enqueueFullSweep();
       case "thread.pull-request-link-updated":
       case "thread.pull-request-synced":
@@ -983,7 +993,12 @@ export const make = Effect.gen(function* () {
       Effect.gen(function* () {
         yield* enqueueFullSweep();
         yield* fullSweeps.drain;
-      }).pipe(Effect.repeat(Schedule.spaced("1 minute")), Effect.asVoid),
+        fullSweepDelay = activitySinceFullSweep
+          ? FULL_SWEEP_MIN_DELAY_MS
+          : Math.min(fullSweepDelay * 2, FULL_SWEEP_MAX_DELAY_MS);
+        activitySinceFullSweep = false;
+        yield* Effect.sleep(fullSweepDelay);
+      }).pipe(Effect.forever),
     );
     yield* forkParked(
       Stream.runForEach(settingsChanges, (settings) => {

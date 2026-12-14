@@ -33,7 +33,7 @@ export function useClaudeCloudCrewSessions(enabled: boolean) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the server's cloud session list fresh while the rail shows it
   useEffect(() => {
     if (!enabled || config === null) return;
-    return retainClaudeCloudSessions(config);
+    return retainClaudeCloudSessions(config, { background: true });
   }, [enabled, config]);
   return enabled ? state : null;
 }

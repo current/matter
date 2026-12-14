@@ -836,8 +836,12 @@ export const makeChannelCore = (config: ChannelCoreConfig, transport: ChannelTra
 
     const watch = Effect.gen(function* () {
       while (true) {
-        yield* sync().pipe(Effect.ignoreCause({ log: true }));
-        yield* drain().pipe(Effect.ignoreCause({ log: true }));
+        // Off with nothing connected, a pass has nothing to stop or post; pending rows wait for it.
+        const idle = !(yield* enabled) && (yield* FiberMap.size(connections)) === 0;
+        if (!idle) {
+          yield* sync().pipe(Effect.ignoreCause({ log: true }));
+          yield* drain().pipe(Effect.ignoreCause({ log: true }));
+        }
         yield* Queue.take(wake).pipe(
           Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.void }),
         );

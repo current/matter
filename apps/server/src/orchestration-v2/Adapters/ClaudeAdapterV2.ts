@@ -1,3 +1,4 @@
+import { routineSpan } from "@t3tools/shared/observability";
 import {
   claudeUpkeepAllows,
   CLAUDE_MANAGED_MCP_PATH,
@@ -769,7 +770,12 @@ export function makeClaudeDescendantPoll(
                 );
               }),
             )
-            .pipe(Effect.withSpan("ClaudeAgentSdkQueryRunner.trackDescendants")),
+            // Once a second while a CLI works; only slow or failed reads are worth keeping in the trace.
+            .pipe(
+              Effect.withSpan("ClaudeAgentSdkQueryRunner.trackDescendants", {
+                attributes: routineSpan,
+              }),
+            ),
     ),
     track: (cliPid: number) => {
       const tracker = makeClaudeDescendantTracker(cliPid);

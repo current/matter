@@ -39,6 +39,7 @@ import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -76,6 +77,8 @@ const LAUNCH_TIMEOUT_MS = 120_000;
 const FOLLOW_UP_TIMEOUT_MS = 10 * 60_000;
 const TELEPORT_TIMEOUT_MS = 10 * 60_000;
 const ACCOUNT_STATUS_TTL_MS = 5 * 60_000;
+// Every sessions API read resolves each account's launch env, which reads Claude's settings files.
+const LAUNCH_ENV_TTL_MS = 60_000;
 const PREVIEW_LENGTH = 500;
 const DEFAULT_TELEPORT_PROMPT =
   "Summarize in a few lines where this session left off and what remains to do.";
@@ -432,6 +435,31 @@ export const make = Effect.gen(function* () {
     };
   }, Effect.provide(services));
 
+  const launchCache = new Map<
+    string,
+    {
+      readonly config: ClaudeInstance["config"];
+      readonly at: number;
+      readonly launch: Effect.Success<ReturnType<typeof instanceLaunch>>;
+    }
+  >();
+
+  /** For reads only: launches and follow-ups resolve a fresh env. */
+  const cachedInstanceLaunch = Effect.fnUntraced(function* (instance: ClaudeInstance) {
+    const now = yield* Clock.currentTimeMillis;
+    const cached = launchCache.get(instance.instanceId);
+    if (
+      cached !== undefined &&
+      now - cached.at < LAUNCH_ENV_TTL_MS &&
+      Equal.equals(cached.config, instance.config)
+    ) {
+      return cached.launch;
+    }
+    const launch = yield* instanceLaunch(instance);
+    launchCache.set(instance.instanceId, { config: instance.config, at: now, launch });
+    return launch;
+  });
+
   const probeAccount = Effect.fn("ClaudeCloudService.probeAccount")(function* (
     instance: ClaudeInstance,
   ) {
@@ -494,10 +522,8 @@ export const make = Effect.gen(function* () {
     return { ...base, ...identity, ready: true } satisfies ClaudeCloudAccountStatus;
   });
 
-  const accountStatus = Effect.fn("ClaudeCloudService.accountStatus")(function* (
-    instance: ClaudeInstance,
-    refresh: boolean,
-  ) {
+  // Cache hits stay untraced; only a probe is worth a span.
+  const accountStatus = Effect.fnUntraced(function* (instance: ClaudeInstance, refresh: boolean) {
     const cached = (yield* Ref.get(accountCache)).get(instance.instanceId);
     const now = yield* Clock.currentTimeMillis;
     if (!refresh && cached !== undefined && now - cached.at < ACCOUNT_STATUS_TTL_MS) {
@@ -1159,7 +1185,7 @@ export const make = Effect.gen(function* () {
         (instance) =>
           Effect.gen(function* () {
             const [account, launch] = yield* Effect.all(
-              [accountStatus(instance, options?.refresh === true), instanceLaunch(instance)],
+              [accountStatus(instance, options?.refresh === true), cachedInstanceLaunch(instance)],
               { concurrency: "unbounded" },
             );
             return {

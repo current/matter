@@ -72,9 +72,14 @@ export interface ClaudeCloudSessionsState {
 
 const LIST_ACTIVE_POLL_MS = 15_000;
 const LIST_IDLE_POLL_MS = 60_000;
+// The sidebar's Crew keeps the list held all day; on its own it reads at a glance's pace.
+const LIST_BACKGROUND_ACTIVE_POLL_MS = 60_000;
+const LIST_BACKGROUND_IDLE_POLL_MS = 5 * 60_000;
 
 let list: ClaudeCloudSessionsState = { sessions: null, problems: [], error: null };
 let listRefs = 0;
+/** Of `listRefs`, holders that only show the list in passing (the sidebar), not a page about it. */
+let backgroundListRefs = 0;
 /** Holders that only follow chats' cloud runs (the pill, the sidebars), not the whole list. */
 let watchRefs = 0;
 let listConfig: MatterApiConfig | null = null;
@@ -91,7 +96,20 @@ function scheduleList() {
   if (pageHidden()) return;
   if (listRefs > 0) {
     const active = list.sessions?.some((session) => isCloudSessionActive(session.state));
-    listTimer = setTimeout(() => void loadList(), active ? LIST_ACTIVE_POLL_MS : LIST_IDLE_POLL_MS);
+    const background = backgroundListRefs === listRefs;
+    const delay = background
+      ? active
+        ? LIST_BACKGROUND_ACTIVE_POLL_MS
+        : LIST_BACKGROUND_IDLE_POLL_MS
+      : active
+        ? LIST_ACTIVE_POLL_MS
+        : LIST_IDLE_POLL_MS;
+    // Chats' own cloud runs keep their faster watch when the sidebar is the only list holder.
+    const watching = watchRefs > 0 && shouldWatchMatterCloudRuns(list.sessions);
+    listTimer = setTimeout(
+      () => void loadList(),
+      watching ? Math.min(delay, LIST_ACTIVE_POLL_MS) : delay,
+    );
   } else if (watchRefs > 0 && shouldWatchMatterCloudRuns(list.sessions)) {
     listTimer = setTimeout(() => void loadList(), LIST_ACTIVE_POLL_MS);
   }
@@ -129,15 +147,23 @@ async function loadList() {
 }
 
 /** Keeps the session list fresh while held; returns the release. */
-export function retainClaudeCloudSessions(config: MatterApiConfig): () => void {
+export function retainClaudeCloudSessions(
+  config: MatterApiConfig,
+  options?: { readonly background?: boolean },
+): () => void {
   ensureVisibilityListener();
+  const background = options?.background === true;
   listRefs += 1;
+  if (background) backgroundListRefs += 1;
   const changed = listConfig !== config;
   listConfig = config;
   if (changed || (list.sessions === null && listController === null)) void loadList();
   else if (listTimer === null && listController === null) scheduleList();
+  // A page or palette opening on top of the sidebar's slow cadence reads at its own pace.
+  if (!background && listTimer !== null) scheduleList();
   return () => {
     listRefs -= 1;
+    if (background) backgroundListRefs -= 1;
     releaseList();
   };
 }

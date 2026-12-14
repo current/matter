@@ -544,6 +544,32 @@ export const make = Effect.gen(function* () {
     return sinceLastMs >= SLOW_SYNC_INTERVAL_MS;
   };
 
+  // When the next full sweep could find a group due, mirroring `isDue`. A group due "every sweep"
+  // answers 0, so the one-minute cadence holds while any pull request is active.
+  const dueInMs = (key: string, entries: ReadonlyArray<LinkEntry>, nowMs: number): number => {
+    const failed = failedReads.get(key);
+    if (failed !== undefined && failed.retryAtMs > nowMs) return failed.retryAtMs - nowMs;
+    if (requested.has(key)) return 0;
+    const active = entries.filter((entry) => isUnsettled(entry.thread));
+    if (active.length === 0) return Number.POSITIVE_INFINITY;
+    const last = lastSyncedAt.get(key);
+    const sinceLastMs = last === undefined ? Number.POSITIVE_INFINITY : nowMs - last;
+    if (missing.has(key)) return SLOW_SYNC_INTERVAL_MS - sinceLastMs;
+    if (retryStacks.has(key) || active.some((entry) => entry.link.snapshot === null)) return 0;
+    const open = active.filter((entry) => entry.link.snapshot?.state === "open");
+    if (open.length > 0) {
+      const quiet = open.every((entry) => {
+        const updatedAt = entry.link.snapshot?.updatedAt;
+        return updatedAt != null && nowMs - Date.parse(updatedAt) >= QUIET_AFTER_MS;
+      });
+      return quiet ? QUIET_SYNC_INTERVAL_MS - sinceLastMs : 0;
+    }
+    // Closed snapshots become final with time; reading them slowly until then is what isDue does.
+    return SLOW_SYNC_INTERVAL_MS - sinceLastMs;
+  };
+  // A full sweep reads every linked thread; between due groups the minute tick skips it.
+  let nextFullSweepAtMs = 0;
+
   const logSkipped =
     (message: string, fields: Record<string, unknown>) =>
     <E>(cause: Cause.Cause<E>): Effect.Effect<void, E> =>
@@ -849,6 +875,15 @@ export const make = Effect.gen(function* () {
       },
       { concurrency: "unbounded", discard: true },
     );
+    if (scope === "all") {
+      const doneMs = DateTime.toEpochMillis(yield* DateTime.now);
+      let nextMs = SLOW_SYNC_INTERVAL_MS;
+      for (const [key, entries] of groups) nextMs = Math.min(nextMs, dueInMs(key, entries, doneMs));
+      nextFullSweepAtMs = doneMs + Math.max(nextMs, 0);
+    } else {
+      // A requested read can leave a newly linked, active pull request on the minute cadence.
+      nextFullSweepAtMs = 0;
+    }
     for (const [reason, { count, key }] of skips) {
       yield* Effect.logWarning("pull request sync skipped", { count, key, reason });
     }
@@ -1030,6 +1065,7 @@ export const make = Effect.gen(function* () {
     );
     yield* forkParked(
       Effect.gen(function* () {
+        if (DateTime.toEpochMillis(yield* DateTime.now) < nextFullSweepAtMs) return;
         yield* worker.enqueue("all");
         yield* worker.drain;
       }).pipe(Effect.repeat(Schedule.spaced("1 minute")), Effect.asVoid),
