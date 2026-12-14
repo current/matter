@@ -195,6 +195,15 @@ after the first commit, a `setState` from a promise) waits 40 to 75 ms before it
   stall the server event loop on slow disks (especially Windows).
 - Background awareness and settlement work must coalesce per thread and ignore high-frequency
   transcript/tool-output deltas.
+- SQLite runs on worker connections (writer, checkpointer, readers), so a setting made with `sql`
+  in the persistence setup reaches only the writer. Settings every connection needs go in the
+  client's `pragmas`: readers without `temp_store = MEMORY` spilled ORDER BY sorts to temp files,
+  about half of the server's disk writes at a 14 GB database.
+- Rows that streaming rewrites (turn items, nodes) update only their changed columns when the
+  keyed columns hold. An upsert that sets every column rewrites each of the table's indexes, which
+  was about a quarter of a streaming write's WAL frames.
+- A larger `cache_size` or `mmap_size` measured no faster at 14 GB: reads already go through the
+  OS cache, and mmap adds SIGBUS on I/O errors. Measure with a cold cache before raising them.
 
 ## Mobile looping animations
 

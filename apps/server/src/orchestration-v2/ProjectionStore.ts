@@ -3073,7 +3073,26 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               const payloadJson = yield* encodeNodePayload(event.payload);
               const payload = parseEncodedPayload(payloadJson);
               // Node readers use the provider IDs in payload_json. Clear older writers' copies on update.
-              yield* sql`
+              // Like turn items, skip the upsert's rewrite of every index while the keyed columns hold.
+              const updatedInPlace = yield* sql<{ readonly node_id: string }>`
+              UPDATE orchestration_v2_projection_nodes
+              SET
+                provider_thread_id = NULL,
+                provider_turn_id = NULL,
+                started_at = ${nullableStringField(payload, "startedAt")},
+                completed_at = ${nullableStringField(payload, "completedAt")},
+                payload_json = ${payloadJson}
+              WHERE node_id = ${event.payload.id}
+                AND thread_id = ${event.payload.threadId}
+                AND run_id IS ${event.payload.runId}
+                AND parent_node_id IS ${event.payload.parentNodeId}
+                AND root_node_id = ${event.payload.rootNodeId}
+                AND kind = ${event.payload.kind}
+                AND status = ${event.payload.status}
+              RETURNING node_id
+            `;
+              if (updatedInPlace.length === 0) {
+                yield* sql`
               INSERT INTO orchestration_v2_projection_nodes (
                 node_id,
                 thread_id,
@@ -3112,6 +3131,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 completed_at = excluded.completed_at,
                 payload_json = excluded.payload_json
             `;
+              }
               batch?.nodeReads.set(event.payload.id, payloadJson);
               break;
             }
@@ -3516,6 +3536,29 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             case "turn-item.updated": {
               const payloadJson = yield* encodeTurnItemPayload(event.payload);
               const updatedAt = yield* encodePayloadTimestamp(event.payload.updatedAt);
+              const inlineWorkOutput =
+                event.payload.type === "dynamic_tool" && isInlineWorkOutput(payloadJson) ? 1 : 0;
+              // Streaming rewrites an item many times with only its body changing. The upsert
+              // below sets every column, which rewrites all of the table's indexes each time.
+              const updatedInPlace = yield* sql<{ readonly turn_item_id: string }>`
+              UPDATE orchestration_v2_projection_turn_items
+              SET
+                updated_at = ${updatedAt},
+                payload_json = ${payloadJson},
+                inline_work_output = ${inlineWorkOutput}
+              WHERE turn_item_id = ${event.payload.id}
+                AND thread_id = ${event.payload.threadId}
+                AND run_id IS ${event.payload.runId}
+                AND node_id IS ${event.payload.nodeId}
+                AND provider_thread_id IS ${event.payload.providerThreadId}
+                AND provider_turn_id IS ${event.payload.providerTurnId}
+                AND parent_item_id IS ${event.payload.parentItemId}
+                AND ordinal = ${event.payload.ordinal}
+                AND type = ${event.payload.type}
+                AND status = ${event.payload.status}
+              RETURNING turn_item_id
+            `;
+              if (updatedInPlace.length > 0) break;
               yield* sql`
               INSERT INTO orchestration_v2_projection_turn_items (
                 turn_item_id,
@@ -3545,7 +3588,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 ${event.payload.status},
                 ${updatedAt},
                 ${payloadJson},
-                ${event.payload.type === "dynamic_tool" && isInlineWorkOutput(payloadJson) ? 1 : 0}
+                ${inlineWorkOutput}
               )
               ON CONFLICT(turn_item_id)
               DO UPDATE SET
