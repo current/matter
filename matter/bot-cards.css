@@ -357,6 +357,16 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
   margin-top: 4px;
 }
 
+/* An answered card keeps its answer at full ink; the options not picked stay quiet but readable. */
+[data-matter-bot-card] [data-matter-qp-option]:is(:disabled, [data-disabled]) {
+  color: var(--mq-ink-3);
+  opacity: 1;
+}
+
+[data-matter-bot-card] [data-matter-qp-option][data-selected]:is(:disabled, [data-disabled]) {
+  color: var(--mq-ink);
+}
+
 [data-mbc-enter] {
   margin-inline-start: 6px;
   opacity: 0.7;
