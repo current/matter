@@ -15,6 +15,7 @@ import { useEnvironments, type EnvironmentPresentation } from "../../../state/en
 import { WorkspacePageContainer } from "../../WorkspacePageContainer";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
+import { MatterBotAvatar } from "./MatterBotAvatar";
 import {
   isMatterBotConflict,
   matterBotsApi,
@@ -70,6 +71,12 @@ function HostHealth({ host, reload }: { host: EnvironmentPresentation; reload: n
     () => matterBotsApi.health(config!),
   );
   const health = result.data?.health;
+  // Faces and paused state come from the bot list, which health doesn't repeat.
+  const list = useMatterBotsQuery(
+    config && online ? `fleet-bots:${environmentId}:${reload}:${revision}` : null,
+    (signal) => matterBotsApi.list(config!, signal),
+  );
+  const botById = new Map((list.data ?? []).map((bot) => [bot.id, bot]));
   const [showRetired, setShowRetired] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
   const reachable = online && config !== null;
@@ -192,18 +199,47 @@ function HostHealth({ host, reload }: { host: EnvironmentPresentation; reload: n
           <Fragment key={bot.botId}>
             <SettingsRow
               title={bot.name}
-              description={[
-                bot.lastRun ? gt`Last run ${{ time: when(bot.lastRun.at) }}` : gt`No runs yet`,
-                gt`${{ count: bot.failures24h }} failed in 24 hours`,
-                bot.cap === null
-                  ? gt`${{ count: bot.turns }} turns today (UTC), no cap`
-                  : gt`${{ count: bot.turns }} of ${{ cap: bot.cap }} turns today (UTC)`,
-                ...(bot.parked.length
-                  ? [gt`${{ count: bot.parked.length }} waiting for a usage reset`]
-                  : []),
-              ].join(" · ")}
+              {...(botById.get(bot.botId)
+                ? {
+                    icon: (
+                      <MatterBotAvatar
+                        avatar={botById.get(bot.botId)!.avatar}
+                        identity={bot.botId}
+                        size={20}
+                        still
+                      />
+                    ),
+                  }
+                : {})}
+              description={
+                <>
+                  {[
+                    ...(bot.lastRun
+                      ? [
+                          botById.get(bot.botId)?.enabled === false
+                            ? gt`${{ outcome: runOutcome(bot.lastRun.outcome, gt) }} ${{ time: when(bot.lastRun.at) }}`
+                            : gt`Last run ${{ time: when(bot.lastRun.at) }}`,
+                        ]
+                      : [gt`No runs yet`]),
+                    bot.cap === null
+                      ? gt`${{ count: bot.turns }} turns today`
+                      : gt`${{ count: bot.turns }} of ${{ cap: bot.cap }} turns today`,
+                    ...(bot.parked.length
+                      ? [gt`${{ count: bot.parked.length }} waiting for a usage reset`]
+                      : []),
+                  ].join(" · ")}
+                  {bot.failures24h > 0 ? (
+                    <span className="text-destructive">
+                      {" · "}
+                      {gt`${{ count: bot.failures24h }} failed in 24 hours`}
+                    </span>
+                  ) : null}
+                </>
+              }
               control={
-                bot.lastRun ? (
+                botById.get(bot.botId)?.enabled === false ? (
+                  <Pill tone={null}>{gt`Paused`}</Pill>
+                ) : bot.lastRun ? (
                   <Pill tone={outcomeTone(bot.lastRun.outcome)}>
                     {runOutcome(bot.lastRun.outcome, gt)}
                   </Pill>
