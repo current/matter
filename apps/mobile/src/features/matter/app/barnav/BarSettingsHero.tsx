@@ -3,7 +3,6 @@ import { useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { ProviderIcon } from "../../../../components/ProviderIcon";
 import { useNowMinuteMs } from "../../../../lib/clock";
 import { environmentPresentations } from "../../../../state/presentation";
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
@@ -64,27 +63,24 @@ export function BarSettingsHero(props: {
 
   // The tightest window any provider has left, as the sidebar's footer meter reads it.
   const { sections } = buildUsageSections(presentations, now, m);
-  let tightest: { driver: string | null; title: string; remaining: number; label: string } | null =
-    null;
+  let tightest: { title: string; remaining: number; label: string } | null = null;
   for (const section of sections)
     for (const account of section.accounts)
       for (const window of account.windows)
         if (!tightest || window.remaining < tightest.remaining)
           tightest = {
-            driver: section.driver,
             title: section.title,
             remaining: window.remaining,
             label: window.label,
           };
   const percent = tightest ? Math.round(tightest.remaining) : null;
-  const usageTone =
-    percent === null
-      ? MatterColors.gray
-      : percent <= 5
-        ? MatterColors.red
-        : percent <= 25
-          ? MatterColors.orange
-          : MatterColors.green;
+  // As Settings → Battery: a limit nearly spent turns the meter and its words red.
+  const alarm = percent !== null && percent <= 5;
+  const usageTone = alarm
+    ? MatterColors.red
+    : percent !== null && percent <= 25
+      ? MatterColors.orange
+      : MatterColors.green;
 
   return (
     <View
@@ -98,7 +94,7 @@ export function BarSettingsHero(props: {
       <HeroCard
         label={[machineTitle, machineLine].filter(Boolean).join(", ")}
         onPress={props.onMachines}
-        glyph={<MRowTile icon={{ name: "desktopcomputer", tile: MatterColors.gray }} />}
+        glyph={<MRowTile icon={{ name: "desktopcomputer", tile: MatterColors.blue }} />}
         title={machineTitle}
       >
         <View style={styles.state}>
@@ -115,25 +111,23 @@ export function BarSettingsHero(props: {
             : gt`Usage`
         }
         onPress={props.onUsage}
-        glyph={
-          tightest?.driver ? (
-            <View style={styles.provider}>
-              <ProviderIcon provider={tightest.driver} size={20} />
-            </View>
-          ) : (
-            <MRowTile
-              icon={{ name: "gauge.with.dots.needle.33percent", tile: MatterColors.green }}
-            />
-          )
-        }
+        glyph={<MRowTile icon={{ name: "gauge.with.dots.needle.33percent", tile: usageTone }} />}
         title={gt`Usage`}
       >
         {tightest && percent !== null ? (
           <View style={styles.meter}>
-            <MText variant="subheadline" color="secondaryInk" numberOfLines={1}>
+            <MText
+              variant="subheadline"
+              color={alarm ? "errorInk" : "secondaryInk"}
+              numberOfLines={1}
+            >
               {gt`${{ percent }}% left · ${{ window: tightest.label }}`}
             </MText>
-            <UsageGauge value={tightest.remaining / 100} color={usageTone} />
+            {/* An empty capacity gauge draws no fill at all; a red sliver keeps the alarm visible. */}
+            <UsageGauge
+              value={Math.max(tightest.remaining / 100, alarm ? 0.03 : 0)}
+              color={usageTone}
+            />
           </View>
         ) : (
           <MText variant="subheadline" color="secondaryInk" numberOfLines={1}>
@@ -189,13 +183,4 @@ const styles = StyleSheet.create({
   text: { gap: 4 },
   state: { flexDirection: "row", alignItems: "center", gap: 6 },
   meter: { gap: 8 },
-  provider: {
-    width: 29,
-    height: 29,
-    borderRadius: 7,
-    borderCurve: "continuous",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: MatterColors.fill,
-  },
 });

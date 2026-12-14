@@ -6,9 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { BotDayBrief } from "../bots/BotDayBrief";
-import { MEmptyState } from "../ui/MEmptyState";
 import { MatterColors, useLayoutMargin } from "../ui/tokens";
-import { BotModeTitle } from "./BotModeCrew";
+import { BotModeEmptyState, BotModeTitle } from "./BotModeCrew";
 import { BOT_BAR_RESERVED } from "./botModeLayout";
 import type { BotModeContext } from "./useBotModeData";
 
@@ -39,8 +38,8 @@ export function BotModeToday(props: {
     >
       {props.header ?? <BotModeTitle title={gt`Today`} inset={margin} />}
       {machines.length === 0 ? (
-        <MEmptyState
-          page
+        <BotModeEmptyState
+          underHeader={props.header !== undefined}
           symbol="calendar"
           title={gt`No Machines Online`}
           description={gt`Connect to a machine with Matter Bots turned on.`}

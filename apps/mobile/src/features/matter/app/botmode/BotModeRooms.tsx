@@ -15,10 +15,9 @@ import { matterBotRoomsActions, type MachineRoom } from "../api/matterBotRooms";
 import { RoomRow, type RoomRowAction } from "../bots/rooms/RoomRow";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { MButton } from "../ui/MButton";
-import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MatterColors, useLayoutMargin } from "../ui/tokens";
-import { BotModeTitle } from "./BotModeCrew";
+import { BotModeEmptyState, BotModeTitle } from "./BotModeCrew";
 import { BOT_BAR_RESERVED } from "./botModeLayout";
 import type { BotModeContext } from "./useBotModeData";
 
@@ -78,15 +77,15 @@ export function BotModeRooms(props: {
   const groups = roomGroups(rooms.rooms);
   const body =
     machines.length === 0 ? (
-      <MEmptyState
-        page
+      <BotModeEmptyState
+        underHeader={props.header !== undefined}
         symbol="person.2"
         title={gt`No Bots Available`}
         description={gt`Connect to a machine with Matter Bots turned on.`}
       />
     ) : groups.length === 0 && rooms.archived.length === 0 ? (
-      <MEmptyState
-        page
+      <BotModeEmptyState
+        underHeader={props.header !== undefined}
         symbol="bubble.left.and.bubble.right"
         title={gt`No Rooms`}
         description={about}
@@ -94,7 +93,7 @@ export function BotModeRooms(props: {
         {canRoom ? (
           <MButton size="small" variant="tinted" title={gt`New Room`} onPress={newRoom} />
         ) : null}
-      </MEmptyState>
+      </BotModeEmptyState>
     ) : (
       <MSection footer={groups.length === 0 ? about : undefined}>
         {groups.map((group) => {

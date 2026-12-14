@@ -3,7 +3,7 @@ import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { useGT } from "gt-react-native";
 import { StyleSheet, View } from "react-native";
 
-import { BotModeCrew } from "../botmode/BotModeCrew";
+import { BOT_PAGE_HEADER, BotModeCrew } from "../botmode/BotModeCrew";
 import { BotModeRooms } from "../botmode/BotModeRooms";
 import { BotModeToday } from "../botmode/BotModeToday";
 import { setBotModePage, useBotModeState } from "../botmode/botModeStore";
@@ -60,6 +60,6 @@ export function BarBotsScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { paddingTop: 4, paddingBottom: 14 },
+  header: { paddingTop: BOT_PAGE_HEADER.top, paddingBottom: BOT_PAGE_HEADER.bottom },
   stretch: { alignSelf: "stretch" },
 });

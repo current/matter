@@ -1,11 +1,12 @@
 import type { MatterBotActivity } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
   useColorScheme,
+  useWindowDimensions,
   View,
   type ColorValue,
 } from "react-native";
@@ -25,18 +26,42 @@ import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, usePageMargins } from "../ui/tokens";
+import { emptyPageTop, MatterColors, useMatterTint, usePageMargins } from "../ui/tokens";
+import { BAR_CARD } from "../barnav/BarNowCards";
 import { BOT_BAR_RESERVED } from "./botModeLayout";
 import type { BotModeBot } from "./botModeTypes";
 import type { BotModeContext } from "./useBotModeData";
 
 const MARGIN = 12;
-const GAP = 12;
-const RADIUS = 26;
-const PAD = 14;
+const GAP = BAR_CARD.gap;
+const RADIUS = BAR_CARD.radius;
+const PAD = BAR_CARD.pad;
 const DOT = 7;
+/** The narrowest a card gets before the grid drops a column: two on a phone, three on the book. */
+const MIN_CARD = 150;
 const FACE = 0.52;
 const MIN_ASPECT = 1.1;
+
+/**
+ * The Glass Bar's Bots header: the segmented control and its spacing. SwiftUI draws the track 1pt
+ * inside its host, so the content lands a card's padding below it.
+ */
+export const BOT_PAGE_HEADER = { top: 4, control: 32, bottom: BAR_CARD.pad + 1 } as const;
+
+/** A page's empty state; under the Bots header it rises by that band, so it centres in what is left. */
+export function BotModeEmptyState(
+  props: Omit<ComponentProps<typeof MEmptyState>, "page"> & { readonly underHeader: boolean },
+) {
+  const { underHeader, ...rest } = props;
+  const { height } = useWindowDimensions();
+  if (!underHeader) return <MEmptyState {...rest} page />;
+  const band = BOT_PAGE_HEADER.top + BOT_PAGE_HEADER.control + BOT_PAGE_HEADER.bottom;
+  return (
+    <View style={{ paddingTop: Math.max(24, emptyPageTop(height) - band) }}>
+      <MEmptyState {...rest} />
+    </View>
+  );
+}
 
 type CrewAction = "open" | "topics" | "routines" | "memory" | "settings";
 
@@ -60,8 +85,8 @@ export function BotModeTitle(props: {
   );
 }
 
-function columnsFor(width: number) {
-  return width >= 900 ? 4 : width >= 600 ? 3 : 2;
+function columnsFor(inner: number) {
+  return Math.max(2, Math.floor((inner + GAP) / (MIN_CARD + GAP)));
 }
 
 function mix(color: string, ground: string, amount: number) {
@@ -172,8 +197,8 @@ export function BotModeCrew(props: {
   const empty = (() => {
     if (machines.length === 0) {
       return (
-        <MEmptyState
-          page
+        <BotModeEmptyState
+          underHeader={props.header !== undefined}
           symbol="person.2"
           title={gt`No Bots Available`}
           description={gt`Connect to a machine with Matter Bots turned on.`}
@@ -189,7 +214,11 @@ export function BotModeCrew(props: {
     }
     if (data.crew.length === 0 && (online.size === 0 || roster.failed.length > 0)) {
       return (
-        <MEmptyState page symbol="exclamationmark.triangle" title={gt`Couldn’t Load Bots`}>
+        <BotModeEmptyState
+          underHeader={props.header !== undefined}
+          symbol="exclamationmark.triangle"
+          title={gt`Couldn’t Load Bots`}
+        >
           <MButton
             size="small"
             variant="tinted"
@@ -197,13 +226,13 @@ export function BotModeCrew(props: {
             loading={context.refreshing}
             onPress={context.refresh}
           />
-        </MEmptyState>
+        </BotModeEmptyState>
       );
     }
     if (data.crew.length === 0) {
       return (
-        <MEmptyState
-          page
+        <BotModeEmptyState
+          underHeader={props.header !== undefined}
           symbol="person.2"
           title={gt`No Bots Yet`}
           description={
@@ -220,7 +249,7 @@ export function BotModeCrew(props: {
               onPress={() => root.navigate("NewBot")}
             />
           ) : null}
-        </MEmptyState>
+        </BotModeEmptyState>
       );
     }
     return null;
@@ -237,8 +266,9 @@ export function BotModeCrew(props: {
     .filter(Boolean)
     .join(" · ");
 
-  const count = columnsFor(width);
-  const cardWidth = width > 0 ? (width - side.left - side.right - GAP * (count - 1)) / count : 0;
+  const inner = width - side.left - side.right;
+  const count = columnsFor(inner);
+  const cardWidth = width > 0 ? (inner - GAP * (count - 1)) / count : 0;
   const tiles: (BotModeBot | null)[] = [...data.crew, ...(data.canAddBot ? [null] : [])];
   const columns = Array.from({ length: count }, (_, place) => ({
     id: `column-${place}`,
@@ -388,8 +418,10 @@ function CrewCard(props: {
   );
 }
 
+/** Adding a bot is a plain tile in the gallery, its glyph filled in the tint, as Shortcuts adds one. */
 function NewBotTile(props: { readonly width: number; readonly onPress: () => void }) {
   const gt = useGT();
+  const tint = useMatterTint();
   return (
     <Pressable
       accessibilityRole="button"
@@ -402,8 +434,8 @@ function NewBotTile(props: { readonly width: number; readonly onPress: () => voi
         pressed ? styles.pressed : null,
       ]}
     >
-      <MSymbol name="plus" size={28} color="secondaryLabel" weight="medium" />
-      <MText variant="headline" color="secondaryLabel">
+      <MSymbol name="plus.circle.fill" size={44} tintColor={tint} />
+      <MText variant="headline" style={{ color: tint }}>
         {gt`New Bot`}
       </MText>
     </Pressable>
@@ -431,9 +463,7 @@ const styles = StyleSheet.create({
   newBot: {
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: MatterColors.separator,
+    gap: 8,
+    backgroundColor: MatterColors.groupedCell,
   },
 });
