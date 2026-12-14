@@ -819,9 +819,8 @@ html[data-matter-native] [data-mbc-editor-dialog] [data-mns-form] {
   --mns-form-label: 64px;
 }
 
-html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-reveal] {
-  align-self: center;
-  align-items: center;
+html[data-matter-native] [data-mbc-editor-dialog] [data-mns-form] > [data-mbc-edit-row="to"] {
+  align-items: baseline;
 }
 
 [data-mbc-reveal] > button {
@@ -861,6 +860,10 @@ html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-editor="dialog"] tex
   /* Leaves the files above the fold, so nobody sends without seeing them. */
   [data-mbc-editor="dialog"] [data-slot="textarea"] {
     max-height: 40vh;
+  }
+  /* Stacked labels and flush values start 12px in; the body's words join them. */
+  html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-editor="dialog"] textarea {
+    padding-inline: 12px;
   }
 }
 
