@@ -29,7 +29,9 @@ import { CardButton, CardField, CardFooter, type BotCardViewProps } from "./botC
 import { CardRuleNote, CardSendRules, useSendRules } from "./CardSendRules";
 import {
   caretOffsetAt,
+  confirmDiscardEdit,
   DraftEditorDialog,
+  revealCardFooter,
   onDraftEditKey,
   focusEditStart,
   focusField,
@@ -67,6 +69,16 @@ interface Notice {
   readonly tone: "warning" | "danger";
   readonly text: string;
 }
+
+const editKey = (edit: EmailEdit) =>
+  JSON.stringify([
+    edit.to,
+    edit.cc,
+    edit.bcc,
+    edit.subject,
+    edit.text,
+    edit.attachments.map((file) => file.id),
+  ]);
 
 function problemText(problem: EmailDraftProblem, gt: Gt): string {
   switch (problem.kind) {
@@ -111,6 +123,7 @@ export function EmailDraftCard({
   const bodyRef = useRef<HTMLDivElement>(null);
   const dialogFocus = useRef<FieldFocus>({ field: "text", caret: "end" });
   const returnFocus = useRef<FieldFocus | null>(null);
+  const startedFrom = useRef("");
   const can = (action: (typeof actions)[number]) => actions.includes(action);
   const waiting = busy !== null || sending;
   const editable = can("edit") && !waiting;
@@ -132,6 +145,7 @@ export function EmailDraftCard({
     setNotice(null);
     setFileNote(null);
     setUploads([]);
+    startedFrom.current = editKey(next);
     if (isNarrowCard(bodyRef.current)) {
       dialogFocus.current = focus;
       setEditing(next);
@@ -140,6 +154,7 @@ export function EmailDraftCard({
     }
     flushSync(() => setEditing(next));
     focusField(bodyRef.current, focus);
+    revealCardFooter(bodyRef.current);
   };
 
   const startFrom = (field: EmailField, event: MouseEvent<HTMLElement>) => {
@@ -158,6 +173,20 @@ export function EmailDraftCard({
       setFileNote(null);
     });
     focusEditStart(bodyRef.current);
+  };
+
+  /** Esc and closing the narrow sheet ask before an unsaved change is lost. */
+  const cancel = async () => {
+    if (
+      editing &&
+      editKey(editing) !== startedFrom.current &&
+      !(await confirmDiscardEdit(
+        gt`Discard your changes to this email?`,
+        gt({ context: "button that drops unsaved changes" })`Discard`,
+      ))
+    )
+      return;
+    end();
   };
 
   const update = (change: Partial<Omit<EmailEdit, "session">>) =>
@@ -364,7 +393,13 @@ export function EmailDraftCard({
           data-mbc-form=""
           data-mbc-editor="inline"
           ref={bodyRef}
-          onKeyDown={(event) => onDraftEditKey(event, () => void save("keep"), end)}
+          onKeyDown={(event) =>
+            onDraftEditKey(
+              event,
+              () => void save("keep"),
+              () => void cancel(),
+            )
+          }
         >
           {fields("inline")}
         </div>
@@ -414,10 +449,15 @@ export function EmailDraftCard({
         </CardFooter>
         <DraftEditorDialog
           open={dialogOpen}
-          title={card.title?.trim() || payload.subject.trim() || gt`Email draft`}
+          title={editing.subject.trim() || card.title?.trim() || gt`Email draft`}
           description={gt`from ${{ address: payload.from.kind === "agentmail" ? payload.from.address : payload.from.email }}`}
           focus={() => dialogFocus.current}
           onClose={(focus) => {
+            // A narrow card edits only in the sheet: closing it ends the edit.
+            if (isNarrowCard(bodyRef.current)) {
+              void cancel();
+              return;
+            }
             returnFocus.current = focus;
             setDialogOpen(false);
           }}

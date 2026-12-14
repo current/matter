@@ -28385,5 +28385,8 @@
   "7bda3c6d614257c8": "Attachments",
   "38db11fb96043769": ["Save ", ["name"]],
   "14b26505f2f787b5": "Couldn't upload",
-  "054c00f18854a608": ["Uploading ", ["size"], "…"]
+  "054c00f18854a608": ["Uploading ", ["size"], "…"],
+  "b0fffa3677249c14": "Discard your changes to this email?",
+  "6aa3b1da6e62c6ea": "Discard",
+  "9c67016df2316b11": "Discard your changes to this message?"
 }

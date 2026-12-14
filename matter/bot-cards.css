@@ -814,6 +814,56 @@ html[data-matter-native]
   grid-column: auto;
 }
 
+/* Mail's tight label column, the card's own 64px; the To row's override reads the same token. */
+html[data-matter-native] [data-mbc-editor-dialog] [data-mns-form] {
+  --mns-form-label: 64px;
+}
+
+html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-reveal] {
+  align-self: center;
+  align-items: center;
+}
+
+[data-mbc-reveal] > button {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The body and its files sit on the dialog's grouped material, not the card's recess, and the
+   body's words start on the form labels' 14px edge. */
+html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-editor="dialog"] [data-slot="textarea"],
+html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-attachment] [data-mbc-file] {
+  border-radius: var(--mns-form-radius);
+  background-color: var(--mnpa-group);
+  box-shadow: inset 0 0 0 1px var(--mla-card-line);
+}
+
+html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-editor="dialog"] textarea {
+  padding-inline: 14px;
+}
+
+[data-mbc-editor="dialog"] {
+  padding-bottom: 4px;
+}
+
+/* A phone's sheet stacks every label over its field; To keeps Cc and Bcc beside its field. */
+@media (max-width: 639px) {
+  html[data-matter-native] [data-mbc-editor-dialog] [data-mns-form] > [data-mbc-edit-row="to"] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  html[data-matter-native]
+    [data-mbc-editor-dialog]
+    [data-mns-form]
+    > [data-mbc-edit-row="to"]
+    > :first-child {
+    grid-column: 1 / -1;
+  }
+  /* Leaves the files above the fold, so nobody sends without seeing them. */
+  [data-mbc-editor="dialog"] [data-slot="textarea"] {
+    max-height: 40vh;
+  }
+}
+
 [data-mbc-editor="dialog"] {
   display: flex;
   min-width: 0;
@@ -857,7 +907,7 @@ html[data-matter-native]
 
 [data-mbc-attachment] [data-mbc-file] {
   gap: 8px;
-  padding: 5px 6px 5px 8px;
+  padding: 5px 6px 5px 12px;
 }
 
 [data-mbc-attachment] [data-mbc-file-glyph] {

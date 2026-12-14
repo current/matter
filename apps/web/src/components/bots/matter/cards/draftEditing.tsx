@@ -1,6 +1,7 @@
 import { useGT } from "gt-react";
 import { useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
+import { requestConfirmDialog } from "../../../../confirmDialog";
 import { Button } from "../../../ui/button";
 import {
   Dialog,
@@ -98,6 +99,32 @@ export function focusEditStart(inside: Element | null): boolean {
   const start = cardOf(inside)?.querySelector<HTMLElement>("[data-mbc-edit-start]");
   start?.focus();
   return start !== null && start !== undefined;
+}
+
+/** Brings the card's footer (Save, Send) into view once editing has grown the card. */
+export function revealCardFooter(inside: Element | null) {
+  const footer = cardOf(inside)?.querySelector("[data-mbc-footer]");
+  if (!footer) return;
+  footer.scrollIntoView({ block: "nearest" });
+  // The chat's scroller runs under the floating composer and its Scroll to end pill, which
+  // would still cover the buttons.
+  const composer = footer.ownerDocument.querySelector("[data-chat-composer-form]");
+  let scroller = footer.parentElement;
+  const scrolls = (element: HTMLElement) =>
+    /auto|scroll/.test(getComputedStyle(element).overflowY) &&
+    element.scrollHeight > element.clientHeight;
+  while (scroller && !scrolls(scroller)) scroller = scroller.parentElement;
+  if (!composer || !scroller) return;
+  const overlap = footer.getBoundingClientRect().bottom + 48 - composer.getBoundingClientRect().top;
+  if (overlap > 0) scroller.scrollBy({ top: overlap });
+}
+
+/** Asks before an unsaved edit is thrown away; true when it may go. */
+export function confirmDiscardEdit(question: string, discardLabel: string): Promise<boolean> {
+  return (
+    requestConfirmDialog(question, { variant: "destructive", confirmLabel: discardLabel }) ??
+    Promise.resolve(window.confirm(question))
+  );
 }
 
 /** ⌘↩ or Ctrl+↩ saves; Esc cancels where `cancel` is given (the dialog handles its own Esc). */

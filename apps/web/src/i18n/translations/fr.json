@@ -28976,5 +28976,8 @@
   "7bda3c6d614257c8": "Pièces jointes",
   "38db11fb96043769": ["Enregistrer ", ["name"]],
   "14b26505f2f787b5": "Échec de l’envoi",
-  "054c00f18854a608": ["Envoi de ", ["size"], "…"]
+  "054c00f18854a608": ["Envoi de ", ["size"], "…"],
+  "b0fffa3677249c14": "Abandonner vos modifications de cet e-mail ?",
+  "6aa3b1da6e62c6ea": "Abandonner",
+  "9c67016df2316b11": "Abandonner vos modifications de ce message ?"
 }

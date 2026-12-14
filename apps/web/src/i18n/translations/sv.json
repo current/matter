@@ -28601,5 +28601,8 @@
   "7bda3c6d614257c8": "Bilagor",
   "38db11fb96043769": ["Spara ", ["name"]],
   "14b26505f2f787b5": "Kunde inte laddas upp",
-  "054c00f18854a608": ["Laddar upp ", ["size"], "…"]
+  "054c00f18854a608": ["Laddar upp ", ["size"], "…"],
+  "b0fffa3677249c14": "Vill du slänga dina ändringar i det här mejlet?",
+  "6aa3b1da6e62c6ea": "Släng",
+  "9c67016df2316b11": "Vill du slänga dina ändringar i det här meddelandet?"
 }

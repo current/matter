@@ -28854,5 +28854,8 @@
   "7bda3c6d614257c8": "Adjuntos",
   "38db11fb96043769": ["Guardar ", ["name"]],
   "14b26505f2f787b5": "No se pudo subir",
-  "054c00f18854a608": ["Subiendo ", ["size"], "…"]
+  "054c00f18854a608": ["Subiendo ", ["size"], "…"],
+  "b0fffa3677249c14": "¿Descartar tus cambios en este correo?",
+  "6aa3b1da6e62c6ea": "Descartar",
+  "9c67016df2316b11": "¿Descartar tus cambios en este mensaje?"
 }

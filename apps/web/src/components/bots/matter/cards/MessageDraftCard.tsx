@@ -10,7 +10,9 @@ import { CardButton, CardFooter, type BotCardViewProps } from "./botCardParts";
 import { CardRuleNote, CardSendRules, useSendRules } from "./CardSendRules";
 import {
   caretOffsetAt,
+  confirmDiscardEdit,
   DraftEditorDialog,
+  revealCardFooter,
   onDraftEditKey,
   focusEditStart,
   focusField,
@@ -74,6 +76,7 @@ export function MessageDraftCard({
     }
     flushSync(() => setEditing(card.payload.text));
     focusField(bodyRef.current, focus);
+    revealCardFooter(bodyRef.current);
   };
 
   const end = () => {
@@ -82,6 +85,20 @@ export function MessageDraftCard({
       setDialogOpen(false);
     });
     focusEditStart(bodyRef.current);
+  };
+
+  /** Esc and closing the narrow sheet ask before an unsaved change is lost. */
+  const cancel = async () => {
+    if (
+      editing !== null &&
+      editing !== card.payload.text &&
+      !(await confirmDiscardEdit(
+        gt`Discard your changes to this message?`,
+        gt({ context: "button that drops unsaved changes" })`Discard`,
+      ))
+    )
+      return;
+    end();
   };
 
   if (editing !== null) {
@@ -139,7 +156,13 @@ export function MessageDraftCard({
           data-mbc-form=""
           data-mbc-editor="inline"
           ref={bodyRef}
-          onKeyDown={(event) => onDraftEditKey(event, () => void save("keep"), end)}
+          onKeyDown={(event) =>
+            onDraftEditKey(
+              event,
+              () => void save("keep"),
+              () => void cancel(),
+            )
+          }
         >
           {field("inline")}
           <p data-mbc-meta="" dir="auto">{gt`To ${{ where }} on ${{ channel }}`}</p>
@@ -191,6 +214,11 @@ export function MessageDraftCard({
           description={gt`To ${{ where }} on ${{ channel }}`}
           focus={() => dialogFocus.current}
           onClose={(focus) => {
+            // A narrow card edits only in the sheet: closing it ends the edit.
+            if (isNarrowCard(bodyRef.current)) {
+              void cancel();
+              return;
+            }
             returnFocus.current = focus;
             setDialogOpen(false);
           }}

@@ -8,7 +8,7 @@ import {
 
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
-export const isEmailAddress = (value: string) => value.length <= 320 && ADDRESS.test(value);
+const isEmailAddress = (value: string) => value.length <= 320 && ADDRESS.test(value);
 
 /** Addresses typed into one field, split on commas, semicolons and spaces; `Name <a@b.c>` keeps the address. */
 export function parseAddressList(text: string): readonly string[] {
