@@ -22,6 +22,9 @@ import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reani
 
 import { ProviderIcon } from "../../../../components/ProviderIcon";
 import { matterTimelineStateLabel } from "../../timeline/matterTimelineCopy";
+import { chatPreview } from "../drawer/chatPreview";
+import { chatPreviewText } from "../drawer/chatPreviewText";
+import { useLatestReplies } from "../drawer/latestReplies";
 import { preloadChat } from "../navigation/useOpenChat";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -81,7 +84,7 @@ interface ChatRowProps {
   readonly shell?: EnvironmentThreadShell | undefined;
   readonly actionsFor?: (thread: EnvironmentThreadShell, state: ChatRowState) => ChatRowActionSet;
   readonly onAction?: (thread: EnvironmentThreadShell, id: string) => void;
-  /** Line two in place of the provider and branch, such as a message match. */
+  /** Line two in place of the sidebar's, such as a message match. */
   readonly detail?: ReactNode;
   readonly detailLabel?: string;
 }
@@ -132,11 +135,12 @@ function ChatRowView(props: ChatRowProps) {
       : undefined;
   const swipeActions = [...(actionSet?.leading ?? []), ...(actionSet?.trailing ?? [])];
   const highlighted = props.selected || menuOpen;
-  const detailText = compact
-    ? null
-    : (props.detail ??
-      // At accessibility sizes a wrapped line never starts with a separator.
-      ((stacked ? props.entry.detail.replaceAll(" · ", "\u00A0· ") : props.entry.detail) || null));
+  // The sidebar's line two: what the chat waits on or is doing, or the reply this device read.
+  const reply = useLatestReplies().get(item.key) ?? null;
+  const said =
+    chatPreviewText(chatPreview({ state, item, shell: props.shell, reply }), m) ??
+    (props.entry.detail || null);
+  const detailText = compact ? null : (props.detail ?? said);
   // The unread (blue) or waiting-on-you (orange) dot ends line two, as in the drawer.
   const dotView = badge ? (
     <View
@@ -164,7 +168,7 @@ function ChatRowView(props: ChatRowProps) {
         item.unread && !needs ? gt`Unread` : null,
         label,
         time,
-        props.detailLabel ?? props.entry.detail,
+        props.detailLabel ?? said,
       ]
         .filter(Boolean)
         .join(", ")}

@@ -120,7 +120,7 @@ describe("buildChatsList", () => {
     expect(entries[2]).toMatchObject({ last: false });
   });
 
-  it("names provider, project and branch on line two", () => {
+  it("names the project alone on line two, never the branch", () => {
     const [, row] = buildChatsList({
       items: [chat("a", { branch: "t3/fix-login" })],
       nowMs: NOW_MS,
@@ -128,7 +128,7 @@ describe("buildChatsList", () => {
     });
     expect(row).toMatchObject({ type: "chat" });
     if (row?.type !== "chat") return;
-    expect(row.detail.startsWith("Claude · matter · ")).toBe(true);
+    expect(row.detail).toBe("matter");
   });
 });
 

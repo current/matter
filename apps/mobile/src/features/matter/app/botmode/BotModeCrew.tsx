@@ -1,6 +1,13 @@
 import type { MatterBotActivity } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import {
+  use,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentRef,
+  type ReactNode,
+} from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -19,6 +26,7 @@ import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
 import { botColorHex } from "../bots/avatar/spec";
 import { useChatGround } from "../chat/chatColors";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
+import { ShellChromeContext } from "../navigation/shellChrome";
 import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { tapHaptic } from "../ui/haptics";
@@ -26,9 +34,9 @@ import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { emptyPageTop, MatterColors, useMatterTint, usePageMargins } from "../ui/tokens";
+import { MatterColors, useMatterTint, usePageMargins } from "../ui/tokens";
 import { BAR_CARD } from "../barnav/BarNowCards";
-import { BOT_BAR_RESERVED } from "./botModeLayout";
+import { BOT_BAR, BOT_BAR_RESERVED } from "./botModeLayout";
 import type { BotModeBot } from "./botModeTypes";
 import type { BotModeContext } from "./useBotModeData";
 
@@ -46,18 +54,47 @@ const MIN_ASPECT = 1.1;
  * The Glass Bar's Bots header: the segmented control and its spacing. SwiftUI draws the track 1pt
  * inside its host, so the content lands a card's padding below it.
  */
+/** What a Bots page pads under its last row while the header shows. */
+const PAGE_FOOT = 24;
+/** ContentUnavailableView sets its glyph this far below its own top (measured at 2x). */
+const GLYPH_INSET = 18;
+
 export const BOT_PAGE_HEADER = { top: 4, control: 32, bottom: BAR_CARD.pad + 1 } as const;
 
-/** A page's empty state; under the Bots header it rises by that band, so it centres in what is left. */
+/**
+ * A page's empty state; under the Bots header it centres between the segmented control and the
+ * bar, measured where it starts, since the navigation bar above it differs by posture.
+ */
 export function BotModeEmptyState(
   props: Omit<ComponentProps<typeof MEmptyState>, "page"> & { readonly underHeader: boolean },
 ) {
   const { underHeader, ...rest } = props;
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // A pinned bar is the sidebar, so the page runs to the window's foot.
+  const pinned = use(ShellChromeContext)?.sidebar === true;
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const [top, setTop] = useState<number | null>(null);
   if (!underHeader) return <MEmptyState {...rest} page />;
-  const band = BOT_PAGE_HEADER.top + BOT_PAGE_HEADER.control + BOT_PAGE_HEADER.bottom;
+  const bottom = pinned ? height - insets.bottom : height - BOT_BAR.bottom - BOT_BAR.height;
+  // The page ends above the bar's fade and pads its foot; the box stops there so nothing scrolls,
+  // and pads its top by the rest so its centre stays the control's and the bar's midpoint.
+  const limit = (pinned ? bottom : height - BOT_BAR_RESERVED) - PAGE_FOOT;
   return (
-    <View style={{ paddingTop: Math.max(24, emptyPageTop(height) - band) }}>
+    <View
+      ref={box}
+      onLayout={() => box.current?.measureInWindow((_x, y) => setTop(Math.round(y)))}
+      style={{
+        // From the segmented control's foot, not the header's padding under it.
+        marginTop: -BOT_PAGE_HEADER.bottom,
+        minHeight: top === null ? 0 : Math.max(0, limit - top),
+        justifyContent: "center",
+        paddingTop: PAGE_FOOT + bottom - limit,
+        // Given back at the foot, so the glyph-to-button group is what centres.
+        paddingBottom: PAGE_FOOT + GLYPH_INSET,
+        opacity: top === null ? 0 : 1,
+      }}
+    >
       <MEmptyState {...rest} />
     </View>
   );
@@ -290,7 +327,7 @@ export function BotModeCrew(props: {
       ]}
       contentContainerStyle={{
         paddingTop: props.header ? 0 : insets.top,
-        paddingBottom: props.header ? 24 : BOT_BAR_RESERVED,
+        paddingBottom: props.header ? PAGE_FOOT : BOT_BAR_RESERVED,
       }}
       refreshControl={
         <RefreshControl refreshing={context.refreshing} onRefresh={context.refresh} />

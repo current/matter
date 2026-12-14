@@ -649,21 +649,39 @@ struct BotBarRoot: View {
         .padding(.horizontal, 12)
         .padding(.top, model.topInset + 8)
         .padding(.bottom, 6)
-      ScrollView {
-        menuRows
-          .padding(.top, 4)
-          .padding(.bottom, 12)
+      ZStack(alignment: .bottom) {
+        ScrollView {
+          menuRows
+            .padding(.top, 4)
+            .padding(.bottom, footSpace + 12)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        // As the floating panel's foot: the rows soften under the dock's glass, never cut off.
+        .mask {
+          GeometryReader { geo in
+            // The dock's glass starts 8pt into its space; rows fade out across its top edge.
+            let height = max(geo.size.height, footSpace + 32)
+            let glassTop = height - footSpace + 8
+            LinearGradient(
+              stops: [
+                .init(color: .black, location: 0),
+                .init(color: .black, location: (glassTop - 32) / height),
+                .init(color: .clear, location: min(1, (glassTop + 20) / height)),
+              ], startPoint: .top, endPoint: .bottom)
+          }
+        }
+        pinnedFoot
+          .padding(.horizontal, 12)
+          .padding(.top, 8)
+          .padding(.bottom, max(12, model.bottomInset))
       }
-      .scrollIndicators(.hidden)
-      .scrollDismissesKeyboard(.interactively)
-      pinnedFoot
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .padding(.bottom, max(12, model.bottomInset))
     }
     .background(sidebarGround)
     .ignoresSafeArea()
   }
+
+  private var footSpace: CGFloat { BotBarMetrics.height + 8 + max(12, model.bottomInset) }
 
   private var pinnedSearch: some View {
     HStack(spacing: 8) {
@@ -971,6 +989,7 @@ struct BotBarRoot: View {
         .frame(width: 23.5)
         Text(row.title)
           .font(.body.weight(row.selected ? .medium : .regular))
+          .foregroundStyle(ink)
           .lineLimit(1)
         Spacer(minLength: 8)
         if let trailing = row.count ?? row.subtitle {

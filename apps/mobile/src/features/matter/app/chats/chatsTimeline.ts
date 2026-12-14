@@ -1,7 +1,6 @@
 import {
   buildTimelineSections,
   isTimelineSectionOpen,
-  shortTimelineBranchLabel,
   timelineRowState,
   type MatterThreadItem,
   type MatterTimelineRowState,
@@ -32,7 +31,7 @@ export type ChatsListEntry =
       readonly item: MatterThreadItem;
       readonly state: MatterTimelineRowState;
       readonly compact: boolean;
-      /** Provider · project · branch, as line two says it. */
+      /** Line two when the chat says nothing more: its project, never a branch. */
       readonly detail: string;
       /** The last row of its section draws no separator. */
       readonly last: boolean;
@@ -55,12 +54,9 @@ export function parentsWaitingOnChildren(items: ReadonlyArray<MatterThreadItem>)
   return parents;
 }
 
-/** Provider · project · branch; under its project's header, without the project. */
-export function chatRowDetail(item: MatterThreadItem, withProject = true): string {
-  const branch = item.branch ? shortTimelineBranchLabel(item.branch, item.projectName) : null;
-  return [item.providerName, withProject ? item.projectName : null, branch]
-    .filter(Boolean)
-    .join(" · ");
+/** Line two's fallback: the project alone, as the sidebar keeps branches off its rows. */
+export function chatRowDetail(item: MatterThreadItem): string {
+  return item.projectName ?? "";
 }
 
 type ChatEntry = Extract<ChatsListEntry, { type: "chat" }>;
