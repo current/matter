@@ -21,6 +21,10 @@ import * as ServerConfig from "../config.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
 
 const WAL_SIZE_LIMIT_BYTES = 128 * 1024 * 1024;
+// Every connection, not only the writer the setup below runs on: reader workers sort on their
+// own connection, and with a file temp store their ORDER BY spills doubled the server's disk writes.
+// Large statements and open savepoints can increase peak memory use.
+const CONNECTION_PRAGMAS = ["PRAGMA temp_store = MEMORY;"];
 
 export class ServerOwnsDatabaseError extends Schema.TaggedError<ServerOwnsDatabaseError>()(
   "ServerOwnsDatabaseError",
@@ -88,9 +92,6 @@ const makeLayerSetup = <E, R>(migrate: Effect.Effect<unknown, E, R>) =>
       yield* sql`PRAGMA synchronous = NORMAL;`;
       // macOS fsync misses drive caches; F_FULLFSYNC flushes them at checkpoints and is ignored elsewhere.
       yield* sql`PRAGMA checkpoint_fullfsync = ON;`;
-      // Keep statement journals and sort spills off the disk.
-      // Large statements and open savepoints can increase peak memory use.
-      yield* sql`PRAGMA temp_store = MEMORY;`;
       // PASSIVE checkpoints retain peak WAL size until the last connection closes.
       yield* sql.unsafe(`PRAGMA journal_size_limit = ${WAL_SIZE_LIMIT_BYTES};`);
       if (latest < BUILD_MIGRATION_HEAD) yield* migrate;
@@ -139,6 +140,7 @@ const makeLayerFromPath = <E, R>(makeSetup: (dbPath: string) => Layer.Layer<neve
         readerWorker: true,
         // A slow disk then delays writes instead of freezing every client.
         writerWorker: true,
+        pragmas: CONNECTION_PRAGMAS,
         spanAttributes: {
           "db.name": path.basename(dbPath),
           "service.name": "t3code-server",
@@ -155,7 +157,7 @@ export const layerFromPath = makeLayerFromPath(() => layerSetup);
 
 export const layerMemory = Layer.provideMerge(
   layerSetup,
-  NodeSqliteClient.layer({ filename: ":memory:" }),
+  NodeSqliteClient.layer({ filename: ":memory:", pragmas: CONNECTION_PRAGMAS }),
 );
 
 const makeLayerConfig = <E, R>(

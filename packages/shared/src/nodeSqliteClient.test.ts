@@ -544,6 +544,29 @@ it.effect("keeps read-only work inside a write transaction on the writer", () =>
   ),
 );
 
+it.effect("applies connection pragmas to the worker writer and readers", () =>
+  Effect.gen(function* () {
+    const { filename } = yield* makeTempDatabase;
+    const tempStore = (sql: SqlClient.SqlClient) =>
+      Effect.map(sql<{ temp_store: number }>`PRAGMA temp_store`, (rows) => rows[0]?.temp_store);
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      // 2 is MEMORY.
+      assert.equal(yield* tempStore(sql), 2);
+      assert.equal(yield* tempStore(sql).pipe(SqliteClient.readOnly), 2);
+    }).pipe(
+      Effect.provide(
+        SqliteClient.layer({
+          filename,
+          writerWorker: true,
+          readerWorker: true,
+          pragmas: ["PRAGMA temp_store = MEMORY;"],
+        }),
+      ),
+    );
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect("fails a read-only transaction whose reader stops, then starts a new reader", () =>
   withReaderClient((sql) =>
     Effect.gen(function* () {
