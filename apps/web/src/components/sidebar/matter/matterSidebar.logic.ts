@@ -4,8 +4,7 @@ import {
   type MatterThreadItem,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { matterBotMainThreadId, type ProviderDriverKind } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts";
 
 import {
   hasUnseenCompletion,
@@ -38,16 +37,4 @@ export function toMatterThreadItem(
     unread: hasUnseenCompletion(thread),
     driver,
   });
-}
-
-/** Where a bot's conversation opens on its page: a topic as itself, Main and room deliveries on Main. */
-export function matterBotChat(item: MatterThreadItem) {
-  if (item.botId == null) return null;
-  const topic = item.ref.threadId.startsWith("matter-topic-") ? item.ref.threadId : null;
-  const threadId = topic ?? matterBotMainThreadId(item.botId);
-  return {
-    botId: item.botId,
-    topic,
-    key: scopedThreadKey(scopeThreadRef(item.ref.environmentId, threadId)),
-  };
 }

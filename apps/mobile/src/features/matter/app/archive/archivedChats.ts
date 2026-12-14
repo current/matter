@@ -35,7 +35,8 @@ export function archivedPageEntries(entries: ReadonlyArray<ChatsListEntry>): {
 /**
  * Hidden chats as rows, most recently hidden first, each timed from when it was hidden. They draw
  * like the Archived page's rows: one line, at full strength even when also archived.
- * Subagents and delegated tasks stay with their chat, as in every other list.
+ * Subagents and delegated tasks stay with their chat, as in every other list, and a bot's
+ * conversations with the bot.
  */
 export function hiddenChatEntries(input: {
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
@@ -56,7 +57,7 @@ export function hiddenChatEntries(input: {
       nowIso: new Date(input.nowMs).toISOString(),
     }).values(),
   ]
-    .filter((item) => item.parentKey === null)
+    .filter((item) => item.parentKey === null && item.botId == null)
     .sort(
       (left, right) =>
         timestamp(hiddenAt.get(right.key)) - timestamp(hiddenAt.get(left.key)) ||

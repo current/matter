@@ -6,6 +6,7 @@ import {
   buildTimelineSections,
   compactAge,
   isTimelineSectionOpen,
+  matterAttentionChats,
   matterAttentionQueue,
   nextAttentionKey,
   timelineRowState,
@@ -146,6 +147,48 @@ describe("matterAttentionQueue", () => {
       "local:old-done",
     ]);
     expect(needsSection?.items.map((entry) => entry.key)).toEqual(queue.slice(0, 3));
+  });
+});
+
+describe("matterAttentionChats", () => {
+  it("queues a bot's conversations as the chat its page opens, once each", () => {
+    const rows = [
+      item("matter-bot-rex", { botId: "rex", activityAt: local(3, 10, 8) }),
+      item("matter-discussion-room-rex", {
+        attention: "needs",
+        needsKind: "input",
+        botId: "rex",
+        activityAt: local(3, 10, 10),
+      }),
+      item("matter-topic-plans", { botId: "rex", activityAt: local(3, 10, 9) }),
+      item("topic-helper", {
+        attention: "needs",
+        needsKind: "approval",
+        botId: "rex",
+        parentKey: "local:matter-topic-plans",
+        activityAt: local(3, 10, 7),
+      }),
+      item("asks", { attention: "needs", needsKind: "approval", activityAt: local(3, 10, 6) }),
+      item("main-helper", {
+        attention: "needs",
+        needsKind: "approval",
+        botId: "rex",
+        parentKey: "local:matter-bot-rex",
+        activityAt: local(3, 10, 5),
+      }),
+    ];
+    const needsChildParents = new Set(["local:matter-topic-plans", "local:matter-bot-rex"]);
+    const chats = matterAttentionChats(new Map(rows.map((row) => [row.key, row])), {
+      needsChildParents,
+      sort: "updated",
+    });
+
+    // The room delivery and Main's helper open on Main; the topic's helper opens the topic.
+    expect(chats.map((chat) => [chat.key, chat.item.title, chat.botId])).toEqual([
+      ["local:matter-bot-rex", "matter-discussion-room-rex", "rex"],
+      ["local:matter-topic-plans", "matter-topic-plans", "rex"],
+      ["local:asks", "asks", null],
+    ]);
   });
 });
 

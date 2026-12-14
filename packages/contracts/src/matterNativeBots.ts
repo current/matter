@@ -157,6 +157,8 @@ export type MatterBotReminderRequest = typeof MatterBotReminderRequest.Type;
 export const matterBotTopicThreadId = (clientNonce: string) =>
   ThreadId.make(`matter-topic-${clientNonce}`);
 
+export const isMatterBotTopicThreadId = (id: string) => id.startsWith("matter-topic-");
+
 export const MatterBotTopicCreateRequest = Schema.Struct({
   environmentId: EnvironmentId,
   clientNonce: Schema.String.check(Schema.isUUID()),

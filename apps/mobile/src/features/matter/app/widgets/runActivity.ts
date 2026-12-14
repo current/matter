@@ -66,7 +66,8 @@ export function pickRunActivityChat(
   let needs: RunActivityChat | null = null;
   let running: RunActivityChat | null = null;
   for (const item of items) {
-    if (item.parentKey !== null || item.settled) continue;
+    // A bot's conversations are the bot's, never a chat's run.
+    if (item.parentKey !== null || item.settled || item.botId != null) continue;
     const state = timelineRowState(item, {
       childNeedsYou: needsChildParents.has(item.key),
       sort: "updated",

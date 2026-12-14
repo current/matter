@@ -229,7 +229,8 @@ export function useChatsTimeline(
   );
   const { isListed, unloadedCount } = shelf;
   const { items, listedArchived, archivedTotal } = useMemo(() => {
-    const inScope = allItems.filter((item) => inChatsScope(item, scope));
+    // A bot's conversations are listed by the bot, never as chats, archived ones included.
+    const inScope = allItems.filter((item) => item.botId == null && inChatsScope(item, scope));
     // An archived chat older than the shelf's loaded range waits for its page, so the merged
     // list never shows a gap above a page still loading.
     const listed = inScope.filter((item) => {

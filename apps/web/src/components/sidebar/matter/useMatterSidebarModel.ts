@@ -4,6 +4,7 @@ import {
   type MatterCloudRun,
 } from "@t3tools/client-runtime/matter/cloud-runs";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { matterBotChat } from "@t3tools/client-runtime/matter/timeline-feed";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -46,7 +47,6 @@ import { stackedThreadToast, toastManager } from "../../ui/toast";
 import { useSidebarMobile } from "../../ui/sidebar";
 import { attachListedAncestors, type MatterChildItem } from "./matterFinalSidebar.logic";
 import {
-  matterBotChat,
   toMatterThreadItem,
   withDescendantWork,
   withNativeSubagentWork,

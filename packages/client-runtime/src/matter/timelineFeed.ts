@@ -1,6 +1,8 @@
 // @effect-diagnostics globalDate:off - Timeline sections follow the device's local calendar days, outside an Effect runtime.
 import {
+  isMatterBotTopicThreadId,
   matterBotFamilyBotId,
+  matterBotMainThreadId,
   type ProviderDriverKind,
   type ProviderInteractionMode,
   type ScopedThreadRef,
@@ -557,6 +559,74 @@ export function matterAttentionQueue(
   }
   const newestFirst = timelineNewestFirst(options.sort);
   return [...needs.sort(newestFirst), ...unseen.sort(newestFirst)].map((item) => item.key);
+}
+
+export interface MatterBotChat {
+  readonly botId: string;
+  /** The topic it opens as, or null for the bot's Main. */
+  readonly topic: string | null;
+  readonly ref: ScopedThreadRef;
+  readonly key: string;
+}
+
+/**
+ * Where a bot's conversation opens on the bot's page: a topic as itself, Main and room deliveries
+ * on Main. A subagent opens as the topic it works under when `items` can walk up to it.
+ * Null for ordinary threads.
+ */
+export function matterBotChat(
+  item: MatterThreadItem,
+  items?: ReadonlyMap<string, MatterThreadItem>,
+): MatterBotChat | null {
+  if (item.botId == null) return null;
+  let top = item;
+  const visited = new Set([item.key]);
+  for (
+    let parent = top.parentKey === null ? undefined : items?.get(top.parentKey);
+    parent !== undefined && !visited.has(parent.key);
+    parent = top.parentKey === null ? undefined : items?.get(top.parentKey)
+  ) {
+    visited.add(parent.key);
+    top = parent;
+  }
+  const topic = isMatterBotTopicThreadId(top.ref.threadId) ? top.ref.threadId : null;
+  const ref = scopeThreadRef(item.ref.environmentId, topic ?? matterBotMainThreadId(item.botId));
+  return { botId: item.botId, topic, ref, key: scopedThreadKey(ref) };
+}
+
+export interface MatterAttentionChat {
+  /** The chat that opens: the thread itself, or the bot chat its conversation opens in. */
+  readonly key: string;
+  readonly ref: ScopedThreadRef;
+  /** The first queued thread that put the chat in the queue. */
+  readonly item: MatterThreadItem;
+  readonly botId: string | null;
+}
+
+/**
+ * The attention queue as the chats it opens: a bot's conversations under the bot chat its page
+ * opens (Main, or each topic), once each, at the place of the first of them.
+ */
+export function matterAttentionChats(
+  items: ReadonlyMap<string, MatterThreadItem>,
+  options: { readonly needsChildParents: ReadonlySet<string>; readonly sort: MatterTimelineSort },
+): ReadonlyArray<MatterAttentionChat> {
+  const chats = new Map<string, MatterAttentionChat>();
+  for (const key of matterAttentionQueue([...items.values()], options)) {
+    const item = items.get(key);
+    if (item === undefined) continue;
+    const bot = matterBotChat(item, items);
+    const chatKey = bot?.key ?? key;
+    if (!chats.has(chatKey)) {
+      chats.set(chatKey, {
+        key: chatKey,
+        ref: bot?.ref ?? item.ref,
+        item,
+        botId: bot?.botId ?? null,
+      });
+    }
+  }
+  return [...chats.values()];
 }
 
 /** The chat after the open one, wrapping; the first when the open one isn't queued. */

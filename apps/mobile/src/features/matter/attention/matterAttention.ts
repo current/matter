@@ -1,6 +1,6 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
-  matterAttentionQueue,
+  matterAttentionChats,
   nextAttentionKey,
   timelineRaisesHand,
 } from "@t3tools/client-runtime/matter/timeline-feed";
@@ -27,17 +27,23 @@ export interface MatterNextAttention {
 
 /**
  * Desktop's Thread: Next That Needs You over the threads Home lists: the Needs you section in
- * the Timeline's order, then finished chats nobody has opened, wrapping past the open one.
+ * the Timeline's order, then finished chats nobody has opened, wrapping past the open one. A bot's
+ * conversations queue as the bot's chat they open in (Main, or a topic), once each.
  */
 export function matterNextAttention(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   activeKey: string | null,
   nowIso: string,
 ): MatterNextAttention {
-  const items = buildMatterTimelineItems({ threads, projectNameByKey: new Map(), nowIso });
-  const queue = matterAttentionQueueOf(items);
+  const chats = matterAttentionChatsOf(
+    buildMatterTimelineItems({ threads, projectNameByKey: new Map(), nowIso }),
+  );
+  const queue = chats.map((chat) => chat.key);
   const nextKey = nextAttentionKey(queue, activeKey);
-  const next = nextKey === null || nextKey === activeKey ? null : (items.get(nextKey)?.ref ?? null);
+  const next =
+    nextKey === null || nextKey === activeKey
+      ? null
+      : (chats.find((chat) => chat.key === nextKey)?.ref ?? null);
   return {
     next,
     waiting: queue.filter((key) => key !== activeKey).length,
@@ -45,8 +51,8 @@ export function matterNextAttention(
   };
 }
 
-function matterAttentionQueueOf(items: ReturnType<typeof buildMatterTimelineItems>) {
-  return matterAttentionQueue([...items.values()], {
+function matterAttentionChatsOf(items: ReturnType<typeof buildMatterTimelineItems>) {
+  return matterAttentionChats(items, {
     needsChildParents: parentsWithNeedsDescendant(items),
     sort: "updated",
   });
@@ -57,9 +63,9 @@ export function matterAttentionKeys(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   nowIso: string,
 ): ReadonlyArray<string> {
-  return matterAttentionQueueOf(
+  return matterAttentionChatsOf(
     buildMatterTimelineItems({ threads, projectNameByKey: new Map(), nowIso }),
-  );
+  ).map((chat) => chat.key);
 }
 
 export interface MatterNeedsYouChat {
@@ -67,13 +73,14 @@ export interface MatterNeedsYouChat {
   readonly ref: ScopedThreadRef;
   readonly title: string;
   readonly failed: boolean;
+  /** A bot that waits; the list names it, not the thread. */
+  readonly botId: string | null;
 }
 
 /**
- * The chats that wait on the user (a question, an approval, a ready plan, a failed run nobody has
- * opened), in the queue's order, as the Timeline's Needs you section lists them: top-level chats
- * only, so a subagent's request counts once, as its chat. Finished chats nobody has opened yet are
- * left out; they don't wait on anyone.
+ * The chats that wait on the user, in the queue's order, as the Timeline's Needs you section lists
+ * them: top-level chats only, so a subagent's request counts once, as its chat, and a bot once,
+ * however many of its conversations wait. Unseen finished chats wait on no one and are left out.
  */
 export function matterNeedsYouChats(
   threads: ReadonlyArray<EnvironmentThreadShell>,
@@ -81,10 +88,20 @@ export function matterNeedsYouChats(
 ): ReadonlyArray<MatterNeedsYouChat> {
   const items = buildMatterTimelineItems({ threads, projectNameByKey: new Map(), nowIso });
   const needsChildParents = parentsWithNeedsDescendant(items);
-  return matterAttentionQueueOf(items).flatMap((key) => {
-    const item = items.get(key);
-    if (!item || item.parentKey !== null || !timelineRaisesHand(item, needsChildParents)) return [];
-    return [{ key, ref: item.ref, title: item.title, failed: item.failed }];
+  const bots = new Set<string>();
+  return matterAttentionChatsOf(items).flatMap((chat) => {
+    const { item } = chat;
+    if (!timelineRaisesHand(item, needsChildParents)) return [];
+    if (chat.botId === null) {
+      if (item.parentKey !== null) return [];
+    } else {
+      const bot = `${chat.ref.environmentId}:${chat.botId}`;
+      if (bots.has(bot)) return [];
+      bots.add(bot);
+    }
+    return [
+      { key: chat.key, ref: chat.ref, title: item.title, failed: item.failed, botId: chat.botId },
+    ];
   });
 }
 

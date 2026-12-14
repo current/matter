@@ -1,5 +1,5 @@
 import {
-  matterAttentionQueue,
+  matterAttentionChats,
   nextAttentionKey,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -16,7 +16,6 @@ import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../../CommandPal
 import { matterBotLink, type NativeCrewBot } from "../../bots/matter/matterBotHosts";
 import { toastManager } from "../../ui/toast";
 import { indexChildrenByParent, parentsWithNeedsChild } from "./matterFinalSidebar.logic";
-import { matterBotChat, type MatterThreadItem } from "./matterSidebar.logic";
 import { useMatterTimelineSort } from "./matterSidebarStore";
 import { type MatterSidebarModel, useMatterSidebarModel } from "./useMatterSidebarModel";
 
@@ -28,7 +27,7 @@ type WaitingComputer = Pick<NativeCrewBot, "environmentId" | "remoteBotId">;
 /** Opens the next chat in the Timeline's Needs you order, then unseen finished chats. */
 export function openNextAttentionThread(
   model: Pick<MatterSidebarModel, "items" | "children" | "activeThreadKey" | "actions">,
-  sort: Parameters<typeof matterAttentionQueue>[1]["sort"],
+  sort: Parameters<typeof matterAttentionChats>[1]["sort"],
   computers?: {
     bots: readonly WaitingComputer[];
     activePath: string;
@@ -49,14 +48,12 @@ export function openNextAttentionThread(
     : null;
   const active = current && routes.has(current) ? current : model.activeThreadKey;
   // A bot's conversations queue under the chat its page opens, once each.
-  const itemByKey = new Map(model.items.map((item) => [item.key, item]));
-  const chats = new Map<string, MatterThreadItem>();
-  for (const key of matterAttentionQueue(model.items, { needsChildParents, sort })) {
-    const item = itemByKey.get(key);
-    if (item === undefined) continue;
-    const chatKey = matterBotChat(item)?.key ?? key;
-    if (!chats.has(chatKey)) chats.set(chatKey, item);
-  }
+  const chats = new Map(
+    matterAttentionChats(new Map(model.items.map((item) => [item.key, item])), {
+      needsChildParents,
+      sort,
+    }).map((chat) => [chat.key, chat.item]),
+  );
   const queue = [...routes.keys(), ...chats.keys()];
   const nextKey = nextAttentionKey(queue, active);
   const bot = nextKey && routes.get(nextKey);
