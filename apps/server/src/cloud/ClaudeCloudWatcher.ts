@@ -20,7 +20,7 @@ import * as ClaudeCloudSessionsApi from "./ClaudeCloudSessionsApi.ts";
 
 const POLL_INTERVAL = Duration.seconds(60);
 /** How often a live session is read, so a prompt is answered within seconds. */
-export const LIVE_POLL_INTERVAL = Duration.seconds(5);
+const LIVE_POLL_INTERVAL = Duration.seconds(5);
 // Older runs are left alone; their chat has long moved on.
 const WATCH_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 // The API can report a just-launched session idle before its first turn starts.
@@ -70,7 +70,7 @@ export const liveSessions = (
  * Sessions whose prompts Matter answers for: recently launched or messaged from Matter, unless
  * seen settled since (`settledAt` holds the activity time a settled read saw).
  */
-export const promptWatchedSessions = (
+const promptWatchedSessions = (
   sessions: ReadonlyArray<TrackedClaudeCloudSession>,
   settledAt: ReadonlyMap<string, number>,
   now: number,

@@ -646,7 +646,7 @@ function requestQuestions(input: unknown): Array<ClaudeCloudRequestQuestion> {
 }
 
 /** The transcript line for a prompt Matter allowed, so the user can see what it let through. */
-export function autoAnswerLine(answer: ClaudeCloudAutoAnswer): string {
+function autoAnswerLine(answer: ClaudeCloudAutoAnswer): string {
   const tool = truncate(answer.tool, 120);
   return answer.decision === "allow_always"
     ? `Matter allowed ${tool} from now on`
