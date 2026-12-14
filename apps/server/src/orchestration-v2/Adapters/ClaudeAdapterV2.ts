@@ -5,6 +5,7 @@ import {
   UPKEEP_REFUSAL,
 } from "../../matter/bots/claudeUpkeepGuard.ts";
 import { claudeGmailConnectors } from "../../matter/bots/gmail/claudeGmailConnectors.ts";
+import { claudeMcpStartupEnvironment, claudeToolSearchOff } from "../../matter/claudeMcpStartup.ts";
 import { botCompactCommand, nativeBotNotes } from "../../matter/bots/matterBotProviderContext.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
@@ -2621,13 +2622,13 @@ function claudeLiveSelectionFlagSettings(
 
 // A delegated child is its own SDK session, so Claude Code gives it the main-conversation cache
 // TTL. When the user sets Claude's subagentPromptCacheTtl, the child follows it like a native
-// subagent would. A resumed session's first request otherwise goes out before its MCP servers
-// connect, and Claude Code tells the agent they disconnected. Explicit instance values still win.
+// subagent would. MCP startup: see claudeMcpStartupEnvironment. Explicit instance values still win.
 export function claudeQueryEnvironment(
   environment: NodeJS.ProcessEnv,
   appThread: Pick<OrchestrationV2AppThread, "lineage">,
   subagentPromptCacheTtl: "5m" | "1h" | undefined,
   resume = false,
+  toolSearchOff = false,
 ): NodeJS.ProcessEnv {
   const promptCacheTtl =
     appThread.lineage.relationshipToParent === "subagent" &&
@@ -2635,14 +2636,14 @@ export function claudeQueryEnvironment(
     environment.CLAUDE_CODE_PROMPT_CACHE_TTL === undefined
       ? subagentPromptCacheTtl
       : undefined;
-  const blockingMcpConnect = resume && environment.MCP_CONNECTION_NONBLOCKING === undefined;
-  if (promptCacheTtl === undefined && !blockingMcpConnect) {
+  const mcpStartup = claudeMcpStartupEnvironment(environment, resume, toolSearchOff);
+  if (promptCacheTtl === undefined && mcpStartup === undefined) {
     return environment;
   }
   return {
     ...environment,
     ...(promptCacheTtl === undefined ? {} : { CLAUDE_CODE_PROMPT_CACHE_TTL: promptCacheTtl }),
-    ...(blockingMcpConnect ? { MCP_CONNECTION_NONBLOCKING: "0" } : {}),
+    ...mcpStartup,
   };
 }
 
@@ -15434,7 +15435,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           }
 
           // Read before closing the live process so a bad path leaves it running.
-          const [appendSystemPromptFileText, toolSearchOverride, claudeInChrome] =
+          const [appendSystemPromptFileText, toolSearchOverride, claudeInChrome, toolSearchOff] =
             yield* Effect.all(
               [
                 readClaudeAppendSystemPromptFile({
@@ -15447,6 +15448,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 resolveClaudeInChrome(
                   mcpSession?.capabilities?.has("preview") === true,
                   turnInput.runtimePolicy.cwd,
+                ),
+                readSettingsSnapshot(turnInput.runtimePolicy.cwd, launchArgSettings).pipe(
+                  Effect.map(({ readEnv }) => claudeToolSearchOff(readEnv)),
                 ),
               ],
               { concurrency: "unbounded" },
@@ -15517,6 +15521,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 ? yield* resolveSubagentPromptCacheTtl(turnInput.runtimePolicy.cwd)
                 : undefined,
               shouldResume,
+              toolSearchOff,
             ),
             tools: queryPolicy.tools ?? CLAUDE_CODE_PRESET_TOOLS,
             ...(mcpOverrides.allowedTools === undefined

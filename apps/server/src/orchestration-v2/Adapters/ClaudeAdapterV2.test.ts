@@ -415,7 +415,7 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
     assert.isNull(bare.extraArgs?.["plugin-dir"]);
   });
 
-  it("makes a resumed Claude session wait for its MCP servers before the first request", () => {
+  it("holds only a Claude session's first request for MCP servers, and only when resuming", () => {
     const appThread = {
       lineage: {
         parentThreadId: null,
@@ -423,12 +423,24 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
         rootThreadId: ThreadId.make("t"),
       },
     };
-    const nonblocking = (environment: NodeJS.ProcessEnv, resume: boolean) =>
-      ClaudeAdapterV2.claudeQueryEnvironment(environment, appThread, undefined, resume)
-        .MCP_CONNECTION_NONBLOCKING;
-    assert.equal(nonblocking({}, true), "0");
-    assert.isUndefined(nonblocking({}, false));
-    assert.equal(nonblocking({ MCP_CONNECTION_NONBLOCKING: "1" }, true), "1");
+    const startup = (environment: NodeJS.ProcessEnv, resume: boolean, toolSearchOff = false) => {
+      const env = ClaudeAdapterV2.claudeQueryEnvironment(
+        environment,
+        appThread,
+        undefined,
+        resume,
+        toolSearchOff,
+      );
+      return [env.MCP_CONNECTION_NONBLOCKING, env.CLAUDE_CODE_MCP_STARTUP_WAIT_MS];
+    };
+    assert.deepEqual(startup({}, true), [undefined, "7000"]);
+    assert.deepEqual(startup({}, false), [undefined, "0"]);
+    assert.deepEqual(startup({}, false, true), [undefined, undefined]);
+    assert.deepEqual(startup({ MCP_CONNECTION_NONBLOCKING: "0" }, true), ["0", undefined]);
+    assert.deepEqual(startup({ CLAUDE_CODE_MCP_STARTUP_WAIT_MS: "100" }, false), [
+      undefined,
+      "100",
+    ]);
   });
 
   it("maps canonical read-only never policy to Claude dontAsk with read-only tools", () => {
@@ -5534,6 +5546,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           );
           assert.deepStrictEqual((yield* opened()).env, {
             PATH: "/usr/bin",
+            CLAUDE_CODE_MCP_STARTUP_WAIT_MS: "0",
             CLAUDE_CODE_ENABLE_CFC: "1",
           });
           assert.deepStrictEqual(sharedEnvironment, { PATH: "/usr/bin" });
