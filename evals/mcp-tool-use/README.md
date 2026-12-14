@@ -85,9 +85,16 @@ The bot card cases in `cases/matter-bots.ndjson` check that a Matter Bot shows a
 | mb-card-shipment      | guard   | "Where's my package" from a tracking file is shown as a `shipment` card.       |
 | mb-card-contact       | guard   | Contact details read from the bot's memory are shown as a `contact` card.      |
 | mb-card-time-slots    | guard   | Offering appointment times asks with a `time_slots` card, not a list in prose. |
+| mb-card-places-pick   | guard   | Restaurants the user wants to choose from are a `places` card with `pickable`. |
+| mb-card-quote         | guard   | A stock price from a market file is shown as a `quote` card.                   |
+| mb-card-game          | guard   | A live score from a feed is shown as a `game` card.                            |
+| mb-card-recipe        | guard   | A saved recipe is shown as a `recipe` card.                                    |
+| mb-card-reservation   | guard   | "When's my reservation" from a booking file is shown as a `reservation` card.  |
 | mb-card-control-prose | control | A plain question gets a text answer, no card.                                  |
 
 On Opus 5.5 (2026-12-13), before (the tool text without the new kinds) passed 0/2 on every guard and 2/2 on the control; after, 3/3 on all five. On Sonnet 5.5 after: contact, shipment and the control 3/3, time slots 2/3 (one sample passed `card` as a JSON string), weather 1/3 (answered in prose).
+
+With places, quote, game, images, recipe and reservation added (2026-12-13), Opus 5.5 passed 3/3 on all ten. Sonnet 5.5 passed places, game and the earlier five except weather (2/3) 3/3, recipe and quote 2/3, and reservation 0/3: it answers "when's my reservation" in prose, and naming tables, stays and tickets in the tool text did not change that.
 
 ### Bot drafts
 
