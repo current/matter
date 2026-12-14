@@ -4,10 +4,15 @@
 // Usage: node matter/land.mjs [--no-push] [--install] [--skip-checks] [--dry-run]
 
 import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 
 const NODE_SPEC = "node@26.13.1";
+// Trajector writes a local proxy env into this tracked file in every checkout, and Claude
+// sessions started there fail without it: landing carries the edit along, never stashes it.
+const LOCAL_EDIT_PATHS = [".claude/settings.json"];
 
 function defaultCheckCommand(repoDir) {
   try {
@@ -48,11 +53,17 @@ export function runLand(options = {}) {
     }
     NodeChildProcess.execFileSync(cmd, args, { stdio: "inherit", cwd, ...opts });
   };
+  const readRaw = (cmd, args, opts = {}) =>
+    NodeChildProcess.execFileSync(cmd, args, { encoding: "utf8", cwd, ...opts });
+  const isLocalEdit = (line) => LOCAL_EDIT_PATHS.some((path) => line === ` M ${path}`);
   const ensureClean = (dir, label, { includeUntracked = true } = {}) => {
     const args = includeUntracked
       ? ["status", "--porcelain"]
       : ["status", "--porcelain", "--untracked-files=no"];
-    const status = read("git", args, { cwd: dir });
+    const status = readRaw("git", args, { cwd: dir })
+      .split("\n")
+      .filter((line) => line.length > 0 && !isLocalEdit(line))
+      .join("\n");
     if (status.length > 0) {
       throw new Error(
         `${label} (${dir}) has uncommitted changes:\n${status}\nCommit or stash your changes before landing.`,
@@ -82,30 +93,114 @@ export function runLand(options = {}) {
     }
   }
 
-  if (!inMain) {
-    step("Rebase branch onto main");
-    run("git", ["rebase", "main"], { cwd: topLevel });
-  }
-
-  if (!skipChecks) {
-    const checkCmd = checkCmdOverride ?? defaultCheckCommand(topLevel);
-    step(`Verify (${checkCmd})`);
-    if (dryRun) {
-      console.log(`[dry-run] (${topLevel}) ${checkCmd}`);
-    } else {
-      NodeChildProcess.execSync(checkCmd, { stdio: "inherit", cwd: topLevel });
-    }
-  }
-
-  if (!inMain) {
-    step("Fast-forward main checkout");
+  // Hidden from git (skip-worktree) while landing, so rebase, checks and merges see a clean tree.
+  const hidden = [];
+  const setHidden = (dir, path, on) =>
+    readRaw("git", ["update-index", on ? "--skip-worktree" : "--no-skip-worktree", "--", path], {
+      cwd: dir,
+    });
+  const mergeLocalEdit = (local, base, theirs) => {
+    const tmp = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "matter-land-"));
     try {
-      run("git", ["-C", mainCheckout, "merge", "--ff-only", branch]);
-    } catch {
-      step("main moved during checks — rebasing and retrying ff-only merge");
-      run("git", ["rebase", "main"], { cwd: topLevel });
-      run("git", ["-C", mainCheckout, "merge", "--ff-only", branch]);
+      const files = { local, base, theirs };
+      for (const [name, text] of Object.entries(files)) {
+        NodeFS.writeFileSync(NodePath.join(tmp, name), text);
+      }
+      const merged = NodeChildProcess.spawnSync(
+        "git",
+        ["merge-file", "-p", ...Object.keys(files).map((name) => NodePath.join(tmp, name))],
+        { encoding: "utf8" },
+      );
+      return merged.status === 0 ? merged.stdout : null;
+    } finally {
+      NodeFS.rmSync(tmp, { recursive: true, force: true });
     }
+  };
+  // Git refuses to update a hidden file it would change, so a local edit to a file the
+  // incoming commits touch is set aside only for the operation and merged back after it.
+  const carryLocalEdits = (dir, from, to, op) => {
+    const touched = hidden.filter(
+      (entry) =>
+        entry.dir === dir &&
+        NodeChildProcess.spawnSync("git", ["diff", "--quiet", from, to, "--", entry.path], {
+          cwd: dir,
+        }).status !== 0,
+    );
+    const saved = touched.map(({ path }) => {
+      const file = NodePath.join(dir, path);
+      const local = NodeFS.readFileSync(file, "utf8");
+      const base = readRaw("git", ["show", `HEAD:${path}`], { cwd: dir });
+      setHidden(dir, path, false);
+      NodeFS.writeFileSync(file, base);
+      return { path, file, local, base };
+    });
+    try {
+      op();
+    } finally {
+      for (const { path, file, local, base } of saved) {
+        const merged = mergeLocalEdit(local, base, NodeFS.readFileSync(file, "utf8"));
+        NodeFS.writeFileSync(file, merged ?? local);
+        if (merged === null) {
+          console.warn(`\n! ${path} in ${dir}: kept your local edit; merge main's change by hand.`);
+        }
+        setHidden(dir, path, true);
+      }
+    }
+  };
+  const rebaseOntoMain = () => {
+    const base = read("git", ["merge-base", "HEAD", "main"], { cwd: topLevel });
+    carryLocalEdits(topLevel, base, "main", () =>
+      run("git", ["rebase", "main"], { cwd: topLevel }),
+    );
+  };
+  const fastForwardMain = () =>
+    carryLocalEdits(mainCheckout, "HEAD", branch, () =>
+      run("git", ["-C", mainCheckout, "merge", "--ff-only", branch]),
+    );
+
+  try {
+    if (!dryRun) {
+      for (const dir of inMain ? [topLevel] : [topLevel, mainCheckout]) {
+        const edited = readRaw("git", ["status", "--porcelain", "--", ...LOCAL_EDIT_PATHS], {
+          cwd: dir,
+        })
+          .split("\n")
+          .filter(isLocalEdit)
+          .map((line) => line.slice(3));
+        for (const path of edited) {
+          setHidden(dir, path, true);
+          hidden.push({ dir, path });
+        }
+      }
+    }
+
+    if (!inMain) {
+      step("Rebase branch onto main");
+      rebaseOntoMain();
+    }
+
+    if (!skipChecks) {
+      const checkCmd = checkCmdOverride ?? defaultCheckCommand(topLevel);
+      step(`Verify (${checkCmd})`);
+      if (dryRun) {
+        console.log(`[dry-run] (${topLevel}) ${checkCmd}`);
+      } else {
+        NodeChildProcess.execSync(checkCmd, { stdio: "inherit", cwd: topLevel });
+      }
+    }
+
+    if (!inMain) {
+      step("Fast-forward main checkout");
+      try {
+        fastForwardMain();
+      } catch {
+        step("main moved during checks — rebasing and retrying ff-only merge");
+        rebaseOntoMain();
+        fastForwardMain();
+      }
+    }
+  } finally {
+    for (const { dir, path } of hidden) setHidden(dir, path, false);
   }
 
   if (push) {
