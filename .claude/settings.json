@@ -28,6 +28,9 @@
       "serverName": "emblematic"
     },
     {
+      "serverName": "gcloud"
+    },
+    {
       "serverName": "gemini"
     },
     {
@@ -41,6 +44,9 @@
     },
     {
       "serverName": "pencil"
+    },
+    {
+      "serverName": "playwright"
     },
     {
       "serverName": "plugin:mobbin:mobbin"
