@@ -1,11 +1,15 @@
+/* oxlint-disable shadcn/no-unknown-classes -- The mk-pill primitive comes from matter/kit.css. */
 import { ScheduledTaskId, type MatterRetiredBot } from "@t3tools/contracts";
 import { requestConfirmDialog } from "../../../confirmDialog";
 import { toastManager } from "../../ui/toast";
 import { environmentCatalog } from "../../../connection/catalog";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { Link } from "@tanstack/react-router";
-import { useGT } from "gt-react";
-import { useState } from "react";
+import { useGT, useMessages } from "gt-react";
+import { useState, type ReactNode } from "react";
+import { useClientSettings } from "../../../hooks/useSettings";
+import { useNowMinute } from "../../../hooks/useNowMinute";
+import { formatDayAwareTimestamp } from "../../../timestampFormat";
 import { useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnvironments, type EnvironmentPresentation } from "../../../state/environments";
 import { WorkspacePageContainer } from "../../WorkspacePageContainer";
@@ -27,7 +31,7 @@ export function MatterBotFleetHealth() {
   return (
     <div data-mla-settings="" className="min-h-0 flex-1 overflow-y-auto">
       <WorkspacePageContainer width="readable" className="max-w-2xl gap-5">
-        <div className="flex items-center justify-between px-3">
+        <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold">{gt`Fleet health`}</h2>
           <Button
             size="xs"
@@ -46,6 +50,17 @@ export function MatterBotFleetHealth() {
 function HostHealth({ host, reload }: { host: EnvironmentPresentation; reload: number }) {
   const gt = useGT();
   const retryNow = useAtomCommand(environmentCatalog.retryNow);
+  const messages = useMessages();
+  const nowMinute = useNowMinute();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const when = (at: string) =>
+    formatDayAwareTimestamp(
+      at,
+      timestampFormat,
+      Date.parse(`${nowMinute}:00.000Z`),
+      undefined,
+      messages,
+    );
   const environmentId = host.environmentId;
   const config = useMatterApiConfig(environmentId);
   const revision = useMatterBotsRevision();
@@ -114,7 +129,7 @@ function HostHealth({ host, reload }: { host: EnvironmentPresentation; reload: n
           control={
             !reachable ? (
               <div className="flex flex-wrap items-center gap-2">
-                <span>{gt`Disconnected`}</span>
+                <Pill tone="danger">{gt`Disconnected`}</Pill>
                 {host.entry.enabled && (
                   <Button
                     size="xs"
@@ -125,11 +140,11 @@ function HostHealth({ host, reload }: { host: EnvironmentPresentation; reload: n
                 )}
               </div>
             ) : result.error ? (
-              gt`Health unavailable`
+              <Pill tone="warning">{gt`Health unavailable`}</Pill>
             ) : result.loading ? (
-              gt`Checking…`
+              <Value>{gt`Checking…`}</Value>
             ) : (
-              gt`Reachable`
+              <Pill tone="success">{gt`Reachable`}</Pill>
             )
           }
         />
@@ -178,24 +193,40 @@ function HostHealth({ host, reload }: { host: EnvironmentPresentation; reload: n
         <SettingsSection key={bot.botId} title={bot.name}>
           <SettingsRow
             title={gt`Last run`}
-            description={bot.lastRun ? new Date(bot.lastRun.at).toLocaleString() : undefined}
-            control={bot.lastRun ? runOutcome(bot.lastRun.outcome, gt) : gt`No runs yet`}
+            description={bot.lastRun ? when(bot.lastRun.at) : undefined}
+            control={
+              bot.lastRun ? (
+                <Pill tone={outcomeTone(bot.lastRun.outcome)}>
+                  {runOutcome(bot.lastRun.outcome, gt)}
+                </Pill>
+              ) : (
+                <Value>{gt`No runs yet`}</Value>
+              )
+            }
           />
-          <SettingsRow title={gt`Failures in 24 hours`} control={String(bot.failures24h)} />
+          <SettingsRow
+            title={gt`Failures in 24 hours`}
+            control={<Value>{bot.failures24h}</Value>}
+          />
           <SettingsRow
             title={gt`Turns today (UTC)`}
             control={
-              bot.cap === null
-                ? gt`${{ count: bot.turns }} · No cap`
-                : gt`${{ count: bot.turns }} of ${{ cap: bot.cap }}`
+              <Value>
+                {bot.cap === null
+                  ? gt`${{ count: bot.turns }} · No cap`
+                  : gt`${{ count: bot.turns }} of ${{ cap: bot.cap }}`}
+              </Value>
             }
           />
-          <SettingsRow title={gt`Waiting for usage reset`} control={String(bot.parked.length)} />
+          <SettingsRow
+            title={gt`Waiting for usage reset`}
+            control={<Value>{bot.parked.length}</Value>}
+          />
           {bot.parked.map((r) => (
             <SettingsRow
               key={r.id}
               title={r.title}
-              description={gt`Resumes ${{ time: new Date(r.resume).toLocaleString() }}`}
+              description={gt`Resumes ${{ time: when(r.resume) }}`}
             />
           ))}
         </SettingsSection>
@@ -244,6 +275,35 @@ function HostHealth({ host, reload }: { host: EnvironmentPresentation; reload: n
       )}
     </>
   );
+}
+
+/** A row's value reads under its label, in secondary ink, so the labels lead the scan. */
+function Value({ children }: { children: ReactNode }) {
+  return <span className="text-muted-foreground text-sm tabular-nums">{children}</span>;
+}
+
+function Pill({
+  tone,
+  children,
+}: {
+  tone: "success" | "warning" | "danger" | null;
+  children: ReactNode;
+}) {
+  return (
+    <span className="mk-pill" data-dot="" {...(tone ? { "data-tone": tone } : {})}>
+      {children}
+    </span>
+  );
+}
+
+function outcomeTone(status: string) {
+  return status === "completed"
+    ? "success"
+    : status === "failed"
+      ? "danger"
+      : status === "interrupted" || status === "cancelled" || status === "rolled_back"
+        ? "warning"
+        : null;
 }
 
 function runOutcome(status: string, gt: ReturnType<typeof useGT>) {

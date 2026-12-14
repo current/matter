@@ -262,8 +262,8 @@ export function MatterBotDiscussions({
                 />
                 <p className="text-muted-foreground text-sm">
                   <T>
-                    Starts with an empty transcript. Members and rules stay the same. Bots use their
-                    existing chats.
+                    Starts with an empty transcript. Members and rules stay the same. Each bot keeps
+                    its project, accounts and computer.
                   </T>
                 </p>
                 <div className="flex justify-end gap-2">

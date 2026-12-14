@@ -26386,7 +26386,7 @@
   "2e9eaa9050a3b536": "Nova discussão",
   "6612374e15d03885": "Não foi possível carregar as discussões.",
   "d23ea3f4bb93a886": "Nenhuma discussão corresponde à busca.",
-  "7062dc9bdf97cb72": "A discussão começa sem mensagens. Os membros e as regras continuam os mesmos. Os bots usam os chats que já têm.",
+  "16afe1f9095c0405": "Começa com uma transcrição vazia. Membros e regras continuam os mesmos. Cada bot mantém seu projeto, suas contas e seu computador.",
   "baaf07d893736ec8": "Criar",
   "108bb034afad3a27": "Download iniciado",
   "b77de8e09603f2d4": "Baixar ZIP",
@@ -27512,6 +27512,14 @@
   "5e0cf9b3910ffd7e": "Não foi possível verificar a publicação. Tente novamente.",
   "451247705bebaa74": "Não foi possível verificar a conversa. Tente novamente.",
   "4879e6459293eeba": "Escolha quem vai publicar a resposta final.",
+  "b07af099adf423ba": [
+    ["name"],
+    " dará a única resposta. Para adicionar colaboradores, permita pelo menos 2 rodadas por envio nas configurações da sala."
+  ],
+  "7c0956223dc944cc": [
+    ["name"],
+    " dará a única resposta. Os outros membros estão pausados, retidos ou aposentados."
+  ],
   "97ef465005754777": ["Só ", ["name"], " vai responder."],
   "9b7469dbf2a99f03": [
     "Até ",

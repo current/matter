@@ -245,7 +245,11 @@ export function MatterRoomGoal({
   const summary = !coordinator
     ? gt`Choose who will post the final answer.`
     : count === 1
-      ? gt`${{ name: coordinator.name }} will give the only reply.`
+      ? limit === 0 && choices.length > 0
+        ? gt`${{ name: coordinator.name }} will give the only reply. To add contributors, allow at least 2 rounds per send in Room settings.`
+        : choices.length === 0 && room.memberIds.length > 1
+          ? gt`${{ name: coordinator.name }} will give the only reply. The other members are paused, held or retired.`
+          : gt`${{ name: coordinator.name }} will give the only reply.`
       : gt`Up to ${{ count }} replies. Each contributor replies once, then ${{ name: coordinator.name }} posts the final answer.`;
   const status = pending
     ? !checked
@@ -282,6 +286,7 @@ export function MatterRoomGoal({
                 id="matter-goal-text"
                 value={text}
                 readOnly={busy || !!pending}
+                autoFocus={!pending}
                 rows={3}
                 maxLength={MATTER_ROOM_GOAL_MAX_LENGTH}
                 onChange={(event) => setText(event.currentTarget.value)}
@@ -326,7 +331,9 @@ export function MatterRoomGoal({
             )}
           </div>
           <div className="mt-3 grid gap-1 text-sm wrap-anywhere">
-            <p role="status">{status}</p>
+            <p role="status" className="text-muted-foreground">
+              {status}
+            </p>
             {error && (
               <p role="alert" className="text-destructive">
                 {error}
