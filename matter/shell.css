@@ -650,8 +650,10 @@ html[data-matter-scroll-edge="frost"] .topbar-scroll-fade:not(.flex-col-reverse)
     transition-property: width, margin-inline-start;
   }
 
-  /* The drawer rises from the bottom edge instead of unrolling from its header. */
-  [data-panel-animations="true"] [data-matter-terminal-drawer] > div {
+  /* The drawer rises from the bottom edge instead of unrolling from its header. Not gated on
+     data-panel-animations: a rule keyed on `div` under that attribute restyled every div in the
+     window each time a navigation flipped it. At rest the row fits its content, so nothing moves. */
+  [data-matter-terminal-drawer] > div {
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
