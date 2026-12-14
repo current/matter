@@ -2,15 +2,18 @@ import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES,
   MatterBotCardActionRequest,
+  MatterBotCardAttachmentUpload,
   MatterBotCardEvent,
 } from "@t3tools/contracts";
+import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
-import { HttpRouter, type HttpServerResponse } from "effect/http";
+import { HttpIncomingMessage, HttpRouter, HttpServerResponse } from "effect/http";
 import {
   authenticate,
   catchAuthErrors,
@@ -33,6 +36,10 @@ const STATUS: Record<Cards.MatterBotCardError["reason"], number> = {
 const storageError = (cause: unknown) =>
   new Cards.MatterBotCardError({ reason: "storage", message: String(cause).slice(0, 500) });
 const encodeEvent = Schema.encodeEffect(Schema.fromJsonString(MatterBotCardEvent));
+const readUpload = readJson(
+  Schema.decodeUnknownEffect(MatterBotCardAttachmentUpload, { onExcessProperty: "error" }),
+);
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const readAction = readJson(
   Schema.decodeUnknownEffect(MatterBotCardActionRequest, { onExcessProperty: "error" }),
 );
@@ -99,6 +106,43 @@ export const layer = Layer.unwrap(
       ),
       route("GET", "/:cardId", ({ id, cardId }) =>
         cards.get(id ?? "", cardId ?? "").pipe(Effect.map((card) => json({ card }))),
+      ),
+      route("POST", "/:cardId/attachments", ({ id, cardId }) =>
+        Effect.gen(function* () {
+          const upload = yield* readUpload;
+          if (
+            !upload ||
+            upload.contentBase64.length % 4 !== 0 ||
+            !BASE64.test(upload.contentBase64)
+          )
+            return INVALID_REQUEST;
+          const attachment = yield* cards.addAttachment(id ?? "", cardId ?? "", {
+            name: upload.name,
+            contentType: upload.contentType,
+            bytes: new Uint8Array(Buffer.from(upload.contentBase64, "base64")),
+          });
+          return json({ attachment }, 201);
+        }).pipe(
+          Effect.provideService(
+            HttpIncomingMessage.MaxBodySize,
+            ByteSize.bytes(Math.ceil(MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES / 3) * 4 + 4096),
+          ),
+        ),
+      ),
+      route("GET", "/:cardId/attachments/:attachmentId", ({ id, cardId, attachmentId }) =>
+        cards.readAttachment(id ?? "", cardId ?? "", attachmentId ?? "").pipe(
+          Effect.map(({ file, bytes }) =>
+            HttpServerResponse.uint8Array(bytes, {
+              contentType: "application/octet-stream",
+              headers: {
+                "cache-control": "private, no-store",
+                "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+                "content-security-policy": "sandbox",
+                "x-content-type-options": "nosniff",
+              },
+            }),
+          ),
+        ),
       ),
       route("POST", "/:cardId/actions", ({ id, cardId }, viewer, scopes) =>
         Effect.gen(function* () {

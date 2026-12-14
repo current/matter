@@ -74,6 +74,9 @@ import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.t
 import { MatterTasksToolkit } from "../../apps/server/src/mcp/toolkits/matterTasks/tools.ts";
 import { toolkit as MatterBotIMessageToolkit } from "../../apps/server/src/mcp/toolkits/matterBotIMessage/tools.ts";
 import { toolkit as MatterBotGmailToolkit } from "../../apps/server/src/mcp/toolkits/matterBotGmail/tools.ts";
+import { MatterBotCardsToolkit } from "../../apps/server/src/mcp/toolkits/matterBotCards/tools.ts";
+import { MatterBotEmailToolkit } from "../../apps/server/src/mcp/toolkits/matterBotEmail/tools.ts";
+import { MatterBotSlackToolkit } from "../../apps/server/src/mcp/toolkits/matterBotSlack/tools.ts";
 import {
   DesktopTool,
   MatterBotsToolkit,
@@ -556,6 +559,9 @@ const matterBotsSourceTools: ReadonlyArray<Tool.Any> = [
   ...Object.values(MatterBotsToolkit.tools),
   ...Object.values(MatterBotIMessageToolkit.tools),
   ...Object.values(MatterBotGmailToolkit.tools),
+  ...Object.values(MatterBotCardsToolkit.tools),
+  ...Object.values(MatterBotEmailToolkit.tools),
+  ...Object.values(MatterBotSlackToolkit.tools),
 ];
 const grokBotSourceTools: ReadonlyArray<Tool.Any> = Object.values(GrokBotToolkit.tools);
 // McpHttpServer decodes arguments with each tool's JSON codec, which drops undeclared keys.

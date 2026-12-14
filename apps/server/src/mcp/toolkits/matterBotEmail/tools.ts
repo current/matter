@@ -1,17 +1,22 @@
 import {
+  MATTER_BOT_EMAIL_ATTACHMENT_MAX_COUNT,
+  MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES,
   MatterBotEmailDraft,
   MatterBotEmailDraftInput,
   MatterBotEmailMessage,
   MatterBotEmailMessageSummary,
   OrchestratorMcpFailure,
+  PositiveInt,
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as Artifacts from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
 import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Email from "../../../matter/bots/email/MatterBotEmailService.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
+import { PreviewBrowser } from "../../../preview/PreviewBrowser.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import { DraftCardResultFields } from "../matterBotCards/tools.ts";
 
@@ -26,6 +31,13 @@ const shared = {
     Invocation.McpInvocationContext,
   ],
 };
+
+/** One saved artifact revision, attached as a file in the chosen format (default: its source). */
+const EmailArtifactAttachment = Schema.Struct({
+  artifactId: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
+  version: PositiveInt,
+  format: Schema.optionalKey(Schema.Literals(["source", "docx", "pdf", "csv", "xlsx"])),
+});
 
 /** `draft_card`: posted as a card the user sends from; the other statuses are from older hosts. */
 export const MatterBotEmailSendResult = Schema.Struct({
@@ -70,21 +82,30 @@ export const MatterBotEmailToolkit = Toolkit.make(
   Tool.make("matter_bot_email_draft", {
     ...shared,
     description:
-      "Save an email draft in your own bot's inbox for the user to review, edit and send from the bot's Email tab. A reply (replyToMessageId) goes to the original sender with Re: unless you set to/subject.",
+      "Save an email draft in your own bot's mailbox, only when the user asks for a mailbox draft to keep. To show the user an email to review, edit or send, use matter_bot_email_send instead. A reply (replyToMessageId) goes to the original sender with Re: unless you set to/subject.",
     parameters: MatterBotEmailDraftInput,
     success: Schema.Struct({ draft: MatterBotEmailDraft }),
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_email_send", {
     ...shared,
+    dependencies: [...shared.dependencies, Artifacts.MatterBotArtifacts, PreviewBrowser],
     description:
-      "Send an email from your own bot's inbox, or a saved draft by draftId. This posts the message as a draft card in your chat and sends nothing: the user edits it if they like and sends it from the card. End your turn after calling it.",
+      "Put an email from your own bot's inbox in front of the user whenever they ask you to write, draft or send one, including when they want to see or approve it first: it posts the email as a draft card in your chat and sends nothing. The user edits any field if they like and sends it from the card. Never ask a yes/no confirm or write the email out in chat for approval: the card is the approval. Also takes a saved mailbox draft by draftId. End your turn after calling it.",
     parameters: Schema.Struct({
       draftId: Schema.optionalKey(TrimmedNonEmptyString),
       to: Schema.optionalKey(MatterBotEmailDraftInput.fields.to),
       cc: MatterBotEmailDraftInput.fields.cc,
+      bcc: MatterBotEmailDraftInput.fields.cc,
       subject: Schema.optionalKey(MatterBotEmailDraftInput.fields.subject),
       text: Schema.optionalKey(MatterBotEmailDraftInput.fields.text),
       replyToMessageId: MatterBotEmailDraftInput.fields.replyToMessageId,
+      attachments: Schema.optionalKey(
+        Schema.Array(EmailArtifactAttachment)
+          .check(Schema.isMaxLength(MATTER_BOT_EMAIL_ATTACHMENT_MAX_COUNT))
+          .annotate({
+            description: `Saved artifact revisions of yours to attach, ${MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES / 1_000_000} MB in all.`,
+          }),
+      ),
     }),
     success: MatterBotEmailSendResult,
   }).annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),

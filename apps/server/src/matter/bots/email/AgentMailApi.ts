@@ -80,9 +80,16 @@ export interface AgentMailDraft {
 export interface DraftFields {
   readonly to?: readonly string[];
   readonly cc?: readonly string[];
+  readonly bcc?: readonly string[];
   readonly subject?: string;
   readonly text?: string;
   readonly in_reply_to?: string;
+  /** Base64 `content`; the whole request stays under AgentMail's 6 MB. */
+  readonly attachments?: readonly {
+    readonly filename: string;
+    readonly content_type: string;
+    readonly content: string;
+  }[];
 }
 
 /** AgentMail's REST API, keyed per call so a changed key takes effect at once. */

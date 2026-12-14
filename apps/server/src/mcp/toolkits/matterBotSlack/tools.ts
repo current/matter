@@ -37,7 +37,7 @@ export const MatterBotSlackToolkit = Toolkit.make(
       Invocation.McpInvocationContext,
     ],
     description:
-      "Post a message in Slack as your own bot, in a channel the Matter app is in (#name or channel id), optionally in a thread (threadTs). Also the way to answer a Slack message: nothing is posted for you. This posts a draft card in your chat and sends nothing; the user sends it from the card. End your turn after calling it.",
+      "Post a message in Slack as your own bot, in a channel the Matter app is in (#name or channel id), optionally in a thread (threadTs). Also the way to answer a Slack message: nothing is posted for you. This posts a draft card in your chat and sends nothing; the user edits it if they like and sends it from the card. Never ask a yes/no confirm for it: the card is the approval, and the user can edit it there. End your turn after calling it.",
     parameters: Schema.Struct({
       channel: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
       text: TrimmedNonEmptyString.check(Schema.isMaxLength(40_000)),

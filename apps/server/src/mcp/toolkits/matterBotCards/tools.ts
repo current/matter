@@ -69,7 +69,7 @@ export const MatterBotCardsToolkit = Toolkit.make(
       Invocation.McpInvocationContext,
     ],
     description:
-      "Ask the user something as a card in your chat instead of in prose: `choice` (2–12 options, one or several, optional free answer), `form` (up to 20 fields; never ask for passwords or keys) or `confirm` (yes/no before you act, with an optional preview). Then end your turn: the answer arrives as a message starting `[card <kind> <id>]`.",
+      "Ask the user something as a card in your chat instead of in prose: `choice` (2–12 options, one or several, optional free answer), `form` (up to 20 fields; never ask for passwords or keys) or `confirm` (yes/no before you act, with an optional preview). Then end your turn: the answer arrives as a message starting `[card <kind> <id>]`. An email or chat message is not a question: when the user asks you to write, draft or send one, even to see or approve it first, call its send tool (matter_bot_email_send, matter_bot_gmail_send, matter_bot_slack_post, …) instead of writing it out in chat or asking `confirm`. It posts an editable draft card and sends nothing; that card is the approval.",
     parameters: Schema.Struct({ title: Title, card: AskCard }),
     success: MatterBotCardPosted,
   })

@@ -1,11 +1,17 @@
 import type * as Addons from "../../../bots/AddonConfigService.ts";
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import {
+  MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES,
+  OrchestratorMcpFailure,
+  type MatterBotEmailDraftAttachment,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import type * as Api from "../../../matter/bots/email/AgentMailApi.ts";
 import * as Email from "../../../matter/bots/email/MatterBotEmailService.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Access from "../../McpToolAccess.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
+import * as CardService from "../../../matter/bots/cards/MatterBotCardService.ts";
+import { prepareArtifact } from "../matterBots/replyFile.ts";
 import * as Cards from "../matterBotCards/handlers.ts";
 import { MatterBotEmailToolkit } from "./tools.ts";
 
@@ -111,15 +117,44 @@ export const layer = Access.toLayer(MatterBotEmailToolkit, {
           })
           .pipe(Effect.mapError(failure))).fields;
       }
+      // Each file is kept on the host as the card shows it, so what the user reviews is what sends.
+      const attachments: MatterBotEmailDraftAttachment[] = [];
+      let total = 0;
+      for (const ref of input.attachments ?? []) {
+        const file = yield* prepareArtifact(bot.id, ref.artifactId, ref.version, ref.format);
+        total += file.bytes.byteLength;
+        if (total > MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES)
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message: "Attachments can be 4 MB in all. Nothing was drafted.",
+          });
+        const id = yield* (yield* CardService.MatterBotCardService)
+          .storeFile(bot.id, file.bytes)
+          .pipe(
+            Effect.mapError(
+              (error) =>
+                new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message }),
+            ),
+          );
+        attachments.push({
+          id,
+          name: file.name,
+          contentType: file.mimeType,
+          size: file.bytes.byteLength,
+        });
+      }
+      const bcc = (input.bcc ?? []).map(bare);
       return yield* Cards.postDraft({
         kind: "email_draft",
         payload: {
           from: { kind: "agentmail", address },
           to: (fields.to ?? []).map(bare),
           cc: (fields.cc ?? []).map(bare),
+          ...(bcc.length ? { bcc } : {}),
           subject: fields.subject ?? "",
           text: fields.text ?? "",
           ...(fields.in_reply_to ? { inReplyTo: fields.in_reply_to } : {}),
+          ...(attachments.length ? { attachments } : {}),
         },
       });
     }),

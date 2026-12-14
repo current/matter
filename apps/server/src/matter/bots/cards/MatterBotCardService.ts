@@ -11,18 +11,25 @@ import {
   type MatterBotCardContent,
   type MatterBotCardResult,
   type MatterBotRule,
+  type MatterBotEmailDraftAttachment,
   type ThreadId,
+  MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES,
+  matterBotEmailDraftSupports,
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as ServerConfig from "../../../config.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Service from "../MatterBotService.ts";
 import * as Store from "../MatterBotStore.ts";
@@ -46,6 +53,7 @@ import {
   type SendRecipients,
 } from "./cardActions.ts";
 import { ruleRef, saveRule, sendRulesFor } from "./cardRules.ts";
+import { makeCardFiles } from "./cardFiles.ts";
 import {
   effectOf,
   resultJson,
@@ -90,8 +98,16 @@ const make = Effect.gen(function* () {
   const lock = yield* KeyedLock.make<string>();
   const changes = yield* PubSub.unbounded<MatterBotCard>();
   const effects = new Map<string, CardEffectHandler>();
+  // Optional like the channels: a host or test without them reads cards but keeps no files.
+  const config = Option.getOrUndefined(yield* Effect.serviceOption(ServerConfig.ServerConfig));
+  const fs = Option.getOrUndefined(yield* Effect.serviceOption(FileSystem.FileSystem));
+  const path = Option.getOrUndefined(yield* Effect.serviceOption(Path.Path));
+  const digest = Option.getOrUndefined(yield* Effect.serviceOption(Digest.Digest));
+  const files =
+    config && fs && path && digest ? makeCardFiles(config.stateDir, fs, path, digest) : undefined;
   // Channels are optional so hosts and tests without one still read and answer cards.
   const channels: CardChannels = {
+    files,
     email: Option.getOrUndefined(yield* Effect.serviceOption(Email.MatterBotEmailService)),
     gmail: Option.getOrUndefined(yield* Effect.serviceOption(Gmail.MatterBotGmailService)),
     slack: Option.getOrUndefined(yield* Effect.serviceOption(Slack.MatterBotSlackService)),
@@ -368,6 +384,17 @@ const make = Effect.gen(function* () {
                 message: "Nothing to edit.",
               });
             const payload = yield* editDraft(card, request.draft).pipe(Effect.mapError(refused));
+            if ("attachments" in payload)
+              for (const file of payload.attachments ?? []) {
+                const bytes = files
+                  ? yield* files.read(botId, file.id).pipe(Effect.mapError(storage))
+                  : null;
+                if (!bytes || bytes.byteLength !== file.size)
+                  return yield* new MatterBotCardError({
+                    reason: "refused",
+                    message: `Add ${file.name} again; this host doesn't have it.`,
+                  });
+              }
             const next = {
               ...card,
               payload,
@@ -674,9 +701,70 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /** Keeps a file for a draft the bot is about to post. */
+  const storeFile = Effect.fn("MatterBotCards.storeFile")(function* (
+    botId: string,
+    bytes: Uint8Array,
+  ) {
+    if (!files)
+      return yield* new MatterBotCardError({
+        reason: "refused",
+        message: "This host can't keep attachments.",
+      });
+    return yield* files.put(botId, bytes).pipe(Effect.mapError(storage));
+  });
+
+  /**
+   * A file the user adds to an open email draft. It joins the draft only with the next edit that
+   * lists it, so the draft on screen is always the one that sends.
+   */
+  const addAttachment = Effect.fn("MatterBotCards.addAttachment")(function* (
+    botId: string,
+    cardId: string,
+    upload: { readonly name: string; readonly contentType: string; readonly bytes: Uint8Array },
+  ) {
+    const card = yield* get(botId, cardId);
+    const refuse = (message: string) =>
+      Effect.fail(new MatterBotCardError({ reason: "refused", message }));
+    if (card.kind !== "email_draft" || !matterBotCardActions(card).includes("edit"))
+      return yield* refuse("Only an open email draft takes files.");
+    if (!matterBotEmailDraftSupports(card.payload.from).attachments)
+      return yield* refuse("Gmail drafts can't carry attachments.");
+    if (upload.bytes.byteLength > MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES)
+      return yield* refuse("Attachments can be 4 MB in all.");
+    const id = yield* storeFile(botId, upload.bytes);
+    return {
+      id,
+      name: upload.name,
+      contentType: upload.contentType,
+      size: upload.bytes.byteLength,
+    } satisfies MatterBotEmailDraftAttachment;
+  });
+
+  /** A file on the draft as it stands. */
+  const readAttachment = Effect.fn("MatterBotCards.readAttachment")(function* (
+    botId: string,
+    cardId: string,
+    attachmentId: string,
+  ) {
+    const card = yield* get(botId, cardId);
+    const file =
+      card.kind === "email_draft"
+        ? card.payload.attachments?.find((candidate) => candidate.id === attachmentId)
+        : undefined;
+    const bytes =
+      file && files ? yield* files.read(botId, file.id).pipe(Effect.mapError(storage)) : null;
+    if (!file || !bytes)
+      return yield* new MatterBotCardError({ reason: "not_found", message: "No such file." });
+    return { file, bytes };
+  });
+
   return {
     create,
     revise,
+    storeFile,
+    addAttachment,
+    readAttachment,
     get,
     list,
     act,
