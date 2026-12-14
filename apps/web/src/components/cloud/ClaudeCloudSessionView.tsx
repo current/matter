@@ -910,13 +910,17 @@ function CloudPermissionModeMenu({
   } | null>(null);
   const [saving, setSaving] = useState(false);
   const pending = chosen !== null && chosen.over === reported ? chosen.level : null;
-  const level = pending ?? (reported ? claudeCloudPermissionLevelForMode(reported) : null);
+  const fullAccess = session.tracked?.fullAccess === true;
+  const reportedLevel = reported ? claudeCloudPermissionLevelForMode(reported, fullAccess) : null;
+  const level = pending ?? reportedLevel;
   const label =
     pending !== null
       ? m(runtimeModeConfig[pending].label)
-      : reported
-        ? m(CLAUDE_CLOUD_PERMISSION_MODE_LABELS[reported])
-        : gt`Permissions`;
+      : reportedLevel === "full-access"
+        ? m(runtimeModeConfig["full-access"].label)
+        : reported
+          ? m(CLAUDE_CLOUD_PERMISSION_MODE_LABELS[reported])
+          : gt`Permissions`;
   const owner = Option.getOrUndefined(decodeInstanceId(session.instanceId));
 
   const change = async (next: ClaudeCloudPermissionLevel) => {
@@ -964,9 +968,7 @@ function CloudPermissionModeMenu({
             value={level ?? ""}
             onValueChange={(value: ClaudeCloudPermissionLevel) => void change(value)}
           >
-            {CLAUDE_CLOUD_PERMISSION_OPTIONS.flatMap((mode) =>
-              mode === "full-access" ? [] : [mode],
-            ).map((mode) => (
+            {CLAUDE_CLOUD_PERMISSION_OPTIONS.map((mode) => (
               <MenuRadioItem key={mode} value={mode} closeOnClick>
                 <span className="flex items-center gap-3">
                   <span className="flex flex-1 flex-col">

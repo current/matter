@@ -1,5 +1,6 @@
 import {
   CLAUDE_CLOUD_THREAD_ID_PREFIX,
+  type ClaudeCloudAutoAnswer,
   type ClaudeCloudPendingRequest,
   type ClaudeCloudPermissionMode,
   type ClaudeCloudRequestQuestion,
@@ -644,6 +645,14 @@ function requestQuestions(input: unknown): Array<ClaudeCloudRequestQuestion> {
   });
 }
 
+/** The transcript line for a prompt Matter allowed, so the user can see what it let through. */
+export function autoAnswerLine(answer: ClaudeCloudAutoAnswer): string {
+  const tool = truncate(answer.tool, 120);
+  return answer.decision === "allow_always"
+    ? `Matter allowed ${tool} from now on`
+    : `Matter allowed ${tool}`;
+}
+
 function pendingRequestFor(request: unknown, requestId: string): ClaudeCloudPendingRequest {
   return { ...describeRequest(request), requestId };
 }
@@ -701,7 +710,10 @@ function describeRequest(request: unknown): ClaudeCloudPendingRequest {
 export function mapClaudeCloudEvents(input: {
   readonly sessionId: string;
   readonly events: ReadonlyArray<unknown>;
+  /** Prompts Matter allowed itself: each shows as a line where it was asked, never as pending. */
+  readonly autoAnswers?: ReadonlyArray<ClaudeCloudAutoAnswer>;
 }): ClaudeCloudTranscriptMapping {
+  const autoAnswers = new Map(input.autoAnswers?.map((answer) => [answer.requestId, answer]));
   const threadId = ThreadId.make(`${CLAUDE_CLOUD_THREAD_ID_PREFIX}${input.sessionId}`);
   const itemId = (suffix: string) => TurnItemId.make(`${threadId}:${suffix}`);
   const items: Array<Item> = [];
@@ -957,6 +969,16 @@ export function mapClaudeCloudEvents(input: {
       const request = get(event, "request");
       const subtype = get(request, "subtype");
       const requestId = nonEmptyString(get(event, "request_id"));
+      const autoAnswer = requestId === undefined ? undefined : autoAnswers.get(requestId);
+      if (subtype === "can_use_tool" && autoAnswer !== undefined) {
+        const message = autoAnswerLine(autoAnswer);
+        put({
+          ...base(itemId(`auto-${autoAnswer.requestId}`), "completed", message, time, time),
+          type: "system_notice",
+          message,
+        });
+        continue;
+      }
       if (subtype === "can_use_tool" && requestId !== undefined) {
         controlRequests.set(requestId, {
           requestId,

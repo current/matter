@@ -1,10 +1,11 @@
 import {
-  CLAUDE_CLOUD_ADDON_ID,
+  type ClaudeCloudPendingRequest,
   type ClaudeCloudRemoteSession,
   type ClaudeCloudSessionState,
   CommandId,
   MessageId,
   type TrackedClaudeCloudSession,
+  claudeCloudAllowsPromptsFor,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
@@ -12,16 +13,20 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schedule from "effect/Schedule";
 
-import * as AddonConfigService from "../bots/AddonConfigService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ClaudeCloudService from "./ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "./ClaudeCloudSessionsApi.ts";
 
 const POLL_INTERVAL = Duration.seconds(60);
+/** How often a live session is read, so a prompt is answered within seconds. */
+export const LIVE_POLL_INTERVAL = Duration.seconds(5);
 // Older runs are left alone; their chat has long moved on.
 const WATCH_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 // The API can report a just-launched session idle before its first turn starts.
 const STARTUP_GRACE_MS = 3 * 60 * 1000;
+// Sessions not watched for their chat are read for prompts only this long after Matter last
+// launched or messaged them; past that, claude.ai is where they're driven.
+const PROMPT_WATCH_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const SETTLED: ReadonlySet<ClaudeCloudSessionState | null | undefined> = new Set([
   "idle",
@@ -40,6 +45,40 @@ export const watchedSessions = (
       session.teleportedThreadId === null &&
       !SETTLED.has(session.reportedState) &&
       now - Date.parse(session.lastMessageAt ?? session.createdAt) < WATCH_WINDOW_MS,
+  );
+
+const lastActivity = (session: TrackedClaudeCloudSession) =>
+  Date.parse(session.lastMessageAt ?? session.createdAt);
+
+/**
+ * Sessions read every few seconds: seen running or waiting, or launched or messaged in the last
+ * few minutes (the API can still call them idle). Everything else waits for the minute's check.
+ */
+export const liveSessions = (
+  sessions: ReadonlyArray<TrackedClaudeCloudSession>,
+  live: ReadonlySet<string>,
+  now: number,
+): ReadonlyArray<TrackedClaudeCloudSession> =>
+  sessions.filter(
+    (session) =>
+      session.teleportedThreadId === null &&
+      (live.has(session.id) || now - lastActivity(session) < STARTUP_GRACE_MS),
+  );
+
+/**
+ * Sessions whose prompts Matter answers for: recently launched or messaged from Matter, unless
+ * seen settled since (`settledAt` holds the activity time a settled read saw).
+ */
+export const promptWatchedSessions = (
+  sessions: ReadonlyArray<TrackedClaudeCloudSession>,
+  settledAt: ReadonlyMap<string, number>,
+  now: number,
+): ReadonlyArray<TrackedClaudeCloudSession> =>
+  sessions.filter(
+    (session) =>
+      session.teleportedThreadId === null &&
+      now - lastActivity(session) < PROMPT_WATCH_WINDOW_MS &&
+      settledAt.get(session.id) !== lastActivity(session),
   );
 
 export type ClaudeCloudReport =
@@ -62,10 +101,45 @@ const finishedText = (remote: ClaudeCloudRemoteSession) => {
   return lines.join("\n");
 };
 
-const needsInputText = (remote: ClaudeCloudRemoteSession) =>
+const requestLines = (request: ClaudeCloudPendingRequest, sessionId: string) => {
+  const respond = `claude_cloud_respond (sessionId ${sessionId}${request.requestId === undefined ? "" : `, requestId ${request.requestId}`})`;
+  if (request.kind === "question") {
+    const questions = request.questions ?? [];
+    return [
+      ...(questions.length === 0
+        ? [`Question: ${request.title}${request.detail === null ? "" : ` (${request.detail})`}`]
+        : questions.map((question) => {
+            const options = question.options.map((option) => option.label).join(" · ");
+            const several = question.multiSelect ? " (pick one or more)" : "";
+            return `Question: ${question.question}${options === "" ? "" : `\nOptions${several}: ${options}`}`;
+          })),
+      `Answer it with ${respond}, passing \`answers\` keyed by question text. Ask the user only if the choice is theirs to make.`,
+    ];
+  }
+  if (request.kind === "plan") {
+    return [
+      `Its plan is ready for review${request.detail === null ? "" : `: ${request.detail}`}.`,
+      `Approve it with ${respond} and decision allow, or deny it with a message saying what to change.`,
+    ];
+  }
+  return [
+    `It asks to use ${request.title}${request.detail === null ? "" : `: ${request.detail}`}.`,
+    `Allow or deny it with ${respond}.`,
+  ];
+};
+
+const needsInputText = (
+  remote: ClaudeCloudRemoteSession,
+  request: ClaudeCloudPendingRequest | null,
+) =>
   [
-    `[Claude Cloud] ${quote(remote.title)} is waiting for input: ${remote.needsAction ?? remote.summary ?? "it asked a question"}.`,
-    `If you know the answer, send it with claude_cloud_send (sessionId ${remote.id}); otherwise ask the user. Permission prompts can only be answered on claude.ai: ${remote.url}`,
+    `[Claude Cloud] ${quote(remote.title)} is waiting for input${request === null ? `: ${remote.needsAction ?? remote.summary ?? "it asked a question"}.` : "."}`,
+    ...(request === null
+      ? [
+          `Answer its open prompt with claude_cloud_respond (sessionId ${remote.id}), or send a message with claude_cloud_send; otherwise ask the user.`,
+        ]
+      : requestLines(request, remote.id)),
+    `Session: ${remote.url}`,
   ].join("\n");
 
 const failedText = (remote: ClaudeCloudRemoteSession) =>
@@ -80,6 +154,8 @@ export const claudeCloudReport = (input: {
   readonly remote: ClaudeCloudRemoteSession;
   readonly seenRunning: boolean;
   readonly now: number;
+  /** The prompt it waits on, when read. */
+  readonly pendingRequest?: ClaudeCloudPendingRequest | null;
 }): ClaudeCloudReport => {
   const { session, remote } = input;
   const reported = session.reportedState ?? null;
@@ -101,7 +177,7 @@ export const claudeCloudReport = (input: {
         remote.state === "idle"
           ? finishedText(remote)
           : remote.state === "needs_input"
-            ? needsInputText(remote)
+            ? needsInputText(remote, input.pendingRequest ?? null)
             : failedText(remote);
       return { kind: "send", state: remote.state, text };
     }
@@ -110,29 +186,40 @@ export const claudeCloudReport = (input: {
 
 /**
  * Tells the chat that started a cloud session when it finishes, needs input or fails, through the
- * same thread send scheduled tasks use, so the agent never polls. Reads stay GET-only.
+ * same thread send scheduled tasks use, so the agent never polls. Reads tracked sessions every
+ * minute, and live ones every few seconds so Matter allows their permission prompts at once
+ * (`ClaudeCloudSessionsApi.autoAnswer`). Its only writes are those answers.
  */
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
-    const addons = yield* AddonConfigService.AddonConfigService;
     const cloud = yield* ClaudeCloudService.ClaudeCloudService;
     const sessionsApi = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const seenRunning = new Set<string>();
+    const live = new Set<string>();
+    const settledAt = new Map<string, number>();
 
-    const report = Effect.fn("ClaudeCloudWatcher.report")(function* (
+    const tell = Effect.fn("ClaudeCloudWatcher.tell")(function* (
       session: TrackedClaudeCloudSession,
+      remote: ClaudeCloudRemoteSession,
+      pendingRequest: ClaudeCloudPendingRequest | null | undefined,
     ) {
-      const remote = yield* sessionsApi.getSession({
-        sessionId: session.id,
-        instanceId: session.instanceId,
-      });
       if (remote.state === "running") seenRunning.add(session.id);
+      let request = pendingRequest;
+      if (remote.state === "needs_input" && request === undefined) {
+        request = yield* sessionsApi
+          .getTranscript({ sessionId: session.id, instanceId: session.instanceId })
+          .pipe(
+            Effect.map((transcript) => transcript.pendingRequest),
+            Effect.orElseSucceed(() => null),
+          );
+      }
       const decision = claudeCloudReport({
         session,
         remote,
         seenRunning: seenRunning.has(session.id),
         now: yield* Clock.currentTimeMillis,
+        pendingRequest: request ?? null,
       });
       if (decision.kind === "none") return;
       if (decision.kind === "send" && session.sourceThreadId !== null) {
@@ -158,31 +245,89 @@ export const layer = Layer.effectDiscard(
       seenRunning.delete(session.id);
     });
 
-    const tick = Effect.gen(function* () {
-      if (!(yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID))) return;
-      const watched = watchedSessions(yield* cloud.listSessions(), yield* Clock.currentTimeMillis);
-      yield* Effect.forEach(
-        watched,
-        (session) =>
-          report(session).pipe(
-            Effect.catch((error) =>
-              Effect.logDebug("Claude Cloud watcher skipped a session.", {
-                sessionId: session.id,
-                error: String(error),
-              }),
+    const check = Effect.fn("ClaudeCloudWatcher.check")(function* (
+      session: TrackedClaudeCloudSession,
+      allowsPrompts: boolean,
+      reports: boolean,
+    ) {
+      let remote: ClaudeCloudRemoteSession;
+      let pendingRequest: ClaudeCloudPendingRequest | null | undefined;
+      if (allowsPrompts) {
+        const outcome = yield* sessionsApi.autoAnswer(session.id);
+        pendingRequest = outcome.pendingRequest;
+        // The read predates Matter's answers: a session they unblocked is running again.
+        remote =
+          outcome.session.state === "needs_input" &&
+          outcome.answered.length > 0 &&
+          pendingRequest === null
+            ? { ...outcome.session, state: "running" }
+            : outcome.session;
+      } else {
+        remote = yield* sessionsApi.getSession({
+          sessionId: session.id,
+          instanceId: session.instanceId,
+        });
+      }
+      if (remote.state === "running" || remote.state === "needs_input") {
+        live.add(session.id);
+        settledAt.delete(session.id);
+      } else {
+        live.delete(session.id);
+        settledAt.set(session.id, lastActivity(session));
+      }
+      if (reports) yield* tell(session, remote, pendingRequest);
+    });
+
+    const pass = Effect.fn("ClaudeCloudWatcher.pass")(
+      function* (fast: boolean) {
+        const { enabled, settings } = yield* cloud.currentSettings;
+        if (!enabled) return;
+        const now = yield* Clock.currentTimeMillis;
+        const sessions = yield* cloud.listSessions();
+        const reported = new Set(watchedSessions(sessions, now).map((session) => session.id));
+        const liveNow = new Set(liveSessions(sessions, live, now).map((session) => session.id));
+        const promptWatched = new Set(
+          promptWatchedSessions(sessions, settledAt, now).map((session) => session.id),
+        );
+        const due = sessions.filter((session) => {
+          const allows = claudeCloudAllowsPromptsFor(settings, session);
+          if (fast) return liveNow.has(session.id) && (reported.has(session.id) || allows);
+          // Live sessions are read by the fast pass.
+          if (liveNow.has(session.id)) return false;
+          return reported.has(session.id) || (allows && promptWatched.has(session.id));
+        });
+        yield* Effect.forEach(
+          due,
+          (session) =>
+            check(
+              session,
+              claudeCloudAllowsPromptsFor(settings, session),
+              reported.has(session.id),
+            ).pipe(
+              Effect.catch((error) =>
+                Effect.logDebug("Claude Cloud watcher skipped a session.", {
+                  sessionId: session.id,
+                  error: String(error),
+                }),
+              ),
             ),
-          ),
-        { discard: true },
-      );
-    }).pipe(
+          { concurrency: 4, discard: true },
+        );
+      },
       Effect.catch((error) =>
-        Effect.logWarning("Claude Cloud watcher tick failed.", { error: String(error) }),
+        Effect.logWarning("Claude Cloud watcher pass failed.", { error: String(error) }),
       ),
     );
 
-    yield* tick.pipe(
-      Effect.delay(POLL_INTERVAL),
+    // The delay goes outside the repeat, or every pass would wait twice its interval.
+    yield* pass(false).pipe(
       Effect.repeat(Schedule.spaced(POLL_INTERVAL)),
+      Effect.delay(POLL_INTERVAL),
+      Effect.forkScoped,
+    );
+    yield* pass(true).pipe(
+      Effect.repeat(Schedule.spaced(LIVE_POLL_INTERVAL)),
+      Effect.delay(LIVE_POLL_INTERVAL),
       Effect.forkScoped,
     );
   }),

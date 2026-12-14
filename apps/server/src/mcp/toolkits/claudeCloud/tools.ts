@@ -4,6 +4,9 @@ import {
   ClaudeCloudDelegationMode,
   ClaudeCloudOffloadAdvice,
   ClaudeCloudOffloadPolicy,
+  ClaudeCloudPendingRequest,
+  ClaudeCloudPermissionLevel,
+  ClaudeCloudRespondDecision,
   OrchestratorMcpFailure,
   ProjectId,
   ProviderInstanceId,
@@ -43,12 +46,14 @@ const SessionSummary = Schema.Struct({
   createdBy: Schema.String,
   createdAt: Schema.String,
   teleportedThreadId: Schema.NullOr(ThreadId),
+  /** What the session waits on right now, when it was read. */
+  openPrompt: Schema.optionalKey(Schema.NullOr(ClaudeCloudPendingRequest)),
 });
 
 const StatusTool = Tool.make("claude_cloud_status", {
   ...shared,
   description:
-    "Whether heavy work should run on Claude Cloud right now (`advice.level` with reasons such as battery, heat or usage left), the user's offload policy and rules, Claude accounts, and tracked cloud sessions. Defaults to this thread's checkout. `refresh` rechecks account logins.",
+    "Whether heavy work should run on Claude Cloud right now (`advice.level` with reasons such as battery, heat or usage left), the user's offload policy and rules, Claude accounts, and tracked cloud sessions with any `openPrompt` they wait on. Defaults to this thread's checkout. `refresh` rechecks account logins.",
   parameters: Schema.Struct({
     projectId: Schema.optionalKey(ProjectId),
     refresh: Schema.optionalKey(Schema.Boolean),
@@ -124,7 +129,40 @@ const TeleportTool = Tool.make("claude_cloud_teleport", {
   .annotate(Tool.Destructive, false)
   .annotate(Tool.OpenWorld, true);
 
-// Answering a session's prompts and changing its permissions stay with the user: no tool does either.
+const RespondTool = Tool.make("claude_cloud_respond", {
+  ...shared,
+  description:
+    'Answer a Claude Cloud session\'s open prompt so it keeps going: allow, allow_always or deny (with `message`) a permission prompt or plan; answer a question with `answers` keyed by question text (several choices joined with ", "). Defaults to the prompt it waits on now. Only sessions Matter launched or messaged.',
+  parameters: Schema.Struct({
+    sessionId: SessionRef,
+    requestId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(200))),
+    decision: Schema.optionalKey(ClaudeCloudRespondDecision),
+    answers: Schema.optionalKey(
+      Schema.Record(Schema.String, Schema.String.check(Schema.isMaxLength(2_000))),
+    ),
+    message: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2_000))),
+  }),
+  success: Schema.Struct({
+    sessionId: Schema.String,
+    requestId: Schema.String,
+    decision: ClaudeCloudRespondDecision,
+  }),
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.OpenWorld, true);
+
+const PermissionModeTool = Tool.make("claude_cloud_permission_mode", {
+  ...shared,
+  description:
+    "Change a running Claude Cloud session's permissions, as the user's mode menu does. `full-access` runs it in Auto with Matter allowing every permission prompt. Only sessions Matter launched or messaged.",
+  parameters: Schema.Struct({ sessionId: SessionRef, permissionLevel: ClaudeCloudPermissionLevel }),
+  success: Schema.Struct({ sessionId: Schema.String, permissionLevel: ClaudeCloudPermissionLevel }),
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.OpenWorld, true);
+
 const StopTool = Tool.make("claude_cloud_stop", {
   ...shared,
   description:
@@ -155,6 +193,8 @@ export const ClaudeCloudToolkit = Toolkit.make(
   LaunchTool,
   SendTool,
   TeleportTool,
+  RespondTool,
+  PermissionModeTool,
   StopTool,
   ArchiveTool,
 );

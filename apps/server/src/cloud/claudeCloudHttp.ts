@@ -311,7 +311,7 @@ export const layerClaudeCloudRoutes = Layer.unwrap(
       }).pipe(catchAuthErrors),
     );
 
-    // Answers and permission changes are the user's: these routes are never wired to agents.
+    // The user's answers and mode changes; agents reach the same writes through claude_cloud_respond.
     const respondRoute = HttpRouter.add(
       "POST",
       "/api/mattr/claude-cloud/respond",

@@ -7,7 +7,7 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 
-import { claudeCloudReport, watchedSessions } from "./ClaudeCloudWatcher.ts";
+import { claudeCloudReport, liveSessions, watchedSessions } from "./ClaudeCloudWatcher.ts";
 
 const CREATED_ISO = "2026-11-27T12:00:00.000Z";
 const CREATED = Date.parse(CREATED_ISO);
@@ -84,6 +84,22 @@ describe("watchedSessions", () => {
   });
 });
 
+describe("liveSessions", () => {
+  it("reads sessions seen live, or launched or messaged in the last minutes, every few seconds", () => {
+    const now = CREATED + 60 * MINUTE;
+    const sessions = [
+      tracked({ id: "cse_live" }),
+      tracked({ id: "cse_new", createdAt: iso(now - MINUTE) }),
+      tracked({ id: "cse_messaged", lastMessageAt: iso(now - 2 * MINUTE) }),
+      tracked({ id: "cse_quiet" }),
+      tracked({ id: "cse_back", teleportedThreadId: ThreadId.make("thread:local") }),
+    ];
+    expect(
+      liveSessions(sessions, new Set(["cse_live", "cse_back"]), now).map((session) => session.id),
+    ).toEqual(["cse_live", "cse_new", "cse_messaged"]);
+  });
+});
+
 describe("claudeCloudReport", () => {
   it("tells the chat a finished run's summary, branch and how to merge it", () => {
     const decision = report(tracked(), { state: "idle" });
@@ -110,6 +126,37 @@ describe("claudeCloudReport", () => {
     expect(report(tracked(), { state: "running" })).toEqual({ kind: "none" });
     const failed = report(tracked(), { state: "failed", summary: "Docker ran out of disk" });
     expect(failed.kind === "send" && failed.text).toContain("Docker ran out of disk");
+  });
+
+  it("gives the chat's agent the question and its options to answer with claude_cloud_respond", () => {
+    const decision = claudeCloudReport({
+      session: tracked(),
+      remote: remote({ state: "needs_input" }),
+      seenRunning: true,
+      now: CREATED + 30 * MINUTE,
+      pendingRequest: {
+        kind: "question",
+        title: "Which database?",
+        detail: null,
+        requestId: "req-q",
+        questions: [
+          {
+            question: "Which database?",
+            header: null,
+            multiSelect: false,
+            options: [
+              { label: "Postgres", description: null },
+              { label: "SQLite", description: null },
+            ],
+          },
+        ],
+      },
+    });
+    expect(decision.kind === "send" && decision.text).toContain("Question: Which database?");
+    expect(decision.kind === "send" && decision.text).toContain("Options: Postgres · SQLite");
+    expect(decision.kind === "send" && decision.text).toContain(
+      "claude_cloud_respond (sessionId cse_abc, requestId req-q)",
+    );
   });
 
   it("doesn't call a just-launched run finished before it was seen running", () => {

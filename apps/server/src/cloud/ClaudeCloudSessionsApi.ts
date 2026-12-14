@@ -1,6 +1,7 @@
 import {
   type ClaudeCloudAccountProblemNote,
   type ClaudeCloudArchiveRequest,
+  type ClaudeCloudAutoAnswer,
   type ClaudeCloudErrorCode,
   type ClaudeCloudInterruptRequest,
   type ClaudeCloudPendingRequest,
@@ -16,6 +17,7 @@ import {
   type TrackedClaudeCloudSession,
   CLAUDE_CLOUD_SESSION_PERMISSION_MODE,
   ClaudeCloudSessionId,
+  claudeCloudAllowsPromptsFor,
   claudeCloudSessionUrl,
   parseClaudeCloudPermissionMode,
   parseClaudeCloudSessionRef,
@@ -24,6 +26,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Digest from "effect/crypto/Digest";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -36,6 +39,7 @@ import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import {
@@ -45,11 +49,15 @@ import {
 import * as ClaudeCloudRunner from "./ClaudeCloudRunner.ts";
 import * as ClaudeCloudService from "./ClaudeCloudService.ts";
 import {
+  autoAllowDecision,
   claudeCloudCodeSessionId,
   controlResponseEvent,
   findOpenToolRequest,
   interruptEvent,
+  isAutoAllowable,
+  openToolRequests,
   permissionResult,
+  requestToolName,
   setPermissionModeEvent,
 } from "./claudeCloudControl.ts";
 import {
@@ -448,12 +456,27 @@ interface TranscriptCacheEntry {
   readonly pendingRequest: ClaudeCloudPendingRequest | null;
   readonly activity: ClaudeCloudTranscriptActivity | null;
   readonly permissionMode: ClaudeCloudPermissionMode | null;
+  /** Which of Matter's own answers the mapping drew, so a new one maps again. */
+  readonly autoAnswerKey: string;
 }
 
 interface ClaudeCloudSessionsApiEventsPage {
   readonly events: ReadonlyArray<Record<string, unknown>>;
   readonly lastId: string | null;
 }
+
+export interface ClaudeCloudAutoAnswerOutcome {
+  readonly session: ClaudeCloudRemoteSession;
+  /** What still waits after Matter's answers: a question, a plan, or a prompt left to the user. */
+  readonly pendingRequest: ClaudeCloudPendingRequest | null;
+  readonly answered: ReadonlyArray<ClaudeCloudAutoAnswer>;
+}
+
+/** Journal entries kept per session; older ones drop off the transcript. */
+const AUTO_ANSWER_JOURNAL_MAX = 50;
+
+const autoAnswerKeyOf = (tracked: TrackedClaudeCloudSession | null) =>
+  (tracked?.autoAnswers ?? []).map((answer) => answer.requestId).join(",");
 
 export interface ClaudeCloudSessionsApiOptions {
   readonly mapEvents?: typeof mapClaudeCloudEvents;
@@ -493,6 +516,13 @@ export class ClaudeCloudSessionsApi extends Context.Service<
     readonly setArchived: (
       input: ClaudeCloudArchiveRequest,
     ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
+    /**
+     * Reads a tracked session fresh and allows its open permission prompts when the user's
+     * setting (or the session's Full access) says Matter answers them. Each prompt once.
+     */
+    readonly autoAnswer: (
+      sessionId: string,
+    ) => Effect.Effect<ClaudeCloudAutoAnswerOutcome, ClaudeCloudService.ClaudeCloudError>;
     readonly knownInstanceId: (sessionRef: string) => Effect.Effect<ProviderInstanceId | undefined>;
   }
 >()("t3/cloud/ClaudeCloudSessionsApi") {}
@@ -1084,15 +1114,20 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
       }
       eventMarks.sort((a, b) => a.at - b.at);
 
+      const autoAnswerKey = autoAnswerKeyOf(tracked);
       const mappedTranscript =
-        existing !== undefined && added === 0
+        existing !== undefined && added === 0 && existing.autoAnswerKey === autoAnswerKey
           ? {
               turnItems: existing.turnItems,
               pendingRequest: existing.pendingRequest,
               activity: existing.activity,
               permissionMode: existing.permissionMode,
             }
-          : mapEvents({ sessionId: id, events: rawEvents });
+          : mapEvents({
+              sessionId: id,
+              events: rawEvents,
+              ...(tracked?.autoAnswers === undefined ? {} : { autoAnswers: tracked.autoAnswers }),
+            });
       const prevItemState = existing?.itemState ?? new Map();
       let nextRev = existing?.rev ?? 0;
       const nextItemState = new Map<string, { readonly json: string; readonly rev: number }>();
@@ -1136,6 +1171,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
         pendingRequest: mappedTranscript.pendingRequest,
         activity: mappedTranscript.activity,
         permissionMode: mappedTranscript.permissionMode,
+        autoAnswerKey,
       };
       yield* putTranscriptCache(entry);
       return entry;
@@ -1187,7 +1223,14 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
   }) {
     const id = yield* requireValidSessionId(input.sessionId);
     const entry = yield* loadEntry(id, input.instanceId, TRANSCRIPT_FETCH_MIN_INTERVAL_MS);
-    return buildTranscriptResponse(entry, input.sinceRev);
+    const response = buildTranscriptResponse(entry, input.sinceRev);
+    if (response.pendingRequest?.kind !== "permission") return response;
+    const { enabled, settings } = yield* cloud.currentSettings;
+    if (!enabled || !claudeCloudAllowsPromptsFor(settings, entry.session.tracked)) return response;
+    // Matter is about to allow it: answer now rather than on the watcher's next check, and show
+    // no Deny/Allow banner meanwhile. The journal line replaces it once the answer is in.
+    yield* autoAnswer(id).pipe(Effect.ignore, Effect.forkDetach);
+    return { ...response, pendingRequest: null };
   });
 
   /** The next transcript read goes to the API, so a write shows on the following poll. */
@@ -1261,6 +1304,14 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     input: ClaudeCloudSetPermissionRequest,
   ) {
     const { id, account } = yield* ownerOf(input.sessionId, input.instanceId);
+    const fullAccess = input.permissionLevel === "full-access";
+    yield* cloud.updateTrackedSession(id, (session) =>
+      fullAccess === (session.fullAccess === true)
+        ? session
+        : fullAccess
+          ? { ...session, fullAccess: true }
+          : (({ fullAccess: _dropped, ...rest }) => rest)(session),
+    );
     yield* postEvents(account, id, [
       setPermissionModeEvent({
         mode: CLAUDE_CLOUD_SESSION_PERMISSION_MODE[input.permissionLevel],
@@ -1281,6 +1332,91 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
       { conflictOk: true },
     );
     yield* markTranscriptStale(id);
+  });
+
+  // Request ids posted from this process; the journal on disk covers restarts.
+  const autoAnswering = new Set<string>();
+  const autoAnswerLock = yield* Semaphore.make(1);
+
+  const autoAnswer = Effect.fn("ClaudeCloudSessionsApi.autoAnswer")(function* (sessionRef: string) {
+    const id = yield* requireValidSessionId(sessionRef);
+    // One answer pass per process at a time, so the page and the watcher never post twice.
+    return yield* autoAnswerLock.withPermit(
+      Effect.gen(function* () {
+        const current = (yield* cloud.listSessions()).find((session) => session.id === id);
+        if (current === undefined) {
+          return yield* fail("not_found", "Matter doesn't track this cloud session.");
+        }
+        const entry = yield* loadEntry(id, current.instanceId, 0);
+        const { enabled, settings } = yield* cloud.currentSettings;
+        const unchanged = {
+          session: entry.session,
+          pendingRequest: entry.pendingRequest,
+          answered: [],
+        } satisfies ClaudeCloudAutoAnswerOutcome;
+        if (!enabled || !claudeCloudAllowsPromptsFor(settings, current)) return unchanged;
+        const journaled = new Set(current.autoAnswers?.map((answer) => answer.requestId));
+        const due = openToolRequests(entry.rawEvents).filter(
+          ({ requestId, request }) =>
+            isAutoAllowable(request) &&
+            !journaled.has(requestId) &&
+            !autoAnswering.has(`${id}:${requestId}`),
+        );
+        if (due.length === 0) return unchanged;
+        const at = DateTime.formatIso(DateTime.makeUnsafe(yield* Clock.currentTimeMillis));
+        const answers = due.flatMap(({ requestId, request }) => {
+          const decision = autoAllowDecision(request);
+          const result = permissionResult(request, { decision });
+          if (typeof result === "string") return [];
+          return [{ requestId, request, decision, result }];
+        });
+        const account = yield* accountFor(entry.instanceId);
+        for (const answer of answers) autoAnswering.add(`${id}:${answer.requestId}`);
+        yield* postEvents(
+          account,
+          id,
+          answers.map((answer) =>
+            controlResponseEvent({
+              requestId: answer.requestId,
+              result: answer.result,
+              uuid: SecureRandom.uuidV4Unsafe(),
+            }),
+          ),
+        ).pipe(
+          Effect.tapError(() =>
+            Effect.sync(() => {
+              for (const answer of answers) autoAnswering.delete(`${id}:${answer.requestId}`);
+            }),
+          ),
+        );
+        const answered = answers.map((answer): ClaudeCloudAutoAnswer => ({
+          requestId: answer.requestId,
+          tool: requestToolName(answer.request),
+          decision: answer.decision,
+          at,
+        }));
+        yield* cloud.updateTrackedSession(id, (session) => ({
+          ...session,
+          autoAnswers: [...(session.autoAnswers ?? []), ...answered].slice(
+            -AUTO_ANSWER_JOURNAL_MAX,
+          ),
+        }));
+        yield* Effect.logInfo("Matter allowed Claude Cloud permission prompts.", {
+          sessionId: id,
+          tools: answered.map((answer) => answer.tool),
+        });
+        const left = entry.pendingRequest;
+        return {
+          session: entry.session,
+          pendingRequest:
+            left?.requestId !== undefined &&
+            answered.some((answer) => answer.requestId === left.requestId)
+              ? null
+              : left,
+          answered,
+        } satisfies ClaudeCloudAutoAnswerOutcome;
+      }),
+    );
   });
 
   const accountFor = Effect.fn("ClaudeCloudSessionsApi.accountFor")(function* (
@@ -1313,6 +1449,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     respondToRequest,
     setPermissionMode,
     setArchived,
+    autoAnswer,
     knownInstanceId,
   });
 });

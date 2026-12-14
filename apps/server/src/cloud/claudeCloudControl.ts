@@ -47,6 +47,53 @@ export function findOpenToolRequest(
   return open;
 }
 
+/** Every `can_use_tool` request the session still waits on, oldest first. */
+export function openToolRequests(
+  events: ReadonlyArray<unknown>,
+): ReadonlyArray<{ readonly requestId: string; readonly request: JsonRecord }> {
+  const open = new Map<string, JsonRecord>();
+  for (const event of events) {
+    if (!isRecord(event)) continue;
+    const type = event.type;
+    if (type === "control_request") {
+      const request = event.request;
+      const id = text(event.request_id);
+      if (id !== undefined && isRecord(request) && request.subtype === "can_use_tool")
+        open.set(id, request);
+      continue;
+    }
+    if (type === "control_response" || type === "control_cancel_request") {
+      const response = event.response;
+      const id = (isRecord(response) ? response.request_id : undefined) ?? event.request_id;
+      if (typeof id === "string") open.delete(id);
+      continue;
+    }
+    if (type === "result") open.clear();
+  }
+  return [...open].map(([requestId, request]) => ({ requestId, request }));
+}
+
+/**
+ * Whether Matter may allow this prompt by itself: a tool permission, not a question for the user
+ * nor a plan waiting for review.
+ */
+export function isAutoAllowable(request: JsonRecord): boolean {
+  if (request.tool_name === "ExitPlanMode") return false;
+  const input = isRecord(request.input) ? request.input : {};
+  return !Array.isArray(input.questions);
+}
+
+/** Allow from now on when the session offers a rule, so the same tool doesn't ask again. */
+export function autoAllowDecision(request: JsonRecord): "allow" | "allow_always" {
+  const suggestions = request.permission_suggestions;
+  return Array.isArray(suggestions) && suggestions.length > 0 ? "allow_always" : "allow";
+}
+
+/** The prompt's tool, as the session names it. */
+export function requestToolName(request: JsonRecord): string {
+  return text(request.display_name) ?? text(request.tool_name) ?? "a tool";
+}
+
 export interface ToolRequestAnswer {
   readonly decision: ClaudeCloudRespondDecision;
   readonly answers?: Readonly<Record<string, string>> | undefined;

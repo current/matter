@@ -45,14 +45,15 @@ export function claudeCloudPolicyForDelegationMode(
   return mode === "auto" ? "balanced" : mode;
 }
 /**
- * How much a cloud session may do without asking, in upstream's runtime-mode words. Full access
- * is missing on purpose: the Claude CLI strips `bypassPermissions` from every cloud launch, so
- * Auto is the most a cloud session can be started with.
+ * How much a cloud session may do without asking, in upstream's runtime-mode words. The Claude CLI
+ * strips `bypassPermissions` from every cloud launch, so Full access runs in Auto and Matter
+ * allows each of the session's permission prompts itself, whatever `promptAnswering` says.
  */
 export const ClaudeCloudPermissionLevel = Schema.Literals([
   "approval-required",
   "auto-accept-edits",
   "auto",
+  "full-access",
 ]);
 export type ClaudeCloudPermissionLevel = typeof ClaudeCloudPermissionLevel.Type;
 
@@ -65,7 +66,17 @@ export const CLAUDE_CLOUD_CLI_PERMISSION_MODE: Readonly<
   "approval-required": "manual",
   "auto-accept-edits": "acceptEdits",
   auto: "auto",
+  "full-access": "auto",
 };
+
+/**
+ * How Matter answers a tracked session's permission prompts: allow them itself, as native chats
+ * in full access never stop, or leave them to the user. Questions and plans always wait.
+ */
+export const ClaudeCloudPromptAnswering = Schema.Literals(["allow", "ask"]);
+export type ClaudeCloudPromptAnswering = typeof ClaudeCloudPromptAnswering.Type;
+
+export const CLAUDE_CLOUD_DEFAULT_PROMPT_ANSWERING: ClaudeCloudPromptAnswering = "allow";
 
 /** A cloud session's permission mode as the session reports it (claude.ai can set any of them). */
 export const ClaudeCloudPermissionMode = Schema.Literals([
@@ -105,6 +116,8 @@ export const ClaudeCloudAddonSettings = Schema.Struct({
   autoPushBeforeLaunch: Schema.Boolean,
   /** What sessions launched without a choice may do, agents' launches included. */
   permissionLevel: ClaudeCloudPermissionLevel,
+  /** Absent from older servers, which leave every prompt to the user. */
+  promptAnswering: Schema.optionalKey(ClaudeCloudPromptAnswering),
 });
 export type ClaudeCloudAddonSettings = typeof ClaudeCloudAddonSettings.Type;
 
@@ -115,6 +128,7 @@ export const CLAUDE_CLOUD_DEFAULT_SETTINGS: ClaudeCloudAddonSettings = {
   delegationRules: "",
   autoPushBeforeLaunch: false,
   permissionLevel: CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL,
+  promptAnswering: CLAUDE_CLOUD_DEFAULT_PROMPT_ANSWERING,
 };
 
 export const ClaudeCloudSettingsPatch = Schema.Struct({
@@ -126,12 +140,14 @@ export const ClaudeCloudSettingsPatch = Schema.Struct({
   ),
   autoPushBeforeLaunch: Schema.optionalKey(Schema.Boolean),
   permissionLevel: Schema.optionalKey(ClaudeCloudPermissionLevel),
+  promptAnswering: Schema.optionalKey(ClaudeCloudPromptAnswering),
 });
 export type ClaudeCloudSettingsPatch = typeof ClaudeCloudSettingsPatch.Type;
 
 const DELEGATION_MODES: ReadonlyArray<string> = ClaudeCloudDelegationMode.literals;
 const OFFLOAD_POLICIES: ReadonlyArray<string> = ClaudeCloudOffloadPolicy.literals;
 const PERMISSION_LEVELS: ReadonlyArray<string> = ClaudeCloudPermissionLevel.literals;
+const PROMPT_ANSWERING: ReadonlyArray<string> = ClaudeCloudPromptAnswering.literals;
 const INSTANCE_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 
 /** Reads settings from stored add-on config, keeping defaults for anything missing or invalid. */
@@ -141,6 +157,7 @@ export function claudeCloudSettingsFromConfig(config: AddonConfig): ClaudeCloudA
   const storedPolicy = config.offloadPolicy;
   const rules = config.delegationRules;
   const level = config.permissionLevel;
+  const answering = config.promptAnswering;
   const offloadPolicy =
     typeof storedPolicy === "string" && OFFLOAD_POLICIES.includes(storedPolicy)
       ? (storedPolicy as ClaudeCloudOffloadPolicy)
@@ -163,7 +180,20 @@ export function claudeCloudSettingsFromConfig(config: AddonConfig): ClaudeCloudA
       typeof level === "string" && PERMISSION_LEVELS.includes(level)
         ? (level as ClaudeCloudPermissionLevel)
         : CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL,
+    promptAnswering:
+      typeof answering === "string" && PROMPT_ANSWERING.includes(answering)
+        ? (answering as ClaudeCloudPromptAnswering)
+        : CLAUDE_CLOUD_DEFAULT_PROMPT_ANSWERING,
   };
+}
+
+/** Whether Matter allows this tracked session's permission prompts without asking anyone. */
+export function claudeCloudAllowsPromptsFor(
+  settings: Pick<ClaudeCloudAddonSettings, "promptAnswering">,
+  session: Pick<TrackedClaudeCloudSession, "fullAccess"> | null | undefined,
+): boolean {
+  if (session === null || session === undefined) return false;
+  return session.fullAccess === true || settings.promptAnswering !== "ask";
 }
 
 /** `cse_…` (CCR v2) and `session_…` (CCR v1) ids, as the CLI and claude.ai print them. */
@@ -252,6 +282,16 @@ export const ClaudeCloudSessionState = Schema.Literals([
 ]);
 export type ClaudeCloudSessionState = typeof ClaudeCloudSessionState.Type;
 
+/** One permission prompt Matter allowed by itself. */
+export const ClaudeCloudAutoAnswer = Schema.Struct({
+  requestId: Schema.String,
+  /** The tool's name as the prompt showed it. */
+  tool: Schema.String,
+  decision: Schema.Literals(["allow", "allow_always"]),
+  at: Schema.String,
+});
+export type ClaudeCloudAutoAnswer = typeof ClaudeCloudAutoAnswer.Type;
+
 /** What Matter remembers about a cloud session. Public ids, links and titles only. */
 export const TrackedClaudeCloudSession = Schema.Struct({
   id: ClaudeCloudSessionId,
@@ -273,6 +313,10 @@ export const TrackedClaudeCloudSession = Schema.Struct({
   teleportedWorktreePath: Schema.NullOr(Schema.String),
   /** The last state Matter told the source thread about; cleared when the session runs again. */
   reportedState: Schema.optionalKey(Schema.NullOr(ClaudeCloudSessionState)),
+  /** Launched or set to Full access: Matter allows its permission prompts even under Ask me. */
+  fullAccess: Schema.optionalKey(Schema.Boolean),
+  /** Permission prompts Matter allowed on its own, newest last; shown in the transcript. */
+  autoAnswers: Schema.optionalKey(Schema.Array(ClaudeCloudAutoAnswer)),
 });
 export type TrackedClaudeCloudSession = typeof TrackedClaudeCloudSession.Type;
 
@@ -496,7 +540,7 @@ export const ClaudeCloudInterruptRequest = Schema.Struct({
 });
 export type ClaudeCloudInterruptRequest = typeof ClaudeCloudInterruptRequest.Type;
 
-/** The user's answer to a pending request. Only people answer: agents never reach this. */
+/** An answer to a pending request, from the user, the chat's agent, or Matter itself. */
 export const ClaudeCloudRespondDecision = Schema.Literals(["allow", "allow_always", "deny"]);
 export type ClaudeCloudRespondDecision = typeof ClaudeCloudRespondDecision.Type;
 
@@ -514,7 +558,7 @@ export const ClaudeCloudRespondRequest = Schema.Struct({
 });
 export type ClaudeCloudRespondRequest = typeof ClaudeCloudRespondRequest.Type;
 
-/** Changes a running session's permissions; Full access stays off, as at launch. */
+/** Changes a running session's permissions; Full access sets Auto and Matter's allowing. */
 export const ClaudeCloudSetPermissionRequest = Schema.Struct({
   sessionId: SessionRef,
   instanceId: Schema.optionalKey(ProviderInstanceId),
@@ -529,12 +573,15 @@ export const CLAUDE_CLOUD_SESSION_PERMISSION_MODE: Readonly<
   "approval-required": "default",
   "auto-accept-edits": "acceptEdits",
   auto: "auto",
+  "full-access": "auto",
 };
 
 /** The level a reported mode reads as in Matter's picker, or null for modes it can't set. */
 export function claudeCloudPermissionLevelForMode(
   mode: ClaudeCloudPermissionMode | null | undefined,
+  fullAccess?: boolean,
 ): ClaudeCloudPermissionLevel | null {
+  if (mode === "auto" && fullAccess === true) return "full-access";
   for (const [level, value] of Object.entries(CLAUDE_CLOUD_SESSION_PERMISSION_MODE)) {
     if (value === mode) return level as ClaudeCloudPermissionLevel;
   }

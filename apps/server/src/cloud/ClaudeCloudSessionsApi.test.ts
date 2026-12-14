@@ -15,6 +15,7 @@ import {
   MessageId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -40,6 +41,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as ClaudeCloudRunner from "./ClaudeCloudRunner.ts";
 import * as ClaudeCloudService from "./ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "./ClaudeCloudSessionsApi.ts";
+import * as ClaudeCloudWatcher from "./ClaudeCloudWatcher.ts";
 import { layerClaudeCloudRoutes } from "./claudeCloudHttp.ts";
 import type { mapClaudeCloudEvents } from "./claudeCloudTranscript.ts";
 
@@ -1006,6 +1008,184 @@ describe("ClaudeCloudSessionsApi", () => {
         mode: "default",
       });
       assert.deepStrictEqual(posts[3]!.body, {});
+    }).pipe(Effect.scoped, Effect.provide(makeLayerWithServices("/tmp/matter-test-home"))),
+  );
+
+  it.effect(
+    "allows a tracked session's permission prompts once, journals them, and leaves questions",
+    () =>
+      Effect.gen(function* () {
+        yield* enableAddon;
+        const cloud = yield* ClaudeCloudService.ClaudeCloudService;
+        const api = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
+        const sessionId = "session_01TRACKED0001";
+        const switchEnv = {
+          type: "control_request",
+          uuid: "c1",
+          created_at: at(1),
+          request_id: "req-env",
+          request: {
+            subtype: "can_use_tool",
+            tool_name: "SwitchEnvironment",
+            display_name: "Switch Environment",
+            tool_use_id: "toolu_env",
+            input: { environment_id: "env_1" },
+            permission_suggestions: [
+              { type: "addRules", behavior: "allow", destination: "session", rules: [] },
+            ],
+          },
+        };
+        const question = {
+          type: "control_request",
+          uuid: "c2",
+          created_at: at(2),
+          request_id: "req-q",
+          request: {
+            subtype: "can_use_tool",
+            tool_name: "AskUserQuestion",
+            tool_use_id: "toolu_q",
+            input: {
+              questions: [{ question: "Which database?", options: [{ label: "Postgres" }] }],
+            },
+          },
+        };
+        const events: Array<unknown> = [
+          { type: "system", subtype: "init", uuid: "i1", created_at: at(0) },
+          switchEnv,
+        ];
+        state.httpResponder = ({ method, pathname }) =>
+          Effect.sync(() => {
+            if (method === "POST") return { status: 200, body: {} };
+            if (pathname === `/v1/sessions/${sessionId}/events`) {
+              return { status: 200, body: { data: events, has_more: false, last_id: "c2" } };
+            }
+            return {
+              status: 200,
+              body: makeRemoteSessionApi({ id: sessionId, session_status: "running" }),
+            };
+          });
+        // Not tracked yet: Matter never answers prompts on someone else's session.
+        const untracked = yield* Effect.flip(api.autoAnswer(sessionId));
+        assert.strictEqual(untracked.code, "not_found");
+
+        yield* cloud.launchSession({
+          prompt: "Deploy the preview",
+          projectId: PROJECT,
+          instanceId: DEFAULT_INSTANCE,
+          createdBy: "agent",
+        });
+        // The page never shows a Deny/Allow banner for a prompt Matter is about to allow.
+        const shown = yield* api.getTranscript({ sessionId, instanceId: DEFAULT_INSTANCE });
+        assert.isNull(shown.pendingRequest);
+
+        const posts = () => state.httpCalls.filter((call) => call.method === "POST");
+        // The page's read also starts an answer; however they race, it is posted exactly once.
+        yield* api.autoAnswer(sessionId);
+        yield* api.autoAnswer(sessionId);
+        events.push(question);
+        const second = yield* api.autoAnswer(sessionId);
+        assert.strictEqual(posts().length, 1);
+        const payload = (
+          posts()[0]!.body as { events: Array<{ payload: Record<string, unknown> }> }
+        ).events[0]!.payload;
+        assert.deepStrictEqual(payload.response, {
+          subtype: "success",
+          request_id: "req-env",
+          response: {
+            behavior: "allow",
+            updatedInput: { environment_id: "env_1" },
+            updatedPermissions: switchEnv.request.permission_suggestions,
+            toolUseID: "toolu_env",
+            tool_name: "SwitchEnvironment",
+          },
+        });
+        // A question waits for the chat's agent or the user.
+        assert.strictEqual(second.pendingRequest?.kind, "question");
+
+        const tracked = (yield* cloud.listSessions()).find((session) => session.id === sessionId);
+        assert.deepStrictEqual(
+          tracked?.autoAnswers?.map(({ requestId, tool, decision }) => ({
+            requestId,
+            tool,
+            decision,
+          })),
+          [{ requestId: "req-env", tool: "Switch Environment", decision: "allow_always" }],
+        );
+        const transcript = yield* api.getTranscript({ sessionId, instanceId: DEFAULT_INSTANCE });
+        assert.isTrue(
+          transcript.turnItems.some(
+            (item) =>
+              item.type === "system_notice" &&
+              item.message === "Matter allowed Switch Environment from now on",
+          ),
+        );
+        assert.strictEqual(transcript.pendingRequest?.kind, "question");
+
+        // Ask me leaves the next prompt to the user, unless the session runs in Full access.
+        yield* cloud.updateSettings({ promptAnswering: "ask" });
+        events.push({ ...switchEnv, uuid: "c3", request_id: "req-env-2" });
+        yield* api.autoAnswer(sessionId);
+        assert.strictEqual(posts().length, 1);
+        yield* api.setPermissionMode({
+          sessionId,
+          instanceId: DEFAULT_INSTANCE,
+          permissionLevel: "full-access",
+        });
+        yield* api.autoAnswer(sessionId);
+        const last = posts().at(-1)!.body as {
+          events: Array<{ payload: { response: { request_id: string } } }>;
+        };
+        assert.strictEqual(last.events[0]!.payload.response.request_id, "req-env-2");
+      }).pipe(Effect.scoped, Effect.provide(makeLayerWithServices("/tmp/matter-test-home"))),
+  );
+
+  it.effect("the watcher allows a prompt in a live session at its first five-second check", () =>
+    Effect.gen(function* () {
+      yield* enableAddon;
+      const cloud = yield* ClaudeCloudService.ClaudeCloudService;
+      const sessionId = "session_01TRACKED0001";
+      const posted = yield* Deferred.make<number>();
+      const events: Array<unknown> = [
+        { type: "system", subtype: "init", uuid: "i1", created_at: at(0) },
+        {
+          type: "control_request",
+          uuid: "c1",
+          created_at: at(1),
+          request_id: "req-env",
+          request: {
+            subtype: "can_use_tool",
+            tool_name: "SwitchEnvironment",
+            tool_use_id: "toolu_env",
+            input: { environment_id: "env_1" },
+          },
+        },
+      ];
+      state.httpResponder = ({ method, pathname }) =>
+        Effect.gen(function* () {
+          if (method === "POST") {
+            yield* Deferred.succeed(posted, yield* Clock.currentTimeMillis);
+            return { status: 200, body: {} };
+          }
+          if (pathname === `/v1/sessions/${sessionId}/events`) {
+            return { status: 200, body: { data: events, has_more: false, last_id: null } };
+          }
+          return {
+            status: 200,
+            body: makeRemoteSessionApi({ id: sessionId, session_status: "running" }),
+          };
+        });
+      yield* cloud.launchSession({
+        prompt: "Deploy the preview",
+        projectId: PROJECT,
+        instanceId: DEFAULT_INSTANCE,
+        createdBy: "agent",
+      });
+      const start = yield* Clock.currentTimeMillis;
+      yield* Layer.build(ClaudeCloudWatcher.layer);
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust("5 seconds");
+      // Answered by the first live check: at most five seconds after the prompt appeared.
+      assert.strictEqual((yield* Deferred.await(posted)) - start, 5_000);
     }).pipe(Effect.scoped, Effect.provide(makeLayerWithServices("/tmp/matter-test-home"))),
   );
 

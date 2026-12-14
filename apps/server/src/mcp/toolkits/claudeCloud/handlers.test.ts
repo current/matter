@@ -68,6 +68,17 @@ const run = (
       }),
       Layer.mock(ClaudeCloudSessionsApi.ClaudeCloudSessionsApi)({
         interruptSession: (input) => Effect.sync(() => void writes.push({ stop: input })),
+        respondToRequest: (input) => Effect.sync(() => void writes.push({ respond: input })),
+        setPermissionMode: (input) => Effect.sync(() => void writes.push({ mode: input })),
+        getTranscript: () =>
+          Effect.succeed({
+            pendingRequest: {
+              kind: "question",
+              title: "Which database?",
+              detail: "Postgres · SQLite",
+              requestId: "req-q",
+            },
+          } as never),
         setArchived: (input) => Effect.sync(() => void writes.push({ archive: input })),
       }),
       Layer.mock(ClaudeCloudService.ClaudeCloudService)({
@@ -280,6 +291,61 @@ it.effect("launches as the calling agent from its own worktree and project", () 
           },
         ]);
       }),
+  ),
+);
+
+it.effect("answers a tracked session's open prompt and changes its mode for the agent", () =>
+  run(statusWith(true), (call) =>
+    Effect.gen(function* () {
+      writes.length = 0;
+      const owner = ProviderInstanceId.make("claudeAgent");
+      // No requestId: the prompt the session waits on now.
+      assert.deepStrictEqual(
+        yield* call("claude_cloud_respond", {
+          sessionId: CLOUD_ID,
+          answers: { "Which database?": "Postgres" },
+        }),
+        { sessionId: CLOUD_ID, requestId: "req-q", decision: "allow" },
+      );
+      yield* call("claude_cloud_respond", {
+        sessionId: CLOUD_ID,
+        requestId: "req-p",
+        decision: "deny",
+      });
+      assert.deepStrictEqual(
+        yield* call("claude_cloud_permission_mode", {
+          sessionId: CLOUD_ID,
+          permissionLevel: "full-access",
+        }),
+        { sessionId: CLOUD_ID, permissionLevel: "full-access" },
+      );
+      const untracked = (yield* call("claude_cloud_respond", {
+        sessionId: "cse_01SOMEONEELSES1",
+        decision: "allow",
+      })) as { code: string };
+      assert.strictEqual(untracked.code, "invalid_request");
+      assert.deepStrictEqual(writes, [
+        {
+          respond: {
+            sessionId: CLOUD_ID,
+            instanceId: owner,
+            requestId: "req-q",
+            decision: "allow",
+            answers: { "Which database?": "Postgres" },
+          },
+        },
+        {
+          respond: {
+            sessionId: CLOUD_ID,
+            instanceId: owner,
+            requestId: "req-p",
+            decision: "deny",
+            message: "The agent in the Matter chat that launched this denied it.",
+          },
+        },
+        { mode: { sessionId: CLOUD_ID, instanceId: owner, permissionLevel: "full-access" } },
+      ]);
+    }),
   ),
 );
 

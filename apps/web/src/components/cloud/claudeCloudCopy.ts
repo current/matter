@@ -2,6 +2,7 @@ import type {
   ClaudeCloudOffloadPolicy,
   ClaudeCloudPermissionLevel,
   ClaudeCloudPermissionMode,
+  ClaudeCloudPromptAnswering,
   ClaudeCloudSessionState,
 } from "@t3tools/contracts";
 import { msg, type Msg } from "gt-react";
@@ -65,18 +66,38 @@ export const CLAUDE_CLOUD_OFFLOAD_POLICY_DESCRIPTIONS: Readonly<
   off: msg("Agents never offload. You can still send work to the cloud yourself."),
 };
 
-/** Upstream's runtime-mode order; Full access is listed but off, as the CLI strips it from cloud launches. */
-export const CLAUDE_CLOUD_PERMISSION_OPTIONS: ReadonlyArray<
-  ClaudeCloudPermissionLevel | "full-access"
-> = ["approval-required", "auto-accept-edits", "auto", "full-access"];
+/** Upstream's runtime-mode order. */
+export const CLAUDE_CLOUD_PERMISSION_OPTIONS: ReadonlyArray<ClaudeCloudPermissionLevel> = [
+  "approval-required",
+  "auto-accept-edits",
+  "auto",
+  "full-access",
+];
 
-export const CLAUDE_CLOUD_PERMISSION_HINTS: Readonly<
-  Record<ClaudeCloudPermissionLevel | "full-access", string>
-> = {
+export const CLAUDE_CLOUD_PERMISSION_HINTS: Readonly<Record<ClaudeCloudPermissionLevel, string>> = {
   "approval-required": msg("Asks before commands and file changes"),
   "auto-accept-edits": msg("Edits run on their own; other actions ask"),
   auto: msg("Routine actions run on their own; risky ones ask"),
-  "full-access": msg("Not available when starting a cloud session"),
+  "full-access": msg("Runs in Auto and Matter allows every permission prompt"),
+};
+
+export const CLAUDE_CLOUD_PROMPT_ANSWERING_ORDER: ReadonlyArray<ClaudeCloudPromptAnswering> = [
+  "allow",
+  "ask",
+];
+
+export const CLAUDE_CLOUD_PROMPT_ANSWERING_LABELS: Readonly<
+  Record<ClaudeCloudPromptAnswering, string>
+> = {
+  allow: msg("Allow automatically"),
+  ask: msg("Ask me"),
+};
+
+export const CLAUDE_CLOUD_PROMPT_ANSWERING_HINTS: Readonly<
+  Record<ClaudeCloudPromptAnswering, string>
+> = {
+  allow: msg("Sessions keep going, like chats in full access. Each answer shows in the session."),
+  ask: msg("Sessions wait until you or the chat's agent answer."),
 };
 
 /** A session's reported mode in the composer's words; claude.ai can also set Plan and Don't ask. */

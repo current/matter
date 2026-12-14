@@ -19,6 +19,9 @@ import {
   CLAUDE_CLOUD_OFFLOAD_POLICY_DESCRIPTIONS,
   CLAUDE_CLOUD_OFFLOAD_POLICY_HINTS,
   CLAUDE_CLOUD_OFFLOAD_POLICY_LABELS,
+  CLAUDE_CLOUD_PROMPT_ANSWERING_HINTS,
+  CLAUDE_CLOUD_PROMPT_ANSWERING_LABELS,
+  CLAUDE_CLOUD_PROMPT_ANSWERING_ORDER,
   CLAUDE_CLOUD_OFFLOAD_POLICY_ORDER,
 } from "../components/cloud/claudeCloudCopy";
 import { ClaudeCloudPermissionSelect } from "../components/cloud/ClaudeCloudPermissionSelect";
@@ -86,6 +89,7 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
   }
 
   const settings = status.settings;
+  const promptAnswering = settings.promptAnswering ?? "ask";
   const rules = rulesDraft ?? settings.delegationRules;
 
   const refresh = async () => {
@@ -226,7 +230,41 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
           onChange={(permissionLevel) => void save({ permissionLevel })}
         />
         <p className="max-w-prose text-xs text-muted-foreground">
-          <T>Agents' launches use it too. To change a running session, use claude.ai.</T>
+          <T>Agents' launches use it too. Change a running session from its page.</T>
+        </p>
+      </section>
+      <section className="flex flex-col gap-1.5" data-claude-cloud-prompt-answering="">
+        <span className="text-xs text-muted-foreground">
+          <T>Permission prompts</T>
+        </span>
+        <Select
+          value={promptAnswering}
+          disabled={disabled}
+          onValueChange={(value) => {
+            if (value === "allow" || value === "ask") void save({ promptAnswering: value });
+          }}
+        >
+          <SelectTrigger size="sm" className="sm:w-56" aria-label={gt`Permission prompts`}>
+            <SelectValue>{m(CLAUDE_CLOUD_PROMPT_ANSWERING_LABELS[promptAnswering])}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup>
+            {CLAUDE_CLOUD_PROMPT_ANSWERING_ORDER.map((answering) => (
+              <SelectItem key={answering} value={answering}>
+                <span className="flex flex-col py-0.5">
+                  <span>{m(CLAUDE_CLOUD_PROMPT_ANSWERING_LABELS[answering])}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {m(CLAUDE_CLOUD_PROMPT_ANSWERING_HINTS[answering])}
+                  </span>
+                </span>
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
+        <p className="max-w-prose text-xs text-muted-foreground">
+          <T>
+            For sessions Matter launched or messaged. Questions and plans still go to the chat's
+            agent or to you.
+          </T>
         </p>
       </section>
       <label className="flex flex-col gap-1 sm:w-56">

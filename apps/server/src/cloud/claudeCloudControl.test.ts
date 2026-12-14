@@ -1,8 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import {
+  autoAllowDecision,
   claudeCloudCodeSessionId,
   findOpenToolRequest,
+  isAutoAllowable,
+  openToolRequests,
   permissionResult,
 } from "./claudeCloudControl.ts";
 
@@ -56,5 +59,27 @@ describe("claudeCloudControl", () => {
       toolUseID: "toolu_1",
     });
     expect(permissionResult(plan, { decision: "allow_always" })).toBe("no_always_allow");
+  });
+
+  it("lets Matter allow tool prompts, always when the session offers a rule, never questions or plans", () => {
+    const switchEnv = {
+      ...prompt("r1", "SwitchEnvironment", { environment_id: "env_1" }),
+      request: {
+        ...prompt("r1", "SwitchEnvironment", {}).request,
+        permission_suggestions: [{ type: "addRules", behavior: "allow", rules: [] }],
+      },
+    };
+    const bash = prompt("r2", "Bash", { command: "ls" });
+    const question = prompt("r3", "AskUserQuestion", { questions: [{ question: "Which?" }] });
+    const plan = prompt("r4", "ExitPlanMode", { plan: "# Plan" });
+    const answered = { type: "control_response", response: { request_id: "r2" } };
+    const open = openToolRequests([switchEnv, bash, answered, question, plan]);
+    expect(open.map((entry) => entry.requestId)).toEqual(["r1", "r3", "r4"]);
+    expect(open.filter((entry) => isAutoAllowable(entry.request)).map((e) => e.requestId)).toEqual([
+      "r1",
+    ]);
+    expect(autoAllowDecision(switchEnv.request)).toBe("allow_always");
+    expect(autoAllowDecision(bash.request)).toBe("allow");
+    expect(openToolRequests([switchEnv, { type: "result" }])).toEqual([]);
   });
 });

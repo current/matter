@@ -254,6 +254,16 @@ export class ClaudeCloudService extends Context.Service<
     readonly listClaudeAccounts: (options?: {
       readonly refresh?: boolean;
     }) => Effect.Effect<ReadonlyArray<ClaudeCloudAccountLaunch>, ClaudeCloudError>;
+    /** Whether the add-on is on and its settings, from the add-on config's cache. */
+    readonly currentSettings: Effect.Effect<{
+      readonly enabled: boolean;
+      readonly settings: ClaudeCloudAddonSettings;
+    }>;
+    /** Rewrites one tracked session's record; false when Matter doesn't track it. */
+    readonly updateTrackedSession: (
+      sessionId: string,
+      update: (session: TrackedClaudeCloudSession) => TrackedClaudeCloudSession,
+    ) => Effect.Effect<boolean, ClaudeCloudError>;
   }
 >()("t3/cloud/ClaudeCloudService") {}
 
@@ -793,6 +803,7 @@ export const make = Effect.gen(function* () {
           ? {}
           : { autoPushBeforeLaunch: patch.autoPushBeforeLaunch }),
         ...(patch.permissionLevel === undefined ? {} : { permissionLevel: patch.permissionLevel }),
+        ...(patch.promptAnswering === undefined ? {} : { promptAnswering: patch.promptAnswering }),
       })
       .pipe(
         Effect.mapError(
@@ -934,6 +945,7 @@ export const make = Effect.gen(function* () {
       pushed = true;
     }
     const title = input.title ?? defaultTitle(input.prompt);
+    const permissionLevel = input.permissionLevel ?? settings.permissionLevel;
     const launch = yield* instanceLaunch(instance);
     const run = yield* runner
       .runPty({
@@ -944,7 +956,7 @@ export const make = Effect.gen(function* () {
           "-n",
           title,
           "--permission-mode",
-          CLAUDE_CLOUD_CLI_PERMISSION_MODE[input.permissionLevel ?? settings.permissionLevel],
+          CLAUDE_CLOUD_CLI_PERMISSION_MODE[permissionLevel],
           "--cloud",
           input.prompt,
         ],
@@ -983,6 +995,7 @@ export const make = Effect.gen(function* () {
       lastReplyPreview: null,
       teleportedThreadId: null,
       teleportedWorktreePath: null,
+      ...(permissionLevel === "full-access" ? { fullAccess: true } : {}),
     };
     yield* updateSessions((sessions) => [
       session,
@@ -1204,6 +1217,21 @@ export const make = Effect.gen(function* () {
     },
   );
 
+  const currentSettings = Effect.gen(function* () {
+    return {
+      enabled: yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID),
+      settings: yield* readSettings,
+    };
+  });
+
+  const updateTrackedSession = (
+    sessionId: string,
+    update: (session: TrackedClaudeCloudSession) => TrackedClaudeCloudSession,
+  ) =>
+    updateSessions((sessions) =>
+      sessions.map((session) => (session.id === sessionId ? update(session) : session)),
+    ).pipe(Effect.map((sessions) => sessions.some((session) => session.id === sessionId)));
+
   const agentToolsListed = Effect.gen(function* () {
     if (!(yield* addons.isEnabled(CLAUDE_CLOUD_ADDON_ID))) return false;
     return (yield* readSettings).agentDelegationMode !== "off";
@@ -1240,6 +1268,8 @@ export const make = Effect.gen(function* () {
     forgetSession,
     recordReportedState,
     listClaudeAccounts,
+    currentSettings,
+    updateTrackedSession,
   });
 });
 

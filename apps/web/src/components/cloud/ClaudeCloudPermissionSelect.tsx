@@ -48,7 +48,7 @@ export function ClaudeCloudPermissionSelect({
           const option = runtimeModeConfig[mode];
           const OptionIcon = option.icon;
           return (
-            <SelectItem key={mode} value={mode} disabled={mode === "full-access"}>
+            <SelectItem key={mode} value={mode}>
               <span className="flex items-start gap-2 py-0.5">
                 <OptionIcon aria-hidden="true" className="mt-0.5 size-3.5" />
                 <span className="flex flex-col">
