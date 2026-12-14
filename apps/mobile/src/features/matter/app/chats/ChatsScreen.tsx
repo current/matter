@@ -191,7 +191,8 @@ function ChatsList(props: {
         renderScrollComponent={NativeScrollView}
         data={entries}
         estimatedItemSize={66}
-        extraData={`${selectedKey}:${archived.loading}:${archived.failed}`}
+        // Rows re-render only for extraData: a fold or turn that moves the margins must reach them too.
+        extraData={`${selectedKey}:${archived.loading}:${archived.failed}:${margins.left}:${margins.right}`}
         recycleItems={false}
         keyExtractor={(entry) => entry.key}
         contentInsetAdjustmentBehavior="automatic"

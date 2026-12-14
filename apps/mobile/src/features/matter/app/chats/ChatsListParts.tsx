@@ -70,7 +70,7 @@ export function ChatsSectionHeader(props: {
       {needs ? (
         <NeedsYouBadge count={count} />
       ) : showCount ? (
-        <MText variant="subheadline" color="secondaryLabel" tabular>
+        <MText variant="subheadline" color="secondaryInk" tabular>
           {String(count)}
         </MText>
       ) : null}
@@ -246,7 +246,7 @@ export function ChatsFilterLine(props: {
   const { filter } = props;
   const { actions, onPick } = useChatsFilterMenu(filter);
   const name = filter.active ? chatsFilterName(filter) : gt`All Chats`;
-  const color = filter.active ? tint : MatterColors.secondaryLabel;
+  const color = filter.active ? tint : MatterColors.secondaryInk;
   return (
     <View
       style={[

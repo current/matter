@@ -140,13 +140,7 @@ function NowCard(props: {
               },
             ]}
           />
-          <MText
-            variant="subheadline"
-            weight="600"
-            color={needs ? "label" : "secondaryInk"}
-            numberOfLines={1}
-            style={styles.fill}
-          >
+          <MText variant="subheadline" weight="600" numberOfLines={1} style={styles.fill}>
             {label}
           </MText>
         </View>
@@ -165,8 +159,9 @@ const styles = StyleSheet.create({
   block: { gap: 10, paddingTop: 4, paddingBottom: 18 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: BAR_CARD.gap },
   card: {
-    minHeight: 172,
     padding: BAR_CARD.pad,
+    // The last line box hangs about 5pt below its baseline, so its ink sits 16pt off the foot.
+    paddingBottom: BAR_CARD.pad - 5,
     gap: 14,
     borderRadius: BAR_CARD.radius,
     borderCurve: "continuous",

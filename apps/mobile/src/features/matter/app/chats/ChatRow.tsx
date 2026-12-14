@@ -40,9 +40,9 @@ export type ChatEntry = Extract<ChatsListEntry, { type: "chat" }>;
 const STATE_COLOR: Record<MatterTimelineRowState["tone"], MatterColorName> = {
   needs: "orange",
   running: "green",
-  background: "secondaryLabel",
+  background: "secondaryInk",
   failed: "red",
-  idle: "secondaryLabel",
+  idle: "secondaryInk",
 };
 
 /** Mail's swipe tiles: wide enough for a symbol over a one-word label. */
@@ -185,6 +185,7 @@ function ChatRowView(props: ChatRowProps) {
         styles.row,
         {
           paddingLeft: props.margins.left,
+          paddingRight: props.margins.right,
           minHeight: compact ? 44 : 66,
           backgroundColor: props.ground,
         },
@@ -215,18 +216,12 @@ function ChatRowView(props: ChatRowProps) {
           >
             {leading}
           </View>
-          <View
-            style={[
-              styles.body,
-              { paddingRight: props.margins.right },
-              props.entry.last || props.inset ? null : styles.separator,
-            ]}
-          >
+          <View style={[styles.body, props.entry.last || props.inset ? null : styles.separator]}>
             <View style={styles.line}>
               <MText
                 numberOfLines={stacked ? 3 : 1}
                 weight={item.unread || needs ? "600" : undefined}
-                color={quiet ? "secondaryLabel" : "label"}
+                color={quiet ? "secondaryInk" : "label"}
                 style={styles.title}
               >
                 {item.title}
@@ -236,7 +231,7 @@ function ChatRowView(props: ChatRowProps) {
             </View>
             {stacked ? (
               // The state leads line two, so it reads first and never sits alone on a line.
-              <MText variant="subheadline" color="secondaryLabel" numberOfLines={4}>
+              <MText variant="subheadline" color="secondaryInk" numberOfLines={4}>
                 {stateText}
                 {detailText ? "\u00A0· " : null}
                 {detailText}
@@ -245,7 +240,7 @@ function ChatRowView(props: ChatRowProps) {
               <View style={styles.line}>
                 <MText
                   variant="subheadline"
-                  color="secondaryLabel"
+                  color="secondaryInk"
                   numberOfLines={2}
                   style={styles.title}
                 >
