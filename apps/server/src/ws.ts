@@ -154,6 +154,7 @@ import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ThreadManagementService from "./orchestration-v2/ThreadManagementService.ts";
+import { makeSharedShellReads } from "./orchestration-v2/sharedShellReads.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
@@ -1677,6 +1678,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     const sql = yield* SqlClient.SqlClient;
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
+    const sharedShellReads = makeSharedShellReads(threadManagement);
     const projects = yield* ProjectStore.ProjectStoreV2;
     const projectService = yield* ProjectService.ProjectService;
     const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
@@ -1781,9 +1783,20 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
               return yield* projectItem(stored);
             }
             const threadId = stored.event.threadId;
+            if (batchedShells !== null) {
+              sharedShellReads.remember(
+                threadId,
+                stored.sequence,
+                batchedShells.get(threadId) ?? null,
+              );
+            }
             const shell =
               batchedShells === null
-                ? yield* threadManagement.getThreadShell(threadId)
+                ? yield* sharedShellReads.read(
+                    threadId,
+                    stored.sequence,
+                    threadManagement.getThreadShell(threadId),
+                  )
                 : (batchedShells.get(threadId) ?? null);
             return shellStreamItemFromThreadShell({ stored, shell });
           }),

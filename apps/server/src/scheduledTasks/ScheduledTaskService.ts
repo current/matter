@@ -3214,6 +3214,12 @@ export const layer = Layer.effect(
           SELECT MIN(due_at) AS due_at FROM scheduled_task_webhook_pending WHERE state = 'pending'
         `.pipe(NodeSqliteClient.readOnly);
         yield* pendingWebhooks.record(readVersion, next?.due_at ?? Infinity, now);
+      } else {
+        // Each claimed task already has a worker; its release invalidates, so ticks rest until then.
+        const inFlight = yield* Ref.get(pendingInFlight);
+        if (tasks.every(({ task_id }) => inFlight.has(task_id))) {
+          yield* pendingWebhooks.record(readVersion, Infinity, now);
+        }
       }
       yield* Effect.forEach(
         tasks,
@@ -3307,7 +3313,7 @@ export const layer = Layer.effect(
                     const next = new Set(active);
                     next.delete(taskId);
                     return next;
-                  })
+                  }).pipe(Effect.andThen(pendingWebhooks.invalidate))
                 : Effect.void,
           ).pipe(Effect.forkIn(serviceScope));
         },

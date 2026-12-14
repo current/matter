@@ -145,6 +145,9 @@ export function makeOlderRulesSessions(stamps: BotSessionStamps, control: BotSes
         control.isLive(session.id).pipe(Effect.map((live) => (live ? session.servers : []))),
       ).pipe(Effect.map((servers) => [...new Set(servers.flat())].toSorted())),
     /** Closes the older sessions that have gone idle since. */
-    sweep: Effect.suspend(() => settle()).pipe(Effect.asVoid),
+    // Runs every 5 s; with no session on older rules it has nothing to look at, so no span either.
+    sweep: Effect.suspend(() =>
+      stamps.older().length === 0 ? Effect.void : settle().pipe(Effect.asVoid),
+    ),
   };
 }

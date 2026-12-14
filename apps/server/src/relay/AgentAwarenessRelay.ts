@@ -1,3 +1,4 @@
+import { routineSpan } from "@t3tools/shared/observability";
 import type { AgentAwarenessThread } from "../orchestration-v2/ProjectionStore.ts";
 import {
   isListedThreadLineage,
@@ -934,7 +935,8 @@ export const make = Effect.gen(function* () {
           cause: Cause.pretty(cause),
         }).pipe(Effect.andThen(schedulePublishRetry(threadId)));
       }),
-      Effect.withSpan("AgentAwarenessRelay.publishThread"),
+      // Most publishes find publishing off or nothing new; only slow or failed ones stay in the trace.
+      Effect.withSpan("AgentAwarenessRelay.publishThread", { attributes: routineSpan }),
     );
   });
 
