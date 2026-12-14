@@ -28,11 +28,14 @@ export const BUBBLE_INSET_Y = 9;
 /** A bot chat's bubbles keep Messages' tighter insets, so a one-line bubble is about 36pt tall. */
 export const BOT_BUBBLE_INSET_X = 12;
 export const BOT_BUBBLE_INSET_Y = 7;
-/** A sender's name starts on its bubble's text edge, as Messages sets a group chat's. */
-export const SENDER_NAME_INSET = BOT_BUBBLE_INSET_X;
+/**
+ * A sender's name starts on its bubble's straight edge, not on its text edge as Messages sets it:
+ * Chris read the text-edge inset as a name that wasn't aligned over its bubble.
+ */
+export const SENDER_NAME_INSET = 0;
 /**
  * Where a bot's activity lines and steps start: their glyph on its bubbles' text edge, so the
- * name, the words and the work read down one column (the glyph sits 1pt inside its lane).
+ * words and the work read down one column (the glyph sits 1pt inside its lane).
  */
 /** Text scaled past this is at an accessibility size (AX1 is 28pt over Large's 17pt). */
 export const ACCESSIBILITY_FONT_SCALE = 1.5;
