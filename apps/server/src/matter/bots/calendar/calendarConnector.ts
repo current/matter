@@ -73,7 +73,7 @@ function find(client: CalendarMcpClient, names: ReadonlyArray<string>) {
   return tool;
 }
 
-export function calendarTools(client: CalendarMcpClient) {
+function calendarTools(client: CalendarMcpClient) {
   const calendars = find(client, [
     "list_gcal_calendars",
     "list_calendars",

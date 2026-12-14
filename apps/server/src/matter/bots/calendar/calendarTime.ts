@@ -75,9 +75,6 @@ export function addDays(w: WallTime, days: number): WallTime {
 export const weekday = (w: Pick<WallTime, "year" | "month" | "day">) =>
   new Date(Date.UTC(w.year, w.month - 1, w.day)).getUTCDay();
 
-export const isoDate = (w: Pick<WallTime, "year" | "month" | "day">) =>
-  `${String(w.year).padStart(4, "0")}-${String(w.month).padStart(2, "0")}-${String(w.day).padStart(2, "0")}`;
-
 /**
  * An instant from what a bot wrote: a date (midnight), a wall time in `timeZone`, or an instant
  * with `Z` or an offset. Undefined when it isn't one of those.

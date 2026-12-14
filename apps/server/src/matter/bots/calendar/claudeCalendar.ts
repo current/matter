@@ -54,7 +54,7 @@ const KNOWN: Record<string, { readOnly: boolean; inputSchema: unknown }> = {
   },
 };
 
-export function claudeCalendarConnectors(statuses: ReadonlyArray<McpServerStatus>) {
+function claudeCalendarConnectors(statuses: ReadonlyArray<McpServerStatus>) {
   return statuses.flatMap(({ config, name, status, scope, source, tools }) => {
     if (
       status !== "connected" ||
