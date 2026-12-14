@@ -30,7 +30,14 @@ const bot = {
   enabled: true,
   archivedAt: null,
   mainThreadId: threadId,
-  grants: { messageBots: false, createBots: false, browser: false, delegate: false, slack: true, email: true },
+  grants: {
+    messageBots: false,
+    createBots: false,
+    browser: false,
+    delegate: false,
+    slack: true,
+    email: true,
+  },
 } as unknown as MatterBot;
 
 const harness = (options: {

@@ -17,8 +17,8 @@ export class CardFileError extends Schema.TaggedError<CardFileError>()("CardFile
  */
 export const makeCardFiles = (
   stateDir: string,
-  fs: FileSystem.FileSystem["Service"],
-  path: Path.Path["Service"],
+  fs: FileSystem.FileSystem,
+  path: Path.Path,
   digest: Digest.Digest["Service"],
 ) => {
   const root = path.join(stateDir, "matter-bot-card-files");
