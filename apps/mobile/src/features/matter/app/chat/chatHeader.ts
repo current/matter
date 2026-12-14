@@ -263,7 +263,8 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
                 : [
                     {
                       id: "bot-model",
-                      title: modelMenu.label,
+                      // The native bar's submenus take no subtitle, so the row names itself beside the model.
+                      title: gt`Model: ${{ model: modelMenu.label }}`,
                       icon: "cpu",
                       items: botModelMenuItems(modelMenu),
                     },

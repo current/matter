@@ -46,7 +46,7 @@ import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMessageScope.matter";
 import { DisclosureChevron, useAccessibilityLines } from "./DisclosureChevron";
 import { BotActivityLine } from "./bot/BotActivityLine";
-import { BOT_GUTTER, useBotChat } from "./bot/BotChatContext";
+import { BOT_GUTTER, BUBBLE_INSET_X, BUBBLE_INSET_Y, useBotChat } from "./bot/BotChatContext";
 import { bubbleMeasureRuns, glueLinkSeparators, huggedBubbleTextWidth } from "./bot/botChatRows";
 import { BotMessageFrame } from "./bot/BotMessageFrame";
 import { MATTER_CHAT_CARDS } from "./cards";
@@ -761,7 +761,7 @@ function ChatAssistantRow(props: {
           onTextLayout={(event) => {
             const { lines } = event.nativeEvent;
             const widest = Math.max(0, ...lines.map((line) => wrappedLineWidth(line, fontSize)));
-            const width = widest > 0 ? Math.ceil(widest) + 2 : null;
+            const width = widest > 0 ? Math.ceil(widest) + 1 : null;
             setMeasured({
               text,
               scale: fontScale,
@@ -940,7 +940,6 @@ function useMessageMenu(
 const TALL_FRACTION = 0.5;
 
 /** A bubble's padding beside its text. */
-const BUBBLE_INSET_X = 14;
 /** Under any interface font's space, so taking it off a wrapped line never rewraps a word. */
 const SPACE_EM_FLOOR = 0.22;
 
@@ -1232,7 +1231,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderCurve: "continuous",
     paddingHorizontal: BUBBLE_INSET_X,
-    paddingVertical: 9,
+    paddingVertical: BUBBLE_INSET_Y,
   },
   bubbleText: { color: MatterColors.label },
   foldButton: { alignSelf: "flex-start", paddingTop: 6 },
@@ -1260,7 +1259,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderCurve: "continuous",
     paddingHorizontal: BUBBLE_INSET_X,
-    paddingVertical: 9,
+    paddingVertical: BUBBLE_INSET_Y,
     overflow: "hidden",
   },
   tableFade: { position: "absolute", top: 0, bottom: 0 },

@@ -22,6 +22,9 @@ export function useBotChat(): BotChatPresentation | null {
 export const BOT_AVATAR_SIZE = 28;
 export const BOT_AVATAR_GAP = 8;
 export const BOT_GUTTER = BOT_AVATAR_SIZE + BOT_AVATAR_GAP;
+/** A message bubble's text inset, which the avatar and name beside a bot's bubble line up with. */
+export const BUBBLE_INSET_X = 14;
+export const BUBBLE_INSET_Y = 9;
 
 /** The presentation by value: the roster hands a new bot object on every refresh. */
 export function useBotChatPresentation(
