@@ -59,6 +59,7 @@ import { HomeGreeting } from "./HomeGreeting";
 import { homeComposerRise, homeComposerTabsLift } from "./homeLayout";
 import { MenuDisc } from "./MenuDisc";
 import { ZenChatPage } from "../zen/ZenPage";
+import { BotModeLanding } from "../botmode/BotModeLanding";
 import { ZenLanding } from "./ZenLanding";
 import { pageSlideLayout, usePageSlideShift } from "../navigation/PageSlideLayout";
 
@@ -231,7 +232,9 @@ function HomeContent() {
           onFade={home.fade}
           onLeft={home.left}
         >
-          {chrome.zen ? (
+          {chrome.botMode ? (
+            <BotModeLanding />
+          ) : chrome.zen ? (
             <ZenLanding>
               <HomePage />
             </ZenLanding>

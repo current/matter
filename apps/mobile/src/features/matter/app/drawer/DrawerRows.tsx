@@ -353,12 +353,21 @@ export function useChatPreviewText(preview: ChatPreview): string | null {
 export function useChatRowTimeText(time: ChatRowTime | null): string | null {
   const gt = useGT();
   const locale = useLocale();
+  return chatRowTimeLabel(time, locale, gt({ context: "when a chat last moved" })`Yesterday`);
+}
+
+/** `useChatRowTimeText` for a list of times, with "Yesterday" passed in already localized. */
+export function chatRowTimeLabel(
+  time: ChatRowTime | null,
+  locale: string,
+  yesterday: string,
+): string | null {
   if (time === null) return null;
   switch (time.kind) {
     case "time":
       return formatDate(locale, time.ms, { hour: "numeric", minute: "2-digit" });
     case "yesterday":
-      return gt({ context: "when a chat last moved" })`Yesterday`;
+      return yesterday;
     case "weekday":
       return formatDate(locale, time.ms, { weekday: "long" });
     case "date":

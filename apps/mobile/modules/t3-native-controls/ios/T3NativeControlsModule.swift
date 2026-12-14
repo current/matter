@@ -65,6 +65,23 @@ public final class T3NativeControlsModule: Module {
       ViewName("ScrollEdgeBleed")
     }
 
+    View(T3BotBarView.self) {
+      ViewName("BotBar")
+      Events("onBarEvent")
+      Prop("rows") { (view: T3BotBarView, value: [[String: Any]]) in view.model.rows = BotBarRow.list(value) }
+      Prop("recents") { (view: T3BotBarView, value: [[String: Any]]) in view.model.recents = BotBarRow.list(value) }
+      Prop("results") { (view: T3BotBarView, value: [[String: Any]]) in view.model.results = BotBarRow.list(value) }
+      Prop("bots") { (view: T3BotBarView, value: [[String: Any]]) in view.model.bots = BotBarRow.list(value) }
+      Prop("actions") { (view: T3BotBarView, value: [[String: Any]]) in view.model.actions = BotBarRow.list(value) }
+      Prop("selectedBot") { (view: T3BotBarView, value: String) in view.model.selectedBot = value }
+      Prop("avatar") { (view: T3BotBarView, value: [String: Any]?) in view.model.avatar = BotBarFace(value) }
+      Prop("sectionSymbol") { (view: T3BotBarView, value: String) in view.model.sectionSymbol = value }
+      Prop("labels") { (view: T3BotBarView, value: [String: String]) in view.model.labels = value }
+      Prop("column") { (view: T3BotBarView, value: Double) in view.model.column = CGFloat(value) }
+      Prop("closeToken") { (view: T3BotBarView, value: Int) in view.closeToken = value }
+      Prop("appearance") { (view: T3BotBarView, value: String) in view.appearance = value }
+    }
+
     AsyncFunction("getMatterAppIcon") { () -> String? in
       let app = UIApplication.shared
       guard app.supportsAlternateIcons else { return nil }

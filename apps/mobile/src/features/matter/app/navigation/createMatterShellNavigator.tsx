@@ -69,6 +69,7 @@ import {
 import { SIDEBAR_RAIL_WIDTH } from "./shellLayout";
 import { TabletopDeck } from "./TabletopDeck";
 import { useShellPalette } from "./shellPalette";
+import { BOT_BAR_RESERVED } from "../botmode/botModeLayout";
 import { useRestoreLastChat } from "./useRestoreLastChat";
 import { useShellLayout, useTabletopDeck } from "./useShellLayout";
 
@@ -131,6 +132,8 @@ type MatterShellNavigatorProps = DefaultNavigatorOptions<
     /** On a phone, Dockside's nav over every scene instead of the drawer. */
     readonly tabs: boolean;
     readonly zenMode: boolean;
+    /** Bot Mode's bar, floating over every section in place of the drawer and the nav. */
+    readonly botBar?: ReactNode;
   };
 
 /**
@@ -148,6 +151,7 @@ function MatterShellNavigator({
   sidebar,
   tabs,
   zenMode,
+  botBar = null,
 }: MatterShellNavigatorProps) {
   const { state, descriptors, navigation, NavigationContent } = useNavigationBuilder<
     TabNavigationState<ParamListBase>,
@@ -170,15 +174,17 @@ function MatterShellNavigator({
   const focused = state.routes[state.index]!;
   const onHome = descriptors[focused.key]!.options.home === true;
   const zen = zenMode && onHome;
+  // Bot Mode is one page under its bar at every width: no sidebar, drawer or nav.
+  const botMode = botBar !== null;
   // When the Duo stands like a book its hinge still separates the two pages.
-  const wide = layout.split && (!zen || layout.fold > 0);
-  const navShows = tabs && !wide;
+  const wide = layout.split && !botMode && (!zen || layout.fold > 0);
+  const navShows = tabs && !wide && !botMode;
   // Wherever the Duo puts its vertical bar beside a page (folded on its left, else on the right),
   // the bar takes each page's bar items (the page reaches under it), and the shell's Search and
   // New chat join them, low. A sidebar pinned on the left would sit under a left bar, and the Duo
   // has none there.
   const verticalBar =
-    !zen && !navShows && (layout.rail === "right" || (layout.rail === "left" && !wide));
+    !zen && !botMode && !navShows && (layout.rail === "right" || (layout.rail === "left" && !wide));
   // The bar holds Home, Tasks, Pull Requests and Settings as its tab bar, as Slack's holds its
   // capsule, with New chat apart at its foot; the sidebar lists the rest under Search. Closed and
   // sideways the bar is too short for them (UIKit folds the last behind a "…"), so there it holds
@@ -190,7 +196,7 @@ function MatterShellNavigator({
   // too little width for a chat's title. Folded beside the vertical bar it slides over the page
   // too, which must stay put for the bar to keep its items.
   const upright = wide && layout.collapsible && layout.hinge?.axis === "horizontal";
-  const pageDrawer = !zen && !wide && !tabs;
+  const pageDrawer = !zen && !wide && !tabs && !botMode;
   const overlayDrawer = upright || (pageDrawer && verticalBar);
   // Under a left bar the page starts at the window's edge, so it slides the bar's width further.
   const drawer = useDrawerMotion(
@@ -314,7 +320,7 @@ function MatterShellNavigator({
   useLayoutEffect(() => {
     if (railGround !== null) screen.setOptions({ contentStyle: { backgroundColor: railGround } });
   }, [screen, railGround]);
-  const inPage = chatOpensInPage({ wide, tabs });
+  const inPage = !botMode && chatOpensInPage({ wide, tabs });
   const homeRoute = state.routes.find((route) => route.name === "HomeTab");
   const selected = homeChat(state.routes);
   const chat = inPage ? (selected ?? null) : null;
@@ -398,6 +404,7 @@ function MatterShellNavigator({
   };
   const chrome = {
     zen,
+    botMode,
     nav,
     drawer: pageDrawer || upright ? drawer : null,
     sidebar: wide,
@@ -499,7 +506,7 @@ function MatterShellNavigator({
     }
     const active = index === state.index;
     // In the Duo's tabletop pose a section ends at the crease, over the deck's bar.
-    const reserved = navShows ? nav.reserved : deck;
+    const reserved = navShows ? nav.reserved : botMode ? BOT_BAR_RESERVED : deck;
     // A section's own first page has the menu button; a page pushed on it has Back there.
     const firstPage = (route.state?.index ?? 0) === 0;
     const menu =
@@ -510,7 +517,7 @@ function MatterShellNavigator({
         style={[styles.fill, styles.grouped, { paddingBottom: reserved }]}
       >
         <PageHomeContext value={!unsettled.has(route.key)}>{render()}</PageHomeContext>
-        {navShows ? (
+        {navShows || botMode ? (
           <View
             pointerEvents="none"
             style={[
@@ -682,6 +689,7 @@ function MatterShellNavigator({
             }
           >
             <ShellBarItemsContext value={shellBar}>{scenes}</ShellBarItemsContext>
+            {botBar}
             {navShows ? (
               <MatterBottomNav
                 items={state.routes.map((route) => {

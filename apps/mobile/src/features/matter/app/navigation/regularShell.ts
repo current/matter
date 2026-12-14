@@ -2,7 +2,7 @@ import { Dimensions, Platform } from "react-native";
 
 import { currentNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { chatOpensInPage } from "./chatPlacement";
-import { readMatterNavigationMode } from "./matterNavigationStore";
+import { readBotMode, readMatterNavigationMode } from "./matterNavigationStore";
 import { isSplitShell, windowFold } from "./shellLayout";
 
 /**
@@ -30,6 +30,7 @@ export function isSplitShellNow() {
 
 /** Where a chat opens right now, for code outside React (links, notifications). */
 export function chatOpensInPageNow() {
+  if (readBotMode()) return false;
   return chatOpensInPage({
     wide: isRegularShell(Dimensions.get("window")),
     tabs: readMatterNavigationMode() === "tabs",
