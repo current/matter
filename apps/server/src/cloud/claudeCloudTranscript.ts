@@ -1,6 +1,7 @@
 import {
   CLAUDE_CLOUD_THREAD_ID_PREFIX,
   type ClaudeCloudPendingRequest,
+  type ClaudeCloudPermissionMode,
   MessageId,
   NodeId,
   type OrchestrationV2PlanStep,
@@ -8,6 +9,7 @@ import {
   type OrchestrationV2TurnItem,
   type OrchestrationV2TurnItemStatus,
   type OrchestrationV2WebSearchResult,
+  parseClaudeCloudPermissionMode,
   PlanId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -33,6 +35,8 @@ export interface ClaudeCloudTranscriptMapping {
   readonly pendingRequest: ClaudeCloudPendingRequest | null;
   /** From the newest events: running between a user message and its `result`; needs_input while a can_use_tool / question / plan request is unanswered; failed when the last result is an error. null when nothing can be told. */
   readonly activity: ClaudeCloudTranscriptActivity | null;
+  /** The newest permission mode a system event reported, or null. */
+  readonly permissionMode: ClaudeCloudPermissionMode | null;
 }
 
 const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
@@ -523,6 +527,62 @@ interface PendingControlRequest {
   readonly request: ClaudeCloudPendingRequest;
 }
 
+const PERMISSION_DETAIL_MAX_FIELDS = 4;
+
+const fieldWords = (key: string) => {
+  const words = key
+    .replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replaceAll(/[_-]+/g, " ")
+    .trim()
+    .toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+const scalarText = (value: unknown): string | undefined => {
+  if (typeof value === "string") return nonEmptyString(value)?.trim();
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (!Array.isArray(value)) return undefined;
+  const items = value.map(scalarText).filter((item) => item !== undefined);
+  return items.length === value.length && items.length > 0 ? items.join(", ") : undefined;
+};
+
+/**
+ * A tool's input as a short line a person reads in a permission prompt, never raw JSON:
+ * the command or path when there is one, `owner/repo with push access` for a repository, and
+ * otherwise its plain fields as `Label: value`.
+ */
+export function readableToolInput(input: unknown): string | undefined {
+  const subject =
+    firstStringField(input, ["command", "cmd", "script"]) ??
+    firstStringField(input, ["file_path", "path", "url", "filename", "fileName"]);
+  if (subject !== undefined) return subject;
+  if (!isRecord(input)) return scalarText(input);
+  const used = new Set<string>();
+  let lead: string | undefined;
+  const owner = scalarText(input.owner);
+  const repoKey = input.repo === undefined ? "repository" : "repo";
+  const repo = scalarText(input[repoKey]);
+  if (repo !== undefined) {
+    lead = owner === undefined || repo.includes("/") ? repo : `${owner}/${repo}`;
+    used.add(repoKey).add("owner");
+    const access = scalarText(input.access) ?? scalarText(input.permission);
+    if (access !== undefined) {
+      lead = `${lead} with ${access} access`;
+      used.add("access").add("permission");
+    }
+  }
+  const fields = Object.entries(input).flatMap(([key, value]) => {
+    if (used.has(key)) return [];
+    const text = scalarText(value);
+    return text === undefined ? [] : [`${fieldWords(key)}: ${text}`];
+  });
+  const parts = [...(lead === undefined ? [] : [lead]), ...fields].slice(
+    0,
+    PERMISSION_DETAIL_MAX_FIELDS,
+  );
+  return parts.length === 0 ? undefined : parts.join(" · ");
+}
+
 function pendingRequestFor(request: unknown): ClaudeCloudPendingRequest {
   const toolName = nonEmptyString(get(request, "tool_name")) ?? "a tool";
   const displayName = nonEmptyString(get(request, "display_name")) ?? toolName;
@@ -557,12 +617,7 @@ function pendingRequestFor(request: unknown): ClaudeCloudPendingRequest {
       detail: labels.length === 0 ? null : truncate(labels.join(" · "), REQUEST_DETAIL_MAX_CHARS),
     };
   }
-  const subject =
-    firstStringField(input, ["command", "cmd", "script"]) ??
-    firstStringField(input, ["file_path", "path", "url", "filename", "fileName"]);
-  const serialized = input === undefined ? undefined : jsonText(input);
-  const detail =
-    subject ?? (serialized === undefined || serialized === "{}" ? undefined : serialized);
+  const detail = readableToolInput(input);
   return {
     kind: "permission",
     title: truncate(`Allow ${displayName}`, 200),
@@ -1051,5 +1106,10 @@ export function mapClaudeCloudEvents(input: {
       ? item
       : { ...item, runId: RunId.make(`${threadId}:run:${turn}`) };
   });
-  return { turnItems, pendingRequest: pending, activity };
+  let permissionMode: ClaudeCloudPermissionMode | null = null;
+  for (const event of input.events) {
+    if (get(event, "type") !== "system") continue;
+    permissionMode = parseClaudeCloudPermissionMode(get(event, "permissionMode")) ?? permissionMode;
+  }
+  return { turnItems, pendingRequest: pending, activity, permissionMode };
 }

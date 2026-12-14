@@ -21,6 +21,7 @@ import {
   CLAUDE_CLOUD_OFFLOAD_POLICY_LABELS,
   CLAUDE_CLOUD_OFFLOAD_POLICY_ORDER,
 } from "../components/cloud/claudeCloudCopy";
+import { ClaudeCloudPermissionSelect } from "../components/cloud/ClaudeCloudPermissionSelect";
 
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -212,6 +213,20 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
         </div>
         <p className="max-w-prose text-xs text-muted-foreground">
           {m(CLAUDE_CLOUD_OFFLOAD_POLICY_DESCRIPTIONS[settings.offloadPolicy])}
+        </p>
+      </section>
+      <section className="flex flex-col gap-1.5" data-claude-cloud-permissions="">
+        <span className="text-xs text-muted-foreground">
+          <T>Permissions for new sessions</T>
+        </span>
+        <ClaudeCloudPermissionSelect
+          className="sm:w-56"
+          value={settings.permissionLevel}
+          disabled={disabled}
+          onChange={(permissionLevel) => void save({ permissionLevel })}
+        />
+        <p className="max-w-prose text-xs text-muted-foreground">
+          <T>Agents' launches use it too. To change a running session, use claude.ai.</T>
         </p>
       </section>
       <label className="flex flex-col gap-1 sm:w-56">

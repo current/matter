@@ -3,7 +3,7 @@ import { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
-import { mapClaudeCloudEvents } from "./claudeCloudTranscript.ts";
+import { mapClaudeCloudEvents, readableToolInput } from "./claudeCloudTranscript.ts";
 
 const SESSION = "session_test0001";
 const decodeItem = Schema.decodeUnknownSync(OrchestrationV2TurnItem);
@@ -428,6 +428,33 @@ describe("mapClaudeCloudEvents", () => {
       turnItems: [],
       pendingRequest: null,
       activity: null,
+      permissionMode: null,
     });
+  });
+
+  it("reports the newest permission mode a system event carries", () => {
+    const mapped = mapClaudeCloudEvents({
+      sessionId: SESSION,
+      events: [
+        { ...init("i1"), permissionMode: "manual" },
+        { type: "system", subtype: "status", uuid: "s1", created_at: at() },
+        { ...init("i2"), permissionMode: "auto" },
+      ],
+    });
+    expect(mapped.permissionMode).toBe("auto");
+  });
+
+  it("reads a permission prompt's input as words, never JSON", () => {
+    expect(readableToolInput({ access: "push", owner: "current", repo: "cusplight" })).toBe(
+      "current/cusplight with push access",
+    );
+    expect(readableToolInput({ command: "rm -rf build", description: "Clean" })).toBe(
+      "rm -rf build",
+    );
+    expect(readableToolInput({ maxResults: 5, labels: ["bug", "ui"], nested: { a: 1 } })).toBe(
+      "Max results: 5 · Labels: bug, ui",
+    );
+    expect(readableToolInput({})).toBeUndefined();
+    expect(readableToolInput(undefined)).toBeUndefined();
   });
 });

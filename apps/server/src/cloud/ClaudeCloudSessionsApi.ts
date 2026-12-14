@@ -3,6 +3,7 @@ import {
   type ClaudeCloudErrorCode,
   type ClaudeCloudInterruptRequest,
   type ClaudeCloudPendingRequest,
+  type ClaudeCloudPermissionMode,
   type ClaudeCloudRemoteSession,
   type ClaudeCloudRemoteSessionsResponse,
   type ClaudeCloudSessionState,
@@ -12,6 +13,7 @@ import {
   type TrackedClaudeCloudSession,
   ClaudeCloudSessionId,
   claudeCloudSessionUrl,
+  parseClaudeCloudPermissionMode,
   parseClaudeCloudSessionRef,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -57,7 +59,7 @@ export const CLAUDE_CLOUD_REFRESH_REQUIRED_DETAIL =
   "Claude's sign-in needs a refresh: run any Claude chat or `claude` once.";
 
 const INTERRUPT_UNSUPPORTED_DETAIL =
-  "Interrupting a Claude Cloud session isn't supported yet: the Claude CLI does not allow attaching to an existing cloud session for this account. Stop it on claude.ai or in the Claude app.";
+  "Stopping a Claude Cloud session from Matter isn't available yet: the Claude CLI's attach mode that can stop one is turned off for this account. Stop it on claude.ai or in the Claude app.";
 
 const fail = (code: ClaudeCloudErrorCode, message: string) =>
   Effect.fail(new ClaudeCloudService.ClaudeCloudError({ code, message }));
@@ -261,6 +263,8 @@ const mapRemoteSession = (input: {
   readonly instanceId: ProviderInstanceId;
   readonly tracked: TrackedClaudeCloudSession | null;
   readonly transcriptActivity?: ClaudeCloudTranscriptActivity | null;
+  /** The transcript's newest reported mode; the session record often leaves it out. */
+  readonly transcriptPermissionMode?: ClaudeCloudPermissionMode | null;
 }): ClaudeCloudRemoteSession | null => {
   const validId = decodeSessionId(input.raw.id);
   if (Option.isNone(validId)) return null;
@@ -315,6 +319,9 @@ const mapRemoteSession = (input: {
     summary: nonEmpty(summaryObj?.status_detail) ?? nonEmpty(summaryObj?.recent_action),
     needsAction: nonEmpty(summaryObj?.needs_action),
     contextUsage,
+    permissionMode:
+      input.transcriptPermissionMode ??
+      parseClaudeCloudPermissionMode(input.raw.session_context?.permission_mode),
     tracked: input.tracked,
   };
 };
@@ -428,6 +435,7 @@ interface TranscriptCacheEntry {
   readonly turnItems: ReadonlyArray<OrchestrationV2TurnItem>;
   readonly pendingRequest: ClaudeCloudPendingRequest | null;
   readonly activity: ClaudeCloudTranscriptActivity | null;
+  readonly permissionMode: ClaudeCloudPermissionMode | null;
 }
 
 interface ClaudeCloudSessionsApiEventsPage {
@@ -984,6 +992,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
               turnItems: existing.turnItems,
               pendingRequest: existing.pendingRequest,
               activity: existing.activity,
+              permissionMode: existing.permissionMode,
             }
           : mapEvents({ sessionId: id, events: rawEvents });
       const prevItemState = existing?.itemState ?? new Map();
@@ -1006,6 +1015,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
         instanceId: account.instanceId,
         tracked,
         transcriptActivity: mappedTranscript.activity,
+        transcriptPermissionMode: mappedTranscript.permissionMode,
       });
       if (session === null) {
         return yield* fail(
@@ -1027,6 +1037,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
         turnItems: mappedTranscript.turnItems,
         pendingRequest: mappedTranscript.pendingRequest,
         activity: mappedTranscript.activity,
+        permissionMode: mappedTranscript.permissionMode,
       };
       yield* putTranscriptCache(entry);
       return entry;

@@ -12,11 +12,8 @@ import { T, useGT, useMessages } from "gt-react";
 import {
   CircleAlertIcon,
   CloudDownloadIcon,
-  CloudIcon,
   EllipsisIcon,
   ExternalLinkIcon,
-  FolderIcon,
-  GitBranchIcon,
   LinkIcon,
   MessageCircleQuestionIcon,
 } from "lucide-react";
@@ -60,7 +57,11 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { CLAUDE_CLOUD_STATE_BADGE, CLAUDE_CLOUD_STATE_LABELS } from "./claudeCloudCopy";
+import {
+  CLAUDE_CLOUD_PERMISSION_MODE_LABELS,
+  CLAUDE_CLOUD_STATE_BADGE,
+  CLAUDE_CLOUD_STATE_LABELS,
+} from "./claudeCloudCopy";
 import {
   cloudErrorText,
   pollClaudeCloudTranscriptSoon,
@@ -217,8 +218,8 @@ function CloudSessionMeta({
   const { account, model } = useCloudSessionLabels(session);
   const state = sending && session.state === "idle" ? "running" : session.state;
   // Repository, branch and model already sit in the composer, so the header keeps only the state.
-  const details = [cloudSessionSource(session), session.branch, model, account].filter(
-    (part): part is string => Boolean(part),
+  const details = [cloudSessionSource(session), model, account].filter((part): part is string =>
+    Boolean(part),
   );
   const badge = (
     <Badge variant={CLAUDE_CLOUD_STATE_BADGE[state]} data-claude-cloud-header-state={state}>
@@ -377,7 +378,6 @@ function CloudSessionBody({
     notices.push(
       pendingNotice(gt, {
         request,
-        needsAction: session?.needsAction ?? null,
         url: session?.url ?? claudeCloudSessionUrl(sessionId),
       }),
     );
@@ -468,17 +468,14 @@ function CloudSessionBody({
   );
 }
 
+/**
+ * The prompt the session waits on, titled once with its input in words. The Claude CLI can't
+ * answer cloud prompts for this account (its stream-json attach is behind a feature gate), so the
+ * answer happens on claude.ai.
+ */
 function pendingNotice(
   gt: ReturnType<typeof useGT>,
-  {
-    request,
-    needsAction,
-    url,
-  }: {
-    request: ClaudeCloudPendingRequest;
-    needsAction: string | null;
-    url: string;
-  },
+  { request, url }: { request: ClaudeCloudPendingRequest; url: string },
 ): ComposerBannerStackItem {
   const title =
     request.title ||
@@ -487,33 +484,17 @@ function pendingNotice(
       : request.kind === "plan"
         ? gt`Claude is waiting for you to review its plan`
         : gt`Claude is waiting for your answer`);
-  const detail = [request.detail, needsAction].filter(
-    (part, index, parts): part is string =>
-      typeof part === "string" && part.trim() !== "" && parts.indexOf(part) === index,
-  );
   return {
     id: "pending-request",
     variant: "warning",
     icon: <MessageCircleQuestionIcon />,
     title,
-    description: request.title ? gt`Claude is waiting for you` : undefined,
-    children: (
-      <ComposerBanner.Body
-        className="flex flex-col gap-1 pt-0.5 pb-1.5 pe-2 text-xs whitespace-pre-wrap text-muted-foreground"
-        data-claude-cloud-pending=""
-      >
-        {detail.map((part) => (
-          <span key={part} className="text-foreground/80">
-            {part}
-          </span>
-        ))}
-        <span>{gt`Answering from Matter isn't supported yet.`}</span>
-      </ComposerBanner.Body>
-    ),
+    description: request.detail ?? undefined,
     actions: (
       <Button
         size="xs"
-        variant="ghost"
+        variant="outline"
+        data-claude-cloud-pending=""
         render={<a href={url} target="_blank" rel="noreferrer noopener" />}
       >
         <ExternalLinkIcon aria-hidden="true" />
@@ -553,8 +534,12 @@ function CloudComposer({
   const hasContent = draft.trim().length > 0;
   const disabled = disabledReason !== null;
   const replaceSendWithStop = showStop && !hasContent;
+  const m = useMessages();
   const source = session ? cloudSessionSource(session) : null;
   const modelLabel = useCloudSessionLabels(session).shortModel;
+  const permissionLabel = session?.permissionMode
+    ? m(CLAUDE_CLOUD_PERMISSION_MODE_LABELS[session.permissionMode])
+    : null;
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -664,27 +649,46 @@ function CloudComposer({
               </div>
             </form>
           </ComposerSurface.Host>
-          {source !== null ? (
+          {source !== null || permissionLabel !== null ? (
             <ComposerSurface.ContextStrip>
-              <span className="flex min-w-0 items-center gap-3 ps-1.5">
-                <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground/80">
-                  <FolderIcon aria-hidden="true" className="size-3.5 shrink-0 opacity-70" />
-                  <span className="truncate">{session?.repository ?? source}</span>
-                </span>
-                <span className="flex shrink-0 items-center gap-1 text-info-foreground">
-                  <CloudIcon aria-hidden="true" className="size-3.5" />
-                  {gt`Cloud`}
-                </span>
+              <span
+                className="flex min-w-0 items-center gap-1.5 ps-1.5"
+                data-claude-cloud-source=""
+              >
+                {session?.repository ? (
+                  <span className="truncate">{session.repository.split("/").at(-1)}</span>
+                ) : null}
+                {session?.repository && session.branch ? (
+                  <span aria-hidden="true" className="shrink-0 font-light opacity-55">
+                    /
+                  </span>
+                ) : null}
+                {session?.branch ? (
+                  <span className="truncate" data-claude-cloud-branch="">
+                    {session.branch}
+                  </span>
+                ) : null}
               </span>
-              {session?.branch ? (
-                <span
-                  className="ms-auto flex min-w-0 items-center gap-1.5 pe-1.5"
-                  data-claude-cloud-branch=""
-                >
-                  <GitBranchIcon aria-hidden="true" className="size-3.5 shrink-0 opacity-70" />
-                  <span className="truncate">{session.branch}</span>
-                </span>
-              ) : null}
+              <span className="ms-auto flex shrink-0 items-center gap-3 pe-1.5">
+                <span>{gt`Cloud`}</span>
+                {permissionLabel !== null ? (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <span
+                          tabIndex={0}
+                          aria-label={gt`Permissions: ${{ label: permissionLabel }}`}
+                          className="text-(--mc-amber,var(--color-warning-foreground))"
+                          data-claude-cloud-permission-mode={session?.permissionMode ?? ""}
+                        />
+                      }
+                    >
+                      {permissionLabel}
+                    </TooltipTrigger>
+                    <TooltipPopup>{gt`Change it on claude.ai.`}</TooltipPopup>
+                  </Tooltip>
+                ) : null}
+              </span>
             </ComposerSurface.ContextStrip>
           ) : null}
         </ComposerSurface.Shell>

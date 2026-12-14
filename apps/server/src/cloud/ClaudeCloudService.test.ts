@@ -374,6 +374,8 @@ describe("ClaudeCloudService", () => {
       assert.deepStrictEqual(pty?.args, [
         "-n",
         "Fix flaky tests",
+        "--permission-mode",
+        "auto",
         "--cloud",
         "Run the full test suite and fix failures",
       ]);
@@ -517,6 +519,27 @@ describe("ClaudeCloudService", () => {
       assert.strictEqual(noSession.code, "cli_failed");
       assert.include(noSession.message, "something went wrong");
     }).pipe(Effect.scoped, Effect.provide(layerDependencies)),
+  );
+
+  it.effect("launches at the chosen permission level, else the add-on's", () =>
+    Effect.gen(function* () {
+      yield* configure(true, { permissionLevel: "auto-accept-edits" });
+      const cloud = yield* ClaudeCloudService.make;
+      const modeOf = () =>
+        scenario.calls
+          .filter((call) => call.kind === "pty")
+          .at(-1)
+          ?.args.at(3);
+      yield* cloud.launchSession({ prompt: "Run tests", projectId: PROJECT, createdBy: "agent" });
+      assert.strictEqual(modeOf(), "acceptEdits");
+      yield* cloud.launchSession({
+        prompt: "Run tests",
+        projectId: PROJECT,
+        createdBy: "user",
+        permissionLevel: "approval-required",
+      });
+      assert.strictEqual(modeOf(), "manual");
+    }).pipe(Effect.provide(layerDependencies)),
   );
 
   it.effect("sends follow-ups with --cloud and JSON output and records the reply", () =>

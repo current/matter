@@ -711,7 +711,7 @@ describe("ClaudeCloudSessionsApi", () => {
         const turnItems = [...byId.entries()].map(([id, entry]) =>
           makeTurnItem(sessionId, id, entry.ordinal, entry.text),
         );
-        return { turnItems, pendingRequest: null, activity };
+        return { turnItems, pendingRequest: null, activity, permissionMode: null };
       };
 
       return Effect.gen(function* () {
@@ -916,6 +916,7 @@ describe("ClaudeCloudSessionsApi", () => {
       }),
       pendingRequest: null,
       activity: null,
+      permissionMode: null,
     });
     return Effect.gen(function* () {
       yield* enableAddon;

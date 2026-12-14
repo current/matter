@@ -32,6 +32,7 @@ describe("claude-cloud add-on", () => {
         agentDelegationMode: "ask",
         delegationRules: "Only e2e suites.",
         autoPushBeforeLaunch: true,
+        permissionLevel: "approval-required",
       }),
     ).toEqual({
       defaultInstanceId: "claude-alt",
@@ -39,6 +40,7 @@ describe("claude-cloud add-on", () => {
       agentDelegationMode: "ask",
       delegationRules: "Only e2e suites.",
       autoPushBeforeLaunch: true,
+      permissionLevel: "approval-required",
     });
     expect(
       claudeCloudSettingsFromConfig({
@@ -46,8 +48,10 @@ describe("claude-cloud add-on", () => {
         agentDelegationMode: "sometimes",
         delegationRules: 42,
         autoPushBeforeLaunch: "yes",
+        permissionLevel: "full-access",
       }),
     ).toEqual(CLAUDE_CLOUD_DEFAULT_SETTINGS);
+    expect(CLAUDE_CLOUD_DEFAULT_SETTINGS.permissionLevel).toBe("auto");
   });
 
   it("keeps config written before offload policies, and derives the mode from the policy", () => {
@@ -86,6 +90,13 @@ describe("claude-cloud add-on", () => {
     expect(auto).toContain("`claude_cloud_status`");
     expect(auto).toContain("advice.level");
     expect(auto).not.toContain("delegation rules");
+    expect(auto).not.toContain("Cloud first");
+    expect(
+      claudeCloudAgentInstructions({
+        ...CLAUDE_CLOUD_DEFAULT_SETTINGS,
+        offloadPolicy: "cloud_first",
+      }),
+    ).toContain("The user chose Cloud first");
     const ask = claudeCloudAgentInstructions({
       ...CLAUDE_CLOUD_DEFAULT_SETTINGS,
       offloadPolicy: "ask",

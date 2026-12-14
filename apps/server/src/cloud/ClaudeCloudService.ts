@@ -1,6 +1,7 @@
 import {
   type AddonRuntimeStatus,
   CLAUDE_CLOUD_ADDON_ID,
+  CLAUDE_CLOUD_CLI_PERMISSION_MODE,
   type ClaudeCloudAccountStatus,
   type ClaudeCloudAddonSettings,
   type ClaudeCloudBlocker,
@@ -764,6 +765,7 @@ export const make = Effect.gen(function* () {
         ...(patch.autoPushBeforeLaunch === undefined
           ? {}
           : { autoPushBeforeLaunch: patch.autoPushBeforeLaunch }),
+        ...(patch.permissionLevel === undefined ? {} : { permissionLevel: patch.permissionLevel }),
       })
       .pipe(
         Effect.mapError(
@@ -909,8 +911,16 @@ export const make = Effect.gen(function* () {
     const run = yield* runner
       .runPty({
         command: launch.command,
-        // `--cloud` takes the task as its own value; a positional prompt is rejected.
-        args: ["-n", title, "--cloud", input.prompt],
+        // `--cloud` takes the task as its own value; a positional prompt is rejected. The mode only
+        // reaches the session here: follow-ups through `-p --cloud <id>` ignore it.
+        args: [
+          "-n",
+          title,
+          "--permission-mode",
+          CLAUDE_CLOUD_CLI_PERMISSION_MODE[input.permissionLevel ?? settings.permissionLevel],
+          "--cloud",
+          input.prompt,
+        ],
         cwd,
         env: launch.env,
         timeoutMs: LAUNCH_TIMEOUT_MS,

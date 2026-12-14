@@ -1,4 +1,9 @@
-import type { ClaudeCloudOffloadPolicy, ClaudeCloudSessionState } from "@t3tools/contracts";
+import type {
+  ClaudeCloudOffloadPolicy,
+  ClaudeCloudPermissionLevel,
+  ClaudeCloudPermissionMode,
+  ClaudeCloudSessionState,
+} from "@t3tools/contracts";
 import { msg, type Msg } from "gt-react";
 
 export const CLAUDE_CLOUD_STATE_LABELS: Readonly<Record<ClaudeCloudSessionState, string>> = {
@@ -58,4 +63,30 @@ export const CLAUDE_CLOUD_OFFLOAD_POLICY_DESCRIPTIONS: Readonly<
   cloud_first: msg("Heavy work runs in the cloud whenever it can."),
   ask: msg("Agents ask you before moving work to the cloud."),
   off: msg("Agents never offload. You can still send work to the cloud yourself."),
+};
+
+/** Upstream's runtime-mode order; Full access is listed but off, as the CLI strips it from cloud launches. */
+export const CLAUDE_CLOUD_PERMISSION_OPTIONS: ReadonlyArray<
+  ClaudeCloudPermissionLevel | "full-access"
+> = ["approval-required", "auto-accept-edits", "auto", "full-access"];
+
+export const CLAUDE_CLOUD_PERMISSION_HINTS: Readonly<
+  Record<ClaudeCloudPermissionLevel | "full-access", string>
+> = {
+  "approval-required": msg("Asks before commands and file changes"),
+  "auto-accept-edits": msg("Edits run on their own; other actions ask"),
+  auto: msg("Routine actions run on their own; risky ones ask"),
+  "full-access": msg("Not available when starting a cloud session"),
+};
+
+/** A session's reported mode in the composer's words; claude.ai can also set Plan and Don't ask. */
+export const CLAUDE_CLOUD_PERMISSION_MODE_LABELS: Readonly<
+  Record<ClaudeCloudPermissionMode, string | Msg>
+> = {
+  default: msg({ context: "permission mode, agent asks before acting" })`Supervised`,
+  acceptEdits: msg("Auto-accept edits"),
+  auto: msg({ context: "permission mode, provider approves routine actions" })`Auto`,
+  bypassPermissions: msg("Full access"),
+  plan: msg({ context: "Claude Cloud permission mode, read-only planning" })`Plan`,
+  dontAsk: msg({ context: "Claude Cloud permission mode, refuses whatever would ask" })`Don't ask`,
 };

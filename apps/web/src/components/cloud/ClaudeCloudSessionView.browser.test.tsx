@@ -184,8 +184,12 @@ describe("ClaudeCloudSessionView", () => {
     const chip = screen.container.querySelector("[data-claude-cloud-header-state]");
     expect(chip?.getAttribute("data-claude-cloud-header-state")).toBe("running");
     await expect.element(page.getByText("Working", { exact: true }).first()).toBeVisible();
-    await expect.element(page.getByText("current/matter", { exact: true })).toBeVisible();
     await expect.element(page.getByText("fix/flaky", { exact: true })).toBeVisible();
+    expect(
+      screen.container
+        .querySelector("[data-claude-cloud-source]")
+        ?.textContent?.startsWith("matter"),
+    ).toBe(true);
     await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
   });
 
@@ -239,20 +243,25 @@ describe("ClaudeCloudSessionView", () => {
     await expect.element(composer).toHaveValue("Try again please");
   });
 
-  it("explains a pending request and links to claude.ai to answer it", async () => {
+  it("titles a pending request once and links to claude.ai to answer it", async () => {
     using _server = useCloudServer({
-      session: session({ state: "needs_input", needsAction: "Approve running migrations." }),
+      session: session({
+        state: "needs_input",
+        needsAction: "Approve or deny claude-code-remote — Add Repo",
+      }),
       pendingRequest: {
         kind: "permission",
-        title: "Allow Bash: vp run migrate",
-        detail: "Claude wants to run database migrations.",
+        title: "Allow Add Repo",
+        detail: "current/cusplight with push access",
       },
     });
     await using screen = await renderView();
 
-    await expect.element(page.getByText("Allow Bash: vp run migrate")).toBeVisible();
-    await expect.element(page.getByText("Claude wants to run database migrations.")).toBeVisible();
-    await expect.element(page.getByText("Approve running migrations.")).toBeVisible();
+    await expect.element(page.getByText("Allow Add Repo")).toBeVisible();
+    await expect.element(page.getByText("current/cusplight with push access")).toBeVisible();
+    await expect
+      .element(page.getByText("Approve or deny claude-code-remote — Add Repo"))
+      .not.toBeInTheDocument();
     await expect
       .element(page.getByRole("link", { name: "Answer on claude.ai" }))
       .toHaveAttribute("href", `https://claude.ai/code/${SESSION_ID}`);
@@ -272,6 +281,16 @@ describe("ClaudeCloudSessionView", () => {
       .element(page.getByRole("textbox", { name: "Reply to Claude Cloud" }))
       .toBeEnabled();
     await expect.element(page.getByText("Answer on claude.ai")).not.toBeInTheDocument();
+  });
+
+  it("shows the branch once and the session's permissions in the under-tray", async () => {
+    using _server = useCloudServer({
+      session: session({ branch: "mttr/ui-audit-top20", permissionMode: "auto" }),
+    });
+    await using screen = await renderView();
+    await expect.element(page.getByText("Auto", { exact: true })).toBeVisible();
+    const strip = screen.container.querySelector('[data-slot="composer-context-strip"]');
+    expect(strip?.textContent?.split("mttr/ui-audit-top20").length).toBe(2);
   });
 
   it("disables the composer for an archived session", async () => {

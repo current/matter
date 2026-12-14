@@ -1,6 +1,8 @@
 import {
   CLAUDE_CLOUD_ADDON_ID,
+  CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL,
   type ClaudeCloudEligibility,
+  type ClaudeCloudPermissionLevel,
   type ProjectId,
   type ThreadId,
   parseClaudeCloudSessionRef,
@@ -16,6 +18,7 @@ import {
   type ClaudeCloudDialogState,
   checkClaudeCloudEligibility,
   closeClaudeCloudDialog,
+  fetchClaudeCloudStatus,
   settle,
   launchClaudeCloudSession,
   sendClaudeCloudFollowUp,
@@ -24,6 +27,7 @@ import {
 } from "../../addons/claudeCloudApi";
 import { useMatterApiConfig } from "../../addons/matterApi";
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
+import { ClaudeCloudPermissionSelect } from "./ClaudeCloudPermissionSelect";
 import { refreshClaudeCloudSessions } from "./claudeCloudStore";
 import { useProjects, useQuietThreadShell } from "../../state/entities";
 import { usePrimaryEnvironmentId } from "../../state/environments";
@@ -83,6 +87,11 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
   const [prompt, setPrompt] = useState("");
   const [title, setTitle] = useState("");
   const [pushFirst, setPushFirst] = useState(false);
+  // Null keeps the add-on's level, so a launch before it loads still follows Settings.
+  const [permissionLevel, setPermissionLevel] = useState<ClaudeCloudPermissionLevel | null>(null);
+  const [defaultPermissionLevel, setDefaultPermissionLevel] = useState<ClaudeCloudPermissionLevel>(
+    CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL,
+  );
   const [eligibility, setEligibility] = useState<ClaudeCloudEligibility | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,6 +112,16 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
       cancelled = true;
     };
   }, [config, mode, projectId]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the add-on's default permission level from the server
+  useEffect(() => {
+    if (mode !== "launch" || config === null) return;
+    const controller = new AbortController();
+    void fetchClaudeCloudStatus(config, { signal: controller.signal })
+      .then((status) => setDefaultPermissionLevel(status.settings.permissionLevel))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [config, mode]);
 
   const sessionId = parseClaudeCloudSessionRef(sessionRef);
   const unpushed = eligibility?.blockers.includes("unpushed_commits") === true;
@@ -135,6 +154,7 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
         projectId,
         ...(title.trim() === "" ? {} : { title: title.trim() }),
         ...(pushFirst ? { pushFirst } : {}),
+        ...(permissionLevel !== null ? { permissionLevel } : {}),
         ...(dialog.threadId !== null ? { threadId: dialog.threadId } : {}),
       });
       closeClaudeCloudDialog();
@@ -270,6 +290,21 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
                 onChange={(event) => setPrompt(event.target.value)}
               />
             </label>
+
+            {mode === "launch" ? (
+              <div className="grid gap-1.5" data-claude-cloud-launch-permission="">
+                <span className="text-xs font-medium">
+                  <T>Permissions</T>
+                </span>
+                <ClaudeCloudPermissionSelect
+                  value={permissionLevel ?? defaultPermissionLevel}
+                  onChange={setPermissionLevel}
+                />
+                <span className="text-xs text-muted-foreground">
+                  <T>Change it later on claude.ai.</T>
+                </span>
+              </div>
+            ) : null}
 
             {mode === "launch" && dialog.threadId !== null ? (
               <p className="text-xs text-muted-foreground" data-claude-cloud-thread-note="">

@@ -44,6 +44,49 @@ export function claudeCloudPolicyForDelegationMode(
 ): ClaudeCloudOffloadPolicy {
   return mode === "auto" ? "balanced" : mode;
 }
+/**
+ * How much a cloud session may do without asking, in upstream's runtime-mode words. Full access
+ * is missing on purpose: the Claude CLI strips `bypassPermissions` from every cloud launch, so
+ * Auto is the most a cloud session can be started with.
+ */
+export const ClaudeCloudPermissionLevel = Schema.Literals([
+  "approval-required",
+  "auto-accept-edits",
+  "auto",
+]);
+export type ClaudeCloudPermissionLevel = typeof ClaudeCloudPermissionLevel.Type;
+
+export const CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL: ClaudeCloudPermissionLevel = "auto";
+
+/** The CLI's `--permission-mode` for each level; it reaches the session only at launch. */
+export const CLAUDE_CLOUD_CLI_PERMISSION_MODE: Readonly<
+  Record<ClaudeCloudPermissionLevel, string>
+> = {
+  "approval-required": "manual",
+  "auto-accept-edits": "acceptEdits",
+  auto: "auto",
+};
+
+/** A cloud session's permission mode as the session reports it (claude.ai can set any of them). */
+export const ClaudeCloudPermissionMode = Schema.Literals([
+  "default",
+  "acceptEdits",
+  "auto",
+  "plan",
+  "dontAsk",
+  "bypassPermissions",
+]);
+export type ClaudeCloudPermissionMode = typeof ClaudeCloudPermissionMode.Type;
+
+const PERMISSION_MODES: ReadonlyArray<string> = ClaudeCloudPermissionMode.literals;
+
+/** Reads a reported mode; the CLI calls `default` `manual` in places. */
+export function parseClaudeCloudPermissionMode(value: unknown): ClaudeCloudPermissionMode | null {
+  if (typeof value !== "string") return null;
+  const mode = value === "manual" ? "default" : value;
+  return PERMISSION_MODES.includes(mode) ? (mode as ClaudeCloudPermissionMode) : null;
+}
+
 export const CLAUDE_CLOUD_DELEGATION_RULES_MAX_LENGTH = 2_000;
 export const CLAUDE_CLOUD_PROMPT_MAX_LENGTH = 20_000;
 
@@ -60,6 +103,8 @@ export const ClaudeCloudAddonSettings = Schema.Struct({
   ),
   /** Push unpushed commits before launching, since the cloud VM clones from GitHub. */
   autoPushBeforeLaunch: Schema.Boolean,
+  /** What sessions launched without a choice may do, agents' launches included. */
+  permissionLevel: ClaudeCloudPermissionLevel,
 });
 export type ClaudeCloudAddonSettings = typeof ClaudeCloudAddonSettings.Type;
 
@@ -69,6 +114,7 @@ export const CLAUDE_CLOUD_DEFAULT_SETTINGS: ClaudeCloudAddonSettings = {
   agentDelegationMode: CLAUDE_CLOUD_DEFAULT_DELEGATION_MODE,
   delegationRules: "",
   autoPushBeforeLaunch: false,
+  permissionLevel: CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL,
 };
 
 export const ClaudeCloudSettingsPatch = Schema.Struct({
@@ -79,11 +125,13 @@ export const ClaudeCloudSettingsPatch = Schema.Struct({
     Schema.String.check(Schema.isMaxLength(CLAUDE_CLOUD_DELEGATION_RULES_MAX_LENGTH)),
   ),
   autoPushBeforeLaunch: Schema.optionalKey(Schema.Boolean),
+  permissionLevel: Schema.optionalKey(ClaudeCloudPermissionLevel),
 });
 export type ClaudeCloudSettingsPatch = typeof ClaudeCloudSettingsPatch.Type;
 
 const DELEGATION_MODES: ReadonlyArray<string> = ClaudeCloudDelegationMode.literals;
 const OFFLOAD_POLICIES: ReadonlyArray<string> = ClaudeCloudOffloadPolicy.literals;
+const PERMISSION_LEVELS: ReadonlyArray<string> = ClaudeCloudPermissionLevel.literals;
 const INSTANCE_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 
 /** Reads settings from stored add-on config, keeping defaults for anything missing or invalid. */
@@ -92,6 +140,7 @@ export function claudeCloudSettingsFromConfig(config: AddonConfig): ClaudeCloudA
   const mode = config.agentDelegationMode;
   const storedPolicy = config.offloadPolicy;
   const rules = config.delegationRules;
+  const level = config.permissionLevel;
   const offloadPolicy =
     typeof storedPolicy === "string" && OFFLOAD_POLICIES.includes(storedPolicy)
       ? (storedPolicy as ClaudeCloudOffloadPolicy)
@@ -110,6 +159,10 @@ export function claudeCloudSettingsFromConfig(config: AddonConfig): ClaudeCloudA
     delegationRules:
       typeof rules === "string" ? rules.slice(0, CLAUDE_CLOUD_DELEGATION_RULES_MAX_LENGTH) : "",
     autoPushBeforeLaunch: config.autoPushBeforeLaunch === true,
+    permissionLevel:
+      typeof level === "string" && PERMISSION_LEVELS.includes(level)
+        ? (level as ClaudeCloudPermissionLevel)
+        : CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL,
   };
 }
 
@@ -145,11 +198,17 @@ export function claudeCloudAgentInstructions(settings: ClaudeCloudAddonSettings)
     settings.offloadPolicy === "ask"
       ? "Ask the user before offloading and pass `userApproved: true` only after they agree."
       : "You may offload without asking.";
+  const preference =
+    settings.offloadPolicy === "cloud_first"
+      ? " The user chose Cloud first: send every heavy build, test run or refactor to Claude Cloud whenever `advice.level` allows it."
+      : settings.offloadPolicy === "battery_saver"
+        ? " The user chose Battery saver: on battery, in Low Power Mode or under heat, `advice.level` says prefer_cloud, so offload that work then."
+        : "";
   const rules = settings.delegationRules.trim().replaceAll(/\s+/g, " ");
   return [
     "<claude_cloud>",
     "Claude Cloud runs work on a cloud VM so this machine keeps its battery and stays cool: `claude_cloud_launch` starts a session from the pushed branch (commit first; uncommitted edits stay here), `claude_cloud_send` messages it, `claude_cloud_teleport` pulls it into a local worktree thread.",
-    `Before a long build, a full test suite, a Docker run or a broad refactor, call \`claude_cloud_status\` and follow \`advice.level\`: prefer_cloud, offload that work; cloud_ok, offload only jobs that take ten minutes or more; prefer_local or unavailable, run it here. Keep work local when it needs this machine: local databases or services, simulators, macOS or iOS builds, local secrets, or a dev server the user is watching. ${consent}`,
+    `Before a long build, a full test suite, a Docker run or a broad refactor, call \`claude_cloud_status\` and follow \`advice.level\`: prefer_cloud, offload that work; cloud_ok, offload only jobs that take ten minutes or more; prefer_local or unavailable, run it here. Keep work local when it needs this machine: local databases or services, simulators, macOS or iOS builds, local secrets, or a dev server the user is watching. ${consent}${preference}`,
     ...(rules === "" ? [] : [`The user's delegation rules: ${rules}`]),
     "</claude_cloud>",
   ].join("\n");
@@ -297,6 +356,8 @@ export const ClaudeCloudLaunchRequest = Schema.Struct({
   projectId: Schema.optionalKey(ProjectId),
   /** Push the current branch first when it has unpushed commits. */
   pushFirst: Schema.optionalKey(Schema.Boolean),
+  /** Defaults to the add-on's level. */
+  permissionLevel: Schema.optionalKey(ClaudeCloudPermissionLevel),
   /** Launch from this chat's checkout; Matter reports back to it when the run ends. */
   threadId: Schema.optionalKey(ThreadId),
 });
@@ -368,6 +429,8 @@ export const ClaudeCloudRemoteSession = Schema.Struct({
   contextUsage: Schema.NullOr(
     Schema.Struct({ usedTokens: NonNegativeInt, maxTokens: NonNegativeInt }),
   ),
+  /** The session's current permission mode; absent from older servers, null when not reported. */
+  permissionMode: Schema.optionalKey(Schema.NullOr(ClaudeCloudPermissionMode)),
   tracked: Schema.NullOr(TrackedClaudeCloudSession),
 });
 export type ClaudeCloudRemoteSession = typeof ClaudeCloudRemoteSession.Type;
@@ -386,7 +449,10 @@ export const ClaudeCloudRemoteSessionsResponse = Schema.Struct({
 });
 export type ClaudeCloudRemoteSessionsResponse = typeof ClaudeCloudRemoteSessionsResponse.Type;
 
-/** Something the session waits on. Answering it happens on claude.ai or in the Claude app. */
+/**
+ * Something the session waits on. Answering it happens on claude.ai or in the Claude app: the CLI
+ * that could answer here (`--cloud <id>` over stream-json) is behind a feature gate.
+ */
 export const ClaudeCloudPendingRequest = Schema.Struct({
   kind: Schema.Literals(["permission", "question", "plan"]),
   title: Schema.String,
