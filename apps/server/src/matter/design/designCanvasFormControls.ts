@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Layer IDs, as the import makes them.
+// oxlint-disable effecttsgo/node-builtin-import -- Layer IDs, as the import makes them.
 import * as NodeCrypto from "node:crypto";
 import type { DesignLayer, DesignLayerTree } from "@t3tools/contracts";
 import { declaredStyles } from "@t3tools/shared/matterDesign/designCanvasLayers";

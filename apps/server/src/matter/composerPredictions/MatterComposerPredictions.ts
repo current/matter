@@ -116,7 +116,7 @@ const make = Effect.gen(function* () {
     return hedgeAfterMs === undefined
       ? attempt
       : // The delayed arm is a second attempt, not a timeout; raceFirst lets a fast failure move on.
-        // @effect-diagnostics-next-line raceFirstWithSleepToTimeout:off -- hedged duplicate call, not a timeout.
+        // oxlint-disable-next-line effecttsgo/race-first-with-sleep-to-timeout -- hedged duplicate call, not a timeout.
         Effect.raceFirst(attempt, Effect.delay(attempt, Duration.millis(hedgeAfterMs)));
   };
 

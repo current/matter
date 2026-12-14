@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Store SHA-256 fingerprints instead of copies of the brief and the delivered message.
+// oxlint-disable effecttsgo/node-builtin-import -- Store SHA-256 fingerprints instead of copies of the brief and the delivered message.
 import * as NodeCrypto from "node:crypto";
 import {
   CommandId,

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalJsonInEffect:off -- A local stand-in for slack.com: node:http for the Web API.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-json-in-effect -- A local stand-in for slack.com: node:http for the Web API.
 import * as NodeHttp from "node:http";
 import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer";
 import * as Effect from "effect/Effect";

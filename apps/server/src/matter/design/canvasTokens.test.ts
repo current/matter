@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Temp state dirs for the store round-trip.
+// oxlint-disable effecttsgo/node-builtin-import -- Temp state dirs for the store round-trip.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

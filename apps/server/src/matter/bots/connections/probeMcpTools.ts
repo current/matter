@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off globalTimers:off -- A short-lived promise-based MCP client: spawn a stdio server or POST to an HTTP one.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch, effecttsgo/global-timers -- A short-lived promise-based MCP client: spawn a stdio server or POST to an HTTP one.
 import * as NodeChildProcess from "node:child_process";
 import {
   MatterBotConnectionListFailure,

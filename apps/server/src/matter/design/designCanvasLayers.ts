@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Layer import, ported from Synara Design.
+// oxlint-disable effecttsgo/node-builtin-import -- Layer import, ported from Synara Design.
 import * as NodeCrypto from "node:crypto";
 import {
   defaultTreeAdapter,
@@ -440,6 +440,7 @@ export function importDesignLayers(
       if (attr.namespace === XMLNS_NAMESPACE) {
         // The standard declarations every SVG file carries; any other is a namespace trick.
         if (
+          // oxlint-disable-next-line typescript/no-unsafe-enum-comparison -- the namespace constant is this string at runtime; the check matches it as written.
           (shown === "xmlns" && attr.value === htmlNamespaces.NS.SVG) ||
           (shown === "xmlns:xlink" && attr.value === XLINK_NAMESPACE)
         )

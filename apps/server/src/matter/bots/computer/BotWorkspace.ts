@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Drives only the bot's dedicated, offline X display.
+// oxlint-disable effecttsgo/node-builtin-import -- Drives only the bot's dedicated, offline X display.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

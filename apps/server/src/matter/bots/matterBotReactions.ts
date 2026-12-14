@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Hash the pairing identifier synchronously within the SQLite transaction.
+// oxlint-disable effecttsgo/node-builtin-import -- Hash the pairing identifier synchronously within the SQLite transaction.
 import * as NodeCrypto from "node:crypto";
 import type {
   MatterMessageReaction,

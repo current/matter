@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Content-addressed asset IDs and frame IDs.
+// oxlint-disable effecttsgo/node-builtin-import -- Content-addressed asset IDs and frame IDs.
 import * as NodeCrypto from "node:crypto";
 import {
   DESIGN_CANVAS_MAX_FRAMES,

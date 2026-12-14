@@ -538,6 +538,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
         .pipe(
           Effect.mapError(
             () =>
+              // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; clients show only this message
               new ClaudeCloudService.ClaudeCloudError({
                 code: "api_unavailable",
                 message: "Could not read Claude credentials from Keychain.",
@@ -553,6 +554,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
       raw = yield* fileSystem.readFileString(credentialsPath).pipe(
         Effect.mapError(
           () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; clients show only this message
             new ClaudeCloudService.ClaudeCloudError({
               code: "api_unavailable",
               message: "Could not read Claude credentials file.",
@@ -631,6 +633,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
       Effect.timeout(Duration.millis(HTTP_TIMEOUT_MS)),
       Effect.mapError(
         () =>
+          // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; clients show only this message
           new ClaudeCloudService.ClaudeCloudError({
             code: "api_unavailable",
             message: "Could not reach the Claude sessions API.",
@@ -670,6 +673,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
       Effect.timeout(Duration.millis(HTTP_TIMEOUT_MS)),
       Effect.mapError(
         () =>
+          // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; clients show only this message
           new ClaudeCloudService.ClaudeCloudError({
             code: "api_unavailable",
             message: "Claude sessions API returned an unexpected response.",

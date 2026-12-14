@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off nodeBuiltinImport:off -- A plain Node module shared by Electron main and the bench harness; it has no Effect runtime.
+// oxlint-disable effecttsgo/global-timers, effecttsgo/node-builtin-import -- A plain Node module shared by Electron main and the bench harness; it has no Effect runtime.
 
 // Joins the native `matter-voice` helper (mic, playback, hotkey, Mac actions) to the server's Voice
 // Mode runtime socket. Plain Node: Electron main runs it, and so does the bench harness.

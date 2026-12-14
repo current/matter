@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- A synthetic Messages database and a recorded AppleScript runner.
+// oxlint-disable effecttsgo/node-builtin-import -- A synthetic Messages database and a recorded AppleScript runner.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -234,7 +234,7 @@ it.effect(
       const deps = Layer.mergeAll(
         Layer.succeed(HttpClient.HttpClient, http),
         Layer.mock(Links.PeerLinks)({
-          enabled: Effect.succeed(true),
+          disabled: undefined,
           resolve: () =>
             Effect.succeed({
               url: "http://fixture.invalid",

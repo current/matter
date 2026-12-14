@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off -- Promise-based render requests with plain timeouts.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Promise-based render requests with plain timeouts.
 import * as NodeCrypto from "node:crypto";
 import type {
   CanvasMeasuredLayer,

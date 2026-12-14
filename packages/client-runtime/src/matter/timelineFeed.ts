@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - Timeline sections follow the device's local calendar days, outside an Effect runtime.
+// oxlint-disable effecttsgo/global-date -- Timeline sections follow the device's local calendar days, outside an Effect runtime.
 import type {
   ProviderDriverKind,
   ProviderInteractionMode,

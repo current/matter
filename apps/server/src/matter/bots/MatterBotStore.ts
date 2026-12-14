@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off -- The on-disk store checks link metadata and hashes the same bytes it saves.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- The on-disk store checks link metadata and hashes the same bytes it saves.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -113,6 +113,7 @@ export const make = Effect.gen(function* () {
         return { writable, desktop: "unsupported", ...(portable ? { browserOnly: true } : {}) };
       }
       const installed = yield* Effect.promise(() =>
+        // oxlint-disable-next-line effecttsgo/promise-all-in-effect -- already inside one Effect.promise; these are plain filesystem promises
         Promise.all([
           ...["python3", "Xvfb", "openbox", "x11vnc", "websockify"].map((command) =>
             NodeFSP.access("/usr/bin/" + command, NodeFSP.constants.X_OK),
@@ -128,6 +129,7 @@ export const make = Effect.gen(function* () {
       const desktopApps =
         installed &&
         (yield* Effect.promise(async () =>
+          // oxlint-disable-next-line effecttsgo/promise-all-in-effect -- already inside one Effect.promise; these are plain filesystem promises
           Promise.all([
             ...[
               "bwrap",

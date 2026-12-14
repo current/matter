@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Derive a stable, bounded revision from the set of outstanding deliveries.
+// oxlint-disable effecttsgo/node-builtin-import -- Derive a stable, bounded revision from the set of outstanding deliveries.
 import * as NodeCrypto from "node:crypto";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import {
@@ -1138,9 +1138,11 @@ export const makeRooms = Effect.fn("MatterBotRooms.make")(function* (bots: RoomB
       Effect.gen(function* () {
         const claimed = yield* restore(
           claimPendingAttachments({ threadId: "matter-room-" + id, attachments }),
+          // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; clients match on the reason
         ).pipe(Effect.mapError(() => new MatterBotError({ reason: "invalid_request" })));
         const release = releaseClaimedAttachments(claimed.claimedPaths);
         const owned = yield* parseRoomFiles(claimed.attachments).pipe(
+          // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; clients match on the reason
           Effect.mapError(() => new MatterBotError({ reason: "invalid_request" })),
           Effect.onError(() => release),
         );
@@ -1641,5 +1643,6 @@ export const makeRoomFollower = Effect.fn("MatterBotRooms.makeFollower")(functio
       ),
     );
   });
+  // oxlint-disable-next-line t3code/no-unbounded-retry -- durable room router; resumes from its cursor until the service's scope closes
   return run.pipe(Effect.retry(Schedule.spaced("5 seconds")));
 });

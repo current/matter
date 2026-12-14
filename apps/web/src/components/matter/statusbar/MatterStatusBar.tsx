@@ -218,7 +218,11 @@ function BranchItem({ shown }: { shown: ShownThread }) {
       label={diffOpen ? gt`Hide changes` : gt`View changes on ${{ branch }}`}
       current={diffOpen}
       fill
-      onClick={() => useRightPanelStore.getState().toggle(shown.ref, "diff")}
+      onClick={() => {
+        const panel = useRightPanelStore.getState();
+        if (diffOpen) panel.close(shown.ref);
+        else panel.open(shown.ref, "diff");
+      }}
     >
       <GitBranchIcon aria-hidden />
       <span className="msb-t">{branch}</span>

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Aside keeps its chats in local SQLite files, read here read-only.
+// oxlint-disable effecttsgo/node-builtin-import -- Aside keeps its chats in local SQLite files, read here read-only.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

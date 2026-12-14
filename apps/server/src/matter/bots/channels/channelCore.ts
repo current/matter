@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off globalDateInEffect:off tryCatchInEffectGen:off globalJsonInEffect:off effectFnOpportunity:off -- A parameterized factory keeps its dependencies explicit rather than becoming a zero-argument service constructor; token files are JSON written owner-only and atomically.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date-in-effect, effecttsgo/try-catch-in-effect-gen, effecttsgo/global-json-in-effect, effecttsgo/effect-fn-opportunity -- A parameterized factory keeps its dependencies explicit rather than becoming a zero-argument service constructor; token files are JSON written owner-only and atomically.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

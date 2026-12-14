@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off -- The bridge's connect callback runs outside Effect, from the helper's hotkey.
+// oxlint-disable effecttsgo/global-fetch -- The bridge's connect callback runs outside Effect, from the helper's hotkey.
 import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";

@@ -1,4 +1,4 @@
-// @effect-diagnostics globalRandom:off -- Randomised input for the sanitizer.
+// oxlint-disable effecttsgo/global-random -- Randomised input for the sanitizer.
 import {
   DESIGN_CANVAS_MAX_SVG_LAYERS,
   type DesignFrame,

@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off -- fixture timestamps sit around the service's real attach time
+// oxlint-disable effecttsgo/global-date -- fixture timestamps sit around the service's real attach time
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ThreadId, type MatterBot } from "@t3tools/contracts";

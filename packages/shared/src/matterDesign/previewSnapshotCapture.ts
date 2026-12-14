@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off -- The capture runs inside the previewed page, outside Effect.
+// oxlint-disable effecttsgo/global-date -- The capture runs inside the previewed page, outside Effect.
 import type {
   PreviewSnapshot,
   PreviewSnapshotElement,

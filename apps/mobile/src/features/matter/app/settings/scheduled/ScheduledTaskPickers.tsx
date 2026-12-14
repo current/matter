@@ -7,6 +7,8 @@ import {
   MATTER_ROOM_THREAD_PREFIX,
   isListedThreadLineage,
   trimAsciiWhitespace,
+  type ProjectId,
+  type ThreadId,
 } from "@t3tools/contracts";
 import {
   getProviderOptionCurrentLabel,
@@ -36,12 +38,10 @@ import {
 import { serverEnvironment } from "../../../../../state/server";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
 import {
-  NEW_THREAD_DESTINATION_LABEL,
   useScheduledTaskDestinationLabel,
   useScheduledTaskEditor,
 } from "../../../../settings/scheduled-task-editor";
 import {
-  moveDraftToThread,
   unbindDraftFromThread,
   type ScheduledTaskDraft,
 } from "../../../../settings/scheduledTaskDraft";
@@ -66,8 +66,22 @@ import { MCheckRow, MMenuRow, MNoteRow } from "../kit/MSettingsRows";
 import type { ScheduledTaskSheetParamList } from "./routes";
 import { homePath } from "../kit/homePath";
 import { draftWithProject, useScheduledTaskProjects } from "./scheduledTaskProjects";
+import { THREAD_MODE_LABELS } from "./scheduledTaskFormat";
 
 const ULTRATHINK = "Ultrathink";
+
+/** Binds the task to a thread; a task that started a new thread each run then continues it. */
+function moveDraftToThread(
+  draft: ScheduledTaskDraft,
+  thread: { readonly id: ThreadId; readonly projectId: ProjectId },
+): ScheduledTaskDraft {
+  return {
+    ...draft,
+    threadId: thread.id,
+    projectId: thread.projectId,
+    threadMode: draft.threadMode === "new_thread" ? "continue" : draft.threadMode,
+  };
+}
 
 function MissingDraft() {
   const gt = useGT();
@@ -489,7 +503,7 @@ export function ScheduledTaskThreadScreen() {
         <MSection>
           {needle.length === 0 ? (
             <MCheckRow
-              title={m(NEW_THREAD_DESTINATION_LABEL)}
+              title={m(THREAD_MODE_LABELS.new_thread)}
               checked={threadId === null && editor.draft.threadMode === "new_thread"}
               onPress={() => pick(null)}
             />

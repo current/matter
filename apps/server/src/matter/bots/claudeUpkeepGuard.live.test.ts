@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off cryptoRandomUUID:off -- a fake Anthropic API and the real Claude CLI on disk
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/crypto-random-uuid -- a fake Anthropic API and the real Claude CLI on disk
 // Live check of the upkeep guard against the real Claude Code CLI (opt-in: it needs `claude`).
 // MATTER_CLAUDE_LIVE_TEST=1 [MATTER_CLAUDE_BINARY=/path/to/claude] vp test run claudeUpkeepGuard.live
 // A fake Anthropic API asks for Bash and three of this host's MCP tools at once; every settings

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Check this host before accepting a Mac egress connection.
+import { managedCapabilityDenial } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import * as Effect from "effect/Effect";
@@ -37,7 +37,7 @@ export const layer = Layer.unwrap(
             link.peerLink &&
             link.access === "full-access" &&
             (!ceiling || ceiling === "full-access") &&
-            (yield* settings.getSettings).linkedEnvironmentsEnabled &&
+            managedCapabilityDenial(settings.managedPolicy, "linkedEnvironments") === undefined &&
             (yield* addons.isEnabled("matter-bots"))
           );
         }).pipe(Effect.orElseSucceed(() => false));

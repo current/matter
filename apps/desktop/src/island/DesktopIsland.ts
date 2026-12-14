@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off globalTimers:off -- Electron IPC and modifier handlers (hide fallback, hold delay, drag watch, double-tap timing) run outside Effect fibers.
+// oxlint-disable effecttsgo/global-date, effecttsgo/global-timers -- Electron IPC and modifier handlers (hide fallback, hold delay, drag watch, double-tap timing) run outside Effect fibers.
 import {
   MATTER_BOT_AVATAR_SHAPE_KEYS,
   MATTER_BOT_AVATAR_VIEWBOX,

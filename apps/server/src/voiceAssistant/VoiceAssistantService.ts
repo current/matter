@@ -239,6 +239,7 @@ const readBenchLaunchAllowed = Config.Boolean("MATTER_VOICE_BENCH_ALLOW_LAUNCH")
   Effect.orElseSucceed(() => false),
 );
 
+// oxlint-disable-next-line t3code/prefer-redacted-config -- the key is read once and passed straight to the provider's request headers
 const readEnvOpenAiKey = Config.String("OPENAI_API_KEY").pipe(
   Config.withDefault(""),
   Effect.map((value) => value.trim()),

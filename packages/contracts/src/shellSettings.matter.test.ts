@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { ClientSettingsPatch, ClientSettingsSchema, DEFAULT_CLIENT_SETTINGS } from "./settings.ts";
+import { ClientSettingsSchema, DEFAULT_CLIENT_SETTINGS } from "./settings.ts";
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
-const decodePatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 
 describe("Matter shell settings", () => {
   it("fills defaults for settings files written before the shell controls existed", () => {
@@ -31,14 +30,14 @@ describe("Matter shell settings", () => {
       shellGlassStyle: "clear",
       shellColor: "#3f6e8c",
     });
-    expect(decodePatch({ shellColor: null })).toEqual({ shellColor: null });
+    expect(decodeClientSettings({ shellColor: null }).shellColor).toBeNull();
   });
 
   it("rejects colors and amounts the frame can't render", () => {
-    expect(() => decodePatch({ shellColor: "#ABCDEF" })).toThrow();
-    expect(() => decodePatch({ shellColor: "red" })).toThrow();
-    expect(() => decodePatch({ shellTransparency: 101 })).toThrow();
-    expect(() => decodePatch({ shellBlur: -1 })).toThrow();
-    expect(() => decodePatch({ shellGlassStyle: "frosted" })).toThrow();
+    expect(() => decodeClientSettings({ shellColor: "#ABCDEF" })).toThrow();
+    expect(() => decodeClientSettings({ shellColor: "red" })).toThrow();
+    expect(() => decodeClientSettings({ shellTransparency: 101 })).toThrow();
+    expect(() => decodeClientSettings({ shellBlur: -1 })).toThrow();
+    expect(() => decodeClientSettings({ shellGlassStyle: "frosted" })).toThrow();
   });
 });

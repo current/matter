@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- O_NOFOLLOW, lstat and exclusive links constrain transfers to ordinary files in the bot's directory.
+// oxlint-disable effecttsgo/node-builtin-import -- O_NOFOLLOW, lstat and exclusive links constrain transfers to ordinary files in the bot's directory.
 import * as NodeCrypto from "node:crypto";
 import type * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";

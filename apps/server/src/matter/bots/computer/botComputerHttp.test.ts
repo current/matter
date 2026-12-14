@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Run the standalone viewer against a synthetic canvas and socket.
 import * as NodeVM from "node:vm";
 import { isMatterComputerText, matterBotComputerViewerUrl } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";

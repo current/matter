@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off preferTypedSchemaDecoder:off -- Fixture files and a fake clock-free cache age.
+// oxlint-disable effecttsgo/node-builtin-import -- Fixture files and a fake clock-free cache age.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

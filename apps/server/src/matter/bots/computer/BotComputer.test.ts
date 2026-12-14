@@ -85,7 +85,7 @@ const setup = Effect.gen(function* () {
           Layer.mock(EventSink.EventSinkV2)({}),
           Layer.mock(Folders.ManagedProjectFolders)({ namedProjectsRoot: "/projects" }),
           Layer.mock(PeerLinks)({
-            enabled: Effect.succeed(true),
+            disabled: undefined,
             get: () => Effect.succeedSome(peer),
             resolve: () =>
               Effect.succeed({

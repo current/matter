@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off - Runs inside Electron's protocol handler, outside Effect.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- Runs inside Electron's protocol handler, outside Effect.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The desktop runs beside the host's browser profiles.
+// oxlint-disable effecttsgo/node-builtin-import -- The desktop runs beside the host's browser profiles.
 import * as NodePath from "node:path";
 import * as NodeCrypto from "node:crypto";
 import {
@@ -132,7 +132,7 @@ const make = Effect.gen(function* () {
   }, Effect.uninterruptible);
   const routeAvailable = Effect.fnUntraced(function* (egress: string | null) {
     if (!egress) return true;
-    if (!(yield* peers.enabled)) return false;
+    if (peers.disabled !== undefined) return false;
     const link = yield* peers
       .get(EnvironmentId.make(egress))
       .pipe(Effect.orElseSucceed(() => null));
@@ -161,7 +161,7 @@ const make = Effect.gen(function* () {
       }
       if (existing) yield* retire(id);
       const root = NodePath.join(config.stateDir, "server-browser");
-      if (egress && !(yield* peers.enabled))
+      if (egress && peers.disabled !== undefined)
         return yield* new MatterBotError({ reason: "forbidden" });
       const peer = egress
         ? yield* peers.resolve(EnvironmentId.make(egress)).pipe(Effect.mapError(storage))
@@ -396,7 +396,8 @@ const make = Effect.gen(function* () {
         if (current.egress === peer) return;
         if (status(id).appsOpen) return yield* new MatterBotError({ reason: "conflict" });
         if (peer) {
-          if (!(yield* peers.enabled)) return yield* new MatterBotError({ reason: "forbidden" });
+          if (peers.disabled !== undefined)
+            return yield* new MatterBotError({ reason: "forbidden" });
           if (!(yield* supportsEgress(EnvironmentId.make(peer))))
             return yield* new MatterBotError({ reason: "forbidden" });
         }
@@ -692,7 +693,7 @@ const make = Effect.gen(function* () {
     setEgress,
     ownsProfile: bots.ownsBrowserProfile,
     peers: Effect.gen(function* () {
-      if (!(yield* peers.enabled)) return [];
+      if (peers.disabled !== undefined) return [];
       return yield* availablePeers;
     }).pipe(Effect.mapError(storage)),
     allowed,

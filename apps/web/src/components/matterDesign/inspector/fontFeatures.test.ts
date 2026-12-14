@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads font files the web app already depends on.
+// oxlint-disable effecttsgo/node-builtin-import -- reads font files the web app already depends on.
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import { describe, expect, it } from "vite-plus/test";

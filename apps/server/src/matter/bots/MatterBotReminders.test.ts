@@ -34,7 +34,7 @@ const layer = EventSink.layer.pipe(
     Positions.layer,
     IdAllocator.layer,
   ]),
-  Layer.provideMerge([Sqlite.layerMemory, NodeCrypto.layerDigest]),
+  Layer.provideMerge([Sqlite.layerMemory, NodeCrypto.layerDigest, NodeCrypto.layerSecureRandom]),
 );
 const environmentId = EnvironmentId.make("home");
 const botId = "f548ad1a-13ff-4400-8fda-30c1a6ca63c3";

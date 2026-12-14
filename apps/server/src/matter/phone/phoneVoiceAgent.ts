@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off -- Real-time socket client at the adapter boundary, driven by callbacks.
+// oxlint-disable effecttsgo/global-timers -- Real-time socket client at the adapter boundary, driven by callbacks.
 import type { PhoneCallOutcome } from "@t3tools/contracts";
 
 import { dtmfMulaw, mulawToLinear, sanitizeDtmfDigits } from "./dtmf.ts";

@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- zstd fixtures: fzstd only decompresses.
 import * as NodeZlib from "node:zlib";
 import { deflateSync } from "fflate";
 import { describe, expect, it } from "vite-plus/test";

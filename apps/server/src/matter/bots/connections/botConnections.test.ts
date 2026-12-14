@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Tests use a temp database file, an inline stdio server and a loopback HTTP server.
+// oxlint-disable effecttsgo/node-builtin-import -- Tests use a temp database file, an inline stdio server and a loopback HTTP server.
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
@@ -198,7 +198,11 @@ describe("provider session config", () => {
         ask: ["mcp__executor__call"],
         deny: ["mcp__executor__execute"],
       });
-      const codex = CodexAdapterV2.codexThreadRuntimeParams({ threadId: BOT_THREAD, mcpSession });
+      const codex = CodexAdapterV2.codexThreadRuntimeParams({
+        threadId: BOT_THREAD,
+        mcpSession,
+        backgroundCompaction: false,
+      });
       assert.deepStrictEqual(codex.config["mcp_servers.executor"], {
         url: `${config.endpoint}/up/executor`,
         http_headers: { Authorization: config.authorizationHeader },
@@ -257,12 +261,13 @@ describe("provider session config", () => {
     const { config } = CodexAdapterV2.codexThreadRuntimeParams({
       threadId: BOT_THREAD,
       mcpSession: session(restricted),
+      backgroundCompaction: false,
     });
     assert.isUndefined(config["mcp_servers.github"]);
     assert.deepStrictEqual(config["mcp_servers.notes"], {
       command: "node",
       args: ["notes.mjs"],
-      env: {},
+      env: { T3CODE_THREAD_ID: BOT_THREAD },
       default_tools_approval_mode: "prompt",
       disabled_tools: ["clear_notes"],
       tools: {
@@ -273,12 +278,25 @@ describe("provider session config", () => {
   });
 
   it("keeps account and workspace servers out of a bot without suppressing granted servers", () => {
-    const configuredMcpServers = {
+    const mcpServerNames = {
       stdio: ["personal", "granted"],
-      all: ["personal", "workspace", "private.dotted", "granted", "t3-code", "t3-code-direct"],
+      all: ["personal", "workspace", "granted", "t3-code", "t3-code-direct"],
+      configured: [
+        "personal",
+        "workspace",
+        "private.dotted",
+        "granted",
+        "t3-code",
+        "t3-code-direct",
+      ],
     };
     const mcpSession = session([stdio("granted")]);
-    const params = { threadId: BOT_THREAD, configuredMcpServers, mcpSession };
+    const params = {
+      threadId: BOT_THREAD,
+      mcpServerNames,
+      mcpSession,
+      backgroundCompaction: false,
+    };
     const { config } = CodexAdapterV2.codexThreadRuntimeParams({
       ...params,
       mcpSession: { ...mcpSession, botScoped: true },
@@ -303,11 +321,12 @@ describe("provider session config", () => {
     const { config } = CodexAdapterV2.codexThreadRuntimeParams({
       threadId: ThreadId.make("thread-1"),
       mcpSession: session([stdio("github")]),
+      backgroundCompaction: false,
     });
     assert.deepStrictEqual(config["mcp_servers.github"], {
       command: "node",
       args: ["github.mjs"],
-      env: {},
+      env: { T3CODE_THREAD_ID: "thread-1" },
     });
   });
 });

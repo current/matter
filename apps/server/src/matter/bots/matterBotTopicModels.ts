@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Bind each review and its idempotency key synchronously to the same shell snapshot.
+// oxlint-disable effecttsgo/node-builtin-import -- Bind each review and its idempotency key synchronously to the same shell snapshot.
 import * as NodeCrypto from "node:crypto";
 
 import {

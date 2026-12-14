@@ -6,6 +6,7 @@ import {
   IMessageEnrollment,
   IMessageHandles,
   IMessagePane,
+  managedCapabilityDenial,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -115,16 +116,15 @@ export const layer = Layer.unwrap(
           const client = yield* auth.authenticateMcpClient(request).pipe(Effect.option);
           if (client._tag === "None" || !client.value.peerLink)
             return json({ error: "unauthorized" }, 401);
-          const config = yield* settings.getSettings.pipe(Effect.option);
           if (
             !(yield* im.enabled) ||
-            config._tag === "None" ||
-            !config.value.linkedEnvironmentsEnabled
+            managedCapabilityDenial(settings.managedPolicy, "linkedEnvironments") !== undefined
           )
             return json(
               {
                 error: "disabled",
-                detail: "Enable Matter Bots and Linked environments on the bridge Mac.",
+                detail:
+                  "Enable Matter Bots on the bridge Mac; its policy must allow linked environments.",
               },
               403,
             );

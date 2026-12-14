@@ -191,6 +191,7 @@ export const layer = Layer.effect(
   MatterBotTelegramService,
   Effect.gen(function* () {
     const service = yield* make;
+    // oxlint-disable-next-line t3code/no-unbounded-retry -- connection supervisor for the server's life; the layer's scope ends it
     yield* service.watch.pipe(Effect.retry(Schedule.spaced("30 seconds")), Effect.forkScoped);
     return service;
   }),

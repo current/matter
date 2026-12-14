@@ -29,7 +29,7 @@ import { captureRoomFileTurn, verifyRoomFileTurn } from "./matterRoomFileTurn.ts
 
 const layer = EventSink.layer.pipe(
   Layer.provideMerge([ProjectionStore.layer, EventStore.layer, IdAllocator.layer, Artifacts.layer]),
-  Layer.provideMerge([Sqlite.layerMemory, NodeCrypto.layerDigest]),
+  Layer.provideMerge([Sqlite.layerMemory, NodeCrypto.layerDigest, NodeCrypto.layerSecureRandom]),
 );
 
 const setup = Effect.fn("setup")(function* (

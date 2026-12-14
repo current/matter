@@ -16,6 +16,7 @@ import {
   requireCloudSpeechKey,
   transcribeCloudPcm,
   getEnvironmentSpeechStatus,
+  prewarmEnvironmentSpeech,
   transcribeEnvironmentPcm,
   VoiceTranscriptionError,
 } from "@t3tools/client-runtime/voice-input";
@@ -138,17 +139,33 @@ export function runSpeech<A, E>(
     { signal },
   );
 }
+
+/** The granted environment's connection while it can load a local speech model. */
+export const voicePrewarmConnectionAtom = Atom.make((get) => {
+  const grant = get(voiceGrantAtom);
+  return grant?.destination.kind === "environment"
+    ? get(voiceConnectionAtom(grant.destination.environmentId))
+    : null;
+});
+
+/** Loads the granted environment's model while a composer's mic is on screen. */
+export function prewarmVoiceDestination(prepared: PreparedConnection, canStart: () => boolean) {
+  prewarmEnvironmentSpeech(
+    prepared,
+    (effect) => runSpeech(effect),
+    () => canStart() && appAtomRegistry.get(voicePrewarmConnectionAtom) === prepared,
+  );
+}
+
 function environmentTranscriber(
   prepared: PreparedConnection,
   canSend: () => boolean,
-  acceptsPcm16: () => boolean,
   cloud?: CloudDestination,
 ) {
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
   return createEnvironmentTranscriber({
     canSend,
-    acceptsPcm16,
     prepare: async (signal) => {
       if (provider) {
         await runSpeech(requireCloudSpeechKey(prepared, provider), signal, canSend);
@@ -184,20 +201,28 @@ function environmentTranscriber(
         });
       return native.decodeRecording(uri);
     },
-    upload: async (pcm, pcmEncoding, signal) => {
-      const options = pcmEncoding
-        ? { ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, pcmEncoding }
-        : DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS;
-      return (
+    upload: async (pcm, signal) =>
+      (
         await runSpeech(
           provider
-            ? transcribeCloudPcm(prepared, provider, pcm, options, canSend, model)
-            : transcribeEnvironmentPcm(prepared, pcm, options, canSend),
+            ? transcribeCloudPcm(
+                prepared,
+                provider,
+                pcm,
+                DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+                canSend,
+                model,
+              )
+            : transcribeEnvironmentPcm(
+                prepared,
+                pcm,
+                DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+                canSend,
+              ),
           signal,
           canSend,
         )
-      ).text;
-    },
+      ).text,
   });
 }
 
@@ -255,9 +280,6 @@ export const voiceRouteAtom = Atom.make((get) => {
       environmentTranscriber(
         connection,
         () => registry.get(voiceGrantAtom) === grant && registry.get(connectionAtom) === connection,
-        () =>
-          registry.get(environmentPresentations.presentationAtom(grant.destination.environmentId))
-            ?.serverConfig?.environment.capabilities.voiceTranscriptionPcm16 === true,
         cloud,
       ),
   };

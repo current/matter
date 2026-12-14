@@ -104,7 +104,7 @@ export function makeMatterDesignRpcHandlers(deps: MatterDesignRpcHandlerDeps) {
         const offer = (event: CanvasStreamEvent) => {
           if (Queue.offerUnsafe(queue, event)) return;
           // A subscriber that fell behind gets one full invalidation instead of the backlog.
-          // @effect-diagnostics-next-line runEffectInsideEffect:off -- a sync clear inside a plain callback
+          // oxlint-disable-next-line effecttsgo/run-effect-inside-effect -- a sync clear inside a plain callback
           Effect.runSync(Queue.clear(queue));
           Queue.offerUnsafe(queue, { type: "changed" });
         };
@@ -264,7 +264,7 @@ export function makeMatterDesignRpcHandlers(deps: MatterDesignRpcHandlerDeps) {
       rpc(async () =>
         buildDesignHandoff(await library.get(target.workId), target, {
           screenshotAttached: screenshotAttached ?? true,
-          // @effect-diagnostics-next-line globalDate:off -- the code export's header date, in a Promise body.
+          // oxlint-disable-next-line effecttsgo/global-date -- the code export's header date, in a Promise body.
           now: new Date(),
         }),
       ),

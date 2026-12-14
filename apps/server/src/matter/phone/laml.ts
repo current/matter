@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off globalDate:off nodeBuiltinImport:off extendsNativeError:off -- Small REST client at the adapter boundary; the call session drives it from callbacks.
+// oxlint-disable effecttsgo/global-date, effecttsgo/node-builtin-import, effecttsgo/extends-native-error -- Small REST client at the adapter boundary; the call session drives it from callbacks.
 import * as NodeCrypto from "node:crypto";
 
 import type { PhoneProvider } from "@t3tools/contracts";

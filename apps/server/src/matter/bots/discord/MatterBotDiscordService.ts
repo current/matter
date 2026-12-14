@@ -1,4 +1,4 @@
-// @effect-diagnostics effectFnOpportunity:off -- The heartbeat loop captures each socket connection.
+// oxlint-disable effecttsgo/effect-fn-opportunity -- The heartbeat loop captures each socket connection.
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -281,6 +281,7 @@ export const layer = Layer.effect(
   MatterBotDiscordService,
   Effect.gen(function* () {
     const service = yield* make;
+    // oxlint-disable-next-line t3code/no-unbounded-retry -- gateway supervisor for the server's life; the layer's scope ends it
     yield* service.watch.pipe(Effect.retry(Schedule.spaced("30 seconds")), Effect.forkScoped);
     return service;
   }),

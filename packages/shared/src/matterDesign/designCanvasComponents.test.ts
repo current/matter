@@ -291,7 +291,7 @@ describe("code export with components", () => {
       layerId: null,
       flavor: "css",
       title: "Screen",
-      // @effect-diagnostics-next-line globalDate:off -- an invalid date leaves the header undated.
+      // oxlint-disable-next-line effecttsgo/global-date -- an invalid date leaves the header undated.
       date: new Date(Number.NaN),
       work: synced,
     });
@@ -312,7 +312,7 @@ describe("code export with components", () => {
       layerId: null,
       flavor: "css",
       title: "Screen",
-      // @effect-diagnostics-next-line globalDate:off -- an invalid date leaves the header undated.
+      // oxlint-disable-next-line effecttsgo/global-date -- an invalid date leaves the header undated.
       date: new Date(Number.NaN),
       work,
     });
@@ -331,7 +331,7 @@ describe("code export with components", () => {
       layerId: null,
       flavor: "css",
       title: "Screen",
-      // @effect-diagnostics-next-line globalDate:off -- an invalid date leaves the header undated.
+      // oxlint-disable-next-line effecttsgo/global-date -- an invalid date leaves the header undated.
       date: new Date(Number.NaN),
       work,
     });

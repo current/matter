@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Exercise the trusted layout probe against a synthetic document.
 import * as NodeVM from "node:vm";
 import { chromium, type Browser } from "playwright-core";
 import { afterEach, expect, it, vi } from "vite-plus/test";

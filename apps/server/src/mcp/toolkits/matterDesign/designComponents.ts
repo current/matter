@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Promise-based tool logic beside canvasLibraryTools.ts.
+// oxlint-disable effecttsgo/node-builtin-import -- Promise-based tool logic beside canvasLibraryTools.ts.
 import * as NodeCrypto from "node:crypto";
 import type { CanvasComponent, CanvasWork, DesignFrame } from "@t3tools/contracts";
 import {

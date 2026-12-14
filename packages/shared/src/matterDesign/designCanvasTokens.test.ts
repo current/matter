@@ -266,7 +266,7 @@ describe("design tokens", () => {
       layerId: null,
       flavor: "css",
       title: "T",
-      // @effect-diagnostics-next-line globalDate:off -- an invalid date leaves the header undated.
+      // oxlint-disable-next-line effecttsgo/global-date -- an invalid date leaves the header undated.
       date: new Date(Number.NaN),
       tokens,
       tokenMode: "dark",

@@ -163,6 +163,7 @@ describe("mobile matterAudioCues", () => {
       recorder,
       getTranscriber: () => ({ prepare }),
       requestPermission: async () => ({ granted: true, canAskAgain: true }),
+      canStart: () => true,
       configureRecording: async () => {},
       releaseRecording: vi.fn(async () => {}),
       deleteRecording: vi.fn(),

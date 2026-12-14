@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off -- Promise-based tool logic; activity expiry and export dates use wall time.
+// oxlint-disable effecttsgo/global-date -- Promise-based tool logic; activity expiry and export dates use wall time.
 import {
   CANVAS_ACTIVITY_MAX_LAYERS,
   type ThreadId,

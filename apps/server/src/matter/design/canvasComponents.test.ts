@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Promise store tests over temp dirs.
+// oxlint-disable effecttsgo/node-builtin-import -- Promise store tests over temp dirs.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

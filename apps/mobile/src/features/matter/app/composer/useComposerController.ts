@@ -67,7 +67,7 @@ import { useGlobalVoiceInput } from "../../../voice-input/VoiceInputProvider";
 import { useVoiceInputController } from "../../../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../../../voice-input/voiceInputPresentation";
 import { tapHaptic } from "../ui/haptics";
-import { COMPOSER_SUPPORTS_CAMERA } from "./composerCamera";
+import { COMPOSER_SUPPORTS_CAMERA, SYSTEM_CAMERA_SOURCE } from "./composerCamera";
 import {
   PLUS_ACTION,
   buildModeMenuActions,
@@ -301,12 +301,8 @@ export function useComposerController(input: {
     onChangeDraftMessage,
     onChangeSelection: composerMenu.onSelectionChange,
   });
-  const voicePresentation = resolveVoiceComposerPresentation(
-    voiceInput.state,
-    voiceInput.elapsedSeconds,
-    messages,
-  );
-  const dictating = voicePresentation.statusKind === "active";
+  const voicePresentation = resolveVoiceComposerPresentation(voiceInput.state, messages);
+  const dictating = voiceInput.state.phase !== "idle" && voiceInput.state.phase !== "error";
 
   const locked =
     draftKey === null ||
@@ -646,7 +642,7 @@ export function useComposerController(input: {
       return void addingImages(source.attachments.pickMedia("library"));
     }
     if (actionId === PLUS_ACTION.camera) {
-      return void addingImages(source.attachments.pickMedia("camera"));
+      return void addingImages(source.attachments.pickMedia(SYSTEM_CAMERA_SOURCE));
     }
     if (actionId === PLUS_ACTION.files) return void source.attachments.pickFiles();
     if (actionId === PLUS_ACTION.compact) return thread?.compactBeforeSend?.toggleKeepFullHistory();

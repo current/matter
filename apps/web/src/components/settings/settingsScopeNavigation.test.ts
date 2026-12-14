@@ -5,6 +5,7 @@ import {
   createRoute,
   createRouter,
   redirect,
+  type ParsedLocation,
 } from "@tanstack/react-router";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -14,6 +15,7 @@ import {
   hostToolsLink,
 } from "../bots/matter/matterBotConnectionNavigation";
 import {
+  redirectSettingsEntry,
   retainSettingsScope,
   settingsTargetHandled,
   validateSettingsRouteSearch,
@@ -144,6 +146,17 @@ describe("settings scope navigation", () => {
     await router.navigate({ to: "/settings/general" });
     await router.navigate(hostToolsLink(host));
     expect(botConnectionReviewLink(router.state.location.state, host, host)).toBeNull();
+  });
+
+  it.each([
+    ["/settings", "/settings/general"],
+    ["/settings/", "/settings/general"],
+    ["/settings/integrations/", "/settings/browser"],
+  ])("redirects %s to %s", (pathname, to) => {
+    const location = { pathname, hash: "" } as ParsedLocation;
+    expect(() => redirectSettingsEntry({ location })).toThrow(
+      expect.objectContaining({ options: expect.objectContaining({ to }) }),
+    );
   });
 
   it("clears a checkout when selecting all environments and all projects", async () => {

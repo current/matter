@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // An eval script, not server code: it writes result files and builds a PNG directly.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
@@ -384,6 +384,7 @@ if (dryRun) {
                   row.transcript,
                 ),
               }));
+      // oxlint-disable-next-line t3code/prefer-redacted-config -- the key is read once and passed straight to the provider's request headers
       const apiKey = yield* Config.String("ANTHROPIC_API_KEY").pipe(Config.withDefault(""));
       if (apiKey === "" && recorded === undefined)
         return yield* Effect.die(

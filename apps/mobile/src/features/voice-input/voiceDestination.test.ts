@@ -48,11 +48,7 @@ vi.mock("../../state/presentation", () => ({
         connection: { phase: id === "offline" ? "offline" : "connected" },
         serverConfig: {
           environment: {
-            capabilities: {
-              voiceTranscription: true,
-              cloudVoiceTranscription: true,
-              ...(id === "pcm16-server" ? { voiceTranscriptionPcm16: true } : {}),
-            },
+            capabilities: { voiceTranscription: true, cloudVoiceTranscription: true },
           },
         },
       });
@@ -69,6 +65,9 @@ vi.mock("../../state/session", async () => {
             environmentId,
             httpBaseUrl: `https://${environmentId}.test`,
             httpAuthorization: { _tag: "Bearer", token: "fixture" },
+            ...(environmentId === "pcm16-server"
+              ? { descriptor: { capabilities: { voicePcm16: true } } }
+              : {}),
           }),
         ),
       ),
@@ -239,10 +238,10 @@ it("sends 16-bit audio only to servers that say they read it", async () => {
   const unmount = appAtomRegistry.mount(voiceRouteAtom);
   try {
     const options = { signal: new AbortController().signal };
-    for (const [host, pcmEncoding, pcm] of [
+    for (const [host, pcm16, pcm] of [
       // An older server reads every request as Float32: -1 is the recorded -32768.
-      ["my-server", undefined, new Uint8Array(Float32Array.of(-1).buffer)],
-      ["pcm16-server", "s16le", Uint8Array.of(0, 128)],
+      ["my-server", false, new Uint8Array(Float32Array.of(-1).buffer)],
+      ["pcm16-server", true, Uint8Array.of(0, 128)],
     ] as const) {
       chooseVoiceDestination(EnvironmentId.make(host), "openrouter", "acme/transcribe-1");
       mocks.fetch
@@ -253,9 +252,10 @@ it("sends 16-bit audio only to servers that say they read it", async () => {
       const [url, init] = mocks.fetch.mock.lastCall!;
       expect(new URL(String(url)).host).toBe(`${host}.test`);
       const body = new Uint8Array(await new Response(init!.body).arrayBuffer());
-      const length = new DataView(body.buffer).getUint32(0, true);
-      const header = JSON.parse(new TextDecoder().decode(body.subarray(4, 4 + length)));
-      expect(header.pcmEncoding).toBe(pcmEncoding);
+      // The length's top bit marks 16-bit samples.
+      const prefix = new DataView(body.buffer).getUint32(0, true);
+      const length = prefix & 0x7fff_ffff;
+      expect(prefix !== length).toBe(pcm16);
       expect(body.subarray(4 + length)).toEqual(pcm);
     }
   } finally {

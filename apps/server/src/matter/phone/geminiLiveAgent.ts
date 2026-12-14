@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off -- Real-time socket client at the adapter boundary, driven by callbacks.
+// oxlint-disable effecttsgo/global-timers -- Real-time socket client at the adapter boundary, driven by callbacks.
 import { mulaw8kToPcm16k, Pcm24kToMulaw8k } from "./phoneAudio.ts";
 import {
   bytesOf,

@@ -433,7 +433,9 @@ const make = Effect.gen(function* () {
     );
   });
 
+  // oxlint-disable-next-line t3code/no-unbounded-retry -- event routine dispatcher; runs until the service's scope closes
   yield* dispatch.pipe(Effect.retry(Schedule.spaced("5 seconds")), Effect.forkScoped);
+  // oxlint-disable-next-line t3code/no-unbounded-retry -- event routine follower; resumes from its cursor until the service's scope closes
   yield* follow.pipe(Effect.retry(Schedule.spaced("5 seconds")), Effect.forkScoped);
   return { emit };
 });

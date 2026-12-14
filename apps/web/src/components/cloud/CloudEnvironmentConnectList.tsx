@@ -34,6 +34,7 @@ import { environmentCatalog } from "~/connection/catalog";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { cn } from "~/lib/utils";
 import { relayEnvironmentDiscovery } from "~/state/relay";
+import { textDirection } from "~/textDirection";
 import { useRelayEnvironmentDiscovery, useRetainedRelayEnvironments } from "~/state/environments";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
@@ -457,7 +458,11 @@ export function CloudEnvironmentConnectRows({
                 className="size-4 shrink-0 text-muted-foreground"
                 data-matter-env-connect-icon=""
               />
-              <p className="truncate text-sm font-medium" data-matter-env-connect-name="">
+              <p
+                className="truncate text-sm font-medium"
+                data-matter-env-connect-name=""
+                dir={textDirection(environment.label)}
+              >
                 {environment.label}
               </p>
             </div>

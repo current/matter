@@ -73,6 +73,7 @@ export const postDraft = Effect.fn("MatterBotCards.postDraft")(function* (
   const checked = yield* decodeContent(content).pipe(
     Effect.mapError(
       () =>
+        // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; the message says what to fix
         new OrchestratorMcpFailure({
           code: "invalid_request",
           message:

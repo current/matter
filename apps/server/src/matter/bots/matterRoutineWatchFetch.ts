@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off globalFetchInEffect:off globalDate:off -- A watch is one plain conditional GET.
+// oxlint-disable effecttsgo/global-fetch-in-effect, effecttsgo/global-date -- A watch is one plain conditional GET.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 

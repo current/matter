@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off -- Own the Playwright launch and cancellation deadline at the Promise boundary.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Own the Playwright launch and cancellation deadline at the Promise boundary.
 import { MAX_PDF_BYTES } from "@t3tools/shared/matterArtifactFile";
 import { artifactPrintPage } from "@t3tools/shared/matterArtifactDocumentExport";
 import * as NodeModule from "node:module";

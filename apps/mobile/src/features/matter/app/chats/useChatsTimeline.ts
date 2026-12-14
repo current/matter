@@ -52,7 +52,11 @@ export function useChatsFilter() {
   const saved = AsyncResult.isSuccess(preferences)
     ? preferences.value.threadListFilters
     : undefined;
-  const environments = homeListFilterEnvironments(useWorkspaceEnvironments());
+  const machines = useAtomValue(
+    threadListEnvironmentsAtom,
+    (state) => state.machineByEnvironmentId,
+  );
+  const environments = homeListFilterEnvironments(useWorkspaceEnvironments(), machines);
   const projects = useProjects();
   const threads = useAtomValue(steadyNavigationThreadShellsAtom);
   const environmentId =

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off globalDateInEffect:off globalJsonInEffect:off -- The token file is JSON written owner-only and atomically.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date-in-effect, effecttsgo/global-json-in-effect -- The token file is JSON written owner-only and atomically.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -660,6 +660,7 @@ export const layer = Layer.effect(
   MatterBotSlackService,
   Effect.gen(function* () {
     const service = yield* make;
+    // oxlint-disable-next-line t3code/no-unbounded-retry -- socket supervisor for the server's life; the layer's scope ends it
     yield* service.watch.pipe(Effect.retry(Schedule.spaced("30 seconds")), Effect.forkScoped);
     return service;
   }),

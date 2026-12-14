@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Checks raw HTTP and WebSocket authentication boundaries.
+// oxlint-disable effecttsgo/node-builtin-import -- Checks raw HTTP and WebSocket authentication boundaries.
 import { expect, it } from "@effect/vitest";
 import * as NodeEvents from "node:events";
 import * as NodeHttp from "node:http";

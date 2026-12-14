@@ -298,13 +298,12 @@ const make = Effect.gen(function* () {
     return yield* lock.withLock(
       cardId,
       Effect.gen(function* () {
-        const bot = yield* bots
-          .get(botId)
-          .pipe(
-            Effect.mapError(
-              () => new MatterBotCardError({ reason: "not_found", message: "No such bot." }),
-            ),
-          );
+        const bot = yield* bots.get(botId).pipe(
+          Effect.mapError(
+            // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; clients match on the reason
+            () => new MatterBotCardError({ reason: "not_found", message: "No such bot." }),
+          ),
+        );
         const { card: stored, effect } = yield* read(botId, cardId).pipe(
           Effect.catchTags({ SqlError: (e) => Effect.fail(storage(e)) }),
         );

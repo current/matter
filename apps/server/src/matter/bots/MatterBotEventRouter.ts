@@ -212,6 +212,7 @@ export const make = Effect.gen(function* () {
         ),
       ),
     );
+    // oxlint-disable-next-line t3code/no-unbounded-retry -- background follower of the event stream; runs until the router's scope closes
   }).pipe(Effect.retry(Schedule.spaced("5 seconds")));
   // Spoken words still held when this host last stopped have no sender left to send them on or
   // take them back, and the queue's Resume passes them by: they leave the chat, as Not sent.
@@ -236,6 +237,7 @@ export const make = Effect.gen(function* () {
   return takeBackStrandedHolds.pipe(
     Effect.andThen(
       Effect.all(
+        // oxlint-disable-next-line t3code/no-unbounded-retry -- background follower of the event stream; runs until the router's scope closes
         [follow().pipe(Effect.retry(Schedule.spaced("5 seconds"))), declineUpkeepRequests],
         {
           concurrency: "unbounded",

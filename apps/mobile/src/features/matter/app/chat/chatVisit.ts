@@ -1,4 +1,3 @@
-// @effect-diagnostics globalTimers:off globalDate:off - The wake timer runs in an atom, outside an Effect runtime.
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
 import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import { createThreadVisitTracker } from "@t3tools/client-runtime/state/thread-visits";

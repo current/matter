@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- In-memory pipes stand in for the Linux display helper.
+// oxlint-disable effecttsgo/node-builtin-import -- In-memory pipes stand in for the Linux display helper.
 import * as NodeEvents from "node:events";
 import * as NodeStream from "node:stream";
 import * as NodeVM from "node:vm";

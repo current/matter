@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off anyUnknownInErrorContext:off unsafeEffectTypeAssertion:off -- Temp state dirs; handlers are iterated untyped.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/any-unknown-in-error-context -- Temp state dirs; handlers are iterated untyped.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

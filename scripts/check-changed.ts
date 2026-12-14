@@ -1,7 +1,7 @@
-// @effect-diagnostics nodeBuiltinImport:off - hashes inputs with node:crypto and sizes the budget with node:os.
-// Runs CI's fast checks for this branch's changes: format and lint of the
-// changed files, knip, generated GraphQL operations, i18n catalogs, typecheck of the affected
-// packages and their dependents, the test files beside the changed files, and
+// oxlint-disable effecttsgo/node-builtin-import -- hashes inputs with node:crypto and sizes the budget with node:os.
+// Runs CI's fast checks for this branch's changes: format of the
+// changed files, knip, generated GraphQL operations, i18n catalogs, lint and type check of the
+// affected packages and their dependents, the test files beside the changed files, and
 // the cross-file checks those miss (agent context budget, React Compiler
 // coverage of the changed client files).
 // A dependency change also gets the unused-patch install check below. CI still
@@ -255,7 +255,7 @@ export const comparisonBase = Effect.fn("checkChanged.comparisonBase")(function*
 
 // CI's lint and knip also read Astro components' frontmatter.
 const CODE = /\.(?:[cm]?[jt]sx?|astro)$/;
-const TEST = /\.test\.[cm]?[jt]sx?$/;
+const TEST = /\.(?:test|spec|story)\.[cm]?[jt]sx?$/;
 // CI runs the .github/scripts tests with `node --test`; vitest passes a failing node:test file.
 const NODE_TEST = /^\.github[/\\]scripts[/\\]/;
 export const splitTests = (tests: Iterable<string>) => {
@@ -573,10 +573,28 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
   const runI18n = ["@t3tools/desktop", "@t3tools/mobile", "@t3tools/web"].some((app) =>
     affected.includes(app),
   );
-  const filters = (names: ReadonlyArray<string>) => names.flatMap((name) => ["--filter", name]);
+  // The affected packages include dependents, so a change is checked against its callers too.
+  // A change that affects every package checks the whole workspace, root files included.
+  const affectedDirs = packages.filter((pkg) => affected.includes(pkg.name)).map((pkg) => pkg.dir);
+  const checkPaths =
+    affectedDirs.length === packages.length
+      ? []
+      : [
+          ...affectedDirs,
+          ...code.filter((file) => !affectedDirs.some((dir) => file.startsWith(`${dir}/`))),
+        ];
+  // Lint rules, type errors and the Effect rules, which only this build of Oxlint has.
+  const checkArgs = [
+    "exec",
+    "effect-tsgo",
+    "vp",
+    "check",
+    "--no-fmt",
+    "--no-error-on-unmatched-pattern",
+    ...checkPaths,
+  ];
   const compilerFiles = compilerApps.reduce((count, app) => count + app.names.length, 0);
   const presentSet = new Set(present);
-  const codeSet = new Set(code);
 
   interface PlannedStep {
     readonly name: string;
@@ -608,37 +626,19 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
           }),
         ]
       : []),
-    ...(code.length > 0
-      ? [
-          command("lint", ["lint", "--no-error-on-unmatched-pattern", ...code], {
-            // Lint is not type-aware here, so it reads only the files it lints.
-            scope: (file) => codeSet.has(file) || TOOL_CONFIG.test(file),
-          }),
-        ]
-      : []),
-    ...(affected.length > 0
+    ...(code.length > 0 || affected.length > 0
       ? [
           {
-            name: `typecheck (${affected.length} packages)`,
-            id: ["run", "typecheck", ...filters(affected)],
+            name: "check",
+            id: checkArgs,
+            // Type-aware, so it reads every type input, not only the files it lints.
             scope: (file: string) => TYPECHECK_INPUT.test(file) || ignoredInputs.has(file),
-            run: (workers: number) => ({
-              // `effect-tsgo tsrs --noEmit` writes nothing another package reads, so dependency
-              // order only made dependents wait: --parallel cut a contracts change from 13 s to 9 s.
-              name: `typecheck (${affected.length} packages)`,
-              run: vp([
-                "run",
-                "--cache",
-                "--parallel",
-                "--concurrency-limit",
-                String(workers),
-                ...filters(affected),
-                "typecheck",
-              ]),
-              weight: workers,
-            }),
+            run: (workers: number) => ({ name: "check", run: vp(checkArgs), weight: workers }),
           } satisfies PlannedStep,
         ]
+      : []),
+    ...(affected.includes("@t3tools/marketing")
+      ? [command("astro check", ["run", "--filter", "@t3tools/marketing", "typecheck"])]
       : []),
     // From the repo root, the root vite.config.ts hands each file to its package's config.
     ...(vitestTests.length > 0
@@ -713,11 +713,11 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     }
   }
 
-  // Serial steps run one at a time, so together they take one slot beside typecheck.
+  // Serial steps run one at a time, so together they take one slot beside check.
   const siblings =
-    toRun.filter((step) => !step.name.startsWith("typecheck") && !step.serial).length +
+    toRun.filter((step) => step.name !== "check" && !step.serial).length +
     (toRun.some((step) => step.serial) ? 1 : 0);
-  const workers = typecheckWorkers(concurrency, affected.length, siblings);
+  const workers = typecheckWorkers(concurrency, concurrency, siblings);
   const ran = yield* runSteps(
     toRun.map((step) => step.run(workers)),
     { concurrency, timeoutSeconds },

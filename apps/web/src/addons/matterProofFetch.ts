@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off globalFetchInEffect:off -- A stream or a file is read off the browser's own Response, which HttpClient would buffer.
+// oxlint-disable effecttsgo/global-fetch-in-effect -- A stream or a file is read off the browser's own Response, which HttpClient would buffer.
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import * as Effect from "effect/Effect";

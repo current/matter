@@ -207,6 +207,7 @@ const make = Effect.gen(function* () {
       Effect.provideService(HttpClient.TracerPropagationEnabled, false),
       Effect.timeout("30 seconds"),
       Effect.mapError(
+        // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; the detail is what the client shows
         () => new MatterBotEmailError({ reason: "upstream", detail: "AgentMail did not answer." }),
       ),
     );

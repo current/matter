@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Keep only a fingerprint of the original room input during file preparation.
+// oxlint-disable effecttsgo/node-builtin-import -- Keep only a fingerprint of the original room input during file preparation.
 import * as NodeCrypto from "node:crypto";
 import {
   CommandId,

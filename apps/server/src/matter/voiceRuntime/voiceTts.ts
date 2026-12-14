@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off globalDate:off -- Real-time socket client at the adapter boundary, driven by callbacks.
+// oxlint-disable effecttsgo/global-timers -- Real-time socket client at the adapter boundary, driven by callbacks.
 
 // ElevenLabs v4 Turbo over the Text to Dialogue WebSocket: 136/199 ms warm first audio in the
 // Phase 1 bench, against 553 ms for the old whole-sentence HTTP path. One voice per socket, and a

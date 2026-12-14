@@ -1406,9 +1406,11 @@ function TaskForm(props: {
               <MRow
                 title={gt`Thread`}
                 value={
-                  draft.threadId === null && draft.threadMode !== "new_thread"
-                    ? gt`Started by the First Run`
-                    : destinationLabel
+                  draft.threadId !== null
+                    ? destinationLabel
+                    : draft.threadMode === "new_thread"
+                      ? m(THREAD_MODE_LABELS.new_thread)
+                      : gt`Started by the First Run`
                 }
                 {...(!isBotRoutine && {
                   disabled: !draft.projectId || !editable,

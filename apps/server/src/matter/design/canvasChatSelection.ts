@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off -- An in-memory selection with a wall-clock TTL.
+// oxlint-disable effecttsgo/global-date -- An in-memory selection with a wall-clock TTL.
 import type { CanvasChatSelectionInput, CanvasWork, ThreadId } from "@t3tools/contracts";
 
 const SELECTION_TTL_MS = 30 * 60 * 1000;

@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off -- Electron IPC and window events run outside Effect fibers.
+// oxlint-disable effecttsgo/global-timers -- Electron IPC and window events run outside Effect fibers.
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Electron from "electron";

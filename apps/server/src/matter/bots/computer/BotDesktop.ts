@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off -- Owns the Linux display process and its Playwright browser.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Owns the Linux display process and its Playwright browser.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeEvents from "node:events";
 import * as NodeFSP from "node:fs/promises";

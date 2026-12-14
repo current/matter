@@ -1,3 +1,4 @@
+// oxlint-disable typescript/no-unsafe-enum-comparison -- css-what's token types and actions are these strings at runtime; the sanitizer matches them as written.
 import { compile, type Options } from "css-select";
 import { parse as parseSelector, SelectorType, type Selector } from "css-what";
 import postcss, { type AtRule, type ChildNode, type Declaration, type Rule } from "postcss";

@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off extendsNativeError:off -- This fakes Grok Bot's browser renderer, which uses plain timers and throws plain errors.
+// oxlint-disable effecttsgo/global-timers, effecttsgo/extends-native-error -- This fakes Grok Bot's browser renderer, which uses plain timers and throws plain errors.
 import * as NodeVM from "node:vm";
 
 import { describe, expect, it } from "vite-plus/test";

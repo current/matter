@@ -14,8 +14,8 @@ import { MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MCheckRow } from "../kit/MSettingsRows";
 
-type MachineBetaSetting = "linkedEnvironmentsEnabled" | "fastWorktreeCheckout";
-type MachineBetaCapability = "peerLinks" | "fastWorktreeCheckout" | "agentFeedback";
+type MachineBetaSetting = "fastWorktreeCheckout";
+type MachineBetaCapability = "fastWorktreeCheckout" | "agentFeedback";
 
 const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   readonly mode: AgentFeedbackMode;
@@ -47,10 +47,9 @@ function useSupportingMachines(capability: MachineBetaCapability) {
 /** Betas each machine turns on for itself, so every connected machine that offers one has its own control. */
 export function LabsScreen() {
   const gt = useGT();
-  const linked = useSupportingMachines("peerLinks");
   const fastCheckout = useSupportingMachines("fastWorktreeCheckout");
   const feedback = useSupportingMachines("agentFeedback");
-  if (linked.length + fastCheckout.length + feedback.length === 0) {
+  if (fastCheckout.length + feedback.length === 0) {
     return (
       <MGroupedScreen>
         <MEmptyState
@@ -63,12 +62,6 @@ export function LabsScreen() {
   }
   return (
     <MGroupedScreen>
-      <MachineBetaSection
-        title={gt`Linked Environments`}
-        machines={linked}
-        setting="linkedEnvironmentsEnabled"
-        description={gt`Let agents on a machine work on your other machines, and theirs on it. Turn it on for each machine. While off, nothing new starts over a link; running tasks finish.`}
-      />
       <MachineBetaSection
         title={gt`Fast Worktree Checkout`}
         machines={fastCheckout}
@@ -111,12 +104,7 @@ function MachineBetaSection(props: {
             onValueChange={(value) =>
               void updateSettings({
                 environmentId: environment.environmentId,
-                input: {
-                  patch:
-                    setting === "linkedEnvironmentsEnabled"
-                      ? { linkedEnvironmentsEnabled: value }
-                      : { fastWorktreeCheckout: value },
-                },
+                input: { patch: { [setting]: value } },
               })
             }
           />

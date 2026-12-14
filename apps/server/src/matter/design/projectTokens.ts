@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off -- Promise-based workspace scan with a wall-clock budget.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- Promise-based workspace scan with a wall-clock budget.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import {

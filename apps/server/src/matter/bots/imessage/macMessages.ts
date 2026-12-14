@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Messages exposes SQLite and Apple events on the Mac.
+// oxlint-disable effecttsgo/node-builtin-import -- Messages exposes SQLite and Apple events on the Mac.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

@@ -1,6 +1,6 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Build plugins run before an Effect runtime exists.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Build plugins run before an Effect runtime exists.
 import * as NodeChildProcess from "node:child_process";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Build plugins run before an Effect runtime exists.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Build plugins run before an Effect runtime exists.
 import * as NodeFS from "node:fs";
 
 import type { Plugin } from "vite-plus";
@@ -84,6 +84,7 @@ function loadGlyphs(cacheFile: string): Record<string, SfGlyph> | null {
     NodeFS.writeFileSync(cacheFile, JSON.stringify({ key, glyphs }));
     return glyphs;
   } catch (error) {
+    // oxlint-disable-next-line effecttsgo/global-console -- A Vite plugin runs before any Effect runtime.
     console.warn("[Matter] SF Symbols unavailable, the SF pack keeps lucide icons:", error);
     return null;
   }

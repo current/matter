@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Temp dirs for the canvas store.
+// oxlint-disable effecttsgo/node-builtin-import -- Temp dirs for the canvas store.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

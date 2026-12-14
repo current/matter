@@ -91,6 +91,7 @@ export const editDraft = (
       return refuse("Gmail sends to one recipient with no Cc.");
     return decodeEmailDraft(next).pipe(
       Effect.mapError(
+        // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; the message is what the card shows
         () => new CardActionRefused({ message: "Check the recipients and subject." }),
       ),
     );
@@ -100,7 +101,12 @@ export const editDraft = (
   return decodeMessageDraft({
     ...card.payload,
     text: edit.text.trim(),
-  }).pipe(Effect.mapError(() => new CardActionRefused({ message: "The message is too long." })));
+  }).pipe(
+    Effect.mapError(
+      // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; the message is what the card shows
+      () => new CardActionRefused({ message: "The message is too long." }),
+    ),
+  );
 };
 
 /** The user's answer to a choice or form, checked against what it asked. */

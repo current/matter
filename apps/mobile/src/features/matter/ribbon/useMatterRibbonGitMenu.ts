@@ -6,7 +6,7 @@ import { useGT, useMessages } from "gt-react-native";
 import * as Dialog from "../../../components/ui/Dialog";
 import type { AppBarMenu } from "../../../components/ui/AppBar.types";
 import { useOpenPullRequest } from "../../../native/useOpenPullRequest";
-import { useThreadTurnSubagents } from "../../threads/ThreadAgentsSheet";
+import { useThreadTurnSubagents } from "./useThreadTurnSubagents";
 import type { ThreadGitMenuProps } from "../../threads/ThreadGitControls";
 import { buildMatterRibbonItems, matterRibbonGitIcon, withMatterRibbon } from "./matterRibbonMenu";
 

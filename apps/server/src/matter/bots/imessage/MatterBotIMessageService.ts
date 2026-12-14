@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Stable message identities include the Mac, chat and Messages row.
+// oxlint-disable effecttsgo/node-builtin-import -- Stable message identities include the Mac, chat and Messages row.
 import * as NodeCrypto from "node:crypto";
 import {
   EnvironmentId,
@@ -73,8 +73,7 @@ export const make = Effect.gen(function* () {
   const call = Effect.fn("IMessage.callBridge")(
     function* (id: string, request: BridgeRequest) {
       if (id === self) return yield* bridge.perform("local", request);
-      if (!(yield* links.enabled))
-        return yield* fail("Turn on Linked environments on the bot host and the bridge Mac.");
+      if (links.disabled !== undefined) return yield* fail(links.disabled);
       const peer = yield* links
         .resolve(EnvironmentId.make(id))
         .pipe(Effect.mapError((e) => fail(e.message)));

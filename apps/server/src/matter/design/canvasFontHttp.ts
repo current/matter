@@ -1,4 +1,4 @@
-// @effect-diagnostics extendsNativeError:off globalFetch:off -- A plain promise client the font service awaits.
+// oxlint-disable effecttsgo/extends-native-error, effecttsgo/global-fetch -- A plain promise client the font service awaits.
 export type FontHttpErrorCode =
   | "aborted"
   | "dns"

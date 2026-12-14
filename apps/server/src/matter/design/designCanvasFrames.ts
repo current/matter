@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Frame hashing, ported from Synara Design.
+// oxlint-disable effecttsgo/node-builtin-import -- Frame hashing, ported from Synara Design.
 import * as NodeCrypto from "node:crypto";
 import {
   DESIGN_CANVAS_MAX_FRAMES,

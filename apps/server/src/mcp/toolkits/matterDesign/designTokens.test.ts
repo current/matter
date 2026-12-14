@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Temp state and project folders.
+// oxlint-disable effecttsgo/node-builtin-import -- Temp state and project folders.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off preferTypedSchemaDecoder:off globalTimers:off -- Promise store tests over temp dirs.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Promise store tests over temp dirs.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

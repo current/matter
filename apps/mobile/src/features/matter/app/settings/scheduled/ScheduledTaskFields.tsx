@@ -13,12 +13,10 @@ import {
 
 import type { ComposerEditorSelection } from "../../../../../components/ComposerEditor";
 import {
-  ComposerDictationCancelAction,
+  ComposerDictationButton,
   ComposerDictationError,
-  ComposerDictationPrimaryAction,
-  ComposerDictationStartAction,
-  ComposerDictationStatus,
-  ComposerDictationToolbar,
+  ComposerDictationLevelPill,
+  VoiceWaveform,
 } from "../../../../voice-input/ComposerDictationControl";
 import type { useVoiceInputController } from "../../../../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../../../../voice-input/voiceInputPresentation";
@@ -135,6 +133,8 @@ export function FieldRow(props: {
   );
 }
 
+const PROMPT_LINE_HEIGHT = 22;
+
 /** The task's prompt, with dictation like the composer's. */
 export function PromptRow(props: {
   readonly value: string;
@@ -148,64 +148,74 @@ export function PromptRow(props: {
   const m = useMessages();
   const tint = useMatterTint();
   const voice = props.voiceInput;
-  const presentation = resolveVoiceComposerPresentation(voice.state, voice.elapsedSeconds, m);
-  const dictating = presentation.statusKind === "active";
+  const presentation = resolveVoiceComposerPresentation(voice.state, m);
+  const phase = voice.state.phase;
+  // The bars cover an empty prompt from the start of recording until the transcript lands; a
+  // prompt that already had text stays readable and its level floats above it instead.
+  const dictationCoversDraft =
+    !voice.draftHadText &&
+    (phase === "recording" || phase === "transcribing" || phase === "post-processing");
+  const dictationLevelFloats =
+    voice.draftHadText && (phase === "recording" || phase === "transcribing");
   return (
     <View style={styles.promptRow}>
       <View style={styles.promptLine}>
-        <TextInput
-          accessibilityLabel={gt`Prompt`}
-          value={props.value}
-          onChangeText={props.onChange}
-          selection={props.selection}
-          onSelectionChange={({ nativeEvent }) => props.onChangeSelection(nativeEvent.selection)}
-          editable={!props.disabled && !voice.freezesEditor}
-          multiline
-          scrollEnabled={false}
-          textAlignVertical="top"
-          placeholder={gt`What should the agent do each time?`}
-          placeholderTextColor={MatterColors.placeholder}
-          cursorColor={tint}
-          selectionColor={tint}
-          allowFontScaling
-          style={[styles.input, styles.promptInput, { color: MatterColors.label }]}
-        />
-        {voice.isAvailable && !dictating ? (
-          <ComposerDictationStartAction
-            state={voice.state}
-            isAvailable={voice.isAvailable}
-            disabled={props.disabled}
-            onStart={voice.start}
-            onCancel={voice.cancel}
-          />
+        {dictationLevelFloats ? (
+          <View pointerEvents="none" style={styles.levelPill}>
+            <ComposerDictationLevelPill audioLevels={voice.audioLevels} />
+          </View>
         ) : null}
+        <View style={styles.grow}>
+          {/* Kept mounted at opacity 0 so the prompt keeps its height, caret and focus. */}
+          <TextInput
+            accessibilityLabel={gt`Prompt`}
+            accessibilityElementsHidden={dictationCoversDraft}
+            importantForAccessibility={dictationCoversDraft ? "no-hide-descendants" : "auto"}
+            value={props.value}
+            onChangeText={props.onChange}
+            selection={props.selection}
+            onSelectionChange={({ nativeEvent }) => props.onChangeSelection(nativeEvent.selection)}
+            editable={!props.disabled && !voice.freezesEditor}
+            multiline
+            scrollEnabled={false}
+            textAlignVertical="top"
+            placeholder={gt`What should the agent do each time?`}
+            placeholderTextColor={MatterColors.placeholder}
+            cursorColor={tint}
+            selectionColor={tint}
+            allowFontScaling
+            style={[
+              styles.input,
+              styles.promptInput,
+              { color: MatterColors.label, opacity: dictationCoversDraft ? 0 : 1 },
+            ]}
+          />
+          {dictationCoversDraft ? (
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              pointerEvents="none"
+              style={styles.promptWave}
+            >
+              <VoiceWaveform audioLevels={voice.audioLevels} height={PROMPT_LINE_HEIGHT} />
+            </View>
+          ) : null}
+        </View>
+        <ComposerDictationButton
+          state={voice.state}
+          statusLabel={presentation.statusLabel}
+          isAvailable={voice.isAvailable}
+          disabled={props.disabled}
+          onStart={voice.start}
+          onStop={voice.stop}
+          onCancel={voice.cancel}
+        />
       </View>
       <ComposerDictationError
-        error={voice.state.phase === "error" ? voice.state.error : null}
+        error={phase === "error" ? voice.state.error : null}
+        code={voice.state.errorCode}
         onDismiss={voice.cancel}
       />
-      {dictating ? (
-        <ComposerDictationToolbar showsDictation>
-          <View style={styles.dictation}>
-            <ComposerDictationCancelAction presentation={presentation} onCancel={voice.cancel} />
-            <ComposerDictationStatus
-              audioLevels={voice.audioLevels}
-              elapsedSeconds={voice.elapsedSeconds}
-              phase={voice.state.phase}
-              presentation={presentation}
-            />
-            <ComposerDictationPrimaryAction
-              state={voice.state}
-              presentation={presentation}
-              isAvailable={voice.isAvailable}
-              disabled={props.disabled}
-              onStart={voice.start}
-              onConfirm={voice.stop}
-              onCancel={voice.cancel}
-            />
-          </View>
-        </ComposerDictationToolbar>
-      ) : null}
     </View>
   );
 }
@@ -401,8 +411,24 @@ const styles = StyleSheet.create({
   inlineInput: { flex: 1, textAlign: "right" },
   promptRow: { paddingHorizontal: 16, paddingVertical: MatterSpace.rowVertical, gap: 6 },
   promptLine: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  promptInput: { flex: 1, minHeight: 88, lineHeight: 22 },
-  dictation: { height: 44, flexDirection: "row", alignItems: "center" },
+  promptInput: { minHeight: 88, lineHeight: PROMPT_LINE_HEIGHT },
+  promptWave: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    height: PROMPT_LINE_HEIGHT,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  levelPill: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: "100%",
+    zIndex: 10,
+    paddingBottom: 4,
+  },
   menuValue: {
     flexDirection: "row",
     alignItems: "center",

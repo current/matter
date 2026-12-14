@@ -16,6 +16,7 @@ import {
   removePersistedComposerAttachmentFile,
   type DraftComposerAttachment,
 } from "../../../../../lib/composerImages";
+import { SYSTEM_CAMERA_SOURCE } from "../../composer/composerCamera";
 import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { MText } from "../../ui/MText";
 import { MSymbol } from "../../ui/MSymbol";
@@ -50,7 +51,10 @@ export function useRoomFiles(initial: readonly DraftComposerAttachment[] = []) {
     const result =
       id === "files"
         ? await pickComposerFiles(input)
-        : await pickComposerMedia({ ...input, source: id === "camera" ? "camera" : "library" });
+        : await pickComposerMedia({
+            ...input,
+            source: id === "camera" ? SYSTEM_CAMERA_SOURCE : "library",
+          });
     const added = "files" in result ? result.files : result.attachments;
     const next = [...files, ...added];
     if (!mounted.current || inFlight.current) {

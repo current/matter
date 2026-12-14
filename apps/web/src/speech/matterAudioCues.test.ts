@@ -401,6 +401,7 @@ describe("web dictation audio cue trigger points", () => {
           clientSettings: DEFAULT_CLIENT_SETTINGS,
           cleanup: false,
           cleanupPrepared: null,
+          partialText: true,
         }),
       });
       expect(session.state.phase).toBe("recording");

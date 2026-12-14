@@ -1,4 +1,3 @@
-// @effect-diagnostics missingEffectContext:off unsafeEffectTypeAssertion:off -- Test API layers are heterogeneous by channel; each runtime layer still supplies its service before the harness runs.
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";

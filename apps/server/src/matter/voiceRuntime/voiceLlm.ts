@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off globalTimers:off globalDate:off -- Real-time streaming client at the adapter boundary; the session drives it from callbacks, not fibers.
+// oxlint-disable effecttsgo/global-fetch, effecttsgo/global-timers -- Real-time streaming client at the adapter boundary; the session drives it from callbacks, not fibers.
 
 /** A fast model on a pinned host. Measured in the Phase 1 bench (warm first phrase P50/P95). */
 export interface VoiceLlmRoute {

@@ -139,30 +139,35 @@ export class VoiceTtsSynthesisError extends Schema.TaggedError<VoiceTtsSynthesis
 
 const isVoiceTtsSynthesisError = Schema.is(VoiceTtsSynthesisError);
 
+// oxlint-disable-next-line t3code/prefer-redacted-config -- the key is read once and passed straight to the provider's request headers
 const readEnvOpenAiKey = Config.String("OPENAI_API_KEY").pipe(
   Config.withDefault(""),
   Effect.map((value) => value.trim()),
   Effect.orElseSucceed(() => ""),
 );
 
+// oxlint-disable-next-line t3code/prefer-redacted-config -- the key is read once and passed straight to the provider's request headers
 const readEnvDeepgramKey = Config.String("DEEPGRAM_API_KEY").pipe(
   Config.withDefault(""),
   Effect.map((value) => value.trim()),
   Effect.orElseSucceed(() => ""),
 );
 
+// oxlint-disable-next-line t3code/prefer-redacted-config -- the key is read once and passed straight to the provider's request headers
 const readEnvTogetherKey = Config.String("TOGETHER_API_KEY").pipe(
   Config.withDefault(""),
   Effect.map((value) => value.trim()),
   Effect.orElseSucceed(() => ""),
 );
 
+// oxlint-disable-next-line t3code/prefer-redacted-config -- the key is read once and passed straight to the provider's request headers
 const readEnvGroqKey = Config.String("GROQ_API_KEY").pipe(
   Config.withDefault(""),
   Effect.map((value) => value.trim()),
   Effect.orElseSucceed(() => ""),
 );
 
+// oxlint-disable-next-line t3code/prefer-redacted-config -- the key is read once and passed straight to the provider's request headers
 const readEnvElevenLabsKey = Config.String("ELEVENLABS_API_KEY").pipe(
   Config.withDefault(""),
   Effect.map((value) => value.trim()),

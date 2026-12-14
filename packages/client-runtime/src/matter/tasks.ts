@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - Due dates are local calendar days, read outside an Effect runtime.
+// oxlint-disable effecttsgo/global-date -- Due dates are local calendar days, read outside an Effect runtime.
 import type {
   MatterTask,
   MatterTaskMove,

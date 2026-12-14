@@ -118,7 +118,7 @@ export function matterBotAvatarTraits(identity: string): MatterBotAvatarTraits {
 /** The shared clock every copy of every avatar reads, on every device. */
 export function matterBotAvatarSharedTimeMs(): number {
   // Wall-clock time is the point: copies on different devices must agree.
-  // @effect-diagnostics-next-line globalDate:off
+  // oxlint-disable-next-line effecttsgo/global-date
   return Date.now();
 }
 

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- runs the script with spawnSync against temp git repositories built synchronously
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -493,6 +493,7 @@ function launcherFixture() {
   write("pnpm-workspace.yaml", "packages:\n  - packages/*\n");
   write("package.json", JSON.stringify({ type: "module" }));
   write("packages/example/package.json", JSON.stringify({ name: "example" }));
+  write("packages/web/package.json", JSON.stringify({ name: "@t3tools/web" }));
   const source = "packages/example/space & (draft) %PATH% ! 研究.ts";
   write(source, "export const value = 1;\n");
   write(
@@ -579,15 +580,22 @@ it("checks changed source paths through the Windows launcher", () => {
   const result = project.run();
   expect(result.status, result.stdout + result.stderr).toBe(0);
   const calls = project.calls();
-  expect(calls.find(({ args }) => args[0] === "lint")).toEqual({
-    args: ["lint", "--no-error-on-unmatched-pattern", project.source],
+  expect(calls.find(({ args }) => args[0] === "exec")).toEqual({
+    args: [
+      "exec",
+      "effect-tsgo",
+      "vp",
+      "check",
+      "--no-fmt",
+      "--no-error-on-unmatched-pattern",
+      "packages/example",
+    ],
     cwd: project.root,
   });
   expect(calls.some(({ args }) => args[0] === "fmt" && args.includes(project.source))).toBe(true);
-  expect(calls.some(({ args }) => args[0] === "run" && args.includes("typecheck"))).toBe(true);
   expect(calls.some(({ args }) => args[0] === "install")).toBe(false);
-  expect(result.stdout).toContain("fixture stdout: lint");
-  expect(result.stdout).toContain("fixture stderr: lint");
+  expect(result.stdout).toContain("fixture stdout: exec");
+  expect(result.stdout).toContain("fixture stderr: exec");
 });
 
 it("leaves an untracked nested worktree to its own checkout", () => {
@@ -631,15 +639,19 @@ it("lints an Astro component and runs knip when only it changed", () => {
   const result = project.run();
   expect(result.status, result.stdout + result.stderr).toBe(0);
   const calls = project.calls();
-  expect(calls.find(({ args }) => args[0] === "lint")?.args).toEqual([
-    "lint",
+  expect(calls.find(({ args }) => args[0] === "exec")?.args).toEqual([
+    "exec",
+    "effect-tsgo",
+    "vp",
+    "check",
+    "--no-fmt",
     "--no-error-on-unmatched-pattern",
-    page,
+    "packages/example",
   ]);
   expect(calls.map(({ args }) => args)).toContainEqual(["run", "knip:check"]);
 });
 
-it.each(["install", "lint"])("reports a failing %s step with its output", (step) => {
+it.each(["install", "exec"])("reports a failing %s step with its output", (step) => {
   using project = launcherFixture();
   project.write(project.source, "export const value = 2;\n");
   project.write(
@@ -657,8 +669,8 @@ it.each(["install", "lint"])("reports a failing %s step with its output", (step)
   expect(install?.cwd).not.toBe(project.root);
   expect(result.stdout + result.stderr).toContain(`fixture stdout: ${step}`);
   expect(result.stdout + result.stderr).toContain(`fixture stderr: ${step}`);
-  expect(result.stdout).toContain(step === "install" ? "FAIL  unused patches" : "FAIL  lint");
-  if (step === "lint") expect(result.stdout).toContain("pass  unused patches");
+  expect(result.stdout).toContain(step === "install" ? "FAIL  unused patches" : "FAIL  check");
+  if (step === "exec") expect(result.stdout).toContain("pass  unused patches");
   const cached = JSON.parse(
     NodeFS.readFileSync(
       NodePath.join(project.root, "node_modules/.cache/check-changed-steps.json"),
@@ -666,33 +678,33 @@ it.each(["install", "lint"])("reports a failing %s step with its output", (step)
     ),
   );
   const names = Object.values(cached).map((entry) => (entry as { name: string }).name);
-  expect(names).not.toContain(step === "install" ? "unused patches" : "lint");
+  expect(names).not.toContain(step === "install" ? "unused patches" : "check");
   expect(names).toContain("format");
 });
 
 it("reruns only the step that failed, then nothing once every step has passed", () => {
   using project = launcherFixture();
   project.write(project.source, "export const value = 2;\n");
-  expect(project.run("lint").status).toBe(1);
-  const passing = project.calls().filter(({ args }) => args[0] !== "lint").length;
-  expect(passing).toBeGreaterThan(2);
+  expect(project.run("exec").status).toBe(1);
+  const passing = project.calls().filter(({ args }) => args[0] !== "exec").length;
+  expect(passing).toBeGreaterThan(1);
 
   const rerun = project.run();
   expect(rerun.status, rerun.stdout + rerun.stderr).toBe(0);
-  expect(project.calls().map(({ args }) => args[0])).toEqual(["lint"]);
+  expect(project.calls().map(({ args }) => args[0])).toEqual(["exec"]);
   expect(rerun.stdout).toContain("cached  format");
-  expect(rerun.stdout).toContain("pass  lint");
+  expect(rerun.stdout).toContain("pass  check");
 
   const third = project.run();
   expect(third.status, third.stdout + third.stderr).toBe(0);
   expect(project.calls()).toEqual([]);
 
-  // A change in a file the format and lint steps read runs them again.
+  // A change in a file the format and check steps read runs them again.
   project.write(project.source, "export const value = 3;\n");
   expect(project.run().status).toBe(0);
   const commands = project.calls().map(({ args }) => args[0]);
   expect(commands).toContain("fmt");
-  expect(commands).toContain("lint");
+  expect(commands).toContain("exec");
 });
 
 it("skips knip and browser tests with --fast and says so", () => {

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Chromium owns this on-disk profile.
+// oxlint-disable effecttsgo/node-builtin-import -- Chromium owns this on-disk profile.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 

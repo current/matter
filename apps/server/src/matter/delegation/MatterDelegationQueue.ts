@@ -304,6 +304,7 @@ export const layer = Layer.effect(
         Effect.tapCause((cause) =>
           Effect.logWarning("Matter delegation queue lost its run events; resubscribing", cause),
         ),
+        // oxlint-disable-next-line t3code/no-unbounded-retry -- the queue must keep hearing run events; resubscribes until the layer's scope closes
         Effect.retry(Schedule.spaced("5 seconds")),
       ),
     );

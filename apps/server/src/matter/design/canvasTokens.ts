@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off -- Token hashes use node:crypto and link times a plain ISO string, like the store.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- Token hashes use node:crypto and link times a plain ISO string, like the store.
 import * as NodeCrypto from "node:crypto";
 import {
   CANVAS_MAX_TOKEN_LIBRARIES,

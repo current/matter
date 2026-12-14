@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Descriptor-checked reads need node:fs handles.
+// oxlint-disable effecttsgo/node-builtin-import -- Descriptor-checked reads need node:fs handles.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 

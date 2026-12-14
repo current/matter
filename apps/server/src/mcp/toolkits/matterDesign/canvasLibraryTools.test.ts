@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off preferTypedSchemaDecoder:off -- Decodes raw tool arguments as the MCP layer does.
+// oxlint-disable effecttsgo/node-builtin-import -- Decodes raw tool arguments as the MCP layer does.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

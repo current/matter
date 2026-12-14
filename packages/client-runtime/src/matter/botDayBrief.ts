@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off -- Calendar dates use the viewer's supplied time zone.
+// oxlint-disable effecttsgo/global-date -- Calendar dates use the viewer's supplied time zone.
 import {
   isMatterBotDirectChat,
   matterBotMainThreadId,

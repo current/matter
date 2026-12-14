@@ -915,7 +915,7 @@ export function RoomComposer({
               statusLabel={dictation.presentation.statusLabel}
               elapsedSeconds={dictation.voice.elapsedSeconds}
               audioLevels={dictation.voice.audioLevels}
-              canConfirm={dictation.presentation.confirmationEnabled}
+              canConfirm={dictation.voice.state.phase === "recording"}
               onCancel={dictation.cancel}
               onConfirm={dictation.stop}
             />

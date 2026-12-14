@@ -48,6 +48,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentSessionId } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { textDirection } from "../../textDirection";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import ChatMarkdown from "../ChatMarkdown";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -533,7 +534,7 @@ export function WorkflowRunFeed({
               data-matter-run-title=""
               className="min-w-0 flex-1 text-base font-semibold break-words"
             >
-              {run.title}
+              <bdi dir={textDirection(run.title)}>{run.title}</bdi>
             </h2>
             <WorkflowStateWord node={node} />
             {ended ? null : (
@@ -1897,7 +1898,7 @@ function WorkflowPauseCard({
     : !Number.isFinite(resumes)
       ? gt`waits for you to resume it`
       : resumes > nowMs
-        ? gt`tries again by itself in ${{ duration: formatDuration(resumes - nowMs, m) }}`
+        ? gt`tries again by itself in ${{ duration: formatDuration(wholeSeconds(resumes - nowMs), m) }}`
         : gt`about to try again by itself`;
   return (
     <FeedCard tone="failed" label={gt`Why it paused`} reveal>
@@ -2091,6 +2092,7 @@ function WorkflowQuestionCard({
             size="sm"
             autoFocus
             value={reason}
+            dir={textDirection(reason) ?? "auto"}
             disabled={busy || !canAnswer}
             aria-label={gt`Reason for ${{ title: view.title }}`}
             placeholder={gt`Why, in a sentence. It goes with whichever answer you pick.`}

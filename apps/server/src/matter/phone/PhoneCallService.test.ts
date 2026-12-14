@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off globalFetchInEffect:off -- Drives the service as a provider would: over HTTP, against a fake SignalWire.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- Drives the service as a provider would: over HTTP, against a fake SignalWire.
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";

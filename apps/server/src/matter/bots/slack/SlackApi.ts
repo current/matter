@@ -115,12 +115,14 @@ const make = Effect.gen(function* () {
       Effect.provideService(HttpClient.TracerPropagationEnabled, false),
       Effect.timeout("30 seconds"),
       Effect.mapError(
+        // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; the detail is what the client shows
         () => new MatterBotSlackError({ reason: "upstream", detail: "Slack did not answer." }),
       ),
     );
     const parsed = yield* response.json.pipe(
       Effect.mapError(
         () =>
+          // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; the detail is what the client shows
           new MatterBotSlackError({
             reason: "upstream",
             detail: `Slack answered ${response.status} without JSON.`,

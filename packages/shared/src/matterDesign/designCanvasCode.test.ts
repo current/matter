@@ -35,7 +35,7 @@ const exportCode = (
     layerId,
     flavor,
     title,
-    // @effect-diagnostics-next-line globalDate:off -- the export header reads the local calendar day.
+    // oxlint-disable-next-line effecttsgo/global-date -- the export header reads the local calendar day.
     date: new Date(2026, 10, 7),
   });
 
@@ -564,7 +564,7 @@ describe("canvasNodeToReact", () => {
         layerId: null,
         flavor: "css",
         title: "Card",
-        // @effect-diagnostics-next-line globalDate:off -- the export header reads the local calendar day.
+        // oxlint-disable-next-line effecttsgo/global-date -- the export header reads the local calendar day.
         date: new Date(2026, 10, 7),
         tokens: [{ name: "--accent", kind: "color", value: "#f50" }],
       });
@@ -707,7 +707,7 @@ describe("canvasNodeToReact", () => {
         layerId: null,
         flavor: "css",
         title: "Screen",
-        // @effect-diagnostics-next-line globalDate:off -- an invalid date leaves the header undated.
+        // oxlint-disable-next-line effecttsgo/global-date -- an invalid date leaves the header undated.
         date: new Date(Number.NaN),
         work,
       });
@@ -742,7 +742,7 @@ describe("canvasNodeToReact", () => {
         layerId: "btn",
         flavor: "css",
         title: "Button",
-        // @effect-diagnostics-next-line globalDate:off -- an invalid date leaves the header undated.
+        // oxlint-disable-next-line effecttsgo/global-date -- an invalid date leaves the header undated.
         date: new Date(Number.NaN),
       });
       expect(main).toContain(" *   .bp-2 { padding: 4px !important }");

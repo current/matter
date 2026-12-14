@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off globalRandom:off globalJsonInEffect:off -- Test servers use unique arbitrary ids, node:http and the platform socket server only.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-random, effecttsgo/global-json-in-effect -- Test servers use unique arbitrary ids, node:http and the platform socket server only.
 import * as NodeHttp from "node:http";
 import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer";
 import * as Effect from "effect/Effect";

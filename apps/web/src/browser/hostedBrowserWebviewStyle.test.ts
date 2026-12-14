@@ -41,17 +41,4 @@ describe("resolveHostedBrowserWebviewWrapperStyle", () => {
       borderRadius: 8,
     });
   });
-
-  it("moves a suspended guest offscreen", () => {
-    const style = resolveHostedBrowserWebviewWrapperStyle({
-      active: false,
-      renderingActive: false,
-      keepPaintableWhenInactive: true,
-      rect,
-      hiddenSize,
-    });
-
-    expect(style).toMatchObject({ left: -100_000, top: -100_000, visibility: "visible" });
-    expect(style.opacity).toBeUndefined();
-  });
 });

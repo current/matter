@@ -33,7 +33,7 @@ import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread
 import { MatterMergeSettlePrompt } from "../../merge/MatterMergeSettlePrompt.matter";
 import { PendingApprovalCard } from "../../../threads/PendingApprovalCard";
 import { PendingUserInputCard } from "../../../threads/PendingUserInputCard";
-import { useThreadTurnSubagents } from "../../../threads/ThreadAgentsSheet";
+import { useThreadTurnSubagents } from "../../ribbon/useThreadTurnSubagents";
 import { ThreadGuestShareBar } from "../../../threads/ThreadGuestShareBar";
 import { ThreadHandoffCard } from "../../../threads/ThreadHandoffCard";
 import { UsageLimitRecoveryCard } from "../../../threads/UsageLimitRecoveryCard";

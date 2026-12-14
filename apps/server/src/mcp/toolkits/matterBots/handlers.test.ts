@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
@@ -836,7 +837,7 @@ it.effect("stages a new discussion artifact for its own room and keeps legacy Ma
     Effect.provide(
       Layer.mergeAll(
         Artifacts.layer.pipe(Layer.provide(Sqlite.layerMemory)),
-        IdAllocator.layer,
+        IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
         Layer.mock(PreviewBrowser)({}),
         Config.layerTest(process.cwd(), { prefix: "matter-room-mcp-" }).pipe(
           Layer.provideMerge(NodeServices.layer),

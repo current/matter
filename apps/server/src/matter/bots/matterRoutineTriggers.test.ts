@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect's Crypto has no createHmac.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's Crypto has no createHmac.
 import * as NodeCrypto from "node:crypto";
 import * as PlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -13,6 +13,7 @@ import {
   ThreadId,
   type MatterBot,
   type MatterRoutineTriggerInput,
+  type ScheduledTask,
   type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -261,6 +262,18 @@ const harness = Effect.gen(function* () {
 const runDue = (tick: Ref.Ref<Effect.Effect<void> | null>) =>
   Ref.get(tick).pipe(Effect.flatMap((effect) => effect ?? Effect.void));
 
+/** Each due run is its own fiber, so a tick returns before the run's SQLite writes land. */
+const listed = (
+  tasks: Tasks.ScheduledTaskService["Service"],
+  reached: (task: ScheduledTask) => boolean,
+) =>
+  tasks.subscribeList().pipe(
+    Stream.map(({ tasks }) => tasks[0]!),
+    Stream.filter(reached),
+    Stream.runHead,
+    Effect.map((result) => (result._tag === "Some" ? result.value : undefined)),
+  );
+
 const inbox = "work@example.test";
 const otherInbox = "other@example.test";
 const start = "2026-12-10T12:00:00.000Z";
@@ -451,6 +464,7 @@ describe("bot routine outcomes", () => {
         yield* Effect.gen(function* () {
           const tasks = yield* Tasks.ScheduledTaskService;
           yield* pollInbox(second);
+          yield* listed(tasks, () => second.sends.length > 0);
           const [a] = first.sends;
           const [b] = second.sends;
           expect(a?.attachments[0]?.id).not.toBe(b?.attachments[0]?.id);
@@ -616,7 +630,7 @@ describe("bot routine outcomes", () => {
           expect((yield* completed(tasks))?.matterIncident).toBeUndefined();
           yield* TestClock.setTime(at(2, 11));
           yield* runDue(first.tick);
-          const [skipped] = (yield* tasks.list()).tasks;
+          const skipped = yield* listed(tasks, (task) => task.lastRunStatus === "failed");
           expect(skipped).toMatchObject({
             lastRunStatus: "failed",
             lastRunAt: iso(at(1, 10)),
@@ -645,7 +659,10 @@ describe("bot routine outcomes", () => {
           expect((yield* tasks.list()).tasks[0]?.matterIncident).toEqual(miss);
           yield* TestClock.setTime(at(4, 5));
           yield* runDue(second.tick);
-          const task = yield* completed(tasks);
+          const task = yield* listed(
+            tasks,
+            (task) => task.runCount === 2 && task.matterWatch?.lastTurn?.status === "completed",
+          );
           expect(task).toMatchObject({
             lastRunStatus: "succeeded",
             nextRunAt: iso(at(5)),
@@ -667,7 +684,9 @@ describe("bot routine outcomes", () => {
           expect((yield* tasks.list()).tasks[0]?.nextRunAt).toBe(iso(at(5)));
           yield* sql`DROP TRIGGER fail_miss`;
           yield* runDue(second.tick);
-          expect((yield* tasks.list()).tasks[0]).toMatchObject({
+          expect(
+            yield* listed(tasks, (task) => task.matterIncident?.occurredAt === iso(at(5))),
+          ).toMatchObject({
             runCount: 0,
             lastRunAt: null,
             nextRunAt: iso(at(6)),
@@ -968,7 +987,8 @@ describe("bot routine outcomes", () => {
           yield* tasks.runNow({ id });
           fail = true;
           yield* pollInbox(first);
-          const incident = (yield* tasks.list()).tasks[0]?.matterIncident;
+          const incident = (yield* listed(tasks, (task) => task.matterIncident !== undefined))
+            ?.matterIncident;
           expect(incident).toEqual({
             id: expect.any(String),
             kind: "page_check_failed",
@@ -999,17 +1019,25 @@ describe("bot routine outcomes", () => {
           });
           yield* pollInbox(second);
           const repeated = { ...incident, observedAt: "1970-01-01T00:30:00.001Z", count: 2 };
-          expect((yield* tasks.list()).tasks[0]?.matterIncident).toEqual(repeated);
+          expect(
+            (yield* listed(tasks, (task) => task.matterIncident?.count === 2))?.matterIncident,
+          ).toEqual(repeated);
           fail = false;
           yield* TestClock.adjust("30 minutes");
           yield* runDue(second.tick);
-          expect((yield* tasks.list()).tasks[0]?.matterIncident).toEqual({
+          expect(
+            (yield* listed(tasks, (task) => task.matterIncident?.recoveredAt != null))
+              ?.matterIncident,
+          ).toEqual({
             ...repeated,
             recoveredAt: "1970-01-01T01:00:00.001Z",
           });
           fail = true;
           yield* pollInbox(second);
-          const next = (yield* tasks.list()).tasks[0]?.matterIncident;
+          const next = (yield* listed(
+            tasks,
+            (task) => task.matterIncident !== undefined && task.matterIncident.id !== incident?.id,
+          ))?.matterIncident;
           expect(next?.count).toBe(1);
           expect(next?.id).not.toBe(incident?.id);
           expect(yield* Ref.get(second.prompts)).toEqual([]);
@@ -1494,7 +1522,7 @@ describe("watch routines", () => {
           yield* poll(first);
           yield* Ref.set(first.rejectLaunch, true);
           yield* poll(first);
-          const [failed] = (yield* service.list()).tasks;
+          const failed = yield* listed(service, (task) => task.lastRunStatus === "failed");
           expect(failed?.lastRunStatus).toBe("failed");
           yield* Effect.flip(service.upsert({ ...edit, schedule: fixed }));
           expect((yield* service.list()).tasks).toEqual([failed]);
@@ -1516,7 +1544,8 @@ describe("watch routines", () => {
           });
           const changedAt = saved?.matterWatch?.changedAt;
           yield* poll(second);
-          expect((yield* service.list()).tasks[0]?.matterWatch?.changedAt).toBe(changedAt);
+          const ran = yield* listed(service, (task) => task.lastRunAt !== saved?.lastRunAt);
+          expect(ran?.matterWatch?.changedAt).toBe(changedAt);
           const [prompt] = yield* Ref.get(second.prompts);
           expect(prompt).toContain(">old<");
           expect(prompt).toContain(">new<");

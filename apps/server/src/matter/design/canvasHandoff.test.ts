@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off -- a fixed date for the export header.
+// oxlint-disable effecttsgo/global-date -- a fixed date for the export header.
 import {
   type CanvasWork,
   type DesignFrame,

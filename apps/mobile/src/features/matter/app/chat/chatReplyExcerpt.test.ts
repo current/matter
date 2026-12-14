@@ -82,7 +82,7 @@ describe("chatPreviewSource", () => {
   });
 
   it("stops changing once a streaming reply is past what a preview shows", () => {
-    const long = `${"word ".repeat(500)}`;
+    const long = "word ".repeat(500);
     expect(chatPreviewSource(`${long}more.`, true)).toBe(
       chatPreviewSource(`${long}more. And more`, true),
     );

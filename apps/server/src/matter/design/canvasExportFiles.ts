@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Promise-based workspace writes for agent exports.
+// oxlint-disable effecttsgo/node-builtin-import -- Promise-based workspace writes for agent exports.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 

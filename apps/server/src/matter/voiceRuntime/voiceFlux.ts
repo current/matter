@@ -1,5 +1,3 @@
-// @effect-diagnostics globalTimers:off globalDate:off -- Real-time socket client at the adapter boundary, driven by callbacks.
-
 import { parseDeepgramFluxEvent } from "../../voiceAssistant/voiceAssistantFluxWs.ts";
 
 export interface VoiceFluxOptions {

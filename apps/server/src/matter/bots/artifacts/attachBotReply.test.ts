@@ -48,7 +48,7 @@ import { attachBotReply } from "./attachBotReply.ts";
 
 const layer = EventSink.layer.pipe(
   Layer.provideMerge([ProjectionStore.layer, EventStore.layer, IdAllocator.layer]),
-  Layer.provideMerge([Sqlite.layerMemory, NodeCrypto.layerDigest]),
+  Layer.provideMerge([Sqlite.layerMemory, NodeCrypto.layerDigest, NodeCrypto.layerSecureRandom]),
 );
 const attachment: ChatAttachment = {
   type: "file",

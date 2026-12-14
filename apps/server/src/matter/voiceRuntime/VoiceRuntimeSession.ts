@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off globalDate:off globalRandom:off -- The real-time turn loop runs on socket callbacks at the adapter boundary.
+// oxlint-disable effecttsgo/global-timers, effecttsgo/global-random -- The real-time turn loop runs on socket callbacks at the adapter boundary.
 
 import type {
   VoiceNativeAction,

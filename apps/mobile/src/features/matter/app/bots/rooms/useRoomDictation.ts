@@ -85,11 +85,7 @@ export function useRoomDictation(input: {
     };
   }, [available, connection, navigation, current, session, ownerKey]);
 
-  const presentation = resolveVoiceComposerPresentation(
-    voice.state,
-    voice.elapsedSeconds,
-    messages,
-  );
+  const presentation = resolveVoiceComposerPresentation(voice.state, messages);
   return {
     available,
     active: voice.blocksSubmission,

@@ -1,3 +1,4 @@
+import type { SpeechPcm } from "@t3tools/shared/speech";
 import { expect, it, vi } from "vite-plus/test";
 import { createEnvironmentTranscriber } from "./environmentTranscriber";
 
@@ -8,7 +9,6 @@ it("never uploads a recording whose grant changed while the phone decoded it", a
   const upload = vi.fn(async () => "hello");
   const transcriber = createEnvironmentTranscriber({
     canSend: () => grant === 1,
-    acceptsPcm16: () => true,
     prepare: async () => "en",
     decode: () => {
       decoding.resolve();
@@ -26,16 +26,14 @@ it("never uploads a recording whose grant changed while the phone decoded it", a
   expect(upload).not.toHaveBeenCalled();
 });
 
-it("uploads normalized mono samples only after the recording is finished", async () => {
-  const upload = vi.fn(async (bytes: Uint8Array, pcmEncoding: "s16le" | undefined) => {
-    expect(pcmEncoding).toBeUndefined();
-    expect(Array.from(new Float32Array(Uint8Array.from(bytes).buffer))).toEqual([-1, 0.5]);
+it("uploads the decoded 16-bit samples only after the recording is finished", async () => {
+  const upload = vi.fn(async (pcm: SpeechPcm) => {
+    expect(pcm).toEqual({ s16le: new Uint8Array([0, 128, 0, 64]) });
     return "hello";
   });
   const ready = Promise.withResolvers<string>();
   const transcriber = createEnvironmentTranscriber({
     canSend: () => true,
-    acceptsPcm16: () => false,
     prepare: () => ready.promise,
     decode: async () => new Uint8Array([255, 0, 128, 0, 64, 255]).subarray(1, 5),
     upload,
@@ -49,27 +47,4 @@ it("uploads normalized mono samples only after the recording is finished", async
   expect(recording.locale).toBe("en");
   expect(upload).not.toHaveBeenCalled();
   await expect(recording.transcribe("file:///draft.m4a", options)).resolves.toBe("hello");
-});
-
-it("sends the recorded 16-bit samples as they are to a server that reads them", async () => {
-  const upload = vi.fn(async (_bytes: Uint8Array, _pcmEncoding: "s16le" | undefined) => "hello");
-  let acceptsPcm16 = true;
-  const options = { signal: new AbortController().signal };
-  const recording = await createEnvironmentTranscriber({
-    canSend: () => true,
-    acceptsPcm16: () => acceptsPcm16,
-    prepare: async () => "en",
-    decode: async () => new Uint8Array([255, 0, 128, 0, 64, 255]).subarray(1, 5),
-    upload,
-  }).prepare(options);
-  await recording.transcribe("file:///draft.m4a", options);
-  expect(upload).toHaveBeenLastCalledWith(Uint8Array.of(0, 128, 0, 64), "s16le", options.signal);
-  // The server can change under a session, such as an older build after a reconnect.
-  acceptsPcm16 = false;
-  await recording.transcribe("file:///draft.m4a", options);
-  expect(upload).toHaveBeenLastCalledWith(
-    new Uint8Array(Float32Array.of(-1, 0.5).buffer),
-    undefined,
-    options.signal,
-  );
 });

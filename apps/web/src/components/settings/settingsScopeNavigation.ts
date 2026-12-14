@@ -1,6 +1,12 @@
-import type { HistoryState, SearchMiddleware } from "@tanstack/react-router";
+import {
+  redirect,
+  type HistoryState,
+  type ParsedLocation,
+  type SearchMiddleware,
+} from "@tanstack/react-router";
 
 import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./settingsScope";
+import { movedSettingsPath } from "./settingsSearch";
 
 export function validateSettingsRouteSearch(raw: Record<string, unknown>) {
   const scope = validateSettingsScopeSearch(raw);
@@ -37,4 +43,13 @@ export function settingsTargetHandled({ matterBotConnections }: HistoryState): H
     settingsTargetHighlight: true,
     ...(matterBotConnections ? { matterBotConnections } : {}),
   };
+}
+
+export function redirectSettingsEntry({ location }: { location: ParsedLocation }) {
+  const pathname = location.pathname.replace(/\/+$/, "");
+  if (pathname === "/settings") {
+    throw redirect({ to: "/settings/general", replace: true });
+  }
+  const moved = movedSettingsPath(pathname, location.hash);
+  if (moved) throw redirect({ to: moved, search: true, hash: true, replace: true });
 }

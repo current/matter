@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Promise history tests over temp dirs.
+// oxlint-disable effecttsgo/node-builtin-import -- Promise history tests over temp dirs.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- macOS platform boundary spawns the background modifier-tap poller.
+// oxlint-disable effecttsgo/node-builtin-import -- macOS platform boundary spawns the background modifier-tap poller.
 
 import * as NodeChildProcess from "node:child_process";
 

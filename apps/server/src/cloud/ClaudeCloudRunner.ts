@@ -159,7 +159,7 @@ const make = Effect.gen(function* () {
             if (answered.has(index) || !answer.when.test(seen.output)) return;
             answered.add(index);
             // Keys sent as the first frame paints are dropped before the TUI reads input.
-            // @effect-diagnostics-next-line globalTimers:off -- runs inside the PTY data callback.
+            // oxlint-disable-next-line effecttsgo/global-timers -- runs inside the PTY data callback.
             setTimeout(() => {
               if (!settled) child.write(answer.send);
             }, ANSWER_DELAY_MS);

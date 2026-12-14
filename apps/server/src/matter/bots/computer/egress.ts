@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Chromium authenticates to a per-profile HTTP proxy on loopback.
+// oxlint-disable effecttsgo/node-builtin-import -- Chromium authenticates to a per-profile HTTP proxy on loopback.
 import { createWebSocketStream, WebSocket } from "@effect/platform-node/NodeWS";
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";

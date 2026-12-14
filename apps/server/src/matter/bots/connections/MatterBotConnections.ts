@@ -126,6 +126,7 @@ export const make = Effect.gen(function* () {
     return agentTools(
       restrictBotServers(input.tools.servers, connections, perTool),
       input.tools.disabledSkills,
+      input.tools.disabledAgentMcpServers,
     );
   });
 

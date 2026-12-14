@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- This fixture places a real symlink outside the memory boundary.
+// oxlint-disable effecttsgo/node-builtin-import -- This fixture places a real symlink outside the memory boundary.
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as SqlClient from "effect/sql/SqlClient";

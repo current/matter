@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off globalDateInEffect:off globalJsonInEffect:off -- The key file is JSON written owner-only and atomically; AgentMail stamps mail with ISO strings.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date-in-effect, effecttsgo/global-json-in-effect -- The key file is JSON written owner-only and atomically; AgentMail stamps mail with ISO strings.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -229,6 +229,7 @@ export const make = Effect.gen(function* () {
     yield* sql`INSERT INTO matter_bot_email_inboxes(bot_id,inbox_id,address,attached_at) VALUES (${bot.id},${inbox.inbox_id},${inbox.email},${now})`.pipe(
       Effect.mapError(
         () =>
+          // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; the detail is what the client shows
           new MatterBotEmailError({
             reason: "taken",
             detail: "That inbox belongs to another bot.",
@@ -702,6 +703,7 @@ export const layer = Layer.effect(
   MatterBotEmailService,
   Effect.gen(function* () {
     const service = yield* make;
+    // oxlint-disable-next-line t3code/no-unbounded-retry -- inbox watcher for the server's life; the layer's scope ends it
     yield* service.watch.pipe(Effect.retry(Schedule.spaced("30 seconds")), Effect.forkScoped);
     return service;
   }),

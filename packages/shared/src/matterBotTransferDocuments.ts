@@ -66,7 +66,7 @@ export function createTransferDocuments<C>(
     const controller = new AbortController();
     const abort = () => controller.abort(signal?.reason);
     signal?.addEventListener("abort", abort, { once: true });
-    // @effect-diagnostics-next-line globalTimers:off -- The transport needs a cancellable deadline on web and React Native.
+    // oxlint-disable-next-line effecttsgo/global-timers -- The transport needs a cancellable deadline on web and React Native.
     const timer = setTimeout(() => controller.abort(), 60_000);
     try {
       const result = await request(config, route, { ...options, signal: controller.signal });

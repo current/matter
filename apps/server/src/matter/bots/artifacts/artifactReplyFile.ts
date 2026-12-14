@@ -1,5 +1,5 @@
 import {
-  ChatFileAttachment,
+  AgentChatFileAttachment,
   MatterBotArtifactCreateRequest,
   type MatterBotArtifactDetail,
 } from "@t3tools/contracts";
@@ -10,7 +10,7 @@ import { artifactXlsxBytes, XLSX_MIME } from "@t3tools/shared/matterArtifactXlsx
 import * as Schema from "effect/Schema";
 
 const isArtifactSource = Schema.is(MatterBotArtifactCreateRequest);
-const isFileSize = Schema.is(ChatFileAttachment.fields.sizeBytes);
+const isFileSize = Schema.is(AgentChatFileAttachment.fields.sizeBytes);
 const encoder = new TextEncoder();
 
 export function artifactReplyFile(

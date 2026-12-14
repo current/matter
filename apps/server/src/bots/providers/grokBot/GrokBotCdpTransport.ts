@@ -109,7 +109,7 @@ const decodeCdpRpcResponse = Schema.decodeUnknownEffect(
   Schema.fromJsonString(CdpRpcResponseSchema),
 );
 
-type CdpRpcResponse = Schema.Schema.Type<typeof CdpRpcResponseSchema>;
+type CdpRpcResponse = typeof CdpRpcResponseSchema.Type;
 
 interface ActiveCdpConnection {
   readonly wsUrl: string;

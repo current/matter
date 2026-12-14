@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off anyUnknownInErrorContext:off preferTypedSchemaDecoder:off -- Promise-based document store, ported from Synara Design.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/any-unknown-in-error-context -- Promise-based document store, ported from Synara Design.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

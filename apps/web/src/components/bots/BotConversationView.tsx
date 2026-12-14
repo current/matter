@@ -36,7 +36,6 @@ import {
   type MatterApiConfig,
 } from "../../addons/matterApi";
 import { isElectron } from "../../env";
-import { useRenderedAppearance } from "../../hooks/useTheme";
 import { formatBytes } from "../../lib/formatBytes";
 import { cn, randomUUID } from "../../lib/utils";
 import ChatMarkdown from "../ChatMarkdown";
@@ -903,7 +902,6 @@ function BotAttachmentChips({
   className?: string;
 }) {
   const gt = useGT();
-  const theme = useRenderedAppearance();
   if (attachments.length === 0) return null;
   return (
     <div className={cn("flex flex-wrap gap-1", className)} data-bot-attachments="">
@@ -914,9 +912,7 @@ function BotAttachmentChips({
           <FileChip
             key={attachment.id}
             name={attachment.name}
-            size={size}
             isVideo={false}
-            theme={theme}
             accessibleLabel={
               size
                 ? gt`File attachment, ${{ label: attachment.name }}, ${{ size }}`

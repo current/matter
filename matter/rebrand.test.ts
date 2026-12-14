@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Tests of plain Node scripts, with no Effect runtime.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -367,7 +368,9 @@ describe("matter/rebrand", () => {
       text
         .replace(/\bT3 Code for GitHub\b/g, "")
         .replace(/\bT3 Chat\b/g, "")
-        .replace(/\bT3 team\b/g, "");
+        .replace(/\bT3 team\b/g, "")
+        // The company behind the Terms of Service a page links to, not product copy.
+        .replace(/\bT3 Tools\b/g, "");
     const remaining: string[] = [];
 
     for (const root of roots) {

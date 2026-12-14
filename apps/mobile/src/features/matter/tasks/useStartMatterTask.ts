@@ -8,11 +8,9 @@ import {
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { MatterTask, MatterTaskThreadRef } from "@t3tools/contracts";
-import { buildTemporaryWorktreeBranchName } from "@t3tools/shared/git";
 
 import { makeTurnCommandMetadata } from "../../../lib/commandMetadata";
 import { buildProjectThreadStartTurnInput } from "../../../lib/projectThreadStartTurn";
-import { randomHex } from "../../../lib/uuid";
 import { threadEnvironment } from "../../../state/threads";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { useNewTaskProjectDefaults } from "../../threads/use-new-task-project-defaults";
@@ -61,7 +59,6 @@ export function useStartMatterTask(task: MatterTask, project: EnvironmentProject
         branch: null,
         worktreePath: null,
         startFromOrigin: false,
-        worktreeBranchName: buildTemporaryWorktreeBranchName(randomHex),
       }),
     });
     if (result._tag === "Failure") throw squashAtomCommandFailure(result);

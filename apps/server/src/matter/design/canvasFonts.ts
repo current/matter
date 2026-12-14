@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off unknownInEffectCatch:off anyUnknownInErrorContext:off -- Promise-based font cache, ported from Synara Design.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/unknown-in-effect-catch, effecttsgo/any-unknown-in-error-context -- Promise-based font cache, ported from Synara Design.
 // FILE: canvasFonts.ts
 // Purpose: Google Fonts catalog and download-once WOFF2 store for design canvas works.
 //          Designs name a family (`font-family: Inter`); its Latin files become

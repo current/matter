@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- node:vm runs the page expressions on a fake window.
 import * as NodeVM from "node:vm";
 import { it } from "@effect/vitest";
 import { OrchestratorMcpFailure } from "@t3tools/contracts";

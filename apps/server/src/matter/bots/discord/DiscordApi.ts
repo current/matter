@@ -1,4 +1,4 @@
-// @effect-diagnostics tryCatchInEffectGen:off globalJsonInEffect:off -- Discord answers are decoded at the HTTP boundary and malformed JSON becomes a typed upstream error.
+// oxlint-disable effecttsgo/try-catch-in-effect-gen, effecttsgo/global-json-in-effect -- Discord answers are decoded at the HTTP boundary and malformed JSON becomes a typed upstream error.
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -55,6 +55,7 @@ const make = Effect.gen(function* () {
       Effect.provideService(HttpClient.TracerPropagationEnabled, false),
       Effect.timeout("30 seconds"),
       Effect.mapError(
+        // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; the detail is what the client shows
         () => new MatterBotChannelError({ reason: "upstream", detail: "Discord did not answer." }),
       ),
     );

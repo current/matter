@@ -72,6 +72,7 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
             };
           }),
         ),
+        // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; clients match on the reason
         Effect.mapError(() => new BotProviderError({ providerId: "matter", reason: "failed" })),
       );
       let previous: readonly BotIdentity[] | undefined;

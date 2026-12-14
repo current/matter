@@ -108,11 +108,12 @@ describe("Matter shell stylesheet", () => {
     const navigate = () => {
       // panelAnimations.ts turns panel animations off for the first frames of every navigation.
       wrapper.dataset.panelAnimations = "false";
-      getComputedStyle(card()).opacity;
+      flushStyle();
       wrapper.dataset.panelAnimations = "true";
-      getComputedStyle(card()).opacity;
+      flushStyle();
     };
     const card = () => wrapper.querySelector<HTMLElement>("[data-thread-details-card]")!;
+    const flushStyle = () => getComputedStyle(card()).opacity;
     const openDetails = () =>
       wrapper.insertAdjacentHTML(
         "beforeend",
@@ -121,7 +122,7 @@ describe("Matter shell stylesheet", () => {
 
     wrapper.dataset.panelAnimations = "true";
     openDetails();
-    getComputedStyle(card()).opacity;
+    flushStyle();
     expect(running().length).toBeGreaterThan(0);
     for (const entry of running()) entry.finish();
 
@@ -133,7 +134,7 @@ describe("Matter shell stylesheet", () => {
     wrapper.querySelector("aside")!.remove();
     wrapper.dataset.panelAnimations = "false";
     openDetails();
-    getComputedStyle(card()).opacity;
+    flushStyle();
     wrapper.dataset.panelAnimations = "true";
     expect(running()).toEqual([]);
     expect(getComputedStyle(card()).opacity).toBe("1");

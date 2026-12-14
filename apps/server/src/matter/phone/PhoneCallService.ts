@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalDate:off globalDateInEffect:off globalTimersInEffect:off globalJsonInEffect:off effectFnOpportunity:off -- A live phone call is driven by provider callbacks and socket events at the adapter boundary, not fibers.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers, effecttsgo/global-date, effecttsgo/global-date-in-effect, effecttsgo/global-timers-in-effect, effecttsgo/global-json-in-effect -- A live phone call is driven by provider callbacks and socket events at the adapter boundary, not fibers.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";

@@ -1,4 +1,3 @@
-// @effect-diagnostics globalDate:off - Due dates are local calendar days.
 import { EnvironmentId, ThreadId, type MatterTask } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 

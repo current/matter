@@ -1,5 +1,5 @@
 import { encodeSpeechPcmRequest } from "@t3tools/shared/speech";
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off globalFetchInEffect:off - real HTTP streaming boundary test.
+// oxlint-disable effecttsgo/global-fetch-in-effect -- real HTTP streaming boundary test.
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it as effectIt } from "@effect/vitest";
@@ -15,7 +15,6 @@ import {
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
   type SpeechSynthesisCatalog,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  SPEECH_MAX_OPTIONS_BYTES,
   SPEECH_SYNTHESIS_MAX_TEXT,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentAuthenticatedAuth,
@@ -187,9 +186,9 @@ effectIt.effect.each([false, true])(
     }).pipe(Effect.scoped),
 );
 
-effectIt.live("rejects oversized chunked audio without invoking transcription", () =>
+effectIt.live("transcribes chunked audio longer than five minutes", () =>
   Effect.gen(function* () {
-    const transcribe = vi.fn(() => Effect.succeed("unexpected"));
+    const transcribe = vi.fn(() => Effect.succeed("transcript"));
     const routes = HttpApiBuilder.layer(
       HttpApi.make("environment").add(EnvironmentVoiceHttpApi),
     ).pipe(
@@ -244,25 +243,24 @@ effectIt.live("rejects oversized chunked audio without invoking transcription", 
         }),
       );
       expect(changeKey.status).toBe(403);
-      yield* Effect.promise(() =>
-        expect(
-          fetch(url, {
-            method: "POST",
-            headers: { "content-type": "application/octet-stream" },
-            body: new ReadableStream({
-              start(controller) {
-                controller.enqueue(
-                  new Uint8Array(SpeechService.MAX_SPEECH_BYTES + SPEECH_MAX_OPTIONS_BYTES + 4),
-                );
-                controller.enqueue(new Uint8Array(4));
-                controller.close();
-              },
-            }),
-            duplex: "half",
+      const pcm = new Uint8Array(new Float32Array(16_000 * 6 * 60).buffer);
+      const body = encodeSpeechPcmRequest(pcm, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS);
+      const response = yield* Effect.promise(() =>
+        fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/octet-stream" },
+          body: new ReadableStream({
+            start(controller) {
+              controller.enqueue(body.subarray(0, body.length / 2));
+              controller.enqueue(body.subarray(body.length / 2));
+              controller.close();
+            },
           }),
-        ).resolves.toMatchObject({ status: 413 }),
+          duplex: "half",
+        }),
       );
-      expect(transcribe).not.toHaveBeenCalled();
+      expect(response.status).toBe(200);
+      expect(transcribe).toHaveBeenCalledWith(pcm, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS);
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeHttpServer.layerTest, dependencies)));
   }),
 );
@@ -475,76 +473,6 @@ effectIt.effect(
     }),
 );
 
-effectIt.effect(
-  "hands transcribers the same Float32 whether the client sent 16-bit or Float32",
-  () =>
-    Effect.gen(function* () {
-      const received: Array<{ readonly route: string; readonly pcm: Uint8Array }> = [];
-      const { handler, dispose } = HttpRouter.toWebHandler(
-        HttpApiBuilder.layer(HttpApi.make("environment").add(EnvironmentVoiceHttpApi)).pipe(
-          Layer.provide(speechHttpApiLayer),
-          Layer.provide(Layer.mock(OpenRouterSignIn.OpenRouterSignIn)({})),
-          Layer.provide(Layer.mock(MathSpeech.MathSpeech)({})),
-          Layer.provide(Layer.mock(ServerEnvironment.ServerEnvironment)({})),
-          Layer.provide(Layer.mock(LocalSpeechSynthesis.LocalSpeechSynthesis)({})),
-          Layer.provide(principal(AuthOrchestrationOperateScope)),
-          Layer.provide(
-            Layer.mock(SpeechService.SpeechService)({
-              transcribe: (pcm) =>
-                Effect.sync(() => {
-                  received.push({ route: "local", pcm: Uint8Array.from(pcm) });
-                  return "local";
-                }),
-            }),
-          ),
-          Layer.provide(
-            Layer.mock(CloudSpeech.CloudSpeech)({
-              models: Effect.succeed([{ id: "acme/transcribe-1", name: "Acme Transcribe" }]),
-              transcribe: (_provider, pcm) =>
-                Effect.sync(() => {
-                  received.push({ route: "cloud", pcm: Uint8Array.from(pcm) });
-                  return "cloud";
-                }),
-            }),
-          ),
-          Layer.provide(dependencies),
-          Layer.provide(HttpServer.layerServices),
-          Layer.provide(NodeServices.layer),
-        ),
-        { disableLogger: true },
-      );
-      yield* Effect.addFinalizer(() => Effect.promise(dispose));
-      const context = yield* Layer.build(NodeServices.layer);
-      // Every 16-bit sample value, widened as Float32 clients always have.
-      const recording = Int16Array.from({ length: 65_536 }, (_, i) => i - 32_768);
-      const reference = new Uint8Array(Float32Array.from(recording, (s) => s / 32_768).buffer);
-      const bodies = [
-        encodeSpeechPcmRequest(reference, DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS),
-        encodeSpeechPcmRequest(new Uint8Array(recording.buffer), {
-          ...DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-          pcmEncoding: "s16le",
-        }),
-      ];
-      for (const path of ["transcribe", "cloud/openrouter/transcribe?model=acme%2Ftranscribe-1"]) {
-        for (const body of bodies) {
-          const response = yield* Effect.promise(() =>
-            handler(
-              new Request(`http://localhost/api/voice/${path}`, {
-                method: "POST",
-                headers: { "content-type": "application/octet-stream" },
-                body,
-              }),
-              context,
-            ),
-          );
-          expect(response.status).toBe(200);
-        }
-      }
-      expect(received.map(({ route }) => route)).toEqual(["local", "local", "cloud", "cloud"]);
-      for (const { pcm } of received) expect(pcm).toEqual(reference);
-    }),
-);
-
 effectIt.effect.each([
   {
     error: new SpeechService.SpeechInvalidAudioError({ byteLength: 3, message: "invalid PCM" }),
@@ -600,16 +528,9 @@ effectIt.effect.each([
             ? new Uint8Array([255, 255, 255, 255])
             : encodeSpeechPcmRequest(new Uint8Array(3), DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS),
       });
-      const decode = vi.spyOn(request, "arrayBuffer");
-      if ("oversized" in options)
-        request.headers.set(
-          "content-length",
-          String(SpeechService.MAX_SPEECH_BYTES + SPEECH_MAX_OPTIONS_BYTES + 5),
-        );
       const context = yield* Layer.build(Layer.mergeAll(dependencies, NodeServices.layer));
       const response = yield* Effect.promise(() => handler(request, context));
-      if ("oversized" in options) expect(decode).not.toHaveBeenCalled();
-      if ("malformedOptions" in options || "oversized" in options) {
+      if ("malformedOptions" in options) {
         expect(transcribe).not.toHaveBeenCalled();
       } else {
         expect(transcribe).toHaveBeenCalledWith(

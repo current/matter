@@ -1,7 +1,7 @@
 // Build-time only: turns the mapped names into SVG bodies from the installed @iconify-json sets.
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Build plugins run before an Effect runtime exists.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Build plugins run before an Effect runtime exists.
 import * as NodeFS from "node:fs";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Build plugins run before an Effect runtime exists.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Build plugins run before an Effect runtime exists.
 import * as NodePath from "node:path";
 
 import { ICON_FAMILIES, PACK_ICON_NAMES, type IconFamily } from "./icon-pack-map";
@@ -182,7 +182,7 @@ export function packGlyphs(
   const glyphs: Record<string, PackGlyph> = {};
   for (const lucideName of lucideNames) {
     const own = packIconName(set, source, lucideName);
-    let glyph = custom[lucideName] ?? (own ? iconifyGlyph(set, own) : null);
+    let glyph: PackGlyph | null = custom[lucideName] ?? (own ? iconifyGlyph(set, own) : null);
     if (!glyph && phosphor && pack.fallback) {
       const base = PACK_ICON_NAMES[lucideName]?.[familyColumn("ph")];
       const style =

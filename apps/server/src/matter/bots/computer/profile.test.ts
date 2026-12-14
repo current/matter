@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Exercises directory moves and Chromium singleton locks.
+// oxlint-disable effecttsgo/node-builtin-import -- Exercises directory moves and Chromium singleton locks.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

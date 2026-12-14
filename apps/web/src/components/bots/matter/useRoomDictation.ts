@@ -245,6 +245,7 @@ export function useRoomDictation({
     },
     speech: {
       ...actions,
+      ownerKey: `room-dictation:${sendKey}:${editor}`,
       shortcutLabel,
       setup: {
         ...speech.setup,

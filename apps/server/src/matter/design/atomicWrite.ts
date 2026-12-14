@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off effectTryWithoutCatch:off unknownInEffectCatch:off anyUnknownInErrorContext:off -- Promise-based atomic file writes, ported with the store.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/effect-try-without-catch, effecttsgo/unknown-in-effect-catch, effecttsgo/any-unknown-in-error-context -- Promise-based atomic file writes, ported with the store.
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

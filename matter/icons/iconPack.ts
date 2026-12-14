@@ -104,6 +104,7 @@ function load(source: IconPackSource) {
     },
     (error: unknown) => {
       pending.delete(source);
+      // oxlint-disable-next-line effecttsgo/global-console -- Browser module with no Effect runtime.
       console.warn(`[Matter] ${source} icons failed to load, drawing lucide:`, error);
       setState({ ...state, failed: { ...state.failed, [source]: true } });
       settle();

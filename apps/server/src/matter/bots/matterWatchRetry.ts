@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Bind the exact review to this host process and operator without persisting the prompt.
+// oxlint-disable effecttsgo/node-builtin-import -- Bind the exact review to this host process and operator without persisting the prompt.
 import * as NodeCrypto from "node:crypto";
 import {
   CommandId,
