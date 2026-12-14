@@ -2,6 +2,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import { msg, type Msg } from "gt-react";
 
+import { withMatterBotBadge } from "./components/bots/matter/inbox/matterBotBadge";
 import completionUrl from "./assets/notification-completion.mp3";
 import inputUrl from "./assets/notification-input.mp3";
 
@@ -39,7 +40,8 @@ export function threadNotificationTag(environmentId: EnvironmentId, threadId: Th
 let originalFavicon: HTMLLinkElement | undefined;
 let badgeFavicon: HTMLLinkElement | undefined;
 
-export function setNotificationBadge(count: number) {
+export function setNotificationBadge(threadCount: number) {
+  const count = withMatterBotBadge(threadCount);
   const bridge = window.desktopBridge;
   let image: string | null = null;
   if (count > 0 && (!bridge || bridge.getClientPlatform() === "win32")) {

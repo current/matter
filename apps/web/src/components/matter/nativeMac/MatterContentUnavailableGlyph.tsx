@@ -1,4 +1,10 @@
-import { LaptopIcon, Link2OffIcon, MessagesSquareIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  InboxIcon,
+  LaptopIcon,
+  Link2OffIcon,
+  MessagesSquareIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 
 import { EmptyMedia } from "../../ui/empty";
 
@@ -7,6 +13,7 @@ const GLYPHS = {
   computer: LaptopIcon,
   warning: TriangleAlertIcon,
   linkOff: Link2OffIcon,
+  inbox: InboxIcon,
 } as const;
 
 /**

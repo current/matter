@@ -962,6 +962,8 @@ const make = Effect.gen(function* () {
     /** Changes to one bot's cards, for the web client's live view. */
     events: (botId: string) =>
       Stream.fromPubSub(changes).pipe(Stream.filter((card) => card.botId === botId)),
+    /** Changes to every bot's cards, for the inbox. */
+    allEvents: Stream.fromPubSub(changes),
   };
 });
 

@@ -107,7 +107,7 @@ function MatterBotCard({ cardRef }: { readonly cardRef: MatterBotCardRef }) {
   );
 }
 
-function LiveCard({
+export function LiveCard({
   card,
   config,
   botId,

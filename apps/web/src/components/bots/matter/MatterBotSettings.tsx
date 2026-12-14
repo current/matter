@@ -63,6 +63,7 @@ import { MatterBotVoiceField } from "./MatterBotVoiceField";
 import { MatterBotIMessageSection } from "./MatterBotIMessageSection";
 import { MatterBotSlackSection } from "./MatterBotSlackSection";
 import { MatterBotChannelSection } from "./MatterBotChannelSection";
+import { MatterBotNotifySetting } from "./inbox/MatterBotNotifySetting";
 import { MatterBotSendRules } from "./MatterBotSendRules";
 import {
   bumpMatterBots,
@@ -411,6 +412,13 @@ export function MatterBotSettings({
           {discordOn ? (
             <MatterBotChannelSection config={config} bot={bot} channel="discord" />
           ) : null}
+
+          <MatterBotNotifySetting
+            environmentId={environmentId}
+            botId={bot.id}
+            name={bot.name}
+            disabled={!canOperate}
+          />
 
           <SettingsSection title={gt`Limits`}>
             <SettingsRow

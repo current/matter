@@ -36,7 +36,7 @@ import {
   TrophyIcon,
   type LucideIcon,
 } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { createContext, use, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import type { BotCardAction, BotCardActOutcome } from "./useBotCard";
 
@@ -257,6 +257,9 @@ export function CardButton({
   );
 }
 
+/** Actions a host page adds ahead of a card's own (the bots' inbox: Open in chat, Snooze). */
+export const CardFooterExtra = createContext<ReactNode>(null);
+
 export function CardFooter({
   children,
   leading,
@@ -264,10 +267,14 @@ export function CardFooter({
   readonly children: ReactNode;
   readonly leading?: ReactNode;
 }) {
+  const extra = use(CardFooterExtra);
   return (
     <footer data-mbc-footer="">
       {leading ? <div data-mbc-footer-leading="">{leading}</div> : null}
-      <div data-mbc-footer-actions="">{children}</div>
+      <div data-mbc-footer-actions="">
+        {extra ? <span data-mbc-footer-extra="">{extra}</span> : null}
+        {children}
+      </div>
     </footer>
   );
 }

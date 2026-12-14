@@ -1,12 +1,13 @@
 import { use } from "react";
 
 import ChatMarkdown from "../../../ChatMarkdown";
-import { TimelineRowCtx } from "../../../chat/timelineRowContext";
+import { TimelineRowCtx, type TimelineRowSharedState } from "../../../chat/timelineRowContext";
 import { CardButton, CardField, CardFooter, type BotCardViewProps } from "./botCardParts";
 
 /** Asks the user to approve one thing the bot is about to do. */
 export function ConfirmCard({ card, actions, busy, act }: BotCardViewProps<"confirm">) {
-  const ctx = use(TimelineRowCtx);
+  // Outside a timeline (the bots' inbox) there is no row context.
+  const ctx = use(TimelineRowCtx) as TimelineRowSharedState | null;
   const { payload } = card;
   const waiting = busy !== null;
   return (
@@ -16,7 +17,7 @@ export function ConfirmCard({ card, actions, busy, act }: BotCardViewProps<"conf
           <ChatMarkdown
             text={payload.body}
             cwd={undefined}
-            threadRef={ctx.threadRef ?? undefined}
+            threadRef={ctx?.threadRef ?? undefined}
           />
         </div>
         {payload.preview && payload.preview.length > 0 ? (

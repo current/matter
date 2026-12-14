@@ -1,0 +1,359 @@
+/* The bots' inbox (/bots/inbox): one grouped inset list of what bots wait on, Mail-like. The
+   selected row opens in place with its card or request and the push buttons that answer it
+   (native-mac.css, Push buttons, via [data-mbi-actions]). */
+
+[data-matter-bot-inbox] [data-mbi-group] {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+html[data-matter-native] [data-matter-bot-inbox] {
+  --mbi-text: 48px;
+}
+
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-toolbar] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  /* On the list's avatar column and its timestamps' trailing edge (group 5px + row 10px). */
+  padding-inline: 15px;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-summary] {
+  margin: 0;
+  color: var(--mla-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-keys] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-keys] kbd {
+  display: inline-flex;
+  min-width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 4px;
+  border-radius: 4px;
+  background: var(--mla-push);
+  box-shadow: var(--mla-button-ring);
+  color: var(--mla-ink-2);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-keys] kbd + kbd {
+  margin-inline-start: -1px;
+}
+@media (pointer: coarse) {
+  html[data-matter-native] [data-matter-bot-inbox] [data-mbi-keys] {
+    display: none;
+  }
+}
+
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-group] {
+  padding: 5px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+}
+
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-item] {
+  position: relative;
+  border-radius: 8px;
+}
+/* Hairlines from the text column to the trailing edge, none beside the open row. */
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-item] + [data-mbi-item]::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--mbi-text) 10px;
+  height: 1px;
+  background: var(--mla-line);
+  content: "";
+}
+html[data-matter-native]
+  [data-matter-bot-inbox]
+  :is([data-mbi-item][data-selected], [data-mbi-item][data-selected] + [data-mbi-item])::before {
+  content: none;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-item][data-selected] {
+  background: var(--mla-hover);
+}
+
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-row] {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  color: var(--mla-ink);
+  text-align: start;
+  outline: none;
+}
+html[data-matter-native]
+  [data-matter-bot-inbox]
+  [data-mbi-item]:not([data-selected])
+  > [data-mbi-row]:hover {
+  background: var(--mla-hover);
+}
+/* The ring goes round the whole item, the open detail included, and stands in for its fill. */
+html[data-matter-native]
+  [data-matter-bot-inbox]
+  [data-mbi-item]:has(> [data-mbi-row]:focus-visible) {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--mla-focus);
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-avatar] {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-text] {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-line] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--mla-ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-bot] {
+  flex-shrink: 0;
+  color: var(--mla-ink);
+  font-weight: 600;
+}
+html[data-matter-native] [data-matter-bot-inbox] :is([data-mbi-host], [data-mbi-detail-line]) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-host] {
+  color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-age] {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  color: var(--mla-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-title] {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 18px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-kind] {
+  flex-shrink: 0;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-mono] {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+}
+/* Snoozed rows read as parked: the title steps down to secondary ink. */
+html[data-matter-native]
+  [data-matter-bot-inbox]
+  [data-mbi-item][data-snoozed]:not([data-selected])
+  [data-mbi-title] {
+  color: var(--mla-ink-2);
+}
+
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-detail] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 10px 10px var(--mbi-text);
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-actions] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-spacer] {
+  flex: 1;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-body] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+html[data-matter-native] [data-matter-bot-inbox] :is([data-mbi-reason], [data-mbi-note]) {
+  margin: 0;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-reason] {
+  color: var(--mla-ink);
+  font-size: 13px;
+  line-height: 19px;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-note] {
+  color: var(--mla-ink-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-well] {
+  max-height: 160px;
+  margin: 0;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--mla-well);
+  box-shadow: var(--mla-well-shadow);
+  color: var(--mla-ink);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  line-height: 17px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The card is the open row's body: no second card inside the list's. */
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-card] > [data-matter-bot-card] {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+/* The row above already names it and says it needs you; a subtitle or a live state stays. */
+html[data-matter-native]
+  [data-matter-bot-inbox]
+  [data-mbi-card]
+  :is([data-mbc-glyph], [data-mbc-title], [data-mbc-status][data-matter-status="open"]) {
+  display: none;
+}
+html[data-matter-native]
+  [data-matter-bot-inbox]
+  [data-mbi-card]
+  [data-mbc-header]:not(
+    :has([data-mbc-subtitle], [data-mbc-status]:not([data-matter-status="open"]))
+  ) {
+  display: none;
+}
+
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-section] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-fold] {
+  display: inline-flex;
+  height: 28px;
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  /* The chevron lands on the toolbar's and avatars' leading edge. */
+  margin-inline-start: 7px;
+  padding-inline: 8px 10px;
+  border-radius: 6px;
+  color: var(--mla-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-fold]:hover {
+  background: var(--mla-hover);
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-fold]:focus-visible {
+  outline: 2px solid var(--mla-focus);
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-fold] svg {
+  width: 14px;
+  height: 14px;
+}
+html[data-matter-native] [data-matter-bot-inbox] [data-mbi-count] {
+  color: var(--mla-ink-3);
+  font-weight: 500;
+}
+
+/* A card brings its own footer; Open in chat and Snooze join it, so the row keeps one bar. */
+[data-mbc-footer-extra] {
+  display: contents;
+}
+[data-matter-bot-inbox] [data-mbi-detail]:has([data-mbc-footer-extra]) > [data-mbi-actions] {
+  display: none;
+}
+/* Every answer in the open row is a push button, a card's Skip included. */
+html[data-matter-native]
+  [data-matter-bot-inbox]
+  [data-mbi-card]
+  [data-mbc-footer-leading]
+  > [data-mbc-button="quiet"] {
+  margin-inline-start: 0;
+  padding-inline: 12px;
+  background: var(--mbc-push);
+  box-shadow: var(--mbc-push-ring);
+  color: var(--mq-ink);
+}
+/* A runtime question's choices are the Questions card's lettered rows, so they take its inks. */
+[data-matter-bot-inbox] [data-mbi-options] {
+  --mq-ink: var(--foreground);
+  --mq-ink-3: color-mix(in srgb, var(--foreground) 62%, transparent);
+  --mq-row: color-mix(in srgb, var(--foreground) 1.5%, transparent);
+  --mq-row-line: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --mq-row-hover: color-mix(in srgb, var(--foreground) 4%, transparent);
+  --mq-row-on: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --mq-row-on-line: color-mix(in srgb, var(--foreground) 26%, transparent);
+  --mq-key: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --mq-key-hover: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --mq-strong: var(--foreground);
+  --mq-strong-ink: var(--background);
+  --mq-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --mq-spring: var(--mq-ease);
+  display: grid;
+  gap: 4px;
+  /* Every kind sits the row's own padding below its pill. */
+  margin-top: 0;
+}
+/* On the open row's light fill the choices stand raised, as on the timeline's card. */
+html[data-matter-native]:not(.dark)
+  [data-matter-bot-inbox]
+  :is([data-mbi-card], [data-mbi-options])
+  [data-matter-qp-option] {
+  background: var(--mla-card);
+}
+@media (max-width: 899px) {
+  html[data-matter-native] [data-matter-bot-inbox] [data-mbi-keys] {
+    display: none;
+  }
+}
+
+/* The quick chat popover's reply (MatterBotQuickChat). */
+[data-mbq-reply] {
+  max-height: 260px;
+  overflow: auto;
+}
+[data-matter-quick-chat] textarea {
+  resize: none;
+}
+
+/* The open row shows its detail in full below. */
+html[data-matter-native]
+  [data-matter-bot-inbox]
+  [data-mbi-item][data-selected]
+  [data-mbi-detail-line] {
+  display: none;
+}

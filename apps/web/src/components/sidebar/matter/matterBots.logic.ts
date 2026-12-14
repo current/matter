@@ -55,6 +55,9 @@ export function crewRows<T extends BotIdentity & { readonly disconnected?: boole
   pending: readonly BotPendingRequest[],
   primaryId: string | null,
   pins: readonly string[],
+  /** What the bots' inbox says: true waits on you (a card, a sign-in), false only snoozed items,
+   * undefined nothing there, so the bot's reported state decides. */
+  inboxNeeds: (bot: T) => boolean | undefined = () => undefined,
 ) {
   const namesakes = botNamesakes(
     bots
@@ -77,7 +80,7 @@ export function crewRows<T extends BotIdentity & { readonly disconnected?: boole
           : bot.name,
       paused:
         bot.providerId === "matter" && !bot.disconnected && bot.metadata["activity"] === "offline",
-      needsYou: !bot.disconnected && botNeedsAttention(bot, pending),
+      needsYou: !bot.disconnected && (inboxNeeds(bot) ?? botNeedsAttention(bot, pending)),
       primary: isPrimaryBot(bot),
     };
   });

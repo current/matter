@@ -715,7 +715,12 @@ html[data-matter-native]
   [data-mns-cancel]
   ~ [data-variant="outline"],
 html[data-matter-native]
-  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"], [data-matter-bot-stage])
+  :is(
+    [data-matter-feed-card="ask"],
+    [data-matter-feed-card="failed"],
+    [data-matter-bot-stage],
+    [data-mbi-actions]
+  )
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
 html[data-matter-native]
   :is(
@@ -759,7 +764,12 @@ html[data-matter-native]
   [data-mns-cancel]
   ~ [data-variant="outline"],
 html[data-matter-native]
-  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"], [data-matter-bot-stage])
+  :is(
+    [data-matter-feed-card="ask"],
+    [data-matter-feed-card="failed"],
+    [data-matter-bot-stage],
+    [data-mbi-actions]
+  )
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]),
 html[data-matter-native]
   :is(
@@ -800,7 +810,12 @@ html[data-matter-native]
   [data-mns-cancel]
   ~ [data-variant="outline"]::before,
 html[data-matter-native]
-  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"], [data-matter-bot-stage])
+  :is(
+    [data-matter-feed-card="ask"],
+    [data-matter-feed-card="failed"],
+    [data-matter-bot-stage],
+    [data-mbi-actions]
+  )
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"])::before,
 html[data-matter-native]
   :is(
@@ -860,7 +875,12 @@ html[data-matter-native]
   [data-mns-cancel]
   ~ [data-variant="outline"]:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
-  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"], [data-matter-bot-stage])
+  :is(
+    [data-matter-feed-card="ask"],
+    [data-matter-feed-card="failed"],
+    [data-matter-bot-stage],
+    [data-mbi-actions]
+  )
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):is(
     :hover,
     :focus-visible
@@ -918,7 +938,12 @@ html[data-matter-native]
   [data-mns-cancel]
   ~ [data-variant="outline"]:active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
-  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"], [data-matter-bot-stage])
+  :is(
+    [data-matter-feed-card="ask"],
+    [data-matter-feed-card="failed"],
+    [data-matter-bot-stage],
+    [data-mbi-actions]
+  )
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):active:not(
     :disabled,
     [aria-disabled="true"]
@@ -998,7 +1023,12 @@ html[data-matter-native]
   )
   [data-matter-approval-action="accept"],
 html[data-matter-native]
-  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"], [data-matter-bot-stage])
+  :is(
+    [data-matter-feed-card="ask"],
+    [data-matter-feed-card="failed"],
+    [data-matter-bot-stage],
+    [data-mbi-actions]
+  )
   [data-slot="button"][data-variant="default"],
 html[data-matter-native]
   :is(
@@ -1023,7 +1053,12 @@ html[data-matter-native]
   )
   [data-matter-approval-action="accept"]:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
-  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"], [data-matter-bot-stage])
+  :is(
+    [data-matter-feed-card="ask"],
+    [data-matter-feed-card="failed"],
+    [data-matter-bot-stage],
+    [data-mbi-actions]
+  )
   [data-slot="button"][data-variant="default"]:is(:hover, :focus-visible):not(:disabled),
 html[data-matter-native]
   :is(
@@ -1043,7 +1078,12 @@ html[data-matter-native]
   )
   [data-matter-approval-action="accept"]:active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
-  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"], [data-matter-bot-stage])
+  :is(
+    [data-matter-feed-card="ask"],
+    [data-matter-feed-card="failed"],
+    [data-matter-bot-stage],
+    [data-mbi-actions]
+  )
   [data-slot="button"][data-variant="default"]:active:not(:disabled, [aria-disabled="true"]),
 html[data-matter-native]
   :is(
@@ -1136,7 +1176,12 @@ html[data-matter-native]
   [data-mns-cancel]
   ~ [data-variant="outline"]:focus-visible,
 html[data-matter-native]
-  :is([data-matter-feed-card="ask"], [data-matter-feed-card="failed"], [data-matter-bot-stage])
+  :is(
+    [data-matter-feed-card="ask"],
+    [data-matter-feed-card="failed"],
+    [data-matter-bot-stage],
+    [data-mbi-actions]
+  )
   [data-slot="button"]:is([data-variant="outline"], [data-variant="default"]):focus-visible,
 html[data-matter-native]
   :is(

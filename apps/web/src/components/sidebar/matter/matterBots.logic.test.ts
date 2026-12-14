@@ -61,6 +61,25 @@ describe("botNeedsAttention", () => {
   });
 });
 
+it("lets the inbox raise a bot's mark, or quiet it when the user snoozed all it waits on", () => {
+  const card = bot({ remoteBotId: "card" });
+  const asking = bot({ remoteBotId: "asking", status: "waiting_for_user" });
+  const plan = bot({ remoteBotId: "plan", status: "waiting_for_user" });
+  const inbox = { card: true, asking: false } as Record<string, boolean | undefined>;
+  const rows = crewRows(
+    [card, asking, plan],
+    [],
+    "local",
+    [],
+    (row) => inbox[row.remoteBotId],
+  ).rows;
+  expect(Object.fromEntries(rows.map((row) => [row.bot.remoteBotId, row.needsYou]))).toEqual({
+    card: true,
+    asking: false,
+    plan: true,
+  });
+});
+
 it("keeps same-id bots, links and requests separate across hosts", () => {
   const local = bot({ providerId: "matter", accountScopeId: "local", remoteBotId: "a" });
   const environmentId = EnvironmentId.make("remote");

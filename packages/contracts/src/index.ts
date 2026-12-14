@@ -106,4 +106,5 @@ export * from "./matterSessionPrewarm.ts";
 export * from "./matterVoice.ts";
 export * from "./matterBotIMessage.ts";
 export * from "./matterBotCards.ts";
+export * from "./matterBotInbox.ts";
 export * from "./readAloud.ts";

@@ -1,5 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mts-*`, `mfs-*` and `mk-*` classes come from the fork stylesheets matter/timeline-sidebar.css, matter/sidebar.css and matter/kit.css, which load outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import type { BotIdentity, ContextMenuItem, ProviderDriverKind } from "@t3tools/contracts";
 import { Link, linkOptions, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
@@ -9,6 +10,7 @@ import {
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronDownIcon,
+  InboxIcon,
   PlusIcon,
   RadioIcon,
   SettingsIcon,
@@ -19,6 +21,7 @@ import { lazy, Suspense, useEffect, useState, type MouseEvent, type ReactNode } 
 import { matterApiConfigFor, useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../../contextMenuSource";
+import { useNowMinute } from "../../../hooks/useNowMinute";
 import { useStableCallback } from "../../../hooks/useStableCallback";
 import { setVoiceModeOpen } from "../../../island/voiceAssistantStore";
 import { readLocalApi } from "../../../localApi";
@@ -39,6 +42,7 @@ import {
   type NativeCrewBot,
   useMatterBotRoster,
 } from "../../bots/matter/matterBotHosts";
+import { useBotInbox } from "../../bots/matter/inbox/botInbox";
 import { useBotDayHosts } from "../../bots/matter/useBotDayHosts";
 import { useBotPins } from "../../bots/matter/useBotPins";
 import { ProviderInstanceIcon, providerTextColor } from "../../chat/ProviderInstanceIcon";
@@ -260,7 +264,19 @@ export function useCrewBots() {
   ];
   const primaryId = usePrimaryEnvironmentId();
   const { pins, setPinned } = useBotPins();
-  return { ...crewRows(bots, state.pending, primaryId, pins), native, setPinned };
+  const inbox = useBotInbox(Date.parse(`${useNowMinute()}:00Z`));
+  // An item waiting in the inbox marks its bot; one the user snoozed quiets it, as in the inbox.
+  const inboxNeeds = (bot: BotIdentity | NativeCrewBot) => {
+    if (!("environmentId" in bot)) return undefined;
+    const key = botPinKey(bot.environmentId, bot.remoteBotId);
+    return inbox.needsBots.has(key) ? true : inbox.snoozedBots.has(key) ? false : undefined;
+  };
+  return {
+    ...crewRows(bots, state.pending, primaryId, pins, inboxNeeds),
+    native,
+    setPinned,
+    inboxCount: inbox.count,
+  };
 }
 
 function botActivityAt(bot: BotIdentity): string | null {
@@ -510,6 +526,28 @@ function CrewToday({
 }
 
 /** Crew: Bots, Claude Cloud and Aside as standing teammates. Absent while no such add-on is on. */
+function CrewInboxRow({ count }: { count: number }) {
+  const gt = useGT();
+  const active = useLocation({ select: ({ pathname }) => pathname === "/bots/inbox" });
+  return (
+    <li>
+      <Link
+        to="/bots/inbox"
+        className="mfs-row"
+        aria-current={active ? "page" : undefined}
+        aria-label={count > 0 ? gt`Inbox, ${{ count }} waiting` : gt`Inbox`}
+        data-unread={count > 0 ? "" : undefined}
+      >
+        <span className="mfs-av">
+          <InboxIcon aria-hidden className="size-3.5" />
+        </span>
+        <span className="mfs-t">{gt`Inbox`}</span>
+        {count > 0 ? <span className="mfs-need">{count}</span> : null}
+      </Link>
+    </li>
+  );
+}
+
 export function MatterCrew({
   crew,
   needsOnly,
@@ -536,6 +574,7 @@ export function MatterCrew({
     <section className="mfs-crew" aria-label={gt`Crew`}>
       <h3 className="mfs-lab">{gt`Crew`}</h3>
       <ul>
+        {showFleet || crew.inboxCount > 0 ? <CrewInboxRow count={crew.inboxCount} /> : null}
         {showFleet && projectFilter === null ? <CrewToday hosts={roomHosts} nowMs={nowMs} /> : null}
         {visible.map((row) => (
           <CrewBotRow

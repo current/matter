@@ -1,17 +1,20 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { BotIcon, UsersIcon } from "lucide-react";
+import { BotIcon, InboxIcon, UsersIcon } from "lucide-react";
 
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "../../CommandPalette.logic";
+import { useNowMinute } from "../../../hooks/useNowMinute";
 import { crewRows } from "../../sidebar/matter/matterBots.logic";
 import { useBotsState } from "../botsStore";
 import { MatterBotAvatar } from "./MatterBotAvatar";
 import { matterBotIdentityFace } from "./MatterBotIdentityAvatar";
 import { openMatterNewRoom } from "./MatterBotRoomSettings";
 import { matterBotLink, useMatterBotRoster } from "./matterBotHosts";
+import { useBotInbox } from "./inbox/botInbox";
+import { openMatterBotQuickChat } from "./inbox/MatterBotQuickChat";
 import { useBotPins } from "./useBotPins";
 
-/** "New bot" and "Message <bot>" for each Matter Bot, while the add-on is on. */
+/** "New bot", the bots' inbox and "Message <bot>" for each Matter Bot, while the add-on is on. */
 export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
   const gt = useGT();
   const navigate = useNavigate();
@@ -38,6 +41,20 @@ export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
       title: gt`New room`,
       icon: <UsersIcon className={ITEM_ICON_CLASS} />,
       run: async () => openMatterNewRoom(roomHost.environmentId),
+    });
+  }
+  const inbox = useBotInbox(Date.parse(`${useNowMinute()}:00Z`));
+  if (bots.length > 0) {
+    items.push({
+      kind: "action",
+      value: "action:matter-bot-inbox",
+      searchTerms: ["inbox", "bots", "approvals", "drafts", "needs you", "crew", "cards"],
+      title: gt`Bot inbox`,
+      description: inbox.count > 0 ? gt`${{ count: inbox.count }} waiting` : null,
+      icon: <InboxIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/bots/inbox" });
+      },
     });
   }
   const { rows } = crewRows(bots, state.pending, null, pins);
@@ -80,7 +97,9 @@ export function useMatterBotsPaletteItems(): CommandPaletteActionItem[] {
         />
       ),
       run: async () => {
-        await navigate(matterBotLink(bot));
+        // A paused or unreachable bot opens on its page, which says why it can't answer.
+        if (bot.disconnected || paused) await navigate(matterBotLink(bot));
+        else openMatterBotQuickChat(bot);
       },
     });
   }
