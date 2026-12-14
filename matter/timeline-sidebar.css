@@ -631,7 +631,7 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   color: var(--mts-secondary);
   transform-origin: center;
   /* Stepped: see compositing.css. */
-  animation: mts-spin 1s steps(12) infinite;
+  animation: mts-spin 1s steps(24) infinite;
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
 }

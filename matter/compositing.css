@@ -9,8 +9,9 @@ button[class*="will-change-[scale]"]:not(:hover, :focus-visible, :active) {
   will-change: auto;
 }
 
-/* Spinners tick like the macOS one, twelve steps a turn, so a working row draws 12 frames a
-   second instead of one per display refresh. The Timeline's own spinner keeps the same pace. */
+/* Spinners turn in 24 steps a second instead of one per display refresh (up to 120 on
+   ProMotion). Our spinners are arcs, not macOS's spokes, and 12 steps read as stutter on an arc.
+   The Timeline's own spinner keeps the same pace. */
 :root {
-  --animate-spin: spin 1s steps(12) infinite;
+  --animate-spin: spin 1s steps(24) infinite;
 }
