@@ -500,6 +500,16 @@ html:not([data-matter-scroll-edge="off"]) .mts .mts-list[data-scrolled-top][data
   );
 }
 
+/* Crew sits in the Timeline: its header and quiet words ("3 new", ages) take the Timeline's grey,
+   as its section headers and ages do. */
+:is(.mts.mfs, .dark .mts.mfs) {
+  --mfs-secondary: var(--mts-muted);
+}
+
+.mts .mfs-crew .mfs-lab {
+  color: var(--mts-muted);
+}
+
 .mts .mts-sec {
   display: flex;
   flex: none;

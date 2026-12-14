@@ -458,7 +458,7 @@ function CrewBotRow({
         style={site || hostLabel ? { height: "auto", minHeight: 40 } : undefined}
       >
         <span className="mfs-av">
-          <BotAvatar bot={bot} size={18} activity={bot.status} still />
+          <BotAvatar bot={bot} size={16} activity={bot.status} still />
         </span>
         {site || hostLabel ? (
           <span className="min-w-0 flex-1 py-1 leading-tight">

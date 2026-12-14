@@ -13,6 +13,7 @@ import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Router from "../../../matter/bots/MatterBotEventRouter.ts";
 import * as Rooms from "../../../matter/bots/MatterBotRooms.ts";
+import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Env from "../../../environment/ServerEnvironment.ts";
 import { BotProviderError, type BotProviderAdapter } from "../../BotProviderAdapter.ts";
 
@@ -88,12 +89,30 @@ export const make = Effect.fn("MatterBotAdapter.make")(function* () {
         return roster;
       }).pipe(refreshLock.withPermit);
       // A request, proposed plan or computer sign-in raised or answered changes Needs you at
-      // once, as in the chat, not at the next poll (up to 30 s while nothing works).
+      // once, as in the chat, and a run in a bot's chats starting or ending changes Working, not
+      // at the next poll (up to 30 s while nothing works).
+      const runStatus = new Map<string, string>();
       yield* events.latestSequence().pipe(
         Effect.flatMap((afterSequence) =>
-          Stream.merge(
-            events.stream({ afterSequence, eventType: "runtime-request.updated" }),
-            events.stream({ afterSequence, eventType: "plan.updated" }),
+          Stream.mergeAll(
+            [
+              events.stream({ afterSequence, eventType: "runtime-request.updated" }),
+              events.stream({ afterSequence, eventType: "plan.updated" }),
+              events.stream({ afterSequence, eventType: "run.updated" }).pipe(
+                Stream.filterEffect(({ event }) => {
+                  if (event.type !== "run.updated") return Effect.succeed(false);
+                  const { id, status } = event.payload;
+                  if (runStatus.get(id) === status) return Effect.succeed(false);
+                  if (Threads.isTerminalRunStatus(status)) runStatus.delete(id);
+                  else runStatus.set(id, status);
+                  return bots.botForThread(event.threadId).pipe(
+                    Effect.map((bot) => bot !== null),
+                    Effect.orElseSucceed(() => false),
+                  );
+                }),
+              ),
+            ],
+            { concurrency: "unbounded" },
           ).pipe(
             Stream.merge(bots.computerHoldChanges),
             Stream.runForEach(() => refresh.pipe(Effect.ignore)),

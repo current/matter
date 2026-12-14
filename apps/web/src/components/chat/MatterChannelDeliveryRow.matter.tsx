@@ -1,12 +1,12 @@
 import { parseMatterChannelDelivery } from "@t3tools/client-runtime/matter/channel-delivery";
 import { T, useGT, useMessages } from "gt-react";
-import { MailIcon, MessageSquareIcon } from "lucide-react";
 import { use, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { findRevealRef } from "./markdownFindContext";
+import { MatterChannelMark } from "./matterChannelMarks.matter";
 import { MessageAuthorHeading } from "./TimelineRowParts";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 
@@ -31,7 +31,6 @@ export function MatterChannelDeliveryRow({
   const revealRef = findRevealRef(() => setExpanded(true));
   const delivery = parseMatterChannelDelivery(row.message.text);
   if (!delivery) return null;
-  const Icon = delivery.channel === "Email" ? MailIcon : MessageSquareIcon;
   const via = delivery.where
     ? gt`on ${{ channel: delivery.channel }} · ${{ where: delivery.where }}`
     : gt`on ${{ channel: delivery.channel }}`;
@@ -48,7 +47,10 @@ export function MatterChannelDeliveryRow({
       >
         <MessageAuthorHeading>{delivery.sender}</MessageAuthorHeading>
         <div className="flex min-w-0 items-center gap-1.5 text-xs">
-          <Icon className="size-3.5 shrink-0 stroke-2 text-muted-foreground" />
+          <MatterChannelMark
+            channel={delivery.channel}
+            className="size-3.5 shrink-0 stroke-2 text-muted-foreground"
+          />
           <span className="min-w-0 truncate font-medium">{delivery.sender}</span>
           <span className="min-w-0 shrink-[4] truncate text-muted-foreground">{via}</span>
         </div>

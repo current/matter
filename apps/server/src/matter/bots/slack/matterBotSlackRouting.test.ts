@@ -5,6 +5,7 @@ import {
   parseSocketFrame,
   plainSlackText,
   routeSlackMessage,
+  withoutAddress,
   type RouteContext,
   type SlackMessageEvent,
 } from "./matterBotSlackRouting.ts";
@@ -100,6 +101,12 @@ describe("Slack text", () => {
       "ping @Ann Lee",
     );
     expect(mentionedUsers("<@UAPP> hi <@UANN> and <@UANN|ann>")).toEqual(["UAPP", "UANN"]);
+    // The address that picked the bot is not part of what was said.
+    expect(withoutAddress("Rex: what time?", "rex")).toBe("what time?");
+    expect(withoutAddress("@rex what time?", "rex")).toBe("what time?");
+    expect(withoutAddress("rexy: hi", "rex")).toBe("rexy: hi");
+    expect(withoutAddress("ask @rex later", "rex")).toBe("ask @rex later");
+    expect(withoutAddress("rex:", "rex")).toBe("rex:");
   });
 
   it("splits a long reply at line breaks", () => {

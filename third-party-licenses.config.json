@@ -75,7 +75,7 @@
         {
           "licenseId": "CC0-1.0",
           "preamble": [
-            "Matter Design's design_icons tool bundles the Simple Icons brand marks, dedicated to the public domain under CC0 1.0 Universal. The marks remain trademarks of their owners; Matter Design uses each only to depict the company it belongs to."
+            "Matter Design's design_icons tool bundles the Simple Icons brand marks, dedicated to the public domain under CC0 1.0 Universal. The marks remain trademarks of their owners; Matter Design uses each only to depict the company it belongs to. A bot's chat draws the Slack, Telegram and Discord marks beside a message that came from that service."
           ]
         }
       ]

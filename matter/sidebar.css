@@ -467,16 +467,19 @@ button.mfs-lab:hover {
   }
 }
 
-/* Crew's trees hang from an 18px mark and close up on the next row. */
+/* Crew's trees hang from a 16px mark and close up on the next row. */
 .mfs-crew .mfs-tree {
-  margin: 0 0 0 17px;
+  margin: 0 0 0 16px;
 }
 
+/* A 16px mark centred on the thread rows' 14px project icons, its row's words on the Timeline's
+   text column. */
 .mfs-av {
   display: flex;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   flex: none;
+  margin-inline: -1px;
   align-items: center;
   justify-content: center;
   overflow: hidden;
@@ -484,13 +487,23 @@ button.mfs-lab:hover {
 }
 
 .mfs-av[data-cloud] {
-  /* A 16px tile, as the bot faces draw, in the 18px slot. */
-  width: 16px;
-  height: 16px;
-  margin: 1px;
   border-radius: 4px;
   background: var(--mfs-claude);
   color: #fff;
+}
+
+/* Aside's mark drawn as its app icon is: the globe in one ink on a plain tile. */
+.mfs-av[data-aside] {
+  border-radius: 4px;
+  background: var(--mfs-fg);
+  color: var(--sidebar);
+}
+
+.mfs-av[data-aside] svg {
+  /* The symbol's viewBox pads it; this draws the globe at about the Cloud starburst's size. */
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
 }
 
 .mfs-av[data-cloud] svg {

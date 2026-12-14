@@ -142,7 +142,7 @@ it.live(
       expect(yield* Queue.take(slack.acks)).toBe(first);
       const delivered = yield* Queue.take(h.sends);
       expect(delivered).toMatchObject({ botId: ECHO, from: "slack" });
-      expect(delivered.text).toContain("Slack · Ada in #general\n\n> @echo is the build green?\n");
+      expect(delivered.text).toContain("Slack · Ada in #general\n\n> is the build green?\n");
       expect(delivered.text).toContain("not from the user");
       // Nothing goes back by itself: the bot is told where to answer with the post tool, whose
       // draft card the user sends.

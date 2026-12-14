@@ -80,8 +80,8 @@ export function MatterAsideCrew({
       to="/aside"
       kind="aside"
       icon={
-        <span className="mfs-av">
-          <GlobeIcon aria-hidden className="size-4" />
+        <span className="mfs-av" data-aside="">
+          <GlobeIcon aria-hidden />
         </span>
       }
       title={gt`Aside`}

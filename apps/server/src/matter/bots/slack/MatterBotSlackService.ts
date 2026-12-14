@@ -40,6 +40,7 @@ import {
   mentionedUsers,
   parseSocketFrame,
   plainSlackText,
+  withoutAddress,
   routeSlackMessage,
   threadKey,
   type SlackMessageEvent,
@@ -430,7 +431,10 @@ export const make = Effect.gen(function* () {
         const text = slackDeliveryText({
           sender: yield* senderOf(token, row.user_id),
           where: yield* whereOf(token, row.channel),
-          text: plainSlackText(row.text, botUserId, yield* namesOf(token, row.text, botUserId)),
+          text: withoutAddress(
+            plainSlackText(row.text, botUserId, yield* namesOf(token, row.text, botUserId)),
+            bot.handle,
+          ),
           channel: row.channel,
           threadTs: row.reply_thread_ts,
           canPost: bot.grants.slack === true,

@@ -75,12 +75,23 @@ function downloadIcs(name: string, body: string) {
  * A proposed meeting: add it to the calendar it names (guests get its invitation), or as an .ics
  * file when it names none; or suggest another time.
  */
+const wordsOf = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
 export function EventCard({ card, actions, busy, act }: BotCardViewProps<"event">) {
   const gt = useGT();
   const { payload } = card;
   const [suggesting, setSuggesting] = useState<string | null>(null);
   const waiting = busy !== null;
   const title = card.title ?? gt({ context: "a calendar event" })`Event`;
+  // A description that only restates the title adds nothing under it; the .ics copy keeps it.
+  const description =
+    payload.description && wordsOf(payload.description) !== wordsOf(card.title ?? "")
+      ? payload.description
+      : null;
 
   return (
     <>
@@ -104,9 +115,9 @@ export function EventCard({ card, actions, busy, act }: BotCardViewProps<"event"
             </span>
           </CardField>
         ) : null}
-        {payload.description ? (
+        {description ? (
           <div data-mbc-text="" dir="auto" data-thread-find-text="true">
-            {payload.description}
+            {description}
           </div>
         ) : null}
         {payload.calendar ? (

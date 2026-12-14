@@ -1015,11 +1015,12 @@ html[data-matter-native] [data-mbc-editor-dialog] [data-mbc-editor="dialog"] tex
 
 /* ── Receipt ───────────────────────────────────────────────────────────────────────────── */
 
-/* What the user did on a card, where their message would be: one quiet line at the end edge. */
+/* What the user did on a card, where their message would be: one quiet line ending on a user
+   bubble's text edge (Tighter pads the bubble 12px inline), as the time under a bubble does. */
 [data-matter-bot-card-receipt] {
   display: flex;
   justify-content: flex-end;
-  padding-inline: 4px;
+  padding-inline: 12px;
   color: var(--muted-foreground);
   font-size: 12px;
   line-height: 16px;
@@ -2275,6 +2276,24 @@ button[data-mbc-row-title] {
 
 [data-mbc-gallery] > [data-mbc-image] {
   width: 100%;
+  border-radius: 10px;
+}
+
+/* A picture of another shape sits whole in the frame with its own corners, on the dialog's
+   surface, instead of between dark bars. */
+[data-mbc-gallery] > [data-mbc-image][data-fit="contain"]:not([data-empty]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  background: none;
+}
+
+[data-mbc-gallery] > [data-mbc-image][data-fit="contain"] img {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
   border-radius: 10px;
 }
 

@@ -134,6 +134,12 @@ html[data-matter-native] [data-matter-work-row] > button {
 html[data-matter-native] [data-matter-work-row] [data-matter-work-meta] {
   anchor-name: --mla-work-text;
 }
+/* A row with one line (a cloud session, an Aside chat) anchors on its title. */
+html[data-matter-native]
+  [data-matter-work-row]:not(:has([data-matter-work-meta]))
+  [data-matter-work-title] {
+  anchor-name: --mla-work-text;
+}
 html[data-matter-native] [data-matter-work-row] + [data-matter-work-row]::after {
   position: absolute;
   top: 0;

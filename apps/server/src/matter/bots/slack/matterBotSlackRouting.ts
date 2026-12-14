@@ -178,6 +178,20 @@ export function plainSlackText(
     .trim();
 }
 
+/**
+ * The words without a leading `rex:`, `rex,` or `@rex` that picked the bot (`namedBot`): it only
+ * routed the message, so neither the bot nor the chat showing it needs it. Text that is only the
+ * address stays.
+ */
+export function withoutAddress(text: string, handle: string): string {
+  const escaped = handle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rest = text.replace(
+    new RegExp(`^\\s*(?:@${escaped}(?![\\w-])\\s*[:,]?|${escaped}\\s*[:,])\\s*`, "i"),
+    "",
+  );
+  return rest.trim() ? rest : text;
+}
+
 /** Splits a reply into posts Slack accepts, at paragraph or line breaks where it can. */
 export function chunkMarkdown(text: string, limit: number): string[] {
   const chunks: string[] = [];
