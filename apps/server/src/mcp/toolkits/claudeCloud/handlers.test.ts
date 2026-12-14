@@ -25,6 +25,7 @@ const environmentId = EnvironmentId.make("environment:claude-cloud");
 const threadId = ThreadId.make("thread:claude-cloud");
 const WORKTREE = "/repo/worktrees/feature";
 const CLOUD_ID = "cse_01ABCDEFGH1234";
+const OTHER_CHAT_CLOUD_ID = "cse_01OTHERCHAT0001";
 
 const statusWith = (
   enabled: boolean,
@@ -68,17 +69,16 @@ const run = (
       }),
       Layer.mock(ClaudeCloudSessionsApi.ClaudeCloudSessionsApi)({
         interruptSession: (input) => Effect.sync(() => void writes.push({ stop: input })),
-        respondToRequest: (input) => Effect.sync(() => void writes.push({ respond: input })),
+        respondToRequest: (input, options) =>
+          Effect.sync(() => void writes.push({ respond: input, options })),
         setPermissionMode: (input) => Effect.sync(() => void writes.push({ mode: input })),
-        getTranscript: () =>
+        openPrompt: () =>
           Effect.succeed({
-            pendingRequest: {
-              kind: "question",
-              title: "Which database?",
-              detail: "Postgres · SQLite",
-              requestId: "req-q",
-            },
-          } as never),
+            kind: "question",
+            title: "Which database?",
+            detail: "Postgres · SQLite",
+            requestId: "req-q",
+          }),
         setArchived: (input) => Effect.sync(() => void writes.push({ archive: input })),
       }),
       Layer.mock(ClaudeCloudService.ClaudeCloudService)({
@@ -94,7 +94,25 @@ const run = (
               cwd: null,
               branch: null,
               createdBy: "agent",
-              sourceThreadId: null,
+              sourceThreadId: threadId,
+              reason: null,
+              createdAt: "2026-11-25T00:00:00.000Z",
+              lastMessageAt: null,
+              lastReplyPreview: null,
+              teleportedThreadId: null,
+              teleportedWorktreePath: null,
+            },
+            {
+              id: OTHER_CHAT_CLOUD_ID,
+              url: `https://claude.ai/code/${OTHER_CHAT_CLOUD_ID}`,
+              title: "Run e2e",
+              promptPreview: "Run e2e",
+              instanceId: ProviderInstanceId.make("claudeAgent"),
+              projectId: null,
+              cwd: null,
+              branch: null,
+              createdBy: "agent",
+              sourceThreadId: ThreadId.make("thread:other-chat"),
               reason: null,
               createdAt: "2026-11-25T00:00:00.000Z",
               lastMessageAt: null,
@@ -294,59 +312,78 @@ it.effect("launches as the calling agent from its own worktree and project", () 
   ),
 );
 
-it.effect("answers a tracked session's open prompt and changes its mode for the agent", () =>
-  run(statusWith(true), (call) =>
-    Effect.gen(function* () {
-      writes.length = 0;
-      const owner = ProviderInstanceId.make("claudeAgent");
-      // No requestId: the prompt the session waits on now.
-      assert.deepStrictEqual(
+it.effect(
+  "answers its own chat's cloud run with narrow rules and changes its mode, never to Full access",
+  () =>
+    run(statusWith(true), (call) =>
+      Effect.gen(function* () {
+        writes.length = 0;
+        const owner = ProviderInstanceId.make("claudeAgent");
+        // No requestId: the prompt the session waits on now.
+        assert.deepStrictEqual(
+          yield* call("claude_cloud_respond", {
+            sessionId: CLOUD_ID,
+            answers: { "Which database?": "Postgres" },
+          }),
+          { sessionId: CLOUD_ID, requestId: "req-q", decision: "allow" },
+        );
         yield* call("claude_cloud_respond", {
           sessionId: CLOUD_ID,
-          answers: { "Which database?": "Postgres" },
-        }),
-        { sessionId: CLOUD_ID, requestId: "req-q", decision: "allow" },
-      );
-      yield* call("claude_cloud_respond", {
-        sessionId: CLOUD_ID,
-        requestId: "req-p",
-        decision: "deny",
-      });
-      assert.deepStrictEqual(
-        yield* call("claude_cloud_permission_mode", {
+          requestId: "req-p",
+          decision: "deny",
+        });
+        assert.deepStrictEqual(
+          yield* call("claude_cloud_permission_mode", {
+            sessionId: CLOUD_ID,
+            permissionLevel: "auto-accept-edits",
+          }),
+          { sessionId: CLOUD_ID, permissionLevel: "auto-accept-edits" },
+        );
+        // Full access is the user's to grant: the tool has no way to ask for it.
+        const fullAccess = (yield* call("claude_cloud_permission_mode", {
           sessionId: CLOUD_ID,
           permissionLevel: "full-access",
-        }),
-        { sessionId: CLOUD_ID, permissionLevel: "full-access" },
-      );
-      const untracked = (yield* call("claude_cloud_respond", {
-        sessionId: "cse_01SOMEONEELSES1",
-        decision: "allow",
-      })) as { code: string };
-      assert.strictEqual(untracked.code, "invalid_request");
-      assert.deepStrictEqual(writes, [
-        {
-          respond: {
-            sessionId: CLOUD_ID,
-            instanceId: owner,
-            requestId: "req-q",
-            decision: "allow",
-            answers: { "Which database?": "Postgres" },
+        })) as unknown;
+        assert.include(JSON.stringify(fullAccess), "ToolParameterValidationError");
+        // Only the chat that launched a run answers it or changes its mode.
+        for (const [name, params] of [
+          ["claude_cloud_respond", { sessionId: OTHER_CHAT_CLOUD_ID, decision: "allow" }],
+          [
+            "claude_cloud_permission_mode",
+            { sessionId: OTHER_CHAT_CLOUD_ID, permissionLevel: "auto" },
+          ],
+          ["claude_cloud_respond", { sessionId: "cse_01SOMEONEELSES1", decision: "allow" }],
+        ] as const) {
+          const refused = (yield* call(name, params)) as { code: string };
+          assert.strictEqual(refused.code, "invalid_request", `${name} ${params.sessionId}`);
+        }
+        assert.deepStrictEqual(writes, [
+          {
+            respond: {
+              sessionId: CLOUD_ID,
+              instanceId: owner,
+              requestId: "req-q",
+              decision: "allow",
+              answers: { "Which database?": "Postgres" },
+            },
+            options: { narrow: true },
           },
-        },
-        {
-          respond: {
-            sessionId: CLOUD_ID,
-            instanceId: owner,
-            requestId: "req-p",
-            decision: "deny",
-            message: "The agent in the Matter chat that launched this denied it.",
+          {
+            respond: {
+              sessionId: CLOUD_ID,
+              instanceId: owner,
+              requestId: "req-p",
+              decision: "deny",
+              message: "The agent in the Matter chat that launched this denied it.",
+            },
+            options: { narrow: true },
           },
-        },
-        { mode: { sessionId: CLOUD_ID, instanceId: owner, permissionLevel: "full-access" } },
-      ]);
-    }),
-  ),
+          {
+            mode: { sessionId: CLOUD_ID, instanceId: owner, permissionLevel: "auto-accept-edits" },
+          },
+        ]);
+      }),
+    ),
 );
 
 it.effect("hides the tools from tool lists unless agents may delegate, never from calls", () =>

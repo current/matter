@@ -31,6 +31,7 @@ const toFailure = (error: ClaudeCloudService.ClaudeCloudError) =>
 
 // Matches the watcher's window: older sessions' chats have moved on.
 const OPEN_PROMPT_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+const OPEN_PROMPT_READS_MAX = 5;
 
 const DELEGATION_OFF =
   "The user turned off agent delegation to Claude Cloud in Settings → Add-ons. Run the work locally.";
@@ -90,6 +91,30 @@ const requireTrackedSession = Effect.fn("ClaudeCloudHandlers.requireTrackedSessi
   return tracked;
 });
 
+/**
+ * Answers and mode changes reach only runs the calling chat launched and still owns, as a parent
+ * answers only its own subagents. The user's routes are not limited this way.
+ */
+const requireOwnedSession = Effect.fn("ClaudeCloudHandlers.requireOwnedSession")(function* (
+  cloud: ClaudeCloudService.ClaudeCloudService["Service"],
+  sessionRef: string,
+) {
+  const tracked = yield* requireTrackedSession(cloud, sessionRef);
+  const caller = yield* callerWorkspace;
+  if (
+    caller.threadId === undefined ||
+    tracked.sourceThreadId !== caller.threadId ||
+    tracked.teleportedThreadId !== null
+  ) {
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message:
+        "Only the chat that launched this cloud run can answer it or change its mode. Ask the user to handle it on its page.",
+    });
+  }
+  return tracked;
+});
+
 const requireProject = (projectId: ProjectId | undefined) =>
   projectId === undefined
     ? Effect.fail(
@@ -124,22 +149,23 @@ export const layer = McpToolAccess.toLayer(ClaudeCloudToolkit, {
       }
       const sessionsApi = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
       const now = yield* Clock.currentTimeMillis;
-      // Reads only recent sessions, a few at a time; one that can't be read shows no prompt.
+      // A read: the newest few recent sessions, from cached transcripts, never answering anything.
+      const recent = status.sessions
+        .filter(
+          (session) =>
+            session.teleportedThreadId === null &&
+            now - Date.parse(session.lastMessageAt ?? session.createdAt) < OPEN_PROMPT_WINDOW_MS,
+        )
+        .slice(0, OPEN_PROMPT_READS_MAX);
       const prompts = new Map(
         yield* Effect.forEach(
-          status.sessions.filter(
-            (session) =>
-              session.teleportedThreadId === null &&
-              now - Date.parse(session.lastMessageAt ?? session.createdAt) < OPEN_PROMPT_WINDOW_MS,
-          ),
+          recent,
           (session) =>
-            sessionsApi
-              .getTranscript({ sessionId: session.id, instanceId: session.instanceId })
-              .pipe(
-                Effect.timeout("5 seconds"),
-                Effect.map((transcript) => [[session.id, transcript.pendingRequest] as const]),
-                Effect.orElseSucceed(() => []),
-              ),
+            sessionsApi.openPrompt({ sessionId: session.id, instanceId: session.instanceId }).pipe(
+              Effect.timeout("5 seconds"),
+              Effect.map((prompt) => [[session.id, prompt] as const]),
+              Effect.orElseSucceed(() => []),
+            ),
           { concurrency: 4 },
         ).pipe(Effect.map((entries) => entries.flat())),
       );
@@ -222,13 +248,13 @@ export const layer = McpToolAccess.toLayer(ClaudeCloudToolkit, {
   claude_cloud_respond: McpToolAccess.writes((params) =>
     Effect.gen(function* () {
       const cloud = yield* requireDelegation;
-      const tracked = yield* requireTrackedSession(cloud, params.sessionId);
+      const tracked = yield* requireOwnedSession(cloud, params.sessionId);
       const sessionsApi = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
       const requestId =
         params.requestId ??
         (yield* sessionsApi
-          .getTranscript({ sessionId: tracked.id, instanceId: tracked.instanceId })
-          .pipe(Effect.mapError(toFailure))).pendingRequest?.requestId;
+          .openPrompt({ sessionId: tracked.id, instanceId: tracked.instanceId })
+          .pipe(Effect.mapError(toFailure)))?.requestId;
       if (requestId === undefined) {
         return yield* new OrchestratorMcpFailure({
           code: "invalid_request",
@@ -242,14 +268,17 @@ export const layer = McpToolAccess.toLayer(ClaudeCloudToolkit, {
           ? "The agent in the Matter chat that launched this denied it."
           : undefined);
       yield* sessionsApi
-        .respondToRequest({
-          sessionId: tracked.id,
-          instanceId: tracked.instanceId,
-          requestId,
-          decision,
-          ...(params.answers === undefined ? {} : { answers: params.answers }),
-          ...(message === undefined ? {} : { message }),
-        })
+        .respondToRequest(
+          {
+            sessionId: tracked.id,
+            instanceId: tracked.instanceId,
+            requestId,
+            decision,
+            ...(params.answers === undefined ? {} : { answers: params.answers }),
+            ...(message === undefined ? {} : { message }),
+          },
+          { narrow: true },
+        )
         .pipe(Effect.mapError(toFailure));
       return { sessionId: tracked.id, requestId, decision };
     }),
@@ -257,8 +286,9 @@ export const layer = McpToolAccess.toLayer(ClaudeCloudToolkit, {
   claude_cloud_permission_mode: McpToolAccess.writes(({ sessionId, permissionLevel }) =>
     Effect.gen(function* () {
       const cloud = yield* requireDelegation;
-      const tracked = yield* requireTrackedSession(cloud, sessionId);
+      const tracked = yield* requireOwnedSession(cloud, sessionId);
       const sessionsApi = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
+      // Never Full access: only the user's own routes set that.
       yield* sessionsApi
         .setPermissionMode({
           sessionId: tracked.id,

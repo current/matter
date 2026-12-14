@@ -132,7 +132,7 @@ const TeleportTool = Tool.make("claude_cloud_teleport", {
 const RespondTool = Tool.make("claude_cloud_respond", {
   ...shared,
   description:
-    'Answer a Claude Cloud session\'s open prompt so it keeps going: allow, allow_always or deny (with `message`) a permission prompt or plan; answer a question with `answers` keyed by question text (several choices joined with ", "). Defaults to the prompt it waits on now. Only sessions Matter launched or messaged.',
+    'Answer the open prompt of a Claude Cloud run this chat launched so it keeps going: allow, allow_always (narrow rules only) or deny (with `message`) a permission prompt or plan; answer a question with `answers` keyed by question text (several choices joined with ", "). Defaults to the prompt it waits on now. Ask the user before allowing anything destructive or outward-facing.',
   parameters: Schema.Struct({
     sessionId: SessionRef,
     requestId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(200))),
@@ -155,7 +155,7 @@ const RespondTool = Tool.make("claude_cloud_respond", {
 const PermissionModeTool = Tool.make("claude_cloud_permission_mode", {
   ...shared,
   description:
-    "Change a running Claude Cloud session's permissions, as the user's mode menu does. `full-access` runs it in Auto with Matter allowing every permission prompt. Only sessions Matter launched or messaged.",
+    "Change the permissions of a Claude Cloud run this chat launched, as the user's mode menu does. Full access is the user's to grant.",
   parameters: Schema.Struct({ sessionId: SessionRef, permissionLevel: ClaudeCloudPermissionLevel }),
   success: Schema.Struct({ sessionId: Schema.String, permissionLevel: ClaudeCloudPermissionLevel }),
 })

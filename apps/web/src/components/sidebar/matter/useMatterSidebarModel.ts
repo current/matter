@@ -1,6 +1,7 @@
 import {
   groupMatterCloudRuns,
   matterCloudRunWork,
+  withCloudRunsNeedingUser,
   type MatterCloudRun,
 } from "@t3tools/client-runtime/matter/cloud-runs";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -207,8 +208,17 @@ export function useMatterSidebarModel(): MatterSidebarModel {
     [...listedItems, ...childItems],
     matterCloudRunWork(cloudRunList, cloudThreadKey),
   );
-  const items = withDescendantWork(listedItems, workingSince);
-  const children = withDescendantWork(childItems, workingSince);
+  // A chat whose cloud run waits on the user (its agent left it) needs you, as for a subagent.
+  const items = withCloudRunsNeedingUser(
+    withDescendantWork(listedItems, workingSince),
+    cloudRunList,
+    cloudThreadKey,
+  );
+  const children = withCloudRunsNeedingUser(
+    withDescendantWork(childItems, workingSince),
+    cloudRunList,
+    cloudThreadKey,
+  );
 
   const closeMobile = () => {
     if (isMobile) setOpenMobile(false);

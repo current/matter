@@ -66,20 +66,43 @@ export const CLAUDE_CLOUD_OFFLOAD_POLICY_DESCRIPTIONS: Readonly<
   off: msg("Agents never offload. You can still send work to the cloud yourself."),
 };
 
+/**
+ * A choice in the permissions menus: a wire level, or Full access, which travels as Auto plus
+ * `fullAccess` so older clients never meet a level they can't read.
+ */
+export type ClaudeCloudPermissionChoice = ClaudeCloudPermissionLevel | "full-access";
+
+export function claudeCloudPermissionChoice(
+  level: ClaudeCloudPermissionLevel,
+  fullAccess: boolean | undefined,
+): ClaudeCloudPermissionChoice {
+  return level === "auto" && fullAccess === true ? "full-access" : level;
+}
+
+export function claudeCloudPermissionRequest(choice: ClaudeCloudPermissionChoice): {
+  readonly permissionLevel: ClaudeCloudPermissionLevel;
+  readonly fullAccess: boolean;
+} {
+  return choice === "full-access"
+    ? { permissionLevel: "auto", fullAccess: true }
+    : { permissionLevel: choice, fullAccess: false };
+}
+
 /** Upstream's runtime-mode order. */
-export const CLAUDE_CLOUD_PERMISSION_OPTIONS: ReadonlyArray<ClaudeCloudPermissionLevel> = [
+export const CLAUDE_CLOUD_PERMISSION_OPTIONS: ReadonlyArray<ClaudeCloudPermissionChoice> = [
   "approval-required",
   "auto-accept-edits",
   "auto",
   "full-access",
 ];
 
-export const CLAUDE_CLOUD_PERMISSION_HINTS: Readonly<Record<ClaudeCloudPermissionLevel, string>> = {
-  "approval-required": msg("Asks before commands and file changes"),
-  "auto-accept-edits": msg("Edits run on their own; other actions ask"),
-  auto: msg("Routine actions run on their own; risky ones ask"),
-  "full-access": msg("Runs in Auto and Matter allows every permission prompt"),
-};
+export const CLAUDE_CLOUD_PERMISSION_HINTS: Readonly<Record<ClaudeCloudPermissionChoice, string>> =
+  {
+    "approval-required": msg("Asks before commands and file changes"),
+    "auto-accept-edits": msg("Edits run on their own; other actions ask"),
+    auto: msg("Routine actions run on their own; risky ones ask"),
+    "full-access": msg("Runs in Auto and Matter allows its in-sandbox prompts"),
+  };
 
 export const CLAUDE_CLOUD_PROMPT_ANSWERING_ORDER: ReadonlyArray<ClaudeCloudPromptAnswering> = [
   "allow",
@@ -96,7 +119,9 @@ export const CLAUDE_CLOUD_PROMPT_ANSWERING_LABELS: Readonly<
 export const CLAUDE_CLOUD_PROMPT_ANSWERING_HINTS: Readonly<
   Record<ClaudeCloudPromptAnswering, string>
 > = {
-  allow: msg("Sessions keep going, like chats in full access. Each answer shows in the session."),
+  allow: msg(
+    "Matter allows edits, reads and local commands itself. Each answer shows in the session.",
+  ),
   ask: msg("Sessions wait until you or the chat's agent answer."),
 };
 

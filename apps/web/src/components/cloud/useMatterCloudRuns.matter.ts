@@ -1,6 +1,8 @@
 import {
   deriveMatterCloudRuns,
   type MatterCloudRun,
+  type MatterCloudRunChat,
+  type MatterCloudRunChatLookup,
 } from "@t3tools/client-runtime/matter/cloud-runs";
 import { CLAUDE_CLOUD_ADDON_ID, type ThreadId } from "@t3tools/contracts";
 import { useEffect } from "react";
@@ -30,28 +32,29 @@ export function useMatterCloudRuns(): ReadonlyArray<MatterCloudRun> {
     if (!enabled || config === null) return;
     return retainClaudeCloudRunWatch(config);
   }, [enabled, config]);
-  const isLiveChat = useIsLiveCloudChat();
-  return enabled ? deriveMatterCloudRuns(state.sessions, isLiveChat) : NO_RUNS;
+  const chatFor = useCloudRunChats();
+  return enabled ? deriveMatterCloudRuns(state.sessions, chatFor) : NO_RUNS;
 }
 
 /**
- * Whether a chat on the primary environment (where cloud sessions live) can still own a cloud
- * run: listed, and neither archived nor hidden. Its runs then wait on its agent, not on the user.
+ * The chats on the primary environment (where cloud sessions live) that can still own a cloud
+ * run, listed and neither archived nor hidden, with whether their own run goes. A run waiting
+ * on input is that chat's agent's to answer while it goes, and the user's once it has ended.
  */
-export function useIsLiveCloudChat(): (threadId: ThreadId) => boolean {
+export function useCloudRunChats(): MatterCloudRunChatLookup {
   const environmentId = usePrimaryEnvironmentId();
   const shells = useQuietThreadShells();
-  const live = new Set(
-    shells
-      .filter(
-        (shell) =>
-          shell.environmentId === environmentId &&
-          shell.archivedAt === null &&
-          shell.settledAt === null,
-      )
-      .map((shell) => shell.id),
-  );
-  return (threadId) => live.has(threadId);
+  const chats = new Map<ThreadId, MatterCloudRunChat>();
+  for (const shell of shells) {
+    if (shell.environmentId !== environmentId) continue;
+    if (shell.archivedAt !== null || shell.settledAt !== null) continue;
+    const run = shell.latestRun;
+    chats.set(shell.id, {
+      running: run !== null && run.completedAt === null,
+      lastRunEndedAt: run?.completedAt ?? null,
+    });
+  }
+  return (threadId) => chats.get(threadId) ?? null;
 }
 
 /** Re-reads once whenever a chat's `runKey` changes: its run started or ended. */

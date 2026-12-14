@@ -2,7 +2,6 @@ import {
   CLAUDE_CLOUD_ADDON_ID,
   CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL,
   type ClaudeCloudEligibility,
-  type ClaudeCloudPermissionLevel,
   type ProjectId,
   type ThreadId,
   parseClaudeCloudSessionRef,
@@ -27,6 +26,11 @@ import {
 } from "../../addons/claudeCloudApi";
 import { useMatterApiConfig } from "../../addons/matterApi";
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
+import {
+  type ClaudeCloudPermissionChoice,
+  claudeCloudPermissionChoice,
+  claudeCloudPermissionRequest,
+} from "./claudeCloudCopy";
 import { ClaudeCloudPermissionSelect } from "./ClaudeCloudPermissionSelect";
 import { refreshClaudeCloudSessions } from "./claudeCloudStore";
 import { useProjects, useQuietThreadShell } from "../../state/entities";
@@ -88,8 +92,8 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
   const [title, setTitle] = useState("");
   const [pushFirst, setPushFirst] = useState(false);
   // Null keeps the add-on's level, so a launch before it loads still follows Settings.
-  const [permissionLevel, setPermissionLevel] = useState<ClaudeCloudPermissionLevel | null>(null);
-  const [defaultPermissionLevel, setDefaultPermissionLevel] = useState<ClaudeCloudPermissionLevel>(
+  const [permissionLevel, setPermissionLevel] = useState<ClaudeCloudPermissionChoice | null>(null);
+  const [defaultPermissionLevel, setDefaultPermissionLevel] = useState<ClaudeCloudPermissionChoice>(
     CLAUDE_CLOUD_DEFAULT_PERMISSION_LEVEL,
   );
   const [eligibility, setEligibility] = useState<ClaudeCloudEligibility | null>(null);
@@ -118,7 +122,11 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
     if (mode !== "launch" || config === null) return;
     const controller = new AbortController();
     void fetchClaudeCloudStatus(config, { signal: controller.signal })
-      .then((status) => setDefaultPermissionLevel(status.settings.permissionLevel))
+      .then((status) =>
+        setDefaultPermissionLevel(
+          claudeCloudPermissionChoice(status.settings.permissionLevel, status.settings.fullAccess),
+        ),
+      )
       .catch(() => undefined);
     return () => controller.abort();
   }, [config, mode]);
@@ -154,7 +162,7 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
         projectId,
         ...(title.trim() === "" ? {} : { title: title.trim() }),
         ...(pushFirst ? { pushFirst } : {}),
-        ...(permissionLevel !== null ? { permissionLevel } : {}),
+        ...(permissionLevel !== null ? claudeCloudPermissionRequest(permissionLevel) : {}),
         ...(dialog.threadId !== null ? { threadId: dialog.threadId } : {}),
       });
       closeClaudeCloudDialog();

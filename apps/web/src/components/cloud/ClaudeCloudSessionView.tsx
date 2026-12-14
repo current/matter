@@ -4,7 +4,6 @@ import {
   claudeCloudPermissionLevelForMode,
   claudeCloudSessionUrl,
   type ClaudeCloudPendingRequest,
-  type ClaudeCloudPermissionLevel,
   type ClaudeCloudRemoteSession,
   type ClaudeCloudRespondDecision,
 } from "@t3tools/contracts";
@@ -87,6 +86,9 @@ import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import {
   CLAUDE_CLOUD_PERMISSION_HINTS,
   CLAUDE_CLOUD_PERMISSION_MODE_LABELS,
+  type ClaudeCloudPermissionChoice,
+  claudeCloudPermissionChoice,
+  claudeCloudPermissionRequest,
   CLAUDE_CLOUD_PERMISSION_OPTIONS,
   CLAUDE_CLOUD_STATE_BADGE,
   CLAUDE_CLOUD_STATE_LABELS,
@@ -103,7 +105,7 @@ import {
 } from "./claudeCloudStore";
 import { ClaudeCloudTimeline } from "./ClaudeCloudTimeline";
 import { MatterCloudSourceChip } from "./MatterCloudSourceChip.matter";
-import { useIsLiveCloudChat } from "./useMatterCloudRuns.matter";
+import { useCloudRunChats } from "./useMatterCloudRuns.matter";
 import {
   cloudEchoMessage,
   cloudSessionSource,
@@ -256,10 +258,10 @@ function CloudSessionMeta({
   const m = useMessages();
   const gt = useGT();
   const { account, model } = useCloudSessionLabels(session);
-  const isLiveChat = useIsLiveCloudChat();
+  const chatFor = useCloudRunChats();
   const state = sending && session.state === "idle" ? "running" : session.state;
   // A run its chat launched waits on that chat's agent, as a subagent does, not on the user.
-  const waitsOnChat = matterCloudRunWaitsOn({ ...session, state }, isLiveChat) === "agent";
+  const waitsOnChat = matterCloudRunWaitsOn({ ...session, state }, chatFor) === "agent";
   // Repository, branch and model already sit in the composer, so the header keeps only the state.
   const details = [cloudSessionSource(session), model, account].filter((part): part is string =>
     Boolean(part),
@@ -443,7 +445,7 @@ function CloudSessionBody({
   const [restoring, setRestoring] = useState(false);
 
   const state = session?.state ?? null;
-  const isLiveChat = useIsLiveCloudChat();
+  const chatFor = useCloudRunChats();
   const archived = state === "archived";
   const waiting = pendingCloudEchoes(echoes, transcript.rows);
   // A sent message the transcript hasn't shown yet is about to start a turn.
@@ -641,7 +643,7 @@ function CloudSessionBody({
           optimisticMessages={optimisticMessages}
           isWorking={isWorking}
           workStartedAt={workStartedAt}
-          awaitingUser={session !== null && matterCloudRunNeedsUser(session, isLiveChat)}
+          awaitingUser={session !== null && matterCloudRunNeedsUser(session, chatFor)}
         >
           {({ scrollToEnd }) => (
             <CloudComposer
@@ -919,13 +921,15 @@ function CloudPermissionModeMenu({
   const reported = session.permissionMode;
   // A pick shows until the session reports a mode other than the one it was picked over.
   const [chosen, setChosen] = useState<{
-    level: ClaudeCloudPermissionLevel;
+    level: ClaudeCloudPermissionChoice;
     over: typeof reported;
   } | null>(null);
   const [saving, setSaving] = useState(false);
   const pending = chosen !== null && chosen.over === reported ? chosen.level : null;
   const fullAccess = session.tracked?.fullAccess === true;
-  const reportedLevel = reported ? claudeCloudPermissionLevelForMode(reported, fullAccess) : null;
+  const reportedWire = reported ? claudeCloudPermissionLevelForMode(reported) : null;
+  const reportedLevel =
+    reportedWire === null ? null : claudeCloudPermissionChoice(reportedWire, fullAccess);
   const level = pending ?? reportedLevel;
   const label =
     pending !== null
@@ -937,14 +941,14 @@ function CloudPermissionModeMenu({
           : gt`Permissions`;
   const owner = Option.getOrUndefined(decodeInstanceId(session.instanceId));
 
-  const change = async (next: ClaudeCloudPermissionLevel) => {
+  const change = async (next: ClaudeCloudPermissionChoice) => {
     if (next === level) return;
     setChosen({ level: next, over: reported });
     setSaving(true);
     const result = await settle(
       setClaudeCloudPermissionMode(config, {
         sessionId: session.id,
-        permissionLevel: next,
+        ...claudeCloudPermissionRequest(next),
         ...(owner ? { instanceId: owner } : {}),
       }),
     );
@@ -980,7 +984,7 @@ function CloudPermissionModeMenu({
           <MenuGroupLabel>{gt`Permissions`}</MenuGroupLabel>
           <MenuRadioGroup
             value={level ?? ""}
-            onValueChange={(value: ClaudeCloudPermissionLevel) => void change(value)}
+            onValueChange={(value: ClaudeCloudPermissionChoice) => void change(value)}
           >
             {CLAUDE_CLOUD_PERMISSION_OPTIONS.map((mode) => (
               <MenuRadioItem key={mode} value={mode} closeOnClick>

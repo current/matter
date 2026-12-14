@@ -4,6 +4,8 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 
+import type { MatterThreadItem } from "./timelineFeed.ts";
+
 /**
  * Claude Cloud runs a chat started (by its agent's `claude_cloud_launch` or the user), shown like
  * that chat's subagents: in its Whisper Pill and nested under it in the sidebar while they run or
@@ -40,7 +42,17 @@ export type MatterCloudRunSession = Pick<
 /** Who a waiting cloud run is waiting on. */
 export type MatterCloudRunWaiter = "agent" | "user";
 
-type AttributedSession = Pick<ClaudeCloudRemoteSession, "state"> & {
+/** What a run's launching chat is doing, or null when it is gone, archived or hidden. */
+export interface MatterCloudRunChat {
+  /** The chat's own run is going (or queued). */
+  readonly running: boolean;
+  /** When the chat's latest run ended, if it has. */
+  readonly lastRunEndedAt: string | null;
+}
+
+export type MatterCloudRunChatLookup = (threadId: ThreadId) => MatterCloudRunChat | null;
+
+type AttributedSession = Pick<ClaudeCloudRemoteSession, "state" | "updatedAt"> & {
   readonly tracked: Pick<
     NonNullable<ClaudeCloudRemoteSession["tracked"]>,
     "sourceThreadId" | "teleportedThreadId"
@@ -49,39 +61,48 @@ type AttributedSession = Pick<ClaudeCloudRemoteSession, "state"> & {
 
 /**
  * The chat that owns a cloud run, as a delegated subagent's parent does: the chat that launched
- * it while that chat is still live (listed, not archived or hidden). Null when the user owns it:
- * they launched it themselves, or its chat is gone, or it was brought back into a local thread.
+ * it while that chat is still listed. Null when the user owns it: they launched it themselves,
+ * its chat is gone, archived or hidden, or it was brought back into a local thread.
  */
-export function matterCloudRunOwnerChat(
+function cloudRunOwnerChat(
   session: AttributedSession,
-  isLiveChat: (threadId: ThreadId) => boolean,
-): ThreadId | null {
+  chatFor: MatterCloudRunChatLookup,
+): MatterCloudRunChat | null {
   const source = session.tracked?.sourceThreadId ?? null;
   if (source === null || session.tracked?.teleportedThreadId != null) return null;
-  return isLiveChat(source) ? source : null;
+  return chatFor(source);
 }
 
 /**
- * Who acts on a run waiting for input: the owning chat's agent, which Matter wakes with what the
- * run asks, or the user when no chat owns it. Null while the run doesn't wait.
+ * Who acts on a run waiting for input. The owning chat's agent, which Matter wakes with what the
+ * run asks, while the chat's own run goes or hasn't started on it yet; once the chat's run has
+ * ended after the run began waiting, the agent left it to the user, as a subagent's unanswered
+ * approval falls to the user. The user too when no chat owns it. Null while the run doesn't wait.
  */
 export function matterCloudRunWaitsOn(
   session: AttributedSession,
-  isLiveChat: (threadId: ThreadId) => boolean,
+  chatFor: MatterCloudRunChatLookup,
 ): MatterCloudRunWaiter | null {
   if (session.state !== "needs_input") return null;
-  return matterCloudRunOwnerChat(session, isLiveChat) === null ? "user" : "agent";
+  const chat = cloudRunOwnerChat(session, chatFor);
+  if (chat === null) return "user";
+  if (chat.running) return "agent";
+  const ended = chat.lastRunEndedAt === null ? Number.NaN : Date.parse(chat.lastRunEndedAt);
+  return Number.isFinite(ended) && ended > Date.parse(session.updatedAt) ? "user" : "agent";
 }
 
-/** Whether a cloud session raises Needs you: it waits, and no live chat owns it. */
+/** Whether a cloud session raises Needs you: it waits, and no chat's agent is on it. */
 export function matterCloudRunNeedsUser(
   session: AttributedSession,
-  isLiveChat: (threadId: ThreadId) => boolean,
+  chatFor: MatterCloudRunChatLookup,
 ): boolean {
-  return matterCloudRunWaitsOn(session, isLiveChat) === "user";
+  return matterCloudRunWaitsOn(session, chatFor) === "user";
 }
 
-const everyChatLive = () => true;
+const everyChatRunning: MatterCloudRunChatLookup = () => ({
+  running: true,
+  lastRunEndedAt: null,
+});
 
 function isMatterCloudRunState(
   state: ClaudeCloudSessionState | null | undefined,
@@ -92,7 +113,7 @@ function isMatterCloudRunState(
 /** Every running or waiting cloud run that came from a chat, newest first. */
 export function deriveMatterCloudRuns(
   sessions: ReadonlyArray<MatterCloudRunSession> | null,
-  isLiveChat: (threadId: ThreadId) => boolean = everyChatLive,
+  chatFor: MatterCloudRunChatLookup = everyChatRunning,
 ): ReadonlyArray<MatterCloudRun> {
   if (sessions === null) return [];
   const runs: MatterCloudRun[] = [];
@@ -107,7 +128,7 @@ export function deriveMatterCloudRuns(
       sourceThreadId: source,
       instanceId: session.instanceId,
       needsAction: session.needsAction,
-      waitsOn: matterCloudRunWaitsOn(session, isLiveChat),
+      waitsOn: matterCloudRunWaitsOn(session, chatFor),
       startedAt: session.tracked?.lastMessageAt ?? session.createdAt,
       updatedAt: session.updatedAt,
     });
@@ -150,7 +171,7 @@ export function groupMatterCloudRuns(
 /**
  * Cloud runs as work below their source thread, for `workingDescendantSince`, so the chat stays
  * busy while its run works or waits on the chat's own agent, like a pending delegated child.
- * Only a run waiting on the user isn't the chat's work.
+ * A run waiting on the user isn't the chat's work: it is what the chat needs you for.
  */
 export function matterCloudRunWork(
   runs: ReadonlyArray<MatterCloudRun>,
@@ -179,4 +200,24 @@ export function matterCloudRunNudgeKey(
   latestRun: { readonly runId: string; readonly status: string } | null,
 ): string {
   return latestRun === null ? "" : `${latestRun.runId}:${latestRun.status}`;
+}
+
+/**
+ * Marks the chats a cloud run waits on the user for as needing you, as a subagent's unanswered
+ * approval does. `threadKeyFor` maps a source thread to the row key it shows under.
+ */
+export function withCloudRunsNeedingUser<T extends MatterThreadItem>(
+  items: ReadonlyArray<T>,
+  runs: ReadonlyArray<MatterCloudRun>,
+  threadKeyFor: (sourceThreadId: ThreadId) => string,
+): ReadonlyArray<T> {
+  const waiting = new Set(
+    runs.filter((run) => run.waitsOn === "user").map((run) => threadKeyFor(run.sourceThreadId)),
+  );
+  if (waiting.size === 0) return items;
+  return items.map((item) =>
+    !waiting.has(item.key) || item.attention === "needs"
+      ? item
+      : { ...item, attention: "needs" as const, needsKind: "input" as const },
+  );
 }

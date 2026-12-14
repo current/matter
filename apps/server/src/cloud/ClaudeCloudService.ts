@@ -803,6 +803,7 @@ export const make = Effect.gen(function* () {
           ? {}
           : { autoPushBeforeLaunch: patch.autoPushBeforeLaunch }),
         ...(patch.permissionLevel === undefined ? {} : { permissionLevel: patch.permissionLevel }),
+        ...(patch.fullAccess === undefined ? {} : { fullAccess: patch.fullAccess }),
         ...(patch.promptAnswering === undefined ? {} : { promptAnswering: patch.promptAnswering }),
       })
       .pipe(
@@ -946,6 +947,9 @@ export const make = Effect.gen(function* () {
     }
     const title = input.title ?? defaultTitle(input.prompt);
     const permissionLevel = input.permissionLevel ?? settings.permissionLevel;
+    const fullAccess =
+      permissionLevel === "auto" &&
+      (input.fullAccess ?? (input.permissionLevel === undefined && settings.fullAccess === true));
     const launch = yield* instanceLaunch(instance);
     const run = yield* runner
       .runPty({
@@ -995,7 +999,7 @@ export const make = Effect.gen(function* () {
       lastReplyPreview: null,
       teleportedThreadId: null,
       teleportedWorktreePath: null,
-      ...(permissionLevel === "full-access" ? { fullAccess: true } : {}),
+      ...(fullAccess ? { fullAccess: true } : {}),
     };
     yield* updateSessions((sessions) => [
       session,

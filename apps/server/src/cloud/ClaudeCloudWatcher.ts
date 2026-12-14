@@ -28,6 +28,8 @@ const STARTUP_GRACE_MS = 3 * 60 * 1000;
 // Sessions not watched for their chat are read for prompts only this long after Matter last
 // launched or messaged them; past that, claude.ai is where they're driven.
 const PROMPT_WATCH_WINDOW_MS = 24 * 60 * 60 * 1000;
+// After Matter answers, the session's state can still read "waiting" for about a pass.
+const ANSWER_LAG_MS = 30_000;
 
 const SETTLED: ReadonlySet<ClaudeCloudSessionState | null | undefined> = new Set([
   "idle",
@@ -242,6 +244,7 @@ export const layer = Layer.effectDiscard(
     const seenRunning = new Set<string>();
     const live = new Set<string>();
     const settledAt = new Map<string, number>();
+    const answeredAt = new Map<string, number>();
 
     const tell = Effect.fn("ClaudeCloudWatcher.tell")(function* (
       session: TrackedClaudeCloudSession,
@@ -298,19 +301,32 @@ export const layer = Layer.effectDiscard(
       allowsPrompts: boolean,
       reports: boolean,
     ) {
-      let remote: ClaudeCloudRemoteSession;
+      let remote: ClaudeCloudRemoteSession | null = null;
       let pendingRequest: ClaudeCloudPendingRequest | null | undefined;
+      const now = yield* Clock.currentTimeMillis;
       if (allowsPrompts) {
-        const outcome = yield* sessionsApi.autoAnswer(session.id);
-        pendingRequest = outcome.pendingRequest;
-        // The read predates Matter's answers: a session they unblocked is running again.
-        remote =
-          outcome.session.state === "needs_input" &&
-          outcome.answered.length > 0 &&
-          pendingRequest === null
-            ? { ...outcome.session, state: "running" }
-            : outcome.session;
-      } else {
+        // A read or answer that fails must not stop the reports: fall back to a plain read.
+        const outcome = yield* sessionsApi.autoAnswer(session).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("Claude Cloud automatic answers skipped a session.", {
+              sessionId: session.id,
+              error: error.message,
+            }).pipe(Effect.as(null)),
+          ),
+        );
+        if (outcome !== null) {
+          pendingRequest = outcome.pendingRequest;
+          if (outcome.answered.length > 0) answeredAt.set(session.id, now);
+          // The read predates Matter's answers, and the API can lag them by a pass: a session
+          // they unblocked is running again, not waiting.
+          const justAnswered = now - (answeredAt.get(session.id) ?? -Infinity) < ANSWER_LAG_MS;
+          remote =
+            outcome.session.state === "needs_input" && pendingRequest === null && justAnswered
+              ? { ...outcome.session, state: "running" }
+              : outcome.session;
+        }
+      }
+      if (remote === null) {
         remote = yield* sessionsApi.getSession({
           sessionId: session.id,
           instanceId: session.instanceId,

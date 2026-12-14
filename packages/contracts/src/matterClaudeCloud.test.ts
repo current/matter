@@ -53,9 +53,13 @@ describe("claude-cloud add-on", () => {
         promptAnswering: "sometimes",
       }),
     ).toEqual(CLAUDE_CLOUD_DEFAULT_SETTINGS);
-    expect(claudeCloudSettingsFromConfig({ permissionLevel: "full-access" }).permissionLevel).toBe(
-      "full-access",
-    );
+    // Full access is an optional flag beside Auto, so older clients never meet a new level.
+    expect(
+      claudeCloudSettingsFromConfig({ permissionLevel: "auto", fullAccess: true }),
+    ).toMatchObject({ permissionLevel: "auto", fullAccess: true });
+    expect(
+      claudeCloudSettingsFromConfig({ permissionLevel: "approval-required", fullAccess: true }),
+    ).not.toHaveProperty("fullAccess");
     expect(CLAUDE_CLOUD_DEFAULT_SETTINGS.promptAnswering).toBe("allow");
     expect(CLAUDE_CLOUD_DEFAULT_SETTINGS.permissionLevel).toBe("auto");
   });

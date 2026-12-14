@@ -4,14 +4,16 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   deriveMatterCloudRuns,
   groupMatterCloudRuns,
+  type MatterCloudRunChat,
+  type MatterCloudRunChatLookup,
   matterCloudRunNeedsUser,
   matterCloudRunNudgeKey,
-  matterCloudRunOwnerChat,
   matterCloudRunsForThread,
   matterCloudRunWaitsOn,
   matterCloudRunWork,
   shouldWatchMatterCloudRuns,
   type MatterCloudRunSession,
+  withCloudRunsNeedingUser,
 } from "./cloudRuns.ts";
 
 const CHAT = ThreadId.make("chat");
@@ -111,16 +113,22 @@ describe("groupMatterCloudRuns", () => {
   });
 });
 
+const WAITING_SINCE = "2026-11-27T11:00:00.000Z";
+const chats =
+  (chat: MatterCloudRunChat | null): MatterCloudRunChatLookup =>
+  (threadId) =>
+    threadId === CHAT ? chat : null;
+const busy = chats({ running: true, lastRunEndedAt: null });
+
 describe("matterCloudRunWork", () => {
   it("keeps the chat busy while its run works or waits on its agent, not on the user", () => {
-    const isLive = (threadId: ThreadId) => threadId === CHAT;
     const runs = deriveMatterCloudRuns(
       [
         session("cse_a", { createdAt: "2026-11-27T10:00:00.000Z" }),
         session("cse_b", { state: "needs_input", createdAt: "2026-11-27T09:00:00.000Z" }),
         session("cse_c", { state: "needs_input", source: OTHER }),
       ],
-      isLive,
+      busy,
     );
     expect(matterCloudRunWork(runs, (threadId) => `env:${threadId}`)).toEqual([
       { parentKey: "env:chat", since: "2026-11-27T10:00:00.000Z" },
@@ -130,22 +138,46 @@ describe("matterCloudRunWork", () => {
 });
 
 describe("matterCloudRunWaitsOn", () => {
-  it("leaves a waiting run to the chat that launched it while that chat lives, else to the user", () => {
-    const isLive = (threadId: ThreadId) => threadId === CHAT;
-    const waiting = { state: "needs_input" } as const;
-    const tracked = (source: ThreadId | null, teleported: ThreadId | null = null) => ({
-      ...waiting,
-      tracked: { sourceThreadId: source, teleportedThreadId: teleported },
-    });
-    expect(matterCloudRunWaitsOn(tracked(CHAT), isLive)).toBe("agent");
-    expect(matterCloudRunNeedsUser(tracked(CHAT), isLive)).toBe(false);
+  const waiting = (source: ThreadId | null, teleported: ThreadId | null = null) => ({
+    state: "needs_input" as const,
+    updatedAt: WAITING_SINCE,
+    tracked: { sourceThreadId: source, teleportedThreadId: teleported },
+  });
+
+  it("leaves a waiting run to the agent of the chat that launched it while that chat runs", () => {
+    expect(matterCloudRunWaitsOn(waiting(CHAT), busy)).toBe("agent");
+    expect(matterCloudRunNeedsUser(waiting(CHAT), busy)).toBe(false);
+    // The chat's run ended before the run began waiting: Matter's wake-up is on its way.
+    const idleBefore = chats({ running: false, lastRunEndedAt: "2026-11-27T10:59:00.000Z" });
+    expect(matterCloudRunWaitsOn(waiting(CHAT), idleBefore)).toBe("agent");
+  });
+
+  it("hands it to the user once the chat's run ends with it still open, or when no chat owns it", () => {
+    const leftIt = chats({ running: false, lastRunEndedAt: "2026-11-27T11:02:00.000Z" });
+    expect(matterCloudRunWaitsOn(waiting(CHAT), leftIt)).toBe("user");
     // Launched by the user, its chat archived or gone, brought back, or never tracked.
-    expect(matterCloudRunWaitsOn(tracked(null), isLive)).toBe("user");
-    expect(matterCloudRunWaitsOn(tracked(OTHER), isLive)).toBe("user");
-    expect(matterCloudRunWaitsOn(tracked(CHAT, OTHER), isLive)).toBe("user");
-    expect(matterCloudRunNeedsUser({ ...waiting, tracked: null }, isLive)).toBe(true);
-    expect(matterCloudRunWaitsOn({ state: "running", tracked: null }, isLive)).toBeNull();
-    expect(matterCloudRunOwnerChat({ ...tracked(CHAT), state: "running" }, isLive)).toBe(CHAT);
+    expect(matterCloudRunWaitsOn(waiting(null), busy)).toBe("user");
+    expect(matterCloudRunWaitsOn(waiting(OTHER), busy)).toBe("user");
+    expect(matterCloudRunWaitsOn(waiting(CHAT, OTHER), busy)).toBe("user");
+    expect(
+      matterCloudRunNeedsUser(
+        { state: "needs_input", updatedAt: WAITING_SINCE, tracked: null },
+        busy,
+      ),
+    ).toBe(true);
+    expect(matterCloudRunWaitsOn({ ...waiting(CHAT), state: "running" }, busy)).toBeNull();
+  });
+
+  it("marks the chat a run left to the user as needing you", () => {
+    const leftIt = chats({ running: false, lastRunEndedAt: "2026-11-27T11:02:00.000Z" });
+    const runs = deriveMatterCloudRuns(
+      [session("cse_ask", { state: "needs_input", updatedAt: WAITING_SINCE })],
+      leftIt,
+    );
+    const item = { key: "env:chat", attention: "idle", needsKind: null } as never;
+    const [marked] = withCloudRunsNeedingUser([item], runs, (threadId) => `env:${threadId}`);
+    expect(marked).toMatchObject({ attention: "needs", needsKind: "input" });
+    expect(matterCloudRunWork(runs, (threadId) => `env:${threadId}`)).toEqual([]);
   });
 });
 

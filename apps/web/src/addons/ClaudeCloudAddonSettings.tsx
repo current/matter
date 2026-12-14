@@ -22,6 +22,8 @@ import {
   CLAUDE_CLOUD_PROMPT_ANSWERING_HINTS,
   CLAUDE_CLOUD_PROMPT_ANSWERING_LABELS,
   CLAUDE_CLOUD_PROMPT_ANSWERING_ORDER,
+  claudeCloudPermissionChoice,
+  claudeCloudPermissionRequest,
   CLAUDE_CLOUD_OFFLOAD_POLICY_ORDER,
 } from "../components/cloud/claudeCloudCopy";
 import { ClaudeCloudPermissionSelect } from "../components/cloud/ClaudeCloudPermissionSelect";
@@ -225,9 +227,9 @@ export function ClaudeCloudAddonSettings({ canWrite }: { canWrite: boolean }) {
         </span>
         <ClaudeCloudPermissionSelect
           className="sm:w-56"
-          value={settings.permissionLevel}
+          value={claudeCloudPermissionChoice(settings.permissionLevel, settings.fullAccess)}
           disabled={disabled}
-          onChange={(permissionLevel) => void save({ permissionLevel })}
+          onChange={(choice) => void save(claudeCloudPermissionRequest(choice))}
         />
         <p className="max-w-prose text-xs text-muted-foreground">
           <T>Agents' launches use it too. Change a running session from its page.</T>

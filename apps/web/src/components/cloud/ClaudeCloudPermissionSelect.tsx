@@ -1,15 +1,16 @@
-import {
-  type ClaudeCloudPermissionLevel,
-  ClaudeCloudPermissionLevel as LevelSchema,
-} from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
 
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { CLAUDE_CLOUD_PERMISSION_HINTS, CLAUDE_CLOUD_PERMISSION_OPTIONS } from "./claudeCloudCopy";
+import {
+  CLAUDE_CLOUD_PERMISSION_HINTS,
+  CLAUDE_CLOUD_PERMISSION_OPTIONS,
+  type ClaudeCloudPermissionChoice,
+} from "./claudeCloudCopy";
 
-const isLevel = (value: unknown): value is ClaudeCloudPermissionLevel =>
-  typeof value === "string" && (LevelSchema.literals as ReadonlyArray<string>).includes(value);
+const isChoice = (value: unknown): value is ClaudeCloudPermissionChoice =>
+  typeof value === "string" &&
+  (CLAUDE_CLOUD_PERMISSION_OPTIONS as ReadonlyArray<string>).includes(value);
 
 /** Upstream's permission modes for a cloud launch; the session keeps the level it starts with. */
 export function ClaudeCloudPermissionSelect({
@@ -18,8 +19,8 @@ export function ClaudeCloudPermissionSelect({
   disabled,
   className,
 }: {
-  value: ClaudeCloudPermissionLevel;
-  onChange: (level: ClaudeCloudPermissionLevel) => void;
+  value: ClaudeCloudPermissionChoice;
+  onChange: (choice: ClaudeCloudPermissionChoice) => void;
   disabled?: boolean;
   className?: string;
 }) {
@@ -31,7 +32,7 @@ export function ClaudeCloudPermissionSelect({
       value={value}
       disabled={disabled}
       onValueChange={(next) => {
-        if (isLevel(next)) onChange(next);
+        if (isChoice(next)) onChange(next);
       }}
     >
       <SelectTrigger

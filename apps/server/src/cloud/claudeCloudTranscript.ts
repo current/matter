@@ -646,11 +646,15 @@ function requestQuestions(input: unknown): Array<ClaudeCloudRequestQuestion> {
 }
 
 /** The transcript line for a prompt Matter allowed, so the user can see what it let through. */
-function autoAnswerLine(answer: ClaudeCloudAutoAnswer): string {
-  const tool = truncate(answer.tool, 120);
-  return answer.decision === "allow_always"
-    ? `Matter allowed ${tool} from now on`
-    : `Matter allowed ${tool}`;
+/** The transcript line for a prompt Matter allowed: the tool and what it was allowed to do. */
+function autoAnswerLine(answer: ClaudeCloudAutoAnswer, request: unknown): string {
+  const what = readableToolInput(get(request, "input"));
+  const allowed = what === undefined ? answer.tool : `${answer.tool}: ${what}`;
+  const line =
+    answer.decision === "allow_always"
+      ? `Matter allowed ${allowed} from now on`
+      : `Matter allowed ${allowed}`;
+  return truncate(line, 200);
 }
 
 function pendingRequestFor(request: unknown, requestId: string): ClaudeCloudPendingRequest {
@@ -971,7 +975,7 @@ export function mapClaudeCloudEvents(input: {
       const requestId = nonEmptyString(get(event, "request_id"));
       const autoAnswer = requestId === undefined ? undefined : autoAnswers.get(requestId);
       if (subtype === "can_use_tool" && autoAnswer !== undefined) {
-        const message = autoAnswerLine(autoAnswer);
+        const message = autoAnswerLine(autoAnswer, request);
         put({
           ...base(itemId(`auto-${autoAnswer.requestId}`), "completed", message, time, time),
           type: "system_notice",

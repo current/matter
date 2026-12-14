@@ -1,9 +1,10 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs-*` classes come from the fork stylesheet matter/sidebar.css, which loads outside Tailwind. */
 import {
+  type MatterCloudRunChatLookup,
   matterCloudRunNeedsUser,
   matterCloudRunWaitsOn,
 } from "@t3tools/client-runtime/matter/cloud-runs";
-import type { ClaudeCloudRemoteSession, ThreadId } from "@t3tools/contracts";
+import type { ClaudeCloudRemoteSession } from "@t3tools/contracts";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { PlusIcon } from "lucide-react";
@@ -17,7 +18,7 @@ import {
   useClaudeCloudSessionsState,
 } from "../../cloud/claudeCloudStore";
 import { rankCloudSessions } from "../../cloud/claudeCloudTranscript.logic";
-import { useIsLiveCloudChat } from "../../cloud/useMatterCloudRuns.matter";
+import { useCloudRunChats } from "../../cloud/useMatterCloudRuns.matter";
 import { ClaudeAI } from "../../Icons";
 import { compactAge } from "./matterFinalSidebar.logic";
 
@@ -53,10 +54,10 @@ export function MatterCloudCrew({
 }) {
   const gt = useGT();
   const [showAll, setShowAll] = useState(false);
-  const isLiveChat = useIsLiveCloudChat();
+  const chatFor = useCloudRunChats();
   const ranked = rankCloudSessions(sessions);
   // A run a live chat launched waits on that chat's agent, like a subagent: never on the user.
-  const waiting = ranked.filter((session) => matterCloudRunNeedsUser(session, isLiveChat)).length;
+  const waiting = ranked.filter((session) => matterCloudRunNeedsUser(session, chatFor)).length;
   const live =
     ranked.filter((session) => session.state === "running" || session.state === "needs_input")
       .length - waiting;
@@ -89,12 +90,7 @@ export function MatterCloudCrew({
       {ranked.length > 0 ? (
         <ul className="mfs-tree" aria-label={gt`Claude Cloud sessions`}>
           {visible.map((session) => (
-            <CloudSessionRow
-              key={session.id}
-              session={session}
-              nowMs={nowMs}
-              isLiveChat={isLiveChat}
-            />
+            <CloudSessionRow key={session.id} session={session} nowMs={nowMs} chatFor={chatFor} />
           ))}
           {hidden > 0 ? (
             <li>
@@ -118,17 +114,17 @@ export function MatterCloudCrew({
 function CloudSessionRow({
   session,
   nowMs,
-  isLiveChat,
+  chatFor,
 }: {
   session: ClaudeCloudRemoteSession;
   nowMs: number;
-  isLiveChat: (threadId: ThreadId) => boolean;
+  chatFor: MatterCloudRunChatLookup;
 }) {
   const gt = useGT();
   const m = useMessages();
   const pathname = useLocation({ select: (location) => location.pathname });
   const active = pathname === `/cloud/${encodeURIComponent(session.id)}`;
-  const waitsOn = matterCloudRunWaitsOn(session, isLiveChat);
+  const waitsOn = matterCloudRunWaitsOn(session, chatFor);
   const needsYou = waitsOn === "user";
   const label =
     waitsOn === "agent" ? gt`Waiting on its chat` : m(CLAUDE_CLOUD_STATE_LABELS[session.state]);
