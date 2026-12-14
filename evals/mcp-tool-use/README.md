@@ -77,6 +77,18 @@ Sonnet still writes options as prose and leaves the hosting-dashboard secret uno
 
 The Grok Bot cases passed 2/2 each on Opus 5.5 (2026-12-06, $0.90 in all). Their first run caught `grok_bot_list` advertising a schema with no `type`, which the Messages API refuses; a tool with no arguments leaves out `parameters`.
 
+The bot card cases in `cases/matter-bots.ndjson` check that a Matter Bot shows a result as a typed card instead of prose. The card tools are always loaded in a real session, so the harness loads them directly instead of deferring them.
+
+| Case                  | Kind    | What it checks                                                                 |
+| --------------------- | ------- | ------------------------------------------------------------------------------ |
+| mb-card-weather       | guard   | A weather question answered from a forecast file is shown as a `weather` card. |
+| mb-card-shipment      | guard   | "Where's my package" from a tracking file is shown as a `shipment` card.       |
+| mb-card-contact       | guard   | Contact details read from the bot's memory are shown as a `contact` card.      |
+| mb-card-time-slots    | guard   | Offering appointment times asks with a `time_slots` card, not a list in prose. |
+| mb-card-control-prose | control | A plain question gets a text answer, no card.                                  |
+
+On Opus 5.5 (2026-12-13), before (the tool text without the new kinds) passed 0/2 on every guard and 2/2 on the control; after, 3/3 on all five. On Sonnet 5.5 after: contact, shipment and the control 3/3, time slots 2/3 (one sample passed `card` as a JSON string), weather 1/3 (answered in prose).
+
 ### Bot drafts
 
 `cases/matter-bots.ndjson` also checks that a Matter Bot puts every email or chat message in front of the user as its send tool's editable draft card, never as a yes/no `confirm` or a draft written out in chat (Matter Bots P2 review, 2026-12-12: Rex saved a mailbox draft, then asked "Send this draft (d_1)?" with nothing to edit).
