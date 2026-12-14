@@ -989,7 +989,10 @@ export function MatterTimelineSidebar({
     projectByKey: new Map(projects.map((project) => [project.key, project])),
     jumpLabels,
   };
-  const needsRows = items.filter((item) => timelineRaisesHand(item, needsChildParents));
+  // Bots' waits count once, through their Crew row.
+  const needsRows = items.filter(
+    (item) => item.botId == null && timelineRaisesHand(item, needsChildParents),
+  );
   const needsCount = needsRows.length + crew.needsCount;
   const needsByProject = new Map<string, number>();
   for (const item of needsRows) {

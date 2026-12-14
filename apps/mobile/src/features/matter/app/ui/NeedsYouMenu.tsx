@@ -28,7 +28,8 @@ export function NeedsYouMenu(props: {
   const dark = useColorScheme() === "dark";
   const chats = useMatterNeedsYouChats();
   const root = useMatterRootNavigation();
-  const computers = useMatterBots().bots.filter(({ bot }) => bot.signInSite);
+  const bots = useMatterBots().bots;
+  const computers = bots.filter(({ bot }) => bot.signInSite);
   const computerActions = computers.map(({ bot, environmentId }) => ({
     id: `computer/${environmentId}/${bot.id}`,
     title: bot.name,
@@ -38,9 +39,17 @@ export function NeedsYouMenu(props: {
   }));
   const failed = gt`Failed`;
   const waiting = gt`Waiting on you`;
+  const botName = (chat: (typeof chats)[number]) =>
+    chat.botId === null
+      ? undefined
+      : bots.find(
+          ({ bot, environmentId }) =>
+            bot.id === chat.botId && environmentId === chat.ref.environmentId,
+        )?.bot.name;
   const actions: MenuAction[] = chats.slice(0, MAX_ITEMS).map((chat) => ({
     id: chat.key,
-    title: chat.title,
+    // A bot's waiting conversations are one row, named for the bot.
+    title: botName(chat) ?? chat.title,
     subtitle: chat.failed ? failed : waiting,
     image: chat.failed ? "exclamationmark.triangle" : "hand.raised",
     imageColor: menuTint(dark),

@@ -14,6 +14,7 @@ import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { TimelineRowCtx } from "./timelineRowContext";
+import { useBotApprovalLabel } from "../bots/matter/chat/BotApprovalLabel";
 
 const APPROVAL_PRESENTATION = {
   command: {
@@ -39,6 +40,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
   const { pushHooks } = approval;
   const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : presentation.label;
   const canRespond = approval.responseCapability === "live";
+  const botLabel = useBotApprovalLabel(approval);
   return (
     <div
       role="group"
@@ -53,9 +55,9 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           <ShieldIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
-              {m(label)}
+              {botLabel?.title ?? m(label)}
             </span>
-            {approval.appName ? (
+            {approval.appName && !botLabel ? (
               <span className="min-w-0 truncate text-muted-foreground">{approval.appName}</span>
             ) : null}
           </div>
@@ -88,7 +90,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           </>
         ) : (
           <ApprovalText
-            text={approval.detail || m(presentation.label)}
+            text={botLabel?.shown ?? (approval.detail || m(presentation.label))}
             label={m(presentation.detailLabel)}
             {...(approval.requestKind === "command"
               ? {}

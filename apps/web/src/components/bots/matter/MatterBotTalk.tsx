@@ -230,7 +230,10 @@ export function MatterBotTalkButton({
         }
       >
         <MatterVoiceModeIcon />
-        {talk.active ? gt({ context: "verb, ends a voice conversation" })`End` : gt`Talk`}
+        {/* Narrow bot headers keep only the glyph, as their other chips do. */}
+        <span className="@max-[44rem]/bot-toolbar:sr-only">
+          {talk.active ? gt({ context: "verb, ends a voice conversation" })`End` : gt`Talk`}
+        </span>
       </TooltipTrigger>
       <TooltipPopup side="bottom">{tip}</TooltipPopup>
     </Tooltip>

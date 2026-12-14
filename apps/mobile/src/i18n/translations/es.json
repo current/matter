@@ -11231,15 +11231,15 @@
   "9f0890bea17229c6": "Crear compañeros",
   "daae1a69ba3adf0d": "Proponer nuevos bots. Apruebas cada uno antes de que exista.",
   "41e1cdc215b3929d": "Usar correo",
-  "ce2e105f85fe378f": "Lee su buzón y redacta correos. Tú apruebas cada correo antes de enviarlo.",
+  "34589f6d515ade6c": "Lee su bandeja de entrada y redacta correos. Tú envías cada correo desde su borrador, salvo que la dirección esté en «Envíos sin preguntar».",
   "b9ee78cea9bfb18a": "Hacer llamadas telefónicas",
   "b59d3237caf8d13d": "Llama a empresas por ti. Tú apruebas cada llamada antes de marcar.",
   "753c3724a960c300": "Publicar en Slack",
-  "5d2b709b6874c041": "Publicar en Slack por su cuenta. Apruebas cada mensaje antes. Las respuestas a mensajes de Slack no necesitan aprobación.",
+  "80319972c586ee92": "Publica en Slack desde borradores que tú envías. Las respuestas solo se publican solas en conversaciones de «Envíos sin preguntar».",
   "57e8a3c8a6c8f018": "Publicar en Telegram",
-  "3029e83d57600a1e": "Publicar en Telegram de forma autónoma. Tú apruebas primero cada mensaje. Las respuestas a mensajes de Telegram no necesitan aprobación.",
+  "1ef602e70f0b437a": "Publica en Telegram desde borradores que tú envías. Las respuestas solo se publican solas en conversaciones de «Envíos sin preguntar».",
   "e6025b22bdd26f3b": "Publicar en Discord",
-  "155725c0ea8d8f08": "Publicar en Discord de forma autónoma. Tú apruebas primero cada mensaje. Las respuestas a mensajes de Discord no necesitan aprobación.",
+  "185101ac74d52708": "Publica en Discord desde borradores que tú envías. Las respuestas solo se publican solas en conversaciones de «Envíos sin preguntar».",
   "8528fc95a686408e": [
     ["provider"],
     " no recibe los servidores MCP del host. Matter guarda tus reglas para otros proveedores."
@@ -15340,6 +15340,71 @@
   "d2b39805814e7f05": "Ultrarrápida",
   "2048d916e4dcde7a": "Vigilancia",
   "e810b241ea4d64c4": "Acceso total",
+  "2fd31ec054e8cc72": "Crew",
+  "3ad7b441ba5554f2": "Salas",
+  "a2720d3bc29ce2d0": "Hoy",
+  "0659fea3c0f8ba89": ["Preguntar a ", ["name"]],
+  "13937ea95e184d48": "Salir del modo bot",
+  "407b69add624f3c6": "Ayer",
+  "2037101ee8048f0c": [["name"], ", cambiar de bot"],
+  "03027d58fe8e299a": "Bots",
+  "39a70a48208cd20c": "Menú",
+  "bfc7b9ca9c64d110": "Buscar cualquier cosa…",
+  "cec6896ba887bea2": "Chats recientes",
+  "88f94978ab527152": "Cerrar menú",
+  "675cc317ac643535": "Nueva conversación",
+  "c4955b010c0c6a0a": "Desconectado",
+  "381d5cfa91653687": ["Vuelve a conectarte a ", ["machine"], " para abrir este bot."],
+  "8740a0711c08f7cd": "El chat no está listo",
+  "a95f8fc052ebdff9": "El chat de este bot aún se está configurando. Inténtalo de nuevo en un momento.",
+  "7f7a51a2e96d0451": "No hay bots disponibles",
+  "3eb778080b2f9ae2": "Conéctate a una máquina que tenga Matter Bots activado.",
+  "a459a10851011fa8": "Cargando bots…",
+  "880a55d9605abec7": "No se pudieron cargar los bots",
+  "c4787c5d663e6e55": "Aún no hay bots",
+  "d2d73e6843b072a2": "Un bot es un compañero de equipo con su propio chat, memoria y rutinas. Añade uno para empezar.",
+  "536f22b18be19223": [["count"], " te necesitan"],
+  "9b8bef64b4b9610a": "Crew",
+  "7b0aa21dde485b57": "Abrir",
+  "9a7160012020a576": "Memoria",
+  "a2febdb35686c744": "Una sala es un chat de grupo donde entre dos y seis de tus bots se pasan el trabajo.",
+  "ce2cc4cd40a0a9f0": "Archivar sala",
+  "45edff4f2b27b67d": "Archiva primero las demás conversaciones.",
+  "d05f1e7542c65a48": "¿Archivar esta sala?",
+  "246949f6d4c4316d": "Los bots dejan de hablar aquí. Sus propios chats conservan todo lo que hicieron.",
+  "1cd2dc1a34adfad1": "No se ha podido archivar la sala",
+  "9dc933de43679c9e": "No hay salas",
+  "21943718f58202ed": "Conversaciones archivadas",
+  "f857341695188696": "Archivo de salas",
+  "5c60c66007e91321": "Salas",
+  "449d7c48b8113f6a": "Hoy",
+  "bd5250d0b2d18887": "Ninguna máquina en línea",
+  "b15c2f145ef3c3b4": "Elegir un nombre",
+  "e34e5b03b464565c": "Introduce un nombre de entre 1 y 100 caracteres para la conversación.",
+  "317d056ff58b2dca": "No se pudo crear la conversación",
+  "b895083c5502843b": "Actualiza Matter en esta máquina para iniciar una conversación independiente con este bot.",
+  "e4426d2b1dab0689": [
+    ["name"],
+    " no puede iniciar una conversación nueva ahora. Comprueba que su equipo esté conectado y que el bot no esté en pausa."
+  ],
+  "66fb1d9f842b4d41": [
+    "Ponle un nombre a esta conversación con ",
+    ["name"],
+    ". Empieza con un chat vacío y comparte la memoria del bot."
+  ],
+  "50438f6f8c6a1bfd": "Crear",
+  "116b8b1eb512e5d7": "La máquina no reconoce este bot. Puede que se haya archivado.",
+  "8ac5b152d15e7496": "Este dispositivo no tiene permiso para cambiar bots en esa máquina.",
+  "363bc8b768c7f232": "Ha cambiado en otro lugar. Vuelve a cargarlo e inténtalo de nuevo.",
+  "8409177a2fbabfaa": "Te necesita",
+  "3480b7629efb7d32": "Trabajando",
+  "2fe012b5c09f30f3": "Esperando",
+  "4550ca0f8e43ca31": "Falló",
+  "2b288d655e78e41c": "En pausa",
+  "a6235e44c8d95200": "Inactivo",
+  "9052439da92f9fd0": "Principal",
+  "bd0120dfa7e34f57": "Chats",
+  "ca7992a9097a028a": "Nuevo chat",
   "5ada4dd68270c9ff": "Añadido",
   "956adcc722552806": "Eliminado",
   "414e3f6e0e5b0df9": "Empty",
@@ -15427,9 +15492,6 @@
   "c018bf0a539c08e2": "Abrir vista previa sin conexión",
   "0a32bc665fe0eb1c": "No se pudo cargar la vista previa. Puedes consultar el código fuente más abajo.",
   "f75a6c05dee9b163": "Los scripts de la app y las solicitudes de red están bloqueados. Los cambios se pierden al detener la vista previa.",
-  "116b8b1eb512e5d7": "La máquina no reconoce este bot. Puede que se haya archivado.",
-  "8ac5b152d15e7496": "Este dispositivo no tiene permiso para cambiar bots en esa máquina.",
-  "363bc8b768c7f232": "Ha cambiado en otro lugar. Vuelve a cargarlo e inténtalo de nuevo.",
   "66a3e63667db1365": "No se pudo compartir el enlace",
   "0be225cd3b069790": "El enlace está activo. Vuelve a intentar compartirlo o revócalo.",
   "eef2b1d706dab9d6": "No se pudo crear el enlace",
@@ -15525,7 +15587,6 @@
   "6478f4302c80e51f": "Archivos en blanco",
   "26f70f659dfdc490": "Plantillas",
   "5d951bbad16901a1": "Fijados",
-  "449d7c48b8113f6a": "Hoy",
   "481c4287ed5320ed": "Ayer",
   "5ae5597f59e5e062": "7 días anteriores",
   "6df1ea6bc820ea5f": "Anteriores",
@@ -15919,7 +15980,6 @@
   "7bc78cbeb84dd771": "Plazos de las tareas no disponibles",
   "7428a0951af9376e": "En espera de respuesta",
   "560dadf7fc7d1114": "Abre una rutina para revisarla.",
-  "880a55d9605abec7": "No se pudieron cargar los bots",
   "7392e002e3dc1c0b": "No hay nada que mostrar hoy",
   "d5385b5ff20631bf": "Aquí verás las decisiones, los plazos y la actividad de los chats visibles con bots.",
   "3b27dfee9ddd7fe3": [
@@ -15993,7 +16053,6 @@
   "bf1f0f7d3b07b97e": "Añade un proyecto en este ordenador antes de crear un bot.",
   "fa135143a68c39cb": "El responsable del proyecto necesita un proyecto en este equipo.",
   "0132d0975abe030a": "Un bot trabaja en la carpeta de su proyecto o, si no tiene, en una carpeta temporal.",
-  "c4955b010c0c6a0a": "Desconectado",
   "cebbc9b998ed9a0b": "Elegir…",
   "860e94135cd9a926": "Estado de la flota",
   "3bd16767c04d287a": "No hay bots en Crew en este host",
@@ -16140,7 +16199,6 @@
   "3cfe43c790934008": "Las rutinas copiadas se crean desactivadas. Revisa sus horarios locales antes de activarlas.",
   "60a70a1c53b5dbe5": "Ocultar detalles",
   "6e27d44f235f7070": "Mostrar detalles",
-  "9a7160012020a576": "Memoria",
   "e4419fe823cf05bf": "Copias desactivadas",
   "6604da93757d3def": "Rutinas omitidas",
   "e450b6f23f37bff2": "Qué se queda en el original",
@@ -16257,7 +16315,6 @@
   "203d0699f97c5b24": "Trabajando…",
   "de5632f3f00ebeeb": "Esperando trabajo en segundo plano",
   "f2eba9de85491b64": "Su última ejecución falló",
-  "2b288d655e78e41c": "En pausa",
   "b6adf6962fbd976d": "Desfijar bot",
   "ffa5e228d87eeb47": "Fijar bot",
   "35069d90e68e31cf": "Llamadas",
@@ -16344,9 +16401,6 @@
     ["name"],
     " solo incluye tus mensajes guardados, las respuestas completas del bot y los nombres de los archivos adjuntos. Se excluyen los archivos y la actividad de las herramientas. Tú eliges dónde guardarla o compartirla."
   ],
-  "b15c2f145ef3c3b4": "Elegir un nombre",
-  "e34e5b03b464565c": "Introduce un nombre de entre 1 y 100 caracteres para la conversación.",
-  "317d056ff58b2dca": "No se pudo crear la conversación",
   "9bd62f0ade54d295": "No se pudo usar la configuración predeterminada del bot",
   "0fd85351835adb06": "Esta conversación ya no está disponible.",
   "919b22fc839008f7": "La conversación o el bot han cambiado, o el modelo no está disponible. Revisa la conversación y vuelve a intentarlo.",
@@ -16361,37 +16415,12 @@
   ],
   "03369235b9c84303": "No se pudieron cargar las conversaciones",
   "29a3acab5930343b": "El chat de este bot no está disponible.",
-  "9052439da92f9fd0": "Principal",
-  "675cc317ac643535": "Nueva conversación",
-  "66fb1d9f842b4d41": [
-    "Ponle un nombre a esta conversación con ",
-    ["name"],
-    ". Empieza con un chat vacío y comparte la memoria del bot."
-  ],
-  "50438f6f8c6a1bfd": "Crear",
   "d9bab39b59a59b84": "Revisar los modelos de las conversaciones",
   "fa8b82a342f63f95": "Actual",
   "2218413ca73a61fd": ["Opciones de «", ["title"], "»"],
   "173e8583607c52fe": "Exportar conversación…",
   "7f2c81bf240ca118": "Buscar bots",
   "0475363ab0dea4b0": "Nuevo",
-  "ce2cc4cd40a0a9f0": "Archivar sala",
-  "45edff4f2b27b67d": "Archiva primero las demás conversaciones.",
-  "d05f1e7542c65a48": "¿Archivar esta sala?",
-  "246949f6d4c4316d": "Los bots dejan de hablar aquí. Sus propios chats conservan todo lo que hicieron.",
-  "1cd2dc1a34adfad1": "No se ha podido archivar la sala",
-  "381d5cfa91653687": ["Vuelve a conectarte a ", ["machine"], " para abrir este bot."],
-  "8740a0711c08f7cd": "El chat no está listo",
-  "a95f8fc052ebdff9": "El chat de este bot aún se está configurando. Inténtalo de nuevo en un momento.",
-  "7f7a51a2e96d0451": "No hay bots disponibles",
-  "3eb778080b2f9ae2": "Conéctate a una máquina que tenga Matter Bots activado.",
-  "a459a10851011fa8": "Cargando bots…",
-  "c4787c5d663e6e55": "Aún no hay bots",
-  "d2d73e6843b072a2": "Un bot es un compañero de equipo con su propio chat, memoria y rutinas. Añade uno para empezar.",
-  "5c60c66007e91321": "Salas",
-  "a2febdb35686c744": "Una sala es un chat de grupo donde entre dos y seis de tus bots se pasan el trabajo.",
-  "21943718f58202ed": "Conversaciones archivadas",
-  "f857341695188696": "Archivo de salas",
   "8ce10c13bb9324a5": [
     "No se pudo conectar con ",
     ["machines"],
@@ -16444,7 +16473,6 @@
   "20c4cf211054a8ef": "Comprobar cada hora · Ejecutar solo si hay correo nuevo",
   "7f0026e387d84f14": "Bot en pausa",
   "944e31a920ab7f14": "Comprobado",
-  "03027d58fe8e299a": "Bots",
   "32aacb1066af2361": "No se pudo confirmar la configuración predeterminada",
   "76720e9b09ca62e7": "Revisa la configuración predeterminada actualizada antes de volver a intentarlo.",
   "73242f7036d0a304": "¿Definir la configuración predeterminada para los nuevos bots?",
@@ -16638,6 +16666,7 @@
   "8efe54e066f09c04": "Ir al último mensaje",
   "d0998d53f074a258": "Salir del modo zen",
   "df8d34ca19513488": "Modo zen",
+  "9133aab202ae40be": ["Modelo: ", ["model"]],
   "ba7fb1f8c1bdbdf3": "Memoria",
   "b595b3005e0f09a5": ["Siguiente que requiere tu atención (", ["count"], ")"],
   "84418f89709a72ab": "Resumir hilo",
@@ -16695,11 +16724,12 @@
   "a25f9e41938c3183": "¿Archivar este chat?",
   "11f290aeaac87fbe": "Dejará de aparecer en las listas. Búscala en Archivados, dentro de Chats archivados.",
   "98db485115db4be7": "Pregunta lo que quieras a Matter",
+  "0cf89eefe7345aa4": ["Mensaje para ", ["name"]],
   "2bd509a4655ce4c3": "Tipo",
   "e3d835dbb39faea7": "Preguntar a Matter",
+  "adfee8f7d81ee9cd": "Mensaje",
   "aabc395fbeadbb82": ["Modo: ", ["mode"]],
   "aca486b2b8a9cfd3": "Cambia cómo trabaja el agente con tu próximo mensaje",
-  "9133aab202ae40be": ["Modelo: ", ["model"]],
   "bd622984417f7728": "Puedes leer este chat, pero no responder.",
   "d6d74bc9626fd748": "Detener e insertar la transcripción",
   "6544c8e57f38fae1": [["window"], ": ", ["percent"], "% restante"],
@@ -16734,7 +16764,6 @@
   "8a630a7b74af33d2": "Modo de voz",
   "0f1909a227fab25a": "Habla con el agente sin usar las manos",
   "c9ae304d2410989b": "contraído",
-  "407b69add624f3c6": "Ayer",
   "8633e68150659596": "Requiere tu atención",
   "a08721bc64102360": "Fallido",
   "8df4b9291943ee15": "En curso",
@@ -16761,7 +16790,6 @@
   "d429f423d759d6e4": "No hay chats",
   "f8919367fba3e7b4": ["No hay nada en ", ["name"], "."],
   "b55d5143b6bcb77c": "Los chats que inicies aparecen aquí.",
-  "ca7992a9097a028a": "Nuevo chat",
   "30c41e21bd8c338b": "Buscar chats",
   "7de5e681d2cb7dc4": [
     [
@@ -16804,9 +16832,7 @@
   "0c302dc2fe6fada0": ["Hola ", ["name"], ","],
   "439a52cb83ba20aa": "Hola:",
   "cb8bd50d21b13260": "¿en qué puedo ayudarte hoy?",
-  "88f94978ab527152": "Cerrar menú",
   "a81dd7a7d7a43af4": "Menú",
-  "b895083c5502843b": "Actualiza Matter en esta máquina para iniciar una conversación independiente con este bot.",
   "9082bde879d8a346": "Mantener las solicitudes de control de código en este equipo.",
   "5165664956bf3297": "Comparte los datos de las pull requests con los demás equipos habilitados.",
   "96fa464a3445ba0f": "Leer y actuar",
@@ -16943,13 +16969,13 @@
   "4f4651793407d0d4": "Requiere una actualización",
   "e096a585826eb47d": "Desactivado",
   "3389f1d34283669a": "Barra de pestañas",
-  "bd0120dfa7e34f57": "Chats",
   "24099cca016a7497": "Barra lateral",
   "c604e6c7a95cfc96": "Barra de pestañas",
   "08c17def07fa4395": "Una barra inferior permite cambiar entre Inicio, Chats y las demás secciones.",
   "555442464a2c33fc": "El botón del menú abre tus chats y las demás secciones.",
   "78c2fb198de6b9b1": "Navegación",
-  "487f27a703cd03fa": "En el modo zen, Inicio muestra las conversaciones recientes. La barra lateral y las pestañas se ocultan mientras chateas. Puedes salir de este modo desde el menú del chat.",
+  "a7434dbeee136c0a": "En el modo zen, Inicio muestra las conversaciones recientes. La barra lateral y las pestañas se ocultan mientras chateas. Puedes salir de este modo desde el menú del chat. El modo bot pone tus bots primero: una barra abre el equipo, las salas, hoy y los chats recientes. Puedes salir desde el menú del bot en la barra.",
+  "5b3cc909017c9de5": "Modo bot",
   "9c8c170e1861f95e": "Te damos la bienvenida a Matter",
   "11870da3b65ce081": "Ejecuta y controla tus agentes de programación desde el teléfono.",
   "155fb12b023cfdbb": "Tus equipos, estés donde estés",
@@ -17068,7 +17094,6 @@
   "84bd67f0df773114": ["Llamada con ", ["name"], " finalizada: ", ["outcome"]],
   "a3572dccc806d5b5": [["name"], " ha respondido"],
   "9b78f4a0c9c40859": ["Llamada con ", ["name"], ": ", ["status"]],
-  "7b0aa21dde485b57": "Abrir",
   "65f3b974446a77d7": "Copiar enlace",
   "462d4d4c03ef2f1f": "Abre la pull request. Mantén pulsado para ver más acciones.",
   "2d9cac5482568e02": "Requiere una acción",
@@ -17545,7 +17570,6 @@
   "d89252ebd3f4294d": "Todas las conversaciones comparten los mismos miembros, pausas, bots encargados de responder y límites. Los miembros pueden leer el historial completo de todas ellas.",
   "14e9a88125df124f": "Todos los bots activos reciben los mensajes sin @mención. Usa @alias para dirigirte a un bot. Los bots se pasan el trabajo del mismo modo. Cada bot de la sala puede leer toda la conversación, sea quien sea el destinatario.",
   "bfaa5f6598feaded": "Nombre",
-  "9b8bef64b4b9610a": "Crew",
   "9abf98bf0c357bcc": "Usa @menciones para elegir qué otros bots responderán a un mensaje.",
   "751b3eb210d6110e": "Quién responde de forma predeterminada",
   "531487e8f5f34a22": "Solo menciones",
@@ -17613,7 +17637,91 @@
   "6c194917f6f5081d": "No se ha podido cargar la sala",
   "895cb75a315534a8": "No se ha podido guardar la sala",
   "5d70d53ee58595f9": "La configuración de la sala ha cambiado. Vuelve a cargarla para descartar tus cambios y ver los ajustes actuales.",
+  "35a39c6308c34941": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " paso falló"],
+        "other": [0, " pasos fallaron"]
+      }
+    ]
+  ],
+  "f5ff41cce21dc4e3": "Oculta los pasos",
+  "f573c7b9ad862c52": "Muestra los pasos",
+  "00b6d012084b4194": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Leyó un archivo",
+        "other": ["Leyó ", 0, " archivos"]
+      }
+    ]
+  ],
+  "5f301a04998f2b17": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Buscó",
+        "other": ["Buscó ", 0, " veces"]
+      }
+    ]
+  ],
+  "b5d78681a82630ac": "Usó el navegador",
+  "a7ad8fb356716c31": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Editó un archivo",
+        "other": ["Editó ", 0, " archivos"]
+      }
+    ]
+  ],
+  "1588c682b8ee4491": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Ejecutó un comando",
+        "other": ["Ejecutó ", 0, " comandos"]
+      }
+    ]
+  ],
+  "ac25425760366ccb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Consultó a un ayudante",
+        "other": ["Consultó a ", 0, " ayudantes"]
+      }
+    ]
+  ],
+  "b045c561ddfc8a53": "Pensó",
+  "6879d6b34c00765b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Usó una herramienta",
+        "other": ["Usó ", 0, " herramientas"]
+      }
+    ]
+  ],
   "bdf70e71e2c2e860": "En cola para esta cuenta",
+  "74dab5b7510a6b80": [["name"], " te necesita"],
+  "df0c20105aebbc3c": [["name"], " está escribiendo…"],
+  "8e8ae1b119c4f036": [["name"], " está leyendo…"],
+  "f5495fac1804f283": [["name"], " está buscando…"],
+  "98124f220ccfc024": [["name"], " está navegando…"],
+  "fc683393c0bebda5": [["name"], " está editando…"],
+  "403060065cd9ed1f": [["name"], " está ejecutando un comando…"],
+  "40e9ee2a72475987": [["name"], " está consultando a un ayudante…"],
+  "ede6d836c5712a49": [["name"], " está pensando…"],
+  "2f168900c4f4007b": [["name"], " está trabajando…"],
   "c8df7dbdea906654": "Permitido",
   "540c3ef6f6a2ae22": "Denegado",
   "737a629845cbb57a": "Aprobación caducada",

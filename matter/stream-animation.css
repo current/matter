@@ -103,10 +103,11 @@
   }
 }
 
+/* Opacity only: a filter animation gives every word its own compositor layer and render pass,
+   and a phrase lands many words at once. */
 @keyframes matter-stream-phrase {
   from {
     opacity: 0;
-    filter: blur(1px);
   }
 }
 

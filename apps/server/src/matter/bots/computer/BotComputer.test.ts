@@ -1,3 +1,5 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Random step ids for the route checks.
+import * as NodeCrypto from "node:crypto";
 import { expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -24,7 +26,7 @@ import * as Scope from "effect/Scope";
 import { FetchHttpClient, HttpRouter } from "effect/http";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
-import type { BrowserContext } from "playwright-core";
+import type { BrowserContext, Page } from "playwright-core";
 import { vi } from "vite-plus/test";
 import * as Auth from "../../../auth/EnvironmentAuth.ts";
 import { ServerEnvironmentIdentity } from "../../../environment/ServerEnvironment.ts";
@@ -46,6 +48,7 @@ import * as Desktop from "./BotDesktop.ts";
 import * as Workspace from "./BotWorkspace.ts";
 import * as Egress from "./egress.ts";
 import * as Login from "./login.ts";
+import * as StepFrames from "./botStepFrames.ts";
 
 const owner = AuthSessionId.make("owner");
 
@@ -894,5 +897,84 @@ it.effect(
       expect(failing.close).toHaveBeenCalledOnce();
       expect(other.close).toHaveBeenCalledOnce();
       expect((yield* Effect.flip(computer.desktop(second))).reason).toBe("thread");
+    }),
+);
+
+it.effect(
+  "records settled actions and control changes for people, never waking a sleeping computer",
+  () =>
+    Effect.gen(function* () {
+      const writes = Array.from({ length: 5 }, () => Promise.withResolvers<void>());
+      let calls = 0;
+      const trail = StepFrames.botStepFrames;
+      using _trail = vi.spyOn(StepFrames, "botStepFrames").mockImplementation((...args) => {
+        const frames = trail(...args);
+        return {
+          ...frames,
+          add: async (...entry) => {
+            const saved = await frames.add(...entry);
+            writes[calls++]!.resolve();
+            return saved;
+          },
+        };
+      });
+      const { raw, request, withBrowser, computer } = yield* moveSetup;
+      const bot = yield* withBrowser("Wren");
+      using launch = vi.spyOn(Desktop, "launchBotDesktop").mockResolvedValue(desktop());
+      const page = {} as Page;
+      const action = async () => "clicked";
+      expect(computer.stepRecorder(undefined, "chat", page, "click", action)).toBe(action);
+      expect(computer.stepRecorder(bot.id, "chat", page, "snapshot", action)).toBe(action);
+      const record = computer.stepRecorder;
+      const click = record(bot.id, "chat", page, "click", action);
+      expect(yield* Effect.promise(click)).toBe("clicked");
+      yield* Effect.promise(() => writes[0]!.promise);
+      const failure = new Error("detached");
+      const type = record(bot.id, "chat", page, "type", () => Promise.reject(failure));
+      expect(yield* Effect.promise(() => type().catch((cause: unknown) => cause))).toBe(failure);
+      yield* Effect.promise(() => writes[1]!.promise);
+      yield* computer.changeControl(bot.id, "second", true);
+      yield* computer.changeControl(bot.id, "second", false);
+      yield* computer.changeControl(bot.id, owner, true);
+      yield* Effect.promise(() => writes[4]!.promise);
+
+      const frames = bot.id + "/computer/frames";
+      const { status, body } = yield* request(frames);
+      expect(status).toBe(200);
+      expect(body).toMatchObject({
+        retentionDays: 7,
+        steps: [
+          { kind: "click", ok: true, threadId: "chat", host: null, frame: "none" },
+          { kind: "type", ok: false, threadId: "chat" },
+          { kind: "take", ok: true, threadId: null, by: "another-device" },
+          { kind: "give-back", by: "another-device", heldMs: 0, signInSite: null },
+          { kind: "take", by: "you" },
+        ],
+      });
+      expect(JSON.stringify(body)).not.toMatch(/controller|second|owner/);
+      expect((yield* request(frames + "?kinds=control&limit=1")).body).toMatchObject({
+        steps: [{ kind: "take", by: "you" }],
+      });
+      expect((yield* raw(frames + "?kinds=everything")).status).toBe(400);
+      for (const authorization of ["mcp-client", "orchestration:operate"])
+        expect((yield* raw(frames, undefined, authorization)).status).toBe(403);
+      const stepId = (body as { steps: Array<{ id: string }> }).steps[0]!.id;
+      for (const id of [stepId, NodeCrypto.randomUUID(), "..%2Findex.json"])
+        expect((yield* raw(frames + "/" + id)).status).toBe(404);
+      expect((yield* raw(bot.id + "/computer/thumbnail", undefined, "mcp-client")).status).toBe(
+        403,
+      );
+      expect((yield* request(bot.id + "/computer/thumbnail")).body).toMatchObject({
+        awake: false,
+        frame: "none",
+        pointer: null,
+      });
+      expect(launch).not.toHaveBeenCalled();
+      expect(computer.status(bot.id).awake).toBe(false);
+      yield* computer.changeControl(bot.id, owner, false);
+      yield* computer.power(bot.id, owner, true);
+      expect(yield* computer.details(bot.id)).toEqual({ host: null });
+      yield* computer.power(bot.id, owner, false);
+      expect(yield* computer.details(bot.id)).toEqual({ sleepReason: "slept" });
     }),
 );

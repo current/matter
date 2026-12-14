@@ -12032,15 +12032,15 @@
   "9f0890bea17229c6": "Wykluwanie członków zespołu",
   "daae1a69ba3adf0d": "Proponowanie nowych botów. Zatwierdzasz każdego, zanim powstanie.",
   "41e1cdc215b3929d": "Użyj e- maila",
-  "ce2e105f85fe378f": "Przeczytaj skrzynkę odbiorczą i szkic poczty. Zatwierdzasz każdy e-mail przed wysłaniem.",
+  "34589f6d515ade6c": "Czyta skrzynkę i tworzy szkice e-maili. Każdy e-mail wysyłasz ze szkicu, chyba że adres jest w sekcji „Wysyłane bez pytania”.",
   "b9ee78cea9bfb18a": "Nawiązuj połączenia telefoniczne",
   "b59d3237caf8d13d": "Dzwoni do firm w Twoim imieniu. Zatwierdzasz każde połączenie przed wybieraniem numeru.",
   "753c3724a960c300": "Publikuj w Slacku",
-  "5d2b709b6874c041": "Publikuje w Slacku z własnej inicjatywy. Każdą wiadomość najpierw zatwierdzasz. Odpowiedzi na wiadomości ze Slacka nie wymagają zgody.",
+  "80319972c586ee92": "Publikuje w Slack ze szkiców, które wysyłasz. Odpowiedzi publikują się same tylko w rozmowach z sekcji „Wysyłane bez pytania”.",
   "57e8a3c8a6c8f018": "Publikuj w Telegramie",
-  "3029e83d57600a1e": "Publikuje w Telegramie z własnej inicjatywy. Każdą wiadomość najpierw zatwierdzasz. Odpowiedzi na wiadomości z Telegrama nie wymagają zgody.",
+  "1ef602e70f0b437a": "Publikuje w Telegram ze szkiców, które wysyłasz. Odpowiedzi publikują się same tylko w rozmowach z sekcji „Wysyłane bez pytania”.",
   "e6025b22bdd26f3b": "Publikuj w Discordzie",
-  "155725c0ea8d8f08": "Publikuje w Discordzie z własnej inicjatywy. Każdą wiadomość najpierw zatwierdzasz. Odpowiedzi na wiadomości z Discorda nie wymagają zgody.",
+  "185101ac74d52708": "Publikuje w Discord ze szkiców, które wysyłasz. Odpowiedzi publikują się same tylko w rozmowach z sekcji „Wysyłane bez pytania”.",
   "8528fc95a686408e": [
     "Dostawca ",
     ["provider"],
@@ -16436,6 +16436,75 @@
   "d2b39805814e7f05": "Bardzo szybka",
   "2048d916e4dcde7a": "Ochrona",
   "e810b241ea4d64c4": "Pełny dostęp",
+  "2fd31ec054e8cc72": "Crew",
+  "3ad7b441ba5554f2": "Pokoje",
+  "a2720d3bc29ce2d0": "Dzisiaj",
+  "0659fea3c0f8ba89": ["Zapytaj: ", ["name"]],
+  "13937ea95e184d48": "Wyjdź z trybu botów",
+  "407b69add624f3c6": "Wczoraj",
+  "2037101ee8048f0c": [["name"], ", zmień bota"],
+  "03027d58fe8e299a": "Boty",
+  "39a70a48208cd20c": "Menu",
+  "bfc7b9ca9c64d110": "Szukaj czegokolwiek…",
+  "cec6896ba887bea2": "Ostatnie czaty",
+  "88f94978ab527152": "Zamknij menu",
+  "675cc317ac643535": "Nowa rozmowa",
+  "c4955b010c0c6a0a": "Rozłączono",
+  "381d5cfa91653687": [
+    "Połącz się ponownie z komputerem ",
+    ["machine"],
+    ", aby otworzyć tego bota."
+  ],
+  "8740a0711c08f7cd": "Czat nie jest gotowy",
+  "a95f8fc052ebdff9": "Czat tego bota jest jeszcze konfigurowany. Spróbuj ponownie za chwilę.",
+  "7f7a51a2e96d0451": "Brak dostępnych botów",
+  "3eb778080b2f9ae2": "Połącz się z komputerem, na którym włączono dodatek Matter Bots.",
+  "a459a10851011fa8": "Wczytywanie botów…",
+  "880a55d9605abec7": "Nie udało się wczytać botów",
+  "c4787c5d663e6e55": "Brak botów",
+  "d2d73e6843b072a2": "Bot to członek zespołu z własnym czatem, pamięcią i rutynami. Dodaj pierwszego, aby zacząć.",
+  "536f22b18be19223": [["count"], " czeka na Ciebie"],
+  "9b8bef64b4b9610a": "Crew",
+  "7b0aa21dde485b57": "Otwarte",
+  "9a7160012020a576": "Pamięć",
+  "a2febdb35686c744": "Pokój to czat grupowy z dwoma do sześciu Twoimi botami, które przekazują sobie pracę.",
+  "ce2cc4cd40a0a9f0": "Zarchiwizuj pokój",
+  "45edff4f2b27b67d": "Najpierw zarchiwizuj pozostałe dyskusje.",
+  "d05f1e7542c65a48": "Zarchiwizować ten pokój?",
+  "246949f6d4c4316d": "Jego boty przestają tu rozmawiać. Ich własne czaty zachowują wszystko, co zrobiły.",
+  "1cd2dc1a34adfad1": "Nie udało się zarchiwizować pokoju",
+  "9dc933de43679c9e": "Brak pokojów",
+  "21943718f58202ed": "Zarchiwizowane dyskusje",
+  "f857341695188696": "Archiwum pokoi",
+  "5c60c66007e91321": "Pokoje",
+  "449d7c48b8113f6a": "Dzisiaj",
+  "bd5250d0b2d18887": "Brak maszyn online",
+  "b15c2f145ef3c3b4": "Wybierz nazwę",
+  "e34e5b03b464565c": "Wpisz nazwę rozmowy o długości od 1 do 100 znaków.",
+  "317d056ff58b2dca": "Nie udało się utworzyć rozmowy",
+  "b895083c5502843b": "Aby rozpocząć osobną rozmowę z tym botem, zaktualizuj Matter na tym komputerze.",
+  "e4426d2b1dab0689": [
+    ["name"],
+    " nie może teraz rozpocząć nowej rozmowy. Sprawdź, czy jego komputer jest połączony, a bot nie jest wstrzymany."
+  ],
+  "66fb1d9f842b4d41": [
+    "Nadaj nazwę rozmowie z botem ",
+    ["name"],
+    ". Rozmowa rozpocznie się na pustym czacie i będzie korzystać ze wspólnej pamięci bota."
+  ],
+  "50438f6f8c6a1bfd": "Utwórz",
+  "116b8b1eb512e5d7": "Maszyna nie zna tego bota. Mógł zostać zarchiwizowany.",
+  "8ac5b152d15e7496": "To urządzenie nie ma uprawnień do zmieniania botów na tej maszynie.",
+  "363bc8b768c7f232": "Zmieniono to w innym miejscu. Wczytaj ponownie i spróbuj jeszcze raz.",
+  "8409177a2fbabfaa": "Czeka na Ciebie",
+  "3480b7629efb7d32": "Pracuje",
+  "2fe012b5c09f30f3": "Czeka",
+  "4550ca0f8e43ca31": "Niepowodzenie",
+  "2b288d655e78e41c": "Wstrzymany",
+  "a6235e44c8d95200": "Bezczynny",
+  "9052439da92f9fd0": "Główny",
+  "bd0120dfa7e34f57": "Czaty",
+  "ca7992a9097a028a": "Nowy czat",
   "5ada4dd68270c9ff": "Dodano",
   "956adcc722552806": "Usunięto",
   "414e3f6e0e5b0df9": "Empty",
@@ -16523,9 +16592,6 @@
   "c018bf0a539c08e2": "Otwórz podgląd offline",
   "0a32bc665fe0eb1c": "Nie udało się wczytać podglądu. Poniżej możesz przeczytać kod źródłowy.",
   "f75a6c05dee9b163": "Skrypty aplikacji i żądania sieciowe są zablokowane. Po zatrzymaniu podglądu zmiany znikną.",
-  "116b8b1eb512e5d7": "Maszyna nie zna tego bota. Mógł zostać zarchiwizowany.",
-  "8ac5b152d15e7496": "To urządzenie nie ma uprawnień do zmieniania botów na tej maszynie.",
-  "363bc8b768c7f232": "Zmieniono to w innym miejscu. Wczytaj ponownie i spróbuj jeszcze raz.",
   "66a3e63667db1365": "Nie udało się udostępnić linku",
   "0be225cd3b069790": "Link jest aktywny. Spróbuj udostępnić go ponownie lub go unieważnij.",
   "eef2b1d706dab9d6": "Nie udało się utworzyć linku",
@@ -16621,7 +16687,6 @@
   "6478f4302c80e51f": "Puste pliki",
   "26f70f659dfdc490": "Szablony",
   "5d951bbad16901a1": "Przypięte",
-  "449d7c48b8113f6a": "Dzisiaj",
   "481c4287ed5320ed": "Wczoraj",
   "5ae5597f59e5e062": "Poprzednie 7 dni",
   "6df1ea6bc820ea5f": "Wcześniej",
@@ -17014,7 +17079,6 @@
   "7bc78cbeb84dd771": "Terminy zadań niedostępne",
   "7428a0951af9376e": "Oczekiwanie na odpowiedź",
   "560dadf7fc7d1114": "Otwiera rutynę do przejrzenia.",
-  "880a55d9605abec7": "Nie udało się wczytać botów",
   "7392e002e3dc1c0b": "Na dziś nie ma nic do wyświetlenia",
   "d5385b5ff20631bf": "Tutaj pojawią się decyzje, terminy i aktywność z widocznych czatów z botami.",
   "3b27dfee9ddd7fe3": [
@@ -17088,7 +17152,6 @@
   "bf1f0f7d3b07b97e": "Zanim utworzysz bota, dodaj projekt na tym komputerze.",
   "fa135143a68c39cb": "Kierownik projektu potrzebuje projektu na tym komputerze.",
   "0132d0975abe030a": "Bot pracuje w folderze swojego projektu, a jeśli go nie ma – w folderze tymczasowym.",
-  "c4955b010c0c6a0a": "Rozłączono",
   "cebbc9b998ed9a0b": "Wybierz…",
   "860e94135cd9a926": "Kondycja floty",
   "3bd16767c04d287a": "Brak botów w sekcji Crew na tym hoście",
@@ -17236,7 +17299,6 @@
   "3cfe43c790934008": "Skopiowane procedury są początkowo wyłączone. Przed ich włączeniem sprawdź godziny uruchamiania w czasie lokalnym.",
   "60a70a1c53b5dbe5": "Ukryj szczegóły",
   "6e27d44f235f7070": "Pokaż szczegóły",
-  "9a7160012020a576": "Pamięć",
   "e4419fe823cf05bf": "Wyłączone kopie",
   "6604da93757d3def": "Pominięte procedury",
   "e450b6f23f37bff2": "Co zostaje przy oryginale",
@@ -17349,7 +17411,6 @@
   "203d0699f97c5b24": "Pracuje…",
   "de5632f3f00ebeeb": "Czeka na pracę w tle",
   "f2eba9de85491b64": "Ostatnie uruchomienie nie powiodło się",
-  "2b288d655e78e41c": "Wstrzymany",
   "b6adf6962fbd976d": "Odepnij bota",
   "ffa5e228d87eeb47": "Przypnij bota",
   "35069d90e68e31cf": "Połączenia",
@@ -17436,9 +17497,6 @@
     ["name"],
     " w formacie Markdown zawiera tylko Twoje zapisane wiadomości, ukończone odpowiedzi bota i nazwy załączników. Pomija pliki i działania narzędzi. Ty wybierasz, gdzie ją zapisać lub udostępnić."
   ],
-  "b15c2f145ef3c3b4": "Wybierz nazwę",
-  "e34e5b03b464565c": "Wpisz nazwę rozmowy o długości od 1 do 100 znaków.",
-  "317d056ff58b2dca": "Nie udało się utworzyć rozmowy",
   "9bd62f0ade54d295": "Nie udało się użyć domyślnych ustawień bota",
   "0fd85351835adb06": "Ta rozmowa nie jest już dostępna.",
   "919b22fc839008f7": "Zmieniła się rozmowa lub bot albo model jest niedostępny. Sprawdź rozmowę i spróbuj ponownie.",
@@ -17453,41 +17511,12 @@
   ],
   "03369235b9c84303": "Nie udało się wczytać rozmów",
   "29a3acab5930343b": "Czat tego bota jest niedostępny.",
-  "9052439da92f9fd0": "Główny",
-  "675cc317ac643535": "Nowa rozmowa",
-  "66fb1d9f842b4d41": [
-    "Nadaj nazwę rozmowie z botem ",
-    ["name"],
-    ". Rozmowa rozpocznie się na pustym czacie i będzie korzystać ze wspólnej pamięci bota."
-  ],
-  "50438f6f8c6a1bfd": "Utwórz",
   "d9bab39b59a59b84": "Sprawdź modele rozmów",
   "fa8b82a342f63f95": "Bieżąca",
   "2218413ca73a61fd": ["Opcje rozmowy „", ["title"], "”"],
   "173e8583607c52fe": "Eksportuj rozmowę…",
   "7f2c81bf240ca118": "Szukaj botów",
   "0475363ab0dea4b0": "Nowy",
-  "ce2cc4cd40a0a9f0": "Zarchiwizuj pokój",
-  "45edff4f2b27b67d": "Najpierw zarchiwizuj pozostałe dyskusje.",
-  "d05f1e7542c65a48": "Zarchiwizować ten pokój?",
-  "246949f6d4c4316d": "Jego boty przestają tu rozmawiać. Ich własne czaty zachowują wszystko, co zrobiły.",
-  "1cd2dc1a34adfad1": "Nie udało się zarchiwizować pokoju",
-  "381d5cfa91653687": [
-    "Połącz się ponownie z komputerem ",
-    ["machine"],
-    ", aby otworzyć tego bota."
-  ],
-  "8740a0711c08f7cd": "Czat nie jest gotowy",
-  "a95f8fc052ebdff9": "Czat tego bota jest jeszcze konfigurowany. Spróbuj ponownie za chwilę.",
-  "7f7a51a2e96d0451": "Brak dostępnych botów",
-  "3eb778080b2f9ae2": "Połącz się z komputerem, na którym włączono dodatek Matter Bots.",
-  "a459a10851011fa8": "Wczytywanie botów…",
-  "c4787c5d663e6e55": "Brak botów",
-  "d2d73e6843b072a2": "Bot to członek zespołu z własnym czatem, pamięcią i rutynami. Dodaj pierwszego, aby zacząć.",
-  "5c60c66007e91321": "Pokoje",
-  "a2febdb35686c744": "Pokój to czat grupowy z dwoma do sześciu Twoimi botami, które przekazują sobie pracę.",
-  "21943718f58202ed": "Zarchiwizowane dyskusje",
-  "f857341695188696": "Archiwum pokoi",
   "8ce10c13bb9324a5": [
     "Nie udało się połączyć z: ",
     ["machines"],
@@ -17540,7 +17569,6 @@
   "20c4cf211054a8ef": "Sprawdzaj co godzinę · Uruchamiaj tylko po otrzymaniu nowych e-maili",
   "7f0026e387d84f14": "Bot wstrzymany",
   "944e31a920ab7f14": "Sprawdzono",
-  "03027d58fe8e299a": "Boty",
   "32aacb1066af2361": "Nie udało się potwierdzić ustawień domyślnych",
   "76720e9b09ca62e7": "Przed kolejną próbą sprawdź odświeżone ustawienia domyślne.",
   "73242f7036d0a304": "Ustawić wartości domyślne dla nowych botów?",
@@ -17736,6 +17764,7 @@
   "8efe54e066f09c04": "Przejdź do najnowszej wiadomości",
   "d0998d53f074a258": "Wyjdź z trybu Zen",
   "df8d34ca19513488": "Tryb Zen",
+  "9133aab202ae40be": ["Wzór: ", ["model"]],
   "ba7fb1f8c1bdbdf3": "Pamięć",
   "b595b3005e0f09a5": ["Następny, który cię potrzebuje (", ["count"], ")"],
   "84418f89709a72ab": "Przekasuj wątek",
@@ -17793,11 +17822,12 @@
   "a25f9e41938c3183": "Zarchiwizować ten czat?",
   "11f290aeaac87fbe": "Nie pojawi się na żadnej liście. Znajdź go w Settled, w Archived Chats.",
   "98db485115db4be7": "Zapytaj o cokolwiek.",
+  "0cf89eefe7345aa4": ["Wiadomość do ", ["name"]],
   "2bd509a4655ce4c3": "Typ",
   "e3d835dbb39faea7": "Zapytaj Matter",
+  "adfee8f7d81ee9cd": "Wiadomość",
   "aabc395fbeadbb82": ["Tryb: ", ["mode"]],
   "aca486b2b8a9cfd3": "Zmienia sposób działania agenta przy następnej wiadomości",
-  "9133aab202ae40be": ["Wzór: ", ["model"]],
   "bd622984417f7728": "Możesz przeczytać ten czat, ale nie odpowiadasz.",
   "d6d74bc9626fd748": "Zatrzymaj i włóż transkrypcję",
   "6544c8e57f38fae1": [["window"], ": ", ["percent"], "% lewo"],
@@ -17832,7 +17862,6 @@
   "8a630a7b74af33d2": "Tryb głosowy",
   "0f1909a227fab25a": "Rozmawiaj z agentem bez użycia rąk",
   "c9ae304d2410989b": "zwinięte",
-  "407b69add624f3c6": "Wczoraj",
   "8633e68150659596": "Potrzebuje Ciebie",
   "a08721bc64102360": "Niepowodzenie",
   "8df4b9291943ee15": "W toku",
@@ -17859,7 +17888,6 @@
   "d429f423d759d6e4": "Brak rozmów",
   "f8919367fba3e7b4": ["Nic w ", ["name"], "."],
   "b55d5143b6bcb77c": "Rozmowy, które zaczynasz tu pojawiać.",
-  "ca7992a9097a028a": "Nowy czat",
   "30c41e21bd8c338b": "Szukaj czatów",
   "7de5e681d2cb7dc4": [
     [
@@ -17904,9 +17932,7 @@
   "0c302dc2fe6fada0": ["Hej, ", ["name"], ","],
   "439a52cb83ba20aa": "Cześć.",
   "cb8bd50d21b13260": "W czym mogę pomóc?",
-  "88f94978ab527152": "Zamknij menu",
   "a81dd7a7d7a43af4": "Menu",
-  "b895083c5502843b": "Aby rozpocząć osobną rozmowę z tym botem, zaktualizuj Matter na tym komputerze.",
   "9082bde879d8a346": "Utrzymuj polecenia sterowania źródłem na tym komputerze.",
   "5165664956bf3297": "Udostępnianie danych PR z innymi komputermi.",
   "96fa464a3445ba0f": "Czytanie i działanie",
@@ -18043,13 +18069,13 @@
   "4f4651793407d0d4": "Wymaga aktualizacji",
   "e096a585826eb47d": "Wyłączone",
   "3389f1d34283669a": "Pasek kart",
-  "bd0120dfa7e34f57": "Czaty",
   "24099cca016a7497": "Pasek boczny",
   "c604e6c7a95cfc96": "Pasek kart",
   "08c17def07fa4395": "Bar wzdłuż dolnej przełączniki między Dom, Chaty i inne sekcje.",
   "555442464a2c33fc": "Przycisk menu otwiera czaty i inne sekcje.",
   "78c2fb198de6b9b1": "Nawigacja",
-  "487f27a703cd03fa": "W trybie Zen na ekranie głównym od razu widzisz ostatnie rozmowy, a podczas czatu pasek boczny i karty są ukryte. Możesz wyjść z tego trybu w menu czatu.",
+  "a7434dbeee136c0a": "W trybie Zen na ekranie głównym od razu widzisz ostatnie rozmowy, a podczas czatu pasek boczny i karty są ukryte. Możesz wyjść z tego trybu w menu czatu. Tryb botów stawia boty na pierwszym miejscu: jeden pasek otwiera Crew, pokoje, Dzisiaj i ostatnie czaty. Możesz z niego wyjść w menu bota na pasku.",
+  "5b3cc909017c9de5": "Tryb botów",
   "9c8c170e1861f95e": "Witamy w Matter",
   "11870da3b65ce081": "Uruchamiaj agentów kodujących i kieruj nimi z telefonu.",
   "155fb12b023cfdbb": "Twoje komputery, gdziekolwiek.",
@@ -18171,7 +18197,6 @@
   "84bd67f0df773114": ["Połączenie z ", ["name"], " zakończone: ", ["outcome"]],
   "a3572dccc806d5b5": [["name"], " odpowiedział"],
   "9b78f4a0c9c40859": ["Połączenie z ", ["name"], ": ", ["status"]],
-  "7b0aa21dde485b57": "Otwarte",
   "65f3b974446a77d7": "Skopiuj link",
   "462d4d4c03ef2f1f": "Otwiera żądanie przyciągania. Dotyka i przytrzymuje dla kolejnych działań.",
   "2d9cac5482568e02": "Wymaga działania",
@@ -18639,7 +18664,6 @@
   "d89252ebd3f4294d": "Skład pokoju, wstrzymanie pracy botów, wybór botów do odpowiedzi i limity dotyczą wszystkich dyskusji. Członkowie mogą czytać pełną historię każdej z nich.",
   "14e9a88125df124f": "Wszystkie aktywne boty dostają wiadomość bez @wzmianki; @nazwa kieruje ją do jednego bota, a boty przekazują sobie pracę w ten sam sposób. Każdy bot w pokoju może przeczytać całą rozmowę, niezależnie od adresata wiadomości.",
   "bfaa5f6598feaded": "Nazwa",
-  "9b8bef64b4b9610a": "Crew",
   "9abf98bf0c357bcc": "Użyj @wzmianek, aby wybrać inne boty, które mają odpowiedzieć na daną wiadomość.",
   "751b3eb210d6110e": "Kto domyślnie odpowiada",
   "531487e8f5f34a22": "Tylko wzmianki",
@@ -18707,7 +18731,105 @@
   "6c194917f6f5081d": "Nie udało się wczytać pokoju",
   "895cb75a315534a8": "Nie udało się zapisać pokoju",
   "5d70d53ee58595f9": "Ustawienia pokoju się zmieniły. Wczytaj je ponownie, aby odrzucić swoje zmiany i zobaczyć aktualne ustawienia.",
+  "35a39c6308c34941": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " krok nie powiódł się"],
+        "few": [0, " kroki nie powiodły się"],
+        "many": [0, " kroków nie powiodło się"],
+        "other": [0, " kroku nie powiodło się"]
+      }
+    ]
+  ],
+  "f5ff41cce21dc4e3": "Ukrywa kroki",
+  "f573c7b9ad862c52": "Pokazuje kroki",
+  "00b6d012084b4194": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Odczytano plik",
+        "few": ["Odczytano ", 0, " pliki"],
+        "many": ["Odczytano ", 0, " plików"],
+        "other": ["Odczytano ", 0, " pliku"]
+      }
+    ]
+  ],
+  "5f301a04998f2b17": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Wyszukano",
+        "few": ["Wyszukano ", 0, " razy"],
+        "many": ["Wyszukano ", 0, " razy"],
+        "other": ["Wyszukano ", 0, " razy"]
+      }
+    ]
+  ],
+  "b5d78681a82630ac": "Użyto przeglądarki",
+  "a7ad8fb356716c31": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Edytowano plik",
+        "few": ["Edytowano ", 0, " pliki"],
+        "many": ["Edytowano ", 0, " plików"],
+        "other": ["Edytowano ", 0, " pliku"]
+      }
+    ]
+  ],
+  "1588c682b8ee4491": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Uruchomiono polecenie",
+        "few": ["Uruchomiono ", 0, " polecenia"],
+        "many": ["Uruchomiono ", 0, " poleceń"],
+        "other": ["Uruchomiono ", 0, " polecenia"]
+      }
+    ]
+  ],
+  "ac25425760366ccb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Zapytano pomocnika",
+        "few": ["Zapytano ", 0, " pomocników"],
+        "many": ["Zapytano ", 0, " pomocników"],
+        "other": ["Zapytano ", 0, " pomocnika"]
+      }
+    ]
+  ],
+  "b045c561ddfc8a53": "Przemyślano",
+  "6879d6b34c00765b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Użyto narzędzia",
+        "few": ["Użyto ", 0, " narzędzi"],
+        "many": ["Użyto ", 0, " narzędzi"],
+        "other": ["Użyto ", 0, " narzędzia"]
+      }
+    ]
+  ],
   "bdf70e71e2c2e860": "W kolejce na tym koncie",
+  "74dab5b7510a6b80": [["name"], " czeka na Ciebie"],
+  "df0c20105aebbc3c": [["name"], " pisze…"],
+  "8e8ae1b119c4f036": [["name"], " czyta…"],
+  "f5495fac1804f283": [["name"], " szuka…"],
+  "98124f220ccfc024": [["name"], " przegląda strony…"],
+  "fc683393c0bebda5": [["name"], " edytuje…"],
+  "403060065cd9ed1f": [["name"], " uruchamia polecenie…"],
+  "40e9ee2a72475987": [["name"], " pyta pomocnika…"],
+  "ede6d836c5712a49": [["name"], " myśli…"],
+  "2f168900c4f4007b": [["name"], " pracuje…"],
   "c8df7dbdea906654": "Dozwolone",
   "540c3ef6f6a2ae22": "Odmowa",
   "737a629845cbb57a": "Homologacja wygasła",

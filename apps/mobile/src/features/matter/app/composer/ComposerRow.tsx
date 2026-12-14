@@ -25,7 +25,7 @@ import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors } from "../ui/tokens";
+import { MatterColors, useMatterTintBubble } from "../ui/tokens";
 import {
   COMPOSER_CHIP_TEXT_MAX_SCALE,
   composerCircleLook,
@@ -385,7 +385,8 @@ export function ComposerCircle(props: {
   }, [leavingStop, props.kind]);
   const circle = metrics.circle;
   const busy = props.busy === true;
-  const look = composerCircleLook({ kind, disabled: props.disabled, busy, dark });
+  const voiceFill = useMatterTintBubble();
+  const look = composerCircleLook({ kind, disabled: props.disabled, busy, dark, voiceFill });
   const pressed = useSharedValue(0);
   const press = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - 0.08 * pressed.get() }],

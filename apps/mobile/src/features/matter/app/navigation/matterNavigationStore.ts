@@ -9,10 +9,15 @@ export const MATTER_NAVIGATION_STORAGE_KEY = "mattr:mobile-navigation:v1";
 // Its own file, like the other per-device Matter choices, so no upstream preferences field.
 const FILE_NAME = "matter-navigation.json";
 
-type NavigationChoice = { readonly value: MatterNavigationMode; readonly zen: boolean };
+type NavigationChoice = {
+  readonly value: MatterNavigationMode;
+  readonly zen: boolean;
+  /** Bot Mode: the bots' own shell. Never on with Zen. */
+  readonly bot: boolean;
+};
 type Snapshot = NavigationChoice & { readonly loaded: boolean };
 
-const DEFAULT: NavigationChoice = { value: "sidebar", zen: false };
+const DEFAULT: NavigationChoice = { value: "sidebar", zen: false, bot: false };
 
 export function parseStoredMatterNavigation(raw: string | null): NavigationChoice {
   if (!raw) return DEFAULT;
@@ -23,6 +28,7 @@ export function parseStoredMatterNavigation(raw: string | null): NavigationChoic
     return {
       value: settings[MATTER_NAVIGATION_STORAGE_KEY] === "tabs" ? "tabs" : "sidebar",
       zen: settings.zen === true,
+      bot: settings.bot === true && settings.zen !== true,
     };
   } catch {
     return DEFAULT;
@@ -66,17 +72,22 @@ function subscribe(listener: () => void) {
 const getSnapshot = () => snapshot;
 
 export function setMatterNavigationMode(value: MatterNavigationMode) {
-  update({ value, zen: false });
+  update({ value, zen: false, bot: false });
 }
 
 export function setZenMode(zen: boolean) {
-  update({ value: snapshot.value, zen });
+  update({ value: snapshot.value, zen, bot: zen ? false : snapshot.bot });
 }
 
-function update({ value, zen }: NavigationChoice) {
-  if (snapshot.loaded && snapshot.value === value && snapshot.zen === zen) return;
-  emit({ loaded: true, value, zen });
-  const text = JSON.stringify({ [MATTER_NAVIGATION_STORAGE_KEY]: value, zen });
+export function setBotMode(bot: boolean) {
+  update({ value: snapshot.value, zen: bot ? false : snapshot.zen, bot });
+}
+
+function update({ value, zen, bot }: NavigationChoice) {
+  if (snapshot.loaded && snapshot.value === value && snapshot.zen === zen && snapshot.bot === bot)
+    return;
+  emit({ loaded: true, value, zen, bot });
+  const text = JSON.stringify({ [MATTER_NAVIGATION_STORAGE_KEY]: value, zen, bot });
   // One write at a time, so quick switches land in order.
   writing = writing
     .then(() => storeFile())
@@ -92,4 +103,9 @@ export function useMatterNavigationMode(): Snapshot {
 /** The choice outside React; Sidebar until the stored one is read. */
 export function readMatterNavigationMode(): MatterNavigationMode {
   return snapshot.zen ? "sidebar" : snapshot.value;
+}
+
+/** Bot Mode outside React: its chats push over the shell at every width. */
+export function readBotMode(): boolean {
+  return snapshot.bot;
 }

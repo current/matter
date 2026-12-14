@@ -60,13 +60,45 @@ export const MatterBotEmailDraftSource = Schema.Union([
 ]);
 export type MatterBotEmailDraftSource = typeof MatterBotEmailDraftSource.Type;
 
+/** Email attachments go out in one AgentMail request of at most 6 MB, base64 included. */
+export const MATTER_BOT_EMAIL_ATTACHMENT_MAX_COUNT = 10;
+export const MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES = 4_000_000;
+
+/**
+ * A file on an email draft. The host keeps its bytes under the card by `id` (their SHA-256), so
+ * the file the user saw is the one that goes out.
+ */
+export const MatterBotEmailDraftAttachment = Schema.Struct({
+  id: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
+  name: label(255),
+  contentType: text(255),
+  size: Schema.Int.check(
+    Schema.isBetween({ minimum: 0, maximum: MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES }),
+  ),
+});
+export type MatterBotEmailDraftAttachment = typeof MatterBotEmailDraftAttachment.Type;
+
+const EmailAttachments = Schema.Array(MatterBotEmailDraftAttachment).check(
+  Schema.isMaxLength(MATTER_BOT_EMAIL_ATTACHMENT_MAX_COUNT),
+);
+
+/** What a draft's transport can carry. Gmail sends to exactly one `to`, with nothing else. */
+export const matterBotEmailDraftSupports = (from: MatterBotEmailDraftSource) =>
+  from.kind === "agentmail"
+    ? { maxTo: 50, cc: true, bcc: true, attachments: true }
+    : { maxTo: 1, cc: false, bcc: false, attachments: false };
+
 /** An email the user reviews, edits and sends. Gmail takes exactly one `to` and no `cc`. */
 export const MatterBotEmailDraftPayload = Schema.Struct({
   from: MatterBotEmailDraftSource,
   to: Schema.Array(EmailAddress).check(Schema.isMinLength(1), Schema.isMaxLength(50)),
   cc: Schema.Array(EmailAddress).check(Schema.isMaxLength(50)),
+  /** AgentMail only; absent on drafts from older hosts. */
+  bcc: Schema.optionalKey(Schema.Array(EmailAddress).check(Schema.isMaxLength(50))),
   subject: text(998),
   text: text(100_000),
+  /** AgentMail only. */
+  attachments: Schema.optionalKey(EmailAttachments),
   /** AgentMail: the message this answers. */
   inReplyTo: Schema.optionalKey(text(512)),
   /** Gmail: the thread this answers. */
@@ -280,6 +312,52 @@ export const MatterBotCardActionName = Schema.Literals([
 ]);
 export type MatterBotCardActionName = typeof MatterBotCardActionName.Type;
 
+/**
+ * Where a send rule applies: the bot's AgentMail inbox, a Gmail account, or a chat channel. A rule
+ * names one exact recipient on one of them (an address, a channel or chat id, a handle).
+ */
+export const MatterBotRuleChannel = Schema.Literals([
+  "agentmail",
+  "gmail",
+  "slack",
+  "telegram",
+  "discord",
+  "imessage",
+]);
+export type MatterBotRuleChannel = typeof MatterBotRuleChannel.Type;
+
+/**
+ * `send_to`: the bot's drafts to this recipient send without a click. `auto_reply`: the bot's
+ * final answer to a message from this conversation is posted back there (Slack, Telegram,
+ * Discord). Only the user's click on a card writes one; only an access manager revokes one.
+ */
+export const MatterBotRuleKind = Schema.Literals(["send_to", "auto_reply"]);
+export type MatterBotRuleKind = typeof MatterBotRuleKind.Type;
+
+export const MatterBotRuleRef = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  kind: MatterBotRuleKind,
+  label: text(320),
+});
+export type MatterBotRuleRef = typeof MatterBotRuleRef.Type;
+
+export const MatterBotRule = Schema.Struct({
+  ...MatterBotRuleRef.fields,
+  botId: TrimmedNonEmptyString,
+  channel: MatterBotRuleChannel,
+  recipient: TrimmedNonEmptyString,
+  /** Slack `auto_reply` scoped to one thread; null covers the whole conversation. */
+  threadTs: Schema.NullOr(Schema.String),
+  /** The card whose Send saved it. */
+  sourceCardId: Schema.NullOr(Schema.String),
+  createdAt: Schema.String,
+});
+export type MatterBotRule = typeof MatterBotRule.Type;
+
+/** `GET /api/mattr/native-bots/:id/rules`: the bot's rules in force. */
+export const MatterBotRulesResponse = Schema.Struct({ rules: Schema.Array(MatterBotRule) });
+export type MatterBotRulesResponse = typeof MatterBotRulesResponse.Type;
+
 const FormValue = Schema.Union([text(4000), Schema.Number, Schema.Boolean]);
 
 /** What happened to a card. Present once the user acted (or a send failed). */
@@ -300,6 +378,10 @@ export const MatterBotCardResult = Schema.Struct({
   draftId: Schema.optionalKey(text(512)),
   /** A failed send. `uncertain`: it may have gone out, so check before sending again. */
   error: Schema.optionalKey(Schema.Struct({ message: text(2000), uncertain: Schema.Boolean })),
+  /** A send nobody clicked: the rules that allowed it. */
+  allowedBy: Schema.optionalKey(Schema.Array(MatterBotRuleRef)),
+  /** Rules the user's Send saved along with it. */
+  savedRules: Schema.optionalKey(Schema.Array(MatterBotRuleRef)),
 });
 export type MatterBotCardResult = typeof MatterBotCardResult.Type;
 
@@ -372,11 +454,16 @@ export const readMatterBotCardRef = (value: unknown): MatterBotCardRef | undefin
     ? { cardId: value.cardId, kind: value.kind, revision: value.revision }
     : undefined;
 
-/** The user's edit of a draft. Email drafts take every field; message drafts take `text`. */
+/**
+ * The user's edit of a draft. Email drafts take every field (`attachments` lists the files to
+ * keep, each uploaded to or already on this card); message drafts take `text`.
+ */
 export const MatterBotCardDraftEdit = Schema.Struct({
   to: Schema.optionalKey(Schema.Array(EmailAddress).check(Schema.isMaxLength(50))),
   cc: Schema.optionalKey(Schema.Array(EmailAddress).check(Schema.isMaxLength(50))),
+  bcc: Schema.optionalKey(Schema.Array(EmailAddress).check(Schema.isMaxLength(50))),
   subject: Schema.optionalKey(text(998)),
+  attachments: Schema.optionalKey(EmailAttachments),
   text: NonBlankString.check(Schema.isMaxLength(100_000)),
 });
 export type MatterBotCardDraftEdit = typeof MatterBotCardDraftEdit.Type;
@@ -400,8 +487,33 @@ export const MatterBotCardActionRequest = Schema.Struct({
   values: Schema.optionalKey(Schema.Record(Schema.String, FormValue)),
   /** `suggest_time`. */
   note: Schema.optionalKey(text(2000)),
+  /**
+   * `send`: once it has gone out, let the bot send to these recipients without asking. Needs
+   * access-management rights; see `matterBotCardRuleOffers`.
+   */
+  alwaysAllow: Schema.optionalKey(Schema.Boolean),
+  /** `send` on a Slack, Telegram or Discord draft: post the bot's replies here without asking. */
+  autoReply: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterBotCardActionRequest = typeof MatterBotCardActionRequest.Type;
+
+/**
+ * `POST …/cards/:cardId/attachments`: a file the user adds to an open email draft. It joins the
+ * draft only with the next `edit` that lists it; `GET …/attachments/:id` returns a file's bytes.
+ */
+export const MatterBotCardAttachmentUpload = Schema.Struct({
+  name: label(255),
+  contentType: text(255),
+  contentBase64: Schema.String.check(
+    Schema.isMaxLength(Math.ceil(MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES / 3) * 4),
+  ),
+});
+export type MatterBotCardAttachmentUpload = typeof MatterBotCardAttachmentUpload.Type;
+
+export const MatterBotCardAttachmentResponse = Schema.Struct({
+  attachment: MatterBotEmailDraftAttachment,
+});
+export type MatterBotCardAttachmentResponse = typeof MatterBotCardAttachmentResponse.Type;
 
 export const MatterBotCardResponse = Schema.Struct({ card: MatterBotCard });
 export type MatterBotCardResponse = typeof MatterBotCardResponse.Type;
@@ -442,6 +554,23 @@ export const matterBotCardActions = (
     default:
       return ["dismiss"];
   }
+};
+
+/**
+ * The rules a draft's Send can save. A group iMessage never takes one: its recipients can change
+ * under the same chat.
+ */
+export const matterBotCardRuleOffers = (
+  card: MatterBotCard,
+): { readonly alwaysAllow: boolean; readonly autoReply: boolean } => {
+  if (!matterBotCardActions(card).includes("send")) return { alwaysAllow: false, autoReply: false };
+  if (card.kind === "email_draft") return { alwaysAllow: true, autoReply: false };
+  if (card.kind !== "message_draft") return { alwaysAllow: false, autoReply: false };
+  const channel = card.payload.channel;
+  return {
+    alwaysAllow: channel !== "imessage" || card.payload.handle !== undefined,
+    autoReply: channel === "slack" || channel === "telegram" || channel === "discord",
+  };
 };
 
 const RECEIPT_PREFIX = "matter-card:";

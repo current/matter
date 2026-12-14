@@ -11265,15 +11265,15 @@
   "9f0890bea17229c6": "Teammitglieder ausbrüten",
   "daae1a69ba3adf0d": "Neue Bots vorschlagen. Du genehmigst jeden, bevor er entsteht.",
   "41e1cdc215b3929d": "E-Mail verwenden",
-  "ce2e105f85fe378f": "Liest das eigene Postfach und entwirft E-Mails. Sie geben jede E-Mail vor dem Versand frei.",
+  "34589f6d515ade6c": "Liest den Posteingang und entwirft E-Mails. Du sendest jede E-Mail aus ihrem Entwurf, außer die Adresse steht unter „Ohne Nachfrage senden“.",
   "b9ee78cea9bfb18a": "Anrufe tätigen",
   "b59d3237caf8d13d": "Ruft für Sie bei Unternehmen an. Jeder Anruf braucht vor dem Wählen Ihre Freigabe.",
   "753c3724a960c300": "In Slack posten",
-  "5d2b709b6874c041": "Von sich aus in Slack posten. Du bestätigst jede Nachricht vorher. Antworten auf Slack-Nachrichten brauchen keine Bestätigung.",
+  "80319972c586ee92": "Postet in Slack aus Entwürfen, die du sendest. Antworten erscheinen nur in Unterhaltungen unter „Ohne Nachfrage senden“ von selbst.",
   "57e8a3c8a6c8f018": "In Telegram posten",
-  "3029e83d57600a1e": "Von sich aus in Telegram posten. Sie geben jede Nachricht vorher frei. Antworten auf Telegram-Nachrichten brauchen keine Freigabe.",
+  "1ef602e70f0b437a": "Postet in Telegram aus Entwürfen, die du sendest. Antworten erscheinen nur in Unterhaltungen unter „Ohne Nachfrage senden“ von selbst.",
   "e6025b22bdd26f3b": "In Discord posten",
-  "155725c0ea8d8f08": "Von sich aus in Discord posten. Sie geben jede Nachricht vorher frei. Antworten auf Discord-Nachrichten brauchen keine Freigabe.",
+  "185101ac74d52708": "Postet in Discord aus Entwürfen, die du sendest. Antworten erscheinen nur in Unterhaltungen unter „Ohne Nachfrage senden“ von selbst.",
   "8528fc95a686408e": [
     ["provider"],
     " erhält keinen Zugriff auf die MCP-Server des Hosts. Matter speichert deine Regeln für andere Anbieter."
@@ -15377,6 +15377,71 @@
   "d2b39805814e7f05": "Ultraschnell",
   "2048d916e4dcde7a": "Wache",
   "e810b241ea4d64c4": "Vollzugriff",
+  "2fd31ec054e8cc72": "Crew",
+  "3ad7b441ba5554f2": "Räume",
+  "a2720d3bc29ce2d0": "Heute",
+  "0659fea3c0f8ba89": [["name"], " fragen"],
+  "13937ea95e184d48": "Bot-Modus beenden",
+  "407b69add624f3c6": "Gestern",
+  "2037101ee8048f0c": [["name"], ", Bot wechseln"],
+  "03027d58fe8e299a": "Bots",
+  "39a70a48208cd20c": "Menü",
+  "bfc7b9ca9c64d110": "Alles durchsuchen …",
+  "cec6896ba887bea2": "Letzte Chats",
+  "88f94978ab527152": "Menü schließen",
+  "675cc317ac643535": "Neue Unterhaltung",
+  "c4955b010c0c6a0a": "Verbindung getrennt",
+  "381d5cfa91653687": ["Verbinde dich erneut mit ", ["machine"], ", um diesen Bot zu öffnen."],
+  "8740a0711c08f7cd": "Chat nicht bereit",
+  "a95f8fc052ebdff9": "Der Chat dieses Bots wird noch eingerichtet. Versuche es gleich noch einmal.",
+  "7f7a51a2e96d0451": "Keine Bots verfügbar",
+  "3eb778080b2f9ae2": "Verbinde dich mit einem Rechner, auf dem Matter Bots aktiviert ist.",
+  "a459a10851011fa8": "Bots werden geladen…",
+  "880a55d9605abec7": "Bots konnten nicht geladen werden",
+  "c4787c5d663e6e55": "Noch keine Bots",
+  "d2d73e6843b072a2": "Ein Bot ist ein Teammitglied mit eigenem Chat, Gedächtnis und eigenen Routinen. Füge einen hinzu, um loszulegen.",
+  "536f22b18be19223": [["count"], " brauchen dich"],
+  "9b8bef64b4b9610a": "Crew",
+  "7b0aa21dde485b57": "Öffnen",
+  "9a7160012020a576": "Gedächtnis",
+  "a2febdb35686c744": "Ein Raum ist ein Gruppenchat mit zwei bis sechs Ihrer Bots, in dem sie Aufgaben aneinander weitergeben.",
+  "ce2cc4cd40a0a9f0": "Raum archivieren",
+  "45edff4f2b27b67d": "Archiviere zuerst die anderen Diskussionen.",
+  "d05f1e7542c65a48": "Diesen Raum archivieren?",
+  "246949f6d4c4316d": "Die Bots sprechen hier nicht weiter. Ihre bisherigen Aktivitäten bleiben in ihren eigenen Chats erhalten.",
+  "1cd2dc1a34adfad1": "Raum konnte nicht archiviert werden",
+  "9dc933de43679c9e": "Keine Räume",
+  "21943718f58202ed": "Archivierte Diskussionen",
+  "f857341695188696": "Raumarchiv",
+  "5c60c66007e91321": "Räume",
+  "449d7c48b8113f6a": "Heute",
+  "bd5250d0b2d18887": "Keine Rechner online",
+  "b15c2f145ef3c3b4": "Namen wählen",
+  "e34e5b03b464565c": "Gib einen Namen mit 1 bis 100 Zeichen für die Unterhaltung ein.",
+  "317d056ff58b2dca": "Unterhaltung konnte nicht erstellt werden",
+  "b895083c5502843b": "Aktualisiere Matter auf diesem Rechner, um eine separate Unterhaltung mit diesem Bot zu beginnen.",
+  "e4426d2b1dab0689": [
+    ["name"],
+    " kann gerade keine neue Unterhaltung annehmen. Prüfe, ob sein Rechner verbunden und der Bot nicht pausiert ist."
+  ],
+  "66fb1d9f842b4d41": [
+    "Gib dieser Unterhaltung mit ",
+    ["name"],
+    " einen Namen. Sie beginnt mit einem leeren Chat und nutzt das gemeinsame Gedächtnis des Bots."
+  ],
+  "50438f6f8c6a1bfd": "Erstellen",
+  "116b8b1eb512e5d7": "Dieser Bot ist auf dem Rechner nicht bekannt. Er wurde möglicherweise archiviert.",
+  "8ac5b152d15e7496": "Dieses Gerät darf auf diesem Rechner keine Bots ändern.",
+  "363bc8b768c7f232": "Es wurde an anderer Stelle geändert. Lade es neu und versuche es erneut.",
+  "8409177a2fbabfaa": "Braucht dich",
+  "3480b7629efb7d32": "Arbeitet",
+  "2fe012b5c09f30f3": "Wartet",
+  "4550ca0f8e43ca31": "Fehlgeschlagen",
+  "2b288d655e78e41c": "Pausiert",
+  "a6235e44c8d95200": "Inaktiv",
+  "9052439da92f9fd0": "Hauptchat",
+  "bd0120dfa7e34f57": "Chats",
+  "ca7992a9097a028a": "Neuer Chat",
   "5ada4dd68270c9ff": "Hinzugefügt",
   "956adcc722552806": "Entfernt",
   "414e3f6e0e5b0df9": "Empty",
@@ -15468,9 +15533,6 @@
   "c018bf0a539c08e2": "Offline-Vorschau öffnen",
   "0a32bc665fe0eb1c": "Die Vorschau konnte nicht geladen werden. Den Quelltext findest du unten.",
   "f75a6c05dee9b163": "App-Skripte und Netzwerkanfragen sind blockiert. Beim Beenden der Vorschau gehen Änderungen verloren.",
-  "116b8b1eb512e5d7": "Dieser Bot ist auf dem Rechner nicht bekannt. Er wurde möglicherweise archiviert.",
-  "8ac5b152d15e7496": "Dieses Gerät darf auf diesem Rechner keine Bots ändern.",
-  "363bc8b768c7f232": "Es wurde an anderer Stelle geändert. Lade es neu und versuche es erneut.",
   "66a3e63667db1365": "Link konnte nicht geteilt werden",
   "0be225cd3b069790": "Der Link ist aktiv. Versuche erneut, ihn zu teilen, oder widerrufe ihn.",
   "eef2b1d706dab9d6": "Link konnte nicht erstellt werden",
@@ -15566,7 +15628,6 @@
   "6478f4302c80e51f": "Leere Dateien",
   "26f70f659dfdc490": "Vorlagen",
   "5d951bbad16901a1": "Angeheftet",
-  "449d7c48b8113f6a": "Heute",
   "481c4287ed5320ed": "Gestern",
   "5ae5597f59e5e062": "Letzte 7 Tage",
   "6df1ea6bc820ea5f": "Früher",
@@ -15967,7 +16028,6 @@
   "7bc78cbeb84dd771": "Aufgabenfristen nicht verfügbar",
   "7428a0951af9376e": "Wartet auf Antwort",
   "560dadf7fc7d1114": "Öffnet eine Routine zur Überprüfung.",
-  "880a55d9605abec7": "Bots konnten nicht geladen werden",
   "7392e002e3dc1c0b": "Heute gibt es nichts anzuzeigen",
   "d5385b5ff20631bf": "Hier siehst du Entscheidungen, Fristen und Aktivitäten aus sichtbaren Bot-Chats.",
   "3b27dfee9ddd7fe3": [
@@ -16045,7 +16105,6 @@
   "bf1f0f7d3b07b97e": "Füge auf diesem Computer ein Projekt hinzu, bevor du einen Bot erstellst.",
   "fa135143a68c39cb": "Ein Projektleiter benötigt ein Projekt auf diesem Computer.",
   "0132d0975abe030a": "Ein Bot arbeitet im Ordner seines Projekts oder, ohne Projekt, in einem temporären Ordner.",
-  "c4955b010c0c6a0a": "Verbindung getrennt",
   "cebbc9b998ed9a0b": "Auswählen…",
   "860e94135cd9a926": "Flottenzustand",
   "3bd16767c04d287a": "Keine Bots in der Crew auf diesem Host",
@@ -16192,7 +16251,6 @@
   "3cfe43c790934008": "Kopierte Routinen sind zunächst deaktiviert. Prüfe vor dem Aktivieren die jeweiligen Ortszeiten.",
   "60a70a1c53b5dbe5": "Details ausblenden",
   "6e27d44f235f7070": "Details anzeigen",
-  "9a7160012020a576": "Gedächtnis",
   "e4419fe823cf05bf": "Deaktivierte Kopien",
   "6604da93757d3def": "Übersprungene Routinen",
   "e450b6f23f37bff2": "Bleibt beim Original",
@@ -16305,7 +16363,6 @@
   "203d0699f97c5b24": "Arbeitet…",
   "de5632f3f00ebeeb": "Wartet auf Hintergrundarbeit",
   "f2eba9de85491b64": "Letzter Durchlauf fehlgeschlagen",
-  "2b288d655e78e41c": "Pausiert",
   "b6adf6962fbd976d": "Bot loslösen",
   "ffa5e228d87eeb47": "Bot anheften",
   "35069d90e68e31cf": "Anrufe",
@@ -16392,9 +16449,6 @@
     ["name"],
     " enthält nur deine gespeicherten Nachrichten, abgeschlossene Bot-Antworten und die Namen der Anhänge. Dateien und Werkzeugaktivitäten sind ausgeschlossen. Du entscheidest, wo du die Kopie speicherst oder teilst."
   ],
-  "b15c2f145ef3c3b4": "Namen wählen",
-  "e34e5b03b464565c": "Gib einen Namen mit 1 bis 100 Zeichen für die Unterhaltung ein.",
-  "317d056ff58b2dca": "Unterhaltung konnte nicht erstellt werden",
   "9bd62f0ade54d295": "Bot-Standard konnte nicht angewendet werden",
   "0fd85351835adb06": "Diese Unterhaltung ist nicht mehr verfügbar.",
   "919b22fc839008f7": "Die Unterhaltung oder der Bot hat sich geändert oder das Modell ist nicht verfügbar. Prüfe die Unterhaltung und versuche es erneut.",
@@ -16409,37 +16463,12 @@
   ],
   "03369235b9c84303": "Unterhaltungen konnten nicht geladen werden",
   "29a3acab5930343b": "Der Chat dieses Bots ist nicht verfügbar.",
-  "9052439da92f9fd0": "Hauptchat",
-  "675cc317ac643535": "Neue Unterhaltung",
-  "66fb1d9f842b4d41": [
-    "Gib dieser Unterhaltung mit ",
-    ["name"],
-    " einen Namen. Sie beginnt mit einem leeren Chat und nutzt das gemeinsame Gedächtnis des Bots."
-  ],
-  "50438f6f8c6a1bfd": "Erstellen",
   "d9bab39b59a59b84": "Modelle der Unterhaltungen überprüfen",
   "fa8b82a342f63f95": "Aktuell",
   "2218413ca73a61fd": ["Optionen für „", ["title"], "“"],
   "173e8583607c52fe": "Unterhaltung exportieren…",
   "7f2c81bf240ca118": "Bots durchsuchen",
   "0475363ab0dea4b0": "Neu",
-  "ce2cc4cd40a0a9f0": "Raum archivieren",
-  "45edff4f2b27b67d": "Archiviere zuerst die anderen Diskussionen.",
-  "d05f1e7542c65a48": "Diesen Raum archivieren?",
-  "246949f6d4c4316d": "Die Bots sprechen hier nicht weiter. Ihre bisherigen Aktivitäten bleiben in ihren eigenen Chats erhalten.",
-  "1cd2dc1a34adfad1": "Raum konnte nicht archiviert werden",
-  "381d5cfa91653687": ["Verbinde dich erneut mit ", ["machine"], ", um diesen Bot zu öffnen."],
-  "8740a0711c08f7cd": "Chat nicht bereit",
-  "a95f8fc052ebdff9": "Der Chat dieses Bots wird noch eingerichtet. Versuche es gleich noch einmal.",
-  "7f7a51a2e96d0451": "Keine Bots verfügbar",
-  "3eb778080b2f9ae2": "Verbinde dich mit einem Rechner, auf dem Matter Bots aktiviert ist.",
-  "a459a10851011fa8": "Bots werden geladen…",
-  "c4787c5d663e6e55": "Noch keine Bots",
-  "d2d73e6843b072a2": "Ein Bot ist ein Teammitglied mit eigenem Chat, Gedächtnis und eigenen Routinen. Füge einen hinzu, um loszulegen.",
-  "5c60c66007e91321": "Räume",
-  "a2febdb35686c744": "Ein Raum ist ein Gruppenchat mit zwei bis sechs Ihrer Bots, in dem sie Aufgaben aneinander weitergeben.",
-  "21943718f58202ed": "Archivierte Diskussionen",
-  "f857341695188696": "Raumarchiv",
   "8ce10c13bb9324a5": [
     "Keine Verbindung zu ",
     ["machines"],
@@ -16492,7 +16521,6 @@
   "20c4cf211054a8ef": "Stündlich prüfen · Nur bei neuen E-Mails ausführen",
   "7f0026e387d84f14": "Bot pausiert",
   "944e31a920ab7f14": "Geprüft",
-  "03027d58fe8e299a": "Bots",
   "32aacb1066af2361": "Standardeinstellung ließ sich nicht bestätigen",
   "76720e9b09ca62e7": "Prüfe die aktualisierte Standardeinstellung vor dem nächsten Versuch.",
   "73242f7036d0a304": "Standard für neue Bots festlegen?",
@@ -16692,6 +16720,7 @@
   "8efe54e066f09c04": "Zur neuesten Nachricht springen",
   "d0998d53f074a258": "Zen-Modus beenden",
   "df8d34ca19513488": "Zen-Modus",
+  "9133aab202ae40be": ["Modell: ", ["model"]],
   "ba7fb1f8c1bdbdf3": "Gedächtnis",
   "b595b3005e0f09a5": ["Nächster mit Handlungsbedarf (", ["count"], ")"],
   "84418f89709a72ab": "Thread zusammenfassen",
@@ -16749,11 +16778,12 @@
   "a25f9e41938c3183": "Diesen Chat ausblenden?",
   "11f290aeaac87fbe": "Er verschwindet aus allen Listen. Sie finden ihn unter „Archiviert → Ausgeblendete Chats“.",
   "98db485115db4be7": "Fragen Sie Matter",
+  "0cf89eefe7345aa4": ["Nachricht an ", ["name"]],
   "2bd509a4655ce4c3": "Typ",
   "e3d835dbb39faea7": "Matter fragen",
+  "adfee8f7d81ee9cd": "Nachricht",
   "aabc395fbeadbb82": ["Modus: ", ["mode"]],
   "aca486b2b8a9cfd3": "Ändert, wie der Agent Ihre nächste Nachricht bearbeitet",
-  "9133aab202ae40be": ["Modell: ", ["model"]],
   "bd622984417f7728": "Sie können diesen Chat lesen, aber nicht antworten.",
   "d6d74bc9626fd748": "Stoppen und Transkript einfügen",
   "6544c8e57f38fae1": [["window"], ": ", ["percent"], " % übrig"],
@@ -16788,7 +16818,6 @@
   "8a630a7b74af33d2": "Sprachmodus",
   "0f1909a227fab25a": "Freihändig mit dem Agenten sprechen",
   "c9ae304d2410989b": "eingeklappt",
-  "407b69add624f3c6": "Gestern",
   "8633e68150659596": "Ihre Eingabe erforderlich",
   "a08721bc64102360": "Fehlgeschlagen",
   "8df4b9291943ee15": "In Arbeit",
@@ -16815,7 +16844,6 @@
   "d429f423d759d6e4": "Keine Chats",
   "f8919367fba3e7b4": ["Nichts in ", ["name"], "."],
   "b55d5143b6bcb77c": "Chats, die Sie starten, erscheinen hier.",
-  "ca7992a9097a028a": "Neuer Chat",
   "30c41e21bd8c338b": "Chats durchsuchen",
   "7de5e681d2cb7dc4": [
     [
@@ -16858,9 +16886,7 @@
   "0c302dc2fe6fada0": ["Hallo ", ["name"], ","],
   "439a52cb83ba20aa": "Hallo,",
   "cb8bd50d21b13260": "wie kann ich Ihnen heute helfen?",
-  "88f94978ab527152": "Menü schließen",
   "a81dd7a7d7a43af4": "Menü",
-  "b895083c5502843b": "Aktualisiere Matter auf diesem Rechner, um eine separate Unterhaltung mit diesem Bot zu beginnen.",
   "9082bde879d8a346": "Anfragen an die Versionsverwaltung auf diesem Rechner belassen.",
   "5165664956bf3297": "PR-Daten mit anderen aktivierten Rechnern teilen.",
   "96fa464a3445ba0f": "Lesen und handeln",
@@ -16997,13 +17023,13 @@
   "4f4651793407d0d4": "Update erforderlich",
   "e096a585826eb47d": "Aus",
   "3389f1d34283669a": "Tableiste",
-  "bd0120dfa7e34f57": "Chats",
   "24099cca016a7497": "Seitenleiste",
   "c604e6c7a95cfc96": "Tableiste",
   "08c17def07fa4395": "Über die Leiste am unteren Rand wechseln Sie zwischen Start, Chats und den anderen Bereichen.",
   "555442464a2c33fc": "Über die Menüschaltfläche öffnen Sie Chats und die anderen Bereiche.",
   "78c2fb198de6b9b1": "Navigation",
-  "487f27a703cd03fa": "Im Zen-Modus zeigt die Startseite die letzten Unterhaltungen an. Beim Chatten sind die Seitenleiste und die Tabs ausgeblendet. Du kannst den Modus über das Chatmenü beenden.",
+  "a7434dbeee136c0a": "Im Zen-Modus zeigt die Startseite die letzten Unterhaltungen an. Beim Chatten sind die Seitenleiste und die Tabs ausgeblendet. Du kannst den Modus über das Chatmenü beenden. Der Bot-Modus stellt deine Bots an erste Stelle: Eine Leiste öffnet die Crew, Räume, Heute und die letzten Chats. Du kannst ihn über das Bot-Menü der Leiste beenden.",
+  "5b3cc909017c9de5": "Bot-Modus",
   "9c8c170e1861f95e": "Willkommen bei Matter",
   "11870da3b65ce081": "Starten und steuern Sie Ihre Coding-Agenten vom Telefon aus.",
   "155fb12b023cfdbb": "Ihre Rechner überall erreichen",
@@ -17122,7 +17148,6 @@
   "84bd67f0df773114": ["Anruf mit ", ["name"], " beendet: ", ["outcome"]],
   "a3572dccc806d5b5": [["name"], " hat abgenommen"],
   "9b78f4a0c9c40859": ["Anruf mit ", ["name"], ": ", ["status"]],
-  "7b0aa21dde485b57": "Öffnen",
   "65f3b974446a77d7": "Link kopieren",
   "462d4d4c03ef2f1f": "Öffnet den Pull Request. Berühren und halten Sie für weitere Aktionen.",
   "2d9cac5482568e02": "Aktion erforderlich",
@@ -17617,7 +17642,6 @@
   "d89252ebd3f4294d": "Mitgliedschaft, pausierte Bots, die Auswahl der antwortenden Bots und Limits gelten für alle Diskussionen. Mitglieder können den gesamten Verlauf aller Diskussionen lesen.",
   "14e9a88125df124f": "Nachrichten ohne @Erwähnung gehen an alle aktiven Bots. Mit @Name sprechen Sie einen Bot an. Bots geben auf dieselbe Weise Aufgaben weiter. Jeder Bot im Raum kann das ganze Gespräch lesen, unabhängig davon, an wen eine Nachricht gerichtet ist.",
   "bfaa5f6598feaded": "Name",
-  "9b8bef64b4b9610a": "Crew",
   "9abf98bf0c357bcc": "Mit @Erwähnungen kannst du für eine Nachricht andere Bots zum Antworten auswählen.",
   "751b3eb210d6110e": "Wer standardmäßig antwortet",
   "531487e8f5f34a22": "Nur bei Erwähnung",
@@ -17685,7 +17709,91 @@
   "6c194917f6f5081d": "Raum konnte nicht geladen werden",
   "895cb75a315534a8": "Raum konnte nicht gespeichert werden",
   "5d70d53ee58595f9": "Die Raumeinstellungen wurden geändert. Lade sie neu, um deine Änderungen zu verwerfen und den aktuellen Stand zu sehen.",
+  "35a39c6308c34941": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [0, " Schritt fehlgeschlagen"],
+        "other": [0, " Schritte fehlgeschlagen"]
+      }
+    ]
+  ],
+  "f5ff41cce21dc4e3": "Blendet die Schritte aus",
+  "f573c7b9ad862c52": "Zeigt die Schritte",
+  "00b6d012084b4194": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Eine Datei gelesen",
+        "other": [0, " Dateien gelesen"]
+      }
+    ]
+  ],
+  "5f301a04998f2b17": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Gesucht",
+        "other": [0, " Mal gesucht"]
+      }
+    ]
+  ],
+  "b5d78681a82630ac": "Browser verwendet",
+  "a7ad8fb356716c31": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Eine Datei bearbeitet",
+        "other": [0, " Dateien bearbeitet"]
+      }
+    ]
+  ],
+  "1588c682b8ee4491": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Einen Befehl ausgeführt",
+        "other": [0, " Befehle ausgeführt"]
+      }
+    ]
+  ],
+  "ac25425760366ccb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Einen Helfer gefragt",
+        "other": [0, " Helfer gefragt"]
+      }
+    ]
+  ],
+  "b045c561ddfc8a53": "Nachgedacht",
+  "6879d6b34c00765b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Ein Werkzeug verwendet",
+        "other": [0, " Werkzeuge verwendet"]
+      }
+    ]
+  ],
   "bdf70e71e2c2e860": "Für dieses Konto in der Warteschlange",
+  "74dab5b7510a6b80": [["name"], " braucht dich"],
+  "df0c20105aebbc3c": [["name"], " schreibt…"],
+  "8e8ae1b119c4f036": [["name"], " liest…"],
+  "f5495fac1804f283": [["name"], " sucht…"],
+  "98124f220ccfc024": [["name"], " surft…"],
+  "fc683393c0bebda5": [["name"], " bearbeitet…"],
+  "403060065cd9ed1f": [["name"], " führt einen Befehl aus…"],
+  "40e9ee2a72475987": [["name"], " fragt einen Helfer…"],
+  "ede6d836c5712a49": [["name"], " denkt nach…"],
+  "2f168900c4f4007b": [["name"], " arbeitet…"],
   "c8df7dbdea906654": "Erlaubt",
   "540c3ef6f6a2ae22": "Abgelehnt",
   "737a629845cbb57a": "Freigabeanfrage abgelaufen",

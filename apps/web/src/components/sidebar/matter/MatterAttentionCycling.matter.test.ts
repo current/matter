@@ -122,6 +122,23 @@ describe("openNextAttentionThread", () => {
     expect(open).toHaveBeenCalledWith(scout);
   });
 
+  it("queues a bot's waiting chats once, under the chat its page opens", () => {
+    const main = item("matter-bot-rex", {
+      attention: "needs",
+      needsKind: "approval",
+      botId: "rex",
+      activityAt: "2026-03-10T12:00:00.000Z",
+    });
+    const room = item("matter-discussion-room-rex", {
+      attention: "needs",
+      needsKind: "input",
+      botId: "rex",
+    });
+    const state = model([room, main, asking], "local:matter-bot-rex");
+    openNextAttentionThread(state, "updated");
+    expect(state.openThread).toHaveBeenCalledWith(asking);
+  });
+
   it("says so when nothing waits", () => {
     const add = vi.spyOn(toastManager, "add");
     const state = model([item("quiet")], null);

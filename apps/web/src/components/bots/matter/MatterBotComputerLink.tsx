@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useQuietThreadProjection, useThreadError, useThreadStatus } from "../../../state/entities";
 import { Button } from "../../ui/button";
 
-function browserTurn(
+export function browserTurn(
   detail: EnvironmentThreadStructure,
   ref: ScopedThreadRef,
   runId: RunId | null,

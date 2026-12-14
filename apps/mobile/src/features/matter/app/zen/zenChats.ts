@@ -5,6 +5,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import {
   isListedThreadLineage,
   isMatterBotDirectChat,
+  isMatterBotTopicThreadId,
   matterBotMainThreadId,
   type EnvironmentId,
 } from "@t3tools/contracts";
@@ -167,9 +168,8 @@ export function groupZenChats(input: {
         continue;
     } else if (
       // A missing roster entry or a family still loading must never turn into an ordinary chat.
-      shell.lineage.rootThreadId.startsWith("matter-bot-") ||
-      threadId.startsWith("matter-bot-") ||
-      threadId.startsWith("matter-topic-")
+      item.botId != null ||
+      isMatterBotTopicThreadId(threadId)
     )
       continue;
     const detail = group?.name ?? item.projectName ?? item.providerName ?? input.chats;

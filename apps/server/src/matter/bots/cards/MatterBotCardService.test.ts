@@ -13,9 +13,11 @@ import { liveThreadShell } from "../../../mcp/McpToolAccess.testkit.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Sqlite from "../../../persistence/Sqlite.ts";
 import * as IMessage from "../imessage/MatterBotIMessageService.ts";
+import * as Email from "../email/MatterBotEmailService.ts";
 import * as Bots from "../MatterBotService.ts";
 import * as Slack from "../slack/MatterBotSlackService.ts";
 import { MatterBotSlackError } from "../slack/SlackApi.ts";
+import { listRules, revokeRule, saveRule } from "./cardRules.ts";
 import { createCardTables } from "./cardStore.ts";
 import * as Cards from "./MatterBotCardService.ts";
 
@@ -28,7 +30,14 @@ const bot = {
   enabled: true,
   archivedAt: null,
   mainThreadId: threadId,
-  grants: { messageBots: false, createBots: false, browser: false, delegate: false, slack: true },
+  grants: {
+    messageBots: false,
+    createBots: false,
+    browser: false,
+    delegate: false,
+    slack: true,
+    email: true,
+  },
 } as unknown as MatterBot;
 
 const harness = (options: {
@@ -62,6 +71,7 @@ const harness = (options: {
             }),
         }),
         Layer.mock(Slack.MatterBotSlackService)({
+          channelIdOf: (target) => Effect.succeed(target),
           postAs: (_, __, text) =>
             (options.post?.() ?? Effect.void).pipe(
               Effect.map(() => {
@@ -69,6 +79,15 @@ const harness = (options: {
                 return { ts: "1.2", channel: "C1" };
               }),
             ),
+        }),
+        Layer.mock(Email.MatterBotEmailService)({
+          status: () => Effect.succeed({ inbox: { address: "teal@agentmail.to" } } as never),
+          createPreparedDraft: (_, fields) =>
+            Effect.sync(() => {
+              posts.push(`email to ${[...(fields.to ?? []), ...(fields.bcc ?? [])].join(", ")}`);
+              return { draftId: "d1" } as never;
+            }),
+          sendDraft: () => Effect.succeed({ message_id: "m1" } as never),
         }),
         Layer.mock(IMessage.MatterBotIMessage)({
           bridge: {} as never,
@@ -150,9 +169,22 @@ it.effect("expires a routine's draft into one the user must reopen", () => {
   const h = harness({ routine: true });
   return Effect.gen(function* () {
     const cards = yield* Cards.MatterBotCardService;
+    yield* saveRule({
+      botId,
+      kind: "send_to",
+      channel: "slack",
+      recipient: "C1",
+      threadTs: null,
+      label: "#general",
+      sourceCardId: "mbc_000000000000",
+      createdBy: "viewer",
+    });
     const card = yield* cards.create({ bot, threadId, content: draft, title: null });
     expect(card).toMatchObject({ origin: "routine", runId: "run-1" });
+    // Nobody is there for a routine's card: even a rule in force never sends it.
+    expect((yield* cards.sendByRule(botId, card.id)).state).toBe("open");
     yield* TestClock.adjust("25 hours");
+    expect((yield* cards.sendByRule(botId, card.id)).state).toBe("expired");
     const [expired] = yield* cards.list(botId, { threadId });
     expect(expired?.state).toBe("expired");
     const send = yield* cards.act(botId, card.id, request("send", 1), "viewer").pipe(Effect.flip);
@@ -179,5 +211,141 @@ it.effect("sends no iMessage once its recipients differ from the draft's", () =>
     const sent = yield* cards.act(botId, card.id, request("send", 1), "viewer");
     expect(sent.card).toMatchObject({ state: "failed", result: { error: { uncertain: false } } });
     expect(h.posts).toEqual([]);
+  }).pipe(Effect.provide(h.layer));
+});
+
+it.effect("sends a bot's draft without a click only to the exact recipient a rule names", () => {
+  const h = harness({});
+  return Effect.gen(function* () {
+    const cards = yield* Cards.MatterBotCardService;
+    const to = (conversation: string) =>
+      cards.create({
+        bot,
+        threadId,
+        content: { kind: "message_draft", payload: { ...draft.payload, conversation } },
+        title: null,
+      });
+    // The bot's own calls, even carrying a field that looks like a choice, save no rule.
+    const first = yield* to("C1");
+    yield* cards.revise({
+      bot,
+      cardId: first.id,
+      expectedRevision: 1,
+      content: { ...draft, payload: { ...draft.payload, alwaysAllow: true } as never },
+    });
+    expect((yield* cards.sendByRule(botId, first.id)).state).toBe("open");
+    expect(yield* listRules(botId)).toEqual([]);
+
+    // The user's Send with Always allow saves a rule for where it went.
+    const sent = yield* cards.act(
+      botId,
+      first.id,
+      request("send", 2, { alwaysAllow: true }),
+      "viewer",
+    );
+    expect(sent.card.result?.savedRules).toEqual([
+      expect.objectContaining({ kind: "send_to", label: "#general" }),
+    ]);
+    const [rule] = yield* listRules(botId);
+    expect(rule).toMatchObject({ channel: "slack", recipient: "C1", sourceCardId: first.id });
+
+    // A draft to another channel still waits for the user; one to C1 goes out, naming the rule.
+    expect((yield* cards.sendByRule(botId, (yield* to("C2")).id)).state).toBe("open");
+    const allowed = yield* cards.sendByRule(botId, (yield* to("C1")).id);
+    expect(allowed).toMatchObject({
+      state: "done",
+      result: { action: "send", allowedBy: [{ id: rule!.id, label: "#general" }] },
+    });
+
+    // Revoked, the next draft to C1 waits again.
+    yield* revokeRule(botId, rule!.id, "viewer");
+    expect((yield* cards.sendByRule(botId, (yield* to("C1")).id)).state).toBe("open");
+    expect(h.posts).toEqual(["Hello", "Hello"]);
+  }).pipe(Effect.provide(h.layer));
+});
+
+it.effect("refuses an email edit its transport or this host can't send as shown", () => {
+  const h = harness({});
+  const email = (from: { kind: "gmail"; email: string } | { kind: "agentmail"; address: string }) =>
+    ({
+      kind: "email_draft",
+      payload: { from, to: ["ada@example.org"], cc: [], subject: "Atlas", text: "Friday works." },
+    }) as const;
+  const file = { id: "a".repeat(64), name: "notes.pdf", contentType: "application/pdf", size: 10 };
+  return Effect.gen(function* () {
+    const cards = yield* Cards.MatterBotCardService;
+    const gmail = yield* cards.create({
+      bot,
+      threadId,
+      content: email({ kind: "gmail", email: "team@example.org" }),
+      title: null,
+    });
+    const bcc = yield* cards
+      .act(
+        botId,
+        gmail.id,
+        request("edit", 1, { draft: { text: "Hi", bcc: ["b@example.org"] } }),
+        "v",
+      )
+      .pipe(Effect.flip);
+    expect(bcc.reason).toBe("refused");
+    const agentmail = yield* cards.create({
+      bot,
+      threadId,
+      content: email({ kind: "agentmail", address: "teal@agentmail.to" }),
+      title: null,
+    });
+    // A file the host never received can't join the draft, so Send can't promise it.
+    const unknown = yield* cards
+      .act(
+        botId,
+        agentmail.id,
+        request("edit", 1, { draft: { text: "Hi", attachments: [file] } }),
+        "v",
+      )
+      .pipe(Effect.flip);
+    expect(unknown.reason).toBe("refused");
+    expect((yield* cards.get(botId, agentmail.id)).revision).toBe(1);
+  }).pipe(Effect.provide(h.layer));
+});
+
+it.effect("a send rule covers an email only when it names every recipient, Bcc included", () => {
+  const h = harness({});
+  return Effect.gen(function* () {
+    const cards = yield* Cards.MatterBotCardService;
+    yield* saveRule({
+      botId,
+      kind: "send_to",
+      channel: "agentmail",
+      recipient: "Ada@example.org",
+      threadTs: null,
+      label: "ada@example.org",
+      sourceCardId: "card-0",
+      createdBy: "viewer",
+    });
+    const email = (bcc: string[]) =>
+      cards.create({
+        bot,
+        threadId,
+        content: {
+          kind: "email_draft",
+          payload: {
+            from: { kind: "agentmail", address: "teal@agentmail.to" },
+            to: ["ada@example.org"],
+            cc: [],
+            bcc,
+            subject: "Atlas",
+            text: "Friday works.",
+          },
+        },
+        title: null,
+      });
+    // A Bcc the rule doesn't name keeps the draft waiting for the user.
+    expect((yield* cards.sendByRule(botId, (yield* email(["eve@example.org"])).id)).state).toBe(
+      "open",
+    );
+    expect(h.posts).toEqual([]);
+    expect((yield* cards.sendByRule(botId, (yield* email([])).id)).state).toBe("done");
+    expect(h.posts).toEqual(["email to ada@example.org"]);
   }).pipe(Effect.provide(h.layer));
 });

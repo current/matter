@@ -1,5 +1,7 @@
 import {
+  MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES,
   MatterBotEmailDraftPayload,
+  matterBotEmailDraftSupports,
   MatterBotMessageDraftPayload,
   type MatterBot,
   type MatterBotCard,
@@ -7,6 +9,7 @@ import {
   type MatterBotCardActionRequest,
   type MatterBotCardOf,
   type MatterBotCardResult,
+  type MatterBotRuleChannel,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -17,6 +20,7 @@ import * as IMessage from "../imessage/MatterBotIMessageService.ts";
 import * as Slack from "../slack/MatterBotSlackService.ts";
 import * as Telegram from "../telegram/MatterBotTelegramService.ts";
 import * as Discord from "../discord/MatterBotDiscordService.ts";
+import type { CardFiles } from "./cardFiles.ts";
 
 /** The channel services a card can send through; one the host lacks fails the send cleanly. */
 export interface CardChannels {
@@ -26,6 +30,8 @@ export interface CardChannels {
   readonly telegram: Telegram.MatterBotTelegramService["Service"] | undefined;
   readonly discord: Discord.MatterBotDiscordService["Service"] | undefined;
   readonly imessage: IMessage.MatterBotIMessage["Service"] | undefined;
+  /** Where email draft files live; a host without it sends no attachments. */
+  readonly files: CardFiles | undefined;
 }
 
 const decodeEmailDraft = Schema.decodeEffect(MatterBotEmailDraftPayload);
@@ -46,6 +52,7 @@ const refuse = (message: string) => Effect.fail(new CardActionRefused({ message 
 export class CardSendFailed extends Schema.TaggedError<CardSendFailed>()("CardSendFailed", {
   message: Schema.String,
   uncertain: Schema.Boolean,
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 // These reasons mean the request may have reached the provider; everything else failed first.
@@ -80,15 +87,33 @@ export const editDraft = (
   edit: NonNullable<MatterBotCardActionRequest["draft"]>,
 ): Effect.Effect<DraftCard["payload"], CardActionRefused> => {
   if (card.kind === "email_draft") {
+    const bcc = edit.bcc ?? card.payload.bcc ?? [];
+    const attachments = edit.attachments ?? card.payload.attachments ?? [];
+    const { bcc: _bcc, attachments: _attachments, ...rest } = card.payload;
     const next = {
-      ...card.payload,
+      ...rest,
       to: edit.to ?? card.payload.to,
       cc: edit.cc ?? card.payload.cc,
+      ...(bcc.length ? { bcc } : {}),
       subject: edit.subject ?? card.payload.subject,
       text: edit.text,
+      ...(attachments.length ? { attachments } : {}),
     };
-    if (next.from.kind === "gmail" && (next.to.length !== 1 || next.cc.length > 0))
-      return refuse("Gmail sends to one recipient with no Cc.");
+    const supports = matterBotEmailDraftSupports(next.from);
+    if (
+      next.to.length > supports.maxTo ||
+      (!supports.cc && next.cc.length > 0) ||
+      (!supports.bcc && bcc.length > 0) ||
+      (!supports.attachments && attachments.length > 0)
+    )
+      return refuse("Gmail sends to one recipient, with no Cc, Bcc or attachments.");
+    if (new Set(attachments.map((file) => file.id)).size !== attachments.length)
+      return refuse("That file is already attached.");
+    if (
+      attachments.reduce((sum, file) => sum + file.size, 0) >
+      MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES
+    )
+      return refuse("Attachments can be 4 MB in all.");
     return decodeEmailDraft(next).pipe(
       Effect.mapError(
         // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; the message is what the card shows
@@ -152,14 +177,60 @@ export const answerOf = (
   return Effect.succeed({ values });
 };
 
+/** Who a send resolved to, just before it leaves: the recipients a rule must name. */
+export interface SendRecipients {
+  readonly channel: MatterBotRuleChannel;
+  readonly recipients: ReadonlyArray<string>;
+}
+/** Runs right before anything leaves; failing it stops the send with nothing sent. */
+export type SendGate = (to: SendRecipients) => Effect.Effect<unknown, CardSendFailed>;
+
+/** The AgentMail fields for this exact revision, its files read back from the host. */
+const agentMailFields = Effect.fnUntraced(function* (
+  card: MatterBotCardOf<"email_draft">,
+  bot: MatterBot,
+  channels: CardChannels,
+) {
+  const p = card.payload;
+  const files = p.attachments ?? [];
+  const attachments: { filename: string; content_type: string; content: string }[] = [];
+  for (const file of files) {
+    const bytes = channels.files
+      ? yield* channels.files.read(bot.id, file.id).pipe(Effect.orElseSucceed(() => null))
+      : null;
+    if (!bytes || bytes.byteLength !== file.size)
+      return yield* new CardSendFailed({
+        message: `The attachment ${file.name} is missing on this host. Nothing was sent.`,
+        uncertain: false,
+      });
+    attachments.push({
+      filename: file.name,
+      content_type: file.contentType || "application/octet-stream",
+      content: Buffer.from(bytes).toString("base64"),
+    });
+  }
+  return {
+    to: p.to,
+    cc: p.cc,
+    ...(p.bcc?.length ? { bcc: p.bcc } : {}),
+    subject: p.subject,
+    text: p.text,
+    ...(p.inReplyTo ? { in_reply_to: p.inReplyTo } : {}),
+    ...(attachments.length ? { attachments } : {}),
+  };
+});
+
 /**
  * Sends this exact revision through the draft's channel, checking the bot may still use it.
- * Nothing here retries a send whose outcome is unknown.
+ * `gate` sees the recipients as resolved for this send (a Slack channel's id, an iMessage reply's
+ * participants), so a rule is checked against where the message really goes. Nothing here
+ * retries a send whose outcome is unknown.
  */
 export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
   card: DraftCard,
   bot: MatterBot,
   channels: CardChannels,
+  gate: SendGate = () => Effect.void,
 ) {
   if (!bot.enabled || bot.archivedAt)
     return yield* new CardSendFailed({ message: "This bot is paused.", uncertain: false });
@@ -181,28 +252,29 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
           message: "The bot's inbox changed since this draft was written.",
           uncertain: false,
         });
+      const to = {
+        channel: "agentmail",
+        recipients: [...p.to, ...p.cc, ...(p.bcc ?? [])],
+      } as const;
+      yield* gate(to);
       const draft = yield* email
-        .createPreparedDraft(bot.id, {
-          to: p.to,
-          cc: p.cc,
-          subject: p.subject,
-          text: p.text,
-          ...(p.inReplyTo ? { in_reply_to: p.inReplyTo } : {}),
-        })
+        .createPreparedDraft(bot.id, yield* agentMailFields(card, bot, channels))
         .pipe(Effect.mapError((e) => sendFailure("Bot Email", e, true)));
       const sent = yield* email
         .sendDraft(bot.id, draft.draftId)
         .pipe(Effect.mapError((e) => sendFailure("Bot Email", e)));
-      return { externalId: sent.message_id };
+      return { externalId: sent.message_id, to };
     }
     const gmail = channels.gmail;
     if (!gmail) return yield* missing("Gmail");
     const [to] = p.to;
-    if (!to || p.to.length !== 1 || p.cc.length)
+    if (!to || p.to.length !== 1 || p.cc.length || p.bcc?.length || p.attachments?.length)
       return yield* new CardSendFailed({
-        message: "Gmail sends to one recipient with no Cc.",
+        message: "Gmail sends to one recipient, with no Cc, Bcc or attachments.",
         uncertain: false,
       });
+    const sentTo = { channel: "gmail", recipients: [to] } as const;
+    yield* gate(sentTo);
     yield* gmail
       .send(bot.id, {
         email: p.from.email,
@@ -212,7 +284,7 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
         ...(p.replyToThreadId ? { replyToThreadId: p.replyToThreadId } : {}),
       })
       .pipe(Effect.mapError((e) => sendFailure("Gmail", e)));
-    return {};
+    return { to: sentTo };
   }
   const p = card.payload;
   switch (p.channel) {
@@ -224,10 +296,15 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
           message: "This bot no longer has the Slack grant.",
           uncertain: false,
         });
+      const channel = yield* slack
+        .channelIdOf(p.conversation)
+        .pipe(Effect.mapError((e) => sendFailure("Slack", e, true)));
+      const to = { channel: "slack", recipients: [channel] } as const;
+      yield* gate(to);
       const sent = yield* slack
-        .postAs(bot.id, p.conversation, p.text, p.threadTs)
+        .postAs(bot.id, channel, p.text, p.threadTs)
         .pipe(Effect.mapError((e) => sendFailure("Slack", e)));
-      return { externalId: sent.ts };
+      return { externalId: sent.ts, to };
     }
     case "telegram":
     case "discord": {
@@ -240,10 +317,12 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
       const service = p.channel === "telegram" ? channels.telegram : channels.discord;
       const label = p.channel === "telegram" ? "Telegram" : "Discord";
       if (!service) return yield* missing(label);
+      const to = { channel: p.channel, recipients: [p.conversation] } as const;
+      yield* gate(to);
       const sent = yield* service
         .postAs(bot.id, p.conversation, p.text)
         .pipe(Effect.mapError((e) => sendFailure(label, e)));
-      return { externalId: sent.id };
+      return { externalId: sent.id, to };
     }
     case "imessage": {
       const im = channels.imessage;
@@ -262,13 +341,15 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
           message: "The recipients changed since this draft was made. Nothing was sent.",
           uncertain: false,
         });
+      const to = { channel: "imessage", recipients: target.participants } as const;
+      yield* gate(to);
       const approved = IMessage.digest(target, p.text);
       // The bridge drops a second send under the same key.
       const key = IMessage.digest(bot.id, threadId, `card:${card.id}:${card.revision}`, approved);
       yield* im
         .send(bot.id, threadId, input, approved, key)
         .pipe(Effect.mapError((e) => sendFailure("iMessage", e)));
-      return {};
+      return { to };
     }
   }
 });
@@ -290,13 +371,7 @@ export const saveEmailDraft = Effect.fn("MatterBotCards.saveDraft")(function* (
     const email = channels.email;
     if (!email) return yield* missing("Bot Email");
     const draft = yield* email
-      .createPreparedDraft(bot.id, {
-        to: p.to,
-        cc: p.cc,
-        subject: p.subject,
-        text: p.text,
-        ...(p.inReplyTo ? { in_reply_to: p.inReplyTo } : {}),
-      })
+      .createPreparedDraft(bot.id, yield* agentMailFields(card, bot, channels))
       .pipe(Effect.mapError((e) => sendFailure("Bot Email", e, true)));
     return { draftId: draft.draftId };
   }
@@ -304,6 +379,11 @@ export const saveEmailDraft = Effect.fn("MatterBotCards.saveDraft")(function* (
   if (!gmail) return yield* missing("Gmail");
   const [to] = p.to;
   if (!to) return yield* new CardSendFailed({ message: "Add a recipient.", uncertain: false });
+  if (p.to.length !== 1 || p.cc.length || p.bcc?.length || p.attachments?.length)
+    return yield* new CardSendFailed({
+      message: "Gmail sends to one recipient, with no Cc, Bcc or attachments.",
+      uncertain: false,
+    });
   yield* gmail
     .draft(bot.id, {
       email: p.from.email,
@@ -321,10 +401,20 @@ const quote = (value: string, max = 200) => {
   return `"${line.length > max ? `${line.slice(0, max - 1)}…` : line}"`;
 };
 
-const sentWhere = (card: DraftCard) =>
-  card.kind === "email_draft"
-    ? `from ${card.payload.from.kind === "agentmail" ? card.payload.from.address : card.payload.from.email} to ${card.payload.to.join(", ")} · Subject ${quote(card.payload.subject)}`
-    : `in ${card.payload.where}`;
+const sentWhere = (card: DraftCard) => {
+  if (card.kind !== "email_draft") return `in ${card.payload.where}`;
+  const p = card.payload;
+  const files = p.attachments ?? [];
+  return [
+    `from ${p.from.kind === "agentmail" ? p.from.address : p.from.email} to ${p.to.join(", ")}`,
+    ...(p.cc.length ? [`Cc ${p.cc.join(", ")}`] : []),
+    ...(p.bcc?.length ? [`Bcc ${p.bcc.join(", ")}`] : []),
+    `Subject ${quote(p.subject)}`,
+    ...(files.length
+      ? [`with ${files.map((file) => quote(file.name, 80)).join(", ")} attached`]
+      : []),
+  ].join(" · ");
+};
 
 /**
  * What the bot is told, as the first line of a queued message. It starts with the card so the

@@ -181,7 +181,17 @@ export function useEnrichedLinkVariants(
             {
               ...(inlineIconUri
                 ? { inlineIcon: { iconUri: inlineIconUri, iconTintColor: icon.iconTintColor } }
-                : { pill: ENRICHED_LINK_PILL }),
+                : {
+                    pill:
+                      textStyle.pillMaxWidth === undefined
+                        ? ENRICHED_LINK_PILL
+                        : // In a bubble the chip has no fill, so it sits on the text's own edge.
+                          {
+                            ...ENRICHED_LINK_PILL,
+                            paddingHorizontal: 0,
+                            maxWidth: textStyle.pillMaxWidth,
+                          },
+                  }),
               fontFamily: chipForeground ? fontFamilies.medium : textStyle.fontFamily,
               color: chipForeground ?? link.color ?? textStyle.fileTextColor,
               underline: false,

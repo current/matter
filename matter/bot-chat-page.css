@@ -1,0 +1,162 @@
+/* Native bot page shell: header, stage and More menu. */
+
+/* ---------- Header: the bot's face, its name and what it is doing ---------- */
+
+[data-matter-bot-name] {
+  font-size: 13px;
+  line-height: 16px;
+}
+[data-matter-bot-status] {
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* The status line says the state in words; its colour only backs them up. Words take the
+   theme's darker inks so they reach 4.5:1 in light mode. */
+[data-matter-bot-status][data-tone="success"] {
+  color: var(--success-foreground);
+}
+[data-matter-bot-status][data-tone="accent"] {
+  color: var(--info-foreground);
+}
+[data-matter-bot-status][data-tone="warning"] {
+  color: var(--warning-foreground);
+}
+html[data-matter-native]:not(.dark) [data-matter-bot-status][data-tone="warning"] {
+  color: var(--mk-warning-ink);
+}
+[data-matter-bot-status][data-tone="danger"] {
+  color: var(--destructive-foreground);
+}
+
+/* A stage chip stays selected while its segment shows, with the sidebar's neutral selection. It
+   has to outrank native-mac.css's toolbar chip, whose fill otherwise wins. */
+html[data-matter-native]
+  [data-matter-bot-stage-toggle][data-matter-bot-stage-toggle][data-variant="ghost"]:not(
+    [data-size]
+  )[aria-pressed="true"],
+html[data-matter-native]
+  [data-matter-bot-stage-toggle][data-matter-bot-stage-toggle][data-variant="ghost"]:not(
+    [data-size]
+  )[aria-pressed="true"]:hover {
+  /* A step past the chips' own resting fill, so the open segment reads at a glance. */
+  border-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+  background: color-mix(in srgb, var(--foreground) 15%, transparent);
+  color: var(--foreground);
+}
+
+/* Talk is an action; the stage's chips after it join into one switcher, set a little apart. */
+[data-workspace-page-header] :not([data-matter-bot-stage-toggle]) + [data-matter-bot-stage-toggle] {
+  margin-inline-start: 8px;
+}
+html[data-matter-native]
+  [data-workspace-page-header]
+  [data-matter-bot-stage-toggle]
+  + [data-matter-bot-stage-toggle] {
+  /* Over the toolbar's 4px gap and onto its neighbour's border. */
+  margin-inline-start: -5px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+html[data-matter-native]
+  [data-workspace-page-header]
+  [data-matter-bot-stage-toggle]:has(+ [data-matter-bot-stage-toggle]) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+/* The open segment's border sits over its neighbours'. */
+[data-matter-bot-stage-toggle][aria-pressed="true"] {
+  z-index: 1;
+}
+
+/* The switcher keeps its place while the status line changes length under the name. */
+@container bot-toolbar (min-width: 31rem) {
+  [data-matter-bot-title] {
+    min-width: 7.75rem;
+  }
+}
+
+/* Icon-only chips are square, as the toolbar's other icon buttons are. */
+@container bot-toolbar (max-width: 44rem) {
+  html[data-matter-native] [data-workspace-page-header] [data-matter-bot-stage-toggle] {
+    width: var(--mla-chip-h);
+    padding-inline: 0;
+  }
+}
+
+/* The face is the bot's presence, so it goes last, once the name has no room beside it. */
+@container bot-toolbar (max-width: 20rem) {
+  [data-matter-bot-header] > [data-matter-bot-avatar] {
+    display: none;
+  }
+}
+
+/* ---------- More menu ---------- */
+
+[data-matter-bot-more] {
+  min-width: 13.5rem;
+  max-width: min(18rem, calc(100vw - 1.5rem));
+}
+
+/* ---------- Stage ---------- */
+
+/* The stage bar names the segment, so the computer's own title row has nothing left to say. */
+[data-matter-bot-stage=""] > div:has(> h2:only-child) {
+  display: none;
+}
+
+html[data-matter-native] [data-matter-bot-stage-bar] {
+  border-color: var(--mk-line);
+}
+
+/* The bar scrolls sideways before its segments squeeze their labels. */
+[data-matter-bot-stage-bar] > .mk-seg {
+  min-width: 0;
+  flex-shrink: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* ---------- Sheets over the chat ---------- */
+
+/* A section looks as it did as a page: on the page's ground, edge to edge. */
+[data-slot="sheet-popup"][data-matter-bot-sheet] {
+  background: var(--background);
+}
+[data-matter-bot-sheet] > [data-slot="sheet-header"] {
+  flex-direction: row;
+  flex-shrink: 0;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 14px 12px;
+  border-bottom: 1px solid var(--mk-line);
+}
+[data-matter-bot-sheet] [data-slot="sheet-description"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-matter-bot-sheet-body]:has(> .mbp-memory) {
+  container: bot-panes / inline-size;
+}
+
+/* Beside the chat, the header's chip already closes the stage; its own close stays for when it
+   covers the chat (phones, expanded). */
+[data-matter-bot-stage][style*="--resizable-width"] [data-matter-workspace-close] {
+  display: none;
+}
+
+/* Beside the chat the header's chips switch the stage, so its own segmented control steps aside. */
+[data-matter-bot-stage][style*="--resizable-width"]
+  [data-matter-bot-stage-bar]
+  > [role="radiogroup"] {
+  display: none;
+}
+
+/* With the switcher gone, the bar only carries expand: a slim strip, its content's own rule below. */
+[data-matter-bot-stage][style*="--resizable-width"] [data-matter-bot-stage-bar] {
+  min-height: 0;
+  padding-block: 4px;
+  border-bottom: 0;
+}

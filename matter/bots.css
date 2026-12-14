@@ -1001,22 +1001,3 @@ a.mbr-who:hover {
   container-type: inline-size;
   container-name: bot-toolbar;
 }
-[data-matter-bot-tab-picker] {
-  display: none;
-}
-@container bot-toolbar (max-width: 650px) {
-  [data-matter-bot-tabs],
-  [data-matter-bot-meta],
-  [data-matter-bot-state] {
-    display: none;
-  }
-  [data-matter-bot-tab-picker] {
-    display: block;
-  }
-}
-
-@container bot-toolbar (max-width: 350px) {
-  [data-matter-bot-header] > [data-matter-bot-avatar] {
-    display: none;
-  }
-}

@@ -1,5 +1,5 @@
 import {
-  matterAttentionQueue,
+  matterAttentionChats,
   nextAttentionKey,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -27,7 +27,7 @@ type WaitingComputer = Pick<NativeCrewBot, "environmentId" | "remoteBotId">;
 /** Opens the next chat in the Timeline's Needs you order, then unseen finished chats. */
 export function openNextAttentionThread(
   model: Pick<MatterSidebarModel, "items" | "children" | "activeThreadKey" | "actions">,
-  sort: Parameters<typeof matterAttentionQueue>[1]["sort"],
+  sort: Parameters<typeof matterAttentionChats>[1]["sort"],
   computers?: {
     bots: readonly WaitingComputer[];
     activePath: string;
@@ -47,15 +47,19 @@ export function openNextAttentionThread(
     ? JSON.stringify([computers.environmentId, computers.activePath])
     : null;
   const active = current && routes.has(current) ? current : model.activeThreadKey;
-  const queue = [
-    ...routes.keys(),
-    ...matterAttentionQueue(model.items, { needsChildParents, sort }),
-  ];
+  // A bot's conversations queue under the chat its page opens, once each.
+  const chats = new Map(
+    matterAttentionChats(new Map(model.items.map((item) => [item.key, item])), {
+      needsChildParents,
+      sort,
+    }).map((chat) => [chat.key, chat.item]),
+  );
+  const queue = [...routes.keys(), ...chats.keys()];
   const nextKey = nextAttentionKey(queue, active);
   const bot = nextKey && routes.get(nextKey);
   if (bot && nextKey !== active) return computers?.open(bot);
-  const next = model.items.find((item) => item.key === nextKey);
-  if (next === undefined || next.key === active) {
+  const next = nextKey === null || nextKey === active ? undefined : chats.get(nextKey);
+  if (next === undefined) {
     toastManager.add({
       id: "matter-attention-cycle",
       type: "info",

@@ -40,6 +40,7 @@ it.effect("posts a draft card in a full-access chat and sends nothing itself", (
         upkeepRefusesTool: () => Effect.succeed(false),
       }),
       Layer.mock(Cards.MatterBotCardService)({
+        sendByRule: () => Effect.succeed({ result: null } as never),
         create: (card) =>
           Effect.sync(() => {
             created.push(card);

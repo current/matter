@@ -1,11 +1,13 @@
 import { msg, T, useGT } from "gt-react";
 import { FileIcon, FolderIcon } from "lucide-react";
+import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 import {
   type CSSProperties,
   type FocusEvent as ReactFocusEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  use,
   useEffect,
   useEffectEvent,
   useId,
@@ -135,6 +137,8 @@ export function MatterComposerTriggerButtons({
   readonly onInsert: (trigger: "@" | "/") => void;
 }) {
   const gt = useGT();
+  // A bot chat's composer is a messenger's: no file mentions or command buttons.
+  if (use(MatterBotChatPresentationCtx)) return null;
   const buttons = [
     { trigger: "@", label: gt`Mention files`, icon: <MatterMentionIcon /> },
     { trigger: "/", label: gt`Commands`, icon: <MatterCommandsIcon /> },
@@ -230,6 +234,8 @@ export function useMatterComposerContextStrip(
   input: Omit<Parameters<typeof shouldShowMatterComposerContextStrip>[0], "shelfStyle">,
 ): boolean {
   const [appearance] = useMatterComposerAppearance();
+  // A bot chat never shows its project, branch or permissions under the composer.
+  if (use(MatterBotChatPresentationCtx)) return false;
   return shouldShowMatterComposerContextStrip({
     ...input,
     shelfStyle: appearance.shape === "shelf",

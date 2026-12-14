@@ -133,3 +133,38 @@ export function deriveMatterAiStatusPhaseFrom<Row>(
   }
   return "thinking";
 }
+
+/** How many of a finished run's steps fell in one phase. */
+export interface MatterAiStatusPhaseCount {
+  readonly phase: MatterAiStatusPhase;
+  readonly count: number;
+}
+
+/** Phases a finished run's summary leaves out: they say nothing about what the run did. */
+const UNSUMMARIZED_PHASES: ReadonlySet<MatterAiStatusPhase> = new Set([
+  "thinking",
+  "writing",
+  "input",
+  "compacting",
+  "setup",
+]);
+
+/**
+ * A finished run's steps by phase, in the order the run first reached each, for a one-line
+ * summary such as "Read 3 files · Used the browser". Thinking counts only when the run did
+ * nothing else; past `limit` phases the line would stop being one line.
+ */
+export function summarizeMatterAiStatusPhases(
+  phases: ReadonlyArray<MatterAiStatusPhase>,
+  limit = 3,
+): ReadonlyArray<MatterAiStatusPhaseCount> {
+  const counts = new Map<MatterAiStatusPhase, number>();
+  for (const phase of phases) {
+    if (!UNSUMMARIZED_PHASES.has(phase)) counts.set(phase, (counts.get(phase) ?? 0) + 1);
+  }
+  if (counts.size === 0) {
+    const thoughts = phases.filter((phase) => phase === "thinking").length;
+    return thoughts > 0 ? [{ phase: "thinking", count: thoughts }] : [];
+  }
+  return [...counts].slice(0, limit).map(([phase, count]) => ({ phase, count }));
+}

@@ -2218,7 +2218,7 @@ export const layer = layerMcpTransport(
           }),
         ).layer,
       ),
-      Layer.provide(AddonConfigService.layer),
+      Layer.provide(Layer.mergeAll(AddonConfigService.layer, MatterBotArtifacts.layer)),
     ),
     // Phone Calls add-on: listed only while it is on, and to bots only with the phoneCalls grant.
     toolkitRegistration(MatterPhoneToolkit, MatterPhoneHandlers.layer).pipe(

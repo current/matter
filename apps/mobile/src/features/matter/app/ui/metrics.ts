@@ -25,6 +25,9 @@ const TINTED_FILL_SURFACES = {
   dark: ["#1c1c1f", "#323236", "#3e3e42"],
 } as const;
 
+/** A tinted fill that carries white words (a sent bubble in a bot's chat): white must read on it. */
+const WHITE_WORDS_SURFACES = { light: ["#ffffff"], dark: ["#ffffff"] } as const;
+
 // Every tinted row asks on each render and the search steps through OKLCH, so keep the answers.
 const readableTints = new Map<string, string>();
 
@@ -35,12 +38,17 @@ const readableTints = new Map<string, string>();
 export function readableTint(
   tint: string,
   scheme: "light" | "dark",
-  on: "surface" | "tintedFill" = "surface",
+  on: "surface" | "tintedFill" | "whiteWords" = "surface",
 ): string {
   const key = `${scheme}:${on}:${tint}`;
   let readable = readableTints.get(key);
   if (readable === undefined) {
-    const surfaces = on === "surface" ? TINT_SURFACES[scheme] : TINTED_FILL_SURFACES[scheme];
+    const surfaces =
+      on === "surface"
+        ? TINT_SURFACES[scheme]
+        : on === "tintedFill"
+          ? TINTED_FILL_SURFACES[scheme]
+          : WHITE_WORDS_SURFACES[scheme];
     readable = themeAccentWithContrast(tint, surfaces);
     readableTints.set(key, readable);
   }

@@ -112,6 +112,11 @@ import {
   replaceTextRange,
 } from "../../composer-logic";
 import { DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
+import {
+  MatterBotChatPresentationCtx,
+  botChatPlaceholder,
+  botChatRedirectPlaceholder,
+} from "../bots/matter/chat/botChatPresentation";
 import { deriveComposerSendState, getAntigravitySendBlockReason } from "../ChatView.logic";
 import { threadHasStarted } from "../../lib/chatThreadActions";
 import {
@@ -4753,7 +4758,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       {offeredPromptSuggestion}
                     </span>
                   ) : (
-                    gt`Ask anything...`
+                    (botChatPlaceholder(use(MatterBotChatPresentationCtx), gt) ??
+                    gt`Ask anything...`)
                   )}
                 </button>
                 {collapsedComposerImagePreviews}
@@ -4977,7 +4983,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         isComposerApprovalState
                           ? activePendingApproval?.supportsFeedback
                             ? gt`Send feedback to decline this request`
-                            : gt`Send a message to decline and redirect the agent`
+                            : (botChatRedirectPlaceholder(use(MatterBotChatPresentationCtx), gt) ??
+                              gt`Send a message to decline and redirect the agent`)
                           : activePendingProgress
                             ? isChoiceOnlyPendingQuestion
                               ? gt`Choose an option above`
@@ -4994,7 +5001,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                     ? gt({
                                         context: "composer placeholder while Voice Mode runs",
                                       })`Type`
-                                    : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                                    : (offeredPromptSuggestion ??
+                                      botChatPlaceholder(use(MatterBotChatPresentationCtx), gt) ??
+                                      m(DEFAULT_COMPOSER_PLACEHOLDER))
                       }
                       placeholderContent={
                         offeredPromptSuggestion !== null ? (

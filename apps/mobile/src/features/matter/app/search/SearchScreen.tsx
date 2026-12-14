@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Host, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
 import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { LegendList } from "@legendapp/list/react-native";
+import { matterBotChat } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
@@ -132,7 +133,11 @@ export function SearchScreen() {
     () =>
       [...matchByKey.values()].flatMap((match): SearchMessageHit[] => {
         const item = itemByKey.get(scopedThreadKey(match.environmentId, match.threadId));
-        return item && item.parentKey === null
+        // A match in a bot's Main or topic opens that chat, which is the bot's own page; one in a
+        // room delivery or a bot's subagent has no page of its own and is left out.
+        return item &&
+          item.parentKey === null &&
+          (item.botId == null || matterBotChat(item)?.key === item.key)
           ? [
               {
                 item,
@@ -251,7 +256,8 @@ export function SearchScreen() {
                   project={projectFor(entry.hit.item)}
                   selected={false}
                   shell={shellByKey.get(entry.hit.item.key)}
-                  actionsFor={rowActions.actionsFor}
+                  // A bot's chat is managed from the bot, never pinned or archived as a chat.
+                  actionsFor={entry.hit.item.botId == null ? rowActions.actionsFor : undefined}
                   onAction={rowActions.run}
                   detail={<Snippet text={entry.hit.snippet} query={search.query} />}
                   detailLabel={entry.hit.snippet}

@@ -1,0 +1,679 @@
+/* Matter Bots stage: the live Computer view, its activity trail, the chat's live thumbnail and the
+   hand-back receipt (`apps/web/src/components/bots/matter/stage/`). Nothing here animates at rest:
+   the thumbnail repaints only when a new frame lands. */
+
+/* ---------- Computer ---------- */
+
+.mbs-computer {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  background: var(--background);
+}
+
+.mbs-head {
+  display: flex;
+  min-height: 44px;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--mk-line);
+}
+
+/* The address reads like Safari's: a filled field holding only the host. */
+.mbs-address {
+  display: flex;
+  min-width: 120px;
+  height: 24px;
+  flex: 1 1 160px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: var(--mk-radius-control);
+  background: var(--mk-fill);
+  font-size: 13px;
+}
+
+/* Asleep or disconnected there is no page: the computer's name reads as a title, not a field. */
+.mbs-address:not([data-live]) {
+  background: none;
+  font-weight: 500;
+}
+
+.mbs-address-glyph {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--mk-muted);
+}
+
+.mbs-address-host {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A pill with no tone (watching, asleep) is information, not a call to act: secondary ink. */
+.mbs-head .mk-pill[data-quiet] {
+  --mk-pill: var(--mk-muted);
+}
+
+.mbs-route {
+  max-width: 14rem;
+  color: var(--mk-muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mbs-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+
+/* Bands under the head lead with a status glyph in a tinted round well, as Native Mac's banners and
+   toasts do; the band itself stays neutral and the well carries the tone. */
+.mbs-band {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--mk-line);
+  font-size: 13px;
+}
+
+.mbs-band-well {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--mk-fill);
+  color: var(--mk-muted);
+}
+
+.mbs-band-well svg {
+  width: 13px;
+  height: 13px;
+}
+
+.mbs-band-well[data-tone="success"] {
+  background: color-mix(in srgb, var(--mk-success) var(--mla-tone-tint, 15%), transparent);
+  color: var(--mk-success);
+}
+
+.mbs-band-well[data-tone="danger"] {
+  background: color-mix(in srgb, var(--mk-danger) var(--mla-tone-tint, 15%), transparent);
+  color: var(--mk-danger);
+}
+
+.mbs-band-well[data-tone="warning"] {
+  background: color-mix(in srgb, var(--mk-warning) var(--mla-tone-tint, 15%), transparent);
+  color: var(--mk-warning);
+}
+
+.mbs-band-text {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-inline-end: auto;
+  overflow-wrap: anywhere;
+}
+
+/* The note takes the band's sentence's place, on the push buttons' 24px line. */
+.mbs-note {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+}
+
+.mbs-note-field {
+  display: flex;
+  min-width: 10rem;
+  flex: 1;
+}
+
+.mbs-note-field [data-slot="input-control"] {
+  height: 24px;
+}
+
+.mbs-note-field [data-slot="input"] {
+  height: 22px;
+  line-height: 22px;
+}
+
+/* A ring marks only the person's turn: green while you drive, amber while a sign-in waits for you.
+   The pill names who drives the rest of the time. */
+.mbs-view {
+  position: relative;
+  display: flex;
+  min-height: 16rem;
+  flex: 1;
+  margin: 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--mla-well, var(--mk-fill));
+}
+
+/* Edges and tone rings sit on an overlay: an inset shadow paints under a full-bleed image or page. */
+:is(.mbs-view, .mbs-frame-thumb, .mbs-thumb-screen)::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--mk-line);
+  content: "";
+  pointer-events: none;
+}
+
+.mbs-view[data-empty] {
+  background: none;
+}
+
+.mbs-view[data-empty]::after {
+  display: none;
+}
+
+.mbs-view[data-tone="you"]::after {
+  box-shadow: inset 0 0 0 1.5px var(--mk-success);
+}
+.mbs-view[data-tone="waiting"]::after {
+  box-shadow: inset 0 0 0 1.5px var(--mk-warning);
+}
+
+.mbs-frame {
+  width: 100%;
+  flex: 1;
+  border: 0;
+}
+
+.mbs-still {
+  width: 100%;
+  flex: 1;
+  object-fit: contain;
+}
+
+.mbs-center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--mk-muted);
+  font-size: 13px;
+}
+
+/* The view stays mounted under it: the viewer connects from inside its frame. The words ride a HUD
+   capsule, as the take-control hint does, so they read over any page. */
+.mbs-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 18%);
+}
+
+.mbs-veil-capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--mk-hud);
+  box-shadow: var(--mk-hud-ring);
+  color: var(--mk-hud-ink-strong);
+  font-size: 12px;
+  font-weight: 500;
+  backdrop-filter: var(--mk-hud-backdrop);
+}
+
+.mbs-veil-capsule svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* One click on the view takes control. The hint only shows on hover or focus. */
+.mbs-capture {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 14px;
+  cursor: pointer;
+  background: transparent;
+}
+
+.mbs-capture-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--mk-hud);
+  box-shadow: var(--mk-hud-ring);
+  color: var(--mk-hud-ink-strong);
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0;
+  backdrop-filter: var(--mk-hud-backdrop);
+  transition: opacity 150ms var(--mk-ease);
+}
+
+.mbs-capture-hint svg {
+  width: 14px;
+  height: 14px;
+}
+
+.mbs-capture:hover .mbs-capture-hint,
+.mbs-capture:focus-visible .mbs-capture-hint {
+  opacity: 1;
+}
+
+.mbs-capture:focus-visible {
+  outline: 2px solid var(--mk-accent);
+  outline-offset: -4px;
+  border-radius: 10px;
+}
+
+/* Asleep or disconnected: the kit's empty state at panel scale (as data-matter-content-unavailable
+   draws one), its action a push button. */
+.mbs-splash {
+  flex: 1;
+}
+
+.mbs-splash > svg {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 6px;
+  color: var(--mk-faint);
+}
+
+.mbs-splash > .mk-empty-title {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.mbs-splash > p:not(.mk-empty-title) {
+  max-width: 24rem;
+  color: var(--mk-muted);
+}
+
+.mbs-splash > [data-slot="button"] {
+  margin-top: 8px;
+}
+
+/* ---------- Activity trail ---------- */
+
+.mbs-trail-host {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* Only the step list scrolls, so the replayed frame stays in view beside the row it shows. */
+.mbs-trail {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 10px 0;
+  overflow: hidden;
+}
+
+.mbs-trail-bar {
+  display: flex;
+  flex: none;
+}
+
+.mbs-trail-empty {
+  padding: 24px 12px;
+  color: var(--mk-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.mbs-replay {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mbs-replay-caption {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.mbs-replay-label {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.mbs-scrub {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+/* The play glyph, not its button, sits on the trail's edge. */
+.mbs-scrub > :first-child {
+  margin-inline-start: -6px;
+}
+
+.mbs-scrub-range {
+  min-width: 0;
+  flex: 1;
+  margin: 0 6px;
+}
+
+.mbs-scrub-count {
+  min-width: 3.5em;
+  color: var(--mk-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.mbs-time {
+  flex: none;
+  color: var(--mk-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mbs-steps {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  margin-inline: -4px;
+  padding-bottom: 12px;
+  overflow: auto;
+}
+
+.mbs-step {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+  border-radius: 8px;
+  text-align: start;
+}
+
+.mbs-step:hover {
+  background: var(--mk-hover);
+}
+
+.mbs-step[aria-current] {
+  background: var(--mla-selected, var(--mk-hover));
+}
+
+.mbs-step:focus-visible {
+  outline: 2px solid var(--mk-accent);
+  outline-offset: -2px;
+}
+
+.mbs-step-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.mbs-step-label {
+  font-size: 13px;
+}
+
+.mbs-step-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--mk-muted);
+  font-size: 12px;
+}
+
+.mbs-step-meta > span:not(.mk-pill) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mbs-step-meta > :is(time, span:not(.mk-pill)) + :is(time, span:not(.mk-pill))::before {
+  content: "·";
+  margin-inline-end: 6px;
+}
+
+.mbs-replay-meta {
+  flex: none;
+}
+
+/* Frames keep the bot browser's 16:10 so nothing reflows as they load. */
+.mbs-frame-thumb {
+  position: relative;
+  display: grid;
+  width: 64px;
+  flex: none;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--mk-fill);
+  color: var(--mk-muted);
+}
+
+.mbs-frame-thumb[data-large] {
+  width: min(100%, calc(40vh * 1.6));
+  margin-inline: auto;
+  border-radius: 10px;
+}
+
+.mbs-frame-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mbs-frame-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.mbs-frame-note svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Live thumbnail ---------- */
+
+.mbs-thumb {
+  display: inline-flex;
+  width: 160px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  border-radius: 8px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.mbs-thumb-screen {
+  position: relative;
+  display: grid;
+  width: 160px;
+  height: 100px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--mk-fill);
+  color: var(--mk-muted);
+}
+
+.mbs-thumb:hover .mbs-thumb-screen {
+  box-shadow: 0 0 0 2px var(--mk-accent);
+}
+
+.mbs-thumb:focus-visible {
+  outline: none;
+}
+
+.mbs-thumb:focus-visible .mbs-thumb-screen {
+  box-shadow: 0 0 0 2px var(--mk-accent);
+}
+
+.mbs-thumb-live {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--mk-success);
+  font-weight: 500;
+}
+
+.mbs-thumb-live::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.mbs-thumb-live::after {
+  color: var(--mk-muted);
+  content: "·";
+}
+
+.mbs-thumb-empty {
+  width: 20px;
+  height: 20px;
+  color: var(--mk-faint);
+}
+
+.mbs-thumb-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mbs-thumb-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.mbs-thumb-note svg {
+  width: 13px;
+  height: 13px;
+}
+
+.mbs-thumb-host {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 2px;
+  color: var(--mk-muted);
+  font-size: 12px;
+}
+
+.mbs-thumb-host-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The bot's last pointer: a still dot with a halo, never a looping animation. */
+.mbs-ghost {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mk-accent);
+  box-shadow:
+    0 0 0 1.5px #fff,
+    0 0 0 3px color-mix(in srgb, var(--mk-accent) 30%, transparent);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+/* ---------- Hand-back receipt ---------- */
+
+/* A lifecycle row, as the work log draws them: glyph on the lane, words on the text column, time
+   at the end. */
+.mbs-receipt {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 2px;
+  border-radius: 6px;
+  color: var(--mk-muted);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: start;
+}
+
+button.mbs-receipt:hover {
+  background: var(--mk-hover);
+}
+
+button.mbs-receipt:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.mbs-receipt-lane {
+  display: grid;
+  width: 24px;
+  height: 20px;
+  flex: none;
+  place-items: center;
+}
+
+.mbs-receipt-glyph {
+  width: var(--mnl-glyph, 14px);
+  height: var(--mnl-glyph, 14px);
+}
+
+.mbs-receipt-text {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mbs-capture-hint {
+    transition: none;
+  }
+}

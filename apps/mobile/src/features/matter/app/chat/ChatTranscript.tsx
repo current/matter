@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { BotGroupTailContext } from "./bot/BotChatContext";
 import {
   SEND_TO_TOP_ANCHOR_OFFSET,
   pinnedMessageTop,
@@ -79,6 +80,8 @@ import {
 } from "../../../threads/threadMessageJump";
 import { MATTER_CHAT_CARDS, MatterChatFooterCards } from "./cards";
 import { AiStatusRow } from "./cards/AiStatusRow";
+import { chatItemPhase } from "./cards/chatAiStatus";
+import { useBotChat } from "./bot/BotChatContext";
 import { ChatRowView } from "./ChatMessageRows";
 import {
   afterCommitMount,
@@ -166,6 +169,7 @@ const PIN_WAIT_MS = 400;
 const PIXEL_RATIO = PixelRatio.get();
 
 const NO_SEQUENCE_ATOM = Atom.make(0);
+const BOT_ROWS = { phaseOf: chatItemPhase };
 const NO_STATUS_ATOM = Atom.make("live" as const);
 const NO_ERROR_ATOM = Atom.make<string | null>(null);
 const NO_HISTORY_ATOM = Atom.make(EMPTY_THREAD_HISTORY_META);
@@ -411,8 +415,17 @@ export function ChatTranscript({
     ...outbox.map((message) => pendingMessage(message, false, working)),
   ];
   const { zen } = useMatterNavigationMode();
-  const hideWork = useHideWorkSetting().value || zen;
-  const built = buildChatTranscriptRows(entries, pending, { hasCard, folds, working, hideWork });
+  const botChat = useBotChat();
+  const hideWorkSetting = useHideWorkSetting().value || zen;
+  // A bot's chat folds each run to its own activity line, so the setting has nothing to hide.
+  const hideWork = botChat === null && hideWorkSetting;
+  const built = buildChatTranscriptRows(entries, pending, {
+    hasCard,
+    folds,
+    working,
+    hideWork,
+    bot: botChat === null ? null : BOT_ROWS,
+  });
   const [shownRows, setShownRows] = useState(built.rows);
   const rows = reuseChatRows(shownRows, built.rows);
   if (rows !== shownRows) setShownRows(rows);
@@ -606,7 +619,7 @@ export function ChatTranscript({
   };
   const liveGroup = built.live;
   const liveWork =
-    hideWork && liveGroup !== null
+    (hideWork || botChat !== null) && liveGroup !== null
       ? {
           open: liveGroup.open,
           onToggle: () => value.onToggleGroup(liveGroup.key, !liveGroup.open),
@@ -833,7 +846,7 @@ export function ChatTranscript({
       reportFar(
         phase === PIN_NONE
           ? fromEnd > event.layoutMeasurement.height - hidden.get()
-          : phase === PIN_RESTING && pinnedReplyPastEnd(fromEnd),
+          : phase === PIN_RESTING && pinnedReplyPastEnd(fromEnd - sendPin.reserve.get()),
       );
     },
     onEndDrag: () => {
@@ -931,7 +944,9 @@ export function ChatTranscript({
     const rowContentTop = row.pageY - container.pageY;
     const scrollY = end.scrollY.get();
     if (phase === PIN_RESTING) {
-      const endBelow = marker.pageY - container.pageY - (scrollY + list.height - inset);
+      // The room is blank: only the reply running past the bottom edge leaves anything to jump to.
+      const endBelow =
+        marker.pageY - reserve.height - container.pageY - (scrollY + list.height - inset);
       reportFar(pinnedReplyPastEnd(endBelow));
       return;
     }
@@ -1115,6 +1130,9 @@ export function ChatTranscript({
                     // A pinned turn's message stays put as the keyboard comes and goes; its room
                     // takes up the change.
                     keyboardLiftBehavior={pin.phase !== PIN_NONE ? "never" : "whenAtEnd"}
+                    // Lifting nothing, the keyboard moves no row and sends no scroll event, so
+                    // the inset a resting pin reads its end from comes from here too.
+                    onContentInsetChange={(inset) => end.insetBottom.set(inset.bottom)}
                     onLayout={handleListLayout}
                     keyboardDismissMode="interactive"
                     keyboardShouldPersistTaps="always"
@@ -1194,7 +1212,9 @@ export function ChatTranscript({
                           </MText>
                         ) : null}
                         <ChatLiveWorkContext value={liveWork}>
-                          {source === null ? <AiStatusRow thread={thread} /> : source.status}
+                          <BotGroupTailContext value={built.botTailMs}>
+                            {source === null ? <AiStatusRow thread={thread} /> : source.status}
+                          </BotGroupTailContext>
                         </ChatLiveWorkContext>
                       </View>
                     </View>

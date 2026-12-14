@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { makeThreadShellFixture } from "../../../test-fixtures";
 import { filterCommandPaletteItems } from "../../keyboard/commandPaletteItems";
 import {
+  matterNeedsYouChats,
   matterNeedsYouCount,
   matterNextAttention,
   matterNextAttentionPaletteItem,
@@ -98,6 +99,47 @@ describe("matterNeedsYouCount", () => {
       },
     });
     expect(matterNeedsYouCount([parent, child], NOW)).toBe(1);
+  });
+});
+
+describe("a bot's conversations", () => {
+  const botId = "6f1c2b6e-1d2a-4f5b-9c3d-7e8f9a0b1c2d";
+  const roomId = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+  const main = `matter-bot-${botId}`;
+  const inBot = (id: string, overrides: Partial<EnvironmentThreadShell> = {}) =>
+    thread(id, {
+      lineage: {
+        rootThreadId: ThreadId.make(main),
+        parentThreadId: null,
+        relationshipToParent: null,
+      },
+      ...overrides,
+    });
+  const botThreads = [
+    thread(main),
+    inBot(`matter-discussion-${roomId}-${botId}`, {
+      hasPendingApprovals: true,
+      latestUserMessageAt: hoursAgo(1),
+    }),
+    inBot("matter-topic-plans", { hasPendingApprovals: true, latestUserMessageAt: hoursAgo(3) }),
+    thread("asks", { hasPendingApprovals: true, latestUserMessageAt: hoursAgo(2) }),
+  ];
+
+  it("open as the bot's chat: Main for a room delivery, a topic as itself", () => {
+    const at = (active: string | null) =>
+      matterNextAttention(botThreads, active === null ? null : key(active), NOW).next?.threadId;
+    expect(at(null)).toBe(main);
+    expect(at(main)).toBe("asks");
+    expect(at("asks")).toBe("matter-topic-plans");
+  });
+
+  it("count once for the bot, named by it", () => {
+    expect(
+      matterNeedsYouChats(botThreads, NOW).map((chat) => [chat.ref.threadId, chat.botId]),
+    ).toEqual([
+      [main, botId],
+      ["asks", null],
+    ]);
   });
 });
 

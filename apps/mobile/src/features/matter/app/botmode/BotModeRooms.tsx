@@ -1,0 +1,153 @@
+import {
+  roomArchiveKind,
+  roomGroups,
+  roomNeedsDiscussionArchive,
+} from "@t3tools/client-runtime/matter/room-discussions";
+import { useGT } from "gt-react-native";
+import { StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import * as Dialog from "../../../../components/ui/Dialog";
+import { RefreshControl } from "../../../../components/ui/RefreshControl";
+import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
+import { matterBotRoomsActions, type MachineRoom } from "../api/matterBotRooms";
+import { RoomRow, type RoomRowAction } from "../bots/rooms/RoomRow";
+import { useMatterRootNavigation } from "../navigation/matterRoutes";
+import { MButton } from "../ui/MButton";
+import { MEmptyState } from "../ui/MEmptyState";
+import { MRow, MSection } from "../ui/MList";
+import { MatterColors, useLayoutMargin } from "../ui/tokens";
+import { BotModeTitle } from "./BotModeCrew";
+import { BOT_BAR_RESERVED } from "./botModeLayout";
+import type { BotModeContext } from "./useBotModeData";
+
+/** The rooms as the Bots roster lists them, on a page of their own. */
+export function BotModeRooms(props: { readonly context: BotModeContext }) {
+  const gt = useGT();
+  const { context } = props;
+  const { roster, machines, online, writable, bots, hosts, rooms } = context;
+  const root = useMatterRootNavigation();
+  const insets = useSafeAreaInsets();
+  const margin = useLayoutMargin();
+  const several = machines.length > 1;
+  const archiveKind = roomArchiveKind(rooms.archived.map(({ room }) => room));
+  // A room needs two enabled bots on one machine this device may operate.
+  const canRoom = hosts.some(
+    (id) =>
+      online.has(id) &&
+      writable.has(id) &&
+      bots.filter((entry) => entry.environmentId === id && entry.bot.enabled).length >= 2,
+  );
+  const newRoom = () => root.navigate("NewBotRoom");
+  const about = gt`A room is a group chat with two to six of your bots, where they hand work to each other.`;
+
+  const onRoomAction = (entry: MachineRoom, action: RoomRowAction) => {
+    if (
+      action !== "open" &&
+      (!online.has(entry.environmentId) || !writable.has(entry.environmentId))
+    )
+      return;
+    const params = { environmentId: entry.environmentId, roomId: entry.room.id };
+    switch (action) {
+      case "open":
+        return root.navigate("BotRoom", params);
+      case "settings":
+        return root.navigate("BotRoomSettings", params);
+      case "archive":
+        if (roomNeedsDiscussionArchive(entry.room))
+          return Dialog.alert(gt`Archive Room`, gt`Archive the other discussions first.`);
+        return Dialog.confirm({
+          title: gt`Archive This Room?`,
+          message: gt`Its bots stop talking here. Their own chats keep everything they did.`,
+          cancelText: gt`Cancel`,
+          confirmText: gt`Archive Room`,
+          destructive: true,
+          onConfirm: () =>
+            matterBotRoomsActions
+              .archive(entry.environmentId, entry.room.id)
+              .catch(() => Dialog.alert(gt`Couldn’t Archive the Room`, gt`Try again in a moment.`)),
+        });
+    }
+  };
+
+  const groups = roomGroups(rooms.rooms);
+  const body =
+    machines.length === 0 ? (
+      <MEmptyState
+        page
+        symbol="person.2"
+        title={gt`No Bots Available`}
+        description={gt`Connect to a machine with Matter Bots turned on.`}
+      />
+    ) : groups.length === 0 && rooms.archived.length === 0 ? (
+      <MEmptyState
+        page
+        symbol="bubble.left.and.bubble.right"
+        title={gt`No Rooms`}
+        description={about}
+      >
+        {canRoom ? (
+          <MButton size="small" variant="tinted" title={gt`New Room`} onPress={newRoom} />
+        ) : null}
+      </MEmptyState>
+    ) : (
+      <MSection footer={groups.length === 0 ? about : undefined}>
+        {groups.map((group) => {
+          const entry = group.main;
+          return (
+            <RoomRow
+              group={group}
+              writable={online.has(entry.environmentId) && writable.has(entry.environmentId)}
+              key={`${entry.environmentId}:${entry.room.id}`}
+              members={entry.room.memberIds.flatMap((id) => {
+                const match = roster.bots.find(
+                  (bot) => bot.environmentId === entry.environmentId && bot.bot.id === id,
+                );
+                return match ? [match.bot] : [];
+              })}
+              machine={
+                several
+                  ? (roster.machines.find(
+                      (machine) => machine.environmentId === entry.environmentId,
+                    )?.label ?? null)
+                  : null
+              }
+              onAction={onRoomAction}
+            />
+          );
+        })}
+        {canRoom ? <MRow title={gt`New Room`} action accessory="none" onPress={newRoom} /> : null}
+        {rooms.archived.length > 0 ? (
+          <MRow
+            title={
+              archiveKind === "discussions"
+                ? gt`Archived Discussions`
+                : archiveKind === "mixed"
+                  ? gt`Room Archive`
+                  : gt`Archived Rooms`
+            }
+            value={String(rooms.archived.length)}
+            onPress={() => root.navigate("ArchivedBotRooms")}
+          />
+        ) : null}
+      </MSection>
+    );
+
+  return (
+    <NativeScrollView
+      contentInsetAdjustmentBehavior="never"
+      style={styles.fill}
+      contentContainerStyle={{ paddingTop: insets.top, paddingBottom: BOT_BAR_RESERVED }}
+      refreshControl={
+        <RefreshControl refreshing={context.refreshing} onRefresh={context.refresh} />
+      }
+    >
+      <BotModeTitle title={gt`Rooms`} inset={margin} />
+      {body}
+    </NativeScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1, backgroundColor: MatterColors.groupedBackground },
+});

@@ -19,6 +19,7 @@ import { View } from "react-native";
 
 import type { AppBarMenu, AppBarMenuItem } from "../../../../components/ui/AppBar.types";
 import { tryOpenWebLink } from "../../../../lib/openExternalUrl";
+import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useOpenPullRequest } from "../../../../native/useOpenPullRequest";
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { useEnvironmentQuery } from "../../../../state/query";
@@ -53,6 +54,7 @@ import { pageOptions } from "../navigation/matterScreenOptions";
 import { useCompactPageBar, useTabletopDeck } from "../navigation/useShellLayout";
 import { MatterSpace } from "../ui/tokens";
 import { ShellChromeContext } from "../navigation/shellChrome";
+import { botModelMenuItems, useBotModelMenu } from "./bot/botModelMenuStore";
 import { useChatGround } from "./chatColors";
 
 type NativeMenuItems = NativeStackHeaderItemMenu["menu"]["items"];
@@ -113,6 +115,8 @@ export interface ChatBarModel {
     readonly open: () => void;
   } | null;
   readonly more: ReadonlyArray<AppBarMenuItem>;
+  /** A bot's Computer, a button of its own beside More while the bot may browse. */
+  readonly computer?: (() => void) | null;
   /** The chat a subagent or delegated task runs under, which its Back returns to in a page. */
   readonly parent: { readonly chat: ChatParams; readonly title: string } | null;
 }
@@ -192,7 +196,14 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   // The branch lives in the git menu: a slug under the title reads as a terminal's prompt.
   const owner = useBotForChat(chat, shell);
   const topic = owner !== null && owner.bot.mainThreadId !== chat.threadId;
-  const subtitle = topic ? owner.bot.name : (project?.title ?? "");
+  // A bot's Main names its handle only where it adds something: "@rex" under "Rex" says nothing.
+  const subtitle = topic
+    ? owner.bot.name
+    : owner !== null
+      ? owner.bot.handle.toLowerCase() === owner.bot.name.toLowerCase()
+        ? ""
+        : `@${owner.bot.handle}`
+      : (project?.title ?? "");
   const pr = gitStatus?.pr ?? null;
   // The chat's sheets live on the root stack, whichever stack holds the chat.
   const mountedRoutes: ReadonlyArray<string> = root.getState()?.routeNames ?? [];
@@ -209,6 +220,14 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   const botParams =
     owner && canRead ? { environmentId: owner.environmentId, botId: owner.bot.id } : null;
   const { zen } = useMatterNavigationMode();
+  // The bot's model and effort, which its composer leaves out of the field's row.
+  const modelMenu = useBotModelMenu(
+    owner === null ? null : scopedThreadKey(target.environmentId, target.threadId),
+  );
+  const openComputer =
+    botParams !== null && owner?.bot.enabled && owner.bot.grants.browser
+      ? () => root.navigate("BotComputer", { ...botParams, threadId: target.threadId, placement })
+      : null;
   const more: AppBarMenuItem[] = [
     {
       id: "zen-mode",
@@ -239,6 +258,17 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
             id: "bot",
             inline: true,
             items: [
+              ...(modelMenu === null
+                ? []
+                : [
+                    {
+                      id: "bot-model",
+                      // The native bar's submenus take no subtitle, so the row names itself beside the model.
+                      title: gt`Model: ${{ model: modelMenu.label }}`,
+                      icon: "cpu",
+                      items: botModelMenuItems(modelMenu),
+                    },
+                  ]),
               {
                 id: "bot-artifacts",
                 title: gt`Artifacts`,
@@ -268,21 +298,16 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
                 icon: "calendar.badge.clock",
                 onPress: () => root.navigate("BotRoutines", botParams),
               },
-              ...(owner?.bot.enabled && owner.bot.grants.browser
-                ? [
+              ...(openComputer === null
+                ? []
+                : [
                     {
                       id: "bot-computer",
                       title: gt`Computer`,
                       icon: "display",
-                      onPress: () =>
-                        root.navigate("BotComputer", {
-                          ...botParams,
-                          threadId: target.threadId,
-                          placement,
-                        }),
+                      onPress: openComputer,
                     },
-                  ]
-                : []),
+                  ]),
               // Only bots allowed to use email; the sheet says when the add-on is off.
               ...(owner?.bot.grants.email === true
                 ? [
@@ -410,6 +435,19 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
     };
   }
 
+  // A bot's chat is a conversation: no git menu or pull request, whatever folder it works in.
+  if (owner !== null) {
+    return {
+      title,
+      subtitle,
+      git: null,
+      pullRequest: null,
+      more,
+      computer: openComputer,
+      parent: null,
+    };
+  }
+
   const shownPr = pr !== null && (pr.state === "open" || pr.state === "merged") ? pr : null;
   const gitItems =
     showGit && gitMenu !== null
@@ -454,7 +492,10 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   const ground = useChatGround().hex;
   // The vertical bar carries the toggle itself, so the bar keeps no room for the disc.
   const hasDrawer = !tabletop && (chrome?.menuDisc ?? null) !== null;
-  const { title, subtitle, git, pullRequest, more, parent } = useChatBarModel(chat, placement);
+  const { title, subtitle, git, pullRequest, more, computer, parent } = useChatBarModel(
+    chat,
+    placement,
+  );
   const botTitle = useBotChatTitle(chat, subtitle);
   const minimal = chrome?.zen === true;
   const root = useMatterRootNavigation();
@@ -475,7 +516,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
   // Beside the status block a narrow page keeps its title by folding git and the pull request into
   // More, as a compact toolbar does, and so does a vertical bar too short for them.
   const compactPageBar = useCompactPageBar(
-    1 + (git === null ? 0 : 1) + (pullRequest === null ? 0 : 1),
+    1 + (git === null ? 0 : 1) + (pullRequest === null ? 0 : 1) + (computer ? 1 : 0),
   );
   const compact = compactPageBar || chrome?.zen;
   const moreItems: ReadonlyArray<AppBarMenuItem> = compact
@@ -510,6 +551,18 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page") {
                 hidesSharedBackground: minimal,
                 icon: sf("ellipsis"),
                 menu: { items: nativeMenuItems(moreItems) },
+              }),
+            ]
+          : []),
+        // The bot menu keeps Computer too, so a compact bar loses nothing.
+        ...(computer && !compact
+          ? [
+              withNativeGlassHeaderItem({
+                type: "button" as const,
+                label: "",
+                accessibilityLabel: gt`Computer`,
+                icon: sf("display"),
+                onPress: computer,
               }),
             ]
           : []),
@@ -654,6 +707,8 @@ export function useOpeningChatBar(
   const tabletop = useTabletopDeck() > 0;
   const ground = useChatGround().hex;
   const botTitle = useBotChatTitle(chat, project?.title ?? "");
+  // A bot's chat has no git menu; Computer takes its place while the bot may browse.
+  const owner = useBotForChat(chat, shell);
   const asideId = asideSessionIdOfThread(chat?.threadId);
   const aside = useAsideSession(ref?.environmentId ?? EnvironmentId.make("none"), asideId);
   if (chat === null) return null;
@@ -696,7 +751,14 @@ export function useOpeningChatBar(
         ? []
         : compact
           ? [placeholder(gt`More`, "ellipsis")]
-          : [placeholder(gt`More`, "ellipsis"), placeholder(gt`Git controls`, GIT_SYMBOL)],
+          : owner !== null
+            ? [
+                placeholder(gt`More`, "ellipsis"),
+                ...(owner.bot.enabled && owner.bot.grants.browser
+                  ? [placeholder(gt`Computer`, "display")]
+                  : []),
+              ]
+            : [placeholder(gt`More`, "ellipsis"), placeholder(gt`Git controls`, GIT_SYMBOL)],
   } as NativeStackNavigationOptions;
 }
 

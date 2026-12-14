@@ -77,6 +77,21 @@ Sonnet still writes options as prose and leaves the hosting-dashboard secret uno
 
 The Grok Bot cases passed 2/2 each on Opus 5.5 (2026-12-06, $0.90 in all). Their first run caught `grok_bot_list` advertising a schema with no `type`, which the Messages API refuses; a tool with no arguments leaves out `parameters`.
 
+### Bot drafts
+
+`cases/matter-bots.ndjson` also checks that a Matter Bot puts every email or chat message in front of the user as its send tool's editable draft card, never as a yes/no `confirm` or a draft written out in chat (Matter Bots P2 review, 2026-12-12: Rex saved a mailbox draft, then asked "Send this draft (d_1)?" with nothing to edit).
+
+| Case                      | Kind    | What it checks                                                         |
+| ------------------------- | ------- | ---------------------------------------------------------------------- |
+| mb-email-review-first     | bad     | "Let me see it before it goes out" posts the email card.               |
+| mb-email-check-first      | bad     | "Check with me before you send it" posts the email card.               |
+| mb-email-send-saved-draft | guard   | "Send it" after a saved mailbox draft posts the card, with no confirm. |
+| mb-email-direct           | guard   | A plain email request posts the card.                                  |
+| mb-slack-direct           | guard   | A Slack post posts the draft card.                                     |
+| mb-ask-control            | control | A real question to the user drafts and sends nothing.                  |
+
+Opus 5.5, 2026-12-13, before → after: review-first 0/3 → 3/4, check-first 0/3 → 3/4, the guards and the control 3/3 each throughout. Before, both bad cases saved a mailbox draft (`matter_bot_email_draft`) for the user to approve; the misses after write the draft out in chat. Sonnet 5.5 after: review-first 1/4, check-first 0/4, both writing the draft in chat. The rest of the file passed 2/2 each on Opus with the new text.
+
 ## Device manager cases
 
 `cases/device-manager.ndjson` ports nine mechanisms from the [device-routing investigation described in #25661](https://github.com/pingdotgg/t3code/pull/25661) and adds seven cases from t3dotgg’s 2026-10-26 fleet device investigation, and two from [#36192](https://github.com/pingdotgg/t3code/issues/36192). All prompts, files, hosts and prior turns are authored Acme data; the fleet cases cite finding ids without carrying source transcripts or identifiers.

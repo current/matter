@@ -1,0 +1,87 @@
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { n, part, plural, useGT, useMessages } from "gt-react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+
+import { MSymbol } from "../../ui/MSymbol";
+import { MText } from "../../ui/MText";
+import { MatterSpace } from "../../ui/tokens";
+import { selectionHaptic } from "../../ui/haptics";
+import { PHASE_GLYPHS, WORK_GLYPH_WEIGHT } from "../cards/workGlyph";
+import { useWorkLane } from "../cards/workLane";
+import { useChatTranscript } from "../ChatTranscriptContext";
+import type { ChatWorkGroup } from "../chatTranscriptRows";
+import { DisclosureChevron, useAccessibilityLines } from "../DisclosureChevron";
+import { decodeBotActivity } from "./botChatRows";
+import { botActivityPhrase } from "./botChatCopy";
+
+/**
+ * One run of a bot's work on one line ("Read 3 files · Used the browser · 1m 12s"), folded until
+ * the reader shows its steps, which open under it as the work log's rows.
+ */
+export function BotActivityLine(props: { readonly group: ChatWorkGroup }) {
+  const gt = useGT();
+  const m = useMessages();
+  const transcript = useChatTranscript();
+  const { glyph, lane, gap } = useWorkLane();
+  const lines = useAccessibilityLines();
+  const { group } = props;
+  const counts = decodeBotActivity(group.activity ?? "");
+  const elapsedMs = group.endedAtMs - group.startedAtMs;
+  const phrases =
+    counts.length > 0
+      ? counts.map((count) => botActivityPhrase(gt, count))
+      : [gt`${plural({ count: group.count }, { one: part`${n} step`, other: part`${n} steps` })}`];
+  // Steps with no completion time span a millisecond; that is no duration.
+  const duration = elapsedMs >= 1000 ? formatDuration(elapsedMs, m) : null;
+  const summary = [...phrases, ...(duration === null ? [] : [duration])].join(" · ");
+  const failed = group.failed ?? 0;
+  const failedText =
+    failed > 0
+      ? gt`${plural({ count: failed }, { one: part`${n} step failed`, other: part`${n} steps failed` })}`
+      : null;
+  const first = counts[0]?.phase;
+  const firstPhase = first === undefined || first === "input" ? "working" : first;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={failedText === null ? summary : `${summary}, ${failedText}`}
+      accessibilityState={{ expanded: group.open }}
+      accessibilityHint={group.open ? gt`Hides the steps` : gt`Shows the steps`}
+      onPress={() => {
+        selectionHaptic();
+        transcript.onToggleGroup(group.key, !group.open);
+      }}
+      style={({ pressed }) => [styles.row, { gap, opacity: pressed ? 0.55 : 1 }]}
+    >
+      <View style={[styles.glyph, { width: lane }]}>
+        <MSymbol
+          name={failed > 0 ? "exclamationmark.circle" : PHASE_GLYPHS[firstPhase]}
+          size={glyph}
+          weight={WORK_GLYPH_WEIGHT}
+          color={failed > 0 ? "errorInk" : "secondaryLabel"}
+        />
+      </View>
+      <MText variant="footnote" color="secondaryLabel" numberOfLines={lines} style={styles.text}>
+        {summary}
+        {failedText === null ? null : (
+          <MText variant="footnote" weight="600" color="errorInk">
+            {` · ${failedText}`}
+          </MText>
+        )}
+      </MText>
+      <DisclosureChevron open={group.open} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: MatterSpace.hit,
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+  },
+  glyph: { alignItems: "center" },
+  text: { flexShrink: 1 },
+});

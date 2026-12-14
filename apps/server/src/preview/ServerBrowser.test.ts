@@ -2833,6 +2833,7 @@ function botComputerPreview(portable = false) {
   };
   const computers = Layer.mock(BotComputer)({
     mode: portable ? "browser" : "desktop",
+    stepRecorder: (_bot, _thread, _page, _kind, run) => run,
     status: () => ({
       mode: portable ? "browser" : "desktop",
       awake: true,

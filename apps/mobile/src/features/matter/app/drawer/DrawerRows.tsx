@@ -1,4 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useBotForChat } from "../api/matterBots";
+import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -223,6 +225,8 @@ export function SidebarSectionHeader(props: {
 const NO_FAVICON = Atom.make<string | null>(null);
 
 const TILE_GLYPH = "#FFFFFF";
+/** secondarySystemBackground, the sidebar's ground, which a bot's eyes are cut from. */
+const SIDEBAR_GROUND = { light: "#F2F2F7", dark: "#1C1C1E" } as const;
 const NO_PROJECT_TINT = PlatformColor("systemGray");
 
 function projectTint(project: EnvironmentProject): ColorValue {
@@ -353,12 +357,21 @@ export function useChatPreviewText(preview: ChatPreview): string | null {
 export function useChatRowTimeText(time: ChatRowTime | null): string | null {
   const gt = useGT();
   const locale = useLocale();
+  return chatRowTimeLabel(time, locale, gt({ context: "when a chat last moved" })`Yesterday`);
+}
+
+/** `useChatRowTimeText` for a list of times, with "Yesterday" passed in already localized. */
+export function chatRowTimeLabel(
+  time: ChatRowTime | null,
+  locale: string,
+  yesterday: string,
+): string | null {
   if (time === null) return null;
   switch (time.kind) {
     case "time":
       return formatDate(locale, time.ms, { hour: "numeric", minute: "2-digit" });
     case "yesterday":
-      return gt({ context: "when a chat last moved" })`Yesterday`;
+      return yesterday;
     case "weekday":
       return formatDate(locale, time.ms, { weekday: "long" });
     case "date":
@@ -459,6 +472,8 @@ function DrawerChatRowView(props: {
   const gutter = gutterWidth(scale);
   const tile = tileSize(scale);
   const tiled = !nested && !grouped;
+  // A bot's own chat leads with the bot, as everywhere else it speaks.
+  const owner = useBotForChat(item.ref, props.shell ?? null);
   const timeText = time ? (
     <MText variant="footnote" color="secondaryLabel" tabular numberOfLines={1}>
       {time}
@@ -509,7 +524,18 @@ function DrawerChatRowView(props: {
           </View>
           {tiled ? (
             <View style={stacked ? styles.rowTileTop : styles.rowTile}>
-              <ChatTile project={props.project} size={tile} />
+              {owner === null ? (
+                <ChatTile project={props.project} size={tile} />
+              ) : (
+                <MatterBotAvatar
+                  avatar={owner.bot.avatar}
+                  identity={owner.bot.id}
+                  size={tile}
+                  activity="idle"
+                  motion="static"
+                  ground={dark ? SIDEBAR_GROUND.dark : SIDEBAR_GROUND.light}
+                />
+              )}
             </View>
           ) : null}
           <View style={styles.body}>

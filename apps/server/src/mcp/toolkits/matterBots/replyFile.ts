@@ -53,7 +53,7 @@ const stageReply = Effect.fn("MatterBots.stageReply")(function* (
   return yield* stageArtifactCopy(bot, threadId, { artifactId, version, format });
 });
 
-const prepareArtifact = Effect.fn("MatterBots.prepareArtifact")(function* (
+export const prepareArtifact = Effect.fn("MatterBots.prepareArtifact")(function* (
   botId: string,
   artifactId: string,
   version: number,

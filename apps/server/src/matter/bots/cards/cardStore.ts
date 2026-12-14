@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
+import { createRuleTables } from "./cardRules.ts";
 
 /**
  * Cards live in a fork table, outside upstream's migrations. `effect_json` is the host's own:
@@ -20,6 +21,7 @@ export const createCardTables = Effect.fn("createCardTables")(function* (sql: Sq
   yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_card_actions (
       action_id TEXT PRIMARY KEY, card_id TEXT NOT NULL, revision INTEGER NOT NULL,
       action TEXT NOT NULL, viewer TEXT NOT NULL, at TEXT NOT NULL)`;
+  yield* createRuleTables(sql);
 });
 
 export interface CardRow {

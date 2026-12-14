@@ -5,6 +5,7 @@ import {
   deriveMatterAiStatusPhaseFrom,
   MATTER_AI_STATUS_PHASE_ICONS,
   matterAiStatusToolPhase,
+  summarizeMatterAiStatusPhases,
   type MatterAiStatusRow,
 } from "./aiStatus.ts";
 
@@ -77,5 +78,32 @@ describe("matterAiStatusToolPhase", () => {
       Object.keys(MATTER_AI_STATUS_PHASE_ICONS) as Array<keyof typeof MATTER_AI_STATUS_PHASE_ICONS>
     ).filter((phase) => !MATTER_AI_STATUS_PHASE_ICONS[phase].active);
     expect(quiet).toEqual(["input"]);
+  });
+});
+
+describe("summarizeMatterAiStatusPhases", () => {
+  it("counts phases in the order the run reached them, without thinking", () => {
+    expect(
+      summarizeMatterAiStatusPhases(["thinking", "reading", "browsing", "reading", "writing"]),
+    ).toEqual([
+      { phase: "reading", count: 2 },
+      { phase: "browsing", count: 1 },
+    ]);
+  });
+
+  it("keeps thinking only when the run did nothing else", () => {
+    expect(summarizeMatterAiStatusPhases(["thinking", "thinking"])).toEqual([
+      { phase: "thinking", count: 2 },
+    ]);
+    expect(summarizeMatterAiStatusPhases([])).toEqual([]);
+  });
+
+  it("stops at the limit", () => {
+    expect(
+      summarizeMatterAiStatusPhases(["reading", "searching", "browsing", "editing"], 2),
+    ).toEqual([
+      { phase: "reading", count: 1 },
+      { phase: "searching", count: 1 },
+    ]);
   });
 });

@@ -284,6 +284,34 @@ export function isMatterBotDirectChat(
   );
 }
 
+const MATTER_BOT_MAIN_PREFIX = "matter-bot-";
+
+type BotFamilyCandidate = {
+  readonly id: string;
+  readonly lineage: { readonly rootThreadId: string };
+};
+
+/**
+ * The bot a thread belongs to: its Main, a topic or room delivery, or anything rooted in one.
+ * Null for ordinary threads. Topics and room deliveries are rooted at the bot's Main.
+ */
+export function matterBotFamilyBotId(thread: BotFamilyCandidate): string | null {
+  for (const id of [thread.lineage.rootThreadId, thread.id]) {
+    if (id.startsWith(MATTER_BOT_MAIN_PREFIX)) return id.slice(MATTER_BOT_MAIN_PREFIX.length);
+    const room = matterRoomThreadBinding(id);
+    if (room) return room.botId;
+  }
+  return null;
+}
+
+/**
+ * A bot's conversations are the bot's, never listed as threads of their own.
+ * @public Shared with the iOS app's lists.
+ */
+export function isMatterBotFamilyThread(thread: BotFamilyCandidate): boolean {
+  return matterBotFamilyBotId(thread) !== null;
+}
+
 function standaloneBotThread(
   thread: OrchestrationV2ThreadShell | OrchestrationV2AppThread,
   mainThreadId: ThreadId,

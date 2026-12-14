@@ -90,14 +90,17 @@ export function chatEntryFor(
   };
 }
 
-/** Top-level chats whose title, project or branch contains every word of `query`, newest first. */
+/**
+ * Top-level chats whose title, project or branch contains every word of `query`, newest first.
+ * A bot's conversations are the bot's, not chats of their own.
+ */
 export function searchChats(
   items: ReadonlyArray<MatterThreadItem>,
   query: string,
 ): ReadonlyArray<MatterThreadItem> {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return items
-    .filter((item) => item.parentKey === null)
+    .filter((item) => item.parentKey === null && item.botId == null)
     .filter((item) => {
       const haystack = [item.title, item.projectName, item.branch]
         .filter(Boolean)

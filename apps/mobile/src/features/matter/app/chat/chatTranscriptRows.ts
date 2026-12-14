@@ -1,7 +1,10 @@
 import { steerReceipt, type SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
+import type { MatterAiStatusPhase } from "@t3tools/client-runtime/matter/ai-status";
 import { isMatterReminder } from "@t3tools/client-runtime/work-log/thread-feed";
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+
+import { BOT_GROUP_GAP_MS, encodeBotActivity, isMatterBotCardItem } from "./bot/botChatRows";
 
 export type ChatTurnEntry = OrchestrationV2ProjectedTurnItem;
 type TurnItem = ChatTurnEntry["item"];
@@ -44,6 +47,9 @@ export interface ChatWorkGroup {
   /** A step is still running. */
   readonly live: boolean;
   readonly open: boolean;
+  /** A bot chat's activity line: its steps by phase (`encodeBotActivity`) and how many failed. */
+  readonly activity?: string;
+  readonly failed?: number;
 }
 
 export type ChatRow =
@@ -68,6 +74,8 @@ export type ChatRow =
       readonly final: boolean;
       /** With work details hidden, its turn's work, which a tap on it unfolds or folds. */
       readonly groups: ReadonlyArray<ChatWorkGroup>;
+      /** In a bot chat, the first of a run of the bot's messages: it carries the avatar and name. */
+      readonly botLead?: boolean;
     }
   | { readonly kind: "card"; readonly key: string; readonly entry: ChatTurnEntry }
   | { readonly kind: "work-group"; readonly key: string; readonly group: ChatWorkGroup }
@@ -115,6 +123,13 @@ export interface ChatRowOptions {
    * group starts folded.
    */
   readonly hideWork?: boolean;
+  /**
+   * A bot's chat: each run of work is one activity line, folded until the reader shows its steps,
+   * the live one standing in the status line, and bot cards stay rows of their own.
+   */
+  readonly bot?: {
+    readonly phaseOf: (item: TurnItem) => MatterAiStatusPhase | null;
+  } | null;
 }
 
 export interface ChatTranscriptRows {
@@ -123,6 +138,11 @@ export interface ChatTranscriptRows {
   readonly live: ChatWorkGroup | null;
   /** Groups whose header is left out, so rows that join when one unfolds grow in. */
   readonly hidden: ReadonlySet<string>;
+  /**
+   * In a bot's chat, when its newest run of messages last spoke, while nothing the reader sent
+   * follows it: a status line that soon after continues that run. Null otherwise.
+   */
+  readonly botTailMs: number | null;
 }
 
 const RUNNING_STATUSES: ReadonlySet<string> = new Set(["pending", "running"]);
@@ -156,7 +176,9 @@ export function buildChatTranscriptRows(
 ): ChatTranscriptRows {
   const rows: ChatRow[] = [];
   const delivered = new Set<string>();
-  const hideWork = options.hideWork === true;
+  const bot = options.bot ?? null;
+  // A bot chat's activity line is already the folded form, so Hide Work Details changes nothing.
+  const hideWork = bot === null && options.hideWork === true;
   const hidden = new Set<string>();
   let liveGroup: ChatWorkGroup | null = null;
   let run: ChatTurnEntry[] = [];
@@ -183,7 +205,8 @@ export function buildChatTranscriptRows(
     // Between steps nothing runs, yet the turn's newest group is still being worked on.
     const live =
       run.some((entry) => RUNNING_STATUSES.has(entry.item.status)) || (trailing && options.working);
-    const open = options.folds.get(key) ?? (trailing && options.working && !hideWork);
+    const open =
+      options.folds.get(key) ?? (trailing && options.working && !hideWork && bot === null);
     const group: ChatWorkGroup = {
       key,
       count: run.length,
@@ -191,6 +214,17 @@ export function buildChatTranscriptRows(
       endedAtMs: Math.max(...run.map((entry) => itemEndMs(entry.item))),
       live,
       open,
+      ...(bot === null
+        ? {}
+        : {
+            activity: encodeBotActivity(
+              run.flatMap((entry) => {
+                const phase = bot.phaseOf(entry.item);
+                return phase === null ? [] : [phase];
+              }),
+            ),
+            failed: run.filter((entry) => entry.item.status === "failed").length,
+          }),
     };
     if (trailing && live) liveGroup = group;
     unowned.push(group);
@@ -211,7 +245,7 @@ export function buildChatTranscriptRows(
 
   for (const entry of entries) {
     const item = entry.item;
-    if (isWorkLogItem(item)) {
+    if (isWorkLogItem(item) && !(bot !== null && isMatterBotCardItem(item))) {
       run.push(entry);
       continue;
     }
@@ -237,28 +271,61 @@ export function buildChatTranscriptRows(
   // An owned group hides while folded, and so does the live one, which the status line unfolds.
   // Work in a turn with no reply keeps its header, so nothing becomes unreachable.
   const ownedKeys = new Set([...owned.values()].flat().map((group) => group.key));
-  const shown = !hideWork
-    ? rows
-    : rows.flatMap((row): ChatRow[] => {
-        if (row.kind === "work-group") {
-          if (!row.group.open && (ownedKeys.has(row.key) || row.group === liveGroup)) {
-            hidden.add(row.key);
-            return [];
-          }
-          return [row];
-        }
-        if (row.kind === "assistant") {
-          const groups = owned.get(row.key);
-          return [groups === undefined ? row : { ...row, groups }];
-        }
-        return [row];
-      });
+  const botTail = { ms: null as number | null };
+  const shown =
+    bot !== null
+      ? botRows(rows, liveGroup, hidden, botTail)
+      : !hideWork
+        ? rows
+        : rows.flatMap((row): ChatRow[] => {
+            if (row.kind === "work-group") {
+              if (!row.group.open && (ownedKeys.has(row.key) || row.group === liveGroup)) {
+                hidden.add(row.key);
+                return [];
+              }
+              return [row];
+            }
+            if (row.kind === "assistant") {
+              const groups = owned.get(row.key);
+              return [groups === undefined ? row : { ...row, groups }];
+            }
+            return [row];
+          });
 
   return {
     rows: markEarlierSteers(markFinalReplies(shown, options.working)),
     live: liveGroup,
     hidden,
+    botTailMs: botTail.ms,
   };
+}
+
+/**
+ * A bot chat's rows: the live run's line hides while folded, since the status line stands in for
+ * it, and each run of the bot's messages leads with its avatar and name. A message the reader
+ * sends, or a long pause, starts a new run.
+ */
+function botRows(
+  rows: ReadonlyArray<ChatRow>,
+  liveGroup: ChatWorkGroup | null,
+  hidden: Set<string>,
+  tail: { ms: number | null },
+): ChatRow[] {
+  let lastBotMs: number | null = null;
+  const shown = rows.flatMap((row): ChatRow[] => {
+    if (row.kind === "work-group" && row.group === liveGroup && !row.group.open) {
+      hidden.add(row.key);
+      return [];
+    }
+    if (row.kind === "user" || row.kind === "pending") lastBotMs = null;
+    if (row.kind !== "assistant") return [row];
+    const atMs = itemStartMs(row.item);
+    const botLead = lastBotMs === null || atMs - lastBotMs >= BOT_GROUP_GAP_MS;
+    lastBotMs = atMs;
+    return [{ ...row, botLead }];
+  });
+  tail.ms = lastBotMs;
+  return shown;
 }
 
 function markEarlierSteers(rows: ChatRow[]): ReadonlyArray<ChatRow> {

@@ -1,8 +1,11 @@
 // oxlint-disable effecttsgo/global-date -- Timeline sections follow the device's local calendar days, outside an Effect runtime.
-import type {
-  ProviderDriverKind,
-  ProviderInteractionMode,
-  ScopedThreadRef,
+import {
+  isMatterBotTopicThreadId,
+  matterBotFamilyBotId,
+  matterBotMainThreadId,
+  type ProviderDriverKind,
+  type ProviderInteractionMode,
+  type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
@@ -66,6 +69,8 @@ export interface MatterThreadItem {
   readonly worktreePath: string | null;
   /** Goal threads carry a small target glyph. */
   readonly interactionMode?: ProviderInteractionMode;
+  /** The Matter Bot whose conversation this is; its Crew row lists it, never the Timeline. */
+  readonly botId?: string | null;
 }
 
 /**
@@ -173,6 +178,7 @@ export function buildMatterThreadItem(
     branch: thread.branch ?? null,
     worktreePath: thread.worktreePath ?? null,
     interactionMode: thread.interactionMode,
+    botId: matterBotFamilyBotId(thread),
   };
 }
 
@@ -442,10 +448,9 @@ function sortMatterPinned<T extends MatterThreadItem>(items: ReadonlyArray<T>): 
 }
 
 /**
- * The feed in reading order. State leads: everything waiting on you, then pinned (which keeps its
- * place while it runs), then everything else working, whatever its age. The rest follows by local
- * day, then by rolling week and month, then by calendar month, and snoozed and settled threads
- * close the list, so nothing put away vanishes. Empty sections are left out.
+ * The feed in reading order: waiting on you, pinned, working, then by day, week and month, with
+ * snoozed and settled threads last so nothing put away vanishes. Empty sections are left out, and
+ * so are bots' conversations: their Crew row carries their state.
  */
 export function buildTimelineSections<T extends MatterThreadItem>(
   items: ReadonlyArray<T>,
@@ -470,6 +475,7 @@ export function buildTimelineSections<T extends MatterThreadItem>(
     else bucket.push(item);
   };
   for (const item of items) {
+    if (item.botId != null) continue;
     const raisesHand = timelineRaisesHand(item, needsChildParents);
     if (options.projectFilter !== null && item.projectKey !== options.projectFilter) continue;
     if (options.filter === "needs" && !raisesHand) continue;
@@ -537,6 +543,7 @@ export function buildTimelineSections<T extends MatterThreadItem>(
 /**
  * What attention cycling visits, in order: the Needs you section as the Timeline shows it, then
  * finished chats nobody has opened yet, newest first. Settled and snoozed chats are left out.
+ * Bots' conversations stay queued, though no section lists them; each client opens them as the bot.
  */
 export function matterAttentionQueue(
   items: ReadonlyArray<MatterThreadItem>,
@@ -552,6 +559,74 @@ export function matterAttentionQueue(
   }
   const newestFirst = timelineNewestFirst(options.sort);
   return [...needs.sort(newestFirst), ...unseen.sort(newestFirst)].map((item) => item.key);
+}
+
+export interface MatterBotChat {
+  readonly botId: string;
+  /** The topic it opens as, or null for the bot's Main. */
+  readonly topic: string | null;
+  readonly ref: ScopedThreadRef;
+  readonly key: string;
+}
+
+/**
+ * Where a bot's conversation opens on the bot's page: a topic as itself, Main and room deliveries
+ * on Main. A subagent opens as the topic it works under when `items` can walk up to it.
+ * Null for ordinary threads.
+ */
+export function matterBotChat(
+  item: MatterThreadItem,
+  items?: ReadonlyMap<string, MatterThreadItem>,
+): MatterBotChat | null {
+  if (item.botId == null) return null;
+  let top = item;
+  const visited = new Set([item.key]);
+  for (
+    let parent = top.parentKey === null ? undefined : items?.get(top.parentKey);
+    parent !== undefined && !visited.has(parent.key);
+    parent = top.parentKey === null ? undefined : items?.get(top.parentKey)
+  ) {
+    visited.add(parent.key);
+    top = parent;
+  }
+  const topic = isMatterBotTopicThreadId(top.ref.threadId) ? top.ref.threadId : null;
+  const ref = scopeThreadRef(item.ref.environmentId, topic ?? matterBotMainThreadId(item.botId));
+  return { botId: item.botId, topic, ref, key: scopedThreadKey(ref) };
+}
+
+export interface MatterAttentionChat {
+  /** The chat that opens: the thread itself, or the bot chat its conversation opens in. */
+  readonly key: string;
+  readonly ref: ScopedThreadRef;
+  /** The first queued thread that put the chat in the queue. */
+  readonly item: MatterThreadItem;
+  readonly botId: string | null;
+}
+
+/**
+ * The attention queue as the chats it opens: a bot's conversations under the bot chat its page
+ * opens (Main, or each topic), once each, at the place of the first of them.
+ */
+export function matterAttentionChats(
+  items: ReadonlyMap<string, MatterThreadItem>,
+  options: { readonly needsChildParents: ReadonlySet<string>; readonly sort: MatterTimelineSort },
+): ReadonlyArray<MatterAttentionChat> {
+  const chats = new Map<string, MatterAttentionChat>();
+  for (const key of matterAttentionQueue([...items.values()], options)) {
+    const item = items.get(key);
+    if (item === undefined) continue;
+    const bot = matterBotChat(item, items);
+    const chatKey = bot?.key ?? key;
+    if (!chats.has(chatKey)) {
+      chats.set(chatKey, {
+        key: chatKey,
+        ref: bot?.ref ?? item.ref,
+        item,
+        botId: bot?.botId ?? null,
+      });
+    }
+  }
+  return [...chats.values()];
 }
 
 /** The chat after the open one, wrapping; the first when the open one isn't queued. */

@@ -59,6 +59,7 @@ import { MatterBotVoiceField } from "./MatterBotVoiceField";
 import { MatterBotIMessageSection } from "./MatterBotIMessageSection";
 import { MatterBotSlackSection } from "./MatterBotSlackSection";
 import { MatterBotChannelSection } from "./MatterBotChannelSection";
+import { MatterBotSendRules } from "./MatterBotSendRules";
 import {
   bumpMatterBots,
   matterBotErrorMessage,
@@ -312,6 +313,16 @@ export function MatterBotSettings({
                 />
               ),
             )}
+          </SettingsSection>
+
+          <SettingsSection title={gt`Sends without asking`}>
+            <MatterBotSendRules
+              config={config}
+              environmentId={environmentId}
+              botId={bot.id}
+              botName={bot.name}
+              connected={connected}
+            />
           </SettingsSection>
 
           <MatterBotConnections config={config} bot={bot} />

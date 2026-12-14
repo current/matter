@@ -204,7 +204,9 @@ it("sends live bot pointer positions only on the current page and viewer lease",
   const context = Object.assign(new NodeEvents.EventEmitter(), { pages: () => [first, second] });
   const surface = botBrowser(context as unknown as BrowserContext);
   const target = second as unknown as Page;
-  expect(surface.cursor(target)).toBeUndefined();
+  // Without a viewer the pointer is only remembered for the thumbnail.
+  surface.cursor(target)!(5, 6, "move");
+  expect(surface.pointer()).toEqual({ x: 5, y: 6 });
   const points: unknown[] = [];
   const watch = () =>
     surface.subscribe((point) => {
@@ -233,6 +235,7 @@ it("sends live bot pointer positions only on the current page and viewer lease",
   const afterNavigation = surface.cursor(target)!;
   surface.handoff();
   expect(surface.cursor(target)).toBeUndefined();
+  expect(surface.pointer()).toBeNull();
   surface.focus(target);
   afterNavigation(99, 42, "click");
   const beforeDisconnect = surface.cursor(target)!;

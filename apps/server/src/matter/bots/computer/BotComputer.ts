@@ -4,6 +4,8 @@ import * as NodeCrypto from "node:crypto";
 import {
   EnvironmentId,
   type MatterBot,
+  type MatterBotComputerSleepReason,
+  type MatterBotComputerThumbnail,
   type MatterBotDesktopAction,
   type MatterDesktopArchiveRequest,
   type MatterDesktopTransfer,
@@ -34,6 +36,15 @@ import { BOT_EGRESS_PATH, openEgressProxy } from "./egress.ts";
 import { makeTransferChecks } from "./documentTransfer.ts";
 import { botProfileDirectory } from "./profile.ts";
 import { signInSite } from "./login.ts";
+import { botViewport } from "./BotBrowser.ts";
+import {
+  botStepFrames,
+  captureStep,
+  isBrowserStepKind,
+  sessionDigest,
+  webHost,
+  type StepQuery,
+} from "./botStepFrames.ts";
 import { launchBotBrowser, launchBotDesktop, type BotDesktop } from "./BotDesktop.ts";
 import { launchWorkspace, type BotWorkspace } from "./BotWorkspace.ts";
 import {
@@ -62,6 +73,11 @@ interface RunningDesktop {
   lastBotAction: number | null;
 }
 
+const currentPage = (host: BotDesktop) => {
+  if ("surface" in host) return host.surface.current();
+  const pages = host.context.pages();
+  return pages.at(-1);
+};
 const connected = (host: BotDesktop) =>
   !host.context.isClosed() &&
   host.context.browser()?.isConnected() &&
@@ -80,6 +96,41 @@ const make = Effect.gen(function* () {
       : undefined;
   let closing = false;
   const active = new Map<string, RunningDesktop>();
+  const runFork = Effect.runForkWith(yield* Effect.context<never>());
+  const clock = yield* Clock.Clock;
+  const wallClock = () => clock.currentTimeMillisUnsafe();
+  const steps = botStepFrames(config.stateDir, wallClock);
+  const sleepReasons = new Map<string, MatterBotComputerSleepReason>();
+  const holds = new Map<string, { readonly at: number; readonly site: string | null }>();
+  const thumbnails = new Map<
+    string,
+    {
+      readonly at: number;
+      readonly live: RunningDesktop;
+      readonly result: Promise<MatterBotComputerThumbnail>;
+    }
+  >();
+  const recording = new Set<Promise<void>>();
+  const warn = (message: string, botId: string) =>
+    void runFork(Effect.logWarning(message, { botId }));
+  // Frames are for the people who watch a bot. They never reach a model.
+  const recordStep = (
+    botId: string,
+    page: Page | undefined,
+    step: Parameters<typeof steps.add>[1],
+  ) => {
+    if (closing) return;
+    const write = (page ? captureStep(page, 640) : Promise.resolve({ frame: "none" as const }))
+      .then((capture) =>
+        steps.add(botId, { ...step, host: "host" in capture ? capture.host : step.host }, capture),
+      )
+      .then(
+        () => undefined,
+        () => warn("Could not record a bot computer step.", botId),
+      );
+    recording.add(write);
+    void write.finally(() => recording.delete(write));
+  };
   // ServerBrowser can open a tab from inside an action. Launch and teardown need their own lock.
   const locks = new Map<string, { action: Semaphore.Semaphore; desktop: Semaphore.Semaphore }>();
   const locksFor = (id: string) => {
@@ -118,9 +169,11 @@ const make = Effect.gen(function* () {
       for (const viewer of viewers) yield* Deferred.await(viewer.done);
     }
   });
-  const retire = Effect.fnUntraced(function* (id: string) {
+  const retire = Effect.fnUntraced(function* (id: string, reason?: MatterBotComputerSleepReason) {
     const running = active.get(id);
     if (!running) return;
+    if (reason) sleepReasons.set(id, reason);
+    thumbnails.delete(id);
     // Closing the display itself disconnects every client, even if a request scope never drains.
     yield* haltViews(id, false);
     active.delete(id);
@@ -159,7 +212,11 @@ const make = Effect.gen(function* () {
         if (!forViewer) existing.lastBotAction = existing.lastUse;
         return existing;
       }
-      if (existing) yield* retire(id);
+      if (existing)
+        yield* retire(
+          id,
+          existing.egress !== egress || connected(existing.desktop) ? "route" : "stopped",
+        );
       const root = NodePath.join(config.stateDir, "server-browser");
       if (egress && peers.disabled !== undefined)
         return yield* new MatterBotError({ reason: "forbidden" });
@@ -204,9 +261,14 @@ const make = Effect.gen(function* () {
         viewers: new Set(),
       };
       active.set(id, live);
-      yield* allowed(id).pipe(Effect.tapError(() => retire(id)));
-      if (!connected(opened) || !(yield* routeAvailable(egress))) {
-        yield* retire(id);
+      yield* allowed(id).pipe(Effect.tapError(() => retire(id, "paused")));
+      const failed = !connected(opened)
+        ? "stopped"
+        : !(yield* routeAvailable(egress))
+          ? "route"
+          : null;
+      if (failed) {
+        yield* retire(id, failed);
         return yield* new MatterBotError({ reason: "thread" });
       }
       return live;
@@ -291,7 +353,7 @@ const make = Effect.gen(function* () {
                 (live && [...live.viewers].some((viewer) => viewer.session !== session))
               )
                 return yield* new MatterBotError({ reason: "conflict" });
-              yield* retire(id);
+              yield* retire(id, "slept");
             }),
           ),
     );
@@ -355,6 +417,19 @@ const make = Effect.gen(function* () {
           if ("surface" in live.desktop) live.desktop.surface.handoff();
         }
         yield* bots.computerChanged(id);
+        const now = yield* Clock.currentTimeMillis;
+        const held = holds.get(id);
+        if (take) holds.set(id, { at: now, site: current.site });
+        else holds.delete(id);
+        recordStep(id, live && connected(live.desktop) ? currentPage(live.desktop) : undefined, {
+          at: DateTime.formatIso(DateTime.makeUnsafe(now)),
+          kind: take ? "take" : "give-back",
+          ok: true,
+          host: null,
+          threadId: null,
+          controller: sessionDigest(take ? session : (current.controller ?? session)),
+          ...(take || !held ? {} : { heldMs: Math.max(0, now - held.at), signInSite: held.site }),
+        });
       }).pipe(Effect.uninterruptible),
     );
   });
@@ -402,7 +477,7 @@ const make = Effect.gen(function* () {
             return yield* new MatterBotError({ reason: "forbidden" });
         }
         yield* locksFor(id).desktop.withPermit(
-          retire(id).pipe(
+          retire(id, "route").pipe(
             Effect.andThen(
               sql`INSERT INTO matter_bot_computers(bot_id,egress_environment) VALUES(${id},${peer}) ON CONFLICT(bot_id) DO UPDATE SET egress_environment=excluded.egress_environment`,
             ),
@@ -475,7 +550,7 @@ const make = Effect.gen(function* () {
             yield* allowed(bot.id);
           }
           if (!(yield* routeAvailable(running.egress))) {
-            yield* locksFor(bot.id).desktop.withPermit(retire(bot.id));
+            yield* locksFor(bot.id).desktop.withPermit(retire(bot.id, "route"));
             return yield* new MatterBotError({ reason: "forbidden" });
           }
           running.lastUse = running.lastBotAction = yield* Clock.currentTimeMillis;
@@ -641,6 +716,8 @@ const make = Effect.gen(function* () {
         concurrency: "unbounded",
         discard: true,
       });
+      // Captures end once their browser closes. Let their writes finish before the state dir goes.
+      yield* Effect.promise(() => Promise.allSettled(recording));
     }),
   );
   const maintain = Effect.fnUntraced(function* (id: string) {
@@ -649,15 +726,17 @@ const make = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     if (live.apps && (live.apps.ended() || !(yield* Effect.isSuccess(allowedApps(id)))))
       yield* stopApps(live);
-    if (
-      !connected(live.desktop) ||
-      (!live.viewers.size &&
-        now - live.lastUse > (live.apps ? 60 : 5) * 60_000 &&
-        (now - live.lastUse > 30 * 60_000 || !(yield* state(id)).site)) ||
-      !(yield* Effect.isSuccess(allowed(id))) ||
-      !(yield* routeAvailable(live.egress))
+    let reason: MatterBotComputerSleepReason | null = null;
+    if (!connected(live.desktop)) reason = "stopped";
+    else if (
+      !live.viewers.size &&
+      now - live.lastUse > (live.apps ? 60 : 5) * 60_000 &&
+      (now - live.lastUse > 30 * 60_000 || !(yield* state(id)).site)
     )
-      return yield* retire(id);
+      reason = "idle";
+    else if (!(yield* Effect.isSuccess(allowed(id)))) reason = "paused";
+    else if (!(yield* routeAvailable(live.egress))) reason = "route";
+    if (reason) return yield* retire(id, reason);
     // Client-rendered sign-in forms can appear after both navigation and the browser action finish.
     const recent = live.lastBotAction !== null && now - live.lastBotAction < 60_000;
     if (!recent && ![...live.viewers].some((viewer) => viewer.controller)) return;
@@ -682,10 +761,92 @@ const make = Effect.gen(function* () {
       { concurrency: "unbounded", discard: true },
     ),
   ).pipe(Effect.repeat(Schedule.spaced("5 seconds")), Effect.forkScoped);
+  const stepRecorder = <A>(
+    botId: string | undefined,
+    threadId: string,
+    page: Page,
+    kind: string,
+    action: () => Promise<A>,
+  ): (() => Promise<A>) => {
+    if (!botId || !isBrowserStepKind(kind)) return action;
+    const settle = (ok: boolean) =>
+      recordStep(botId, page, {
+        at: DateTime.formatIso(DateTime.makeUnsafe(wallClock())),
+        kind,
+        ok,
+        host: null,
+        threadId,
+      });
+    return () =>
+      action().then(
+        (result) => {
+          settle(true);
+          return result;
+        },
+        (cause: unknown) => {
+          settle(false);
+          throw cause;
+        },
+      );
+  };
+  // Never wakes the computer, takes the action lock or counts as use.
+  const thumbnail = Effect.fn("BotComputer.thumbnail")(function* (id: string) {
+    const live = active.get(id);
+    if (!live || !connected(live.desktop))
+      return {
+        awake: false,
+        host: null,
+        frame: "none",
+        pointer: null,
+        viewport: botViewport,
+      } satisfies MatterBotComputerThumbnail;
+    const now = yield* Clock.currentTimeMillis;
+    const cached = thumbnails.get(id);
+    if (cached && cached.live === live && now - cached.at < 400)
+      return yield* Effect.promise(() => cached.result);
+    const desktop = live.desktop;
+    const page = currentPage(desktop);
+    const result = (page ? captureStep(page, 320) : Promise.resolve(undefined)).then(
+      (capture): MatterBotComputerThumbnail => ({
+        awake: true,
+        host: capture?.host ?? null,
+        frame: capture?.frame ?? "none",
+        ...(capture?.jpeg ? { image: Buffer.from(capture.jpeg).toString("base64") } : {}),
+        pointer: "surface" in desktop ? desktop.surface.pointer() : null,
+        viewport:
+          "surface" in desktop
+            ? botViewport
+            : (capture?.viewport ?? page?.viewportSize() ?? botViewport),
+      }),
+    );
+    thumbnails.set(id, { at: now, live, result });
+    return yield* Effect.promise(() => result);
+  });
+  const details = (id: string) =>
+    Effect.sync((): { host?: string | null; sleepReason?: MatterBotComputerSleepReason } => {
+      const live = active.get(id);
+      if (live && connected(live.desktop)) {
+        try {
+          const page = currentPage(live.desktop);
+          return { host: page ? webHost(page.url()) : null };
+        } catch {
+          return { host: null };
+        }
+      }
+      const sleepReason = sleepReasons.get(id);
+      return sleepReason ? { sleepReason } : {};
+    });
+  const stepIO = <A>(operation: () => Promise<A>) =>
+    Effect.tryPromise({ try: operation, catch: storage });
   return {
     state,
     mode,
     status,
+    details,
+    thumbnail,
+    stepRecorder,
+    listSteps: (id: string, query: StepQuery) => stepIO(() => steps.list(id, query)),
+    stepFrame: (id: string, stepId: string) => stepIO(() => steps.frame(id, stepId)),
     recovery,
     power,
     preparePage,

@@ -24,15 +24,7 @@ import {
   type ReactNode,
 } from "react";
 import { Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated, {
-  FadeIn,
-  FadeOut,
-  ReduceMotion,
-  runOnUI,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
 import { splitMarkdownDetails } from "../../../../lib/markdownDetails";
@@ -52,11 +44,16 @@ import {
 } from "../../replies/matterReplies";
 import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMessageScope.matter";
+import { DisclosureChevron, useAccessibilityLines } from "./DisclosureChevron";
+import { BotActivityLine } from "./bot/BotActivityLine";
+import { BOT_GUTTER, BUBBLE_INSET_X, BUBBLE_INSET_Y, useBotChat } from "./bot/BotChatContext";
+import { bubbleMeasureRuns, glueLinkSeparators, huggedBubbleTextWidth } from "./bot/botChatRows";
+import { BotMessageFrame } from "./bot/BotMessageFrame";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { WORK_GLYPH_WEIGHT, workStepGlyph } from "./cards/workGlyph";
 import { useWorkLane } from "./cards/workLane";
 import { ChatAttachments } from "./ChatAttachments";
-import { ChatFoldBody, afterCommitMount } from "./ChatMotionHeight";
+import { ChatFoldBody } from "./ChatMotionHeight";
 import { ChatRoomDeliveryRow, isRoomDelivery } from "./ChatRoomDeliveryRow";
 import { ChatAssignment } from "../bots/BotChatAssignments";
 import { ChatArtifactLinks } from "../bots/BotChatArtifacts";
@@ -77,7 +74,6 @@ import {
 } from "./chatReplyExcerpt";
 import { textExceedsHeight } from "./chatTextMetrics";
 import { useChatTranscript } from "./ChatTranscriptContext";
-import { MATTER_SPRING, useMatterMotion } from "./chatMotion";
 import { reactionControls } from "./MessageReactions";
 import { reactionMessageId } from "./chatTranscriptRows";
 import type {
@@ -92,11 +88,15 @@ import { chatWorkLabel } from "./chatWorkLabel";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, MatterSpace } from "../ui/tokens";
+import { MatterColors, MatterSpace, useMatterTintBubble } from "../ui/tokens";
 
 const BUBBLE_MAX_FRACTION = 0.8;
 const BUBBLE_FOLD_LINES = 14;
 const BUBBLE_FOLD_CHARS = 900;
+/** Room a bot's bubble leaves at the trailing edge, so it never reads as the reader's own. */
+const BOT_BUBBLE_TRAILING = 24;
+/** A bot chat's bubbles stop here on a wide page, as Messages' do, so lines stay readable. */
+const BOT_BUBBLE_MAX = 400;
 
 const NO_TEXT_ATOM = Atom.make<string | null>(null);
 
@@ -104,8 +104,11 @@ const NO_TEXT_ATOM = Atom.make<string | null>(null);
 export function ChatRowView(props: { readonly row: ChatRow }) {
   const { row } = props;
   const { margin, columnWidth, environmentId, threadId } = useChatTranscript();
+  const bot = useBotChat();
   const frame = { paddingHorizontal: margin };
   const column = { width: columnWidth, alignSelf: "center" as const };
+  // A bot's lines and steps start past its avatar column, on its bubbles' edge.
+  const botIndent = bot === null ? null : styles.botIndent;
   switch (row.kind) {
     case "user":
       return (
@@ -164,24 +167,47 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
             frame,
             styles.assistantFrame,
             // Its work is hidden: a turn's gap where the header was keeps back-to-back replies apart.
-            row.groups.length > 0 && !row.groups.some((group) => group.open)
+            // A bot group opens a new speaker's turn, as far from the message above as a reply is.
+            (row.groups.length > 0 && !row.groups.some((group) => group.open)) ||
+            (bot !== null && row.botLead === true)
               ? styles.assistantAfterHiddenWork
               : null,
           ]}
         >
           <View style={column}>
-            <ChatAssistantRow
-              reactable={reactionMessageId(row.entry, threadId) !== null}
-              item={row.item}
-              final={row.final}
-              groups={row.groups}
-            />
+            {bot === null ? (
+              <ChatAssistantRow
+                reactable={reactionMessageId(row.entry, threadId) !== null}
+                item={row.item}
+                final={row.final}
+                groups={row.groups}
+              />
+            ) : (
+              <BotMessageFrame bot={bot} lead={row.botLead === true}>
+                <ChatAssistantRow
+                  reactable={reactionMessageId(row.entry, threadId) !== null}
+                  item={row.item}
+                  final={row.final}
+                  groups={row.groups}
+                  bubble={{
+                    speaker: bot.name,
+                    maxTextWidth: Math.max(
+                      120,
+                      Math.min(columnWidth - BOT_GUTTER - BOT_BUBBLE_TRAILING, BOT_BUBBLE_MAX) -
+                        2 * BUBBLE_INSET_X,
+                    ),
+                  }}
+                />
+              </BotMessageFrame>
+            )}
             {row.final &&
             row.item.runId &&
             row.entry.visibility === "local" &&
             row.entry.sourceThreadId === threadId &&
             row.item.threadId === threadId ? (
-              <ChatArtifactLinks runId={row.item.runId} />
+              <View style={botIndent}>
+                <ChatArtifactLinks runId={row.item.runId} />
+              </View>
             ) : null}
           </View>
         </View>
@@ -189,7 +215,7 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
     case "card":
       return (
         <View style={[frame, styles.cardFrame]}>
-          <View style={column}>
+          <View style={[column, botIndent]}>
             <ChatCard entry={row.entry} />
           </View>
         </View>
@@ -197,15 +223,19 @@ export function ChatRowView(props: { readonly row: ChatRow }) {
     case "work-group":
       return (
         <View style={frame}>
-          <View style={column}>
-            <ChatWorkGroupHeader group={row.group} />
+          <View style={[column, botIndent]}>
+            {bot === null ? (
+              <ChatWorkGroupHeader group={row.group} />
+            ) : (
+              <BotActivityLine group={row.group} />
+            )}
           </View>
         </View>
       );
     case "work":
       return (
         <View style={[frame, row.last ? styles.workLast : null]}>
-          <View style={column}>
+          <View style={[column, botIndent]}>
             <ChatWorkRow entry={row.entry} />
           </View>
         </View>
@@ -241,6 +271,8 @@ function ChatUserRow(props: {
   const transcript = useChatTranscript();
   const receipt = useSteerReceiptText(props.steer, transcript.agentName);
   const [expanded, setExpanded] = useState(false);
+  // In a bot's chat your messages take the accent, as Messages sends in blue; elsewhere they stay grey.
+  const tintBubble = useMatterTintBubble();
   const presentation = resolveUserMessagePresentation({
     id: props.messageId,
     memoryUpkeep: props.memoryUpkeep,
@@ -274,7 +306,11 @@ function ChatUserRow(props: {
   const bubbleText = plainMessageText(
     matterReplyBubbleText(presentation.text, props.context),
   ).trim();
-  const bubbleWidth = Math.round(transcript.columnWidth * BUBBLE_MAX_FRACTION);
+  const tinted = useBotChat() !== null;
+  const bubbleWidth = Math.min(
+    Math.round(transcript.columnWidth * BUBBLE_MAX_FRACTION),
+    tinted ? BOT_BUBBLE_MAX : Number.POSITIVE_INFINITY,
+  );
   const long =
     bubbleText.length > BUBBLE_FOLD_CHARS || bubbleText.split("\n").length > BUBBLE_FOLD_LINES;
   const folded = long && !expanded;
@@ -315,6 +351,15 @@ function ChatUserRow(props: {
   });
   // The lifted bubble takes the width the bubble has at rest.
   const [shownWidth, setShownWidth] = useState(bubbleWidth);
+  // Wrapped text keeps its full width, so the bubble hugs its widest measured line instead.
+  const [widest, setWidest] = useState<{ readonly key: string; readonly width: number } | null>(
+    null,
+  );
+  const widestKey = `${fontScale}:${bubbleWidth}:${bubbleText}`;
+  const huggedWidth =
+    !long && widest !== null && widest.key === widestKey
+      ? Math.min(bubbleWidth, widest.width + BUBBLE_INSET_X * 2)
+      : undefined;
   const caption =
     props.pending === null || props.pending.acknowledged
       ? null
@@ -372,7 +417,9 @@ function ChatUserRow(props: {
                   width: Math.min(shownWidth, bubbleWidth),
                   fontSize: transcript.markdownStyle.fontSize,
                   fontFamily: transcript.markdownStyle.fontFamily,
-                  bubble: BUBBLE_HEX,
+                  bubble: tinted
+                    ? { light: tintBubble, dark: tintBubble, ink: MatterColors.white }
+                    : BUBBLE_HEX,
                 }
               : null
           }
@@ -397,7 +444,11 @@ function ChatUserRow(props: {
                   ]
                 : menu,
             )}
-            style={[styles.bubble, { maxWidth: bubbleWidth }]}
+            style={[
+              styles.bubble,
+              { maxWidth: bubbleWidth, width: huggedWidth },
+              tinted ? { backgroundColor: tintBubble } : null,
+            ]}
           >
             <Text
               // Fabric re-measures scaled text only when a prop changes, so a live text size
@@ -410,8 +461,17 @@ function ChatUserRow(props: {
                   lineHeight: transcript.markdownStyle.lineHeight,
                   fontFamily: transcript.markdownStyle.fontFamily,
                 },
+                tinted ? { color: MatterColors.white } : null,
               ]}
               {...(folded ? { numberOfLines: BUBBLE_FOLD_LINES - 2 } : {})}
+              onTextLayout={(event) => {
+                const lines = event.nativeEvent.lines;
+                if (lines.length < 2) return;
+                // React Native's own Text needs the space a line broke at to keep its last word.
+                const width = Math.ceil(Math.max(...lines.map((line) => line.width))) + 1;
+                if (widest?.key !== widestKey || widest.width !== width)
+                  setWidest({ key: widestKey, width });
+              }}
             >
               {bubbleText}
             </Text>
@@ -425,7 +485,7 @@ function ChatUserRow(props: {
                 }}
                 style={styles.foldButton}
               >
-                <MText variant="subheadline" weight="600" color="blue">
+                <MText variant="subheadline" weight="600" color={tinted ? "white" : "blue"}>
                   {folded ? gt`Show more` : gt`Show less`}
                 </MText>
               </Pressable>
@@ -579,10 +639,12 @@ function ChatAssistantRow(props: {
   readonly reactable: boolean;
   readonly final: boolean;
   readonly groups: ReadonlyArray<ChatWorkGroup>;
+  /** In a bot chat: a bubble fitted to the text, at most this wide, read with the bot's name. */
+  readonly bubble?: { readonly speaker: string; readonly maxTextWidth: number };
 }) {
   const gt = useGT();
   const transcript = useChatTranscript();
-  const { item, groups } = props;
+  const { item, groups, bubble } = props;
   const stepsOpen = groups.some((group) => group.open);
   const toggleSteps =
     groups.length === 0
@@ -644,6 +706,32 @@ function ChatAssistantRow(props: {
       .split("\n")
       .every((line) => line.includes("|"));
   const { card } = useChatGround();
+  const { fontScale } = useWindowDimensions();
+  const fontSize = transcript.markdownStyle.fontSize ?? 17;
+  // A reply hugs its longest measured line; until the measure lands (and while it streams) a
+  // generous guess stands in, so the bubble never wraps a word it would have fit.
+  const [measured, setMeasured] = useState<{
+    readonly text: string;
+    readonly scale: number;
+    readonly width: number | null;
+  } | null>(null);
+  const measureRuns = bubble !== undefined && !item.streaming ? bubbleMeasureRuns(text) : null;
+  const measure = measureRuns !== null;
+  const measuredWidth =
+    measure && measured !== null && measured.text === text && measured.scale === fontScale
+      ? measured.width
+      : undefined;
+  const textWidth =
+    bubble === undefined
+      ? transcript.columnWidth
+      : measuredWidth !== undefined
+        ? (measuredWidth ?? bubble.maxTextWidth)
+        : (huggedBubbleTextWidth(text, {
+            fontSize: fontSize * Math.max(fontScale, 1),
+            maxWidth: bubble.maxTextWidth,
+          }) ?? bubble.maxTextWidth);
+  const outerWidth = bubble === undefined ? textWidth : textWidth + 2 * BUBBLE_INSET_X;
+  const plain = stripReplyMarkdownToPlainText(text);
   const source = chatPreviewSource(text, item.streaming);
   const parsed = chatPreviewRuns(source);
   // A reply that is only an image or a rule has no text to lift; its source stands in.
@@ -654,37 +742,89 @@ function ChatAssistantRow(props: {
   return (
     <View>
       <MatterReplyHighlight messageId={item.messageId} />
+      {measure && bubble !== undefined ? (
+        <Text
+          // Fabric re-measures scaled text only when a prop changes.
+          key={fontScale}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+          style={[
+            styles.measure,
+            {
+              width: bubble.maxTextWidth,
+              fontSize,
+              lineHeight: transcript.markdownStyle.lineHeight,
+              fontFamily: transcript.markdownStyle.fontFamily,
+            },
+          ]}
+          onTextLayout={(event) => {
+            const { lines } = event.nativeEvent;
+            const widest = Math.max(0, ...lines.map((line) => wrappedLineWidth(line, fontSize)));
+            const width = widest > 0 ? Math.ceil(widest) + 1 : null;
+            setMeasured({
+              text,
+              scale: fontScale,
+              width: width !== null && width < bubble.maxTextWidth ? width : null,
+            });
+          }}
+        >
+          {measureRuns?.map((run) => (
+            <Text
+              key={run.at}
+              // The markdown view sets inline code at 0.9 of the text's size (EnrichedMarkdownText).
+              style={
+                run.code
+                  ? {
+                      fontFamily: transcript.markdownStyle.monoFontFamily,
+                      fontSize: fontSize * 0.9,
+                    }
+                  : undefined
+              }
+            >
+              {run.text}
+            </Text>
+          ))}
+        </Text>
+      ) : null}
       {hasText ? (
         // With no bubble to lift, a reply's text lifts on the platter. It offers Reply once finished.
         <ChatMessageMenu
           items={menu}
           preview={{
             runs,
-            width: transcript.columnWidth,
+            width: textWidth,
             fontSize: transcript.markdownStyle.fontSize,
             fontFamily: transcript.markdownStyle.fontFamily,
           }}
-          style={{ width: transcript.columnWidth }}
+          style={{ width: outerWidth }}
         >
           <View
             style={[
-              { width: transcript.columnWidth },
-              tableCard ? [styles.tableCard, { backgroundColor: card }] : null,
+              { width: outerWidth },
+              bubble !== undefined
+                ? [styles.botBubble, { backgroundColor: BUBBLE_COLOR }]
+                : tableCard
+                  ? [styles.tableCard, { backgroundColor: card }]
+                  : null,
             ]}
-            {...chatMessageAccessibility(stripReplyMarkdownToPlainText(text), [
-              ...menu,
-              ...(toggleSteps === null
-                ? []
-                : [
-                    { id: "activate", title: "", onPress: toggleSteps },
-                    {
-                      id: "steps",
-                      title: stepsOpen ? gt`Hide Steps` : gt`Show Steps`,
-                      onPress: toggleSteps,
-                    },
-                  ]),
-              ...chatReplyLinkActions(text, (href) => transcript.links.onLinkPress?.(href)),
-            ])}
+            {...chatMessageAccessibility(
+              bubble === undefined ? plain : `${bubble.speaker}, ${plain}`,
+              [
+                ...menu,
+                ...(toggleSteps === null
+                  ? []
+                  : [
+                      { id: "activate", title: "", onPress: toggleSteps },
+                      {
+                        id: "steps",
+                        title: stepsOpen ? gt`Hide Steps` : gt`Show Steps`,
+                        onPress: toggleSteps,
+                      },
+                    ]),
+                ...chatReplyLinkActions(text, (href) => transcript.links.onLinkPress?.(href)),
+              ],
+            )}
             {...(toggleSteps === null
               ? {}
               : {
@@ -693,17 +833,15 @@ function ChatAssistantRow(props: {
                     : gt`Shows the steps the agent took`,
                 })}
           >
-            <MatterStreamingMessageScope
-              streaming={item.streaming}
-              imageWidth={transcript.columnWidth}
-            >
+            <MatterStreamingMessageScope streaming={item.streaming} imageWidth={textWidth}>
               <ChatAssistantMarkdown
                 markdown={text}
-                tableBleed={transcript.tableBleed}
+                tableBleed={bubble === undefined ? transcript.tableBleed : 0}
+                {...(bubble === undefined ? {} : { bubbleTextWidth: textWidth })}
                 {...(toggleSteps === null ? {} : { onTextPress: toggleSteps })}
               />
             </MatterStreamingMessageScope>
-            {tableCard ? <TableEdgeFades bleed={0} /> : null}
+            {tableCard && bubble === undefined ? <TableEdgeFades bleed={0} /> : null}
           </View>
         </ChatMessageMenu>
       ) : null}
@@ -715,7 +853,7 @@ function ChatAssistantRow(props: {
             quoteSource={
               props.reactable && transcript.pdfBotId ? { botId: transcript.pdfBotId, item } : null
             }
-            width={Math.min(transcript.columnWidth, 360)}
+            width={Math.min(bubble?.maxTextWidth ?? transcript.columnWidth, 360)}
             align="leading"
             onPreview={transcript.onPreview}
             messageActions={menu.filter(
@@ -725,7 +863,9 @@ function ChatAssistantRow(props: {
         </View>
       ) : null}
       {reactions.chips}
-      {table && transcript.tableBleed > 0 ? <TableEdgeFades bleed={transcript.tableBleed} /> : null}
+      {table && bubble === undefined && transcript.tableBleed > 0 ? (
+        <TableEdgeFades bleed={transcript.tableBleed} />
+      ) : null}
     </View>
   );
 }
@@ -800,7 +940,20 @@ function useMessageMenu(
 const TALL_FRACTION = 0.5;
 
 /** A bubble's padding beside its text. */
-const BUBBLE_INSET_X = 14;
+/** Under any interface font's space, so taking it off a wrapped line never rewraps a word. */
+const SPACE_EM_FLOOR = 0.22;
+
+/**
+ * A wrapped line's measured width counts the space it broke at; the markdown view a reply draws in
+ * doesn't need it, so its bubble hugs the ink.
+ */
+function wrappedLineWidth(
+  line: { readonly width: number; readonly text: string },
+  fontSize: number,
+) {
+  const trailing = line.text.length - line.text.trimEnd().length;
+  return Math.max(0, line.width - trailing * fontSize * SPACE_EM_FLOOR);
+}
 
 export function ChatAssistantMarkdown(props: {
   readonly markdown: string;
@@ -808,15 +961,31 @@ export function ChatAssistantMarkdown(props: {
   readonly tableBleed?: number;
   /** A tap on plain text; links, images and code blocks keep their own taps. */
   readonly onTextPress?: () => void;
+  /**
+   * A bot's bubble: a chip leaves room for the "·" glued after it, so a separator never starts
+   * a line, and inline code reads in the text's own ink.
+   */
+  readonly bubbleTextWidth?: number;
 }) {
   const transcript = useChatTranscript();
-  const textStyle = props.tableBleed
-    ? { ...transcript.markdownStyle, tableBleed: props.tableBleed }
-    : transcript.markdownStyle;
+  const bubbleTextWidth = props.bubbleTextWidth;
+  const textStyle = {
+    ...transcript.markdownStyle,
+    ...(props.tableBleed ? { tableBleed: props.tableBleed } : {}),
+    ...(bubbleTextWidth === undefined
+      ? {}
+      : {
+          pillMaxWidth: Math.max(
+            1,
+            bubbleTextWidth - Math.ceil(transcript.markdownStyle.fontSize * 0.8),
+          ),
+          inlineCodeColor: transcript.markdownStyle.color,
+        }),
+  };
   const m = useMessages();
   const { environmentId } = transcript;
   const markdown = useLiveThreadLinkLabels(
-    props.markdown,
+    bubbleTextWidth === undefined ? props.markdown : glueLinkSeparators(props.markdown),
     environmentId,
     useLinkedEnvironments(
       hasThreadLinks(props.markdown) ? environmentId : null,
@@ -1008,40 +1177,6 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
   );
 }
 
-/**
- * A disclosure chevron that turns when its fold opens; it rests the rest of the time. It turns
- * once the commit has mounted, with the fold's rows, not as the header renders.
- */
-function DisclosureChevron(props: { readonly open: boolean }) {
-  const { reduced } = useMatterMotion();
-  const size = 12 * useMatterTextScale();
-  const { open } = props;
-  const angle = useSharedValue(open ? 90 : 0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the native turn on the UI frame the fold's rows start
-  useLayoutEffect(() => {
-    afterCommitMount(() =>
-      runOnUI((to: number) => {
-        "worklet";
-        if (angle.get() === to) return;
-        angle.set(
-          reduced ? to : withSpring(to, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never }),
-        );
-      })(open ? 90 : 0),
-    );
-  }, [open, reduced, angle]);
-  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${angle.get()}deg` }] }));
-  return (
-    <Animated.View style={[styles.chevron, { width: size, height: size }, turn]}>
-      <MSymbol name="chevron.right" size={size} weight="semibold" color="tertiaryLabel" />
-    </Animated.View>
-  );
-}
-
-/** One line, until accessibility text sizes, where a one-line label would keep only a word or two. */
-function useAccessibilityLines(): number {
-  return useWindowDimensions().fontScale >= 1.6 ? 3 : 1;
-}
-
 /** One step inside an open group: package C's card for it, or its title on one line. */
 function ChatWorkRow(props: { readonly entry: ChatTurnEntry }) {
   const transcript = useChatTranscript();
@@ -1096,7 +1231,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderCurve: "continuous",
     paddingHorizontal: BUBBLE_INSET_X,
-    paddingVertical: 9,
+    paddingVertical: BUBBLE_INSET_Y,
   },
   bubbleText: { color: MatterColors.label },
   foldButton: { alignSelf: "flex-start", paddingTop: 6 },
@@ -1118,6 +1253,15 @@ const styles = StyleSheet.create({
   // Invisible: VoiceOver finds it after the reply's own text and links.
   details: { paddingVertical: 4 },
   tableCard: { borderRadius: 16, overflow: "hidden" },
+  botIndent: { paddingLeft: BOT_GUTTER },
+  measure: { position: "absolute", top: 0, left: 0, opacity: 0 },
+  botBubble: {
+    borderRadius: 20,
+    borderCurve: "continuous",
+    paddingHorizontal: BUBBLE_INSET_X,
+    paddingVertical: BUBBLE_INSET_Y,
+    overflow: "hidden",
+  },
   tableFade: { position: "absolute", top: 0, bottom: 0 },
   detailsSummary: {
     flexDirection: "row",
@@ -1134,7 +1278,6 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     maxWidth: "100%",
   },
-  chevron: { alignItems: "center", justifyContent: "center" },
   workRow: { flexDirection: "row", alignItems: "center", minHeight: 30 },
   workGlyph: { alignItems: "center" },
 });

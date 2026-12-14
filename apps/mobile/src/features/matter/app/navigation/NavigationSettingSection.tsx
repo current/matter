@@ -4,6 +4,7 @@ import { Platform, useWindowDimensions } from "react-native";
 import { MCheckRow, MSegmentedRow, type MChoice } from "../settings/kit/MSettingsRows";
 import { MSection, MSwitchRow } from "../ui/MList";
 import {
+  setBotMode,
   setMatterNavigationMode,
   setZenMode,
   useMatterNavigationMode,
@@ -16,7 +17,7 @@ import {
  */
 export function NavigationSettingSection() {
   const gt = useGT();
-  const { loaded, value, zen } = useMatterNavigationMode();
+  const { loaded, value, zen, bot } = useMatterNavigationMode();
   // A segmented control can't grow with accessibility sizes, so it becomes a checklist there.
   const large = useWindowDimensions().fontScale >= 1.6;
   const supportsTabs = !(Platform.OS === "ios" && Platform.isPad);
@@ -32,7 +33,7 @@ export function NavigationSettingSection() {
     <>
       <MSection
         header={gt`Navigation`}
-        footer={gt`Zen Mode opens Home to recent conversations and hides the sidebar and tabs while you chat. You can leave from the chat menu.`}
+        footer={gt`Zen Mode opens Home to recent conversations and hides the sidebar and tabs while you chat. You can leave from the chat menu. Bot Mode puts your bots first: one bar opens the crew, rooms, today and recent chats. You can leave from the bar’s bot menu.`}
       >
         <MSwitchRow
           title={gt`Zen Mode`}
@@ -40,8 +41,14 @@ export function NavigationSettingSection() {
           disabled={!loaded}
           onValueChange={setZenMode}
         />
+        <MSwitchRow
+          title={gt`Bot Mode`}
+          value={bot}
+          disabled={!loaded}
+          onValueChange={setBotMode}
+        />
       </MSection>
-      {supportsTabs && !zen ? (
+      {supportsTabs && !zen && !bot ? (
         <MSection footer={footer}>
           {large ? (
             choices.map((choice) => (

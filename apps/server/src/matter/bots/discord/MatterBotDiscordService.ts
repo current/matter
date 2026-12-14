@@ -11,6 +11,7 @@ import { NodeSocket } from "@effect/platform-node";
 import {
   chunkMarkdown,
   makeChannelCore,
+  makeChannelReplyFollower,
   isMatterBotChannelError,
   MatterBotChannelError,
   type ChannelConnectionHandlers,
@@ -276,13 +277,14 @@ export class MatterBotDiscordService extends Context.Service<
   MatterBotDiscord
 >()("t3/matter/bots/discord/MatterBotDiscordService") {}
 
-/** The service and its per-bot gateway supervisors. */
+/** The service, its per-bot gateway supervisors and its opt-in reply follower. */
 export const layer = Layer.effect(
   MatterBotDiscordService,
   Effect.gen(function* () {
     const service = yield* make;
     // oxlint-disable-next-line t3code/no-unbounded-retry -- gateway supervisor for the server's life; the layer's scope ends it
     yield* service.watch.pipe(Effect.retry(Schedule.spaced("30 seconds")), Effect.forkScoped);
+    yield* (yield* makeChannelReplyFollower("matter_bot_discord", service)).pipe(Effect.forkScoped);
     return service;
   }),
 ).pipe(Layer.provide(Api.layer));
