@@ -8,8 +8,9 @@ import type {
 import { useRouter } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ReplyIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { use, useState } from "react";
 
+import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
 import { assistantCitationNavigation } from "~/lib/assistantCitationNavigation";
 import { cn } from "~/lib/utils";
 import { readThreadShell } from "~/state/entities";
@@ -87,11 +88,14 @@ export function MatterComposerReplyBar({
   const gt = useGT();
   const defaultJump = useJumpToRepliedMessage(currentThreadRef);
   const role = resolveReplyRole(replyTo);
-  const subagentTitles = replyTo.subagents?.length
+  const botName = use(MatterBotChatPresentationCtx)?.bot.name ?? null;
+  const namedAuthors = replyTo.subagents?.length
     ? replyTo.subagents.map((subagent) => subagent.title).join(", ")
-    : null;
-  const heading = subagentTitles
-    ? gt`Replying to ${{ titles: subagentTitles }}`
+    : role === "assistant"
+      ? botName
+      : null;
+  const heading = namedAuthors
+    ? gt`Replying to ${{ titles: namedAuthors }}`
     : role === "user"
       ? gt`Replying to you`
       : gt`Replying to assistant`;
@@ -182,11 +186,14 @@ export function MatterSentReplyHeader({
   const gt = useGT();
   const defaultJump = useJumpToRepliedMessage(currentThreadRef);
   const role = resolveReplyRole(record);
-  const subagentTitles = record.subagents?.length
+  const botName = use(MatterBotChatPresentationCtx)?.bot.name ?? null;
+  const namedAuthors = record.subagents?.length
     ? record.subagents.map((subagent) => subagent.title).join(", ")
-    : null;
+    : role === "assistant"
+      ? botName
+      : null;
   const authorLabel =
-    subagentTitles ??
+    namedAuthors ??
     (role === "user"
       ? gt({ context: "lowercase author tag in a sent reply reference" })`you`
       : gt({ context: "lowercase author tag in a sent reply reference" })`assistant`);

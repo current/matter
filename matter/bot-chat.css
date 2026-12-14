@@ -470,45 +470,44 @@ html[data-matter-native]:not(.dark) [data-matter-bot-typing="needs-you"] .mbc-ty
   display: none;
 }
 
-/* One row at rest, as a messenger's: attach, the field, then dictate and send; it grows as the
-   text wraps. Rows the composer adds above the field (replies, attachments) span all three. */
-[data-matter-bot-presentation] [data-chat-composer-surface]:has(> [data-chat-composer-footer]) {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: end;
+/* A messenger's composer: the field on top, then one toolbar row with attach at the leading edge
+   and dictate and send at the trailing edge. Send sits 8px in from the card's corner, so the card's
+   radius is that inset plus the circle's (concentric); the text starts on the + glyph's edge. */
+[data-matter-bot-presentation] [data-matter-composer] {
+  --mc-radius-card: 22px;
 }
 
-[data-matter-bot-presentation] [data-chat-composer-surface] > * {
-  grid-column: 1 / -1;
-}
-
-[data-matter-bot-presentation] [data-chat-composer-surface] > [data-chat-composer-footer] {
-  display: contents;
-}
-
-[data-matter-bot-presentation] [data-chat-composer-footer] > :first-child {
-  order: 1;
-  grid-column: 1;
-  margin: 0;
-  padding: 0 0 9px 9px;
-}
-
-[data-matter-bot-presentation] [data-chat-composer-surface] > [data-chat-composer-body] {
-  order: 2;
-  grid-column: 2;
-  padding: 16px 8px 10px 6px;
+[data-matter-bot-presentation] [data-matter-composer] [data-chat-composer-body] {
+  padding: 13px 14px 4px;
 }
 
 /* The field starts one line tall; upstream holds two. */
 [data-matter-bot-presentation] [data-chat-composer-body] .composer-tiptap {
-  min-height: 28px;
+  min-height: 20px;
 }
 
-[data-matter-bot-presentation] [data-chat-composer-footer] > [data-chat-composer-actions="right"] {
-  order: 3;
-  flex: none;
-  grid-column: 3;
-  padding: 0 9px 9px 0;
+/* 6px, not 8: the + glyph's ink then starts on the text's edge. */
+[data-matter-bot-presentation] [data-matter-composer] [data-chat-composer-footer] {
+  min-height: 44px;
+  padding: 0 8px 0 6px;
+}
+
+[data-matter-bot-presentation] [data-matter-composer] [data-matter-reply-bar] {
+  border-radius: calc(var(--mc-radius-card) - 1px) calc(var(--mc-radius-card) - 1px) 0 0;
+  /* The × centres on the send circle's column. */
+  padding-inline: 14px 11px;
+}
+
+[data-matter-bot-presentation]
+  [data-matter-composer]:has([data-matter-reply-bar])
+  [data-chat-composer-body] {
+  padding-top: 13px;
+}
+
+/* The timeline's last 16px under the composer's room would leave a messenger's last reply nearly
+   three times as far above the card as the card sits above the window's edge. */
+[data-matter-bot-presentation] .min-h-4.overflow-clip > [aria-hidden]:last-child:not([style]) {
+  display: none;
 }
 
 /* ---------- approvals ---------- */
@@ -527,6 +526,17 @@ html[data-matter-native]
   min-width: min(360px, 100%);
   /* Right under the presence row that names it, without the work log's top margin. */
   margin-top: 0;
+  padding: 14px;
+}
+
+/* The path sits in the native well on the sentence's edge, not in a bordered field around it. */
+html[data-matter-native]
+  [data-matter-bot-presentation]
+  [data-pending-approval]
+  > div:has(> [data-approval-detail]) {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 [data-matter-bot-presentation] [data-pending-approval] > div:first-child > div:first-child > svg {
   display: none;
