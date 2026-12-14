@@ -68,6 +68,7 @@ interface RecordedHttp {
   readonly anthropicVersion: string | undefined;
   readonly anthropicBeta: string | undefined;
   readonly organizationUuid: string | undefined;
+  readonly body: unknown;
 }
 
 type HttpResponder = (request: {
@@ -257,6 +258,10 @@ const layerFakeHttpClient = Layer.succeed(
         anthropicVersion: headers["anthropic-version"],
         anthropicBeta: headers["anthropic-beta"],
         organizationUuid: headers["x-organization-uuid"],
+        body:
+          request.body._tag === "Uint8Array"
+            ? JSON.parse(new TextDecoder().decode(request.body.body))
+            : undefined,
       });
       const result = yield* state.httpResponder({
         method: request.method,
@@ -711,7 +716,7 @@ describe("ClaudeCloudSessionsApi", () => {
         const turnItems = [...byId.entries()].map(([id, entry]) =>
           makeTurnItem(sessionId, id, entry.ordinal, entry.text),
         );
-        return { turnItems, pendingRequest: null, activity, permissionMode: null };
+        return { turnItems, pendingRequest: null, activity, permissionMode: "default" };
       };
 
       return Effect.gen(function* () {
@@ -753,6 +758,8 @@ describe("ClaudeCloudSessionsApi", () => {
         assert.strictEqual(first.rev, 2);
         assert.strictEqual(first.turnItems.length, 2);
         assert.isFalse(first.canInterrupt);
+        // A mode changed after launch shows: the session record wins over the launch event.
+        assert.strictEqual(first.session.permissionMode, "auto");
         assert.strictEqual(eventCalls, 2);
 
         // Immediate second call within 1s hits cache without fetching.
@@ -905,6 +912,103 @@ describe("ClaudeCloudSessionsApi", () => {
     }).pipe(Effect.scoped, Effect.provide(makeLayerWithServices("/tmp/matter-test-home"))),
   );
 
+  it.effect("writes stop, answers, mode changes and archiving to the session's owner", () =>
+    Effect.gen(function* () {
+      yield* enableAddon;
+      const api = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
+      const sessionId = "session_01WRITES00001";
+      const prompt = {
+        type: "control_request",
+        uuid: "c1",
+        created_at: at(1),
+        request_id: "req-1",
+        request: {
+          subtype: "can_use_tool",
+          tool_name: "Bash",
+          tool_use_id: "toolu_1",
+          input: { command: "ls" },
+          permission_suggestions: [
+            { type: "addRules", behavior: "allow", destination: "localSettings", rules: [] },
+          ],
+        },
+      };
+      state.httpResponder = ({ method, pathname }) =>
+        Effect.sync(() => {
+          if (method === "POST") {
+            return pathname.endsWith("/unarchive")
+              ? { status: 409, body: { error: { message: "not archived" } } }
+              : { status: 200, body: {} };
+          }
+          if (pathname === `/v1/sessions/${sessionId}/events`) {
+            return { status: 200, body: { data: [prompt], has_more: false, last_id: "c1" } };
+          }
+          return { status: 200, body: makeRemoteSessionApi({ id: sessionId }) };
+        });
+
+      yield* api.interruptSession({ sessionId, instanceId: DEFAULT_INSTANCE });
+      yield* api.respondToRequest({
+        sessionId,
+        instanceId: DEFAULT_INSTANCE,
+        requestId: "req-1",
+        decision: "allow_always",
+      });
+      yield* api.setPermissionMode({
+        sessionId,
+        instanceId: DEFAULT_INSTANCE,
+        permissionLevel: "approval-required",
+      });
+      yield* api.setArchived({ sessionId, instanceId: DEFAULT_INSTANCE, archived: true });
+      // 409 means the session is already where it was asked to go.
+      yield* api.setArchived({ sessionId, instanceId: DEFAULT_INSTANCE, archived: false });
+      const missing = yield* Effect.flip(
+        api.respondToRequest({
+          sessionId,
+          instanceId: DEFAULT_INSTANCE,
+          requestId: "req-gone",
+          decision: "allow",
+        }),
+      );
+      assert.strictEqual(missing.code, "not_found");
+
+      const posts = state.httpCalls.filter((call) => call.method === "POST");
+      const codePath = "https://api.anthropic.com/v1/code/sessions/cse_01WRITES00001";
+      assert.deepStrictEqual(
+        posts.map((call) => call.url),
+        [
+          `${codePath}/events`,
+          `${codePath}/events`,
+          `${codePath}/events`,
+          `${codePath}/archive`,
+          `${codePath}/unarchive`,
+        ],
+      );
+      for (const call of posts) {
+        assert.strictEqual(call.authorization, "Bearer tok-default-1");
+        assert.strictEqual(call.anthropicBeta, undefined);
+      }
+      const payload = (index: number) =>
+        (posts[index]!.body as { events: Array<{ payload: Record<string, unknown> }> }).events[0]!
+          .payload;
+      assert.deepStrictEqual(payload(0).request, { subtype: "interrupt", cancel_queued: true });
+      assert.deepStrictEqual(payload(1).response, {
+        subtype: "success",
+        request_id: "req-1",
+        response: {
+          behavior: "allow",
+          updatedInput: { command: "ls" },
+          updatedPermissions: prompt.request.permission_suggestions,
+          toolUseID: "toolu_1",
+          tool_name: "Bash",
+        },
+      });
+      assert.deepStrictEqual(payload(2).request, {
+        subtype: "set_permission_mode",
+        mode: "default",
+      });
+      assert.deepStrictEqual(posts[3]!.body, {});
+    }).pipe(Effect.scoped, Effect.provide(makeLayerWithServices("/tmp/matter-test-home"))),
+  );
+
   it.effect("picks up an event the API stores after later ones and slots it in by time", () => {
     const orderMapper = ({
       sessionId,
@@ -959,7 +1063,7 @@ describe("ClaudeCloudSessionsApi", () => {
   });
 
   it.effect(
-    "enforces auth scopes, addon enablement, interrupt_unsupported, and untracked followup routing on HTTP routes",
+    "enforces auth scopes, addon enablement, interrupt, and untracked followup routing on HTTP routes",
     () =>
       Effect.gen(function* () {
         const fakeHome = "/tmp/matter-http-home";
@@ -1058,7 +1162,7 @@ describe("ClaudeCloudSessionsApi", () => {
           Effect.promise(() => disabledWeb.dispose()),
         );
 
-        // 2. Add-on enabled -> check read vs operate scopes, interrupt_unsupported, and untracked followup.
+        // 2. Add-on enabled -> check read vs operate scopes, interrupt, and untracked followup.
         addonEnabled = true;
         const enabledWeb = HttpRouter.toWebHandler(makeHttpLayer(addonEnabled), {
           disableLogger: true,
@@ -1117,7 +1221,7 @@ describe("ClaudeCloudSessionsApi", () => {
             );
             assert.strictEqual(forbiddenFollowUp.status, 403);
 
-            // Operate scope can call interrupt (501 interrupt_unsupported) and followup on untracked session.
+            // Operate scope reaches interrupt (a session no account can read is not_found) and followup.
             grantedScopes = [AuthOrchestrationReadScope, AuthOrchestrationOperateScope];
             const interruptResp = await enabledWeb.handler(
               new Request("http://127.0.0.1/api/mattr/claude-cloud/interrupt", {
@@ -1126,10 +1230,10 @@ describe("ClaudeCloudSessionsApi", () => {
                 body: JSON.stringify({ sessionId: "session_01UNTRACKED99" }),
               }),
             );
-            assert.strictEqual(interruptResp.status, 501);
+            assert.strictEqual(interruptResp.status, 404);
             assert.strictEqual(
               ((await interruptResp.json()) as { error: string }).error,
-              "interrupt_unsupported",
+              "not_found",
             );
 
             const followUpResp = await enabledWeb.handler(

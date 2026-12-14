@@ -802,6 +802,15 @@ html[data-theme-id] [data-matter-composer] {
   color: var(--mc-amber);
 }
 
+/* A Claude Cloud session's permissions menu keeps its words where an archived session's read-only
+   label sits, on the tray's text edge and the tray's gap, and stays amber as the Aside one does. */
+[data-matter-composer]
+  [data-slot="composer-context-strip"]
+  button[data-claude-cloud-permission-mode] {
+  margin-inline: -6px;
+  color: var(--mc-amber);
+}
+
 /* Gooey Dictate pop-out (libraries.dev/gooey two-layer SVG silhouette + crisp DOM): hovering the
    mic pours Voice Mode out above it. The SVG filter mounts only while opening/open/closing, so the
    closed state carries zero GPU cost. */

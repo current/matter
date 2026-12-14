@@ -1,5 +1,6 @@
 import type {
   ClaudeCloudAddonSettings,
+  ClaudeCloudArchiveRequest,
   ClaudeCloudEligibility,
   ClaudeCloudEligibilityRequest,
   ClaudeCloudFollowUpRequest,
@@ -8,6 +9,8 @@ import type {
   ClaudeCloudLaunchRequest,
   ClaudeCloudLaunchResult,
   ClaudeCloudRemoteSessionsResponse,
+  ClaudeCloudRespondRequest,
+  ClaudeCloudSetPermissionRequest,
   ClaudeCloudSettingsPatch,
   ClaudeCloudStatus,
   ClaudeCloudTeleportRequest,
@@ -128,6 +131,29 @@ export async function interruptClaudeCloudSession(
   request: ClaudeCloudInterruptRequest,
 ): Promise<void> {
   await matterApiRequest(config, `${BASE}/interrupt`, { method: "POST", body: request });
+}
+
+/** Answer the permission prompt or question a session waits on. Only the user does this. */
+export async function respondToClaudeCloudRequest(
+  config: MatterApiConfig,
+  request: ClaudeCloudRespondRequest,
+): Promise<void> {
+  await matterApiRequest(config, `${BASE}/respond`, { method: "POST", body: request });
+}
+
+export async function setClaudeCloudPermissionMode(
+  config: MatterApiConfig,
+  request: ClaudeCloudSetPermissionRequest,
+): Promise<void> {
+  await matterApiRequest(config, `${BASE}/permission-mode`, { method: "POST", body: request });
+}
+
+/** Archive a session, or bring it back with `archived: false`. */
+export async function setClaudeCloudArchived(
+  config: MatterApiConfig,
+  request: ClaudeCloudArchiveRequest,
+): Promise<void> {
+  await matterApiRequest(config, `${BASE}/archive`, { method: "POST", body: request });
 }
 
 /** A request's value or its error text, so components need no try/finally (React Compiler). */

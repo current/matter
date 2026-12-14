@@ -21,7 +21,6 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { HttpRouter } from "effect/http";
 
-import * as ClaudeCloudRunner from "../cloud/ClaudeCloudRunner.ts";
 import * as ClaudeCloudService from "../cloud/ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "../cloud/ClaudeCloudSessionsApi.ts";
 import * as ClaudeCloudWatcher from "../cloud/ClaudeCloudWatcher.ts";
@@ -342,10 +341,7 @@ export const layerMatterAddonsAndBots = Layer.mergeAll(
     Layer.mergeAll(
       BotsPlatformService.layerWithConfig,
       AsideService.layer,
-      ClaudeCloudSessionsApi.layer.pipe(
-        Layer.provideMerge(ClaudeCloudService.layerWithRunner),
-        Layer.provide(ClaudeCloudRunner.layer),
-      ),
+      ClaudeCloudSessionsApi.layerWithService,
     ),
   ),
 );

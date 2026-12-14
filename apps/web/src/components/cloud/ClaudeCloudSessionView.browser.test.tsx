@@ -115,6 +115,7 @@ function useCloudServer(options: {
   let rev = 1;
   let delta: ReadonlyArray<OrchestrationV2TurnItem> = [];
   const followUps: Array<string> = [];
+  const writes: Array<{ readonly path: string; readonly body: Record<string, unknown> }> = [];
   const transcript = (full: boolean, turnItems: ReadonlyArray<OrchestrationV2TurnItem>) =>
     json(
       encodeTranscript({
@@ -144,11 +145,23 @@ function useCloudServer(options: {
         ? options.onFollowUp(body.prompt)
         : json({ sessionId: SESSION_ID, reply: null });
     }
+    if (
+      ["respond", "permission-mode", "archive", "interrupt"].some(
+        (path) => url.pathname === `/api/mattr/claude-cloud/${path}`,
+      )
+    ) {
+      writes.push({
+        path: url.pathname.split("/").at(-1) ?? "",
+        body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+      });
+      return json({ ok: true });
+    }
     return json({ error: "not_found" }, 404);
   });
   vi.stubGlobal("fetch", fetchMock);
   return {
     followUps,
+    writes,
     /** The next delta read returns these items. */
     deliver: (items: ReadonlyArray<OrchestrationV2TurnItem>) => {
       rev += 1;
@@ -251,13 +264,13 @@ describe("ClaudeCloudSessionView", () => {
       }),
       pendingRequest: {
         kind: "permission",
-        title: "Allow Add Repo",
+        title: "Add Repo",
         detail: "current/cusplight with push access",
       },
     });
     await using screen = await renderView();
 
-    await expect.element(page.getByText("Allow Add Repo")).toBeVisible();
+    await expect.element(page.getByText("Claude wants to use Add Repo")).toBeVisible();
     await expect.element(page.getByText("current/cusplight with push access")).toBeVisible();
     await expect
       .element(page.getByText("Approve or deny claude-code-remote — Add Repo"))
@@ -270,6 +283,102 @@ describe("ClaudeCloudSessionView", () => {
         .querySelector("[data-claude-cloud-header-state]")
         ?.getAttribute("data-claude-cloud-header-state"),
     ).toBe("needs_input");
+  });
+
+  it("answers a permission prompt in place, with the session's always-allow rule", async () => {
+    using server = useCloudServer({
+      session: session({ state: "needs_input" }),
+      pendingRequest: {
+        kind: "permission",
+        title: "Add Repo",
+        detail: "current/cusplight with push access",
+        requestId: "req-1",
+        alwaysAllow: "Add Repo",
+      },
+    });
+    await using _screen = await renderView();
+
+    await expect.element(page.getByText("Answer on claude.ai")).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "More approval options" }).click();
+    await expect.element(page.getByRole("button", { name: "Allow", exact: true })).toBeVisible();
+    await page.getByRole("menuitem", { name: "Always allow Add Repo" }).click();
+    await vi.waitFor(() =>
+      expect(server.writes).toMatchObject([
+        {
+          path: "respond",
+          body: { sessionId: SESSION_ID, requestId: "req-1", decision: "allow_always" },
+        },
+      ]),
+    );
+  });
+
+  it("answers a question prompt on the Questions card, keyed by question", async () => {
+    using server = useCloudServer({
+      session: session({ state: "needs_input" }),
+      pendingRequest: {
+        kind: "question",
+        title: "Which color?",
+        detail: "Red · Blue",
+        requestId: "req-q",
+        questions: [
+          {
+            question: "Which color?",
+            header: "Color",
+            multiSelect: false,
+            options: [
+              { label: "Red", description: null },
+              { label: "Blue", description: "The calm one" },
+            ],
+          },
+        ],
+      },
+    });
+    await using _screen = await renderView();
+
+    await page.getByText("Blue", { exact: true }).click();
+    await page.getByRole("button", { name: "Submit" }).click();
+    await vi.waitFor(() =>
+      expect(server.writes).toMatchObject([
+        {
+          path: "respond",
+          body: {
+            sessionId: SESSION_ID,
+            requestId: "req-q",
+            decision: "allow",
+            answers: { "Which color?": "Blue" },
+          },
+        },
+      ]),
+    );
+  });
+
+  it("changes a running session's permissions from the under-tray and stops it", async () => {
+    using server = useCloudServer({
+      session: session({ state: "running", permissionMode: "auto" }),
+    });
+    await using _screen = await renderView();
+
+    await page.getByRole("button", { name: "Permissions: Auto" }).click();
+    await page.getByRole("menuitemradio", { name: /Supervised/ }).click();
+    await vi.waitFor(() =>
+      expect(server.writes).toMatchObject([
+        {
+          path: "permission-mode",
+          body: { sessionId: SESSION_ID, permissionLevel: "approval-required" },
+        },
+      ]),
+    );
+    await expect
+      .element(page.getByRole("button", { name: "Permissions: Supervised" }))
+      .toBeVisible();
+
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await vi.waitFor(() =>
+      expect(server.writes.at(-1)).toMatchObject({
+        path: "interrupt",
+        body: { sessionId: SESSION_ID },
+      }),
+    );
   });
 
   it("lets a plain reply answer a turn that ended on a question", async () => {
@@ -293,13 +402,19 @@ describe("ClaudeCloudSessionView", () => {
     expect(strip?.textContent?.split("mttr/ui-audit-top20").length).toBe(2);
   });
 
-  it("disables the composer for an archived session", async () => {
-    using _server = useCloudServer({ session: session({ state: "archived" }) });
+  it("disables the composer for an archived session and unarchives it in place", async () => {
+    using server = useCloudServer({ session: session({ state: "archived" }) });
     await using _screen = await renderView();
     await expect.element(page.getByText("Archived", { exact: true })).toBeVisible();
     await expect
       .element(page.getByRole("textbox", { name: "Reply to Claude Cloud" }))
       .toBeDisabled();
+    await page.getByRole("button", { name: "Unarchive" }).click();
+    await vi.waitFor(() =>
+      expect(server.writes).toMatchObject([
+        { path: "archive", body: { sessionId: SESSION_ID, archived: false } },
+      ]),
+    );
   });
 
   it("opens the teleport dialog prefilled from the Bring it back header button", async () => {

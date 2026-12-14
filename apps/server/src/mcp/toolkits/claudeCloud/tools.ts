@@ -14,6 +14,7 @@ import * as Schema from "effect/Schema";
 import { Tool, Toolkit } from "effect/ai";
 
 import * as ClaudeCloudService from "../../../cloud/ClaudeCloudService.ts";
+import * as ClaudeCloudSessionsApi from "../../../cloud/ClaudeCloudSessionsApi.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
@@ -26,6 +27,7 @@ const shared = {
     McpInvocationContext.McpInvocationContext,
     ThreadManagementService.ThreadManagementService,
     ClaudeCloudService.ClaudeCloudService,
+    ClaudeCloudSessionsApi.ClaudeCloudSessionsApi,
   ],
 };
 
@@ -122,4 +124,37 @@ const TeleportTool = Tool.make("claude_cloud_teleport", {
   .annotate(Tool.Destructive, false)
   .annotate(Tool.OpenWorld, true);
 
-export const ClaudeCloudToolkit = Toolkit.make(StatusTool, LaunchTool, SendTool, TeleportTool);
+// Answering a session's prompts and changing its permissions stay with the user: no tool does either.
+const StopTool = Tool.make("claude_cloud_stop", {
+  ...shared,
+  description:
+    "Stop a Claude Cloud session's running turn, as the user's Stop does. Only sessions Matter launched or messaged; the session keeps its work and takes follow-ups.",
+  parameters: Schema.Struct({ sessionId: SessionRef }),
+  success: Schema.Struct({ sessionId: Schema.String, stopped: Schema.Boolean }),
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.OpenWorld, true);
+
+const ArchiveTool = Tool.make("claude_cloud_archive", {
+  ...shared,
+  description:
+    "Archive a finished Claude Cloud session (stops its VM; it stays readable), or bring one back with `unarchive`. Only sessions Matter launched or messaged.",
+  parameters: Schema.Struct({
+    sessionId: SessionRef,
+    unarchive: Schema.optionalKey(Schema.Boolean),
+  }),
+  success: Schema.Struct({ sessionId: Schema.String, archived: Schema.Boolean }),
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.OpenWorld, true);
+
+export const ClaudeCloudToolkit = Toolkit.make(
+  StatusTool,
+  LaunchTool,
+  SendTool,
+  TeleportTool,
+  StopTool,
+  ArchiveTool,
+);

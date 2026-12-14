@@ -262,8 +262,10 @@ describe("mapClaudeCloudEvents", () => {
     const waiting = mapClaudeCloudEvents({ sessionId: SESSION, events: pending });
     expect(waiting.pendingRequest).toEqual({
       kind: "permission",
-      title: "Allow Bash",
+      title: "Bash",
       detail: "rm -rf build",
+      requestId: "req-1",
+      alwaysAllow: null,
     });
     expect(waiting.activity).toBe("needs_input");
     expect(waiting.turnItems.at(-1)).toMatchObject({
@@ -303,6 +305,7 @@ describe("mapClaudeCloudEvents", () => {
       kind: "plan",
       title: "Plan ready for review",
       detail: "Rollout",
+      requestId: "p",
     });
     const question = mapClaudeCloudEvents({
       sessionId: SESSION,
@@ -324,6 +327,19 @@ describe("mapClaudeCloudEvents", () => {
       kind: "question",
       title: "Which color? (+1 more)",
       detail: "Red · Blue",
+      requestId: "q",
+      questions: [
+        {
+          question: "Which color?",
+          header: "Color",
+          multiSelect: false,
+          options: [
+            { label: "Red", description: null },
+            { label: "Blue", description: null },
+          ],
+        },
+        { question: "Which size?", header: "Size", multiSelect: false, options: [] },
+      ],
     });
   });
 

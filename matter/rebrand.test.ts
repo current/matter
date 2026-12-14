@@ -183,6 +183,12 @@ describe("matter/rebrand", () => {
     ])
       expect(rebrandSource(asideCopy, `/repo/apps/web/src/${file}`)).toBe(asideCopy);
 
+    // A Claude Cloud session's Archive is claude.ai's: it stops the session's VM and stays readable.
+    const cloudCopy = `gt({ context: "verb, archives a cloud session" })\`Archive\`; gt\`This session is archived\`;`;
+    expect(
+      rebrandSource(cloudCopy, "/repo/apps/web/src/components/cloud/ClaudeCloudSessionView.tsx"),
+    ).toBe(cloudCopy);
+
     const streamAnimations = rebrandSource(
       `name: msg({ context: "streaming text animation" })\`Rise & Settle\`,\ndescription: msg({ context: "streaming text animation" })\`New words settle in from a soft blur, with a caret\`,`,
       "/repo/apps/web/src/matterStreamAnimation.ts",

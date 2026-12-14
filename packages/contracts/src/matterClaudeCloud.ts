@@ -449,14 +449,28 @@ export const ClaudeCloudRemoteSessionsResponse = Schema.Struct({
 });
 export type ClaudeCloudRemoteSessionsResponse = typeof ClaudeCloudRemoteSessionsResponse.Type;
 
-/**
- * Something the session waits on. Answering it happens on claude.ai or in the Claude app: the CLI
- * that could answer here (`--cloud <id>` over stream-json) is behind a feature gate.
- */
+/** One question of an AskUserQuestion prompt, with the choices claude.ai offers. */
+export const ClaudeCloudRequestQuestion = Schema.Struct({
+  question: Schema.String,
+  header: Schema.NullOr(Schema.String),
+  multiSelect: Schema.Boolean,
+  options: Schema.Array(
+    Schema.Struct({ label: Schema.String, description: Schema.NullOr(Schema.String) }),
+  ),
+});
+export type ClaudeCloudRequestQuestion = typeof ClaudeCloudRequestQuestion.Type;
+
+/** Something the session waits on. The user answers it in Matter, as on claude.ai. */
 export const ClaudeCloudPendingRequest = Schema.Struct({
   kind: Schema.Literals(["permission", "question", "plan"]),
   title: Schema.String,
   detail: Schema.NullOr(Schema.String),
+  /** The session's id for the request, answered through `respond`. Absent from older servers. */
+  requestId: Schema.optionalKey(Schema.String),
+  /** What "Always allow" would allow from now on, in words; null when the session offers none. */
+  alwaysAllow: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** A question prompt's questions, in order. */
+  questions: Schema.optionalKey(Schema.Array(ClaudeCloudRequestQuestion)),
 });
 export type ClaudeCloudPendingRequest = typeof ClaudeCloudPendingRequest.Type;
 
@@ -481,6 +495,59 @@ export const ClaudeCloudInterruptRequest = Schema.Struct({
   instanceId: Schema.optionalKey(ProviderInstanceId),
 });
 export type ClaudeCloudInterruptRequest = typeof ClaudeCloudInterruptRequest.Type;
+
+/** The user's answer to a pending request. Only people answer: agents never reach this. */
+export const ClaudeCloudRespondDecision = Schema.Literals(["allow", "allow_always", "deny"]);
+export type ClaudeCloudRespondDecision = typeof ClaudeCloudRespondDecision.Type;
+
+export const ClaudeCloudRespondRequest = Schema.Struct({
+  sessionId: SessionRef,
+  instanceId: Schema.optionalKey(ProviderInstanceId),
+  requestId: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+  decision: ClaudeCloudRespondDecision,
+  /** A question prompt's answers, by question text; several choices join with ", ". */
+  answers: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.String.check(Schema.isMaxLength(2_000))),
+  ),
+  /** Why the user denied it, or what to change in a plan; Claude reads it. */
+  message: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2_000))),
+});
+export type ClaudeCloudRespondRequest = typeof ClaudeCloudRespondRequest.Type;
+
+/** Changes a running session's permissions; Full access stays off, as at launch. */
+export const ClaudeCloudSetPermissionRequest = Schema.Struct({
+  sessionId: SessionRef,
+  instanceId: Schema.optionalKey(ProviderInstanceId),
+  permissionLevel: ClaudeCloudPermissionLevel,
+});
+export type ClaudeCloudSetPermissionRequest = typeof ClaudeCloudSetPermissionRequest.Type;
+
+/** The mode a session takes for each level; the API calls Supervised `default`. */
+export const CLAUDE_CLOUD_SESSION_PERMISSION_MODE: Readonly<
+  Record<ClaudeCloudPermissionLevel, ClaudeCloudPermissionMode>
+> = {
+  "approval-required": "default",
+  "auto-accept-edits": "acceptEdits",
+  auto: "auto",
+};
+
+/** The level a reported mode reads as in Matter's picker, or null for modes it can't set. */
+export function claudeCloudPermissionLevelForMode(
+  mode: ClaudeCloudPermissionMode | null | undefined,
+): ClaudeCloudPermissionLevel | null {
+  for (const [level, value] of Object.entries(CLAUDE_CLOUD_SESSION_PERMISSION_MODE)) {
+    if (value === mode) return level as ClaudeCloudPermissionLevel;
+  }
+  return null;
+}
+
+export const ClaudeCloudArchiveRequest = Schema.Struct({
+  sessionId: SessionRef,
+  instanceId: Schema.optionalKey(ProviderInstanceId),
+  /** false unarchives. */
+  archived: Schema.Boolean,
+});
+export type ClaudeCloudArchiveRequest = typeof ClaudeCloudArchiveRequest.Type;
 
 export const CLAUDE_CLOUD_THREAD_ID_PREFIX = "claude-cloud:";
 

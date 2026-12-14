@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
 import * as ClaudeCloudService from "../../../cloud/ClaudeCloudService.ts";
+import * as ClaudeCloudSessionsApi from "../../../cloud/ClaudeCloudSessionsApi.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -38,6 +39,7 @@ const statusWith = (
 });
 
 const statusRequests: Array<unknown> = [];
+const writes: Array<unknown> = [];
 
 const run = (
   status: ClaudeCloudStatus,
@@ -64,7 +66,32 @@ const run = (
       Layer.mock(ThreadManagement.ThreadManagementService)({
         getThreadShell: (id) => Effect.succeed({ ...liveThreadShell(id), worktreePath: WORKTREE }),
       }),
+      Layer.mock(ClaudeCloudSessionsApi.ClaudeCloudSessionsApi)({
+        interruptSession: (input) => Effect.sync(() => void writes.push({ stop: input })),
+        setArchived: (input) => Effect.sync(() => void writes.push({ archive: input })),
+      }),
       Layer.mock(ClaudeCloudService.ClaudeCloudService)({
+        listSessions: () =>
+          Effect.succeed([
+            {
+              id: CLOUD_ID,
+              url: `https://claude.ai/code/${CLOUD_ID}`,
+              title: "Run e2e",
+              promptPreview: "Run e2e",
+              instanceId: ProviderInstanceId.make("claudeAgent"),
+              projectId: null,
+              cwd: null,
+              branch: null,
+              createdBy: "agent",
+              sourceThreadId: null,
+              reason: null,
+              createdAt: "2026-11-25T00:00:00.000Z",
+              lastMessageAt: null,
+              lastReplyPreview: null,
+              teleportedThreadId: null,
+              teleportedWorktreePath: null,
+            },
+          ]),
         getStatus: (options) =>
           Effect.sync(() => {
             statusRequests.push(options);
@@ -113,6 +140,7 @@ const run = (
         | McpInvocationContext.McpInvocationContext
         | ThreadManagement.ThreadManagementService
         | ClaudeCloudService.ClaudeCloudService
+        | ClaudeCloudSessionsApi.ClaudeCloudSessionsApi
       >();
       const call = (name: string, params: Record<string, unknown>) =>
         toolkit.handle(name as "claude_cloud_status", params as never).pipe(
@@ -140,6 +168,8 @@ it.effect("refuses every tool with a clear message while the add-on is off", () 
         ["claude_cloud_launch", { prompt: "Run tests" }],
         ["claude_cloud_send", { sessionId: CLOUD_ID, prompt: "hi" }],
         ["claude_cloud_teleport", { sessionId: CLOUD_ID }],
+        ["claude_cloud_stop", { sessionId: CLOUD_ID }],
+        ["claude_cloud_archive", { sessionId: CLOUD_ID }],
       ] as const) {
         const result = (yield* call(name, params)) as { code: string; message: string };
         assert.strictEqual(result.code, "capability_denied", name);
@@ -224,6 +254,31 @@ it.effect("launches as the calling agent from its own worktree and project", () 
         };
         assert.strictEqual(teleported.worktreePath, "/repo/worktrees/cloud");
         assert.isString(teleported.threadLink);
+
+        // Stop and archive reach only sessions Matter tracks, on the account that owns them.
+        writes.length = 0;
+        assert.deepStrictEqual(yield* call("claude_cloud_stop", { sessionId: CLOUD_ID }), {
+          sessionId: CLOUD_ID,
+          stopped: true,
+        });
+        assert.deepStrictEqual(
+          yield* call("claude_cloud_archive", { sessionId: CLOUD_ID, unarchive: true }),
+          { sessionId: CLOUD_ID, archived: false },
+        );
+        const untracked = (yield* call("claude_cloud_archive", {
+          sessionId: "cse_01SOMEONEELSES1",
+        })) as { code: string };
+        assert.strictEqual(untracked.code, "invalid_request");
+        assert.deepStrictEqual(writes, [
+          { stop: { sessionId: CLOUD_ID, instanceId: ProviderInstanceId.make("claudeAgent") } },
+          {
+            archive: {
+              sessionId: CLOUD_ID,
+              instanceId: ProviderInstanceId.make("claudeAgent"),
+              archived: false,
+            },
+          },
+        ]);
       }),
   ),
 );

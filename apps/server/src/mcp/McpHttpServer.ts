@@ -87,6 +87,7 @@ import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
+import * as ClaudeCloudSessionsApi from "../cloud/ClaudeCloudSessionsApi.ts";
 import { ClaudeCloudToolkit } from "./toolkits/claudeCloud/tools.ts";
 import * as ClaudeCloudHandlers from "./toolkits/claudeCloud/handlers.ts";
 import * as ClaudeCloudService from "../cloud/ClaudeCloudService.ts";
@@ -2142,7 +2143,7 @@ export const layer = layerMcpTransport(
     layerToolSearch,
     layerMilestoneEvents,
     McpServer.visibility(MatterBotGrants.check, { global: true }),
-    layerClaudeCloudToolkit.pipe(Layer.provide(ClaudeCloudService.layerWithRunner)),
+    layerClaudeCloudToolkit.pipe(Layer.provide(ClaudeCloudSessionsApi.layerWithService)),
     layerMatterDesignToolkit.pipe(Layer.provide(MatterDesignService.layer)),
     // Same layer as the /api/mattr/tasks routes, so both share one memoized instance and cache.
     toolkitRegistration(MatterTasksToolkit, MatterTasksHandlers.layer).pipe(

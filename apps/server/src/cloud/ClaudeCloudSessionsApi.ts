@@ -1,22 +1,27 @@
 import {
   type ClaudeCloudAccountProblemNote,
+  type ClaudeCloudArchiveRequest,
   type ClaudeCloudErrorCode,
   type ClaudeCloudInterruptRequest,
   type ClaudeCloudPendingRequest,
   type ClaudeCloudPermissionMode,
   type ClaudeCloudRemoteSession,
   type ClaudeCloudRemoteSessionsResponse,
+  type ClaudeCloudRespondRequest,
   type ClaudeCloudSessionState,
+  type ClaudeCloudSetPermissionRequest,
   type ClaudeCloudTranscriptResponse,
   type OrchestrationV2TurnItem,
   type ProviderInstanceId,
   type TrackedClaudeCloudSession,
+  CLAUDE_CLOUD_SESSION_PERMISSION_MODE,
   ClaudeCloudSessionId,
   claudeCloudSessionUrl,
   parseClaudeCloudPermissionMode,
   parseClaudeCloudSessionRef,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -40,6 +45,14 @@ import {
 import * as ClaudeCloudRunner from "./ClaudeCloudRunner.ts";
 import * as ClaudeCloudService from "./ClaudeCloudService.ts";
 import {
+  claudeCloudCodeSessionId,
+  controlResponseEvent,
+  findOpenToolRequest,
+  interruptEvent,
+  permissionResult,
+  setPermissionModeEvent,
+} from "./claudeCloudControl.ts";
+import {
   type ClaudeCloudTranscriptActivity,
   mapClaudeCloudEvents,
 } from "./claudeCloudTranscript.ts";
@@ -57,9 +70,6 @@ const TRANSCRIPT_FETCH_MIN_INTERVAL_MS = 1_000;
 
 export const CLAUDE_CLOUD_REFRESH_REQUIRED_DETAIL =
   "Claude's sign-in needs a refresh: run any Claude chat or `claude` once.";
-
-const INTERRUPT_UNSUPPORTED_DETAIL =
-  "Stopping a Claude Cloud session from Matter isn't available yet: the Claude CLI's attach mode that can stop one is turned off for this account. Stop it on claude.ai or in the Claude app.";
 
 const fail = (code: ClaudeCloudErrorCode, message: string) =>
   Effect.fail(new ClaudeCloudService.ClaudeCloudError({ code, message }));
@@ -319,9 +329,11 @@ const mapRemoteSession = (input: {
     summary: nonEmpty(summaryObj?.status_detail) ?? nonEmpty(summaryObj?.recent_action),
     needsAction: nonEmpty(summaryObj?.needs_action),
     contextUsage,
+    // The session's own record follows mode changes; status events that carry one are dropped as noise.
     permissionMode:
+      parseClaudeCloudPermissionMode(input.raw.session_context?.permission_mode) ??
       input.transcriptPermissionMode ??
-      parseClaudeCloudPermissionMode(input.raw.session_context?.permission_mode),
+      null,
     tracked: input.tracked,
   };
 };
@@ -469,6 +481,17 @@ export class ClaudeCloudSessionsApi extends Context.Service<
     }) => Effect.Effect<ClaudeCloudTranscriptResponse, ClaudeCloudService.ClaudeCloudError>;
     readonly interruptSession: (
       input: ClaudeCloudInterruptRequest,
+    ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
+    /** Answers a permission, question or plan prompt. Only people call this, never agents. */
+    readonly respondToRequest: (
+      input: ClaudeCloudRespondRequest,
+    ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
+    /** Changes a session's permission mode. Only people call this, never agents. */
+    readonly setPermissionMode: (
+      input: ClaudeCloudSetPermissionRequest,
+    ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
+    readonly setArchived: (
+      input: ClaudeCloudArchiveRequest,
     ) => Effect.Effect<void, ClaudeCloudService.ClaudeCloudError>;
     readonly knownInstanceId: (sessionRef: string) => Effect.Effect<ProviderInstanceId | undefined>;
   }
@@ -688,6 +711,81 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
           }),
       ),
     );
+  });
+
+  const executePost = Effect.fn("ClaudeCloudSessionsApi.executePost")(function* (
+    creds: CachedCredentials,
+    urlPath: string,
+    body: unknown,
+  ) {
+    const request = HttpClientRequest.post(`${API_BASE}${urlPath}`).pipe(
+      HttpClientRequest.setHeaders({
+        authorization: `Bearer ${Redacted.value(creds.accessToken)}`,
+        "anthropic-version": ANTHROPIC_VERSION,
+        // The CLI sends the beta only on the legacy `/v1/sessions` paths.
+        ...(urlPath.startsWith("/v1/code/") ? {} : { "anthropic-beta": ANTHROPIC_BETA }),
+        ...(creds.organizationUuid !== null
+          ? { "x-organization-uuid": creds.organizationUuid }
+          : {}),
+      }),
+      HttpClientRequest.bodyJsonUnsafe(body),
+    );
+    return yield* httpClient.execute(request).pipe(
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+      Effect.timeout(Duration.millis(HTTP_TIMEOUT_MS)),
+      Effect.mapError(
+        () =>
+          // oxlint-disable-next-line t3code/require-error-cause -- wire error with no cause field; clients show only this message
+          new ClaudeCloudService.ClaudeCloudError({
+            code: "api_unavailable",
+            message: "Could not reach the Claude sessions API.",
+          }),
+      ),
+    );
+  });
+
+  /** The API's own words for a refused write, never the request or the token. */
+  const refusalDetail = (response: HttpClientResponse.HttpClientResponse) =>
+    response.json.pipe(
+      Effect.map((body) => {
+        const message = Reflect.get(Reflect.get(Object(body), "error") ?? {}, "message");
+        return typeof message === "string" && message.trim().length > 0
+          ? ` ${message.trim().slice(0, 300)}`
+          : "";
+      }),
+      Effect.timeout(Duration.millis(HTTP_TIMEOUT_MS)),
+      Effect.orElseSucceed(() => ""),
+    );
+
+  /**
+   * POSTs with the sign-in Claude's CLI stored; never refreshes it. 409 means the session is
+   * already where the write puts it (archived, unarchived), which callers may treat as done.
+   */
+  const apiPost = Effect.fn("ClaudeCloudSessionsApi.apiPost")(function* (
+    account: ClaudeCloudService.ClaudeCloudAccountLaunch,
+    urlPath: string,
+    body: unknown,
+    options?: { readonly conflictOk?: boolean },
+  ) {
+    const creds = yield* resolveCredentials(account, false);
+    let response = yield* executePost(creds, urlPath, body);
+    if (response.status === 401) {
+      const reloaded = yield* resolveCredentials(account, true);
+      response = yield* executePost(reloaded, urlPath, body);
+      if (response.status === 401) {
+        yield* evictToken(account.instanceId);
+        return yield* fail("api_unavailable", CLAUDE_CLOUD_REFRESH_REQUIRED_DETAIL);
+      }
+    }
+    if (response.status === 409 && options?.conflictOk === true) return;
+    if (response.status === 404) return yield* fail("not_found", "Cloud session was not found.");
+    if (response.status < 200 || response.status >= 300) {
+      const detail = yield* refusalDetail(response);
+      return yield* fail(
+        "api_unavailable",
+        `Claude sessions API refused the change (HTTP ${response.status}).${detail}`,
+      );
+    }
   });
 
   const requireValidSessionId = (ref: string) => {
@@ -936,7 +1034,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
       full: isFull,
       turnItems,
       pendingRequest: entry.pendingRequest,
-      canInterrupt: false,
+      canInterrupt: entry.session.state === "running" || entry.session.state === "needs_input",
     };
   };
 
@@ -1044,28 +1142,25 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     },
   );
 
-  const getTranscript = Effect.fn("ClaudeCloudSessionsApi.getTranscript")(function* (input: {
-    readonly sessionId: string;
-    readonly sinceRev?: number;
-    readonly instanceId?: ProviderInstanceId;
-  }) {
-    const id = yield* requireValidSessionId(input.sessionId);
+  /** The cached transcript when younger than `maxAgeMs`, else one fresh read (shared in flight). */
+  const loadEntry = Effect.fn("ClaudeCloudSessionsApi.loadEntry")(function* (
+    id: string,
+    instanceId: ProviderInstanceId | undefined,
+    maxAgeMs: number,
+  ) {
     const existing = yield* touchTranscriptCache(id);
     const now = yield* Clock.currentTimeMillis;
 
     if (
       existing !== undefined &&
-      (input.instanceId === undefined || input.instanceId === existing.instanceId) &&
-      now - existing.lastFetchedAt < TRANSCRIPT_FETCH_MIN_INTERVAL_MS
+      (instanceId === undefined || instanceId === existing.instanceId) &&
+      now - existing.lastFetchedAt < maxAgeMs
     ) {
-      return buildTranscriptResponse(existing, input.sinceRev);
+      return existing;
     }
 
     const active = inFlightFetches.get(id);
-    if (active !== undefined) {
-      const entry = yield* Deferred.await(active);
-      return buildTranscriptResponse(entry, input.sinceRev);
-    }
+    if (active !== undefined) return yield* Deferred.await(active);
 
     const deferred = yield* Deferred.make<
       TranscriptCacheEntry,
@@ -1073,7 +1168,7 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     >();
     inFlightFetches.set(id, deferred);
 
-    const entry = yield* refreshTranscriptEntry(id, existing, input.instanceId).pipe(
+    return yield* refreshTranscriptEntry(id, existing, instanceId).pipe(
       Effect.onExit((exit) =>
         Effect.gen(function* () {
           if (inFlightFetches.get(id) === deferred) {
@@ -1083,15 +1178,123 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
         }),
       ),
     );
+  });
+
+  const getTranscript = Effect.fn("ClaudeCloudSessionsApi.getTranscript")(function* (input: {
+    readonly sessionId: string;
+    readonly sinceRev?: number;
+    readonly instanceId?: ProviderInstanceId;
+  }) {
+    const id = yield* requireValidSessionId(input.sessionId);
+    const entry = yield* loadEntry(id, input.instanceId, TRANSCRIPT_FETCH_MIN_INTERVAL_MS);
     return buildTranscriptResponse(entry, input.sinceRev);
+  });
+
+  /** The next transcript read goes to the API, so a write shows on the following poll. */
+  const markTranscriptStale = (id: string) =>
+    Ref.update(transcriptCache, (current) => {
+      const entry = current.get(id);
+      if (entry === undefined) return current;
+      return new Map(current).set(id, { ...entry, lastFetchedAt: 0 });
+    });
+
+  /** The account that reads the session: writes go to its owner, never to another sign-in. */
+  const ownerOf = Effect.fn("ClaudeCloudSessionsApi.ownerOf")(function* (
+    sessionRef: string,
+    instanceId: ProviderInstanceId | undefined,
+  ) {
+    const id = yield* requireValidSessionId(sessionRef);
+    const { account, raw } = yield* resolveSessionWithRaw(id, instanceId);
+    return { id, account, raw };
+  });
+
+  const postEvents = Effect.fn("ClaudeCloudSessionsApi.postEvents")(function* (
+    account: ClaudeCloudService.ClaudeCloudAccountLaunch,
+    id: string,
+    events: ReadonlyArray<unknown>,
+  ) {
+    yield* apiPost(
+      account,
+      `/v1/code/sessions/${encodeURIComponent(claudeCloudCodeSessionId(id))}/events`,
+      { events: events.map((payload) => ({ payload })) },
+    );
+    yield* markTranscriptStale(id);
   });
 
   const interruptSession = Effect.fn("ClaudeCloudSessionsApi.interruptSession")(function* (
     input: ClaudeCloudInterruptRequest,
   ) {
-    yield* cloud.listClaudeAccounts();
-    yield* requireValidSessionId(input.sessionId);
-    return yield* fail("interrupt_unsupported", INTERRUPT_UNSUPPORTED_DETAIL);
+    const { id, account } = yield* ownerOf(input.sessionId, input.instanceId);
+    yield* postEvents(account, id, [
+      interruptEvent({ requestId: SecureRandom.uuidV4Unsafe(), uuid: SecureRandom.uuidV4Unsafe() }),
+    ]);
+  });
+
+  const respondToRequest = Effect.fn("ClaudeCloudSessionsApi.respondToRequest")(function* (
+    input: ClaudeCloudRespondRequest,
+  ) {
+    const id = yield* requireValidSessionId(input.sessionId);
+    // Always a fresh read: the prompt may have been answered on claude.ai a moment ago.
+    const entry = yield* loadEntry(id, input.instanceId, 0);
+    const request = findOpenToolRequest(entry.rawEvents, input.requestId);
+    if (request === null) {
+      return yield* fail("not_found", "This request was already answered or withdrawn.");
+    }
+    const result = permissionResult(request, input);
+    if (result === "no_always_allow") {
+      return yield* fail("invalid_request", "This request offers no rule to always allow.");
+    }
+    if (result === "answers_required") {
+      return yield* fail("invalid_request", "Pick an answer for each question first.");
+    }
+    const account = yield* accountFor(entry.instanceId);
+    yield* postEvents(account, id, [
+      controlResponseEvent({
+        requestId: input.requestId,
+        result,
+        uuid: SecureRandom.uuidV4Unsafe(),
+      }),
+    ]);
+  });
+
+  const setPermissionMode = Effect.fn("ClaudeCloudSessionsApi.setPermissionMode")(function* (
+    input: ClaudeCloudSetPermissionRequest,
+  ) {
+    const { id, account } = yield* ownerOf(input.sessionId, input.instanceId);
+    yield* postEvents(account, id, [
+      setPermissionModeEvent({
+        mode: CLAUDE_CLOUD_SESSION_PERMISSION_MODE[input.permissionLevel],
+        requestId: SecureRandom.uuidV4Unsafe(),
+        uuid: SecureRandom.uuidV4Unsafe(),
+      }),
+    ]);
+  });
+
+  const setArchived = Effect.fn("ClaudeCloudSessionsApi.setArchived")(function* (
+    input: ClaudeCloudArchiveRequest,
+  ) {
+    const { id, account } = yield* ownerOf(input.sessionId, input.instanceId);
+    yield* apiPost(
+      account,
+      `/v1/code/sessions/${encodeURIComponent(claudeCloudCodeSessionId(id))}/${input.archived ? "archive" : "unarchive"}`,
+      {},
+      { conflictOk: true },
+    );
+    yield* markTranscriptStale(id);
+  });
+
+  const accountFor = Effect.fn("ClaudeCloudSessionsApi.accountFor")(function* (
+    instanceId: ProviderInstanceId,
+  ) {
+    const accounts = yield* cloud.listClaudeAccounts();
+    const account = accounts.find((entry) => entry.instanceId === instanceId);
+    if (account === undefined || !account.account.ready) {
+      return yield* fail(
+        "account_not_ready",
+        "The Claude account that reads this session isn't ready.",
+      );
+    }
+    return account;
   });
 
   const knownInstanceId = Effect.fn("ClaudeCloudSessionsApi.knownInstanceId")(function* (
@@ -1107,8 +1310,20 @@ export const make = Effect.fn("ClaudeCloudSessionsApi.make")(function* (
     listEventsAfter,
     getTranscript,
     interruptSession,
+    respondToRequest,
+    setPermissionMode,
+    setArchived,
     knownInstanceId,
   });
 });
 
-export const layer = Layer.effect(ClaudeCloudSessionsApi, make());
+const layer = Layer.effect(ClaudeCloudSessionsApi, make());
+
+/**
+ * The API with the add-on service and runner. One reference for the HTTP routes and /mcp, so
+ * layer memoization shares one transcript cache between them.
+ */
+export const layerWithService = layer.pipe(
+  Layer.provideMerge(ClaudeCloudService.layerWithRunner),
+  Layer.provide(ClaudeCloudRunner.layer),
+);

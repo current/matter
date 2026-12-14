@@ -2,10 +2,13 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
+  ClaudeCloudArchiveRequest,
   ClaudeCloudEligibilityRequest,
   ClaudeCloudFollowUpRequest,
   ClaudeCloudInterruptRequest,
   ClaudeCloudLaunchRequest,
+  ClaudeCloudRespondRequest,
+  ClaudeCloudSetPermissionRequest,
   type ClaudeCloudErrorCode,
   ClaudeCloudSettingsPatch,
   ClaudeCloudTeleportRequest,
@@ -33,6 +36,9 @@ const decodeEligibility = Schema.decodeUnknownEffect(ClaudeCloudEligibilityReque
 const decodeLaunch = Schema.decodeUnknownEffect(ClaudeCloudLaunchRequest);
 const decodeFollowUp = Schema.decodeUnknownEffect(ClaudeCloudFollowUpRequest);
 const decodeInterrupt = Schema.decodeUnknownEffect(ClaudeCloudInterruptRequest);
+const decodeRespond = Schema.decodeUnknownEffect(ClaudeCloudRespondRequest);
+const decodeSetPermission = Schema.decodeUnknownEffect(ClaudeCloudSetPermissionRequest);
+const decodeArchive = Schema.decodeUnknownEffect(ClaudeCloudArchiveRequest);
 const decodeTeleport = Schema.decodeUnknownEffect(ClaudeCloudTeleportRequest);
 const decodeSettings = Schema.decodeUnknownEffect(ClaudeCloudSettingsPatch);
 const decodeProjectId = Schema.decodeUnknownOption(ProjectId);
@@ -305,7 +311,59 @@ export const layerClaudeCloudRoutes = Layer.unwrap(
       }).pipe(catchAuthErrors),
     );
 
+    // Answers and permission changes are the user's: these routes are never wired to agents.
+    const respondRoute = HttpRouter.add(
+      "POST",
+      "/api/mattr/claude-cloud/respond",
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationOperateScope);
+        const body = yield* readJson(decodeRespond);
+        if (!body) return INVALID_REQUEST;
+        return yield* sessionsApi
+          .respondToRequest(body)
+          .pipe(
+            Effect.as(json({ ok: true })),
+            Effect.catchTags({ ClaudeCloudError: errorResponse }),
+          );
+      }).pipe(catchAuthErrors),
+    );
+
+    const permissionRoute = HttpRouter.add(
+      "POST",
+      "/api/mattr/claude-cloud/permission-mode",
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationOperateScope);
+        const body = yield* readJson(decodeSetPermission);
+        if (!body) return INVALID_REQUEST;
+        return yield* sessionsApi
+          .setPermissionMode(body)
+          .pipe(
+            Effect.as(json({ ok: true })),
+            Effect.catchTags({ ClaudeCloudError: errorResponse }),
+          );
+      }).pipe(catchAuthErrors),
+    );
+
+    const archiveRoute = HttpRouter.add(
+      "POST",
+      "/api/mattr/claude-cloud/archive",
+      Effect.gen(function* () {
+        yield* authenticate(AuthOrchestrationOperateScope);
+        const body = yield* readJson(decodeArchive);
+        if (!body) return INVALID_REQUEST;
+        return yield* sessionsApi
+          .setArchived(body)
+          .pipe(
+            Effect.as(json({ ok: true })),
+            Effect.catchTags({ ClaudeCloudError: errorResponse }),
+          );
+      }).pipe(catchAuthErrors),
+    );
+
     return Layer.mergeAll(
+      respondRoute,
+      permissionRoute,
+      archiveRoute,
       statusRoute,
       settingsRoute,
       eligibilityRoute,

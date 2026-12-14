@@ -301,7 +301,7 @@ function ClaudeCloudModal({ dialog }: { dialog: ClaudeCloudDialogState }) {
                   onChange={setPermissionLevel}
                 />
                 <span className="text-xs text-muted-foreground">
-                  <T>Change it later on claude.ai.</T>
+                  <T>You can change it while it runs.</T>
                 </span>
               </div>
             ) : null}

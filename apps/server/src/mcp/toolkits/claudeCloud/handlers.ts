@@ -1,7 +1,12 @@
-import { OrchestratorMcpFailure, type ProjectId } from "@t3tools/contracts";
+import {
+  OrchestratorMcpFailure,
+  type ProjectId,
+  parseClaudeCloudSessionRef,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
 import * as ClaudeCloudService from "../../../cloud/ClaudeCloudService.ts";
+import * as ClaudeCloudSessionsApi from "../../../cloud/ClaudeCloudSessionsApi.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { loadCaller, unavailable } from "../../threadAccess.ts";
@@ -57,6 +62,28 @@ const callerWorkspace = Effect.gen(function* () {
         cwd: caller.worktreePath ?? undefined,
         threadId: caller.id,
       };
+});
+
+/** Agents stop and archive only sessions Matter launched or messaged, never the user's others. */
+const requireTrackedSession = Effect.fn("ClaudeCloudHandlers.requireTrackedSession")(function* (
+  cloud: ClaudeCloudService.ClaudeCloudService["Service"],
+  sessionRef: string,
+) {
+  const id = parseClaudeCloudSessionRef(sessionRef);
+  const tracked =
+    id === null
+      ? undefined
+      : (yield* cloud.listSessions().pipe(Effect.mapError(toFailure))).find(
+          (session) => session.id === id,
+        );
+  if (tracked === undefined) {
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message:
+        "That cloud session isn't one Matter launched or messaged. Ask the user to stop or archive it.",
+    });
+  }
+  return tracked;
 });
 
 const requireProject = (projectId: ProjectId | undefined) =>
@@ -164,6 +191,29 @@ export const layer = McpToolAccess.toLayer(ClaudeCloudToolkit, {
             ? null
             : McpInvocationContext.threadLinkFor(scope, result.threadId),
       };
+    }),
+  ),
+  claude_cloud_stop: McpToolAccess.writes(({ sessionId }) =>
+    Effect.gen(function* () {
+      const cloud = yield* requireDelegation;
+      const tracked = yield* requireTrackedSession(cloud, sessionId);
+      const sessionsApi = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
+      yield* sessionsApi
+        .interruptSession({ sessionId: tracked.id, instanceId: tracked.instanceId })
+        .pipe(Effect.mapError(toFailure));
+      return { sessionId: tracked.id, stopped: true };
+    }),
+  ),
+  claude_cloud_archive: McpToolAccess.writes(({ sessionId, unarchive }) =>
+    Effect.gen(function* () {
+      const cloud = yield* requireDelegation;
+      const tracked = yield* requireTrackedSession(cloud, sessionId);
+      const sessionsApi = yield* ClaudeCloudSessionsApi.ClaudeCloudSessionsApi;
+      const archived = unarchive !== true;
+      yield* sessionsApi
+        .setArchived({ sessionId: tracked.id, instanceId: tracked.instanceId, archived })
+        .pipe(Effect.mapError(toFailure));
+      return { sessionId: tracked.id, archived };
     }),
   ),
 });

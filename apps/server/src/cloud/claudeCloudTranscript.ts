@@ -2,6 +2,7 @@ import {
   CLAUDE_CLOUD_THREAD_ID_PREFIX,
   type ClaudeCloudPendingRequest,
   type ClaudeCloudPermissionMode,
+  type ClaudeCloudRequestQuestion,
   MessageId,
   NodeId,
   type OrchestrationV2PlanStep,
@@ -583,7 +584,71 @@ export function readableToolInput(input: unknown): string | undefined {
   return parts.length === 0 ? undefined : parts.join(" · ");
 }
 
-function pendingRequestFor(request: unknown): ClaudeCloudPendingRequest {
+/**
+ * What "Always allow" would add, in words, from the request's own suggestions; null when the
+ * session offers none. Rules read as their tool's name, with the rule's scope when it has one.
+ */
+function alwaysAllowWords(request: unknown): string | null {
+  const suggestions = get(request, "permission_suggestions");
+  if (!Array.isArray(suggestions) || suggestions.length === 0) return null;
+  const toolName = nonEmptyString(get(request, "tool_name"));
+  const displayName = nonEmptyString(get(request, "display_name")) ?? toolName;
+  const parts = suggestions.flatMap((suggestion): Array<string> => {
+    const type = get(suggestion, "type");
+    if (type === "setMode") {
+      const mode = nonEmptyString(get(suggestion, "mode"));
+      return mode === "acceptEdits" ? ["file edits"] : mode === undefined ? [] : [mode];
+    }
+    if (type === "addDirectories") {
+      const directories = get(suggestion, "directories");
+      return Array.isArray(directories)
+        ? directories.flatMap((dir) => nonEmptyString(dir) ?? [])
+        : [];
+    }
+    const rules = get(suggestion, "rules");
+    if (!Array.isArray(rules)) return [];
+    return rules.flatMap((rule) => {
+      const ruleTool = nonEmptyString(get(rule, "toolName"));
+      const name = ruleTool === toolName ? displayName : ruleTool;
+      if (name === undefined) return [];
+      const content = nonEmptyString(get(rule, "ruleContent"));
+      return [content === undefined ? name : `${name} ${content}`];
+    });
+  });
+  if (parts.length === 0) return null;
+  return truncate([...new Set(parts)].join(", "), 200);
+}
+
+function requestQuestions(input: unknown): Array<ClaudeCloudRequestQuestion> {
+  const questions = get(input, "questions");
+  if (!Array.isArray(questions)) return [];
+  return questions.flatMap((entry) => {
+    const question = nonEmptyString(get(entry, "question"));
+    if (question === undefined) return [];
+    const options = get(entry, "options");
+    return [
+      {
+        question,
+        header: nonEmptyString(get(entry, "header")) ?? null,
+        multiSelect: get(entry, "multiSelect") === true,
+        options: Array.isArray(options)
+          ? options.flatMap((option) => {
+              const label = nonEmptyString(get(option, "label"));
+              return label === undefined
+                ? []
+                : [{ label, description: nonEmptyString(get(option, "description")) ?? null }];
+            })
+          : [],
+      },
+    ];
+  });
+}
+
+function pendingRequestFor(request: unknown, requestId: string): ClaudeCloudPendingRequest {
+  return { ...describeRequest(request), requestId };
+}
+
+function describeRequest(request: unknown): ClaudeCloudPendingRequest {
   const toolName = nonEmptyString(get(request, "tool_name")) ?? "a tool";
   const displayName = nonEmptyString(get(request, "display_name")) ?? toolName;
   const input = get(request, "input");
@@ -615,13 +680,15 @@ function pendingRequestFor(request: unknown): ClaudeCloudPendingRequest {
       kind: "question",
       title: `${truncate(question ?? "Claude has a question", 180)}${more}`,
       detail: labels.length === 0 ? null : truncate(labels.join(" · "), REQUEST_DETAIL_MAX_CHARS),
+      questions: requestQuestions(input),
     };
   }
   const detail = readableToolInput(input);
   return {
     kind: "permission",
-    title: truncate(`Allow ${displayName}`, 200),
+    title: truncate(displayName, 200),
     detail: detail === undefined ? null : truncate(detail, REQUEST_DETAIL_MAX_CHARS),
+    alwaysAllow: alwaysAllowWords(request),
   };
 }
 
@@ -895,7 +962,7 @@ export function mapClaudeCloudEvents(input: {
           requestId,
           toolUseId: nonEmptyString(get(request, "tool_use_id")),
           eventIndex: index,
-          request: pendingRequestFor(request),
+          request: pendingRequestFor(request, requestId),
         });
       }
       continue;
@@ -926,7 +993,8 @@ export function mapClaudeCloudEvents(input: {
         put({
           ...base(itemId(uuid), "interrupted", "Interrupted", time, time),
           type: "run_interrupt_result",
-          message: "Stopped",
+          // Matter and claude.ai both stop a cloud run, so the row names no one.
+          message: "",
         });
       }
       turnNumber += 1;

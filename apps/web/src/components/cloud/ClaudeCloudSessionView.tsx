@@ -1,26 +1,34 @@
 import {
   ProviderDriverKind,
   ProviderInstanceId,
+  claudeCloudPermissionLevelForMode,
   claudeCloudSessionUrl,
   type ClaudeCloudPendingRequest,
+  type ClaudeCloudPermissionLevel,
   type ClaudeCloudRemoteSession,
+  type ClaudeCloudRespondDecision,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";
 import {
+  ArchiveIcon,
   CircleAlertIcon,
   CloudDownloadIcon,
   EllipsisIcon,
   ExternalLinkIcon,
   LinkIcon,
   MessageCircleQuestionIcon,
+  ShieldIcon,
+  SquareIcon,
+  Undo2Icon,
 } from "lucide-react";
 import {
   type Dispatch,
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
   type SetStateAction,
   useEffect,
   useRef,
@@ -30,14 +38,18 @@ import {
 import {
   interruptClaudeCloudSession,
   openClaudeCloudDialog,
+  respondToClaudeCloudRequest,
   sendClaudeCloudFollowUp,
+  setClaudeCloudArchived,
+  setClaudeCloudPermissionMode,
 } from "../../addons/claudeCloudApi";
 import { type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";
 import { isElectron } from "../../env";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
-import { randomUUID } from "../../lib/utils";
+import { cn, randomUUID } from "../../lib/utils";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../state/environments";
 import { ComposerBanner } from "../chat/ComposerBanner";
+import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { ComposerSurface, composerMainSurfaceClassName } from "../chat/ComposerSurface";
 import { ClaudeAI } from "../Icons";
@@ -45,7 +57,18 @@ import { MatterProviderMark } from "../sidebar/matter/MatterRailParts";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import {
+  Menu,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuRadioItemIndicator,
+  MenuSeparator,
+  MenuTrigger,
+} from "../ui/menu";
 import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
@@ -58,13 +81,17 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import {
+  CLAUDE_CLOUD_PERMISSION_HINTS,
   CLAUDE_CLOUD_PERMISSION_MODE_LABELS,
+  CLAUDE_CLOUD_PERMISSION_OPTIONS,
   CLAUDE_CLOUD_STATE_BADGE,
   CLAUDE_CLOUD_STATE_LABELS,
 } from "./claudeCloudCopy";
+import { CloudApprovalActions, CloudQuestionsCard } from "./ClaudeCloudRequestActions";
 import {
   cloudErrorText,
   pollClaudeCloudTranscriptSoon,
+  refreshClaudeCloudSessions,
   retainClaudeCloudSessions,
   retainClaudeCloudTranscript,
   useClaudeCloudSessionsState,
@@ -145,7 +172,14 @@ export function ClaudeCloudSessionView({
             <MatterCloudSourceChip session={session} />
           </WorkspaceBreadcrumbItem>
         </WorkspaceBreadcrumb>
-        {config !== null ? <CloudSessionActions sessionId={sessionId} session={session} /> : null}
+        {config !== null ? (
+          <CloudSessionActions
+            config={config}
+            sessionId={sessionId}
+            session={session}
+            instanceId={instanceId}
+          />
+        ) : null}
       </WorkspacePageHeader>
 
       {/* Single child under WorkspacePageHeader so Matter's shell.css wraps the body in its card. */}
@@ -237,21 +271,81 @@ function CloudSessionMeta({
 }
 
 function CloudSessionActions({
+  config,
   sessionId,
   session,
+  instanceId,
 }: {
+  config: MatterApiConfig;
   sessionId: string;
   session: ClaudeCloudRemoteSession | null;
+  instanceId: string | null;
 }) {
   const gt = useGT();
   const url = session?.url ?? claudeCloudSessionUrl(sessionId);
   const tracked = session?.tracked ?? null;
+  const [busy, setBusy] = useState(false);
   const { copyToClipboard } = useCopyToClipboard({
     onCopy: () => toastManager.add({ type: "success", title: gt`Link copied` }),
   });
+  const state = session?.state ?? null;
+  const running = state === "running" || state === "needs_input";
+  const archived = state === "archived";
+  const owner = Option.getOrUndefined(decodeInstanceId(instanceId));
+
+  const stop = async () => {
+    setBusy(true);
+    const result = await settle(
+      interruptClaudeCloudSession(config, { sessionId, ...(owner ? { instanceId: owner } : {}) }),
+    );
+    setBusy(false);
+    pollClaudeCloudTranscriptSoon(sessionId);
+    if (!result.ok) {
+      toastManager.add({
+        type: "error",
+        title: gt`Couldn't stop the session`,
+        description: result.error,
+      });
+    }
+  };
+
+  const archive = async (next: boolean) => {
+    setBusy(true);
+    const result = await settle(
+      setClaudeCloudArchived(config, {
+        sessionId,
+        archived: next,
+        ...(owner ? { instanceId: owner } : {}),
+      }),
+    );
+    setBusy(false);
+    pollClaudeCloudTranscriptSoon(sessionId);
+    refreshClaudeCloudSessions();
+    toastManager.add(
+      result.ok
+        ? { type: "success", title: next ? gt`Session archived` : gt`Session restored` }
+        : {
+            type: "error",
+            title: next ? gt`Couldn't archive the session` : gt`Couldn't restore the session`,
+            description: result.error,
+          },
+    );
+  };
 
   return (
     <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
+      {running ? (
+        <Button
+          size="xs"
+          variant="outline"
+          data-claude-cloud-header-stop=""
+          disabled={busy}
+          onClick={() => void stop()}
+        >
+          <SquareIcon aria-hidden="true" />
+          <span>{gt({ context: "verb, stops the running agent" })`Stop`}</span>
+        </Button>
+      ) : null}
       <Button
         size="xs"
         variant="outline"
@@ -288,6 +382,21 @@ function CloudSessionActions({
             <LinkIcon aria-hidden="true" />
             {gt`Copy link`}
           </MenuItem>
+          {state !== null ? (
+            <>
+              <MenuSeparator />
+              <MenuItem
+                disabled={busy}
+                data-claude-cloud-archive={archived ? "restore" : "archive"}
+                onClick={() => void archive(!archived)}
+              >
+                {archived ? <Undo2Icon aria-hidden="true" /> : <ArchiveIcon aria-hidden="true" />}
+                {archived
+                  ? gt({ context: "verb, brings back an archived cloud session" })`Unarchive`
+                  : gt({ context: "verb, archives a cloud session" })`Archive`}
+              </MenuItem>
+            </>
+          ) : null}
         </MenuPopup>
       </Menu>
     </div>
@@ -316,6 +425,9 @@ function CloudSessionBody({
   const [sendError, setSendError] = useState<string | null>(null);
   const [stopping, setStopping] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
+  const [responding, setResponding] = useState(false);
+  const [respondError, setRespondError] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(false);
 
   const state = session?.state ?? null;
   const archived = state === "archived";
@@ -371,16 +483,97 @@ function CloudSessionBody({
     pollClaudeCloudTranscriptSoon(sessionId);
   };
 
+  const respond = async (
+    requestId: string,
+    decision: ClaudeCloudRespondDecision,
+    answers?: Readonly<Record<string, string>>,
+  ) => {
+    setResponding(true);
+    setRespondError(null);
+    const result = await settle(
+      respondToClaudeCloudRequest(config, {
+        sessionId,
+        requestId,
+        decision,
+        ...(answers ? { answers } : {}),
+        ...(resolvedInstanceId ? { instanceId: resolvedInstanceId } : {}),
+      }),
+    );
+    setResponding(false);
+    if (!result.ok) setRespondError(result.error);
+    pollClaudeCloudTranscriptSoon(sessionId);
+  };
+
+  const unarchive = async () => {
+    setRestoring(true);
+    setRespondError(null);
+    const result = await settle(
+      setClaudeCloudArchived(config, {
+        sessionId,
+        archived: false,
+        ...(resolvedInstanceId ? { instanceId: resolvedInstanceId } : {}),
+      }),
+    );
+    setRestoring(false);
+    if (!result.ok) setRespondError(result.error);
+    pollClaudeCloudTranscriptSoon(sessionId);
+    refreshClaudeCloudSessions();
+  };
+
   const notices: Array<ComposerBannerStackItem> = [];
   const request = transcript.pendingRequest;
+  const requestId = request?.requestId ?? null;
+  const questions = request?.kind === "question" ? (request.questions ?? []) : [];
+  // A question with its questions in hand docks Matter's Questions card on the composer.
+  const drawer =
+    request !== null && requestId !== null && questions.length > 0 ? (
+      <CloudQuestionsCard
+        key={requestId}
+        sessionId={sessionId}
+        requestId={requestId}
+        questions={questions}
+        createdAt={session?.updatedAt ?? new Date(0).toISOString()}
+        responding={responding}
+        onRespond={(decision, answers) => respond(requestId, decision, answers)}
+      />
+    ) : null;
   // A turn that ended on a question needs only a reply; only open prompts block the session.
-  if (request !== null) {
+  if (request !== null && drawer === null) {
     notices.push(
       pendingNotice(gt, {
         request,
         url: session?.url ?? claudeCloudSessionUrl(sessionId),
+        actions:
+          requestId === null ? null : (
+            <CloudApprovalActions
+              request={request}
+              requestId={requestId}
+              responding={responding}
+              onRespond={(decision) => respond(requestId, decision)}
+            />
+          ),
       }),
     );
+  }
+  if (archived) {
+    notices.push({
+      id: "archived",
+      variant: "info",
+      icon: <ArchiveIcon />,
+      title: gt`This session is archived`,
+      actions: (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={restoring}
+          data-claude-cloud-unarchive=""
+          onClick={() => void unarchive()}
+        >
+          <Undo2Icon aria-hidden="true" />
+          {gt({ context: "verb, brings back an archived cloud session" })`Unarchive`}
+        </Button>
+      ),
+    });
   }
   if (state === "failed") {
     notices.push({
@@ -400,18 +593,24 @@ function CloudSessionBody({
       description: transcript.error,
     });
   }
-  const actionError = sendError ?? stopError;
+  const actionError = sendError ?? stopError ?? respondError;
   if (actionError !== null) {
     notices.push({
       id: "send-error",
       variant: "error",
       icon: <CircleAlertIcon />,
-      title: sendError !== null ? gt`Couldn't send your message` : gt`Couldn't stop the session`,
+      title:
+        sendError !== null
+          ? gt`Couldn't send your message`
+          : stopError !== null
+            ? gt`Couldn't stop the session`
+            : gt`Claude Cloud refused the change`,
       description: actionError,
       dismissLabel: gt`Dismiss error`,
       onDismiss: () => {
         setSendError(null);
         setStopError(null);
+        setRespondError(null);
       },
     });
   }
@@ -432,32 +631,21 @@ function CloudSessionBody({
         >
           {({ scrollToEnd }) => (
             <CloudComposer
+              config={config}
               session={session}
               notices={notices}
+              drawer={drawer}
               draft={draft}
               onDraftChange={setDraft}
               textareaRef={textareaRef}
-              disabledReason={
-                archived ? gt`This session is archived. Open it on claude.ai to restore it.` : null
-              }
+              disabledReason={archived ? gt`Unarchive to reply.` : null}
               showStop={isWorking}
-              stopOpensClaude={!transcript.canInterrupt}
               stopping={stopping}
               onSend={(text) => {
                 scrollToEnd();
                 void send(text);
               }}
-              onStop={() => {
-                if (transcript.canInterrupt) {
-                  void stop();
-                  return;
-                }
-                window.open(
-                  session?.url ?? claudeCloudSessionUrl(sessionId),
-                  "_blank",
-                  "noopener,noreferrer",
-                );
-              }}
+              onStop={() => void stop()}
             />
           )}
         </ClaudeCloudTimeline>
@@ -469,28 +657,35 @@ function CloudSessionBody({
 }
 
 /**
- * The prompt the session waits on, titled once with its input in words. The Claude CLI can't
- * answer cloud prompts for this account (its stream-json attach is behind a feature gate), so the
- * answer happens on claude.ai.
+ * The prompt the session waits on, titled once with its input in words, answered in place. An
+ * older server reports no request id, so its prompts still open on claude.ai.
  */
 function pendingNotice(
   gt: ReturnType<typeof useGT>,
-  { request, url }: { request: ClaudeCloudPendingRequest; url: string },
+  {
+    request,
+    url,
+    actions,
+  }: { request: ClaudeCloudPendingRequest; url: string; actions: ReactNode },
 ): ComposerBannerStackItem {
+  // A permission prompt's title is the tool's name.
+  const tool = request.title;
   const title =
-    request.title ||
-    (request.kind === "permission"
-      ? gt`Claude is waiting for your permission`
-      : request.kind === "plan"
-        ? gt`Claude is waiting for you to review its plan`
-        : gt`Claude is waiting for your answer`);
+    request.kind === "permission"
+      ? tool
+        ? gt`Claude wants to use ${{ tool }}`
+        : gt`Claude is waiting for your permission`
+      : tool ||
+        (request.kind === "plan"
+          ? gt`Claude is waiting for you to review its plan`
+          : gt`Claude is waiting for your answer`);
   return {
     id: "pending-request",
     variant: "warning",
-    icon: <MessageCircleQuestionIcon />,
+    icon: request.kind === "permission" ? <ShieldIcon /> : <MessageCircleQuestionIcon />,
     title,
     description: request.detail ?? undefined,
-    actions: (
+    actions: actions ?? (
       <Button
         size="xs"
         variant="outline"
@@ -505,27 +700,29 @@ function pendingNotice(
 }
 
 function CloudComposer({
+  config,
   session,
   notices,
+  drawer,
   draft,
   onDraftChange,
   textareaRef,
   disabledReason,
   showStop,
-  stopOpensClaude,
   stopping,
   onSend,
   onStop,
 }: {
+  config: MatterApiConfig;
   session: ClaudeCloudRemoteSession | null;
   notices: ReadonlyArray<ComposerBannerStackItem>;
+  /** The card docked on the composer, as the Questions card is in a thread. */
+  drawer: ReactNode;
   draft: string;
   onDraftChange: (draft: string) => void;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   disabledReason: string | null;
   showStop: boolean;
-  /** Claude's CLI can't interrupt cloud sessions, so Stop hands off to claude.ai. */
-  stopOpensClaude: boolean;
   stopping: boolean;
   onSend: (text: string) => void;
   onStop: () => void;
@@ -540,6 +737,7 @@ function CloudComposer({
   const permissionLabel = session?.permissionMode
     ? m(CLAUDE_CLOUD_PERMISSION_MODE_LABELS[session.permissionMode])
     : null;
+  const canChangeMode = session !== null && session.state !== "archived";
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -570,6 +768,13 @@ function CloudComposer({
               <ComposerBanner.Dock>
                 <ComposerBanner.Column>
                   <ComposerBannerStack items={notices} />
+                  {drawer ? (
+                    <ComposerBanner.Attachment>
+                      <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">
+                        {drawer}
+                      </ComposerBanner.Root>
+                    </ComposerBanner.Attachment>
+                  ) : null}
                 </ComposerBanner.Column>
               </ComposerBanner.Dock>
               <div
@@ -597,20 +802,17 @@ function CloudComposer({
                     <div className="flex min-w-0 items-center gap-1.5">
                       {modelLabel ? (
                         <span
-                          className="flex min-w-0 items-center gap-1.5 px-1.5 text-sm text-foreground/90"
+                          className={cn(
+                            "flex min-w-0 items-center gap-1.5 px-1.5 text-sm",
+                            disabled ? "text-foreground/90 opacity-64" : "text-foreground/90",
+                          )}
                           data-claude-cloud-model=""
                         >
                           <ClaudeAI aria-hidden className="size-3.5 shrink-0" />
                           <span className="truncate">{modelLabel}</span>
                         </span>
                       ) : null}
-                      {showStop ? (
-                        <CloudStopButton
-                          stopping={stopping}
-                          opensClaude={stopOpensClaude}
-                          onStop={onStop}
-                        />
-                      ) : null}
+                      {showStop ? <CloudStopButton stopping={stopping} onStop={onStop} /> : null}
                       {replaceSendWithStop ? null : (
                         <Tooltip>
                           <TooltipTrigger
@@ -649,7 +851,7 @@ function CloudComposer({
               </div>
             </form>
           </ComposerSurface.Host>
-          {source !== null || permissionLabel !== null ? (
+          {source !== null || permissionLabel !== null || canChangeMode ? (
             <ComposerSurface.ContextStrip>
               <span
                 className="flex min-w-0 items-center gap-1.5 ps-1.5"
@@ -671,22 +873,12 @@ function CloudComposer({
               </span>
               <span className="ms-auto flex shrink-0 items-center gap-3 pe-1.5">
                 <span>{gt`Cloud`}</span>
-                {permissionLabel !== null ? (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <span
-                          tabIndex={0}
-                          aria-label={gt`Permissions: ${{ label: permissionLabel }}`}
-                          className="text-(--mc-amber,var(--color-warning-foreground))"
-                          data-claude-cloud-permission-mode={session?.permissionMode ?? ""}
-                        />
-                      }
-                    >
-                      {permissionLabel}
-                    </TooltipTrigger>
-                    <TooltipPopup>{gt`Change it on claude.ai.`}</TooltipPopup>
-                  </Tooltip>
+                {session !== null && canChangeMode ? (
+                  <CloudPermissionModeMenu config={config} session={session} />
+                ) : permissionLabel !== null ? (
+                  <span data-claude-cloud-permission-mode={session?.permissionMode ?? ""}>
+                    {permissionLabel}
+                  </span>
                 ) : null}
               </span>
             </ComposerSurface.ContextStrip>
@@ -697,15 +889,106 @@ function CloudComposer({
   );
 }
 
-function CloudStopButton({
-  stopping,
-  opensClaude,
-  onStop,
+/**
+ * The session's permission mode in the under-tray, as a thread's is: a menu of the three levels a
+ * cloud session takes. Plan and Don't ask, which only claude.ai sets, show but aren't offered.
+ */
+function CloudPermissionModeMenu({
+  config,
+  session,
 }: {
-  stopping: boolean;
-  opensClaude: boolean;
-  onStop: () => void;
+  config: MatterApiConfig;
+  session: ClaudeCloudRemoteSession;
 }) {
+  const gt = useGT();
+  const m = useMessages();
+  const reported = session.permissionMode;
+  // A pick shows until the session reports a mode other than the one it was picked over.
+  const [chosen, setChosen] = useState<{
+    level: ClaudeCloudPermissionLevel;
+    over: typeof reported;
+  } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const pending = chosen !== null && chosen.over === reported ? chosen.level : null;
+  const level = pending ?? (reported ? claudeCloudPermissionLevelForMode(reported) : null);
+  const label =
+    pending !== null
+      ? m(runtimeModeConfig[pending].label)
+      : reported
+        ? m(CLAUDE_CLOUD_PERMISSION_MODE_LABELS[reported])
+        : gt`Permissions`;
+  const owner = Option.getOrUndefined(decodeInstanceId(session.instanceId));
+
+  const change = async (next: ClaudeCloudPermissionLevel) => {
+    if (next === level) return;
+    setChosen({ level: next, over: reported });
+    setSaving(true);
+    const result = await settle(
+      setClaudeCloudPermissionMode(config, {
+        sessionId: session.id,
+        permissionLevel: next,
+        ...(owner ? { instanceId: owner } : {}),
+      }),
+    );
+    setSaving(false);
+    pollClaudeCloudTranscriptSoon(session.id);
+    if (!result.ok) {
+      setChosen(null);
+      toastManager.add({
+        type: "error",
+        title: gt`Couldn't change permissions`,
+        description: result.error,
+      });
+    }
+  };
+
+  return (
+    <Menu>
+      <MenuTrigger
+        render={
+          <button
+            type="button"
+            disabled={saving}
+            aria-label={gt`Permissions: ${{ label }}`}
+            className="cursor-pointer text-(--mc-amber,var(--color-warning-foreground)) disabled:cursor-default"
+            data-claude-cloud-permission-mode={reported ?? ""}
+          />
+        }
+      >
+        {label}
+      </MenuTrigger>
+      <MenuPopup align="end" side="top">
+        <MenuGroup>
+          <MenuGroupLabel>{gt`Permissions`}</MenuGroupLabel>
+          <MenuRadioGroup
+            value={level ?? ""}
+            onValueChange={(value: ClaudeCloudPermissionLevel) => void change(value)}
+          >
+            {CLAUDE_CLOUD_PERMISSION_OPTIONS.flatMap((mode) =>
+              mode === "full-access" ? [] : [mode],
+            ).map((mode) => (
+              <MenuRadioItem key={mode} value={mode} closeOnClick>
+                <span className="flex items-center gap-3">
+                  <span className="flex flex-1 flex-col">
+                    <span>{m(runtimeModeConfig[mode].label)}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {m(CLAUDE_CLOUD_PERMISSION_HINTS[mode])}
+                    </span>
+                  </span>
+                  <span className="flex size-3.5 shrink-0">
+                    <MenuRadioItemIndicator />
+                  </span>
+                </span>
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
+        </MenuGroup>
+      </MenuPopup>
+    </Menu>
+  );
+}
+
+function CloudStopButton({ stopping, onStop }: { stopping: boolean; onStop: () => void }) {
   const gt = useGT();
   return (
     <Tooltip>
@@ -726,11 +1009,7 @@ function CloudStopButton({
         </svg>
       </TooltipTrigger>
       <TooltipPopup>
-        {stopping
-          ? gt`Stopping…`
-          : opensClaude
-            ? gt`Stop on claude.ai`
-            : gt({ context: "verb, stops the running agent" })`Interrupt`}
+        {stopping ? gt`Stopping…` : gt({ context: "verb, stops the running agent" })`Interrupt`}
       </TooltipPopup>
     </Tooltip>
   );
