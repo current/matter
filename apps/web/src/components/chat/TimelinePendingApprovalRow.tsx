@@ -16,6 +16,7 @@ import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { ToolActivityIconView, type WorkEntryIconName } from "./TimelineToolActivityIcon";
 import { TimelineRowCtx } from "./timelineRowContext";
 import { WorkLogRow } from "./WorkLog";
+import { useBotApprovalLabel } from "../bots/matter/chat/BotApprovalLabel";
 
 const APPROVAL_PRESENTATION = {
   command: {
@@ -56,6 +57,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
   const { pushHooks } = approval;
   const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : presentation.label;
   const canRespond = approval.responseCapability === "live";
+  const botLabel = useBotApprovalLabel(approval);
   return (
     <WorkLogRow
       role="group"
@@ -73,7 +75,8 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
         />
       }
       label={
-        pushHooks ? (
+        botLabel ??
+        (pushHooks ? (
           <span className="block min-w-0 text-foreground select-text! wrap-anywhere">
             {m(PUSH_HOOKS_APPROVAL_QUESTION)}
           </span>
@@ -82,7 +85,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
             text={approval.detail || m(presentation.label)}
             label={m(presentation.detailLabel)}
           />
-        )
+        ))
       }
     >
       <div className="ms-7.5 flex min-w-0 flex-col gap-1 pb-1 text-xs">

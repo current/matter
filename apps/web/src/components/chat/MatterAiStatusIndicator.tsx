@@ -25,6 +25,12 @@ import {
 import { noteWorkGroupToggle } from "./matterWorklog.matter";
 import { ThinkingTimelineRow, WorkingTimelineRow } from "./TimelineWorkGroupRows";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
+import {
+  MatterBotChatPresentationCtx,
+  MatterBotLiveHostCtx,
+} from "../bots/matter/chat/botChatPresentation";
+import { botChatSourceRows, workEntryHost } from "../bots/matter/chat/botChatRows";
+import { BotTypingRow } from "../bots/matter/chat/BotTypingRow";
 
 const AIS = {
   root: "matter-ais",
@@ -47,9 +53,12 @@ export function MatterTimelineActivityProvider({
   readonly rows: ReadonlyArray<TimelineRow>;
   readonly children: ReactNode;
 }) {
+  // A bot chat folds its work rows away; the phase still reads them.
+  const sourceRows = botChatSourceRows(rows);
+  const botChat = use(MatterBotChatPresentationCtx) !== null;
   const phase =
     value.isWorking || value.awaitingUser
-      ? deriveMatterAiStatusPhase(rows, {
+      ? deriveMatterAiStatusPhase(sourceRows, {
           awaitingUser: value.awaitingUser,
           compacting: value.isCompacting,
           preparingWorktree: value.isPreparingWorktree,
@@ -64,15 +73,31 @@ export function MatterTimelineActivityProvider({
     providerStartingLabel: value.providerStartingLabel !== null,
     liveAnswerPreview: value.liveAnswerPreview !== null,
   });
+  const liveHost = botChat && phase === "browsing" ? liveBrowserHost(sourceRows) : null;
   return (
     <TimelineRowActivityCtx value={value}>
       <MatterAiStatusPhaseCtx value={phase}>
         <MatterThinkingCoordinationCtx value={thinkingCoordination}>
-          {children}
+          <MatterBotLiveHostCtx value={liveHost}>{children}</MatterBotLiveHostCtx>
         </MatterThinkingCoordinationCtx>
       </MatterAiStatusPhaseCtx>
     </TimelineRowActivityCtx>
   );
+}
+
+/** The site the newest live browser step is on. */
+function liveBrowserHost(rows: ReadonlyArray<TimelineRow>): string | null {
+  for (let index = rows.length - 1; index >= 0; index--) {
+    const row = rows[index]!;
+    const entries =
+      row.kind === "work-live" ? [row.entry] : row.kind === "work" ? row.groupedEntries : [];
+    for (let at = entries.length - 1; at >= 0; at--) {
+      const host = workEntryHost(entries[at]!);
+      if (host) return host;
+    }
+    if (row.kind === "message" && row.message.role === "user") return null;
+  }
+  return null;
 }
 
 /** The working row: upstream's timer, or RareUI's status when Settings picks it. */
@@ -84,6 +109,7 @@ export function MatterWorkingTimelineRow({
   const [style] = useMatterAiStatusStyle();
   const { backgroundWorktreeSetup, waitingForAccount } = use(TimelineRowActivityCtx);
   const { thinkingRowOwnsStatus } = use(MatterThinkingCoordinationCtx);
+  if (use(MatterBotChatPresentationCtx)) return <BotTypingRow row={row} />;
   // Upstream's row keeps the background setup chip, and stays a calm elapsed timer when a lower
   // thinking row (e.g. below a reply or steer) already owns the live RareUI status.
   if (

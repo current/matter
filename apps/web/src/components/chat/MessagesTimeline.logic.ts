@@ -81,6 +81,7 @@ import { htmlRenderReferencesEqual, type HtmlRenderReference } from "@t3tools/sh
 import { mcpAppReferencesEqual, type McpAppReference } from "@t3tools/shared/mcpApp";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { withMatterDuration, workEntriesSpanMs } from "./matterWorkDuration.matter";
+import { isMatterBotCardEntry } from "../bots/matter/chat/botChatRows";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { m, type MessageResolver } from "../../i18n/messages";
 import { collectToolFilePaths } from "@t3tools/shared/toolActivity";
@@ -1379,6 +1380,7 @@ function deriveTurnFolds(input: {
       if (timelineEntryFailedItem(entry) !== null) continue;
       if (entry.kind === "work" && entry.entry.itemType === "notification") continue;
       if (entry.kind === "work" && entry.entry.questionAnswer !== undefined) continue;
+      if (entry.kind === "work" && isMatterBotCardEntry(entry.entry)) continue;
       hiddenEntryIds.add(entry.id);
     }
     if (hiddenEntryIds.size === 0) {

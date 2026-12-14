@@ -1,0 +1,61 @@
+import type { MatterBotActivity, ScopedThreadRef } from "@t3tools/contracts";
+import { useState, type ReactNode } from "react";
+
+import { ComposerHandleContext } from "../../../../composerHandleContext";
+import ChatView from "../../../ChatView";
+import { BackgroundThreadContext } from "../../../chat/backgroundThread";
+import { useOpenThreadPage } from "../../../workflows/WorkflowThreadPane";
+import { MatterBotChatPresentationCtx, type MatterBotChatIdentity } from "./botChatPresentation";
+
+/**
+ * A native bot's chat: upstream's ChatView, drawn as a messenger. The presentation context turns
+ * the bot's replies into avatar-led bubbles, folds each run to one activity line and strips the
+ * coding pickers from the composer. "Open as thread" still reaches the full coding chat.
+ */
+export function MatterBotChatView({
+  threadRef,
+  bot,
+  activity,
+  children,
+}: {
+  threadRef: ScopedThreadRef;
+  bot: MatterBotChatIdentity;
+  activity: MatterBotActivity;
+  /** Strips shown above the transcript (computer link, assignments). */
+  children?: ReactNode;
+}) {
+  const openThreadPage = useOpenThreadPage();
+  const openFull = () => openThreadPage(threadRef);
+  const [openSteps, setOpenSteps] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleSteps = (key: string) =>
+    setOpenSteps((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  return (
+    // The attribute is how the embedded chat knows the keyboard is meant for it.
+    <div
+      data-side-chat-pane
+      className="flex min-h-0 flex-1 flex-col"
+      data-matter-bot-chat=""
+      data-matter-bot-presentation=""
+    >
+      {children}
+      <MatterBotChatPresentationCtx
+        value={{ bot, activity, openSteps, toggleSteps, showAllSteps: false }}
+      >
+        <BackgroundThreadContext value>
+          <ComposerHandleContext value={null}>
+            <ChatView
+              environmentId={threadRef.environmentId}
+              threadId={threadRef.threadId}
+              routeKind="server"
+              embedded={{ hostRef: threadRef, openToolDiff: openFull, runShellCommand: openFull }}
+            />
+          </ComposerHandleContext>
+        </BackgroundThreadContext>
+      </MatterBotChatPresentationCtx>
+    </div>
+  );
+}

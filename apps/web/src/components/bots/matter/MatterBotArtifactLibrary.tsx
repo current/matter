@@ -68,7 +68,7 @@ export function NewArtifactMenu({ onSelect }: { onSelect: (choice: ArtifactChoic
   const labels = { doc: gt`Document`, html: gt`HTML page`, react: gt`React app` };
   return (
     <Menu>
-      <MenuTrigger render={<Button size="sm" aria-label={gt`New artifact`} />}>
+      <MenuTrigger render={<Button size="sm" variant="outline" aria-label={gt`New artifact`} />}>
         <PlusIcon />
         <T>New</T>
       </MenuTrigger>

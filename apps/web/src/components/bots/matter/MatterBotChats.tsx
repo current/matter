@@ -204,10 +204,10 @@ export function MatterBotChats(props: ChatsProps) {
           render={<Button variant="ghost" size="compact" aria-label={hint} title={hint} />}
         >
           <MessagesSquareIcon />
-          <span className="max-w-36 truncate @max-[46rem]/bot-toolbar:max-w-24 @max-[31rem]/bot-toolbar:hidden">
+          <span className="max-w-36 truncate @max-[46rem]/bot-toolbar:max-w-24 @max-[22rem]/bot-toolbar:hidden">
             {title}
           </span>
-          <ChevronDownIcon className="@max-[26rem]/bot-toolbar:hidden" />
+          <ChevronDownIcon className="@max-[20rem]/bot-toolbar:hidden" />
         </PopoverTrigger>
         <PopoverPopup align="start" width="md" padding="compact" touchBackdrop>
           {chats.open && (

@@ -14,6 +14,9 @@
 @import "./tasks.css";
 @import "./bots.css";
 @import "./bot-connections.css";
+@import "./bot-chat.css";
+@import "./bot-chat-page.css";
+@import "./bot-stage.css";
 @import "./questions-plan.css";
 @import "./bot-cards.css";
 @import "./thread-ribbon.css";

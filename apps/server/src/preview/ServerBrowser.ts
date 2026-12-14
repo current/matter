@@ -3026,6 +3026,7 @@ const make = Effect.gen(function* () {
   };
 
   const recordAction = <A>(tab: ServerTab, action: string, run: () => Promise<A>): Promise<A> => {
+    run = computers?.stepRecorder(tab.computerId, tab.threadId, tab.page, action, run) ?? run;
     const event: {
       -readonly [K in keyof PreviewAutomationActionEvent]: PreviewAutomationActionEvent[K];
     } = {

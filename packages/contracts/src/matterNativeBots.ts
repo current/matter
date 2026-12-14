@@ -10,6 +10,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { MatterBotComputerSleepReason } from "./matterBotComputerSteps.ts";
 import { ScopedThreadRef } from "./environment.ts";
 import { ProviderOptionSelections } from "./model.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
@@ -573,6 +574,9 @@ export const MatterBotComputerState = Schema.Struct({
   peers: Schema.Array(Schema.Struct({ environmentId: Schema.String, label: Schema.String })),
   controller: Schema.Literals(["bot", "you", "another-device"]),
   site: Schema.NullOr(Schema.String),
+  /** Hostname of the page the bot's browser shows. */
+  host: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  sleepReason: Schema.optionalKey(MatterBotComputerSleepReason),
 });
 export type MatterBotComputerState = typeof MatterBotComputerState.Type;
 

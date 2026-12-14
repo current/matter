@@ -26862,14 +26862,8 @@
   "6cbd331af8eb01fd": "Wczytaj ich wersję",
   "96bc365df6a3a917": "Zachowaj moją",
   "7835e3f247962dd6": "Brak plików pamięci.",
-  "9ca3ae5218182431": "Czat",
   "f3b08868a3014980": "Komputer",
-  "53b7655feb5390d2": "Pamięć",
-  "6883be912bac8bc0": "E- mail",
-  "248734b50a1192a8": "Rutyny",
-  "2865342daa34d2cd": "Połączenia",
   "84f5ec09d714b58a": "Kondycja",
-  "45fb9f0a483c4a53": "Ustawienia",
   "3b3753c201c9b48a": "Bezczynny",
   "46cdfebc92dbf456": "Pracuje",
   "2d59dded330e8cae": "Czeka",
@@ -26878,7 +26872,6 @@
   "97263cf2d596fa32": "Wyłączony",
   "fdb07d6509f37d90": "Bot",
   "467471fdbbd1eca6": "Wstrzymany",
-  "6b8553b7520aff74": "Widok bota",
   "3a98576396e663b5": "Ten bot jest niedostępny",
   "e2829914fb1031f8": "Czat tego bota już nie istnieje.",
   "ec754adc683da114": "Zapomnieć tę wiadomość w pamięci bota? Oryginał pozostanie w czacie.",
@@ -29170,7 +29163,6 @@
   "4170363e2e48d0a0": "Zapisano nowszą wersję tego pliku. Twoje zmiany nadal tu są.",
   "fdfa1228960396e9": "Ostatnie uruchomienia i kontrole",
   "d810a89e253fce99": "Przejrzano",
-  "d6f630a4be3d3051": "Pliki",
   "a0ed395d81bf9603": "Ten czat jest niedostępny",
   "773868d2f25fa2dd": "Wróć do głównego czatu",
   "efe833e6f67afbf4": "Przesyłanie…",
@@ -30096,6 +30088,251 @@
   "b1557313d6c35586": "Usuń ustawienia domyślne",
   "3b2670b84ddceeee": "Ustaw jako domyślne",
   "dc854a4d33cabeee": "Ustaw jako domyślne…",
+  "a10fec440b3ac1e4": [["name"], " jest wstrzymany"],
+  "57c10e93b88bd579": "Komputer niedostępny",
+  "c6634b89cd0cfc2d": "Wznów bota, aby oglądać jego komputer.",
+  "854063a152e90f45": "Potrzebujesz uprawnień do obsługi botów na tym komputerze.",
+  "b90e2458526e4d57": "Działał",
+  "420e32fb4d99d8f8": "Ukryj kroki",
+  "c72fe81f563d1f6c": "Pokaż kroki",
+  "db6948e71507d561": "zajmował się pocztą",
+  "6c95c96a5e128f11": "wysłał wiadomości",
+  "b8dae3608541e3e8": "sprawdził pamięć",
+  "6823f9942409b300": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["przeczytał ", ["count"], " pliki"],
+        "many": ["przeczytał ", ["count"], " plików"],
+        "one": ["przeczytał ", ["count"], " plik"],
+        "other": ["przeczytał ", ["count"], " plików"]
+      }
+    ]
+  ],
+  "2223bf2b529db17d": "przeszukał sieć",
+  "f1677ab1ef36e4f8": "przeszukał pliki",
+  "15dd939e521e9e62": "użył przeglądarki",
+  "70de5a08f77af25c": ["przeglądał ", ["host"]],
+  "a08bd0c66171ea69": [
+    "przeglądał ",
+    ["host"],
+    " i ",
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " inne strony"],
+        "many": [["count"], " innych stron"],
+        "one": [["count"], " inną stronę"],
+        "other": [["count"], " innych stron"]
+      }
+    ]
+  ],
+  "3601e73d5f5d091a": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["edytował ", ["count"], " pliki"],
+        "many": ["edytował ", ["count"], " plików"],
+        "one": ["edytował ", ["count"], " plik"],
+        "other": ["edytował ", ["count"], " plików"]
+      }
+    ]
+  ],
+  "6473043f5cb67d2b": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["uruchomił ", ["count"], " polecenia"],
+        "many": ["uruchomił ", ["count"], " poleceń"],
+        "one": ["uruchomił ", ["count"], " polecenie"],
+        "other": ["uruchomił ", ["count"], " poleceń"]
+      }
+    ]
+  ],
+  "d537a4c6265290fc": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["poprosił ", ["count"], " pomocników"],
+        "many": ["poprosił ", ["count"], " pomocników"],
+        "one": ["poprosił ", ["count"], " pomocnika"],
+        "other": ["poprosił ", ["count"], " pomocników"]
+      }
+    ]
+  ],
+  "01b4f3db0029bfd4": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["użył ", ["count"], " narzędzi"],
+        "many": ["użył ", ["count"], " narzędzi"],
+        "one": ["użył ", ["count"], " narzędzia"],
+        "other": ["użył ", ["count"], " narzędzi"]
+      }
+    ]
+  ],
+  "a978560994e8ce72": "Niedostępny",
+  "e593a7163ce5ab7a": ["Potrzebuje Ciebie · zaloguj się do ", ["site"]],
+  "30fc82dab9966f3d": ["Ostatnie uruchomienie nieudane · ", ["when"]],
+  "9abfdf286e275f95": "Ostatnie uruchomienie nieudane",
+  "6005e860dc0e55ca": "Uśpiony",
+  "5ba6bf71d401acdc": ["Ostatnio aktywny ", ["when"]],
+  "d2a69a8c008640a0": "Gotowy",
+  "26c6bd6f8809dfc1": "Komputer",
+  "8732e18484e9a76f": "Biblioteka",
+  "deaeb746203964ed": "Ukryj komputer",
+  "97a151498a5eb581": "Oglądaj komputer bota",
+  "1f66a13dbb3168de": "Ukryj bibliotekę",
+  "a7143845c02ad18d": "Artefakty i pliki",
+  "7d4ef93dc9bcb846": "Przegląd",
+  "e67e0ce2d4e6552d": "Pamięć",
+  "2bc8def7786c3d46": "Rutyny",
+  "bbb678586e8e316c": "Poczta",
+  "f9a6b8d89ffffb53": "Połączenia",
+  "c3ca8935c08b8299": "Pliki",
+  "196f2f7c0e117dca": "Kondycja",
+  "fd1889c216c28450": "Ustawienia",
+  "1ab9949b4156e99b": "Aktywność",
+  "0694603d410049b0": "Więcej o tym bocie",
+  "82fadf8aeef5bdf6": "Model…",
+  "cd391f1c19253956": "Otwórz jako wątek",
+  "667be825b872299d": "Scena",
+  "809387cca456d3c8": "Biblioteka",
+  "a17a08acd667e8b1": "Artefakty",
+  "5d74c78eeeea8eee": "Pliki",
+  "74dab5b7510a6b80": [["name"], " potrzebuje Ciebie"],
+  "f5495fac1804f283": [["name"], " szuka…"],
+  "8e8ae1b119c4f036": [["name"], " czyta…"],
+  "0746be8158667533": [["name"], " przegląda ", ["host"], "…"],
+  "98124f220ccfc024": [["name"], " przegląda strony…"],
+  "fc683393c0bebda5": [["name"], " edytuje…"],
+  "40e9ee2a72475987": [["name"], " prosi pomocnika…"],
+  "285f9d500fe29eaf": [["name"], " pisze…"],
+  "fc0290650aa2bff4": [["name"], " nadrabia zaległości…"],
+  "4fd4f76a472397c0": [["name"], " przygotowuje się…"],
+  "2f168900c4f4007b": [["name"], " pracuje…"],
+  "ede6d836c5712a49": [["name"], " myśli…"],
+  "b19edc3c67394520": ["Powiedz ", ["name"], ", co zrobić zamiast tego"],
+  "a3acd4118137ef24": "Pracuje",
+  "2fd04c73aa3db508": [["name"], " chce edytować ", ["file"]],
+  "52143d4a7ccb1bad": [["name"], " chce edytować plik"],
+  "acc54417b44a3d5e": [["name"], " chce odczytać ", ["file"]],
+  "db2df9066b10301d": [["name"], " chce odczytać plik"],
+  "2f70c4e9ec66985f": [["name"], " chce uruchomić polecenie"],
+  "1509133fa193c8cd": [["name"], " chce użyć ", ["app"]],
+  "588b85dcb5b386df": [["name"], " chce użyć aplikacji"],
+  "bb188bec97eec852": [["name"], " prosi o pozwolenie"],
+  "1ce483a90af73eba": "Wczytywanie aktywności…",
+  "bcd5f29dfb6bc3d2": ["Nie udało się wczytać aktywności bota ", ["name"], "."],
+  "16c8ae36fb79d740": "Kontrola",
+  "be552ebf90420c5c": ["Nikt nie przejął kontroli w ciągu ostatnich ", ["days"], " dni."],
+  "ec47a9ae6765416d": [
+    ["name"],
+    " nie używał tu jeszcze przeglądarki. Każdy krok będzie tu widoczny przez ",
+    ["days"],
+    " dni."
+  ],
+  "6c73949f088402b7": "Wstrzymaj odtwarzanie",
+  "3a715cdd915d06c5": "Odtwórz",
+  "5545c1e0456bcd9c": "Poprzedni krok",
+  "0b2f41ab1f563681": "Krok",
+  "7b64f4c117376f1e": ["Krok ", ["step"], " z ", ["count"]],
+  "aeb981d8559be27f": "Następny krok",
+  "e04f13145dc71ca0": "Kroki",
+  "ab1b0c0254537795": ["Otwarto ", ["host"]],
+  "5ab479bed9b8afb7": "Otwarto stronę",
+  "95b4e01f03356d40": "Kliknięto",
+  "dad1ffc5366843b9": "Wskazano element",
+  "081d3f1536d85b80": "Wybrano opcję",
+  "89176487d41b6e49": "Przeciągnięto",
+  "7e0d06373c539cf2": "Przesłano plik",
+  "72e1f5a0f1737513": "Wpisano tekst",
+  "a935d0f5ccc82d3c": "Naciśnięto klawisz",
+  "a426f93bb3ac6699": "Przewinięto",
+  "52267940aefcdaee": "Przejąłeś kontrolę",
+  "61efb5fab34b6636": "Inne urządzenie przejęło kontrolę",
+  "7130cd726031139b": ["Oddałeś kontrolę botowi ", ["name"], " po ", ["held"]],
+  "89cad87f9f30b784": ["Inne urządzenie oddało kontrolę po ", ["held"]],
+  "1440b4b3b1eb2a14": ["Oddałeś kontrolę botowi ", ["name"]],
+  "6937819f221fdffa": "Inne urządzenie oddało kontrolę",
+  "f57c74a17a9aa941": "Nie zapisano: na ekranie było pole hasła lub kodu",
+  "1497c99f7eb4bdda": "Brak obrazu dla tego kroku",
+  "2504f35488c8cea0": [
+    "Zalogowałeś się do ",
+    ["site"],
+    " na komputerze bota ",
+    ["name"],
+    " i oddałeś kontrolę"
+  ],
+  "d6a51eedd6967c51": [
+    "Inne urządzenie zalogowało się do ",
+    ["site"],
+    " na komputerze bota ",
+    ["name"],
+    " i oddało kontrolę"
+  ],
+  "c9749cdbac60061b": [
+    "Sterowałeś komputerem bota ",
+    ["name"],
+    " przez ",
+    ["held"],
+    " na ",
+    ["site"]
+  ],
+  "79880585156e712a": [
+    "Inne urządzenie sterowało komputerem bota ",
+    ["name"],
+    " przez ",
+    ["held"],
+    " na ",
+    ["site"]
+  ],
+  "3580303c3048d6be": ["Sterowałeś komputerem bota ", ["name"], " przez ", ["held"]],
+  "370b68ff8a56a1f6": ["Inne urządzenie sterowało komputerem bota ", ["name"], " przez ", ["held"]],
+  "eafd50bd26eb4c5e": ["Oddałeś komputer bota ", ["name"]],
+  "406b7670e9769401": ["Inne urządzenie oddało komputer bota ", ["name"]],
+  "628dd97474d101b8": ["Otwórz komputer bota ", ["name"], ", pokazuje ", ["host"]],
+  "aa1e798abc8cc7a3": "Uśpiony",
+  "b3d16e58560190b1": "Pole prywatne",
+  "44463f8aeb97396f": "Brak otwartej strony",
+  "c71681d1aae665e8": "przez niedostępną maszynę",
+  "bdeb8e16e9902a03": ["przez ", ["machine"]],
+  "4d27738a2bc84f62": [["name"], " czeka, aż oddasz kontrolę."],
+  "e3ad95396f6b1458": "Oddaj z notatką…",
+  "65d2851ffdbc7ff1": ["Notatka dla bota ", ["name"]],
+  "809efbede71dc468": ["Napisz botowi ", ["name"], ", co zrobiłeś"],
+  "e55f2de16f010050": "Połącz się ponownie, aby zobaczyć, co działa. Praca na hoście może nadal trwać.",
+  "ea17609726f40792": "Kliknij, aby przejąć kontrolę",
+  "c22728138ecd1e26": [["name"], " jest wstrzymany. Wznów go, aby używać jego komputera."],
+  "74f662d8737f0f32": [
+    ["name"],
+    " osiągnął dzisiejszy limit tur, więc jego komputer został uśpiony."
+  ],
+  "c9d9f13974e58341": "Został uśpiony po dłuższym nieużywaniu.",
+  "175cfd39f309e50b": "Ktoś go uśpił.",
+  "8595bc029dc440fa": "Jego trasa sieciowa zmieniła się lub stała się niedostępna.",
+  "40b135bb7e786d08": "Jego przeglądarka się zatrzymała.",
+  "15ad06fa9d8d891e": [
+    "Uruchamia się, gdy ",
+    ["name"],
+    " go potrzebuje. Matter konfiguruje przeglądarkę przy pierwszym użyciu."
+  ],
+  "8fc98f8b9df50969": [
+    "Uruchamia się, gdy ",
+    ["name"],
+    " go potrzebuje. Profil przeglądarki zostaje na hoście."
+  ],
+  "375750587c782e51": "Inne urządzenie nadal ma kontrolę, ale się rozłączyło.",
+  "13de75e54231d1f7": "Na żywo",
+  "38218d50a3429a12": "Inne urządzenie ma kontrolę",
+  "075e037099912924": [["name"], " potrzebuje, abyś zalogował się do ", ["site"], "."],
+  "f343e02cd29a5a40": [["name"], " jest wstrzymany. Może go wznowić osoba, która nim zarządza."],
   "3856af25549d74fc": "Do zrobienia",
   "3acd1739e9486c25": "W toku",
   "2bc67b34d9688e42": "Gotowe",

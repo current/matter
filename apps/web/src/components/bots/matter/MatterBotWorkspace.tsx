@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "../../../hooks/useResizableWidth";
+import { RESIZABLE_WIDTH_PROPERTY } from "../../../hooks/useResizableWidth";
 import { useStableCallback } from "../../../hooks/useStableCallback";
 import { observeResize } from "../../../lib/observeResize";
 import { cn } from "../../../lib/utils";
@@ -17,6 +17,7 @@ import { KeepComposerStopVisible } from "../../chat/ComposerPrimaryActions";
 import { RightPanelResizeHandle } from "../../preview/RightPanelResizeHandle";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { Button } from "../../ui/button";
+import { useControlledPanelWidth } from "./chat/botStageState";
 
 const MIN_PANEL = 416;
 const MIN_CHAT = 390;
@@ -28,6 +29,9 @@ export type ComputerLayout = {
   floating: boolean;
   float: (() => void) | null;
   dock: () => void;
+  /** The panel hides the chat: a narrow page, or the panel expanded. */
+  covers: boolean;
+  showChat: () => void;
 };
 
 /** Keeping the composer mounted preserves its draft and selection during a computer handoff. */
@@ -36,14 +40,22 @@ export function MatterBotWorkspace({
   renderPanel,
   panelHidden = false,
   floatable = false,
+  storedWidth,
+  onWidthChange,
   onClose,
+  onChatShown,
   children,
 }: {
   title: string;
   panelHidden?: boolean;
   floatable?: boolean;
   renderPanel: ((controls: ReactNode, layout: ComputerLayout) => ReactNode) | null;
+  /** The panel's width is the caller's to keep (one per bot). */
+  storedWidth: number | null;
+  onWidthChange: (width: number) => void;
   onClose: () => void;
+  /** The chat is on screen again after the panel covered it. */
+  onChatShown?: () => void;
   children: ReactNode;
 }) {
   const gt = useGT();
@@ -59,15 +71,28 @@ export function MatterBotWorkspace({
   if (side && !canFloat) setSide(null);
   const split = open && wide && !expanded && !floating;
   const dock = useStableCallback(() => setSide(null));
-  const layout = { floating, float: canFloat ? () => setSide("right") : null, dock };
+  const covers = open && !split && !floating;
+  const showChat = useStableCallback(() => (wide ? expand(false) : onClose()));
+  const layout = {
+    floating,
+    float: canFloat ? () => setSide("right") : null,
+    dock,
+    covers,
+    showChat,
+  };
   const maxWidth = Math.max(MIN_PANEL, extent - MIN_CHAT);
-  const { width, handlers, setWidth } = useResizableWidth({
-    storageKey: "mattr:bot-workspace:width:v1",
+  const { width, handlers, setWidth } = useControlledPanelWidth({
+    stored: storedWidth,
+    onCommit: onWidthChange,
     minWidth: MIN_PANEL,
     maxWidth,
-    defaultWidth: Math.round(extent * 0.57),
-    edge: "left",
+    defaultWidth: Math.round(extent * 0.42),
   });
+  const chatShown = useStableCallback(() => onChatShown?.());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the timeline cannot scroll to a message until the panel stops covering it
+  useLayoutEffect(() => {
+    if (!covers) chatShown();
+  }, [covers, chatShown]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- transfer keyboard focus between the chat toolbar and the newly opened panel
   useLayoutEffect(() => {
     const node = panel.current;
@@ -118,6 +143,7 @@ export function MatterBotWorkspace({
         variant="ghost-muted"
         title={gt`Back to chat`}
         aria-label={gt`Back to chat`}
+        data-matter-workspace-close=""
         onClick={onClose}
       >
         {wide || floating ? <XIcon /> : <MessageSquareIcon />}
@@ -184,7 +210,7 @@ export function MatterBotWorkspace({
       <div
         className={cn(
           "flex min-h-0 min-w-0 flex-1 flex-col",
-          open && !split && !floating && "hidden",
+          covers && "hidden",
           floating && "[&_[data-empty-timeline-hint]]:sr-only",
         )}
       >
@@ -197,6 +223,7 @@ export function MatterBotWorkspace({
           ref={panel}
           tabIndex={-1}
           aria-label={title}
+          data-matter-bot-stage={floating ? "floating" : ""}
           className={cn(
             "flex min-h-0 min-w-0 flex-col bg-background outline-none",
             floating

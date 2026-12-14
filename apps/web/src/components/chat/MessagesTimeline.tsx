@@ -156,6 +156,9 @@ import {
   SentMessageTimelineRow,
   McpAppTimelineRow,
 } from "./TimelineAssistantRows";
+import { useMatterBotChatRows } from "../bots/matter/chat/useBotChatRows";
+import { MatterBotChatPresentationCtx } from "../bots/matter/chat/botChatPresentation";
+import { BotActivityLine } from "../bots/matter/chat/BotActivityLine";
 import { V2EventTimelineRow } from "./TimelineV2EventRow";
 import { startTimelinePositionRestore } from "./useTimelinePositionRestore";
 import {
@@ -766,7 +769,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     toolCallVisibility,
     revealedMessageId,
   });
-  const rows = useStableRows(rawRows, listIdentityKey);
+  const rows = useMatterBotChatRows(useStableRows(rawRows, listIdentityKey), timelineEntries);
   const readAloudSettings = useClientSettings((settings) => settings.readAloud);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Lends the read-aloud player a way back to a reply that virtualization unmounted.
   useEffect(
@@ -2297,6 +2300,8 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
   const { loading, error, toggle } = useDeferredWorkLoading(row, () =>
     ctx.onToggleTurnFold(row.runId),
   );
+  if (use(MatterBotChatPresentationCtx))
+    return <BotActivityLine row={row} loading={loading} error={error} onToggle={toggle} />;
 
   return (
     <div className="group/timeline-row border-b border-border/60 pb-2 pe-0.5 pt-1">

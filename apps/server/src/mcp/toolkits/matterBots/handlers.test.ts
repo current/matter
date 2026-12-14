@@ -255,6 +255,7 @@ it.effect("checks ownership and both computer grants on every desktop call", () 
             mode: "desktop",
             status: () => ({ mode: "desktop", awake: true, viewers: 0, appsOpen: false }),
             focus: () => undefined,
+            stepRecorder: (_bot, _thread, _page, _kind, run) => run,
             desktopAction: (bot) =>
               Effect.sync(() => {
                 calls.push(bot.id);

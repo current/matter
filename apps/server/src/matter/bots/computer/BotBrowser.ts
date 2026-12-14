@@ -132,6 +132,7 @@ export function botBrowser(context: BrowserContext) {
   let header = "";
   let syncing = false;
   let closed = false;
+  let pointer: { page: Page; revision: number; x: number; y: number } | undefined;
   const notify = (point?: BotPointer) => {
     for (const listener of listeners) listener(point);
   };
@@ -139,21 +140,23 @@ export function botBrowser(context: BrowserContext) {
   const cursor = (page: Page) => {
     const tab = pages.get(page);
     const cast = recording;
-    if (!tab || control !== "bot" || selected !== page || cast?.page !== page) return;
+    if (!tab || control !== "bot" || selected !== page) return;
+    const streaming = cast?.page === page;
     const lease = generation;
     const pageRevision = revision;
     return (x: number, y: number, phase: "move" | "click") => {
       if (
         lease !== generation ||
         revision !== pageRevision ||
-        recording !== cast ||
         selected !== page ||
-        !frame ||
         closed ||
         page.isClosed() ||
         !(x >= 0 && x < botViewport.width && y >= 0 && y < botViewport.height)
       )
         return;
+      // The thumbnail shows where the bot last pointed even when nobody streams.
+      pointer = { page, revision, x, y };
+      if (!streaming || recording !== cast || !frame) return;
       notify({ active: tab.id, revision, phase, x, y });
     };
   };
@@ -260,6 +263,7 @@ export function botBrowser(context: BrowserContext) {
     }
   };
   const handoff = () => {
+    pointer = undefined;
     control = undefined;
     generation++;
     notify({ phase: "clear" });
@@ -490,6 +494,12 @@ export function botBrowser(context: BrowserContext) {
     subscribe,
     controls,
     snapshot: () => ({ frame, header, closed }),
+    current: () => (closed || selected?.isClosed() ? undefined : selected),
+    /** The bot's last pointer on the selected page, until a handoff or a new document. */
+    pointer: () =>
+      pointer && !closed && pointer.page === selected && pointer.revision === revision
+        ? { x: pointer.x, y: pointer.y }
+        : null,
   };
 }
 export type BotBrowser = ReturnType<typeof botBrowser>;

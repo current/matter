@@ -2,7 +2,10 @@ import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  MATTER_BOT_COMPUTER_STEP_LIMIT,
+  MATTER_BOT_COMPUTER_STEP_RETENTION_DAYS,
   MATTER_DESKTOP_FILE_BYTES,
+  type MatterBotComputerSteps,
   MatterDesktopArchiveRequest,
   MatterDesktopFilename,
   MatterDesktopTransfer,
@@ -26,6 +29,7 @@ import {
   catchAuthErrors,
   json,
   readJson,
+  readQuery,
   INVALID_REQUEST,
 } from "../../../bots/matterHttp.ts";
 import { proxyWebSocket } from "../../../device/DeviceHubProxy.ts";
@@ -35,6 +39,7 @@ import { archiveScopes, transferScopes } from "./documentTransfer.ts";
 import { streamBotBrowser } from "./botBrowserStream.ts";
 import { browserChrome, browserScript } from "./botBrowserViewer.ts";
 import { phoneTextScript } from "./botComputerPhone.ts";
+import { isStepId, sessionDigest, type StepQuery } from "./botStepFrames.ts";
 
 const base = "/api/mattr/native-bots/:id/computer";
 const assetBase = "/api/mattr/bot-computer-view";
@@ -358,6 +363,52 @@ const transferStatus: Partial<Record<MatterBotError["reason"], number>> = {
 const transferError = ({ reason }: MatterBotError) =>
   Effect.succeed(json({ error: reason }, transferStatus[reason] ?? 404));
 const downloadRequest = Schema.Struct({ name: MatterDesktopFilename });
+const computerError = (e: MatterBotError) =>
+  Effect.succeed(
+    json(
+      { error: e.reason },
+      e.reason === "thread"
+        ? 503
+        : e.reason === "conflict"
+          ? 409
+          : e.reason === "forbidden"
+            ? 403
+            : e.reason === "storage"
+              ? 500
+              : 404,
+    ),
+  );
+const instant = (value: string | null) => {
+  if (value === null) return undefined;
+  const at = Date.parse(value);
+  return Number.isFinite(at) ? at : null;
+};
+const stepQuery = (params: URLSearchParams): StepQuery | null => {
+  const since = instant(params.get("since"));
+  const until = instant(params.get("until"));
+  const limit = params.has("limit") ? Number(params.get("limit")) : 200;
+  const kinds = params.get("kinds")?.split(",");
+  if (
+    since === null ||
+    until === null ||
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    kinds?.some((kind) => kind !== "browser" && kind !== "control")
+  )
+    return null;
+  return {
+    threadId: params.get("threadId") || undefined,
+    since,
+    until,
+    kinds: kinds && new Set(kinds as Array<"browser" | "control">),
+    limit: Math.min(limit, MATTER_BOT_COMPUTER_STEP_LIMIT),
+  };
+};
+// Frames and thumbnails are for people. An agent's MCP session never reads them.
+const viewerAuth = Effect.gen(function* () {
+  const auth = yield* authenticate(AuthOrchestrationOperateScope);
+  return auth.subject === "mcp-client" ? null : auth;
+});
 const documents = `${base}/documents` as const;
 
 export const layer = Layer.unwrap(
@@ -477,6 +528,7 @@ export const layer = Layer.unwrap(
             return json({
               botName: bot.name,
               ...computer.status(id),
+              ...(yield* computer.details(id)),
               desktopApps:
                 bot.grants.desktopApps === true && (yield* computer.desktopAppsAvailable),
               recoverControl:
@@ -496,27 +548,62 @@ export const layer = Layer.unwrap(
               egress,
               peers: yield* computer.peers,
             });
-          }).pipe(
-            Effect.catchTags({
-              MatterBotError: (e) =>
-                Effect.succeed(
-                  json(
-                    { error: e.reason },
-                    e.reason === "thread"
-                      ? 503
-                      : e.reason === "conflict"
-                        ? 409
-                        : e.reason === "forbidden"
-                          ? 403
-                          : e.reason === "storage"
-                            ? 500
-                            : 404,
-                  ),
-                ),
-            }),
-            catchAuthErrors,
-          ),
+          }).pipe(Effect.catchTags({ MatterBotError: computerError }), catchAuthErrors),
         ),
+      ),
+      HttpRouter.add(
+        "GET",
+        `${base}/frames`,
+        Effect.gen(function* () {
+          const auth = yield* viewerAuth;
+          if (!auth) return json({ error: "forbidden" }, 403);
+          const id = (yield* HttpRouter.params).id ?? "";
+          yield* computer.allowed(id);
+          const query = stepQuery(yield* readQuery);
+          if (!query) return INVALID_REQUEST;
+          const reader = sessionDigest(auth.sessionId);
+          const stored = yield* computer.listSteps(id, query);
+          return json({
+            steps: stored.map(({ controller, bytes: _bytes, ...step }) =>
+              controller === undefined
+                ? step
+                : { ...step, by: controller === reader ? "you" : "another-device" },
+            ),
+            retentionDays: MATTER_BOT_COMPUTER_STEP_RETENTION_DAYS,
+          } satisfies MatterBotComputerSteps);
+        }).pipe(Effect.catchTags({ MatterBotError: computerError }), catchAuthErrors),
+      ),
+      HttpRouter.add(
+        "GET",
+        `${base}/frames/:stepId`,
+        Effect.gen(function* () {
+          const auth = yield* viewerAuth;
+          if (!auth) return json({ error: "forbidden" }, 403);
+          const { id = "", stepId = "" } = yield* HttpRouter.params;
+          yield* computer.allowed(id);
+          if (!isStepId(stepId)) return HttpServerResponse.empty({ status: 404 });
+          const jpeg = yield* computer.stepFrame(id, stepId);
+          if (!jpeg) return HttpServerResponse.empty({ status: 404 });
+          return HttpServerResponse.uint8Array(jpeg, {
+            contentType: "image/jpeg",
+            headers: {
+              "cache-control": "private, max-age=604800, immutable",
+              "x-content-type-options": "nosniff",
+              "content-security-policy": "sandbox",
+            },
+          });
+        }).pipe(Effect.catchTags({ MatterBotError: computerError }), catchAuthErrors),
+      ),
+      HttpRouter.add(
+        "GET",
+        `${base}/thumbnail`,
+        Effect.gen(function* () {
+          const auth = yield* viewerAuth;
+          if (!auth) return json({ error: "forbidden" }, 403);
+          const id = (yield* HttpRouter.params).id ?? "";
+          yield* computer.allowed(id);
+          return json(yield* computer.thumbnail(id));
+        }).pipe(Effect.catchTags({ MatterBotError: computerError }), catchAuthErrors),
       ),
       HttpRouter.add(
         "GET",

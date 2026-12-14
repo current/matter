@@ -112,6 +112,8 @@
       "entry": [
         "src/epubPreviewMain.tsx!",
         "src/voiceOverlay/main.tsx!",
+        // Matter: the run thumbnail and control receipts wait for their place in the bot chat.
+        "src/components/bots/matter/stage/{MatterBotComputerThumbnail,MatterBotComputerReceipt}.tsx",
         "scripts/warm-dep-cache.ts",
         "test/fixtures/**/*.mjs",
       ],
