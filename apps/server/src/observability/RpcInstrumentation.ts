@@ -1,5 +1,6 @@
 import {
   MATTER_DESIGN_RPC_SCOPES,
+  MATTER_SESSION_PREWARM_WS_METHODS,
   ORCHESTRATION_V2_WS_METHODS,
   WS_METHODS,
   type WsRpcGroup,
@@ -20,6 +21,7 @@ const RPC_AGGREGATES = {
   ...(Object.fromEntries(
     Object.keys(MATTER_DESIGN_RPC_SCOPES).map((method) => [method, "matterDesign"]),
   ) as Record<keyof typeof MATTER_DESIGN_RPC_SCOPES, "matterDesign">),
+  [MATTER_SESSION_PREWARM_WS_METHODS.prewarm]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: "orchestrationV2",
   [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: "orchestration",

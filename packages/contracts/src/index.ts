@@ -101,6 +101,7 @@ export * from "./matterTasks.ts";
 export * from "./matterDesign/index.ts";
 export * from "./matterThreadRecap.ts";
 export * from "./matterSharedMcp.ts";
+export * from "./matterSessionPrewarm.ts";
 export * from "./matterVoice.ts";
 export * from "./matterBotIMessage.ts";
 export * from "./matterBotCards.ts";

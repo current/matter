@@ -77,6 +77,7 @@ import {
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2ThreadProjection,
   OrchestrationGetTurnDiffError,
+  MATTER_SESSION_PREWARM_WS_METHODS,
   ORCHESTRATION_V2_WS_METHODS,
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   CLIENT_CAPABILITIES_QUERY_PARAM,
@@ -161,6 +162,7 @@ import * as McpAppRequests from "./mcpApps/McpAppRequests.ts";
 import * as McpSignIn from "./mcpApps/McpSignIn.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as MatterComposerPredictions from "./matter/composerPredictions/MatterComposerPredictions.ts";
+import * as SessionPrewarm from "./matter/warmSessions/SessionPrewarm.ts";
 import { deliverCanvasCommentAsk } from "./matter/design/canvasCommentDelivery.ts";
 import { makeMatterDesignRpcHandlers } from "./matter/design/wsCanvasRpc.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
@@ -2058,6 +2060,7 @@ export const layerWsRpc = (
       const threadSearch = yield* ThreadSearch.ThreadSearch;
 
       const providerSessionsV2 = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const sessionPrewarm = yield* Effect.serviceOption(SessionPrewarm.SessionPrewarm);
       const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
       const mcpSignIn = yield* McpSignIn.McpSignIn;
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
@@ -2717,6 +2720,10 @@ export const layerWsRpc = (
       );
 
       const handlers = ServerWsRpcGroup.of({
+        [MATTER_SESSION_PREWARM_WS_METHODS.prewarm]: (input) =>
+          Option.isSome(sessionPrewarm)
+            ? sessionPrewarm.value.prewarm(input.threadId)
+            : Effect.void,
         ...makeMatterDesignRpcHandlers({
           stateDir: config.stateDir,
           projectExists: (id) => projectService.getShell(id).pipe(Effect.map(Option.isSome)),
@@ -4834,6 +4841,7 @@ export const layer = Layer.unwrap(
     const matterComposerPredictions = yield* Effect.serviceOption(
       MatterComposerPredictions.MatterComposerPredictions,
     );
+    const sessionPrewarm = yield* Effect.serviceOption(SessionPrewarm.SessionPrewarm);
     return HttpRouter.add(
       "GET",
       "/ws",
@@ -4953,11 +4961,17 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
               Layer.provide(
-                Option.match(matterComposerPredictions, {
-                  onNone: () => Layer.empty,
-                  onSome: (service) =>
-                    Layer.succeed(MatterComposerPredictions.MatterComposerPredictions, service),
-                }),
+                Layer.merge(
+                  Option.match(matterComposerPredictions, {
+                    onNone: () => Layer.empty,
+                    onSome: (service) =>
+                      Layer.succeed(MatterComposerPredictions.MatterComposerPredictions, service),
+                  }),
+                  Option.match(sessionPrewarm, {
+                    onNone: () => Layer.empty,
+                    onSome: (service) => Layer.succeed(SessionPrewarm.SessionPrewarm, service),
+                  }),
+                ),
               ),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(

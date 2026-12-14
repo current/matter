@@ -85,6 +85,7 @@ import {
   type PlusMenuModel,
   type PlusMenuPermissions,
 } from "./composerLogic";
+import { prewarmThreadSession } from "../../sessionPrewarm/prewarmThreadSession";
 import type { ComposerSource, ComposerThreadRef } from "./composerSource";
 import type { ComposerThreadState } from "./useThreadComposerSource";
 
@@ -254,6 +255,14 @@ export function useComposerController(input: {
   const threadShells = useVisibleThreadShells();
   const onChangeDraftMessage = (text: string) => {
     if (draftKey !== null) setComposerDraftText(draftKey, text);
+    if (
+      source.kind === "thread" &&
+      source.canOperate &&
+      environmentId !== null &&
+      source.threadId !== null
+    ) {
+      prewarmThreadSession(environmentId, source.threadId);
+    }
   };
   const composerMenu = useComposerCommandMenu({
     draftMessage: draft.text,

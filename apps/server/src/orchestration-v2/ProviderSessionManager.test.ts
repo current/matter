@@ -1432,7 +1432,7 @@ it.effect(
 );
 
 it.effect.each([
-  { resume: "native resume", supportsNativeResume: true, minutes: 2 },
+  { resume: "native resume", supportsNativeResume: true, minutes: 45 },
   { resume: "no native resume", supportsNativeResume: false, minutes: 30 },
   {
     resume: "turn resume but no restart resume",
@@ -1485,6 +1485,49 @@ it.effect.each([
           }),
         ),
       );
+    }),
+);
+
+it.effect(
+  "ProviderSessionManagerV2 closes the least recently used idle session past the warm limit",
+  () =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      const capabilities = {
+        ...CodexCapabilities,
+        turns: { ...CodexCapabilities.turns, supportsNativeResume: true },
+      };
+      yield* Effect.gen(function* () {
+        const eventSink = yield* EventSink.EventSinkV2;
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const providerSessionIds: Array<ProviderSessionId> = [];
+        for (let index = 0; index < 9; index++) {
+          const threadId = ThreadId.make(`thread-warm-limit-${index}`);
+          const providerSessionId = yield* idAllocator.allocate.providerSession({
+            providerInstanceId: modelSelection.instanceId,
+            threadId,
+          });
+          yield* eventSink.write({
+            events: [
+              yield* makeThreadCreatedEvent({ idAllocator, threadId, now: yield* DateTime.now }),
+            ],
+          });
+          yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
+          providerSessionIds.push(providerSessionId);
+          yield* TestClock.adjust("1 second");
+        }
+        // Within the two-minute grace every idle session stays, past it the warm limit applies.
+        yield* TestClock.adjust("90 seconds");
+        for (const providerSessionId of providerSessionIds) {
+          assert.isTrue(yield* manager.isLive(providerSessionId));
+        }
+        yield* TestClock.adjust("60 seconds");
+        assert.isFalse(yield* manager.isLive(providerSessionIds[0]!));
+        for (const providerSessionId of providerSessionIds.slice(1)) {
+          assert.isTrue(yield* manager.isLive(providerSessionId));
+        }
+      }).pipe(Effect.provide(layerTest({ state, capabilities })));
     }),
 );
 

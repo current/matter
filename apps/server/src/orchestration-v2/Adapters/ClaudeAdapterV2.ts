@@ -7095,6 +7095,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
         // waits for it, since `setModel` lands before the selection records it.
         const selectionApplyLock = yield* Semaphore.make(1);
         const awaitSelectionApply = selectionApplyLock.withPermits(1)(Effect.void);
+        // A send waits for a prewarm's process open, then reuses that process.
+        const prewarmLock = yield* Semaphore.make(1);
         // Members can finish after the launching turn; retain state to emit each transition once.
         const workflowMemberStates = yield* Ref.make(
           new Map<
@@ -16010,7 +16012,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     );
             const [querySession] = yield* Effect.all(
               [
-                openQuery(turnInput, nativeThreadId, queryPolicy),
+                prewarmLock
+                  .withPermits(1)(Effect.void)
+                  .pipe(Effect.andThen(openQuery(turnInput, nativeThreadId, queryPolicy))),
                 promptUuid !== null && !needsSkillsBeforeMessage ? loadTurnSkills : Effect.void,
               ],
               { concurrency: "unbounded" },
@@ -17289,6 +17293,33 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                     }),
                 ),
               ),
+          ),
+          // Opens the CLI the next turn would open, so its send skips the cold start.
+          prewarmThread: Effect.fn("ClaudeAdapterV2.prewarmThread")(
+            function* (prewarmInput) {
+              yield* prewarmLock.withPermits(1)(
+                Effect.gen(function* () {
+                  if ((yield* Ref.get(activeTurn)) !== null) return;
+                  const nativeThreadId = prewarmInput.providerThread.nativeThreadRef?.nativeId;
+                  if (nativeThreadId == null || missingNativeThreads.has(nativeThreadId)) return;
+                  const existing = yield* Ref.get(queryContext);
+                  // A live process is either this thread's already or another's to replace at a turn.
+                  if (existing !== null && !existing.stopping) return;
+                  modelCatalog = yield* loadModelCatalog;
+                  const turnInput = ProviderAdapter.prewarmTurnInput(prewarmInput);
+                  const queryPolicy = yield* queryPolicyForTurn(turnInput);
+                  yield* openQuery(turnInput, nativeThreadId, queryPolicy);
+                }),
+              );
+            },
+            Effect.mapError(
+              (cause) =>
+                new ProviderAdapter.ProviderAdapterProtocolError({
+                  driver: CLAUDE_PROVIDER,
+                  detail: "Failed to prewarm the Claude process.",
+                  cause,
+                }),
+            ),
           ),
           resumeThread: Effect.fn("ClaudeAdapterV2.resumeThread")(
             function* (threadInput: {

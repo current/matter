@@ -130,6 +130,7 @@ import { useVoiceInputController } from "../voice-input/useVoiceInputController"
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import { ComposerVoiceModeButton } from "../matter-voice/ComposerVoiceModeButton";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
+import { prewarmThreadSession } from "../matter/sessionPrewarm/prewarmThreadSession";
 import { perfProbe } from "../development/perf-probe-hooks";
 import {
   useThreadSettingsSheetPresentation,
@@ -1046,6 +1047,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   onChangeText={(text) => {
                     perfProbe?.key();
                     if (isSubmissionLocked) return;
+                    if (props.canOperateThread) {
+                      prewarmThreadSession(props.environmentId, props.selectedThread.id);
+                    }
                     // Mobile has no Tab key; a leading space has no other use in an empty draft.
                     if (
                       matterPrediction.text !== null &&

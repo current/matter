@@ -100,8 +100,14 @@ import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { withoutNativePromptSuggestions } from "../matter/composerPredictions/nativePromptSuggestions.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
+import * as HostResources from "../resourceTelemetry/HostResources.ts";
+import {
+  WARM_GRACE_MS,
+  WARM_IDLE_TIMEOUT_MS,
+  WARM_SWEEP_INTERVAL_MS,
+  planWarmEvictions,
+} from "../matter/warmSessions/warmSessionPolicy.ts";
 
-const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 // A runtime that cannot restore its session comes back as a summary of the thread, so it stays longer.
 const NO_RESUME_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const DEFAULT_MAX_IDLE_PIN_MS = 4 * 60 * 60 * 1000;
@@ -455,6 +461,7 @@ type ProviderSessionEventSignal =
     };
 
 export interface ProviderSessionManagerV2LayerOptions {
+  /** A fixed idle timeout for every session; turns off the warm-session limit and its sweep. */
   readonly idleTimeoutMs?: number;
   readonly maxIdlePinMs?: number;
 }
@@ -832,16 +839,20 @@ export const layerWithOptions = (
         readonly providerSessionId: ProviderSessionId;
         readonly threadId: ThreadId;
       }) => `${input.providerSessionId}\u0000${input.threadId}`;
+      const canResume = (runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime) =>
+        runtime.canResumeAfterRestart ??
+        runtime.providerSession.capabilities.turns.supportsNativeResume === true;
       const idleTimeoutFor = (runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime) =>
         Math.max(
           1,
           options.idleTimeoutMs ??
             runtime.idleTimeoutMs ??
-            ((runtime.canResumeAfterRestart ??
-            runtime.providerSession.capabilities.turns.supportsNativeResume === true)
-              ? DEFAULT_IDLE_TIMEOUT_MS
-              : NO_RESUME_IDLE_TIMEOUT_MS),
+            (canResume(runtime) ? WARM_IDLE_TIMEOUT_MS : NO_RESUME_IDLE_TIMEOUT_MS),
         );
+      const warmPolicy = options.idleTimeoutMs === undefined;
+      const hostResources = yield* Effect.serviceOption(HostResources.HostResources);
+      /** When each session last went idle or saw activity, for the warm limit's LRU order. */
+      const lastActiveMs = new Map<string, number>();
       const maxIdlePinMs = Math.max(0, options.maxIdlePinMs ?? DEFAULT_MAX_IDLE_PIN_MS);
       interface PreparedMcpCredential {
         readonly mcpCredentialId: string | undefined;
@@ -2192,7 +2203,11 @@ export const layerWithOptions = (
       // frequent, so keep this untraced.
       const scheduleIdleReleaseInternal = Effect.fnUntraced(function* (
         providerSessionId: ProviderSessionId,
-        options?: { readonly providerActivity?: boolean },
+        options?: {
+          readonly providerActivity?: boolean;
+          /** The warm limit closes a session now, through the same checks as its timeout. */
+          readonly evict?: boolean;
+        },
       ) {
         const key = sessionKey(providerSessionId);
         const current = yield* Ref.get(sessions);
@@ -2202,8 +2217,10 @@ export const layerWithOptions = (
         }
 
         yield* cancelIdleFiber(entry.idleFiber);
+        if (options?.evict !== true) lastActiveMs.set(key, yield* Clock.currentTimeMillis);
         const generation = entry.idleGeneration + 1;
-        const idleFiber = yield* Effect.sleep(Duration.millis(idleTimeoutFor(entry.runtime))).pipe(
+        const delayMs = options?.evict === true ? 0 : idleTimeoutFor(entry.runtime);
+        const idleFiber = yield* Effect.sleep(Duration.millis(delayMs)).pipe(
           Effect.andThen(releaseIfStillIdle({ providerSessionId, generation })),
           Effect.forkIn(layerScope),
         );
@@ -3192,6 +3209,19 @@ export const layerWithOptions = (
                 }),
               ),
             ),
+          ...(runtime.prewarmThread === undefined
+            ? {}
+            : {
+                prewarmThread: (input: ProviderAdapter.ProviderAdapterV2PrewarmInput) =>
+                  agentFeedbackMode.pipe(
+                    Effect.flatMap((agentFeedback) =>
+                      runtime.prewarmThread!({ ...input, agentFeedback }),
+                    ),
+                    Effect.ensuring(
+                      observeActivity(providerSessionId, touchActivity(providerSessionId)),
+                    ),
+                  ),
+              }),
           startTurn: (input) =>
             busyTurn(input, () =>
               prepareRtfText(input.message.attachments).pipe(
@@ -3696,6 +3726,64 @@ export const layerWithOptions = (
           Effect.forkIn(layerScope),
         );
       });
+
+      // Idle sessions past the warm limit close least recently used first, sooner under memory pressure.
+      const sweepWarmSessions = Effect.gen(function* () {
+        const current = yield* Ref.get(sessions);
+        for (const key of lastActiveMs.keys()) {
+          if (!current.has(key)) lastActiveMs.delete(key);
+        }
+        const nowMs = yield* Clock.currentTimeMillis;
+        // Pinned sessions hold background work; sessions that cannot resume would lose context.
+        const idle = [...current.entries()].flatMap(([key, entry]) =>
+          entry.busyTurns.size === 0 &&
+          entry.idleFiber !== null &&
+          entry.pinnedSinceMs === null &&
+          canResume(entry.runtime)
+            ? [
+                {
+                  id: entry.runtime.providerSessionId,
+                  lastActiveMs: lastActiveMs.get(key) ?? nowMs,
+                },
+              ]
+            : [],
+        );
+        // Nothing past its grace period can close, so skip sampling the host.
+        if (!idle.some((session) => nowMs - session.lastActiveMs >= WARM_GRACE_MS)) return;
+        const memory = Option.isSome(hostResources)
+          ? (yield* hostResources.value.readPressure).memory
+          : "none";
+        const evictions = planWarmEvictions({ sessions: idle, memory, nowMs });
+        if (evictions.length === 0) return;
+        yield* Effect.logInfo("orchestration-v2.driver-session.warm-evict", {
+          memory,
+          idle: idle.length,
+          evicted: evictions.length,
+        });
+        yield* Effect.forEach(
+          evictions,
+          (providerSessionId) =>
+            scheduleIdleReleaseInternal(providerSessionId, { evict: true }).pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning("orchestration-v2.driver-session.warm-evict-failed", {
+                  providerSessionId,
+                  cause,
+                }),
+              ),
+            ),
+          { discard: true },
+        );
+      });
+      if (warmPolicy) {
+        yield* sweepWarmSessions.pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("orchestration-v2.driver-session.warm-sweep-failed", { cause }),
+          ),
+          Effect.repeat(Schedule.spaced(Duration.millis(WARM_SWEEP_INTERVAL_MS))),
+          Effect.delay(Duration.millis(WARM_SWEEP_INTERVAL_MS)),
+          Effect.forkIn(layerScope),
+        );
+      }
 
       // Shutdown must fit the launcher's 5 s deadline with up to 15 sessions.
       const sessionScopes = yield* Scope.make("parallel");

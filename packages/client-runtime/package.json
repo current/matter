@@ -326,6 +326,10 @@
       "types": "./src/matter/promptPrediction.ts",
       "default": "./src/matter/promptPrediction.ts"
     },
+    "./matter/session-prewarm": {
+      "types": "./src/matter/sessionPrewarm.ts",
+      "default": "./src/matter/sessionPrewarm.ts"
+    },
     "./matter/cloud-runs": {
       "types": "./src/matter/cloudRuns.ts",
       "default": "./src/matter/cloudRuns.ts"

@@ -627,12 +627,43 @@ export interface ProviderAdapterV2TurnInput {
   }) => Effect.Effect<number>;
 }
 
+/** A turn's process inputs without a turn: what the next turn would open its process with. */
+export type ProviderAdapterV2PrewarmInput = Pick<
+  ProviderAdapterV2TurnInput,
+  | "agentFeedback"
+  | "appThread"
+  | "threadId"
+  | "providerThread"
+  | "providerTurnOrdinal"
+  | "nativeThreadHasTurns"
+  | "modelSelection"
+  | "runtimePolicy"
+>;
+
 export type ProviderAdapterV2ResumeTurnInput = Omit<
   ProviderAdapterV2TurnInput,
   "message" | "resume"
 > & {
   readonly messageId: MessageId;
 };
+
+/** Placeholder turn identity for code that opens a turn's process ahead of the turn. */
+export function prewarmTurnInput(input: ProviderAdapterV2PrewarmInput): ProviderAdapterV2TurnInput {
+  return {
+    ...input,
+    runId: RunId.make("prewarm"),
+    runOrdinal: 0,
+    attemptId: RunAttemptId.make("prewarm"),
+    rootNodeId: NodeId.make("prewarm"),
+    message: {
+      messageId: MessageId.make("prewarm"),
+      text: "",
+      attachments: [],
+      createdBy: "user",
+      creationSource: "server",
+    },
+  };
+}
 
 export function resumeTurnInput(
   input: ProviderAdapterV2ResumeTurnInput,
@@ -861,6 +892,13 @@ export interface ProviderAdapterV2SessionRuntime {
   }) => Effect.Effect<boolean, ProviderAdapterV2Error>;
   /** Excludes turn-scoped options from native thread load matching. */
   readonly normalizeThreadLoadModelSelection?: (selection: ModelSelection) => ModelSelection;
+  /**
+   * Starts the provider's process for a loaded thread before its next turn, without prompting it,
+   * so that turn attaches to a warm process. Absent where a turn has nothing to warm.
+   */
+  readonly prewarmThread?: (
+    input: ProviderAdapterV2PrewarmInput,
+  ) => Effect.Effect<void, ProviderAdapterV2Error>;
   readonly ensureThread: (
     input: ProviderAdapterV2EnsureThreadInput,
   ) => Effect.Effect<OrchestrationV2ProviderThread, ProviderAdapterV2Error>;

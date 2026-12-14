@@ -98,6 +98,7 @@ import {
 import { environmentPresentations } from "../../state/environments.ts";
 import { preferencesAtom } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { prewarmThreadSession } from "./sessionPrewarm.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { declineForSend } from "../../state/threadRequests.ts";
 import {
@@ -1539,6 +1540,9 @@ export function Composer(props: {
                   draftRef.current = state.text;
                   setDraft(state.text);
                   setComposerDraftText(composerKey, state.text);
+                  if (canOperate) {
+                    prewarmThreadSession(props.threadRef.environmentId, props.threadRef.threadId);
+                  }
                   track(state.text, { start: state.selectionStart, end: state.selectionEnd });
                   editor.current?.setChips(state.text, chipsFor(state.text));
                 }}
