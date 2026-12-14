@@ -78,7 +78,8 @@ const FOLLOW_UP_TIMEOUT_MS = 10 * 60_000;
 const TELEPORT_TIMEOUT_MS = 10 * 60_000;
 const ACCOUNT_STATUS_TTL_MS = 5 * 60_000;
 // Every sessions API read resolves each account's launch env, which reads Claude's settings files.
-const LAUNCH_ENV_TTL_MS = 60_000;
+// Reads only: a launch or follow-up resolves its own. Kept as long as the account status it pairs with.
+const LAUNCH_ENV_TTL_MS = ACCOUNT_STATUS_TTL_MS;
 const PREVIEW_LENGTH = 500;
 const DEFAULT_TELEPORT_PROMPT =
   "Summarize in a few lines where this session left off and what remains to do.";
