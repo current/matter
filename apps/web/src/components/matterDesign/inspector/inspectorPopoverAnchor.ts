@@ -7,6 +7,7 @@ export const INSPECTOR_POPOVER_GAP = 8;
  * A `side="left"` popover's anchor at the inspector's left edge, level with its trigger, so it
  * keeps {@link INSPECTOR_POPOVER_GAP} from the panel whatever the trigger's indent. Pass it as
  * `anchor={() => inspectorEdgeAnchor(ref.current)}` with `sideOffset={INSPECTOR_POPOVER_GAP}`.
+ * `--anchor-width` is then the row's width from that edge, so a popup sets its own width.
  */
 export function inspectorEdgeAnchor(trigger: Element | null | undefined) {
   const inspector = trigger?.closest(`[${INSPECTOR_ROOT_ATTRIBUTE}]`);
@@ -15,10 +16,13 @@ export function inspectorEdgeAnchor(trigger: Element | null | undefined) {
     contextElement: trigger,
     getBoundingClientRect: () => {
       const row = trigger.getBoundingClientRect();
+      const left = inspector.getBoundingClientRect().left;
+      // Spans to the trigger: positioners hide while their anchor is clipped, and a zero-width
+      // rect on the inspector's scroll edge reads as clipped even with the trigger in view.
       return DOMRect.fromRect({
-        x: inspector.getBoundingClientRect().left,
+        x: left,
         y: row.top,
-        width: 0,
+        width: Math.max(0, row.right - left),
         height: row.height,
       });
     },

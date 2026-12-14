@@ -314,7 +314,7 @@ export function FontPicker({
           anchor={() => inspectorEdgeAnchor(triggerRef.current)}
           variant="solid"
           sideOffset={INSPECTOR_POPOVER_GAP}
-          className="w-64"
+          className="w-64 min-w-0"
         >
           {/* Boxed, as the inspector's other search fields (tokens, layers) are. */}
           <div className="px-2 pt-2">
