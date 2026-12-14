@@ -133,7 +133,12 @@ export function AppBar() {
   const yesterday = gt({ context: "when a chat last moved" })`Yesterday`;
 
   // The disc's choice: a bot by key, or the Agent (null, and any bot that has since gone).
-  const bot = botKey === null ? null : (bots.crew.find((item) => item.key === botKey) ?? null);
+  const bot =
+    botKey === undefined
+      ? (bots.crew.find((item) => item.entry.bot.primary === true) ?? null)
+      : botKey === null
+        ? null
+        : (bots.crew.find((item) => item.key === botKey) ?? null);
   // Where a sidebar is pinned the menu is that sidebar, and a chat opens beside it.
   const pinned = chrome.botMode && chrome.sidebar;
   const shown = chrome.chat;

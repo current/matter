@@ -1,4 +1,5 @@
 import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
+import { botTemplateExtras } from "@t3tools/client-runtime/matter/bot-templates";
 import {
   botRoleGroups,
   defaultBotInstructions,
@@ -11,6 +12,7 @@ import {
   AuthOrchestrationReadScope,
   MatterBot,
   type EnvironmentId,
+  type MatterBotTemplate,
   type ModelSelection,
   type ProjectId,
 } from "@t3tools/contracts";
@@ -45,6 +47,7 @@ import {
   useEnvironmentScope,
   useEnvironmentSessionId,
 } from "../../../state/session";
+import { refreshBotsSnapshot } from "../botsStore";
 import { MatterBotRestore } from "./MatterBotBackup";
 import { MatterBotAddComputer } from "./MatterBotAddComputer";
 import { Button } from "../../ui/button";
@@ -74,6 +77,7 @@ import { Textarea } from "../../ui/textarea";
 import { toastManager } from "../../ui/toast";
 import { MatterBotAvatarPicker, randomMatterBotAvatar } from "./MatterBotAvatarPicker";
 import { MatterBotDefinitionImport } from "./MatterBotDefinitionImport.tsx";
+import { MatterBotTemplateImport } from "./MatterBotTemplateReview";
 import { BotFirstAttachments, MatterBotStarters } from "./MatterBotFirstMessage";
 import { MatterBotModelField, useMatterBotModelChoices } from "./MatterBotModelField";
 import {
@@ -171,6 +175,18 @@ function NewBotForm({
   const [files, setFiles] = useState<BotFirstFile[]>([]);
   const [delegate, setDelegate] = useState(false);
   const [avatar, setAvatar] = useState(randomMatterBotAvatar);
+  // The draft a template replaced, so Remove template puts it back.
+  const [applied, setApplied] = useState<{
+    template: MatterBotTemplate;
+    before: {
+      name: string;
+      avatar: typeof avatar;
+      role: BotRole;
+      instructions: typeof instructions;
+    };
+  } | null>(null);
+  const template = applied?.template ?? null;
+  const extras = template ? botTemplateExtras(template) : null;
   const [projectId, setProjectId] = useState<ProjectId | null>(null);
   const [manual, setManual] = useState<{
     selection: ModelSelection;
@@ -421,6 +437,18 @@ function NewBotForm({
         return;
       }
       prepareBotFirstDraft(hostId, bot, starter, files);
+      // The primary computer's Crew follows the Bots stream, which otherwise polls.
+      if (hostId === primaryId) refreshBotsSnapshot(config);
+      if (extras) {
+        // The bot exists either way; say so rather than offering a create that would duplicate it.
+        await matterBotsApi.applyTemplate(config, bot.id, extras).catch((error: unknown) =>
+          toastManager.add({
+            type: "error",
+            title: gt`Created ${{ name: bot.name }}, but couldn’t add its routines and playbooks`,
+            description: matterBotErrorMessage(error),
+          }),
+        );
+      }
       bumpMatterBots();
       onDone();
       void navigate({
@@ -521,18 +549,35 @@ function NewBotForm({
               <div className="flex flex-wrap items-center justify-between gap-2 pe-2">
                 <Label htmlFor="matter-bot-role">{gt`Instructions`}</Label>
                 {host && config && canRead && canOperate && !saving && (
-                  <MatterBotDefinitionImport
-                    key={host.environmentId}
-                    name={name}
-                    customInstructions={instructions.custom}
-                    delegate={delegate}
-                    onApply={(draft) => {
-                      setName(draft.name);
-                      setInstructions({ ...instructions, custom: draft.instructions });
-                      setRole("custom");
-                      setDelegate(false);
-                    }}
-                  />
+                  <span className="flex flex-wrap items-center gap-1">
+                    <MatterBotTemplateImport
+                      name={name}
+                      onApply={(next) => {
+                        setApplied({
+                          template: next,
+                          before: applied?.before ?? { name, avatar, role, instructions },
+                        });
+                        setName(next.name);
+                        if (next.avatar) setAvatar(next.avatar);
+                        setInstructions({ ...instructions, custom: next.rolePrompt });
+                        setStarters({ ...starters, custom: "" });
+                        setRole("custom");
+                        setDelegate(false);
+                      }}
+                    />
+                    <MatterBotDefinitionImport
+                      key={host.environmentId}
+                      name={name}
+                      customInstructions={instructions.custom}
+                      delegate={delegate}
+                      onApply={(draft) => {
+                        setName(draft.name);
+                        setInstructions({ ...instructions, custom: draft.instructions });
+                        setRole("custom");
+                        setDelegate(false);
+                      }}
+                    />
+                  </span>
                 )}
               </div>
               {/* The bezelled field ends on the row's hairline, not the group's edge. */}
@@ -548,6 +593,42 @@ function NewBotForm({
                   }
                 />
               </div>
+              {applied ? (
+                <div className="flex items-center justify-between gap-2 pe-2">
+                  <p className="min-w-0 text-sm text-muted-foreground">
+                    {[
+                      gt`From the ${{ name: applied.template.name }} template.`,
+                      extras?.routines.length === 1
+                        ? gt`Adds 1 routine, paused.`
+                        : extras && extras.routines.length > 1
+                          ? gt`Adds ${{ count: extras.routines.length }} routines, paused.`
+                          : null,
+                      extras?.playbooks.length === 1
+                        ? gt`Adds 1 playbook.`
+                        : extras && extras.playbooks.length > 1
+                          ? gt`Adds ${{ count: extras.playbooks.length }} playbooks.`
+                          : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </p>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => {
+                      const { before } = applied;
+                      setName(before.name);
+                      setAvatar(before.avatar);
+                      setInstructions(before.instructions);
+                      setRole(before.role);
+                      setApplied(null);
+                    }}
+                  >
+                    {gt`Remove template`}
+                  </Button>
+                </div>
+              ) : null}
             </div>
             <div className="grid gap-1.5">
               <Label>
@@ -708,6 +789,9 @@ function NewBotForm({
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <MatterBotStarters
                   role={role}
+                  {...(role === "custom" && template?.starters.length
+                    ? { options: template.starters }
+                    : {})}
                   value={starter}
                   onChange={(prompt) => setStarters({ ...starters, [role]: prompt })}
                 />

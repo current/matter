@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 
-import { useMatterApiConfig } from "../../../addons/matterApi";
+import { matterApiConfigFor, useMatterApiConfig } from "../../../addons/matterApi";
 import { useEnabledBotProviderAddons, useIsAddonEnabled } from "../../../addons/useAddonRegistry";
 import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../../contextMenuSource";
 import { useStableCallback } from "../../../hooks/useStableCallback";
@@ -26,7 +26,14 @@ import { useDesktopUpdateState } from "../../../state/desktopUpdate";
 import { usePrimaryEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
 import { BotAvatar } from "../../bots/BotAvatarRenderer";
 import { BOT_ACTIVITY_LABELS } from "../../bots/botActivity";
-import { retainBotsSync, useBotsState } from "../../bots/botsStore";
+import { refreshBotsSnapshot, retainBotsSync, useBotsState } from "../../bots/botsStore";
+import {
+  bumpMatterBots,
+  matterBotErrorMessage,
+  matterBotsApi,
+} from "../../bots/matter/matterBotsApi";
+import { readPreparedConnection } from "../../../state/session";
+import { toastManager } from "../../ui/toast";
 import {
   matterBotLink,
   type NativeCrewBot,
@@ -51,7 +58,7 @@ import { MatterAsideCrew, useAsideCrewSessions } from "./MatterAsideCrew";
 import { MatterCloudCrew, useClaudeCloudCrewSessions } from "./MatterCloudCrew";
 import { MatterCrewRooms } from "./MatterCrewRooms";
 import { useMatterInboxProjectFilter, useMatterTimelineSubagents } from "./matterSidebarStore";
-import { PinGlyph } from "./MatterTimelineIcons";
+import { PinGlyph, StarGlyph } from "./MatterTimelineIcons";
 
 /** A thread's provider as its own colored brand mark. */
 export function MatterProviderMark({ driver }: { driver: ProviderDriverKind | null }) {
@@ -261,7 +268,13 @@ function botActivityAt(bot: BotIdentity): string | null {
   return typeof value === "string" ? value : null;
 }
 
-type CrewBotAction = "pin" | "unpin" | "chat" | NonNullable<Parameters<typeof matterBotLink>[1]>;
+type CrewBotAction =
+  | "pin"
+  | "unpin"
+  | "primary"
+  | "unprimary"
+  | "chat"
+  | NonNullable<Parameters<typeof matterBotLink>[1]>;
 
 function CrewBotRow({
   row,
@@ -274,7 +287,7 @@ function CrewBotRow({
   setPinned: (key: string, pinned: boolean) => void;
   nowMs: number;
 }) {
-  const { bot, displayName, paused, needsYou, pinned, key } = row;
+  const { bot, displayName, paused, needsYou, pinned, key, primary } = row;
   const navigate = useNavigate();
   const gt = useGT();
   const m = useMessages();
@@ -300,6 +313,24 @@ function CrewBotRow({
   const select = useStableCallback((action: CrewBotAction) => {
     if (action === "pin" || action === "unpin") return setPinned(key, action === "pin");
     if (!native || native.disconnected) return;
+    if (action === "primary" || action === "unprimary") {
+      const prepared = readPreparedConnection(native.environmentId);
+      if (!prepared || !canEdit) return;
+      const config = matterApiConfigFor(prepared);
+      return void matterBotsApi
+        .setPrimary(config, action === "primary" ? native.remoteBotId : null)
+        .then(() => {
+          bumpMatterBots();
+          if (native.environmentId === primaryId) refreshBotsSnapshot(config);
+        })
+        .catch((error: unknown) =>
+          toastManager.add({
+            type: "error",
+            title: gt`Could not save ${{ name: bot.name }}`,
+            description: matterBotErrorMessage(error),
+          }),
+        );
+    }
     if (action !== "overview" && action !== "chat" && !canEdit) return;
     if (action === "computer" && !computer) return;
     void navigate(matterBotLink(native, action === "chat" ? undefined : action));
@@ -320,6 +351,12 @@ function CrewBotRow({
         { id: "chat", label: gt`Open chat`, icon: "message-square", separatorBefore: true },
         { id: "overview", label: gt`Overview`, icon: "list-tree" },
       );
+      if (canEdit)
+        items.push(
+          primary
+            ? { id: "unprimary", label: gt`Remove as primary bot`, icon: "star-off" }
+            : { id: "primary", label: gt`Make primary bot`, icon: "star" },
+        );
       if (canEdit) {
         if (computer) items.push({ id: "computer", label: gt`Computer`, icon: "monitor-up" });
         items.push(
@@ -375,7 +412,13 @@ function CrewBotRow({
               params: { providerId: bot.providerId, botId: bot.remoteBotId },
             }))}
         aria-current={active ? "page" : undefined}
-        aria-label={[displayName, hostLabel, activity, pinned ? gt`Pinned` : null]
+        aria-label={[
+          displayName,
+          hostLabel,
+          activity,
+          primary ? gt`Primary bot` : null,
+          pinned ? gt`Pinned` : null,
+        ]
           .filter(Boolean)
           .join(", ")}
         onContextMenu={(event) => void showMenu(event)}
@@ -403,7 +446,11 @@ function CrewBotRow({
         ) : (
           <span className="mfs-t">{displayName}</span>
         )}
-        {pinned ? <PinGlyph className="mts-pin" /> : null}
+        {primary ? (
+          <StarGlyph className="mts-pin" />
+        ) : pinned ? (
+          <PinGlyph className="mts-pin" />
+        ) : null}
         {site ? null : status}
       </Link>
     </li>

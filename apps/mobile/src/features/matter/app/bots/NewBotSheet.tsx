@@ -8,6 +8,10 @@ import {
   newBotScope,
   type BotRole,
 } from "@t3tools/client-runtime/matter/bot-presets";
+import {
+  botTemplateExtras,
+  type MatterBotTemplate,
+} from "@t3tools/client-runtime/matter/bot-templates";
 import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import {
   AuthOrchestrationOperateScope,
@@ -55,6 +59,8 @@ import {
   type MascotAvatar,
 } from "./BotFields";
 import { describeBotError } from "./botErrors";
+import { pickBotTemplate } from "./botTemplateFiles";
+import { BotTemplateRows, NewBotTemplateSection } from "./BotTemplateRows";
 import { useNewBotModelRows } from "./NewBotModelRows";
 import { useNewBotModel } from "./useNewBotModel";
 
@@ -148,6 +154,11 @@ function NewBotForm({
     projectId: null,
   }));
   const [saving, setSaving] = useState(false);
+  // The draft a template replaced, so Remove Template puts it back.
+  const [template, setTemplate] = useState<{
+    value: MatterBotTemplate;
+    before: { draft: BotDraft; role: BotRole; instructions: typeof instructions };
+  } | null>(null);
   const [created, setCreated] = useState<MatterBot | null>(null);
   const [picking, setPicking] = useState(false);
   const saved = useRef(false);
@@ -191,6 +202,58 @@ function NewBotForm({
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel outstanding native pickers and release files when the sheet closes
   useLayoutEffect(() => () => clearComposerDraft(identity), [identity]);
+  const fillFromTemplate = (value: MatterBotTemplate) => {
+    const before = template?.before ?? { draft, role, instructions };
+    setTemplate({ value, before });
+    setDraft((current) => ({
+      ...current,
+      name: value.name,
+      ...(value.avatar ? { avatar: value.avatar } : {}),
+    }));
+    setInstructions((current) => ({ ...current, custom: value.rolePrompt }));
+    setStarters((current) => ({ ...current, custom: "" }));
+    setRole("custom");
+    setDelegate(false);
+  };
+  const chooseTemplate = () => {
+    if (placementDisabled) return;
+    setPicking(true);
+    void pickBotTemplate().then(
+      (result) => {
+        setPicking(false);
+        if (!result) return;
+        if ("error" in result) {
+          errorHaptic();
+          Dialog.alert(gt`Can’t Use This Template`, m(result.error));
+          return;
+        }
+        const replacing = name.length > 0 && name !== result.template.name;
+        if (!replacing) return fillFromTemplate(result.template);
+        Dialog.confirm({
+          title: gt`Replace Your Draft?`,
+          message: gt`The template fills in the name, face and instructions.`,
+          cancelText: gt`Keep Editing`,
+          confirmText: gt`Replace`,
+          onConfirm: () => fillFromTemplate(result.template),
+        });
+      },
+      () => {
+        setPicking(false);
+        Dialog.alert(gt`Couldn’t Open the File`, gt`Try again.`);
+      },
+    );
+  };
+  const removeTemplate = () => {
+    if (!template) return;
+    setDraft((current) => ({
+      ...current,
+      name: template.before.draft.name,
+      avatar: template.before.draft.avatar,
+    }));
+    setInstructions(template.before.instructions);
+    setRole(template.before.role);
+    setTemplate(null);
+  };
   const pick = (kind: "photos" | "files") => {
     if (placementDisabled || !canOperate) return;
     setPicking(true);
@@ -220,6 +283,7 @@ function NewBotForm({
   const canAdd =
     !!(created || input) && connected && model.online && canOperate && !placementDisabled;
   const dirty =
+    template !== null ||
     attachments.length > 0 ||
     name.length > 0 ||
     botRoles.some(({ value }) => instructions[value] !== defaultBotInstructions[value]);
@@ -256,6 +320,18 @@ function NewBotForm({
         });
       }
       if (!bot) return;
+      const extras = template && !created ? botTemplateExtras(template.value) : null;
+      if (extras) {
+        // The bot exists either way: say what's missing rather than offering to add it again.
+        await matterBotsActions
+          .applyTemplate(machine, bot.id, extras)
+          .catch((error: unknown) =>
+            Dialog.alert(
+              gt`Couldn’t Add Routines and Playbooks`,
+              gt`${{ name: bot.name }} was created. ${{ reason: describeBotError(error, gt) }}`,
+            ),
+          );
+      }
       const target = bot.mainThreadId
         ? { environmentId: machine, threadId: bot.mainThreadId }
         : await matterBotsActions.prepareChat(machine, bot.id).catch(() => null);
@@ -344,6 +420,12 @@ function NewBotForm({
         </MSection>
       ) : (
         <>
+          <NewBotTemplateSection
+            template={template?.value ?? null}
+            disabled={placementDisabled}
+            onPick={chooseTemplate}
+            onRemove={removeTemplate}
+          />
           <BotNameRoleSection
             autoFocus
             name={draft.name}
@@ -414,6 +496,7 @@ function NewBotForm({
           />
         </>
       )}
+      {template && !created ? <BotTemplateRows template={template.value} /> : null}
       <MSection
         header={gt`First Message`}
         footer={gt`You can edit your first message and review attachments in chat before sending.`}
@@ -423,7 +506,9 @@ function NewBotForm({
           icon={{ name: "text.bubble.fill", tile: MatterColors.blue }}
           choices={[
             { value: "", label: gt({ context: "no first message for a bot" })`None` },
-            ...botStarters[role].map(({ label, prompt }) => ({ value: prompt, label: m(label) })),
+            ...(role === "custom" && template?.value.starters.length
+              ? template.value.starters.map(({ label, prompt }) => ({ value: prompt, label }))
+              : botStarters[role].map(({ label, prompt }) => ({ value: prompt, label: m(label) }))),
           ]}
           selected={starter}
           disabled={placementDisabled || !canOperate}

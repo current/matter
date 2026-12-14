@@ -31,6 +31,8 @@ import {
   MatterBotRoomReplyRequest,
   MatterBotRoomSendRequest,
   MatterBotRoomUpdateRequest,
+  MatterBotPrimaryRequest,
+  MatterBotTemplateApply,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -49,6 +51,7 @@ import { ServerEnvironmentIdentity } from "../../environment/ServerEnvironment.t
 import * as Scheduled from "../../scheduledTasks/ScheduledTaskService.ts";
 import * as Service from "./MatterBotService.ts";
 import * as Store from "./MatterBotStore.ts";
+import * as Templates from "./templates/matterBotTemplates.ts";
 
 const isThreadId = Schema.is(ThreadId);
 const body = <A, I>(schema: Schema.Codec<A, I>) => readJson(Schema.decodeUnknownEffect(schema));
@@ -69,6 +72,7 @@ export const layer = Layer.unwrap(
     const store = yield* Store.MatterBotStore;
     const tasks = yield* Scheduled.ScheduledTaskService;
     const remoteDelegation = yield* RemoteDelegation;
+    const templates = Templates.makeTemplates({ bots, store, tasks });
     const route = <R>(
       method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
       suffix: string,
@@ -166,6 +170,23 @@ export const layer = Layer.unwrap(
           return input
             ? json(yield* (yield* bots.newBotModel).createWithDefault(environmentId, input), 201)
             : INVALID_REQUEST;
+        }),
+      ),
+      route("PUT", "/host/primary", () =>
+        Effect.gen(function* () {
+          const input = yield* strictBody(MatterBotPrimaryRequest);
+          return input
+            ? json({ primaryBotId: yield* bots.setPrimary(input.botId) })
+            : INVALID_REQUEST;
+        }),
+      ),
+      route("GET", "/:id/template", (id) =>
+        templates.exportTemplate(id).pipe(Effect.map((result) => json(result))),
+      ),
+      route("POST", "/:id/template", (id) =>
+        Effect.gen(function* () {
+          const input = yield* strictBody(MatterBotTemplateApply);
+          return input ? json(yield* templates.applyTemplate(id, input)) : INVALID_REQUEST;
         }),
       ),
       route("GET", "/health", (_, { canOperate }) =>

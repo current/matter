@@ -24,6 +24,9 @@ import {
   type MatterBotUpdateRequest,
   type MatterBotWithActivity,
   type MatterBot,
+  MatterBotTemplateApplied,
+  MatterBotTemplateExport,
+  type MatterBotTemplateApply,
 } from "@t3tools/contracts";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import * as Option from "effect/Option";
@@ -36,6 +39,23 @@ const BASE = "/api/mattr/native-bots";
 const path = (id: string, suffix = "") => `${BASE}/${encodeURIComponent(id)}${suffix}`;
 
 export const matterBotsApi = {
+  /** What the bot's template carries; the client adds starters before saving the file. */
+  template: (config: MatterApiConfig, id: string, signal?: AbortSignal) =>
+    matterApiRequest<unknown>(config, path(id, "/template"), signal ? { signal } : {}).then(
+      Schema.decodeUnknownSync(MatterBotTemplateExport),
+    ),
+  applyTemplate: (config: MatterApiConfig, id: string, input: MatterBotTemplateApply) =>
+    matterApiRequest<unknown>(config, path(id, "/template"), {
+      method: "POST",
+      body: input,
+      signal: AbortSignal.timeout(60_000),
+    }).then(Schema.decodeUnknownSync(MatterBotTemplateApplied)),
+  /** One primary bot per computer; null unsets it. */
+  setPrimary: (config: MatterApiConfig, botId: string | null) =>
+    matterApiRequest<{ primaryBotId: string | null }>(config, BASE + "/host/primary", {
+      method: "PUT",
+      body: { botId },
+    }).then((result) => result.primaryBotId),
   hostStatus: (config: MatterApiConfig, signal: AbortSignal) =>
     matterApiRequest<unknown>(config, BASE + "/host/status", { signal }).then(
       Schema.decodeUnknownSync(MatterBotHostStatus),

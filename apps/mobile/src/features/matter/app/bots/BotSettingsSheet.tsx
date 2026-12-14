@@ -1,3 +1,4 @@
+import { botTemplateStarters } from "@t3tools/client-runtime/matter/bot-templates";
 import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
@@ -44,6 +45,7 @@ import {
   type MascotAvatar,
 } from "./BotFields";
 import { describeBotError } from "./botErrors";
+import { shareBotTemplate } from "./botTemplateFiles";
 import { parseTurnCap, turnCapDay, turnCapState } from "./botTurnCap";
 import { useBotRequest } from "./useBotRequest";
 
@@ -128,6 +130,53 @@ function BotSettingsForm(props: {
         Dialog.alert(gt`Couldn’t Save the Bot`, describeBotError(error, gt));
       })
       .finally(() => setSaving((n) => n - 1));
+  };
+  const m = useMessages();
+  const [sharing, setSharing] = useState(false);
+  const current = useMatterBots().bots.find(
+    (entry) =>
+      entry.environmentId === environmentId &&
+      entry.bot.primary === true &&
+      entry.bot.id !== bot.id,
+  )?.bot;
+  const setPrimary = (primary: boolean) => {
+    setSaving((n) => n + 1);
+    void matterBotsActions
+      .setPrimary(environmentId, primary ? bot.id : null)
+      .catch((error: unknown) => {
+        errorHaptic();
+        Dialog.alert(gt`Couldn’t Save the Bot`, describeBotError(error, gt));
+      })
+      .finally(() => setSaving((n) => n - 1));
+  };
+  // Says what the file holds before the share sheet opens; memory and access never go in it.
+  const shareTemplate = () => {
+    if (sharing) return;
+    setSharing(true);
+    void matterBotsActions
+      .template(environmentId, bot.id)
+      .then((shared) => {
+        const template = { ...shared.template, starters: botTemplateStarters(bot.rolePrompt, m) };
+        const parts = [
+          gt`Its name, face and instructions.`,
+          template.starters.length
+            ? gt`${{ count: template.starters.length }} first messages.`
+            : null,
+          template.routines.length ? gt`${{ count: template.routines.length }} routines.` : null,
+          template.playbooks.length ? gt`${{ count: template.playbooks.length }} playbooks.` : null,
+        ].filter(Boolean);
+        Dialog.confirm({
+          title: gt`Share ${{ name: bot.name }} as a Template?`,
+          message: `${parts.join(" ")}\n${gt`Anyone with the file can read it.`}`,
+          confirmText: gt`Share`,
+          onConfirm: () => void shareBotTemplate(template),
+        });
+      })
+      .catch((error: unknown) => {
+        errorHaptic();
+        Dialog.alert(gt`Couldn’t Read the Bot`, describeBotError(error, gt));
+      })
+      .finally(() => setSharing(false));
   };
   const profileSaved = name.trim() === bot.name && role.trim() === bot.rolePrompt && !saving;
   const openMove = useStableCallback(() => {
@@ -233,12 +282,41 @@ function BotSettingsForm(props: {
           onValueChange={(enabled) => void save({ enabled })}
         />
       </MSection>
+      <MSection
+        footer={
+          current && bot.primary !== true
+            ? gt`${{ name: current.name }} is the primary bot on this computer. Turning this on replaces it.`
+            : props.computer
+              ? gt`Listed first and gets your questions by default on ${{ computer: props.computer }}. One bot per computer.`
+              : gt`Listed first and gets your questions by default on this computer. One bot per computer.`
+        }
+      >
+        <MSwitchRow
+          title={gt`Primary Bot`}
+          icon={{ name: "star.fill", tile: MatterColors.orange }}
+          value={bot.primary === true}
+          disabled={!canOperate || saving > 0}
+          onValueChange={setPrimary}
+        />
+      </MSection>
       <BotTurnCap
         entry={props.entry}
         connected={connected}
         canEdit={canOperate}
         onCommit={(usageCap) => save({ usageCap })}
       />
+      <MSection
+        iconInset
+        footer={gt`Others can start their own bot from the file. Memory, chats, permissions, models and sign-ins stay here.`}
+      >
+        <MRow
+          title={gt`Share as Template…`}
+          icon={{ name: "square.and.arrow.up", tile: MatterColors.blue }}
+          disabled={!connected || sharing || !profileSaved}
+          accessory="none"
+          onPress={shareTemplate}
+        />
+      </MSection>
       {bot.mainThreadId && canOperate ? (
         <MSection
           iconInset

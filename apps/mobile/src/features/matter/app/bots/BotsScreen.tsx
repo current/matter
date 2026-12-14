@@ -6,7 +6,12 @@ import {
 } from "@t3tools/client-runtime/matter/room-discussions";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
-import { botNamesakes, botPinKey, pinnedBotsFirst } from "@t3tools/client-runtime/matter/bot-pins";
+import {
+  botNamesakes,
+  botPinKey,
+  pinnedBotsFirst,
+  primaryBotsFirst,
+} from "@t3tools/client-runtime/matter/bot-pins";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -180,6 +185,12 @@ export function BotsScreen() {
       void setBotPinned(botPinKey(entry.environmentId, entry.bot.id), action === "pin");
       return;
     }
+    if (action === "primary" || action === "unprimary") {
+      void matterBotsActions
+        .setPrimary(entry.environmentId, action === "primary" ? entry.bot.id : null)
+        .catch(() => Dialog.alert(gt`Couldn’t Save the Bot`, gt`Try again.`));
+      return;
+    }
     if (!online.has(entry.environmentId)) {
       Dialog.alert(
         gt`Disconnected`,
@@ -268,7 +279,10 @@ export function BotsScreen() {
         left.entry.bot.name.localeCompare(right.entry.bot.name),
     );
 
-  const rows = pinnedBotsFirst(ranked, pins);
+  const rows = primaryBotsFirst(
+    pinnedBotsFirst(ranked, pins),
+    (row) => row.entry.bot.primary === true,
+  );
   const empty = (() => {
     if (machines.length === 0) {
       return (

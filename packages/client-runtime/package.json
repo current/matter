@@ -282,6 +282,10 @@
       "types": "./src/matter/botPresets.ts",
       "default": "./src/matter/botPresets.ts"
     },
+    "./matter/bot-templates": {
+      "types": "./src/matter/botTemplates.ts",
+      "default": "./src/matter/botTemplates.ts"
+    },
     "./matter/room-discussions": {
       "types": "./src/matter/roomDiscussions.ts",
       "default": "./src/matter/roomDiscussions.ts"

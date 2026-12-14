@@ -1,4 +1,8 @@
-import { botPinKey, pinnedBotsFirst } from "@t3tools/client-runtime/matter/bot-pins";
+import {
+  botPinKey,
+  pinnedBotsFirst,
+  primaryBotsFirst,
+} from "@t3tools/client-runtime/matter/bot-pins";
 import { roomGroups } from "@t3tools/client-runtime/matter/room-discussions";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
@@ -103,7 +107,10 @@ export function buildBotModeData(input: BotModeInput): BotModeData {
       (left, right) =>
         RANK[left.activity] - RANK[right.activity] || left.name.localeCompare(right.name),
     );
-  const crew = pinnedBotsFirst(ranked, input.pins).map(({ pinned: _, ...bot }) => bot);
+  const crew = primaryBotsFirst(
+    pinnedBotsFirst(ranked, input.pins).map(({ pinned: _, ...bot }) => bot),
+    (bot) => bot.entry.bot.primary === true,
+  );
   const byKey = new Map(crew.map((bot) => [bot.key, bot]));
 
   const { recent } = groupZenChats({

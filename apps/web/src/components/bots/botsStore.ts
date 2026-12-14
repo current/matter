@@ -239,6 +239,11 @@ export async function reconnectBotProvider(
   return status;
 }
 
+/** Reads the roster again now, for a change the provider's next poll would show late. */
+export function refreshBotsSnapshot(config: MatterApiConfig) {
+  if (controller !== null) void loadSnapshot(config, controller.signal).catch(() => undefined);
+}
+
 export function findBot(
   current: BotsState,
   providerId: string,

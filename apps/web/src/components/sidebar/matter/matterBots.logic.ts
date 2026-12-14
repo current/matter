@@ -1,4 +1,9 @@
-import { botNamesakes, botPinKey, pinnedBotsFirst } from "@t3tools/client-runtime/matter/bot-pins";
+import {
+  botNamesakes,
+  botPinKey,
+  pinnedBotsFirst,
+  primaryBotsFirst,
+} from "@t3tools/client-runtime/matter/bot-pins";
 import type { BotIdentity, BotPendingRequest } from "@t3tools/contracts";
 
 export function botKey(
@@ -31,6 +36,11 @@ export function botNeedsAttention(
   }
   const asks = bot.metadata["pendingAsks"];
   return typeof asks === "number" && asks > 0;
+}
+
+/** Its computer's primary native bot, as the host reports it. */
+export function isPrimaryBot(bot: Pick<BotIdentity, "providerId" | "metadata">) {
+  return bot.providerId === "matter" && bot.metadata["primary"] === true;
 }
 
 function crewRank(bot: BotIdentity): number {
@@ -68,11 +78,12 @@ export function crewRows<T extends BotIdentity & { readonly disconnected?: boole
       paused:
         bot.providerId === "matter" && !bot.disconnected && bot.metadata["activity"] === "offline",
       needsYou: !bot.disconnected && botNeedsAttention(bot, pending),
+      primary: isPrimaryBot(bot),
     };
   });
   const rank = (row: (typeof ranked)[number]) => (row.needsYou ? -1 : crewRank(row.bot));
   ranked.sort((a, b) => rank(a) - rank(b));
-  const rows = pinnedBotsFirst(ranked, pins);
+  const rows = primaryBotsFirst(pinnedBotsFirst(ranked, pins), (row) => row.primary);
   return { rows, needsCount: rows.filter((row) => row.needsYou).length };
 }
 

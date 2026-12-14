@@ -24,7 +24,7 @@ import { useNowMinute } from "../../../hooks/useNowMinute";
 import { observeResize } from "../../../lib/observeResize";
 import { isProviderInstancePickerReady } from "../../../providerInstances";
 import { useProjects, useQuietThreadShell } from "../../../state/entities";
-import { useEnvironment } from "../../../state/environments";
+import { useEnvironment, usePrimaryEnvironmentId } from "../../../state/environments";
 import { useEnvironmentScope, useEnvironmentSessionId } from "../../../state/session";
 import { WorkspacePageContainer } from "../../WorkspacePageContainer";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
@@ -57,6 +57,8 @@ import {
 import { MatterBotBackup } from "./MatterBotBackup";
 import { canMoveBot } from "./matterBotTransfer.logic";
 import { MatterBotTransfer } from "./MatterBotTransfer";
+import { MatterBotTemplateExport } from "./MatterBotTemplateExport";
+import { refreshBotsSnapshot } from "../botsStore";
 import { MatterBotVoiceField } from "./MatterBotVoiceField";
 import { MatterBotIMessageSection } from "./MatterBotIMessageSection";
 import { MatterBotSlackSection } from "./MatterBotSlackSection";
@@ -67,6 +69,7 @@ import {
   matterBotErrorMessage,
   matterBotsApi,
   useMatterBotsQuery,
+  useMatterBotsRevision,
 } from "./matterBotsApi";
 
 /** Account switches need a preview before saving. Other fields edit in place. */
@@ -148,6 +151,30 @@ export function MatterBotSettings({
       return false;
     }
   };
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const revision = useMatterBotsRevision();
+  const roster = useMatterBotsQuery(`primary:${environmentId}:${revision}`, (signal) =>
+    matterBotsApi.list(config, signal),
+  );
+  const currentPrimary = roster.data?.find(
+    (entry) => entry.primary === true && entry.id !== bot.id,
+  );
+  const setPrimary = async (primary: boolean) => {
+    setSaving(true);
+    try {
+      await matterBotsApi.setPrimary(config, primary ? bot.id : null);
+      bumpMatterBots();
+      // The primary computer's Crew follows the Bots stream, which otherwise polls.
+      if (environmentId === primaryEnvironmentId) refreshBotsSnapshot(config);
+    } catch (error) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not save ${{ name: bot.name }}`,
+        description: matterBotErrorMessage(error),
+      });
+    }
+    setSaving(false);
+  };
   const archive = async () => {
     const message = `${gt`Retire ${{ name: bot.name }}?`}\n${gt`Its routines stop and it leaves Crew. Its chat and memory are kept.`}`;
     const confirmed =
@@ -225,6 +252,29 @@ export function MatterBotSettings({
                   onChange={(voice) => void patch({ voice })}
                 />
               }
+            />
+            <SettingsRow
+              title={gt`Primary bot`}
+              description={
+                currentPrimary && bot.primary !== true
+                  ? gt`${{ name: currentPrimary.name }} is the primary bot on this computer. Turning this on replaces it.`
+                  : computerLabel
+                    ? gt`Listed first and gets your questions by default on ${{ computer: computerLabel }}. One bot per computer.`
+                    : gt`Listed first and gets your questions by default on this computer. One bot per computer.`
+              }
+              control={
+                <Switch
+                  checked={bot.primary === true}
+                  disabled={saving || !canOperate || bot.archivedAt !== null}
+                  aria-label={gt`Primary bot`}
+                  onCheckedChange={(checked) => void setPrimary(checked)}
+                />
+              }
+            />
+            <SettingsRow
+              title={gt`Share as template`}
+              description={gt`Save a file others can start their own bot from. You choose what it includes.`}
+              control={<MatterBotTemplateExport config={config} bot={bot} />}
             />
           </SettingsSection>
 

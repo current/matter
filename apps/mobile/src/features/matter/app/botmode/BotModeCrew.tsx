@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
+import { matterBotsActions } from "../api/matterBots";
 import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
 import { botColorHex } from "../bots/avatar/spec";
 import { useChatGround } from "../chat/chatColors";
@@ -100,7 +101,7 @@ export function BotModeEmptyState(
   );
 }
 
-type CrewAction = "open" | "topics" | "routines" | "memory" | "settings";
+type CrewAction = "open" | "topics" | "routines" | "memory" | "settings" | "primary" | "unprimary";
 
 /** A page's large title, in the scroll content as a bar's would be. */
 export function BotModeTitle(props: {
@@ -202,6 +203,12 @@ export function BotModeCrew(props: {
     }
     const params = { environmentId, botId: value.id };
     switch (action) {
+      case "primary":
+      case "unprimary":
+        void matterBotsActions
+          .setPrimary(environmentId, action === "primary" ? value.id : null)
+          .catch(() => Dialog.alert(gt`Couldn’t Save the Bot`, gt`Try again.`));
+        return;
       case "open": {
         if (bot.chat === null) {
           Dialog.alert(
@@ -390,6 +397,9 @@ function CrewCard(props: {
       menu.push(
         { id: "routines", title: gt`Routines`, image: "calendar.badge.clock" },
         { id: "memory", title: gt`Memory`, image: "brain" },
+        value.primary === true
+          ? { id: "unprimary", title: gt`Remove as Primary Bot`, image: "star.slash" }
+          : { id: "primary", title: gt`Make Primary Bot`, image: "star" },
         { id: "settings", title: gt`Bot Settings`, image: "gearshape" },
       );
     }
@@ -405,7 +415,9 @@ function CrewCard(props: {
     <AccessibleMenuView
       accessible
       accessibilityRole="button"
-      accessibilityLabel={`${bot.name}, ${bot.status}`}
+      accessibilityLabel={[bot.name, value.primary === true ? gt`Primary bot` : null, bot.status]
+        .filter(Boolean)
+        .join(", ")}
       accessibilityHint={bot.lastLine ?? undefined}
       accessibilityActions={menu.map((item) => ({ name: item.id, label: item.title }))}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
@@ -435,9 +447,14 @@ function CrewCard(props: {
           />
         </View>
         <View style={styles.words}>
-          <MText variant="headline" numberOfLines={1}>
-            {bot.name}
-          </MText>
+          <View style={styles.status}>
+            <MText variant="headline" numberOfLines={1} style={styles.shrink}>
+              {bot.name}
+            </MText>
+            {value.primary === true ? (
+              <MSymbol name="star.fill" size={13} color="secondaryLabel" />
+            ) : null}
+          </View>
           <View style={styles.status}>
             <View style={[styles.dot, { backgroundColor: dotColor(bot.activity) }]} />
             <MText variant="footnote" color="secondaryInk" numberOfLines={1} style={styles.shrink}>

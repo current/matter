@@ -8,6 +8,8 @@ import {
   matterBotMainThreadId,
   MatterBotFleetHealthResponse,
   MatterBotHostStatus,
+  MatterBotTemplateApplied,
+  MatterBotTemplateExport,
   MatterBotTopics,
   MatterBotWithActivity,
   ScopedThreadRef,
@@ -27,6 +29,7 @@ import type {
   MatterBotRecallHit,
   MatterBotRestoreRequest,
   MatterBotMemoryWriteRequest,
+  MatterBotTemplateApply,
   MatterBotUpdateRequest,
   ScheduledTask,
 } from "@t3tools/contracts";
@@ -531,6 +534,28 @@ export const matterBotsActions = {
       path: `${botPath(id)}/memory`,
       body: input,
     }).then((reply) => reply.file),
+  /** What the bot's template carries; the app adds starters before sharing the file. */
+  template: (environmentId: EnvironmentId, id: string) =>
+    send<unknown>(environmentId, { method: "GET", path: `${botPath(id)}/template` }).then(
+      Schema.decodeUnknownSync(MatterBotTemplateExport),
+    ),
+  /** Saves a template's playbooks and paused routines on a bot just created from it. */
+  applyTemplate: (environmentId: EnvironmentId, id: string, input: MatterBotTemplateApply) =>
+    send<unknown>(environmentId, {
+      method: "POST",
+      path: `${botPath(id)}/template`,
+      body: input,
+      timeoutMs: 60_000,
+    }).then(Schema.decodeUnknownSync(MatterBotTemplateApplied)),
+  /** One primary bot per machine; null unsets it. Reads the roster again so lists reorder. */
+  setPrimary: async (environmentId: EnvironmentId, botId: string | null) => {
+    await send(environmentId, {
+      method: "PUT",
+      path: `${BOTS_PATH}/host/primary`,
+      body: { botId },
+    });
+    await refresh().catch(() => undefined);
+  },
   routines: (environmentId: EnvironmentId, id: string) =>
     send<{ tasks: ReadonlyArray<Omit<ScheduledTask, "webhook">> }>(environmentId, {
       method: "GET",

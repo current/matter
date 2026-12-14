@@ -145,6 +145,15 @@ export const PinGlyph = (props: IconProps) => (
   </Glyph>
 );
 
+export const StarGlyph = (props: IconProps) => (
+  <Glyph {...props}>
+    <path
+      d="m8 2.6 1.6 3.3 3.6.5-2.6 2.5.6 3.6L8 10.8l-3.2 1.7.6-3.6-2.6-2.5 3.6-.5Z"
+      fill="currentColor"
+    />
+  </Glyph>
+);
+
 export const TargetGlyph = (props: IconProps) => (
   <Glyph {...props}>
     <circle cx="8" cy="8" r="5.75" />

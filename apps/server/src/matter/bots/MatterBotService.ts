@@ -142,6 +142,7 @@ function activityOf(
 }
 export { UPKEEP_TOOLS };
 const threadError = (cause: unknown) => new MatterBotError({ reason: "thread", cause });
+const storageError = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
 export const mainThreadIdFor = matterBotMainThreadId;
 const attributedText = (label: string, text: string) => `From ${label}\n\n${text}`;
 const modelFor = (bot: MatterBot) => ({
@@ -324,6 +325,25 @@ const make = Effect.gen(function* () {
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     } satisfies Omit<MatterBotTopics, "environmentId">;
   });
+  const primaryBotId = sql<{
+    bot_id: string;
+  }>`SELECT bot_id FROM matter_bot_primary WHERE id=1`.pipe(
+    Effect.map(([row]) => row?.bot_id ?? null),
+    Effect.mapError(storageError),
+  );
+  /** One primary bot per computer; null unsets it. Only an active bot can lead. */
+  const setPrimary = Effect.fn("MatterBotService.setPrimary")(function* (botId: string | null) {
+    yield* requireEnabled;
+    if (botId === null) {
+      yield* sql`DELETE FROM matter_bot_primary WHERE id=1`.pipe(Effect.mapError(storageError));
+      return null;
+    }
+    const bot = yield* get(botId);
+    if (bot.archivedAt !== null) return yield* new MatterBotError({ reason: "not_found" });
+    yield* sql`INSERT INTO matter_bot_primary (id, bot_id) VALUES (1, ${bot.id})
+      ON CONFLICT(id) DO UPDATE SET bot_id=excluded.bot_id`.pipe(Effect.mapError(storageError));
+    return bot.id;
+  });
   const withActivity = Effect.fn("MatterBotService.withActivity")(function* (bot: MatterBot) {
     const chats = bot.enabled ? yield* conversations(bot) : [];
     const activity = bot.enabled
@@ -337,9 +357,11 @@ const make = Effect.gen(function* () {
             Effect.mapError(threadError),
           )
         : [];
+    const primary = bot.archivedAt === null && (yield* primaryBotId) === bot.id;
     return {
       ...bot,
       ...(computer ? { signInSite: computer.site } : {}),
+      ...(primary ? { primary: true as const } : {}),
       topicsSupported: true,
       topicModelsSupported: true,
       activity: computer ? "needs-you" : activity,
@@ -945,6 +967,9 @@ const make = Effect.gen(function* () {
     ownsBrowserProfile: (profile: string) =>
       store.list().pipe(Effect.map((bots) => bots.some((bot) => profile === "bot-" + bot.handle))),
     ensureMainThread,
+    /** The bot's main chat, launched if it has none yet. */
+    mainChat: (id: string) => get(id).pipe(Effect.flatMap(mainThreadTarget)),
+    setPrimary,
     prepareChat,
     reactions,
     topics,

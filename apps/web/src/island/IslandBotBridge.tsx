@@ -32,7 +32,7 @@ import { matterBotIdentityFace } from "../components/bots/matter/MatterBotIdenti
 import { matterBotLink, useMatterBotRoster } from "../components/bots/matter/matterBotHosts";
 import { useMatterBotRoomsRevision } from "../components/bots/matter/matterBotRoomsApi";
 import { matterBotsApi } from "../components/bots/matter/matterBotsApi";
-import { botNeedsAttention } from "../components/sidebar/matter/matterBots.logic";
+import { botNeedsAttention, isPrimaryBot } from "../components/sidebar/matter/matterBots.logic";
 import { useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -141,6 +141,7 @@ export function IslandBotBridge({
   );
   const interrupt = useAtomCommand(threadEnvironment.interruptTurn, { reportFailure: false });
   const targets = new Map<string, { bot: BotIdentity; environmentId: EnvironmentId }>();
+  const leading = new Set<string>();
   const rows: IslandBot[] = [];
   const topics: (NonNullable<ReturnType<typeof islandBotTopic>> & { bot: BotIdentity })[] = [];
   const byMain = new Map<string, EnvironmentThreadShell[]>();
@@ -220,6 +221,7 @@ export function IslandBotBridge({
       runId: writable && status === "working" ? (main.runtime?.activeRunId ?? null) : null,
     });
     targets.set(key, { bot, environmentId });
+    if (isPrimaryBot(bot)) leading.add(key);
   };
   for (const bot of native.bots) {
     add(bot, bot.environmentId, bot.hostLabel ?? primary?.label ?? "Matter", bot.disconnected);
@@ -250,7 +252,11 @@ export function IslandBotBridge({
       runId: null,
     });
   }
-  rows.sort((a, b) => rank[a.state] - rank[b.state]);
+  // Each computer's primary bot leads, as in Crew; the rest keep their urgency order.
+  rows.sort(
+    (a, b) =>
+      Number(leading.has(b.key)) - Number(leading.has(a.key)) || rank[a.state] - rank[b.state],
+  );
   const disconnected =
     state.error ||
     (primary && !live.has(primary.environmentId)) ||

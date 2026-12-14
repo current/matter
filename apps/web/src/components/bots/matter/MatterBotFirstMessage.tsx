@@ -82,13 +82,18 @@ export function MatterBotStarters({
   role,
   value,
   onChange,
+  options: shared,
 }: {
   role: BotRole;
   value: string;
   onChange: (prompt: string) => void;
+  /** A template's own drafts, in its author's words, in place of the role's. */
+  options?: readonly { label: string; prompt: string }[];
 }) {
   const m = useMessages();
-  const options = botStarters[role];
+  const options = shared
+    ? shared.map(({ label, prompt }) => ({ icon: "write" as const, label, prompt }))
+    : botStarters[role].map(({ icon, label, prompt }) => ({ icon, label: m(label), prompt }));
   if (value && !options.some((option) => option.prompt === value)) return null;
   return (
     <div className="flex flex-wrap gap-2">
@@ -105,7 +110,7 @@ export function MatterBotStarters({
             onClick={() => onChange(selected ? "" : prompt)}
           >
             {selected ? <CheckIcon aria-hidden /> : <Icon aria-hidden />}
-            {m(label)}
+            {label}
           </Button>
         );
       })}

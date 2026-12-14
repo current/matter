@@ -5,12 +5,15 @@ import type { BotModePage } from "./botModeTypes";
 interface BotModeState {
   /** The page in Home's place. */
   readonly page: BotModePage;
-  /** The bot the bar's disc shows and Ask starts a conversation with; null is the first listed. */
-  readonly botKey: string | null;
+  /**
+   * The bot the bar's disc shows and Ask starts a conversation with; null is the Agent, and
+   * undefined (nothing chosen this session) the primary bot, else the Agent.
+   */
+  readonly botKey: string | null | undefined;
 }
 
-// For the session only: a launch opens on the crew with its first bot.
-let state: BotModeState = { page: "crew", botKey: null };
+// For the session only: a launch opens on the crew with the primary bot.
+let state: BotModeState = { page: "crew", botKey: undefined };
 const listeners = new Set<() => void>();
 
 function set(next: BotModeState) {

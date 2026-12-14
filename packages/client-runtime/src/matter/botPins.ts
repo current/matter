@@ -47,3 +47,8 @@ export function pinnedBotsFirst<T extends { readonly key: string }>(
   }
   return first.concat(rest);
 }
+
+/** A computer's primary bot leads, ahead of pins; each computer may have one. */
+export function primaryBotsFirst<T>(rows: readonly T[], isPrimary: (row: T) => boolean) {
+  return [...rows.filter(isPrimary), ...rows.filter((row) => !isPrimary(row))];
+}

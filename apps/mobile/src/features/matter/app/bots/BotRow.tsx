@@ -28,6 +28,8 @@ const DOT = 9;
 export type BotRowAction =
   | "pin"
   | "unpin"
+  | "primary"
+  | "unprimary"
   | "open"
   | "topics"
   | "artifacts"
@@ -103,7 +105,15 @@ export function BotRow(props: {
   const role = roleLine(bot.rolePrompt);
   const handle = props.namesake ? `@${bot.handle}` : null;
   const lineTwo = [handle, state ?? role].filter(Boolean).join(" · ");
-  const label = [bot.name, handle, state, props.machine, props.pinned ? gt`Pinned` : null]
+  const primary = bot.primary === true;
+  const label = [
+    bot.name,
+    handle,
+    primary ? gt`Primary bot` : null,
+    state,
+    props.machine,
+    props.pinned ? gt`Pinned` : null,
+  ]
     .filter(Boolean)
     .join(", ");
   // UIKit draws these symbols only when tinted, and only with a plain colour.
@@ -136,7 +146,12 @@ export function BotRow(props: {
           image: "phone",
         });
       }
-      menu.push({ id: "settings", title: gt`Bot Settings`, image: "gearshape" });
+      menu.push(
+        primary
+          ? { id: "unprimary", title: gt`Remove as Primary Bot`, image: "star.slash" }
+          : { id: "primary", title: gt`Make Primary Bot`, image: "star" },
+        { id: "settings", title: gt`Bot Settings`, image: "gearshape" },
+      );
     }
   }
   const open = () => props.onAction(props.entry, computer && bot.signInSite ? "computer" : "open");
@@ -200,9 +215,9 @@ export function BotRow(props: {
             </MText>
           ) : null}
         </View>
-        {props.pinned ? (
+        {primary || props.pinned ? (
           <MSymbol
-            name="pin.fill"
+            name={primary ? "star.fill" : "pin.fill"}
             size={Math.round(13 * Math.min(1.5, scale))}
             color="secondaryLabel"
           />

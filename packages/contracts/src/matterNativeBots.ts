@@ -460,6 +460,8 @@ export const MatterBotWithActivity = Schema.Struct({
   signInSite: Schema.optionalKey(Schema.String),
   topicsSupported: Schema.optionalKey(Schema.Boolean),
   topicModelsSupported: Schema.optionalKey(Schema.Boolean),
+  /** Its computer's primary bot: it leads lists and new conversations. Absent: not primary. */
+  primary: Schema.optionalKey(Schema.Literal(true)),
 });
 export type MatterBotWithActivity = typeof MatterBotWithActivity.Type;
 export const MatterBotMessageResult = Schema.Struct({
