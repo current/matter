@@ -19,7 +19,14 @@ export const toolkit = Toolkit.make(
     }),
     // `draft_card` is the answer now; the other statuses are from older hosts.
     success: Schema.Struct({
-      status: Schema.Literals(["sent", "pending", "declined", "draft_card"]),
+      status: Schema.Literals([
+        "sent",
+        "pending",
+        "declined",
+        "draft_card",
+        "sent_by_rule",
+        "send_failed",
+      ]),
       note: Schema.optionalKey(Schema.String),
       ...DraftCardResultFields,
     }),

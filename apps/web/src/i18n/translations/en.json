@@ -6321,15 +6321,11 @@
   "9f0890bea17229c6": "Hatch teammates",
   "daae1a69ba3adf0d": "Propose new bots. You approve each one before it exists.",
   "41e1cdc215b3929d": "Use email",
-  "ce2e105f85fe378f": "Read its inbox and draft mail. You approve every email before it is sent.",
   "b9ee78cea9bfb18a": "Place phone calls",
   "b59d3237caf8d13d": "Call businesses for you. You approve each call before it dials.",
   "753c3724a960c300": "Post in Slack",
-  "5d2b709b6874c041": "Post in Slack on its own. You approve every message first. Replies to Slack messages need no approval.",
   "57e8a3c8a6c8f018": "Post in Telegram",
-  "3029e83d57600a1e": "Post in Telegram on its own. You approve every message first. Replies to Telegram messages need no approval.",
   "e6025b22bdd26f3b": "Post in Discord",
-  "155725c0ea8d8f08": "Post in Discord on its own. You approve every message first. Replies to Discord messages need no approval.",
   "8528fc95a686408e": [
     ["provider"],
     " doesn’t receive host MCP servers. Matter saves your rules for other providers."
@@ -28140,5 +28136,47 @@
   "3cb1a4d010cef23f": "Dismissed",
   "dd275d93461c24ef": ["To ", ["where"], " on ", ["channel"]],
   "0c7051f905428f26": "Show fewer rows",
-  "0c945b60c8213578": ["Show all ", ["count"], " rows"]
+  "0c945b60c8213578": ["Show all ", ["count"], " rows"],
+  "34589f6d515ade6c": "Read its inbox and draft mail. You send each email from its draft, unless the address is under Sends without asking.",
+  "80319972c586ee92": "Post in Slack from drafts you send. Replies post by themselves only in conversations under Sends without asking.",
+  "1ef602e70f0b437a": "Post in Telegram from drafts you send. Replies post by themselves only in conversations under Sends without asking.",
+  "185101ac74d52708": "Post in Discord from drafts you send. Replies post by themselves only in conversations under Sends without asking.",
+  "6e1a3e52183d3514": "Could not revoke the rule",
+  "584013448f2fcfe9": "Sending rules unavailable",
+  "784268b456273cd0": "The bot's host did not list its rules.",
+  "bf26dd9fcca004e5": "None yet",
+  "1fb9cb25ea058429": [
+    ["name"],
+    " sends nothing until you press Send on its draft. Tick “From now on” on a draft to let it send there without asking."
+  ],
+  "0d09404eadb88917": ["Answers in a thread in ", ["where"]],
+  "a0166e471a81d9a1": ["Answers in ", ["where"]],
+  "b10a69d5df0af9d7": ["Sends to ", ["recipient"]],
+  "fe11996709538d21": ["Revoke the rule for ", ["recipient"]],
+  "0d0de2c1d66a381e": "Revoke",
+  "77ae41e4cbe60f71": [
+    ["channel"],
+    " · ",
+    ["name"],
+    "'s answers to messages there post without asking · Added ",
+    ["since"]
+  ],
+  "63e1c8f22e904657": [
+    ["channel"],
+    " · Emails to this address send without asking · Added ",
+    ["since"]
+  ],
+  "a29ea285b27151d3": [["channel"], " · Messages there send without asking · Added ", ["since"]],
+  "082242b5316781f2": "Sends without asking",
+  "dc48e859e38428a5": ["From now on, post in ", ["where"], " without asking"],
+  "e1997016a6c10b79": ["From now on, send to these ", ["count"], " addresses without asking"],
+  "c1840af27df9155a": ["From now on, send to ", ["recipient"], " without asking"],
+  "8b9a4b2d60a4e597": "From now on, answer in this thread without asking",
+  "39fbc32523fc6db1": ["From now on, answer in ", ["where"], " without asking"],
+  "c671bbc2e218c61f": "You can revoke this in the bot's Settings, under Sends without asking.",
+  "ed1b1c00956afa59": "Manage…",
+  "28abc36860f05359": ["Sent without asking to ", ["labels"]],
+  "82acf611d5006ca1": ["From now on, sends to ", ["labels"], " go without asking"],
+  "a5b0a089a81a6e14": "From now on, answers in this thread post without asking",
+  "9cc03da82957addd": ["From now on, answers in ", ["labels"], " post without asking"]
 }

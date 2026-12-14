@@ -25249,15 +25249,11 @@
   "9f0890bea17229c6": "Kläcka lagkamrater",
   "daae1a69ba3adf0d": "Föreslå nya bottar. Du godkänner var och en innan den skapas.",
   "41e1cdc215b3929d": "Använd e-post",
-  "ce2e105f85fe378f": "Läser den egna inkorgen och skriver e-postutkast. Du godkänner varje meddelande innan det skickas.",
   "b9ee78cea9bfb18a": "Ring samtal",
   "b59d3237caf8d13d": "Ringer företag åt dig. Du godkänner varje samtal innan numret slås.",
   "753c3724a960c300": "Posta i Slack",
-  "5d2b709b6874c041": "Postar i Slack på eget initiativ. Du godkänner varje meddelande först. Svar på Slack-meddelanden behöver inget godkännande.",
   "57e8a3c8a6c8f018": "Publicera i Telegram",
-  "3029e83d57600a1e": "Botten publicerar själv i Telegram. Du godkänner varje meddelande först. Svar på Telegram-meddelanden kräver inget godkännande.",
   "e6025b22bdd26f3b": "Publicera i Discord",
-  "155725c0ea8d8f08": "Botten publicerar själv i Discord. Du godkänner varje meddelande först. Svar på Discord-meddelanden kräver inget godkännande.",
   "8f8a14b76775ab7e": ["Det gick inte att spara ", ["name"]],
   "40ec3dc8b7435a83": ["Pensionera ", ["name"], "?"],
   "a5bf4f940a93d037": "Dess rutiner stoppas och den lämnar Crew. Chatten och minnet sparas.",
@@ -28341,5 +28337,55 @@
   "3cb1a4d010cef23f": "Stängd",
   "dd275d93461c24ef": ["Till ", ["where"], " via ", ["channel"]],
   "0c7051f905428f26": "Visa färre rader",
-  "0c945b60c8213578": ["Visa alla ", ["count"], " rader"]
+  "0c945b60c8213578": ["Visa alla ", ["count"], " rader"],
+  "34589f6d515ade6c": "Läser inkorgen och skriver utkast. Du skickar varje mejl från dess utkast, om inte adressen finns under ”Skickas utan att fråga”.",
+  "80319972c586ee92": "Publicerar i Slack från utkast som du skickar. Svar publiceras av sig själva bara i konversationer under ”Skickas utan att fråga”.",
+  "1ef602e70f0b437a": "Publicerar i Telegram från utkast som du skickar. Svar publiceras av sig själva bara i konversationer under ”Skickas utan att fråga”.",
+  "185101ac74d52708": "Publicerar i Discord från utkast som du skickar. Svar publiceras av sig själva bara i konversationer under ”Skickas utan att fråga”.",
+  "6e1a3e52183d3514": "Det gick inte att återkalla regeln",
+  "584013448f2fcfe9": "Sändregler är inte tillgängliga",
+  "784268b456273cd0": "Botens värd listade inte dess regler.",
+  "bf26dd9fcca004e5": "Inga än",
+  "1fb9cb25ea058429": [
+    ["name"],
+    " skickar inget förrän du trycker på Skicka i utkastet. Bocka i ”Från och med nu” i ett utkast för att låta den skicka dit utan att fråga."
+  ],
+  "0d09404eadb88917": ["Svar i en tråd i ", ["where"]],
+  "a0166e471a81d9a1": ["Svar i ", ["where"]],
+  "b10a69d5df0af9d7": ["Skickas till ", ["recipient"]],
+  "fe11996709538d21": ["Återkalla regeln för ", ["recipient"]],
+  "0d0de2c1d66a381e": "Återkalla",
+  "77ae41e4cbe60f71": [
+    ["channel"],
+    " · ",
+    ["name"],
+    "s svar på meddelanden där publiceras utan att fråga · Tillagd ",
+    ["since"]
+  ],
+  "63e1c8f22e904657": [
+    ["channel"],
+    " · Mejl till den här adressen skickas utan att fråga · Tillagd ",
+    ["since"]
+  ],
+  "a29ea285b27151d3": [
+    ["channel"],
+    " · Meddelanden dit skickas utan att fråga · Tillagd ",
+    ["since"]
+  ],
+  "082242b5316781f2": "Skickas utan att fråga",
+  "dc48e859e38428a5": ["Från och med nu, publicera i ", ["where"], " utan att fråga"],
+  "e1997016a6c10b79": [
+    "Från och med nu, skicka till de här ",
+    ["count"],
+    " adresserna utan att fråga"
+  ],
+  "c1840af27df9155a": ["Från och med nu, skicka till ", ["recipient"], " utan att fråga"],
+  "8b9a4b2d60a4e597": "Från och med nu, svara i den här tråden utan att fråga",
+  "39fbc32523fc6db1": ["Från och med nu, svara i ", ["where"], " utan att fråga"],
+  "c671bbc2e218c61f": "Du kan återkalla det i botens inställningar, under ”Skickas utan att fråga”.",
+  "ed1b1c00956afa59": "Hantera…",
+  "28abc36860f05359": ["Skickat utan att fråga till ", ["labels"]],
+  "82acf611d5006ca1": ["Från och med nu skickas det till ", ["labels"], " utan att fråga"],
+  "a5b0a089a81a6e14": "Från och med nu publiceras svar i den här tråden utan att fråga",
+  "9cc03da82957addd": ["Från och med nu publiceras svar i ", ["labels"], " utan att fråga"]
 }

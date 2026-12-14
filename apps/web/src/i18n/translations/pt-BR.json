@@ -25411,15 +25411,11 @@
   "9f0890bea17229c6": "Criar colegas de equipe",
   "daae1a69ba3adf0d": "Propor novos bots. Você aprova cada um antes que ele exista.",
   "41e1cdc215b3929d": "E-mail",
-  "ce2e105f85fe378f": "Leia a caixa de entrada e o rascunho do correio. Você aprova todos os e-mails antes de enviá-los.",
   "b9ee78cea9bfb18a": "Telefone Chamadas",
   "b59d3237caf8d13d": "Liga para empresas por você. Você aprova cada chamada antes da discagem.",
   "753c3724a960c300": "Postar no Slack",
-  "5d2b709b6874c041": "Posta no Slack por conta própria. Você aprova cada mensagem antes. Respostas a mensagens do Slack não precisam de aprovação.",
   "57e8a3c8a6c8f018": "Publicar no Telegram",
-  "3029e83d57600a1e": "Publicar no Telegram por conta própria. Você aprova cada mensagem primeiro. Respostas a mensagens do Telegram não precisam de aprovação.",
   "e6025b22bdd26f3b": "Publicar no Discord",
-  "155725c0ea8d8f08": "Publicar no Discord por conta própria. Você aprova cada mensagem primeiro. Respostas a mensagens do Discord não precisam de aprovação.",
   "8f8a14b76775ab7e": ["Não foi possível salvar ", ["name"]],
   "40ec3dc8b7435a83": ["Aposentar ", ["name"], "?"],
   "a5bf4f940a93d037": "As rotinas param e ele sai da Crew. O chat e a memória são mantidos.",
@@ -28538,5 +28534,59 @@
   "3cb1a4d010cef23f": "Dispensado",
   "dd275d93461c24ef": ["Para ", ["where"], " por ", ["channel"]],
   "0c7051f905428f26": "Mostrar menos linhas",
-  "0c945b60c8213578": ["Mostrar todas as ", ["count"], " linhas"]
+  "0c945b60c8213578": ["Mostrar todas as ", ["count"], " linhas"],
+  "34589f6d515ade6c": "Lê a caixa de entrada e rascunha e-mails. Você envia cada e-mail pelo rascunho, a menos que o endereço esteja em “Envios sem perguntar”.",
+  "80319972c586ee92": "Publica no Slack a partir de rascunhos que você envia. As respostas só são publicadas sozinhas em conversas de “Envios sem perguntar”.",
+  "1ef602e70f0b437a": "Publica no Telegram a partir de rascunhos que você envia. As respostas só são publicadas sozinhas em conversas de “Envios sem perguntar”.",
+  "185101ac74d52708": "Publica no Discord a partir de rascunhos que você envia. As respostas só são publicadas sozinhas em conversas de “Envios sem perguntar”.",
+  "6e1a3e52183d3514": "Não foi possível revogar a regra",
+  "584013448f2fcfe9": "Regras de envio indisponíveis",
+  "784268b456273cd0": "O host do bot não listou as regras.",
+  "bf26dd9fcca004e5": "Nenhuma ainda",
+  "1fb9cb25ea058429": [
+    ["name"],
+    " não envia nada até você tocar em Enviar no rascunho. Marque “A partir de agora” em um rascunho para que ele envie para lá sem perguntar."
+  ],
+  "0d09404eadb88917": ["Respostas em uma conversa de ", ["where"]],
+  "a0166e471a81d9a1": ["Respostas em ", ["where"]],
+  "b10a69d5df0af9d7": ["Envios para ", ["recipient"]],
+  "fe11996709538d21": ["Revogar a regra de ", ["recipient"]],
+  "0d0de2c1d66a381e": "Revogar",
+  "77ae41e4cbe60f71": [
+    ["channel"],
+    " · As respostas de ",
+    ["name"],
+    " às mensagens de lá são publicadas sem perguntar · Adicionada em ",
+    ["since"]
+  ],
+  "63e1c8f22e904657": [
+    ["channel"],
+    " · E-mails para este endereço são enviados sem perguntar · Adicionada em ",
+    ["since"]
+  ],
+  "a29ea285b27151d3": [
+    ["channel"],
+    " · Mensagens para lá são enviadas sem perguntar · Adicionada em ",
+    ["since"]
+  ],
+  "082242b5316781f2": "Envios sem perguntar",
+  "dc48e859e38428a5": ["A partir de agora, publicar em ", ["where"], " sem perguntar"],
+  "e1997016a6c10b79": [
+    "A partir de agora, enviar para estes ",
+    ["count"],
+    " endereços sem perguntar"
+  ],
+  "c1840af27df9155a": ["A partir de agora, enviar para ", ["recipient"], " sem perguntar"],
+  "8b9a4b2d60a4e597": "A partir de agora, responder nesta conversa sem perguntar",
+  "39fbc32523fc6db1": ["A partir de agora, responder em ", ["where"], " sem perguntar"],
+  "c671bbc2e218c61f": "Você pode revogar isso nos Ajustes do bot, em “Envios sem perguntar”.",
+  "ed1b1c00956afa59": "Gerenciar…",
+  "28abc36860f05359": ["Enviado sem perguntar para ", ["labels"]],
+  "82acf611d5006ca1": ["A partir de agora, envios para ", ["labels"], " saem sem perguntar"],
+  "a5b0a089a81a6e14": "A partir de agora, as respostas nesta conversa são publicadas sem perguntar",
+  "9cc03da82957addd": [
+    "A partir de agora, as respostas em ",
+    ["labels"],
+    " são publicadas sem perguntar"
+  ]
 }

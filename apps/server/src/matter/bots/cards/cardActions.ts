@@ -7,6 +7,7 @@ import {
   type MatterBotCardActionRequest,
   type MatterBotCardOf,
   type MatterBotCardResult,
+  type MatterBotRuleChannel,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -146,14 +147,25 @@ export const answerOf = (
   return Effect.succeed({ values });
 };
 
+/** Who a send resolved to, just before it leaves: the recipients a rule must name. */
+export interface SendRecipients {
+  readonly channel: MatterBotRuleChannel;
+  readonly recipients: ReadonlyArray<string>;
+}
+/** Runs right before anything leaves; failing it stops the send with nothing sent. */
+export type SendGate = (to: SendRecipients) => Effect.Effect<unknown, CardSendFailed>;
+
 /**
  * Sends this exact revision through the draft's channel, checking the bot may still use it.
- * Nothing here retries a send whose outcome is unknown.
+ * `gate` sees the recipients as resolved for this send (a Slack channel's id, an iMessage reply's
+ * participants), so a rule is checked against where the message really goes. Nothing here
+ * retries a send whose outcome is unknown.
  */
 export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
   card: DraftCard,
   bot: MatterBot,
   channels: CardChannels,
+  gate: SendGate = () => Effect.void,
 ) {
   if (!bot.enabled || bot.archivedAt)
     return yield* new CardSendFailed({ message: "This bot is paused.", uncertain: false });
@@ -175,6 +187,8 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
           message: "The bot's inbox changed since this draft was written.",
           uncertain: false,
         });
+      const to = { channel: "agentmail", recipients: [...p.to, ...p.cc] } as const;
+      yield* gate(to);
       const draft = yield* email
         .createPreparedDraft(bot.id, {
           to: p.to,
@@ -187,7 +201,7 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
       const sent = yield* email
         .sendDraft(bot.id, draft.draftId)
         .pipe(Effect.mapError((e) => sendFailure("Bot Email", e)));
-      return { externalId: sent.message_id };
+      return { externalId: sent.message_id, to };
     }
     const gmail = channels.gmail;
     if (!gmail) return yield* missing("Gmail");
@@ -197,6 +211,8 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
         message: "Gmail sends to one recipient with no Cc.",
         uncertain: false,
       });
+    const sentTo = { channel: "gmail", recipients: [to] } as const;
+    yield* gate(sentTo);
     yield* gmail
       .send(bot.id, {
         email: p.from.email,
@@ -206,7 +222,7 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
         ...(p.replyToThreadId ? { replyToThreadId: p.replyToThreadId } : {}),
       })
       .pipe(Effect.mapError((e) => sendFailure("Gmail", e)));
-    return {};
+    return { to: sentTo };
   }
   const p = card.payload;
   switch (p.channel) {
@@ -218,10 +234,15 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
           message: "This bot no longer has the Slack grant.",
           uncertain: false,
         });
+      const channel = yield* slack
+        .channelIdOf(p.conversation)
+        .pipe(Effect.mapError((e) => sendFailure("Slack", e, true)));
+      const to = { channel: "slack", recipients: [channel] } as const;
+      yield* gate(to);
       const sent = yield* slack
-        .postAs(bot.id, p.conversation, p.text, p.threadTs)
+        .postAs(bot.id, channel, p.text, p.threadTs)
         .pipe(Effect.mapError((e) => sendFailure("Slack", e)));
-      return { externalId: sent.ts };
+      return { externalId: sent.ts, to };
     }
     case "telegram":
     case "discord": {
@@ -234,10 +255,12 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
       const service = p.channel === "telegram" ? channels.telegram : channels.discord;
       const label = p.channel === "telegram" ? "Telegram" : "Discord";
       if (!service) return yield* missing(label);
+      const to = { channel: p.channel, recipients: [p.conversation] } as const;
+      yield* gate(to);
       const sent = yield* service
         .postAs(bot.id, p.conversation, p.text)
         .pipe(Effect.mapError((e) => sendFailure(label, e)));
-      return { externalId: sent.id };
+      return { externalId: sent.id, to };
     }
     case "imessage": {
       const im = channels.imessage;
@@ -256,13 +279,15 @@ export const sendDraftCard = Effect.fn("MatterBotCards.send")(function* (
           message: "The recipients changed since this draft was made. Nothing was sent.",
           uncertain: false,
         });
+      const to = { channel: "imessage", recipients: target.participants } as const;
+      yield* gate(to);
       const approved = IMessage.digest(target, p.text);
       // The bridge drops a second send under the same key.
       const key = IMessage.digest(bot.id, threadId, `card:${card.id}:${card.revision}`, approved);
       yield* im
         .send(bot.id, threadId, input, approved, key)
         .pipe(Effect.mapError((e) => sendFailure("iMessage", e)));
-      return {};
+      return { to };
     }
   }
 });

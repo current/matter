@@ -16,6 +16,7 @@ import * as IMessage from "../imessage/MatterBotIMessageService.ts";
 import * as Bots from "../MatterBotService.ts";
 import * as Slack from "../slack/MatterBotSlackService.ts";
 import { MatterBotSlackError } from "../slack/SlackApi.ts";
+import { listRules, revokeRule, saveRule } from "./cardRules.ts";
 import { createCardTables } from "./cardStore.ts";
 import * as Cards from "./MatterBotCardService.ts";
 
@@ -62,6 +63,7 @@ const harness = (options: {
             }),
         }),
         Layer.mock(Slack.MatterBotSlackService)({
+          channelIdOf: (target) => Effect.succeed(target),
           postAs: (_, __, text) =>
             (options.post?.() ?? Effect.void).pipe(
               Effect.map(() => {
@@ -150,9 +152,22 @@ it.effect("expires a routine's draft into one the user must reopen", () => {
   const h = harness({ routine: true });
   return Effect.gen(function* () {
     const cards = yield* Cards.MatterBotCardService;
+    yield* saveRule({
+      botId,
+      kind: "send_to",
+      channel: "slack",
+      recipient: "C1",
+      threadTs: null,
+      label: "#general",
+      sourceCardId: "mbc_000000000000",
+      createdBy: "viewer",
+    });
     const card = yield* cards.create({ bot, threadId, content: draft, title: null });
     expect(card).toMatchObject({ origin: "routine", runId: "run-1" });
+    // Nobody is there for a routine's card: even a rule in force never sends it.
+    expect((yield* cards.sendByRule(botId, card.id)).state).toBe("open");
     yield* TestClock.adjust("25 hours");
+    expect((yield* cards.sendByRule(botId, card.id)).state).toBe("expired");
     const [expired] = yield* cards.list(botId, { threadId });
     expect(expired?.state).toBe("expired");
     const send = yield* cards.act(botId, card.id, request("send", 1), "viewer").pipe(Effect.flip);
@@ -179,5 +194,55 @@ it.effect("sends no iMessage once its recipients differ from the draft's", () =>
     const sent = yield* cards.act(botId, card.id, request("send", 1), "viewer");
     expect(sent.card).toMatchObject({ state: "failed", result: { error: { uncertain: false } } });
     expect(h.posts).toEqual([]);
+  }).pipe(Effect.provide(h.layer));
+});
+
+it.effect("sends a bot's draft without a click only to the exact recipient a rule names", () => {
+  const h = harness({});
+  return Effect.gen(function* () {
+    const cards = yield* Cards.MatterBotCardService;
+    const to = (conversation: string) =>
+      cards.create({
+        bot,
+        threadId,
+        content: { kind: "message_draft", payload: { ...draft.payload, conversation } },
+        title: null,
+      });
+    // The bot's own calls, even carrying a field that looks like a choice, save no rule.
+    const first = yield* to("C1");
+    yield* cards.revise({
+      bot,
+      cardId: first.id,
+      expectedRevision: 1,
+      content: { ...draft, payload: { ...draft.payload, alwaysAllow: true } as never },
+    });
+    expect((yield* cards.sendByRule(botId, first.id)).state).toBe("open");
+    expect(yield* listRules(botId)).toEqual([]);
+
+    // The user's Send with Always allow saves a rule for where it went.
+    const sent = yield* cards.act(
+      botId,
+      first.id,
+      request("send", 2, { alwaysAllow: true }),
+      "viewer",
+    );
+    expect(sent.card.result?.savedRules).toEqual([
+      expect.objectContaining({ kind: "send_to", label: "#general" }),
+    ]);
+    const [rule] = yield* listRules(botId);
+    expect(rule).toMatchObject({ channel: "slack", recipient: "C1", sourceCardId: first.id });
+
+    // A draft to another channel still waits for the user; one to C1 goes out, naming the rule.
+    expect((yield* cards.sendByRule(botId, (yield* to("C2")).id)).state).toBe("open");
+    const allowed = yield* cards.sendByRule(botId, (yield* to("C1")).id);
+    expect(allowed).toMatchObject({
+      state: "done",
+      result: { action: "send", allowedBy: [{ id: rule!.id, label: "#general" }] },
+    });
+
+    // Revoked, the next draft to C1 waits again.
+    yield* revokeRule(botId, rule!.id, "viewer");
+    expect((yield* cards.sendByRule(botId, (yield* to("C1")).id)).state).toBe("open");
+    expect(h.posts).toEqual(["Hello", "Hello"]);
   }).pipe(Effect.provide(h.layer));
 });

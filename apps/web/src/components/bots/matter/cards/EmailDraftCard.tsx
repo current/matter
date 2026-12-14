@@ -7,6 +7,7 @@ import { Input } from "../../../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../../ui/menu";
 import { Textarea } from "../../../ui/textarea";
 import { CardButton, CardField, CardFooter, type BotCardViewProps } from "./botCardParts";
+import { CardRuleNote, CardSendRules, useSendRules } from "./CardSendRules";
 
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
@@ -19,8 +20,15 @@ function parseAddressList(text: string): readonly string[] {
 }
 
 /** An email the user reads, edits in place and sends; Send approves the revision on screen. */
-export function EmailDraftCard({ card, actions, busy, act }: BotCardViewProps<"email_draft">) {
+export function EmailDraftCard({
+  card,
+  actions,
+  busy,
+  act,
+  environmentId,
+}: BotCardViewProps<"email_draft">) {
   const gt = useGT();
+  const rules = useSendRules(card, environmentId);
   const { payload } = card;
   const gmail = payload.from.kind === "gmail";
   const [editing, setEditing] = useState<{
@@ -148,7 +156,9 @@ export function EmailDraftCard({ card, actions, busy, act }: BotCardViewProps<"e
         <div data-mbc-text="" dir="auto" data-thread-find-text="true">
           {payload.text}
         </div>
+        <CardRuleNote card={card} environmentId={environmentId} />
       </div>
+      {can("send") ? <CardSendRules card={card} rules={rules} disabled={waiting} /> : null}
       {anyAction ? (
         <CardFooter
           leading={
@@ -206,7 +216,7 @@ export function EmailDraftCard({ card, actions, busy, act }: BotCardViewProps<"e
               variant="primary"
               disabled={waiting}
               busy={busy === "send"}
-              onClick={() => void act({ action: "send" })}
+              onClick={() => void act({ action: "send", ...rules.flags })}
             >
               {card.state === "failed"
                 ? gt({ context: "button that sends a message again" })`Send again`

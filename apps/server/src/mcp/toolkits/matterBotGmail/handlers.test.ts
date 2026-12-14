@@ -105,6 +105,7 @@ it.effect("posts a Gmail send as a draft card of the exact message and sends not
         send: () => Effect.die("A send tool must not send"),
       }),
       Layer.mock(Cards.MatterBotCardService)({
+        sendByRule: () => Effect.succeed({ result: null } as never),
         create: (input) =>
           Effect.sync(() => {
             created.push(input);

@@ -27028,15 +27028,11 @@
   "9f0890bea17229c6": "Wykluwanie członków zespołu",
   "daae1a69ba3adf0d": "Proponowanie nowych botów. Zatwierdzasz każdego, zanim powstanie.",
   "41e1cdc215b3929d": "Użyj e- maila",
-  "ce2e105f85fe378f": "Przeczytaj skrzynkę odbiorczą i szkic poczty. Zatwierdzasz każdy e-mail przed wysłaniem.",
   "b9ee78cea9bfb18a": "Nawiązuj połączenia telefoniczne",
   "b59d3237caf8d13d": "Dzwoni do firm w Twoim imieniu. Zatwierdzasz każde połączenie przed wybieraniem numeru.",
   "753c3724a960c300": "Publikuj w Slacku",
-  "5d2b709b6874c041": "Publikuje w Slacku z własnej inicjatywy. Każdą wiadomość najpierw zatwierdzasz. Odpowiedzi na wiadomości ze Slacka nie wymagają zgody.",
   "57e8a3c8a6c8f018": "Publikuj w Telegramie",
-  "3029e83d57600a1e": "Publikuje w Telegramie z własnej inicjatywy. Każdą wiadomość najpierw zatwierdzasz. Odpowiedzi na wiadomości z Telegrama nie wymagają zgody.",
   "e6025b22bdd26f3b": "Publikuj w Discordzie",
-  "155725c0ea8d8f08": "Publikuje w Discordzie z własnej inicjatywy. Każdą wiadomość najpierw zatwierdzasz. Odpowiedzi na wiadomości z Discorda nie wymagają zgody.",
   "8f8a14b76775ab7e": ["Nie udało się zapisać ", ["name"]],
   "40ec3dc8b7435a83": ["Wycofać ", ["name"], "?"],
   "a5bf4f940a93d037": "Jego rutyny zostaną zatrzymane, a on opuści Crew. Czat i pamięć zostaną zachowane.",
@@ -30186,5 +30182,51 @@
   "3cb1a4d010cef23f": "Odrzucone",
   "dd275d93461c24ef": ["Do ", ["where"], " przez ", ["channel"]],
   "0c7051f905428f26": "Pokaż mniej wierszy",
-  "0c945b60c8213578": ["Pokaż wszystkie wiersze (", ["count"], ")"]
+  "0c945b60c8213578": ["Pokaż wszystkie wiersze (", ["count"], ")"],
+  "34589f6d515ade6c": "Czyta skrzynkę i tworzy szkice e-maili. Każdy e-mail wysyłasz ze szkicu, chyba że adres jest w sekcji „Wysyłane bez pytania”.",
+  "80319972c586ee92": "Publikuje w Slack ze szkiców, które wysyłasz. Odpowiedzi publikują się same tylko w rozmowach z sekcji „Wysyłane bez pytania”.",
+  "1ef602e70f0b437a": "Publikuje w Telegram ze szkiców, które wysyłasz. Odpowiedzi publikują się same tylko w rozmowach z sekcji „Wysyłane bez pytania”.",
+  "185101ac74d52708": "Publikuje w Discord ze szkiców, które wysyłasz. Odpowiedzi publikują się same tylko w rozmowach z sekcji „Wysyłane bez pytania”.",
+  "6e1a3e52183d3514": "Nie udało się odwołać reguły",
+  "584013448f2fcfe9": "Reguły wysyłania niedostępne",
+  "784268b456273cd0": "Host bota nie podał jego reguł.",
+  "bf26dd9fcca004e5": "Jeszcze brak",
+  "1fb9cb25ea058429": [
+    ["name"],
+    " nic nie wysyła, dopóki nie naciśniesz Wyślij w jego szkicu. Zaznacz „Od teraz” w szkicu, aby wysyłał tam bez pytania."
+  ],
+  "0d09404eadb88917": ["Odpowiedzi w wątku w ", ["where"]],
+  "a0166e471a81d9a1": ["Odpowiedzi w ", ["where"]],
+  "b10a69d5df0af9d7": ["Wysyłanie do ", ["recipient"]],
+  "fe11996709538d21": ["Odwołaj regułę dla ", ["recipient"]],
+  "0d0de2c1d66a381e": "Odwołaj",
+  "77ae41e4cbe60f71": [
+    ["channel"],
+    " · Odpowiedzi ",
+    ["name"],
+    " na wiadomości tam publikują się bez pytania · Dodano ",
+    ["since"]
+  ],
+  "63e1c8f22e904657": [
+    ["channel"],
+    " · E-maile na ten adres wysyłają się bez pytania · Dodano ",
+    ["since"]
+  ],
+  "a29ea285b27151d3": [
+    ["channel"],
+    " · Wiadomości tam wysyłają się bez pytania · Dodano ",
+    ["since"]
+  ],
+  "082242b5316781f2": "Wysyłane bez pytania",
+  "dc48e859e38428a5": ["Od teraz publikuj w ", ["where"], " bez pytania"],
+  "e1997016a6c10b79": ["Od teraz wysyłaj na te adresy (", ["count"], ") bez pytania"],
+  "c1840af27df9155a": ["Od teraz wysyłaj do ", ["recipient"], " bez pytania"],
+  "8b9a4b2d60a4e597": "Od teraz odpowiadaj w tym wątku bez pytania",
+  "39fbc32523fc6db1": ["Od teraz odpowiadaj w ", ["where"], " bez pytania"],
+  "c671bbc2e218c61f": "Możesz to odwołać w Ustawieniach bota, w sekcji „Wysyłane bez pytania”.",
+  "ed1b1c00956afa59": "Zarządzaj…",
+  "28abc36860f05359": ["Wysłano bez pytania do ", ["labels"]],
+  "82acf611d5006ca1": ["Od teraz wysyłki do ", ["labels"], " idą bez pytania"],
+  "a5b0a089a81a6e14": "Od teraz odpowiedzi w tym wątku publikują się bez pytania",
+  "9cc03da82957addd": ["Od teraz odpowiedzi w ", ["labels"], " publikują się bez pytania"]
 }

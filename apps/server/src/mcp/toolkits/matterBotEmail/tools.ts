@@ -29,7 +29,14 @@ const shared = {
 
 /** `draft_card`: posted as a card the user sends from; the other statuses are from older hosts. */
 export const MatterBotEmailSendResult = Schema.Struct({
-  status: Schema.Literals(["sent", "draft", "pending", "draft_card"]),
+  status: Schema.Literals([
+    "sent",
+    "draft",
+    "pending",
+    "draft_card",
+    "sent_by_rule",
+    "send_failed",
+  ]),
   messageId: Schema.optionalKey(Schema.String),
   draftId: Schema.optionalKey(Schema.String),
   note: Schema.String,

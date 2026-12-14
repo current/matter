@@ -25410,15 +25410,11 @@
   "9f0890bea17229c6": "Crear compañeros",
   "daae1a69ba3adf0d": "Proponer nuevos bots. Apruebas cada uno antes de que exista.",
   "41e1cdc215b3929d": "Usar correo",
-  "ce2e105f85fe378f": "Lee su buzón y redacta correos. Tú apruebas cada correo antes de enviarlo.",
   "b9ee78cea9bfb18a": "Hacer llamadas telefónicas",
   "b59d3237caf8d13d": "Llama a empresas por ti. Tú apruebas cada llamada antes de marcar.",
   "753c3724a960c300": "Publicar en Slack",
-  "5d2b709b6874c041": "Publicar en Slack por su cuenta. Apruebas cada mensaje antes. Las respuestas a mensajes de Slack no necesitan aprobación.",
   "57e8a3c8a6c8f018": "Publicar en Telegram",
-  "3029e83d57600a1e": "Publicar en Telegram de forma autónoma. Tú apruebas primero cada mensaje. Las respuestas a mensajes de Telegram no necesitan aprobación.",
   "e6025b22bdd26f3b": "Publicar en Discord",
-  "155725c0ea8d8f08": "Publicar en Discord de forma autónoma. Tú apruebas primero cada mensaje. Las respuestas a mensajes de Discord no necesitan aprobación.",
   "8f8a14b76775ab7e": ["No se pudo guardar ", ["name"]],
   "40ec3dc8b7435a83": ["¿Retirar a ", ["name"], "?"],
   "a5bf4f940a93d037": "Sus rutinas se detienen y deja la Crew. Su chat y su memoria se conservan.",
@@ -28573,5 +28569,59 @@
   "3cb1a4d010cef23f": "Descartado",
   "dd275d93461c24ef": ["Para ", ["where"], " por ", ["channel"]],
   "0c7051f905428f26": "Mostrar menos filas",
-  "0c945b60c8213578": ["Mostrar las ", ["count"], " filas"]
+  "0c945b60c8213578": ["Mostrar las ", ["count"], " filas"],
+  "34589f6d515ade6c": "Lee su bandeja de entrada y redacta correos. Tú envías cada correo desde su borrador, salvo que la dirección esté en «Envíos sin preguntar».",
+  "80319972c586ee92": "Publica en Slack desde borradores que tú envías. Las respuestas solo se publican solas en conversaciones de «Envíos sin preguntar».",
+  "1ef602e70f0b437a": "Publica en Telegram desde borradores que tú envías. Las respuestas solo se publican solas en conversaciones de «Envíos sin preguntar».",
+  "185101ac74d52708": "Publica en Discord desde borradores que tú envías. Las respuestas solo se publican solas en conversaciones de «Envíos sin preguntar».",
+  "6e1a3e52183d3514": "No se pudo revocar la regla",
+  "584013448f2fcfe9": "Reglas de envío no disponibles",
+  "784268b456273cd0": "El host del bot no listó sus reglas.",
+  "bf26dd9fcca004e5": "Ninguna todavía",
+  "1fb9cb25ea058429": [
+    ["name"],
+    " no envía nada hasta que pulsas Enviar en su borrador. Marca «A partir de ahora» en un borrador para que envíe allí sin preguntar."
+  ],
+  "0d09404eadb88917": ["Respuestas en un hilo de ", ["where"]],
+  "a0166e471a81d9a1": ["Respuestas en ", ["where"]],
+  "b10a69d5df0af9d7": ["Envíos a ", ["recipient"]],
+  "fe11996709538d21": ["Revocar la regla de ", ["recipient"]],
+  "0d0de2c1d66a381e": "Revocar",
+  "77ae41e4cbe60f71": [
+    ["channel"],
+    " · Las respuestas de ",
+    ["name"],
+    " a los mensajes de allí se publican sin preguntar · Añadida el ",
+    ["since"]
+  ],
+  "63e1c8f22e904657": [
+    ["channel"],
+    " · Los correos a esta dirección se envían sin preguntar · Añadida el ",
+    ["since"]
+  ],
+  "a29ea285b27151d3": [
+    ["channel"],
+    " · Los mensajes allí se envían sin preguntar · Añadida el ",
+    ["since"]
+  ],
+  "082242b5316781f2": "Envíos sin preguntar",
+  "dc48e859e38428a5": ["A partir de ahora, publicar en ", ["where"], " sin preguntar"],
+  "e1997016a6c10b79": [
+    "A partir de ahora, enviar a estas ",
+    ["count"],
+    " direcciones sin preguntar"
+  ],
+  "c1840af27df9155a": ["A partir de ahora, enviar a ", ["recipient"], " sin preguntar"],
+  "8b9a4b2d60a4e597": "A partir de ahora, responder en este hilo sin preguntar",
+  "39fbc32523fc6db1": ["A partir de ahora, responder en ", ["where"], " sin preguntar"],
+  "c671bbc2e218c61f": "Puedes revocarlo en los Ajustes del bot, en «Envíos sin preguntar».",
+  "ed1b1c00956afa59": "Gestionar…",
+  "28abc36860f05359": ["Enviado sin preguntar a ", ["labels"]],
+  "82acf611d5006ca1": ["A partir de ahora, los envíos a ", ["labels"], " salen sin preguntar"],
+  "a5b0a089a81a6e14": "A partir de ahora, las respuestas en este hilo se publican sin preguntar",
+  "9cc03da82957addd": [
+    "A partir de ahora, las respuestas en ",
+    ["labels"],
+    " se publican sin preguntar"
+  ]
 }

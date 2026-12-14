@@ -25513,15 +25513,11 @@
   "9f0890bea17229c6": "Teammitglieder ausbrüten",
   "daae1a69ba3adf0d": "Neue Bots vorschlagen. Du genehmigst jeden, bevor er entsteht.",
   "41e1cdc215b3929d": "E-Mail verwenden",
-  "ce2e105f85fe378f": "Liest das eigene Postfach und entwirft E-Mails. Sie geben jede E-Mail vor dem Versand frei.",
   "b9ee78cea9bfb18a": "Anrufe tätigen",
   "b59d3237caf8d13d": "Ruft für Sie bei Unternehmen an. Jeder Anruf braucht vor dem Wählen Ihre Freigabe.",
   "753c3724a960c300": "In Slack posten",
-  "5d2b709b6874c041": "Von sich aus in Slack posten. Du bestätigst jede Nachricht vorher. Antworten auf Slack-Nachrichten brauchen keine Bestätigung.",
   "57e8a3c8a6c8f018": "In Telegram posten",
-  "3029e83d57600a1e": "Von sich aus in Telegram posten. Sie geben jede Nachricht vorher frei. Antworten auf Telegram-Nachrichten brauchen keine Freigabe.",
   "e6025b22bdd26f3b": "In Discord posten",
-  "155725c0ea8d8f08": "Von sich aus in Discord posten. Sie geben jede Nachricht vorher frei. Antworten auf Discord-Nachrichten brauchen keine Freigabe.",
   "8f8a14b76775ab7e": [["name"], " konnte nicht gesichert werden"],
   "40ec3dc8b7435a83": [["name"], " in den Ruhestand schicken?"],
   "a5bf4f940a93d037": "Seine Routinen stoppen, und er verlässt die Crew. Chat und Gedächtnis bleiben erhalten.",
@@ -28641,5 +28637,51 @@
   "3cb1a4d010cef23f": "Verworfen",
   "dd275d93461c24ef": ["An ", ["where"], " über ", ["channel"]],
   "0c7051f905428f26": "Weniger Zeilen anzeigen",
-  "0c945b60c8213578": ["Alle ", ["count"], " Zeilen anzeigen"]
+  "0c945b60c8213578": ["Alle ", ["count"], " Zeilen anzeigen"],
+  "34589f6d515ade6c": "Liest den Posteingang und entwirft E-Mails. Du sendest jede E-Mail aus ihrem Entwurf, außer die Adresse steht unter „Ohne Nachfrage senden“.",
+  "80319972c586ee92": "Postet in Slack aus Entwürfen, die du sendest. Antworten erscheinen nur in Unterhaltungen unter „Ohne Nachfrage senden“ von selbst.",
+  "1ef602e70f0b437a": "Postet in Telegram aus Entwürfen, die du sendest. Antworten erscheinen nur in Unterhaltungen unter „Ohne Nachfrage senden“ von selbst.",
+  "185101ac74d52708": "Postet in Discord aus Entwürfen, die du sendest. Antworten erscheinen nur in Unterhaltungen unter „Ohne Nachfrage senden“ von selbst.",
+  "6e1a3e52183d3514": "Die Regel konnte nicht widerrufen werden",
+  "584013448f2fcfe9": "Senderegeln nicht verfügbar",
+  "784268b456273cd0": "Der Host des Bots hat seine Regeln nicht aufgelistet.",
+  "bf26dd9fcca004e5": "Noch keine",
+  "1fb9cb25ea058429": [
+    ["name"],
+    " sendet nichts, bis du in seinem Entwurf auf „Senden“ drückst. Hake in einem Entwurf „Ab jetzt“ an, damit er dorthin ohne Nachfrage sendet."
+  ],
+  "0d09404eadb88917": ["Antworten in einem Thread in ", ["where"]],
+  "a0166e471a81d9a1": ["Antworten in ", ["where"]],
+  "b10a69d5df0af9d7": ["Senden an ", ["recipient"]],
+  "fe11996709538d21": ["Regel für ", ["recipient"], " widerrufen"],
+  "0d0de2c1d66a381e": "Widerrufen",
+  "77ae41e4cbe60f71": [
+    ["channel"],
+    " · Antworten von ",
+    ["name"],
+    " auf Nachrichten dort werden ohne Nachfrage gepostet · Hinzugefügt am ",
+    ["since"]
+  ],
+  "63e1c8f22e904657": [
+    ["channel"],
+    " · E-Mails an diese Adresse werden ohne Nachfrage gesendet · Hinzugefügt am ",
+    ["since"]
+  ],
+  "a29ea285b27151d3": [
+    ["channel"],
+    " · Nachrichten dorthin werden ohne Nachfrage gesendet · Hinzugefügt am ",
+    ["since"]
+  ],
+  "082242b5316781f2": "Ohne Nachfrage senden",
+  "dc48e859e38428a5": ["Ab jetzt ohne Nachfrage in ", ["where"], " posten"],
+  "e1997016a6c10b79": ["Ab jetzt ohne Nachfrage an diese ", ["count"], " Adressen senden"],
+  "c1840af27df9155a": ["Ab jetzt ohne Nachfrage an ", ["recipient"], " senden"],
+  "8b9a4b2d60a4e597": "Ab jetzt ohne Nachfrage in diesem Thread antworten",
+  "39fbc32523fc6db1": ["Ab jetzt ohne Nachfrage in ", ["where"], " antworten"],
+  "c671bbc2e218c61f": "Du kannst das in den Einstellungen des Bots unter „Ohne Nachfrage senden“ widerrufen.",
+  "ed1b1c00956afa59": "Verwalten …",
+  "28abc36860f05359": ["Ohne Nachfrage gesendet an ", ["labels"]],
+  "82acf611d5006ca1": ["Ab jetzt gehen Sendungen an ", ["labels"], " ohne Nachfrage raus"],
+  "a5b0a089a81a6e14": "Ab jetzt werden Antworten in diesem Thread ohne Nachfrage gepostet",
+  "9cc03da82957addd": ["Ab jetzt werden Antworten in ", ["labels"], " ohne Nachfrage gepostet"]
 }

@@ -280,6 +280,52 @@ export const MatterBotCardActionName = Schema.Literals([
 ]);
 export type MatterBotCardActionName = typeof MatterBotCardActionName.Type;
 
+/**
+ * Where a send rule applies: the bot's AgentMail inbox, a Gmail account, or a chat channel. A rule
+ * names one exact recipient on one of them (an address, a channel or chat id, a handle).
+ */
+export const MatterBotRuleChannel = Schema.Literals([
+  "agentmail",
+  "gmail",
+  "slack",
+  "telegram",
+  "discord",
+  "imessage",
+]);
+export type MatterBotRuleChannel = typeof MatterBotRuleChannel.Type;
+
+/**
+ * `send_to`: the bot's drafts to this recipient send without a click. `auto_reply`: the bot's
+ * final answer to a message from this conversation is posted back there (Slack, Telegram,
+ * Discord). Only the user's click on a card writes one; only an access manager revokes one.
+ */
+export const MatterBotRuleKind = Schema.Literals(["send_to", "auto_reply"]);
+export type MatterBotRuleKind = typeof MatterBotRuleKind.Type;
+
+export const MatterBotRuleRef = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  kind: MatterBotRuleKind,
+  label: text(320),
+});
+export type MatterBotRuleRef = typeof MatterBotRuleRef.Type;
+
+export const MatterBotRule = Schema.Struct({
+  ...MatterBotRuleRef.fields,
+  botId: TrimmedNonEmptyString,
+  channel: MatterBotRuleChannel,
+  recipient: TrimmedNonEmptyString,
+  /** Slack `auto_reply` scoped to one thread; null covers the whole conversation. */
+  threadTs: Schema.NullOr(Schema.String),
+  /** The card whose Send saved it. */
+  sourceCardId: Schema.NullOr(Schema.String),
+  createdAt: Schema.String,
+});
+export type MatterBotRule = typeof MatterBotRule.Type;
+
+/** `GET /api/mattr/native-bots/:id/rules`: the bot's rules in force. */
+export const MatterBotRulesResponse = Schema.Struct({ rules: Schema.Array(MatterBotRule) });
+export type MatterBotRulesResponse = typeof MatterBotRulesResponse.Type;
+
 const FormValue = Schema.Union([text(4000), Schema.Number, Schema.Boolean]);
 
 /** What happened to a card. Present once the user acted (or a send failed). */
@@ -300,6 +346,10 @@ export const MatterBotCardResult = Schema.Struct({
   draftId: Schema.optionalKey(text(512)),
   /** A failed send. `uncertain`: it may have gone out, so check before sending again. */
   error: Schema.optionalKey(Schema.Struct({ message: text(2000), uncertain: Schema.Boolean })),
+  /** A send nobody clicked: the rules that allowed it. */
+  allowedBy: Schema.optionalKey(Schema.Array(MatterBotRuleRef)),
+  /** Rules the user's Send saved along with it. */
+  savedRules: Schema.optionalKey(Schema.Array(MatterBotRuleRef)),
 });
 export type MatterBotCardResult = typeof MatterBotCardResult.Type;
 
@@ -400,6 +450,13 @@ export const MatterBotCardActionRequest = Schema.Struct({
   values: Schema.optionalKey(Schema.Record(Schema.String, FormValue)),
   /** `suggest_time`. */
   note: Schema.optionalKey(text(2000)),
+  /**
+   * `send`: once it has gone out, let the bot send to these recipients without asking. Needs
+   * access-management rights; see `matterBotCardRuleOffers`.
+   */
+  alwaysAllow: Schema.optionalKey(Schema.Boolean),
+  /** `send` on a Slack, Telegram or Discord draft: post the bot's replies here without asking. */
+  autoReply: Schema.optionalKey(Schema.Boolean),
 });
 export type MatterBotCardActionRequest = typeof MatterBotCardActionRequest.Type;
 
@@ -442,6 +499,23 @@ export const matterBotCardActions = (
     default:
       return ["dismiss"];
   }
+};
+
+/**
+ * The rules a draft's Send can save. A group iMessage never takes one: its recipients can change
+ * under the same chat.
+ */
+export const matterBotCardRuleOffers = (
+  card: MatterBotCard,
+): { readonly alwaysAllow: boolean; readonly autoReply: boolean } => {
+  if (!matterBotCardActions(card).includes("send")) return { alwaysAllow: false, autoReply: false };
+  if (card.kind === "email_draft") return { alwaysAllow: true, autoReply: false };
+  if (card.kind !== "message_draft") return { alwaysAllow: false, autoReply: false };
+  const channel = card.payload.channel;
+  return {
+    alwaysAllow: channel !== "imessage" || card.payload.handle !== undefined,
+    autoReply: channel === "slack" || channel === "telegram" || channel === "discord",
+  };
 };
 
 const RECEIPT_PREFIX = "matter-card:";

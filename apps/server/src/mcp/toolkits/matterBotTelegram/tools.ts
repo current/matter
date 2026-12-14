@@ -9,7 +9,14 @@ import * as Invocation from "../../McpInvocationContext.ts";
 import { DraftCardResultFields } from "../matterBotCards/tools.ts";
 
 export const MatterBotTelegramPostResult = Schema.Struct({
-  status: Schema.Literals(["posted", "pending", "declined", "draft_card"]),
+  status: Schema.Literals([
+    "posted",
+    "pending",
+    "declined",
+    "draft_card",
+    "sent_by_rule",
+    "send_failed",
+  ]),
   conversation: Schema.optionalKey(Schema.String),
   externalId: Schema.optionalKey(Schema.String),
   note: Schema.String,

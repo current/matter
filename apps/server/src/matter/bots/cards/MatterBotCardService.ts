@@ -4,11 +4,13 @@ import {
   MessageId,
   matterBotCardActions,
   matterBotCardReceiptId,
+  matterBotCardRuleOffers,
   type MatterBot,
   type MatterBotCard,
   type MatterBotCardActionRequest,
   type MatterBotCardContent,
   type MatterBotCardResult,
+  type MatterBotRule,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
@@ -23,6 +25,7 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Service from "../MatterBotService.ts";
+import * as Store from "../MatterBotStore.ts";
 import * as Email from "../email/MatterBotEmailService.ts";
 import * as Gmail from "../gmail/MatterBotGmailService.ts";
 import * as IMessage from "../imessage/MatterBotIMessageService.ts";
@@ -39,7 +42,10 @@ import {
   receiptText,
   saveEmailDraft,
   sendDraftCard,
+  type DraftCard,
+  type SendRecipients,
 } from "./cardActions.ts";
+import { ruleRef, saveRule, sendRulesFor } from "./cardRules.ts";
 import {
   effectOf,
   resultJson,
@@ -93,6 +99,23 @@ const make = Effect.gen(function* () {
     discord: Option.getOrUndefined(yield* Effect.serviceOption(Discord.MatterBotDiscordService)),
     imessage: Option.getOrUndefined(yield* Effect.serviceOption(IMessage.MatterBotIMessage)),
   };
+  const memory = Option.getOrUndefined(yield* Effect.serviceOption(Store.MatterBotStore));
+  /** One line per card action in the bot's journal, once per card revision and action. */
+  const journal = (card: MatterBotCard, action: string, line: string) =>
+    memory
+      ? memory
+          .appendJournal(
+            card.botId,
+            card.updatedAt.slice(0, 10),
+            `<!-- card:${card.id}:${card.revision}:${action} -->`,
+            line.replace(/\s+/g, " ").slice(0, 600),
+          )
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Could not journal a card action", { cardId: card.id, cause }),
+            ),
+          )
+      : Effect.void;
   const now = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
   // A send cut off by a restart may have gone out: it fails as uncertain and is never retried.
@@ -147,7 +170,11 @@ const make = Effect.gen(function* () {
       .getThreadRecords(threadId, ["runs"], { runIds: [runId] })
       .pipe(Effect.orElseSucceed(() => ({ runs: [] as const })));
     const run = runs.find((candidate) => candidate.id === runId);
-    return { runId, routine: run?.userMessageId.startsWith("scheduled-task:") === true };
+    // A routine's run, or the host's own unattended turn: nobody is there to look at the card.
+    const background =
+      run !== undefined &&
+      (run.userMessageId.startsWith("scheduled-task:") || run.unattended === true);
+    return { runId, routine: background };
   });
 
   const create = Effect.fn("MatterBotCards.create")(function* (input: CardCreateInput) {
@@ -295,7 +322,8 @@ const make = Effect.gen(function* () {
     request: MatterBotCardActionRequest,
     viewer: string,
   ) {
-    return yield* lock.withLock(
+    let before: MatterBotCard | undefined;
+    const answer = yield* lock.withLock(
       cardId,
       Effect.gen(function* () {
         const bot = yield* bots
@@ -309,6 +337,7 @@ const make = Effect.gen(function* () {
           Effect.catchTags({ SqlError: (e) => Effect.fail(storage(e)) }),
         );
         const card = yield* settle(stored, bot).pipe(Effect.mapError(storage));
+        before = card;
         const [seen] =
           yield* sql`SELECT 1 FROM matter_bot_card_actions WHERE action_id=${request.actionId}`.pipe(
             Effect.mapError(storage),
@@ -369,16 +398,42 @@ const make = Effect.gen(function* () {
                 reason: "refused",
                 message: "Only drafts send.",
               });
+            const offers = matterBotCardRuleOffers(card);
+            if (
+              (request.alwaysAllow && !offers.alwaysAllow) ||
+              (request.autoReply && !offers.autoReply)
+            )
+              return yield* new MatterBotCardError({
+                reason: "refused",
+                message: "This draft can't save that rule.",
+              });
             // Recorded as sending before anything leaves, so a crash mid-send reads as uncertain.
             yield* commit({ ...card, state: "sending", updatedAt: at } as MatterBotCard);
             const sent = yield* sendDraftCard(card, bot, channels).pipe(Effect.result);
             const done = yield* now;
+            const savedRules =
+              sent._tag === "Success"
+                ? yield* saveChosenRules(card, sent.success.to, request, viewer).pipe(
+                    Effect.provideService(SqlClient.SqlClient, sql),
+                    Effect.catchCause((cause) =>
+                      Effect.logWarning("Could not save a send rule", {
+                        cardId: card.id,
+                        cause,
+                      }).pipe(Effect.as([] as const)),
+                    ),
+                  )
+                : [];
             const next = {
               ...card,
               state: sent._tag === "Success" ? "done" : "failed",
               result:
                 sent._tag === "Success"
-                  ? { ...base, at: done, ...sent.success }
+                  ? {
+                      ...base,
+                      at: done,
+                      ...(sent.success.externalId ? { externalId: sent.success.externalId } : {}),
+                      ...(savedRules.length ? { savedRules: savedRules.map(ruleRef) } : {}),
+                    }
                   : {
                       ...base,
                       at: done,
@@ -501,6 +556,122 @@ const make = Effect.gen(function* () {
         }
       }),
     );
+    // A replayed action or a stale revision changed nothing, so it is not journaled.
+    if (answer.outcome === "ok" && answer.card !== before)
+      yield* journal(answer.card, request.action, journalLine(answer.card, request.action));
+    return answer;
+  });
+
+  /** The rules the user ticked on a Send, saved once it went out, for where it really went. */
+  const saveChosenRules = Effect.fnUntraced(function* (
+    card: DraftCard,
+    to: SendRecipients,
+    request: MatterBotCardActionRequest,
+    viewer: string,
+  ) {
+    const saved: MatterBotRule[] = [];
+    const where = card.kind === "message_draft" ? card.payload.where : undefined;
+    const base = {
+      botId: card.botId,
+      channel: to.channel,
+      sourceCardId: card.id,
+      createdBy: viewer,
+    };
+    if (request.alwaysAllow)
+      for (const recipient of to.recipients) {
+        const rule = yield* saveRule({
+          ...base,
+          kind: "send_to",
+          recipient,
+          threadTs: null,
+          label:
+            to.channel === "slack" || to.channel === "telegram" || to.channel === "discord"
+              ? (where ?? recipient)
+              : recipient,
+        });
+        if (rule) saved.push(rule);
+      }
+    const [conversation] = to.recipients;
+    if (request.autoReply && conversation && card.kind === "message_draft") {
+      const threadTs = card.payload.channel === "slack" ? (card.payload.threadTs ?? null) : null;
+      const rule = yield* saveRule({
+        ...base,
+        kind: "auto_reply",
+        recipient: conversation,
+        threadTs,
+        label: card.payload.where,
+      });
+      if (rule) saved.push(rule);
+    }
+    return saved;
+  });
+
+  /**
+   * A draft the bot just posted goes out without a click only when the user's rules name every
+   * recipient it resolves to at this moment. A routine's card, a paused bot or a draft any rule
+   * misses stays an open draft with nothing sent.
+   */
+  const sendByRule = Effect.fn("MatterBotCards.sendByRule")(function* (
+    botId: string,
+    cardId: string,
+  ) {
+    return yield* lock.withLock(
+      cardId,
+      Effect.gen(function* () {
+        const bot = yield* bots.get(botId).pipe(Effect.orElseSucceed(() => undefined));
+        const card = yield* get(botId, cardId);
+        if (!bot || !bot.enabled || bot.archivedAt) return card;
+        if (!isDraftCard(card) || card.state !== "open" || card.origin !== "chat") return card;
+        const allowed: { rules: ReadonlyArray<MatterBotRule> | null } = { rules: null };
+        const gate = Effect.fnUntraced(function* (to: SendRecipients) {
+          // Read at the moment of sending: a rule revoked since the draft was posted is gone.
+          allowed.rules = yield* sendRulesFor(bot.id, to.channel, to.recipients).pipe(
+            Effect.provideService(SqlClient.SqlClient, sql),
+            Effect.orElseSucceed(() => null),
+          );
+          if (!allowed.rules) return yield* new CardSendFailed({ message: "", uncertain: false });
+          yield* write({ ...card, state: "sending", updatedAt: yield* now } as MatterBotCard).pipe(
+            Effect.mapError(
+              () =>
+                new CardSendFailed({
+                  message: "Matter couldn't record the send.",
+                  uncertain: false,
+                }),
+            ),
+          );
+        });
+        const sent = yield* sendDraftCard(card, bot, channels, gate).pipe(Effect.result);
+        const rules = allowed.rules;
+        // Nothing left before the gate passed: the card stays the draft it was.
+        if (rules === null) return card;
+        const at = yield* now;
+        const base = {
+          action: "send" as const,
+          revision: card.revision,
+          at,
+          allowedBy: rules.map(ruleRef),
+        };
+        const next = {
+          ...card,
+          state: sent._tag === "Success" ? "done" : "failed",
+          result:
+            sent._tag === "Success"
+              ? {
+                  ...base,
+                  ...(sent.success.externalId ? { externalId: sent.success.externalId } : {}),
+                }
+              : {
+                  ...base,
+                  error: { message: sent.failure.message, uncertain: sent.failure.uncertain },
+                },
+          updatedAt: at,
+        } as MatterBotCard;
+        yield* write(next).pipe(Effect.mapError(storage));
+        yield* PubSub.publish(changes, next);
+        yield* journal(next, "send", journalLine(next, "send"));
+        return next;
+      }),
+    );
   });
 
   return {
@@ -509,6 +680,7 @@ const make = Effect.gen(function* () {
     get,
     list,
     act,
+    sendByRule,
     /** Registers what a confirm card's `effect.type` does when the user confirms it. */
     registerEffect: (type: string, handler: CardEffectHandler) =>
       Effect.sync(() => {
@@ -519,6 +691,29 @@ const make = Effect.gen(function* () {
       Stream.fromPubSub(changes).pipe(Stream.filter((card) => card.botId === botId)),
   };
 });
+
+/** What the journal keeps of a card action: what happened, and the rule behind a send nobody clicked. */
+const journalLine = (card: MatterBotCard, action: MatterBotCardActionRequest["action"]) => {
+  const text = receiptText(card, action, card.result).replace(/^\[card [^\]]*\]\s*/, "");
+  const head = `Card ${card.kind} ${card.id}${card.title ? ` "${card.title}"` : ""}:`;
+  const thread =
+    card.kind === "message_draft" && card.payload.channel === "slack" && card.payload.threadTs
+      ? "a thread in "
+      : "";
+  const rules = (refs: ReadonlyArray<{ id: string; kind: string; label: string }>) =>
+    refs
+      .map(
+        (rule) =>
+          `${rule.kind === "auto_reply" ? `auto-send replies in ${thread}` : "always allow "}${rule.label} (${rule.id})`,
+      )
+      .join(", ");
+  if (card.result?.allowedBy?.length)
+    return `${head} ${card.result.error ? `sending failed (${card.result.error.message})` : "sent"} without a click, allowed by the rule ${rules(card.result.allowedBy)}.`;
+  const saved = card.result?.savedRules?.length
+    ? ` The user saved: ${rules(card.result.savedRules)}.`
+    : "";
+  return `${head} ${text}${saved}`;
+};
 
 const refused = (error: CardActionRefused) =>
   new MatterBotCardError({ reason: "refused", message: error.message });

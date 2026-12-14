@@ -320,6 +320,52 @@ html[data-matter-native] [data-matter-bot-card] [data-mbc-status][data-matter-st
   width: auto;
 }
 
+/* A draft's "Always allow" ticks sit over its footer, like an alert's suppression checkbox. */
+[data-mbc-rules] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+[data-mbc-rule] {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  color: var(--mq-ink-2);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+[data-mbc-rule] > [data-slot="checkbox"] {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+[data-mbc-rule] > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-mbc-rule-note] {
+  margin: 0;
+  padding-inline-start: 24px;
+}
+
+/* A text action inside a meta line, as "Manage…" after a rule note. */
+[data-mbc-inline-link] {
+  color: var(--mk-accent, var(--primary));
+  text-decoration: none;
+}
+
+[data-mbc-inline-link]:hover {
+  text-decoration: underline;
+}
+
+[data-mbc-inline-link]:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
 [data-mbc-required] {
   margin-inline-start: 6px;
   color: var(--mq-ink-3);

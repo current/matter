@@ -10,7 +10,14 @@ import { DraftCardResultFields } from "../matterBotCards/tools.ts";
 
 /** `draft_card`: posted as a card the user sends from; the other statuses are from older hosts. */
 export const MatterBotSlackPostResult = Schema.Struct({
-  status: Schema.Literals(["posted", "pending", "declined", "draft_card"]),
+  status: Schema.Literals([
+    "posted",
+    "pending",
+    "declined",
+    "draft_card",
+    "sent_by_rule",
+    "send_failed",
+  ]),
   channel: Schema.optionalKey(Schema.String),
   ts: Schema.optionalKey(Schema.String),
   note: Schema.String,

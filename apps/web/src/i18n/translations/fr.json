@@ -25552,15 +25552,11 @@
   "9f0890bea17229c6": "Faire éclore des coéquipiers",
   "daae1a69ba3adf0d": "Proposer de nouveaux bots. Vous approuvez chacun avant sa création.",
   "41e1cdc215b3929d": "Utiliser l’e-mail",
-  "ce2e105f85fe378f": "Lisez sa boîte de réception et préparez des e-mails. Vous approuvez chaque e-mail avant son envoi.",
   "b9ee78cea9bfb18a": "Passer des appels téléphoniques",
   "b59d3237caf8d13d": "Passe des appels à des entreprises pour vous. Vous approuvez chaque appel avant la composition du numéro.",
   "753c3724a960c300": "Publier dans Slack",
-  "5d2b709b6874c041": "Publier dans Slack de lui-même. Vous approuvez chaque message d’abord. Les réponses aux messages Slack n’ont pas besoin d’approbation.",
   "57e8a3c8a6c8f018": "Publier dans Telegram",
-  "3029e83d57600a1e": "Publier dans Telegram de lui-même. Vous approuvez chaque message d’abord. Les réponses aux messages Telegram n’ont pas besoin d’approbation.",
   "e6025b22bdd26f3b": "Publier dans Discord",
-  "155725c0ea8d8f08": "Publier dans Discord de lui-même. Vous approuvez chaque message d’abord. Les réponses aux messages Discord n’ont pas besoin d’approbation.",
   "8f8a14b76775ab7e": ["Impossible d'enregistrer ", ["name"]],
   "40ec3dc8b7435a83": ["Retirer ", ["name"], " ?"],
   "a5bf4f940a93d037": "Ses routines s'arrêtent et il quitte la Crew. Sa conversation et sa mémoire sont conservées.",
@@ -28689,5 +28685,55 @@
   "3cb1a4d010cef23f": "Ignoré",
   "dd275d93461c24ef": ["À ", ["where"], " via ", ["channel"]],
   "0c7051f905428f26": "Afficher moins de lignes",
-  "0c945b60c8213578": ["Afficher les ", ["count"], " lignes"]
+  "0c945b60c8213578": ["Afficher les ", ["count"], " lignes"],
+  "34589f6d515ade6c": "Lit sa boîte de réception et rédige des e-mails. Vous envoyez chaque e-mail depuis son brouillon, sauf si l’adresse figure dans « Envois sans confirmation ».",
+  "80319972c586ee92": "Publie dans Slack à partir de brouillons que vous envoyez. Les réponses ne se publient seules que dans les conversations de « Envois sans confirmation ».",
+  "1ef602e70f0b437a": "Publie dans Telegram à partir de brouillons que vous envoyez. Les réponses ne se publient seules que dans les conversations de « Envois sans confirmation ».",
+  "185101ac74d52708": "Publie dans Discord à partir de brouillons que vous envoyez. Les réponses ne se publient seules que dans les conversations de « Envois sans confirmation ».",
+  "6e1a3e52183d3514": "Impossible de révoquer la règle",
+  "584013448f2fcfe9": "Règles d’envoi indisponibles",
+  "784268b456273cd0": "L’hôte du bot n’a pas listé ses règles.",
+  "bf26dd9fcca004e5": "Aucune pour l’instant",
+  "1fb9cb25ea058429": [
+    ["name"],
+    " n’envoie rien tant que vous n’appuyez pas sur Envoyer dans son brouillon. Cochez « Désormais » dans un brouillon pour qu’il y envoie sans confirmation."
+  ],
+  "0d09404eadb88917": ["Réponses dans un fil de ", ["where"]],
+  "a0166e471a81d9a1": ["Réponses dans ", ["where"]],
+  "b10a69d5df0af9d7": ["Envois à ", ["recipient"]],
+  "fe11996709538d21": ["Révoquer la règle pour ", ["recipient"]],
+  "0d0de2c1d66a381e": "Révoquer",
+  "77ae41e4cbe60f71": [
+    ["channel"],
+    " · Les réponses de ",
+    ["name"],
+    " aux messages là-bas sont publiées sans confirmation · Ajoutée le ",
+    ["since"]
+  ],
+  "63e1c8f22e904657": [
+    ["channel"],
+    " · Les e-mails à cette adresse partent sans confirmation · Ajoutée le ",
+    ["since"]
+  ],
+  "a29ea285b27151d3": [
+    ["channel"],
+    " · Les messages là-bas partent sans confirmation · Ajoutée le ",
+    ["since"]
+  ],
+  "082242b5316781f2": "Envois sans confirmation",
+  "dc48e859e38428a5": ["Désormais, publier dans ", ["where"], " sans confirmation"],
+  "e1997016a6c10b79": ["Désormais, envoyer à ces ", ["count"], " adresses sans confirmation"],
+  "c1840af27df9155a": ["Désormais, envoyer à ", ["recipient"], " sans confirmation"],
+  "8b9a4b2d60a4e597": "Désormais, répondre dans ce fil sans confirmation",
+  "39fbc32523fc6db1": ["Désormais, répondre dans ", ["where"], " sans confirmation"],
+  "c671bbc2e218c61f": "Vous pouvez le révoquer dans les Réglages du bot, sous « Envois sans confirmation ».",
+  "ed1b1c00956afa59": "Gérer…",
+  "28abc36860f05359": ["Envoyé sans confirmation à ", ["labels"]],
+  "82acf611d5006ca1": ["Désormais, les envois à ", ["labels"], " partent sans confirmation"],
+  "a5b0a089a81a6e14": "Désormais, les réponses dans ce fil sont publiées sans confirmation",
+  "9cc03da82957addd": [
+    "Désormais, les réponses dans ",
+    ["labels"],
+    " sont publiées sans confirmation"
+  ]
 }

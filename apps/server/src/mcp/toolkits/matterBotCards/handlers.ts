@@ -57,7 +57,7 @@ export const post = Effect.fn("MatterBotCards.post")(function* (
       ...(effect ? { effect } : {}),
     })
     .pipe(Effect.mapError(failure));
-  return { card, result: { matterCard: ref(card), note } };
+  return { bot, card, result: { matterCard: ref(card), note } };
 });
 
 const decodeContent = Schema.decodeUnknownEffect(MatterBotCardContent);
@@ -80,12 +80,26 @@ export const postDraft = Effect.fn("MatterBotCards.postDraft")(function* (
         }),
     ),
   );
-  const { card, result } = yield* post(
+  const { bot, card, result } = yield* post(
     checked,
     title,
     "Nothing was sent. The draft is a card in your chat; the user reviews it and sends it from there. End your turn now; what they do arrives as a message starting [card].",
   );
-  return { status: "draft_card" as const, cardId: card.id, ...result };
+  // The user's own rules may let this exact draft go out now; the card shows what happened.
+  const cards = yield* Cards.MatterBotCardService;
+  const after = yield* cards.sendByRule(bot.id, card.id).pipe(Effect.orElseSucceed(() => card));
+  const allowedBy = after.result?.allowedBy;
+  if (!allowedBy?.length) return { status: "draft_card" as const, cardId: card.id, ...result };
+  const labels = allowedBy.map((rule) => rule.label).join(", ");
+  const error = after.result?.error;
+  return {
+    status: error ? ("send_failed" as const) : ("sent_by_rule" as const),
+    cardId: card.id,
+    matterCard: ref(after),
+    note: error
+      ? `Sending failed: ${error.message}.${error.uncertain ? " It may have gone out; don't send it again." : ""} Tell the user.`
+      : `Sent without asking: the user always allows sending to ${labels}. The card in your chat shows it.`,
+  };
 });
 
 export const layer = Access.toLayer(MatterBotCardsToolkit, {

@@ -68,6 +68,7 @@ it.effect("posts the exact message as a draft card and sends nothing itself", ()
         sendDraft: () => Effect.sync(() => (mail.push("send"), {}) as never),
       }),
       Layer.mock(Cards.MatterBotCardService)({
+        sendByRule: () => Effect.succeed({ result: null } as never),
         create: (input) =>
           Effect.sync(() => {
             created.push(input);

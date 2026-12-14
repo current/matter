@@ -45,7 +45,7 @@ const matterBotGrants: ReadonlyArray<{
     key: "email",
     addon: "matter-email",
     title: msg({ context: "bot permission" })`Use email`,
-    description: msg`Read its inbox and draft mail. You approve every email before it is sent.`,
+    description: msg`Read its inbox and draft mail. You send each email from its draft, unless the address is under Sends without asking.`,
   },
   {
     key: "phoneCalls",
@@ -56,19 +56,19 @@ const matterBotGrants: ReadonlyArray<{
   {
     key: "slack",
     title: msg({ context: "bot permission" })`Post in Slack`,
-    description: msg`Post in Slack on its own. You approve every message first. Replies to Slack messages need no approval.`,
+    description: msg`Post in Slack from drafts you send. Replies post by themselves only in conversations under Sends without asking.`,
     addon: "matter-slack",
   },
   {
     key: "telegram",
     title: msg({ context: "bot permission" })`Post in Telegram`,
-    description: msg`Post in Telegram on its own. You approve every message first. Replies to Telegram messages need no approval.`,
+    description: msg`Post in Telegram from drafts you send. Replies post by themselves only in conversations under Sends without asking.`,
     addon: "matter-telegram",
   },
   {
     key: "discord",
     title: msg({ context: "bot permission" })`Post in Discord`,
-    description: msg`Post in Discord on its own. You approve every message first. Replies to Discord messages need no approval.`,
+    description: msg`Post in Discord from drafts you send. Replies post by themselves only in conversations under Sends without asking.`,
     addon: "matter-discord",
   },
 ];

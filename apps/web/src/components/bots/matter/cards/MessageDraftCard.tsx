@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { Textarea } from "../../../ui/textarea";
 import { CardButton, CardFooter, type BotCardViewProps } from "./botCardParts";
+import { CardRuleNote, CardSendRules, useSendRules } from "./CardSendRules";
 
 const CHANNEL_NAMES = {
   slack: "Slack",
@@ -12,9 +13,16 @@ const CHANNEL_NAMES = {
 } as const;
 
 /** A chat message (Slack, Telegram, Discord, iMessage) the user reads, edits and sends. */
-export function MessageDraftCard({ card, actions, busy, act }: BotCardViewProps<"message_draft">) {
+export function MessageDraftCard({
+  card,
+  actions,
+  busy,
+  act,
+  environmentId,
+}: BotCardViewProps<"message_draft">) {
   const gt = useGT();
   const [editing, setEditing] = useState<string | null>(null);
+  const rules = useSendRules(card, environmentId);
   const can = (action: (typeof actions)[number]) => actions.includes(action);
   const waiting = busy !== null;
   const channel = CHANNEL_NAMES[card.payload.channel];
@@ -61,7 +69,9 @@ export function MessageDraftCard({ card, actions, busy, act }: BotCardViewProps<
           {card.payload.text}
         </div>
         <p data-mbc-meta="" dir="auto">{gt`To ${{ where }} on ${{ channel }}`}</p>
+        <CardRuleNote card={card} environmentId={environmentId} />
       </div>
+      {can("send") ? <CardSendRules card={card} rules={rules} disabled={waiting} /> : null}
       {anyAction ? (
         <CardFooter
           leading={
@@ -96,7 +106,7 @@ export function MessageDraftCard({ card, actions, busy, act }: BotCardViewProps<
               variant="primary"
               disabled={waiting}
               busy={busy === "send"}
-              onClick={() => void act({ action: "send" })}
+              onClick={() => void act({ action: "send", ...rules.flags })}
             >
               {card.state === "failed"
                 ? gt({ context: "button that sends a message again" })`Send again`

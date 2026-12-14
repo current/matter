@@ -6,6 +6,7 @@ import {
   chunkMarkdown,
   MatterBotChannelError,
   makeChannelCore,
+  makeChannelReplyFollower,
   type ChannelConnectionHandlers,
   type ChannelConnectionPlan,
   type ChannelPostTarget,
@@ -186,12 +187,15 @@ export class MatterBotTelegramService extends Context.Service<
   MatterBotTelegram
 >()("t3/matter/bots/telegram/MatterBotTelegramService") {}
 
-/** The service and its per-bot connection supervisor. */
+/** The service, its per-bot connection supervisor and its opt-in reply follower. */
 export const layer = Layer.effect(
   MatterBotTelegramService,
   Effect.gen(function* () {
     const service = yield* make;
     yield* service.watch.pipe(Effect.retry(Schedule.spaced("30 seconds")), Effect.forkScoped);
+    yield* (yield* makeChannelReplyFollower("matter_bot_telegram", service)).pipe(
+      Effect.forkScoped,
+    );
     return service;
   }),
 ).pipe(Layer.provide(Api.layer));

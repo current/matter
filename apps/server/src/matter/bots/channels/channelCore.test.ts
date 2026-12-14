@@ -10,6 +10,7 @@ import * as Queue from "effect/Queue";
 import * as FileSystem from "effect/FileSystem";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import * as Config from "../../../config.ts";
+import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as Sqlite from "../../../persistence/Sqlite.ts";
 import * as Service from "../MatterBotService.ts";
 import * as Store from "../MatterBotStore.ts";
@@ -67,6 +68,7 @@ const baseHarness = Effect.fn("channelHarness")(function* <A, E>(
       isEnabled: () => Effect.succeed(true),
       getConfig: () => Effect.succeed({}),
     }),
+    Layer.mock(Threads.ThreadManagementService)({}),
   );
   return { sends, deps, state };
 });

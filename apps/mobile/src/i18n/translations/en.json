@@ -10930,15 +10930,11 @@
   "9f0890bea17229c6": "Hatch teammates",
   "daae1a69ba3adf0d": "Propose new bots. You approve each one before it exists.",
   "41e1cdc215b3929d": "Use email",
-  "ce2e105f85fe378f": "Read its inbox and draft mail. You approve every email before it is sent.",
   "b9ee78cea9bfb18a": "Place phone calls",
   "b59d3237caf8d13d": "Call businesses for you. You approve each call before it dials.",
   "753c3724a960c300": "Post in Slack",
-  "5d2b709b6874c041": "Post in Slack on its own. You approve every message first. Replies to Slack messages need no approval.",
   "57e8a3c8a6c8f018": "Post in Telegram",
-  "3029e83d57600a1e": "Post in Telegram on its own. You approve every message first. Replies to Telegram messages need no approval.",
   "e6025b22bdd26f3b": "Post in Discord",
-  "155725c0ea8d8f08": "Post in Discord on its own. You approve every message first. Replies to Discord messages need no approval.",
   "8528fc95a686408e": [
     ["provider"],
     " doesn’t receive host MCP servers. Matter saves your rules for other providers."
@@ -17825,5 +17821,9 @@
   "12d141c9ae526967": [["seconds"], " s / 30 s"],
   "3d505b9c30df37a2": "Downloaded",
   "d059498d70a6a602": "Cancels the download",
-  "83a613b5ead26d45": "Downloads this model"
+  "83a613b5ead26d45": "Downloads this model",
+  "34589f6d515ade6c": "Read its inbox and draft mail. You send each email from its draft, unless the address is under Sends without asking.",
+  "80319972c586ee92": "Post in Slack from drafts you send. Replies post by themselves only in conversations under Sends without asking.",
+  "1ef602e70f0b437a": "Post in Telegram from drafts you send. Replies post by themselves only in conversations under Sends without asking.",
+  "185101ac74d52708": "Post in Discord from drafts you send. Replies post by themselves only in conversations under Sends without asking."
 }
