@@ -9,10 +9,12 @@ import {
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
+import * as Artifacts from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
 import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Email from "../../../matter/bots/email/MatterBotEmailService.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
+import { PreviewBrowser } from "../../../preview/PreviewBrowser.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Access from "../../McpToolAccess.ts";
 import { liveThreadsLayer } from "../../McpToolAccess.testkit.ts";
@@ -60,6 +62,8 @@ it.effect("posts the exact message as a draft card and sends nothing itself", ()
     const layers = Layer.mergeAll(
       liveThreadsLayer,
       context,
+      Layer.mock(Artifacts.MatterBotArtifacts)({}),
+      Layer.mock(PreviewBrowser)({}),
       Layer.mock(Service.MatterBotService)({ botForThread: () => Effect.succeed(bot) }),
       Layer.mock(Email.MatterBotEmailService)({
         status: () => Effect.succeed(inbox),
@@ -88,6 +92,8 @@ it.effect("posts the exact message as a draft card and sends nothing itself", ()
         | Service.MatterBotService
         | Invocation.McpInvocationContext
         | Threads.ThreadManagementService
+        | Artifacts.MatterBotArtifacts
+        | PreviewBrowser
       >();
       return yield* toolkit
         .handle("matter_bot_email_send", { text: "Thanks, Ada.", replyToMessageId: "m1" })
@@ -133,6 +139,8 @@ it.effect("refuses every email tool without the bot's email grant", () =>
     const layers = Layer.mergeAll(
       liveThreadsLayer,
       context,
+      Layer.mock(Artifacts.MatterBotArtifacts)({}),
+      Layer.mock(PreviewBrowser)({}),
       Layer.mock(Cards.MatterBotCardService)({}),
       Layer.mock(Service.MatterBotService)({ botForThread: () => Effect.sync(() => bot) }),
       Layer.mock(Email.MatterBotEmailService)({
@@ -149,6 +157,8 @@ it.effect("refuses every email tool without the bot's email grant", () =>
         | Service.MatterBotService
         | Invocation.McpInvocationContext
         | Threads.ThreadManagementService
+        | Artifacts.MatterBotArtifacts
+        | PreviewBrowser
       >();
       const list = toolkit.handle("matter_bot_email_list", {}).pipe(
         Stream.unwrap,

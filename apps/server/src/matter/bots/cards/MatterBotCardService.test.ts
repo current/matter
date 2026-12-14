@@ -84,7 +84,7 @@ const harness = (options: {
           status: () => Effect.succeed({ inbox: { address: "teal@agentmail.to" } } as never),
           createPreparedDraft: (_, fields) =>
             Effect.sync(() => {
-              posts.push(`email to ${[...fields.to, ...(fields.bcc ?? [])].join(", ")}`);
+              posts.push(`email to ${[...(fields.to ?? []), ...(fields.bcc ?? [])].join(", ")}`);
               return { draftId: "d1" } as never;
             }),
           sendDraft: () => Effect.succeed({ message_id: "m1" } as never),
