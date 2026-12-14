@@ -136,6 +136,32 @@ const MAX_WATCHED_PLAN_THREADS = 3;
 const MAX_CONTEXT_THREADS = 12;
 const MAX_CACHED_PLAN_OVERVIEWS = 16;
 const SNAPSHOT_SYNC_INTERVAL_MS = 32;
+// Running chats change their shells and streams many times a second, and each change rebuilds
+// every island row. The rows show a phase and a step, which read the same a few times a second.
+const THREADS_REFRESH_INTERVAL_MS = 250;
+
+/** Runs `run` at once, then at most once per interval while requests keep coming; never drops the last. */
+function coalesce(run: () => void, intervalMs: number) {
+  let lastRunAt = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const fire = () => {
+    timer = null;
+    lastRunAt = Date.now();
+    run();
+  };
+  return {
+    request: () => {
+      if (timer !== null) return;
+      const wait = intervalMs - (Date.now() - lastRunAt);
+      if (wait <= 0) fire();
+      else timer = setTimeout(fire, wait);
+    },
+    cancel: () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    },
+  };
+}
 
 /** Watch entries name what the host subscribes to: `<kind>\u0002<key>`, joined by \u0001. */
 const WATCH_SEPARATOR = "\u0001";
@@ -815,8 +841,10 @@ export function MatterIslandHost() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to connected environment thread shells for Island & Voice Mode snapshots
   useEffect(() => {
     if (!needsLiveShells) return;
-    const bump = () => setStateRevision((n) => n + 1);
+    const refresh = coalesce(() => setStateRevision((n) => n + 1), THREADS_REFRESH_INTERVAL_MS);
+    const bump = refresh.request;
     const unsubscribes: Array<() => void> = [
+      refresh.cancel,
       appAtomRegistry.subscribe(environmentThreadShells.navigationThreadShellsAtom, bump),
     ];
     for (const environmentId of environmentIds) {
@@ -896,14 +924,15 @@ export function MatterIslandHost() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to detail streams, requests and favicons of the threads the island shows
   useEffect(() => {
     if (!needsLiveShells || watchSignature.length === 0) return;
-    const onChange = () => {
+    const refresh = coalesce(() => {
       setLiveWatch(watchSignature);
       setStateRevision((n) => n + 1);
-    };
+    }, THREADS_REFRESH_INTERVAL_MS);
     const unsubscribes = watchSignature
       .split(WATCH_SEPARATOR)
-      .map((entry) => subscribeWatchEntry(entry, onChange));
+      .map((entry) => subscribeWatchEntry(entry, refresh.request));
     return () => {
+      refresh.cancel();
       for (const stop of unsubscribes) stop();
     };
   }, [needsLiveShells, watchSignature]);
@@ -1690,10 +1719,12 @@ export function MatterIslandHost() {
     : null;
 
   const lastSnapshotSyncRef = useRef(0);
+  const lastSnapshotSentRef = useRef("");
   const pendingSnapshotRef = useRef<IslandSnapshot | null>(null);
   const trailingSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Streaming tokens and audio levels re-render this host many times a second; the trailing
-  // flush keeps IPC at ~30Hz without ever dropping the final state.
+  // Audio levels re-render this host many times a second; the trailing flush keeps IPC at ~30Hz
+  // without ever dropping the final state. Every render builds a new snapshot object, so one
+  // that reads the same as the last one sent is not sent again.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes Island state snapshots to the floating Electron panel
   useEffect(() => {
     if (!islandBridge || !snapshot) return;
@@ -1703,8 +1734,14 @@ export function MatterIslandHost() {
       const next = pendingSnapshotRef.current;
       if (!next) return;
       pendingSnapshotRef.current = null;
+      const serialized = JSON.stringify(next);
+      if (serialized === lastSnapshotSentRef.current) return;
+      lastSnapshotSentRef.current = serialized;
       lastSnapshotSyncRef.current = Date.now();
-      void islandBridge.syncSnapshot(next).catch(() => undefined);
+      void islandBridge.syncSnapshot(next).catch(() => {
+        // Not delivered: let the next render send it again.
+        lastSnapshotSentRef.current = "";
+      });
     };
     const wait = SNAPSHOT_SYNC_INTERVAL_MS - (Date.now() - lastSnapshotSyncRef.current);
     if (wait <= 0) {
