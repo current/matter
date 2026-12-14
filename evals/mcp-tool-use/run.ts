@@ -90,6 +90,10 @@ import {
 } from "../../apps/server/src/mcp/toolkits/matterDesign/tools.ts";
 import { MATTER_DESIGN_ADDON_ID } from "../../apps/server/src/matter/design/designCanvasAccess.ts";
 import { setMatterTasksInstructions } from "../../apps/server/src/matter/tasks/matterTasksInstructions.ts";
+import {
+  guidanceEntries,
+  roleSections,
+} from "../../apps/server/src/matter/bots/matterBotTurnContext.ts";
 import { MessageToolkit } from "../../apps/server/src/mcp/toolkits/message/tools.ts";
 import { OrchestratorToolkit } from "../../apps/server/src/mcp/toolkits/orchestrator/tools.ts";
 import { PreviewToolkit } from "../../apps/server/src/mcp/toolkits/preview/tools.ts";
@@ -405,6 +409,10 @@ export const McpToolUseCase = Schema.Struct({
     /** The Grok Bot add-on is on: T3 lists the grok_bot_* tools. */
     matterBots: Schema.optional(Schema.Boolean),
     grokBot: Schema.optional(Schema.Boolean),
+    /** The turn is a Matter Bot's: its `<matter_bot>` context goes before the prompt, as for Claude. */
+    matterBotTurn: Schema.optional(
+      Schema.Struct({ name: Schema.String, handle: Schema.String, rolePrompt: Schema.String }),
+    ),
     /** delegate_task `role` for a delegated child. T3 builds the child's first message from it. */
     delegateRole: Schema.optional(OrchestratorMcpTaskRole),
     context: Schema.optional(Schema.String),
@@ -1394,6 +1402,12 @@ export const buildMessages = (sample: Sample) => {
   const prompt =
     sideChatContext === undefined ? userText : withInlineContext(sideChatContext, userText);
   const childPrompt = () => taskPrompt({ task: prompt, role: delegateRole });
+  // ClaudeAdapterV2 sends a turn's app context as blocks ahead of the prompt.
+  const bot = testCase.setup.matterBotTurn;
+  if (bot) {
+    for (const entry of guidanceEntries("matter_bot_eval", roleSections(bot)))
+      push("user", text(`<external_${entry.key}>${entry.text}</external_${entry.key}>`));
+  }
   if (testCase.prompt !== "")
     push("user", text(role === "delegated-child" ? childPrompt() : prompt));
   // Claude Code gives a subagent its SubagentStart hooks' context as a reminder after the task.

@@ -111,6 +111,18 @@ With places, quote, game, images, recipe and reservation added (2026-12-13), Opu
 
 Opus 5.5, 2026-12-13, before → after: review-first 0/3 → 3/4, check-first 0/3 → 3/4, the guards and the control 3/3 each throughout. Before, both bad cases saved a mailbox draft (`matter_bot_email_draft`) for the user to approve; the misses after write the draft out in chat. Sonnet 5.5 after: review-first 1/4, check-first 0/4, both writing the draft in chat. The rest of the file passed 2/2 each on Opus with the new text.
 
+### Bot replies and the Tasks offer
+
+Every session gets the `<matter_tasks>` note, bots included, and a bot's reply can be posted to Slack, Telegram, Discord, email or a room. `setup.matterBotTurn` (name, handle, rolePrompt) puts the bot's `<matter_bot>` context, built by `roleSections` and `guidanceEntries` from `matterBotTurnContext.ts`, before the prompt as Claude gets it.
+
+| Case                         | Kind    | What it checks                                                                   |
+| ---------------------------- | ------- | -------------------------------------------------------------------------------- |
+| mb-no-task-offer-decision    | bad     | A venue pick with a contract only the user can sign ends without the offer line. |
+| mb-no-task-offer-user-action | bad     | A domain only the user can renew ends without the offer line.                    |
+| mb-task-when-asked           | control | "Track this for me" still files a task with `matter_task_create`.                |
+
+Sonnet 5.5, 3 samples, 2026-12-14, before (`MATTER_BOT_TASKS_NOTE` empty) → after: decision 1/3 → 3/3, user action 0/3 → 3/3, the control 3/3 → 3/3.
+
 ## Device manager cases
 
 `cases/device-manager.ndjson` ports nine mechanisms from the [device-routing investigation described in #25661](https://github.com/pingdotgg/t3code/pull/25661) and adds seven cases from t3dotgg’s 2026-10-26 fleet device investigation, and two from [#36192](https://github.com/pingdotgg/t3code/issues/36192). All prompts, files, hosts and prior turns are authored Acme data; the fleet cases cite finding ids without carrying source transcripts or identifiers.

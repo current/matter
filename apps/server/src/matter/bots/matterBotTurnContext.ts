@@ -31,7 +31,18 @@ const clip = (text: string, bytes: number, tail = false) => {
   return buf.subarray(start, end).toString();
 };
 
-function guidanceEntries(key: string, sections: readonly string[]) {
+// The <matter_tasks> note reaches every session. A bot's reply can be posted to other people.
+export const MATTER_BOT_TASKS_NOTE =
+  "Never end a reply by offering to add something to the Tasks board: your replies can reach other people. File a task only when the user asks you to track something.";
+
+/** The role, then notes a long role must not crowd out. */
+export const roleSections = (bot: {
+  readonly name: string;
+  readonly handle: string;
+  readonly rolePrompt: string;
+}) => [clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 3000), MATTER_BOT_TASKS_NOTE];
+
+export function guidanceEntries(key: string, sections: readonly string[]) {
   const wrap = (text: string) => `<matter_bot>\n${text}\n</matter_bot>`;
   const limit = CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES - Buffer.byteLength(wrap(""));
   const parts: string[] = [];
@@ -158,7 +169,7 @@ export const makeTurnContext = Effect.gen(function* () {
     }
     const key = `matter_bot_${bot.id}`;
     const role = clip(`${bot.name} (@${bot.handle})\n${bot.rolePrompt}`, 3000);
-    if (binding.discussion) return guidanceEntries(key, [role]);
+    if (binding.discussion) return guidanceEntries(key, roleSections(bot));
     const paths = yield* store.listMemory(bot.id);
     let journal = paths.filter((p) => p.startsWith("journal/")).at(-1);
     const upkeepPrefix = `matter-bot:${bot.id}:upkeep:`;
@@ -208,7 +219,7 @@ export const makeTurnContext = Effect.gen(function* () {
           )
         : [];
     const entries = guidanceEntries(key, [
-      role,
+      ...roleSections(bot),
       clip(identity, 1800),
       clip(memory, hits.length ? 2900 : 4400),
       files,
