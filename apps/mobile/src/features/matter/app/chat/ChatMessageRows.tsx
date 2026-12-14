@@ -47,7 +47,7 @@ import { MatterStreamingMessageScope } from "../../streaming/MatterStreamingMess
 import { DisclosureChevron, useAccessibilityLines } from "./DisclosureChevron";
 import { BotActivityLine } from "./bot/BotActivityLine";
 import { BOT_GUTTER, useBotChat } from "./bot/BotChatContext";
-import { huggedBubbleTextWidth, isPlainBubbleText } from "./bot/botChatRows";
+import { bubbleMeasureRuns, huggedBubbleTextWidth } from "./bot/botChatRows";
 import { BotMessageFrame } from "./bot/BotMessageFrame";
 import { MATTER_CHAT_CARDS } from "./cards";
 import { WORK_GLYPH_WEIGHT, workStepGlyph } from "./cards/workGlyph";
@@ -673,14 +673,15 @@ function ChatAssistantRow(props: {
   const { card } = useChatGround();
   const { fontScale } = useWindowDimensions();
   const fontSize = transcript.markdownStyle.fontSize ?? 17;
-  // A one-line reply hugs its measured width; until the measure lands (and while it streams) a
+  // A reply hugs its longest measured line; until the measure lands (and while it streams) a
   // generous guess stands in, so the bubble never wraps a word it would have fit.
   const [measured, setMeasured] = useState<{
     readonly text: string;
     readonly scale: number;
     readonly width: number | null;
   } | null>(null);
-  const measure = bubble !== undefined && !item.streaming && isPlainBubbleText(text);
+  const measureRuns = bubble !== undefined && !item.streaming ? bubbleMeasureRuns(text) : null;
+  const measure = measureRuns !== null;
   const measuredWidth =
     measure && measured !== null && measured.text === text && measured.scale === fontScale
       ? measured.width
@@ -724,11 +725,25 @@ function ChatAssistantRow(props: {
           ]}
           onTextLayout={(event) => {
             const { lines } = event.nativeEvent;
-            const width = lines.length === 1 ? Math.ceil(lines[0]!.width) + 1 : null;
-            setMeasured({ text, scale: fontScale, width });
+            const widest = Math.max(0, ...lines.map((line) => line.width));
+            // The markdown view sets code with its own insets, so its runs get a little slack.
+            const slack = 2 + 4 * (measureRuns?.filter((run) => run.code).length ?? 0);
+            const width = widest > 0 ? Math.ceil(widest) + slack : null;
+            setMeasured({
+              text,
+              scale: fontScale,
+              width: width !== null && width < bubble.maxTextWidth ? width : null,
+            });
           }}
         >
-          {text.trim()}
+          {measureRuns?.map((run) => (
+            <Text
+              key={run.at}
+              style={run.code ? { fontFamily: transcript.markdownStyle.monoFontFamily } : undefined}
+            >
+              {run.text}
+            </Text>
+          ))}
         </Text>
       ) : null}
       {hasText ? (

@@ -61,6 +61,23 @@ export function isPlainBubbleText(text: string): boolean {
 }
 
 /**
+ * A reply the bubble can lay out itself to find its width: plain text, or plain text with inline
+ * code spans, as the runs to set (keyed by where each starts). Null otherwise.
+ */
+export function bubbleMeasureRuns(
+  text: string,
+): readonly { readonly text: string; readonly code: boolean; readonly at: number }[] | null {
+  const parts = text.trim().split(/(`[^`\n]+`)/u);
+  const prose = parts.filter((_, index) => index % 2 === 0).join("x");
+  if (!isPlainBubbleText(prose === "" ? "x" : prose)) return null;
+  let at = 0;
+  return parts.map((part, index) => {
+    const run = { text: index % 2 === 1 ? part.slice(1, -1) : part, code: index % 2 === 1, at };
+    at += part.length;
+    return run;
+  });
+}
+/**
  * A first guess at the width a short reply's bubble hugs, from its characters, until the text is
  * measured (the native markdown view takes the width it is given). Null when the reply could wrap
  * or holds anything past plain words.

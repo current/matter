@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  bubbleMeasureRuns,
   decodeBotActivity,
   encodeBotActivity,
   huggedBubbleTextWidth,
@@ -54,5 +55,22 @@ describe("huggedBubbleTextWidth", () => {
     expect(isPlainBubbleText("1. First")).toBe(false);
     expect(isPlainBubbleText("# Title")).toBe(false);
     expect(isPlainBubbleText("> quoted")).toBe(false);
+  });
+});
+
+describe("bubbleMeasureRuns", () => {
+  it("splits inline code out of plain prose", () => {
+    expect(bubbleMeasureRuns("Changed most on local `main`, 226 files.")).toEqual([
+      { text: "Changed most on local ", code: false, at: 0 },
+      { text: "main", code: true, at: 22 },
+      { text: ", 226 files.", code: false, at: 28 },
+    ]);
+    expect(bubbleMeasureRuns("Done!")).toEqual([{ text: "Done!", code: false, at: 0 }]);
+  });
+
+  it("leaves formatted replies to the full width", () => {
+    expect(bubbleMeasureRuns("- one\n- two")).toBeNull();
+    expect(bubbleMeasureRuns("```\ncode\n```")).toBeNull();
+    expect(bubbleMeasureRuns("**bold** reply")).toBeNull();
   });
 });
