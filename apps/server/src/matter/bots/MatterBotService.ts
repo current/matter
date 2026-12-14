@@ -886,10 +886,18 @@ const make = Effect.gen(function* () {
       yield* requireEnabled;
       return yield* Effect.forEach(yield* store.list(), (bot) => readHealth(sql, bot));
     }),
-    searchMemory: (bot: MatterBot, query: string, environmentId: EnvironmentId) =>
-      Recall.searchRecall(sql, store, bot, query, environmentId),
+    searchMemory: (
+      bot: MatterBot,
+      query: string,
+      environmentId: EnvironmentId,
+      excludeMessage?: string,
+    ) => Recall.searchRecall(sql, store, bot, query, environmentId, excludeMessage),
     forgetMemory: (bot: MatterBot, hit: MatterBotForgetRequest) =>
       Recall.forgetRecall(sql, store, bot, hit),
+    forgetMemoryLine: (bot: MatterBot, item: Parameters<typeof Recall.forgetLine>[3]) =>
+      Recall.forgetLine(sql, store, bot, item),
+    restoreMemoryLine: (bot: MatterBot, item: Parameters<typeof Recall.restoreLine>[3]) =>
+      Recall.restoreLine(sql, store, bot, item),
     get,
     list,
     retired,

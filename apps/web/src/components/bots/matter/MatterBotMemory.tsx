@@ -9,7 +9,7 @@ import { replaceThreadLinks } from "@t3tools/shared/threadLinks";
 import { useSearch } from "@tanstack/react-router";
 import { FileTextIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { MatterBotRecall } from "./MatterBotRecall";
 import type { MatterApiConfig } from "../../../addons/matterApi";
@@ -147,13 +147,27 @@ function RecentMemoryFile({
 }
 
 /** The bot's memory files: a source list beside a plain-text editor that saves against the version it read. */
+/** Selects a 1-based line of the editor and scrolls it to the upper third. */
+function revealLine(node: HTMLTextAreaElement, line: number) {
+  const lines = node.value.split("\n");
+  const index = Math.min(line, lines.length) - 1;
+  const start = lines.slice(0, index).reduce((sum, text) => sum + text.length + 1, 0);
+  node.focus({ preventScroll: true });
+  node.setSelectionRange(start, start + (lines[index]?.length ?? 0));
+  const height = Number.parseFloat(getComputedStyle(node).lineHeight) || 20;
+  node.scrollTop = Math.max(0, index * height - node.clientHeight / 3);
+}
+
 export function MatterBotMemory({
   config,
   bot,
   initialFile,
+  initialLine,
 }: {
   config: MatterApiConfig;
   initialFile?: string | undefined;
+  /** With `initialFile`: the 1-based line to select once the file opens. */
+  initialLine?: number | undefined;
   bot: MatterBotWithActivity;
 }) {
   const gt = useGT();
@@ -172,6 +186,10 @@ export function MatterBotMemory({
   );
   const list = files.data ?? [];
   const [picked, setPicked] = useState<string | null>(initialFile ?? null);
+  const textarea = useRef<HTMLTextAreaElement | null>(null);
+  const lineTarget = useRef(
+    initialFile && initialLine ? { path: initialFile, line: initialLine } : null,
+  );
   const path = picked ?? list.find((file) => file.path === "MEMORY.md")?.path ?? list[0]?.path;
   const [reloads, setReloads] = useState(0);
   // An edit is kept per path; until there is one, the file shows as the host last read it.
@@ -201,8 +219,13 @@ export function MatterBotMemory({
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message)
     );
   };
-  const open = async (next: string) => {
-    if (next === path || !(await confirmDiscard())) return;
+  const open = async (next: string, line?: number) => {
+    if (next === path) {
+      if (line && textarea.current) revealLine(textarea.current, line);
+      return;
+    }
+    if (!(await confirmDiscard())) return;
+    lineTarget.current = line ? { path: next, line } : null;
     setEdit(null);
     setConflict(false);
     setPicked(next);
@@ -454,6 +477,13 @@ export function MatterBotMemory({
               </div>
             ) : null}
             <textarea
+              ref={(node) => {
+                textarea.current = node;
+                const target = lineTarget.current;
+                if (!node || !target || target.path !== doc.path) return;
+                lineTarget.current = null;
+                revealLine(node, target.line);
+              }}
               readOnly={!canEdit || saving}
               value={doc.draft}
               spellCheck={false}

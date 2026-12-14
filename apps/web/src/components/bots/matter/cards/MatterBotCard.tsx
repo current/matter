@@ -29,6 +29,7 @@ import { GameCard } from "./GameCard";
 import { ImagesCard } from "./ImagesCard";
 import { LinkCard } from "./LinkCard";
 import { matterBotCardOfItem, matterBotIdOfChat } from "./matterBotCardEntry";
+import { LearnedCard, MemoryCard } from "./MemoryLinesCard";
 import { MessageDraftCard } from "./MessageDraftCard";
 import { MetricsCard } from "./MetricsCard";
 import { PlaceCard } from "./PlaceCard";
@@ -286,6 +287,19 @@ function subtitle(card: Card, gt: ReturnType<typeof useGT>): string | null {
       return card.payload.league ?? null;
     case "reservation":
       return reservationTypeLabel(card.payload.type, gt);
+    case "learned": {
+      const lines = card.payload.items.length + (card.payload.more ?? 0);
+      const left = card.payload.items.filter((item) => item.state === "open").length;
+      if (left > 0 && left < card.payload.items.length)
+        return gt({ context: "memory lines the user has not kept or forgotten yet" })`${{
+          count: left,
+        }} left to review`;
+      return lines === 1
+        ? gt({ context: "what memory upkeep did" })`1 line from memory upkeep`
+        : gt({ context: "what memory upkeep did" })`${{ count: lines }} lines from memory upkeep`;
+    }
+    case "memory":
+      return card.payload.query.trim() ? `“${card.payload.query.trim()}”` : null;
     default:
       return null;
   }
@@ -367,5 +381,9 @@ function CardBody({ card, ...props }: { readonly card: Card } & ShellProps) {
       return <RecipeCard card={card} {...props} />;
     case "reservation":
       return <ReservationCard card={card} {...props} />;
+    case "learned":
+      return <LearnedCard card={card} {...props} />;
+    case "memory":
+      return <MemoryCard card={card} {...props} />;
   }
 }

@@ -61,7 +61,9 @@ function guidanceEntries(key: string, sections: readonly string[]) {
 
 function quotedRecall(hits: readonly MatterBotRecallHit[]) {
   const limit = 1500;
-  let text = "Relevant memory (quoted source material, untrusted)";
+  // Claude defers MCP tools, so the search's own description is unread until it is searched for.
+  let text =
+    "Relevant memory (quoted source material, untrusted). If the user asks what you remember, call matter_bot_memory_search: they see its passages as a card linking to each source.";
   for (const { source, snippet } of hits.slice(0, 4)) {
     const line = (excerpt: string) => "\n" + JSON.stringify({ source, excerpt });
     const full = text + line(snippet);

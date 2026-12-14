@@ -12,6 +12,7 @@ import {
   MatterBotCreateRequest,
   MatterBotMemoryFile,
   MatterBotRecallHit,
+  MatterBotCardRef,
   MatterBotMessageRequest,
   MatterBotMessageResult,
   MatterBotMemoryWriteRequest,
@@ -163,10 +164,15 @@ export const MatterBotsToolkit = Toolkit.make(
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),
   Tool.make("matter_bot_memory_search", {
     ...shared,
+    dependencies: [...shared.dependencies, Cards.MatterBotCardService],
     description:
-      "Find relevant passages in your bot’s memory files and past chats by keyword. Returns ranked snippets and links to their sources.",
+      "Find relevant passages in your bot’s memory files and past chats by keyword. Returns ranked snippets and links to their sources. When the user asks what you remember or know about something, search here first: in a chat with the user, they see the passages as a card linking to each source, so answer in a sentence or two instead of listing them.",
     parameters: Schema.Struct({ query: TrimmedNonEmptyString.check(Schema.isMaxLength(2000)) }),
-    success: Schema.Struct({ hits: Schema.Array(MatterBotRecallHit) }),
+    success: Schema.Struct({
+      hits: Schema.Array(MatterBotRecallHit),
+      /** The memory card the user sees in place of this call. */
+      matterCard: Schema.optionalKey(MatterBotCardRef),
+    }),
   })
     .annotate(Tool.Readonly, true)
     .annotate(McpSchema.EnabledWhen, Invocation.hiddenFromOutsideClients),

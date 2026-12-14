@@ -10,6 +10,8 @@ interface MatterBotSearch {
   readonly environmentId?: EnvironmentId | undefined;
   readonly invalidHost?: true;
   readonly file?: string;
+  /** With `file`: the 1-based line the memory editor selects. */
+  readonly line?: number;
   readonly topic?: string | undefined;
   readonly tab?: Exclude<MatterBotTab, "chat"> | undefined;
 }
@@ -27,7 +29,8 @@ const TABS = new Set([
 ]);
 
 function matterBotSearch(search: Record<string, unknown>): MatterBotSearch {
-  const { tab, file, topic } = search;
+  const { tab, file, topic, line } = search;
+  const lineNumber = typeof line === "string" ? Number(line) : line;
   const host = matterBotHostSearch(search);
   // A topic link must name its computer. An invalid selection never opens Main implicitly.
   if (topic !== undefined && !host.environmentId) return { invalidHost: true };
@@ -35,13 +38,20 @@ function matterBotSearch(search: Record<string, unknown>): MatterBotSearch {
     ...host,
     ...(topic !== undefined ? { topic: typeof topic === "string" ? topic : "" } : {}),
     ...(tab === "memory" && typeof file === "string" ? { file } : {}),
+    ...(tab === "memory" &&
+    typeof file === "string" &&
+    typeof lineNumber === "number" &&
+    Number.isSafeInteger(lineNumber) &&
+    lineNumber >= 1
+      ? { line: lineNumber }
+      : {}),
     ...(typeof tab === "string" && TABS.has(tab) ? { tab: tab as MatterBotSearch["tab"] } : {}),
   };
 }
 
 function MatterBotRoute() {
   const { botId } = Route.useParams();
-  const { environmentId, invalidHost, tab, file, topic } = Route.useSearch();
+  const { environmentId, invalidHost, tab, file, line, topic } = Route.useSearch();
   const host = useMatterBotHost(invalidHost ? null : environmentId);
   const canRecover = host.status === "disconnected" && (tab === "health" || tab === "overview");
   if (host.status !== "enabled" && !canRecover) {
@@ -53,6 +63,7 @@ function MatterBotRoute() {
       botId={botId}
       environmentId={environmentId ?? null}
       memoryFile={file}
+      memoryLine={line}
       topic={topic}
       tab={tab ?? "chat"}
     />

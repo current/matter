@@ -2847,3 +2847,121 @@ button[data-mbc-row-title] {
   color: var(--mq-ink-3);
   text-decoration: line-through;
 }
+
+/* ── Memory lines (learned, memory) ───────────────────────────────────────────────────── */
+
+/* Rows of words, no picture: hairlines start at the text. The line, its source and the actions
+   sit on one grid, so narrow cards move the actions onto the source line, not under it. */
+[data-mbc-rows][data-mbc-memory] [data-mbc-row] + [data-mbc-row]::before {
+  inset-inline: 12px;
+}
+
+[data-mbc-rows][data-mbc-memory] [data-mbc-row] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 2px 12px;
+  padding-block: 8px;
+}
+
+[data-mbc-rows][data-mbc-memory] [data-mbc-row-text] {
+  display: contents;
+}
+
+[data-mbc-memory-line] {
+  display: -webkit-box;
+  overflow: hidden;
+  grid-column: 1;
+  grid-row: 1;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+[data-mbc-rows][data-mbc-memory] [data-mbc-row-meta] {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+/* A decision keeps the column the buttons had, so the line never reflows under it. */
+[data-mbc-rows][data-mbc-memory] [data-mbc-row-end] {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 124px;
+  min-height: 24px;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+/* What a changed line said before, under its source, across the row. */
+[data-mbc-memory-previous] {
+  display: -webkit-box;
+  overflow: hidden;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  color: var(--mq-ink-3);
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* Undo's words end on the buttons' edge. */
+[data-mbc-memory] [data-mbc-row-actions] > [data-mbc-button="quiet"]:last-child {
+  margin-inline-end: -8px;
+}
+
+[data-mbc-memory] [data-mbc-picked] {
+  flex-shrink: 0;
+}
+
+[data-mbc-memory-state="forgotten"] [data-mbc-memory-line] {
+  color: var(--mq-ink-3);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--foreground) 35%, transparent);
+}
+
+[data-mbc-memory-state="gone"] [data-mbc-memory-line] {
+  color: var(--mq-ink-3);
+}
+
+[data-mbc-memory-mark] {
+  color: var(--mq-ink-3);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* A destructive row action is a push button with red words, never a bare word. */
+[data-mbc-button][data-mbc-ink="danger"] {
+  color: var(--destructive-foreground, #b42318);
+}
+
+/* Narrow: the line takes the full width and the actions share the source line, at its end. */
+@container mbc (max-width: 420px) {
+  [data-mbc-memory-line] {
+    grid-column: 1 / -1;
+  }
+
+  [data-mbc-rows][data-mbc-memory] [data-mbc-row-end] {
+    grid-row: 2;
+    min-width: 0;
+    align-self: center;
+  }
+
+  /* The source and the actions beside it share one centre line. */
+  [data-mbc-rows][data-mbc-memory] [data-mbc-row-meta] {
+    align-self: center;
+  }
+}
+
+/* The Kept word stays beside its check here: Undo next to a bare check would not say what it undoes. */
+@container mbc (max-width: 400px) {
+  [data-mbc-memory] [data-mbc-picked-label] {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+}

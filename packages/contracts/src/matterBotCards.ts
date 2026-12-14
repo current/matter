@@ -41,6 +41,10 @@ export const MatterBotCardKind = Schema.Literals([
   "images",
   "recipe",
   "reservation",
+  /** Host-posted: what memory upkeep added or changed. */
+  "learned",
+  /** Host-posted: what a memory search found. */
+  "memory",
 ]);
 export type MatterBotCardKind = typeof MatterBotCardKind.Type;
 
@@ -306,6 +310,45 @@ export const MatterBotChecklistPayload = Schema.Struct({
   ).check(Schema.isMinLength(1), Schema.isMaxLength(50)),
 });
 export type MatterBotChecklistPayload = typeof MatterBotChecklistPayload.Type;
+
+/** `open` until the user keeps or forgets it; `gone` once the line had already left the file. */
+export const MatterBotMemoryLineState = Schema.Literals(["open", "kept", "forgotten", "gone"]);
+export type MatterBotMemoryLineState = typeof MatterBotMemoryLineState.Type;
+
+/**
+ * A line of the bot's memory: one line of a memory file (`part` is its 0-based line), or a chat
+ * message recall indexes (`path` is `message/<id>`). Forget finds it again by `line` if the file
+ * moved since.
+ */
+export const MatterBotMemoryLine = Schema.Struct({
+  id: OptionId,
+  path: label(300),
+  part: NonNegativeInt,
+  /** Recall's version of the source when the card was made. */
+  version: Schema.optionalKey(text(200)),
+  line: text(4000),
+  /** The line it replaced, for a changed line. */
+  previous: Schema.optionalKey(text(4000)),
+  /** Where it opens: the memory editor at the line, or the chat message. */
+  link: Schema.optionalKey(text(2048)),
+  state: MatterBotMemoryLineState,
+});
+export type MatterBotMemoryLine = typeof MatterBotMemoryLine.Type;
+
+/** Posted by the host after memory upkeep: memory lines added or changed, to keep or forget. */
+export const MatterBotLearnedPayload = Schema.Struct({
+  items: Schema.Array(MatterBotMemoryLine).check(Schema.isMinLength(1), Schema.isMaxLength(50)),
+  /** Changed lines past the ones listed. */
+  more: Schema.optionalKey(NonNegativeInt),
+});
+export type MatterBotLearnedPayload = typeof MatterBotLearnedPayload.Type;
+
+/** What the bot's memory search found for the user, each passage linking to its source. */
+export const MatterBotMemoryPayload = Schema.Struct({
+  query: text(2000),
+  items: Schema.Array(MatterBotMemoryLine).check(Schema.isMinLength(1), Schema.isMaxLength(8)),
+});
+export type MatterBotMemoryPayload = typeof MatterBotMemoryPayload.Type;
 
 /** Asks the user to connect an MCP server the bot needs; opens the bot's Connections. */
 export const MatterBotConnectPayload = Schema.Struct({
@@ -799,6 +842,12 @@ export const MatterBotCardActionName = Schema.Literals([
   "dismiss",
   /** An expired draft: open it again. */
   "reopen",
+  /** Learned: keep the lines in `ids`, or every open one. */
+  "keep",
+  /** Learned and memory: remove the lines in `ids` from memory. */
+  "forget",
+  /** Learned and memory: take back keep or forget for the lines in `ids` (a forgotten one returns). */
+  "undo",
 ]);
 export type MatterBotCardActionName = typeof MatterBotCardActionName.Type;
 
@@ -924,6 +973,8 @@ export const MatterBotCard = Schema.Union([
   card("images", MatterBotImagesPayload),
   card("recipe", MatterBotRecipePayload),
   card("reservation", MatterBotReservationPayload),
+  card("learned", MatterBotLearnedPayload),
+  card("memory", MatterBotMemoryPayload),
 ]);
 export type MatterBotCard = typeof MatterBotCard.Type;
 export type MatterBotCardOf<K extends MatterBotCardKind> = Extract<MatterBotCard, { kind: K }>;
@@ -1000,8 +1051,8 @@ export const MatterBotCardActionRequest = Schema.Struct({
   actionId: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{8,80}$/)),
   /** `edit`. */
   draft: Schema.optionalKey(MatterBotCardDraftEdit),
-  /** `submit` on a choice. */
-  ids: Schema.optionalKey(Schema.Array(OptionId).check(Schema.isMaxLength(12))),
+  /** `submit` on a choice; the lines `keep` and `forget` act on. */
+  ids: Schema.optionalKey(Schema.Array(OptionId).check(Schema.isMaxLength(50))),
   other: Schema.optionalKey(text(2000)),
   /** `submit` on a form. */
   values: Schema.optionalKey(Schema.Record(Schema.String, FormValue)),
@@ -1059,6 +1110,8 @@ export const matterBotCardActions = (
     readonly payload?: unknown;
   },
 ): readonly MatterBotCardActionName[] => {
+  // Memory lines stay correctable once every one is decided.
+  if (card.kind === "learned" && card.state === "done") return ["undo"];
   if (card.state === "expired")
     return card.kind === "email_draft" || card.kind === "message_draft" ? ["reopen"] : [];
   if (card.state === "failed")
@@ -1083,6 +1136,10 @@ export const matterBotCardActions = (
       return ["confirm", "cancel"];
     case "event":
       return ["add", "suggest_time", "dismiss"];
+    case "learned":
+      return ["keep", "forget", "undo"];
+    case "memory":
+      return ["forget", "undo", "dismiss"];
     default:
       return ["dismiss"];
   }

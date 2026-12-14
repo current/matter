@@ -39,6 +39,8 @@ import {
   readQuery,
 } from "./matterHttp.ts";
 import { layerRegisteredBotProviders } from "./registeredProviders.ts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as TurnItemPositionStore from "../orchestration-v2/TurnItemPositionStore.ts";
 
 const decodeSetEnabled = Schema.decodeUnknownEffect(AddonSetEnabledRequest);
 const decodeUpdateConfig = Schema.decodeUnknownEffect(AddonUpdateConfigRequest);
@@ -342,6 +344,9 @@ export const layerMatterAddonsAndBots = Layer.mergeAll(
       BotsPlatformService.layerWithConfig,
       AsideService.layer,
       ClaudeCloudSessionsApi.layerWithService,
+      // Matter Bots place host cards (the learned card) as runless chat rows.
+      IdAllocator.layer,
+      TurnItemPositionStore.layer,
     ),
   ),
 );

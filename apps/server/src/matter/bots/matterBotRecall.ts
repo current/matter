@@ -34,6 +34,15 @@ export const createRecallTables = Effect.fn("MatterBotRecall.createTables")(func
 });
 
 const discussionThreads = `${MATTER_ROOM_THREAD_PREFIX}*`;
+
+/** The memory editor at a file's line (`part` is 0-based). */
+export const memoryLineLink = (
+  botId: string,
+  path: string,
+  part: number,
+  environmentId?: EnvironmentId,
+) =>
+  `/bots/matter/${encodeURIComponent(botId)}?tab=memory&file=${encodeURIComponent(path)}&line=${part + 1}${environmentId ? "&environmentId=" + encodeURIComponent(environmentId) : ""}`;
 const storage = (cause: unknown) => new MatterBotError({ reason: "storage", cause });
 const refresh = Effect.fn("MatterBotRecall.refresh")(function* (
   sql: SqlClient.SqlClient,
@@ -146,7 +155,7 @@ export const searchRecall = Effect.fn("MatterBotRecall.search")(function* (
             ? environmentId
               ? hostedThreadLink({ environmentId, threadId: ThreadId.make(thread) })
               : thread
-            : `/bots/matter/${encodeURIComponent(bot.id)}?tab=memory&file=${encodeURIComponent(row.source)}${environmentId ? "&environmentId=" + encodeURIComponent(environmentId) : ""}`,
+            : memoryLineLink(bot.id, row.source, row.part, environmentId),
         }));
       }),
     )
@@ -189,4 +198,87 @@ export const forgetRecall = Effect.fn("MatterBotRecall.forget")(function* (
       }),
     )
     .pipe(Effect.mapError((e) => (e._tag === "MatterBotError" ? e : storage(e))));
+});
+
+/**
+ * Forgets one line a card shows. A file line is found again by its text, nearest where it was,
+ * since the file may have changed since; `gone` when it is no longer there (or no longer the
+ * version a chat passage had).
+ */
+export const forgetLine = Effect.fn("MatterBotRecall.forgetLine")(function* (
+  sql: SqlClient.SqlClient,
+  store: MatterBotStore["Service"],
+  bot: MatterBot,
+  item: {
+    readonly path: string;
+    readonly part: number;
+    readonly version?: string;
+    readonly line: string;
+  },
+) {
+  const exact =
+    item.version === undefined
+      ? Effect.succeed("gone" as const)
+      : forgetRecall(sql, store, bot, {
+          source: item.path,
+          version: item.version,
+          part: item.part,
+        }).pipe(
+          Effect.as("forgotten" as const),
+          Effect.catchIf(
+            (e) => e.reason === "conflict",
+            () => Effect.succeed("gone" as const),
+          ),
+        );
+  if (item.path.startsWith("message/")) return yield* exact;
+  if ((yield* exact) === "forgotten") return "forgotten" as const;
+  const [row] = yield* sql
+    .withTransaction(
+      Effect.gen(function* () {
+        yield* refresh(sql, store, bot);
+        return yield* sql<{ version: string; part: number }>`SELECT s.version,p.part
+          FROM matter_bot_sources s JOIN matter_bot_passages p ON p.source_id=s.id
+          WHERE s.bot=${bot.id} AND s.source=${item.path} AND s.thread IS NULL AND p.text=${item.line}
+          ORDER BY abs(p.part-${item.part}) LIMIT 1`;
+      }),
+    )
+    .pipe(Effect.mapError((e) => (e._tag === "MatterBotError" ? e : storage(e))));
+  if (!row) return "gone" as const;
+  yield* forgetRecall(sql, store, bot, { source: item.path, version: row.version, part: row.part });
+  return "forgotten" as const;
+});
+
+/**
+ * Takes a forget back: a chat passage is indexed again, and a file line goes back where it was
+ * (nearest place the file still has) unless the file already has it again.
+ */
+export const restoreLine = Effect.fn("MatterBotRecall.restoreLine")(function* (
+  sql: SqlClient.SqlClient,
+  store: MatterBotStore["Service"],
+  bot: MatterBot,
+  item: { readonly path: string; readonly part: number; readonly line: string },
+) {
+  if (item.path.startsWith("message/")) {
+    yield* sql`DELETE FROM matter_bot_sources WHERE bot=${bot.id} AND source=${item.path} AND forgotten=1`.pipe(
+      Effect.mapError(storage),
+    );
+    return;
+  }
+  const current = yield* store.readMemory(bot.id, item.path).pipe(
+    Effect.map(({ file, content }) => ({ sha: file.sha256 as string | null, content })),
+    Effect.catchIf(
+      (e) => e.reason === "not_found",
+      () => Effect.succeed({ sha: null, content: "" }),
+    ),
+  );
+  const lines = current.content ? current.content.split("\n") : [];
+  if (lines.includes(item.line)) return;
+  // Before a trailing newline's empty last line, never after it.
+  const end = lines.at(-1) === "" ? lines.length - 1 : lines.length;
+  lines.splice(Math.min(item.part, end), 0, item.line);
+  yield* store.writeMemory(bot.id, {
+    path: item.path,
+    expectedSha256: current.sha,
+    content: lines.join("\n") + (current.content ? "" : "\n"),
+  });
 });

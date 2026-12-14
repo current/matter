@@ -26,7 +26,8 @@ export function MatterBotRecall({
 }: {
   config: MatterApiConfig;
   botId: string;
-  onOpenFile: (path: string) => Promise<void>;
+  /** `line` is 1-based. */
+  onOpenFile: (path: string, line?: number) => Promise<void>;
   confirmDiscard: () => Promise<boolean>;
   onForget: () => void;
 }) {
@@ -132,7 +133,8 @@ export function MatterBotRecall({
                 type="button"
                 className="min-w-0 flex-1 text-left text-foreground hover:underline focus-visible:underline"
                 onClick={async () => {
-                  if (!hit.source.startsWith("message/")) return onOpenFile(hit.source);
+                  if (!hit.source.startsWith("message/"))
+                    return onOpenFile(hit.source, hit.part + 1);
                   const thread = parseThreadLinkHref(hit.link);
                   if (thread?.environmentId && (await confirmDiscard()))
                     openThread({ environmentId: thread.environmentId, threadId: thread.threadId });

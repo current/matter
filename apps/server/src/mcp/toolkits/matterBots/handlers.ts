@@ -5,6 +5,9 @@ import {
   MATTER_ROOM_THREAD_PREFIX,
   type MatterBot,
   MatterBotCreateRequest,
+  type MatterBotMemoryLine,
+  type MatterBotRecallHit,
+  type ThreadId,
   matterRoomThreadBinding,
   type OrchestrationV2Run,
   OrchestratorMcpFailure,
@@ -19,6 +22,7 @@ import * as Store from "../../../matter/bots/MatterBotStore.ts";
 import * as Access from "../../McpToolAccess.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Cards from "../matterBotCards/handlers.ts";
+import * as CardService from "../../../matter/bots/cards/MatterBotCardService.ts";
 import { directChatRun, discussionRun, readActiveRun } from "./activeRun.ts";
 import { captureRoomFileTurn } from "../../../matter/bots/matterRoomFileTurn.ts";
 import { deliverReplyFile, stageArtifactCopy } from "./replyFile.ts";
@@ -65,6 +69,63 @@ export const own = caller.pipe(
       : Effect.fail(deny("This operation requires a bot-owned thread.")),
   ),
 );
+/**
+ * What a search found, shown to the user as a memory card in place of the tool's row, each
+ * passage linking to its source. Not in a run nobody watches (upkeep, routines); a card that
+ * can't be made leaves the search's answer as it is.
+ */
+const showMemory = Effect.fn("MatterBots.showMemory")(function* (
+  bot: MatterBot,
+  threadId: ThreadId,
+  query: string,
+  hits: ReadonlyArray<MatterBotRecallHit>,
+  run: OrchestrationV2Run | undefined,
+) {
+  if (hits.length === 0) return undefined;
+  if (!run || run.unattended === true || run.userMessageId.startsWith("scheduled-task:"))
+    return undefined;
+  const store = yield* Store.MatterBotStore;
+  const files = new Map<string, readonly string[]>();
+  const items: MatterBotMemoryLine[] = [];
+  for (const hit of hits.slice(0, 8)) {
+    let line = hit.snippet;
+    if (!hit.source.startsWith("message/")) {
+      // The whole line, as the editor shows it, rather than the search's excerpt.
+      const lines =
+        files.get(hit.source) ??
+        (yield* store.readMemory(bot.id, hit.source).pipe(
+          Effect.map(({ content }) => content.split("\n")),
+          Effect.orElseSucceed(() => [] as const),
+        ));
+      files.set(hit.source, lines);
+      line = lines[hit.part]?.trim() ? lines[hit.part]! : hit.snippet;
+    }
+    items.push({
+      id: `h${items.length + 1}`,
+      path: hit.source,
+      part: hit.part,
+      version: hit.version,
+      line: line.slice(0, 4000),
+      link: hit.link,
+      state: "open",
+    });
+  }
+  const cards = yield* CardService.MatterBotCardService;
+  const card = yield* cards
+    .create({
+      bot,
+      threadId,
+      title: null,
+      content: { kind: "memory", payload: { query: query.slice(0, 2000), items } },
+    })
+    .pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("matter-bot.memory-card.failed", { cause }).pipe(Effect.as(undefined)),
+      ),
+    );
+  return card && { cardId: card.id, kind: card.kind, revision: card.revision };
+});
+
 const outsideDiscussion = Effect.gen(function* () {
   const { thread } = yield* Invocation.McpInvocationContext;
   if (thread?.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX))
@@ -410,10 +471,16 @@ export const layer = Access.toLayer(MatterBotsToolkit, {
   ),
   matter_bot_memory_search: Access.readsAsCaller(({ query }) =>
     Effect.gen(function* () {
-      const { bot, service, environmentId } = yield* personalBot;
-      return {
-        hits: yield* service.searchMemory(bot, query, environmentId).pipe(Effect.mapError(failure)),
-      };
+      const { bot, service, environmentId, thread } = yield* personalBot;
+      const run = yield* readActiveRun(yield* loadCaller()).pipe(
+        Effect.orElseSucceed(() => undefined),
+      );
+      // The message that asked is no memory of its answer.
+      const hits = yield* service
+        .searchMemory(bot, query, environmentId, run?.userMessageId)
+        .pipe(Effect.mapError(failure));
+      const matterCard = yield* showMemory(bot, thread.threadId, query, hits, run);
+      return { hits, ...(matterCard ? { matterCard } : {}) };
     }),
   ),
   matter_bot_memory_read: Access.readsAsCaller(({ path }) =>

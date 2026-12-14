@@ -18,6 +18,7 @@ import * as Env from "../../environment/ServerEnvironment.ts";
 import * as Addons from "../../bots/AddonConfigService.ts";
 import * as Service from "./MatterBotService.ts";
 import * as Store from "./MatterBotStore.ts";
+import * as Learned from "./matterBotLearned.ts";
 
 /** What the bot is told when memory upkeep's request is declined for it. */
 const UPKEEP_DECLINED =
@@ -31,6 +32,7 @@ export const make = Effect.gen(function* () {
   const env = yield* Env.ServerEnvironmentIdentity;
   const addons = yield* Addons.AddonConfigService;
   const sql = yield* SqlClient.SqlClient;
+  const learned = yield* Learned.make;
   const advance = (sequence: number) =>
     sql`UPDATE matter_bot_router SET cursor=${sequence},failed_sequence=NULL,failures=0 WHERE id=1 AND cursor<${sequence}`;
   const deliver = Effect.fn("MatterBotEventRouter.deliver")(function* (
@@ -71,8 +73,23 @@ export const make = Effect.gen(function* () {
         memoryUpkeepEvery >= 1
           ? memoryUpkeepEvery
           : 5;
-      if (((count?.n ?? 0) + 1) % interval === 0)
-        yield* bots.message(bot.id, MATTER_BOT_UPKEEP_PROMPT, "upkeep", `upkeep:${run.id}`);
+      if (((count?.n ?? 0) + 1) % interval === 0) {
+        const nonce = `upkeep:${run.id}`;
+        // What memory held before upkeep, for the learned card once its run ends. Best effort:
+        // upkeep runs either way.
+        yield* learned
+          .snapshot(memory, bot.id, Service.botCommandId(bot.id, nonce))
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("matter-bot.upkeep-snapshot.failed", { cause }),
+            ),
+          );
+        yield* bots.message(bot.id, MATTER_BOT_UPKEEP_PROMPT, "upkeep", nonce);
+      }
+    } else {
+      // The host's own diff, never the run's: the card asks nothing, and the run is over. A
+      // replay finds the card it already posted.
+      yield* learned.post(memory, bot, run.id, run.userMessageId, yield* env.getEnvironmentId);
     }
     // A crash before advancing the cursor replays this receipt without repeating delivery.
     yield* sql`INSERT INTO matter_bot_finished_runs(bot_id,run_id,upkeep) VALUES (${bot.id},${run.id},${upkeep ? 1 : 0})`;

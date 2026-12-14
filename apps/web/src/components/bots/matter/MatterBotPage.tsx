@@ -61,6 +61,7 @@ import { continueBotFirstDraft } from "./matterNewBot";
 import { MatterBotCalls } from "./MatterBotCalls";
 import { MatterBotFleetHealth } from "./MatterBotFleetHealth";
 import { MatterBotMemory } from "./MatterBotMemory";
+import { MatterBotKnowledge } from "./stage/MatterBotKnowledge";
 import { useMatterBotModelLabel } from "./MatterBotModelField";
 import { MatterBotOverview } from "./MatterBotOverview";
 import { MatterBotRoutines } from "./MatterBotRoutines";
@@ -109,12 +110,14 @@ export function MatterBotPage({
   environmentId,
   tab,
   memoryFile,
+  memoryLine,
   topic,
 }: {
   botId: string;
   environmentId: EnvironmentId | null;
   tab: MatterBotTab;
   memoryFile?: string | undefined;
+  memoryLine?: number | undefined;
   topic?: string | undefined;
 }) {
   const gt = useGT();
@@ -228,7 +231,8 @@ export function MatterBotPage({
   const stageSegment: BotStageSegment = tab === "computer" ? "computer" : stage.segment;
   const stageOpen =
     tab === "computer" || (stage.open && (stage.segment !== "computer" || computerAsked));
-  const library: BotLibraryView = filesAvailable && threadRef ? libraryView : "artifacts";
+  const library: BotLibraryView =
+    libraryView === "files" && !(filesAvailable && threadRef) ? "artifacts" : libraryView;
   const origin = botArtifactOrigin(artifactPanel, threadRef, sessionId);
   if (artifactPanel && !origin) setArtifactPanel(null);
   const fromFiles = origin === "files";
@@ -413,10 +417,26 @@ export function MatterBotPage({
     </>
   );
 
-  const librarySwitch =
-    filesAvailable && threadRef ? (
-      <BotLibrarySwitch view={library} onChange={setLibraryView} />
-    ) : undefined;
+  const librarySwitch = (
+    <BotLibrarySwitch
+      view={library}
+      files={filesAvailable && !!threadRef}
+      onChange={setLibraryView}
+    />
+  );
+  const openMemory = (file?: string, line?: number) =>
+    void navigate({
+      to: "/bots/matter/$botId",
+      params: { botId },
+      search: {
+        ...(hostId ? { environmentId: hostId } : {}),
+        ...(topic === undefined ? {} : { topic }),
+        tab: "memory",
+        ...(file ? { file } : {}),
+        ...(file && line ? { line } : {}),
+      },
+      replace: true,
+    });
 
   const body = !ready ? (
     !config || !hostId || !connected ? (
@@ -505,6 +525,14 @@ export function MatterBotPage({
       }
       libraryView={library}
       librarySwitch={librarySwitch}
+      knowledge={{
+        body: <MatterBotKnowledge config={ready.config} botId={ready.bot.id} onOpen={openMemory} />,
+        actions: (
+          <Button size="sm" variant="outline" onClick={() => openMemory()}>
+            {gt({ context: "button that opens the bot's memory editor" })`Edit memory`}
+          </Button>
+        ),
+      }}
       renderFiles={
         filesAvailable && threadRef
           ? (onReveal) => (
@@ -615,8 +643,9 @@ export function MatterBotPage({
         <MatterBotFleetHealth />
       ) : !ready ? null : sheetSection === "memory" ? (
         <MatterBotMemory
-          key={memoryFile}
+          key={JSON.stringify([memoryFile, memoryLine])}
           initialFile={memoryFile}
+          initialLine={memoryLine}
           config={ready.config}
           bot={ready.bot}
         />

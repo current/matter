@@ -21,8 +21,17 @@ import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Service from "./MatterBotService.ts";
 import * as Store from "./MatterBotStore.ts";
 import * as Router from "./MatterBotEventRouter.ts";
+import * as Cards from "./cards/MatterBotCardService.ts";
+import { TurnItemPositionStoreV2 } from "../../orchestration-v2/TurnItemPositionStore.ts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 
 const decodeEvent = Schema.decodeSync(OrchestrationV2DomainEventJson);
+// The learned card's services, which these cases never reach.
+const learnedDeps = Layer.mergeAll(
+  Layer.mock(Cards.MatterBotCardService)({}),
+  Layer.mock(TurnItemPositionStoreV2)({}),
+  Layer.mock(IdAllocator.IdAllocatorV2)({ allocate: {} as never, derive: {} as never }),
+);
 const stamp = "2026-12-06T12:00:00.000Z";
 function finished(
   sequence: number,
@@ -86,6 +95,7 @@ it.effect(
         sends: string[] = [],
         takenBack: unknown[] = [];
       const deps = Layer.mergeAll(
+        learnedDeps,
         Layer.mock(Events.EventSinkV2)({
           latestSequence: () => Effect.succeed(18),
           stream: (input) => {
@@ -259,6 +269,7 @@ it.effect(
       const dispatched: unknown[] = [];
       const journal: string[] = [];
       const deps = Layer.mergeAll(
+        learnedDeps,
         Layer.mock(Events.EventSinkV2)({
           latestSequence: () => Effect.succeed(20),
           stream: (input) =>

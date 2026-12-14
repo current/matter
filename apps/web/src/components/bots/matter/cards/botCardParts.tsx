@@ -15,7 +15,9 @@ import {
   ContactRoundIcon,
   CookingPotIcon,
   FileTextIcon,
+  BrainIcon,
   ImagesIcon,
+  LightbulbIcon,
   LinkIcon,
   ListChecksIcon,
   ListIcon,
@@ -79,6 +81,8 @@ export const KIND_GLYPH: Record<MatterBotCardKind, LucideIcon> = {
   images: ImagesIcon,
   recipe: CookingPotIcon,
   reservation: TicketIcon,
+  learned: LightbulbIcon,
+  memory: BrainIcon,
 };
 
 export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
@@ -135,6 +139,10 @@ export function kindLabel(kind: MatterBotCardKind, gt: Gt): string {
       return gt({ context: "noun, a cooking recipe" })`Recipe`;
     case "reservation":
       return gt({ context: "noun, a booking the user has" })`Reservation`;
+    case "learned":
+      return gt({ context: "card title: lines the bot newly saved to its memory" })`New in memory`;
+    case "memory":
+      return gt({ context: "card title: passages the bot found in its memory" })`From memory`;
   }
 }
 
@@ -209,6 +217,14 @@ export function cardStatus(
           return { label: gt({ context: "status of a draft" })`Discarded`, tone: "neutral" };
         case "dismiss":
           return { label: gt({ context: "status of a card" })`Dismissed`, tone: "neutral" };
+        case "keep":
+        case "forget":
+          return {
+            label: gt({
+              context: "status of the lines a bot learned, once the user went through them",
+            })`Reviewed`,
+            tone: "neutral",
+          };
         default:
           return { label: gt({ context: "status of a card" })`Done`, tone: "success" };
       }

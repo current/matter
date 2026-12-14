@@ -10,7 +10,7 @@ import { ArtifactStageContext } from "../MatterBotArtifacts";
 import { MatterBotWorkspace, type ComputerLayout } from "../MatterBotWorkspace";
 import type { BotStageSegment } from "./botStageState";
 
-export type BotLibraryView = "artifacts" | "files";
+export type BotLibraryView = "artifacts" | "files" | "knowledge";
 
 /**
  * The panel beside a bot's chat: its computer, what its runs did, and what it made. Closed until
@@ -30,6 +30,7 @@ export function BotStage({
   libraryView,
   librarySwitch,
   renderFiles,
+  knowledge,
   children,
 }: {
   open: boolean;
@@ -49,6 +50,8 @@ export function BotStage({
   /** The Artifacts and Files switch, which the artifacts library also shows in its own bar. */
   librarySwitch: ReactNode;
   renderFiles: ((onReveal: (messageId: MessageId) => void) => ReactNode) | null;
+  /** The Knowledge shelf: the bot's memory, and its bar's actions. */
+  knowledge: { readonly body: ReactNode; readonly actions: ReactNode };
   children: ReactNode;
 }) {
   const gt = useGT();
@@ -125,12 +128,17 @@ export function BotStage({
                     {artifacts?.pane}
                   </div>
                 ) : null}
-                {open && segment === "library" && libraryView === "files" ? (
+                {open && segment === "library" && libraryView !== "artifacts" ? (
                   <>
                     <div className="flex shrink-0 items-center gap-1 border-b px-3 py-2">
                       {librarySwitch}
+                      {libraryView === "knowledge" ? (
+                        <div className="ms-auto flex items-center gap-1">{knowledge.actions}</div>
+                      ) : null}
                     </div>
-                    {renderFiles?.((messageId) => reveal(messageId, layout))}
+                    {libraryView === "files"
+                      ? renderFiles?.((messageId) => reveal(messageId, layout))
+                      : knowledge.body}
                   </>
                 ) : null}
               </>
@@ -144,12 +152,17 @@ export function BotStage({
   );
 }
 
-/** The library's two shelves: what the bot made, and the files that passed through its chat. */
+/**
+ * The library's shelves: what the bot made, the files that passed through its chat (when it has
+ * one), and what it knows.
+ */
 export function BotLibrarySwitch({
   view,
+  files,
   onChange,
 }: {
   view: BotLibraryView;
+  files: boolean;
   onChange: (view: BotLibraryView) => void;
 }) {
   const gt = useGT();
@@ -160,7 +173,10 @@ export function BotLibrarySwitch({
       onChange={onChange}
       options={[
         { value: "artifacts", label: gt({ context: "bot library shelf" })`Artifacts` },
-        { value: "files", label: gt({ context: "bot library shelf" })`Files` },
+        ...(files
+          ? [{ value: "files" as const, label: gt({ context: "bot library shelf" })`Files` }]
+          : []),
+        { value: "knowledge", label: gt({ context: "bot library shelf" })`Knowledge` },
       ]}
     />
   );

@@ -532,6 +532,8 @@ const layerNativeBotCards = MatterBotCards.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
       layerNativeBots,
+      // Each card action's journal line; the store is optional to the service, so say it here.
+      MatterBotStore.layer,
       layerThreadManagementProvided,
       layerNativeBotEmail,
       layerBotGmail,

@@ -85,6 +85,8 @@ it.effect(
         Layer.mock(Threads.ThreadManagementService)({
           getThreadShell: (threadId) =>
             Effect.succeed(liveThreadShell(threadId, { runtimeMode: "approval-required" })),
+          // No run on record: memory search shows no card.
+          getProjectThreadRecords: () => Effect.succeed({ runs: [] } as never),
         }),
         Layer.succeed(Invocation.McpInvocationContext, scope),
         Store.layer.pipe(

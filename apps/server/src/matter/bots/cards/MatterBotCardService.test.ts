@@ -48,11 +48,21 @@ const harness = (options: {
   const receipts: Array<Pick<Threads.ThreadManagementSendInput, "messageId" | "text" | "mode">> =
     [];
   const posts: string[] = [];
+  const forgotten: string[] = [];
+  const restored: string[] = [];
   const runId = RunId.make("run-1");
   const layer = Cards.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
-        Layer.mock(Bots.MatterBotService)({ get: () => Effect.succeed(bot) }),
+        Layer.mock(Bots.MatterBotService)({
+          get: () => Effect.succeed(bot),
+          forgetMemoryLine: (_, item) =>
+            Effect.sync(() => {
+              forgotten.push(item.line);
+              return item.line.includes("edited away") ? ("gone" as const) : ("forgotten" as const);
+            }),
+          restoreMemoryLine: (_, item) => Effect.sync(() => void restored.push(item.line)),
+        }),
         Layer.mock(Threads.ThreadManagementService)({
           getThreadShell: (id) => Effect.succeed(liveThreadShell(id, { activeRunId: runId })),
           getThreadRecords: () =>
@@ -100,7 +110,7 @@ const harness = (options: {
     Layer.provideMerge(Layer.effectDiscard(Effect.flatMap(SqlClient.SqlClient, createCardTables))),
     Layer.provideMerge(Sqlite.layerMemory),
   );
-  return { layer, receipts, posts };
+  return { layer, receipts, posts, forgotten, restored };
 };
 
 const draft = {
@@ -443,5 +453,55 @@ it.effect("takes one time from the card, and tells the bot when the user picks n
     );
     expect(placePicked.card).toMatchObject({ state: "done", result: { ids: ["spoon"] } });
     expect(h.receipts[2]?.text).toContain("Spoon and Stable");
+  }).pipe(Effect.provide(h.layer));
+});
+
+it.effect("a learned card keeps, forgets and undoes its lines without telling the bot", () => {
+  // A routine is running when the host posts: its card is still the user's, and never expires.
+  const h = harness({ routine: true });
+  const line = (id: string, text: string) =>
+    ({ id, path: "MEMORY.md", part: 2, line: text, state: "open" }) as const;
+  return Effect.gen(function* () {
+    const cards = yield* Cards.MatterBotCardService;
+    const card = yield* cards.create({
+      bot,
+      threadId,
+      hostRunId: "run-upkeep",
+      title: null,
+      content: {
+        kind: "learned",
+        payload: {
+          items: [
+            line("l1", "- Sam prefers Slack"),
+            line("l2", "- Acme renews in March"),
+            line("l3", "- edited away"),
+          ],
+        },
+      },
+    });
+    expect(card).toMatchObject({ origin: "chat", expiresAt: null, runId: "run-upkeep" });
+    const forgot = yield* cards.act(botId, card.id, request("forget", 1, { ids: ["l1"] }), "v");
+    expect(forgot.card).toMatchObject({ state: "open", revision: 2 });
+    expect(h.forgotten).toEqual(["- Sam prefers Slack"]);
+    const gone = yield* cards.act(botId, card.id, request("forget", 2, { ids: ["l3"] }), "v");
+    // Keep with no ids keeps every line still open.
+    const kept = yield* cards.act(botId, card.id, request("keep", 3), "v");
+    expect(gone.card.kind === "learned" && gone.card.payload.items[2]?.state).toBe("gone");
+    expect(kept.card).toMatchObject({ state: "done", revision: 4 });
+    expect(kept.card.kind === "learned" && kept.card.payload.items.map((i) => i.state)).toEqual([
+      "forgotten",
+      "kept",
+      "gone",
+    ]);
+    const twice = yield* cards
+      .act(botId, card.id, { ...request("forget", 4, { ids: ["l2"] }), actionId: "again-1" }, "v")
+      .pipe(Effect.flip);
+    expect(twice.reason).toBe("refused");
+    // A decided card can still be taken back: the forgotten line returns and the card reopens.
+    const undone = yield* cards.act(botId, card.id, request("undo", 4, { ids: ["l1"] }), "v");
+    expect(h.restored).toEqual(["- Sam prefers Slack"]);
+    expect(undone.card).toMatchObject({ state: "open", revision: 5 });
+    expect(undone.card.kind === "learned" && undone.card.payload.items[0]?.state).toBe("open");
+    expect(h.receipts).toEqual([]);
   }).pipe(Effect.provide(h.layer));
 });

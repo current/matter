@@ -461,6 +461,31 @@ const sentWhere = (card: DraftCard) => {
 };
 
 /**
+ * The journal feeds memory upkeep, and the source a forgotten file line came from may still say
+ * it: upkeep reads the words here so it doesn't learn them again. A forgotten chat message stays
+ * out of recall, so its words are never repeated.
+ */
+const forgotten = (card: MatterBotCard, result: MatterBotCardResult | null) => {
+  if (card.kind !== "learned" && card.kind !== "memory") return "The user forgot lines.";
+  const ids = new Set(result?.ids ?? []);
+  const lines = card.payload.items
+    .filter((i) => ids.has(i.id) && !i.path.startsWith("message/"))
+    .map((i) => `${i.path}: ${quote(i.line.trim(), 300)}`);
+  return lines.length
+    ? `The user had the bot forget ${lines.join("; ")}. Don't record it again.`
+    : "The user had the bot forget a chat message.";
+};
+
+const linesIn = (card: MatterBotCard, result: MatterBotCardResult | null) => {
+  if (card.kind !== "learned" && card.kind !== "memory") return "lines";
+  const ids = new Set(result?.ids ?? []);
+  const files = [
+    ...new Set(card.payload.items.filter((i) => ids.has(i.id)).map((i) => i.path)),
+  ].map((path) => (path.startsWith("message/") ? "a chat message" : path));
+  return `${ids.size === 1 ? "1 line" : `${ids.size} lines`} in ${files.join(", ") || "memory"}`;
+};
+
+/**
  * What the bot is told, as the first line of a queued message. It starts with the card so the
  * bot can tell it apart from the user's own words, and says what the user did in plain terms.
  */
@@ -520,6 +545,12 @@ export const receiptText = (
         return `The user suggested another time: ${quote(result?.note ?? "", 600)}.`;
       case "dismiss":
         return isPickCard(card) ? "The user picked none of these." : "The user dismissed the card.";
+      case "keep":
+        return `The user kept ${linesIn(card, result)} the bot had learned.`;
+      case "forget":
+        return forgotten(card, result);
+      case "undo":
+        return `The user took back their choice for ${linesIn(card, result)}; a forgotten line is back and may be recorded again.`;
       default:
         return `The user chose ${action}.`;
     }

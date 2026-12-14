@@ -41,6 +41,8 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_turns_by_day ON matter_bot_turns(bot_id,day)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_router (id INTEGER PRIMARY KEY CHECK(id=1), cursor INTEGER NOT NULL, failed_sequence INTEGER, failures INTEGER NOT NULL DEFAULT 0)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_finished_runs (bot_id TEXT NOT NULL, run_id TEXT PRIMARY KEY, upkeep INTEGER NOT NULL)`;
+        // Memory as upkeep found it, by the upkeep message, for the learned card after its run.
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_upkeep_snapshots (message_id TEXT PRIMARY KEY, bot_id TEXT NOT NULL, files_json TEXT NOT NULL, created_at TEXT NOT NULL)`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_finished_runs_by_bot ON matter_bot_finished_runs(bot_id,upkeep)`;
         // Keep literal reminders outside scheduled_tasks so a downgraded host cannot run them as prompts.
         // Terminal IDs survive retries, but their private text lives only in chat after delivery.

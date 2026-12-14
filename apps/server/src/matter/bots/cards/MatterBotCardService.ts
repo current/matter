@@ -9,6 +9,9 @@ import {
   type MatterBotCard,
   type MatterBotCardActionRequest,
   type MatterBotCardContent,
+  type MatterBotLearnedPayload,
+  type MatterBotMemoryLineState,
+  type MatterBotMemoryPayload,
   type MatterBotCardResult,
   type MatterBotRule,
   type MatterBotEmailDraftAttachment,
@@ -85,12 +88,22 @@ export class MatterBotCardError extends Schema.TaggedError<MatterBotCardError>()
 const storage = (cause: unknown) =>
   new MatterBotCardError({ reason: "storage", message: String(cause).slice(0, 500) });
 
+/** Cards only the host posts, never a bot's tool. */
+export type HostCardContent =
+  | { readonly kind: "learned"; readonly payload: MatterBotLearnedPayload }
+  | { readonly kind: "memory"; readonly payload: MatterBotMemoryPayload };
+
 export interface CardCreateInput {
   readonly bot: MatterBot;
   readonly threadId: ThreadId;
-  readonly content: MatterBotCardContent;
+  readonly content: MatterBotCardContent | HostCardContent;
   readonly title: string | null;
   readonly effect?: CardEffect;
+  /**
+   * A card the host posts for a run it names: shown to the user in chat, never a routine's, so
+   * it never expires.
+   */
+  readonly hostRunId?: string;
 }
 
 const make = Effect.gen(function* () {
@@ -198,7 +211,10 @@ const make = Effect.gen(function* () {
   const create = Effect.fn("MatterBotCards.create")(function* (input: CardCreateInput) {
     const id = `mbc_${(yield* randomUuidV4).replaceAll("-", "")}`;
     const at = yield* now;
-    const { runId, routine } = yield* originOf(input.threadId);
+    const { runId, routine } =
+      input.hostRunId === undefined
+        ? yield* originOf(input.threadId)
+        : { runId: input.hostRunId, routine: false };
     const expiresAt = routine
       ? DateTime.formatIso(DateTime.makeUnsafe(Date.parse(at) + ROUTINE_CARD_TTL_MS))
       : null;
@@ -565,6 +581,71 @@ const make = Effect.gen(function* () {
             } as MatterBotCard;
             yield* commit(next);
             yield* tell(next, "suggest_time");
+            return { outcome: "ok" as const, card: next };
+          }
+          case "keep":
+          case "forget":
+          case "undo": {
+            if (card.kind !== "learned" && card.kind !== "memory")
+              return yield* new MatterBotCardError({
+                reason: "refused",
+                message: "Nothing to keep or forget.",
+              });
+            const undo = request.action === "undo";
+            // Undo takes back a keep or a forget; the others decide an open line.
+            const eligible = card.payload.items.filter((item) =>
+              undo ? item.state === "kept" || item.state === "forgotten" : item.state === "open",
+            );
+            const ids =
+              request.ids ??
+              (request.action === "keep" ? eligible.map((item) => item.id) : undefined) ??
+              [];
+            const chosen = ids.map((id) => eligible.find((item) => item.id === id));
+            if (ids.length === 0 || chosen.some((item) => item === undefined))
+              return yield* new MatterBotCardError({
+                reason: "refused",
+                message: undo
+                  ? "That line has nothing to undo."
+                  : "That line was already kept or forgotten.",
+              });
+            const fileChanged = (e: { readonly reason: string }) =>
+              e.reason === "conflict"
+                ? new MatterBotCardError({
+                    reason: "conflict",
+                    message: "The file changed; try again.",
+                  })
+                : storage(e);
+            const decided = new Map<string, MatterBotMemoryLineState>();
+            for (const item of chosen) {
+              if (!item) continue;
+              if (request.action === "keep") decided.set(item.id, "kept");
+              else if (request.action === "forget")
+                decided.set(
+                  item.id,
+                  yield* bots.forgetMemoryLine(bot, item).pipe(Effect.mapError(fileChanged)),
+                );
+              else {
+                if (item.state === "forgotten")
+                  yield* bots.restoreMemoryLine(bot, item).pipe(Effect.mapError(fileChanged));
+                decided.set(item.id, "open");
+              }
+            }
+            const items = card.payload.items.map((item) => {
+              const state = decided.get(item.id);
+              return state ? { ...item, state } : item;
+            });
+            // Learned lines all decided closes the card; a memory card stays to show what it found.
+            const settled = card.kind === "learned" && items.every((i) => i.state !== "open");
+            const next = {
+              ...card,
+              payload: { ...card.payload, items },
+              revision: card.revision + 1,
+              state: settled ? "done" : "open",
+              result: { ...base, ids },
+              updatedAt: at,
+            } as MatterBotCard;
+            yield* commit(next);
+            // The bot isn't told: nothing here asks it anything, and a memory card is no question.
             return { outcome: "ok" as const, card: next };
           }
           default: {
