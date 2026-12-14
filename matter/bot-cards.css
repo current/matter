@@ -78,7 +78,8 @@
 }
 
 /* Custom themes keep their own surfaces. */
-html[data-theme-id]:not([data-theme-id=""]) :is([data-matter-bot-card], [data-mbc-editor-dialog], [data-mbc-detail]) {
+html[data-theme-id]:not([data-theme-id=""])
+  :is([data-matter-bot-card], [data-mbc-editor-dialog], [data-mbc-detail]) {
   --mq-card: var(--app-theme-surface-raised, var(--card));
   --mq-line: var(--app-theme-toolbar-border, var(--border));
   --mq-recess: color-mix(
