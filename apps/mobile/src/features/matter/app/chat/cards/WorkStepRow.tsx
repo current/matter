@@ -106,7 +106,7 @@ export function WorkStepRow(props: MatterChatCardProps) {
           color={live ? "label" : "secondaryLabel"}
           // An open command shows itself in full in the well below, so its label stays short.
           numberOfLines={open && item.type !== "command_execution" ? undefined : large ? 3 : 1}
-          style={styles.label}
+          style={[styles.label, item.type === "command_execution" ? styles.commandLabel : null]}
         >
           {label}
         </MText>
@@ -432,6 +432,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", minHeight: 30 },
   glyph: { alignItems: "center" },
   label: { flexShrink: 1, flexGrow: 1 },
+  // A command reads as the terminal prints it, as in the well it opens and the Mac's work log.
+  commandLabel: { fontFamily: MONO },
   trailing: { flexShrink: 0 },
   body: { paddingTop: 2, paddingBottom: 8 },
   detail: { gap: 6 },

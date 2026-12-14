@@ -51,6 +51,12 @@ export function useMatterTintOnFill(): string {
   return readableTint(theme.colors["--color-primary"], theme.colorScheme, "tintedFill");
 }
 
+/** The accent as a fill white words read on at 4.5:1: a sent bubble in a bot's chat. */
+export function useMatterTintBubble(): string {
+  const theme = useControlTheme();
+  return readableTint(theme.colors["--color-primary"], theme.colorScheme, "whiteWords");
+}
+
 /** The accent unchanged, for fills that carry white words (a filled button). */
 export function useMatterTintFill(): string {
   return useControlTheme().colors["--color-primary"];

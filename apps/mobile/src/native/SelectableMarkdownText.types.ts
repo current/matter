@@ -22,6 +22,8 @@ export interface NativeMarkdownTextStyle {
   readonly headingFontSizes?: ReadonlyArray<number>;
   /** How far a table wider than the text may scroll past it on each side, into the margins. */
   readonly tableBleed?: number;
+  /** The widest a link chip may draw before it truncates; the text's own width when unset. */
+  readonly pillMaxWidth?: number;
 }
 
 export interface SelectableMarkdownSkill {

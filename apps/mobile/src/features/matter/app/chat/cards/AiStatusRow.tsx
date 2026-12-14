@@ -33,7 +33,8 @@ import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors } from "../../ui/tokens";
 import { MatterBotAvatar } from "../../bots/avatar/MatterBotAvatar";
-import { BOT_AVATAR_SIZE, useBotChat } from "../bot/BotChatContext";
+import { BOT_AVATAR_SIZE, BotGroupTailContext, useBotChat } from "../bot/BotChatContext";
+import { BOT_GROUP_GAP_MS } from "../bot/botChatRows";
 import { botStatusLine } from "../bot/botChatCopy";
 import { useChatGround } from "../chatColors";
 import { ChatShell, useHoldWhileRevealing } from "../ChatMotionHeight";
@@ -257,6 +258,9 @@ function LiveStatus(props: {
       ? m(MATTER_AI_STATUS_LABELS[phase])
       : botStatusLine(gt, bot.name, phase);
   const startMs = props.startedAt === null ? null : Date.parse(props.startedAt);
+  const groupTail = use(BotGroupTailContext);
+  const continuesGroup =
+    groupTail !== null && startMs !== null && startMs - groupTail < BOT_GROUP_GAP_MS;
   const seconds =
     startMs === null
       ? null
@@ -296,7 +300,11 @@ function LiveStatus(props: {
           { gap, opacity: steps !== null && pressed ? 0.55 : 1 },
         ]}
       >
-        {bot === null ? null : (
+        {bot === null ? null : continuesGroup ? (
+          // Inside the bot's run its messages already carry the avatar, as Messages' typing
+          // bubble shows none under the sender's last message.
+          <View style={styles.avatar} />
+        ) : (
           // A picture, never animated: nothing loops for the length of a turn.
           <View style={styles.avatar}>
             <MatterBotAvatar

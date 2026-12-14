@@ -40,8 +40,8 @@ export interface ChatMessagePreview {
   /** The message's text size and face at rest, so the lift wraps and reads as it does. */
   readonly fontSize: number;
   readonly fontFamily?: string;
-  /** A sent message lifts as its bubble: this fill per scheme, at its insets. */
-  readonly bubble?: { readonly light: string; readonly dark: string };
+  /** A sent message lifts as its bubble: this fill per scheme, at its insets, in its own ink. */
+  readonly bubble?: { readonly light: string; readonly dark: string; readonly ink?: string };
 }
 
 /** A reply's text sits this far inside the system's platter. */
@@ -159,6 +159,7 @@ function ChatMenuPreview(props: { readonly preview: ChatMessagePreview }) {
           frame({ width, alignment: "topLeading" }),
           // The fill takes the whole platter, which keeps the system's corners.
           background(dark ? bubble.dark : bubble.light),
+          ...(bubble.ink === undefined ? [] : [foregroundStyle(bubble.ink)]),
         ]
       : [
           padding({ all: PLATTER_INSET }),

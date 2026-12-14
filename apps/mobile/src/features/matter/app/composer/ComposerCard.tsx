@@ -8,6 +8,7 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withSpring,
+  type SharedValue,
 } from "react-native-reanimated";
 
 import { ComposerEditor, type ComposerEditorHandle } from "../../../../components/ComposerEditor";
@@ -91,6 +92,7 @@ export function ComposerCard(props: {
   // The card's edges line up with the header's discs and the transcript's text, as in Sleeve.
   const margin = useLayoutMargin();
   const { controller } = props;
+  const inline = useInlineRow(controller, props.grow === true, props.prediction?.text != null);
   if (props.readOnly && controller.source.connectionState === "connected") {
     return (
       <Animated.View style={[{ paddingHorizontal: margin }, bottom]}>
@@ -146,11 +148,17 @@ export function ComposerCard(props: {
             prediction={props.prediction}
             autoFocus={props.autoFocus}
             voice={props.voice === true}
+            inline={inline}
           />
           {props.grow ? (
             <ComposerPad controller={controller} onType={() => props.editorRef.current?.focus()} />
           ) : null}
-          <ControlRow controller={controller} metrics={metrics} padMic={props.grow === true} />
+          <ControlRow
+            controller={controller}
+            metrics={metrics}
+            padMic={props.grow === true}
+            inline={inline}
+          />
         </ComposerSurface>
         <Previews controller={controller} />
       </LayoutAnimationConfig>
@@ -242,6 +250,52 @@ function Attachments(props: {
   );
 }
 
+interface InlineRow {
+  /** 1 while the card is one row (the controls beside the field), 0 as two; springs between. */
+  readonly progress: SharedValue<number>;
+  readonly onWrap: (wraps: boolean) => void;
+}
+
+/**
+ * A bot's chat keeps an empty draft to one row, as Messages does: + before the field, the mic and
+ * Voice Mode after it. Once the text wraps the card takes its two rows until the draft is cleared,
+ * so a line that fits the wider field never flips it back.
+ */
+function useInlineRow(controller: ComposerController, pad: boolean, ghost: boolean): InlineRow {
+  const bot = useBotChat();
+  const reduced = useReducedMotion();
+  const [wrapped, setWrapped] = useState(false);
+  const empty = controller.draft.text.length === 0;
+  if (wrapped && empty) setWrapped(false);
+  const { chips, voice } = controller;
+  const dictating =
+    voice.dictating ||
+    voice.controller.state.phase === "transcribing" ||
+    voice.controller.state.phase === "post-processing" ||
+    voice.controller.state.phase === "preparing";
+  const on =
+    bot !== null &&
+    controller.thread !== null &&
+    !pad &&
+    !ghost &&
+    !dictating &&
+    !wrapped &&
+    chips.mode === null &&
+    chips.model === null &&
+    chips.compact === null;
+  const progress = useSharedValue(on ? 1 : 0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- springs the card's row layout on the UI thread when it changes shape
+  useEffect(() => {
+    progress.set(reduced ? (on ? 1 : 0) : withSpring(on ? 1 : 0, COMPOSER_GROW_SPRING));
+  }, [on, reduced, progress]);
+  return {
+    progress,
+    onWrap: (wraps) => {
+      if (wraps && on) setWrapped(true);
+    },
+  };
+}
+
 /** Row 1: the field, and the predicted next message as ghost text while the draft is empty. */
 function EditorRow(props: {
   readonly controller: ComposerController;
@@ -251,10 +305,21 @@ function EditorRow(props: {
   readonly prediction: ComposerPrediction | null;
   readonly autoFocus: boolean;
   readonly voice: boolean;
+  readonly inline: InlineRow;
 }) {
   const gt = useGT();
   const dark = useColorScheme() === "dark";
   const quietInk = useComposerQuietInk();
+  const { voice: voiceInput } = props.controller;
+  const inlineLeft = props.metrics.edgeInset + props.metrics.target + 4;
+  const inlineRight =
+    props.metrics.edgeInset + props.metrics.target * (voiceInput.showsMic ? 2 : 1) + 4;
+  const { progress } = props.inline;
+  const { textInset } = props.metrics;
+  const inset = useAnimatedStyle(() => ({
+    paddingLeft: textInset + (inlineLeft - textInset) * progress.get(),
+    paddingRight: textInset + (inlineRight - textInset) * progress.get(),
+  }));
   const fontFamily = useInterfaceFontFamilies().regular;
   const { controller, metrics, editorRef, hidden, prediction } = props;
   const [contentHeight, setContentHeight] = useState<number>(metrics.text.lineHeight);
@@ -297,13 +362,13 @@ function EditorRow(props: {
   const measuresPlaceholder =
     approvalPlaceholder === null && ghost === null && controller.draft.text.length === 0;
   return (
-    <View
+    <Animated.View
       style={[
         styles.editorRow,
         {
-          paddingHorizontal: metrics.textInset,
           minHeight: ghost === null ? undefined : CARD_PAD + Math.max(editor.height, ghostHeight),
         },
+        inset,
       ]}
     >
       <Animated.View style={[styles.editorClip, { marginVertical: editorClip }, field.style]}>
@@ -343,6 +408,7 @@ function EditorRow(props: {
           onContentSizeChange={({ height }) => {
             field.drive(editorFor(height).height - editorClip * 2);
             setContentHeight(height);
+            props.inline.onWrap(height > metrics.text.lineHeight * 1.5);
           }}
           style={[styles.editor, { height: editor.frameHeight, top: -editorClip }]}
           textStyle={{
@@ -411,7 +477,7 @@ function EditorRow(props: {
           </View>
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -424,12 +490,19 @@ function ControlRow(props: {
   readonly controller: ComposerController;
   readonly metrics: ComposerMetrics;
   readonly padMic: boolean;
+  readonly inline: InlineRow;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const dark = useColorScheme() === "dark";
   const { controller, metrics } = props;
   const [rowWidth, setRowWidth] = useState(() => lastRowWidth);
+  const { progress } = props.inline;
+  const { target } = metrics;
+  // One row, the controls ride up over the field's line; the field's own insets clear them.
+  const tuck = useAnimatedStyle(() => ({
+    marginTop: -ROW_TUCK - (target - ROW_TUCK) * progress.get(),
+  }));
   const { voice, circle, chips } = controller;
   const rowMic = voice.showsMic && !props.padMic;
   const dictationShown =
@@ -446,7 +519,8 @@ function ControlRow(props: {
     compactWidth: chips.compact ? COMPACT_CHIP_WIDTH : 0,
   });
   return (
-    <View
+    <Animated.View
+      pointerEvents="box-none"
       onLayout={(event) => {
         lastRowWidth = event.nativeEvent.layout.width;
         setRowWidth(lastRowWidth);
@@ -456,9 +530,9 @@ function ControlRow(props: {
         {
           minHeight: metrics.target,
           paddingHorizontal: metrics.edgeInset,
-          marginTop: -ROW_TUCK,
           paddingBottom: ROW_FOOT,
         },
+        tuck,
       ]}
     >
       {dictationShown ? (
@@ -485,7 +559,7 @@ function ControlRow(props: {
               controller.plus.onPick(id);
             }}
           />
-          <View style={styles.chips}>
+          <View style={styles.chips} pointerEvents="box-none">
             {chips.mode !== null && fitted.modePill ? (
               <ComposerQuietChip
                 metrics={metrics}
@@ -550,7 +624,7 @@ function ControlRow(props: {
           />
         </>
       )}
-    </View>
+    </Animated.View>
   );
 }
 

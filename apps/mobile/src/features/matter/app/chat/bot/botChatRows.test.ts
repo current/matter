@@ -4,6 +4,7 @@ import {
   bubbleMeasureRuns,
   decodeBotActivity,
   encodeBotActivity,
+  glueLinkSeparators,
   huggedBubbleTextWidth,
   isMatterBotCardItem,
   isPlainBubbleText,
@@ -66,11 +67,25 @@ describe("bubbleMeasureRuns", () => {
       { text: ", 226 files.", code: false, at: 28 },
     ]);
     expect(bubbleMeasureRuns("Done!")).toEqual([{ text: "Done!", code: false, at: 0 }]);
+    // A reply opening on code has no empty run sharing its offset (the runs are keyed by it).
+    expect(bubbleMeasureRuns("`docs/` has 37.")).toEqual([
+      { text: "docs/", code: true, at: 0 },
+      { text: " has 37.", code: false, at: 7 },
+    ]);
   });
 
   it("leaves formatted replies to the full width", () => {
     expect(bubbleMeasureRuns("- one\n- two")).toBeNull();
     expect(bubbleMeasureRuns("```\ncode\n```")).toBeNull();
     expect(bubbleMeasureRuns("**bold** reply")).toBeNull();
+  });
+});
+
+describe("glueLinkSeparators", () => {
+  it("keeps a separator on the link chip before it, never at a line's start", () => {
+    expect(glueLinkSeparators("[a.md](file:///a.md) · [b.md](file:///b.md)")).toBe(
+      "[a.md](file:///a.md)\u2060· [b.md](file:///b.md)",
+    );
+    expect(glueLinkSeparators("plain · words")).toBe("plain · words");
   });
 });

@@ -457,8 +457,12 @@ describe("composerCircleLook", () => {
     expect(look({ kind: "stop" }).fill).toBe(look({}).fill);
   });
 
-  it("keeps Voice Mode blue with a white wave, grey when unavailable", () => {
-    expect(look({ kind: "voice" })).toEqual({ fill: "#5B79A9", ink: "#FFFFFF", glyph: "wave" });
+  it("fills Voice Mode with the accent and a white wave, grey when unavailable", () => {
+    expect(look({ kind: "voice", voiceFill: "#0A60D0" })).toEqual({
+      fill: "#0A60D0",
+      ink: "#FFFFFF",
+      glyph: "wave",
+    });
     expect(look({ kind: "voice", disabled: true, dark: true })).toEqual({
       fill: "#2C2C2E",
       ink: "#636366",

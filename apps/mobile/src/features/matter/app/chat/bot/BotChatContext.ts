@@ -11,6 +11,9 @@ export interface BotChatPresentation {
 /** Set around a bot's own conversation (Main, a topic, a room discussion); null in any other chat. */
 export const BotChatContext = createContext<BotChatPresentation | null>(null);
 
+/** When the bot's newest run of messages last spoke, if the reader hasn't replied since. */
+export const BotGroupTailContext = createContext<number | null>(null);
+
 export function useBotChat(): BotChatPresentation | null {
   return use(BotChatContext);
 }

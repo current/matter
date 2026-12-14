@@ -196,7 +196,14 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   // The branch lives in the git menu: a slug under the title reads as a terminal's prompt.
   const owner = useBotForChat(chat, shell);
   const topic = owner !== null && owner.bot.mainThreadId !== chat.threadId;
-  const subtitle = topic ? owner.bot.name : (project?.title ?? "");
+  // A bot's Main names its handle only where it adds something: "@rex" under "Rex" says nothing.
+  const subtitle = topic
+    ? owner.bot.name
+    : owner !== null
+      ? owner.bot.handle.toLowerCase() === owner.bot.name.toLowerCase()
+        ? ""
+        : `@${owner.bot.handle}`
+      : (project?.title ?? "");
   const pr = gitStatus?.pr ?? null;
   // The chat's sheets live on the root stack, whichever stack holds the chat.
   const mountedRoutes: ReadonlyArray<string> = root.getState()?.routeNames ?? [];

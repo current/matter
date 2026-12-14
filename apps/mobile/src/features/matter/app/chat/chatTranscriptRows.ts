@@ -138,6 +138,11 @@ export interface ChatTranscriptRows {
   readonly live: ChatWorkGroup | null;
   /** Groups whose header is left out, so rows that join when one unfolds grow in. */
   readonly hidden: ReadonlySet<string>;
+  /**
+   * In a bot's chat, when its newest run of messages last spoke, while nothing the reader sent
+   * follows it: a status line that soon after continues that run. Null otherwise.
+   */
+  readonly botTailMs: number | null;
 }
 
 const RUNNING_STATUSES: ReadonlySet<string> = new Set(["pending", "running"]);
@@ -266,9 +271,10 @@ export function buildChatTranscriptRows(
   // An owned group hides while folded, and so does the live one, which the status line unfolds.
   // Work in a turn with no reply keeps its header, so nothing becomes unreachable.
   const ownedKeys = new Set([...owned.values()].flat().map((group) => group.key));
+  const botTail = { ms: null as number | null };
   const shown =
     bot !== null
-      ? botRows(rows, liveGroup, hidden)
+      ? botRows(rows, liveGroup, hidden, botTail)
       : !hideWork
         ? rows
         : rows.flatMap((row): ChatRow[] => {
@@ -290,6 +296,7 @@ export function buildChatTranscriptRows(
     rows: markEarlierSteers(markFinalReplies(shown, options.working)),
     live: liveGroup,
     hidden,
+    botTailMs: botTail.ms,
   };
 }
 
@@ -302,9 +309,10 @@ function botRows(
   rows: ReadonlyArray<ChatRow>,
   liveGroup: ChatWorkGroup | null,
   hidden: Set<string>,
+  tail: { ms: number | null },
 ): ChatRow[] {
   let lastBotMs: number | null = null;
-  return rows.flatMap((row): ChatRow[] => {
+  const shown = rows.flatMap((row): ChatRow[] => {
     if (row.kind === "work-group" && row.group === liveGroup && !row.group.open) {
       hidden.add(row.key);
       return [];
@@ -316,6 +324,8 @@ function botRows(
     lastBotMs = atMs;
     return [{ ...row, botLead }];
   });
+  tail.ms = lastBotMs;
+  return shown;
 }
 
 function markEarlierSteers(rows: ChatRow[]): ReadonlyArray<ChatRow> {

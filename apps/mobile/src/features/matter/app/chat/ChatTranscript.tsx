@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { BotGroupTailContext } from "./bot/BotChatContext";
 import {
   SEND_TO_TOP_ANCHOR_OFFSET,
   pinnedMessageTop,
@@ -845,7 +846,7 @@ export function ChatTranscript({
       reportFar(
         phase === PIN_NONE
           ? fromEnd > event.layoutMeasurement.height - hidden.get()
-          : phase === PIN_RESTING && pinnedReplyPastEnd(fromEnd),
+          : phase === PIN_RESTING && pinnedReplyPastEnd(fromEnd - sendPin.reserve.get()),
       );
     },
     onEndDrag: () => {
@@ -943,7 +944,9 @@ export function ChatTranscript({
     const rowContentTop = row.pageY - container.pageY;
     const scrollY = end.scrollY.get();
     if (phase === PIN_RESTING) {
-      const endBelow = marker.pageY - container.pageY - (scrollY + list.height - inset);
+      // The room is blank: only the reply running past the bottom edge leaves anything to jump to.
+      const endBelow =
+        marker.pageY - reserve.height - container.pageY - (scrollY + list.height - inset);
       reportFar(pinnedReplyPastEnd(endBelow));
       return;
     }
@@ -1127,6 +1130,9 @@ export function ChatTranscript({
                     // A pinned turn's message stays put as the keyboard comes and goes; its room
                     // takes up the change.
                     keyboardLiftBehavior={pin.phase !== PIN_NONE ? "never" : "whenAtEnd"}
+                    // Lifting nothing, the keyboard moves no row and sends no scroll event, so
+                    // the inset a resting pin reads its end from comes from here too.
+                    onContentInsetChange={(inset) => end.insetBottom.set(inset.bottom)}
                     onLayout={handleListLayout}
                     keyboardDismissMode="interactive"
                     keyboardShouldPersistTaps="always"
@@ -1206,7 +1212,9 @@ export function ChatTranscript({
                           </MText>
                         ) : null}
                         <ChatLiveWorkContext value={liveWork}>
-                          {source === null ? <AiStatusRow thread={thread} /> : source.status}
+                          <BotGroupTailContext value={built.botTailMs}>
+                            {source === null ? <AiStatusRow thread={thread} /> : source.status}
+                          </BotGroupTailContext>
                         </ChatLiveWorkContext>
                       </View>
                     </View>

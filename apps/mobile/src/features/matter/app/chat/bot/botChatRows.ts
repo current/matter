@@ -71,11 +71,13 @@ export function bubbleMeasureRuns(
   const prose = parts.filter((_, index) => index % 2 === 0).join("x");
   if (!isPlainBubbleText(prose === "" ? "x" : prose)) return null;
   let at = 0;
-  return parts.map((part, index) => {
-    const run = { text: index % 2 === 1 ? part.slice(1, -1) : part, code: index % 2 === 1, at };
-    at += part.length;
-    return run;
-  });
+  return parts
+    .map((part, index) => {
+      const run = { text: index % 2 === 1 ? part.slice(1, -1) : part, code: index % 2 === 1, at };
+      at += part.length;
+      return run;
+    })
+    .filter((run) => run.text.length > 0);
 }
 /**
  * A first guess at the width a short reply's bubble hugs, from its characters, until the text is
@@ -91,4 +93,12 @@ export function huggedBubbleTextWidth(
   for (const char of text.trim()) ems += charEms(char);
   const width = Math.ceil(ems * metrics.fontSize) + 2;
   return width <= metrics.maxWidth ? width : null;
+}
+
+/**
+ * A " · " after a link stays on the link's line: a word joiner takes the space before it, so no
+ * line of a bot's reply starts with the separator and the chip's own inset is its only gap.
+ */
+export function glueLinkSeparators(markdown: string): string {
+  return markdown.replace(/(\]\([^()\s]*\))[ \t]+·(?=[ \t])/gu, "$1\u2060·");
 }
