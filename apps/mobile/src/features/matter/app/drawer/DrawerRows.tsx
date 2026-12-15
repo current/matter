@@ -63,6 +63,14 @@ const PILL_RADIUS = 14;
 /** Trailing times, counts and chevrons carry ~1pt of side bearing; this lands their ink on the edge. */
 const TRAILING_INK = 1;
 const NAV_PILL_RADIUS = 10;
+/** Gap between a project folder and its name. */
+const FOLDER_GAP = 10;
+/** How far a subagent's title steps in under its parent's, in a project's outline. */
+const OUTLINE_STEP = 14;
+
+function folderWidth(scale: number): number {
+  return Math.round(SIDEBAR_GLYPH * Math.min(1.75, scale));
+}
 
 const SELECTED_LIGHT = PlatformColor("systemFill");
 const SELECTED_DARK = PlatformColor("tertiarySystemFill");
@@ -178,7 +186,7 @@ export function SidebarSectionHeader(props: {
     <View
       style={[
         styles.header,
-        props.project ? { paddingTop: 0, paddingBottom: 0, minHeight: 44 } : null,
+        props.project ? styles.projectHeader : null,
         { paddingLeft: props.edge, paddingRight: props.edge - TRAILING_INK },
       ]}
     >
@@ -203,10 +211,14 @@ export function SidebarSectionHeader(props: {
         style={[
           styles.label,
           faded,
-          props.project ? { flexDirection: "row", alignItems: "center", gap: 10 } : null,
+          props.project ? { flexDirection: "row", alignItems: "center", gap: FOLDER_GAP } : null,
         ]}
       >
-        {props.project ? <MSymbol name="folder" size={20} tintColor={folderTint} /> : null}
+        {props.project ? (
+          <View style={{ width: folderWidth(scale), alignItems: "center" }}>
+            <MSymbol name="folder" size={SIDEBAR_GLYPH * scale} tintColor={folderTint} />
+          </View>
+        ) : null}
         <MText
           variant={props.project ? "subheadline" : "footnote"}
           numberOfLines={props.project ? 1 : undefined}
@@ -366,7 +378,13 @@ export function useChatPreviewText(preview: ChatPreview): string | null {
 export function useChatRowTimeText(time: ChatRowTime | null): string | null {
   const gt = useGT();
   const locale = useLocale();
-  return chatRowTimeLabel(time, locale, gt({ context: "when a chat last moved" })`Yesterday`);
+  // The sidebar is narrow: a short weekday leaves the title its room, as Mail's iPad sidebar does.
+  return chatRowTimeLabel(
+    time,
+    locale,
+    gt({ context: "when a chat last moved" })`Yesterday`,
+    "short",
+  );
 }
 
 /** `useChatRowTimeText` for a list of times, with "Yesterday" passed in already localized. */
@@ -374,6 +392,7 @@ export function chatRowTimeLabel(
   time: ChatRowTime | null,
   locale: string,
   yesterday: string,
+  weekday: "long" | "short" = "long",
 ): string | null {
   if (time === null) return null;
   switch (time.kind) {
@@ -382,7 +401,7 @@ export function chatRowTimeLabel(
     case "yesterday":
       return yesterday;
     case "weekday":
-      return formatDate(locale, time.ms, { weekday: "long" });
+      return formatDate(locale, time.ms, { weekday });
     case "date":
       return formatDate(locale, time.ms, { day: "numeric", month: "numeric", year: "2-digit" });
   }
@@ -481,9 +500,18 @@ function DrawerChatRowView(props: {
   const oneLine = preview === null && !stacked;
   const gutter = gutterWidth(scale);
   const tile = tileSize(scale);
-  const tiled = !nested && !grouped;
+  const tiled = !props.outline && !nested && !grouped;
+  // The header's folder starts on the content edge; the row's content starts inside its pill.
+  const guide = props.edge - margin + folderWidth(scale) / 2;
+  const outlineLead = guide - PILL_PAD + 28 + (nested ? OUTLINE_STEP : 0);
   const timeText = time ? (
-    <MText variant="footnote" color="secondaryLabel" tabular numberOfLines={1}>
+    <MText
+      variant={props.outline ? "caption1" : "footnote"}
+      color="secondaryLabel"
+      tabular
+      numberOfLines={1}
+      style={styles.time}
+    >
       {time}
     </MText>
   ) : null;
@@ -499,7 +527,8 @@ function DrawerChatRowView(props: {
       style={[
         styles.chatRow,
         oneLine && styles.oneLine,
-        props.outline && oneLine && { minHeight: 44 },
+        props.outline && styles.outlineRow,
+        props.outline && oneLine && { minHeight: NAV_ROW },
         { marginHorizontal: margin, paddingRight: props.edge - margin - TRAILING_INK },
       ]}
     >
@@ -513,37 +542,33 @@ function DrawerChatRowView(props: {
               ]}
             />
           ) : null}
-          {/* A row filed under its project's header leaves the tile column empty, so its words
-              still start on the sidebar's one text column, and its mark moves in beside them, as
-              Mail's unread dot sits by its sender. A subagent steps in one more level, its mark
-              under its parent's title, as an outline indents a child. */}
           {props.outline ? (
-            <View style={{ width: nested ? 34 : 16, alignSelf: "stretch" }}>
+            <>
+              <View pointerEvents="none" style={[styles.branch, { left: guide }]} />
               <View
-                style={{
-                  position: "absolute",
-                  left: 13,
-                  top: -9,
-                  bottom: -9,
-                  width: 1,
-                  backgroundColor: MatterColors.secondaryFill,
-                }}
-              />
-            </View>
-          ) : tiled ? null : (
-            <View style={{ width: tile + TILE_GAP + (nested ? gutter + GUTTER_GAP : 0) }} />
+                style={[styles.outlineLead, { width: outlineLead, height: TITLE_LINE * scale }]}
+              >
+                <ChatStatusMark entry={props.entry} size={Math.round(8 * Math.min(1.6, scale))} />
+              </View>
+            </>
+          ) : (
+            <>
+              {tiled ? null : (
+                <View style={{ width: tile + TILE_GAP + (nested ? gutter + GUTTER_GAP : 0) }} />
+              )}
+              {/* Beside a tile the mark centres on the row, as Messages' unread dot does by its
+                  avatar; else, and at accessibility sizes, on the title's first line. */}
+              <View
+                style={[
+                  styles.gutter,
+                  { width: gutter, height: TITLE_LINE * scale },
+                  tiled && !stacked && styles.centred,
+                ]}
+              >
+                <ChatStatusMark entry={props.entry} size={Math.round(DOT * Math.min(1.6, scale))} />
+              </View>
+            </>
           )}
-          {/* Beside a tile the mark centres on the row, as Messages' unread dot does by its
-              avatar; else, and at accessibility sizes, on the title's first line. */}
-          <View
-            style={[
-              styles.gutter,
-              { width: gutter, height: TITLE_LINE * scale },
-              tiled && !stacked && styles.centred,
-            ]}
-          >
-            <ChatStatusMark entry={props.entry} size={Math.round(DOT * Math.min(1.6, scale))} />
-          </View>
           {tiled ? (
             <View style={stacked ? styles.rowTileTop : styles.rowTile}>
               <ChatTile project={props.project} size={tile} />
@@ -553,17 +578,21 @@ function DrawerChatRowView(props: {
             <View style={styles.titleLine}>
               {/* Semibold only while unread, as Mail and Messages set an unread sender. */}
               <MText
-                variant="subheadline"
+                variant={props.outline ? "footnote" : "subheadline"}
                 weight={item.unread ? "600" : "400"}
                 numberOfLines={stacked ? 3 : 1}
-                style={styles.label}
+                style={[styles.label, props.outline && styles.outlineTitle]}
               >
                 {item.title}
               </MText>
               {stacked ? null : timeText}
             </View>
             {preview === null ? null : (
-              <MText variant="footnote" color="secondaryLabel" numberOfLines={stacked ? 3 : 1}>
+              <MText
+                variant={props.outline ? "caption1" : "footnote"}
+                color="secondaryLabel"
+                numberOfLines={stacked ? 3 : 1}
+              >
                 {preview}
               </MText>
             )}
@@ -647,6 +676,18 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   oneLine: { alignItems: "center" },
+  time: { flexShrink: 0 },
+  outlineTitle: { fontSize: 14, lineHeight: 20, letterSpacing: -0.15 },
+  outlineRow: { minHeight: 52, paddingVertical: 8 },
+  branch: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    width: 1,
+    backgroundColor: MatterColors.fill,
+  },
+  outlineLead: { justifyContent: "center", alignItems: "flex-end", paddingRight: 8 },
+  projectHeader: { paddingTop: 0, paddingBottom: 0, minHeight: NAV_ROW },
   chatPill: { ...StyleSheet.absoluteFill, borderRadius: PILL_RADIUS, borderCurve: "continuous" },
   gutter: { alignItems: "center", justifyContent: "center", marginRight: GUTTER_GAP },
   centred: { alignSelf: "center" },

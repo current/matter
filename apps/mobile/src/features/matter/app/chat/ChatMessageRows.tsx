@@ -393,24 +393,6 @@ function ChatUserRow(props: {
   });
   // The lifted bubble takes the width the bubble has at rest.
   const [shownWidth, setShownWidth] = useState(bubbleWidth);
-  // Wrapped text keeps its full width, so the bubble hugs its widest line's ink instead: the text
-  // keeps the width it wrapped at (its lines end on the space they broke at), and the lines are
-  // measured again without those spaces, so the bubble ends as far past the ink as it starts.
-  const [wrapped, setWrapped] = useState<{
-    readonly key: string;
-    readonly lines: string;
-    readonly textWidth: number;
-    readonly ink: number | null;
-  } | null>(null);
-  const wrapKey = `${fontScale}:${bubbleWidth}:${bubbleText}`;
-  const wrap = !long && wrapped !== null && wrapped.key === wrapKey ? wrapped : null;
-  const huggedWidth =
-    wrap === null
-      ? undefined
-      : Math.min(
-          bubbleWidth,
-          (wrap.ink === null ? wrap.textWidth : Math.ceil(wrap.ink * 3) / 3) + insetX * 2,
-        );
   const caption =
     props.pending === null || props.pending.acknowledged
       ? null
@@ -422,32 +404,6 @@ function ChatUserRow(props: {
   return (
     <View style={styles.userRow}>
       <MatterReplyHighlight messageId={props.messageId} />
-      {wrap !== null && wrap.ink === null ? (
-        <Text
-          key={fontScale}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          pointerEvents="none"
-          style={[
-            styles.measure,
-            {
-              fontSize: transcript.markdownStyle.fontSize,
-              lineHeight: transcript.markdownStyle.lineHeight,
-              fontFamily: transcript.markdownStyle.fontFamily,
-            },
-          ]}
-          onTextLayout={(event) => {
-            const ink = Math.max(0, ...event.nativeEvent.lines.map((line) => line.width));
-            setWrapped((current) =>
-              current?.key === wrap.key && current.lines === wrap.lines
-                ? { ...current, ink: Math.min(ink, current.textWidth) }
-                : current,
-            );
-          }}
-        >
-          {wrap.lines}
-        </Text>
-      ) : null}
       {props.attachments.length > 0 ? (
         <ChatAttachments
           environmentId={transcript.environmentId}
@@ -531,7 +487,7 @@ function ChatUserRow(props: {
             )}
             style={[
               styles.bubble,
-              { maxWidth: bubbleWidth, width: huggedWidth },
+              { maxWidth: bubbleWidth },
               tinted ? [styles.botUserBubble, { backgroundColor: tintBubble }] : null,
             ]}
           >
@@ -547,18 +503,8 @@ function ChatUserRow(props: {
                   fontFamily: transcript.markdownStyle.fontFamily,
                 },
                 tinted ? { color: MatterColors.white } : null,
-                wrap === null ? null : { width: wrap.textWidth },
               ]}
               {...(folded ? { numberOfLines: BUBBLE_FOLD_LINES - 2 } : {})}
-              onTextLayout={(event) => {
-                const lines = event.nativeEvent.lines;
-                if (lines.length < 2 || long) return;
-                // React Native's own Text needs the space a line broke at to keep its last word.
-                const textWidth = Math.ceil(Math.max(...lines.map((line) => line.width))) + 1;
-                const text = lines.map((line) => line.text.trimEnd()).join("\n");
-                if (wrapped?.key !== wrapKey || wrapped.textWidth !== textWidth)
-                  setWrapped({ key: wrapKey, lines: text, textWidth, ink: null });
-              }}
             >
               {bubbleText}
             </Text>
@@ -1331,7 +1277,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: BUBBLE_INSET_X,
     paddingVertical: BUBBLE_INSET_Y,
   },
-  bubbleText: { color: MatterColors.label },
+  bubbleText: { color: MatterColors.label, maxWidth: "100%" },
   foldButton: { alignSelf: "flex-start", paddingTop: 6 },
   assignment: { paddingRight: 4, flexDirection: "row", alignItems: "center", gap: 5 },
   caption: { paddingRight: 4 },
@@ -1356,7 +1302,6 @@ const styles = StyleSheet.create({
   botIndent: { paddingLeft: BOT_GUTTER },
   botWorkIndent: { paddingLeft: BOT_WORK_INDENT },
   fitSlack: { marginRight: -1 },
-  measure: { position: "absolute", top: 0, left: 0, opacity: 0 },
   botUserBubble: { paddingHorizontal: BOT_BUBBLE_INSET_X, paddingVertical: BOT_BUBBLE_INSET_Y },
   botBubble: {
     borderRadius: 20,

@@ -504,8 +504,9 @@ export function MatterDrawer() {
   // The list runs to the bottom edge, keeping only the inset the system reports there, and room
   // for the New chat capsule where it floats. In the Duo's tabletop pose it ends at the crease,
   // and New chat joins the page's bar under it.
-  const listBottom = crew ? 8 : deck > 0 ? 8 : insets.bottom + (capsule ? CAPSULE_HEIGHT + 16 : 8);
+  const listBottom = crew ? 16 : deck > 0 ? 8 : insets.bottom + (capsule ? CAPSULE_HEIGHT + 16 : 8);
   const floor = Math.max(12, insets.bottom);
+  const crewFoot = deck > 0 ? deck + 8 : railFoot;
 
   return (
     <>
@@ -555,6 +556,18 @@ export function MatterDrawer() {
                 wrap={wrapNeedsYou}
               />
             ) : null}
+            {crew ? (
+              // Rows scrolling up under the header fade out instead of being cut at its foot.
+              <View style={styles.fadeAnchor}>
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.softEdge,
+                    { top: 0, right: crease, experimental_backgroundImage: palette.sidebarFadeTop },
+                  ]}
+                />
+              </View>
+            ) : null}
             <LegendList
               renderScrollComponent={NativeScrollView}
               data={noChats ? [] : entries}
@@ -601,7 +614,8 @@ export function MatterDrawer() {
                         flexDirection: "row",
                         alignItems: "center",
                         paddingHorizontal: edge,
-                        minHeight: 46,
+                        marginTop: 12,
+                        minHeight: 44,
                       }}
                     >
                       <Text
@@ -713,12 +727,18 @@ export function MatterDrawer() {
               }}
             />
             {crew ? (
-              <CrewFooter
-                edge={edge}
-                trailing={trailing}
-                items={footer}
-                bottom={deck > 0 ? deck + 8 : floor}
-              />
+              <View style={styles.fadeAnchor}>
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.softEdge,
+                    { bottom: 0, right: crease, experimental_backgroundImage: palette.sidebarFade },
+                  ]}
+                />
+              </View>
+            ) : null}
+            {crew ? (
+              <CrewFooter edge={edge} trailing={trailing} items={footer} bottom={crewFoot} />
             ) : deck > 0 ? (
               // Rows scrolling down to the crease fade out there instead of being cut.
               <View
@@ -755,7 +775,7 @@ export function MatterDrawer() {
               <ChatsUndoNotice
                 bottom={
                   crew
-                    ? floor + 56
+                    ? crewFoot + 66
                     : deckBar !== null || !capsule
                       ? floor
                       : floor + CAPSULE_HEIGHT + 12
@@ -920,6 +940,9 @@ const styles = StyleSheet.create({
   filterChip: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 4 },
   capsuleSlot: { position: "absolute" },
   edgeFade: { position: "absolute", left: 0, height: TABLETOP_EDGE_FADE },
+  /** Takes no layout, so a soft edge can hang off it over the list beside it. */
+  fadeAnchor: { height: 0, zIndex: 1 },
+  softEdge: { position: "absolute", left: 0, height: 18 },
   capsule: {
     minHeight: CAPSULE_HEIGHT,
     flexDirection: "row",

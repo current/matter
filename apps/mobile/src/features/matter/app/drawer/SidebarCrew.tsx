@@ -119,7 +119,7 @@ export function SidebarCrew({
                 />
               );
             })}
-            {stride === 2 && !bots[index + 1] ? <View style={{ flex: 1 }} /> : null}
+            {stride === 2 && !bots[index + 1] ? <View style={styles.emptyTile} /> : null}
           </View>
         ),
       )}
@@ -174,9 +174,9 @@ export function CrewFooter({
   const tint = useMatterTint();
   return (
     <View
-      style={{ paddingLeft: edge, paddingRight: trailing, paddingBottom: bottom, paddingTop: 6 }}
+      style={{ paddingLeft: edge, paddingRight: trailing, paddingBottom: bottom, paddingTop: 8 }}
     >
-      <GlassControl radius={24} style={styles.bar}>
+      <GlassControl radius={25} style={styles.bar}>
         {items.map((nav) => (
           <Pressable
             accessibilityRole="button"
@@ -191,18 +191,15 @@ export function CrewFooter({
           >
             <MSymbol
               name={nav.icon}
-              size={16}
+              size={18}
               tintColor={nav.selected ? tint : MatterColors.label}
             />
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.8}
-              style={{
-                color: nav.selected ? tint : MatterColors.label,
-                fontSize: 13,
-                flexShrink: 1,
-              }}
+              minimumFontScale={0.85}
+              maxFontSizeMultiplier={1.3}
+              style={[styles.actionLabel, { color: nav.selected ? tint : MatterColors.label }]}
             >
               {nav.title}
             </Text>
@@ -217,6 +214,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: 7 },
   heading: { fontSize: 17, fontWeight: "600", color: MatterColors.label, flex: 1 },
   pair: { flexDirection: "row", gap: 8 },
+  emptyTile: { flex: 1, paddingHorizontal: 10, borderWidth: 1.5, borderColor: "transparent" },
   tile: {
     flex: 1,
     minWidth: 0,
@@ -236,13 +234,16 @@ const styles = StyleSheet.create({
   },
   detail: { fontSize: 12, color: MatterColors.secondaryLabel },
   room: { flex: 1, fontSize: 15, color: MatterColors.label },
-  bar: { flexDirection: "row", paddingHorizontal: 6, minHeight: 46 },
+  // As iOS 26's floating tab bar: each item's glyph over its name, so every name keeps its room.
+  bar: { flexDirection: "row", paddingHorizontal: 8, paddingVertical: 3, minHeight: 50 },
   action: {
     flex: 1,
-    flexDirection: "row",
+    minWidth: 0,
     justifyContent: "center",
     alignItems: "center",
     minHeight: 44,
-    gap: 5,
+    paddingHorizontal: 4,
+    gap: 1,
   },
+  actionLabel: { fontSize: 11, fontWeight: "500", letterSpacing: 0.06 },
 });

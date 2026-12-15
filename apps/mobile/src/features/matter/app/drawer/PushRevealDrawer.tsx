@@ -535,7 +535,12 @@ export function PushRevealDrawer(props: {
       </GestureDetector>
       {overlaying ? (
         <>
-          <Animated.View pointerEvents="none" style={[styles.scrim, scrimStyle]} />
+          {/* Over the Duo's bar's ground too, so the page and the bar beside it dim as one; the
+              bar's glass controls draw over it and stay live. */}
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.scrim, { left: -before, right: -under }, scrimStyle]}
+          />
           <GestureDetector gesture={pans.drawer}>
             <Animated.View
               style={[
@@ -582,7 +587,10 @@ export function PushRevealDrawer(props: {
             { left: shellWidth, width: cover.width, backgroundColor: cover.color },
             edgeStyle,
           ]}
-        />
+        >
+          {/* Dims with the page it covers, so the two never part at the shell's edge. */}
+          <Animated.View style={[styles.scrim, scrimStyle]} />
+        </Animated.View>
       ) : null}
     </View>
   );
