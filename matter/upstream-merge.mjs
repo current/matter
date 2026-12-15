@@ -47,21 +47,23 @@ export function mergeUpstream({ cwd = process.cwd(), tag, url = UPSTREAM_URL, re
   const target = git(["rev-parse", `refs/tags/${tag}^{commit}`], { cwd });
   if (target === base) return { status: "up-to-date", target };
 
-  const merged = tryGit(
-    ["merge-tree", "--write-tree", "--name-only", `--merge-base=${base}`, "HEAD", target],
-    { cwd },
-  );
+  const merged = tryGit(["merge-tree", "--write-tree", `--merge-base=${base}`, "HEAD", target], {
+    cwd,
+  });
   const [tree, ...rest] = merged.out.split("\n");
   if (merged.ok) {
     git(["merge", "--ff-only", "--quiet", commit(cwd, tree, target, tag)], { cwd });
     return { status: "merged", target };
   }
   if (merged.status !== 1) throw new Error(`git merge-tree failed:\n${merged.out}`);
-  const files = rest.slice(0, rest.indexOf("") === -1 ? undefined : rest.indexOf(""));
+  const stages = rest.slice(0, rest.indexOf("") === -1 ? undefined : rest.indexOf(""));
+  const files = [...new Set(stages.map((line) => line.split("\t")[1]))];
   if (!resolve) return { status: "conflict", target, files };
 
-  git(["read-tree", "-m", "-u", base, "HEAD", target], { cwd });
-  tryGit(["merge-index", "-o", "-q", "git-merge-one-file", "-a"], { cwd });
+  // merge-tree's tree follows renames and holds the conflict markers; read-tree with a base doesn't.
+  git(["read-tree", "-m", "-u", "HEAD", tree], { cwd });
+  const unstage = files.map((file) => `0 ${"0".repeat(40)}\t${file}\n`).join("");
+  git(["update-index", "--index-info"], { cwd, input: unstage + stages.join("\n") + "\n" });
   NodeFS.writeFileSync(statePath(cwd), JSON.stringify({ tag, target }));
   return { status: "resolving", target, files };
 }
