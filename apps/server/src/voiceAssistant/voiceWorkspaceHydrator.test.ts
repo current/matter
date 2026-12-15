@@ -21,6 +21,7 @@ import type { VoiceWorkspaceContext } from "../../../../matter/voice-assistant/t
 import type { ActiveThreadListEntry } from "../orchestration-v2/ProjectionStore.ts";
 import {
   hydrateVoiceWorkspaceContext,
+  voiceChatContext,
   type VoiceHydratorProjectService,
   type VoiceHydratorThreadManagement,
 } from "./voiceWorkspaceHydrator.ts";
@@ -148,6 +149,54 @@ function emptyContext(overrides: Partial<VoiceWorkspaceContext> = {}): VoiceWork
 }
 
 describe("voiceWorkspaceHydrator", () => {
+  it.effect("reads an idle topic and its bot name without reading Main messages", () =>
+    Effect.gen(function* () {
+      const main = makeShell({ id: "matter-bot-1", projectId: "p", title: "Orchid" });
+      const topic = makeShell({
+        id: "matter-topic-2",
+        rootThreadId: main.id,
+        projectId: "p",
+        title: "Release plan",
+        status: "completed",
+      });
+      const reads: string[] = [];
+      const context = yield* voiceChatContext({
+        environmentId: LOCAL_ENV,
+        threadId: topic.id,
+        projectService: {
+          getById: () => Effect.succeedSome(makeProject({ id: "p", title: "Website" })),
+        },
+        threadManagement: {
+          getShellSnapshot: (opts) =>
+            Effect.succeed({
+              schemaVersion: 1,
+              snapshotSequence: 1,
+              threads: [main, topic].filter((t) => opts?.threadIds?.includes(t.id)),
+              archivedThreads: [],
+            }),
+          getThreadRecords: (id) => {
+            reads.push(id);
+            return Effect.succeed({
+              messages: [
+                { role: "user", text: "Check tests" },
+                { role: "assistant", text: "Ready" },
+              ],
+            } as never);
+          },
+        },
+      });
+      assert.deepStrictEqual(reads, [topic.id]);
+      assert.deepStrictEqual(
+        context.projects.map((project) => project.id),
+        ["p"],
+      );
+      assert.strictEqual(context.threads.length, 1);
+      assert.strictEqual(context.threads[0]?.botName, "Orchid");
+      assert.strictEqual(context.threads[0]?.projectTitle, "Website");
+      assert.strictEqual(context.threads[0]?.latestAssistantMessage, "Ready");
+    }),
+  );
+
   it.effect(
     "surfaces parent/main threads and child subagent hierarchy even when client sent only subagents or empty context",
     () =>

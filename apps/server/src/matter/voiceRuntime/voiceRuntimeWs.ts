@@ -154,15 +154,17 @@ export function makeVoiceRuntimeRoute(tts: Tts, assistant: Assistant) {
           const earlyAudio: Uint8Array[] = [];
 
           const startSession = (start: Extract<VoiceRuntimeClientMessage, { type: "start" }>) => {
-            const projectNames = cachedProjectNames ?? [];
+            const projectNames = start.activeThreadId == null ? (cachedProjectNames ?? []) : [];
             const workspace = () =>
               new Promise<{ prompt: string; projectNames: ReadonlyArray<string> }>(
                 (resolve, reject) =>
                   runFork(
                     assistant.runtime.workspace(start.activeThreadId ?? null).pipe(
+                      Effect.timeout("1500 millis"),
                       Effect.tap((context) =>
                         Effect.sync(() => {
-                          cachedProjectNames = voiceWorkspaceKeyterms(context);
+                          if (start.activeThreadId == null)
+                            cachedProjectNames = voiceWorkspaceKeyterms(context);
                           latestContext = context;
                         }),
                       ),

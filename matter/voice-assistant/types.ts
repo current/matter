@@ -168,6 +168,7 @@ export interface VoiceWorkspaceProjectSummary {
 }
 
 export interface VoiceWorkspaceThreadSummary {
+  readonly botName?: string;
   readonly environmentId: string;
   readonly threadId: string;
   readonly title: string;

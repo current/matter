@@ -8,14 +8,28 @@ internal import T3VoiceRuntime
 @objc(MatterAgentActivityBridge)
 final class MatterAgentActivityBridge: NSObject, AgentActivityPresenting {
   private var activity: Activity<MatterRunAttributes>?
+  /// Every ActivityKit call suspends, so each operation waits for the one before it; otherwise a
+  /// chat switch and an end interleave, leaving an activity no reference can end.
+  @MainActor private var tail: Task<Void, Never>?
 
   override init() {
     super.init()
     // JS presents the run again as it starts; anything still up is from an earlier process.
-    Task {
-      for stale in Activity<MatterRunAttributes>.activities {
-        await stale.end(nil, dismissalPolicy: .immediate)
+    // Queued first, so it can't end an activity a present has just requested.
+    DispatchQueue.main.async {
+      self.enqueue {
+        for stale in Activity<MatterRunAttributes>.activities {
+          await stale.end(nil, dismissalPolicy: .immediate)
+        }
       }
+    }
+  }
+
+  @MainActor private func enqueue(_ operation: @escaping @MainActor () async -> Void) {
+    let previous = tail
+    tail = Task { @MainActor in
+      await previous?.value
+      await operation()
     }
   }
 
@@ -47,28 +61,39 @@ final class MatterAgentActivityBridge: NSObject, AgentActivityPresenting {
     let startedAt = (content["startedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
     // A run the app stops hearing about (suspended) reads as out of date after ten minutes.
     let staleDate = Date.now.addingTimeInterval(10 * 60)
-    Task { @MainActor in
-      if let activity, activity.activityState == .active {
-        if activity.attributes.chatId == chatId {
-          await activity.update(ActivityContent(state: state, staleDate: staleDate))
-          return
-        }
-        await activity.end(nil, dismissalPolicy: .immediate)
+    DispatchQueue.main.async {
+      self.enqueue {
+        await self.show(chatId: chatId, startedAt: startedAt, state: state, staleDate: staleDate)
       }
-      activity = nil
-      guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-      activity = try? Activity.request(
-        attributes: MatterRunAttributes(chatId: chatId, startedAt: startedAt ?? .now),
-        content: ActivityContent(state: state, staleDate: staleDate),
-        pushType: nil)
     }
   }
 
-  func end() {
-    Task { @MainActor in
-      guard let activity else { return }
-      self.activity = nil
+  @MainActor private func show(
+    chatId: String, startedAt: Date?, state: MatterRunAttributes.ContentState, staleDate: Date
+  ) async {
+    // Past its stale date an activity is `.stale`, still on screen: update or end it, never drop it.
+    if let activity, activity.activityState == .active || activity.activityState == .stale {
+      if activity.attributes.chatId == chatId {
+        await activity.update(ActivityContent(state: state, staleDate: staleDate))
+        return
+      }
       await activity.end(nil, dismissalPolicy: .immediate)
+    }
+    activity = nil
+    guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+    activity = try? Activity.request(
+      attributes: MatterRunAttributes(chatId: chatId, startedAt: startedAt ?? .now),
+      content: ActivityContent(state: state, staleDate: staleDate),
+      pushType: nil)
+  }
+
+  func end() {
+    DispatchQueue.main.async {
+      self.enqueue {
+        guard let activity = self.activity else { return }
+        self.activity = nil
+        await activity.end(nil, dismissalPolicy: .immediate)
+      }
     }
   }
 }

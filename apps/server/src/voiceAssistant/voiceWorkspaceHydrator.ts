@@ -1,5 +1,6 @@
 import {
   isLiveSubagentShell,
+  isMatterBotFamilyThread,
   ProviderRequestKind,
   ThreadId,
   type OrchestrationV2ConversationMessage,
@@ -10,6 +11,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import type {
@@ -686,3 +688,95 @@ export const hydrateVoiceWorkspaceContext = Effect.fn(
     pendingApprovals: mergedApprovals,
   };
 });
+
+/** A scoped voice turn reads only its own messages, even when the bot has other conversations. */
+export const voiceChatContext = Effect.fn("voiceWorkspaceHydrator.voiceChatContext")(
+  function* (input: {
+    readonly environmentId: string;
+    readonly threadId: string;
+    readonly projectService: Pick<ProjectService.ProjectService["Service"], "getById">;
+    readonly threadManagement: VoiceHydratorThreadManagement;
+  }): Effect.fn.Return<VoiceWorkspaceContext> {
+    const { environmentId, threadId, projectService, threadManagement } = input;
+    const context: VoiceWorkspaceContext = {
+      activeEnvironmentId: environmentId,
+      activeThreadId: threadId,
+      activeRoute: null,
+      mainWindowFocused: false,
+      composerFocused: false,
+      projects: [],
+      threads: [],
+      pendingApprovals: [],
+      pendingQuestions: [],
+    };
+    const lookup = threadManagement.getShellSnapshot;
+    if (!lookup || !threadId) return context;
+    const read = (id: ThreadId) =>
+      lookup({ location: "active", threadIds: [id] }).pipe(
+        Effect.map((snapshot) =>
+          snapshot.threads.find(
+            (shell) => shell.id === id && shell.archivedAt === null && shell.deletedAt === null,
+          ),
+        ),
+        Effect.orElseSucceed(() => undefined),
+      );
+    const shell = yield* read(ThreadId.make(threadId));
+    if (!shell) return context;
+    const root = shell.lineage.rootThreadId;
+    const bot = isMatterBotFamilyThread(shell);
+    const main = bot && root !== shell.id ? yield* read(root) : shell;
+    if (
+      bot &&
+      (!main || main.projectId !== shell.projectId || main.lineage.rootThreadId !== main.id)
+    )
+      return context;
+    const [project, details] = yield* Effect.all(
+      [
+        projectService.getById(shell.projectId).pipe(
+          Effect.map(Option.getOrNull),
+          Effect.orElseSucceed(() => null),
+        ),
+        readThreadDetails({ threadManagement, environmentId, shell, includeRequests: false }),
+      ],
+      { concurrency: "unbounded" },
+    );
+    const last = shell.latestVisibleMessage;
+    const activeProject =
+      project?.archivedAt === null && project.deletedAt === null && project.id === shell.projectId
+        ? project
+        : null;
+    return {
+      ...context,
+      projects: activeProject
+        ? [
+            {
+              id: activeProject.id,
+              title: activeProject.title,
+              workspaceRoot: activeProject.workspaceRoot,
+            },
+          ]
+        : [],
+      threads: [
+        {
+          environmentId,
+          threadId,
+          title: shell.title,
+          projectId: shell.projectId,
+          projectTitle: activeProject?.title ?? null,
+          ...(bot && main ? { botName: main.title } : {}),
+          status: mapShellStatus(shell, undefined),
+          updatedAt: DateTime.formatIso(shell.updatedAt),
+          isActive: true,
+          latestUserMessage:
+            last?.role === "user"
+              ? compactSnippet(last.text, 200)
+              : (details?.latestUserMessage ?? null),
+          latestAssistantMessage:
+            last?.role === "assistant"
+              ? compactSnippet(last.text, 280)
+              : (details?.latestAssistantMessage ?? null),
+        },
+      ],
+    };
+  },
+);

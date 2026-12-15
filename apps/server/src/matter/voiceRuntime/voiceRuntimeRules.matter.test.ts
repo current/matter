@@ -7,15 +7,72 @@ import {
   hasExplicitDelegationIntent,
   requestedVoiceDriver,
 } from "./voiceDelegationGuard.ts";
+import { VoiceEchoGuard } from "./voiceEchoGuard.ts";
 import {
   VOICE_HOLD_MS,
   voiceHeldTurnDeadline,
   voiceTranscriptLooksUnfinished,
 } from "./voiceHoldRule.ts";
 import { createVoicePhraseChunker } from "./voicePhraseChunker.ts";
-import { voiceThreadStatus } from "./voiceWorkspaceDigest.ts";
+import { voiceThreadStatus, voiceWorkspacePrompt } from "./voiceWorkspaceDigest.ts";
 
 const APPS = ["Safari", "Google Chrome", "Notes", "Music", "Slack", "Visual Studio Code"];
+
+describe("VoiceEchoGuard", () => {
+  it("filters a spoken command during playback and its recognition tail, never before or indefinitely", () => {
+    const reply = new VoiceEchoGuard(1);
+    reply.audio("You can say Open Safari.", 480_000);
+    assert.isNull(reply.classify("Open Safari", 900, false));
+    reply.start(1_000);
+    assert.strictEqual(reply.classify("Open", 1_300, true), "pending");
+    assert.strictEqual(reply.classify("open SAFARI!", 2_000, false), "echo");
+    reply.end(2_200);
+    assert.strictEqual(reply.classify("Open Safari", 3_000, false), "echo");
+    assert.isNull(reply.classify("Open Safari", 5_000, false));
+  });
+
+  it("blocks even a one-word volume feedback loop but expires without a drain", () => {
+    const reply = new VoiceEchoGuard(2);
+    reply.audio("Louder.", 48_000);
+    reply.start(0);
+    assert.strictEqual(reply.classify("louder", 800, false), "echo");
+    assert.isNull(reply.classify("Louder", 4_000, false));
+  });
+
+  it("recognizes a clipped passage with a transcription error, preserving corrections and new words", () => {
+    const reply = new VoiceEchoGuard(3);
+    reply.audio("I’ll check the current build for you. Say stop to cancel.", 240_000);
+    reply.start(0);
+    for (const text of [
+      "I'll check the currant build for you",
+      "check the build for you",
+      "stop to cancel",
+    ]) {
+      assert.strictEqual(reply.classify(text, 4_000, true), "echo", text);
+    }
+    for (const text of [
+      "Stop",
+      "Cancel",
+      "I'll check the current build for you instead",
+      "Check the current build now",
+      "Build the current check",
+      "I'll check the current build, wait, for you",
+    ]) {
+      assert.isNull(reply.classify(text, 4_000, false), text);
+    }
+  });
+
+  it("lets a shared opening develop into an interruption and keeps short answers", () => {
+    const reply = new VoiceEchoGuard(4);
+    reply.audio("The build passed. Did you mean Safari? Say yes to go ahead.", 240_000);
+    reply.start(0);
+    assert.strictEqual(reply.classify("The build", 700, true), "pending");
+    assert.isNull(reply.classify("The build failed", 900, true));
+    for (const text of ["Yes", "Safari", "Go ahead"]) {
+      assert.isNull(reply.classify(text, 3_000, false), text);
+    }
+  });
+});
 
 describe("voiceTranscriptLooksUnfinished", () => {
   it("keeps listening after a filler, a function word or a trailing comma", () => {
@@ -212,6 +269,30 @@ describe("voiceThreadStatus", () => {
     pendingApprovals: [],
     pendingQuestions: [],
   };
+
+  it("grounds a project question in only the conversation on this host", () => {
+    const here = {
+      ...thread("Release plan", "running"),
+      botName: "Orchid",
+      latestUserMessage: "Check the build",
+      latestAssistantMessage: "The iOS tests are running.",
+    };
+    const focused = {
+      ...context,
+      activeEnvironmentId: "env",
+      activeThreadId: here.threadId,
+      threads: [...context.threads, { ...here, environmentId: "other", title: "Wrong host" }, here],
+    };
+    const prompt = voiceWorkspacePrompt(focused);
+    for (const part of ["Orchid", "Release plan", "Check the build", "iOS tests", "working"])
+      assert.include(prompt, part);
+    for (const part of ["Wrong host", "Ship docs", "Old work"]) assert.notInclude(prompt, part);
+    assert.include(voiceThreadStatus(focused, null), "Release plan");
+    assert.notInclude(voiceThreadStatus(focused, "login"), "Fix login");
+    const missing = { ...focused, threads: focused.threads.slice(0, -1) };
+    assert.notInclude(voiceWorkspacePrompt(missing), "Wrong host");
+    assert.notInclude(voiceThreadStatus(missing, null), "Ship docs");
+  });
 
   it("leads with what needs the user, then what is running", () => {
     assert.strictEqual(

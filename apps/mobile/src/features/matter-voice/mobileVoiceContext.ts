@@ -212,17 +212,21 @@ export function watchVoiceWorkspace(
 export function pickVoiceConnection(
   preferredEnvironmentId: string | null = null,
 ): PreparedConnection | null {
-  const newest = readShells()
-    .filter((shell) => shell.archivedAt === null)
-    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
-  const preferred = preferredEnvironmentId ?? newest?.environmentId ?? null;
   const presentations = appAtomRegistry.get(environmentPresentations.presentationsAtom);
-  const ordered = [...presentations.keys()].sort(
-    (a, b) => Number(b === preferred) - Number(a === preferred),
-  );
+  const ordered = [...presentations.keys()];
+  if (preferredEnvironmentId === null) {
+    const newest = readShells()
+      .filter((shell) => shell.archivedAt === null)
+      .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
+    ordered.sort(
+      (a, b) => Number(b === newest?.environmentId) - Number(a === newest?.environmentId),
+    );
+  }
   for (const environmentId of ordered) {
+    // A scoped socket and its saved transcript must never fall back to another paired machine.
+    if (preferredEnvironmentId !== null && environmentId !== preferredEnvironmentId) continue;
     const presentation = presentations.get(environmentId);
-    if (presentation?.connection.phase !== "connected") continue;
+    if (!presentation?.entry.enabled || presentation.connection.phase !== "connected") continue;
     if (
       !sessionHasScope(
         appAtomRegistry.get(environmentSession.sessionStateAtom(environmentId)),

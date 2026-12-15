@@ -16,8 +16,29 @@ const STATUS_WORDS: Record<VoiceWorkspaceThreadSummary["status"], string> = {
 const mainThreads = (context: VoiceWorkspaceContext) =>
   context.threads.filter((thread) => !thread.parentThreadId);
 
+function activeChat(context: VoiceWorkspaceContext) {
+  return context.threads.find(
+    (thread) =>
+      thread.threadId === context.activeThreadId &&
+      thread.environmentId === context.activeEnvironmentId,
+  );
+}
+
 /** A compact workspace paragraph for the voice model's system prompt (about 1–2k characters). */
 export function voiceWorkspacePrompt(context: VoiceWorkspaceContext): string {
+  if (context.activeThreadId !== null) {
+    const chat = activeChat(context);
+    if (!chat)
+      return "The selected chat is unavailable. Do not guess its contents or substitute other threads.";
+    return JSON.stringify({
+      bot: chat.botName,
+      conversation: chat.title.slice(0, 160),
+      project: chat.projectTitle?.slice(0, 120),
+      status: STATUS_WORDS[chat.status],
+      latestRequest: chat.latestUserMessage,
+      latestReply: chat.latestAssistantMessage,
+    });
+  }
   const projects = context.projects
     .filter((project) => !project.archived)
     .slice(0, 20)
@@ -41,6 +62,13 @@ export function voiceWorkspacePrompt(context: VoiceWorkspaceContext): string {
  * `query` narrows it to threads or projects whose names contain the words.
  */
 export function voiceThreadStatus(context: VoiceWorkspaceContext, query: string | null): string {
+  if (context.activeThreadId !== null) {
+    const chat = activeChat(context);
+    if (!chat) return "I can’t read this conversation right now.";
+    const name =
+      chat.botName && chat.botName !== chat.title ? chat.botName + ", " + chat.title : chat.title;
+    return name + " is " + STATUS_WORDS[chat.status] + ".";
+  }
   const words = (query ?? "")
     .toLowerCase()
     .split(/\s+/)

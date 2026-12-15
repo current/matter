@@ -74,7 +74,7 @@ import {
   hasExplicitDelegationIntent,
   requestedVoiceDriver,
 } from "../matter/voiceRuntime/voiceDelegationGuard.ts";
-import { hydrateVoiceWorkspaceContext } from "./voiceWorkspaceHydrator.ts";
+import { hydrateVoiceWorkspaceContext, voiceChatContext } from "./voiceWorkspaceHydrator.ts";
 import {
   readSafeProjectFile,
   searchWorkspace,
@@ -3098,6 +3098,14 @@ const make = Effect.gen(function* () {
     activeThreadId: string | null,
   ) {
     const localEnvironmentId = yield* serverEnvironment.getEnvironmentId;
+    if (activeThreadId !== null) {
+      return yield* voiceChatContext({
+        environmentId: localEnvironmentId,
+        threadId: activeThreadId,
+        projectService,
+        threadManagement,
+      });
+    }
     return yield* hydrateVoiceWorkspaceContext({
       reqContext: {
         activeEnvironmentId: localEnvironmentId,
@@ -3166,6 +3174,8 @@ const make = Effect.gen(function* () {
     }) {
       if (yield* benchBlocksLaunch) return { ok: false, spoken: BENCH_REFUSAL };
       const context = yield* runtimeWorkspace(input.activeThreadId);
+      if (input.activeThreadId !== null && context.projects.length === 0)
+        return { ok: false, spoken: "I can’t reach this chat’s project right now." };
       const wanted = input.project?.trim().toLowerCase() ?? "";
       const named = wanted
         ? (context.projects.find((project) => project.title.toLowerCase() === wanted) ??
