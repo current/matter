@@ -9,156 +9,185 @@
 <h1 align="center">Matter</h1>
 
 <p align="center">
-  a personal fork of t3 code, stripped of telemetry and rebuilt around native macOS craft, modular add-ons, and hands-free voice.
+  one fast, native-feeling workspace for every coding agent you already pay for.
 </p>
 
 <p align="center">
-  <a href="https://github.com/current/matter/releases">releases</a> ·
-  <a href="https://github.com/pingdotgg/t3code">upstream</a> ·
+  <a href="https://github.com/current/matter/releases">download</a> ·
   <a href="./docs/README.md">docs</a> ·
-  <a href="./matter/CONTEXT.md">fork notes</a> ·
   <a href="./LICENSE">mit</a>
 </p>
 
 <p align="center">
-  <img src="./matter/readme/hero-shell.png" width="100%" alt="Matter macOS shell with 38pt frameless topbar, liquid-glass material, Arc-style film grain, inset dark card, SF Symbols, and notch Dynamic Island" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./matter/readme/hero-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="./matter/readme/hero-light.webp" />
+    <img src="./matter/readme/hero-dark.webp" width="100%" alt="Matter on macOS: the timeline sidebar with a thread that needs you, a working thread and today's threads, beside a finished chat and the composer" />
+  </picture>
 </p>
 
-Matter tracks [`pingdotgg/t3code`](https://github.com/pingdotgg/t3code) nightly and runs your local coding agents (claude code, codex, cursor, opencode, grok build, antigravity, kiro, pi, muse code, fx, and any [ACP](./docs/user/providers-acp.md) agent) inside one fast, native-feeling workspace across desktop, web, and iOS.
+Matter runs the coding agents on your machine (claude code, codex, cursor, opencode, grok build, antigravity, kiro, pi, muse code, fx, and any [ACP](./docs/user/providers-acp.md) agent) on your own subscriptions, on mac, in the browser and on your phone. it puts what needs you first, spreads work across every account you have, and sends no telemetry.
 
-## what's different from upstream
+## features
 
-### macOS shell & customization
+### every agent, one window
 
-- **38pt frameless window** — browser-style outer frame with optically aligned macOS traffic lights, an inset dark page card directly below the topbar, and a transparent sidebar with zero seam.
-- **shell materials, color & film grain** — native `NSGlassEffectView` `liquid-glass` (regular or clear), adjustable `blur`, `transparent`, and `solid` materials with a transparency slider, an arc-style shell color (presets or any custom color, fitted to light and dark), and monochrome svg film grain (`0–100%`) across the outer frame and sidebar.
-- **solid icon packs** — filled SF Symbols by default (extracted on the build Mac via Swift, zero Apple glyphs committed), or switch live in settings → appearance to solar, phosphor, heroicons, remix, mingcute, fluent, ionicons, material, tabler, hugeicons or lucide.
-- **streaming text animation** — pick how assistant replies arrive in settings → appearance: instant, blur reveal with a riding caret, soft fade, rise & settle, smooth pace, rareui's burst reveal, ink, line settle, or phrase; each word animates once, and finished messages render exactly as upstream.
-- **ai status** — settings → appearance → ai status swaps the working timer for an animated status that names what the agent is doing (thinking, searching, editing, running a command, writing, needs your input), adapted from rareui; it stops the moment the turn ends.
-- **Matter sidebar** — a timeline: what needs you, including failed runs you haven't seen, and what's active first, then threads by day, each led by its project's icon, ending in folded snoozed and archived sections; a working thread's running subagents nested or counted on its row, crew (bots, then claude cloud and aside as one row each that open their session lists), and every usage limit on one row a click away from each account's limits. settings render in-card instead of a modal.
-- **status bar** — a thin row under the page with the open chat's branch and context, every provider's usage (click for each account's limits) and settings, in place of the sidebar's footer; toggle it in settings → appearance.
-- **attention cycling** — `mod+shift+u` (or the command palette) jumps to the next chat waiting on you, in the timeline's needs-you order, then to finished chats you haven't opened, and wraps.
-- **thread recap** — a short goal / done / where it stands / next summary of a long chat from the thread ribbon's more menu or the command palette, made only when you ask, cached until the chat moves on, and copyable as markdown for hand-offs.
-- **tasks** — a to-do list and kanban board (sidebar, command palette, `/tasks`) where tab hands a task to a real agent thread: pick provider, model, effort, project and local or worktree, press start, and the task follows the thread live. tasks whose thread needs you collect under awaiting you, and agents can file follow-ups to the board themselves.
+- **bring your own subscriptions** — each provider runs through its own CLI and sign-in. run them side by side, with several accounts per provider, each thread local or in its own worktree.
+- **desktop, browser and phone** — the mac app hosts everything. pair a browser or phone with a link over your network or tailscale https, and the web app installs as a pwa.
+- **other machines** — link more computers and run threads on them from the same window.
 
-### zero outbound telemetry
-
-- PostHog (`ingest.t3.codes`), Axiom relay OTLP tracing, and mobile `expo-observe` crash reporting are hard-disabled across server, web, desktop, and mobile.
-- Matter Connect relay, local logs, resource monitoring, and any user-configured OTLP export remain intact.
-
-### dynamic island & hands-free voice
-
-- **macOS notch pill** — see active threads, answer approvals or use voice. the bots view opens recent chats and rooms. reply to the main chat or stop its current run.
-- **Lilt GLSL Siri Wave** — 1:1 WebGL shaders across the notch pill, composer waveform, and in-thread voice mode.
-- **low-latency voice pipeline** — Deepgram Flux streaming STT, ElevenLabs `eleven_v4_turbo` streaming sentence TTS with full voice tuning, and speech-verified barge-in.
-- **workspace brain & in-thread voice mode** — server-hydrated workspace Q&A and codebase research, plus a ChatGPT-style in-thread voice mode on desktop and iOS.
-
-### modular add-ons
-
-every optional integration is **off by default** in settings → add-ons. disabled add-ons render no UI, run no background work, and add zero MCP tokens to agent context.
+### what needs you comes first
 
 <p align="center">
-  <img src="./matter/readme/addons-voice.png" width="100%" alt="Matter modular off-by-default add-ons alongside the in-thread voice mode with Lilt GLSL Siri Wave" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./matter/readme/question-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="./matter/readme/question-light.webp" />
+    <img src="./matter/readme/question-light.webp" width="100%" alt="an agent's question as a lettered card, with the thread under needs you in the sidebar" />
+  </picture>
 </p>
 
-| add-on            | transport / runtime          | what it adds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ----------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `grok bot`        | loopback CDP (`:9222`)       | chat with local Grok Bot teammates in the sidebar with character silhouettes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `devin bot`       | loopback CDP (`:9223`)       | v3 messages and "needs you" inbox tickets surfaced as pending requests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `matter bots`     | local or remote server       | pick a role in crew or write your own. choose a host, model, project and permissions. schedule briefs, track project events or watch new inbox mail by sender, subject or keywords. use braces for either keyword, like `{tuition finals}`. in settings → add-ons → matter bots, connect gmail through claude code, a running codex bot or shared mcp. grant read, draft or approved send per bot and inbox. imessage uses a mac and an allow list. routines run on an online host with the app closed. for overnight work, use a [linux server](matter/bot-computer/README.md) with its own provider. take over a private browser on mac, windows or linux. on your phone, confirm each paste or copy a browser selection. linux accepts one line of text at a time and offers offline desktop apps and document transfer. on mac and web, choose files from a folder for a one-time copy. attach the file from documents to the current chat as a draft. copy chat files to the computer after checking the host and bot. open artifacts from a reply to edit, compare, restore or share a revision. if someone saves first, compare your draft with the latest version. keep both in history or save a separate copy. export tables as csv or excel. restore deleted work from trash without bringing back its links. on desktop, select a passage to ask for changes or download an offline preview. read-only links require a reachable https host and last seven days unless revoked. choose whether to include future edits. on mac, web, iphone or duo, open a bot’s settings and choose move to another computer to copy its profile, memory, artifacts and eligible schedules. both bots stay paused while you review what to reconnect. between linux hosts you can copy selected documents. chats, project files and permissions stay on the original host. |
-| `bot email`       | agentmail REST + websocket   | give a matter bot its own inbox: mail arrives in its chat (caught up after a restart, never twice), it drafts replies you can edit, and nothing is sent until you click send or approve it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `bot slack`       | slack socket mode            | talk to matter bots from slack: mention the app and a bot's @handle, or dm it; the message lands in that bot's chat (once, even across restarts) and its reply comes back in the slack thread. a bot posts anywhere else only with the slack permission and your approval                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `bot telegram`    | telegram bot api             | talk to matter bots from telegram: each bot connects its own botfather token and long-polls by default, or uses your public https webhook base. allowed senders reach its chat once, replies return to the source conversation, and proactive posts need the telegram permission plus your approval                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `bot discord`     | discord gateway              | talk to matter bots from discord: each bot connects its own developer-portal token and hears dms, mentions and replies through the gateway. allowed senders reach its chat once, replies return to the source conversation, and proactive posts need the discord permission plus your approval                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `claude cloud`    | `claude` CLI + sessions API  | every claude.ai cloud session as a live thread: watch it work, reply, pull it into a local worktree. agents move heavy builds and test suites to the cloud on their own, more so on battery, and the chat hears back when the run is done                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `aside`           | `aside` CLI + its event log  | search and reopen aside chats on mac and iphone. turn on chat saving in settings → add-ons → aside for regular chats. questions open in aside on the mac                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `voice assistant` | local server + notch / web   | hands-free summaries, agent steering, workspace Q&A, and in-thread voice mode                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `matter design`   | local state dir + MCP tools  | a design canvas beside your chats: agents draw frames you edit, comment on and export, reviewing each section from a screenshot as they go, with bundled icons, real brand marks and 30 animated webgl shaders. frames can move: keyframes and hover states you play, scrub and export as mp4 or webm. components with variants and per-instance overrides, responsive breakpoints (tablet and phone views beside each frame, exported as media queries), and clickable prototypes you present full-window. hand a frame to a coding thread, compare it with the running build, snapshot a preview page into editable layers, and send comments to the chat's agent. fully local; only google fonts are fetched, once                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `phone calls`     | signalwire / twilio + funnel | agents call businesses for you: they work the phone menu, wait on hold in silence, talk to the person, then post the outcome to the thread. you approve every call, watch the live transcript, send instructions, take over or hang up. gemini live (free tier) or deepgram voice, recordings kept locally                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+- **timeline sidebar** — needs you (questions, approvals, plans and failed runs you haven't opened), then pinned and active threads, then the rest by day, each led by its project's icon. snoozed and archived fold away at the end. a run that goes quiet says so.
+- **attention cycling** — `cmd+shift+u` or the command palette jumps to the next chat waiting on you, then to finished chats you haven't opened.
+- **questions card** — agent questions arrive as lettered options. press a–i or 1–9, type something else inline, and step between questions.
+- **status bar** — the open chat's machine, branch and context, and every provider's usage, under the page.
 
-### fork extras
+### plans and goals
 
-- **app icon** — choose dark or light in settings → appearance. dark is the default. your choice changes the iphone, ipad or duo home screen icon or the running mac dock icon, independently of your theme.
-- **find an app** — search a bot’s connections by app, server or tool. check tools to see what a server offers before granting access. checking can start the server and leaves the bot’s access unchanged.
-- **zen mode on iphone and duo** — in settings → appearance, switch to recent conversations and a bot picker. hold a chat to preview the latest reply. the plus starts a new conversation with the selected bot. leave zen from the chat menu to return to your usual layout.
-- **bot inbox** — crew’s needs you row (or crew → … → bot inbox) lists every bot card, approval and question waiting on you, across computers. answer, open the chat or snooze each one with j, k, enter, e and s. in a bot’s settings, choose which of its messages notify you. message a bot from the palette without leaving the page.
-- **today in crew** — pick a computer to see pending decisions, deadlines linked to bot chats and recent routine results. open the matching conversation or routine without starting a run.
-- **automatic memory upkeep** — the chat and queue label memory updates started by the host. on mac and web, expand the label to read the request.
-- **bot calendars** — in a bot's settings, share google calendar (through claude code or a calendar mcp server) or any .ics address. the bot finds free times and offers them as a card; an event is created only when you click add, and guests get the calendar's invitation.
-- **new bot defaults** — in new bot, choose a model and effort, then set the default for that computer. you can override it for one bot or clear it there. existing bots and chats keep their settings.
-- **chat models** — open chats → review chat models on mac or conversations → review conversation models on iphone and duo. choose up to 32 idle private chats to use the bot’s current model and effort once. main, rooms and your drafts stay as they are.
-- **message reactions** — add or remove a reaction in a private bot chat or a room. everyone with access sees the count. each paired client can react once per emoji. reactions never start a reply or answer an approval.
-- **room discussions** — open a room’s discussion list to start a separate conversation with the same bots. each bot keeps a separate chat history for each discussion, apart from its personal chats and automatic memory. the bots still use their existing projects and connections. answer a question in the linked chat, then choose back to discussion to continue. membership, reply limits and member holds apply across the room. archive discussions individually and restore them from crew. type stop during a reply to choose between stopping it and sending the word. if delivery is unclear, check before retrying.
-- **room goals** — in an idle discussion, choose run a goal and pick the bot that will post the final answer. optional contributors reply once each. everyone in the discussion can read the goal and replies. mentions don’t add responders. a missing reply, a new message from you or a change to shared rules stops the handoff.
-- **room dictation** — with dictation enabled, use the microphone to add text to a room draft. type a bot’s handle to choose who replies. review the draft before sending.
-- **saved documents** — choose share to export a saved version as word or, on hosts with a supported browser, pdf. the host prints the pdf offline. you can also ask a bot to attach a pdf in a chat or discussion.
-- **quote a pdf page** — in a bot chat, open a pdf and choose add page text to draft. on iphone, use quote pdf page from the file menu, choose a page and review it. you can edit the excerpt before sending. scans need a text layer.
-- **take files with you** — in computer → documents on a linux bot, choose download zip on mac or web, or select files for zip on iphone. review up to 20 files and keep the originals on the bot’s computer. you can do this while it sleeps.
-- **follow a bot’s browser** — on mac or web, a shortcut appears in the current chat when the bot uses its browser. choose open computer to watch. choose float over chat to keep the same computer in view while you type. move it to either side or dock it again. on mac and windows hosts, main and numbered chat labels show where a tab started. a pointer briefly shows where the bot moves or clicks while you watch. the bot’s chats still share a browser profile.
-- **reference documents and apps** — choose protect from bot edits in the artifact menu, or in share on iphone. the bot and its routines can still read it. people with edit access can make changes or allow bot edits again.
-- **files in discussions** — ask a bot to make a document or spreadsheet and attach it in the discussion. everyone who can read the discussion can open the file. private chat attachments stay in their chat.
-- **reminders** — in a bot’s routines, set a time for a note to appear once in its main chat. it uses no model and sends no notification. it waits if the computer is offline or the bot is paused. edit or cancel it before it posts.
-- **routine files** — in a bot’s timed routine, choose add input to pin up to four saved versions. each run puts a copy in the main chat. later edits leave the pins alone. if a file goes missing, replace or remove it and turn the routine back on. these routines stay on the original computer when you move a bot.
-- **missed routines** — review missed runs and failed checks in the bot’s routines. a later recovery keeps the original times. marking a problem reviewed only changes this device and never repeats the work. if the bot failed to answer a page or inbox change, choose review retry to see the original message. ask again once sends that same message to the main chat. check for partial work first because actions could repeat.
-- **import a role** — on mac or web, open new bot → instructions → import role. review a local claude code, gemini cli or markdown file before applying its name and instructions. access and tools stay separate.
-- **retired bots** — restore a bot from its host’s fleet health. it returns paused with its chat, memory, artifacts and settings intact. review access before resuming.
-- **account fallback with exclusions** — automatically switches to another account with usage left when one runs out, with per-account exclusions (`fallbackExcludedInstanceIds`).
-- **multi-provider delegation** — when you ask for subagents or parallel work, agents spread the children across every signed-in subscription, favoring whichever has the most usage left; on by default, with a delegation pool you can trim in settings → threads.
-- **redesigned composer** — the prompt card sits in a shelf with the project, workspace and branch underneath; permissions on the left, a red send circle on the right.
-- **scroll edge styles** — pick how chat and pages meet the top edge as they scroll under it in settings → appearance: fade, shadow, blur, frost, or off.
-- **no surprise archiving** — a merged pull request no longer archives its thread; the open thread asks instead (archive or keep), unless you turn auto-archive back on in settings → threads.
-- **new messages scroll to top** — like chatgpt, a message you send rises to the top of the chat and the reply streams into the room below it without the chat scrolling; a scroll to end button shows once the reply runs past the bottom. on by default, per device, in settings → chat.
-- **in-chat replies** — reply directly to any user or assistant message from its hover bar; an in-card reply banner shows who you are replying to (esc cancels when empty), and sent replies render a clickable reference header that jumps back and highlights the original message.
-- **questions & plan overview cards** — agent questions arrive as a lettered card (press a–i or 1–9, type "something else" inline, step back and forth), and proposed plans as an overview with a to-do list, view plan and one-click approve, with an opt-in 30s auto-approve.
-- **composer predictions** — after each turn, the empty composer offers your likely next message in your own voice, for every provider; tab or → fills it in.
-- **stalled turn flags** — flags running turns with no agent activity for 10 minutes.
-- **multi-project delegation** — delegate tasks across local projects from one thread.
-- **matter on iOS** — the phone app carries the desktop look: the timeline thread list, the tighter chat with live ai status, the shelf composer with plan and goal modes, the questions and plan overview cards, the whisper pill, replies, predictions, the archive-on-merge prompt, streaming text and a tasks tab with awaiting you, swipe to finish and start-an-agent.
-- **phone pairing & iOS sideloading** — Tailscale HTTPS pairing links serve Matter's bundled web UI and installable PWA directly; free Apple ID iOS builds work out of the box via `T3CODE_IOS_PERSONAL_TEAM=1`.
-- **automatic upstream nightly merges** — CI merges the newest upstream nightly tag into every macOS arm64 prerelease and re-signs with the fork's certificate.
-- **`matter.json` project config** — reads `matter.json` first and falls back to upstream's `t3.json`.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./matter/readme/plan-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="./matter/readme/plan-light.webp" />
+    <img src="./matter/readme/plan-dark.webp" width="100%" alt="a proposed plan as an overview card with a summary, to-dos, view plan and approve" />
+  </picture>
+</p>
 
-## install & build
+- **plan mode** — the agent plans in its provider's own plan mode. the plan arrives as an overview with its to-dos, view plan and one-click approve, with an optional 30 s auto-approve.
+- **goal mode** — hand over an outcome instead of a step. on codex, claude, opencode and antigravity it runs as the provider's own `/goal`.
+- `shift+tab`, the mode menu in the model picker, or `/plan`, `/goal` and `/default` switch modes. the active mode shows as a pill beside `+`.
 
-### prebuilt macOS releases
+### every account at work
 
-download the latest signed macOS arm64 build from [GitHub Releases](https://github.com/current/matter/releases). installed builds pick up new CI prereleases through the in-app updater.
+- **delegation across subscriptions** — when you ask for subagents or parallel work, children spread across every signed-in account, ranked by how much usage each can spend before its limits reset. trim the pool and cap children per account in settings → threads.
+- **switch to an account with usage left** — when one account runs out, work moves on to another, skipping any you exclude.
+- **usage at a glance** — every provider's tightest limit in the status bar. click one for each account's windows and resets.
+- **whisper pill** — running subagents, background commands, servers and automations sit on the composer, each with its own stop.
 
-### local development
+### tasks
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./matter/readme/tasks-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="./matter/readme/tasks-light.webp" />
+    <img src="./matter/readme/tasks-light.webp" width="100%" alt="the tasks kanban board with to do, in progress, in review and done columns" />
+  </picture>
+</p>
+
+a list and kanban board (sidebar, command palette, `/tasks`) shared by every device. start hands a task to a real agent thread with the provider, model, project and workspace you pick, and the card follows the thread live. tasks whose thread needs you collect under awaiting you, and agents can file follow-ups to the board themselves.
+
+### the chat
+
+- **composer** — one shelf: attach, `@` and `/` up front, a plan or goal pill, the model picker, dictation and send. project, branch, workspace and permissions sit underneath.
+- **predictions** — after each turn the empty composer offers your likely next message, for every provider. tab or → takes it.
+- **replies** — reply to any message. the reply shows above your message and jumps back to the original.
+- **new messages scroll to top** — the message you send rises to the top and the reply streams in below it without the chat moving.
+- **thread recap** — a short goal, done so far, where it stands and next for any long chat, made only when you ask and copyable for hand-offs.
+- **no surprise archiving** — a merged pull request no longer archives its thread. the open thread asks instead.
+- **streaming text and ai status** — pick how replies arrive (instant, blur reveal, soft fade, rise, smooth pace, ink, line settle, phrase) and let the working row name what the agent is doing.
+
+### make it yours
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./matter/readme/appearance-dark.webp" />
+    <source media="(prefers-color-scheme: light)" srcset="./matter/readme/appearance-light.webp" />
+    <img src="./matter/readme/appearance-dark.webp" width="100%" alt="settings → appearance with app icon, shell material, transparency, glass style, shell color and grain" />
+  </picture>
+</p>
+
+- **shell** — a frameless window in liquid glass, blur, transparent or solid, with its own transparency, tint and film grain.
+- **type and icons** — choose the interface font and a solid icon pack (sf symbols, hugeicons, phosphor, solar and more), switched live.
+- **composer and edges** — composer material, style and color, and how content meets the top edge (fade, shadow, blur, frost).
+- **app icon** — dark or light, for the mac dock and the iphone home screen, independent of the theme.
+
+### iphone, ipad and duo
+
+a native ios 26 app in liquid glass: a sidebar, tab bar or glass bar, the same chat, composer, questions and plan cards, tasks, voice mode, home screen widgets and live activities. built first for the iphone duo's folding screen. android keeps the classic app.
+
+### bots
+
+persistent teammates with their own memory, on any computer you connect (the matter bots add-on).
+
+- **create** — start from a role, a template or your own instructions, then choose the host, model, project and what each bot may do.
+- **routines** — schedules, page and inbox watches, project events and webhooks keep running with the app closed. for overnight work, use a [linux server](matter/bot-computer/README.md).
+- **crew and the bot inbox** — bots and rooms live in the sidebar, and the bot inbox lists every card, approval and question waiting on you across computers.
+- **rooms** — group chats with two to six bots, with separate discussions and shared goals.
+- **cards, not walls of text** — bots ask and show through cards: choices, forms, time slots, tables, places, flights and more. every email or message a bot wants to send is a draft you edit and send, unless you said "from now on" for that recipient.
+- **reach them anywhere** — email, slack, telegram, discord and imessage. gmail and google calendar come through your existing claude code connectors or an mcp server.
+- **their own computer** — a private browser you can watch and take over, a documents folder, and versioned artifacts you can share. move a bot to another computer with its memory intact.
+
+### matter design
+
+a local design canvas beside your chats. agents draw frames you edit, comment on and export, and review each section from a screenshot as they go. tokens with modes, components with variants, breakpoints, keyframe motion exported as mp4 or webm, webgl shaders and clickable prototypes. hand a frame to a coding thread, compare it with the running build, or snapshot a preview page into editable layers. only google fonts are fetched.
+
+### voice and the island
+
+- **matter island** — the notch shows what your agents are doing. hover to answer approvals, click to type a prompt or task, or drop files on it.
+- **voice mode** — talk in any chat on mac or iphone, with barge-in and natural voices. a double tap of right option goes hands-free; hold it to talk. threads start only when you ask.
+- **on iphone** — a live activity, lock screen controls, siri and the action button.
+
+### more add-ons
+
+everything optional is off by default in settings → add-ons. an add-on that is off shows nothing, runs nothing and adds no tokens to agent context.
+
+| add-on                              | what it adds                                                                                                      |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| claude cloud                        | claude.ai cloud sessions as live threads. agents move heavy builds and tests there, more so on battery            |
+| phone calls                         | agents call businesses for you: phone menus, hold, then the conversation. you approve each call and can take over |
+| aside                               | aside browser agent chats on mac and iphone                                                                       |
+| bot email, slack, telegram, discord | an email inbox per bot, and your bots in slack, telegram and discord                                              |
+| grok bot, devin bot                 | your existing grok and devin bots in the sidebar                                                                  |
+
+### private by default
+
+analytics, relay tracing and mobile crash reporting are hard-disabled on every surface. remote access, local logs and your own otlp export still work.
+
+## install
+
+### download
+
+signed macOS arm64 builds are on [releases](https://github.com/current/matter/releases). the app updates itself.
+
+### build from source
 
 ```bash
 vp i
 vp run dev:desktop
 ```
 
-runs a separate **Matter (Dev)** window beside any installed app with isolated dev state (`~/.antimatter/dev`) and hot-reloading web UI.
-
-### local signed build & install
+opens a separate **Matter (Dev)** window with its own data and a hot-reloading ui.
 
 ```bash
 node matter/ship-local.mjs --install
 ```
 
-merges the newest upstream nightly in a separate build checkout (`../matter-ship`), builds and signs with `~/.antimatter-signing`, replaces `/Applications/Matter.app`, and reopens it. omit `--install` to build without replacing the running app.
-
-### live UI hot-reload
+builds and signs the app in a separate checkout (`../matter-ship`), then replaces `/Applications/Matter.app`. leave out `--install` to only build.
 
 ```bash
 node matter/live-ui.mjs
 ```
 
-serves renderer changes on `127.0.0.1:5799` so pressing `Cmd+R` in the installed Matter window reloads the UI without interrupting running chats in the backend process.
+serves ui changes on `127.0.0.1:5799`. press `cmd+r` in the installed app to load them without interrupting running chats.
 
-### iOS personal-team sideloading
+### iphone with a free apple id
 
 ```bash
 T3CODE_IOS_PERSONAL_TEAM=1 vp run mobile:install ios
 ```
 
-defaults the bundle id to `com.current.antimatter.mobile`, strips paid-only entitlements (`aps-environment`, associated domains, OTA updates), and signs with a free Apple ID personal team (override `T3CODE_IOS_APPLE_TEAM_ID` and `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID` as needed).
+signs with your personal team and leaves out the entitlements a free account can't use. override `T3CODE_IOS_APPLE_TEAM_ID` and `T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID` as needed.
 
-## credits & license
+## license
 
-Matter is an unofficial personal fork built on [`pingdotgg/t3code`](https://github.com/pingdotgg/t3code). it is not affiliated with or endorsed by T3 Tools, Inc.
+source code is licensed under the [MIT License](./LICENSE).
 
-source code is licensed under the [MIT License](./LICENSE). T3 Tools, Inc.'s trademarks and branding are not covered by the MIT license — see [TRADEMARK.md](./TRADEMARK.md).
+<sub>Matter was originally a fork of [t3 code](https://github.com/pingdotgg/t3code) and still merges its nightly builds. it is not affiliated with or endorsed by T3 Tools, Inc., whose trademarks and branding the MIT license does not cover ([TRADEMARK.md](./TRADEMARK.md)).</sub>
